@@ -2,17 +2,28 @@
 //! terminal rendering, and raw input handling.
 
 use std::io;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use clap::Parser;
+use signal_hook::consts::{SIGINT, SIGTERM};
+use signal_hook::flag;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::launcher::{cli::Cli, options::Options};
 use starstrata::render::{
     enable_raw, poll_input, RawGuard, Renderer, StarstrataInput, TerminalRenderer, Viewport,
 };
 
+/// Global shutdown flag set by signal handler.
+static SHUTDOWN: std::sync::LazyLock<Arc<AtomicBool>> = std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
+
 fn main() -> io::Result<()> {
+    // Install signal handlers for graceful shutdown
+    flag::register(SIGINT, Arc::clone(&SHUTDOWN))?;
+    flag::register(SIGTERM, Arc::clone(&SHUTDOWN))?;
+
     // Parse CLI
     let cli =
         Cli::try_parse().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
@@ -56,6 +67,11 @@ fn run_game_loop(options: Options, debug: bool) -> io::Result<()> {
 
     // Main loop
     loop {
+        // Check for shutdown signal
+        if SHUTDOWN.load(Ordering::SeqCst) {
+            break;
+        }
+
         // Poll input (non-blocking, 0 timeout)
         if let Some(input) = poll_input(0)? {
             match input {
