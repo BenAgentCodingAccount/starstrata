@@ -108,30 +108,30 @@ impl Drop for TerminalRenderer {
 
 impl Renderer for TerminalRenderer {
     fn draw(&mut self, grid: &[Vec<char>], viewport: &Viewport) -> io::Result<()> {
-        // Validate grid dimensions match viewport
-        let expected_height = viewport.height() as usize;
-        let expected_width = viewport.width() as usize;
+        // Validate grid dimensions do not exceed viewport
+        let max_height = viewport.height() as usize;
+        let max_width = viewport.width() as usize;
 
-        if grid.len() != expected_height {
+        if grid.len() > max_height {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
-                    "grid height ({}) does not match viewport height ({})",
+                    "grid height ({}) exceeds viewport height ({})",
                     grid.len(),
-                    expected_height
+                    max_height
                 ),
             ));
         }
 
         for (row_idx, row) in grid.iter().enumerate() {
-            if row.len() != expected_width {
+            if row.len() > max_width {
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidInput,
                     format!(
-                        "grid row {} width ({}) does not match viewport width ({})",
+                        "grid row {} width ({}) exceeds viewport width ({})",
                         row_idx,
                         row.len(),
-                        expected_width
+                        max_width
                     ),
                 ));
             }
@@ -207,8 +207,8 @@ mod tests {
     fn test_draw_validates_grid_height() {
         let mut renderer = TerminalRenderer::new();
         let viewport = Viewport::new(10, 5);
-        // Grid with wrong height (3 rows instead of 5)
-        let grid = vec![vec![' '; 10]; 3];
+        // Grid with height exceeding viewport (6 rows instead of 5)
+        let grid = vec![vec![' '; 10]; 6];
         let result = renderer.draw(&grid, &viewport);
         assert!(result.is_err());
         let err = result.unwrap_err();
@@ -220,9 +220,9 @@ mod tests {
     fn test_draw_validates_grid_row_width() {
         let mut renderer = TerminalRenderer::new();
         let viewport = Viewport::new(10, 5);
-        // Grid with correct height but one row has wrong width
+        // Grid with correct height but one row exceeding viewport width
         let mut grid = vec![vec![' '; 10]; 5];
-        grid[2] = vec![' '; 8]; // Wrong width
+        grid[2] = vec![' '; 15]; // Wrong width
         let result = renderer.draw(&grid, &viewport);
         assert!(result.is_err());
         let err = result.unwrap_err();
@@ -234,12 +234,22 @@ mod tests {
     fn test_draw_validates_all_rows() {
         let mut renderer = TerminalRenderer::new();
         let viewport = Viewport::new(10, 5);
-        // Grid with multiple rows having wrong width
-        let grid = vec![vec![' '; 8]; 5];
+        // Grid with multiple rows exceeding viewport width
+        let grid = vec![vec![' '; 15]; 5];
         let result = renderer.draw(&grid, &viewport);
         assert!(result.is_err());
         let err = result.unwrap_err();
         assert_eq!(err.kind(), io::ErrorKind::InvalidInput);
         assert!(err.to_string().contains("grid row 0 width"));
+    }
+
+    #[test]
+    fn test_draw_accepts_smaller_grid() {
+        let mut renderer = TerminalRenderer::new();
+        let viewport = Viewport::new(10, 5);
+        // Grid smaller than viewport should be accepted
+        let grid = vec![vec![' '; 5]; 3];
+        let result = renderer.draw(&grid, &viewport);
+        assert!(result.is_ok());
     }
 }
