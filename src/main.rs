@@ -17,7 +17,8 @@ use starstrata::render::{
 };
 
 /// Global shutdown flag set by signal handler.
-static SHUTDOWN: std::sync::LazyLock<Arc<AtomicBool>> = std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
+static SHUTDOWN: std::sync::LazyLock<Arc<AtomicBool>> =
+    std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
 
 fn main() -> io::Result<()> {
     // Install signal handlers for graceful shutdown

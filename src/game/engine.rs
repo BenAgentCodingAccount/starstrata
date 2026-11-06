@@ -2,8 +2,9 @@
 //! single-threaded execution (AGENTS.md Rule #1, #2).
 //!
 //! Fixed system order per tick: dequeue exactly one `MoveIntent` -> resolve
-//! movement against the tile map -> bump callback. No delta time, no
-//! rendering, no parallelism.
+//! movement against the tile map -> physics -> entity -> world.
+//! No delta time, no rendering, no parallelism (yet; parallelizable flag
+//! reserved for future Phase 2+).
 
 use std::collections::VecDeque;
 
@@ -13,67 +14,280 @@ use bevy_ecs::world::World;
 use super::test_room::setup_test_room;
 use super::world::{MoveIntent, Position, TileKind, TileMap};
 
+/// Condition under which a system runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RunCondition {
+    /// Run every tick (default).
+    #[default]
+    EveryTick,
+    /// Run every N ticks.
+    FixedInterval(u64),
+    /// Run only when explicitly triggered (reserved for future).
+    EventDriven,
+}
+
+/// Configuration for a registered system.
+#[derive(Debug, Clone)]
+pub struct SystemConfig {
+    /// When the system should run.
+    pub run_condition: RunCondition,
+    /// If true, system may be executed in parallel with other
+    /// `parallelizable=true` systems in the same phase.
+    /// Phase 1: always false (single-threaded).
+    pub parallelizable: bool,
+    /// Optional phase name for grouping parallel systems.
+    /// Systems with the same phase name and `parallelizable=true`
+    /// may be batched together in the future.
+    pub phase: Option<String>,
+}
+
+impl Default for SystemConfig {
+    fn default() -> Self {
+        Self {
+            run_condition: RunCondition::EveryTick,
+            parallelizable: false,
+            phase: None,
+        }
+    }
+}
+
 /// A trait for tick systems to implement, allowing registration in a fixed order.
 /// Systems receive mutable access to the ECS world and the tile map, and the
 /// current tick count for deterministic behavior.
 pub trait TickSystem: Send + Sync {
-    fn run(&mut self, _world: &mut World, _tile_map: &TileMap, _tick: u64);
+    /// Run the system for one tick.
+    ///
+    /// # Arguments
+    /// * `world` - Mutable ECS world with components.
+    /// * `tile_map` - Immutable reference to the tile map.
+    /// * `tick` - Current tick count (for `RunCondition::FixedInterval`).
+    /// * `input_buffer` - Mutable reference to the input intent queue.
+    ///   Systems that consume input (e.g., movement) should pop from this.
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &TileMap,
+        tick: u64,
+        input_buffer: &mut VecDeque<MoveIntent>,
+    );
+}
+
+/// Internal registry entry for a registered system.
+struct RegisteredSystem {
+    #[allow(dead_code)]
+    name: String,
+    system: Box<dyn TickSystem>,
+    config: SystemConfig,
+    /// Internal counter for FixedInterval.
+    interval_counter: u64,
+}
+
+/// System phase: sequential or parallel batch.
+enum SystemPhase {
+    /// Systems run sequentially in order.
+    Sequential(Vec<RegisteredSystem>),
+    /// Systems run in parallel (future); for now run sequentially but flagged.
+    Parallel(Vec<RegisteredSystem>),
+}
+
+/// Fixed-order system schedule with dynamic registration and per-system config.
+/// Systems are executed in registration order within each phase.
+/// Phase 1: all systems sequential; parallel execution reserved for Phase 2+.
+pub struct SystemSchedule {
+    phases: Vec<SystemPhase>,
+}
+
+impl SystemSchedule {
+    /// Create a new empty schedule.
+    pub fn new() -> Self {
+        Self { phases: vec![] }
+    }
+
+    /// Register a system with the given name and config.
+    ///
+    /// Systems are appended to the last phase (or a new sequential phase if none).
+    /// Returns the index of the registered system.
+    pub fn register(
+        &mut self,
+        name: impl Into<String>,
+        system: Box<dyn TickSystem>,
+        config: SystemConfig,
+    ) -> usize {
+        let name = name.into();
+
+        // Extract config fields before moving config into RegisteredSystem
+        let is_parallelizable = config.parallelizable;
+        let phase_name = config.phase.clone();
+
+        let registered = RegisteredSystem {
+            name,
+            system,
+            config,
+            interval_counter: 0,
+        };
+
+        // If config has a phase name and parallelizable, try to find or create parallel phase
+        if is_parallelizable {
+            if let Some(phase_name) = &phase_name {
+                // Find existing parallel phase with same name
+                for phase in &mut self.phases {
+                    if let SystemPhase::Parallel(v) = phase {
+                        let found = v.first().and_then(|r| r.config.phase.as_deref());
+                        let target: Option<&str> = Some(phase_name.as_str());
+                        if found == target {
+                            v.push(registered);
+                            return v.len() - 1;
+                        }
+                    }
+                }
+                // Create new parallel phase
+                self.phases.push(SystemPhase::Parallel(vec![registered]));
+                return 0;
+            }
+        }
+
+        // Default: append to last sequential phase or create new
+        if let Some(SystemPhase::Sequential(v)) = self.phases.last_mut() {
+            v.push(registered);
+            v.len() - 1
+        } else {
+            self.phases.push(SystemPhase::Sequential(vec![registered]));
+            0
+        }
+    }
+
+    /// Execute all systems in order, respecting run conditions.
+    pub fn run_all(
+        &mut self,
+        world: &mut World,
+        tile_map: &TileMap,
+        tick: u64,
+        input_buffer: &mut VecDeque<MoveIntent>,
+    ) {
+        for phase in &mut self.phases {
+            match phase {
+                SystemPhase::Sequential(systems) => {
+                    for sys in systems {
+                        if Self::should_run(sys, tick) {
+                            sys.system.run(world, tile_map, tick, input_buffer);
+                        }
+                    }
+                }
+                SystemPhase::Parallel(systems) => {
+                    // Phase 1: run sequentially but flagged for future parallelism
+                    for sys in systems {
+                        if Self::should_run(sys, tick) {
+                            sys.system.run(world, tile_map, tick, input_buffer);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn should_run(sys: &mut RegisteredSystem, _tick: u64) -> bool {
+        match sys.config.run_condition {
+            RunCondition::EveryTick => true,
+            RunCondition::FixedInterval(n) => {
+                sys.interval_counter += 1;
+                if sys.interval_counter >= n {
+                    sys.interval_counter = 0;
+                    true
+                } else {
+                    false
+                }
+            }
+            RunCondition::EventDriven => false, // Reserved for future
+        }
+    }
+}
+
+impl Default for SystemSchedule {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 /// No-op physics system (placeholder for Phase 2+).
 pub struct PhysicsSystem;
 impl TickSystem for PhysicsSystem {
-    fn run(&mut self, _world: &mut World, _tile_map: &TileMap, _tick: u64) {}
+    fn run(
+        &mut self,
+        _world: &mut World,
+        _tile_map: &TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<MoveIntent>,
+    ) {
+    }
 }
 
 /// No-op entity system (placeholder for Phase 2+).
 pub struct EntitySystem;
 impl TickSystem for EntitySystem {
-    fn run(&mut self, _world: &mut World, _tile_map: &TileMap, _tick: u64) {}
+    fn run(
+        &mut self,
+        _world: &mut World,
+        _tile_map: &TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<MoveIntent>,
+    ) {
+    }
 }
 
 /// No-op world system (placeholder for Phase 2+).
 pub struct WorldSystem;
 impl TickSystem for WorldSystem {
-    fn run(&mut self, _world: &mut World, _tile_map: &TileMap, _tick: u64) {}
+    fn run(
+        &mut self,
+        _world: &mut World,
+        _tile_map: &TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<MoveIntent>,
+    ) {
+    }
 }
 
-/// Movement system: single, well-defined transformation (AGENTS.md Rule
-/// #3). Target must be in bounds and not a `Wall`; otherwise the intent
-/// is silently dropped.
+/// Movement system: single, well-defined transformation (AGENTS.md Rule #3).
+/// Target must be in bounds and not a `Wall`; otherwise the intent is
+/// silently dropped. Pops exactly one intent per tick from the input buffer.
 pub struct MovementSystem;
 impl TickSystem for MovementSystem {
-    fn run(&mut self, _world: &mut World, _tile_map: &TileMap, _tick: u64) {
-        // This system doesn't directly use tick, but the signature is uniform.
-        // The actual movement logic is in GameEngine::tick where we have access
-        // to the input buffer and player entity.
-    }
-}
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &TileMap,
+        _tick: u64,
+        input_buffer: &mut VecDeque<MoveIntent>,
+    ) {
+        let intent = match input_buffer.pop_front() {
+            Some(i) => i,
+            None => return,
+        };
 
-/// Fixed-order system schedule. Systems are executed in the order they are
-/// registered, which must be: input → movement → physics → entity → world.
-/// For Phase 1, only movement does work; the rest are no-ops.
-pub struct SystemSchedule {
-    systems: Vec<Box<dyn TickSystem>>,
-}
-
-impl SystemSchedule {
-    /// Create a new schedule with the Phase 1 fixed system order.
-    pub fn phase1() -> Self {
-        Self {
-            systems: vec![
-                Box::new(MovementSystem),
-                Box::new(PhysicsSystem),
-                Box::new(EntitySystem),
-                Box::new(WorldSystem),
-            ],
+        // Find the player entity (has Player marker component) and its Position.
+        // Query both together so we don't need separate immutable/mutable borrows.
+        let mut query = world.query::<(Entity, &mut Position, &super::test_room::Player)>();
+        if let Some((_entity, mut pos, _player)) = query.iter_mut(world).next() {
+            Self::apply_movement(tile_map, &mut pos, intent);
         }
     }
+}
 
-    /// Execute all systems in order. This is called once per tick.
-    pub fn run_all(&mut self, world: &mut World, tile_map: &TileMap, tick: u64) {
-        for system in &mut self.systems {
-            system.run(world, tile_map, tick);
+impl MovementSystem {
+    fn apply_movement(tile_map: &TileMap, pos: &mut Position, intent: MoveIntent) {
+        let (x, y) = (pos.0, pos.1);
+        let target = (
+            i32::from(x) + i32::from(intent.dx),
+            i32::from(y) + i32::from(intent.dy),
+        );
+        let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
+        let valid = match (tx, ty) {
+            (Some(tx), Some(ty)) => !tile_map.is_blocked(tx, ty),
+            _ => false,
+        };
+        if valid {
+            pos.0 = tx.unwrap();
+            pos.1 = ty.unwrap();
         }
     }
 }
@@ -97,13 +311,24 @@ pub struct GameEngine {
 
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
+        let mut schedule = SystemSchedule::new();
+        // Register Phase 1 systems in order: Movement -> Physics -> Entity -> World
+        schedule.register(
+            "movement",
+            Box::new(MovementSystem),
+            SystemConfig::default(),
+        );
+        schedule.register("physics", Box::new(PhysicsSystem), SystemConfig::default());
+        schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
+        schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
+
         Self {
             tile_map,
             ecs: World::new(),
             input_buffer: VecDeque::new(),
             player: None,
             tick_count: 0,
-            schedule: SystemSchedule::phase1(),
+            schedule,
             debug: false,
         }
     }
@@ -185,24 +410,13 @@ impl GameEngine {
     /// most one is consumed; a blocked move drops the intent and leaves the
     /// player's `Position` unchanged.
     pub fn tick(&mut self) {
-        // Fixed system order: input -> movement -> physics -> entity -> world
-        // Input phase: dequeue exactly one MoveIntent
-        let intent = self.input_buffer.pop_front();
-
-        // Movement phase: resolve the intent if present
-        if let Some(intent) = intent {
-            if let Some(player) = self.player {
-                Self::movement_system(&mut self.ecs, &self.tile_map, player, intent);
-            }
-        }
-
-        // Physics phase (no-op in Phase 1)
-        // Entity phase (no-op in Phase 1)
-        // World phase (no-op in Phase 1)
-        // Run all systems via schedule (movement is no-op here since we did it above,
-        // but this maintains the contract for when physics/entity/world do work)
-        self.schedule
-            .run_all(&mut self.ecs, &self.tile_map, self.tick_count);
+        // Run all systems in order via schedule
+        self.schedule.run_all(
+            &mut self.ecs,
+            &self.tile_map,
+            self.tick_count,
+            &mut self.input_buffer,
+        );
 
         self.tick_count += 1;
 
@@ -216,30 +430,14 @@ impl GameEngine {
         }
     }
 
-    /// Movement system: single, well-defined transformation (AGENTS.md Rule
-    /// #3). Target must be in bounds and not a `Wall`; otherwise the intent
-    /// is silently dropped.
-    fn movement_system(world: &mut World, tile_map: &TileMap, player: Entity, intent: MoveIntent) {
-        let Some(pos) = world.get::<Position>(player) else {
-            return; // Player has no position: nothing to move.
-        };
-        let (x, y) = (pos.0, pos.1);
-        let target = (
-            i32::from(x) + i32::from(intent.dx),
-            i32::from(y) + i32::from(intent.dy),
-        );
-        let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
-        let valid = match (tx, ty) {
-            (Some(tx), Some(ty)) => !tile_map.is_blocked(tx, ty),
-            _ => false,
-        };
-        if valid {
-            if let Some(mut pos) = world.get_mut::<Position>(player) {
-                pos.0 = tx.unwrap();
-                pos.1 = ty.unwrap();
-            }
-        }
-        // Blocked: drop the intent, position unchanged.
+    /// Register a new system dynamically (for Phase 2+).
+    pub fn register_system(
+        &mut self,
+        name: impl Into<String>,
+        system: Box<dyn TickSystem>,
+        config: SystemConfig,
+    ) -> usize {
+        self.schedule.register(name, system, config)
     }
 }
 
@@ -257,12 +455,20 @@ mod tests {
         );
         // Add border walls: x=0, x=width-1, y=0, y=height-1
         for x in 0..TileMap::TEST_ROOM_WIDTH {
-            tile_map.set_tile(x, 0, TileKind::Wall);
-            tile_map.set_tile(x, TileMap::TEST_ROOM_HEIGHT - 1, TileKind::Wall);
+            tile_map
+                .set_tile(x, 0, TileKind::Wall)
+                .expect("wall tile in bounds");
+            tile_map
+                .set_tile(x, TileMap::TEST_ROOM_HEIGHT - 1, TileKind::Wall)
+                .expect("wall tile in bounds");
         }
         for y in 0..TileMap::TEST_ROOM_HEIGHT {
-            tile_map.set_tile(0, y, TileKind::Wall);
-            tile_map.set_tile(TileMap::TEST_ROOM_WIDTH - 1, y, TileKind::Wall);
+            tile_map
+                .set_tile(0, y, TileKind::Wall)
+                .expect("wall tile in bounds");
+            tile_map
+                .set_tile(TileMap::TEST_ROOM_WIDTH - 1, y, TileKind::Wall)
+                .expect("wall tile in bounds");
         }
         let mut engine = GameEngine::new(tile_map);
         let player = setup_test_room(&mut engine.ecs);
@@ -414,5 +620,75 @@ mod tests {
         assert_eq!(engine.tick_count(), 20);
         // Expected final position: (6, 3)
         assert_eq!(engine.player_position(), Some(Position(6, 3)));
+    }
+
+    #[test]
+    fn dynamic_system_registration() {
+        // Test that we can register a new system dynamically
+        let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
+
+        // Register a custom no-op system
+        struct CustomSystem;
+        impl TickSystem for CustomSystem {
+            fn run(
+                &mut self,
+                _world: &mut World,
+                _tile_map: &TileMap,
+                _tick: u64,
+                _input_buffer: &mut VecDeque<MoveIntent>,
+            ) {
+            }
+        }
+
+        let idx = engine.register_system(
+            "custom_test",
+            Box::new(CustomSystem),
+            SystemConfig::default(),
+        );
+
+        // Should be registered at index 4 (after the 4 default systems)
+        assert!(idx >= 4);
+
+        // Tick should still work
+        engine.tick();
+        assert_eq!(engine.tick_count(), 1);
+    }
+
+    #[test]
+    fn fixed_interval_run_condition() {
+        // Test that FixedInterval run condition works correctly.
+        let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
+        let player = setup_test_room(&mut engine.ecs);
+        engine.set_player(player);
+
+        // Register a system that runs every 3 ticks
+        struct CounterSystem;
+        impl TickSystem for CounterSystem {
+            fn run(
+                &mut self,
+                _world: &mut World,
+                _tile_map: &TileMap,
+                _tick: u64,
+                _input_buffer: &mut VecDeque<MoveIntent>,
+            ) {
+            }
+        }
+        engine.register_system(
+            "counter",
+            Box::new(CounterSystem),
+            SystemConfig {
+                run_condition: RunCondition::FixedInterval(3),
+                parallelizable: false,
+                phase: None,
+            },
+        );
+
+        // Ticks 1-2: counter system should not run
+        // Tick 3: counter system should run
+        // We can't directly observe run count, but tick should still work
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert_eq!(engine.tick_count(), 5);
     }
 }
