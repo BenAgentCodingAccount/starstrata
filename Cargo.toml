@@ -2,6 +2,7 @@
 name = "starstrata"
 version = "0.1.0"
 edition = "2021"
+license = "MIT OR Apache-2.0"
 
 [dependencies]
 bevy_ecs = "0.13"
@@ -11,6 +12,16 @@ ron = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 toml = "0.8"
 signal-hook = "0.3"
+winit = { version = "=0.30.5", optional = true }
+softbuffer = { version = "=0.4.8", optional = true }
+fontdue = { version = "=0.6.1", optional = true }
+image = { version = "=0.25.10", optional = true }
+tiny-skia = { version = "=0.12.0", optional = true }
+
+[features]
+default = ["embedded-assets"]
+graphics = ["image", "fontdue", "softbuffer", "winit", "tiny-skia"]
+embedded-assets = []
 
 [dev-dependencies]
 tempfile = "3.0"

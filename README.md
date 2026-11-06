@@ -23,6 +23,12 @@ Starstrata models space environments, stations, ships, atmospheric conditions, a
 - **Architecture**: Entity Component System (ECS) + Decoupled Renderer
 - **Simulation**: Discrete fixed-interval tick loop
 
+## Attribution & Third-Party Notices
+
+Starstrata bundles third-party libraries and font assets under their respective licenses. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) for the complete, versioned dependency table with license and copyright details.
+
+Bundled font: `assets/fonts/default.ttf` (JetBrains Mono) — SIL Open Font License 1.1. Full license text at [`assets/fonts/OFL.txt`](assets/fonts/OFL.txt).
+
 ## Status
 
 Phase 1 scaffolding & core tick engine specification in progress.

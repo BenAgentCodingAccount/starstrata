@@ -3,10 +3,28 @@
 use std::fs;
 use std::path::Path;
 
+use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
 /// Default options filename, searched in the current directory.
 pub const OPTIONS_FILE_NAME: &str = "starstrata.toml";
+
+// TODO(P1-1): wire STARSTRATA_ASSETS_DIR into launcher options seam.
+
+/// Renderer selection: terminal, graphics (future), or auto-detect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ValueEnum, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum RendererChoice {
+    Terminal,
+    Graphics,
+    #[default]
+    Auto,
+}
+
+/// Resolved default renderer choice.
+pub fn default_renderer() -> RendererChoice {
+    RendererChoice::Auto
+}
 
 /// Resolved game options.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +38,9 @@ pub struct Options {
     /// Verbose output / debug logging.
     #[serde(default)]
     pub debug: bool,
+    /// Preferred renderer: Terminal, Graphics, or Auto.
+    #[serde(default = "default_renderer")]
+    pub renderer: RendererChoice,
 }
 
 fn default_tick_rate() -> u32 {
@@ -36,6 +57,7 @@ impl Default for Options {
             tick_rate: default_tick_rate(),
             resolution: default_resolution(),
             debug: false,
+            renderer: default_renderer(),
         }
     }
 }
@@ -80,6 +102,7 @@ mod tests {
         assert_eq!(options.tick_rate, 10);
         assert_eq!(options.resolution, (80, 24));
         assert!(!options.debug);
+        assert_eq!(options.renderer, RendererChoice::Auto);
     }
 
     #[test]
@@ -91,6 +114,7 @@ mod tests {
             tick_rate: 20,
             resolution: (120, 40),
             debug: true,
+            renderer: RendererChoice::Terminal,
         };
         options.save(&path).unwrap();
 
@@ -110,5 +134,10 @@ mod tests {
         // Second load reads back the written defaults.
         let reloaded = Options::load_or_create(&path).unwrap();
         assert_eq!(reloaded, Options::default());
+    }
+
+    #[test]
+    fn default_renderer_returns_auto() {
+        assert_eq!(default_renderer(), RendererChoice::Auto);
     }
 }

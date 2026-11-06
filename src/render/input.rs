@@ -1,5 +1,5 @@
 use crossterm::event::{self, Event, KeyCode, KeyEvent};
-use std::io;
+use std::io::{self, Write};
 use std::time::Duration;
 
 /// Input actions recognized by the game.
@@ -78,8 +78,13 @@ impl RawGuard {
 impl Drop for RawGuard {
     fn drop(&mut self) {
         if self.enabled {
-            // Best effort; ignore errors during drop
-            let _ = crossterm::terminal::disable_raw_mode();
+            if let Err(e) = crossterm::terminal::disable_raw_mode() {
+                // Non-panicking: panicking in Drop during unwinding aborts.
+                let _ = writeln!(
+                    io::stderr(),
+                    "starstrata: failed to disable raw mode on cleanup: {e}"
+                );
+            }
         }
     }
 }

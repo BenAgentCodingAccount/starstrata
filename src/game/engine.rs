@@ -386,11 +386,104 @@ impl GameEngine {
         self.tick_count
     }
 
+    /// Canonical deterministic 64-bit hash of the engine's simulation-relevant
+    /// state.
+    ///
+    /// Hashes, in order: `tick_count` (8 bytes LE), `player_position` (1-byte
+    /// tag `0=None`/`1=Some` plus `x`/`y` as 2 bytes LE when `Some`), tile map
+    /// `width` and `height` (2 bytes LE each), every tile discriminant
+    /// row-major (`y` outer, `x` inner; `Wall=0`, `Floor=1`), `input_buffer`
+    /// length cast to `u64` then 8 bytes LE, and each queued intent
+    /// (`dx` then `dy`, 2 bytes LE each).
+    ///
+    /// Excludes renderer output, window size, GPU handles, schedule, debug
+    /// flag, player `Entity` ID, and ECS world internals so the hash reflects
+    /// only canonical simulation state.
+    ///
+    /// Read-only: does not mutate any engine state.
+    pub fn canonical_hash(&self) -> u64 {
+        const FNV_OFFSET: u64 = 14695981039346656037;
+        const FNV_PRIME: u64 = 1099511628211;
+
+        let mut hash: u64 = FNV_OFFSET;
+
+        let feed = |hash: &mut u64, bytes: &[u8]| {
+            for &b in bytes {
+                *hash ^= b as u64;
+                *hash = hash.wrapping_mul(FNV_PRIME);
+            }
+        };
+
+        // tick_count as 8 bytes LE
+        feed(&mut hash, &self.tick_count.to_le_bytes());
+
+        // player_position: 1-byte tag + x/y (2 bytes LE each) when Some
+        match self.player_position() {
+            None => feed(&mut hash, &[0u8]),
+            Some(pos) => {
+                feed(&mut hash, &[1u8]);
+                feed(&mut hash, &pos.0.to_le_bytes());
+                feed(&mut hash, &pos.1.to_le_bytes());
+            }
+        }
+
+        // tile_map.width + height (2 bytes LE each)
+        feed(&mut hash, &self.tile_map.width().to_le_bytes());
+        feed(&mut hash, &self.tile_map.height().to_le_bytes());
+
+        // Each tile row-major (y outer, x inner): 1 byte discriminant
+        for y in 0..self.tile_map.height() {
+            for x in 0..self.tile_map.width() {
+                let kind = self
+                    .tile_map
+                    .tile(x, y)
+                    .expect("canonical_hash: in-bounds tile");
+                feed(
+                    &mut hash,
+                    &[match kind {
+                        TileKind::Wall => 0,
+                        TileKind::Floor => 1,
+                    }],
+                );
+            }
+        }
+
+        // input_buffer.len() cast to u64, then 8 bytes LE (usize portability)
+        feed(&mut hash, &(self.input_buffer.len() as u64).to_le_bytes());
+
+        // Each queued intent: dx (2 bytes LE, i16) + dy (2 bytes LE, i16)
+        for intent in &self.input_buffer {
+            feed(&mut hash, &intent.dx.to_le_bytes());
+            feed(&mut hash, &intent.dy.to_le_bytes());
+        }
+
+        hash
+    }
+
     /// Player position snapshot for read-only consumption by renderers.
     pub fn player_position(&self) -> Option<Position> {
         self.player
             .and_then(|e| self.ecs.get::<Position>(e))
             .copied()
+    }
+
+    /// Entities eligible for rendering, exposed as read-only render data.
+    ///
+    /// This is the only sanctioned way for render code to inspect engine
+    /// entity state; `engine.ecs` is not accessible from render modules.
+    pub fn render_entities(&self) -> Vec<crate::render::RenderEntity> {
+        let mut entities = Vec::new();
+        if let Some(player) = self.player {
+            if let Some(pos) = self.ecs.get::<Position>(player) {
+                entities.push(crate::render::RenderEntity {
+                    sprite: 0,
+                    position: (u32::from(pos.0), u32::from(pos.1)),
+                    layer: 0,
+                    tint: (0, 0, 0, 0),
+                });
+            }
+        }
+        entities
     }
 
     /// Queue an intent. Nothing is applied until the next `tick`, which takes

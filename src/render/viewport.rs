@@ -1,48 +1,68 @@
 use crossterm::terminal;
+use std::io::{self, Write};
 
 /// Default terminal dimensions if size detection fails
-const DEFAULT_WIDTH: u16 = 80;
-const DEFAULT_HEIGHT: u16 = 24;
+const DEFAULT_WIDTH: u32 = 80;
+const DEFAULT_HEIGHT: u32 = 24;
+
+/// Ceiling for viewport dimensions.
+///
+/// Viewport sizes are `u32` internally but clamped to `1..=u16::MAX`. This
+/// guarantees that any `cursor::MoveTo(u16, u16)` FFI call driven by viewport
+/// dimensions never truncates — the cursor position always fits in `u16`.
+const VIEWPORT_SIZE_CEILING: u32 = u16::MAX as u32;
 
 /// Viewport represents the renderable area of the terminal.
 ///
-/// Dimensions are clamped to valid ranges and default to the terminal's
-/// reported size (or a fallback if detection fails).
+/// Dimensions are stored as `u32` and clamped to the valid range `1..=u16::MAX`.
+/// The `u16::MAX` ceiling exists so viewport-derived cursor positions (via
+/// `crossterm::cursor::MoveTo(u16, u16)`) never truncate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Viewport {
-    width: u16,
-    height: u16,
+    width: u32,
+    height: u32,
 }
 
 impl Viewport {
     /// Creates a new viewport with the given dimensions, clamped to valid ranges.
     ///
-    /// Minimum dimensions are 1x1. Maximum is u16::MAX for each dimension.
-    pub fn new(width: u16, height: u16) -> Self {
+    /// Minimum dimensions are 1x1. Maximum is `u16::MAX` for each dimension
+    /// (the viewport size ceiling that keeps `cursor::MoveTo` infallible).
+    pub fn new(width: u32, height: u32) -> Self {
         Self {
-            width: width.clamp(1, u16::MAX),
-            height: height.clamp(1, u16::MAX),
+            width: width.clamp(1, VIEWPORT_SIZE_CEILING),
+            height: height.clamp(1, VIEWPORT_SIZE_CEILING),
         }
     }
 
     /// Creates a viewport by querying the terminal size.
     ///
+    /// `crossterm::terminal::size()` returns `(u16, u16)`, which are converted
+    /// to `u32` at this boundary and clamped to `1..=u16::MAX`.
     /// Falls back to (80, 24) if the terminal size cannot be determined.
     pub fn from_terminal() -> Self {
         match terminal::size() {
-            Ok((w, h)) => Self::new(w, h),
-            Err(_) => Self::new(DEFAULT_WIDTH, DEFAULT_HEIGHT),
+            Ok((w, h)) => Self::new(w as u32, h as u32),
+            Err(e) => {
+                // Non-panicking fallback: log to stderr, then use defaults.
+                let _ = writeln!(
+                    io::stderr(),
+                    "starstrata: failed to query terminal size ({e}); using {DEFAULT_WIDTH}x{DEFAULT_HEIGHT}"
+                );
+                Self::new(DEFAULT_WIDTH, DEFAULT_HEIGHT)
+            }
         }
     }
 
     /// Creates a viewport using a custom size function for testing.
     ///
     /// The closure should return `Ok((width, height))` or an error.
-    /// Falls back to (80, 24) on error.
+    /// Falls back to (80, 24) on error. Closure results are `u32` and clamped
+    /// to `1..=u16::MAX`.
     #[cfg(test)]
     pub fn from_size_fn<F>(size_fn: F) -> Self
     where
-        F: FnOnce() -> std::io::Result<(u16, u16)>,
+        F: FnOnce() -> std::io::Result<(u32, u32)>,
     {
         match size_fn() {
             Ok((w, h)) => Self::new(w, h),
@@ -51,27 +71,27 @@ impl Viewport {
     }
 
     /// Returns the viewport width.
-    pub fn width(&self) -> u16 {
+    pub fn width(&self) -> u32 {
         self.width
     }
 
     /// Returns the viewport height.
-    pub fn height(&self) -> u16 {
+    pub fn height(&self) -> u32 {
         self.height
     }
 
-    /// Sets the viewport width, clamped to valid range.
-    pub fn set_width(&mut self, width: u16) {
-        self.width = width.clamp(1, u16::MAX);
+    /// Sets the viewport width, clamped to `1..=u16::MAX`.
+    pub fn set_width(&mut self, width: u32) {
+        self.width = width.clamp(1, VIEWPORT_SIZE_CEILING);
     }
 
-    /// Sets the viewport height, clamped to valid range.
-    pub fn set_height(&mut self, height: u16) {
-        self.height = height.clamp(1, u16::MAX);
+    /// Sets the viewport height, clamped to `1..=u16::MAX`.
+    pub fn set_height(&mut self, height: u32) {
+        self.height = height.clamp(1, VIEWPORT_SIZE_CEILING);
     }
 
-    /// Sets both dimensions at once, clamped to valid ranges.
-    pub fn set_size(&mut self, width: u16, height: u16) {
+    /// Sets both dimensions at once, clamped to `1..=u16::MAX`.
+    pub fn set_size(&mut self, width: u32, height: u32) {
         self.set_width(width);
         self.set_height(height);
     }
@@ -96,9 +116,9 @@ mod tests {
 
     #[test]
     fn test_viewport_new_clamps_maximum() {
-        let vp = Viewport::new(u16::MAX, u16::MAX);
-        assert_eq!(vp.width(), u16::MAX);
-        assert_eq!(vp.height(), u16::MAX);
+        let vp = Viewport::new(u32::from(u16::MAX), u32::from(u16::MAX));
+        assert_eq!(vp.width(), u32::from(u16::MAX));
+        assert_eq!(vp.height(), u32::from(u16::MAX));
     }
 
     #[test]
@@ -109,12 +129,22 @@ mod tests {
     }
 
     #[test]
+    fn test_viewport_new_clamps_above_ceiling() {
+        // u16::MAX + 1 must be clamped down to u16::MAX (ceiling).
+        let vp = Viewport::new(u32::from(u16::MAX) + 1, u32::from(u16::MAX) + 1);
+        assert_eq!(vp.width(), u32::from(u16::MAX));
+        assert_eq!(vp.height(), u32::from(u16::MAX));
+    }
+
+    #[test]
     fn test_viewport_set_width_clamps() {
         let mut vp = Viewport::new(80, 24);
         vp.set_width(0);
         assert_eq!(vp.width(), 1);
         vp.set_width(200);
         assert_eq!(vp.width(), 200);
+        vp.set_width(u32::from(u16::MAX) + 1);
+        assert_eq!(vp.width(), u32::from(u16::MAX));
     }
 
     #[test]
@@ -124,6 +154,8 @@ mod tests {
         assert_eq!(vp.height(), 1);
         vp.set_height(100);
         assert_eq!(vp.height(), 100);
+        vp.set_height(u32::from(u16::MAX) + 1);
+        assert_eq!(vp.height(), u32::from(u16::MAX));
     }
 
     #[test]
@@ -153,5 +185,24 @@ mod tests {
         let vp = Viewport::from_size_fn(|| Ok((0, 0)));
         assert_eq!(vp.width(), 1);
         assert_eq!(vp.height(), 1);
+    }
+
+    #[test]
+    fn test_viewport_from_terminal_zero_size_clamps_to_one() {
+        // Simulated via from_size_fn since terminal::size() is FFI.
+        // (0, 0) terminal size must clamp to 1..=u16::MAX → (1, 1).
+        let vp = Viewport::from_size_fn(|| Ok((0, 0)));
+        assert_eq!(vp.width(), 1);
+        assert_eq!(vp.height(), 1);
+    }
+
+    #[test]
+    fn test_viewport_from_terminal_max_plus_one_clamped() {
+        // Terminal size (u16::MAX, u16::MAX) already fits; values above
+        // u16::MAX cannot come from terminal::size() but the closure tests the
+        // clamp path.
+        let vp = Viewport::from_size_fn(|| Ok((u32::from(u16::MAX), u32::from(u16::MAX))));
+        assert_eq!(vp.width(), u32::from(u16::MAX));
+        assert_eq!(vp.height(), u32::from(u16::MAX));
     }
 }

@@ -6,31 +6,37 @@ use crossterm::{
 };
 use std::io::{self, Stdout, Write};
 
-use crate::render::viewport::Viewport;
+use crate::render::Viewport;
 
 /// Trait for rendering a 2D character grid to an output device.
 ///
 /// The renderer is engine-agnostic: it knows nothing about game logic, ECS,
 /// tiles, or bevy_ecs. It simply draws a grid of characters and handles
 /// terminal resizing.
+///
+/// This trait is **unrelated** to [`crate::render::graphics::GraphicsRenderer`].
+/// They are unified solely through [`crate::render::RenderBackend`].
 pub trait Renderer {
     /// Renders the given character grid to the output.
     ///
-    /// The grid is expected to be `viewport.height()` rows, each with
-    /// `viewport.width()` columns. Returns an error if dimensions don't match.
+    /// `grid` is `viewport.height()` rows, each with `viewport.width()`
+    /// columns. Returns an error if dimensions don't match.
     fn draw(&mut self, grid: &[Vec<char>], viewport: &Viewport) -> io::Result<()>;
 
     /// Updates the renderer's internal size tracking.
     ///
     /// This does not resize the terminal itself; it updates the renderer's
     /// expected dimensions for validation on the next draw.
-    fn resize(&mut self, width: u16, height: u16);
+    ///
+    /// Sizes are `u32` but clamped to `1..=u16::MAX` internally, so any
+    /// `cursor::MoveTo(u16, u16)` driven by these values never truncates.
+    fn resize(&mut self, width: u32, height: u32);
 
-    /// Returns the current tracked width.
-    fn width(&self) -> u16;
+    /// Returns the current tracked width (`u32`, ceiling `u16::MAX`).
+    fn width(&self) -> u32;
 
-    /// Returns the current tracked height.
-    fn height(&self) -> u16;
+    /// Returns the current tracked height (`u32`, ceiling `u16::MAX`).
+    fn height(&self) -> u32;
 }
 
 /// Terminal-based renderer using crossterm.
@@ -39,8 +45,8 @@ pub trait Renderer {
 /// Writes the entire frame to a buffer and flushes once per draw to avoid flicker.
 pub struct TerminalRenderer {
     stdout: Stdout,
-    width: u16,
-    height: u16,
+    width: u32,
+    height: u32,
     entered_alternate: bool,
 }
 
@@ -83,12 +89,12 @@ impl TerminalRenderer {
     }
 
     /// Returns the current tracked width.
-    pub fn width(&self) -> u16 {
+    pub fn width(&self) -> u32 {
         self.width
     }
 
     /// Returns the current tracked height.
-    pub fn height(&self) -> u16 {
+    pub fn height(&self) -> u32 {
         self.height
     }
 }
@@ -101,8 +107,46 @@ impl Default for TerminalRenderer {
 
 impl Drop for TerminalRenderer {
     fn drop(&mut self) {
-        // Best effort cleanup; ignore errors during drop
-        let _ = self.leave();
+        if let Err(e) = self.leave() {
+            // Non-panicking: panicking in Drop during unwinding aborts.
+            let _ = writeln!(
+                io::stderr(),
+                "starstrata: failed to leave alternate screen on cleanup: {e}"
+            );
+        }
+    }
+}
+
+/// Stub graphics renderer (Phase P0-5).
+///
+/// Gated behind the `graphics` feature. Without the feature, this type and
+/// its constructor do not exist, so `--renderer graphics` reports an error
+/// instead of falling back silently.
+#[cfg(feature = "graphics")]
+pub struct GraphicsRenderer;
+
+#[cfg(feature = "graphics")]
+impl GraphicsRenderer {
+    /// Stub constructor: real `winit`/`softbuffer` construction lands in P0-5.
+    pub fn try_new() -> io::Result<Self> {
+        Ok(Self)
+    }
+}
+
+#[cfg(feature = "graphics")]
+impl Renderer for GraphicsRenderer {
+    fn draw(&mut self, _grid: &[Vec<char>], _viewport: &Viewport) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn resize(&mut self, _width: u32, _height: u32) {}
+
+    fn width(&self) -> u32 {
+        80
+    }
+
+    fn height(&self) -> u32 {
+        24
     }
 }
 
@@ -157,16 +201,16 @@ impl Renderer for TerminalRenderer {
         self.stdout.flush()
     }
 
-    fn resize(&mut self, width: u16, height: u16) {
-        self.width = width.clamp(1, u16::MAX);
-        self.height = height.clamp(1, u16::MAX);
+    fn resize(&mut self, width: u32, height: u32) {
+        self.width = width.clamp(1, u16::MAX as u32);
+        self.height = height.clamp(1, u16::MAX as u32);
     }
 
-    fn width(&self) -> u16 {
+    fn width(&self) -> u32 {
         self.width
     }
 
-    fn height(&self) -> u16 {
+    fn height(&self) -> u32 {
         self.height
     }
 }
@@ -174,6 +218,7 @@ impl Renderer for TerminalRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::Viewport;
 
     #[test]
     fn test_renderer_trait_object() {
@@ -198,9 +243,24 @@ mod tests {
         assert_eq!(renderer.width(), 1);
         assert_eq!(renderer.height(), 1);
 
-        renderer.resize(u16::MAX, u16::MAX);
-        assert_eq!(renderer.width(), u16::MAX);
-        assert_eq!(renderer.height(), u16::MAX);
+        renderer.resize(u32::from(u16::MAX), u32::from(u16::MAX));
+        assert_eq!(renderer.width(), u32::from(u16::MAX));
+        assert_eq!(renderer.height(), u32::from(u16::MAX));
+    }
+
+    #[test]
+    fn test_draw_viewport_at_ceiling_never_truncates_cursor() {
+        // Viewport is ceilinged at u16::MAX, so any cursor::MoveTo derived from
+        // grid row/col indices always fits in u16. A viewport larger than
+        // u16::MAX is a precondition violation that the viewport ceiling makes
+        // unreachable; this test documents the invariant by drawing with a
+        // max-sized viewport and confirming success.
+        let mut renderer = TerminalRenderer::new();
+        let viewport = Viewport::new(u32::from(u16::MAX), u32::from(u16::MAX));
+        // A single-cell grid is well within the max viewport.
+        let grid = vec![vec![' '; 1]];
+        let result = renderer.draw(&grid, &viewport);
+        assert!(result.is_ok());
     }
 
     #[test]

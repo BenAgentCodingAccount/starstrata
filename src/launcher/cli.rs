@@ -6,6 +6,8 @@
 
 use clap::Parser;
 
+pub use crate::launcher::options::RendererChoice;
+
 /// Starstrata launcher (Phase 1).
 ///
 /// With no action flag given, `--new-game` is the default action: the launcher
@@ -28,6 +30,10 @@ pub struct Cli {
     /// Enable verbose debug output.
     #[arg(long)]
     pub debug: bool,
+
+    /// Renderer to use: terminal, graphics, or auto (default: auto).
+    #[arg(long, value_enum)]
+    pub renderer: Option<RendererChoice>,
 
     /// Placeholder for the Phase 2+ performance-test mode (accepted, no-op for now).
     #[arg(long)]
@@ -68,6 +74,7 @@ mod tests {
         assert!(!cli.debug);
         assert!(!cli.benchmark);
         assert_eq!(cli.action(), Action::NewGame);
+        assert_eq!(cli.renderer, None);
     }
 
     #[test]
@@ -76,6 +83,19 @@ mod tests {
         assert!(cli.debug);
         assert!(cli.benchmark);
         assert_eq!(cli.action(), Action::Benchmark);
+        assert_eq!(cli.renderer, None);
+    }
+
+    #[test]
+    fn renderer_flag_parses() {
+        let cli = Cli::parse_from(["starstrata", "--renderer", "terminal"]);
+        assert_eq!(cli.renderer, Some(RendererChoice::Terminal));
+
+        let cli = Cli::parse_from(["starstrata", "--renderer", "graphics"]);
+        assert_eq!(cli.renderer, Some(RendererChoice::Graphics));
+
+        let cli = Cli::parse_from(["starstrata", "--renderer", "auto"]);
+        assert_eq!(cli.renderer, Some(RendererChoice::Auto));
     }
 
     #[test]
