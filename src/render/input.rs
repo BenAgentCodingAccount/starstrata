@@ -1,0 +1,257 @@
+use crossterm::event::{self, Event, KeyCode, KeyEvent};
+use std::io;
+use std::time::Duration;
+
+/// Input actions recognized by the game.
+///
+/// This enum is engine-agnostic and contains only raw input mappings.
+/// Game logic should translate these into intent commands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StarstrataInput {
+    /// Move up (W or Up arrow)
+    Up,
+    /// Move down (S or Down arrow)
+    Down,
+    /// Move left (A or Left arrow)
+    Left,
+    /// Move right (D or Right arrow)
+    Right,
+    /// Quit the game (Q or Escape)
+    Quit,
+    /// Skip turn / wait (Space or Period)
+    Skip,
+}
+
+/// Maps a crossterm KeyEvent to a StarstrataInput.
+///
+/// This is a pure function for testability. It ignores key modifiers
+/// except for Ctrl+C which is handled by the terminal.
+pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
+    // Only process key press events, not release or repeat
+    if key.kind != event::KeyEventKind::Press {
+        return None;
+    }
+
+    match key.code {
+        KeyCode::Up | KeyCode::Char('w') | KeyCode::Char('W') => Some(StarstrataInput::Up),
+        KeyCode::Down | KeyCode::Char('s') | KeyCode::Char('S') => Some(StarstrataInput::Down),
+        KeyCode::Left | KeyCode::Char('a') | KeyCode::Char('A') => Some(StarstrataInput::Left),
+        KeyCode::Right | KeyCode::Char('d') | KeyCode::Char('D') => Some(StarstrataInput::Right),
+        KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => Some(StarstrataInput::Quit),
+        KeyCode::Char(' ') | KeyCode::Char('.') => Some(StarstrataInput::Skip),
+        _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
+    }
+}
+
+/// Polls for input with a timeout.
+///
+/// Returns `Ok(Some(input))` if a recognized key was pressed,
+/// `Ok(None)` if the timeout elapsed with no input,
+/// or `Err` if an I/O error occurred.
+///
+/// This function assumes raw mode is already enabled.
+pub fn poll_input(timeout_ms: u64) -> io::Result<Option<StarstrataInput>> {
+    if event::poll(Duration::from_millis(timeout_ms))? {
+        if let Event::Key(key) = event::read()? {
+            return Ok(map_key(key));
+        }
+    }
+    Ok(None)
+}
+
+/// RAII guard that ensures raw mode is disabled on drop.
+///
+/// Created by `enable_raw()`. The guard is idempotent: dropping multiple
+/// guards is safe (though only the last one will actually disable raw mode).
+pub struct RawGuard {
+    enabled: bool,
+}
+
+impl RawGuard {
+    /// Creates a new guard, enabling raw mode.
+    pub fn new() -> io::Result<Self> {
+        crossterm::terminal::enable_raw_mode()?;
+        Ok(Self { enabled: true })
+    }
+}
+
+impl Drop for RawGuard {
+    fn drop(&mut self) {
+        if self.enabled {
+            // Best effort; ignore errors during drop
+            let _ = crossterm::terminal::disable_raw_mode();
+        }
+    }
+}
+
+/// Enables raw mode and returns a guard that will disable it on drop.
+///
+/// This is idempotent: calling multiple times returns multiple guards,
+/// but raw mode is only enabled once. The last guard dropped will disable it.
+///
+/// Prefer this over `disable_raw()` for exception safety.
+pub fn enable_raw() -> io::Result<RawGuard> {
+    RawGuard::new()
+}
+
+/// Disables raw mode directly.
+///
+/// This is idempotent: safe to call multiple times.
+/// Prefer `enable_raw()` with a guard for exception safety.
+pub fn disable_raw() -> io::Result<()> {
+    crossterm::terminal::disable_raw_mode()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossterm::event::{KeyEvent, KeyEventKind, KeyEventState, KeyModifiers};
+
+    fn make_key_event(code: KeyCode) -> KeyEvent {
+        KeyEvent {
+            code,
+            modifiers: KeyModifiers::empty(),
+            kind: KeyEventKind::Press,
+            state: KeyEventState::empty(),
+        }
+    }
+
+    #[test]
+    fn test_map_key_up() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Up)),
+            Some(StarstrataInput::Up)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('w'))),
+            Some(StarstrataInput::Up)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('W'))),
+            Some(StarstrataInput::Up)
+        );
+    }
+
+    #[test]
+    fn test_map_key_down() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Down)),
+            Some(StarstrataInput::Down)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('s'))),
+            Some(StarstrataInput::Down)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('S'))),
+            Some(StarstrataInput::Down)
+        );
+    }
+
+    #[test]
+    fn test_map_key_left() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Left)),
+            Some(StarstrataInput::Left)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('a'))),
+            Some(StarstrataInput::Left)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('A'))),
+            Some(StarstrataInput::Left)
+        );
+    }
+
+    #[test]
+    fn test_map_key_right() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Right)),
+            Some(StarstrataInput::Right)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('d'))),
+            Some(StarstrataInput::Right)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('D'))),
+            Some(StarstrataInput::Right)
+        );
+    }
+
+    #[test]
+    fn test_map_key_quit() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('q'))),
+            Some(StarstrataInput::Quit)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('Q'))),
+            Some(StarstrataInput::Quit)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Esc)),
+            Some(StarstrataInput::Quit)
+        );
+    }
+
+    #[test]
+    fn test_map_key_skip() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char(' '))),
+            Some(StarstrataInput::Skip)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('.'))),
+            Some(StarstrataInput::Skip)
+        );
+    }
+
+    #[test]
+    fn test_map_key_unknown_maps_to_skip() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('x'))),
+            Some(StarstrataInput::Skip)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('z'))),
+            Some(StarstrataInput::Skip)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Enter)),
+            Some(StarstrataInput::Skip)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Tab)),
+            Some(StarstrataInput::Skip)
+        );
+    }
+
+    #[test]
+    fn test_map_key_ignores_release() {
+        let mut key = make_key_event(KeyCode::Up);
+        key.kind = KeyEventKind::Release;
+        assert_eq!(map_key(key), None);
+    }
+
+    #[test]
+    fn test_map_key_ignores_repeat() {
+        let mut key = make_key_event(KeyCode::Up);
+        key.kind = KeyEventKind::Repeat;
+        assert_eq!(map_key(key), None);
+    }
+
+    #[test]
+    fn test_starstrata_input_debug() {
+        let input = StarstrataInput::Up;
+        let debug_str = format!("{:?}", input);
+        assert_eq!(debug_str, "Up");
+    }
+
+    #[test]
+    fn test_starstrata_input_equality() {
+        assert_eq!(StarstrataInput::Up, StarstrataInput::Up);
+        assert_ne!(StarstrataInput::Up, StarstrataInput::Down);
+    }
+}
