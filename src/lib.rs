@@ -3,4 +3,5 @@
 //! Phase 1 exposes only the launcher. Core simulation, engine, and renderer
 //! modules land in later lanes of the implementation plan.
 
+pub mod game;
 pub mod launcher;

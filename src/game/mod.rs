@@ -1,0 +1,13 @@
+//! Game engine core: deterministic tick-based simulation with bevy_ecs.
+//!
+//! Pure simulation layer — no rendering, no input libraries, no delta time.
+//! See AGENTS.md Rule #1 and #2.
+
+pub mod engine;
+pub mod test_room;
+pub mod world;
+
+// Re-export core types for convenient imports.
+pub use engine::GameEngine;
+pub use test_room::{setup_test_room, Player};
+pub use world::{MoveIntent, Position, TileKind, TileMap};
