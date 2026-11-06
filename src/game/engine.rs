@@ -8,7 +8,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::world::{MoveIntent, Position, TileMap};
+use super::test_room::setup_test_room;
+use super::world::{MoveIntent, Position, TileKind, TileMap};
 
 /// Wraps a `bevy_ecs` world plus the static tile map and the intent input
 /// buffer. Single-threaded; all state changes happen inside `tick`.
@@ -32,6 +33,33 @@ impl GameEngine {
             player: None,
             tick_count: 0,
         }
+    }
+
+    /// Construct a test engine with a 10x10 enclosed room and a player at the center.
+    pub fn new_with_test_room() -> Self {
+        let mut tile_map = TileMap::filled(
+            TileMap::TEST_ROOM_WIDTH,
+            TileMap::TEST_ROOM_HEIGHT,
+            TileKind::Floor,
+        );
+        // Add border walls: x=0, x=width-1, y=0, y=height-1
+        for x in 0..TileMap::TEST_ROOM_WIDTH {
+            tile_map.set_tile(x, 0, TileKind::Wall);
+            tile_map.set_tile(x, TileMap::TEST_ROOM_HEIGHT - 1, TileKind::Wall);
+        }
+        for y in 0..TileMap::TEST_ROOM_HEIGHT {
+            tile_map.set_tile(0, y, TileKind::Wall);
+            tile_map.set_tile(TileMap::TEST_ROOM_WIDTH - 1, y, TileKind::Wall);
+        }
+        let mut engine = GameEngine::new(tile_map);
+        let player = setup_test_room(&mut engine.ecs);
+        engine.set_player(player);
+        engine
+    }
+
+    /// Returns a reference to the tile map for rendering.
+    pub fn tile_map(&self) -> &TileMap {
+        &self.tile_map
     }
 
     /// Designate the entity that movement intents move.
@@ -247,5 +275,45 @@ mod tests {
         // 25 up / 25 down: oscillates y=5<->4 (walls at y=0 and y=9 never reached).
         // Final: Position(8, 5).
         assert_eq!(player_pos(&a), Position(8, 5));
+    }
+
+    #[test]
+    fn headless_dry_run_20_ticks() {
+        // Full end-to-end deterministic test without any terminal/crossterm calls.
+        // Uses synthetic input sequence and asserts final position.
+        let mut engine = GameEngine::new_with_test_room();
+
+        // Synthetic input: move right 5 times, up 3 times, left 2 times, down 1 time
+        // Player starts at (5,5) in a 10x10 room with walls at borders
+        // Right 5: (5,5) -> (6,5) -> (7,5) -> (8,5) -> blocked at x=9 (wall)
+        // Up 3: (8,5) -> (8,4) -> (8,3) -> (8,2)
+        // Left 2: (8,2) -> (7,2) -> (6,2)
+        // Down 1: (6,2) -> (6,3)
+        // Total: 11 moves, but we run 20 ticks (9 empty ticks at the end)
+        let sequence = vec![
+            MoveIntent::right(),
+            MoveIntent::right(),
+            MoveIntent::right(),
+            MoveIntent::right(),
+            MoveIntent::right(),
+            MoveIntent::up(),
+            MoveIntent::up(),
+            MoveIntent::up(),
+            MoveIntent::left(),
+            MoveIntent::left(),
+            MoveIntent::down(),
+        ];
+        for intent in sequence {
+            engine.enqueue_move(intent);
+        }
+
+        // Run exactly 20 ticks
+        for _ in 0..20 {
+            engine.tick(|_| {});
+        }
+
+        assert_eq!(engine.tick_count(), 20);
+        // Expected final position: (6, 3)
+        assert_eq!(engine.player_position(), Some(Position(6, 3)));
     }
 }
