@@ -242,3 +242,16 @@ The questions from the earlier draft are now resolved:
 3. Progress through each step systematically
 4. Test and validate each component
 5. Refactor and optimize as needed
+
+---
+
+## 9. Decision Log (2026-11-05, post-research)
+
+Decisions after issue #1 save-format research and grilling session:
+
+1. **Save/load moves out of Phase 1 into Phase 2.** Phase 1 scope shrinks to: launcher skeleton (CLI parse, immediately run new-game), bevy_ecs tick loop, WASD renderer, test room.
+2. **Format**: RON + zstd for game state (single versioned `SaveData` envelope, codec swappable). TOML stays for options. postcard/borsh deferred until a migrations story exists.
+3. **Identity duplication**: dedicated API only (e.g. `duplicate_si()`); no silent fresh-ID duplication path.
+4. **Autosave defaults (tweakable)**: every 5 min gameplay, 3 rotating slots, 1 manual, 1 quicksave. No WAL in early phases.
+5. **Multithreading**: enabled long-term; tick system batches stay ordered (input -> movement -> physics -> entity -> world); intra-batch parallelism only for commuting work. A determinism hash test (2x 1000-tick runs -> identical canonical-state hash) becomes a standing CI check once systems exist.
+6. **Test executable**: disposable. Validation gets promoted to integration tests; the bin is deleted when Phase 2 starts.
