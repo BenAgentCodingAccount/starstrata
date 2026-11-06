@@ -62,15 +62,14 @@ impl TileMap {
         }
     }
 
-    pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) {
-        assert!(
-            self.in_bounds(x, y),
-            "set_tile out of bounds: ({x}, {y}) in {width}x{height} map",
-            width = self.width,
-            height = self.height
-        );
+    /// Set the tile at (x, y) to `kind`. Returns `Err` if out of bounds.
+    pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_tile out of bounds");
+        }
         let idx = self.index(x, y);
         self.tiles[idx] = kind;
+        Ok(())
     }
 
     /// A tile blocks movement if it is out of bounds or a `Wall`.

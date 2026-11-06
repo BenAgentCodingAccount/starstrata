@@ -41,6 +41,7 @@ fn run_game_loop(options: Options, debug: bool) -> io::Result<()> {
 
     // Construct game engine with test room
     let mut engine = GameEngine::new_with_test_room();
+    engine.set_debug(debug);
 
     // Construct terminal renderer
     let mut renderer = TerminalRenderer::new();
@@ -70,24 +71,8 @@ fn run_game_loop(options: Options, debug: bool) -> io::Result<()> {
         // Fixed timestep: only tick when enough time has elapsed
         let elapsed = last_tick.elapsed();
         if elapsed >= tick_duration {
-            // Optional debug logging
-            if debug {
-                if let Some(pos) = engine.player_position() {
-                    println!(
-                        "[debug] tick={} player=({}, {})",
-                        engine.tick_count(),
-                        pos.0,
-                        pos.1
-                    );
-                }
-            }
-
             // Advance simulation
-            engine.tick(|tick| {
-                if debug {
-                    println!("[debug] tick callback: {}", tick);
-                }
-            });
+            engine.tick();
 
             last_tick = Instant::now();
         } else {
