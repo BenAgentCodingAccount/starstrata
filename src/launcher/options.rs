@@ -1,0 +1,114 @@
+//! Game options, persisted as TOML (`starstrata.toml`).
+
+use std::fs;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+/// Default options filename, searched in the current directory.
+pub const OPTIONS_FILE_NAME: &str = "starstrata.toml";
+
+/// Resolved game options.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Options {
+    /// Simulation ticks per second (fixed-interval tick, no frame delta-time).
+    #[serde(default = "default_tick_rate")]
+    pub tick_rate: u32,
+    /// Terminal resolution as (width, height) in characters.
+    #[serde(default = "default_resolution")]
+    pub resolution: (u16, u16),
+    /// Verbose output / debug logging.
+    #[serde(default)]
+    pub debug: bool,
+}
+
+fn default_tick_rate() -> u32 {
+    10
+}
+
+fn default_resolution() -> (u16, u16) {
+    (80, 24)
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            tick_rate: default_tick_rate(),
+            resolution: default_resolution(),
+            debug: false,
+        }
+    }
+}
+
+impl Options {
+    /// Load options from `path`; on first run (file missing) write the
+    /// defaults to `path` and return them.
+    pub fn load_or_create(path: &Path) -> std::io::Result<Options> {
+        if path.exists() {
+            let text = fs::read_to_string(path)?;
+            let options = toml::from_str::<Options>(&text)
+                .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+            Ok(options)
+        } else {
+            let defaults = Options::default();
+            defaults.save(path)?;
+            Ok(defaults)
+        }
+    }
+
+    /// Load options from `starstrata.toml` in the current directory,
+    /// creating it with defaults on first run.
+    pub fn load_default_file() -> std::io::Result<Options> {
+        Self::load_or_create(Path::new(OPTIONS_FILE_NAME))
+    }
+
+    /// Serialize options to `path` as TOML.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        let text = toml::to_string_pretty(self)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        fs::write(path, text)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_match_plan() {
+        let options = Options::default();
+        assert_eq!(options.tick_rate, 10);
+        assert_eq!(options.resolution, (80, 24));
+        assert!(!options.debug);
+    }
+
+    #[test]
+    fn round_trip_save_load() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("starstrata.toml");
+
+        let options = Options {
+            tick_rate: 20,
+            resolution: (120, 40),
+            debug: true,
+        };
+        options.save(&path).unwrap();
+
+        let loaded = Options::load_or_create(&path).unwrap();
+        assert_eq!(loaded, options);
+    }
+
+    #[test]
+    fn first_run_creates_default_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("starstrata.toml");
+
+        let options = Options::load_or_create(&path).unwrap();
+        assert_eq!(options, Options::default());
+        assert!(path.exists(), "first run must write the default file");
+
+        // Second load reads back the written defaults.
+        let reloaded = Options::load_or_create(&path).unwrap();
+        assert_eq!(reloaded, Options::default());
+    }
+}
