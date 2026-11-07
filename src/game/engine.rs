@@ -11,6 +11,7 @@ use std::collections::VecDeque;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use super::world::{MoveIntent, Position, TileKind, TileMap};
 
@@ -379,6 +380,40 @@ impl GameEngine {
         engine
     }
 
+    /// Construct a demo engine with a 10x10 enclosed room and multiple entities.
+    ///
+    /// Unlike `new_with_test_room`, this spawns several entities at interesting
+    /// positions so the 2D renderer's sprite drawing, camera pan/zoom, and
+    /// view-rect culling can all be observed.
+    pub fn new_demo_scene() -> Self {
+        let mut tile_map = TileMap::filled(
+            TileMap::TEST_ROOM_WIDTH,
+            TileMap::TEST_ROOM_HEIGHT,
+            TileKind::Floor,
+        );
+        // Add border walls: x=0, x=width-1, y=0, y=height-1
+        for x in 0..TileMap::TEST_ROOM_WIDTH {
+            tile_map
+                .set_tile(x, 0, TileKind::Wall)
+                .expect("wall tile in bounds");
+            tile_map
+                .set_tile(x, TileMap::TEST_ROOM_HEIGHT - 1, TileKind::Wall)
+                .expect("wall tile in bounds");
+        }
+        for y in 0..TileMap::TEST_ROOM_HEIGHT {
+            tile_map
+                .set_tile(0, y, TileKind::Wall)
+                .expect("wall tile in bounds");
+            tile_map
+                .set_tile(TileMap::TEST_ROOM_WIDTH - 1, y, TileKind::Wall)
+                .expect("wall tile in bounds");
+        }
+        let mut engine = GameEngine::new(tile_map);
+        let demo = setup_demo_scene(&mut engine.ecs);
+        engine.set_player(demo.player);
+        engine
+    }
+
     /// Returns a reference to the tile map for rendering.
     pub fn tile_map(&self) -> &TileMap {
         &self.tile_map
@@ -558,7 +593,6 @@ impl GameEngine {
 mod tests {
     use super::*;
     use crate::game::test_room::setup_test_room;
-    use crate::game::world::TileKind;
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -573,7 +607,7 @@ mod tests {
         let mut engine = engine_with_test_room();
         engine.enqueue_move(MoveIntent::right());
         engine.tick();
-        assert_eq!(player_pos(&engine), Position(6, 5));
+        assert_eq!(engine.player_position(), Some(Position(6, 5)));
         assert_eq!(engine.tick_count(), 1);
     }
 
@@ -585,11 +619,11 @@ mod tests {
             engine.enqueue_move(MoveIntent::left());
             engine.tick();
         }
-        assert_eq!(player_pos(&engine), Position(1, 5));
+        assert_eq!(engine.player_position(), Some(Position(1, 5)));
         // Next left would target x=0 (Wall) -> dropped, position unchanged.
         engine.enqueue_move(MoveIntent::left());
         engine.tick();
-        assert_eq!(player_pos(&engine), Position(1, 5));
+        assert_eq!(engine.player_position(), Some(Position(1, 5)));
         assert_eq!(engine.tick_count(), 5);
     }
 
@@ -603,7 +637,7 @@ mod tests {
             engine.tick();
         }
         // Stuck at x=1 because wall at x=0 blocks further movement.
-        assert_eq!(player_pos(&engine), Position(1, 5));
+        assert_eq!(engine.player_position(), Some(Position(1, 5)));
         assert_eq!(engine.tick_count(), 6);
     }
 
@@ -665,7 +699,7 @@ mod tests {
         assert_eq!(a.tick_count(), b.tick_count());
         assert_eq!(a.tick_count(), 100);
         // Start (5,5). 50 rights: wall at x=9 blocks at x=8 (max floor x=8).
-        // 25 up / 25 down: oscillates y=5<->4 (walls at y=0 and y=9 never reached).
+        // 25 ups / 25 downs: oscillates y=5<->4 (walls at y=0 and y=9 never reached).
         // Final: Position(8, 5).
         assert_eq!(player_pos(&a), Position(8, 5));
     }
@@ -727,7 +761,6 @@ mod tests {
             ) {
             }
         }
-
         let idx = engine.register_system(
             "custom_test",
             Box::new(CustomSystem),

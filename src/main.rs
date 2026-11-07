@@ -250,7 +250,7 @@ fn main() -> io::Result<()> {
             (engine, options, renderer)
         }
         LauncherAction::NewGame(options, renderer) => {
-            (GameEngine::new_with_test_room(), options, renderer)
+            (GameEngine::new_demo_scene(), options, renderer)
         }
         _ => unreachable!("Save/Benchmark handled above"),
     };

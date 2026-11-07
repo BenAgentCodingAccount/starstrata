@@ -103,7 +103,6 @@ impl TileMap {
 
     /// A tile blocks movement if it is out of bounds or a blocking tile kind.
     /// Blocking kinds: Wall, Door (when closed), Airlock (when sealed).
-    /// Door/Airlock state is looked up via the optional `tile_data` parameter.
     pub fn is_blocked(&self, x: u16, y: u16, tile_data: Option<&TileData>) -> bool {
         if !self.in_bounds(x, y) {
             return true;
