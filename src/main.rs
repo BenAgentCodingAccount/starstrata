@@ -546,6 +546,10 @@ fn run_graphics_loop(
 
             last_tick = Instant::now();
         }
+
+        // Draw one frame from the current engine state.
+        let snapshot = build_snapshot(&engine);
+        backend.draw(&snapshot)?;
     }
 
     Ok(())
