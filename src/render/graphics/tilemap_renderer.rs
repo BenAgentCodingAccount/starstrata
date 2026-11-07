@@ -39,6 +39,7 @@ impl TilemapRenderer {
     /// Creates a new renderer with default colors:
     /// - wall: dark gray (80, 80, 90, 255)
     /// - floor: light gray (200, 200, 200, 255)
+    /// - tile_size_px: None (auto-compute from camera zoom)
     pub fn new() -> Self {
         Self {
             wall_color: Color {
@@ -57,15 +58,9 @@ impl TilemapRenderer {
         }
     }
 
-    /// Sets the colors used for wall and floor tiles.
-    pub fn set_colors(&mut self, wall: Color, floor: Color) {
-        self.wall_color = wall;
-        self.floor_color = floor;
-    }
-
-    /// Sets a fixed tile pixel size. When `Some`, `draw()` uses this value as
-    /// the tile width/height instead of auto-computing from the camera zoom.
-    /// Passing `px` here is equivalent to `set_tile_size_px(Some(px))`.
+    /// Sets a fixed tile pixel size. When `Some(px)`, each tile is drawn as
+    /// `px`×`px` screen pixels regardless of camera zoom. When `None`, tile
+    /// size equals `camera.zoom()` (existing behavior).
     pub fn set_tile_size_px(&mut self, px: u32) {
         self.tile_size_px = Some(px);
     }
@@ -73,6 +68,12 @@ impl TilemapRenderer {
     /// Returns the fixed tile pixel size, if one has been set.
     pub fn tile_size_px(&self) -> Option<u32> {
         self.tile_size_px
+    }
+
+    /// Sets the colors used for wall and floor tiles.
+    pub fn set_colors(&mut self, wall: Color, floor: Color) {
+        self.wall_color = wall;
+        self.floor_color = floor;
     }
 
     /// Draws all visible tiles from `snapshot` into `fb` using `camera`'s

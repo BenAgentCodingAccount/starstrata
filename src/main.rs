@@ -381,10 +381,13 @@ fn run_graphics_loop(
         // Arrow/WASD keys move the player in the simulation (same as terminal
         // mode). The camera follows the player automatically after each tick.
         // +/- keys zoom the camera.
+        let mut quit = false;
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
             match input {
-                StarstrataInput::Quit => break,
+                StarstrataInput::Quit => {
+                    quit = true;
+                }
                 StarstrataInput::ZoomIn => {
                     if let RenderBackend::Graphics(r) = &mut backend {
                         if let Some(cam) = r
@@ -425,7 +428,7 @@ fn run_graphics_loop(
             }
         }
 
-        if handler.close {
+        if quit || handler.close {
             break;
         }
 
