@@ -957,8 +957,6 @@ dependencies = [
 [[package]]
 name = "fontdue"
 version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33ab291eb6bf16ba3adafe066ee079bddff9eb24757b4ad17d8c424b16c36c90"
 dependencies = [
  "hashbrown 0.11.2",
  "ttf-parser 0.12.3",
