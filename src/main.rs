@@ -348,7 +348,6 @@ fn run_graphics_loop(
     handler: &mut WinitInputHandler,
 ) -> io::Result<()> {
     // Camera pan/zoom constants (world units per tick / per press).
-    const PAN_SPEED: f32 = 8.0;
     const ZOOM_STEP: f32 = 0.1;
 
     // Construct game engine with test room
@@ -378,55 +377,51 @@ fn run_graphics_loop(
             break;
         }
 
-        // Obtain mutable camera access for pan/zoom (graphics backend only).
-        let mut camera = match &mut backend {
-            RenderBackend::Graphics(r) => r
-                .as_any_mut()
-                .downcast_mut::<SoftbufferRenderer>()
-                .map(|r| r.camera_mut()),
-            RenderBackend::Terminal(_) => None,
-        };
-
         // Process queued winit inputs into engine intents / camera controls.
+        // Arrow/WASD keys move the player in the simulation (same as terminal
+        // mode). The camera follows the player automatically after each tick.
+        // +/- keys zoom the camera.
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
             match input {
-                StarstrataInput::Left => {
-                    if let Some(cam) = camera.as_deref_mut() {
-                        let (x, y) = cam.position();
-                        cam.set_position(x + PAN_SPEED, y);
-                    }
-                }
-                StarstrataInput::Right => {
-                    if let Some(cam) = camera.as_deref_mut() {
-                        let (x, y) = cam.position();
-                        cam.set_position(x - PAN_SPEED, y);
-                    }
-                }
-                StarstrataInput::Up => {
-                    if let Some(cam) = camera.as_deref_mut() {
-                        let (x, y) = cam.position();
-                        cam.set_position(x, y + PAN_SPEED);
-                    }
-                }
-                StarstrataInput::Down => {
-                    if let Some(cam) = camera.as_deref_mut() {
-                        let (x, y) = cam.position();
-                        cam.set_position(x, y - PAN_SPEED);
-                    }
-                }
                 StarstrataInput::Quit => break,
                 StarstrataInput::ZoomIn => {
-                    if let Some(cam) = camera.as_deref_mut() {
-                        cam.set_zoom(cam.zoom() + ZOOM_STEP);
+                    if let RenderBackend::Graphics(r) = &mut backend {
+                        if let Some(cam) = r
+                            .as_any_mut()
+                            .downcast_mut::<SoftbufferRenderer>()
+                            .map(|r| r.camera_mut())
+                        {
+                            cam.set_zoom(cam.zoom() + ZOOM_STEP);
+                        }
                     }
                 }
                 StarstrataInput::ZoomOut => {
-                    if let Some(cam) = camera.as_deref_mut() {
-                        cam.set_zoom(cam.zoom() - ZOOM_STEP);
+                    if let RenderBackend::Graphics(r) = &mut backend {
+                        if let Some(cam) = r
+                            .as_any_mut()
+                            .downcast_mut::<SoftbufferRenderer>()
+                            .map(|r| r.camera_mut())
+                        {
+                            cam.set_zoom(cam.zoom() - ZOOM_STEP);
+                        }
                     }
                 }
                 StarstrataInput::Skip => {} // No-op, just consume a tick
+                StarstrataInput::Up
+                | StarstrataInput::Down
+                | StarstrataInput::Left
+                | StarstrataInput::Right => {
+                    // Move the player in the simulation (same as terminal mode).
+                    let intent = match input {
+                        StarstrataInput::Up => MoveIntent::up(),
+                        StarstrataInput::Down => MoveIntent::down(),
+                        StarstrataInput::Left => MoveIntent::left(),
+                        StarstrataInput::Right => MoveIntent::right(),
+                        _ => unreachable!(),
+                    };
+                    engine.enqueue_move(intent);
+                }
             }
         }
 
@@ -449,6 +444,20 @@ fn run_graphics_loop(
         if elapsed >= tick_duration {
             // Advance simulation
             engine.tick();
+
+            // Camera follows the player automatically: center the camera on
+            // the player's world position after each tick.
+            if let RenderBackend::Graphics(r) = &mut backend {
+                if let Some(cam) = r
+                    .as_any_mut()
+                    .downcast_mut::<SoftbufferRenderer>()
+                    .map(|r| r.camera_mut())
+                {
+                    if let Some(pos) = engine.player_position() {
+                        cam.set_position(pos.0 as f32, pos.1 as f32);
+                    }
+                }
+            }
 
             last_tick = Instant::now();
         } else {
