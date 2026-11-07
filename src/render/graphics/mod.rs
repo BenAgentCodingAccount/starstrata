@@ -45,6 +45,15 @@ pub mod font_renderer;
 #[cfg(feature = "graphics")]
 pub mod sprite_loader;
 
+#[cfg(feature = "graphics")]
+pub mod sprite_renderer;
+
+#[cfg(feature = "graphics")]
+pub mod camera;
+
+#[cfg(feature = "graphics")]
+pub mod tilemap_renderer;
+
 use crate::render::snapshot::RenderSnapshot;
 
 /// Trait for rendering a frame to a graphics surface.

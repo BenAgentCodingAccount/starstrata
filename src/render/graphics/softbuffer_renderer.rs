@@ -20,7 +20,15 @@
 #[cfg(feature = "graphics")]
 use super::GraphicsRenderer;
 #[cfg(feature = "graphics")]
+use crate::render::graphics::camera::Camera;
+#[cfg(feature = "graphics")]
+use crate::render::graphics::font_renderer::FontRenderer;
+#[cfg(feature = "graphics")]
 use crate::render::graphics::limits::{MAX_FRAMEBUFFER_BYTES, MAX_FRAMEBUFFER_DIMENSION};
+#[cfg(feature = "graphics")]
+use crate::render::graphics::sprite_renderer::SpriteRenderer;
+#[cfg(feature = "graphics")]
+use crate::render::graphics::tilemap_renderer::TilemapRenderer;
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
@@ -30,14 +38,19 @@ use crate::render::{Color, FrameBuffer};
 
 /// Real softbuffer renderer wrapping `winit` + `softbuffer`.
 ///
-/// Draws tiles (Wall→dark, Floor→light), the player (`@` as a colored rect),
-/// and entities into a [`FrameBuffer`], then copies the pixels to a
-/// `softbuffer::Buffer` and calls `present()`.
+/// Draws tiles via [`TilemapRenderer`], entities via [`SpriteRenderer`],
+/// debug text via [`FontRenderer`], all positioned by [`Camera`], into a
+/// [`FrameBuffer`], then copies the pixels to a `softbuffer::Buffer` and
+/// calls `present()`.
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
 pub struct SoftbufferRenderer {
     window: std::sync::Arc<winit::window::Window>,
     framebuffer: FrameBuffer,
+    camera: Camera,
+    tilemap_renderer: TilemapRenderer,
+    sprite_renderer: SpriteRenderer,
+    font_renderer: Option<FontRenderer>,
     width: u32,
     height: u32,
 }
@@ -75,10 +88,15 @@ impl SoftbufferRenderer {
         }
 
         let framebuffer = FrameBuffer::new(width, height)?;
+        let camera = Camera::new(width, height);
 
         Ok(Self {
             window: std::sync::Arc::new(window),
             framebuffer,
+            camera,
+            tilemap_renderer: TilemapRenderer::new(),
+            sprite_renderer: SpriteRenderer::new(),
+            font_renderer: None,
             width,
             height,
         })
@@ -124,9 +142,9 @@ impl SoftbufferRenderer {
 
     /// Draw one frame from `snapshot` into the surface and present it.
     ///
-    /// Renders tiles (Wall→dark gray, Floor→light gray), the player (`@` as a
-    /// colored rect), and entities into the [`FrameBuffer`], then presents via
-    /// [`Self::present`].
+    /// Renders tiles via [`TilemapRenderer`], entities via [`SpriteRenderer`],
+    /// and optional debug text via [`FontRenderer`], all positioned by
+    /// [`Camera`], into the [`FrameBuffer`], then presents via [`Self::present`].
     pub fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError> {
         let fb = &mut self.framebuffer;
 
@@ -139,87 +157,22 @@ impl SoftbufferRenderer {
         };
         fb.fill_rect(0, 0, self.width, self.height, dark)?;
 
-        // Tile dimensions in pixels: cover the whole framebuffer.
-        let tile_w = self.width / snapshot.width.max(1);
-        let tile_h = self.height / snapshot.height.max(1);
+        // Draw tiles through the camera-transformed tilemap renderer.
+        self.tilemap_renderer.draw(snapshot, &self.camera, fb)?;
 
-        let wall = Color {
-            r: 80,
-            g: 80,
-            b: 90,
-            a: 255,
-        };
-        let floor = Color {
-            r: 200,
-            g: 200,
-            b: 200,
-            a: 255,
-        };
+        // Draw entities through the camera-transformed sprite renderer.
+        self.sprite_renderer.draw(snapshot, &self.camera, fb)?;
 
-        // Draw tiles row-major.
-        for ty in 0..snapshot.height {
-            for tx in 0..snapshot.width {
-                let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
-                let kind = snapshot
-                    .tiles
-                    .get(idx)
-                    .copied()
-                    .unwrap_or(crate::game::world::TileKind::Floor);
-                let color = match kind {
-                    crate::game::world::TileKind::Wall => wall,
-                    crate::game::world::TileKind::Floor => floor,
+        // Draw optional debug text overlay.
+        if !snapshot.debug_text.is_empty() {
+            if let Some(font_renderer) = &mut self.font_renderer {
+                let white = Color {
+                    r: 255,
+                    g: 255,
+                    b: 255,
+                    a: 255,
                 };
-                let x = tx * tile_w;
-                let y = ty * tile_h;
-                // Clamp w/h to stay in bounds on the last row/col.
-                let w = if tx == snapshot.width - 1 {
-                    self.width - x
-                } else {
-                    tile_w
-                };
-                let h = if ty == snapshot.height - 1 {
-                    self.height - y
-                } else {
-                    tile_h
-                };
-                if w > 0 && h > 0 {
-                    fb.fill_rect(x, y, w, h, color)?;
-                }
-            }
-        }
-
-        // Player (@) as a colored rect.
-        let player_color = Color {
-            r: 255,
-            g: 220,
-            b: 0,
-            a: 255,
-        };
-        if let Some((px, py)) = snapshot.player_position {
-            let x = px * tile_w;
-            let y = py * tile_h;
-            let w = tile_w.min(self.width - x);
-            let h = tile_h.min(self.height - y);
-            if w > 0 && h > 0 {
-                fb.fill_rect(x, y, w, h, player_color)?;
-            }
-        }
-
-        // Entities as tinted rects.
-        for entity in &snapshot.entities {
-            let x = entity.position.0 * tile_w;
-            let y = entity.position.1 * tile_h;
-            let w = tile_w.min(self.width - x);
-            let h = tile_h.min(self.height - y);
-            if w > 0 && h > 0 {
-                let tint = entity.tint;
-                let color = Color {
-                    r: tint.0,
-                    g: tint.1,
-                    b: tint.2,
-                    a: tint.3,
-                };
-                fb.fill_rect(x, y, w, h, color)?;
+                font_renderer.rasterize_text(&snapshot.debug_text, 10, 10, 16.0, white, fb)?;
             }
         }
 
@@ -254,6 +207,7 @@ impl SoftbufferRenderer {
         }
 
         let framebuffer = FrameBuffer::new(width, height)?;
+        self.camera.set_viewport(width, height);
 
         self.framebuffer = framebuffer;
         self.width = width;
@@ -269,6 +223,32 @@ impl SoftbufferRenderer {
     /// Returns the current tracked height in pixels.
     pub fn height(&self) -> u32 {
         self.height
+    }
+
+    /// Returns a mutable reference to the camera for pan/zoom control.
+    pub fn camera_mut(&mut self) -> &mut Camera {
+        &mut self.camera
+    }
+
+    /// Returns a mutable reference to the tilemap renderer for color tuning.
+    pub fn tilemap_renderer_mut(&mut self) -> &mut TilemapRenderer {
+        &mut self.tilemap_renderer
+    }
+
+    /// Returns a mutable reference to the sprite renderer for sprite registration.
+    pub fn sprite_renderer_mut(&mut self) -> &mut SpriteRenderer {
+        &mut self.sprite_renderer
+    }
+
+    /// Loads a font from bytes and installs it as the debug-text renderer.
+    ///
+    /// Replaces any previously installed font. Font parsing is wrapped in
+    /// `panic::catch_unwind` so malformed fonts map to [`GraphicsError::FontLoad`]
+    /// rather than aborting.
+    pub fn load_font(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        let font_renderer = FontRenderer::new(font_bytes)?;
+        self.font_renderer = Some(font_renderer);
+        Ok(())
     }
 }
 
