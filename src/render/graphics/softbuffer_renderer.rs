@@ -235,6 +235,15 @@ impl SoftbufferRenderer {
         &mut self.tilemap_renderer
     }
 
+    /// Sets the fixed tile pixel size used by the tilemap renderer.
+    ///
+    /// Delegates to [`TilemapRenderer::set_tile_size_px`]. When set, tiles are
+    /// drawn at this fixed pixel size instead of auto-computing from the
+    /// camera zoom.
+    pub fn set_tile_size_px(&mut self, px: u32) {
+        self.tilemap_renderer_mut().set_tile_size_px(px);
+    }
+
     /// Returns a mutable reference to the sprite renderer for sprite registration.
     pub fn sprite_renderer_mut(&mut self) -> &mut SpriteRenderer {
         &mut self.sprite_renderer

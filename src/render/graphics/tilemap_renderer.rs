@@ -29,6 +29,9 @@ use crate::render::snapshot::RenderSnapshot;
 pub struct TilemapRenderer {
     wall_color: Color,
     floor_color: Color,
+    /// Fixed tile pixel size, if overridden by user config. `None` means
+    /// auto-compute from the camera zoom (existing behavior).
+    tile_size_px: Option<u32>,
 }
 
 #[cfg(feature = "graphics")]
@@ -50,6 +53,7 @@ impl TilemapRenderer {
                 b: 200,
                 a: 255,
             },
+            tile_size_px: None,
         }
     }
 
@@ -57,6 +61,18 @@ impl TilemapRenderer {
     pub fn set_colors(&mut self, wall: Color, floor: Color) {
         self.wall_color = wall;
         self.floor_color = floor;
+    }
+
+    /// Sets a fixed tile pixel size. When `Some`, `draw()` uses this value as
+    /// the tile width/height instead of auto-computing from the camera zoom.
+    /// Passing `px` here is equivalent to `set_tile_size_px(Some(px))`.
+    pub fn set_tile_size_px(&mut self, px: u32) {
+        self.tile_size_px = Some(px);
+    }
+
+    /// Returns the fixed tile pixel size, if one has been set.
+    pub fn tile_size_px(&self) -> Option<u32> {
+        self.tile_size_px
     }
 
     /// Draws all visible tiles from `snapshot` into `fb` using `camera`'s
@@ -82,8 +98,13 @@ impl TilemapRenderer {
 
         let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
 
-        // One world tile maps to `zoom` screen pixels in each dimension.
-        let tile_px = camera.zoom();
+        // One world tile maps to `tile_px` screen pixels in each dimension.
+        // Use the fixed tile pixel size from user config when set, otherwise
+        // fall back to the camera zoom (existing auto-compute behavior).
+        let tile_px: f32 = self
+            .tile_size_px
+            .map(|px| px as f32)
+            .unwrap_or_else(|| camera.zoom());
 
         let fb_w = fb.width() as f32;
         let fb_h = fb.height() as f32;

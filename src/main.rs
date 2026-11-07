@@ -52,14 +52,15 @@ static SHUTDOWN: std::sync::LazyLock<Arc<AtomicBool>> =
 fn resolve_renderer(
     cli_renderer: Option<RendererChoice>,
     options_renderer: RendererChoice,
+    options: &Options,
 ) -> io::Result<ResolvedRenderer> {
     let choice = cli_renderer.unwrap_or(options_renderer);
     match choice {
         RendererChoice::Terminal => Ok(ResolvedRenderer::Terminal {
             backend: RenderBackend::Terminal(TerminalRenderer::new()),
         }),
-        RendererChoice::Graphics => resolve_graphics_choice(),
-        RendererChoice::Auto => resolve_auto_choice(),
+        RendererChoice::Graphics => resolve_graphics_choice(options),
+        RendererChoice::Auto => resolve_auto_choice(options),
     }
 }
 
@@ -69,7 +70,7 @@ fn resolve_renderer(
 /// `SoftbufferRenderer` from them. Returns the backend plus the event loop
 /// and input handler so the game loop can pump window events each tick.
 #[cfg(feature = "graphics")]
-fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
+fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
     let mut event_loop = winit::event_loop::EventLoop::new()
         .map_err(|e| io::Error::other(format!("failed to create winit event loop: {e}")))?;
 
@@ -85,10 +86,15 @@ fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
     let width = 800u32;
     let height = 600u32;
 
-    let renderer = starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::new(
+    let mut renderer = starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::new(
         window, width, height,
     )
     .map_err(|e| io::Error::other(format!("failed to create softbuffer renderer: {e}")))?;
+
+    // Apply user-configured tile pixel size to the tilemap renderer.
+    renderer
+        .tilemap_renderer_mut()
+        .set_tile_size_px(options.tile_size_px);
 
     Ok(ResolvedRenderer::Graphics {
         backend: RenderBackend::Graphics(Box::new(renderer)),
@@ -98,7 +104,7 @@ fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
 }
 
 #[cfg(not(feature = "graphics"))]
-fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
+fn resolve_graphics_choice(_options: &Options) -> io::Result<ResolvedRenderer> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "graphics renderer not yet available; use --renderer terminal or --renderer auto",
@@ -107,8 +113,8 @@ fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
 
 /// `--renderer auto`: try graphics once per startup, fall back to terminal.
 #[cfg(feature = "graphics")]
-fn resolve_auto_choice() -> io::Result<ResolvedRenderer> {
-    match resolve_graphics_choice() {
+fn resolve_auto_choice(options: &Options) -> io::Result<ResolvedRenderer> {
+    match resolve_graphics_choice(options) {
         Ok(renderer) => Ok(renderer),
         Err(_) => Ok(ResolvedRenderer::Terminal {
             backend: RenderBackend::Terminal(TerminalRenderer::new()),
@@ -117,7 +123,7 @@ fn resolve_auto_choice() -> io::Result<ResolvedRenderer> {
 }
 
 #[cfg(not(feature = "graphics"))]
-fn resolve_auto_choice() -> io::Result<ResolvedRenderer> {
+fn resolve_auto_choice(_options: &Options) -> io::Result<ResolvedRenderer> {
     Ok(ResolvedRenderer::Terminal {
         backend: RenderBackend::Terminal(TerminalRenderer::new()),
     })
@@ -210,7 +216,7 @@ fn main() -> io::Result<()> {
         Options::load_default_file().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
     // Resolve renderer (explicit CLI > options > Auto) before raw mode.
-    let resolved = resolve_renderer(cli.renderer, options.renderer)?;
+    let resolved = resolve_renderer(cli.renderer, options.renderer, &options)?;
 
     // Handle benchmark mode
     if cli.benchmark {
