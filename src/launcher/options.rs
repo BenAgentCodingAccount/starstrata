@@ -41,6 +41,9 @@ pub struct Options {
     /// Preferred renderer: Terminal, Graphics, or Auto.
     #[serde(default = "default_renderer")]
     pub renderer: RendererChoice,
+    /// Tile size in pixels (human-editable config).
+    #[serde(default = "default_tile_size_px")]
+    pub tile_size_px: u32,
 }
 
 fn default_tick_rate() -> u32 {
@@ -51,6 +54,10 @@ fn default_resolution() -> (u16, u16) {
     (80, 24)
 }
 
+fn default_tile_size_px() -> u32 {
+    32
+}
+
 impl Default for Options {
     fn default() -> Self {
         Self {
@@ -58,6 +65,7 @@ impl Default for Options {
             resolution: default_resolution(),
             debug: false,
             renderer: default_renderer(),
+            tile_size_px: default_tile_size_px(),
         }
     }
 }
@@ -103,6 +111,7 @@ mod tests {
         assert_eq!(options.resolution, (80, 24));
         assert!(!options.debug);
         assert_eq!(options.renderer, RendererChoice::Auto);
+        assert_eq!(options.tile_size_px, 32);
     }
 
     #[test]
@@ -115,6 +124,7 @@ mod tests {
             resolution: (120, 40),
             debug: true,
             renderer: RendererChoice::Terminal,
+            tile_size_px: 64,
         };
         options.save(&path).unwrap();
 
@@ -129,11 +139,33 @@ mod tests {
 
         let options = Options::load_or_create(&path).unwrap();
         assert_eq!(options, Options::default());
+        assert_eq!(options.tile_size_px, default_tile_size_px());
         assert!(path.exists(), "first run must write the default file");
 
         // Second load reads back the written defaults.
         let reloaded = Options::load_or_create(&path).unwrap();
         assert_eq!(reloaded, Options::default());
+    }
+
+    #[test]
+    fn test_tile_size_px_default_and_roundtrip() {
+        // Default value applies both via Default impl and serde deserialization.
+        assert_eq!(Options::default().tile_size_px, 32);
+        assert_eq!(default_tile_size_px(), 32);
+
+        // A custom value round-trips through TOML.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("starstrata.toml");
+        let options = Options {
+            tick_rate: 10,
+            resolution: (80, 24),
+            debug: false,
+            renderer: RendererChoice::Auto,
+            tile_size_px: 128,
+        };
+        options.save(&path).unwrap();
+        let loaded = Options::load_or_create(&path).unwrap();
+        assert_eq!(loaded.tile_size_px, 128);
     }
 
     #[test]

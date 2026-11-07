@@ -34,7 +34,10 @@ mod atlas;
 mod glyph_cache;
 
 #[cfg(feature = "graphics")]
-mod softbuffer_renderer;
+pub mod softbuffer_renderer;
+
+#[cfg(feature = "graphics")]
+pub mod framebuffer;
 
 use crate::render::snapshot::RenderSnapshot;
 

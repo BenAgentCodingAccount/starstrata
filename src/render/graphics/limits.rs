@@ -174,6 +174,7 @@ impl std::error::Error for AssetSizeError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::error::Error;
 
     #[test]
     fn limits_have_expected_values() {

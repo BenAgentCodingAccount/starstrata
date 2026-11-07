@@ -20,40 +20,85 @@ use starstrata::render::{
     build_snapshot, poll_input, GraphicsContext, RenderBackend, StarstrataInput, Viewport,
 };
 
+#[cfg(feature = "graphics")]
+use winit::platform::pump_events::EventLoopExtPumpEvents;
+
+/// Resolved renderer backend plus any graphics-specific resources.
+///
+/// The winit `EventLoop` is `!Send + !Sync` and must stay on the main thread,
+/// which is fine since `main()` runs on the main thread. It is only present
+/// for the graphics backend mode.
+enum ResolvedRenderer {
+    Terminal {
+        backend: RenderBackend,
+    },
+    #[cfg(feature = "graphics")]
+    Graphics {
+        backend: RenderBackend,
+        event_loop: winit::event_loop::EventLoop<()>,
+        handler: WinitInputHandler,
+    },
+}
+
 /// Global shutdown flag set by signal handler.
 static SHUTDOWN: std::sync::LazyLock<Arc<AtomicBool>> =
     std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
 
 /// Resolve the renderer choice: explicit CLI flag > options file > Auto.
 ///
-/// Returns the resolved [`RendererChoice`] and an owned `RenderBackend`.
+/// Returns the resolved renderer backend and, for graphics mode, the winit
+/// event loop and input handler needed to pump window events each tick.
 /// Construction happens before raw mode so renderer errors surface cleanly.
 fn resolve_renderer(
     cli_renderer: Option<RendererChoice>,
     options_renderer: RendererChoice,
-) -> io::Result<RenderBackend> {
+) -> io::Result<ResolvedRenderer> {
     let choice = cli_renderer.unwrap_or(options_renderer);
     match choice {
-        RendererChoice::Terminal => Ok(RenderBackend::Terminal(TerminalRenderer::new())),
+        RendererChoice::Terminal => Ok(ResolvedRenderer::Terminal {
+            backend: RenderBackend::Terminal(TerminalRenderer::new()),
+        }),
         RendererChoice::Graphics => resolve_graphics_choice(),
         RendererChoice::Auto => resolve_auto_choice(),
     }
 }
 
-/// Explicit `--renderer graphics`: construct the graphics backend or error.
+/// Explicit `--renderer graphics`: construct the graphics backend via winit.
 ///
-/// No concrete `GraphicsRenderer` implementation exists yet (P0-4), so this
-/// always reports an error rather than falling back silently.
+/// Creates a winit `EventLoop` and `Window`, then builds a
+/// `SoftbufferRenderer` from them. Returns the backend plus the event loop
+/// and input handler so the game loop can pump window events each tick.
 #[cfg(feature = "graphics")]
-fn resolve_graphics_choice() -> io::Result<RenderBackend> {
-    Err(io::Error::new(
-        io::ErrorKind::Unsupported,
-        "graphics renderer not yet available; use --renderer terminal or --renderer auto",
-    ))
+fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
+    let mut event_loop = winit::event_loop::EventLoop::new()
+        .map_err(|e| io::Error::other(format!("failed to create winit event loop: {e}")))?;
+
+    let mut handler = WinitInputHandler::default();
+    // Pump once to trigger `resumed()`, which creates the window.
+    let _status = event_loop.pump_app_events(Some(Duration::ZERO), &mut handler);
+
+    let window = handler
+        .window
+        .take()
+        .ok_or_else(|| io::Error::other("failed to create winit window (no resumed event)"))?;
+
+    let width = 800u32;
+    let height = 600u32;
+
+    let renderer = starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::new(
+        window, width, height,
+    )
+    .map_err(|e| io::Error::other(format!("failed to create softbuffer renderer: {e}")))?;
+
+    Ok(ResolvedRenderer::Graphics {
+        backend: RenderBackend::Graphics(Box::new(renderer)),
+        event_loop,
+        handler,
+    })
 }
 
 #[cfg(not(feature = "graphics"))]
-fn resolve_graphics_choice() -> io::Result<RenderBackend> {
+fn resolve_graphics_choice() -> io::Result<ResolvedRenderer> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         "graphics renderer not yet available; use --renderer terminal or --renderer auto",
@@ -62,15 +107,86 @@ fn resolve_graphics_choice() -> io::Result<RenderBackend> {
 
 /// `--renderer auto`: try graphics once per startup, fall back to terminal.
 #[cfg(feature = "graphics")]
-fn resolve_auto_choice() -> io::Result<RenderBackend> {
-    // No concrete GraphicsRenderer implementation exists yet (P0-4);
-    // fall back to terminal.
-    Ok(RenderBackend::Terminal(TerminalRenderer::new()))
+fn resolve_auto_choice() -> io::Result<ResolvedRenderer> {
+    match resolve_graphics_choice() {
+        Ok(renderer) => Ok(renderer),
+        Err(_) => Ok(ResolvedRenderer::Terminal {
+            backend: RenderBackend::Terminal(TerminalRenderer::new()),
+        }),
+    }
 }
 
 #[cfg(not(feature = "graphics"))]
-fn resolve_auto_choice() -> io::Result<RenderBackend> {
-    Ok(RenderBackend::Terminal(TerminalRenderer::new()))
+fn resolve_auto_choice() -> io::Result<ResolvedRenderer> {
+    Ok(ResolvedRenderer::Terminal {
+        backend: RenderBackend::Terminal(TerminalRenderer::new()),
+    })
+}
+
+#[cfg(feature = "graphics")]
+#[derive(Default)]
+pub(crate) struct WinitInputHandler {
+    window: Option<winit::window::Window>,
+    inputs: Vec<StarstrataInput>,
+    resize: Option<(u32, u32)>,
+    close: bool,
+}
+
+#[cfg(feature = "graphics")]
+impl winit::application::ApplicationHandler<()> for WinitInputHandler {
+    fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        if self.window.is_none() {
+            let attributes = winit::window::Window::default_attributes()
+                .with_title("Starstrata")
+                .with_inner_size(winit::dpi::LogicalSize::new(800.0, 600.0));
+            self.window = Some(
+                event_loop
+                    .create_window(attributes)
+                    .expect("failed to create winit window"),
+            );
+        }
+    }
+
+    fn window_event(
+        &mut self,
+        _event_loop: &winit::event_loop::ActiveEventLoop,
+        _id: winit::window::WindowId,
+        event: winit::event::WindowEvent,
+    ) {
+        match event {
+            winit::event::WindowEvent::Resized(size) => {
+                self.resize = Some((size.width, size.height));
+            }
+            winit::event::WindowEvent::CloseRequested => {
+                self.close = true;
+            }
+            winit::event::WindowEvent::KeyboardInput { event, .. }
+                if event.state == winit::event::ElementState::Pressed && !event.repeat =>
+            {
+                if let Some(input) = map_winit_key(&event) {
+                    self.inputs.push(input);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[cfg(feature = "graphics")]
+fn map_winit_key(event: &winit::event::KeyEvent) -> Option<StarstrataInput> {
+    use winit::keyboard::KeyCode;
+    match event.physical_key {
+        winit::keyboard::PhysicalKey::Code(code) => match code {
+            KeyCode::KeyW | KeyCode::ArrowUp => Some(StarstrataInput::Up),
+            KeyCode::KeyS | KeyCode::ArrowDown => Some(StarstrataInput::Down),
+            KeyCode::KeyA | KeyCode::ArrowLeft => Some(StarstrataInput::Left),
+            KeyCode::KeyD | KeyCode::ArrowRight => Some(StarstrataInput::Right),
+            KeyCode::KeyQ | KeyCode::Escape => Some(StarstrataInput::Quit),
+            KeyCode::Space | KeyCode::Period => Some(StarstrataInput::Skip),
+            _ => None,
+        },
+        winit::keyboard::PhysicalKey::Unidentified(_) => None,
+    }
 }
 
 fn main() -> io::Result<()> {
@@ -94,7 +210,7 @@ fn main() -> io::Result<()> {
         Options::load_default_file().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
 
     // Resolve renderer (explicit CLI > options > Auto) before raw mode.
-    let backend = resolve_renderer(cli.renderer, options.renderer)?;
+    let resolved = resolve_renderer(cli.renderer, options.renderer)?;
 
     // Handle benchmark mode
     if cli.benchmark {
@@ -113,10 +229,24 @@ fn main() -> io::Result<()> {
     }
 
     // Default action: new game
-    run_game_loop(options, cli.debug, backend)
+    run_game_loop(options, cli.debug, resolved)
 }
 
-fn run_game_loop(options: Options, debug: bool, mut backend: RenderBackend) -> io::Result<()> {
+fn run_game_loop(options: Options, debug: bool, resolved: ResolvedRenderer) -> io::Result<()> {
+    match resolved {
+        ResolvedRenderer::Terminal { backend } => run_terminal_loop(options, debug, backend),
+        #[cfg(feature = "graphics")]
+        ResolvedRenderer::Graphics {
+            backend,
+            event_loop,
+            mut handler,
+        } => run_graphics_loop(options, debug, backend, event_loop, &mut handler),
+    }
+}
+
+/// Terminal-mode game loop. Enters raw terminal mode via GraphicsContext RAII
+/// guard (owned for the lifetime of the loop).
+fn run_terminal_loop(options: Options, debug: bool, mut backend: RenderBackend) -> io::Result<()> {
     // Enter raw terminal mode via GraphicsContext RAII guard.
     // Renderer is constructed above (before raw mode) and owned by this loop.
     let _graphics = GraphicsContext::new(Arc::clone(&SHUTDOWN))?;
@@ -190,5 +320,100 @@ fn run_game_loop(options: Options, debug: bool, mut backend: RenderBackend) -> i
     }
 
     // `GraphicsContext` restores raw mode / alternate screen on drop.
+    Ok(())
+}
+
+/// Graphics-mode game loop. Does NOT enter raw terminal mode (per P1-4:
+/// "Do NOT enter raw terminal mode before graphics init when graphics mode is
+/// selected"). Pumps winit events non-blocking each tick, handles window
+/// resize, and presents each frame after drawing.
+#[cfg(feature = "graphics")]
+fn run_graphics_loop(
+    options: Options,
+    debug: bool,
+    mut backend: RenderBackend,
+    mut event_loop: winit::event_loop::EventLoop<()>,
+    handler: &mut WinitInputHandler,
+) -> io::Result<()> {
+    // Construct game engine with test room
+    let mut engine = GameEngine::new_with_test_room();
+    engine.set_debug(debug);
+
+    // Create viewport from options.resolution (u16→u32 is lossless; viewport
+    // then clamps to 1..=u16::MAX).
+    let mut viewport = Viewport::new(options.resolution.0 as u32, options.resolution.1 as u32);
+
+    // Fixed timestep parameters
+    let tick_rate = options.tick_rate.max(1); // Prevent division by zero
+    let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
+    let mut last_tick = Instant::now();
+
+    // Main loop
+    loop {
+        // Check for shutdown signal
+        if SHUTDOWN.load(Ordering::SeqCst) {
+            break;
+        }
+
+        // Pump winit events non-blocking (zero timeout). Handles window
+        // events (resize, close, keyboard) without blocking the fixed tick.
+        let status = event_loop.pump_app_events(Some(Duration::ZERO), handler);
+        if matches!(status, winit::platform::pump_events::PumpStatus::Exit(_)) {
+            break;
+        }
+
+        // Process queued winit inputs into engine intents.
+        let inputs = std::mem::take(&mut handler.inputs);
+        for input in inputs {
+            match input {
+                StarstrataInput::Up => engine.enqueue_move(MoveIntent::up()),
+                StarstrataInput::Down => engine.enqueue_move(MoveIntent::down()),
+                StarstrataInput::Left => engine.enqueue_move(MoveIntent::left()),
+                StarstrataInput::Right => engine.enqueue_move(MoveIntent::right()),
+                StarstrataInput::Quit => break,
+                StarstrataInput::Skip => {} // No-op, just consume a tick
+            }
+        }
+
+        if handler.close {
+            break;
+        }
+
+        // Handle window resize.
+        if let Some((w, h)) = handler.resize.take() {
+            if w != viewport.width() || h != viewport.height() {
+                viewport.set_size(w, h);
+                if let RenderBackend::Graphics(_) = &mut backend {
+                    backend.resize(w as u16, h as u16);
+                }
+            }
+        }
+
+        // Fixed timestep: only tick when enough time has elapsed
+        let elapsed = last_tick.elapsed();
+        if elapsed >= tick_duration {
+            // Advance simulation
+            engine.tick();
+
+            last_tick = Instant::now();
+        } else {
+            // Sleep for the remainder of the tick duration in bounded increments,
+            // checking SHUTDOWN between chunks so signal-to-exit latency is
+            // bounded to ~50 ms instead of a full tick.
+            let mut remaining = tick_duration - elapsed;
+            while remaining > Duration::ZERO && !SHUTDOWN.load(Ordering::SeqCst) {
+                let step = remaining.min(Duration::from_millis(50));
+                thread::sleep(step);
+                remaining = remaining.saturating_sub(step);
+            }
+        }
+
+        // Build render snapshot from engine (never stale),
+        // draw via the backend. SoftbufferRenderer::draw() internally presents
+        // the frame, so no separate present call is needed.
+        let snapshot = build_snapshot(&engine);
+        backend.draw(&snapshot)?;
+    }
+
     Ok(())
 }

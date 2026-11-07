@@ -28,11 +28,13 @@ pub mod viewport;
 
 // Re-exports for convenient importing
 #[cfg(feature = "graphics")]
+pub use graphics::framebuffer::{Color, FrameBuffer};
+#[cfg(feature = "graphics")]
 pub use graphics::GraphicsRenderer;
 pub use graphics_context::GraphicsContext;
 pub use graphics_errors::GraphicsError;
 pub use input::{disable_raw, enable_raw, map_key, poll_input, RawGuard, StarstrataInput};
-pub use snapshot::{build_snapshot, Color, RenderEntity, RenderSnapshot, SpriteId};
+pub use snapshot::{build_snapshot, RenderEntity, RenderSnapshot, SpriteId};
 pub use terminal::{Renderer, TerminalRenderer};
 pub use viewport::Viewport;
 

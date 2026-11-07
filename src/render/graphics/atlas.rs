@@ -25,6 +25,7 @@ static ATLAS_COUNT: AtomicUsize = AtomicUsize::new(0);
 static ATLAS_RESERVED_BYTES: AtomicUsize = AtomicUsize::new(0);
 
 /// A sprite atlas with fixed dimensions.
+#[derive(Debug)]
 pub struct SpriteAtlas {
     width: u32,
     height: u32,
