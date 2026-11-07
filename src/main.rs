@@ -349,10 +349,14 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
     use std::path::Path;
 
     // --- Load font ---
-    let font_candidates = ["assets/fonts/default.ttf", "assets/fonts/mono.ttf"];
+    let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let font_candidates = [
+        assets_root.join("fonts/default.ttf"),
+        assets_root.join("fonts/mono.ttf"),
+    ];
     let mut font_loaded = false;
     for font_path in font_candidates {
-        match load_font(Path::new(font_path)) {
+        match load_font(Path::new(&font_path)) {
             Ok(bytes) => {
                 let bytes: Vec<u8> = bytes;
                 match renderer.load_font(&bytes) {
@@ -361,12 +365,12 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
                         break;
                     }
                     Err(e) => {
-                        eprintln!("Warning: failed to load font {}: {}", font_path, e);
+                        eprintln!("Warning: failed to load font {}: {}", font_path.display(), e);
                     }
                 }
             }
             Err(e) => {
-                eprintln!("Warning: failed to read font {}: {}", font_path, e);
+                eprintln!("Warning: failed to read font {}: {}", font_path.display(), e);
             }
         }
     }
@@ -376,9 +380,9 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
 
     // --- Load sprites ---
     let sprite_defs = [
-        (0u32, "assets/sprites/tiles/wall.png"),
-        (1u32, "assets/sprites/tiles/floor.png"),
-        (2u32, "assets/sprites/entities/player.png"),
+        (0u32, assets_root.join("sprites/tiles/wall.png")),
+        (1u32, assets_root.join("sprites/tiles/floor.png")),
+        (2u32, assets_root.join("sprites/entities/player.png")),
     ];
     for (id, path) in sprite_defs.iter() {
         match SpriteLoader::load_sprite(Path::new(path)) {
@@ -386,7 +390,7 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
                 renderer.sprite_renderer_mut().register_sprite(*id, sprite);
             }
             Err(e) => {
-                eprintln!("Warning: failed to load sprite {}: {}", path, e);
+                eprintln!("Warning: failed to load sprite {}: {}", path.display(), e);
             }
         }
     }
