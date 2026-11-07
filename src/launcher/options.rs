@@ -1,6 +1,7 @@
 //! Game options, persisted as TOML (`starstrata.toml`).
 
 use std::fs;
+use std::io;
 use std::path::Path;
 
 use clap::ValueEnum;
@@ -70,10 +71,29 @@ impl Default for Options {
     }
 }
 
+/// Validate that `path` is safe to use as an options file path.
+///
+/// Rejects paths containing `..` traversal components, preventing path
+/// traversal when `--options` accepts user-controlled input. Absolute paths
+/// are allowed as long as they are free of `..` components.
+fn validate_options_path(path: &Path) -> io::Result<()> {
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("options path must not contain '..': {}", path.display()),
+        ));
+    }
+    Ok(())
+}
+
 impl Options {
     /// Load options from `path`; on first run (file missing) write the
     /// defaults to `path` and return them.
     pub fn load_or_create(path: &Path) -> std::io::Result<Options> {
+        validate_options_path(path)?;
         if path.exists() {
             let text = fs::read_to_string(path)?;
             let options = toml::from_str::<Options>(&text)
@@ -92,8 +112,26 @@ impl Options {
         Self::load_or_create(Path::new(OPTIONS_FILE_NAME))
     }
 
+    /// Load options from `path`. Unlike [`load_or_create`](Self::load_or_create),
+    /// this does not create the file if missing; it returns an `io::Error`
+    /// when the file does not exist.
+    pub fn load_from(path: &Path) -> std::io::Result<Options> {
+        validate_options_path(path)?;
+        if !path.exists() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("options file not found: {}", path.display()),
+            ));
+        }
+        let text = fs::read_to_string(path)?;
+        let options = toml::from_str::<Options>(&text)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        Ok(options)
+    }
+
     /// Serialize options to `path` as TOML.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        validate_options_path(path)?;
         let text = toml::to_string_pretty(self)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
         fs::write(path, text)

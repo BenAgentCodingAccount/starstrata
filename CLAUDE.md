@@ -92,3 +92,19 @@ starstrata/
 - Passing frame-based `dt` into tick systems.
 - Assuming a single global state that spans viewports.
 - Implementing monolithic rewrites without design approval.
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked on GitHub (`BenAgentCodingAccount/starstrata`). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Five canonical triage roles mapped to GitHub labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`. Neither file exists yet; they are created lazily by `/domain-modeling` when terms or decisions get resolved.

@@ -83,6 +83,11 @@ impl TileMap {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bevy_ecs::component::Component)]
 pub struct Position(pub u16, pub u16);
 
+/// Stable entity identifier used by the save/load system to track entities
+/// across save/load cycles.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bevy_ecs::component::Component)]
+pub struct PersistId(pub u64);
+
 /// Queued request to move an entity by a tile delta, resolved on the next
 /// tick. Buffered in `GameEngine`'s input buffer; one intent consumed per tick.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bevy_ecs::component::Component)]
@@ -138,7 +143,7 @@ mod tests {
     #[test]
     fn wall_is_blocked_floor_is_not() {
         let mut map = TileMap::filled(4, 3, TileKind::Floor);
-        map.set_tile(2, 1, TileKind::Wall);
+        let _ = map.set_tile(2, 1, TileKind::Wall);
         assert!(map.is_blocked(2, 1));
         assert!(!map.is_blocked(1, 1));
     }
@@ -146,7 +151,7 @@ mod tests {
     #[test]
     fn row_major_layout() {
         let mut map = TileMap::filled(3, 2, TileKind::Floor);
-        map.set_tile(2, 1, TileKind::Wall);
+        let _ = map.set_tile(2, 1, TileKind::Wall);
         assert_eq!(map.tile(2, 1), Some(TileKind::Wall));
         assert_eq!(map.tile(1, 0), Some(TileKind::Floor));
     }

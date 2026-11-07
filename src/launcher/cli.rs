@@ -1,26 +1,25 @@
 //! Command-line argument parsing for the Starstrata launcher.
 //!
-//! Phase 1 accepts only `--new-game` (default action), `--debug`, and
-//! `--benchmark`. Save/load/options CLI flags land in Phase 2; clap rejects
-//! unknown flags cleanly with a hint pointing there.
+//! Phase 1 accepts `--new-game` (default action), `--debug`, and `--benchmark`.
+//! Phase 2 adds `--save <slot>`, `--load <path>`, and `--options <path>`.
 
 use clap::Parser;
 
 pub use crate::launcher::options::RendererChoice;
 
-/// Starstrata launcher (Phase 1).
+/// Starstrata launcher.
 ///
 /// With no action flag given, `--new-game` is the default action: the launcher
-/// resolves options and would start a fresh game.
+/// resolves options and starts a fresh game.
 ///
-/// Save/load/options CLI flags (`--load <save_file>`, `--save <save_file>`,
-/// `--options`) are planned for Phase 2 and are not accepted yet.
+/// `--save <slot>` writes a save and exits. `--load <path>` resumes a saved
+/// game. `--options <path>` overrides the default options file.
 #[derive(Debug, Parser)]
 #[command(
     name = "starstrata",
     version,
     about = "Starstrata: a space simulation RPG",
-    after_help = "Flags such as --load, --save and --options arrive in Phase 2."
+    after_help = "Use --save <slot> to write a save, --load <path> to resume, or --options <path> to override the options file."
 )]
 pub struct Cli {
     /// Start a new game (default action).
@@ -35,18 +34,34 @@ pub struct Cli {
     #[arg(long, value_enum)]
     pub renderer: Option<RendererChoice>,
 
-    /// Placeholder for the Phase 2+ performance-test mode (accepted, no-op for now).
+    /// Placeholder for the performance-test mode (accepted, no-op for now).
     #[arg(long)]
     pub benchmark: bool,
+
+    /// Save the game to autosave slot `SLOT` and exit.
+    #[arg(long)]
+    pub save: Option<u32>,
+
+    /// Load the game from `PATH` and resume.
+    #[arg(long)]
+    pub load: Option<String>,
+
+    /// Override the default options file path.
+    #[arg(long)]
+    pub options: Option<String>,
 }
 
 impl Cli {
     /// Canonical action resolved from parsed arguments.
     ///
-    /// Phase 1 only has the new-game path; benchmark prints a note and the
-    /// launcher still exits cleanly.
+    /// `--save` takes priority, then `--load`, then `--benchmark`, then the
+    /// default new-game action.
     pub fn action(&self) -> Action {
-        if self.benchmark {
+        if self.save.is_some() {
+            Action::Save
+        } else if self.load.is_some() {
+            Action::Load
+        } else if self.benchmark {
             Action::Benchmark
         } else {
             Action::NewGame
@@ -61,6 +76,10 @@ pub enum Action {
     NewGame,
     /// Performance-test mode placeholder.
     Benchmark,
+    /// Save the game to a slot and exit.
+    Save,
+    /// Load a game from a path and resume.
+    Load,
 }
 
 #[cfg(test)]
@@ -99,8 +118,28 @@ mod tests {
     }
 
     #[test]
-    fn unknown_flags_are_rejected() {
-        let result = Cli::try_parse_from(["starstrata", "--load", "save.zip"]);
-        assert!(result.is_err(), "Phase 2 flags must be rejected for now");
+    fn save_flag_parses() {
+        let cli = Cli::parse_from(["starstrata", "--save", "0"]);
+        assert_eq!(cli.save, Some(0));
+        assert_eq!(cli.action(), Action::Save);
+    }
+
+    #[test]
+    fn load_flag_parses() {
+        let cli = Cli::parse_from(["starstrata", "--load", "save.ssave"]);
+        assert_eq!(cli.load.as_deref(), Some("save.ssave"));
+        assert_eq!(cli.action(), Action::Load);
+    }
+
+    #[test]
+    fn options_flag_parses() {
+        let cli = Cli::parse_from(["starstrata", "--options", "custom.toml"]);
+        assert_eq!(cli.options.as_deref(), Some("custom.toml"));
+    }
+
+    #[test]
+    fn save_takes_priority_over_benchmark() {
+        let cli = Cli::parse_from(["starstrata", "--save", "1", "--benchmark"]);
+        assert_eq!(cli.action(), Action::Save);
     }
 }

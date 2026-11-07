@@ -2,6 +2,7 @@
 
 pub mod cli;
 pub mod options;
+pub mod save_system;
 
 use clap::Parser;
 use cli::{Action, Cli};
@@ -51,6 +52,14 @@ pub fn run() -> Result<(), String> {
             // seam is where a `--options` override will plug in (Phase 2).
             println!("Game loop not yet wired (Phase 1 lanes pending); exiting cleanly.");
 
+            Ok(())
+        }
+        Action::Save => {
+            println!("--save is handled by the binary entry point (src/main.rs); exiting cleanly.");
+            Ok(())
+        }
+        Action::Load => {
+            println!("--load is handled by the binary entry point (src/main.rs); exiting cleanly.");
             Ok(())
         }
     }

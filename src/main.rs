@@ -10,10 +10,13 @@ use std::time::{Duration, Instant};
 use clap::Parser;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::flag;
+use std::path::Path;
+
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::launcher::{
     cli::{Cli, RendererChoice},
     options::Options,
+    save_system::{autosave_path, load_game, save_game},
 };
 use starstrata::render::terminal::TerminalRenderer;
 use starstrata::render::{
@@ -223,9 +226,22 @@ fn main() -> io::Result<()> {
     let cli =
         Cli::try_parse().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
 
-    // Load options
-    let options =
-        Options::load_default_file().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+    // Load options (--options overrides default file).
+    let options = if let Some(path) = &cli.options {
+        Options::load_from(Path::new(path))
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+    } else {
+        Options::load_default_file().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
+    };
+
+    // --save: create engine, save immediately, exit. No renderer needed.
+    if let Some(slot) = cli.save {
+        let engine = GameEngine::new_with_test_room();
+        let path = autosave_path(slot);
+        save_game(&engine, &path)?;
+        println!("Saved game to {}", path.display());
+        return Ok(());
+    }
 
     // Resolve renderer (explicit CLI > options > Auto) before raw mode.
     let resolved = resolve_renderer(cli.renderer, options.renderer, &options)?;
@@ -246,27 +262,47 @@ fn main() -> io::Result<()> {
         return Ok(());
     }
 
-    // Default action: new game
+    // Build engine: load from --load path, or start a new game.
+    let mut engine = if let Some(path) = &cli.load {
+        load_game(Path::new(path))?
+    } else {
+        GameEngine::new_with_test_room()
+    };
+    engine.set_debug(cli.debug);
+
+    // Default action: run game loop with the (new or loaded) engine.
     match resolved {
-        ResolvedRenderer::Terminal { backend } => run_terminal_loop(options, cli.debug, backend),
+        ResolvedRenderer::Terminal { backend } => {
+            run_terminal_loop(options, cli.debug, backend, engine)
+        }
         #[cfg(feature = "graphics")]
         ResolvedRenderer::Graphics {
             backend,
             event_loop,
             mut handler,
-        } => run_graphics_loop(options, cli.debug, backend, event_loop, &mut handler),
+        } => run_graphics_loop(
+            options,
+            cli.debug,
+            backend,
+            event_loop,
+            &mut handler,
+            engine,
+        ),
     }
 }
 
 /// Terminal-mode game loop. Enters raw terminal mode via GraphicsContext RAII
 /// guard (owned for the lifetime of the loop).
-fn run_terminal_loop(options: Options, debug: bool, mut backend: RenderBackend) -> io::Result<()> {
+fn run_terminal_loop(
+    options: Options,
+    debug: bool,
+    mut backend: RenderBackend,
+    mut engine: GameEngine,
+) -> io::Result<()> {
     // Enter raw terminal mode via GraphicsContext RAII guard.
     // Renderer is constructed above (before raw mode) and owned by this loop.
     let _graphics = GraphicsContext::new(Arc::clone(&SHUTDOWN))?;
 
-    // Construct game engine with test room
-    let mut engine = GameEngine::new_with_test_room();
     engine.set_debug(debug);
 
     // Create viewport from options.resolution (u16→u32 is lossless; viewport
@@ -416,6 +452,7 @@ fn run_graphics_loop(
     mut backend: RenderBackend,
     mut event_loop: winit::event_loop::EventLoop<()>,
     handler: &mut WinitInputHandler,
+    mut engine: GameEngine,
 ) -> io::Result<()> {
     // Camera pan/zoom constants (world units per tick / per press).
     const ZOOM_STEP: f32 = 0.1;
@@ -429,8 +466,6 @@ fn run_graphics_loop(
         }
     }
 
-    // Construct game engine with test room
-    let mut engine = GameEngine::new_with_test_room();
     engine.set_debug(debug);
 
     // Create viewport from options.resolution (u16→u32 is lossless; viewport

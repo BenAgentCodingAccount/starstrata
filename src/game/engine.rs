@@ -309,6 +309,11 @@ pub struct GameEngine {
     debug: bool,
 }
 
+/// Maximum number of intents that may be queued in `input_buffer`.
+/// Prevents unbounded memory growth from a fast input source
+/// outpacing the fixed tick rate.
+const MAX_QUEUED_INTENTS: usize = 1000;
+
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
         let mut schedule = SystemSchedule::new();
@@ -488,8 +493,12 @@ impl GameEngine {
 
     /// Queue an intent. Nothing is applied until the next `tick`, which takes
     /// exactly one queued intent. Unconsumed intents remain queued across
-    /// ticks (never lost).
+    /// ticks (never lost). If the buffer is full, the oldest intent is
+    /// dropped to prevent unbounded memory growth.
     pub fn enqueue_move(&mut self, intent: MoveIntent) {
+        if self.input_buffer.len() >= MAX_QUEUED_INTENTS {
+            self.input_buffer.pop_front();
+        }
         self.input_buffer.push_back(intent);
     }
 
@@ -541,32 +550,7 @@ mod tests {
     use crate::game::world::TileKind;
 
     fn engine_with_test_room() -> GameEngine {
-        let mut tile_map = TileMap::filled(
-            TileMap::TEST_ROOM_WIDTH,
-            TileMap::TEST_ROOM_HEIGHT,
-            TileKind::Floor,
-        );
-        // Add border walls: x=0, x=width-1, y=0, y=height-1
-        for x in 0..TileMap::TEST_ROOM_WIDTH {
-            tile_map
-                .set_tile(x, 0, TileKind::Wall)
-                .expect("wall tile in bounds");
-            tile_map
-                .set_tile(x, TileMap::TEST_ROOM_HEIGHT - 1, TileKind::Wall)
-                .expect("wall tile in bounds");
-        }
-        for y in 0..TileMap::TEST_ROOM_HEIGHT {
-            tile_map
-                .set_tile(0, y, TileKind::Wall)
-                .expect("wall tile in bounds");
-            tile_map
-                .set_tile(TileMap::TEST_ROOM_WIDTH - 1, y, TileKind::Wall)
-                .expect("wall tile in bounds");
-        }
-        let mut engine = GameEngine::new(tile_map);
-        let player = setup_test_room(&mut engine.ecs);
-        engine.set_player(player);
-        engine
+        GameEngine::new_with_test_room()
     }
 
     fn player_pos(engine: &GameEngine) -> Position {
