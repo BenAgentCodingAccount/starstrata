@@ -394,25 +394,25 @@ fn run_graphics_loop(
                 StarstrataInput::Left => {
                     if let Some(cam) = camera.as_deref_mut() {
                         let (x, y) = cam.position();
-                        cam.set_position(x - PAN_SPEED, y);
+                        cam.set_position(x + PAN_SPEED, y);
                     }
                 }
                 StarstrataInput::Right => {
                     if let Some(cam) = camera.as_deref_mut() {
                         let (x, y) = cam.position();
-                        cam.set_position(x + PAN_SPEED, y);
+                        cam.set_position(x - PAN_SPEED, y);
                     }
                 }
                 StarstrataInput::Up => {
                     if let Some(cam) = camera.as_deref_mut() {
                         let (x, y) = cam.position();
-                        cam.set_position(x, y - PAN_SPEED);
+                        cam.set_position(x, y + PAN_SPEED);
                     }
                 }
                 StarstrataInput::Down => {
                     if let Some(cam) = camera.as_deref_mut() {
                         let (x, y) = cam.position();
-                        cam.set_position(x, y + PAN_SPEED);
+                        cam.set_position(x, y - PAN_SPEED);
                     }
                 }
                 StarstrataInput::Quit => break,
