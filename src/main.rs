@@ -244,18 +244,14 @@ fn main() -> io::Result<()> {
     }
 
     // Default action: new game
-    run_game_loop(options, cli.debug, resolved)
-}
-
-fn run_game_loop(options: Options, debug: bool, resolved: ResolvedRenderer) -> io::Result<()> {
     match resolved {
-        ResolvedRenderer::Terminal { backend } => run_terminal_loop(options, debug, backend),
+        ResolvedRenderer::Terminal { backend } => run_terminal_loop(options, cli.debug, backend),
         #[cfg(feature = "graphics")]
         ResolvedRenderer::Graphics {
             backend,
             event_loop,
             mut handler,
-        } => run_graphics_loop(options, debug, backend, event_loop, &mut handler),
+        } => run_graphics_loop(options, cli.debug, backend, event_loop, &mut handler),
     }
 }
 
@@ -365,12 +361,20 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
                         break;
                     }
                     Err(e) => {
-                        eprintln!("Warning: failed to load font {}: {}", font_path.display(), e);
+                        eprintln!(
+                            "Warning: failed to load font {}: {}",
+                            font_path.display(),
+                            e
+                        );
                     }
                 }
             }
             Err(e) => {
-                eprintln!("Warning: failed to read font {}: {}", font_path.display(), e);
+                eprintln!(
+                    "Warning: failed to read font {}: {}",
+                    font_path.display(),
+                    e
+                );
             }
         }
     }
