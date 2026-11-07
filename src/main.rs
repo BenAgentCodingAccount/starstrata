@@ -438,9 +438,12 @@ fn run_graphics_loop(
             break;
         }
 
-        // Pump winit events non-blocking (zero timeout). Handles window
-        // events (resize, close, keyboard) without blocking the fixed tick.
-        let status = event_loop.pump_app_events(Some(Duration::ZERO), handler);
+        // Calculate time until next tick and pump winit events with that
+        // timeout. This blocks until either an event arrives or the tick
+        // is due, avoiding a busy spin.
+        let elapsed = last_tick.elapsed();
+        let remaining = tick_duration.saturating_sub(elapsed);
+        let status = event_loop.pump_app_events(Some(remaining), handler);
         if matches!(status, winit::platform::pump_events::PumpStatus::Exit(_)) {
             break;
         }
@@ -531,23 +534,7 @@ fn run_graphics_loop(
             }
 
             last_tick = Instant::now();
-        } else {
-            // Sleep for the remainder of the tick duration in bounded increments,
-            // checking SHUTDOWN between chunks so signal-to-exit latency is
-            // bounded to ~50 ms instead of a full tick.
-            let mut remaining = tick_duration - elapsed;
-            while remaining > Duration::ZERO && !SHUTDOWN.load(Ordering::SeqCst) {
-                let step = remaining.min(Duration::from_millis(50));
-                thread::sleep(step);
-                remaining = remaining.saturating_sub(step);
-            }
         }
-
-        // Build render snapshot from engine (never stale),
-        // draw via the backend. SoftbufferRenderer::draw() internally presents
-        // the frame, so no separate present call is needed.
-        let snapshot = build_snapshot(&engine);
-        backend.draw(&snapshot)?;
     }
 
     Ok(())
