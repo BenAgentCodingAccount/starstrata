@@ -49,12 +49,12 @@ Starstrata Phase 1 is **feature-complete and passing all quality gates**. The im
 
 | Rank | Item | Risk | Impact | Effort to Fix |
 |------|------|------|--------|---------------|
-| **1 (Critical)** | **No SIGINT/Ctrl-C handler** — `RawGuard`/`TerminalRenderer` `Drop` doesn't run on signal | Terminal left in raw mode / alternate screen; user sees broken shell | High (UX breakage) | Low (~50 lines: `signal-hook` crate, guard in `main.rs`) |
-| **2 (High)** | **`SystemSchedule` is minimal** — no dynamic registration, no per-system config, no parallelism | Blocks Phase 2 systems (atmosphere, power, AI) from plugging in cleanly | High (architectural bottleneck) | Medium (refactor to support registration API + configs) |
-| **3 (Medium)** | **6 clippy `unused_must_use` warnings** in test code | Noise; masks real issues | Low | Trivial (`let _ = ...`) |
-| **4 (Medium)** | **`MovementSystem` is a no-op stub**; actual logic lives in `GameEngine::tick()` | Violates `TickSystem` contract; inconsistent with Physics/Entity/World systems | Low (code smell) | Low (move logic into `MovementSystem::run`) |
-| **5 (Low)** | **No `--options` CLI flag** to override TOML path | Hardcoded `starstrata.toml` in cwd | Low | Low (deferred to Phase 2 per decision log) |
-| **6 (Low)** | **Test executable not separated** — integration in `main.rs` only | Harder to run headless CI tests without terminal | Low | Low (add `[[bin]]` test binary, or promote existing tests) |
+| **1 (Critical)** | **No SIGINT/Ctrl-C handler** | ✅ Fixed — signal-hook handlers + GraphicsContext RAII Drop restore terminal (Issues #2, #3) |
+| **2 (High)** | **`SystemSchedule` minimal** — no dynamic registration/config | ✅ Fixed — `register()`, `SystemConfig`, `RunCondition`, `GameEngine::register_system()` all implemented (Issue #4) |
+| **3 (Medium)** | **6 clippy `unused_must_use` warnings** | ✅ Fixed — all silenced with `let _ =` (Issue #7) |
+| **4 (Medium)** | **`MovementSystem` no-op stub** | ✅ Fixed — movement logic in `MovementSystem::run()`/`apply_movement()` (Issue #6) |
+| **5 (Low)** | **No `--options` CLI flag** | ✅ Fixed — `--save`/`--load`/`--options` CLI flags added (Issue #5) |
+| **6 (Low)** | **Test executable not separated** | Tests promoted to `tests/` integration targets (`determinism_hash.rs`, `assets.rs`); lib unit tests cover core. Low priority. |
 
 ---
 

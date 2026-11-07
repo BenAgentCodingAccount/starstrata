@@ -7,16 +7,17 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use clap::Parser;
 use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::flag;
 use std::path::Path;
 
 use starstrata::game::{GameEngine, MoveIntent};
+use starstrata::launcher;
 use starstrata::launcher::{
-    cli::{Cli, RendererChoice},
+    cli::RendererChoice,
     options::Options,
     save_system::{autosave_path, load_game, save_game},
+    LauncherAction,
 };
 use starstrata::render::terminal::TerminalRenderer;
 use starstrata::render::{
@@ -222,20 +223,12 @@ fn main() -> io::Result<()> {
     // Window-close and the `q` key are alternate shutdown paths. Future mitigation:
     // SetConsoleCtrlHandler. See issue #2 / #3.
 
-    // Parse CLI
-    let cli =
-        Cli::try_parse().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
-
-    // Load options (--options overrides default file).
-    let options = if let Some(path) = &cli.options {
-        Options::load_from(Path::new(path))
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
-    } else {
-        Options::load_default_file().map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?
-    };
+    // Resolve launch action via the launcher (CLI parse + options + save/load
+    // decision). The launcher stays free of render/input/windowing deps.
+    let action = launcher::run().map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
 
     // --save: create engine, save immediately, exit. No renderer needed.
-    if let Some(slot) = cli.save {
+    if let LauncherAction::Save(slot) = action {
         let engine = GameEngine::new_with_test_room();
         let path = autosave_path(slot);
         save_game(&engine, &path)?;
@@ -243,37 +236,31 @@ fn main() -> io::Result<()> {
         return Ok(());
     }
 
-    // Resolve renderer (explicit CLI > options > Auto) before raw mode.
-    let resolved = resolve_renderer(cli.renderer, options.renderer, &options)?;
-
-    // Handle benchmark mode
-    if cli.benchmark {
-        let renderer_name = match cli.renderer.unwrap_or(options.renderer) {
-            RendererChoice::Terminal => "terminal",
-            RendererChoice::Graphics => "graphics",
-            RendererChoice::Auto => "auto",
-        };
-        println!("--benchmark is a placeholder; performance-test mode arrives in Phase 2.");
-        println!("Resolved renderer: {renderer_name}");
-        println!(
-            "Resolved options: tick_rate={} resolution={:?} debug={}",
-            options.tick_rate, options.resolution, options.debug
-        );
+    // Benchmark: launcher::run() already printed the placeholder; exit.
+    if matches!(action, LauncherAction::Benchmark) {
         return Ok(());
     }
 
     // Build engine: load from --load path, or start a new game.
-    let mut engine = if let Some(path) = &cli.load {
-        load_game(Path::new(path))?
-    } else {
-        GameEngine::new_with_test_room()
+    let (mut engine, options, renderer) = match action {
+        LauncherAction::Load(path, options, renderer) => {
+            let engine = load_game(Path::new(&path))?;
+            (engine, options, renderer)
+        }
+        LauncherAction::NewGame(options, renderer) => {
+            (GameEngine::new_with_test_room(), options, renderer)
+        }
+        _ => unreachable!("Save/Benchmark handled above"),
     };
-    engine.set_debug(cli.debug);
+    engine.set_debug(options.debug);
+
+    // Resolve renderer (explicit CLI > options > Auto) before raw mode.
+    let resolved = resolve_renderer(Some(renderer), renderer, &options)?;
 
     // Default action: run game loop with the (new or loaded) engine.
     match resolved {
         ResolvedRenderer::Terminal { backend } => {
-            run_terminal_loop(options, cli.debug, backend, engine)
+            run_terminal_loop(options, options.debug, backend, engine)
         }
         #[cfg(feature = "graphics")]
         ResolvedRenderer::Graphics {
@@ -282,7 +269,7 @@ fn main() -> io::Result<()> {
             mut handler,
         } => run_graphics_loop(
             options,
-            cli.debug,
+            options.debug,
             backend,
             event_loop,
             &mut handler,

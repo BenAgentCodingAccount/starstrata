@@ -1,16 +1,40 @@
 //! Launcher: CLI parsing, option resolution, game-start handoff.
+//!
+//! The launcher stays free of render/input/windowing dependencies. It parses
+//! CLI args, loads options, and returns a [`LauncherAction`] telling `main()`
+//! what to do (save, load, benchmark, or new game). `main()` owns the game
+//! loop and renderer.
 
 pub mod cli;
 pub mod options;
 pub mod save_system;
 
+use std::path::{Path, PathBuf};
+
 use clap::Parser;
-use cli::{Action, Cli};
+use cli::{Action, Cli, RendererChoice};
 use options::Options;
 
-/// Launcher entry point: parse args, load options, and (Phase 1) report the
-/// resolved configuration instead of starting the game.
-pub fn run() -> Result<(), String> {
+/// Canonical launcher action resolved from CLI args + options.
+///
+/// `main()` owns the game loop and renderer; this enum only describes what
+/// the launcher resolved so `main()` can proceed accordingly.
+pub enum LauncherAction {
+    /// Save the game to autosave slot `SLOT` and exit.
+    Save(u32),
+    /// Load the game from `PATH` with these options, then proceed to the
+    /// game loop.
+    Load(PathBuf, Options, RendererChoice),
+    /// Performance-test mode placeholder; exit after printing.
+    Benchmark,
+    /// Start a new game with these options.
+    NewGame(Options, RendererChoice),
+}
+
+/// Launcher entry point: parse args, load options, resolve the launch action.
+///
+/// Does NOT start the game loop or touch render/input/windowing deps.
+pub fn run() -> Result<LauncherAction, String> {
     let cli = Cli::try_parse().map_err(|e| e.to_string())?;
 
     if cli.debug {
@@ -19,7 +43,11 @@ pub fn run() -> Result<(), String> {
         println!("[debug] verbose output enabled");
     }
 
-    let options = Options::load_default_file().map_err(|e| format!("loading options: {e}"))?;
+    let options = if let Some(path) = &cli.options {
+        Options::load_from(Path::new(path)).map_err(|e| format!("loading options: {e}"))?
+    } else {
+        Options::load_default_file().map_err(|e| format!("loading options: {e}"))?
+    };
     let options = Options {
         debug: options.debug || cli.debug,
         ..options
@@ -32,7 +60,7 @@ pub fn run() -> Result<(), String> {
                 "Resolved options: tick_rate={} resolution={:?} debug={}",
                 options.tick_rate, options.resolution, options.debug
             );
-            Ok(())
+            Ok(LauncherAction::Benchmark)
         }
         Action::NewGame => {
             println!("Starstrata: starting new game with resolved options:");
@@ -42,25 +70,16 @@ pub fn run() -> Result<(), String> {
                 options.resolution.0, options.resolution.1
             );
             println!("  debug     : {}", options.debug);
-
-            // TODO(Phase 1, Lane B/C): call the fixed-order game loop here:
-            // input -> movement -> physics -> entity -> world, driven by
-            // `options.tick_rate`, rendered at `options.resolution`.
-            // The launcher must stay free of render/input/windowing deps.
-            // Options file path is currently fixed at
-            // `Options::load_default_file()` (starstrata.toml in cwd); that
-            // seam is where a `--options` override will plug in (Phase 2).
-            println!("Game loop not yet wired (Phase 1 lanes pending); exiting cleanly.");
-
-            Ok(())
+            let renderer = cli.renderer.unwrap_or(options.renderer);
+            Ok(LauncherAction::NewGame(options, renderer))
         }
-        Action::Save => {
-            println!("--save is handled by the binary entry point (src/main.rs); exiting cleanly.");
-            Ok(())
-        }
-        Action::Load => {
-            println!("--load is handled by the binary entry point (src/main.rs); exiting cleanly.");
-            Ok(())
-        }
+        Action::Save => Ok(LauncherAction::Save(
+            cli.save.expect("--save requires a slot"),
+        )),
+        Action::Load => Ok(LauncherAction::Load(
+            cli.load.expect("--load requires a path").into(),
+            options,
+            cli.renderer.unwrap_or(options.renderer),
+        )),
     }
 }
