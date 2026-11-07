@@ -41,87 +41,74 @@ pub use viewport::Viewport;
 use std::fmt;
 use std::io;
 
+/// Common interface shared by terminal and graphics renderers.
+///
+/// `Renderer` (terminal) and [`crate::render::graphics::GraphicsRenderer`]
+/// are unrelated traits; `RenderTarget` is the single shared abstraction
+/// that `RenderBackend` dispatches through, removing the dual-interface
+/// seam that leaked renderer-specific knowledge into callers.
+pub trait RenderTarget {
+    /// Draw one frame from `snapshot`.
+    fn draw_snapshot(&mut self, snapshot: &RenderSnapshot) -> io::Result<()>;
+
+    /// Resize the target to `width` x `height`.
+    fn resize(&mut self, width: u32, height: u32);
+
+    /// Returns the current tracked width.
+    fn width(&self) -> u32;
+
+    /// Returns the current tracked height.
+    fn height(&self) -> u32;
+
+    /// Downcast to a concrete renderer type.
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+}
+
 /// Sole unification mechanism between [`Renderer`] (terminal) and
 /// [`GraphicsRenderer`] (graphics).
 ///
 /// `Renderer` and `GraphicsRenderer` are **unrelated traits**; they are not
 /// generalized into one. `RenderBackend` is the only type that knows about
-/// both, dispatching `draw`/`resize`/`width`/`height` to the active backend.
-pub enum RenderBackend {
-    Terminal(TerminalRenderer),
-    #[cfg(feature = "graphics")]
-    Graphics(Box<dyn GraphicsRenderer>),
+/// both, dispatching `draw`/`resize`/`width`/`height` to the active backend
+/// through the `RenderTarget` trait object.
+pub struct RenderBackend {
+    inner: Box<dyn RenderTarget>,
 }
 
 impl RenderBackend {
+    /// Wraps any `RenderTarget` implementor in a `RenderBackend`.
+    pub fn new(inner: Box<dyn RenderTarget>) -> Self {
+        Self { inner }
+    }
+
     /// Draw one frame from `snapshot`.
-    ///
-    /// For the terminal backend: converts the snapshot to a char grid via
-    /// [`crate::render::snapshot::snapshot_to_grid`], builds a [`Viewport`]
-    /// from the snapshot's dimensions (snapshot is authoritative — Issue 7),
-    /// and calls `TerminalRenderer::draw`, propagating any `io::Error`
-    /// (Issue 1 — no `let _ =`).
-    ///
-    /// For the graphics backend: calls `GraphicsRenderer::draw`, mapping any
-    /// error into an `io::Error`.
     pub fn draw(&mut self, snapshot: &RenderSnapshot) -> io::Result<()> {
-        match self {
-            RenderBackend::Terminal(r) => {
-                let grid = snapshot::snapshot_to_grid(snapshot);
-                let viewport = Viewport::new(snapshot.width, snapshot.height);
-                r.draw(&grid, &viewport)
-            }
-            #[cfg(feature = "graphics")]
-            RenderBackend::Graphics(r) => {
-                r.draw(snapshot);
-                Ok(())
-            }
-        }
+        self.inner.draw_snapshot(snapshot)
     }
 
     /// Resize the backend to `width` x `height`.
-    ///
-    /// Terminal: `r.resize(width, height)` (u32, clamped internally).
-    /// Graphics: `r.resize(width as u32, height as u32)`.
-    pub fn resize(&mut self, width: u16, height: u16) {
-        match self {
-            RenderBackend::Terminal(r) => r.resize(u32::from(width), u32::from(height)),
-            #[cfg(feature = "graphics")]
-            RenderBackend::Graphics(r) => r.resize(u32::from(width), u32::from(height)),
-        }
+    pub fn resize(&mut self, width: u32, height: u32) {
+        self.inner.resize(width, height);
     }
 
     /// Returns the current tracked width.
-    ///
-    /// Terminal: `r.width()` as u16.
-    /// Graphics: `r.width() as u16` (truncation documented).
-    pub fn width(&self) -> u16 {
-        match self {
-            RenderBackend::Terminal(r) => r.width() as u16,
-            #[cfg(feature = "graphics")]
-            RenderBackend::Graphics(r) => r.width() as u16,
-        }
+    pub fn width(&self) -> u32 {
+        self.inner.width()
     }
 
     /// Returns the current tracked height.
-    ///
-    /// Terminal: `r.height()` as u16.
-    /// Graphics: `r.height() as u16` (truncation documented).
-    pub fn height(&self) -> u16 {
-        match self {
-            RenderBackend::Terminal(r) => r.height() as u16,
-            #[cfg(feature = "graphics")]
-            RenderBackend::Graphics(r) => r.height() as u16,
-        }
+    pub fn height(&self) -> u32 {
+        self.inner.height()
+    }
+
+    /// Downcast to a concrete renderer type.
+    pub fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self.inner.as_any_mut()
     }
 }
 
 impl fmt::Debug for RenderBackend {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            RenderBackend::Terminal(_) => write!(f, "RenderBackend::Terminal"),
-            #[cfg(feature = "graphics")]
-            RenderBackend::Graphics(_) => write!(f, "RenderBackend::Graphics"),
-        }
+        write!(f, "RenderBackend")
     }
 }

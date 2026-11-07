@@ -57,8 +57,20 @@ impl TileMap {
         self.width
     }
 
+    /// Returns the width as `u32` for use at the render/viewport boundary,
+    /// where dimensions are `u32`.
+    pub fn width_u32(&self) -> u32 {
+        u32::from(self.width)
+    }
+
     pub fn height(&self) -> u16 {
         self.height
+    }
+
+    /// Returns the height as `u32` for use at the render/viewport boundary,
+    /// where dimensions are `u32`.
+    pub fn height_u32(&self) -> u32 {
+        u32::from(self.height)
     }
 
     /// True when `(x, y)` lies inside the grid.

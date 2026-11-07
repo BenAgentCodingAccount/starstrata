@@ -17,6 +17,8 @@
 //! - Buffer pixels are `u32` in `0x00RRGGBB` format, so RGBA8 framebuffer pixels
 //!   are converted on present.
 
+use std::io;
+
 #[cfg(feature = "graphics")]
 use super::GraphicsRenderer;
 #[cfg(feature = "graphics")]
@@ -34,7 +36,7 @@ use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
 use crate::render::snapshot::RenderSnapshot;
 #[cfg(feature = "graphics")]
-use crate::render::{Color, FrameBuffer};
+use crate::render::{Color, FrameBuffer, RenderTarget};
 
 /// Real softbuffer renderer wrapping `winit` + `softbuffer`.
 ///
@@ -122,16 +124,14 @@ impl SoftbufferRenderer {
             .buffer_mut()
             .map_err(|source| GraphicsError::BufferCreation { source })?;
 
-        let src = self.framebuffer.as_bytes();
-        if buffer.len() != src.len() / 4 {
+        let src = self.framebuffer.as_softbuffer_pixels();
+        if buffer.len() != src.len() {
             return Err(GraphicsError::InvalidFormat {
                 format: "softbuffer buffer size does not match framebuffer",
             });
         }
-        let (chunks, _) = src.as_chunks::<4>();
-        for (dst, chunk) in buffer.iter_mut().zip(chunks) {
-            // softbuffer pixel format: 0x00RRGGBB
-            *dst = (chunk[0] as u32) << 16 | (chunk[1] as u32) << 8 | (chunk[2] as u32);
+        for (dst, &pixel) in buffer.iter_mut().zip(src.iter()) {
+            *dst = pixel;
         }
 
         buffer
@@ -263,8 +263,36 @@ impl SoftbufferRenderer {
 
 #[cfg(feature = "graphics")]
 impl GraphicsRenderer for SoftbufferRenderer {
-    fn draw(&mut self, snapshot: &RenderSnapshot) {
-        let _ = self.draw(snapshot);
+    fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError> {
+        self.draw(snapshot)
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        let _ = self.resize(width, height);
+    }
+
+    fn width(&self) -> u32 {
+        self.width()
+    }
+
+    fn height(&self) -> u32 {
+        self.height()
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn camera_mut(&mut self) -> &mut Camera {
+        &mut self.camera
+    }
+}
+
+#[cfg(feature = "graphics")]
+impl RenderTarget for SoftbufferRenderer {
+    fn draw_snapshot(&mut self, snapshot: &RenderSnapshot) -> io::Result<()> {
+        self.draw(snapshot)
+            .map_err(|e| io::Error::other(e.to_string()))
     }
 
     fn resize(&mut self, width: u32, height: u32) {

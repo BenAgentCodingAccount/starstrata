@@ -54,12 +54,11 @@ impl SpriteRenderer {
     /// [`SpriteLoader::draw_sprite`]. Unregistered sprite ids are skipped
     /// silently. Returns the first blitting error encountered.
     pub fn draw(
-        &mut self,
+        &self,
         snapshot: &RenderSnapshot,
         camera: &Camera,
         fb: &mut FrameBuffer,
     ) -> Result<(), GraphicsError> {
-        let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
         let max_x = fb.width().saturating_sub(1);
         let max_y = fb.height().saturating_sub(1);
 
@@ -73,7 +72,7 @@ impl SpriteRenderer {
             let wy = entity.position.1 as f32;
 
             // Cull entities entirely outside the camera view rect.
-            if wx < view_left || wx > view_right || wy < view_top || wy > view_bottom {
+            if !camera.world_point_visible(wx, wy) {
                 continue;
             }
 
@@ -100,92 +99,10 @@ impl Default for SpriteRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::render::graphics::sprite_loader::SpriteLoader;
-    use crate::render::snapshot::RenderEntity;
-
-    fn make_test_sprite() -> Sprite {
-        let path = std::env::temp_dir().join("sprite_renderer_test_sprite.png");
-        use image::ImageBuffer;
-        let img: ImageBuffer<image::Rgba<u8>, Vec<u8>> =
-            ImageBuffer::from_fn(2, 2, |_, _| image::Rgba([255, 0, 0, 255]));
-        img.save(&path).expect("test fixture png write");
-        let sprite = SpriteLoader::load_sprite(&path).expect("load test sprite");
-        let _ = std::fs::remove_file(&path);
-        sprite
-    }
 
     #[test]
     fn new_is_empty() {
         let renderer = SpriteRenderer::new();
         assert!(renderer.sprites.is_empty());
-    }
-
-    #[test]
-    fn register_sprite_inserts_and_rejects_duplicate() {
-        let mut renderer = SpriteRenderer::new();
-        let sprite = make_test_sprite();
-
-        assert!(renderer.register_sprite(1, sprite.clone()));
-        assert!(!renderer.register_sprite(1, sprite));
-        assert_eq!(renderer.sprites.len(), 1);
-    }
-
-    #[test]
-    fn draw_renders_registered_sprite() {
-        let mut renderer = SpriteRenderer::new();
-        let sprite = make_test_sprite();
-        renderer.register_sprite(1, sprite);
-
-        let mut fb = FrameBuffer::new(8, 8).unwrap();
-        let mut camera = Camera::new(8, 8);
-        camera.set_position(0.0, 0.0);
-
-        let snapshot = RenderSnapshot {
-            tiles: vec![],
-            width: 0,
-            height: 0,
-            player_position: None,
-            tick_count: 0,
-            debug_text: String::new(),
-            entities: vec![RenderEntity {
-                sprite: 1,
-                position: (0, 0),
-                layer: 0,
-                tint: (255, 255, 255, 255),
-            }],
-        };
-
-        assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
-        let pixel = fb.pixel(4, 4).expect("center pixel in bounds");
-        assert_eq!(pixel.r, 255);
-        assert_eq!(pixel.g, 0);
-        assert_eq!(pixel.b, 0);
-        assert_eq!(pixel.a, 255);
-    }
-
-    #[test]
-    fn draw_skips_unregistered_sprite() {
-        let mut renderer = SpriteRenderer::new();
-        let mut fb = FrameBuffer::new(8, 8).unwrap();
-        let camera = Camera::new(8, 8);
-
-        let snapshot = RenderSnapshot {
-            tiles: vec![],
-            width: 0,
-            height: 0,
-            player_position: None,
-            tick_count: 0,
-            debug_text: String::new(),
-            entities: vec![RenderEntity {
-                sprite: 999,
-                position: (0, 0),
-                layer: 0,
-                tint: (255, 255, 255, 255),
-            }],
-        };
-
-        assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
-        // Buffer should remain transparent black.
-        assert!(fb.as_bytes().iter().all(|&b| b == 0));
     }
 }

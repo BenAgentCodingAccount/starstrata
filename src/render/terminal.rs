@@ -6,7 +6,8 @@ use crossterm::{
 };
 use std::io::{self, Stdout, Write};
 
-use crate::render::Viewport;
+use crate::render::snapshot::snapshot_to_grid;
+use crate::render::{RenderSnapshot, RenderTarget, Viewport};
 
 /// Trait for rendering a 2D character grid to an output device.
 ///
@@ -215,6 +216,30 @@ impl Renderer for TerminalRenderer {
     }
 }
 
+impl RenderTarget for TerminalRenderer {
+    fn draw_snapshot(&mut self, snapshot: &RenderSnapshot) -> io::Result<()> {
+        let grid = snapshot_to_grid(snapshot);
+        let viewport = Viewport::new(snapshot.width, snapshot.height);
+        self.draw(&grid, &viewport)
+    }
+
+    fn resize(&mut self, width: u32, height: u32) {
+        <Self as Renderer>::resize(self, width, height);
+    }
+
+    fn width(&self) -> u32 {
+        self.width()
+    }
+
+    fn height(&self) -> u32 {
+        self.height()
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,11 +264,15 @@ mod tests {
     #[test]
     fn test_terminal_renderer_resize_clamps() {
         let mut renderer = TerminalRenderer::new();
-        renderer.resize(0, 0);
+        crate::render::RenderTarget::resize(&mut renderer, 0, 0);
         assert_eq!(renderer.width(), 1);
         assert_eq!(renderer.height(), 1);
 
-        renderer.resize(u32::from(u16::MAX), u32::from(u16::MAX));
+        crate::render::RenderTarget::resize(
+            &mut renderer,
+            u32::from(u16::MAX),
+            u32::from(u16::MAX),
+        );
         assert_eq!(renderer.width(), u32::from(u16::MAX));
         assert_eq!(renderer.height(), u32::from(u16::MAX));
     }

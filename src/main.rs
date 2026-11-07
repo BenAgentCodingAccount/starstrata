@@ -70,7 +70,7 @@ fn resolve_renderer(
     let choice = cli_renderer.unwrap_or(options_renderer);
     match choice {
         RendererChoice::Terminal => Ok(ResolvedRenderer::Terminal {
-            backend: RenderBackend::Terminal(TerminalRenderer::new()),
+            backend: RenderBackend::new(Box::new(TerminalRenderer::new())),
         }),
         RendererChoice::Graphics => resolve_graphics_choice(options),
         RendererChoice::Auto => resolve_auto_choice(options),
@@ -113,7 +113,7 @@ fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
     renderer.camera_mut().set_zoom(options.tile_size_px as f32);
 
     Ok(ResolvedRenderer::Graphics {
-        backend: RenderBackend::Graphics(Box::new(renderer)),
+        backend: RenderBackend::new(Box::new(renderer)),
         event_loop,
         handler,
     })
@@ -133,7 +133,7 @@ fn resolve_auto_choice(options: &Options) -> io::Result<ResolvedRenderer> {
     match resolve_graphics_choice(options) {
         Ok(renderer) => Ok(renderer),
         Err(_) => Ok(ResolvedRenderer::Terminal {
-            backend: RenderBackend::Terminal(TerminalRenderer::new()),
+            backend: RenderBackend::new(Box::new(TerminalRenderer::new())),
         }),
     }
 }
@@ -141,7 +141,7 @@ fn resolve_auto_choice(options: &Options) -> io::Result<ResolvedRenderer> {
 #[cfg(not(feature = "graphics"))]
 fn resolve_auto_choice(_options: &Options) -> io::Result<ResolvedRenderer> {
     Ok(ResolvedRenderer::Terminal {
-        backend: RenderBackend::Terminal(TerminalRenderer::new()),
+        backend: RenderBackend::new(Box::new(TerminalRenderer::new())),
     })
 }
 
@@ -353,7 +353,7 @@ fn run_terminal_loop(
             let (w, h) = (w as u32, h as u32);
             if w != viewport.width() || h != viewport.height() {
                 viewport.set_size(w, h);
-                backend.resize(w as u16, h as u16);
+                backend.resize(w, h);
             }
         }
 
@@ -455,11 +455,9 @@ fn run_graphics_loop(
     const ZOOM_STEP: f32 = 0.1;
 
     // Load graphics assets (font + sprites) into the renderer.
-    if let RenderBackend::Graphics(r) = &mut backend {
-        if let Some(sr) = r.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-            if let Err(e) = load_graphics_assets(sr) {
-                eprintln!("Warning: failed to load graphics assets: {}", e);
-            }
+    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+        if let Err(e) = load_graphics_assets(sr) {
+            eprintln!("Warning: failed to load graphics assets: {}", e);
         }
     }
 
@@ -503,25 +501,15 @@ fn run_graphics_loop(
                     quit = true;
                 }
                 StarstrataInput::ZoomIn => {
-                    if let RenderBackend::Graphics(r) = &mut backend {
-                        if let Some(cam) = r
-                            .as_any_mut()
-                            .downcast_mut::<SoftbufferRenderer>()
-                            .map(|r| r.camera_mut())
-                        {
-                            cam.set_zoom(cam.zoom() + ZOOM_STEP);
-                        }
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        cam.set_zoom(cam.zoom() + ZOOM_STEP);
                     }
                 }
                 StarstrataInput::ZoomOut => {
-                    if let RenderBackend::Graphics(r) = &mut backend {
-                        if let Some(cam) = r
-                            .as_any_mut()
-                            .downcast_mut::<SoftbufferRenderer>()
-                            .map(|r| r.camera_mut())
-                        {
-                            cam.set_zoom(cam.zoom() - ZOOM_STEP);
-                        }
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        cam.set_zoom(cam.zoom() - ZOOM_STEP);
                     }
                 }
                 StarstrataInput::Skip => {} // No-op, just consume a tick
@@ -541,51 +529,31 @@ fn run_graphics_loop(
                 }
                 // Pan the camera independently of the player (Shift + arrow keys).
                 StarstrataInput::PanUp => {
-                    if let RenderBackend::Graphics(r) = &mut backend {
-                        if let Some(cam) = r
-                            .as_any_mut()
-                            .downcast_mut::<SoftbufferRenderer>()
-                            .map(|r| r.camera_mut())
-                        {
-                            let (x, y) = cam.position();
-                            cam.set_position(x, y - PAN_STEP);
-                        }
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        let (x, y) = cam.position();
+                        cam.set_position(x, y - PAN_STEP);
                     }
                 }
                 StarstrataInput::PanDown => {
-                    if let RenderBackend::Graphics(r) = &mut backend {
-                        if let Some(cam) = r
-                            .as_any_mut()
-                            .downcast_mut::<SoftbufferRenderer>()
-                            .map(|r| r.camera_mut())
-                        {
-                            let (x, y) = cam.position();
-                            cam.set_position(x, y + PAN_STEP);
-                        }
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        let (x, y) = cam.position();
+                        cam.set_position(x, y + PAN_STEP);
                     }
                 }
                 StarstrataInput::PanLeft => {
-                    if let RenderBackend::Graphics(r) = &mut backend {
-                        if let Some(cam) = r
-                            .as_any_mut()
-                            .downcast_mut::<SoftbufferRenderer>()
-                            .map(|r| r.camera_mut())
-                        {
-                            let (x, y) = cam.position();
-                            cam.set_position(x - PAN_STEP, y);
-                        }
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        let (x, y) = cam.position();
+                        cam.set_position(x - PAN_STEP, y);
                     }
                 }
                 StarstrataInput::PanRight => {
-                    if let RenderBackend::Graphics(r) = &mut backend {
-                        if let Some(cam) = r
-                            .as_any_mut()
-                            .downcast_mut::<SoftbufferRenderer>()
-                            .map(|r| r.camera_mut())
-                        {
-                            let (x, y) = cam.position();
-                            cam.set_position(x + PAN_STEP, y);
-                        }
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        let (x, y) = cam.position();
+                        cam.set_position(x + PAN_STEP, y);
                     }
                 }
             }
@@ -599,9 +567,7 @@ fn run_graphics_loop(
         if let Some((w, h)) = handler.resize.take() {
             if w != viewport.width() || h != viewport.height() {
                 viewport.set_size(w, h);
-                if let RenderBackend::Graphics(_) = &mut backend {
-                    backend.resize(w as u16, h as u16);
-                }
+                backend.resize(w, h);
             }
         }
 
@@ -613,15 +579,10 @@ fn run_graphics_loop(
 
             // Camera follows the player automatically: center the camera on
             // the player's world position after each tick.
-            if let RenderBackend::Graphics(r) = &mut backend {
-                if let Some(cam) = r
-                    .as_any_mut()
-                    .downcast_mut::<SoftbufferRenderer>()
-                    .map(|r| r.camera_mut())
-                {
-                    if let Some(pos) = engine.player_position() {
-                        cam.set_position(pos.0 as f32, pos.1 as f32);
-                    }
+            if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                let cam = sr.camera_mut();
+                if let Some(pos) = engine.player_position() {
+                    cam.set_position(pos.0 as f32, pos.1 as f32);
                 }
             }
 

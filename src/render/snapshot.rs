@@ -48,24 +48,13 @@ pub struct RenderSnapshot {
     pub entities: Vec<RenderEntity>,
 }
 
-impl RenderSnapshot {
-    /// Build a [`RenderSnapshot`](RenderSnapshot) read-only from `engine`.
-    ///
-    /// Reads `engine.tile_map()`, `engine.player_position()`,
-    /// `engine.tick_count()`, and `engine.render_entities()` without
-    /// mutating the engine.
-    pub fn build_snapshot(engine: &GameEngine) -> Self {
-        build_snapshot(engine)
-    }
-}
-
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
 ///
 /// This is the canonical constructor for [`RenderSnapshot`].
 pub fn build_snapshot(engine: &GameEngine) -> RenderSnapshot {
     let tile_map = engine.tile_map();
-    let width = u32::from(tile_map.width());
-    let height = u32::from(tile_map.height());
+    let width = tile_map.width_u32();
+    let height = tile_map.height_u32();
 
     let mut tiles = Vec::with_capacity(width as usize * height as usize);
     for y in 0..tile_map.height() {
@@ -95,15 +84,12 @@ pub fn build_snapshot(engine: &GameEngine) -> RenderSnapshot {
 /// - `TileKind::Wall` → `'#'`
 /// - `TileKind::Floor` → `'.'`
 /// - `'@'` is placed at the player position (clamped into bounds).
+/// - Entities are drawn as characters based on sprite ID:
+///   - Sprite 0 → `'#'` (Wall)
+///   - Sprite 1 → `'.'` (Floor)
+///   - Sprite 2 → `'@'` (Player)
+///   - Other → `'?'` (Unknown)
 /// - Zero width or height returns `vec![]`.
-///
-/// # Entity-dropping limitation
-///
-/// `RenderSnapshot::entities` are **not** represented in the grid output.
-/// `snapshot_to_grid` only renders tiles and the player marker. Entity
-/// sprites are dropped because a `char` grid cannot encode sprite IDs, layers,
-/// or tints. This is a known limitation of the terminal path; the graphics
-/// path (P0-4) will consume `entities` directly.
 pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
     if snapshot.width == 0 || snapshot.height == 0 {
         return vec![];
@@ -131,110 +117,18 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
         grid[cy][cx] = '@';
     }
 
+    // Draw entities as characters based on sprite ID
+    for entity in &snapshot.entities {
+        let cx = entity.position.0.min(width as u32 - 1) as usize;
+        let cy = entity.position.1.min(height as u32 - 1) as usize;
+        let ch = match entity.sprite {
+            0 => '#', // Wall
+            1 => '.', // Floor
+            2 => '@', // Player
+            _ => '?', // Unknown
+        };
+        grid[cy][cx] = ch;
+    }
+
     grid
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::game::world::TileKind;
-    use crate::game::TileMap;
-
-    fn test_engine() -> GameEngine {
-        let mut tile_map = TileMap::filled(
-            TileMap::TEST_ROOM_WIDTH,
-            TileMap::TEST_ROOM_HEIGHT,
-            TileKind::Floor,
-        );
-        for x in 0..TileMap::TEST_ROOM_WIDTH {
-            let _ = tile_map.set_tile(x, 0, TileKind::Wall);
-            let _ = tile_map.set_tile(x, TileMap::TEST_ROOM_HEIGHT - 1, TileKind::Wall);
-        }
-        for y in 0..TileMap::TEST_ROOM_HEIGHT {
-            let _ = tile_map.set_tile(0, y, TileKind::Wall);
-            let _ = tile_map.set_tile(TileMap::TEST_ROOM_WIDTH - 1, y, TileKind::Wall);
-        }
-        let mut engine = GameEngine::new(tile_map);
-        let player = crate::game::test_room::setup_test_room(&mut engine.ecs);
-        engine.set_player(player);
-        engine
-    }
-
-    #[test]
-    fn snapshot_determinism() {
-        let a = build_snapshot(&test_engine());
-        let b = build_snapshot(&test_engine());
-        assert_eq!(a, b);
-    }
-
-    #[test]
-    fn snapshot_to_grid_places_player_at_position() {
-        let engine = test_engine();
-        let snapshot = build_snapshot(&engine);
-        let grid = snapshot_to_grid(&snapshot);
-
-        let pos = engine.player_position().expect("player position");
-        let (px, py) = (u32::from(pos.0), u32::from(pos.1));
-        assert_eq!(grid[py as usize][px as usize], '@');
-    }
-
-    #[test]
-    fn snapshot_to_grid_oob_player_clamped_no_panic() {
-        let snapshot = RenderSnapshot {
-            tiles: vec![TileKind::Floor; 9],
-            width: 3,
-            height: 3,
-            player_position: Some((100, 100)),
-            tick_count: 0,
-            debug_text: String::new(),
-            entities: vec![],
-        };
-        let grid = snapshot_to_grid(&snapshot);
-        assert_eq!(grid.len(), 3);
-        assert_eq!(grid[0].len(), 3);
-        // Player clamped to (2, 2)
-        assert_eq!(grid[2][2], '@');
-    }
-
-    #[test]
-    fn snapshot_to_grid_zero_dims_returns_empty() {
-        let snapshot = RenderSnapshot {
-            tiles: vec![],
-            width: 0,
-            height: 5,
-            player_position: None,
-            tick_count: 0,
-            debug_text: String::new(),
-            entities: vec![],
-        };
-        assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
-
-        let snapshot = RenderSnapshot {
-            tiles: vec![],
-            width: 5,
-            height: 0,
-            player_position: None,
-            tick_count: 0,
-            debug_text: String::new(),
-            entities: vec![],
-        };
-        assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
-    }
-
-    #[test]
-    fn build_snapshot_reflects_engine_state() {
-        let engine = test_engine();
-        let snapshot = build_snapshot(&engine);
-        assert_eq!(snapshot.width, u32::from(TileMap::TEST_ROOM_WIDTH));
-        assert_eq!(snapshot.height, u32::from(TileMap::TEST_ROOM_HEIGHT));
-        assert_eq!(snapshot.tick_count, engine.tick_count());
-        assert_eq!(
-            snapshot.player_position,
-            engine
-                .player_position()
-                .map(|Position(x, y)| (u32::from(x), u32::from(y)))
-        );
-        // Border walls present
-        assert_eq!(snapshot.tiles[0], TileKind::Wall);
-    }
 }

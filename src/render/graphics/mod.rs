@@ -54,12 +54,18 @@ pub mod camera;
 #[cfg(feature = "graphics")]
 pub mod tilemap_renderer;
 
+use crate::render::graphics::camera::Camera;
+use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
 
 /// Trait for rendering a frame to a graphics surface.
 ///
 /// Implementations are responsible for presenting a full frame from a
 /// [`RenderSnapshot`] to a graphics surface (e.g. `winit` + `softbuffer`).
+///
+/// Errors from drawing (tile culling, sprite blitting, text rasterization,
+/// buffer presentation) are propagated — they must never be silently
+/// swallowed.
 ///
 /// # Object safety
 ///
@@ -68,7 +74,10 @@ use crate::render::snapshot::RenderSnapshot;
 /// GraphicsRenderer>`.
 pub trait GraphicsRenderer {
     /// Draw one frame from `snapshot` to the graphics surface.
-    fn draw(&mut self, snapshot: &RenderSnapshot);
+    ///
+    /// Returns an error if any part of the draw pipeline fails. Callers must
+    /// handle the error; it must not be discarded.
+    fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError>;
 
     /// Resize the graphics surface to `width` x `height` pixels.
     fn resize(&mut self, width: u32, height: u32);
@@ -82,4 +91,11 @@ pub trait GraphicsRenderer {
     /// Returns `self` as `&mut dyn Any` for downcasting to a concrete
     /// renderer type (e.g. `SoftbufferRenderer`).
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+
+    /// Returns mutable access to the camera for pan/zoom control.
+    ///
+    /// Implementations that have a camera should return it; implementations
+    /// without a camera can return a dummy or panic. Callers should prefer
+    /// this over downcasting to a concrete renderer type.
+    fn camera_mut(&mut self) -> &mut Camera;
 }

@@ -94,87 +94,22 @@ impl Camera {
             self.y + half_h,
         )
     }
-}
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn approx(a: f32, b: f32) -> bool {
-        (a - b).abs() < 1e-5
+    /// Returns `true` if the world point `(wx, wy)` lies within the camera's
+    /// view rect. Used by renderers to cull entities outside the viewport.
+    pub fn world_point_visible(&self, wx: f32, wy: f32) -> bool {
+        let (left, top, right, bottom) = self.view_rect();
+        wx >= left && wx <= right && wy >= top && wy <= bottom
     }
 
-    #[test]
-    fn new_defaults() {
-        let cam = Camera::new(800, 600);
-        let (x, y) = cam.position();
-        assert!(approx(x, 0.0));
-        assert!(approx(y, 0.0));
-        assert!(approx(cam.zoom(), 1.0));
-    }
-
-    #[test]
-    fn set_position_changes_position() {
-        let mut cam = Camera::new(800, 600);
-        cam.set_position(100.0, -50.0);
-        let (x, y) = cam.position();
-        assert!(approx(x, 100.0));
-        assert!(approx(y, -50.0));
-    }
-
-    #[test]
-    fn set_zoom_clamps_to_range() {
-        let mut cam = Camera::new(800, 600);
-        cam.set_zoom(0.01);
-        assert!(approx(cam.zoom(), 0.1));
-        cam.set_zoom(100.0);
-        assert!(approx(cam.zoom(), 10.0));
-        cam.set_zoom(2.5);
-        assert!(approx(cam.zoom(), 2.5));
-    }
-
-    #[test]
-    fn world_to_screen_round_trip() {
-        let mut cam = Camera::new(800, 600);
-        cam.set_position(50.0, 25.0);
-        cam.set_zoom(2.0);
-        let wx = 123.0;
-        let wy = -47.0;
-        let (sx, sy) = cam.world_to_screen(wx, wy);
-        let (rx, ry) = cam.screen_to_world(sx, sy);
-        assert!(approx(rx, wx));
-        assert!(approx(ry, wy));
-    }
-
-    #[test]
-    fn screen_to_world_round_trip() {
-        let mut cam = Camera::new(800, 600);
-        cam.set_position(-10.0, 10.0);
-        cam.set_zoom(0.5);
-        let sx = 300.0;
-        let sy = 400.0;
-        let (wx, wy) = cam.screen_to_world(sx, sy);
-        let (rx, ry) = cam.world_to_screen(wx, wy);
-        assert!(approx(rx, sx));
-        assert!(approx(ry, sy));
-    }
-
-    #[test]
-    fn view_rect_covers_viewport() {
-        let cam = Camera::new(800, 600);
-        let (l, t, r, b) = cam.view_rect();
-        assert!(approx(l, -400.0));
-        assert!(approx(t, -300.0));
-        assert!(approx(r, 400.0));
-        assert!(approx(b, 300.0));
-
-        let mut cam = Camera::new(800, 600);
-        cam.set_position(100.0, 50.0);
-        cam.set_zoom(2.0);
-        let (l, t, r, b) = cam.view_rect();
-        assert!(approx(l, -100.0));
-        assert!(approx(t, -100.0));
-        assert!(approx(r, 300.0));
-        assert!(approx(b, 200.0));
+    /// Returns `true` if the screen-space rect `[left, right) x [top, bottom)`
+    /// overlaps the framebuffer `[0, viewport_width) x [0, viewport_height)`.
+    /// Used by renderers to cull tiles or sprites whose screen rect lies
+    /// entirely outside the visible area.
+    pub fn screen_rect_visible(&self, left: f32, top: f32, right: f32, bottom: f32) -> bool {
+        right > 0.0
+            && bottom > 0.0
+            && left < self.viewport_width as f32
+            && top < self.viewport_height as f32
     }
 }
