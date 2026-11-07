@@ -8,6 +8,6 @@ pub mod test_room;
 pub mod world;
 
 // Re-export core types for convenient imports.
-pub use engine::GameEngine;
+pub use engine::{GameEngine, FLOOR_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
 pub use test_room::{setup_test_room, Player};
 pub use world::{MoveIntent, Position, TileKind, TileMap};

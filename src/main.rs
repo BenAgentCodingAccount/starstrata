@@ -12,6 +12,8 @@ use signal_hook::flag;
 use std::path::Path;
 
 use starstrata::game::{GameEngine, MoveIntent};
+#[cfg(feature = "graphics")]
+use starstrata::game::{FLOOR_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
 use starstrata::launcher;
 use starstrata::launcher::{
     cli::RendererChoice,
@@ -405,14 +407,17 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
         }
     }
     if !font_loaded {
-        eprintln!("Warning: no font loaded; text rendering will be unavailable");
+        eprintln!("Warning: no font loaded; text rendering will be unavailable. Provide a valid .ttf font at assets/fonts/default.ttf or assets/fonts/mono.ttf to enable text rendering.");
     }
 
     // --- Load sprites ---
     let sprite_defs = [
-        (0u32, assets_root.join("sprites/tiles/wall.png")),
-        (1u32, assets_root.join("sprites/tiles/floor.png")),
-        (2u32, assets_root.join("sprites/entities/player.png")),
+        (WALL_SPRITE, assets_root.join("sprites/tiles/wall.png")),
+        (FLOOR_SPRITE, assets_root.join("sprites/tiles/floor.png")),
+        (
+            PLAYER_SPRITE,
+            assets_root.join("sprites/entities/player.png"),
+        ),
     ];
     for (id, path) in sprite_defs.iter() {
         match SpriteLoader::load_sprite(Path::new(path)) {

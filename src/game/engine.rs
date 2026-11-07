@@ -14,6 +14,12 @@ use bevy_ecs::world::World;
 use super::test_room::setup_test_room;
 use super::world::{MoveIntent, Position, TileKind, TileMap};
 
+/// Sprite IDs for entity types, matching the registration order in
+/// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2).
+pub const WALL_SPRITE: u32 = 0;
+pub const FLOOR_SPRITE: u32 = 1;
+pub const PLAYER_SPRITE: u32 = 2;
+
 /// Condition under which a system runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RunCondition {
@@ -481,7 +487,7 @@ impl GameEngine {
         if let Some(player) = self.player {
             if let Some(pos) = self.ecs.get::<Position>(player) {
                 entities.push(crate::render::RenderEntity {
-                    sprite: 0,
+                    sprite: PLAYER_SPRITE,
                     position: (u32::from(pos.0), u32::from(pos.1)),
                     layer: 0,
                     tint: (0, 0, 0, 0),
