@@ -103,6 +103,9 @@ fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
         .tilemap_renderer_mut()
         .set_tile_size_px(options.tile_size_px);
 
+    // Sync camera zoom to tile size so 1 world unit = tile_size_px screen pixels.
+    renderer.camera_mut().set_zoom(options.tile_size_px as f32);
+
     Ok(ResolvedRenderer::Graphics {
         backend: RenderBackend::Graphics(Box::new(renderer)),
         event_loop,
