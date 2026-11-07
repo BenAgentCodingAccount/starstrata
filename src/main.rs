@@ -21,7 +21,11 @@ use starstrata::render::{
 };
 
 #[cfg(feature = "graphics")]
+use starstrata::render::graphics::asset_loader::load_font;
+#[cfg(feature = "graphics")]
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
+#[cfg(feature = "graphics")]
+use starstrata::render::graphics::sprite_loader::SpriteLoader;
 
 #[cfg(feature = "graphics")]
 use winit::platform::pump_events::EventLoopExtPumpEvents;
@@ -335,6 +339,61 @@ fn run_terminal_loop(options: Options, debug: bool, mut backend: RenderBackend) 
     Ok(())
 }
 
+/// Load graphics assets (font + sprites) into the renderer.
+///
+/// Attempts to load a font and placeholder sprites from the assets directory.
+/// All failures are non-fatal: a warning is printed and rendering continues
+/// without the missing asset.
+#[cfg(feature = "graphics")]
+fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
+    use std::path::Path;
+
+    // --- Load font ---
+    let font_candidates = ["assets/fonts/default.ttf", "assets/fonts/mono.ttf"];
+    let mut font_loaded = false;
+    for font_path in font_candidates {
+        match load_font(Path::new(font_path)) {
+            Ok(bytes) => {
+                let bytes: Vec<u8> = bytes;
+                match renderer.load_font(&bytes) {
+                    Ok(()) => {
+                        font_loaded = true;
+                        break;
+                    }
+                    Err(e) => {
+                        eprintln!("Warning: failed to load font {}: {}", font_path, e);
+                    }
+                }
+            }
+            Err(e) => {
+                eprintln!("Warning: failed to read font {}: {}", font_path, e);
+            }
+        }
+    }
+    if !font_loaded {
+        eprintln!("Warning: no font loaded; text rendering will be unavailable");
+    }
+
+    // --- Load sprites ---
+    let sprite_defs = [
+        (0u32, "assets/sprites/tiles/wall.png"),
+        (1u32, "assets/sprites/tiles/floor.png"),
+        (2u32, "assets/sprites/entities/player.png"),
+    ];
+    for (id, path) in sprite_defs.iter() {
+        match SpriteLoader::load_sprite(Path::new(path)) {
+            Ok(sprite) => {
+                renderer.sprite_renderer_mut().register_sprite(*id, sprite);
+            }
+            Err(e) => {
+                eprintln!("Warning: failed to load sprite {}: {}", path, e);
+            }
+        }
+    }
+
+    Ok(())
+}
+
 /// Graphics-mode game loop. Does NOT enter raw terminal mode (per P1-4:
 /// "Do NOT enter raw terminal mode before graphics init when graphics mode is
 /// selected"). Pumps winit events non-blocking each tick, handles window
@@ -349,6 +408,15 @@ fn run_graphics_loop(
 ) -> io::Result<()> {
     // Camera pan/zoom constants (world units per tick / per press).
     const ZOOM_STEP: f32 = 0.1;
+
+    // Load graphics assets (font + sprites) into the renderer.
+    if let RenderBackend::Graphics(r) = &mut backend {
+        if let Some(sr) = r.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+            if let Err(e) = load_graphics_assets(sr) {
+                eprintln!("Warning: failed to load graphics assets: {}", e);
+            }
+        }
+    }
 
     // Construct game engine with test room
     let mut engine = GameEngine::new_with_test_room();

@@ -25,7 +25,7 @@
 pub mod limits;
 
 #[cfg(feature = "graphics")]
-mod asset_loader;
+pub mod asset_loader;
 
 #[cfg(feature = "graphics")]
 mod atlas;
