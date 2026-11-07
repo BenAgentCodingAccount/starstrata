@@ -522,17 +522,18 @@ impl GameEngine {
     ///
     /// This is the only sanctioned way for render code to inspect engine
     /// entity state; `engine.ecs` is not accessible from render modules.
-    pub fn render_entities(&self) -> Vec<crate::render::RenderEntity> {
+    pub fn render_entities(&mut self) -> Vec<crate::render::RenderEntity> {
         let mut entities = Vec::new();
-        if let Some(player) = self.player {
-            if let Some(pos) = self.ecs.get::<Position>(player) {
-                entities.push(crate::render::RenderEntity {
-                    sprite: PLAYER_SPRITE,
-                    position: (u32::from(pos.0), u32::from(pos.1)),
-                    layer: 0,
-                    tint: (0, 0, 0, 0),
-                });
-            }
+        // Query all entities that have both Position and Player markers
+        // so renderers can draw every renderable entity, not just the primary player.
+        let mut query = self.ecs.query::<(Entity, &Position, &super::test_room::Player)>();
+        for (_, pos, _player) in query.iter(&mut self.ecs) {
+            entities.push(crate::render::RenderEntity {
+                sprite: PLAYER_SPRITE,
+                position: (u32::from(pos.0), u32::from(pos.1)),
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            });
         }
         entities
     }

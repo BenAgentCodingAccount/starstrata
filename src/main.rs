@@ -359,7 +359,7 @@ fn run_terminal_loop(
 
         // Build render snapshot from engine (never stale),
         // then draw via the owned backend.
-        let snapshot = build_snapshot(&engine);
+        let snapshot = build_snapshot(&mut engine);
         backend.draw(&snapshot)?;
     }
 
@@ -590,7 +590,7 @@ fn run_graphics_loop(
         }
 
         // Draw one frame from the current engine state.
-        let snapshot = build_snapshot(&engine);
+        let snapshot = build_snapshot(&mut engine);
         backend.draw(&snapshot)?;
     }
 

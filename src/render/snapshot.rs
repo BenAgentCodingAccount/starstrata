@@ -51,7 +51,7 @@ pub struct RenderSnapshot {
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
 ///
 /// This is the canonical constructor for [`RenderSnapshot`].
-pub fn build_snapshot(engine: &GameEngine) -> RenderSnapshot {
+pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
     let tile_map = engine.tile_map();
     let width = tile_map.width_u32();
     let height = tile_map.height_u32();
