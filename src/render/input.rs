@@ -1,4 +1,4 @@
-use crossterm::event::{self, Event, KeyCode, KeyEvent};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
 use std::io::{self, Write};
 use std::time::Duration;
 
@@ -24,6 +24,14 @@ pub enum StarstrataInput {
     ZoomIn,
     /// Zoom out (decrease camera zoom factor)
     ZoomOut,
+    /// Pan camera up (world shifts down on screen)
+    PanUp,
+    /// Pan camera down (world shifts up on screen)
+    PanDown,
+    /// Pan camera left (world shifts right on screen)
+    PanLeft,
+    /// Pan camera right (world shifts left on screen)
+    PanRight,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.
@@ -37,10 +45,34 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
     }
 
     match key.code {
-        KeyCode::Up | KeyCode::Char('w') | KeyCode::Char('W') => Some(StarstrataInput::Up),
-        KeyCode::Down | KeyCode::Char('s') | KeyCode::Char('S') => Some(StarstrataInput::Down),
-        KeyCode::Left | KeyCode::Char('a') | KeyCode::Char('A') => Some(StarstrataInput::Left),
-        KeyCode::Right | KeyCode::Char('d') | KeyCode::Char('D') => Some(StarstrataInput::Right),
+        KeyCode::Up | KeyCode::Char('w') | KeyCode::Char('W') => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanUp)
+            } else {
+                Some(StarstrataInput::Up)
+            }
+        }
+        KeyCode::Down | KeyCode::Char('s') | KeyCode::Char('S') => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanDown)
+            } else {
+                Some(StarstrataInput::Down)
+            }
+        }
+        KeyCode::Left | KeyCode::Char('a') | KeyCode::Char('A') => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanLeft)
+            } else {
+                Some(StarstrataInput::Left)
+            }
+        }
+        KeyCode::Right | KeyCode::Char('d') | KeyCode::Char('D') => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanRight)
+            } else {
+                Some(StarstrataInput::Right)
+            }
+        }
         KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => Some(StarstrataInput::Quit),
         KeyCode::Char(' ') | KeyCode::Char('.') => Some(StarstrataInput::Skip),
         KeyCode::Char('+') | KeyCode::Char('=') => Some(StarstrataInput::ZoomIn),

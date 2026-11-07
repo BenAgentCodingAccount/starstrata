@@ -97,6 +97,11 @@ fn tile_to_discriminant(kind: TileKind) -> u8 {
     match kind {
         TileKind::Wall => 0,
         TileKind::Floor => 1,
+        TileKind::Door => 2,
+        TileKind::Airlock => 3,
+        TileKind::Machine => 4,
+        TileKind::Storage => 5,
+        TileKind::Cable => 6,
     }
 }
 
@@ -105,6 +110,11 @@ fn discriminant_to_tile(byte: u8) -> io::Result<TileKind> {
     match byte {
         0 => Ok(TileKind::Wall),
         1 => Ok(TileKind::Floor),
+        2 => Ok(TileKind::Door),
+        3 => Ok(TileKind::Airlock),
+        4 => Ok(TileKind::Machine),
+        5 => Ok(TileKind::Storage),
+        6 => Ok(TileKind::Cable),
         other => Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("invalid tile discriminant {other}"),

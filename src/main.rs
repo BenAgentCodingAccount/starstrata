@@ -320,6 +320,10 @@ fn run_terminal_loop(
                 StarstrataInput::Quit => break,
                 StarstrataInput::Skip => {} // No-op, just consume a tick
                 StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
+                StarstrataInput::PanUp
+                | StarstrataInput::PanDown
+                | StarstrataInput::PanLeft
+                | StarstrataInput::PanRight => {} // No camera pan in terminal mode
             }
         }
 
@@ -447,6 +451,7 @@ fn run_graphics_loop(
     mut engine: GameEngine,
 ) -> io::Result<()> {
     // Camera pan/zoom constants (world units per tick / per press).
+    const PAN_STEP: f32 = 1.0;
     const ZOOM_STEP: f32 = 0.1;
 
     // Load graphics assets (font + sprites) into the renderer.
@@ -533,6 +538,55 @@ fn run_graphics_loop(
                         _ => unreachable!(),
                     };
                     engine.enqueue_move(intent);
+                }
+                // Pan the camera independently of the player (Shift + arrow keys).
+                StarstrataInput::PanUp => {
+                    if let RenderBackend::Graphics(r) = &mut backend {
+                        if let Some(cam) = r
+                            .as_any_mut()
+                            .downcast_mut::<SoftbufferRenderer>()
+                            .map(|r| r.camera_mut())
+                        {
+                            let (x, y) = cam.position();
+                            cam.set_position(x, y - PAN_STEP);
+                        }
+                    }
+                }
+                StarstrataInput::PanDown => {
+                    if let RenderBackend::Graphics(r) = &mut backend {
+                        if let Some(cam) = r
+                            .as_any_mut()
+                            .downcast_mut::<SoftbufferRenderer>()
+                            .map(|r| r.camera_mut())
+                        {
+                            let (x, y) = cam.position();
+                            cam.set_position(x, y + PAN_STEP);
+                        }
+                    }
+                }
+                StarstrataInput::PanLeft => {
+                    if let RenderBackend::Graphics(r) = &mut backend {
+                        if let Some(cam) = r
+                            .as_any_mut()
+                            .downcast_mut::<SoftbufferRenderer>()
+                            .map(|r| r.camera_mut())
+                        {
+                            let (x, y) = cam.position();
+                            cam.set_position(x - PAN_STEP, y);
+                        }
+                    }
+                }
+                StarstrataInput::PanRight => {
+                    if let RenderBackend::Graphics(r) = &mut backend {
+                        if let Some(cam) = r
+                            .as_any_mut()
+                            .downcast_mut::<SoftbufferRenderer>()
+                            .map(|r| r.camera_mut())
+                        {
+                            let (x, y) = cam.position();
+                            cam.set_position(x + PAN_STEP, y);
+                        }
+                    }
                 }
             }
         }

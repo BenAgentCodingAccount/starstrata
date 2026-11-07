@@ -130,6 +130,11 @@ impl TilemapRenderer {
                 let color = match kind {
                     TileKind::Wall => self.wall_color,
                     TileKind::Floor => self.floor_color,
+                    TileKind::Door => self.wall_color,
+                    TileKind::Airlock => self.wall_color,
+                    TileKind::Machine => self.floor_color,
+                    TileKind::Storage => self.floor_color,
+                    TileKind::Cable => self.floor_color,
                 };
 
                 // World-space tile center -> screen space.

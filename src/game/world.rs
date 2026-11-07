@@ -3,6 +3,8 @@
 //! Pure simulation data: no rendering, no external input libraries, no delta
 //! time (AGENTS.md Rule #1 and #2). Coordinates are row-major `u16` pairs.
 
+use bevy_ecs::entity::Entity;
+
 /// Kind of tile occupying a grid cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileKind {
@@ -10,6 +12,21 @@ pub enum TileKind {
     Wall,
     /// Walkable.
     Floor,
+    /// Door: blocks movement when closed, walkable when open. State stored in
+    /// `TileData` (open/closed).
+    Door,
+    /// Airlock: blocks movement when sealed, walkable when open. State stored
+    /// in `TileData` (sealed/open).
+    Airlock,
+    /// Machine: generic machinery slot. Not inherently blocking; state stored
+    /// in `TileData` (machine type ID, active/inactive).
+    Machine,
+    /// Storage: item container. Not inherently blocking; state stored in
+    /// `TileData` (inventory reference).
+    Storage,
+    /// Cable: power grid connection. Not blocking; state stored in `TileData`
+    /// (power grid ID).
+    Cable,
 }
 
 /// Fixed-size, row-major tile grid. Width/height fixed at construction.
@@ -72,10 +89,26 @@ impl TileMap {
         Ok(())
     }
 
-    /// A tile blocks movement if it is out of bounds or a `Wall`.
-    /// Walls are the only blocking `TileKind`.
-    pub fn is_blocked(&self, x: u16, y: u16) -> bool {
-        !self.in_bounds(x, y) || self.tile(x, y) == Some(TileKind::Wall)
+    /// A tile blocks movement if it is out of bounds or a blocking tile kind.
+    /// Blocking kinds: Wall, Door (when closed), Airlock (when sealed).
+    /// Door/Airlock state is looked up via the optional `tile_data` parameter.
+    pub fn is_blocked(&self, x: u16, y: u16, tile_data: Option<&TileData>) -> bool {
+        if !self.in_bounds(x, y) {
+            return true;
+        }
+        match self.tile(x, y) {
+            Some(TileKind::Wall) => true,
+            Some(TileKind::Door) => tile_data.map(|td| !td.door_open).unwrap_or(true),
+            Some(TileKind::Airlock) => tile_data.map(|td| td.airlock_sealed).unwrap_or(true),
+            _ => false,
+        }
+    }
+
+    /// Convenience wrapper: a tile blocks movement if it is out of bounds or
+    /// a blocking tile kind, assuming all doors are closed and all airlocks
+    /// are sealed (conservative default).
+    pub fn is_blocked_default(&self, x: u16, y: u16) -> bool {
+        self.is_blocked(x, y, None)
     }
 }
 
@@ -87,6 +120,35 @@ pub struct Position(pub u16, pub u16);
 /// across save/load cycles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bevy_ecs::component::Component)]
 pub struct PersistId(pub u64);
+
+/// Dynamic per-tile properties. Stored as a component on the tile entity or
+/// as a parallel map keyed by tile coordinate. Used for dynamic tile state
+/// such as door open/closed, airlock sealed/open, machine type, etc.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TileData {
+    /// Door state: true = open (walkable), false = closed (blocking).
+    pub door_open: bool,
+    /// Airlock state: true = sealed (blocking), false = open (walkable).
+    pub airlock_sealed: bool,
+    /// Machine type ID: identifies the type of machine (0 = none).
+    pub machine_type: u16,
+    /// Storage inventory reference: entity ID of the storage container.
+    pub storage_inventory: Option<Entity>,
+    /// Cable power grid ID: identifies which power grid this cable belongs to.
+    pub power_grid_id: u16,
+}
+
+impl Default for TileData {
+    fn default() -> Self {
+        Self {
+            door_open: false,
+            airlock_sealed: true,
+            machine_type: 0,
+            storage_inventory: None,
+            power_grid_id: 0,
+        }
+    }
+}
 
 /// Queued request to move an entity by a tile delta, resolved on the next
 /// tick. Buffered in `GameEngine`'s input buffer; one intent consumed per tick.
@@ -118,6 +180,133 @@ impl MoveIntent {
     }
 }
 
+/// An item that can exist in the world or in an inventory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component)]
+pub struct Item {
+    /// Item type identifier for data-driven lookups.
+    pub item_type_id: u16,
+    /// Stack count for stackable items.
+    pub stack_count: u16,
+    /// Maximum stack size for this item type.
+    pub max_stack: u16,
+}
+
+impl Item {
+    pub fn new(item_type_id: u16, stack_count: u16, max_stack: u16) -> Self {
+        Self {
+            item_type_id,
+            stack_count: stack_count.min(max_stack),
+            max_stack,
+        }
+    }
+
+    pub fn can_stack_with(&self, other: &Item) -> bool {
+        self.item_type_id == other.item_type_id
+            && self.stack_count < self.max_stack
+            && other.stack_count > 0
+    }
+
+    pub fn space_remaining(&self) -> u16 {
+        self.max_stack.saturating_sub(self.stack_count)
+    }
+}
+
+/// An inventory component that an entity can carry, with a fixed number of slots.
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component)]
+pub struct Inventory {
+    /// Number of inventory slots.
+    pub capacity: usize,
+    /// Items currently in the inventory, one per occupied slot.
+    pub slots: Vec<Option<Item>>,
+}
+
+impl Inventory {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            slots: vec![None; capacity],
+        }
+    }
+
+    /// Returns the number of empty slots.
+    pub fn empty_slot_count(&self) -> usize {
+        self.slots.iter().filter(|s| s.is_none()).count()
+    }
+
+    /// Returns the first empty slot index, if any.
+    pub fn first_empty_slot(&self) -> Option<usize> {
+        self.slots.iter().position(|s| s.is_none())
+    }
+
+    /// Returns the first slot containing the given item type, if any.
+    pub fn find_item(&self, item_type_id: u16) -> Option<usize> {
+        self.slots.iter().position(|s| {
+            s.as_ref()
+                .is_some_and(|item| item.item_type_id == item_type_id)
+        })
+    }
+
+    /// Adds an item to the first empty slot, or stacks it onto an existing
+    /// stack of the same item type. Returns any leftover items that couldn't
+    /// be stored.
+    pub fn add_item(&mut self, item: Item) -> Option<Item> {
+        // Try to stack with existing items first
+        if let Some(slot_idx) = self.find_item(item.item_type_id) {
+            if let Some(existing) = &mut self.slots[slot_idx] {
+                let space = existing.space_remaining();
+                if space > 0 {
+                    let add_amount = space.min(item.stack_count);
+                    existing.stack_count += add_amount;
+                    let remaining = item.stack_count - add_amount;
+                    if remaining > 0 {
+                        return Some(Item::new(item.item_type_id, remaining, item.max_stack));
+                    }
+                    return Some(item); // Item was fully added to existing stack
+                }
+            }
+        }
+
+        // Try to place in an empty slot
+        if let Some(slot_idx) = self.first_empty_slot() {
+            self.slots[slot_idx] = Some(item);
+            return Some(item); // Item was fully added to empty slot
+        }
+
+        // No space available
+        None // Couldn't add at all
+    }
+
+    /// Removes all items of the given type from the inventory, returning them.
+    pub fn remove_items(&mut self, item_type_id: u16) -> Vec<Item> {
+        let mut removed = Vec::new();
+        for slot in self.slots.iter_mut() {
+            if let Some(item) = slot.take() {
+                if item.item_type_id == item_type_id {
+                    removed.push(item);
+                } else {
+                    *slot = Some(item);
+                }
+            }
+        }
+        removed
+    }
+}
+
+/// An inventory container component for world-placed containers like crates.
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component)]
+pub struct ItemContainer {
+    /// The inventory component for this container.
+    pub inventory: Inventory,
+}
+
+impl ItemContainer {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            inventory: Inventory::new(capacity),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,17 +324,17 @@ mod tests {
     #[test]
     fn out_of_bounds_is_blocked() {
         let map = TileMap::filled(4, 3, TileKind::Floor);
-        assert!(map.is_blocked(4, 0));
-        assert!(map.is_blocked(0, 3));
-        assert!(!map.is_blocked(1, 1));
+        assert!(map.is_blocked(4, 0, None));
+        assert!(map.is_blocked(0, 3, None));
+        assert!(!map.is_blocked(1, 1, None));
     }
 
     #[test]
     fn wall_is_blocked_floor_is_not() {
         let mut map = TileMap::filled(4, 3, TileKind::Floor);
         let _ = map.set_tile(2, 1, TileKind::Wall);
-        assert!(map.is_blocked(2, 1));
-        assert!(!map.is_blocked(1, 1));
+        assert!(map.is_blocked(2, 1, None));
+        assert!(!map.is_blocked(1, 1, None));
     }
 
     #[test]
@@ -154,5 +343,78 @@ mod tests {
         let _ = map.set_tile(2, 1, TileKind::Wall);
         assert_eq!(map.tile(2, 1), Some(TileKind::Wall));
         assert_eq!(map.tile(1, 0), Some(TileKind::Floor));
+    }
+
+    #[test]
+    fn inventory_new_has_capacity() {
+        let inv = Inventory::new(5);
+        assert_eq!(inv.capacity, 5);
+        assert_eq!(inv.empty_slot_count(), 5);
+        assert_eq!(inv.first_empty_slot(), Some(0));
+    }
+
+    #[test]
+    fn inventory_add_item_fills_empty_slot() {
+        let mut inv = Inventory::new(3);
+        let item = Item::new(1, 1, 10);
+        assert!(inv.add_item(item).is_some());
+        assert_eq!(inv.empty_slot_count(), 2);
+        assert_eq!(inv.first_empty_slot(), Some(1));
+    }
+
+    #[test]
+    fn inventory_add_item_stacks_with_existing() {
+        let mut inv = Inventory::new(3);
+        let item1 = Item::new(1, 5, 10);
+        assert!(inv.add_item(item1).is_some());
+
+        // Add more of the same item type - should stack
+        let item2 = Item::new(1, 3, 10);
+        assert!(inv.add_item(item2).is_some());
+
+        // Should have one slot with stack of 8
+        assert_eq!(inv.empty_slot_count(), 2);
+        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 8);
+    }
+
+    #[test]
+    fn inventory_add_item_overflows_to_new_slot() {
+        let mut inv = Inventory::new(2);
+        // Fill first slot with max stack
+        let item1 = Item::new(1, 10, 10);
+        assert!(inv.add_item(item1).is_some());
+
+        // Add more of same type - goes to new slot
+        let item2 = Item::new(1, 5, 10);
+        assert!(inv.add_item(item2).is_some());
+
+        // Inventory should now be full
+        assert_eq!(inv.empty_slot_count(), 0);
+        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10);
+        assert_eq!(inv.slots[1].as_ref().unwrap().stack_count, 5);
+    }
+
+    #[test]
+    fn inventory_remove_items_removes_all_matching() {
+        let mut inv = Inventory::new(3);
+        inv.add_item(Item::new(1, 5, 10)).unwrap();
+        inv.add_item(Item::new(2, 3, 10)).unwrap();
+        inv.add_item(Item::new(1, 2, 10)).unwrap();
+
+        // Items of type 1 stack together (5 + 2 = 7)
+        let removed = inv.remove_items(1);
+        assert_eq!(removed.len(), 1);
+        assert_eq!(removed[0].stack_count, 7);
+
+        // Item type 2 should remain
+        assert_eq!(inv.slots.iter().filter(|s| s.is_some()).count(), 1);
+        assert_eq!(inv.slots[1].as_ref().unwrap().item_type_id, 2);
+    }
+
+    #[test]
+    fn item_container_new_has_inventory() {
+        let container = ItemContainer::new(5);
+        assert_eq!(container.inventory.capacity, 5);
+        assert_eq!(container.inventory.empty_slot_count(), 5);
     }
 }

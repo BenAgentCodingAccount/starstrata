@@ -288,7 +288,7 @@ impl MovementSystem {
         );
         let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
         let valid = match (tx, ty) {
-            (Some(tx), Some(ty)) => !tile_map.is_blocked(tx, ty),
+            (Some(tx), Some(ty)) => !tile_map.is_blocked(tx, ty, None),
             _ => false,
         };
         if valid {
@@ -454,6 +454,11 @@ impl GameEngine {
                     &[match kind {
                         TileKind::Wall => 0,
                         TileKind::Floor => 1,
+                        TileKind::Door => 2,
+                        TileKind::Airlock => 3,
+                        TileKind::Machine => 4,
+                        TileKind::Storage => 5,
+                        TileKind::Cable => 6,
                     }],
                 );
             }
