@@ -153,6 +153,21 @@ impl FrameBuffer {
         })
     }
 
+    /// Writes `color` to pixel `(x, y)`. Returns an error if out of bounds.
+    pub fn put_pixel(&mut self, x: u32, y: u32, color: Color) -> Result<(), GraphicsError> {
+        if x >= self.width || y >= self.height {
+            return Err(GraphicsError::InvalidFormat {
+                format: "put_pixel out of bounds",
+            });
+        }
+        let base = (y as usize) * self.stride() + (x as usize) * 4;
+        self.pixels[base] = color.r;
+        self.pixels[base + 1] = color.g;
+        self.pixels[base + 2] = color.b;
+        self.pixels[base + 3] = color.a;
+        Ok(())
+    }
+
     /// Returns the raw RGBA8 pixel bytes (`&[u8]`), row-major.
     pub fn as_bytes(&self) -> &[u8] {
         &self.pixels

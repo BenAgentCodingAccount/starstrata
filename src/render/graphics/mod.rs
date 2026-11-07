@@ -39,6 +39,12 @@ pub mod softbuffer_renderer;
 #[cfg(feature = "graphics")]
 pub mod framebuffer;
 
+#[cfg(feature = "graphics")]
+pub mod font_renderer;
+
+#[cfg(feature = "graphics")]
+pub mod sprite_loader;
+
 use crate::render::snapshot::RenderSnapshot;
 
 /// Trait for rendering a frame to a graphics surface.

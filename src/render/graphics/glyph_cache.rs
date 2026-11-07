@@ -9,6 +9,7 @@
 use crate::render::graphics::limits::*;
 
 /// A cached glyph bitmap.
+#[derive(Debug)]
 struct Entry {
     key: u64,
     width: u32,
@@ -21,6 +22,7 @@ struct Entry {
 /// Entries are ordered most-recently-used first (`entries[0]` is the MRU).
 /// Eviction targets the tail (LRU) when either the entry count or the total
 /// byte budget would be exceeded.
+#[derive(Debug)]
 pub struct GlyphCache {
     entries: Vec<Entry>,
     total_bytes: usize,
@@ -144,7 +146,7 @@ mod tests {
         let a = cache
             .get_or_rasterize(1, 10, 10, || Ok(vec![1u8; 100]))
             .unwrap();
-        let b = cache
+        let _b = cache
             .get_or_rasterize(2, 10, 10, || Ok(vec![2u8; 100]))
             .unwrap();
         // Hit on key 1: should return cached bytes and promote.
