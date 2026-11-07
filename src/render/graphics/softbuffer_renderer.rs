@@ -278,4 +278,8 @@ impl GraphicsRenderer for SoftbufferRenderer {
     fn height(&self) -> u32 {
         self.height()
     }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
 }

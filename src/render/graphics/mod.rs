@@ -78,4 +78,8 @@ pub trait GraphicsRenderer {
 
     /// Returns the current tracked height in pixels.
     fn height(&self) -> u32;
+
+    /// Returns `self` as `&mut dyn Any` for downcasting to a concrete
+    /// renderer type (e.g. `SoftbufferRenderer`).
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
 }

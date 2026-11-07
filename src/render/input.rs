@@ -20,6 +20,10 @@ pub enum StarstrataInput {
     Quit,
     /// Skip turn / wait (Space or Period)
     Skip,
+    /// Zoom in (increase camera zoom factor)
+    ZoomIn,
+    /// Zoom out (decrease camera zoom factor)
+    ZoomOut,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.
@@ -39,6 +43,8 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Right | KeyCode::Char('d') | KeyCode::Char('D') => Some(StarstrataInput::Right),
         KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => Some(StarstrataInput::Quit),
         KeyCode::Char(' ') | KeyCode::Char('.') => Some(StarstrataInput::Skip),
+        KeyCode::Char('+') | KeyCode::Char('=') => Some(StarstrataInput::ZoomIn),
+        KeyCode::Char('-') => Some(StarstrataInput::ZoomOut),
         _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
     }
 }
@@ -210,6 +216,26 @@ mod tests {
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('.'))),
             Some(StarstrataInput::Skip)
+        );
+    }
+
+    #[test]
+    fn test_map_key_zoom_in() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('+'))),
+            Some(StarstrataInput::ZoomIn)
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('='))),
+            Some(StarstrataInput::ZoomIn)
+        );
+    }
+
+    #[test]
+    fn test_map_key_zoom_out() {
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('-'))),
+            Some(StarstrataInput::ZoomOut)
         );
     }
 

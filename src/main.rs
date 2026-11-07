@@ -21,6 +21,9 @@ use starstrata::render::{
 };
 
 #[cfg(feature = "graphics")]
+use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
+
+#[cfg(feature = "graphics")]
 use winit::platform::pump_events::EventLoopExtPumpEvents;
 
 /// Resolved renderer backend plus any graphics-specific resources.
@@ -189,6 +192,8 @@ fn map_winit_key(event: &winit::event::KeyEvent) -> Option<StarstrataInput> {
             KeyCode::KeyD | KeyCode::ArrowRight => Some(StarstrataInput::Right),
             KeyCode::KeyQ | KeyCode::Escape => Some(StarstrataInput::Quit),
             KeyCode::Space | KeyCode::Period => Some(StarstrataInput::Skip),
+            KeyCode::Equal => Some(StarstrataInput::ZoomIn),
+            KeyCode::Minus => Some(StarstrataInput::ZoomOut),
             _ => None,
         },
         winit::keyboard::PhysicalKey::Unidentified(_) => None,
@@ -286,6 +291,7 @@ fn run_terminal_loop(options: Options, debug: bool, mut backend: RenderBackend) 
                 StarstrataInput::Right => engine.enqueue_move(MoveIntent::right()),
                 StarstrataInput::Quit => break,
                 StarstrataInput::Skip => {} // No-op, just consume a tick
+                StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
             }
         }
 
@@ -341,6 +347,10 @@ fn run_graphics_loop(
     mut event_loop: winit::event_loop::EventLoop<()>,
     handler: &mut WinitInputHandler,
 ) -> io::Result<()> {
+    // Camera pan/zoom constants (world units per tick / per press).
+    const PAN_SPEED: f32 = 8.0;
+    const ZOOM_STEP: f32 = 0.1;
+
     // Construct game engine with test room
     let mut engine = GameEngine::new_with_test_room();
     engine.set_debug(debug);
@@ -368,15 +378,54 @@ fn run_graphics_loop(
             break;
         }
 
-        // Process queued winit inputs into engine intents.
+        // Obtain mutable camera access for pan/zoom (graphics backend only).
+        let mut camera = match &mut backend {
+            RenderBackend::Graphics(r) => r
+                .as_any_mut()
+                .downcast_mut::<SoftbufferRenderer>()
+                .map(|r| r.camera_mut()),
+            RenderBackend::Terminal(_) => None,
+        };
+
+        // Process queued winit inputs into engine intents / camera controls.
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
             match input {
-                StarstrataInput::Up => engine.enqueue_move(MoveIntent::up()),
-                StarstrataInput::Down => engine.enqueue_move(MoveIntent::down()),
-                StarstrataInput::Left => engine.enqueue_move(MoveIntent::left()),
-                StarstrataInput::Right => engine.enqueue_move(MoveIntent::right()),
+                StarstrataInput::Left => {
+                    if let Some(cam) = camera.as_deref_mut() {
+                        let (x, y) = cam.position();
+                        cam.set_position(x - PAN_SPEED, y);
+                    }
+                }
+                StarstrataInput::Right => {
+                    if let Some(cam) = camera.as_deref_mut() {
+                        let (x, y) = cam.position();
+                        cam.set_position(x + PAN_SPEED, y);
+                    }
+                }
+                StarstrataInput::Up => {
+                    if let Some(cam) = camera.as_deref_mut() {
+                        let (x, y) = cam.position();
+                        cam.set_position(x, y - PAN_SPEED);
+                    }
+                }
+                StarstrataInput::Down => {
+                    if let Some(cam) = camera.as_deref_mut() {
+                        let (x, y) = cam.position();
+                        cam.set_position(x, y + PAN_SPEED);
+                    }
+                }
                 StarstrataInput::Quit => break,
+                StarstrataInput::ZoomIn => {
+                    if let Some(cam) = camera.as_deref_mut() {
+                        cam.set_zoom(cam.zoom() + ZOOM_STEP);
+                    }
+                }
+                StarstrataInput::ZoomOut => {
+                    if let Some(cam) = camera.as_deref_mut() {
+                        cam.set_zoom(cam.zoom() - ZOOM_STEP);
+                    }
+                }
                 StarstrataInput::Skip => {} // No-op, just consume a tick
             }
         }
