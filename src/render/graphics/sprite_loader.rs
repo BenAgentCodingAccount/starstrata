@@ -421,4 +421,66 @@ mod tests {
         const { assert!(MAX_FRAMEBUFFER_DIMENSION > 0) };
         const { assert!(MAX_IMAGE_DIMENSION > 0) };
     }
+
+    #[test]
+    fn committed_sprites_are_16x16() {
+        let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let sprite_paths = [
+            assets_root.join("sprites/entities/player.png"),
+            assets_root.join("sprites/entities/crew.png"),
+            assets_root.join("sprites/entities/item.png"),
+            assets_root.join("sprites/tiles/wall.png"),
+            assets_root.join("sprites/tiles/floor.png"),
+        ];
+        for path in sprite_paths {
+            let sprite = SpriteLoader::load_sprite(&path)
+                .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
+            assert_eq!(
+                sprite.width(),
+                16,
+                "sprite {} must be 16px wide",
+                path.display()
+            );
+            assert_eq!(
+                sprite.height(),
+                16,
+                "sprite {} must be 16px high",
+                path.display()
+            );
+        }
+    }
+
+    #[test]
+    fn entity_sprites_have_transparency_and_opaque_pixels() {
+        let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let entity_sprite_paths = [
+            assets_root.join("sprites/entities/player.png"),
+            assets_root.join("sprites/entities/crew.png"),
+            assets_root.join("sprites/entities/item.png"),
+        ];
+        for path in entity_sprite_paths {
+            let sprite = SpriteLoader::load_sprite(&path)
+                .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
+            let mut has_transparent = false;
+            let mut has_opaque = false;
+            for chunk in sprite.as_bytes().chunks(4) {
+                let alpha = chunk[3];
+                if alpha == 0 {
+                    has_transparent = true;
+                } else if alpha == 255 {
+                    has_opaque = true;
+                }
+            }
+            assert!(
+                has_transparent,
+                "sprite {} must have at least one fully transparent pixel",
+                path.display()
+            );
+            assert!(
+                has_opaque,
+                "sprite {} must have at least one fully opaque pixel",
+                path.display()
+            );
+        }
+    }
 }

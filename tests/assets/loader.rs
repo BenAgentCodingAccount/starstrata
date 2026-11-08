@@ -184,6 +184,8 @@ fn test_embedded_loads_each_manifest_file() {
             "sprites/tiles/wall.png",
             "sprites/tiles/floor.png",
             "sprites/entities/player.png",
+            "sprites/entities/crew.png",
+            "sprites/entities/item.png",
         ] {
             let bytes = root
                 .load_bytes(Path::new(path))
