@@ -1,4 +1,5 @@
 target/
 *.toml
 saves/
-*.log
+*.log# Vendored fontdue patch (see [patch.crates-io] in Cargo.toml) needs its manifests.
+!patched-fontdue/**/*.toml
