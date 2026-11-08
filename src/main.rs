@@ -1,6 +1,8 @@
 //! Full integration binary: CLI parsing, options, fixed-timestep game loop,
 //! terminal rendering, and raw input handling.
 
+use std::collections::HashSet;
+use winit::keyboard::KeyCode;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -153,11 +155,8 @@ pub(crate) struct WinitInputHandler {
     resize: Option<(u32, u32)>,
     close: bool,
     modifiers: winit::keyboard::ModifiersState,
-    // Track held movement keys for continuous movement
-    held_up: bool,
-    held_down: bool,
-    held_left: bool,
-    held_right: bool,
+    // Track currently pressed movement keys using a set (more robust than flags)
+    pressed_movement_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
 }
 
 #[cfg(feature = "graphics")]
@@ -212,36 +211,24 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                         }
                     }
                 } else {
-                    // Movement keys: track hold state
-                    let is_pressed = event.state == winit::event::ElementState::Pressed;
-                    match event.physical_key {
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyW) |
-                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowUp) => {
-                            self.held_up = is_pressed;
+                    // Movement keys: track in pressed set
+                    if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
+                        match event.state {
+                            winit::event::ElementState::Pressed => {
+                                self.pressed_movement_keys.insert(code);
+                            }
+                            winit::event::ElementState::Released => {
+                                self.pressed_movement_keys.remove(&code);
+                            }
+                            _ => {}
                         }
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyS) |
-                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowDown) => {
-                            self.held_down = is_pressed;
-                        }
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyA) |
-                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowLeft) => {
-                            self.held_left = is_pressed;
-                        }
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyD) |
-                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight) => {
-                            self.held_right = is_pressed;
-                        }
-                        _ => {}
                     }
                 }
             }
             winit::event::WindowEvent::Focused(focused) => {
                 if !focused {
-                    // Window lost focus - clear all held keys to prevent stuck movement
-                    self.held_up = false;
-                    self.held_down = false;
-                    self.held_left = false;
-                    self.held_right = false;
+                    // Window lost focus - clear all pressed keys to prevent stuck movement
+                    self.pressed_movement_keys.clear();
                 }
             }
             _ => {}
@@ -282,17 +269,17 @@ fn map_winit_key(event: &winit::event::KeyEvent, modifiers: winit::keyboard::Mod
 impl WinitInputHandler {
     fn take_held_movement(&mut self) -> Vec<StarstrataInput> {
         let mut inputs = Vec::new();
-        if self.held_up {
-            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanUp } else { StarstrataInput::Up });
-        }
-        if self.held_down {
-            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanDown } else { StarstrataInput::Down });
-        }
-        if self.held_left {
-            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanLeft } else { StarstrataInput::Left });
-        }
-        if self.held_right {
-            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanRight } else { StarstrataInput::Right });
+        let shift = self.modifiers.shift_key();
+        
+        for &code in &self.pressed_movement_keys {
+            let (movement, pan) = match code {
+                KeyCode::KeyW | KeyCode::ArrowUp => (StarstrataInput::Up, StarstrataInput::PanUp),
+                KeyCode::KeyS | KeyCode::ArrowDown => (StarstrataInput::Down, StarstrataInput::PanDown),
+                KeyCode::KeyA | KeyCode::ArrowLeft => (StarstrataInput::Left, StarstrataInput::PanLeft),
+                KeyCode::KeyD | KeyCode::ArrowRight => (StarstrataInput::Right, StarstrataInput::PanRight),
+                _ => continue,
+            };
+            inputs.push(if shift { pan } else { movement });
         }
         inputs
     }
