@@ -155,8 +155,10 @@ pub(crate) struct WinitInputHandler {
     resize: Option<(u32, u32)>,
     close: bool,
     modifiers: winit::keyboard::ModifiersState,
-    // Track currently pressed movement keys using a set (more robust than flags)
+    // Track currently pressed movement keys using a set
     pressed_movement_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
+    // Track the most recently pressed movement key for continuous movement
+    last_pressed_movement_key: Option<winit::keyboard::KeyCode>,
 }
 
 #[cfg(feature = "graphics")]
@@ -211,14 +213,19 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                         }
                     }
                 } else {
-                    // Movement keys: track in pressed set
+                    // Movement keys: track in pressed set and update last pressed
                     if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
                         match event.state {
                             winit::event::ElementState::Pressed => {
                                 self.pressed_movement_keys.insert(code);
+                                self.last_pressed_movement_key = Some(code);
                             }
                             winit::event::ElementState::Released => {
                                 self.pressed_movement_keys.remove(&code);
+                                // If the released key was the last pressed, find a new last pressed
+                                if self.last_pressed_movement_key == Some(code) {
+                                    self.last_pressed_movement_key = self.pressed_movement_keys.iter().next().copied();
+                                }
                             }
                             _ => {}
                         }
@@ -264,22 +271,25 @@ fn map_winit_key(event: &winit::event::KeyEvent, modifiers: winit::keyboard::Mod
     }
 }
 
-/// Returns movement inputs for currently held keys (for continuous movement).
+/// Returns movement input for the most recently pressed key that's still held.
+/// Returns at most one movement input per tick to match engine's one-intent-per-tick processing.
 #[cfg(feature = "graphics")]
 impl WinitInputHandler {
     fn take_held_movement(&mut self) -> Vec<StarstrataInput> {
         let mut inputs = Vec::new();
         let shift = self.modifiers.shift_key();
         
-        for &code in &self.pressed_movement_keys {
-            let (movement, pan) = match code {
-                KeyCode::KeyW | KeyCode::ArrowUp => (StarstrataInput::Up, StarstrataInput::PanUp),
-                KeyCode::KeyS | KeyCode::ArrowDown => (StarstrataInput::Down, StarstrataInput::PanDown),
-                KeyCode::KeyA | KeyCode::ArrowLeft => (StarstrataInput::Left, StarstrataInput::PanLeft),
-                KeyCode::KeyD | KeyCode::ArrowRight => (StarstrataInput::Right, StarstrataInput::PanRight),
-                _ => continue,
-            };
-            inputs.push(if shift { pan } else { movement });
+        if let Some(code) = self.last_pressed_movement_key {
+            if self.pressed_movement_keys.contains(&code) {
+                let (movement, pan) = match code {
+                    KeyCode::KeyW | KeyCode::ArrowUp => (StarstrataInput::Up, StarstrataInput::PanUp),
+                    KeyCode::KeyS | KeyCode::ArrowDown => (StarstrataInput::Down, StarstrataInput::PanDown),
+                    KeyCode::KeyA | KeyCode::ArrowLeft => (StarstrataInput::Left, StarstrataInput::PanLeft),
+                    KeyCode::KeyD | KeyCode::ArrowRight => (StarstrataInput::Right, StarstrataInput::PanRight),
+                    _ => return inputs,
+                };
+                inputs.push(if shift { pan } else { movement });
+            }
         }
         inputs
     }
