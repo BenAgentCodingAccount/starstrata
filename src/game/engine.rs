@@ -614,6 +614,7 @@ impl GameEngine {
 mod tests {
     use super::*;
     use crate::game::test_room::setup_test_room;
+    use crate::render::input::StarstrataInput;
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -832,5 +833,68 @@ mod tests {
             engine.tick();
         }
         assert_eq!(engine.tick_count(), 5);
+    }
+
+    #[test]
+    fn held_movement_key_enqueues_at_most_one_per_tick() {
+        // Test that held movement key only enqueues when queue is empty,
+        // simulating the graphics main loop calling the helper each iteration.
+        use crate::render::input::held_move_to_enqueue;
+
+        let mut engine = GameEngine::new_with_test_room();
+        // Player starts at (5, 5) in a 10x10 room with walls at borders
+
+        // Simulate 20 loop iterations per tick for 3 ticks with "Right held"
+        let mut total_ticks = 0;
+        for tick in 0..3 {
+            // Each tick: run 20 loop iterations (simulating many winit events per tick)
+            for _iteration in 0..20 {
+                let intent =
+                    held_move_to_enqueue(engine.queued_intents(), Some(StarstrataInput::Right));
+                if let Some(intent) = intent {
+                    engine.enqueue_move(intent);
+                }
+                // Queue should never exceed 1 because helper returns None when not empty
+                assert!(
+                    engine.queued_intents() <= 1,
+                    "queue should not exceed 1 at tick {tick}, iteration {_iteration}"
+                );
+            }
+
+            // Now tick the engine (consumes at most one intent)
+            engine.tick();
+            total_ticks += 1;
+            // Player should move exactly 1 tile per tick
+            assert_eq!(
+                engine.player_position(),
+                Some(Position(5 + total_ticks as u16, 5)),
+                "after tick {total_ticks}"
+            );
+        }
+
+        // After 3 ticks, player should be at (8, 5) - moved 3 tiles
+        assert_eq!(engine.player_position(), Some(Position(8, 5)));
+
+        // Stop holding the key, tick 2 more times
+        // At most 1 more tile should be moved (the intent already queued)
+        for _ in 0..2 {
+            // No held input now
+            let intent = held_move_to_enqueue(engine.queued_intents(), None);
+            if let Some(intent) = intent {
+                engine.enqueue_move(intent);
+            }
+            engine.tick();
+        }
+
+        // Player should have moved at most 1 more tile (from 8 to 9, but wall at 9 blocks)
+        // So final position should be (8, 5) or (9, 5) depending on whether an intent was queued
+        // Since wall is at x=9, position 9 is blocked, so it should stay at 8
+        // Actually wait - let's check: player at (8,5), wall at x=9. If intent was queued, it would try to move to 9 and be blocked.
+        // So final position should be (8, 5) regardless.
+        assert_eq!(
+            engine.player_position(),
+            Some(Position(8, 5)),
+            "player should not move past wall after key release"
+        );
     }
 }

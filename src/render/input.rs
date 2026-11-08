@@ -2,6 +2,8 @@ use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyModifiers};
 use std::io::{self, Write};
 use std::time::Duration;
 
+use crate::game::MoveIntent;
+
 /// Input actions recognized by the game.
 ///
 /// This enum is engine-agnostic and contains only raw input mappings.
@@ -97,6 +99,42 @@ pub fn poll_input(timeout_ms: u64) -> io::Result<Option<StarstrataInput>> {
         }
     }
     Ok(None)
+}
+
+/// Determines whether a held movement key should enqueue a `MoveIntent`.
+///
+/// This is a pure function for testability. It returns `Some(MoveIntent)`
+/// only when the input queue is empty (`queued_intents == 0`) and the
+/// held input is a movement direction (`Up`, `Down`, `Left`, `Right`).
+/// Returns `None` for:
+/// - Non-empty queue (prevents backlog buildup while holding a key)
+/// - No input held (`held == None`)
+/// - Pan inputs (`PanUp`, `PanDown`, `PanLeft`, `PanRight`) - camera pan
+///   is handled separately and not rate-limited by the queue
+/// - Non-movement inputs (`Quit`, `Skip`, `ZoomIn`, `ZoomOut`, `ToggleDebugOverlay`)
+///
+/// This ensures:
+/// - While a movement key is held, at most one intent is queued per tick
+/// - After release, at most one more tile is moved (the intent already queued)
+/// - Tapping a key still moves one tile per tap (handled by the `inputs` path)
+pub fn held_move_to_enqueue(
+    queued_intents: usize,
+    held: Option<StarstrataInput>,
+) -> Option<MoveIntent> {
+    // Only enqueue when queue is empty to prevent backlog
+    if queued_intents > 0 {
+        return None;
+    }
+
+    // Convert held movement input to MoveIntent
+    match held {
+        Some(StarstrataInput::Up) => Some(MoveIntent::up()),
+        Some(StarstrataInput::Down) => Some(MoveIntent::down()),
+        Some(StarstrataInput::Left) => Some(MoveIntent::left()),
+        Some(StarstrataInput::Right) => Some(MoveIntent::right()),
+        // Pan inputs, None, or other inputs -> don't enqueue
+        _ => None,
+    }
 }
 
 /// RAII guard that ensures raw mode is disabled on drop.
@@ -318,5 +356,85 @@ mod tests {
     fn test_starstrata_input_equality() {
         assert_eq!(StarstrataInput::Up, StarstrataInput::Up);
         assert_ne!(StarstrataInput::Up, StarstrataInput::Down);
+    }
+
+    #[test]
+    fn test_held_move_to_enqueue_queue_empty_right_held() {
+        // Queue empty and Right held -> Some(MoveIntent::right())
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::Right));
+        assert_eq!(result, Some(MoveIntent::right()));
+    }
+
+    #[test]
+    fn test_held_move_to_enqueue_queue_not_empty() {
+        // Queue not empty -> None
+        let result = held_move_to_enqueue(1, Some(StarstrataInput::Right));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(5, Some(StarstrataInput::Up));
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_held_move_to_enqueue_nothing_held() {
+        // Nothing held -> None
+        let result = held_move_to_enqueue(0, None);
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_held_move_to_enqueue_pan_input() {
+        // Pan input -> None (camera pan handled separately)
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::PanRight));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::PanUp));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::PanLeft));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::PanDown));
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_held_move_to_enqueue_other_inputs() {
+        // Other inputs (Quit, Skip, ZoomIn, ZoomOut, ToggleDebugOverlay) -> None
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::Quit));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::Skip));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::ZoomIn));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::ZoomOut));
+        assert_eq!(result, None);
+
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::ToggleDebugOverlay));
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn test_held_move_to_enqueue_all_directions() {
+        // Test all four movement directions
+        assert_eq!(
+            held_move_to_enqueue(0, Some(StarstrataInput::Up)),
+            Some(MoveIntent::up())
+        );
+        assert_eq!(
+            held_move_to_enqueue(0, Some(StarstrataInput::Down)),
+            Some(MoveIntent::down())
+        );
+        assert_eq!(
+            held_move_to_enqueue(0, Some(StarstrataInput::Left)),
+            Some(MoveIntent::left())
+        );
+        assert_eq!(
+            held_move_to_enqueue(0, Some(StarstrataInput::Right)),
+            Some(MoveIntent::right())
+        );
     }
 }

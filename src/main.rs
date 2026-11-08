@@ -21,6 +21,8 @@ use starstrata::launcher::{
     save_system::{autosave_path, load_game, save_game},
     LauncherAction,
 };
+#[cfg(feature = "graphics")]
+use starstrata::render::held_move_to_enqueue;
 use starstrata::render::terminal::TerminalRenderer;
 use starstrata::render::{
     build_snapshot, poll_input, GraphicsContext, RenderBackend, StarstrataInput, Viewport,
@@ -688,6 +690,7 @@ fn run_graphics_loop(
         }
 
         // Process held movement keys for continuous movement.
+        // Use the helper to only enqueue when queue is empty (prevents backlog).
         let held_inputs = handler.take_held_movement();
         for input in held_inputs {
             match input {
@@ -695,20 +698,17 @@ fn run_graphics_loop(
                 | StarstrataInput::Down
                 | StarstrataInput::Left
                 | StarstrataInput::Right => {
-                    let intent = match input {
-                        StarstrataInput::Up => MoveIntent::up(),
-                        StarstrataInput::Down => MoveIntent::down(),
-                        StarstrataInput::Left => MoveIntent::left(),
-                        StarstrataInput::Right => MoveIntent::right(),
-                        _ => unreachable!(),
-                    };
-                    engine.enqueue_move(intent);
+                    // Movement keys: only enqueue if queue is empty (one per tick max)
+                    if let Some(intent) = held_move_to_enqueue(engine.queued_intents(), Some(input))
+                    {
+                        engine.enqueue_move(intent);
+                    }
                 }
                 StarstrataInput::PanUp
                 | StarstrataInput::PanDown
                 | StarstrataInput::PanLeft
                 | StarstrataInput::PanRight => {
-                    // Also allow held camera pan (though less common)
+                    // Pan inputs: not rate-limited by queue, apply directly to camera
                     if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
                         let cam = sr.camera_mut();
                         let (x, y) = cam.position();
