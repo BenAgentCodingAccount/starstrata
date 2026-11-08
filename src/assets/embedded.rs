@@ -19,10 +19,6 @@ const MANIFEST: &[(&str, &[u8])] = &[
         include_bytes!("../../assets/fonts/default.ttf"),
     ),
     (
-        "fonts/mono.ttf",
-        include_bytes!("../../assets/fonts/mono.ttf"),
-    ),
-    (
         "sprites/tiles/wall.png",
         include_bytes!("../../assets/sprites/tiles/wall.png"),
     ),

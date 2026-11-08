@@ -487,10 +487,7 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
 
     // --- Load font ---
     let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    let font_candidates = [
-        assets_root.join("fonts/default.ttf"),
-        assets_root.join("fonts/mono.ttf"),
-    ];
+    let font_candidates = [assets_root.join("fonts/default.ttf")];
     let mut font_loaded = false;
     for font_path in font_candidates {
         match load_font(Path::new(&font_path)) {
@@ -520,7 +517,7 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
         }
     }
     if !font_loaded {
-        eprintln!("Warning: no font loaded; text rendering will be unavailable. Provide a valid .ttf font at assets/fonts/default.ttf or assets/fonts/mono.ttf to enable text rendering.");
+        eprintln!("Warning: no font loaded; text rendering will be unavailable. Provide a valid .ttf font at assets/fonts/default.ttf to enable text rendering.");
     }
 
     // --- Load sprites ---

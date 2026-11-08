@@ -107,7 +107,6 @@ starstrata/
 ├── assets/
 │   ├── fonts/
 │   │   ├── default.ttf          # bundled UI/default font (OFL — see section f)
-│   │   └── mono.ttf             # optional monospace for debug overlay
 │   ├── sprites/
 │   │   ├── tiles/
 │   │   │   ├── wall.png

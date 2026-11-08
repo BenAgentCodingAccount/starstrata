@@ -181,7 +181,6 @@ fn test_embedded_loads_each_manifest_file() {
         assert!(root.is_embedded_only());
         for path in [
             "fonts/default.ttf",
-            "fonts/mono.ttf",
             "sprites/tiles/wall.png",
             "sprites/tiles/floor.png",
             "sprites/entities/player.png",
