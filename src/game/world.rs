@@ -261,34 +261,46 @@ impl Inventory {
         })
     }
 
-    /// Adds an item to the first empty slot, or stacks it onto an existing
-    /// stack of the same item type. Returns any leftover items that couldn't
-    /// be stored.
+    /// Adds an item to the inventory, stacking with existing items of the same
+    /// type first, then placing any remainder in an empty slot.
+    ///
+    /// Returns `None` if the entire item was stored, or `Some(leftover)`
+    /// containing the items that couldn't fit.
     pub fn add_item(&mut self, item: Item) -> Option<Item> {
-        // Try to stack with existing items first
-        if let Some(slot_idx) = self.find_item(item.item_type_id) {
-            if let Some(existing) = &mut self.slots[slot_idx] {
-                let space = existing.space_remaining();
-                if space > 0 {
-                    let add_amount = space.min(item.stack_count);
+        let mut remaining = item.stack_count;
+        let item_type = item.item_type_id;
+        let max_stack = item.max_stack;
+
+        // 1. Top up existing stacks of the same item_type_id, in slot order
+        for slot in self.slots.iter_mut() {
+            if remaining == 0 {
+                break;
+            }
+            if let Some(existing) = slot {
+                if existing.item_type_id == item_type && existing.stack_count < existing.max_stack {
+                    let space = existing.space_remaining();
+                    let add_amount = space.min(remaining);
                     existing.stack_count += add_amount;
-                    let remaining = item.stack_count - add_amount;
-                    if remaining > 0 {
-                        return Some(Item::new(item.item_type_id, remaining, item.max_stack));
-                    }
-                    return Some(item); // Item was fully added to existing stack
+                    remaining -= add_amount;
                 }
             }
         }
 
-        // Try to place in an empty slot
-        if let Some(slot_idx) = self.first_empty_slot() {
-            self.slots[slot_idx] = Some(item);
-            return Some(item); // Item was fully added to empty slot
+        // 2. Put any remainder into the first empty slot
+        if remaining > 0 {
+            if let Some(slot_idx) = self.first_empty_slot() {
+                let add_amount = remaining.min(max_stack);
+                self.slots[slot_idx] = Some(Item::new(item_type, add_amount, max_stack));
+                remaining -= add_amount;
+            }
         }
 
-        // No space available
-        None // Couldn't add at all
+        // 3. Return whatever is still left
+        if remaining > 0 {
+            Some(Item::new(item_type, remaining, max_stack))
+        } else {
+            None
+        }
     }
 
     /// Removes all items of the given type from the inventory, returning them.
@@ -372,20 +384,23 @@ mod tests {
     fn inventory_add_item_fills_empty_slot() {
         let mut inv = Inventory::new(3);
         let item = Item::new(1, 1, 10);
-        assert!(inv.add_item(item).is_some());
+        // New behavior: returns None when everything stored
+        assert!(inv.add_item(item).is_none());
         assert_eq!(inv.empty_slot_count(), 2);
         assert_eq!(inv.first_empty_slot(), Some(1));
+        // Item should be in slot 0
+        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 1);
     }
 
     #[test]
     fn inventory_add_item_stacks_with_existing() {
         let mut inv = Inventory::new(3);
         let item1 = Item::new(1, 5, 10);
-        assert!(inv.add_item(item1).is_some());
+        assert!(inv.add_item(item1).is_none());
 
         // Add more of the same item type - should stack
         let item2 = Item::new(1, 3, 10);
-        assert!(inv.add_item(item2).is_some());
+        assert!(inv.add_item(item2).is_none());
 
         // Should have one slot with stack of 8
         assert_eq!(inv.empty_slot_count(), 2);
@@ -397,11 +412,11 @@ mod tests {
         let mut inv = Inventory::new(2);
         // Fill first slot with max stack
         let item1 = Item::new(1, 10, 10);
-        assert!(inv.add_item(item1).is_some());
+        assert!(inv.add_item(item1).is_none());
 
         // Add more of same type - goes to new slot
         let item2 = Item::new(1, 5, 10);
-        assert!(inv.add_item(item2).is_some());
+        assert!(inv.add_item(item2).is_none());
 
         // Inventory should now be full
         assert_eq!(inv.empty_slot_count(), 0);
@@ -410,11 +425,57 @@ mod tests {
     }
 
     #[test]
+    fn inventory_add_item_tops_up_and_overflows_to_empty_slot() {
+        // Adding 4 to a stack of 8 with max stack 10:
+        // tops it up to 10 and puts the 2 left over in the next empty slot.
+        // Returns None.
+        let mut inv = Inventory::new(3);
+        inv.add_item(Item::new(1, 8, 10)); // stack of 8 in slot 0
+
+        let item = Item::new(1, 4, 10);
+        assert!(inv.add_item(item).is_none());
+
+        // Slot 0 should now have 10, slot 1 should have 2
+        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10);
+        assert_eq!(inv.slots[1].as_ref().unwrap().stack_count, 2);
+        assert_eq!(inv.empty_slot_count(), 1);
+    }
+
+    #[test]
+    fn inventory_add_item_full_inventory_no_matching_stack_returns_leftover() {
+        // Adding to a full inventory with no matching stack returns Some(item) unchanged.
+        let mut inv = Inventory::new(2);
+        inv.add_item(Item::new(1, 5, 10)); // slot 0
+        inv.add_item(Item::new(2, 3, 10)); // slot 1 - full
+
+        let item = Item::new(3, 7, 10);
+        let leftover = inv.add_item(item);
+        assert!(leftover.is_some());
+        assert_eq!(leftover.unwrap().stack_count, 7);
+        assert_eq!(leftover.unwrap().item_type_id, 3);
+    }
+
+    #[test]
+    fn inventory_add_item_partial_stack_returns_leftover() {
+        // Adding 5 to a full inventory whose matching stack has room for 3
+        // returns Some with a count of 2.
+        let mut inv = Inventory::new(2);
+        inv.add_item(Item::new(1, 7, 10)); // slot 0: 7/10
+        inv.add_item(Item::new(2, 5, 10)); // slot 1: 5/10 - full
+
+        let item = Item::new(1, 5, 10);
+        let leftover = inv.add_item(item);
+        assert!(leftover.is_some());
+        assert_eq!(leftover.unwrap().stack_count, 2); // 5 - 3 = 2 left over
+        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10); // topped up to 10
+    }
+
+    #[test]
     fn inventory_remove_items_removes_all_matching() {
         let mut inv = Inventory::new(3);
-        inv.add_item(Item::new(1, 5, 10)).unwrap();
-        inv.add_item(Item::new(2, 3, 10)).unwrap();
-        inv.add_item(Item::new(1, 2, 10)).unwrap();
+        inv.add_item(Item::new(1, 5, 10));
+        inv.add_item(Item::new(2, 3, 10));
+        inv.add_item(Item::new(1, 2, 10));
 
         // Items of type 1 stack together (5 + 2 = 7)
         let removed = inv.remove_items(1);

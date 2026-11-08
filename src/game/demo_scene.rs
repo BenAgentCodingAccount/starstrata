@@ -9,8 +9,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::test_room::{Crew, Item, Player};
-use super::world::{Position, TileKind, TileMap};
+use super::test_room::{Crew, Player};
+use super::world::{Item, Position, TileKind, TileMap};
 
 /// Build the demo station layout into the given `TileMap`.
 ///
