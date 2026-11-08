@@ -235,6 +235,15 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                     }
                 }
             }
+            winit::event::WindowEvent::Focused(focused) => {
+                if !focused {
+                    // Window lost focus - clear all held keys to prevent stuck movement
+                    self.held_up = false;
+                    self.held_down = false;
+                    self.held_left = false;
+                    self.held_right = false;
+                }
+            }
             _ => {}
         }
     }
