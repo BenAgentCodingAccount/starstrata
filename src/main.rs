@@ -195,10 +195,14 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 use winit::keyboard::KeyCode;
                 let is_movement_key = matches!(
                     event.physical_key,
-                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyW | KeyCode::ArrowUp |
-                                                       KeyCode::KeyS | KeyCode::ArrowDown |
-                                                       KeyCode::KeyA | KeyCode::ArrowLeft |
-                                                       KeyCode::KeyD | KeyCode::ArrowRight)
+                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyW) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::ArrowUp) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyS) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::ArrowDown) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyA) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::ArrowLeft) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyD) |
+                    winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight)
                 );
                 if !is_movement_key {
                     // Non-movement keys: only process press (not repeat)
@@ -211,16 +215,20 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                     // Movement keys: track hold state
                     let is_pressed = event.state == winit::event::ElementState::Pressed;
                     match event.physical_key {
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyW | KeyCode::ArrowUp) => {
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyW) |
+                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowUp) => {
                             self.held_up = is_pressed;
                         }
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyS | KeyCode::ArrowDown) => {
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyS) |
+                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowDown) => {
                             self.held_down = is_pressed;
                         }
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyA | KeyCode::ArrowLeft) => {
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyA) |
+                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowLeft) => {
                             self.held_left = is_pressed;
                         }
-                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyD | KeyCode::ArrowRight) => {
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyD) |
+                        winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight) => {
                             self.held_right = is_pressed;
                         }
                         _ => {}
