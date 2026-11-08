@@ -1,0 +1,165 @@
+# Starstrata Demo Guide
+
+This guide walks you through running the playable 2D demo, explains the controls, describes what you're looking at, and lists the project's quality checks.
+
+---
+
+## 1. Run it
+
+### Terminal mode
+```bash
+cargo run
+# or explicitly:
+cargo run -- --renderer terminal
+```
+
+### Graphics mode (requires `graphics` feature)
+```bash
+cargo run --features graphics -- --renderer graphics
+```
+
+### CLI flags
+
+| Flag | Description |
+|------|-------------|
+| `--renderer terminal` | Run in terminal mode (ASCII/colored output) |
+| `--renderer graphics` | Run in graphics mode (requires `--features graphics`) |
+| `--renderer auto` | Try graphics, fall back to terminal (default) |
+| `--debug` | Enable verbose debug output (prints tick/position to stderr) |
+| `--save <slot>` | Save the game to autosave slot `SLOT` (u32) and exit |
+| `--load <path>` | Load a game from `PATH` and resume |
+| `--options <path>` | Override the default options file (`starstrata.toml`) |
+| `--benchmark` | Placeholder for performance-test mode (no-op) |
+| `--help` | Show built-in help (also `cargo run -- --help`) |
+
+**Notes:**
+- `--save` takes priority over `--load`, which takes priority over `--new-game` (default).
+- The options file is stored at `~/.config/starstrata/starstrata.toml` (Linux/macOS) or `%APPDATA%\starstrata\starstrata.toml` (Windows).
+- `cargo run -- --help` prints the full flag list with descriptions.
+
+---
+
+## 2. Controls
+
+The table below lists every mapped action and its key bindings in each mode.  
+*Source: `map_key` in `src/render/input.rs` (terminal) and `map_winit_key` in `src/main.rs` (graphics).*
+
+| Action | Terminal | Graphics |
+|--------|----------|----------|
+| Move up | `W` / `Up Arrow` | `W` / `Up Arrow` |
+| Move down | `S` / `Down Arrow` | `S` / `Down Arrow` |
+| Move left | `A` / `Left Arrow` | `A` / `Left Arrow` |
+| Move right | `D` / `Right Arrow` | `D` / `Right Arrow` |
+| Pan camera up | — | `Shift + W` / `Shift + Up Arrow` |
+| Pan camera down | — | `Shift + S` / `Shift + Down Arrow` |
+| Pan camera left | — | `Shift + A` / `Shift + Left Arrow` |
+| Pan camera right | — | `Shift + D` / `Shift + Right Arrow` |
+| Zoom in | `=` / `+` | `=` |
+| Zoom out | `-` | `-` |
+| Wait / skip turn | `Space` / `.` | `Space` / `.` |
+| Quit | `Q` / `Esc` | `Q` / `Esc` |
+| Toggle debug overlay (F3) | — | `F3` |
+
+**Notes:**
+- Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
+- Shift + movement keys pan the camera independently of the player (graphics only).
+- Unknown keys in terminal mode map to `Skip` (wait a tick).
+- Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
+
+---
+
+## 3. What you're looking at
+
+### The station layout
+The demo spawns a **space station** in the center of a 180×180 map (coordinates x 64..116, y 72..108). It consists of:
+
+| Room | Location | Description |
+|------|----------|-------------|
+| **Hull** | Outline of the station | Wall tiles forming the outer shell |
+| **Corridor** | y 88..92, x 65..115 | Central horizontal hallway (Floor) |
+| **Divider walls** | y=87, y=93, x=90 | Wall cross-walls splitting the station into four quadrants |
+| **Crew quarters** | NW (x 65..89, y 73..86) | Doorway at (77, 87); two crew members inside |
+| **Engineering** | NE (x 91..115, y 73..86) | Doorway at (103, 87); three Machine tiles at y=76 connected by Cable at y=77 |
+| **Storage** | SW (x 65..89, y 94..107) | Doorway at (77, 93); Storage tiles along y=100 |
+| **Sealed room** | SE (x 91..115, y 94..107) | Only entrance is a **Door** at (103, 93) — **blocks movement** |
+| **Airlock** | East hull at (116, 90) | **Airlock** tile — **blocks movement** |
+
+### Tile colors (graphics) / glyphs (terminal)
+
+| TileKind | Graphics color (hex) | Terminal glyph | Blocks movement? |
+|----------|---------------------|----------------|------------------|
+| Wall | `#28283C` | `#` | Yes |
+| Floor | `#DCD7C8` | `.` | No |
+| Door | `#B5651D` | `+` | Yes (always closed) |
+| Airlock | `#C0392B` | `A` | Yes (always sealed) |
+| Machine | `#2E86C1` | `M` | No |
+| Storage | `#7D6608` | `S` | No |
+| Cable | `#F1C40F` | `=` | No |
+
+> **Important:** The Door at (103, 93) and the Airlock at (116, 90) are *intentionally* blocking. They demonstrate that special tile kinds block movement by default (doors closed, airlocks sealed). You cannot walk through them.
+
+### Entities
+
+| Entity | Sprite ID | Terminal glyph | Location |
+|--------|-----------|----------------|----------|
+| Player | 2 | `@` | Starts at (90, 90) — center of corridor |
+| Crew | 3 | `c` | Two in quarters (70,78) & (84,82); two in engineering (99,80) & (107,80) |
+| Items | 4 | `!` | Four in storage at y=104; two in corridor at (70,90) & (110,90) |
+
+The player is controlled by you. Crew and items are stationary decorative entities for this demo.
+
+---
+
+## 4. Checks
+
+The project enforces a quality gate before every push. Run these from the repo root:
+
+```bash
+# Formatting
+cargo fmt --check
+
+# Linting (default features)
+cargo clippy --all-targets -- -D warnings
+
+# Linting (graphics features)
+cargo clippy --all-targets --features graphics -- -D warnings
+
+# Tests (default features)
+cargo test
+
+# Tests (graphics features)
+cargo test --features graphics
+```
+
+**Expected results:**
+- All commands exit with status 0.
+- No warnings from the `starstrata` crate (warnings from `patched-fontdue` are expected and allowed).
+- All tests pass.
+
+### Pre-push hook
+Enable the checked-in hook so the gate runs automatically on every push:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+### CI demo screenshot
+Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
+1. Go to the CI run on GitHub (Actions → CI → latest run on `main`).
+2. In the run summary, expand **Artifacts** and download `demo-screenshot`.
+3. The PNG (`demo.png`) shows the full station at 8 px/tile with all tile colors, player, crew, and items.
+
+---
+
+## Quick verification checklist
+
+- [ ] `cargo run` launches terminal demo; player moves with WASD/arrows.
+- [ ] `cargo run --features graphics -- --renderer graphics` launches graphics demo; camera follows player.
+- [ ] Shift + arrows pans camera (graphics only).
+- [ ] `=` / `-` zooms in/out.
+- [ ] `Space` / `.` waits a tick.
+- [ ] `Q` / `Esc` quits.
+- [ ] `F3` toggles debug overlay (graphics only).
+- [ ] Door at (103, 93) and Airlock at (116, 90) block movement.
+- [ ] All five gate commands pass locally.
+- [ ] CI run shows green with `demo-screenshot` artifact.

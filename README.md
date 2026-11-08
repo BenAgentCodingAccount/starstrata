@@ -16,6 +16,7 @@ Starstrata models space environments, stations, ships, atmospheric conditions, a
 ## Documentation
 
 - Architecture & Design Specs: [`docs/superpowers/specs/2026-11-05-starstrata-architecture-design.md`](docs/superpowers/specs/2026-11-05-starstrata-architecture-design.md)
+- Demo Guide: [`docs/demo.md`](docs/demo.md) — run, controls, station layout, and CI checks
 
 ## Tech Stack
 
@@ -31,4 +32,4 @@ Bundled font: `assets/fonts/default.ttf` (JetBrains Mono) — SIL Open Font Lice
 
 ## Status
 
-Phase 1 scaffolding & core tick engine specification in progress.
+A playable 2D demo exists: run `cargo run --features graphics -- --renderer graphics` to explore a space station with crew, items, and distinct tile kinds.
