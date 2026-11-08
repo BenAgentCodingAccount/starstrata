@@ -28,13 +28,6 @@ use super::world::{Position, TileKind, TileMap};
 /// - Sealed room (SE): Door at (103, 93)
 /// - Airlock: Airlock tile at (116, 90)
 pub fn build_demo_station(tile_map: &mut TileMap) {
-    // Fill the entire demo room with Floor first
-    for y in 0..tile_map.height() {
-        for x in 0..tile_map.width() {
-            let _ = tile_map.set_tile(x, y, TileKind::Floor);
-        }
-    }
-
     // Hull: Wall along the outline of x 64..=116, y 72..=108
     for x in 64..=116 {
         let _ = tile_map.set_tile(x, 72, TileKind::Wall);

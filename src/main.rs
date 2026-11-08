@@ -416,13 +416,6 @@ fn run_terminal_loop(
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
     let mut last_tick = Instant::now();
 
-    // Debug overlay visibility (presentation state only, not part of simulation).
-    // This variable is only used in the graphics feature build; the test build
-    // compiles this file without the graphics feature, so we allow the unused
-    // variable warning here.
-    #[allow(unused_mut, unused_variables)]
-    let mut overlay_visible = false;
-
     // Main loop
     loop {
         // Check for shutdown signal
@@ -593,10 +586,8 @@ fn run_graphics_loop(
     let mut last_tick = Instant::now();
 
     // Debug overlay visibility (presentation state only, not part of simulation).
-    // This variable is only used in the graphics feature build; the test build
-    // compiles this file without the graphics feature, so we allow the unused
-    // variable warning here.
-    #[allow(unused_mut, unused_variables)]
+    // Only used in graphics mode (feature = "graphics").
+    #[cfg(feature = "graphics")]
     let mut overlay_visible = false;
 
     // Main loop

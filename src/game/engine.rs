@@ -9,6 +9,7 @@
 use std::collections::VecDeque;
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
 use super::demo_scene::setup_demo_scene;
@@ -22,6 +23,13 @@ pub const FLOOR_SPRITE: u32 = 1;
 pub const PLAYER_SPRITE: u32 = 2;
 pub const CREW_SPRITE: u32 = 3;
 pub const ITEM_SPRITE: u32 = 4;
+
+/// Resource holding the entity designated as the player for movement.
+/// Written by `GameEngine::set_player()`, read by `MovementSystem`.
+/// This avoids querying for the `Player` marker component, which could
+/// match multiple entities (only one should move per tick).
+#[derive(Resource, Default, Debug)]
+pub struct DesignatedPlayer(pub Option<Entity>);
 
 /// Condition under which a system runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -273,12 +281,21 @@ impl TickSystem for MovementSystem {
             None => return,
         };
 
-        // Find the player entity (has Player marker component) and its Position.
-        // Query both together so we don't need separate immutable/mutable borrows.
-        let mut query = world.query::<(Entity, &mut Position, &super::test_room::Player)>();
-        if let Some((_entity, mut pos, _player)) = query.iter_mut(world).next() {
-            Self::apply_movement(tile_map, &mut pos, intent);
-        }
+        // Get the designated player from the resource.
+        // If None, consume the intent but don't move anything.
+        let designated_player = world.get_resource::<DesignatedPlayer>();
+        let Some(designated_player) = designated_player else {
+            return;
+        };
+        let Some(player_entity) = designated_player.0 else {
+            return;
+        };
+
+        // Get the player's Position and apply movement.
+        let Some(mut pos) = world.get_mut::<Position>(player_entity) else {
+            return;
+        };
+        Self::apply_movement(tile_map, &mut pos, intent);
     }
 }
 
@@ -336,9 +353,13 @@ impl GameEngine {
         schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
         schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
 
+        let mut ecs = World::new();
+        // Insert the DesignatedPlayer resource (initially None)
+        ecs.insert_resource(DesignatedPlayer(None));
+
         Self {
             tile_map,
-            ecs: World::new(),
+            ecs,
             input_buffer: VecDeque::new(),
             player: None,
             tick_count: 0,
@@ -394,6 +415,15 @@ impl GameEngine {
             TileMap::DEMO_ROOM_HEIGHT,
             TileKind::Floor,
         );
+        // Outer border walls at x=0, x=179, y=0, y=179
+        for x in 0..TileMap::DEMO_ROOM_WIDTH {
+            let _ = tile_map.set_tile(x, 0, TileKind::Wall);
+            let _ = tile_map.set_tile(x, TileMap::DEMO_ROOM_HEIGHT - 1, TileKind::Wall);
+        }
+        for y in 0..TileMap::DEMO_ROOM_HEIGHT {
+            let _ = tile_map.set_tile(0, y, TileKind::Wall);
+            let _ = tile_map.set_tile(TileMap::DEMO_ROOM_WIDTH - 1, y, TileKind::Wall);
+        }
         // Build the demo station layout (hull, rooms, corridor, etc.)
         crate::game::demo_scene::build_demo_station(&mut tile_map);
         let mut engine = GameEngine::new(tile_map);
@@ -410,6 +440,7 @@ impl GameEngine {
     /// Designate the entity that movement intents move.
     pub fn set_player(&mut self, entity: Entity) {
         self.player = Some(entity);
+        self.ecs.insert_resource(DesignatedPlayer(Some(entity)));
     }
 
     pub fn player(&self) -> Option<Entity> {
@@ -615,6 +646,7 @@ mod tests {
     use super::*;
     use crate::game::test_room::setup_test_room;
     use crate::render::input::StarstrataInput;
+    use crate::render::{build_snapshot, snapshot::snapshot_to_grid};
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -896,5 +928,139 @@ mod tests {
             Some(Position(8, 5)),
             "player should not move past wall after key release"
         );
+    }
+
+    #[test]
+    fn demo_scene_render_entities_returns_11_entities_with_correct_layers() {
+        let mut engine = GameEngine::new_demo_scene();
+        let entities = engine.render_entities();
+
+        // 11 entities total: 1 player, 4 crew, 6 items
+        assert_eq!(entities.len(), 11);
+
+        // Count by sprite/layer
+        let player_count = entities
+            .iter()
+            .filter(|e| e.sprite == PLAYER_SPRITE && e.layer == 2)
+            .count();
+        let crew_count = entities
+            .iter()
+            .filter(|e| e.sprite == CREW_SPRITE && e.layer == 1)
+            .count();
+        let item_count = entities
+            .iter()
+            .filter(|e| e.sprite == ITEM_SPRITE && e.layer == 0)
+            .count();
+
+        assert_eq!(player_count, 1, "exactly 1 player on layer 2");
+        assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");
+        assert_eq!(item_count, 6, "exactly 6 items on layer 0");
+
+        // Verify sorted by ascending layer
+        for i in 1..entities.len() {
+            assert!(
+                entities[i - 1].layer <= entities[i].layer,
+                "entities must be sorted by ascending layer"
+            );
+        }
+    }
+
+    #[test]
+    fn demo_scene_snapshot_to_grid_has_correct_characters() {
+        let mut engine = GameEngine::new_demo_scene();
+        let snapshot = build_snapshot(&mut engine);
+        let grid = snapshot_to_grid(&snapshot);
+
+        // Count characters: 'c' for crew, '!' for items, '@' for player
+        // grid is Vec<Vec<char>>, so flatten it
+        let c_count = grid.iter().flatten().filter(|&&c| c == 'c').count();
+        let excl_count = grid.iter().flatten().filter(|&&c| c == '!').count();
+        let at_count = grid.iter().flatten().filter(|&&c| c == '@').count();
+
+        assert_eq!(c_count, 4, "exactly 4 crew ('c')");
+        assert_eq!(excl_count, 6, "exactly 6 items ('!')");
+        assert_eq!(at_count, 1, "exactly 1 player ('@')");
+    }
+
+    #[test]
+    fn demo_scene_entities_stand_on_non_blocked_tiles() {
+        let mut engine = GameEngine::new_demo_scene();
+        let entities = engine.render_entities();
+
+        for entity in &entities {
+            let (x, y) = entity.position;
+            let blocked = engine.tile_map.is_blocked(x as u16, y as u16, None);
+            assert!(
+                !blocked,
+                "entity at ({}, {}) with sprite {} stands on blocked tile",
+                x, y, entity.sprite
+            );
+        }
+    }
+
+    #[test]
+    fn demo_map_contains_all_7_tile_kinds() {
+        let engine = GameEngine::new_demo_scene();
+        let mut found = [false; 7];
+
+        for y in 0..engine.tile_map.height() {
+            for x in 0..engine.tile_map.width() {
+                if let Some(kind) = engine.tile_map.tile(x, y) {
+                    match kind {
+                        TileKind::Wall => found[0] = true,
+                        TileKind::Floor => found[1] = true,
+                        TileKind::Door => found[2] = true,
+                        TileKind::Airlock => found[3] = true,
+                        TileKind::Machine => found[4] = true,
+                        TileKind::Storage => found[5] = true,
+                        TileKind::Cable => found[6] = true,
+                    }
+                }
+            }
+        }
+
+        for (i, &found_kind) in found.iter().enumerate() {
+            assert!(found_kind, "TileKind {:?} not found in demo map", i);
+        }
+    }
+
+    #[test]
+    fn demo_scene_door_at_103_93_blocks_player() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to (103, 92) - just north of the Door at (103, 93)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 103;
+                pos.1 = 92;
+            }
+        }
+
+        // Try to move down into the Door at (103, 93)
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+
+        // Player should still be at (103, 92) because Door blocks
+        assert_eq!(engine.player_position(), Some(Position(103, 92)));
+    }
+
+    #[test]
+    fn demo_scene_airlock_at_116_90_blocks_player() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to (115, 90) - just west of the Airlock at (116, 90)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 115;
+                pos.1 = 90;
+            }
+        }
+
+        // Try to move right into the Airlock at (116, 90)
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+
+        // Player should still be at (115, 90) because Airlock blocks
+        assert_eq!(engine.player_position(), Some(Position(115, 90)));
     }
 }
