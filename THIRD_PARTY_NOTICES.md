@@ -38,7 +38,6 @@ These crates are gated behind the `graphics` feature flag in `Cargo.toml` and ar
 | `softbuffer` | 0.4.8 | MIT OR Apache-2.0 | Softbuffer Contributors |
 | `fontdue` | 0.6.1 | Apache-2.0 OR MIT | Fontdue Contributors |
 | `image` | 0.25.10 | MIT | Image Contributors |
-| `tiny-skia` | 0.12.0 | MIT OR Apache-2.0 | Tiny-skia Contributors |
 
 > **Verification**: License and copyright holder data taken from each crate's `Cargo.toml` on crates.io at the time of pinning. Update this table whenever a crate version is bumped.
 

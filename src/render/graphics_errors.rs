@@ -4,14 +4,14 @@
 //! GraphicsError: typed errors for render/init paths, never swallowed.
 //!
 //! This enum is the canonical error type for the graphics backend
-//! (winit/softbuffer/fontdue/tiny_skia/image) and for terminal/Drop-related
+//! (winit/softbuffer/fontdue/image) and for terminal/Drop-related
 //! paths. Every variant carries a plain-language `user_message()`, an optional
 //! `source()` chain, `is_fatal()` classification, and optional `asset_path()`
 //! / `retry_count()` metadata.
 //!
 //! # Feature gating
 //!
-//! The graphics crates (winit, softbuffer, fontdue, tiny_skia, image) are not
+//! The graphics crates (winit, softbuffer, fontdue, image) are not
 //! yet in Cargo.toml (that is P1-2). To keep `cargo build` passing without the
 //! `graphics` feature, source types are represented by `#[cfg]`-gated type
 //! aliases that resolve to a constructible placeholder when the feature is

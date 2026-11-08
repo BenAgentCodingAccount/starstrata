@@ -17,7 +17,6 @@ winit = { version = "=0.30.5", optional = true }
 softbuffer = { version = "=0.4.8", optional = true }
 fontdue = { version = "=0.6.1", optional = true }
 image = { version = "=0.25.10", optional = true }
-tiny-skia = { version = "=0.12.0", optional = true }
 raw-window-handle = { version = "0.5", optional = true }
 
 [patch.crates-io]
@@ -25,7 +24,7 @@ fontdue = { path = "patched-fontdue/fontdue-0.6.1" }
 
 [features]
 default = ["embedded-assets"]
-graphics = ["image", "fontdue", "softbuffer", "winit", "tiny-skia", "raw-window-handle"]
+graphics = ["image", "fontdue", "softbuffer", "winit", "raw-window-handle"]
 embedded-assets = []
 
 [dev-dependencies]

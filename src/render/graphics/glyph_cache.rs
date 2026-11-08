@@ -4,7 +4,7 @@
 //! Glyph cache: bounded LRU cache for rasterized glyph bitmaps.
 //!
 //! Gated behind `#[cfg(feature = "graphics")]`. This is a placeholder until
-//! Phase 2 wires in actual fontdue/tiny_skia rasterization.
+//! Phase 2 wires in actual fontdue rasterization.
 
 use crate::render::graphics::limits::*;
 
