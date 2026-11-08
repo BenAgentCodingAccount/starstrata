@@ -382,7 +382,8 @@ impl GameEngine {
         engine
     }
 
-    /// Construct a demo engine with a 20x20 enclosed room and multiple entities.
+    /// Construct a demo engine with a 180x180 demo map containing a space station
+    /// layout that uses all 7 `TileKind`s, plus entities at specified positions.
     ///
     /// Unlike `new_with_test_room`, this spawns several entities at interesting
     /// positions so the 2D renderer's sprite drawing, camera pan/zoom, and
@@ -393,23 +394,8 @@ impl GameEngine {
             TileMap::DEMO_ROOM_HEIGHT,
             TileKind::Floor,
         );
-        // Add border walls: x=0, x=width-1, y=0, y=height-1
-        for x in 0..TileMap::DEMO_ROOM_WIDTH {
-            tile_map
-                .set_tile(x, 0, TileKind::Wall)
-                .expect("wall tile in bounds");
-            tile_map
-                .set_tile(x, TileMap::DEMO_ROOM_HEIGHT - 1, TileKind::Wall)
-                .expect("wall tile in bounds");
-        }
-        for y in 0..TileMap::DEMO_ROOM_HEIGHT {
-            tile_map
-                .set_tile(0, y, TileKind::Wall)
-                .expect("wall tile in bounds");
-            tile_map
-                .set_tile(TileMap::DEMO_ROOM_WIDTH - 1, y, TileKind::Wall)
-                .expect("wall tile in bounds");
-        }
+        // Build the demo station layout (hull, rooms, corridor, etc.)
+        crate::game::demo_scene::build_demo_station(&mut tile_map);
         let mut engine = GameEngine::new(tile_map);
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);

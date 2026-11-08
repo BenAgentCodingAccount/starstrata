@@ -130,7 +130,7 @@ fn determinism_hash_input_buffer_sensitivity() {
 /// Pinned hash for the demo scene after 1000 ticks with the fixed input pattern.
 /// Changes only when simulation behavior or the demo map changes. Update it only
 /// on purpose, and say why in the commit message.
-const DEMO_SCENE_HASH_1000: u64 = 2945347441178112537;
+const DEMO_SCENE_HASH_1000: u64 = 13124143208386873708;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {

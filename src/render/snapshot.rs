@@ -81,8 +81,15 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
 /// Convert a [`RenderSnapshot`] into a `Vec<Vec<char>>` grid for terminal
 /// rendering.
 ///
+/// Tile glyphs:
 /// - `TileKind::Wall` → `'#'`
 /// - `TileKind::Floor` → `'.'`
+/// - `TileKind::Door` → `'+'`
+/// - `TileKind::Airlock` → `'A'`
+/// - `TileKind::Machine` → `'M'`
+/// - `TileKind::Storage` → `'S'`
+/// - `TileKind::Cable` → `'='`
+///
 /// - `'@'` is placed at the player position (clamped into bounds).
 /// - Entities are drawn as characters based on sprite ID:
 ///   - Sprite 0 → `'#'` (Wall)
@@ -102,12 +109,20 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
 
     let mut grid: Vec<Vec<char>> = (0..height).map(|_| vec!['.'; width]).collect();
 
-    // Fill walls
+    // Fill all tile kinds with their glyphs
     for (y, row) in grid.iter_mut().enumerate().take(height) {
         for (x, cell) in row.iter_mut().enumerate().take(width) {
             let tile_idx = y * width + x;
-            if tile_idx < snapshot.tiles.len() && snapshot.tiles[tile_idx] == TileKind::Wall {
-                *cell = '#';
+            if tile_idx < snapshot.tiles.len() {
+                *cell = match snapshot.tiles[tile_idx] {
+                    TileKind::Wall => '#',
+                    TileKind::Floor => '.',
+                    TileKind::Door => '+',
+                    TileKind::Airlock => 'A',
+                    TileKind::Machine => 'M',
+                    TileKind::Storage => 'S',
+                    TileKind::Cable => '=',
+                };
             }
         }
     }
