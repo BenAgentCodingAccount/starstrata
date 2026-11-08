@@ -152,6 +152,7 @@ pub(crate) struct WinitInputHandler {
     inputs: Vec<StarstrataInput>,
     resize: Option<(u32, u32)>,
     close: bool,
+    modifiers: winit::keyboard::ModifiersState,
 }
 
 #[cfg(feature = "graphics")]
@@ -182,10 +183,13 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
             winit::event::WindowEvent::CloseRequested => {
                 self.close = true;
             }
+            winit::event::WindowEvent::ModifiersChanged(modifiers) => {
+                self.modifiers = modifiers.state();
+            }
             winit::event::WindowEvent::KeyboardInput { event, .. }
                 if event.state == winit::event::ElementState::Pressed && !event.repeat =>
             {
-                if let Some(input) = map_winit_key(&event) {
+                if let Some(input) = map_winit_key(&event, self.modifiers) {
                     self.inputs.push(input);
                 }
             }
@@ -195,14 +199,23 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
 }
 
 #[cfg(feature = "graphics")]
-fn map_winit_key(event: &winit::event::KeyEvent) -> Option<StarstrataInput> {
+fn map_winit_key(event: &winit::event::KeyEvent, modifiers: winit::keyboard::ModifiersState) -> Option<StarstrataInput> {
     use winit::keyboard::KeyCode;
+    let shift = modifiers.shift_key();
     match event.physical_key {
         winit::keyboard::PhysicalKey::Code(code) => match code {
-            KeyCode::KeyW | KeyCode::ArrowUp => Some(StarstrataInput::Up),
-            KeyCode::KeyS | KeyCode::ArrowDown => Some(StarstrataInput::Down),
-            KeyCode::KeyA | KeyCode::ArrowLeft => Some(StarstrataInput::Left),
-            KeyCode::KeyD | KeyCode::ArrowRight => Some(StarstrataInput::Right),
+            KeyCode::KeyW | KeyCode::ArrowUp => {
+                if shift { Some(StarstrataInput::PanUp) } else { Some(StarstrataInput::Up) }
+            }
+            KeyCode::KeyS | KeyCode::ArrowDown => {
+                if shift { Some(StarstrataInput::PanDown) } else { Some(StarstrataInput::Down) }
+            }
+            KeyCode::KeyA | KeyCode::ArrowLeft => {
+                if shift { Some(StarstrataInput::PanLeft) } else { Some(StarstrataInput::Left) }
+            }
+            KeyCode::KeyD | KeyCode::ArrowRight => {
+                if shift { Some(StarstrataInput::PanRight) } else { Some(StarstrataInput::Right) }
+            }
             KeyCode::KeyQ | KeyCode::Escape => Some(StarstrataInput::Quit),
             KeyCode::Space | KeyCode::Period => Some(StarstrataInput::Skip),
             KeyCode::Equal => Some(StarstrataInput::ZoomIn),
