@@ -4,11 +4,44 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
-  test:
+  fmt:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
       - run: cargo fmt --check
-      - run: cargo clippy -- -D warnings
-      - run: cargo test
+
+  # Clippy and tests run in both feature configs. `fail-fast: false` so one
+  # broken config never hides the state of the other, and fmt is a separate
+  # job so a formatting slip never hides compile/test failures.
+  check:
+    name: clippy + test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: default
+            features: ""
+          - name: graphics
+            features: "--features graphics"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.name }}
+      - name: clippy
+        run: cargo clippy --all-targets ${{ matrix.features }} -- -D warnings
+      - name: test
+        if: ${{ !cancelled() }}
+        run: cargo test ${{ matrix.features }}

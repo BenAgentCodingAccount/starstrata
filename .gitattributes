@@ -1,0 +1,2 @@
+# Hooks run under sh; CRLF would break the shebang.
+.githooks/* text eol=lf

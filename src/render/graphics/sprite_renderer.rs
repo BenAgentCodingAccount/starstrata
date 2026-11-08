@@ -89,10 +89,14 @@ impl SpriteRenderer {
 
             // draw_sprite_scaled takes top-left corner, but we want the sprite
             // centered on the tile center. Offset by half the scaled sprite size.
-            let scaled_width = (sprite.width() as f32 * scale).round() as f32;
-            let scaled_height = (sprite.height() as f32 * scale).round() as f32;
-            let screen_x = (screen_x_f - scaled_width / 2.0).clamp(0.0, max_x as f32).round() as u32;
-            let screen_y = (screen_y_f - scaled_height / 2.0).clamp(0.0, max_y as f32).round() as u32;
+            let scaled_width = (sprite.width() as f32 * scale).round();
+            let scaled_height = (sprite.height() as f32 * scale).round();
+            let screen_x = (screen_x_f - scaled_width / 2.0)
+                .clamp(0.0, max_x as f32)
+                .round() as u32;
+            let screen_y = (screen_y_f - scaled_height / 2.0)
+                .clamp(0.0, max_y as f32)
+                .round() as u32;
 
             // Draw sprite scaled by camera zoom (tile_size_px).
             draw_sprite_scaled(sprite, screen_x, screen_y, scale, fb)?;
@@ -114,7 +118,7 @@ mod tests {
     use crate::render::graphics::camera::Camera;
     use crate::render::graphics::framebuffer::FrameBuffer;
     use crate::render::graphics::sprite_loader::Sprite;
-    use crate::render::snapshot::{RenderSnapshot, RenderEntity};
+    use crate::render::snapshot::{RenderEntity, RenderSnapshot};
 
     #[test]
     fn new_is_empty() {
@@ -145,14 +149,12 @@ mod tests {
             player_position: Some((0, 0)),
             tick_count: 0,
             debug_text: String::new(),
-            entities: vec![
-                RenderEntity {
-                    sprite: 2,
-                    position: (0, 0), // tile coordinate
-                    layer: 0,
-                    tint: (0, 0, 0, 0),
-                },
-            ],
+            entities: vec![RenderEntity {
+                sprite: 2,
+                position: (0, 0), // tile coordinate
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            }],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -202,14 +204,12 @@ mod tests {
             player_position: Some((10, 10)),
             tick_count: 0,
             debug_text: String::new(),
-            entities: vec![
-                RenderEntity {
-                    sprite: 2,
-                    position: (10, 10),
-                    layer: 0,
-                    tint: (0, 0, 0, 0),
-                },
-            ],
+            entities: vec![RenderEntity {
+                sprite: 2,
+                position: (10, 10),
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            }],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -252,14 +252,12 @@ mod tests {
             player_position: Some((10, 10)),
             tick_count: 0,
             debug_text: String::new(),
-            entities: vec![
-                RenderEntity {
-                    sprite: 2,
-                    position: (10, 10), // player at room center
-                    layer: 0,
-                    tint: (0, 0, 0, 0),
-                },
-            ],
+            entities: vec![RenderEntity {
+                sprite: 2,
+                position: (10, 10), // player at room center
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            }],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -275,5 +273,4 @@ mod tests {
         // Room is 20x20 with walls at borders (0 and 19)
         // Player at (10, 10) is well inside floor area
     }
-
-    }
+}

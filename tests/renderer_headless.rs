@@ -16,22 +16,29 @@ use starstrata::render::graphics::tilemap_renderer::TilemapRenderer;
 use starstrata::render::snapshot::{build_snapshot, RenderEntity};
 
 /// WALL color used by TilemapRenderer defaults.
+// Must match TilemapRenderer::new() defaults (src/render/graphics/tilemap_renderer.rs).
 const WALL_COLOR: Color = Color {
-    r: 80,
-    g: 80,
-    b: 90,
+    r: 40,
+    g: 40,
+    b: 60,
     a: 255,
 };
 /// FLOOR color used by TilemapRenderer defaults.
 const FLOOR_COLOR: Color = Color {
-    r: 200,
-    g: 200,
+    r: 220,
+    g: 215,
     b: 200,
     a: 255,
 };
 
 fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
-    let path = std::env::temp_dir().join("renderer_headless_test_sprite.png");
+    static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // Unique per call: tests run in parallel and must not share a fixture file.
+    let path = std::env::temp_dir().join(format!(
+        "renderer_headless_test_sprite_{}_{n}.png",
+        std::process::id()
+    ));
     use image::ImageBuffer;
     let img: ImageBuffer<image::Rgba<u8>, Vec<u8>> =
         ImageBuffer::from_fn(2, 2, |_, _| image::Rgba([255, 0, 0, 255]));
@@ -43,8 +50,8 @@ fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
 
 #[test]
 fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
-    let engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&engine);
+    let mut engine = GameEngine::new_with_test_room();
+    let snapshot = build_snapshot(&mut engine);
 
     let mut fb = FrameBuffer::new(80, 60).unwrap();
     let cam = Camera::new(80, 60);
@@ -91,8 +98,8 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
 
 #[test]
 fn renderer_headless_culling_skips_out_of_view_entities() {
-    let engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&engine);
+    let mut engine = GameEngine::new_with_test_room();
+    let snapshot = build_snapshot(&mut engine);
 
     let mut fb = FrameBuffer::new(80, 60).unwrap();
     // Camera positioned far away so nothing is in view.
@@ -126,10 +133,10 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
 
 #[test]
 fn renderer_headless_deterministic_same_snapshot_same_pixels() {
-    let engine_a = GameEngine::new_with_test_room();
-    let engine_b = GameEngine::new_with_test_room();
-    let snapshot_a = build_snapshot(&engine_a);
-    let snapshot_b = build_snapshot(&engine_b);
+    let mut engine_a = GameEngine::new_with_test_room();
+    let mut engine_b = GameEngine::new_with_test_room();
+    let snapshot_a = build_snapshot(&mut engine_a);
+    let snapshot_b = build_snapshot(&mut engine_b);
 
     let mut fb_a = FrameBuffer::new(80, 60).unwrap();
     let mut fb_b = FrameBuffer::new(80, 60).unwrap();

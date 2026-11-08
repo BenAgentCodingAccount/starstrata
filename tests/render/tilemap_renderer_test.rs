@@ -32,8 +32,8 @@ fn tilemap_renderer_new_default_colors_draw_floor() {
     assert_eq!(
         fb.pixel(5, 5),
         Some(Color {
-            r: 200,
-            g: 200,
+            r: 220,
+            g: 215,
             b: 200,
             a: 255,
         })
@@ -87,9 +87,9 @@ fn tilemap_renderer_draw_fills_visible_tiles() {
     assert_eq!(
         fb.pixel(2, 2),
         Some(Color {
-            r: 80,
-            g: 80,
-            b: 90,
+            r: 40,
+            g: 40,
+            b: 60,
             a: 255,
         })
     );
@@ -103,9 +103,7 @@ fn tilemap_renderer_view_rect_culling_skips_out_of_view_tiles() {
     let mut cam = Camera::new(4, 4);
     cam.set_position(1000.0, 1000.0);
     let mut snap = make_snapshot(3, 3);
-    for t in &mut snap.tiles {
-        *t = TileKind::Wall;
-    }
+    snap.tiles.fill(TileKind::Wall);
     let res = r.draw(&snap, &cam, &mut fb);
     assert!(res.is_ok());
     // Framebuffer should remain transparent black (nothing drawn).

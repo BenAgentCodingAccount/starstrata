@@ -134,8 +134,8 @@ mod tests {
     #[test]
     fn constants_used_by_loader() {
         // Ensures the limits constants are referenced and meaningful.
-        assert!(MAX_DECODED_BYTES > 0);
-        assert!(MAX_FONT_FILE_BYTES > 0);
-        assert!(MAX_IMAGE_DIMENSION > 0);
+        const { assert!(MAX_DECODED_BYTES > 0) };
+        const { assert!(MAX_FONT_FILE_BYTES > 0) };
+        const { assert!(MAX_IMAGE_DIMENSION > 0) };
     }
 }

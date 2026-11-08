@@ -14,7 +14,13 @@ use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
 use starstrata::render::snapshot::{RenderEntity, RenderSnapshot};
 
 fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
-    let path = std::env::temp_dir().join("sprite_renderer_test_sprite.png");
+    static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = COUNTER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    // Unique per call: tests run in parallel and must not share a fixture file.
+    let path = std::env::temp_dir().join(format!(
+        "sprite_renderer_test_sprite_{}_{n}.png",
+        std::process::id()
+    ));
     use image::ImageBuffer;
     let img: ImageBuffer<image::Rgba<u8>, Vec<u8>> =
         ImageBuffer::from_fn(2, 2, |_, _| image::Rgba([255, 0, 0, 255]));

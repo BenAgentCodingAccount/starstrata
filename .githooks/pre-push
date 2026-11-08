@@ -1,0 +1,43 @@
+#!/bin/sh
+# Starstrata pre-push gate: refuses the push unless fmt, clippy and tests pass
+# in both feature configs. Same checks as CI (.github/workflows/ci.yml).
+#
+# Enable once per clone:   git config core.hooksPath .githooks
+# See CLAUDE.md "Keeping main green". Do not bypass with --no-verify.
+
+set -u
+
+# Deleting a remote branch pushes nothing to check.
+zero=0000000000000000000000000000000000000000
+has_commits=0
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+    [ "$local_sha" != "$zero" ] && has_commits=1
+done
+[ "$has_commits" -eq 0 ] && exit 0
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+
+failed=""
+run() {
+    label=$1
+    shift
+    printf '\n[pre-push] %s\n' "$label"
+    if ! "$@"; then
+        failed="$failed\n  - $label"
+    fi
+}
+
+run "cargo fmt --check" cargo fmt --check
+run "clippy (default)" cargo clippy --all-targets -- -D warnings
+run "clippy (graphics)" cargo clippy --all-targets --features graphics -- -D warnings
+run "test (default)" cargo test
+run "test (graphics)" cargo test --features graphics
+
+if [ -n "$failed" ]; then
+    printf '\n[pre-push] PUSH REFUSED. Failing checks:%b\n' "$failed" >&2
+    printf '[pre-push] Fix them and push again (see CLAUDE.md "Keeping main green").\n' >&2
+    exit 1
+fi
+
+printf '\n[pre-push] All checks passed.\n'
+exit 0

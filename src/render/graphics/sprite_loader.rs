@@ -46,7 +46,11 @@ impl Sprite {
         for _ in 0..width * height {
             pixels.extend_from_slice(&[r, g, b, a]);
         }
-        Sprite { width, height, pixels }
+        Sprite {
+            width,
+            height,
+            pixels,
+        }
     }
 }
 
@@ -189,8 +193,7 @@ pub fn draw_sprite(
     }
 
     Ok(())
-    }
-
+}
 
 /// Blit `sprite` onto `fb` at `(x, y)` scaled by `scale`, respecting the
 /// alpha channel via source-over premultiplied-style blending.
@@ -393,7 +396,7 @@ mod tests {
         // Build a PNG larger than MAX_IMAGE_DIMENSION to trigger rejection.
         let path = tmp_png_path("oversized");
         use image::ImageBuffer;
-        let side = MAX_IMAGE_DIMENSION as u32 + 1;
+        let side = MAX_IMAGE_DIMENSION + 1;
         let img: ImageBuffer<image::Rgba<u8>, Vec<u8>> =
             ImageBuffer::from_fn(side, side, |_, _| image::Rgba([0, 0, 0, 0]));
         img.save(&path).expect("test fixture png write");
@@ -415,7 +418,7 @@ mod tests {
     #[test]
     fn framebuffer_dimension_constant_referenced() {
         // Ensures MAX_FRAMEBUFFER_DIMENSION / MAX_IMAGE_DIMENSION are used.
-        assert!(MAX_FRAMEBUFFER_DIMENSION > 0);
-        assert!(MAX_IMAGE_DIMENSION > 0);
+        const { assert!(MAX_FRAMEBUFFER_DIMENSION > 0) };
+        const { assert!(MAX_IMAGE_DIMENSION > 0) };
     }
 }

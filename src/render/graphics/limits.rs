@@ -215,7 +215,7 @@ mod tests {
         // Documented accounting model: framebuffer bytes are capped at
         // MAX_FRAMEBUFFER_BYTES (16 MiB), resource pool at
         // MAX_RESOURCE_MEMORY_BYTES (256 MiB). They are independent.
-        assert_ne!(MAX_FRAMEBUFFER_BYTES, MAX_RESOURCE_MEMORY_BYTES);
-        assert!(MAX_RESOURCE_MEMORY_BYTES > MAX_FRAMEBUFFER_BYTES);
+        const { assert!(MAX_FRAMEBUFFER_BYTES != MAX_RESOURCE_MEMORY_BYTES) };
+        const { assert!(MAX_RESOURCE_MEMORY_BYTES > MAX_FRAMEBUFFER_BYTES) };
     }
 }

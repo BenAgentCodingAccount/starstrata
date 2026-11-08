@@ -32,8 +32,8 @@ fn camera_set_zoom_clamps_to_range() {
     let mut cam = Camera::new(800, 600);
     cam.set_zoom(0.01);
     assert!(approx(cam.zoom(), 0.1));
-    cam.set_zoom(100.0);
-    assert!(approx(cam.zoom(), 10.0));
+    cam.set_zoom(1000.0);
+    assert!(approx(cam.zoom(), 256.0));
     cam.set_zoom(2.5);
     assert!(approx(cam.zoom(), 2.5));
 }

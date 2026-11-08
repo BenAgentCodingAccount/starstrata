@@ -61,7 +61,6 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use super::super::world::TileMap;
 
     #[test]
     fn demo_scene_spawns_player_at_center() {

@@ -95,6 +95,25 @@ starstrata/
 
 ---
 
+## Keeping `main` green
+
+Agents push directly to `main` (no branch protection), so these rules are what keep it working:
+
+1. **Check CI before starting work.** Look at the latest CI run on `main` (`gh run list --branch main --limit 1`). If it is red, fixing it is your first task, before anything else.
+2. **Run the full gate before every push**, in both feature configs:
+   ```bash
+   cargo fmt --check
+   cargo clippy --all-targets -- -D warnings
+   cargo clippy --all-targets --features graphics -- -D warnings
+   cargo test
+   cargo test --features graphics
+   ```
+   The checked-in pre-push hook runs exactly this. Enable it once per clone with `git config core.hooksPath .githooks`.
+3. **Never push with a failing gate, and never bypass it** (`--no-verify`, `#[allow]` to silence a real problem, deleting or `#[ignore]`-ing a failing test). If a test is stale because behavior changed on purpose, update the test and say so in the commit message.
+4. **Graphics code must stay behind `#[cfg(feature = "graphics")]`.** The default build is headless and must compile without winit/softbuffer/fontdue.
+
+---
+
 ## Agent skills
 
 ### Issue tracker
