@@ -32,6 +32,8 @@ pub enum StarstrataInput {
     PanLeft,
     /// Pan camera right (world shifts left on screen)
     PanRight,
+    /// Toggle debug overlay (F3, graphics mode only)
+    ToggleDebugOverlay,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

@@ -99,3 +99,131 @@ pub trait GraphicsRenderer {
     /// this over downcasting to a concrete renderer type.
     fn camera_mut(&mut self) -> &mut Camera;
 }
+
+/// Generate debug overlay text for the given snapshot and camera.
+///
+/// Returns a string with four lines:
+/// - `tick {tick_count}`
+/// - `pos {x},{y}` (or `pos -` when player_position is None)
+/// - `zoom {zoom:.1} cam {cam_x:.1},{cam_y:.1}`
+/// - `visible {n}` where n is the number of entities whose tile position
+///   falls inside `camera.view_rect()` (edges included)
+pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String {
+    let view_rect = camera.view_rect();
+    let (min_x, min_y, max_x, max_y) = view_rect;
+
+    // Line 1: tick count
+    let line1 = format!("tick {}", snapshot.tick_count);
+
+    // Line 2: player position
+    let line2 = match snapshot.player_position {
+        Some((x, y)) => format!("pos {},{}", x, y),
+        None => "pos -".to_string(),
+    };
+
+    // Line 3: camera zoom and position
+    let (cam_x, cam_y) = camera.position();
+    let line3 = format!("zoom {:.1} cam {:.1},{:.1}", camera.zoom(), cam_x, cam_y);
+
+    // Line 4: visible entity count
+    let visible_count = snapshot
+        .entities
+        .iter()
+        .filter(|e| {
+            let (ex, ey) = e.position;
+            let ex_f = ex as f32;
+            let ey_f = ey as f32;
+            ex_f >= min_x && ex_f <= max_x && ey_f >= min_y && ey_f <= max_y
+        })
+        .count();
+    let line4 = format!("visible {}", visible_count);
+
+    format!("{}\n{}\n{}\n{}", line1, line2, line3, line4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::render::graphics::camera::Camera;
+    use crate::render::snapshot::{RenderEntity, RenderSnapshot};
+
+    fn make_snapshot(
+        tick_count: u64,
+        player_pos: Option<(u32, u32)>,
+        entities: Vec<RenderEntity>,
+    ) -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![],
+            width: 180,
+            height: 180,
+            player_position: player_pos,
+            tick_count,
+            debug_text: String::new(),
+            entities,
+        }
+    }
+
+    fn make_entity(x: u32, y: u32) -> RenderEntity {
+        RenderEntity {
+            sprite: 0,
+            position: (x, y),
+            layer: 0,
+            tint: (255, 255, 255, 255),
+        }
+    }
+
+    #[test]
+    fn debug_overlay_text_all_lines() {
+        let snapshot = make_snapshot(
+            1234,
+            Some((50, 60)),
+            vec![
+                make_entity(10, 10),
+                make_entity(50, 50),
+                make_entity(500, 500), // outside view (-400..400, -300..300)
+            ],
+        );
+        let camera = Camera::new(800, 600);
+        // Default camera at (0,0) with zoom 1.0 views tiles -400..400, -300..300
+        // Entities at (10,10) and (50,50) are visible, (500,500) is not
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("tick 1234"));
+        assert!(text.contains("pos 50,60"));
+        assert!(text.contains("zoom 1.0 cam 0.0,0.0"));
+        assert!(text.contains("visible 2"));
+    }
+
+    #[test]
+    fn debug_overlay_text_no_player() {
+        let snapshot = make_snapshot(0, None, vec![]);
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("pos -"));
+    }
+
+    #[test]
+    fn debug_overlay_text_visible_count_edges() {
+        // Camera at (0,0) zoom 1.0 views tiles -400..400, -300..300
+        let camera = Camera::new(800, 600);
+
+        // Entity at origin (0, 0) - should be visible
+        let mut snapshot = make_snapshot(0, None, vec![make_entity(0, 0)]);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("visible 1"));
+
+        // Entity exactly at max edge (400, 300)
+        snapshot = make_snapshot(0, None, vec![make_entity(400, 300)]);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("visible 1"));
+
+        // Entity just outside max edge (401, 301)
+        snapshot = make_snapshot(0, None, vec![make_entity(401, 301)]);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("visible 0"));
+
+        // Entity just outside min edge (-401, -301) - use positive outside edge
+        snapshot = make_snapshot(0, None, vec![make_entity(401, 0)]);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("visible 0"));
+    }
+}

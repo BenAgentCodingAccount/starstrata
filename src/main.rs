@@ -29,6 +29,8 @@ use starstrata::render::{
 #[cfg(feature = "graphics")]
 use starstrata::render::graphics::asset_loader::load_font;
 #[cfg(feature = "graphics")]
+use starstrata::render::graphics::debug_overlay_text;
+#[cfg(feature = "graphics")]
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
 #[cfg(feature = "graphics")]
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
@@ -284,6 +286,7 @@ fn map_winit_key(
             KeyCode::Space | KeyCode::Period => Some(StarstrataInput::Skip),
             KeyCode::Equal => Some(StarstrataInput::ZoomIn),
             KeyCode::Minus => Some(StarstrataInput::ZoomOut),
+            KeyCode::F3 => Some(StarstrataInput::ToggleDebugOverlay),
             _ => None,
         },
         winit::keyboard::PhysicalKey::Unidentified(_) => None,
@@ -291,7 +294,6 @@ fn map_winit_key(
 }
 
 /// Returns movement input for the most recently pressed key that's still held.
-/// Returns at most one movement input per tick to match engine's one-intent-per-tick processing.
 #[cfg(feature = "graphics")]
 impl WinitInputHandler {
     fn take_held_movement(&mut self) -> Vec<StarstrataInput> {
@@ -412,6 +414,13 @@ fn run_terminal_loop(
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
     let mut last_tick = Instant::now();
 
+    // Debug overlay visibility (presentation state only, not part of simulation).
+    // This variable is only used in the graphics feature build; the test build
+    // compiles this file without the graphics feature, so we allow the unused
+    // variable warning here.
+    #[allow(unused_mut, unused_variables)]
+    let mut overlay_visible = false;
+
     // Main loop
     loop {
         // Check for shutdown signal
@@ -433,6 +442,7 @@ fn run_terminal_loop(
                 | StarstrataInput::PanDown
                 | StarstrataInput::PanLeft
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
+                StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
             }
         }
 
@@ -578,6 +588,13 @@ fn run_graphics_loop(
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
     let mut last_tick = Instant::now();
 
+    // Debug overlay visibility (presentation state only, not part of simulation).
+    // This variable is only used in the graphics feature build; the test build
+    // compiles this file without the graphics feature, so we allow the unused
+    // variable warning here.
+    #[allow(unused_mut, unused_variables)]
+    let mut overlay_visible = false;
+
     // Main loop
     loop {
         // Check for shutdown signal
@@ -662,6 +679,9 @@ fn run_graphics_loop(
                         cam.set_position(x + PAN_STEP, y);
                     }
                 }
+                StarstrataInput::ToggleDebugOverlay => {
+                    overlay_visible = !overlay_visible;
+                }
             }
         }
 
@@ -736,7 +756,12 @@ fn run_graphics_loop(
         }
 
         // Draw one frame from the current engine state.
-        let snapshot = build_snapshot(&mut engine);
+        let mut snapshot = build_snapshot(&mut engine);
+        if overlay_visible {
+            if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                snapshot.debug_text = debug_overlay_text(&snapshot, sr.camera_mut());
+            }
+        }
         backend.draw(&snapshot)?;
     }
 
