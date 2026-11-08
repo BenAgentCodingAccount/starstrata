@@ -13,7 +13,7 @@ use std::path::Path;
 
 use starstrata::game::{GameEngine, MoveIntent};
 #[cfg(feature = "graphics")]
-use starstrata::game::{FLOOR_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
+use starstrata::game::{CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
 use starstrata::launcher;
 use starstrata::launcher::{
     cli::RendererChoice,
@@ -538,6 +538,8 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
             PLAYER_SPRITE,
             assets_root.join("sprites/entities/player.png"),
         ),
+        (CREW_SPRITE, assets_root.join("sprites/entities/crew.png")),
+        (ITEM_SPRITE, assets_root.join("sprites/entities/item.png")),
     ];
     for (id, path) in sprite_defs.iter() {
         match SpriteLoader::load_sprite(Path::new(path)) {

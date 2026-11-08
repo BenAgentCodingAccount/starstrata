@@ -88,6 +88,8 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
 ///   - Sprite 0 → `'#'` (Wall)
 ///   - Sprite 1 → `'.'` (Floor)
 ///   - Sprite 2 → `'@'` (Player)
+///   - Sprite 3 → `'c'` (Crew)
+///   - Sprite 4 → `'!'` (Item)
 ///   - Other → `'?'` (Unknown)
 /// - Zero width or height returns `vec![]`.
 pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
@@ -125,6 +127,8 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
             0 => '#', // Wall
             1 => '.', // Floor
             2 => '@', // Player
+            3 => 'c', // Crew
+            4 => '!', // Item
             _ => '?', // Unknown
         };
         grid[cy][cx] = ch;

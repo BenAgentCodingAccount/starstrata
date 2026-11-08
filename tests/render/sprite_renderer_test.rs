@@ -74,10 +74,12 @@ fn sprite_renderer_draw_renders_registered_sprite() {
 }
 
 #[test]
-fn sprite_renderer_draw_skips_unregistered_sprite() {
+fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
     let renderer = SpriteRenderer::new();
     let mut fb = FrameBuffer::new(8, 8).unwrap();
-    let camera = Camera::new(8, 8);
+    // Camera centered on the entity at (0,0) so it maps to screen center (4,4)
+    let mut camera = Camera::new(8, 8);
+    camera.set_position(0.5, 0.5);
 
     let snapshot = RenderSnapshot {
         tiles: vec![],
@@ -95,6 +97,26 @@ fn sprite_renderer_draw_skips_unregistered_sprite() {
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
-    // Buffer should remain transparent black.
-    assert!(fb.as_bytes().iter().all(|&b| b == 0));
+    // Magenta (#FF00FF) should be drawn at the entity's screen position.
+    // Entity at (0,0) with camera at (0.5,0.5) zoom 1.0 -> screen (0,0) is top-left of tile
+    // Actually, entity at (0,0) -> world (0.5, 0.5), camera at (0.5, 0.5) zoom 1.0
+    // world_to_screen(0.5, 0.5) = (0, 0) in screen coords relative to viewport center
+    // But Camera::world_to_screen returns absolute screen coords:
+    // screen_x = (0.5 - 0.5) * 1 + 4 = 4
+    // screen_y = (0.5 - 0.5) * 1 + 4 = 4
+    // Then draw_sprite_scaled centers the 1x1 magenta square at (4,4)
+    // So magenta should be at framebuffer[4][4] = index (4*8+4)*4 = 144
+    let bytes = fb.as_bytes();
+    let idx = (4 * 8 + 4) * 4;
+    assert_eq!(bytes[idx], 255, "R at (4,4)");
+    assert_eq!(bytes[idx + 1], 0, "G at (4,4)");
+    assert_eq!(bytes[idx + 2], 255, "B at (4,4)");
+    assert_eq!(bytes[idx + 3], 255, "A at (4,4)");
+    // Rest should be transparent black (except the magenta pixel)
+    for (i, &b) in bytes.iter().enumerate() {
+        if i == idx || i == idx + 1 || i == idx + 2 || i == idx + 3 {
+            continue;
+        }
+        assert_eq!(b, 0, "byte {i} should be 0");
+    }
 }

@@ -13,6 +13,24 @@ use super::world::{Position, TileMap};
 #[derive(bevy_ecs::component::Component)]
 pub struct Player;
 
+/// Marker for crew entities (non-player characters).
+#[derive(bevy_ecs::component::Component)]
+pub struct Crew;
+
+/// Item data for loose items in the world.
+#[derive(bevy_ecs::component::Component)]
+pub struct Item {
+    pub kind: u32,
+    pub count: u32,
+    pub value: u32,
+}
+
+impl Item {
+    pub fn new(kind: u32, count: u32, value: u32) -> Self {
+        Item { kind, count, value }
+    }
+}
+
 /// Populate `world` with the Phase 1 test room and return the player entity.
 ///
 /// Walls on the border (x or y at 0 or max), floor inside; player spawned at

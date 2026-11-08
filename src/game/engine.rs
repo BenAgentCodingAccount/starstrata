@@ -16,10 +16,12 @@ use super::test_room::setup_test_room;
 use super::world::{MoveIntent, Position, TileKind, TileMap};
 
 /// Sprite IDs for entity types, matching the registration order in
-/// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2).
+/// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4).
 pub const WALL_SPRITE: u32 = 0;
 pub const FLOOR_SPRITE: u32 = 1;
 pub const PLAYER_SPRITE: u32 = 2;
+pub const CREW_SPRITE: u32 = 3;
+pub const ITEM_SPRITE: u32 = 4;
 
 /// Condition under which a system runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -524,8 +526,8 @@ impl GameEngine {
     /// entity state; `engine.ecs` is not accessible from render modules.
     pub fn render_entities(&mut self) -> Vec<crate::render::RenderEntity> {
         let mut entities = Vec::new();
-        // Query all entities that have both Position and Player markers
-        // so renderers can draw every renderable entity, not just the primary player.
+
+        // Player (layer 2 - on top)
         let mut query = self
             .ecs
             .query::<(Entity, &Position, &super::test_room::Player)>();
@@ -533,10 +535,40 @@ impl GameEngine {
             entities.push(crate::render::RenderEntity {
                 sprite: PLAYER_SPRITE,
                 position: (u32::from(pos.0), u32::from(pos.1)),
+                layer: 2,
+                tint: (0, 0, 0, 0),
+            });
+        }
+
+        // Crew (layer 1)
+        let mut query = self
+            .ecs
+            .query::<(Entity, &Position, &super::test_room::Crew)>();
+        for (_, pos, _crew) in query.iter(&self.ecs) {
+            entities.push(crate::render::RenderEntity {
+                sprite: CREW_SPRITE,
+                position: (u32::from(pos.0), u32::from(pos.1)),
+                layer: 1,
+                tint: (0, 0, 0, 0),
+            });
+        }
+
+        // Items (layer 0 - bottom)
+        let mut query = self
+            .ecs
+            .query::<(Entity, &Position, &super::test_room::Item)>();
+        for (_, pos, _item) in query.iter(&self.ecs) {
+            entities.push(crate::render::RenderEntity {
+                sprite: ITEM_SPRITE,
+                position: (u32::from(pos.0), u32::from(pos.1)),
                 layer: 0,
                 tint: (0, 0, 0, 0),
             });
         }
+
+        // Sort by layer ascending (stable sort to keep insertion order within layer)
+        entities.sort_by_key(|e| e.layer);
+
         entities
     }
 

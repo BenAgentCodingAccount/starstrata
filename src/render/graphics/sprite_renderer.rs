@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use crate::render::graphics::camera::Camera;
-use crate::render::graphics::framebuffer::FrameBuffer;
+use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::sprite_loader::{draw_sprite_scaled, Sprite};
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::{RenderSnapshot, SpriteId};
@@ -49,12 +49,10 @@ impl SpriteRenderer {
     /// Draws every entity in `snapshot` whose sprite is registered and whose
     /// world position lies within `camera`'s view rect.
     ///
-    /// Each entity's world position is converted to screen coordinates with
-    /// [`Camera::world_to_screen`], then blitted with
-    /// [`SpriteLoader::draw_sprite`] scaled by `camera.zoom()` so sprites
-    /// visually match the tile size (like the tilemap renderer). Unregistered
-    /// sprite ids are skipped silently. Returns the first blitting error
-    /// encountered.
+    /// Entities are drawn in ascending layer order (stable sort to keep
+    /// insertion order within a layer). Unregistered sprite ids are drawn
+    /// as a solid magenta (#FF00FF) square, one tile in size, instead of
+    /// being skipped. Returns the first blitting error encountered.
     pub fn draw(
         &self,
         snapshot: &RenderSnapshot,
@@ -69,12 +67,29 @@ impl SpriteRenderer {
         // TilemapRenderer's tile_px logic.
         let scale = camera.zoom();
 
-        for entity in &snapshot.entities {
-            let sprite = match self.sprites.get(&entity.sprite) {
-                Some(sprite) => sprite,
-                None => continue,
-            };
+        // Collect entities with registered sprites, sort by layer (stable)
+        let mut entities_with_sprites: Vec<_> = snapshot
+            .entities
+            .iter()
+            .filter_map(|entity| {
+                self.sprites
+                    .get(&entity.sprite)
+                    .map(|sprite| (entity, sprite))
+            })
+            .collect();
 
+        // Stable sort by layer (ascending - lower layers first)
+        entities_with_sprites.sort_by_key(|(e, _)| e.layer);
+
+        // Magenta color for unregistered sprites
+        let magenta = Color {
+            r: 255,
+            g: 0,
+            b: 255,
+            a: 255,
+        };
+
+        for (entity, sprite) in entities_with_sprites {
             // Entity positions are tile coordinates; add 0.5 to align with
             // tile centers (matching TilemapRenderer which uses tx+0.5, ty+0.5).
             let wx = entity.position.0 as f32 + 0.5;
@@ -100,6 +115,36 @@ impl SpriteRenderer {
 
             // Draw sprite scaled by camera zoom (tile_size_px).
             draw_sprite_scaled(sprite, screen_x, screen_y, scale, fb)?;
+        }
+
+        // Draw magenta fallback for entities with unregistered sprites
+        for entity in &snapshot.entities {
+            if self.sprites.contains_key(&entity.sprite) {
+                continue;
+            }
+
+            // Entity positions are tile coordinates; add 0.5 to align with
+            // tile centers.
+            let wx = entity.position.0 as f32 + 0.5;
+            let wy = entity.position.1 as f32 + 0.5;
+
+            // Cull entities entirely outside the camera view rect.
+            if !camera.world_point_visible(wx, wy) {
+                continue;
+            }
+
+            let (screen_x_f, screen_y_f) = camera.world_to_screen(wx, wy);
+
+            // Draw a 1-tile magenta square
+            let tile_px = scale.round() as u32;
+            let screen_x = (screen_x_f - tile_px as f32 / 2.0)
+                .clamp(0.0, max_x as f32)
+                .round() as u32;
+            let screen_y = (screen_y_f - tile_px as f32 / 2.0)
+                .clamp(0.0, max_y as f32)
+                .round() as u32;
+
+            fb.fill_rect(screen_x, screen_y, tile_px, tile_px, magenta)?;
         }
 
         Ok(())
