@@ -17,6 +17,17 @@ fn weave_intent(i: u64) -> MoveIntent {
     }
 }
 
+/// Demo scene movement pattern: 5 right, 3 down, 5 left, 3 up, repeating.
+fn demo_scene_intent(i: u64) -> MoveIntent {
+    let step = i % 16;
+    match step {
+        0..=4 => MoveIntent::right(), // 5 right
+        5..=7 => MoveIntent::down(),  // 3 down
+        8..=12 => MoveIntent::left(), // 5 left
+        _ => MoveIntent::up(),        // 3 up (steps 13,14,15)
+    }
+}
+
 #[test]
 fn determinism_hash_1000_ticks() {
     // Two engines, identical woven input, 1000 ticks each -> equal hashes.
@@ -114,4 +125,47 @@ fn determinism_hash_input_buffer_sensitivity() {
     }
     b.enqueue_move(MoveIntent::right());
     assert_ne!(a.canonical_hash(), b.canonical_hash());
+}
+
+/// Pinned hash for the demo scene after 1000 ticks with the fixed input pattern.
+/// Changes only when simulation behavior or the demo map changes. Update it only
+/// on purpose, and say why in the commit message.
+const DEMO_SCENE_HASH_1000: u64 = 2945347441178112537;
+
+#[test]
+fn determinism_hash_demo_scene_1000_ticks_pinned() {
+    // Two engines with the demo scene, identical input, 1000 ticks -> equal hashes.
+    let mut a = GameEngine::new_demo_scene();
+    let mut b = GameEngine::new_demo_scene();
+
+    // Record starting position
+    let start_pos = a.player_position().expect("player exists at start");
+
+    // Enqueue and tick 1000 times with the fixed pattern
+    for i in 0..1000 {
+        let intent = demo_scene_intent(i);
+        a.enqueue_move(intent);
+        b.enqueue_move(intent);
+    }
+    for _ in 0..1000 {
+        a.tick();
+        b.tick();
+    }
+
+    // Hashes must be equal
+    assert_eq!(a.canonical_hash(), b.canonical_hash());
+
+    // Player must have moved from start
+    let end_pos = a.player_position().expect("player exists at end");
+    assert_ne!(
+        start_pos, end_pos,
+        "player should have moved during 1000 ticks"
+    );
+
+    // Hash must match pinned constant (update constant if simulation changes)
+    assert_eq!(
+        a.canonical_hash(),
+        DEMO_SCENE_HASH_1000,
+        "pinned hash mismatch; update DEMO_SCENE_HASH_1000 if behavior changed intentionally"
+    );
 }
