@@ -153,6 +153,11 @@ pub(crate) struct WinitInputHandler {
     resize: Option<(u32, u32)>,
     close: bool,
     modifiers: winit::keyboard::ModifiersState,
+    // Track held movement keys for continuous movement
+    held_up: bool,
+    held_down: bool,
+    held_left: bool,
+    held_right: bool,
 }
 
 #[cfg(feature = "graphics")]
@@ -186,11 +191,40 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
             winit::event::WindowEvent::ModifiersChanged(modifiers) => {
                 self.modifiers = modifiers.state();
             }
-            winit::event::WindowEvent::KeyboardInput { event, .. }
-                if event.state == winit::event::ElementState::Pressed && !event.repeat =>
-            {
-                if let Some(input) = map_winit_key(&event, self.modifiers) {
-                    self.inputs.push(input);
+            winit::event::WindowEvent::KeyboardInput { event, .. } => {
+                use winit::keyboard::KeyCode;
+                let is_movement_key = matches!(
+                    event.physical_key,
+                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyW | KeyCode::ArrowUp |
+                                                       KeyCode::KeyS | KeyCode::ArrowDown |
+                                                       KeyCode::KeyA | KeyCode::ArrowLeft |
+                                                       KeyCode::KeyD | KeyCode::ArrowRight)
+                );
+                if !is_movement_key {
+                    // Non-movement keys: only process press (not repeat)
+                    if event.state == winit::event::ElementState::Pressed && !event.repeat {
+                        if let Some(input) = map_winit_key(&event, self.modifiers) {
+                            self.inputs.push(input);
+                        }
+                    }
+                } else {
+                    // Movement keys: track hold state
+                    let is_pressed = event.state == winit::event::ElementState::Pressed;
+                    match event.physical_key {
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyW | KeyCode::ArrowUp) => {
+                            self.held_up = is_pressed;
+                        }
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyS | KeyCode::ArrowDown) => {
+                            self.held_down = is_pressed;
+                        }
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyA | KeyCode::ArrowLeft) => {
+                            self.held_left = is_pressed;
+                        }
+                        winit::keyboard::PhysicalKey::Code(KeyCode::KeyD | KeyCode::ArrowRight) => {
+                            self.held_right = is_pressed;
+                        }
+                        _ => {}
+                    }
                 }
             }
             _ => {}
@@ -223,6 +257,27 @@ fn map_winit_key(event: &winit::event::KeyEvent, modifiers: winit::keyboard::Mod
             _ => None,
         },
         winit::keyboard::PhysicalKey::Unidentified(_) => None,
+    }
+}
+
+/// Returns movement inputs for currently held keys (for continuous movement).
+#[cfg(feature = "graphics")]
+impl WinitInputHandler {
+    fn take_held_movement(&mut self) -> Vec<StarstrataInput> {
+        let mut inputs = Vec::new();
+        if self.held_up {
+            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanUp } else { StarstrataInput::Up });
+        }
+        if self.held_down {
+            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanDown } else { StarstrataInput::Down });
+        }
+        if self.held_left {
+            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanLeft } else { StarstrataInput::Left });
+        }
+        if self.held_right {
+            inputs.push(if self.modifiers.shift_key() { StarstrataInput::PanRight } else { StarstrataInput::Right });
+        }
+        inputs
     }
 }
 
@@ -569,6 +624,44 @@ fn run_graphics_loop(
                         cam.set_position(x + PAN_STEP, y);
                     }
                 }
+            }
+        }
+
+        // Process held movement keys for continuous movement.
+        let held_inputs = handler.take_held_movement();
+        for input in held_inputs {
+            match input {
+                StarstrataInput::Up
+                | StarstrataInput::Down
+                | StarstrataInput::Left
+                | StarstrataInput::Right => {
+                    let intent = match input {
+                        StarstrataInput::Up => MoveIntent::up(),
+                        StarstrataInput::Down => MoveIntent::down(),
+                        StarstrataInput::Left => MoveIntent::left(),
+                        StarstrataInput::Right => MoveIntent::right(),
+                        _ => unreachable!(),
+                    };
+                    engine.enqueue_move(intent);
+                }
+                StarstrataInput::PanUp
+                | StarstrataInput::PanDown
+                | StarstrataInput::PanLeft
+                | StarstrataInput::PanRight => {
+                    // Also allow held camera pan (though less common)
+                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+                        let cam = sr.camera_mut();
+                        let (x, y) = cam.position();
+                        match input {
+                            StarstrataInput::PanUp => cam.set_position(x, y - PAN_STEP),
+                            StarstrataInput::PanDown => cam.set_position(x, y + PAN_STEP),
+                            StarstrataInput::PanLeft => cam.set_position(x - PAN_STEP, y),
+                            StarstrataInput::PanRight => cam.set_position(x + PAN_STEP, y),
+                            _ => unreachable!(),
+                        }
+                    }
+                }
+                _ => {}
             }
         }
 
