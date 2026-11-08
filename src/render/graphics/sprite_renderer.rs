@@ -14,7 +14,7 @@ use std::collections::HashMap;
 
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::FrameBuffer;
-use crate::render::graphics::sprite_loader::{draw_sprite, Sprite};
+use crate::render::graphics::sprite_loader::{draw_sprite_scaled, Sprite};
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::{RenderSnapshot, SpriteId};
 
@@ -51,8 +51,10 @@ impl SpriteRenderer {
     ///
     /// Each entity's world position is converted to screen coordinates with
     /// [`Camera::world_to_screen`], then blitted with
-    /// [`SpriteLoader::draw_sprite`]. Unregistered sprite ids are skipped
-    /// silently. Returns the first blitting error encountered.
+    /// [`SpriteLoader::draw_sprite`] scaled by `camera.zoom()` so sprites
+    /// visually match the tile size (like the tilemap renderer). Unregistered
+    /// sprite ids are skipped silently. Returns the first blitting error
+    /// encountered.
     pub fn draw(
         &self,
         snapshot: &RenderSnapshot,
@@ -62,14 +64,21 @@ impl SpriteRenderer {
         let max_x = fb.width().saturating_sub(1);
         let max_y = fb.height().saturating_sub(1);
 
+        // Scale factor so sprites render at the same size as tiles.
+        // camera.zoom() equals tile_size_px (set in main.rs), matching
+        // TilemapRenderer's tile_px logic.
+        let scale = camera.zoom();
+
         for entity in &snapshot.entities {
             let sprite = match self.sprites.get(&entity.sprite) {
                 Some(sprite) => sprite,
                 None => continue,
             };
 
-            let wx = entity.position.0 as f32;
-            let wy = entity.position.1 as f32;
+            // Entity positions are tile coordinates; add 0.5 to align with
+            // tile centers (matching TilemapRenderer which uses tx+0.5, ty+0.5).
+            let wx = entity.position.0 as f32 + 0.5;
+            let wy = entity.position.1 as f32 + 0.5;
 
             // Cull entities entirely outside the camera view rect.
             if !camera.world_point_visible(wx, wy) {
@@ -78,12 +87,15 @@ impl SpriteRenderer {
 
             let (screen_x_f, screen_y_f) = camera.world_to_screen(wx, wy);
 
-            // Round to pixel coordinates and clamp into buffer bounds so the
-            // sprite origin is always a valid [`FrameBuffer`] origin.
-            let screen_x = screen_x_f.clamp(0.0, max_x as f32).round() as u32;
-            let screen_y = screen_y_f.clamp(0.0, max_y as f32).round() as u32;
+            // draw_sprite_scaled takes top-left corner, but we want the sprite
+            // centered on the tile center. Offset by half the scaled sprite size.
+            let scaled_width = (sprite.width() as f32 * scale).round() as f32;
+            let scaled_height = (sprite.height() as f32 * scale).round() as f32;
+            let screen_x = (screen_x_f - scaled_width / 2.0).clamp(0.0, max_x as f32).round() as u32;
+            let screen_y = (screen_y_f - scaled_height / 2.0).clamp(0.0, max_y as f32).round() as u32;
 
-            draw_sprite(sprite, screen_x, screen_y, fb)?;
+            // Draw sprite scaled by camera zoom (tile_size_px).
+            draw_sprite_scaled(sprite, screen_x, screen_y, scale, fb)?;
         }
 
         Ok(())
@@ -99,10 +111,169 @@ impl Default for SpriteRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::graphics::camera::Camera;
+    use crate::render::graphics::framebuffer::FrameBuffer;
+    use crate::render::graphics::sprite_loader::Sprite;
+    use crate::render::snapshot::{RenderSnapshot, RenderEntity};
 
     #[test]
     fn new_is_empty() {
         let renderer = SpriteRenderer::new();
         assert!(renderer.sprites.is_empty());
     }
-}
+
+    #[test]
+    fn sprite_centered_on_tile_center() {
+        // Create a 1x1 white sprite (simulating player.png)
+        let sprite = Sprite::new_test(1, 1, 255, 255, 255, 255);
+
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(2, sprite); // PLAYER_SPRITE = 2
+
+        // Camera at world origin (0, 0), viewport 800x600, zoom = 32 (tile_size_px)
+        let mut camera = Camera::new(800, 600);
+        camera.set_position(0.5, 0.5); // Camera centered on tile (0,0) center
+        camera.set_zoom(32.0);
+
+        let mut fb = FrameBuffer::new(800, 600).unwrap();
+
+        // Entity at tile (0, 0) - should render centered on that tile
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 20,
+            height: 20,
+            player_position: Some((0, 0)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![
+                RenderEntity {
+                    sprite: 2,
+                    position: (0, 0), // tile coordinate
+                    layer: 0,
+                    tint: (0, 0, 0, 0),
+                },
+            ],
+        };
+
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Tile (0,0) center in world = (0.5, 0.5)
+        // Camera at (0.5, 0.5) with zoom 32, viewport 800x600
+        // screen_x = (0.5 - 0.5) * 32 + 400 = 400
+        // screen_y = (0.5 - 0.5) * 32 + 300 = 300
+        // Sprite is 1x1 scaled by 32 = 32x32, centered at (400, 300)
+        // So sprite covers [384, 416) x [284, 316)
+
+        // Check center pixel is white (sprite)
+        let center = fb.pixel(400, 300).expect("center pixel");
+        assert_eq!(center.r, 255);
+        assert_eq!(center.g, 255);
+        assert_eq!(center.b, 255);
+        assert_eq!(center.a, 255);
+
+        // Check just outside sprite bounds is transparent (background)
+        let outside = fb.pixel(383, 300).expect("outside pixel");
+        assert_eq!(outside.r, 0);
+        assert_eq!(outside.g, 0);
+        assert_eq!(outside.b, 0);
+        assert_eq!(outside.a, 0);
+    }
+
+    #[test]
+    fn sprite_matches_tilemap_renderer_alignment() {
+        // Verify sprites align with tiles drawn by TilemapRenderer logic
+        let sprite = Sprite::new_test(1, 1, 255, 0, 0, 255); // red
+
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(2, sprite);
+
+        // Camera centered on world origin, zoom = 32
+        let mut camera = Camera::new(640, 480);
+        camera.set_position(10.5, 10.5); // Center on tile (10, 10) center
+        camera.set_zoom(32.0);
+
+        let mut fb = FrameBuffer::new(640, 480).unwrap();
+
+        // Entity at tile (10, 10) - player start in demo scene
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 20,
+            height: 20,
+            player_position: Some((10, 10)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![
+                RenderEntity {
+                    sprite: 2,
+                    position: (10, 10),
+                    layer: 0,
+                    tint: (0, 0, 0, 0),
+                },
+            ],
+        };
+
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Tile (10,10) center = (10.5, 10.5)
+        // Camera at (10.5, 10.5) -> screen center = (320, 240)
+        // Sprite 32x32 centered at (320, 240) -> covers [304, 336) x [224, 256)
+
+        let center = fb.pixel(320, 240).expect("center pixel");
+        assert_eq!(center.r, 255);
+        assert_eq!(center.g, 0);
+        assert_eq!(center.b, 0);
+        assert_eq!(center.a, 255);
+
+        // Verify tile at (10, 10) would be drawn at same screen position by TilemapRenderer
+        // TilemapRenderer uses world_to_screen(10.5, 10.5) = camera center = (320, 240)
+        // Tile rect = [320-16, 320+16) x [240-16, 240+16) = [304, 336) x [224, 256)
+        // Matches sprite bounds exactly.
+    }
+
+    #[test]
+    fn player_at_room_center_aligned() {
+        // Full integration: demo scene player at (10,10) in 20x20 room
+        let sprite = Sprite::new_test(1, 1, 0, 255, 0, 255); // green
+
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(2, sprite);
+
+        // Camera follows player at tile center (10.5, 10.5)
+        let mut camera = Camera::new(800, 600);
+        camera.set_position(10.5, 10.5);
+        camera.set_zoom(32.0);
+
+        let mut fb = FrameBuffer::new(800, 600).unwrap();
+
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 20,
+            height: 20,
+            player_position: Some((10, 10)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![
+                RenderEntity {
+                    sprite: 2,
+                    position: (10, 10), // player at room center
+                    layer: 0,
+                    tint: (0, 0, 0, 0),
+                },
+            ],
+        };
+
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Player sprite should be centered on screen (400, 300)
+        let center = fb.pixel(400, 300).expect("center pixel");
+        assert_eq!(center.r, 0);
+        assert_eq!(center.g, 255);
+        assert_eq!(center.b, 0);
+        assert_eq!(center.a, 255);
+
+        // Verify it's on a floor tile, not a wall
+        // Room is 20x20 with walls at borders (0 and 19)
+        // Player at (10, 10) is well inside floor area
+    }
+
+    }

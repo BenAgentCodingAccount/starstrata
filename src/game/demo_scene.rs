@@ -26,8 +26,8 @@ pub struct DemoScene {
 /// Entities are placed at visually interesting positions so the 2D renderer's
 /// sprite drawing, camera pan/zoom, and view-rect culling can all be observed.
 pub fn setup_demo_scene(world: &mut World) -> DemoScene {
-    let width = TileMap::TEST_ROOM_WIDTH;
-    let height = TileMap::TEST_ROOM_HEIGHT;
+    let width = TileMap::DEMO_ROOM_WIDTH;
+    let height = TileMap::DEMO_ROOM_HEIGHT;
 
     let mut entities = Vec::new();
 
@@ -68,7 +68,7 @@ mod tests {
         let mut world = World::new();
         let demo = setup_demo_scene(&mut world);
         let pos = world.get::<Position>(demo.player).expect("player position");
-        assert_eq!(*pos, Position(5, 5));
+        assert_eq!(*pos, Position(10, 10)); // DEMO_ROOM_WIDTH/2 = 10
         assert!(world.get::<Player>(demo.player).is_some());
     }
 

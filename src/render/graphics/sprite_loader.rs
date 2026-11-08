@@ -38,6 +38,16 @@ impl Sprite {
     pub fn as_bytes(&self) -> &[u8] {
         &self.pixels
     }
+
+    #[cfg(test)]
+    /// Create a test sprite with solid color.
+    pub fn new_test(width: u32, height: u32, r: u8, g: u8, b: u8, a: u8) -> Self {
+        let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+        for _ in 0..width * height {
+            pixels.extend_from_slice(&[r, g, b, a]);
+        }
+        Sprite { width, height, pixels }
+    }
 }
 
 /// Loads PNG assets into [`Sprite`] textures.
@@ -148,6 +158,98 @@ pub fn draw_sprite(
                 None => {
                     return Err(GraphicsError::InvalidFormat {
                         format: "draw_sprite pixel out of bounds",
+                    });
+                }
+            };
+            let dr = dest.r;
+            let dg = dest.g;
+            let db = dest.b;
+            let da = dest.a;
+
+            // Source-over alpha blend: out = src * (sa/255) + dst * (1 - sa/255).
+            let sa_f = sa as u32;
+            let inv_sa = 255u32.saturating_sub(sa_f);
+
+            let out_r = ((sr as u32) * sa_f + (dr as u32) * inv_sa) / 255;
+            let out_g = ((sg as u32) * sa_f + (dg as u32) * inv_sa) / 255;
+            let out_b = ((sb as u32) * sa_f + (db as u32) * inv_sa) / 255;
+            let out_a = sa_f + ((da as u32) * inv_sa) / 255;
+
+            fb.put_pixel(
+                x + col,
+                fb_row,
+                Color {
+                    r: out_r as u8,
+                    g: out_g as u8,
+                    b: out_b as u8,
+                    a: out_a as u8,
+                },
+            )?;
+        }
+    }
+
+    Ok(())
+    }
+
+
+/// Blit `sprite` onto `fb` at `(x, y)` scaled by `scale`, respecting the
+/// alpha channel via source-over premultiplied-style blending.
+///
+/// The sprite is drawn at `sprite.width() * scale` × `sprite.height() * scale`
+/// screen pixels. The sprite origin `(x, y)` is the top-left corner of the
+/// scaled sprite. The sprite is clamped to the FrameBuffer bounds: only the
+/// overlapping region is drawn. Returns [`GraphicsError::InvalidFormat`] if the
+/// sprite's origin lies entirely outside the buffer (no overlap).
+pub fn draw_sprite_scaled(
+    sprite: &Sprite,
+    x: u32,
+    y: u32,
+    scale: f32,
+    fb: &mut FrameBuffer,
+) -> Result<(), GraphicsError> {
+    let fb_width = fb.width();
+    let fb_height = fb.height();
+
+    // Scaled sprite dimensions in screen pixels.
+    let scaled_width = (sprite.width() as f32 * scale).round() as u32;
+    let scaled_height = (sprite.height() as f32 * scale).round() as u32;
+
+    // Reject origins entirely outside the buffer.
+    if x >= fb_width || y >= fb_height {
+        return Err(GraphicsError::InvalidFormat {
+            format: "draw_sprite_scaled origin out of bounds",
+        });
+    }
+
+    let draw_width = scaled_width.min(fb_width.saturating_sub(x));
+    let draw_height = scaled_height.min(fb_height.saturating_sub(y));
+
+    if draw_width == 0 || draw_height == 0 {
+        return Ok(());
+    }
+
+    for row in 0..draw_height {
+        let fb_row = y + row;
+
+        // Source row in sprite coordinates (nearest-neighbor sampling).
+        let src_y = (row as f32 / scale).floor() as u32;
+        let src_row_offset = (src_y as usize) * (sprite.width() as usize) * 4;
+
+        for col in 0..draw_width {
+            // Source column in sprite coordinates (nearest-neighbor sampling).
+            let src_x = (col as f32 / scale).floor() as u32;
+            let src_base = src_row_offset + (src_x as usize) * 4;
+
+            let sr = sprite.pixels[src_base];
+            let sg = sprite.pixels[src_base + 1];
+            let sb = sprite.pixels[src_base + 2];
+            let sa = sprite.pixels[src_base + 3];
+
+            let dest = match fb.pixel(x + col, fb_row) {
+                Some(c) => c,
+                None => {
+                    return Err(GraphicsError::InvalidFormat {
+                        format: "draw_sprite_scaled pixel out of bounds",
                     });
                 }
             };

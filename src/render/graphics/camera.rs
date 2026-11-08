@@ -46,9 +46,12 @@ impl Camera {
         self.y = y;
     }
 
-    /// Set the zoom factor, clamped to `[0.1, 10.0]`.
+    /// Set the zoom factor, clamped to `[0.1, 256.0]`.
+    ///
+    /// The upper bound allows tile sizes up to 256px (matching
+    /// [`MAX_FRAMEBUFFER_DIMENSION`]/8 for reasonable multi-tile viewports).
     pub fn set_zoom(&mut self, zoom: f32) {
-        self.zoom = zoom.clamp(0.1, 10.0);
+        self.zoom = zoom.clamp(0.1, 256.0);
     }
 
     /// Returns the camera position in world coordinates as `(x, y)`.

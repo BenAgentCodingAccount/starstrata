@@ -37,20 +37,20 @@ pub struct TilemapRenderer {
 #[cfg(feature = "graphics")]
 impl TilemapRenderer {
     /// Creates a new renderer with default colors:
-    /// - wall: dark gray (80, 80, 90, 255)
-    /// - floor: light gray (200, 200, 200, 255)
+    /// - wall: dark blue-gray (40, 40, 60, 255) - distinct from floor
+    /// - floor: warm light gray (220, 215, 200, 255) - distinct from wall
     /// - tile_size_px: None (auto-compute from camera zoom)
     pub fn new() -> Self {
         Self {
             wall_color: Color {
-                r: 80,
-                g: 80,
-                b: 90,
+                r: 40,
+                g: 40,
+                b: 60,
                 a: 255,
             },
             floor_color: Color {
-                r: 200,
-                g: 200,
+                r: 220,
+                g: 215,
                 b: 200,
                 a: 255,
             },

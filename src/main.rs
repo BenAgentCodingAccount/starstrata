@@ -578,11 +578,13 @@ fn run_graphics_loop(
             engine.tick();
 
             // Camera follows the player automatically: center the camera on
-            // the player's world position after each tick.
+            // the player's world position (tile center) after each tick.
             if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
                 let cam = sr.camera_mut();
                 if let Some(pos) = engine.player_position() {
-                    cam.set_position(pos.0 as f32, pos.1 as f32);
+                    // Player position is tile coordinate; add 0.5 to center on tile center
+                    // matching TilemapRenderer and SpriteRenderer conventions.
+                    cam.set_position(pos.0 as f32 + 0.5, pos.1 as f32 + 0.5);
                 }
             }
 
