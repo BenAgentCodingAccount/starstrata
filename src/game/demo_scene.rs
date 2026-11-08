@@ -68,7 +68,7 @@ mod tests {
         let mut world = World::new();
         let demo = setup_demo_scene(&mut world);
         let pos = world.get::<Position>(demo.player).expect("player position");
-        assert_eq!(*pos, Position(30, 30)); // DEMO_ROOM_WIDTH/2 = 30
+        assert_eq!(*pos, Position(90, 90)); // DEMO_ROOM_WIDTH/2 = 90
         assert!(world.get::<Player>(demo.player).is_some());
     }
 

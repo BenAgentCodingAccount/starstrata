@@ -56,7 +56,7 @@ fn default_resolution() -> (u16, u16) {
 }
 
 fn default_tile_size_px() -> u32 {
-    10
+    3
 }
 
 impl Default for Options {
@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(options.resolution, (80, 24));
         assert!(!options.debug);
         assert_eq!(options.renderer, RendererChoice::Auto);
-        assert_eq!(options.tile_size_px, 10);
+        assert_eq!(options.tile_size_px, 3);
     }
 
     #[test]
@@ -188,8 +188,8 @@ mod tests {
     #[test]
     fn test_tile_size_px_default_and_roundtrip() {
         // Default value applies both via Default impl and serde deserialization.
-        assert_eq!(Options::default().tile_size_px, 10);
-        assert_eq!(default_tile_size_px(), 10);
+        assert_eq!(Options::default().tile_size_px, 3);
+        assert_eq!(default_tile_size_px(), 3);
 
         // A custom value round-trips through TOML.
         let dir = tempfile::tempdir().unwrap();

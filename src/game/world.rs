@@ -41,9 +41,9 @@ impl TileMap {
     pub const TEST_ROOM_WIDTH: u16 = 10;
     pub const TEST_ROOM_HEIGHT: u16 = 10;
 
-    /// Demo scene room dimensions: 60x60 for showcasing more entities and camera movement.
-    pub const DEMO_ROOM_WIDTH: u16 = 60;
-    pub const DEMO_ROOM_HEIGHT: u16 = 60;
+    /// Demo scene room dimensions: 180x180 for showcasing more entities and camera movement.
+    pub const DEMO_ROOM_WIDTH: u16 = 180;
+    pub const DEMO_ROOM_HEIGHT: u16 = 180;
 
     /// Build a map of the given size, every cell initialized to `fill`.
     ///
