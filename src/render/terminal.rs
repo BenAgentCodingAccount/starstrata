@@ -279,6 +279,10 @@ mod tests {
 
     #[test]
     fn test_draw_viewport_at_ceiling_never_truncates_cursor() {
+        if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            eprintln!("skipped: needs a real terminal (stdout is not a TTY)");
+            return;
+        }
         // Viewport is ceilinged at u16::MAX, so any cursor::MoveTo derived from
         // grid row/col indices always fits in u16. A viewport larger than
         // u16::MAX is a precondition violation that the viewport ceiling makes
@@ -334,6 +338,10 @@ mod tests {
 
     #[test]
     fn test_draw_accepts_smaller_grid() {
+        if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            eprintln!("skipped: needs a real terminal (stdout is not a TTY)");
+            return;
+        }
         let mut renderer = TerminalRenderer::new();
         let viewport = Viewport::new(10, 5);
         // Grid smaller than viewport should be accepted

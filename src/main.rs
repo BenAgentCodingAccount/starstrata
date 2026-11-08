@@ -50,7 +50,9 @@ enum ResolvedRenderer {
     #[cfg(feature = "graphics")]
     Graphics {
         backend: RenderBackend,
-        event_loop: winit::event_loop::EventLoop<()>,
+        // Boxed: on Linux the winit EventLoop is far larger than the Terminal
+        // variant (clippy::large_enum_variant).
+        event_loop: Box<winit::event_loop::EventLoop<()>>,
         handler: WinitInputHandler,
     },
 }
@@ -116,7 +118,7 @@ fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
 
     Ok(ResolvedRenderer::Graphics {
         backend: RenderBackend::new(Box::new(renderer)),
-        event_loop,
+        event_loop: Box::new(event_loop),
         handler,
     })
 }
@@ -380,7 +382,7 @@ fn main() -> io::Result<()> {
             options,
             options.debug,
             backend,
-            event_loop,
+            *event_loop,
             &mut handler,
             engine,
         ),

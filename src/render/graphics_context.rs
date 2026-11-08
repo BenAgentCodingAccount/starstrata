@@ -131,6 +131,10 @@ mod tests {
 
     #[test]
     fn construction_and_drop_runs_cleanly() {
+        if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            eprintln!("skipped: needs a real terminal (stdout is not a TTY)");
+            return;
+        }
         let shutdown = Arc::new(AtomicBool::new(false));
         let ctx = GraphicsContext::new(shutdown).expect("context construction");
         assert!(!ctx.is_shutdown());
@@ -140,6 +144,10 @@ mod tests {
 
     #[test]
     fn is_shutdown_tracks_shared_flag() {
+        if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            eprintln!("skipped: needs a real terminal (stdout is not a TTY)");
+            return;
+        }
         let shutdown = Arc::new(AtomicBool::new(false));
         let ctx = GraphicsContext::new(Arc::clone(&shutdown)).expect("construction");
         assert!(!ctx.is_shutdown());
