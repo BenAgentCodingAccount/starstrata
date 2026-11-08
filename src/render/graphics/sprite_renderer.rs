@@ -62,11 +62,6 @@ impl SpriteRenderer {
         let max_x = fb.width().saturating_sub(1);
         let max_y = fb.height().saturating_sub(1);
 
-        // Scale factor so sprites render at the same size as tiles.
-        // camera.zoom() equals tile_size_px (set in main.rs), matching
-        // TilemapRenderer's tile_px logic.
-        let scale = camera.zoom();
-
         // Collect entities with registered sprites, sort by layer (stable)
         let mut entities_with_sprites: Vec<_> = snapshot
             .entities
@@ -89,6 +84,13 @@ impl SpriteRenderer {
             a: 255,
         };
 
+        // Scale factor so sprites render at the same size as tiles.
+        // camera.zoom() equals tile_size_px (set in main.rs), matching
+        // TilemapRenderer's tile_px logic.
+        // Per-sprite scale: each sprite fits exactly one tile.
+        // scale = camera.zoom() / max(sprite.width(), sprite.height())
+        let base_scale = camera.zoom();
+
         for (entity, sprite) in entities_with_sprites {
             // Entity positions are tile coordinates; add 0.5 to align with
             // tile centers (matching TilemapRenderer which uses tx+0.5, ty+0.5).
@@ -102,6 +104,11 @@ impl SpriteRenderer {
 
             let (screen_x_f, screen_y_f) = camera.world_to_screen(wx, wy);
 
+            // Per-sprite scale so the sprite fits exactly one tile.
+            // max_dimension ensures non-square sprites also fit within one tile.
+            let max_dimension = sprite.width().max(sprite.height()) as f32;
+            let scale = base_scale / max_dimension;
+
             // draw_sprite_scaled takes top-left corner, but we want the sprite
             // centered on the tile center. Offset by half the scaled sprite size.
             let scaled_width = (sprite.width() as f32 * scale).round();
@@ -113,7 +120,7 @@ impl SpriteRenderer {
                 .clamp(0.0, max_y as f32)
                 .round() as u32;
 
-            // Draw sprite scaled by camera zoom (tile_size_px).
+            // Draw sprite scaled to fit one tile.
             draw_sprite_scaled(sprite, screen_x, screen_y, scale, fb)?;
         }
 
@@ -135,8 +142,8 @@ impl SpriteRenderer {
 
             let (screen_x_f, screen_y_f) = camera.world_to_screen(wx, wy);
 
-            // Draw a 1-tile magenta square
-            let tile_px = scale.round() as u32;
+            // Draw a 1-tile magenta square (uses base camera zoom, one tile)
+            let tile_px = base_scale.round() as u32;
             let screen_x = (screen_x_f - tile_px as f32 / 2.0)
                 .clamp(0.0, max_x as f32)
                 .round() as u32;
@@ -317,5 +324,202 @@ mod tests {
         // Verify it's on a floor tile, not a wall
         // Room is 20x20 with walls at borders (0 and 19)
         // Player at (10, 10) is well inside floor area
+    }
+
+    #[test]
+    fn sprite_16x16_at_zoom_8_fits_one_tile() {
+        // A 16x16 sprite at zoom 8 should render as exactly 8x8 pixels (one tile)
+        let sprite = Sprite::new_test(16, 16, 255, 0, 0, 255); // red
+
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(1, sprite);
+
+        // Camera centered on tile (0,0), zoom = 8
+        let mut camera = Camera::new(100, 100);
+        camera.set_position(0.5, 0.5);
+        camera.set_zoom(8.0);
+
+        let mut fb = FrameBuffer::new(100, 100).unwrap();
+
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 10,
+            height: 10,
+            player_position: Some((0, 0)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![RenderEntity {
+                sprite: 1,
+                position: (0, 0),
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            }],
+        };
+
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Tile (0,0) center = (0.5, 0.5)
+        // Camera at (0.5, 0.5) -> screen center = (50, 50)
+        // 16x16 sprite at zoom 8: scale = 8/16 = 0.5 -> scaled size = 8x8
+        // Centered at (50, 50) -> covers [46, 54) x [46, 54)
+        let center = fb.pixel(50, 50).expect("center pixel");
+        assert_eq!(center.r, 255);
+        assert_eq!(center.g, 0);
+        assert_eq!(center.b, 0);
+        assert_eq!(center.a, 255);
+
+        // Check just outside sprite bounds is transparent (background)
+        // Left edge at 46, right edge at 53 (exclusive)
+        let outside_left = fb.pixel(45, 50).expect("outside left");
+        assert_eq!(outside_left.r, 0);
+        assert_eq!(outside_left.g, 0);
+        assert_eq!(outside_left.b, 0);
+        assert_eq!(outside_left.a, 0);
+
+        let outside_right = fb.pixel(54, 50).expect("outside right");
+        assert_eq!(outside_right.r, 0);
+        assert_eq!(outside_right.g, 0);
+        assert_eq!(outside_right.b, 0);
+        assert_eq!(outside_right.a, 0);
+
+        let outside_top = fb.pixel(50, 45).expect("outside top");
+        assert_eq!(outside_top.r, 0);
+        assert_eq!(outside_top.g, 0);
+        assert_eq!(outside_top.b, 0);
+        assert_eq!(outside_top.a, 0);
+
+        let outside_bottom = fb.pixel(50, 54).expect("outside bottom");
+        assert_eq!(outside_bottom.r, 0);
+        assert_eq!(outside_bottom.g, 0);
+        assert_eq!(outside_bottom.b, 0);
+        assert_eq!(outside_bottom.a, 0);
+    }
+
+    #[test]
+    fn sprite_16x16_at_zoom_32_fits_one_tile() {
+        // A 16x16 sprite at zoom 32 should render as exactly 32x32 pixels (one tile)
+        let sprite = Sprite::new_test(16, 16, 0, 255, 0, 255); // green
+
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(1, sprite);
+
+        // Camera centered on tile (0,0), zoom = 32
+        let mut camera = Camera::new(200, 200);
+        camera.set_position(0.5, 0.5);
+        camera.set_zoom(32.0);
+
+        let mut fb = FrameBuffer::new(200, 200).unwrap();
+
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 10,
+            height: 10,
+            player_position: Some((0, 0)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![RenderEntity {
+                sprite: 1,
+                position: (0, 0),
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            }],
+        };
+
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Tile (0,0) center = (0.5, 0.5)
+        // Camera at (0.5, 0.5) -> screen center = (100, 100)
+        // 16x16 sprite at zoom 32: scale = 32/16 = 2.0 -> scaled size = 32x32
+        // Centered at (100, 100) -> covers [84, 116) x [84, 116)
+        let center = fb.pixel(100, 100).expect("center pixel");
+        assert_eq!(center.r, 0);
+        assert_eq!(center.g, 255);
+        assert_eq!(center.b, 0);
+        assert_eq!(center.a, 255);
+
+        // Verify the exact bounds: 32x32 centered at (100,100) = [84, 116)
+        let outside_left = fb.pixel(83, 100).expect("outside left");
+        assert_eq!(outside_left.r, 0);
+        assert_eq!(outside_left.g, 0);
+        assert_eq!(outside_left.b, 0);
+        assert_eq!(outside_left.a, 0);
+
+        let outside_right = fb.pixel(116, 100).expect("outside right");
+        assert_eq!(outside_right.r, 0);
+        assert_eq!(outside_right.g, 0);
+        assert_eq!(outside_right.b, 0);
+        assert_eq!(outside_right.a, 0);
+    }
+
+    #[test]
+    fn sprite_non_square_16x8_fits_one_tile() {
+        // A 16x8 (non-square) sprite at zoom 32 should fit inside one 32x32 tile
+        // scale = 32 / max(16, 8) = 32/16 = 2.0
+        // scaled size = 32x16, centered on tile -> fits within 32x32 tile bounds
+        let sprite = Sprite::new_test(16, 8, 0, 0, 255, 255); // blue
+
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(1, sprite);
+
+        // Camera centered on tile (0,0), zoom = 32
+        let mut camera = Camera::new(200, 200);
+        camera.set_position(0.5, 0.5);
+        camera.set_zoom(32.0);
+
+        let mut fb = FrameBuffer::new(200, 200).unwrap();
+
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 10,
+            height: 10,
+            player_position: Some((0, 0)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![RenderEntity {
+                sprite: 1,
+                position: (0, 0),
+                layer: 0,
+                tint: (0, 0, 0, 0),
+            }],
+        };
+
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Tile (0,0) center = (0.5, 0.5)
+        // Camera at (0.5, 0.5) -> screen center = (100, 100)
+        // scale = 2.0, scaled size = 32x16
+        // Centered at (100, 100) -> x: [84, 116), y: [92, 108)
+        let center = fb.pixel(100, 100).expect("center pixel");
+        assert_eq!(center.r, 0);
+        assert_eq!(center.g, 0);
+        assert_eq!(center.b, 255);
+        assert_eq!(center.a, 255);
+
+        // Verify it fits within the tile bounds (32x32 = [84, 116) x [84, 116))
+        // Left edge at 84, right edge at 115 (exclusive)
+        let outside_left = fb.pixel(83, 100).expect("outside left");
+        assert_eq!(outside_left.r, 0);
+        assert_eq!(outside_left.g, 0);
+        assert_eq!(outside_left.b, 0);
+        assert_eq!(outside_left.a, 0);
+
+        let outside_right = fb.pixel(116, 100).expect("outside right");
+        assert_eq!(outside_right.r, 0);
+        assert_eq!(outside_right.g, 0);
+        assert_eq!(outside_right.b, 0);
+        assert_eq!(outside_right.a, 0);
+
+        // Top/bottom should fit within tile (y: 92 to 107, tile is 84 to 115)
+        let outside_top = fb.pixel(100, 83).expect("outside top");
+        assert_eq!(outside_top.r, 0);
+        assert_eq!(outside_top.g, 0);
+        assert_eq!(outside_top.b, 0);
+        assert_eq!(outside_top.a, 0);
+
+        let outside_bottom = fb.pixel(100, 116).expect("outside bottom");
+        assert_eq!(outside_bottom.r, 0);
+        assert_eq!(outside_bottom.g, 0);
+        assert_eq!(outside_bottom.b, 0);
+        assert_eq!(outside_bottom.a, 0);
     }
 }
