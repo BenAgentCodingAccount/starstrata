@@ -45,3 +45,12 @@ jobs:
       - name: test
         if: ${{ !cancelled() }}
         run: cargo test ${{ matrix.features }}
+      - name: render demo screenshot
+        if: ${{ matrix.name == 'graphics' && !cancelled() }}
+        run: cargo run --example render_demo_png --features graphics -- target/demo.png
+      - name: upload demo screenshot
+        if: ${{ matrix.name == 'graphics' && !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-screenshot
+          path: target/demo.png
