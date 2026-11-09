@@ -241,8 +241,9 @@ impl RenderTarget for TerminalRenderer {
         Ok(())
     }
 
-    fn resize(&mut self, width: u32, height: u32) {
+    fn resize(&mut self, width: u32, height: u32) -> io::Result<()> {
         <Self as Renderer>::resize(self, width, height);
+        Ok(())
     }
 
     fn width(&self) -> u32 {
@@ -282,11 +283,11 @@ mod tests {
     #[test]
     fn test_terminal_renderer_resize_clamps() {
         let mut renderer = TerminalRenderer::new();
-        crate::render::RenderTarget::resize(&mut renderer, 0, 0);
+        let _ = crate::render::RenderTarget::resize(&mut renderer, 0, 0);
         assert_eq!(renderer.width(), 1);
         assert_eq!(renderer.height(), 1);
 
-        crate::render::RenderTarget::resize(
+        let _ = crate::render::RenderTarget::resize(
             &mut renderer,
             u32::from(u16::MAX),
             u32::from(u16::MAX),

@@ -129,3 +129,69 @@ fn camera_zoom_step() {
         zoom
     );
 }
+
+/// fit_framebuffer tests
+#[test]
+fn fit_framebuffer_normal_sizes() {
+    // Normal HD size - no clamping
+    let (w, h, ox, oy) = Camera::fit_framebuffer(1920, 1080);
+    assert_eq!((w, h, ox, oy), (1920, 1080, 0, 0));
+
+    // 4K size - no clamping
+    let (w, h, ox, oy) = Camera::fit_framebuffer(3840, 2160);
+    assert_eq!((w, h, ox, oy), (3840, 2160, 0, 0));
+}
+
+#[test]
+fn fit_framebuffer_clamped() {
+    // 8K - should be clamped to 4096 width
+    let (w, h, ox, oy) = Camera::fit_framebuffer(7680, 4320);
+    // 7680/4320 = 16/9 aspect ratio
+    // Max dimension 4096, so fb_w = 4096, fb_h = 4096 * 9/16 = 2304
+    assert_eq!((w, h), (4096, 2304));
+    // Offsets: (7680-4096)/2 = 1792, (4320-2304)/2 = 1008
+    assert_eq!((ox, oy), (1792, 1008));
+}
+
+#[test]
+fn fit_framebuffer_portrait() {
+    // Portrait orientation
+    let (w, h, ox, oy) = Camera::fit_framebuffer(1080, 1920);
+    assert_eq!((w, h), (1080, 1920));
+    assert_eq!((ox, oy), (0, 0));
+}
+
+#[test]
+fn fit_framebuffer_zero_size() {
+    // Edge case: zero dimensions shouldn't panic
+    let (w, h, ox, oy) = Camera::fit_framebuffer(0, 1080);
+    assert_eq!((w, h, ox, oy), (0, 0, 0, 0));
+
+    let (w, h, ox, oy) = Camera::fit_framebuffer(1920, 0);
+    assert_eq!((w, h, ox, oy), (0, 0, 0, 0));
+
+    let (w, h, ox, oy) = Camera::fit_framebuffer(0, 0);
+    assert_eq!((w, h, ox, oy), (0, 0, 0, 0));
+}
+
+#[test]
+fn fit_framebuffer_very_tall() {
+    // Very tall window - height should be clamped to 4096
+    let (w, h, ox, oy) = Camera::fit_framebuffer(100, 10000);
+    assert_eq!(h, 4096);
+    // Aspect ratio: 100/10000 = 0.01, so w = 4096 * 0.01 = 40.96 -> 41
+    assert_eq!(w, 41);
+    assert_eq!(ox, 29); // (100-41)/2 = 29.5 -> 29
+    assert_eq!(oy, 2952); // (10000-4096)/2 = 2952
+}
+
+#[test]
+fn fit_framebuffer_very_wide() {
+    // Very wide window - width should be clamped to 4096
+    let (w, h, ox, oy) = Camera::fit_framebuffer(10000, 100);
+    assert_eq!(w, 4096);
+    // Aspect ratio: 10000/100 = 100, so h = 4096 / 100 = 40.96 -> 41
+    assert_eq!(h, 41);
+    assert_eq!(ox, 2952); // (10000-4096)/2 = 2952
+    assert_eq!(oy, 29); // (100-41)/2 = 29.5 -> 29
+}

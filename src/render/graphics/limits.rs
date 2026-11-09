@@ -37,15 +37,16 @@ pub const MAX_DECODED_BYTES: usize = 16_777_216;
 
 /// Maximum width or height in pixels for any framebuffer.
 ///
-/// Mirrors [`MAX_IMAGE_DIMENSION`] so framebuffers stay within the same
-/// texture-size class as image assets.
-pub const MAX_FRAMEBUFFER_DIMENSION: u32 = 2048;
+/// 4096 px is a common GPU texture ceiling for modern hardware and keeps
+/// framebuffers within the same texture-size class as image assets.
+pub const MAX_FRAMEBUFFER_DIMENSION: u32 = 4096;
 
 /// Maximum framebuffer bytes billed to the framebuffer pool.
 ///
-/// 16 MiB. Framebuffers are billed to [`MAX_FRAMEBUFFER_BYTES`] only, never
-/// to the resource pool ([`MAX_RESOURCE_MEMORY_BYTES`]).
-pub const MAX_FRAMEBUFFER_BYTES: usize = 16_777_216;
+/// 64 MiB = 4096 × 4096 × 4 bytes. Framebuffers are billed to
+/// [`MAX_FRAMEBUFFER_BYTES`] only, never to the resource pool
+/// ([`MAX_RESOURCE_MEMORY_BYTES`]).
+pub const MAX_FRAMEBUFFER_BYTES: usize = 67_108_864;
 
 /// Maximum width or height in pixels for a single sprite atlas.
 ///
@@ -180,8 +181,8 @@ mod tests {
     fn limits_have_expected_values() {
         assert_eq!(MAX_IMAGE_DIMENSION, 2048);
         assert_eq!(MAX_DECODED_BYTES, 16_777_216);
-        assert_eq!(MAX_FRAMEBUFFER_DIMENSION, 2048);
-        assert_eq!(MAX_FRAMEBUFFER_BYTES, 16_777_216);
+        assert_eq!(MAX_FRAMEBUFFER_DIMENSION, 4096);
+        assert_eq!(MAX_FRAMEBUFFER_BYTES, 67_108_864);
         assert_eq!(MAX_ATLAS_DIMENSION, 2048);
         assert_eq!(MAX_ATLAS_COUNT, 8);
         assert_eq!(MAX_SPRITES_PER_ATLAS, 256);

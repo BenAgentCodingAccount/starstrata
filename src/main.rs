@@ -538,7 +538,9 @@ fn run_terminal_loop(
             let (w, h) = (w as u32, h as u32);
             if w != viewport.width() || h != viewport.height() {
                 viewport.set_size(w, h);
-                backend.resize(w, h);
+                if let Err(e) = backend.resize(w, h) {
+                    eprintln!("Warning: failed to resize backend: {}", e);
+                }
             }
         }
 
@@ -935,7 +937,14 @@ fn run_graphics_loop(
         if let Some((w, h)) = handler.resize.take() {
             if w != viewport.width() || h != viewport.height() {
                 viewport.set_size(w, h);
-                backend.resize(w, h);
+                // Use fit_framebuffer to clamp to max framebuffer size and letterbox
+                let (fb_w, fb_h, _offset_x, _offset_y) =
+                    starstrata::render::graphics::camera::Camera::fit_framebuffer(w, h);
+                if let Err(e) = backend.resize(fb_w, fb_h) {
+                    eprintln!("Warning: failed to resize backend: {}", e);
+                }
+                // Note: offset_x/offset_y would be used for letterboxing if we implemented
+                // windowed framebuffer drawing. For now we just clamp the framebuffer.
             }
         }
 

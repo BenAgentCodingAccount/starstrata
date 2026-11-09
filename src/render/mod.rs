@@ -55,7 +55,11 @@ pub trait RenderTarget {
     fn draw_snapshot(&mut self, snapshot: &RenderSnapshot) -> io::Result<()>;
 
     /// Resize the target to `width` x `height`.
-    fn resize(&mut self, width: u32, height: u32);
+    ///
+    /// Returns an error if the resize fails (e.g., invalid dimensions).
+    /// Implementations should clamp dimensions to valid limits if possible,
+    /// and return an error if the request cannot be satisfied.
+    fn resize(&mut self, width: u32, height: u32) -> io::Result<()>;
 
     /// Returns the current tracked width.
     fn width(&self) -> u32;
@@ -90,8 +94,11 @@ impl RenderBackend {
     }
 
     /// Resize the backend to `width` x `height`.
-    pub fn resize(&mut self, width: u32, height: u32) {
-        self.inner.resize(width, height);
+    ///
+    /// Returns an error if the resize fails (e.g., invalid dimensions).
+    /// The error is logged but does not halt the game.
+    pub fn resize(&mut self, width: u32, height: u32) -> io::Result<()> {
+        self.inner.resize(width, height)
     }
 
     /// Returns the current tracked width.

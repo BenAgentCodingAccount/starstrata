@@ -7,15 +7,8 @@
 //! and presents CPU-rendered frames from a [`crate::render::snapshot::RenderSnapshot`]
 //! through a `softbuffer::Surface`/`softbuffer::Buffer`.
 //!
-//! Notes on the `softbuffer` 0.4.8 API:
-//! - `softbuffer::Surface::new` borrows a `softbuffer::Context`, and
-//!   `Buffer::present(self)` consumes the buffer, so the surface/buffer cannot
-//!   be stored as struct fields alongside the window. They are created per
-//!   `present()` call instead.
-//! - `softbuffer::GraphicsContext` does not exist in 0.4.8; `softbuffer::Context`
-//!   is used instead.
-//! - Buffer pixels are `u32` in `0x00RRGGBB` format, so RGBA8 framebuffer pixels
-//!   are converted on present.
+//! The `softbuffer::Context` and `softbuffer::Surface` are created once
+//! in `new()` and reused across frames. The surface is resized in `resize()`.
 
 use std::io;
 
@@ -46,10 +39,18 @@ use crate::render::{Color, FrameBuffer, RenderTarget};
 /// debug text via [`FontRenderer`], all positioned by [`Camera`], into a
 /// [`FrameBuffer`], then copies the pixels to a `softbuffer::Buffer` and
 /// calls `present()`.
+///
+/// The `softbuffer::Context` and `softbuffer::Surface` are created once
+/// in `new()` and reused across frames. The surface is resized in `resize()`.
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
 pub struct SoftbufferRenderer {
     window: std::sync::Arc<winit::window::Window>,
+    context: softbuffer::Context<std::sync::Arc<winit::window::Window>>,
+    surface: softbuffer::Surface<
+        std::sync::Arc<winit::window::Window>,
+        std::sync::Arc<winit::window::Window>,
+    >,
     framebuffer: FrameBuffer,
     camera: Camera,
     tilemap_renderer: TilemapRenderer,
@@ -94,8 +95,25 @@ impl SoftbufferRenderer {
         let framebuffer = FrameBuffer::new(width, height)?;
         let camera = Camera::new(width, height);
 
+        let window = std::sync::Arc::new(window);
+        let context = softbuffer::Context::new(std::sync::Arc::clone(&window))
+            .map_err(|source| GraphicsError::BufferCreation { source })?;
+        let mut surface = softbuffer::Surface::new(&context, std::sync::Arc::clone(&window))
+            .map_err(|source| GraphicsError::BufferCreation { source })?;
+
+        let width_nz = std::num::NonZeroU32::new(width)
+            .ok_or(GraphicsError::SizeZero { dimension: "width" })?;
+        let height_nz = std::num::NonZeroU32::new(height).ok_or(GraphicsError::SizeZero {
+            dimension: "height",
+        })?;
+        surface
+            .resize(width_nz, height_nz)
+            .map_err(|source| GraphicsError::BufferCreation { source })?;
+
         Ok(Self {
-            window: std::sync::Arc::new(window),
+            window,
+            context,
+            surface,
             framebuffer,
             camera,
             tilemap_renderer: TilemapRenderer::new(),
@@ -108,21 +126,18 @@ impl SoftbufferRenderer {
 
     /// Copy the current framebuffer into a `softbuffer::Buffer` and present it
     /// to the window surface.
-    pub fn present(&self) -> Result<(), GraphicsError> {
-        let context = softbuffer::Context::new(std::sync::Arc::clone(&self.window))
-            .map_err(|source| GraphicsError::BufferCreation { source })?;
-        let mut surface = softbuffer::Surface::new(&context, std::sync::Arc::clone(&self.window))
-            .map_err(|source| GraphicsError::BufferCreation { source })?;
+    pub fn present(&mut self) -> Result<(), GraphicsError> {
         let width = std::num::NonZeroU32::new(self.width)
             .ok_or(GraphicsError::SizeZero { dimension: "width" })?;
         let height = std::num::NonZeroU32::new(self.height).ok_or(GraphicsError::SizeZero {
             dimension: "height",
         })?;
-        surface
+        self.surface
             .resize(width, height)
             .map_err(|source| GraphicsError::BufferCreation { source })?;
 
-        let mut buffer = surface
+        let mut buffer = self
+            .surface
             .buffer_mut()
             .map_err(|source| GraphicsError::BufferCreation { source })?;
 
@@ -196,8 +211,8 @@ impl SoftbufferRenderer {
     /// Resize the framebuffer to `width` x `height` pixels.
     ///
     /// Revalidates dimensions before reallocating. Leaves existing state
-    /// unchanged if validation fails. The softbuffer surface/buffer are
-    /// recreated on the next [`Self::present`] call.
+    /// unchanged if validation fails. The softbuffer surface is resized
+    /// in this method.
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError> {
         if width == 0 {
             return Err(GraphicsError::SizeZero { dimension: "width" });
@@ -208,9 +223,10 @@ impl SoftbufferRenderer {
             });
         }
         if width > MAX_FRAMEBUFFER_DIMENSION || height > MAX_FRAMEBUFFER_DIMENSION {
-            return Err(GraphicsError::InvalidFormat {
-                format: "framebuffer dimensions exceed MAX_FRAMEBUFFER_DIMENSION",
-            });
+            // Clamp to max dimension while preserving aspect ratio
+            let (new_w, new_h, _, _) =
+                crate::render::graphics::camera::Camera::fit_framebuffer(width, height);
+            return self.resize(new_w, new_h);
         }
 
         let bytes = (width as usize) * (height as usize) * 4;
@@ -222,6 +238,16 @@ impl SoftbufferRenderer {
 
         let framebuffer = FrameBuffer::new(width, height)?;
         self.camera.set_viewport(width, height);
+
+        // Resize the softbuffer surface
+        let width_nz = std::num::NonZeroU32::new(width)
+            .ok_or(GraphicsError::SizeZero { dimension: "width" })?;
+        let height_nz = std::num::NonZeroU32::new(height).ok_or(GraphicsError::SizeZero {
+            dimension: "height",
+        })?;
+        self.surface
+            .resize(width_nz, height_nz)
+            .map_err(|source| GraphicsError::BufferCreation { source })?;
 
         self.framebuffer = framebuffer;
         self.width = width;
@@ -272,8 +298,8 @@ impl GraphicsRenderer for SoftbufferRenderer {
         self.draw(snapshot)
     }
 
-    fn resize(&mut self, width: u32, height: u32) {
-        let _ = self.resize(width, height);
+    fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError> {
+        self.resize(width, height)
     }
 
     fn width(&self) -> u32 {
@@ -300,8 +326,9 @@ impl RenderTarget for SoftbufferRenderer {
             .map_err(|e| io::Error::other(e.to_string()))
     }
 
-    fn resize(&mut self, width: u32, height: u32) {
-        let _ = self.resize(width, height);
+    fn resize(&mut self, width: u32, height: u32) -> io::Result<()> {
+        self.resize(width, height)
+            .map_err(|e| io::Error::other(e.to_string()))
     }
 
     fn width(&self) -> u32 {

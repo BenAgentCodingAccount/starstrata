@@ -83,7 +83,11 @@ pub trait GraphicsRenderer {
     fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError>;
 
     /// Resize the graphics surface to `width` x `height` pixels.
-    fn resize(&mut self, width: u32, height: u32);
+    ///
+    /// Returns an error if the dimensions are invalid or the resize fails.
+    /// The implementation should clamp dimensions to valid limits if possible,
+    /// and return an error if the request cannot be satisfied.
+    fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError>;
 
     /// Returns the current tracked width in pixels.
     fn width(&self) -> u32;

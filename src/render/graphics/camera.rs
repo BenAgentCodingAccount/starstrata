@@ -151,4 +151,42 @@ impl Camera {
         let exponent = dir as f32 * dt * 10.0;
         zoom * ZOOM_FACTOR.powf(exponent)
     }
+
+    /// Calculate the framebuffer size and centering offset for a given window size.
+    ///
+    /// Returns `(fb_w, fb_h, offset_x, offset_y)` where:
+    /// - `fb_w`, `fb_h` are the framebuffer dimensions (clamped to `MAX_FRAMEBUFFER_DIMENSION`)
+    /// - `offset_x`, `offset_y` are the top-left position of the framebuffer within the window
+    ///   (centering the framebuffer with letterboxing if needed)
+    ///
+    /// The framebuffer maintains the window's aspect ratio and is clamped to
+    /// `MAX_FRAMEBUFFER_DIMENSION` on the larger axis.
+    pub fn fit_framebuffer(win_w: u32, win_h: u32) -> (u32, u32, u32, u32) {
+        use crate::render::graphics::limits::MAX_FRAMEBUFFER_DIMENSION;
+
+        if win_w == 0 || win_h == 0 {
+            return (0, 0, 0, 0);
+        }
+
+        // Calculate aspect ratio and fit to max dimension
+        let aspect = win_w as f32 / win_h as f32;
+
+        let (fb_w, fb_h) = if win_w > win_h {
+            // Landscape or square: width is the limiting factor
+            let fb_w = win_w.min(MAX_FRAMEBUFFER_DIMENSION);
+            let fb_h = ((fb_w as f32 / aspect).round() as u32).min(MAX_FRAMEBUFFER_DIMENSION);
+            (fb_w, fb_h)
+        } else {
+            // Portrait: height is the limiting factor
+            let fb_h = win_h.min(MAX_FRAMEBUFFER_DIMENSION);
+            let fb_w = ((fb_h as f32 * aspect).round() as u32).min(MAX_FRAMEBUFFER_DIMENSION);
+            (fb_w, fb_h)
+        };
+
+        // Calculate centering offsets
+        let offset_x = (win_w.saturating_sub(fb_w)) / 2;
+        let offset_y = (win_h.saturating_sub(fb_h)) / 2;
+
+        (fb_w, fb_h, offset_x, offset_y)
+    }
 }
