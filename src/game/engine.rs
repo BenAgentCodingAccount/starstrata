@@ -31,6 +31,11 @@ pub const ITEM_SPRITE: u32 = 4;
 #[derive(Resource, Default, Debug)]
 pub struct DesignatedPlayer(pub Option<Entity>);
 
+/// Resource tracking the next PersistId to assign.
+/// Starts at 1 and increments on each spawn.
+#[derive(Resource, Default, Debug)]
+pub struct NextPersistId(pub u64);
+
 /// Condition under which a system runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RunCondition {
@@ -356,6 +361,8 @@ impl GameEngine {
         let mut ecs = World::new();
         // Insert the DesignatedPlayer resource (initially None)
         ecs.insert_resource(DesignatedPlayer(None));
+        // Insert the NextPersistId resource starting at 1
+        ecs.insert_resource(NextPersistId(1));
 
         Self {
             tile_map,
@@ -437,10 +444,46 @@ impl GameEngine {
         &self.tile_map
     }
 
+    /// Spawn an entity with a PersistId assigned from the NextPersistId counter.
+    ///
+    /// This is the preferred way to spawn entities that need persistent identity
+    /// across save/load cycles. The entity will be assigned the next available
+    /// PersistId, and the counter will be incremented.
+    pub fn spawn_with_id(&mut self, bundle: impl bevy_ecs::bundle::Bundle) -> Entity {
+        let next_id = {
+            let mut next_id = self.ecs.get_resource_mut::<NextPersistId>().unwrap();
+            let id = next_id.0;
+            next_id.0 += 1;
+            id
+        };
+        let entity = self
+            .ecs
+            .spawn((bundle, crate::game::world::PersistId(next_id)))
+            .id();
+        entity
+    }
+
     /// Designate the entity that movement intents move.
+    /// Also assigns a PersistId if the entity doesn't already have one.
     pub fn set_player(&mut self, entity: Entity) {
         self.player = Some(entity);
         self.ecs.insert_resource(DesignatedPlayer(Some(entity)));
+        // Ensure the player has a PersistId
+        if self
+            .ecs
+            .get::<crate::game::world::PersistId>(entity)
+            .is_none()
+        {
+            let next_id = {
+                let mut next_id = self.ecs.get_resource_mut::<NextPersistId>().unwrap();
+                let id = next_id.0;
+                next_id.0 += 1;
+                id
+            };
+            self.ecs
+                .entity_mut(entity)
+                .insert(crate::game::world::PersistId(next_id));
+        }
     }
 
     pub fn player(&self) -> Option<Entity> {
@@ -454,19 +497,12 @@ impl GameEngine {
     /// Canonical deterministic 64-bit hash of the engine's simulation-relevant
     /// state.
     ///
-    /// Hashes, in order: `tick_count` (8 bytes LE), `player_position` (1-byte
-    /// tag `0=None`/`1=Some` plus `x`/`y` as 2 bytes LE when `Some`), tile map
-    /// `width` and `height` (2 bytes LE each), every tile discriminant
-    /// row-major (`y` outer, `x` inner; `Wall=0`, `Floor=1`), `input_buffer`
-    /// length cast to `u64` then 8 bytes LE, and each queued intent
-    /// (`dx` then `dy`, 2 bytes LE each).
+    /// Computes FNV-1a hash of the RON serialization of `sim_state()`.
+    /// This ensures the hash covers all canonical simulation state including
+    /// entities, tiles, input buffer, and tick count.
     ///
-    /// Excludes renderer output, window size, GPU handles, schedule, debug
-    /// flag, player `Entity` ID, and ECS world internals so the hash reflects
-    /// only canonical simulation state.
-    ///
-    /// Read-only: does not mutate any engine state.
-    pub fn canonical_hash(&self) -> u64 {
+    /// Requires mutable access for ECS query creation (does not mutate state).
+    pub fn canonical_hash(&mut self) -> u64 {
         const FNV_OFFSET: u64 = 14695981039346656037;
         const FNV_PRIME: u64 = 1099511628211;
 
@@ -479,53 +515,11 @@ impl GameEngine {
             }
         };
 
-        // tick_count as 8 bytes LE
-        feed(&mut hash, &self.tick_count.to_le_bytes());
-
-        // player_position: 1-byte tag + x/y (2 bytes LE each) when Some
-        match self.player_position() {
-            None => feed(&mut hash, &[0u8]),
-            Some(pos) => {
-                feed(&mut hash, &[1u8]);
-                feed(&mut hash, &pos.0.to_le_bytes());
-                feed(&mut hash, &pos.1.to_le_bytes());
-            }
-        }
-
-        // tile_map.width + height (2 bytes LE each)
-        feed(&mut hash, &self.tile_map.width().to_le_bytes());
-        feed(&mut hash, &self.tile_map.height().to_le_bytes());
-
-        // Each tile row-major (y outer, x inner): 1 byte discriminant
-        for y in 0..self.tile_map.height() {
-            for x in 0..self.tile_map.width() {
-                let kind = self
-                    .tile_map
-                    .tile(x, y)
-                    .expect("canonical_hash: in-bounds tile");
-                feed(
-                    &mut hash,
-                    &[match kind {
-                        TileKind::Wall => 0,
-                        TileKind::Floor => 1,
-                        TileKind::Door => 2,
-                        TileKind::Airlock => 3,
-                        TileKind::Machine => 4,
-                        TileKind::Storage => 5,
-                        TileKind::Cable => 6,
-                    }],
-                );
-            }
-        }
-
-        // input_buffer.len() cast to u64, then 8 bytes LE (usize portability)
-        feed(&mut hash, &(self.input_buffer.len() as u64).to_le_bytes());
-
-        // Each queued intent: dx (2 bytes LE, i16) + dy (2 bytes LE, i16)
-        for intent in &self.input_buffer {
-            feed(&mut hash, &intent.dx.to_le_bytes());
-            feed(&mut hash, &intent.dy.to_le_bytes());
-        }
+        let sim_state = self.sim_state();
+        let ron_bytes = ron::ser::to_string(&sim_state)
+            .expect("SimState serialization failed")
+            .into_bytes();
+        feed(&mut hash, &ron_bytes);
 
         hash
     }
@@ -539,10 +533,10 @@ impl GameEngine {
 
     /// Entities eligible for rendering, exposed as read-only render data.
     ///
-    /// This is the only sanctioned way for render code to inspect engine
+    /// This is the only sanctioned way for render code to inspect engine;
     /// entity state; `engine.ecs` is not accessible from render modules.
     pub fn render_entities(&mut self) -> Vec<crate::render::RenderEntity> {
-        let mut entities = Vec::new();
+        let mut entities: Vec<crate::render::RenderEntity> = Vec::new();
 
         // Player (layer 2 - on top)
         let mut query = self
@@ -636,6 +630,202 @@ impl GameEngine {
         config: SystemConfig,
     ) -> usize {
         self.schedule.register(name, system, config)
+    }
+
+    /// Returns the canonical simulation state for hashing and saving.
+    ///
+    /// This includes all entities with PersistId, sorted by id ascending.
+    pub fn sim_state(&mut self) -> crate::game::state::SimState {
+        use crate::game::state::{EntityRecord, ItemRecord, SimState};
+        use crate::game::world::{Item, ItemContainer, PersistId, Position};
+
+        // Query all entities with PersistId
+        let mut query = self.ecs.query::<(
+            Entity,
+            &PersistId,
+            Option<&Position>,
+            Option<&crate::game::test_room::Player>,
+            Option<&crate::game::test_room::Crew>,
+            Option<&Item>,
+        )>();
+        let mut entity_records: Vec<_> = query
+            .iter(&self.ecs)
+            .map(|(entity, persist_id, position, player, crew, item)| {
+                let pos = position.map(|p| (p.0, p.1));
+                let is_player = player.is_some();
+                let is_crew = crew.is_some();
+                let item_record = item.map(|i| ItemRecord {
+                    item_type_id: i.item_type_id,
+                    stack_count: i.stack_count,
+                    max_stack: i.max_stack,
+                });
+                // Check for inventory
+                let inventory = self.ecs.get::<ItemContainer>(entity).map(|container| {
+                    container
+                        .inventory
+                        .slots
+                        .iter()
+                        .map(|slot| {
+                            slot.map(|i| ItemRecord {
+                                item_type_id: i.item_type_id,
+                                stack_count: i.stack_count,
+                                max_stack: i.max_stack,
+                            })
+                        })
+                        .collect()
+                });
+
+                EntityRecord {
+                    id: persist_id.0,
+                    position: pos,
+                    player: is_player,
+                    crew: is_crew,
+                    item: item_record,
+                    inventory,
+                    layer: 0, // Will be overridden by render_entities based on entity type
+                }
+            })
+            .collect();
+
+        // Sort by id ascending
+        entity_records.sort_by_key(|e| e.id);
+        let entities = entity_records;
+
+        let tiles = {
+            let mut tiles = Vec::with_capacity(
+                (self.tile_map.width() as usize) * (self.tile_map.height() as usize),
+            );
+            for y in 0..self.tile_map.height() {
+                for x in 0..self.tile_map.width() {
+                    tiles.push(self.tile_map.tile(x, y).unwrap() as u8);
+                }
+            }
+            tiles
+        };
+
+        let next_persist_id = self
+            .ecs
+            .get_resource::<NextPersistId>()
+            .map(|r| r.0)
+            .unwrap_or(1);
+        let player_id = self
+            .player
+            .and_then(|e| self.ecs.get::<crate::game::world::PersistId>(e))
+            .map(|p| p.0);
+
+        SimState {
+            tick_count: self.tick_count,
+            next_persist_id,
+            player: player_id,
+            map_width: self.tile_map.width(),
+            map_height: self.tile_map.height(),
+            tiles,
+            entities,
+            input_buffer: self.input_buffer.iter().map(|i| (i.dx, i.dy)).collect(),
+        }
+    }
+
+    /// Reconstruct a GameEngine from a SimState.
+    ///
+    /// This rebuilds the engine exactly from the canonical state, including
+    /// entity components, designated player, NextPersistId, tiles, queue, and tick count.
+    pub fn from_sim_state(state: &crate::game::state::SimState) -> Self {
+        use crate::game::world::{
+            Item, ItemContainer, MoveIntent, PersistId, Position, TileKind, TileMap,
+        };
+
+        let mut tile_map = TileMap::filled(state.map_width, state.map_height, TileKind::Floor);
+        for (idx, &tile_byte) in state.tiles.iter().enumerate() {
+            let x = idx as u16 % state.map_width;
+            let y = idx as u16 / state.map_width;
+            if let Ok(kind) = crate::game::world::discriminant_to_tile(tile_byte) {
+                let _ = tile_map.set_tile(x, y, kind);
+            }
+        }
+
+        let mut schedule = SystemSchedule::new();
+        schedule.register(
+            "movement",
+            Box::new(MovementSystem),
+            SystemConfig::default(),
+        );
+        schedule.register("physics", Box::new(PhysicsSystem), SystemConfig::default());
+        schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
+        schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
+
+        let mut ecs = World::new();
+        ecs.insert_resource(DesignatedPlayer(None));
+        ecs.insert_resource(NextPersistId(state.next_persist_id));
+
+        let mut player_entity = None;
+
+        for entity_record in &state.entities {
+            let pos = entity_record.position.unwrap_or((0, 0));
+            let entity = ecs.spawn(Position(pos.0, pos.1)).id();
+
+            // Add PersistId
+            ecs.entity_mut(entity).insert(PersistId(entity_record.id));
+
+            // Add Position
+            ecs.entity_mut(entity).insert(Position(pos.0, pos.1));
+
+            // Add Player marker
+            if entity_record.player {
+                ecs.entity_mut(entity)
+                    .insert(crate::game::test_room::Player);
+                player_entity = Some(entity);
+            }
+
+            // Add Crew marker
+            if entity_record.crew {
+                ecs.entity_mut(entity).insert(crate::game::test_room::Crew);
+            }
+
+            // Add Item
+            if let Some(item_record) = &entity_record.item {
+                ecs.entity_mut(entity).insert(Item {
+                    item_type_id: item_record.item_type_id,
+                    stack_count: item_record.stack_count,
+                    max_stack: item_record.max_stack,
+                });
+            }
+
+            // Add Inventory if present
+            if let Some(inventory) = &entity_record.inventory {
+                let mut item_container = ItemContainer::new(inventory.len());
+                for (i, slot) in inventory.iter().enumerate() {
+                    if let Some(item_record) = slot {
+                        item_container.inventory.slots[i] = Some(Item {
+                            item_type_id: item_record.item_type_id,
+                            stack_count: item_record.stack_count,
+                            max_stack: item_record.max_stack,
+                        });
+                    }
+                }
+                ecs.entity_mut(entity).insert(item_container);
+            }
+        }
+
+        // Set the player entity if found
+        if let Some(player) = player_entity {
+            ecs.insert_resource(DesignatedPlayer(Some(player)));
+        }
+
+        let engine = Self {
+            tile_map,
+            ecs,
+            input_buffer: state
+                .input_buffer
+                .iter()
+                .map(|(dx, dy)| MoveIntent::new(*dx, *dy))
+                .collect(),
+            player: player_entity,
+            tick_count: state.tick_count,
+            schedule,
+            debug: false,
+        };
+
+        engine
     }
 }
 

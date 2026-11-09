@@ -72,7 +72,7 @@ fn determinism_hash_differs_with_different_inputs() {
 #[test]
 fn determinism_hash_self_deterministic() {
     // One engine, two calls with no mutation -> equal hashes.
-    let engine = GameEngine::new_with_test_room();
+    let mut engine = GameEngine::new_with_test_room();
     let h1 = engine.canonical_hash();
     let h2 = engine.canonical_hash();
     assert_eq!(h1, h2);
@@ -93,7 +93,7 @@ fn determinism_hash_empty_input_buffer() {
 #[test]
 fn determinism_hash_tick_count_sensitivity() {
     // Fresh engine (tick 0) vs engine after 1 tick -> different hashes.
-    let a = GameEngine::new_with_test_room();
+    let mut a = GameEngine::new_with_test_room();
     let mut b = GameEngine::new_with_test_room();
     b.tick();
     assert_ne!(a.canonical_hash(), b.canonical_hash());
@@ -130,7 +130,7 @@ fn determinism_hash_input_buffer_sensitivity() {
 /// Pinned hash for the demo scene after 1000 ticks with the fixed input pattern.
 /// Changes only when simulation behavior or the demo map changes. Update it only
 /// on purpose, and say why in the commit message.
-const DEMO_SCENE_HASH_1000: u64 = 12782838018721804864;
+const DEMO_SCENE_HASH_1000: u64 = 6919076054357403131;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {

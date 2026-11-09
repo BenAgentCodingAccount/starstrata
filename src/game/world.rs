@@ -127,6 +127,37 @@ impl TileMap {
     }
 }
 
+/// Convert a discriminant byte back to a `TileKind`.
+///
+/// Used for save/load and hashing to convert tile discriminants to `TileKind`.
+pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
+    match byte {
+        0 => Ok(TileKind::Wall),
+        1 => Ok(TileKind::Floor),
+        2 => Ok(TileKind::Door),
+        3 => Ok(TileKind::Airlock),
+        4 => Ok(TileKind::Machine),
+        5 => Ok(TileKind::Storage),
+        6 => Ok(TileKind::Cable),
+        _ => Err("invalid tile discriminant"),
+    }
+}
+
+/// Convert a `TileKind` to its on-disk discriminant.
+///
+/// Used for save/load and hashing to convert `TileKind` to a discriminant.
+pub fn tile_to_discriminant(kind: TileKind) -> u8 {
+    match kind {
+        TileKind::Wall => 0,
+        TileKind::Floor => 1,
+        TileKind::Door => 2,
+        TileKind::Airlock => 3,
+        TileKind::Machine => 4,
+        TileKind::Storage => 5,
+        TileKind::Cable => 6,
+    }
+}
+
 /// Entity position on the tile grid, in whole tiles (no sub-tile coords).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bevy_ecs::component::Component)]
 pub struct Position(pub u16, pub u16);
