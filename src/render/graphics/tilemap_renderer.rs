@@ -7,7 +7,7 @@
 //! Gated behind `#[cfg(feature = "graphics")]`.
 
 #[cfg(feature = "graphics")]
-use crate::game::world::TileKind;
+use crate::game::world::{TileKind, TileState};
 #[cfg(feature = "graphics")]
 use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
@@ -60,11 +60,19 @@ impl Default for TileStyle {
 /// region is obtained from [`Camera::view_rect`] and used to cull tiles
 /// outside the viewport; only tiles whose screen rect overlaps the
 /// framebuffer are drawn.
+///
+/// For doors and airlocks, the style depends on their dynamic state:
+/// - Door: closed uses `styles[Door]`, open uses `door_open_style`
+/// - Airlock: sealed uses `styles[Airlock]`, unsealed uses `airlock_unsealed_style`
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
 pub struct TilemapRenderer {
     /// Style for each of the 7 TileKinds (indexed by discriminant).
     styles: [TileStyle; 7],
+    /// Style for open doors.
+    door_open_style: TileStyle,
+    /// Style for unsealed airlocks.
+    airlock_unsealed_style: TileStyle,
 }
 
 #[cfg(feature = "graphics")]
@@ -72,8 +80,10 @@ impl TilemapRenderer {
     /// Creates a new renderer with default styles for all 7 TileKinds:
     /// - Wall: Solid #28283C (40, 40, 60, 255)
     /// - Floor: Plating with base #DCD7C8 (220, 215, 200), line #C8C2B2 (200, 194, 178), every 2
-    /// - Door: Solid #B5651D (181, 101, 29, 255)
-    /// - Airlock: Solid #C0392B (192, 57, 43, 255)
+    /// - Door (closed): Solid #B5651D (181, 101, 29, 255)
+    /// - Door (open): Solid #E8C9A0 (232, 201, 160, 255)
+    /// - Airlock (sealed): Solid #C0392B (192, 57, 43, 255)
+    /// - Airlock (unsealed): Solid #F1948A (241, 148, 138, 255)
     /// - Machine: Solid #2E86C1 (46, 134, 193, 255)
     /// - Storage: Solid #7D6608 (125, 102, 8, 255)
     /// - Cable: Solid #F1C40F (241, 196, 15, 255)
@@ -107,13 +117,13 @@ impl TilemapRenderer {
                     g: 101,
                     b: 29,
                     a: 255,
-                }), // Door
+                }), // Door (closed)
                 TileStyle::Solid(Color {
                     r: 192,
                     g: 57,
                     b: 43,
                     a: 255,
-                }), // Airlock
+                }), // Airlock (sealed)
                 TileStyle::Solid(Color {
                     r: 46,
                     g: 134,
@@ -133,12 +143,35 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Cable
             ],
+            // Additional styles for door/airlock states
+            door_open_style: TileStyle::Solid(Color {
+                r: 232,
+                g: 201,
+                b: 160,
+                a: 255,
+            }), // Door (open) #E8C9A0
+            airlock_unsealed_style: TileStyle::Solid(Color {
+                r: 241,
+                g: 148,
+                b: 138,
+                a: 255,
+            }), // Airlock (unsealed) #F1948A
         }
     }
 
     /// Sets the style for a specific tile kind.
     pub fn set_style(&mut self, kind: TileKind, style: TileStyle) {
         self.styles[kind as usize] = style;
+    }
+
+    /// Sets the style for open doors.
+    pub fn set_door_open_style(&mut self, style: TileStyle) {
+        self.door_open_style = style;
+    }
+
+    /// Sets the style for unsealed airlocks.
+    pub fn set_airlock_unsealed_style(&mut self, style: TileStyle) {
+        self.airlock_unsealed_style = style;
     }
 
     /// Sets the colors used for wall and floor tiles (backward compatible).
@@ -198,6 +231,7 @@ impl TilemapRenderer {
             for tx in start_tx..end_tx {
                 let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
                 let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
+                let state = snapshot.tile_states.get(idx).and_then(|s| *s);
 
                 // Compute tile screen rect from rounded integer edges for seam-free rendering.
                 // Left edge of tile (tx, ty) in screen space:
@@ -233,8 +267,17 @@ impl TilemapRenderer {
                     continue;
                 }
 
+                // Select the appropriate style based on tile kind and state.
+                let style = match (kind, state) {
+                    (TileKind::Door, Some(TileState::Door { open: true })) => self.door_open_style,
+                    (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => {
+                        self.airlock_unsealed_style
+                    }
+                    _ => self.styles[kind as usize],
+                };
+
                 // Draw according to the tile's style.
-                match self.styles[kind as usize] {
+                match style {
                     TileStyle::Solid(color) => {
                         fb.fill_rect(x, y, w, h, color)?;
                     }

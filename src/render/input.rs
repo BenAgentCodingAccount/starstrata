@@ -38,6 +38,8 @@ pub enum StarstrataInput {
     ToggleDebugOverlay,
     /// Confirm / activate (Enter)
     Confirm,
+    /// Interact with the tile the player faces (E)
+    Interact,
     /// Pick up item on player's tile (G)
     PickUp,
     /// Drop item from inventory slot 0-9 (1-9, 0)
@@ -89,6 +91,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('-') => Some(StarstrataInput::ZoomOut),
         KeyCode::Enter => Some(StarstrataInput::Confirm),
         KeyCode::Char('g') | KeyCode::Char('G') => Some(StarstrataInput::PickUp),
+        KeyCode::Char('e') | KeyCode::Char('E') => Some(StarstrataInput::Interact),
         KeyCode::Char('1') => Some(StarstrataInput::Drop(0)),
         KeyCode::Char('2') => Some(StarstrataInput::Drop(1)),
         KeyCode::Char('3') => Some(StarstrataInput::Drop(2)),

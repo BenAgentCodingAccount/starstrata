@@ -59,6 +59,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Wait / skip turn | `Space` / `.` | `Space` / `.` |
 | Quit | `Q` / `Esc` | `Q` / `Esc` |
 | Toggle debug overlay (F3) | — | `F3` |
+| Interact | `E` | `E` |
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
@@ -86,17 +87,21 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 
 ### Tile colors (graphics) / glyphs (terminal)
 
-| TileKind | Graphics color (hex) | Terminal glyph | Blocks movement? |
-|----------|---------------------|----------------|------------------|
-| Wall | `#28283C` | `#` | Yes |
-| Floor | `#DCD7C8` | `.` | No |
-| Door | `#B5651D` | `+` | Yes (always closed) |
-| Airlock | `#C0392B` | `A` | Yes (always sealed) |
-| Machine | `#2E86C1` | `M` | No |
-| Storage | `#7D6608` | `S` | No |
-| Cable | `#F1C40F` | `=` | No |
+| TileKind | State | Graphics color (hex) | Terminal glyph | Blocks movement? |
+|----------|-------|---------------------|----------------|------------------|
+| Wall | — | `#28283C` | `#` | Yes |
+| Floor | — | `#DCD7C8` | `.` | No |
+| Door | Closed | `#B5651D` | `+` | Yes |
+| Door | Open | `#E8C9A0` | `/` | No |
+| Airlock | Sealed | `#C0392B` | `A` | Yes |
+| Airlock | Unsealed | `#F1948A` | `a` | No |
+| Machine | — | `#2E86C1` | `M` | No |
+| Storage | — | `#7D6608` | `S` | No |
+| Cable | — | `#F1C40F` | `=` | No |
 
-> **Important:** The Door at (103, 93) and the Airlock at (116, 90) are *intentionally* blocking. They demonstrate that special tile kinds block movement by default (doors closed, airlocks sealed). You cannot walk through them.
+> **Door at (103, 93):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
+>
+> **Airlock at (116, 90):** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
 
 ### Entities
 

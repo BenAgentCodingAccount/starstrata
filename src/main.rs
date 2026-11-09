@@ -324,6 +324,7 @@ fn map_winit_key(
             KeyCode::Enter => Some(StarstrataInput::Confirm),
             KeyCode::F3 => Some(StarstrataInput::ToggleDebugOverlay),
             KeyCode::KeyG => Some(StarstrataInput::PickUp),
+            KeyCode::KeyE => Some(StarstrataInput::Interact),
             KeyCode::Digit1 => Some(StarstrataInput::Drop(0)),
             KeyCode::Digit2 => Some(StarstrataInput::Drop(1)),
             KeyCode::Digit3 => Some(StarstrataInput::Drop(2)),
@@ -501,6 +502,9 @@ fn run_terminal_loop(
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
+                StarstrataInput::Interact => {
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
+                }
                 StarstrataInput::PickUp => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::PickUp)
                 }
@@ -708,6 +712,9 @@ fn run_graphics_loop(
                     match input {
                         StarstrataInput::Quit => {
                             quit = true;
+                        }
+                        StarstrataInput::Interact => {
+                            engine.enqueue(starstrata::game::world::PlayerCommand::Interact);
                         }
                         StarstrataInput::ZoomIn => {
                             if let Some(sr) =
