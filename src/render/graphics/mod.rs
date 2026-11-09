@@ -164,6 +164,8 @@ mod tests {
             debug_text: String::new(),
             entities,
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         }
     }
 

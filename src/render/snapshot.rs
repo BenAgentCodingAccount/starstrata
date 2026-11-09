@@ -8,7 +8,7 @@
 //! Renderers (terminal, graphics) draw from this snapshot; they never touch
 //! the engine directly.
 
-use crate::game::world::TileKind;
+use crate::game::world::{TileKind, TileState};
 use crate::game::{GameEngine, Position};
 use crate::render::ui::UiElement;
 
@@ -25,6 +25,17 @@ pub struct RenderEntity {
     pub position: (u32, u32),
     pub layer: u8,
     pub tint: Color,
+}
+
+/// An inventory row for display.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryRow {
+    /// Slot number (0-based).
+    pub slot: u8,
+    /// Item name (e.g., "Ration").
+    pub name: String,
+    /// Item count.
+    pub count: u16,
 }
 
 /// Read-only snapshot of everything a renderer needs to draw one frame.
@@ -49,6 +60,11 @@ pub struct RenderSnapshot {
     pub entities: Vec<RenderEntity>,
     /// Immediate-mode UI elements to draw (graphics renderer).
     pub ui: Vec<UiElement>,
+    /// Tile states (doors/airlocks) row-major, same layout as `tiles`.
+    /// `None` for tiles without state (floor, wall, etc.).
+    pub tile_states: Vec<Option<TileState>>,
+    /// Player inventory rows for display (only occupied slots).
+    pub inventory: Vec<InventoryRow>,
 }
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
@@ -60,15 +76,46 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
     let height = tile_map.height_u32();
 
     let mut tiles = Vec::with_capacity(width as usize * height as usize);
+    let mut tile_states = Vec::with_capacity(width as usize * height as usize);
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {
             tiles.push(tile_map.tile(x, y).expect("in-bounds tile"));
+            tile_states.push(tile_map.state(x, y));
         }
     }
 
     let player_position = engine
         .player_position()
         .map(|Position(x, y)| (u32::from(x), u32::from(y)));
+
+    // Build inventory rows for the player
+    let inventory = if let Some(player) = engine.player() {
+        if let Some(container) = engine.ecs.get::<crate::game::world::ItemContainer>(player) {
+            container
+                .inventory
+                .slots
+                .iter()
+                .enumerate()
+                .filter_map(|(slot, item_opt)| {
+                    item_opt.map(|item| {
+                        let name = crate::game::items::item_kind(item.item_type_id)
+                            .map(|k| k.name)
+                            .unwrap_or("Unknown")
+                            .to_string();
+                        InventoryRow {
+                            slot: slot as u8,
+                            name,
+                            count: item.stack_count,
+                        }
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        }
+    } else {
+        Vec::new()
+    };
 
     RenderSnapshot {
         tiles,
@@ -79,6 +126,8 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         debug_text: String::new(),
         entities: engine.render_entities(),
         ui: Vec::new(),
+        tile_states,
+        inventory,
     }
 }
 
@@ -88,8 +137,8 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
 /// Tile glyphs:
 /// - `TileKind::Wall` → `'#'`
 /// - `TileKind::Floor` → `'.'`
-/// - `TileKind::Door` → `'+'`
-/// - `TileKind::Airlock` → `'A'`
+/// - `TileKind::Door` → `'+'` (closed) or `'/'` (open)
+/// - `TileKind::Airlock` → `'A'` (sealed) or `'a'` (unsealed)
 /// - `TileKind::Machine` → `'M'`
 /// - `TileKind::Storage` → `'S'`
 /// - `TileKind::Cable` → `'='`
@@ -118,11 +167,18 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
         for (x, cell) in row.iter_mut().enumerate().take(width) {
             let tile_idx = y * width + x;
             if tile_idx < snapshot.tiles.len() {
+                let state = snapshot.tile_states.get(tile_idx).and_then(|s| *s);
                 *cell = match snapshot.tiles[tile_idx] {
                     TileKind::Wall => '#',
                     TileKind::Floor => '.',
-                    TileKind::Door => '+',
-                    TileKind::Airlock => 'A',
+                    TileKind::Door => match state {
+                        Some(TileState::Door { open: true }) => '/',
+                        _ => '+', // closed or no state
+                    },
+                    TileKind::Airlock => match state {
+                        Some(TileState::Airlock { sealed: false }) => 'a',
+                        _ => 'A', // sealed or no state
+                    },
                     TileKind::Machine => 'M',
                     TileKind::Storage => 'S',
                     TileKind::Cable => '=',
@@ -154,4 +210,78 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
     }
 
     grid
+}
+
+/// Format inventory rows into terminal lines.
+///
+/// Returns a vector of strings: first "Inventory:", then one line per
+/// occupied slot as `  [1] Ration x5` (slot is 1-based), or just
+/// `  (empty)` if inventory is empty.
+pub fn inventory_lines(snapshot: &RenderSnapshot) -> Vec<String> {
+    let mut lines = vec!["Inventory:".to_string()];
+
+    if snapshot.inventory.is_empty() {
+        lines.push("  (empty)".to_string());
+    } else {
+        for row in &snapshot.inventory {
+            lines.push(format!("  [{}] {} x{}", row.slot + 1, row.name, row.count));
+        }
+    }
+
+    lines
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn inventory_lines_empty() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 10,
+            height: 10,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: vec![],
+            tile_states: vec![],
+            inventory: vec![],
+        };
+        let lines = inventory_lines(&snapshot);
+        assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
+    }
+
+    #[test]
+    fn inventory_lines_with_items() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 10,
+            height: 10,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: vec![],
+            tile_states: vec![],
+            inventory: vec![
+                InventoryRow {
+                    slot: 0,
+                    name: "Ration".to_string(),
+                    count: 5,
+                },
+                InventoryRow {
+                    slot: 2,
+                    name: "Wrench".to_string(),
+                    count: 1,
+                },
+            ],
+        };
+        let lines = inventory_lines(&snapshot);
+        assert_eq!(
+            lines,
+            vec!["Inventory:", "  [1] Ration x5", "  [3] Wrench x1",]
+        );
+    }
 }

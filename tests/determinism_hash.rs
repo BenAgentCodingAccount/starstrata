@@ -130,7 +130,10 @@ fn determinism_hash_input_buffer_sensitivity() {
 /// Pinned hash for the demo scene after 1000 ticks with the fixed input pattern.
 /// Changes only when simulation behavior or the demo map changes. Update it only
 /// on purpose, and say why in the commit message.
-const DEMO_SCENE_HASH_1000: u64 = 6919076054357403131;
+/// Updated because demo scene items now use ItemKind table (Wrench=1, Ration=2, Battery=3)
+/// with specific counts per #72.
+/// Updated because entities now have PersistIds assigned at spawn per #70.
+const DEMO_SCENE_HASH_1000: u64 = 12218382927418466409;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {

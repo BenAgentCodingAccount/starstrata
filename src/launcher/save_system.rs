@@ -10,40 +10,27 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::game::engine::GameEngine;
-use crate::game::test_room::Player;
-use crate::game::world::{MoveIntent, Position, TileKind, TileMap};
+use crate::game::state::SimState;
 use ron::de::from_str;
 use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 1;
+pub const SAVE_VERSION: u32 = 2;
 
 /// Directory (relative to CWD) holding all save files.
 const SAVES_DIR: &str = "saves";
 
-/// Serializable snapshot of a [`GameEngine`].
+/// Serializable snapshot of a [`GameEngine`] using the canonical SimState.
 ///
-/// Tile kinds are stored as discriminants (`Wall=0`, `Floor=1`) to keep the
-/// format compact and stable across enum representation changes.
+/// Version 2 uses the complete SimState which includes all entities, tile states,
+/// input buffer, and tick count.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaveData {
     /// Save format version.
     pub version: u32,
-    /// Simulation tick count at save time.
-    pub tick_count: u64,
-    /// Player position, if a player exists.
-    pub player_position: Option<(u16, u16)>,
-    /// Tile map width in tiles.
-    pub tile_map_width: u16,
-    /// Tile map height in tiles.
-    pub tile_map_height: u16,
-    /// Tile discriminants row-major (`y` outer, `x` inner).
-    pub tiles: Vec<u8>,
-    /// Number of queued input intents.
-    pub input_buffer_len: u64,
-    /// Queued move intents (`dx`, `dy`).
-    pub input_buffer: Vec<(i16, i16)>,
+    /// Complete canonical simulation state.
+    pub state: SimState,
 }
 
 impl SaveData {
@@ -92,70 +79,15 @@ fn validate_save_path(path: &Path) -> io::Result<()> {
     Ok(())
 }
 
-/// Convert a `TileKind` to its on-disk discriminant.
-fn tile_to_discriminant(kind: TileKind) -> u8 {
-    match kind {
-        TileKind::Wall => 0,
-        TileKind::Floor => 1,
-        TileKind::Door => 2,
-        TileKind::Airlock => 3,
-        TileKind::Machine => 4,
-        TileKind::Storage => 5,
-        TileKind::Cable => 6,
-    }
-}
-
-/// Convert a discriminant byte back to a `TileKind`.
-fn discriminant_to_tile(byte: u8) -> io::Result<TileKind> {
-    match byte {
-        0 => Ok(TileKind::Wall),
-        1 => Ok(TileKind::Floor),
-        2 => Ok(TileKind::Door),
-        3 => Ok(TileKind::Airlock),
-        4 => Ok(TileKind::Machine),
-        5 => Ok(TileKind::Storage),
-        6 => Ok(TileKind::Cable),
-        other => Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("invalid tile discriminant {other}"),
-        )),
-    }
-}
-
-/// Serialize `engine` to RON, compress with zstd, and write to `path`.
-pub fn save_game(engine: &GameEngine, path: &Path) -> io::Result<()> {
+/// Serialize `engine` to RON via `SimState`, compress with zstd, and write to `path`.
+pub fn save_game(engine: &mut GameEngine, path: &Path) -> io::Result<()> {
     validate_save_path(path)?;
     ensure_saves_dir()?;
 
-    let tile_map = engine.tile_map();
-    let width = tile_map.width();
-    let height = tile_map.height();
-
-    let mut tiles = Vec::with_capacity(usize::from(width) * usize::from(height));
-    for y in 0..height {
-        for x in 0..width {
-            let kind = tile_map
-                .tile(x, y)
-                .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "tile out of bounds"))?;
-            tiles.push(tile_to_discriminant(kind));
-        }
-    }
-
-    let player_position = engine.player_position().map(|p| (p.0, p.1));
-
-    // Note: `input_buffer` and `tick_count` are private on `GameEngine` and
-    // not exposed via public accessors (boundary: engine.rs must not be
-    // modified). They are captured at 0/empty here. `tick_count` cannot be
-    // restored on load; see `load_game`.
+    let sim_state = engine.sim_state();
     let save_data = SaveData {
         version: SaveData::VERSION,
-        tick_count: engine.tick_count(),
-        player_position,
-        tile_map_width: width,
-        tile_map_height: height,
-        tiles,
-        input_buffer_len: engine.queued_intents() as u64,
-        input_buffer: Vec::new(),
+        state: sim_state,
     };
 
     let ron_text = to_string(&save_data)
@@ -168,12 +100,7 @@ pub fn save_game(engine: &GameEngine, path: &Path) -> io::Result<()> {
 }
 
 /// Read `path`, decompress with zstd, deserialize RON, and reconstruct a
-/// [`GameEngine`].
-///
-/// Reconstruction is faithful for tile map, player position, and queued
-/// intents. `tick_count` cannot be restored (private field, no setter) and
-/// resets to 0; `PersistId` components are not serialized and are not
-/// restored. See module docs for the boundary rationale.
+/// [`GameEngine`] via `from_sim_state`.
 pub fn load_game(path: &Path) -> io::Result<GameEngine> {
     validate_save_path(path)?;
     let compressed = fs::read(path)
@@ -204,60 +131,19 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
         ));
     }
 
-    let width = save_data.tile_map_width;
-    let height = save_data.tile_map_height;
-
-    let mut tile_map = TileMap::filled(width, height, TileKind::Floor);
-    for y in 0..height {
-        for x in 0..width {
-            let idx = usize::from(y) * usize::from(width) + usize::from(x);
-            let kind = discriminant_to_tile(save_data.tiles[idx])?;
-            if kind == TileKind::Wall {
-                tile_map
-                    .set_tile(x, y, TileKind::Wall)
-                    .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-            }
-        }
-    }
-
-    let mut engine = GameEngine::new(tile_map);
-
-    // Restore player entity at the saved position.
-    if let Some((x, y)) = save_data.player_position {
-        let entity = engine.ecs.spawn((Position(x, y), Player)).id();
-        engine.set_player(entity);
-    }
-
-    // `tick_count` and `input_buffer` are private on `GameEngine` with no
-    // public setters (engine.rs is a boundary we must not modify). To restore
-    // `tick_count` faithfully we tick forward `saved_tick_count` times with an
-    // empty buffer (so the player does not move), then re-enqueue the saved
-    // intents so they remain queued for the resumed game loop.
-    let saved_tick_count = save_data.tick_count;
-    let saved_intents: Vec<MoveIntent> = save_data
-        .input_buffer
-        .iter()
-        .map(|(dx, dy)| MoveIntent::new(*dx, *dy))
-        .collect();
-
-    for _ in 0..saved_tick_count {
-        engine.tick();
-    }
-
-    for intent in saved_intents {
-        engine.enqueue_move(intent);
-    }
-
+    let engine = GameEngine::from_sim_state(&save_data.state);
     Ok(engine)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::world::MoveIntent;
+    use tempfile::tempdir;
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 1);
+        assert_eq!(SaveData::VERSION, 2);
     }
 
     #[test]
@@ -279,10 +165,10 @@ mod tests {
         engine.enqueue_move(MoveIntent::right());
         engine.tick();
 
-        let dir = tempfile::tempdir().unwrap();
+        let dir = tempdir().unwrap();
         let path = dir.path().join("test.ssave");
 
-        save_game(&engine, &path).expect("save should succeed");
+        save_game(&mut engine, &path).expect("save should succeed");
 
         let loaded = load_game(&path).expect("load should succeed");
         assert_eq!(loaded.tick_count(), engine.tick_count());

@@ -280,6 +280,13 @@ fn map_winit_key(
 ) -> Option<StarstrataInput> {
     use winit::keyboard::KeyCode;
     let shift = modifiers.shift_key();
+    // Only process key press, not release or repeat
+    if event.state != winit::event::ElementState::Pressed {
+        return None;
+    }
+    if event.repeat {
+        return None;
+    }
     match event.physical_key {
         winit::keyboard::PhysicalKey::Code(code) => match code {
             KeyCode::KeyW | KeyCode::ArrowUp => {
@@ -316,6 +323,17 @@ fn map_winit_key(
             KeyCode::Minus => Some(StarstrataInput::ZoomOut),
             KeyCode::Enter => Some(StarstrataInput::Confirm),
             KeyCode::F3 => Some(StarstrataInput::ToggleDebugOverlay),
+            KeyCode::KeyG => Some(StarstrataInput::PickUp),
+            KeyCode::Digit1 => Some(StarstrataInput::Drop(0)),
+            KeyCode::Digit2 => Some(StarstrataInput::Drop(1)),
+            KeyCode::Digit3 => Some(StarstrataInput::Drop(2)),
+            KeyCode::Digit4 => Some(StarstrataInput::Drop(3)),
+            KeyCode::Digit5 => Some(StarstrataInput::Drop(4)),
+            KeyCode::Digit6 => Some(StarstrataInput::Drop(5)),
+            KeyCode::Digit7 => Some(StarstrataInput::Drop(6)),
+            KeyCode::Digit8 => Some(StarstrataInput::Drop(7)),
+            KeyCode::Digit9 => Some(StarstrataInput::Drop(8)),
+            KeyCode::Digit0 => Some(StarstrataInput::Drop(9)),
             _ => None,
         },
         winit::keyboard::PhysicalKey::Unidentified(_) => None,
@@ -388,9 +406,9 @@ fn main() -> io::Result<()> {
 
     // --save: create engine, save immediately, exit. No renderer needed.
     if let LauncherAction::Save(slot) = action {
-        let engine = GameEngine::new_with_test_room();
+        let mut engine = GameEngine::new_with_test_room();
         let path = autosave_path(slot);
-        save_game(&engine, &path)?;
+        save_game(&mut engine, &path)?;
         println!("Saved game to {}", path.display());
         return Ok(());
     }
@@ -483,6 +501,12 @@ fn run_terminal_loop(
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
+                StarstrataInput::PickUp => {
+                    engine.enqueue(starstrata::game::world::PlayerCommand::PickUp)
+                }
+                StarstrataInput::Drop(slot) => {
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot))
+                }
             }
         }
 
@@ -702,6 +726,12 @@ fn run_graphics_loop(
                             }
                         }
                         StarstrataInput::Skip => {} // No-op, just consume a tick
+                        StarstrataInput::PickUp => {
+                            engine.enqueue(starstrata::game::world::PlayerCommand::PickUp);
+                        }
+                        StarstrataInput::Drop(slot) => {
+                            engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot));
+                        }
                         StarstrataInput::Up
                         | StarstrataInput::Down
                         | StarstrataInput::Left

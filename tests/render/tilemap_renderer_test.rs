@@ -20,6 +20,8 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
+        tile_states: vec![],
+        inventory: vec![],
     }
 }
 

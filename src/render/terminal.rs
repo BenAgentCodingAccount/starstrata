@@ -220,7 +220,25 @@ impl RenderTarget for TerminalRenderer {
     fn draw_snapshot(&mut self, snapshot: &RenderSnapshot) -> io::Result<()> {
         let grid = snapshot_to_grid(snapshot);
         let viewport = Viewport::new(snapshot.width, snapshot.height);
-        self.draw(&grid, &viewport)
+        self.draw(&grid, &viewport)?;
+
+        // Draw inventory lines below the map
+        let inventory_lines = crate::render::snapshot::inventory_lines(snapshot);
+        if !inventory_lines.is_empty() {
+            // Leave one empty line between map and inventory
+            queue!(self.stdout, cursor::MoveTo(0, snapshot.height as u16 + 1))?;
+            queue!(self.stdout, Print(""))?;
+            for (i, line) in inventory_lines.iter().enumerate() {
+                queue!(
+                    self.stdout,
+                    cursor::MoveTo(0, snapshot.height as u16 + 2 + i as u16)
+                )?;
+                queue!(self.stdout, Print(line))?;
+            }
+            self.stdout.flush()?;
+        }
+
+        Ok(())
     }
 
     fn resize(&mut self, width: u32, height: u32) {

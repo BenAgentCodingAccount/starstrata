@@ -5,6 +5,7 @@
 
 pub mod demo_scene;
 pub mod engine;
+pub mod items;
 pub mod state;
 pub mod test_room;
 pub mod world;
@@ -12,6 +13,35 @@ pub mod world;
 // Re-export core types for convenient imports.
 pub use demo_scene::{setup_demo_scene, DemoScene};
 pub use engine::{GameEngine, CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
+pub use items::{item_kind, item_of_kind, ItemKind, ITEM_KINDS};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Player};
-pub use world::{MoveIntent, Position, TileKind, TileMap};
+pub use world::{
+    discriminant_to_tile, Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand,
+    Position, TileKind, TileMap, TileState,
+};
+
+/// Spawn an entity with a `PersistId` assigned from the `NextPersistId` resource.
+///
+/// This is the preferred way to spawn entities that need persistent identity
+/// across save/load cycles. The entity will be assigned the next available
+/// `PersistId`, and the counter will be incremented.
+///
+/// Requires the `NextPersistId` resource to be present in the world (inserted
+/// by `GameEngine::new`).
+pub fn spawn_with_id(
+    world: &mut bevy_ecs::world::World,
+    bundle: impl bevy_ecs::bundle::Bundle,
+) -> bevy_ecs::entity::Entity {
+    let next_id = {
+        let mut next_id = world
+            .get_resource_mut::<crate::game::engine::NextPersistId>()
+            .expect("NextPersistId resource not found");
+        let id = next_id.0;
+        next_id.0 += 1;
+        id
+    };
+    world
+        .spawn((bundle, crate::game::world::PersistId(next_id)))
+        .id()
+}

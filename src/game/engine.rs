@@ -1,8 +1,8 @@
 //! Core simulation engine: discrete ticks, buffered input, deterministic
 //! single-threaded execution (AGENTS.md Rule #1, #2).
 //!
-//! Fixed system order per tick: dequeue exactly one `MoveIntent` -> resolve
-//! movement against the tile map -> physics -> entity -> world.
+//! Fixed system order per tick: dequeue exactly one `PlayerCommand` -> resolve
+//! movement/interaction against the tile map -> physics -> entity -> world.
 //! No delta time, no rendering, no parallelism (yet; parallelizable flag
 //! reserved for future Phase 2+).
 
@@ -14,7 +14,10 @@ use bevy_ecs::world::World;
 
 use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
-use super::world::{Item, MoveIntent, Position, TileKind, TileMap};
+use super::world::{
+    discriminant_to_tile, Facing, Item, ItemContainer, MoveIntent, PlayerCommand, Position,
+    TileKind, TileMap, TileState,
+};
 
 /// Sprite IDs for entity types, matching the registration order in
 /// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4).
@@ -81,16 +84,16 @@ pub trait TickSystem: Send + Sync {
     ///
     /// # Arguments
     /// * `world` - Mutable ECS world with components.
-    /// * `tile_map` - Immutable reference to the tile map.
+    /// * `tile_map` - Mutable reference to the tile map (for door/airlock state changes).
     /// * `tick` - Current tick count (for `RunCondition::FixedInterval`).
-    /// * `input_buffer` - Mutable reference to the input intent queue.
-    ///   Systems that consume input (e.g., movement) should pop from this.
+    /// * `input_buffer` - Mutable reference to the input command queue.
+    ///   Systems that consume input should pop from this.
     fn run(
         &mut self,
         world: &mut World,
-        tile_map: &TileMap,
+        tile_map: &mut TileMap,
         tick: u64,
-        input_buffer: &mut VecDeque<MoveIntent>,
+        input_buffer: &mut VecDeque<PlayerCommand>,
     );
 }
 
@@ -182,9 +185,9 @@ impl SystemSchedule {
     pub fn run_all(
         &mut self,
         world: &mut World,
-        tile_map: &TileMap,
+        tile_map: &mut TileMap,
         tick: u64,
-        input_buffer: &mut VecDeque<MoveIntent>,
+        input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
         for phase in &mut self.phases {
             match phase {
@@ -236,9 +239,9 @@ impl TickSystem for PhysicsSystem {
     fn run(
         &mut self,
         _world: &mut World,
-        _tile_map: &TileMap,
+        _tile_map: &mut TileMap,
         _tick: u64,
-        _input_buffer: &mut VecDeque<MoveIntent>,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
     }
 }
@@ -249,9 +252,9 @@ impl TickSystem for EntitySystem {
     fn run(
         &mut self,
         _world: &mut World,
-        _tile_map: &TileMap,
+        _tile_map: &mut TileMap,
         _tick: u64,
-        _input_buffer: &mut VecDeque<MoveIntent>,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
     }
 }
@@ -262,32 +265,40 @@ impl TickSystem for WorldSystem {
     fn run(
         &mut self,
         _world: &mut World,
-        _tile_map: &TileMap,
+        _tile_map: &mut TileMap,
         _tick: u64,
-        _input_buffer: &mut VecDeque<MoveIntent>,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
     }
 }
 
-/// Movement system: single, well-defined transformation (AGENTS.md Rule #3).
-/// Target must be in bounds and not a `Wall`; otherwise the intent is
-/// silently dropped. Pops exactly one intent per tick from the input buffer.
+/// Movement system: processes `PlayerCommand::Move` intents.
+///
+/// Target must be in bounds and not a blocking tile; otherwise the intent is
+/// silently dropped. If the target is a closed Door, it opens instead of moving.
+/// If the target is a sealed Airlock, nothing happens. In all cases, the
+/// player's `Facing` is updated to the move direction.
+/// Pops exactly one command per tick from the input buffer.
 pub struct MovementSystem;
 impl TickSystem for MovementSystem {
     fn run(
         &mut self,
         world: &mut World,
-        tile_map: &TileMap,
+        tile_map: &mut TileMap,
         _tick: u64,
-        input_buffer: &mut VecDeque<MoveIntent>,
+        input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
-        let intent = match input_buffer.pop_front() {
-            Some(i) => i,
+        let command = match input_buffer.pop_front() {
+            Some(PlayerCommand::Move(intent)) => intent,
+            Some(other) => {
+                // Push back non-move commands for other systems
+                input_buffer.push_front(other);
+                return;
+            }
             None => return,
         };
 
         // Get the designated player from the resource.
-        // If None, consume the intent but don't move anything.
         let designated_player = world.get_resource::<DesignatedPlayer>();
         let Some(designated_player) = designated_player else {
             return;
@@ -296,41 +307,265 @@ impl TickSystem for MovementSystem {
             return;
         };
 
+        // Update facing to move direction (even if blocked)
+        if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
+            facing.0 = command.dx as i8;
+            facing.1 = command.dy as i8;
+        }
+
         // Get the player's Position and apply movement.
         let Some(mut pos) = world.get_mut::<Position>(player_entity) else {
             return;
         };
-        Self::apply_movement(tile_map, &mut pos, intent);
+        Self::apply_movement(tile_map, &mut pos, command);
     }
 }
 
 impl MovementSystem {
-    fn apply_movement(tile_map: &TileMap, pos: &mut Position, intent: MoveIntent) {
+    fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
         let (x, y) = (pos.0, pos.1);
         let target = (
             i32::from(x) + i32::from(intent.dx),
             i32::from(y) + i32::from(intent.dy),
         );
         let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
-        let valid = match (tx, ty) {
-            (Some(tx), Some(ty)) => !tile_map.is_blocked(tx, ty, None),
-            _ => false,
+        let (tx, ty) = match (tx, ty) {
+            (Some(tx), Some(ty)) => (tx, ty),
+            _ => return, // out of bounds
         };
-        if valid {
-            pos.0 = tx.unwrap();
-            pos.1 = ty.unwrap();
+
+        // Check if target is blocked
+        let blocked = tile_map.is_blocked(tx, ty);
+        if blocked {
+            // If it's a closed door, open it instead of moving
+            if let (Some(TileKind::Door), Some(TileState::Door { open: false })) =
+                (tile_map.tile(tx, ty), tile_map.state(tx, ty))
+            {
+                let _ = tile_map.set_state(tx, ty, TileState::Door { open: true });
+            }
+            // Airlock stays sealed, wall stays wall
+            return;
+        }
+
+        // Valid move - update position
+        pos.0 = tx;
+        pos.1 = ty;
+    }
+}
+
+/// Interaction system: processes `PlayerCommand::Interact`.
+///
+/// Looks at the tile at player position + facing:
+/// - Door: toggles open/closed (cannot close if entity on tile)
+/// - Airlock: toggles sealed/unsealed (cannot seal if entity on tile)
+/// - Other: no effect
+pub struct InteractSystem;
+impl TickSystem for InteractSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &mut TileMap,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        match input_buffer.pop_front() {
+            Some(PlayerCommand::Interact) => (),
+            Some(other) => {
+                input_buffer.push_front(other);
+                return;
+            }
+            None => return,
+        };
+
+        let designated_player = world.get_resource::<DesignatedPlayer>();
+        let Some(designated_player) = designated_player else {
+            return;
+        };
+        let Some(player_entity) = designated_player.0 else {
+            return;
+        };
+
+        let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
+            return;
+        };
+        let Some(facing) = world.get::<Facing>(player_entity).copied() else {
+            return;
+        };
+
+        let target_x = player_pos.0 as i32 + facing.0 as i32;
+        let target_y = player_pos.1 as i32 + facing.1 as i32;
+        let (tx, ty) = match (u16::try_from(target_x).ok(), u16::try_from(target_y).ok()) {
+            (Some(tx), Some(ty)) => (tx, ty),
+            _ => return, // out of bounds
+        };
+
+        let Some(tile_kind) = tile_map.tile(tx, ty) else {
+            return;
+        };
+        let Some(mut state) = tile_map.state(tx, ty) else {
+            return;
+        };
+
+        // Check if there's an entity on the target tile
+        let mut entity_on_tile = false;
+        let mut query = world.query::<(Entity, &Position)>();
+        for (_entity, pos) in query.iter(world) {
+            if pos.0 == tx && pos.1 == ty {
+                entity_on_tile = true;
+                break;
+            }
+        }
+
+        match tile_kind {
+            TileKind::Door => {
+                if let TileState::Door { open } = state {
+                    if open {
+                        // Try to close - fail if entity on tile
+                        if !entity_on_tile {
+                            state = TileState::Door { open: false };
+                            let _ = tile_map.set_state(tx, ty, state);
+                        }
+                    } else {
+                        // Open the door
+                        state = TileState::Door { open: true };
+                        let _ = tile_map.set_state(tx, ty, state);
+                    }
+                }
+            }
+            TileKind::Airlock => {
+                if let TileState::Airlock { sealed } = state {
+                    // Toggle sealed state
+                    let new_sealed = !sealed;
+                    // Cannot seal if entity on tile
+                    if new_sealed && entity_on_tile {
+                        return;
+                    }
+                    state = TileState::Airlock { sealed: new_sealed };
+                    let _ = tile_map.set_state(tx, ty, state);
+                }
+            }
+            _ => {}
         }
     }
 }
 
-/// Wraps a `bevy_ecs` world plus the static tile map and the intent input
+/// Item system: processes `PlayerCommand::PickUp` and `PlayerCommand::Drop`.
+///
+/// PickUp: Takes the item entity on the player's tile (highest PersistId if multiple).
+///         Adds to player's inventory. If full stack fits, despawns entity.
+///         If partial fit, updates entity's stack_count. If no fit, does nothing.
+///
+/// Drop(slot): If slot has item, empties slot and spawns whole stack as new
+///             item entity at player position with new PersistId.
+pub struct ItemSystem;
+impl TickSystem for ItemSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        _tile_map: &mut TileMap,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let command = match input_buffer.pop_front() {
+            Some(PlayerCommand::PickUp) => PlayerCommand::PickUp,
+            Some(PlayerCommand::Drop(slot)) => PlayerCommand::Drop(slot),
+            Some(other) => {
+                input_buffer.push_front(other);
+                return;
+            }
+            None => return,
+        };
+
+        let designated_player = world.get_resource::<DesignatedPlayer>();
+        let Some(designated_player) = designated_player else {
+            return;
+        };
+        let Some(player_entity) = designated_player.0 else {
+            return;
+        };
+
+        let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
+            return;
+        };
+
+        match command {
+            PlayerCommand::PickUp => {
+                // Find item entities on player's tile, pick highest PersistId
+                let mut query =
+                    world.query::<(Entity, &Position, &Item, &crate::game::world::PersistId)>();
+                let mut best_entity: Option<(Entity, u64, Item)> = None;
+                for (entity, pos, item, persist_id) in query.iter(world) {
+                    if pos.0 == player_pos.0
+                        && pos.1 == player_pos.1
+                        && (best_entity.is_none() || persist_id.0 > best_entity.as_ref().unwrap().1)
+                    {
+                        best_entity = Some((entity, persist_id.0, *item));
+                    }
+                }
+
+                let Some((item_entity, _persist_id, item)) = best_entity else {
+                    return; // no item on tile
+                };
+
+                // Try to add to player's inventory
+                let mut inventory_mut = world.get_mut::<ItemContainer>(player_entity);
+                let Some(inventory) = inventory_mut.as_deref_mut() else {
+                    return;
+                };
+
+                let leftover = inventory.inventory.add_item(item);
+                match leftover {
+                    None => {
+                        // Everything fit, despawn the entity
+                        world.despawn(item_entity);
+                    }
+                    Some(leftover_item) => {
+                        // Partial fit, update the entity's stack_count
+                        if let Some(mut item_comp) = world.get_mut::<Item>(item_entity) {
+                            item_comp.stack_count = leftover_item.stack_count;
+                        }
+                    }
+                }
+            }
+            PlayerCommand::Drop(slot) => {
+                let mut inventory_mut = world.get_mut::<ItemContainer>(player_entity);
+                let Some(inventory) = inventory_mut.as_deref_mut() else {
+                    return;
+                };
+
+                if slot as usize >= inventory.inventory.capacity {
+                    return;
+                }
+
+                if let Some(item) = inventory.inventory.slots[slot as usize].take() {
+                    // Spawn new item entity at player position with new PersistId
+                    let next_id = {
+                        let mut next_id = world.get_resource_mut::<NextPersistId>().unwrap();
+                        let id = next_id.0;
+                        next_id.0 += 1;
+                        id
+                    };
+                    let _ = world.spawn((
+                        Position(player_pos.0, player_pos.1),
+                        item,
+                        crate::game::world::PersistId(next_id),
+                    ));
+                }
+            }
+            // Move and Interact are handled by other systems
+            PlayerCommand::Move(_) | PlayerCommand::Interact => {}
+        }
+    }
+}
+
+/// Wraps a `bevy_ecs` world plus the static tile map and the command input
 /// buffer. Single-threaded; all state changes happen inside `tick`.
 pub struct GameEngine {
     pub tile_map: TileMap,
     /// `bevy_ecs` world holding entities/components (`Position`, ...).
     pub ecs: World,
-    /// Buffered intents, resolved FIFO: exactly one consumed per tick.
-    input_buffer: VecDeque<MoveIntent>,
+    /// Buffered commands, resolved FIFO: exactly one consumed per tick.
+    input_buffer: VecDeque<PlayerCommand>,
     /// Player entity whose `Position` movement intents mutate.
     player: Option<Entity>,
     tick_count: u64,
@@ -340,7 +575,7 @@ pub struct GameEngine {
     debug: bool,
 }
 
-/// Maximum number of intents that may be queued in `input_buffer`.
+/// Maximum number of commands that may be queued in `input_buffer`.
 /// Prevents unbounded memory growth from a fast input source
 /// outpacing the fixed tick rate.
 const MAX_QUEUED_INTENTS: usize = 1000;
@@ -348,12 +583,18 @@ const MAX_QUEUED_INTENTS: usize = 1000;
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
         let mut schedule = SystemSchedule::new();
-        // Register Phase 1 systems in order: Movement -> Physics -> Entity -> World
+        // Register Phase 1 systems in order: Movement -> Interact -> Item -> Physics -> Entity -> World
         schedule.register(
             "movement",
             Box::new(MovementSystem),
             SystemConfig::default(),
         );
+        schedule.register(
+            "interact",
+            Box::new(InteractSystem),
+            SystemConfig::default(),
+        );
+        schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register("physics", Box::new(PhysicsSystem), SystemConfig::default());
         schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
         schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
@@ -464,7 +705,7 @@ impl GameEngine {
     }
 
     /// Designate the entity that movement intents move.
-    /// Also assigns a PersistId if the entity doesn't already have one.
+    /// Also assigns a PersistId and Facing if the entity doesn't already have them.
     pub fn set_player(&mut self, entity: Entity) {
         self.player = Some(entity);
         self.ecs.insert_resource(DesignatedPlayer(Some(entity)));
@@ -484,6 +725,10 @@ impl GameEngine {
                 .entity_mut(entity)
                 .insert(crate::game::world::PersistId(next_id));
         }
+        // Ensure the player has a Facing (default down)
+        if self.ecs.get::<Facing>(entity).is_none() {
+            self.ecs.entity_mut(entity).insert(Facing::down());
+        }
     }
 
     pub fn player(&self) -> Option<Entity> {
@@ -499,7 +744,7 @@ impl GameEngine {
     ///
     /// Computes FNV-1a hash of the RON serialization of `sim_state()`.
     /// This ensures the hash covers all canonical simulation state including
-    /// entities, tiles, input buffer, and tick count.
+    /// entities, tiles, tile states, input buffer, and tick count.
     ///
     /// Requires mutable access for ECS query creation (does not mutate state).
     pub fn canonical_hash(&mut self) -> u64 {
@@ -533,7 +778,7 @@ impl GameEngine {
 
     /// Entities eligible for rendering, exposed as read-only render data.
     ///
-    /// This is the only sanctioned way for render code to inspect engine;
+    /// This is the only sanctioned way for render code to inspect engine
     /// entity state; `engine.ecs` is not accessible from render modules.
     pub fn render_entities(&mut self) -> Vec<crate::render::RenderEntity> {
         let mut entities: Vec<crate::render::RenderEntity> = Vec::new();
@@ -581,31 +826,36 @@ impl GameEngine {
         entities
     }
 
-    /// Queue an intent. Nothing is applied until the next `tick`, which takes
-    /// exactly one queued intent. Unconsumed intents remain queued across
-    /// ticks (never lost). If the buffer is full, the oldest intent is
+    /// Queue a move command. Nothing is applied until the next `tick`, which takes
+    /// exactly one queued command. Unconsumed commands remain queued across
+    /// ticks (never lost). If the buffer is full, the oldest command is
     /// dropped to prevent unbounded memory growth.
     pub fn enqueue_move(&mut self, intent: MoveIntent) {
+        self.enqueue(PlayerCommand::Move(intent));
+    }
+
+    /// Queue any player command.
+    pub fn enqueue(&mut self, command: PlayerCommand) {
         if self.input_buffer.len() >= MAX_QUEUED_INTENTS {
             self.input_buffer.pop_front();
         }
-        self.input_buffer.push_back(intent);
+        self.input_buffer.push_back(command);
     }
 
-    /// Number of intents currently queued.
+    /// Number of commands currently queued.
     pub fn queued_intents(&self) -> usize {
         self.input_buffer.len()
     }
 
     /// Advance the simulation one discrete step. Always increments
-    /// `tick_count`, even with an empty buffer. If an intent is queued, at
-    /// most one is consumed; a blocked move drops the intent and leaves the
-    /// player's `Position` unchanged.
+    /// `tick_count`, even with an empty buffer. At most one command is consumed
+    /// per tick; a blocked move or failed interact drops the command and leaves
+    /// state unchanged (except for Facing updates on moves).
     pub fn tick(&mut self) {
         // Run all systems in order via schedule
         self.schedule.run_all(
             &mut self.ecs,
-            &self.tile_map,
+            &mut self.tile_map,
             self.tick_count,
             &mut self.input_buffer,
         );
@@ -636,8 +886,8 @@ impl GameEngine {
     ///
     /// This includes all entities with PersistId, sorted by id ascending.
     pub fn sim_state(&mut self) -> crate::game::state::SimState {
-        use crate::game::state::{EntityRecord, ItemRecord, SimState};
-        use crate::game::world::{Item, ItemContainer, PersistId, Position};
+        use crate::game::state::{EntityRecord, ItemRecord, SimState, TileStateRecord};
+        use crate::game::world::{Facing, Item, ItemContainer, PersistId, Position};
 
         // Query all entities with PersistId
         let mut query = self.ecs.query::<(
@@ -647,44 +897,49 @@ impl GameEngine {
             Option<&crate::game::test_room::Player>,
             Option<&crate::game::test_room::Crew>,
             Option<&Item>,
+            Option<&Facing>,
         )>();
         let mut entity_records: Vec<_> = query
             .iter(&self.ecs)
-            .map(|(entity, persist_id, position, player, crew, item)| {
-                let pos = position.map(|p| (p.0, p.1));
-                let is_player = player.is_some();
-                let is_crew = crew.is_some();
-                let item_record = item.map(|i| ItemRecord {
-                    item_type_id: i.item_type_id,
-                    stack_count: i.stack_count,
-                    max_stack: i.max_stack,
-                });
-                // Check for inventory
-                let inventory = self.ecs.get::<ItemContainer>(entity).map(|container| {
-                    container
-                        .inventory
-                        .slots
-                        .iter()
-                        .map(|slot| {
-                            slot.map(|i| ItemRecord {
-                                item_type_id: i.item_type_id,
-                                stack_count: i.stack_count,
-                                max_stack: i.max_stack,
+            .map(
+                |(entity, persist_id, position, player, crew, item, facing)| {
+                    let pos = position.map(|p| (p.0, p.1));
+                    let is_player = player.is_some();
+                    let is_crew = crew.is_some();
+                    let item_record = item.map(|i| ItemRecord {
+                        item_type_id: i.item_type_id,
+                        stack_count: i.stack_count,
+                        max_stack: i.max_stack,
+                    });
+                    // Check for inventory
+                    let inventory = self.ecs.get::<ItemContainer>(entity).map(|container| {
+                        container
+                            .inventory
+                            .slots
+                            .iter()
+                            .map(|slot| {
+                                slot.map(|i| ItemRecord {
+                                    item_type_id: i.item_type_id,
+                                    stack_count: i.stack_count,
+                                    max_stack: i.max_stack,
+                                })
                             })
-                        })
-                        .collect()
-                });
+                            .collect()
+                    });
+                    let facing_record = facing.map(|f| (f.0, f.1));
 
-                EntityRecord {
-                    id: persist_id.0,
-                    position: pos,
-                    player: is_player,
-                    crew: is_crew,
-                    item: item_record,
-                    inventory,
-                    layer: 0, // Will be overridden by render_entities based on entity type
-                }
-            })
+                    EntityRecord {
+                        id: persist_id.0,
+                        position: pos,
+                        player: is_player,
+                        crew: is_crew,
+                        item: item_record,
+                        inventory,
+                        layer: 0,
+                        facing: facing_record,
+                    }
+                },
+            )
             .collect();
 
         // Sort by id ascending
@@ -701,6 +956,28 @@ impl GameEngine {
                 }
             }
             tiles
+        };
+
+        // Collect tile states (doors and airlocks)
+        let tile_states = {
+            let mut states = Vec::new();
+            for y in 0..self.tile_map.height() {
+                for x in 0..self.tile_map.width() {
+                    if let Some(state) = self.tile_map.state(x, y) {
+                        let (kind_byte, bool_val) = match state {
+                            TileState::Door { open } => (0u8, open),
+                            TileState::Airlock { sealed } => (1u8, !sealed), // store "open" = !sealed
+                        };
+                        states.push(TileStateRecord {
+                            x,
+                            y,
+                            kind: kind_byte,
+                            value: bool_val,
+                        });
+                    }
+                }
+            }
+            states
         };
 
         let next_persist_id = self
@@ -721,26 +998,48 @@ impl GameEngine {
             map_height: self.tile_map.height(),
             tiles,
             entities,
-            input_buffer: self.input_buffer.iter().map(|i| (i.dx, i.dy)).collect(),
+            tile_states,
+            input_buffer: self
+                .input_buffer
+                .iter()
+                .map(|c| match c {
+                    PlayerCommand::Move(m) => (0, m.dx, m.dy),
+                    PlayerCommand::Interact => (1, 0, 0),
+                    PlayerCommand::PickUp => (2, 0, 0),
+                    PlayerCommand::Drop(slot) => (3, *slot as i16, 0),
+                })
+                .collect(),
         }
     }
 
     /// Reconstruct a GameEngine from a SimState.
     ///
     /// This rebuilds the engine exactly from the canonical state, including
-    /// entity components, designated player, NextPersistId, tiles, queue, and tick count.
+    /// entity components, designated player, NextPersistId, tiles, tile states,
+    /// command queue, and tick count.
     pub fn from_sim_state(state: &crate::game::state::SimState) -> Self {
         use crate::game::world::{
-            Item, ItemContainer, MoveIntent, PersistId, Position, TileKind, TileMap,
+            Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position, TileKind,
+            TileMap, TileState,
         };
 
         let mut tile_map = TileMap::filled(state.map_width, state.map_height, TileKind::Floor);
         for (idx, &tile_byte) in state.tiles.iter().enumerate() {
             let x = idx as u16 % state.map_width;
             let y = idx as u16 / state.map_width;
-            if let Ok(kind) = crate::game::world::discriminant_to_tile(tile_byte) {
+            if let Ok(kind) = discriminant_to_tile(tile_byte) {
                 let _ = tile_map.set_tile(x, y, kind);
             }
+        }
+
+        // Restore tile states
+        for ts in &state.tile_states {
+            let state = match ts.kind {
+                0 => TileState::Door { open: ts.value },
+                1 => TileState::Airlock { sealed: !ts.value },
+                _ => continue,
+            };
+            let _ = tile_map.set_state(ts.x, ts.y, state);
         }
 
         let mut schedule = SystemSchedule::new();
@@ -749,6 +1048,12 @@ impl GameEngine {
             Box::new(MovementSystem),
             SystemConfig::default(),
         );
+        schedule.register(
+            "interact",
+            Box::new(InteractSystem),
+            SystemConfig::default(),
+        );
+        schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register("physics", Box::new(PhysicsSystem), SystemConfig::default());
         schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
         schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
@@ -804,6 +1109,11 @@ impl GameEngine {
                 }
                 ecs.entity_mut(entity).insert(item_container);
             }
+
+            // Add Facing
+            if let Some((dx, dy)) = entity_record.facing {
+                ecs.entity_mut(entity).insert(Facing(dx, dy));
+            }
         }
 
         // Set the player entity if found
@@ -817,7 +1127,13 @@ impl GameEngine {
             input_buffer: state
                 .input_buffer
                 .iter()
-                .map(|(dx, dy)| MoveIntent::new(*dx, *dy))
+                .map(|(cmd, p1, p2)| match cmd {
+                    0 => PlayerCommand::Move(MoveIntent::new(*p1, *p2)),
+                    1 => PlayerCommand::Interact,
+                    2 => PlayerCommand::PickUp,
+                    3 => PlayerCommand::Drop(*p1 as u8),
+                    _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
+                })
                 .collect(),
             player: player_entity,
             tick_count: state.tick_count,
@@ -854,13 +1170,11 @@ mod tests {
     #[test]
     fn move_into_wall_is_dropped() {
         let mut engine = engine_with_test_room();
-        // Player starts at (5,5). Wall at x=0. Walk 4 steps left to x=1 (adjacent to wall).
         for _ in 0..4 {
             engine.enqueue_move(MoveIntent::left());
             engine.tick();
         }
         assert_eq!(engine.player_position(), Some(Position(1, 5)));
-        // Next left would target x=0 (Wall) -> dropped, position unchanged.
         engine.enqueue_move(MoveIntent::left());
         engine.tick();
         assert_eq!(engine.player_position(), Some(Position(1, 5)));
@@ -870,13 +1184,10 @@ mod tests {
     #[test]
     fn out_of_bounds_intent_is_dropped() {
         let mut engine = engine_with_test_room();
-        // Walk left until blocked by border wall at x=0.
-        // Player at (5,5), wall at x=0. After 4 moves: x=1. 5th move targets x=0 (Wall) -> dropped.
         for _ in 0..6 {
             engine.enqueue_move(MoveIntent::left());
             engine.tick();
         }
-        // Stuck at x=1 because wall at x=0 blocks further movement.
         assert_eq!(engine.player_position(), Some(Position(1, 5)));
         assert_eq!(engine.tick_count(), 6);
     }
@@ -898,7 +1209,6 @@ mod tests {
         assert_eq!(player_pos(&engine), Position(7, 5));
         assert_eq!(engine.queued_intents(), 0);
 
-        // No intent: tick still increments, nothing moves.
         engine.tick();
         assert_eq!(engine.tick_count(), 3);
         assert_eq!(player_pos(&engine), Position(7, 5));
@@ -917,8 +1227,6 @@ mod tests {
     fn deterministic_100_tick_sequence() {
         let mut a = engine_with_test_room();
         let mut b = engine_with_test_room();
-        // Identical input sequence: weave blocked and open moves so both
-        // success and drop paths are exercised (2 right, 1 up, 1 down).
         let sequence = (0..100)
             .map(|i| match i % 4 {
                 0 => MoveIntent::right(),
@@ -938,25 +1246,13 @@ mod tests {
         assert_eq!(player_pos(&a), player_pos(&b));
         assert_eq!(a.tick_count(), b.tick_count());
         assert_eq!(a.tick_count(), 100);
-        // Start (5,5). 50 rights: wall at x=9 blocks at x=8 (max floor x=8).
-        // 25 ups / 25 downs: oscillates y=5<->4 (walls at y=0 and y=9 never reached).
-        // Final: Position(8, 5).
         assert_eq!(player_pos(&a), Position(8, 5));
     }
 
     #[test]
     fn headless_dry_run_20_ticks() {
-        // Full end-to-end deterministic test without any terminal/crossterm calls.
-        // Uses synthetic input sequence and asserts final position.
         let mut engine = GameEngine::new_with_test_room();
 
-        // Synthetic input: move right 5 times, up 3 times, left 2 times, down 1 time
-        // Player starts at (5,5) in a 10x10 room with walls at borders
-        // Right 5: (5,5) -> (6,5) -> (7,5) -> (8,5) -> blocked at x=9 (wall)
-        // Up 3: (8,5) -> (8,4) -> (8,3) -> (8,2)
-        // Left 2: (8,2) -> (7,2) -> (6,2)
-        // Down 1: (6,2) -> (6,3)
-        // Total: 11 moves, but we run 20 ticks (9 empty ticks at the end)
         let sequence = vec![
             MoveIntent::right(),
             MoveIntent::right(),
@@ -974,30 +1270,26 @@ mod tests {
             engine.enqueue_move(intent);
         }
 
-        // Run exactly 20 ticks
         for _ in 0..20 {
             engine.tick();
         }
 
         assert_eq!(engine.tick_count(), 20);
-        // Expected final position: (6, 3)
         assert_eq!(engine.player_position(), Some(Position(6, 3)));
     }
 
     #[test]
     fn dynamic_system_registration() {
-        // Test that we can register a new system dynamically
         let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
 
-        // Register a custom no-op system
         struct CustomSystem;
         impl TickSystem for CustomSystem {
             fn run(
                 &mut self,
                 _world: &mut World,
-                _tile_map: &TileMap,
+                _tile_map: &mut TileMap,
                 _tick: u64,
-                _input_buffer: &mut VecDeque<MoveIntent>,
+                _input_buffer: &mut VecDeque<PlayerCommand>,
             ) {
             }
         }
@@ -1007,30 +1299,26 @@ mod tests {
             SystemConfig::default(),
         );
 
-        // Should be registered at index 4 (after the 4 default systems)
         assert!(idx >= 4);
 
-        // Tick should still work
         engine.tick();
         assert_eq!(engine.tick_count(), 1);
     }
 
     #[test]
     fn fixed_interval_run_condition() {
-        // Test that FixedInterval run condition works correctly.
         let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
         let player = setup_test_room(&mut engine.ecs);
         engine.set_player(player);
 
-        // Register a system that runs every 3 ticks
         struct CounterSystem;
         impl TickSystem for CounterSystem {
             fn run(
                 &mut self,
                 _world: &mut World,
-                _tile_map: &TileMap,
+                _tile_map: &mut TileMap,
                 _tick: u64,
-                _input_buffer: &mut VecDeque<MoveIntent>,
+                _input_buffer: &mut VecDeque<PlayerCommand>,
             ) {
             }
         }
@@ -1044,9 +1332,6 @@ mod tests {
             },
         );
 
-        // Ticks 1-2: counter system should not run
-        // Tick 3: counter system should run
-        // We can't directly observe run count, but tick should still work
         for _ in 0..5 {
             engine.tick();
         }
@@ -1060,7 +1345,7 @@ mod tests {
 
         for entity in &entities {
             let (x, y) = entity.position;
-            let blocked = engine.tile_map.is_blocked(x as u16, y as u16, None);
+            let blocked = engine.tile_map.is_blocked(x as u16, y as u16);
             assert!(
                 !blocked,
                 "entity at ({}, {}) with sprite {} stands on blocked tile",
@@ -1096,7 +1381,7 @@ mod tests {
     }
 
     #[test]
-    fn demo_scene_door_at_103_93_blocks_player() {
+    fn door_opens_when_moved_into() {
         let mut engine = GameEngine::new_demo_scene();
 
         // Move player to (103, 92) - just north of the Door at (103, 93)
@@ -1107,16 +1392,27 @@ mod tests {
             }
         }
 
-        // Try to move down into the Door at (103, 93)
+        // First move down into the closed Door at (103, 93) - should open it
         engine.enqueue_move(MoveIntent::down());
         engine.tick();
 
-        // Player should still be at (103, 92) because Door blocks
+        // Player should still be at (103, 92) because door was closed
         assert_eq!(engine.player_position(), Some(Position(103, 92)));
+        // Door should now be open
+        assert!(!engine.tile_map.is_blocked(103, 93));
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(crate::game::world::TileState::Door { open: true })
+        );
+
+        // Second move down should enter the doorway
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+        assert_eq!(engine.player_position(), Some(Position(103, 93)));
     }
 
     #[test]
-    fn demo_scene_airlock_at_116_90_blocks_player() {
+    fn airlock_blocks_and_interact_unseals() {
         let mut engine = GameEngine::new_demo_scene();
 
         // Move player to (115, 90) - just west of the Airlock at (116, 90)
@@ -1127,11 +1423,243 @@ mod tests {
             }
         }
 
-        // Try to move right into the Airlock at (116, 90)
+        // Try to move right into the Airlock at (116, 90) - should be blocked
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+        assert_eq!(engine.player_position(), Some(Position(115, 90)));
+        assert!(engine.tile_map.is_blocked(116, 90));
+
+        // Face right and interact to unseal
+        // (facing is already right from the move attempt)
+        engine.enqueue(crate::game::world::PlayerCommand::Interact);
+        engine.tick();
+        assert!(!engine.tile_map.is_blocked(116, 90));
+        assert_eq!(
+            engine.tile_map.state(116, 90),
+            Some(crate::game::world::TileState::Airlock { sealed: false })
+        );
+
+        // Now move right should work
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+        assert_eq!(engine.player_position(), Some(Position(116, 90)));
+    }
+
+    #[test]
+    fn interact_closes_open_door() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to (103, 92) - just north of the Door at (103, 93)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 103;
+                pos.1 = 92;
+            }
+        }
+
+        // Open the door first
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(crate::game::world::TileState::Door { open: true })
+        );
+
+        // Interact to close it
+        engine.enqueue(crate::game::world::PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(crate::game::world::TileState::Door { open: false })
+        );
+        assert!(engine.tile_map.is_blocked(103, 93));
+    }
+
+    #[test]
+    fn interact_cannot_close_door_with_entity_on_it() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to (103, 92)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 103;
+                pos.1 = 92;
+            }
+        }
+
+        // Open the door
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+
+        // Place a crew entity on the door tile
+        engine.spawn_with_id((crate::game::test_room::Crew, Position(103, 93)));
+
+        // Try to close the door by interacting (facing down)
+        engine.enqueue(crate::game::world::PlayerCommand::Interact);
+        engine.tick();
+
+        // Door should remain open because entity is on it
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(crate::game::world::TileState::Door { open: true })
+        );
+    }
+
+    #[test]
+    fn blocked_move_updates_facing() {
+        let mut engine = engine_with_test_room();
+
+        // Player starts at (5,5), facing down by default
+        // Try to move left into wall at x=0 - blocked but facing should update
+        for _ in 0..5 {
+            engine.enqueue_move(MoveIntent::left());
+            engine.tick();
+        }
+
+        // Player at x=1, facing should be left (-1, 0)
+        if let Some(player) = engine.player() {
+            let facing = engine.ecs.get::<Facing>(player).copied();
+            assert_eq!(facing, Some(Facing(-1, 0)));
+        }
+    }
+
+    #[test]
+    fn interact_no_effect_on_floor_or_wall() {
+        let mut engine = engine_with_test_room();
+
+        // Player at (5,5), facing down (default)
+        // Interact on floor tile at (5,6) - should do nothing
+        engine.enqueue(crate::game::world::PlayerCommand::Interact);
+        let _h1 = engine.canonical_hash();
+        engine.tick();
+        let h2 = engine.canonical_hash();
+
+        // Hash should only differ by tick_count
+        let mut engine2 = engine_with_test_room();
+        engine2.tick();
+        assert_eq!(h2, engine2.canonical_hash());
+    }
+
+    #[test]
+    fn demo_scene_door_at_103_93_blocks_player() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 103;
+                pos.1 = 92;
+            }
+        }
+
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+
+        assert_eq!(engine.player_position(), Some(Position(103, 92)));
+    }
+
+    #[test]
+    fn demo_scene_airlock_at_116_90_blocks_player() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 115;
+                pos.1 = 90;
+            }
+        }
+
         engine.enqueue_move(MoveIntent::right());
         engine.tick();
 
-        // Player should still be at (115, 90) because Airlock blocks
         assert_eq!(engine.player_position(), Some(Position(115, 90)));
+    }
+
+    #[test]
+    fn door_state_changes_hash() {
+        let mut a = GameEngine::new_demo_scene();
+        let mut b = GameEngine::new_demo_scene();
+
+        // Move player to door position in both
+        for engine in [&mut a, &mut b] {
+            if let Some(player) = engine.player() {
+                if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                    pos.0 = 103;
+                    pos.1 = 92;
+                }
+            }
+        }
+
+        // Open door in a only
+        a.enqueue_move(MoveIntent::down());
+        a.tick();
+
+        assert_ne!(a.canonical_hash(), b.canonical_hash());
+    }
+
+    #[test]
+    fn save_load_roundtrip_preserves_door_state() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to door and open it
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 103;
+                pos.1 = 92;
+            }
+        }
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+
+        // Verify door is open
+        assert!(!engine.tile_map.is_blocked(103, 93));
+
+        // Save and load
+        let state = engine.sim_state();
+        let loaded = GameEngine::from_sim_state(&state);
+
+        // Door should still be open
+        assert!(!loaded.tile_map.is_blocked(103, 93));
+        assert_eq!(
+            loaded.tile_map.state(103, 93),
+            Some(crate::game::world::TileState::Door { open: true })
+        );
+    }
+
+    #[test]
+    fn save_load_roundtrip_preserves_facing() {
+        let mut engine = engine_with_test_room();
+
+        // Move right to set facing
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+
+        // Verify facing is right
+        let facing = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<Facing>(p).copied());
+        assert_eq!(facing, Some(Facing(1, 0)));
+
+        // Save and load
+        let state = engine.sim_state();
+        let loaded = GameEngine::from_sim_state(&state);
+
+        // Facing should be preserved
+        let loaded_facing = loaded
+            .player()
+            .and_then(|p| loaded.ecs.get::<Facing>(p).copied());
+        assert_eq!(loaded_facing, Some(Facing(1, 0)));
+    }
+
+    #[test]
+    fn save_load_roundtrip_preserves_queued_interact() {
+        let mut engine = engine_with_test_room();
+        engine.enqueue(crate::game::world::PlayerCommand::Interact);
+        engine.enqueue_move(MoveIntent::right());
+
+        let state = engine.sim_state();
+        let loaded = GameEngine::from_sim_state(&state);
+
+        // Queue should be preserved
+        assert_eq!(loaded.queued_intents(), 2);
     }
 }

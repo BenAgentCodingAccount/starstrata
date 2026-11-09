@@ -6,6 +6,19 @@
 
 use serde::{Deserialize, Serialize};
 
+/// Record of a tile state (door/airlock) in the simulation state.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct TileStateRecord {
+    /// X coordinate.
+    pub x: u16,
+    /// Y coordinate.
+    pub y: u16,
+    /// Kind: 0 = door, 1 = airlock.
+    pub kind: u8,
+    /// For door: true = open; for airlock: true = unsealed (open).
+    pub value: bool,
+}
+
 /// Record of an entity in the simulation state.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EntityRecord {
@@ -23,6 +36,8 @@ pub struct EntityRecord {
     pub inventory: Option<Vec<Option<ItemRecord>>>,
     /// Render layer (0=bottom, 1=middle, 2=top).
     pub layer: u8,
+    /// Facing direction if this entity has a Facing component.
+    pub facing: Option<(i8, i8)>,
 }
 
 /// Record of an item in the simulation state.
@@ -43,7 +58,7 @@ pub struct ItemRecord {
 /// the save/load system.
 ///
 /// **Important**: Any new simulation component must be added here, or it
-/// won't be hashed or saved. See #71 and #72 for future extensions.
+/// won't be hashed or saved.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SimState {
     /// Current simulation tick count.
@@ -60,13 +75,20 @@ pub struct SimState {
     pub tiles: Vec<u8>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
-    /// Queued move intents (dx, dy).
-    pub input_buffer: Vec<(i16, i16)>,
+    /// Door and airlock states (sorted by y, then x).
+    pub tile_states: Vec<TileStateRecord>,
+    /// Queued player commands.
+    /// Each command is encoded as (cmd, p1, p2):
+    ///   Move:      (0, dx, dy)
+    ///   Interact:  (1, 0, 0)
+    ///   PickUp:    (2, 0, 0)
+    ///   Drop:      (3, slot, 0)
+    pub input_buffer: Vec<(u8, i16, i16)>,
 }
 
 impl SimState {
     /// Current save format version.
-    pub const VERSION: u32 = 2;
+    pub const VERSION: u32 = 3;
 }
 
 #[cfg(test)]
@@ -91,6 +113,7 @@ mod tests {
                     item: None,
                     inventory: None,
                     layer: 2,
+                    facing: Some((0, 1)),
                 },
                 EntityRecord {
                     id: 2,
@@ -100,6 +123,7 @@ mod tests {
                     item: None,
                     inventory: None,
                     layer: 1,
+                    facing: None,
                 },
                 EntityRecord {
                     id: 3,
@@ -113,13 +137,33 @@ mod tests {
                     }),
                     inventory: None,
                     layer: 0,
+                    facing: None,
                 },
             ],
-            input_buffer: vec![(1, 0), (0, 1)],
+            tile_states: vec![
+                TileStateRecord {
+                    x: 5,
+                    y: 5,
+                    kind: 0,
+                    value: true,
+                },
+                TileStateRecord {
+                    x: 6,
+                    y: 6,
+                    kind: 1,
+                    value: false,
+                },
+            ],
+            input_buffer: vec![(0, 1, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],
         };
 
         let ron = ron::ser::to_string(&state).unwrap();
         let parsed: SimState = ron::de::from_str(&ron).unwrap();
         assert_eq!(state, parsed);
+    }
+
+    #[test]
+    fn sim_state_version_bumped() {
+        assert_eq!(SimState::VERSION, 3);
     }
 }

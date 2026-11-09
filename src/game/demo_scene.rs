@@ -10,7 +10,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::test_room::{Crew, Player};
-use super::world::{Item, Position, TileKind, TileMap};
+use super::world::{Position, TileKind, TileMap};
+use crate::game::{item_of_kind, spawn_with_id};
 
 /// Build the demo station layout into the given `TileMap`.
 ///
@@ -107,28 +108,34 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     // Player at the center of the corridor (90, 90) - unchanged from issue
     let player_pos = Position(width / 2, height / 2);
-    let player = world.spawn((player_pos, Player)).id();
+    let player = spawn_with_id(world, (player_pos, Player));
     entities.push(player);
 
     // Crew: 2 in quarters at (70, 78) and (84, 82); 2 in engineering at (99, 80) and (107, 80)
     let crew_positions = [(70, 78), (84, 82), (99, 80), (107, 80)];
     for (x, y) in crew_positions {
-        let entity = world.spawn((Position(x, y), Crew)).id();
+        let entity = spawn_with_id(world, (Position(x, y), Crew));
         entities.push(entity);
     }
 
-    // Items: 4 in storage at (70, 104), (75, 104), (80, 104), (85, 104);
-    // 2 in the corridor at (70, 90) and (110, 90)
+    // Items per #72:
+    // Storage (70, 104): Ration x3 (kind 2)
+    // Storage (75, 104): Ration x2 (kind 2)
+    // Storage (80, 104): Battery x1 (kind 3)
+    // Storage (85, 104): Battery x2 (kind 3)
+    // Corridor (70, 90): Wrench x1 (kind 1)
+    // Corridor (110, 90): Ration x1 (kind 2)
     let item_positions = [
-        (70, 104),
-        (75, 104),
-        (80, 104),
-        (85, 104),
-        (70, 90),
-        (110, 90),
+        (70, 104, 2, 3), // Ration x3
+        (75, 104, 2, 2), // Ration x2
+        (80, 104, 3, 1), // Battery x1
+        (85, 104, 3, 2), // Battery x2
+        (70, 90, 1, 1),  // Wrench x1
+        (110, 90, 2, 1), // Ration x1
     ];
-    for (x, y) in item_positions {
-        let entity = world.spawn((Position(x, y), Item::new(1, 1, 10))).id();
+
+    for (x, y, kind_id, count) in item_positions {
+        let entity = spawn_with_id(world, (Position(x, y), item_of_kind(kind_id, count)));
         entities.push(entity);
     }
 
@@ -138,10 +145,12 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::{engine::NextPersistId, Item};
 
     #[test]
     fn demo_scene_spawns_player_at_center() {
         let mut world = World::new();
+        world.insert_resource(NextPersistId(1));
         let demo = setup_demo_scene(&mut world);
         let pos = world.get::<Position>(demo.player).expect("player position");
         assert_eq!(*pos, Position(90, 90)); // DEMO_ROOM_WIDTH/2 = 90
@@ -151,6 +160,7 @@ mod tests {
     #[test]
     fn demo_scene_spawns_entities() {
         let mut world = World::new();
+        world.insert_resource(NextPersistId(1));
         let demo = setup_demo_scene(&mut world);
         // 1 Player + 4 Crew + 6 Items = 11 total
         assert_eq!(demo.entities.len(), 11);
@@ -178,5 +188,38 @@ mod tests {
             .filter(|e| world.get::<Item>(**e).is_some())
             .count();
         assert_eq!(item_count, 6);
+    }
+
+    #[test]
+    fn demo_scene_items_have_correct_kinds_and_counts() {
+        let mut world = World::new();
+        world.insert_resource(NextPersistId(1));
+        let demo = setup_demo_scene(&mut world);
+
+        // Check item kinds and counts at specific positions
+        let mut items: Vec<_> = demo
+            .entities
+            .iter()
+            .filter_map(|e| {
+                world
+                    .get::<Item>(*e)
+                    .map(|i| (i.item_type_id, i.stack_count))
+            })
+            .collect();
+
+        // Sort by type_id then stack_count for deterministic comparison
+        items.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+
+        // Expected: 3x Ration(2,3), 1x Ration(2,2), 1x Ration(2,1), 1x Battery(3,2), 1x Battery(3,1), 1x Wrench(1,1)
+        let expected = vec![
+            (1, 1), // Wrench
+            (2, 1), // Ration x1
+            (2, 2), // Ration x2
+            (2, 3), // Ration x3
+            (3, 1), // Battery x1
+            (3, 2), // Battery x2
+        ];
+
+        assert_eq!(items, expected);
     }
 }

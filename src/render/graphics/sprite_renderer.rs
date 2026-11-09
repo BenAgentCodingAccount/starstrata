@@ -208,6 +208,8 @@ mod tests {
                 tint: (0, 0, 0, 0),
             }],
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -264,6 +266,8 @@ mod tests {
                 tint: (0, 0, 0, 0),
             }],
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -313,6 +317,8 @@ mod tests {
                 tint: (0, 0, 0, 0),
             }],
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -358,6 +364,8 @@ mod tests {
                 tint: (0, 0, 0, 0),
             }],
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -428,6 +436,8 @@ mod tests {
                 tint: (0, 0, 0, 0),
             }],
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -487,6 +497,8 @@ mod tests {
                 tint: (0, 0, 0, 0),
             }],
             ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();

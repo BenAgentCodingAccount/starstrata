@@ -38,6 +38,10 @@ pub enum StarstrataInput {
     ToggleDebugOverlay,
     /// Confirm / activate (Enter)
     Confirm,
+    /// Pick up item on player's tile (G)
+    PickUp,
+    /// Drop item from inventory slot 0-9 (1-9, 0)
+    Drop(u8),
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.
@@ -84,6 +88,17 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('+') | KeyCode::Char('=') => Some(StarstrataInput::ZoomIn),
         KeyCode::Char('-') => Some(StarstrataInput::ZoomOut),
         KeyCode::Enter => Some(StarstrataInput::Confirm),
+        KeyCode::Char('g') | KeyCode::Char('G') => Some(StarstrataInput::PickUp),
+        KeyCode::Char('1') => Some(StarstrataInput::Drop(0)),
+        KeyCode::Char('2') => Some(StarstrataInput::Drop(1)),
+        KeyCode::Char('3') => Some(StarstrataInput::Drop(2)),
+        KeyCode::Char('4') => Some(StarstrataInput::Drop(3)),
+        KeyCode::Char('5') => Some(StarstrataInput::Drop(4)),
+        KeyCode::Char('6') => Some(StarstrataInput::Drop(5)),
+        KeyCode::Char('7') => Some(StarstrataInput::Drop(6)),
+        KeyCode::Char('8') => Some(StarstrataInput::Drop(7)),
+        KeyCode::Char('9') => Some(StarstrataInput::Drop(8)),
+        KeyCode::Char('0') => Some(StarstrataInput::Drop(9)),
         _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
     }
 }

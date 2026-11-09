@@ -3,7 +3,7 @@
 //! Pure simulation data: no rendering, no external input libraries, no delta
 //! time (AGENTS.md Rule #1 and #2). Coordinates are row-major `u16` pairs.
 
-use bevy_ecs::entity::Entity;
+use serde::{Deserialize, Serialize};
 
 /// Kind of tile occupying a grid cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,20 +13,46 @@ pub enum TileKind {
     /// Walkable.
     Floor,
     /// Door: blocks movement when closed, walkable when open. State stored in
-    /// `TileData` (open/closed).
+    /// `TileState` (open/closed).
     Door,
     /// Airlock: blocks movement when sealed, walkable when open. State stored
-    /// in `TileData` (sealed/open).
+    /// in `TileState` (sealed/open).
     Airlock,
-    /// Machine: generic machinery slot. Not inherently blocking; state stored
-    /// in `TileData` (machine type ID, active/inactive).
+    /// Machine: generic machinery slot. Not inherently blocking.
     Machine,
-    /// Storage: item container. Not inherently blocking; state stored in
-    /// `TileData` (inventory reference).
+    /// Storage: item container. Not inherently blocking.
     Storage,
-    /// Cable: power grid connection. Not blocking; state stored in `TileData`
-    /// (power grid ID).
+    /// Cable: power grid connection. Not blocking.
     Cable,
+}
+
+/// Per-tile dynamic state for doors and airlocks.
+///
+/// Only doors and airlocks have state; other tile kinds ignore it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TileState {
+    /// Door state: `true` = open (walkable), `false` = closed (blocking).
+    Door { open: bool },
+    /// Airlock state: `true` = sealed (blocking), `false` = open (walkable).
+    Airlock { sealed: bool },
+}
+
+impl TileState {
+    /// Returns the tile kind this state belongs to.
+    pub fn kind(&self) -> TileKind {
+        match self {
+            TileState::Door { .. } => TileKind::Door,
+            TileState::Airlock { .. } => TileKind::Airlock,
+        }
+    }
+
+    /// Returns true if this state blocks movement.
+    pub fn blocks_movement(&self) -> bool {
+        match self {
+            TileState::Door { open } => !open,
+            TileState::Airlock { sealed } => *sealed,
+        }
+    }
 }
 
 /// Fixed-size, row-major tile grid. Width/height fixed at construction.
@@ -34,6 +60,8 @@ pub struct TileMap {
     width: u16,
     height: u16,
     tiles: Vec<TileKind>,
+    /// Dynamic state for doors and airlocks, keyed by (y * width + x).
+    states: Vec<Option<TileState>>,
 }
 
 impl TileMap {
@@ -50,10 +78,12 @@ impl TileMap {
     /// Assumption: `width * height` fits in `usize` (guaranteed for `u16`
     /// dimensions on all supported targets).
     pub fn filled(width: u16, height: u16, fill: TileKind) -> Self {
+        let size = usize::from(width) * usize::from(height);
         Self {
             width,
             height,
-            tiles: vec![fill; usize::from(width) * usize::from(height)],
+            tiles: vec![fill; size],
+            states: vec![None; size],
         }
     }
 
@@ -95,26 +125,72 @@ impl TileMap {
         }
     }
 
+    /// Get the dynamic state for a tile, if any.
+    pub fn state(&self, x: u16, y: u16) -> Option<TileState> {
+        if self.in_bounds(x, y) {
+            self.states[self.index(x, y)]
+        } else {
+            None
+        }
+    }
+
+    /// Set the dynamic state for a tile.
+    pub fn set_state(&mut self, x: u16, y: u16, state: TileState) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_state out of bounds");
+        }
+        let idx = self.index(x, y);
+        self.states[idx] = Some(state);
+        Ok(())
+    }
+
     /// Set the tile at (x, y) to `kind`. Returns `Err` if out of bounds.
+    ///
+    /// Setting a Door or Airlock initializes its state if not already present.
+    /// Setting any other kind removes the state.
     pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
             return Err("set_tile out of bounds");
         }
         let idx = self.index(x, y);
         self.tiles[idx] = kind;
+
+        // Initialize or clear state based on tile kind
+        match kind {
+            TileKind::Door => {
+                if self.states[idx].is_none() {
+                    self.states[idx] = Some(TileState::Door { open: false });
+                }
+            }
+            TileKind::Airlock => {
+                if self.states[idx].is_none() {
+                    self.states[idx] = Some(TileState::Airlock { sealed: true });
+                }
+            }
+            _ => {
+                self.states[idx] = None;
+            }
+        }
+
         Ok(())
     }
 
     /// A tile blocks movement if it is out of bounds or a blocking tile kind.
     /// Blocking kinds: Wall, Door (when closed), Airlock (when sealed).
-    pub fn is_blocked(&self, x: u16, y: u16, tile_data: Option<&TileData>) -> bool {
+    pub fn is_blocked(&self, x: u16, y: u16) -> bool {
         if !self.in_bounds(x, y) {
             return true;
         }
         match self.tile(x, y) {
             Some(TileKind::Wall) => true,
-            Some(TileKind::Door) => tile_data.map(|td| !td.door_open).unwrap_or(true),
-            Some(TileKind::Airlock) => tile_data.map(|td| td.airlock_sealed).unwrap_or(true),
+            Some(TileKind::Door) => self
+                .state(x, y)
+                .map(|s| s.blocks_movement())
+                .unwrap_or(true),
+            Some(TileKind::Airlock) => self
+                .state(x, y)
+                .map(|s| s.blocks_movement())
+                .unwrap_or(true),
             _ => false,
         }
     }
@@ -123,7 +199,7 @@ impl TileMap {
     /// a blocking tile kind, assuming all doors are closed and all airlocks
     /// are sealed (conservative default).
     pub fn is_blocked_default(&self, x: u16, y: u16) -> bool {
-        self.is_blocked(x, y, None)
+        self.is_blocked(x, y)
     }
 }
 
@@ -167,38 +243,65 @@ pub struct Position(pub u16, pub u16);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bevy_ecs::component::Component)]
 pub struct PersistId(pub u64);
 
-/// Dynamic per-tile properties. Stored as a component on the tile entity or
-/// as a parallel map keyed by tile coordinate. Used for dynamic tile state
-/// such as door open/closed, airlock sealed/open, machine type, etc.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TileData {
-    /// Door state: true = open (walkable), false = closed (blocking).
-    pub door_open: bool,
-    /// Airlock state: true = sealed (blocking), false = open (walkable).
-    pub airlock_sealed: bool,
-    /// Machine type ID: identifies the type of machine (0 = none).
-    pub machine_type: u16,
-    /// Storage inventory reference: entity ID of the storage container.
-    pub storage_inventory: Option<Entity>,
-    /// Cable power grid ID: identifies which power grid this cable belongs to.
-    pub power_grid_id: u16,
+/// Player facing direction, stored as a unit vector (dx, dy).
+///
+/// Default is facing down (0, 1). Updated on every move command,
+/// even if the move is blocked.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct Facing(pub i8, pub i8);
+
+impl Default for Facing {
+    fn default() -> Self {
+        Facing::down()
+    }
 }
 
-impl Default for TileData {
-    fn default() -> Self {
-        Self {
-            door_open: false,
-            airlock_sealed: true,
-            machine_type: 0,
-            storage_inventory: None,
-            power_grid_id: 0,
-        }
+impl Facing {
+    pub const fn down() -> Self {
+        Self(0, 1)
     }
+
+    pub const fn up() -> Self {
+        Self(0, -1)
+    }
+
+    pub const fn left() -> Self {
+        Self(-1, 0)
+    }
+
+    pub const fn right() -> Self {
+        Self(1, 0)
+    }
+}
+
+/// Player commands queued for execution on subsequent ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlayerCommand {
+    /// Move the player by (dx, dy).
+    Move(MoveIntent),
+    /// Interact with the tile at player position + facing.
+    Interact,
+    /// Pick up the item on the player's tile.
+    PickUp,
+    /// Drop the item from the given inventory slot.
+    Drop(u8),
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next
 /// tick. Buffered in `GameEngine`'s input buffer; one intent consumed per tick.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bevy_ecs::component::Component)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Default,
+    bevy_ecs::component::Component,
+    Serialize,
+    Deserialize,
+)]
 pub struct MoveIntent {
     pub dx: i16,
     pub dy: i16,
@@ -227,7 +330,9 @@ impl MoveIntent {
 }
 
 /// An item that can exist in the world or in an inventory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
 pub struct Item {
     /// Item type identifier for data-driven lookups.
     pub item_type_id: u16,
@@ -258,7 +363,7 @@ impl Item {
 }
 
 /// An inventory component that an entity can carry, with a fixed number of slots.
-#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component)]
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
 pub struct Inventory {
     /// Number of inventory slots.
     pub capacity: usize,
@@ -351,7 +456,7 @@ impl Inventory {
 }
 
 /// An inventory container component for world-placed containers like crates.
-#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component)]
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
 pub struct ItemContainer {
     /// The inventory component for this container.
     pub inventory: Inventory,
@@ -382,17 +487,17 @@ mod tests {
     #[test]
     fn out_of_bounds_is_blocked() {
         let map = TileMap::filled(4, 3, TileKind::Floor);
-        assert!(map.is_blocked(4, 0, None));
-        assert!(map.is_blocked(0, 3, None));
-        assert!(!map.is_blocked(1, 1, None));
+        assert!(map.is_blocked(4, 0));
+        assert!(map.is_blocked(0, 3));
+        assert!(!map.is_blocked(1, 1));
     }
 
     #[test]
     fn wall_is_blocked_floor_is_not() {
         let mut map = TileMap::filled(4, 3, TileKind::Floor);
         let _ = map.set_tile(2, 1, TileKind::Wall);
-        assert!(map.is_blocked(2, 1, None));
-        assert!(!map.is_blocked(1, 1, None));
+        assert!(map.is_blocked(2, 1));
+        assert!(!map.is_blocked(1, 1));
     }
 
     #[test]
@@ -401,6 +506,60 @@ mod tests {
         let _ = map.set_tile(2, 1, TileKind::Wall);
         assert_eq!(map.tile(2, 1), Some(TileKind::Wall));
         assert_eq!(map.tile(1, 0), Some(TileKind::Floor));
+    }
+
+    #[test]
+    fn door_blocks_when_closed() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Door).unwrap();
+        assert!(map.is_blocked(2, 1));
+    }
+
+    #[test]
+    fn door_allows_when_open() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Door).unwrap();
+        map.set_state(2, 1, TileState::Door { open: true }).unwrap();
+        assert!(!map.is_blocked(2, 1));
+    }
+
+    #[test]
+    fn airlock_blocks_when_sealed() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Airlock).unwrap();
+        assert!(map.is_blocked(2, 1));
+    }
+
+    #[test]
+    fn airlock_allows_when_unsealed() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Airlock).unwrap();
+        map.set_state(2, 1, TileState::Airlock { sealed: false })
+            .unwrap();
+        assert!(!map.is_blocked(2, 1));
+    }
+
+    #[test]
+    fn set_tile_door_initializes_state() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Door).unwrap();
+        assert_eq!(map.state(2, 1), Some(TileState::Door { open: false }));
+    }
+
+    #[test]
+    fn set_tile_airlock_initializes_state() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Airlock).unwrap();
+        assert_eq!(map.state(2, 1), Some(TileState::Airlock { sealed: true }));
+    }
+
+    #[test]
+    fn set_tile_other_clears_state() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, TileKind::Door).unwrap();
+        map.set_state(2, 1, TileState::Door { open: true }).unwrap();
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        assert_eq!(map.state(2, 1), None);
     }
 
     #[test]
@@ -415,11 +574,9 @@ mod tests {
     fn inventory_add_item_fills_empty_slot() {
         let mut inv = Inventory::new(3);
         let item = Item::new(1, 1, 10);
-        // New behavior: returns None when everything stored
         assert!(inv.add_item(item).is_none());
         assert_eq!(inv.empty_slot_count(), 2);
         assert_eq!(inv.first_empty_slot(), Some(1));
-        // Item should be in slot 0
         assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 1);
     }
 
@@ -429,11 +586,9 @@ mod tests {
         let item1 = Item::new(1, 5, 10);
         assert!(inv.add_item(item1).is_none());
 
-        // Add more of the same item type - should stack
         let item2 = Item::new(1, 3, 10);
         assert!(inv.add_item(item2).is_none());
 
-        // Should have one slot with stack of 8
         assert_eq!(inv.empty_slot_count(), 2);
         assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 8);
     }
@@ -441,15 +596,12 @@ mod tests {
     #[test]
     fn inventory_add_item_overflows_to_new_slot() {
         let mut inv = Inventory::new(2);
-        // Fill first slot with max stack
         let item1 = Item::new(1, 10, 10);
         assert!(inv.add_item(item1).is_none());
 
-        // Add more of same type - goes to new slot
         let item2 = Item::new(1, 5, 10);
         assert!(inv.add_item(item2).is_none());
 
-        // Inventory should now be full
         assert_eq!(inv.empty_slot_count(), 0);
         assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10);
         assert_eq!(inv.slots[1].as_ref().unwrap().stack_count, 5);
@@ -457,16 +609,12 @@ mod tests {
 
     #[test]
     fn inventory_add_item_tops_up_and_overflows_to_empty_slot() {
-        // Adding 4 to a stack of 8 with max stack 10:
-        // tops it up to 10 and puts the 2 left over in the next empty slot.
-        // Returns None.
         let mut inv = Inventory::new(3);
-        inv.add_item(Item::new(1, 8, 10)); // stack of 8 in slot 0
+        inv.add_item(Item::new(1, 8, 10));
 
         let item = Item::new(1, 4, 10);
         assert!(inv.add_item(item).is_none());
 
-        // Slot 0 should now have 10, slot 1 should have 2
         assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10);
         assert_eq!(inv.slots[1].as_ref().unwrap().stack_count, 2);
         assert_eq!(inv.empty_slot_count(), 1);
@@ -474,10 +622,9 @@ mod tests {
 
     #[test]
     fn inventory_add_item_full_inventory_no_matching_stack_returns_leftover() {
-        // Adding to a full inventory with no matching stack returns Some(item) unchanged.
         let mut inv = Inventory::new(2);
-        inv.add_item(Item::new(1, 5, 10)); // slot 0
-        inv.add_item(Item::new(2, 3, 10)); // slot 1 - full
+        inv.add_item(Item::new(1, 5, 10));
+        inv.add_item(Item::new(2, 3, 10));
 
         let item = Item::new(3, 7, 10);
         let leftover = inv.add_item(item);
@@ -488,17 +635,15 @@ mod tests {
 
     #[test]
     fn inventory_add_item_partial_stack_returns_leftover() {
-        // Adding 5 to a full inventory whose matching stack has room for 3
-        // returns Some with a count of 2.
         let mut inv = Inventory::new(2);
-        inv.add_item(Item::new(1, 7, 10)); // slot 0: 7/10
-        inv.add_item(Item::new(2, 5, 10)); // slot 1: 5/10 - full
+        inv.add_item(Item::new(1, 7, 10));
+        inv.add_item(Item::new(2, 5, 10));
 
         let item = Item::new(1, 5, 10);
         let leftover = inv.add_item(item);
         assert!(leftover.is_some());
-        assert_eq!(leftover.unwrap().stack_count, 2); // 5 - 3 = 2 left over
-        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10); // topped up to 10
+        assert_eq!(leftover.unwrap().stack_count, 2);
+        assert_eq!(inv.slots[0].as_ref().unwrap().stack_count, 10);
     }
 
     #[test]
@@ -508,12 +653,10 @@ mod tests {
         inv.add_item(Item::new(2, 3, 10));
         inv.add_item(Item::new(1, 2, 10));
 
-        // Items of type 1 stack together (5 + 2 = 7)
         let removed = inv.remove_items(1);
         assert_eq!(removed.len(), 1);
         assert_eq!(removed[0].stack_count, 7);
 
-        // Item type 2 should remain
         assert_eq!(inv.slots.iter().filter(|s| s.is_some()).count(), 1);
         assert_eq!(inv.slots[1].as_ref().unwrap().item_type_id, 2);
     }
@@ -523,5 +666,18 @@ mod tests {
         let container = ItemContainer::new(5);
         assert_eq!(container.inventory.capacity, 5);
         assert_eq!(container.inventory.empty_slot_count(), 5);
+    }
+
+    #[test]
+    fn facing_default_is_down() {
+        let f = Facing::default();
+        assert_eq!(f, Facing(0, 1));
+    }
+
+    #[test]
+    fn facing_from_move_intent() {
+        let intent = MoveIntent::right();
+        let f = Facing(intent.dx as i8, intent.dy as i8);
+        assert_eq!(f, Facing(1, 0));
     }
 }
