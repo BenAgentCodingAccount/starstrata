@@ -46,6 +46,10 @@ pub struct EntityRecord {
     pub step_cooldown: Option<u16>,
     /// Door this crew member opened and must close, if any.
     pub opened_door: Option<Option<(u16, u16)>>,
+    /// Crew role, if this entity is a crew member.
+    pub crew_role: Option<u8>,
+    /// Crew routine state, if this entity is a crew member with a routine.
+    pub routine: Option<RoutineRecord>,
     /// Decoration kind if this entity is a decoration (e.g., reactor).
     pub decoration: Option<u16>,
 }
@@ -59,6 +63,21 @@ pub struct ItemRecord {
     pub stack_count: u16,
     /// Maximum stack size.
     pub max_stack: u16,
+}
+
+/// Record of a crew member's routine state.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RoutineRecord {
+    /// Index into the routine table.
+    pub def_index: u8,
+    /// Current phase: 0 = Home, 1 = Work.
+    pub phase: u8,
+    /// Ticks left in the current phase before flipping.
+    pub phase_ticks_left: u32,
+    /// Ticks left idling at the current spot before wandering.
+    pub idle_ticks_left: u32,
+    /// Ticks left before replanning after a failed path search.
+    pub replan_ticks_left: u32,
 }
 
 /// Canonical simulation state for hashing and saving.
@@ -130,6 +149,8 @@ mod tests {
                     move_speed: None,
                     step_cooldown: None,
                     opened_door: None,
+                    crew_role: None,
+                    routine: None,
                     decoration: None,
                 },
                 EntityRecord {
@@ -145,6 +166,8 @@ mod tests {
                     move_speed: None,
                     step_cooldown: None,
                     opened_door: None,
+                    crew_role: None,
+                    routine: None,
                     decoration: None,
                 },
                 EntityRecord {
@@ -164,6 +187,8 @@ mod tests {
                     move_speed: None,
                     step_cooldown: None,
                     opened_door: None,
+                    crew_role: None,
+                    routine: None,
                     decoration: None,
                 },
             ],

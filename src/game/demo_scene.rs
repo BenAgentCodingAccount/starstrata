@@ -6,15 +6,15 @@
 //! Intended for `cargo run --features graphics -- --new-game`. The Phase 1
 //! test room (`test_room.rs`) is unchanged and still used by tests and `--save`.
 
-use bevy_ecs::entity::Entity;
-use bevy_ecs::world::World;
-
 use super::test_room::{Crew, Player};
-use super::world::{
-    Decoration, Facing, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, StepCooldown,
-    TileKind, TileMap,
+use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
+use crate::game::world::{
+    CrewRole, Decoration, Facing, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, Routine,
+    StepCooldown, TileKind, TileMap,
 };
 use crate::game::{item_of_kind, spawn_with_id};
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 
 /// Build the demo station layout into the given `TileMap`.
 ///
@@ -128,19 +128,37 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     );
     entities.push(player);
 
-    // Crew: 2 in quarters at (70, 78) and (84, 82); 2 in engineering at (99, 80) and (107, 80)
-    let crew_positions = [(70, 78), (84, 82), (99, 80), (107, 80)];
-    for (x, y) in crew_positions {
+    // Crew: spawn at home bunks with roles and routines per #87.
+    // Demo routines:
+    //   0: Engineer, home (67,74), work (95,79), phase Work, 300 ticks
+    //   1: Engineer, home (71,74), work (111,79), phase Home, 225 ticks
+    //   2: Quartermaster, home (75,74), work (72,102), phase Work, 150 ticks
+    //   3: Quartermaster, home (79,74), work (82,102), phase Home, 75 ticks
+    let crew_defs = [
+        ((67, 74), RoutineCrewRole::Engineer, Phase::Work, 300),
+        ((71, 74), RoutineCrewRole::Engineer, Phase::Home, 225),
+        ((75, 74), RoutineCrewRole::Quartermaster, Phase::Work, 150),
+        ((79, 74), RoutineCrewRole::Quartermaster, Phase::Home, 75),
+    ];
+    for (def_index, (pos, role, phase, phase_ticks_left)) in crew_defs.iter().enumerate() {
         let entity = spawn_with_id(
             world,
             (
-                Position(x, y),
+                Position(pos.0, pos.1),
                 Crew,
+                CrewRole(*role),
                 Path(vec![]),
                 MoveSpeed { ticks_per_step: 3 },
                 StepCooldown(0),
                 OpenedDoor(None),
                 Facing(0, 1),
+                Routine {
+                    def_index: def_index as u8,
+                    phase: *phase,
+                    phase_ticks_left: *phase_ticks_left,
+                    idle_ticks_left: 0,
+                    replan_ticks_left: 0,
+                },
             ),
         );
         entities.push(entity);

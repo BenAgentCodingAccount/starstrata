@@ -16,9 +16,10 @@ use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use super::world::{
     discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, MoveSpeed,
-    OpenedDoor, Path, PlayerCommand, Position, StepCooldown, TileKind, TileMap, TileState,
+    OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown, TileKind, TileMap, TileState,
 };
 use crate::game::rng::SimRng;
+use crate::game::state::RoutineRecord;
 
 /// Sprite IDs for entity types, matching the registration order in
 /// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4, reactor=5).
@@ -520,6 +521,174 @@ impl TickSystem for CrewMoveSystem {
     }
 }
 
+/// Crew planning system: gives crew members paths to follow based on their
+/// shift routine. Runs before CrewMoveSystem so crew always have a current
+/// path to execute.
+///
+/// Each tick, for each crew member with a Routine:
+/// 1. Decrement phase_ticks_left. When it reaches 0, flip phase, reset to
+///    SHIFT_TICKS, clear Path.
+/// 2. If replan_ticks_left > 0, decrement and skip.
+/// 3. If Path is empty:
+///    - Not at current phase's spot (and not within WANDER_RADIUS inside the
+///      phase's room): run find_path. If Some(p) and non-empty, set Path.
+///      If None, set replan_ticks_left = REPLAN_DELAY_TICKS.
+///    - At or near spot: decrement idle_ticks_left. When 0, pick a wander
+///      target with SimRng, path to it, reset idle_ticks_left.
+pub struct CrewPlanSystem;
+
+impl TickSystem for CrewPlanSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &mut TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        // Collect crew in ascending PersistId order.
+        let mut crew: Vec<(u64, Entity)> = Vec::new();
+        let mut query = world.query::<(Entity, &crate::game::world::PersistId)>();
+        for (entity, persist_id) in query.iter(world) {
+            if world.get::<crate::game::test_room::Crew>(entity).is_some() {
+                crew.push((persist_id.0, entity));
+            }
+        }
+        crew.sort_by_key(|(id, _)| *id);
+
+        for (_persist_id, entity) in crew {
+            // Read routine into locals to avoid holding &mut world across accesses.
+            let mut routine = match world.get::<Routine>(entity).cloned() {
+                Some(r) => r,
+                None => continue,
+            };
+
+            // 1. Decrement phase_ticks_left. When it reaches 0, flip phase.
+            if routine.phase_ticks_left > 0 {
+                routine.phase_ticks_left -= 1;
+            }
+            if routine.phase_ticks_left == 0 {
+                routine.phase = match routine.phase {
+                    crate::game::routine::Phase::Home => crate::game::routine::Phase::Work,
+                    crate::game::routine::Phase::Work => crate::game::routine::Phase::Home,
+                };
+                routine.phase_ticks_left = crate::game::routine::SHIFT_TICKS;
+            }
+
+            // 2. Replan delay.
+            if routine.replan_ticks_left > 0 {
+                routine.replan_ticks_left -= 1;
+                if let Some(mut r) = world.get_mut::<Routine>(entity) {
+                    *r = routine.clone();
+                }
+                continue;
+            }
+
+            // 3. If Path is empty, plan.
+            let path_empty = world
+                .get::<Path>(entity)
+                .map(|p| p.0.is_empty())
+                .unwrap_or(true);
+            if !path_empty {
+                continue;
+            }
+
+            let routine_def = &crate::game::routine::DEMO_ROUTINES[routine.def_index as usize];
+            let spot = crate::game::routine::routine_spot(routine_def, routine.phase);
+            let room = crate::game::routine::routine_room(routine_def, routine.phase);
+            let crew_pos = world.get::<Position>(entity).map(|p| (p.0, p.1));
+
+            // Check if at or near the spot (within WANDER_RADIUS inside the room).
+            let at_spot = crew_pos.map(|(x, y)| {
+                let dx = x as i32 - spot.0 as i32;
+                let dy = y as i32 - spot.1 as i32;
+                dx.abs() + dy.abs() == 0
+                    || (dx.abs() + dy.abs() <= crate::game::routine::WANDER_RADIUS as i32
+                        && x >= room.min.0
+                        && x <= room.max.0
+                        && y >= room.min.1
+                        && y <= room.max.1)
+            });
+
+            match at_spot {
+                Some(true) => {
+                    // At or near spot: idle, then wander.
+                    if routine.idle_ticks_left > 0 {
+                        routine.idle_ticks_left -= 1;
+                        if let Some(mut r) = world.get_mut::<Routine>(entity) {
+                            *r = routine.clone();
+                        }
+                        continue;
+                    }
+                    // Pick a wander target using SimRng (borrowed briefly).
+                    let target = {
+                        let mut rng = world.get_resource_mut::<SimRng>().unwrap();
+                        crate::game::routine::pick_wander_target(&mut rng, room, tile_map, spot)
+                    };
+                    if let Some(target) = target {
+                        if let Some(path) = crate::game::pathfinding::find_path(
+                            tile_map,
+                            crew_pos.unwrap_or(spot),
+                            target,
+                        ) {
+                            if !path.is_empty() {
+                                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                                    p.0 = path;
+                                }
+                            }
+                            routine.idle_ticks_left = rng_range(
+                                world,
+                                crate::game::routine::WANDER_MIN_TICKS,
+                                crate::game::routine::WANDER_MAX_TICKS,
+                            );
+                        }
+                    }
+                    if let Some(mut r) = world.get_mut::<Routine>(entity) {
+                        *r = routine.clone();
+                    }
+                }
+                Some(false) | None => {
+                    // Not at spot: path to it.
+                    if let Some(cpos) = crew_pos {
+                        if let Some(path) =
+                            crate::game::pathfinding::find_path(tile_map, cpos, spot)
+                        {
+                            if !path.is_empty() {
+                                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                                    p.0 = path;
+                                }
+                            } else {
+                                routine.replan_ticks_left =
+                                    crate::game::routine::REPLAN_DELAY_TICKS;
+                            }
+                        } else {
+                            routine.replan_ticks_left = crate::game::routine::REPLAN_DELAY_TICKS;
+                        }
+                    }
+                    if let Some(mut r) = world.get_mut::<Routine>(entity) {
+                        *r = routine.clone();
+                    }
+                }
+            }
+
+            // When phase flipped (phase_ticks_left was reset to SHIFT_TICKS),
+            // clear the Path so they set off to the new spot.
+            if routine.phase_ticks_left == crate::game::routine::SHIFT_TICKS {
+                if let Some(mut path) = world.get_mut::<Path>(entity) {
+                    path.0.clear();
+                }
+            }
+        }
+    }
+}
+
+/// Draw a range value from SimRng (brief mutable borrow).
+fn rng_range(world: &mut World, lo: u32, hi_inclusive: u32) -> u32 {
+    world
+        .get_resource_mut::<SimRng>()
+        .unwrap()
+        .range(lo, hi_inclusive)
+}
+
 /// Interaction system: processes `PlayerCommand::Interact`.
 ///
 /// Looks at the tile at player position + facing:
@@ -762,6 +931,11 @@ impl GameEngine {
             SystemConfig::default(),
         );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
+        schedule.register(
+            "crew_plan",
+            Box::new(CrewPlanSystem),
+            SystemConfig::default(),
+        );
         schedule.register(
             "crew_move",
             Box::new(CrewMoveSystem),
@@ -1095,6 +1269,8 @@ impl GameEngine {
             Option<&MoveSpeed>,
             Option<&StepCooldown>,
             Option<&OpenedDoor>,
+            Option<&crate::game::world::CrewRole>,
+            Option<&Routine>,
             Option<&crate::game::world::Decoration>,
         )>();
         let mut entity_records: Vec<_> = query
@@ -1112,6 +1288,8 @@ impl GameEngine {
                     move_speed,
                     step_cooldown,
                     opened_door,
+                    crew_role,
+                    routine,
                     decoration,
                 )| {
                     let pos = position.map(|p| (p.0, p.1));
@@ -1142,6 +1320,17 @@ impl GameEngine {
                     let move_speed_record = move_speed.map(|m| m.ticks_per_step);
                     let step_cooldown_record = step_cooldown.map(|s| s.0);
                     let opened_door_record = opened_door.map(|o| o.0);
+                    let crew_role_record = crew_role.map(|r| r.0 as u8);
+                    let routine_record = routine.map(|r| RoutineRecord {
+                        def_index: r.def_index,
+                        phase: match r.phase {
+                            crate::game::routine::Phase::Home => 0,
+                            crate::game::routine::Phase::Work => 1,
+                        },
+                        phase_ticks_left: r.phase_ticks_left,
+                        idle_ticks_left: r.idle_ticks_left,
+                        replan_ticks_left: r.replan_ticks_left,
+                    });
                     let decoration_record = decoration.map(|d| d.kind);
 
                     EntityRecord {
@@ -1157,6 +1346,8 @@ impl GameEngine {
                         move_speed: move_speed_record,
                         step_cooldown: step_cooldown_record,
                         opened_door: opened_door_record,
+                        crew_role: crew_role_record,
+                        routine: routine_record,
                         decoration: decoration_record,
                     }
                 },
@@ -1246,8 +1437,8 @@ impl GameEngine {
     /// command queue, and tick count.
     pub fn from_sim_state(state: &crate::game::state::SimState) -> Self {
         use crate::game::world::{
-            Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position, TileKind,
-            TileMap, TileState,
+            CrewRole, Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position,
+            Routine, TileKind, TileMap, TileState,
         };
 
         let mut tile_map = TileMap::filled(state.map_width, state.map_height, TileKind::Floor);
@@ -1281,6 +1472,11 @@ impl GameEngine {
             SystemConfig::default(),
         );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
+        schedule.register(
+            "crew_plan",
+            Box::new(CrewPlanSystem),
+            SystemConfig::default(),
+        );
         schedule.register(
             "crew_move",
             Box::new(CrewMoveSystem),
@@ -1368,6 +1564,28 @@ impl GameEngine {
             // Add OpenedDoor
             if let Some(opened_door) = entity_record.opened_door {
                 ecs.entity_mut(entity).insert(OpenedDoor(opened_door));
+            }
+            // Add CrewRole
+            if let Some(role) = entity_record.crew_role {
+                let role = match role {
+                    0 => crate::game::routine::CrewRole::Engineer,
+                    _ => crate::game::routine::CrewRole::Quartermaster,
+                };
+                ecs.entity_mut(entity).insert(CrewRole(role));
+            }
+            // Add Routine
+            if let Some(r) = entity_record.routine.as_ref() {
+                let phase = match r.phase {
+                    0 => crate::game::routine::Phase::Home,
+                    _ => crate::game::routine::Phase::Work,
+                };
+                ecs.entity_mut(entity).insert(Routine {
+                    def_index: r.def_index,
+                    phase,
+                    phase_ticks_left: r.phase_ticks_left,
+                    idle_ticks_left: r.idle_ticks_left,
+                    replan_ticks_left: r.replan_ticks_left,
+                });
             }
         }
 

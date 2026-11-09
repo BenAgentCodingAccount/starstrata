@@ -155,7 +155,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because reactor entity added per #75.
 /// Updated because crew movement components (Path, MoveSpeed, StepCooldown,
 /// OpenedDoor) added to EntityRecord per #86.
-const DEMO_SCENE_HASH_1000: u64 = 17668580405857435999;
+/// Updated because crew role/routine components added to EntityRecord per #87.
+const DEMO_SCENE_HASH_1000: u64 = 15960210115594666922;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -192,6 +193,30 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
         a.canonical_hash(),
         DEMO_SCENE_HASH_1000,
         "pinned hash mismatch; update DEMO_SCENE_HASH_1000 if behavior changed intentionally"
+    );
+}
+
+/// Pinned hash for the demo scene after 3000 ticks with crew routines running
+/// and no player input. Used to verify crew routines are deterministic.
+/// Updated because crew role/routine components added per #87.
+const DEMO_CREW_HASH_3000: u64 = 2152897334100702134;
+
+#[test]
+fn determinism_hash_demo_scene_3000_ticks_crew() {
+    // Two engines with the demo scene, no player input, 3000 ticks -> equal hashes.
+    let mut a = GameEngine::new_demo_scene();
+    let mut b = GameEngine::new_demo_scene();
+
+    for _ in 0..3000 {
+        a.tick();
+        b.tick();
+    }
+
+    assert_eq!(a.canonical_hash(), b.canonical_hash());
+    assert_eq!(
+        a.canonical_hash(),
+        DEMO_CREW_HASH_3000,
+        "pinned hash mismatch; update DEMO_CREW_HASH_3000 if behavior changed intentionally"
     );
 }
 

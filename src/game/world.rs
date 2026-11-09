@@ -302,6 +302,27 @@ pub struct StepCooldown(pub u16);
 )]
 pub struct OpenedDoor(pub Option<(u16, u16)>);
 
+/// Crew role: determines home/work spots and shift behavior.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct CrewRole(pub crate::game::routine::CrewRole);
+
+/// Crew shift routine state.
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
+pub struct Routine {
+    /// Index into the routine table.
+    pub def_index: u8,
+    /// Current phase: Home or Work.
+    pub phase: crate::game::routine::Phase,
+    /// Ticks left in the current phase before flipping.
+    pub phase_ticks_left: u32,
+    /// Ticks left idling at the current spot before wandering.
+    pub idle_ticks_left: u32,
+    /// Ticks left before replanning after a failed path search.
+    pub replan_ticks_left: u32,
+}
+
 /// Player commands queued for execution on subsequent ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlayerCommand {
