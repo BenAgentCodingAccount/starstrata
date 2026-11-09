@@ -11,13 +11,15 @@ pub mod test_room;
 pub mod world;
 
 // Re-export core types for convenient imports.
-pub use demo_scene::{setup_demo_scene, DemoScene};
+pub use demo_scene::{
+    setup_demo_scene, DemoScene, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
+};
 pub use engine::{
     GameEngine, CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE, WALL_SPRITE,
 };
 pub use items::{item_kind, item_of_kind, ItemKind, ITEM_KINDS};
 pub use state::{EntityRecord, ItemRecord, SimState};
-pub use test_room::{setup_test_room, Player};
+pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{
     discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PersistId,
     PlayerCommand, Position, TileKind, TileMap, TileState,

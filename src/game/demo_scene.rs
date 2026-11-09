@@ -28,6 +28,13 @@ use crate::game::{item_of_kind, spawn_with_id};
 /// - Storage (SW): doorway (Floor) at (77, 93); Storage tiles along y=100 from x=68 to 86
 /// - Sealed room (SE): Door at (103, 93)
 /// - Airlock: Airlock tile at (116, 90)
+///
+/// Station bounds constants for external use (e.g., camera fitting).
+pub const STATION_MIN_X: u16 = 64;
+pub const STATION_MAX_X: u16 = 116;
+pub const STATION_MIN_Y: u16 = 72;
+pub const STATION_MAX_Y: u16 = 108;
+
 pub fn build_demo_station(tile_map: &mut TileMap) {
     // Hull: Wall along the outline of x 64..=116, y 72..=108
     for x in 64..=116 {

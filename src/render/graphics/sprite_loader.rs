@@ -514,16 +514,15 @@ mod tests {
     }
 
     #[test]
-    fn committed_sprites_are_16x16() {
+    fn committed_sprites_have_expected_dimensions() {
         let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
-        let sprite_paths = [
-            assets_root.join("sprites/entities/player.png"),
-            assets_root.join("sprites/entities/crew.png"),
+        // Tile sprites and item are 16x16
+        let square_sprite_paths = [
             assets_root.join("sprites/entities/item.png"),
             assets_root.join("sprites/tiles/wall.png"),
             assets_root.join("sprites/tiles/floor.png"),
         ];
-        for path in sprite_paths {
+        for path in square_sprite_paths {
             let sprite = SpriteLoader::load_sprite(&path)
                 .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
             assert_eq!(
@@ -536,6 +535,27 @@ mod tests {
                 sprite.height(),
                 16,
                 "sprite {} must be 16px high",
+                path.display()
+            );
+        }
+        // Player and crew are 16x24 (tall)
+        let tall_sprite_paths = [
+            assets_root.join("sprites/entities/player.png"),
+            assets_root.join("sprites/entities/crew.png"),
+        ];
+        for path in tall_sprite_paths {
+            let sprite = SpriteLoader::load_sprite(&path)
+                .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
+            assert_eq!(
+                sprite.width(),
+                16,
+                "sprite {} must be 16px wide",
+                path.display()
+            );
+            assert_eq!(
+                sprite.height(),
+                24,
+                "sprite {} must be 24px high",
                 path.display()
             );
         }

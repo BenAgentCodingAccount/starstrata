@@ -133,4 +133,22 @@ impl Camera {
         let zoom_y = viewport_height as f32 / tiles_h as f32;
         zoom_x.min(zoom_y) * fill
     }
+
+    /// Compute the zoom factor after a zoom step in direction `dir` (-1 for out, 1 for in)
+    /// over time `dt`, using multiplicative steps scaled by dt.
+    ///
+    /// The zoom factor changes by `ZOOM_FACTOR^(dir * dt * 10.0)`, where `ZOOM_FACTOR = 1.1`.
+    /// This matches the held-zoom logic in main.rs, making zoom speed frame-rate independent.
+    ///
+    /// # Example
+    /// ```
+    /// use starstrata::render::graphics::camera::Camera;
+    /// let zoom = Camera::zoom_step(10.0, 1, 0.1); // ≈ 11.0
+    /// let zoom = Camera::zoom_step(10.0, -1, 0.1); // ≈ 9.09
+    /// ```
+    pub fn zoom_step(zoom: f32, dir: i8, dt: f32) -> f32 {
+        const ZOOM_FACTOR: f32 = 1.1;
+        let exponent = dir as f32 * dt * 10.0;
+        zoom * ZOOM_FACTOR.powf(exponent)
+    }
 }

@@ -12,8 +12,6 @@ use signal_hook::flag;
 use std::path::Path;
 
 use starstrata::game::{GameEngine, MoveIntent};
-#[cfg(feature = "graphics")]
-use starstrata::game::{CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
 use starstrata::launcher;
 use starstrata::launcher::{
     cli::RendererChoice,
@@ -34,8 +32,6 @@ use starstrata::render::graphics::asset_loader::load_font;
 use starstrata::render::graphics::debug_overlay_text;
 #[cfg(feature = "graphics")]
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
-#[cfg(feature = "graphics")]
-use starstrata::render::graphics::sprite_loader::SpriteLoader;
 
 #[cfg(feature = "graphics")]
 use winit::keyboard::KeyCode;
@@ -601,25 +597,13 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
     }
 
     // --- Load sprites ---
-    let sprite_defs = [
-        (WALL_SPRITE, assets_root.join("sprites/tiles/wall.png")),
-        (FLOOR_SPRITE, assets_root.join("sprites/tiles/floor.png")),
-        (
-            PLAYER_SPRITE,
-            assets_root.join("sprites/entities/player.png"),
-        ),
-        (CREW_SPRITE, assets_root.join("sprites/entities/crew.png")),
-        (ITEM_SPRITE, assets_root.join("sprites/entities/item.png")),
-    ];
-    for (id, path) in sprite_defs.iter() {
-        match SpriteLoader::load_sprite(Path::new(path)) {
-            Ok(sprite) => {
-                renderer.sprite_renderer_mut().register_sprite(*id, sprite);
-            }
-            Err(e) => {
-                eprintln!("Warning: failed to load sprite {}: {}", path.display(), e);
-            }
-        }
+    let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let sprite_dir = assets_root.join("sprites");
+    let warnings = renderer
+        .sprite_renderer_mut()
+        .register_default_sprites(&sprite_dir);
+    for warning in warnings {
+        eprintln!("Warning: {}", warning);
     }
 
     Ok(())
@@ -911,32 +895,35 @@ fn run_graphics_loop(
                         let _ = menu.handle(input);
                     }
                 }
-                starstrata::render::ui::Route::Game => {
-                    match input {
-                        StarstrataInput::ZoomIn => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
-                                let cam = sr.camera_mut();
-                                // Apply zoom step scaled by dt (about 10 steps per second)
-                                let dt = tick_duration.as_secs_f32();
-                                let zoom_factor = ZOOM_FACTOR.powf(dt * 10.0);
-                                cam.set_zoom(cam.zoom() * zoom_factor);
-                            }
+                starstrata::render::ui::Route::Game => match input {
+                    StarstrataInput::ZoomIn => {
+                        if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                        {
+                            let cam = sr.camera_mut();
+                            let dt = tick_duration.as_secs_f32();
+                            let new_zoom = starstrata::render::graphics::camera::Camera::zoom_step(
+                                cam.zoom(),
+                                1,
+                                dt,
+                            );
+                            cam.set_zoom(new_zoom);
                         }
-                        StarstrataInput::ZoomOut => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
-                                let cam = sr.camera_mut();
-                                let dt = tick_duration.as_secs_f32();
-                                let zoom_factor = ZOOM_FACTOR.powf(dt * 10.0);
-                                cam.set_zoom(cam.zoom() / zoom_factor);
-                            }
-                        }
-                        _ => {}
                     }
-                }
+                    StarstrataInput::ZoomOut => {
+                        if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                        {
+                            let cam = sr.camera_mut();
+                            let dt = tick_duration.as_secs_f32();
+                            let new_zoom = starstrata::render::graphics::camera::Camera::zoom_step(
+                                cam.zoom(),
+                                -1,
+                                dt,
+                            );
+                            cam.set_zoom(new_zoom);
+                        }
+                    }
+                    _ => {}
+                },
             }
         }
 

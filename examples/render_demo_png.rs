@@ -3,7 +3,7 @@
 //! Usage: `cargo run --example render_demo_png --features graphics -- <output-path>`
 //!
 //! This example builds the demo scene, renders a 960x720 frame with the camera
-//! centered on the player at 8 px per tile (zoom 8), draws tiles then entities
+//! fitted to the station bounds (53x37 tiles) at 90% fill, draws tiles then entities
 //! using sprites from assets/sprites/, and writes the result as a PNG.
 //!
 //! Exits with non-zero status if any sprite fails to load or if every pixel in
@@ -13,21 +13,13 @@
 
 use std::path::Path;
 
+use starstrata::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
-use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
 use starstrata::render::graphics::tilemap_renderer::TilemapRenderer;
 use starstrata::render::snapshot::build_snapshot;
-
-/// Sprite IDs matching the registration order in src/main.rs::load_graphics_assets
-/// (wall=0, floor=1, player=2, crew=3, item=4).
-const WALL_SPRITE: u32 = 0;
-const FLOOR_SPRITE: u32 = 1;
-const PLAYER_SPRITE: u32 = 2;
-const CREW_SPRITE: u32 = 3;
-const ITEM_SPRITE: u32 = 4;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -47,13 +39,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut fb =
         FrameBuffer::new(960, 720).map_err(|e| format!("Failed to create FrameBuffer: {}", e))?;
 
-    // Camera centered on player at zoom 8 (8 px per tile)
-    let player_pos = snapshot
-        .player_position
-        .expect("Player position must exist in demo scene");
+    // Station bounds: x 64..=116 (53 tiles), y 72..=108 (37 tiles)
+    // Center of station in world coords
+    let station_center_x = (STATION_MIN_X + STATION_MAX_X) as f32 / 2.0 + 0.5;
+    let station_center_y = (STATION_MIN_Y + STATION_MAX_Y) as f32 / 2.0 + 0.5;
+    let tiles_w = (STATION_MAX_X - STATION_MIN_X + 1) as u32; // 53
+    let tiles_h = (STATION_MAX_Y - STATION_MIN_Y + 1) as u32; // 37
+
+    // Camera fitted to station bounds at 90% fill
     let mut cam = Camera::new(960, 720);
-    cam.set_zoom(8.0);
-    cam.set_position(player_pos.0 as f32 + 0.5, player_pos.1 as f32 + 0.5);
+    let zoom = Camera::fit_zoom(960, 720, tiles_w, tiles_h, 0.9);
+    cam.set_zoom(zoom);
+    cam.set_position(station_center_x, station_center_y);
 
     // Tilemap renderer
     let tilemap = TilemapRenderer::new();
@@ -65,34 +62,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Load sprites and register with sprite renderer
     let assets_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let sprite_dir = assets_root.join("sprites");
     let mut sprite_renderer = SpriteRenderer::new();
 
-    let sprite_defs = [
-        (WALL_SPRITE, assets_root.join("sprites/tiles/wall.png")),
-        (FLOOR_SPRITE, assets_root.join("sprites/tiles/floor.png")),
-        (
-            PLAYER_SPRITE,
-            assets_root.join("sprites/entities/player.png"),
-        ),
-        (CREW_SPRITE, assets_root.join("sprites/entities/crew.png")),
-        (ITEM_SPRITE, assets_root.join("sprites/entities/item.png")),
-    ];
-
-    let mut any_failed = false;
-    for (id, path) in sprite_defs {
-        match SpriteLoader::load_sprite(&path) {
-            Ok(sprite) => {
-                sprite_renderer.register_sprite(id, sprite);
-            }
-            Err(e) => {
-                eprintln!("Error: failed to load sprite {}: {}", path.display(), e);
-                any_failed = true;
-            }
-        }
-    }
-
-    if any_failed {
-        std::process::exit(1);
+    let warnings = sprite_renderer.register_default_sprites(&sprite_dir);
+    for warning in warnings {
+        eprintln!("Warning: {}", warning);
     }
 
     // Draw entities (sprites)

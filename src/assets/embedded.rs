@@ -38,6 +38,10 @@ const MANIFEST: &[(&str, &[u8])] = &[
         "sprites/entities/item.png",
         include_bytes!("../../assets/sprites/entities/item.png"),
     ),
+    (
+        "sprites/entities/reactor.png",
+        include_bytes!("../../assets/sprites/entities/reactor.png"),
+    ),
 ];
 
 /// Return embedded bytes for `path`, if present in the manifest.

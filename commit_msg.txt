@@ -1,0 +1,30 @@
+Finish #67/#70/#75: commit tall + reactor sprites, use register_default_sprites, missing tests, one save version
+
+- Regenerate and commit player.png, crew.png (16x24) and new reactor.png (32x32)
+- Add reactor.png to embedded.rs manifest
+- Update main.rs load_graphics_assets to use register_default_sprites only
+- Update render_demo_png.rs to use register_default_sprites only and fit_zoom
+- Add register_default_sprites tests:
+  - register_default_sprites_nonexistent_folder_returns_warnings
+  - register_default_sprites_real_folder_registers_all
+- Extend demo scene test: sprite 5 shows as 'R' in snapshot_to_grid
+- Add tests from #67:
+  - tilemap_renderer_seam_test_zoom_7_3
+  - tilemap_renderer_tile_width_at_zoom
+  - camera_fit_zoom
+  - tilemap_renderer_plating_test
+- Add zoom_step function in camera.rs and use from main.rs
+- Add camera_zoom_step test
+- Add tests from #70:
+  - persist_ids_test_room_sequential_no_gaps
+  - persist_ids_demo_scene_sequential_no_gaps
+  - spawn_order_independence_same_ids
+  - moving_crew_changes_hash
+  - save_load_demo_scene_preserves_entities_and_hash
+  - load_old_version_fails_with_version_error
+  - next_persist_id_after_load_no_clash
+- Remove SimState::VERSION and its test
+- Bump SaveData::VERSION to 3 (format changed after v2)
+- Delete test_output.txt from repo root and add test_output*.txt to .gitignore
+
+Refs #78

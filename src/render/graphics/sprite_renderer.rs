@@ -1085,4 +1085,33 @@ mod tests {
         // Verify the draw completed without panic
         let _ = fb.pixel(0, 0);
     }
+
+    #[test]
+    fn register_default_sprites_nonexistent_folder_returns_warnings() {
+        let mut renderer = SpriteRenderer::new();
+        let nonexistent = std::path::Path::new("/this/path/does/not/exist");
+        let warnings = renderer.register_default_sprites(nonexistent);
+        // Should return 6 warnings (one per sprite)
+        assert_eq!(warnings.len(), 6);
+        for warning in &warnings {
+            assert!(warning.contains("Failed to load"));
+        }
+    }
+
+    #[test]
+    fn register_default_sprites_real_folder_registers_all() {
+        let mut renderer = SpriteRenderer::new();
+        let assets_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let sprite_dir = assets_root.join("sprites");
+        let warnings = renderer.register_default_sprites(&sprite_dir);
+        // Should have no warnings with real assets
+        assert!(warnings.is_empty(), "warnings: {:?}", warnings);
+        // Should have all 6 sprites registered (0-5)
+        assert!(renderer.sprites.contains_key(&0)); // WALL_SPRITE
+        assert!(renderer.sprites.contains_key(&1)); // FLOOR_SPRITE
+        assert!(renderer.sprites.contains_key(&2)); // PLAYER_SPRITE
+        assert!(renderer.sprites.contains_key(&3)); // CREW_SPRITE
+        assert!(renderer.sprites.contains_key(&4)); // ITEM_SPRITE
+        assert!(renderer.sprites.contains_key(&5)); // REACTOR_SPRITE
+    }
 }

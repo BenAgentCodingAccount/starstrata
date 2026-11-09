@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 2;
+pub const SAVE_VERSION: u32 = 3;
 
 /// Directory (relative to CWD) holding all save files.
 const SAVES_DIR: &str = "saves";
@@ -106,7 +106,7 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
     let compressed = fs::read(path)
         .map_err(|e| io::Error::new(io::ErrorKind::NotFound, format!("read save file: {e}")))?;
 
-    let capacity = compressed.len().saturating_mul(16) + 4096;
+    let capacity = compressed.len().saturating_mul(256) + 65536;
     let ron_text = zstd::bulk::decompress(&compressed, capacity)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("zstd decompress: {e}")))?;
 
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 2);
+        assert_eq!(SaveData::VERSION, 3);
     }
 
     #[test]

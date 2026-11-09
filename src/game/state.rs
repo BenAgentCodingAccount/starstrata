@@ -88,10 +88,7 @@ pub struct SimState {
     pub input_buffer: Vec<(u8, i16, i16)>,
 }
 
-impl SimState {
-    /// Current save format version.
-    pub const VERSION: u32 = 3;
-}
+impl SimState {}
 
 #[cfg(test)]
 mod tests {
@@ -165,10 +162,5 @@ mod tests {
         let ron = ron::ser::to_string(&state).unwrap();
         let parsed: SimState = ron::de::from_str(&ron).unwrap();
         assert_eq!(state, parsed);
-    }
-
-    #[test]
-    fn sim_state_version_bumped() {
-        assert_eq!(SimState::VERSION, 3);
     }
 }

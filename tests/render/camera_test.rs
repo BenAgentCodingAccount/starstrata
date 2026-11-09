@@ -9,6 +9,10 @@ fn approx(a: f32, b: f32) -> bool {
     (a - b).abs() < 1e-5
 }
 
+fn approx_eps(a: f32, b: f32, eps: f32) -> bool {
+    (a - b).abs() < eps
+}
+
 #[test]
 fn camera_new_defaults() {
     let cam = Camera::new(800, 600);
@@ -81,4 +85,47 @@ fn camera_view_rect_covers_viewport() {
     assert!(approx(t, -100.0));
     assert!(approx(r, 300.0));
     assert!(approx(b, 200.0));
+}
+
+/// zoom_step test: zoom_step(10.0, 1, 0.1) ≈ 11.0 (in)
+/// and zoom_step(10.0, -1, 0.1) ≈ 9.09 (out).
+/// Zooming in then out by the same dt returns the start value (±0.001).
+#[test]
+fn camera_zoom_step() {
+    let zoom = 10.0;
+    let dt = 0.1;
+
+    // Zoom in
+    let zoom_in = Camera::zoom_step(zoom, 1, dt);
+    assert!(
+        approx_eps(zoom_in, 11.0, 0.01),
+        "zoom_step(10.0, 1, 0.1) = {}, expected ~11.0",
+        zoom_in
+    );
+
+    // Zoom out
+    let zoom_out = Camera::zoom_step(zoom, -1, dt);
+    assert!(
+        approx_eps(zoom_out, 9.09, 0.01),
+        "zoom_step(10.0, -1, 0.1) = {}, expected ~9.09",
+        zoom_out
+    );
+
+    // Zoom in then out by same dt should return to start (±0.001)
+    let round_trip = Camera::zoom_step(zoom_in, -1, dt);
+    assert!(
+        approx_eps(round_trip, zoom, 0.001),
+        "zoom in then out: {} != {}",
+        round_trip,
+        zoom
+    );
+
+    // Zoom out then in
+    let round_trip2 = Camera::zoom_step(zoom_out, 1, dt);
+    assert!(
+        approx_eps(round_trip2, zoom, 0.001),
+        "zoom out then in: {} != {}",
+        round_trip2,
+        zoom
+    );
 }
