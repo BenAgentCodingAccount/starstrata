@@ -152,6 +152,64 @@ impl FrameBuffer {
         Ok(())
     }
 
+    /// Blend the axis-aligned rectangle `[x, x+w) x [y, y+h)` with `color`
+    /// using source-over alpha blending.
+    ///
+    /// Clips to the buffer bounds. Never returns an error for out-of-bounds
+    /// rectangles; they are simply clipped. A fully off-screen rectangle is a no-op.
+    pub fn blend_rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: Color) {
+        if w == 0 || h == 0 {
+            return;
+        }
+
+        // Clip rectangle to buffer bounds
+        let x_start = x.max(0) as u32;
+        let y_start = y.max(0) as u32;
+        // Clamp to 0 before casting to u32 to avoid wrap-around with negative values
+        let x_end = (x + w as i32).max(0).min(self.width as i32) as u32;
+        let y_end = (y + h as i32).max(0).min(self.height as i32) as u32;
+
+        if x_start >= x_end || y_start >= y_end {
+            return; // Fully off-screen
+        }
+
+        let src_r = color.r as f32;
+        let src_g = color.g as f32;
+        let src_b = color.b as f32;
+        let src_a = color.a as f32 / 255.0;
+        let inv_src_a = 1.0 - src_a;
+
+        for row in y_start..y_end {
+            let row_offset = (row as usize) * self.stride();
+            for col in x_start..x_end {
+                let base = row_offset + (col as usize) * 4;
+                let dst_r = self.pixels[base] as f32;
+                let dst_g = self.pixels[base + 1] as f32;
+                let dst_b = self.pixels[base + 2] as f32;
+                let dst_a = self.pixels[base + 3] as f32 / 255.0;
+
+                // Standard source-over alpha blending
+                let out_a = src_a + dst_a * inv_src_a;
+                // Avoid division by zero when out_a is 0 (both fully transparent)
+                if out_a == 0.0 {
+                    self.pixels[base] = 0;
+                    self.pixels[base + 1] = 0;
+                    self.pixels[base + 2] = 0;
+                    self.pixels[base + 3] = 0;
+                } else {
+                    let out_r = (src_r * src_a + dst_r * dst_a * inv_src_a) / out_a;
+                    let out_g = (src_g * src_a + dst_g * dst_a * inv_src_a) / out_a;
+                    let out_b = (src_b * src_a + dst_b * dst_a * inv_src_a) / out_a;
+
+                    self.pixels[base] = out_r as u8;
+                    self.pixels[base + 1] = out_g as u8;
+                    self.pixels[base + 2] = out_b as u8;
+                    self.pixels[base + 3] = (out_a * 255.0) as u8;
+                }
+            }
+        }
+    }
+
     /// Returns the color at pixel `(x, y)`, or `None` if out of bounds.
     pub fn pixel(&self, x: u32, y: u32) -> Option<Color> {
         if x >= self.width || y >= self.height {

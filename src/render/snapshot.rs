@@ -10,6 +10,7 @@
 
 use crate::game::world::TileKind;
 use crate::game::{GameEngine, Position};
+use crate::render::ui::UiElement;
 
 /// RGBA color stub.
 pub type Color = (u8, u8, u8, u8);
@@ -42,10 +43,12 @@ pub struct RenderSnapshot {
     pub player_position: Option<(u32, u32)>,
     /// Monotonic tick count from the engine (read-only bookkeeping).
     pub tick_count: u64,
-    /// Optional debug text overlay.
+    /// Optional debug text overlay (used by terminal renderer).
     pub debug_text: String,
     /// Entities to render.
     pub entities: Vec<RenderEntity>,
+    /// Immediate-mode UI elements to draw (graphics renderer).
+    pub ui: Vec<UiElement>,
 }
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
@@ -75,6 +78,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         tick_count: engine.tick_count(),
         debug_text: String::new(),
         entities: engine.render_entities(),
+        ui: Vec::new(),
     }
 }
 

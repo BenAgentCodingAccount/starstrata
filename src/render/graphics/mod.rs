@@ -25,6 +25,9 @@
 pub mod limits;
 
 #[cfg(feature = "graphics")]
+pub mod ui_draw;
+
+#[cfg(feature = "graphics")]
 pub mod asset_loader;
 
 #[cfg(feature = "graphics")]
@@ -160,6 +163,7 @@ mod tests {
             tick_count,
             debug_text: String::new(),
             entities,
+            ui: Vec::new(),
         }
     }
 

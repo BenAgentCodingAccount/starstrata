@@ -36,6 +36,8 @@ pub enum StarstrataInput {
     PanRight,
     /// Toggle debug overlay (F3, graphics mode only)
     ToggleDebugOverlay,
+    /// Confirm / activate (Enter)
+    Confirm,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.
@@ -81,6 +83,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char(' ') | KeyCode::Char('.') => Some(StarstrataInput::Skip),
         KeyCode::Char('+') | KeyCode::Char('=') => Some(StarstrataInput::ZoomIn),
         KeyCode::Char('-') => Some(StarstrataInput::ZoomOut),
+        KeyCode::Enter => Some(StarstrataInput::Confirm),
         _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
     }
 }
@@ -323,7 +326,7 @@ mod tests {
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Enter)),
-            Some(StarstrataInput::Skip)
+            Some(StarstrataInput::Confirm)
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Tab)),

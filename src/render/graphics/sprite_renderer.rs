@@ -207,6 +207,7 @@ mod tests {
                 layer: 0,
                 tint: (0, 0, 0, 0),
             }],
+            ui: Vec::new(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -262,6 +263,7 @@ mod tests {
                 layer: 0,
                 tint: (0, 0, 0, 0),
             }],
+            ui: Vec::new(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -310,6 +312,7 @@ mod tests {
                 layer: 0,
                 tint: (0, 0, 0, 0),
             }],
+            ui: Vec::new(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -354,6 +357,7 @@ mod tests {
                 layer: 0,
                 tint: (0, 0, 0, 0),
             }],
+            ui: Vec::new(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -423,6 +427,7 @@ mod tests {
                 layer: 0,
                 tint: (0, 0, 0, 0),
             }],
+            ui: Vec::new(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -481,6 +486,7 @@ mod tests {
                 layer: 0,
                 tint: (0, 0, 0, 0),
             }],
+            ui: Vec::new(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();

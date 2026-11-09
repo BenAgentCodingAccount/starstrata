@@ -140,6 +140,21 @@ impl FontRenderer {
         Ok(())
     }
 
+    /// Measure the width and height of `text` at the given `size` without
+    /// drawing it.
+    pub fn measure_text(&self, text: &str, size: f32) -> (u32, u32) {
+        let mut total_width: f32 = 0.0;
+        let mut max_height: u32 = 0;
+
+        for ch in text.chars() {
+            let metrics = self.font.metrics(ch, size);
+            total_width += metrics.advance_width;
+            max_height = max_height.max(metrics.height as u32);
+        }
+
+        (total_width.ceil() as u32, max_height)
+    }
+
     /// Number of glyphs currently cached (test access).
     #[cfg(test)]
     pub fn cache_len(&self) -> usize {

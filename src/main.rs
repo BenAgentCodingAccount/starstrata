@@ -288,6 +288,7 @@ fn map_winit_key(
             KeyCode::Space | KeyCode::Period => Some(StarstrataInput::Skip),
             KeyCode::Equal => Some(StarstrataInput::ZoomIn),
             KeyCode::Minus => Some(StarstrataInput::ZoomOut),
+            KeyCode::Enter => Some(StarstrataInput::Confirm),
             KeyCode::F3 => Some(StarstrataInput::ToggleDebugOverlay),
             _ => None,
         },
@@ -438,6 +439,7 @@ fn run_terminal_loop(
                 | StarstrataInput::PanLeft
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
+                StarstrataInput::Confirm => {}            // No menu in terminal mode yet
             }
         }
 
@@ -590,6 +592,10 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut overlay_visible = false;
 
+    // Menu state (presentation only, not part of simulation).
+    #[cfg(feature = "graphics")]
+    let mut menu_state: Option<starstrata::render::ui::MenuState> = None;
+
     // Main loop
     loop {
         // Check for shutdown signal
@@ -614,68 +620,105 @@ fn run_graphics_loop(
         let mut quit = false;
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
-            match input {
-                StarstrataInput::Quit => {
-                    quit = true;
-                }
-                StarstrataInput::ZoomIn => {
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        cam.set_zoom(cam.zoom() + ZOOM_STEP);
+            // Route input: if menu is open, send to menu; otherwise to game.
+            let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
+            match route {
+                starstrata::render::ui::Route::Menu => {
+                    if let Some(menu) = &mut menu_state {
+                        match menu.handle(input) {
+                            starstrata::render::ui::MenuAction::None => {}
+                            starstrata::render::ui::MenuAction::Activate(_) => {
+                                // Placeholder: #74 will handle actual menu actions
+                            }
+                            starstrata::render::ui::MenuAction::Close => {
+                                menu_state = None;
+                            }
+                        }
                     }
                 }
-                StarstrataInput::ZoomOut => {
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        cam.set_zoom(cam.zoom() - ZOOM_STEP);
+                starstrata::render::ui::Route::Game => {
+                    match input {
+                        StarstrataInput::Quit => {
+                            quit = true;
+                        }
+                        StarstrataInput::ZoomIn => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                cam.set_zoom(cam.zoom() + ZOOM_STEP);
+                            }
+                        }
+                        StarstrataInput::ZoomOut => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                cam.set_zoom(cam.zoom() - ZOOM_STEP);
+                            }
+                        }
+                        StarstrataInput::Skip => {} // No-op, just consume a tick
+                        StarstrataInput::Up
+                        | StarstrataInput::Down
+                        | StarstrataInput::Left
+                        | StarstrataInput::Right => {
+                            // Move the player in the simulation (same as terminal mode).
+                            let intent = match input {
+                                StarstrataInput::Up => MoveIntent::up(),
+                                StarstrataInput::Down => MoveIntent::down(),
+                                StarstrataInput::Left => MoveIntent::left(),
+                                StarstrataInput::Right => MoveIntent::right(),
+                                _ => unreachable!(),
+                            };
+                            engine.enqueue_move(intent);
+                        }
+                        // Pan the camera independently of the player (Shift + arrow keys).
+                        StarstrataInput::PanUp => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                let (x, y) = cam.position();
+                                cam.set_position(x, y - PAN_STEP);
+                            }
+                        }
+                        StarstrataInput::PanDown => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                let (x, y) = cam.position();
+                                cam.set_position(x, y + PAN_STEP);
+                            }
+                        }
+                        StarstrataInput::PanLeft => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                let (x, y) = cam.position();
+                                cam.set_position(x - PAN_STEP, y);
+                            }
+                        }
+                        StarstrataInput::PanRight => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                let (x, y) = cam.position();
+                                cam.set_position(x + PAN_STEP, y);
+                            }
+                        }
+                        StarstrataInput::ToggleDebugOverlay => {
+                            overlay_visible = !overlay_visible;
+                        }
+                        StarstrataInput::Confirm => {
+                            // Open a demo menu when Enter is pressed (placeholder for #74)
+                            if menu_state.is_none() {
+                                menu_state = Some(starstrata::render::ui::MenuState::new(3));
+                            }
+                        }
                     }
-                }
-                StarstrataInput::Skip => {} // No-op, just consume a tick
-                StarstrataInput::Up
-                | StarstrataInput::Down
-                | StarstrataInput::Left
-                | StarstrataInput::Right => {
-                    // Move the player in the simulation (same as terminal mode).
-                    let intent = match input {
-                        StarstrataInput::Up => MoveIntent::up(),
-                        StarstrataInput::Down => MoveIntent::down(),
-                        StarstrataInput::Left => MoveIntent::left(),
-                        StarstrataInput::Right => MoveIntent::right(),
-                        _ => unreachable!(),
-                    };
-                    engine.enqueue_move(intent);
-                }
-                // Pan the camera independently of the player (Shift + arrow keys).
-                StarstrataInput::PanUp => {
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        let (x, y) = cam.position();
-                        cam.set_position(x, y - PAN_STEP);
-                    }
-                }
-                StarstrataInput::PanDown => {
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        let (x, y) = cam.position();
-                        cam.set_position(x, y + PAN_STEP);
-                    }
-                }
-                StarstrataInput::PanLeft => {
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        let (x, y) = cam.position();
-                        cam.set_position(x - PAN_STEP, y);
-                    }
-                }
-                StarstrataInput::PanRight => {
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        let (x, y) = cam.position();
-                        cam.set_position(x + PAN_STEP, y);
-                    }
-                }
-                StarstrataInput::ToggleDebugOverlay => {
-                    overlay_visible = !overlay_visible;
                 }
             }
         }
@@ -684,35 +727,51 @@ fn run_graphics_loop(
         // Use the helper to only enqueue when queue is empty (prevents backlog).
         let held_inputs = handler.take_held_movement();
         for input in held_inputs {
-            match input {
-                StarstrataInput::Up
-                | StarstrataInput::Down
-                | StarstrataInput::Left
-                | StarstrataInput::Right => {
-                    // Movement keys: only enqueue if queue is empty (one per tick max)
-                    if let Some(intent) = held_move_to_enqueue(engine.queued_intents(), Some(input))
-                    {
-                        engine.enqueue_move(intent);
+            // Route held input: if menu is open, send to menu (which consumes it);
+            // otherwise to game.
+            let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
+            match route {
+                starstrata::render::ui::Route::Menu => {
+                    // Menu consumes all held inputs, but doesn't act on movement
+                    if let Some(menu) = &mut menu_state {
+                        let _ = menu.handle(input);
                     }
                 }
-                StarstrataInput::PanUp
-                | StarstrataInput::PanDown
-                | StarstrataInput::PanLeft
-                | StarstrataInput::PanRight => {
-                    // Pan inputs: not rate-limited by queue, apply directly to camera
-                    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                        let cam = sr.camera_mut();
-                        let (x, y) = cam.position();
-                        match input {
-                            StarstrataInput::PanUp => cam.set_position(x, y - PAN_STEP),
-                            StarstrataInput::PanDown => cam.set_position(x, y + PAN_STEP),
-                            StarstrataInput::PanLeft => cam.set_position(x - PAN_STEP, y),
-                            StarstrataInput::PanRight => cam.set_position(x + PAN_STEP, y),
-                            _ => unreachable!(),
+                starstrata::render::ui::Route::Game => {
+                    match input {
+                        StarstrataInput::Up
+                        | StarstrataInput::Down
+                        | StarstrataInput::Left
+                        | StarstrataInput::Right => {
+                            // Movement keys: only enqueue if queue is empty (one per tick max)
+                            if let Some(intent) =
+                                held_move_to_enqueue(engine.queued_intents(), Some(input))
+                            {
+                                engine.enqueue_move(intent);
+                            }
                         }
+                        StarstrataInput::PanUp
+                        | StarstrataInput::PanDown
+                        | StarstrataInput::PanLeft
+                        | StarstrataInput::PanRight => {
+                            // Pan inputs: not rate-limited by queue, apply directly to camera
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                let (x, y) = cam.position();
+                                match input {
+                                    StarstrataInput::PanUp => cam.set_position(x, y - PAN_STEP),
+                                    StarstrataInput::PanDown => cam.set_position(x, y + PAN_STEP),
+                                    StarstrataInput::PanLeft => cam.set_position(x - PAN_STEP, y),
+                                    StarstrataInput::PanRight => cam.set_position(x + PAN_STEP, y),
+                                    _ => unreachable!(),
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }
-                _ => {}
             }
         }
 
@@ -752,8 +811,36 @@ fn run_graphics_loop(
         let mut snapshot = build_snapshot(&mut engine);
         if overlay_visible {
             if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-                snapshot.debug_text = debug_overlay_text(&snapshot, sr.camera_mut());
+                let lines = debug_overlay_text(&snapshot, sr.camera_mut())
+                    .lines()
+                    .map(|s| s.to_string())
+                    .collect();
+                snapshot
+                    .ui
+                    .push(starstrata::render::ui::UiElement::TextBlock {
+                        anchor: starstrata::render::ui::Anchor::TopLeft,
+                        x: 10,
+                        y: 10,
+                        lines,
+                        size: 1600, // 16.0 * 100
+                    });
             }
+        }
+        // Add menu to UI if open
+        if let Some(menu) = &menu_state {
+            snapshot.ui.push(starstrata::render::ui::UiElement::Menu {
+                anchor: starstrata::render::ui::Anchor::Center,
+                x: 400,
+                y: 300,
+                title: "Demo Menu".to_string(),
+                rows: vec![
+                    "Option 1".to_string(),
+                    "Option 2".to_string(),
+                    "Option 3".to_string(),
+                ],
+                selected: Some(menu.selected),
+                size: 1600, // 16.0 * 100
+            });
         }
         backend.draw(&snapshot)?;
     }

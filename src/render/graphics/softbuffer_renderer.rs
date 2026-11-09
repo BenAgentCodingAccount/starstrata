@@ -20,6 +20,8 @@
 use std::io;
 
 #[cfg(feature = "graphics")]
+use super::ui_draw::draw_ui;
+#[cfg(feature = "graphics")]
 use super::GraphicsRenderer;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::camera::Camera;
@@ -143,8 +145,9 @@ impl SoftbufferRenderer {
     /// Draw one frame from `snapshot` into the surface and present it.
     ///
     /// Renders tiles via [`TilemapRenderer`], entities via [`SpriteRenderer`],
-    /// and optional debug text via [`FontRenderer`], all positioned by
-    /// [`Camera`], into the [`FrameBuffer`], then presents via [`Self::present`].
+    /// UI elements via [`draw_ui`], and optional debug text via [`FontRenderer`],
+    /// all positioned by [`Camera`], into the [`FrameBuffer`], then presents
+    /// via [`Self::present`].
     pub fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError> {
         let fb = &mut self.framebuffer;
 
@@ -163,7 +166,14 @@ impl SoftbufferRenderer {
         // Draw entities through the camera-transformed sprite renderer.
         self.sprite_renderer.draw(snapshot, &self.camera, fb)?;
 
-        // Draw optional debug text overlay.
+        // Draw UI elements (panels, text, menus).
+        if !snapshot.ui.is_empty() {
+            if let Some(font_renderer) = &mut self.font_renderer {
+                draw_ui(&snapshot.ui, font_renderer, fb)?;
+            }
+        }
+
+        // Draw optional debug text overlay (for terminal renderer compatibility).
         if !snapshot.debug_text.is_empty() {
             if let Some(font_renderer) = &mut self.font_renderer {
                 let white = Color {

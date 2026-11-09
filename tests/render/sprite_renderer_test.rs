@@ -63,6 +63,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
             layer: 0,
             tint: (255, 255, 255, 255),
         }],
+        ui: Vec::new(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -94,6 +95,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
             layer: 0,
             tint: (255, 255, 255, 255),
         }],
+        ui: Vec::new(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());

@@ -24,6 +24,7 @@ pub mod graphics_errors;
 pub mod input;
 pub mod snapshot;
 pub mod terminal;
+pub mod ui;
 pub mod viewport;
 
 // Re-exports for convenient importing

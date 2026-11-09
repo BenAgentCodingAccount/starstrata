@@ -35,6 +35,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
+        ui: Vec::new(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -53,6 +54,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
+        ui: Vec::new(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -64,6 +66,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
+        ui: Vec::new(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

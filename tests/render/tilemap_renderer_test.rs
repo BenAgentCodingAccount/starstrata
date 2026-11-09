@@ -19,6 +19,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
+        ui: Vec::new(),
     }
 }
 
