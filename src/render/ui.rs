@@ -163,6 +163,37 @@ pub fn inventory_menu_rows(rows: &[crate::render::snapshot::InventoryRow]) -> Ve
     }
 }
 
+/// Create a centered inventory menu `UiElement` for the given window size.
+///
+/// The menu uses the same formatting as `inventory_menu_rows` for its rows.
+/// - `anchor` is always `Center`.
+/// - `x` and `y` are set to `win_w / 2` and `win_h / 2` so the menu centers
+///   on the window and stays centered after resize.
+/// - `selected` is `None` when `rows` is empty (the menu shows only "(empty)").
+/// - Font size is 18.0 (stored as 1800).
+pub fn inventory_menu_element(
+    rows: &[crate::render::snapshot::InventoryRow],
+    selected: usize,
+    win_w: u32,
+    win_h: u32,
+) -> UiElement {
+    let formatted_rows = inventory_menu_rows(rows);
+    let selected = if rows.is_empty() {
+        None
+    } else {
+        Some(selected)
+    };
+    UiElement::Menu {
+        anchor: Anchor::Center,
+        x: (win_w / 2) as i32,
+        y: win_h / 2,
+        title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
+        rows: formatted_rows,
+        selected,
+        size: 1800, // 18.0 * 100
+    }
+}
+
 /// Map a menu activation index to a `PlayerCommand::Drop` command.
 ///
 /// Returns `Some(PlayerCommand::Drop(slot))` if the index is valid and
@@ -304,5 +335,68 @@ mod tests {
         assert_eq!(route_input(false, StarstrataInput::Up), Route::Game);
         assert_eq!(route_input(false, StarstrataInput::Quit), Route::Game);
         assert_eq!(route_input(false, StarstrataInput::Confirm), Route::Game);
+    }
+
+    #[test]
+    fn inventory_menu_element_centers_on_window() {
+        let rows = vec![
+            crate::render::snapshot::InventoryRow {
+                slot: 0,
+                name: "Wrench".to_string(),
+                count: 1,
+            },
+            crate::render::snapshot::InventoryRow {
+                slot: 3,
+                name: "Ration".to_string(),
+                count: 5,
+            },
+        ];
+        let elem = inventory_menu_element(&rows, 0, 800, 600);
+        match elem {
+            UiElement::Menu {
+                anchor,
+                x,
+                y,
+                title,
+                rows,
+                selected,
+                size,
+            } => {
+                assert_eq!(anchor, Anchor::Center);
+                assert_eq!(x, 400);
+                assert_eq!(y, 300);
+                assert_eq!(title, "Inventory (Enter: drop, I/Esc: close)");
+                assert_eq!(rows, vec!["[1] Wrench x1", "[4] Ration x5"]);
+                assert_eq!(selected, Some(0));
+                assert_eq!(size, 1800);
+            }
+            _ => panic!("Expected Menu element"),
+        }
+    }
+
+    #[test]
+    fn inventory_menu_element_empty_rows() {
+        let rows: Vec<crate::render::snapshot::InventoryRow> = vec![];
+        let elem = inventory_menu_element(&rows, 0, 800, 600);
+        match elem {
+            UiElement::Menu {
+                anchor,
+                x,
+                y,
+                title,
+                rows,
+                selected,
+                size,
+            } => {
+                assert_eq!(anchor, Anchor::Center);
+                assert_eq!(x, 400);
+                assert_eq!(y, 300);
+                assert_eq!(title, "Inventory (Enter: drop, I/Esc: close)");
+                assert_eq!(rows, vec!["(empty)"]);
+                assert_eq!(selected, None);
+                assert_eq!(size, 1800);
+            }
+            _ => panic!("Expected Menu element"),
+        }
     }
 }

@@ -184,7 +184,7 @@ impl SoftbufferRenderer {
                 };
                 // Draw each line separately, 18px apart
                 for (i, line) in snapshot.debug_text.lines().enumerate() {
-                    let y = 10 + (i as u32) * 18;
+                    let y = 10 + (i as i32) * 18;
                     font_renderer.rasterize_text(line, 10, y, 16.0, white, fb)?;
                 }
             }

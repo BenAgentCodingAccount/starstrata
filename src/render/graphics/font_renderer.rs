@@ -56,12 +56,13 @@ impl FontRenderer {
 
     /// Rasterize `text` starting at pixel `(x, y)` with `size` and `color`,
     /// alpha-blending each glyph pixel into `fb`. Out-of-bounds glyph pixels
-    /// are clamped silently.
+    /// are clamped silently. Negative coordinates are allowed (text partially
+    /// off-screen is clipped correctly).
     pub fn rasterize_text(
         &mut self,
         text: &str,
-        x: u32,
-        y: u32,
+        x: i32,
+        y: i32,
         size: f32,
         color: Color,
         fb: &mut FrameBuffer,

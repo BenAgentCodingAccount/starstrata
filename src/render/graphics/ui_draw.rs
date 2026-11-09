@@ -69,7 +69,7 @@ pub fn draw_ui(
             } => {
                 let text_color = Color::from(*color);
                 let size_f32 = *size as f32 / 100.0;
-                font.rasterize_text(text, *x as u32, *y, size_f32, text_color, fb)?;
+                font.rasterize_text(text, *x, *y as i32, size_f32, text_color, fb)?;
             }
             UiElement::TextBlock {
                 anchor,
@@ -155,14 +155,7 @@ fn draw_text_block(
     let mut current_y = panel_y + style::PANEL_PADDING as i32;
     for line in lines {
         let text_x = panel_x + style::PANEL_PADDING as i32;
-        font.rasterize_text(
-            line,
-            text_x as u32,
-            current_y as u32,
-            size,
-            style::TEXT_COLOR,
-            fb,
-        )?;
+        font.rasterize_text(line, text_x, current_y, size, style::TEXT_COLOR, fb)?;
         let (_, h) = font.measure_text(line, size);
         current_y += h as i32 + style::LINE_SPACING as i32;
     }
@@ -251,14 +244,7 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
     // Draw title
     if !title.is_empty() {
         let text_x = panel_x + style::PANEL_PADDING as i32;
-        font.rasterize_text(
-            title,
-            text_x as u32,
-            current_y as u32,
-            size,
-            style::TEXT_COLOR,
-            fb,
-        )?;
+        font.rasterize_text(title, text_x, current_y, size, style::TEXT_COLOR, fb)?;
 
         // Draw divider line under title
         let divider_y = current_y + title_h as i32;
@@ -288,14 +274,7 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
         }
 
         let text_x = panel_x + style::PANEL_PADDING as i32;
-        font.rasterize_text(
-            row,
-            text_x as u32,
-            current_y as u32,
-            size,
-            style::TEXT_COLOR,
-            fb,
-        )?;
+        font.rasterize_text(row, text_x, current_y, size, style::TEXT_COLOR, fb)?;
 
         current_y += row_h as i32 + style::LINE_SPACING as i32;
     }
@@ -461,5 +440,118 @@ mod tests {
         // by checking a few pixels where the highlight should be
         let highlight_found = fb.pixel(50, 50).is_some();
         assert!(highlight_found);
+    }
+
+    #[test]
+    fn draw_centered_inventory_menu_text_visible() {
+        // Draw a centered inventory menu into an 800x600 framebuffer
+        // and verify that text is visible in each row's band.
+        let mut fb = FrameBuffer::new(800, 600).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let rows = vec!["[1] Wrench x1".to_string(), "[2] Ration x5".to_string()];
+        let menu = crate::render::ui::UiElement::Menu {
+            anchor: crate::render::ui::Anchor::Center,
+            x: 400,
+            y: 300,
+            title: "Inventory".to_string(),
+            rows: rows.clone(),
+            selected: Some(0),
+            size: 1800, // 18.0 * 100
+        };
+
+        draw_ui(&[menu], &mut font, &mut fb).unwrap();
+
+        // The menu is centered at (400, 300). The panel extends up and down from there.
+        // We need to check that there are near-white pixels (r,g,b > 200) in each row's area.
+        // The panel has 8px padding, then title, then divider, then rows.
+        // Row 0 starts at roughly panel_y + 8 + title_h + 1 + 8 = panel_y + title_h + 17
+        // Let's just scan horizontal bands where rows should be.
+        // The menu center is at y=300, panel height depends on content.
+        // For 2 rows + title at size 18, panel_h is roughly 2*8 + title_h + 1 + 2*(row_h + 2)
+        // We'll check a band around y=290-340 (centered around 300).
+
+        // Check first row band (roughly y=290..310)
+        let mut row1_found = false;
+        for y in 280..310 {
+            for x in 350..450 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        row1_found = true;
+                        break;
+                    }
+                }
+            }
+            if row1_found {
+                break;
+            }
+        }
+        assert!(row1_found, "First row text not visible in centered menu");
+
+        // Check second row band (roughly y=310..340)
+        let mut row2_found = false;
+        for y in 310..340 {
+            for x in 350..450 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        row2_found = true;
+                        break;
+                    }
+                }
+            }
+            if row2_found {
+                break;
+            }
+        }
+        assert!(row2_found, "Second row text not visible in centered menu");
+    }
+
+    #[test]
+    fn rasterize_text_negative_y_partial_draw() {
+        // Text at negative y should not panic and should draw the on-screen portion.
+        let mut fb = FrameBuffer::new(200, 100).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        // Draw text at y = -5 (5 pixels above the top of the framebuffer)
+        // This should not panic, and the bottom part of the glyphs should appear on screen.
+        let result = font.rasterize_text(
+            "Test",
+            10,
+            -5,
+            16.0,
+            crate::render::graphics::framebuffer::Color {
+                r: 255,
+                g: 255,
+                b: 255,
+                a: 255,
+            },
+            &mut fb,
+        );
+        assert!(
+            result.is_ok(),
+            "rasterize_text with negative y should not panic"
+        );
+
+        // Check that some pixels were drawn (the bottom part of the glyphs)
+        let mut any_drawn = false;
+        for y in 0..20 {
+            for x in 10..80 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        any_drawn = true;
+                        break;
+                    }
+                }
+            }
+            if any_drawn {
+                break;
+            }
+        }
+        assert!(
+            any_drawn,
+            "Text at negative y should draw on-screen portion"
+        );
     }
 }

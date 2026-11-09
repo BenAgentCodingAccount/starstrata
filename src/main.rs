@@ -993,20 +993,15 @@ fn run_graphics_loop(
         }
         // Add inventory menu to UI if open
         if let Some(menu) = &menu_state {
-            let rows = starstrata::render::ui::inventory_menu_rows(&snapshot.inventory);
-            snapshot.ui.push(starstrata::render::ui::UiElement::Menu {
-                anchor: starstrata::render::ui::Anchor::Center,
-                x: 0,
-                y: 0,
-                title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
-                rows,
-                selected: if snapshot.inventory.is_empty() {
-                    None
-                } else {
-                    Some(menu.selected)
-                },
-                size: 1800, // 18.0 * 100
-            });
+            let win_w = backend.width();
+            let win_h = backend.height();
+            let menu_element = starstrata::render::ui::inventory_menu_element(
+                &snapshot.inventory,
+                menu.selected,
+                win_w,
+                win_h,
+            );
+            snapshot.ui.push(menu_element);
         }
         backend.draw(&snapshot)?;
     }
