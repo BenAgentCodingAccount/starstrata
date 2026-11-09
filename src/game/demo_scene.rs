@@ -147,10 +147,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     }
 
     // Reactor at (103, 83) in engineering
-    let reactor = spawn_with_id(
-        world,
-        (Position(103, 83), Decoration { kind: 1 }),
-    );
+    let reactor = spawn_with_id(world, (Position(103, 83), Decoration { kind: 1 }));
     entities.push(reactor);
 
     DemoScene { player, entities }

@@ -15,8 +15,8 @@ use bevy_ecs::world::World;
 use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use super::world::{
-    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PlayerCommand, Position,
-    TileKind, TileMap, TileState,
+    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PlayerCommand,
+    Position, TileKind, TileMap, TileState,
 };
 
 /// Sprite IDs for entity types, matching the registration order in

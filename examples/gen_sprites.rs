@@ -56,8 +56,9 @@ fn main() {
 
 /// Cyan humanoid silhouette: head plus body (16x24)
 fn generate_player(path: impl AsRef<Path>) {
-    let mut img =
-        ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(PLAYER_WIDTH, PLAYER_HEIGHT, |_, _| Rgba([0, 0, 0, 0]));
+    let mut img = ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(PLAYER_WIDTH, PLAYER_HEIGHT, |_, _| {
+        Rgba([0, 0, 0, 0])
+    });
 
     // Colors
     let cyan = [0x33, 0xE0, 0xFF, 0xFF];
@@ -85,14 +86,20 @@ fn generate_player(path: impl AsRef<Path>) {
     let writer = BufWriter::new(file);
     let encoder = PngEncoder::new(writer);
     encoder
-        .write_image(img.as_raw(), PLAYER_WIDTH, PLAYER_HEIGHT, image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            PLAYER_WIDTH,
+            PLAYER_HEIGHT,
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
 }
 
 /// Orange humanoid silhouette: same shape as player, different color (16x24)
 fn generate_crew(path: impl AsRef<Path>) {
-    let mut img =
-        ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(CREW_WIDTH, CREW_HEIGHT, |_, _| Rgba([0, 0, 0, 0]));
+    let mut img = ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(CREW_WIDTH, CREW_HEIGHT, |_, _| {
+        Rgba([0, 0, 0, 0])
+    });
 
     let orange = [0xFF, 0x99, 0x33, 0xFF];
 
@@ -119,14 +126,20 @@ fn generate_crew(path: impl AsRef<Path>) {
     let writer = BufWriter::new(file);
     let encoder = PngEncoder::new(writer);
     encoder
-        .write_image(img.as_raw(), CREW_WIDTH, CREW_HEIGHT, image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            CREW_WIDTH,
+            CREW_HEIGHT,
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
 }
 
 /// Yellow crate: 8x8 centered with darker outline
 fn generate_item(path: impl AsRef<Path>) {
-    let mut img =
-        ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(TILE_WIDTH, TILE_HEIGHT, |_, _| Rgba([0, 0, 0, 0]));
+    let mut img = ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(TILE_WIDTH, TILE_HEIGHT, |_, _| {
+        Rgba([0, 0, 0, 0])
+    });
 
     let yellow = [0xFF, 0xD2, 0x3F, 0xFF];
     let dark_yellow = [0xCC, 0x99, 0x00, 0xFF];
@@ -145,14 +158,21 @@ fn generate_item(path: impl AsRef<Path>) {
     let writer = BufWriter::new(file);
     let encoder = PngEncoder::new(writer);
     encoder
-        .write_image(img.as_raw(), TILE_WIDTH, TILE_HEIGHT, image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            TILE_WIDTH,
+            TILE_HEIGHT,
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
 }
 
 /// Reactor: 32x32 dark casing with glowing cyan core
 fn generate_reactor(path: impl AsRef<Path>) {
     let mut img =
-        ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(REACTOR_WIDTH, REACTOR_HEIGHT, |_, _| Rgba([0, 0, 0, 0]));
+        ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(REACTOR_WIDTH, REACTOR_HEIGHT, |_, _| {
+            Rgba([0, 0, 0, 0])
+        });
 
     let dark_casing = [0x1A, 0x1A, 0x2E, 0xFF];
     let cyan_core = [0x33, 0xE0, 0xFF, 0xFF];
@@ -196,7 +216,12 @@ fn generate_reactor(path: impl AsRef<Path>) {
     let writer = BufWriter::new(file);
     let encoder = PngEncoder::new(writer);
     encoder
-        .write_image(img.as_raw(), REACTOR_WIDTH, REACTOR_HEIGHT, image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            REACTOR_WIDTH,
+            REACTOR_HEIGHT,
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
 }
 
@@ -226,7 +251,12 @@ fn generate_wall(path: impl AsRef<Path>) {
     let writer = BufWriter::new(file);
     let encoder = PngEncoder::new(writer);
     encoder
-        .write_image(img.as_raw(), TILE_WIDTH, TILE_HEIGHT, image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            TILE_WIDTH,
+            TILE_HEIGHT,
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
 }
 
@@ -263,6 +293,11 @@ fn generate_floor(path: impl AsRef<Path>) {
     let writer = BufWriter::new(file);
     let encoder = PngEncoder::new(writer);
     encoder
-        .write_image(img.as_raw(), TILE_WIDTH, TILE_HEIGHT, image::ExtendedColorType::Rgba8)
+        .write_image(
+            img.as_raw(),
+            TILE_WIDTH,
+            TILE_HEIGHT,
+            image::ExtendedColorType::Rgba8,
+        )
         .unwrap();
 }

@@ -105,25 +105,32 @@ impl SpriteRenderer {
     /// - CREW_SPRITE (3): `sprites/entities/crew.png` (size 1x1.5, anchor 0.5, 1.0)
     /// - ITEM_SPRITE (4): `sprites/entities/item.png` (default)
     /// - REACTOR_SPRITE (5): `sprites/entities/reactor.png` (size 2x2, anchor 0.25, 1.0)
-    pub fn register_default_sprites(
-        &mut self,
-        sprite_dir: &Path,
-    ) -> Vec<String> {
+    pub fn register_default_sprites(&mut self, sprite_dir: &Path) -> Vec<String> {
         let mut warnings = Vec::new();
 
         // Wall and floor use default SpriteDef (1x1 tile, anchor bottom-center)
         let wall_path = sprite_dir.join("tiles/wall.png");
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&wall_path) {
+        if let Ok(sprite) =
+            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&wall_path)
+        {
             self.register_sprite_with_def(0, sprite, SpriteDef::default());
         } else {
-            warnings.push(format!("Failed to load wall sprite: {}", wall_path.display()));
+            warnings.push(format!(
+                "Failed to load wall sprite: {}",
+                wall_path.display()
+            ));
         }
 
         let floor_path = sprite_dir.join("tiles/floor.png");
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&floor_path) {
+        if let Ok(sprite) =
+            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&floor_path)
+        {
             self.register_sprite_with_def(1, sprite, SpriteDef::default());
         } else {
-            warnings.push(format!("Failed to load floor sprite: {}", floor_path.display()));
+            warnings.push(format!(
+                "Failed to load floor sprite: {}",
+                floor_path.display()
+            ));
         }
 
         // Player and crew: 1 tile wide, 1.5 tiles tall, anchor at bottom-center
@@ -132,25 +139,40 @@ impl SpriteRenderer {
             anchor: (0.5, 1.0),
         };
         let player_path = sprite_dir.join("entities/player.png");
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&player_path) {
+        if let Ok(sprite) =
+            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&player_path)
+        {
             self.register_sprite_with_def(2, sprite, player_def);
         } else {
-            warnings.push(format!("Failed to load player sprite: {}", player_path.display()));
+            warnings.push(format!(
+                "Failed to load player sprite: {}",
+                player_path.display()
+            ));
         }
 
         let crew_path = sprite_dir.join("entities/crew.png");
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&crew_path) {
+        if let Ok(sprite) =
+            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&crew_path)
+        {
             self.register_sprite_with_def(3, sprite, player_def);
         } else {
-            warnings.push(format!("Failed to load crew sprite: {}", crew_path.display()));
+            warnings.push(format!(
+                "Failed to load crew sprite: {}",
+                crew_path.display()
+            ));
         }
 
         // Item: default (1x1 tile)
         let item_path = sprite_dir.join("entities/item.png");
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&item_path) {
+        if let Ok(sprite) =
+            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&item_path)
+        {
             self.register_sprite_with_def(4, sprite, SpriteDef::default());
         } else {
-            warnings.push(format!("Failed to load item sprite: {}", item_path.display()));
+            warnings.push(format!(
+                "Failed to load item sprite: {}",
+                item_path.display()
+            ));
         }
 
         // Reactor: 2x2 tiles, anchor at (0.25, 1.0) — covers entity tile, tile to right, and two tiles above
@@ -159,10 +181,15 @@ impl SpriteRenderer {
             anchor: (0.25, 1.0),
         };
         let reactor_path = sprite_dir.join("entities/reactor.png");
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&reactor_path) {
+        if let Ok(sprite) =
+            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&reactor_path)
+        {
             self.register_sprite_with_def(5, sprite, reactor_def);
         } else {
-            warnings.push(format!("Failed to load reactor sprite: {}", reactor_path.display()));
+            warnings.push(format!(
+                "Failed to load reactor sprite: {}",
+                reactor_path.display()
+            ));
         }
 
         warnings
@@ -202,7 +229,9 @@ impl SpriteRenderer {
 
         // Stable sort by (layer, position.1) — lower layers first, then lower y first
         entities_with_sprites.sort_by(|a, b| {
-            a.0.layer.cmp(&b.0.layer).then_with(|| a.0.position.1.cmp(&b.0.position.1))
+            a.0.layer
+                .cmp(&b.0.layer)
+                .then_with(|| a.0.position.1.cmp(&b.0.position.1))
         });
 
         // Magenta color for unregistered sprites
@@ -223,7 +252,12 @@ impl SpriteRenderer {
             let is_default_def = def.size_tiles == (1.0, 1.0) && def.anchor == (0.5, 0.5);
             let is_tall_bottom_anchored = def.anchor.1 == 1.0_f32 && def.size_tiles.1 > 1.0_f32;
             let foot_x = entity.position.0 as f32 + 0.5;
-            let foot_y = entity.position.1 as f32 + if is_default_def { 0.5 } else if is_tall_bottom_anchored { 0.5 } else { 1.0 };
+            let foot_y = entity.position.1 as f32
+                + if is_default_def || is_tall_bottom_anchored {
+                    0.5
+                } else {
+                    1.0
+                };
 
             // Compute sprite's screen rect for culling.
             let (size_w, size_h) = def.size_tiles;
@@ -739,7 +773,7 @@ mod tests {
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
 
-        // Foot point at (0.5, 1.0) in world = tile center bottom
+        // Foot point at (0.5, 0.5) in world = tile center (for tall bottom-anchored sprites per acceptance criteria)
         // Camera at (0.5, 0.5) zoom 16 -> screen center (50, 50)
         // size_tiles (1.0, 1.5) at zoom 16 -> 16x24 px target
         // 16x24 sprite -> scale = min(16/16, 24/24) = 1.0 -> 16x24 px
@@ -748,16 +782,16 @@ mod tests {
         // Sprite 16x24, anchor (0.5, 1.0) -> anchor at (8, 24) from top-left
         // Top-left = (50-8, 50-24) = (42, 26)
         // Covers x: [42, 58), y: [26, 50)
-        // Bottom edge at y=50 (tile bottom), top at y=26 (8px above tile top at y=34)
+        // Bottom edge at y=50 (tile center), top at y=26 (8px above tile top at y=34)
 
-        let center = fb.pixel(50, 42).expect("center pixel"); // vertically centered
+        let center = fb.pixel(50, 42).expect("center pixel"); // 16px from top of 24px sprite
         assert_eq!(center.r, 255);
         assert_eq!(center.g, 0);
         assert_eq!(center.b, 0);
         assert_eq!(center.a, 255);
 
-        // Bottom edge at y=50 (tile bottom)
-        let bottom = fb.pixel(50, 50).expect("bottom pixel");
+        // Bottom edge at y=50 (tile center) - sprite covers y=[26, 50), so last pixel at y=49
+        let bottom = fb.pixel(50, 49).expect("bottom pixel");
         assert_eq!(bottom.r, 255);
 
         // Top edge at y=26 (8px above tile top at y=34)
@@ -850,7 +884,7 @@ mod tests {
         camera.set_position(0.5, 0.5);
         camera.set_zoom(32.0);
 
-        let mut fb = FrameBuffer::new(200, 200).unwrap();
+        let fb = FrameBuffer::new(200, 200).unwrap();
 
         let snapshot = RenderSnapshot {
             tiles: vec![],
@@ -961,6 +995,8 @@ mod tests {
         // negative screen_x doesn't panic and clips correctly.
         // We'll use the draw_sprite_scaled_clipped function directly for this test.
         // For now, just verify the renderer doesn't panic with off-screen entities.
+        // Verify the draw completed without panic by checking a pixel
+        let _ = fb.pixel(0, 0);
     }
 
     #[test]
@@ -1055,5 +1091,7 @@ mod tests {
         // The actual overlap test is hard to set up without a specific camera setup.
         // The sort_by in the draw function is tested by the fact that it compiles and runs.
         // We trust the sort_by_key implementation.
+        // Verify the draw completed without panic
+        let _ = fb.pixel(0, 0);
     }
 }
