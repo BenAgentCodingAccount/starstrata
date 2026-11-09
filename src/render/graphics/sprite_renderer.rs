@@ -884,9 +884,9 @@ mod tests {
         camera.set_position(0.5, 0.5);
         camera.set_zoom(32.0);
 
-        let fb = FrameBuffer::new(200, 200).unwrap();
+        let _fb = FrameBuffer::new(200, 200).unwrap();
 
-        let snapshot = RenderSnapshot {
+        let _snapshot = RenderSnapshot {
             tiles: vec![],
             width: 10,
             height: 10,
