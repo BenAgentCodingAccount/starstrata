@@ -55,9 +55,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     cam.set_zoom(8.0);
     cam.set_position(player_pos.0 as f32 + 0.5, player_pos.1 as f32 + 0.5);
 
-    // Tilemap renderer with fixed tile size 8
-    let mut tilemap = TilemapRenderer::new();
-    tilemap.set_tile_size_px(8);
+    // Tilemap renderer
+    let tilemap = TilemapRenderer::new();
 
     // Draw tiles
     tilemap

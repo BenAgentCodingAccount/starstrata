@@ -91,7 +91,7 @@ fn resolve_renderer(
 /// `SoftbufferRenderer` from them. Returns the backend plus the event loop
 /// and input handler so the game loop can pump window events each tick.
 #[cfg(feature = "graphics")]
-fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
+fn resolve_graphics_choice(_options: &Options) -> io::Result<ResolvedRenderer> {
     let mut event_loop = winit::event_loop::EventLoop::new()
         .map_err(|e| io::Error::other(format!("failed to create winit event loop: {e}")))?;
 
@@ -112,13 +112,12 @@ fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
     )
     .map_err(|e| io::Error::other(format!("failed to create softbuffer renderer: {e}")))?;
 
-    // Apply user-configured tile pixel size to the tilemap renderer.
-    renderer
-        .tilemap_renderer_mut()
-        .set_tile_size_px(options.tile_size_px);
-
-    // Sync camera zoom to tile size so 1 world unit = tile_size_px screen pixels.
-    renderer.camera_mut().set_zoom(options.tile_size_px as f32);
+    // Start zoomed in so the demo station fills the window.
+    // Station bounds: x 64..=116 (53 tiles), y 72..=108 (37 tiles).
+    // Use fit_zoom to fill 90% of the viewport on the tighter axis.
+    let fit_zoom =
+        starstrata::render::graphics::camera::Camera::fit_zoom(width, height, 53, 37, 0.9);
+    renderer.camera_mut().set_zoom(fit_zoom);
 
     Ok(ResolvedRenderer::Graphics {
         backend: RenderBackend::new(Box::new(renderer)),
@@ -165,6 +164,10 @@ pub(crate) struct WinitInputHandler {
     pressed_movement_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
     // Track the most recently pressed movement key for continuous movement
     last_pressed_movement_key: Option<winit::keyboard::KeyCode>,
+    // Track currently pressed zoom keys for continuous zoom
+    pressed_zoom_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
+    // Track the most recently pressed zoom key for continuous zoom
+    last_pressed_zoom_key: Option<winit::keyboard::KeyCode>,
 }
 
 #[cfg(feature = "graphics")]
@@ -211,14 +214,19 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                         | winit::keyboard::PhysicalKey::Code(KeyCode::KeyD)
                         | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight)
                 );
-                if !is_movement_key {
-                    // Non-movement keys: only process press (not repeat)
+                let is_zoom_key = matches!(
+                    event.physical_key,
+                    winit::keyboard::PhysicalKey::Code(KeyCode::Equal)
+                        | winit::keyboard::PhysicalKey::Code(KeyCode::Minus)
+                );
+                if !is_movement_key && !is_zoom_key {
+                    // Non-movement, non-zoom keys: only process press (not repeat)
                     if event.state == winit::event::ElementState::Pressed && !event.repeat {
                         if let Some(input) = map_winit_key(&event, self.modifiers) {
                             self.inputs.push(input);
                         }
                     }
-                } else {
+                } else if is_movement_key {
                     // Movement keys: track in pressed set and update last pressed
                     if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
                         match event.state {
@@ -232,6 +240,24 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                                 if self.last_pressed_movement_key == Some(code) {
                                     self.last_pressed_movement_key =
                                         self.pressed_movement_keys.iter().next().copied();
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Zoom keys: track in pressed set and update last pressed
+                    if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
+                        match event.state {
+                            winit::event::ElementState::Pressed => {
+                                self.pressed_zoom_keys.insert(code);
+                                self.last_pressed_zoom_key = Some(code);
+                            }
+                            winit::event::ElementState::Released => {
+                                self.pressed_zoom_keys.remove(&code);
+                                // If the released key was the last pressed, find a new last pressed
+                                if self.last_pressed_zoom_key == Some(code) {
+                                    self.last_pressed_zoom_key =
+                                        self.pressed_zoom_keys.iter().next().copied();
                                 }
                             }
                         }
@@ -321,6 +347,23 @@ impl WinitInputHandler {
                     _ => return inputs,
                 };
                 inputs.push(if shift { pan } else { movement });
+            }
+        }
+        inputs
+    }
+
+    /// Returns zoom input for the most recently pressed zoom key that's still held.
+    fn take_held_zoom(&mut self) -> Vec<StarstrataInput> {
+        let mut inputs = Vec::new();
+
+        if let Some(code) = self.last_pressed_zoom_key {
+            if self.pressed_zoom_keys.contains(&code) {
+                let zoom = match code {
+                    KeyCode::Equal => StarstrataInput::ZoomIn,
+                    KeyCode::Minus => StarstrataInput::ZoomOut,
+                    _ => return inputs,
+                };
+                inputs.push(zoom);
             }
         }
         inputs
@@ -567,7 +610,8 @@ fn run_graphics_loop(
 ) -> io::Result<()> {
     // Camera pan/zoom constants (world units per tick / per press).
     const PAN_STEP: f32 = 1.0;
-    const ZOOM_STEP: f32 = 0.1;
+    // Multiplicative zoom factor per step (zoom *= 1.1 for in, /= 1.1 for out).
+    const ZOOM_FACTOR: f32 = 1.1;
 
     // Load graphics assets (font + sprites) into the renderer.
     if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
@@ -646,7 +690,7 @@ fn run_graphics_loop(
                                 backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
                             {
                                 let cam = sr.camera_mut();
-                                cam.set_zoom(cam.zoom() + ZOOM_STEP);
+                                cam.set_zoom(cam.zoom() * ZOOM_FACTOR);
                             }
                         }
                         StarstrataInput::ZoomOut => {
@@ -654,7 +698,7 @@ fn run_graphics_loop(
                                 backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
                             {
                                 let cam = sr.camera_mut();
-                                cam.set_zoom(cam.zoom() - ZOOM_STEP);
+                                cam.set_zoom(cam.zoom() / ZOOM_FACTOR);
                             }
                         }
                         StarstrataInput::Skip => {} // No-op, just consume a tick
@@ -767,6 +811,49 @@ fn run_graphics_loop(
                                     StarstrataInput::PanRight => cam.set_position(x + PAN_STEP, y),
                                     _ => unreachable!(),
                                 }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+
+        // Process held zoom keys for continuous zoom.
+        // Use multiplicative steps scaled by dt so zoom speed is frame-rate independent.
+        let held_zoom_inputs = handler.take_held_zoom();
+        for input in held_zoom_inputs {
+            // Route held input: if menu is open, send to menu (which consumes it);
+            // otherwise to game.
+            let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
+            match route {
+                starstrata::render::ui::Route::Menu => {
+                    // Menu consumes all held inputs, but doesn't act on zoom
+                    if let Some(menu) = &mut menu_state {
+                        let _ = menu.handle(input);
+                    }
+                }
+                starstrata::render::ui::Route::Game => {
+                    match input {
+                        StarstrataInput::ZoomIn => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                // Apply zoom step scaled by dt (about 10 steps per second)
+                                let dt = tick_duration.as_secs_f32();
+                                let zoom_factor = ZOOM_FACTOR.powf(dt * 10.0);
+                                cam.set_zoom(cam.zoom() * zoom_factor);
+                            }
+                        }
+                        StarstrataInput::ZoomOut => {
+                            if let Some(sr) =
+                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                            {
+                                let cam = sr.camera_mut();
+                                let dt = tick_duration.as_secs_f32();
+                                let zoom_factor = ZOOM_FACTOR.powf(dt * 10.0);
+                                cam.set_zoom(cam.zoom() / zoom_factor);
                             }
                         }
                         _ => {}

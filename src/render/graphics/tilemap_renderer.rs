@@ -17,104 +17,135 @@ use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
 use crate::render::snapshot::RenderSnapshot;
 
+/// Visual style for a tile kind.
+///
+/// Each `TileKind` can have its own style. The style determines how the tile
+/// is drawn: a solid color, or a more complex pattern like the `Plating`
+/// style which draws a grid of lines at a regular interval.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg(feature = "graphics")]
+pub enum TileStyle {
+    /// Solid fill color.
+    Solid(Color),
+    /// Plating style: a base color with a regular grid of lines.
+    ///
+    /// The lines are 1px thick and drawn on tile edges where the tile
+    /// coordinate is a multiple of `every`. Only drawn when the tile is
+    /// at least 6px wide (to avoid busy patterns at low zoom).
+    Plating {
+        /// Base fill color.
+        base: Color,
+        /// Line color (drawn on tile edges at `every` interval).
+        line: Color,
+        /// Line spacing in tiles (every N tiles a line is drawn).
+        every: u32,
+    },
+}
+
+impl Default for TileStyle {
+    fn default() -> Self {
+        TileStyle::Solid(Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        })
+    }
+}
+
 /// Draws tiles from a [`RenderSnapshot`] into a [`FrameBuffer`] using a
 /// [`Camera`] world-to-screen transform.
 ///
-/// Each tile is rendered as a solid-colored axis-aligned rectangle. Walls use
-/// `wall_color` and floors use `floor_color`. The visible world region is
-/// obtained from [`Camera::view_rect`] and used to cull tiles outside the
-/// viewport; only tiles whose screen rect overlaps the framebuffer are drawn.
+/// Each tile is rendered according to its [`TileStyle`]. The visible world
+/// region is obtained from [`Camera::view_rect`] and used to cull tiles
+/// outside the viewport; only tiles whose screen rect overlaps the
+/// framebuffer are drawn.
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
 pub struct TilemapRenderer {
-    wall_color: Color,
-    floor_color: Color,
-    door_color: Color,
-    airlock_color: Color,
-    machine_color: Color,
-    storage_color: Color,
-    cable_color: Color,
-    /// Fixed tile pixel size, if overridden by user config. `None` means
-    /// auto-compute from the camera zoom (existing behavior).
-    tile_size_px: Option<u32>,
+    /// Style for each of the 7 TileKinds (indexed by discriminant).
+    styles: [TileStyle; 7],
 }
 
 #[cfg(feature = "graphics")]
 impl TilemapRenderer {
-    /// Creates a new renderer with default colors for all 7 TileKinds:
-    /// - Wall: #28283C (40, 40, 60, 255)
-    /// - Floor: #DCD7C8 (220, 215, 200, 255)
-    /// - Door: #B5651D (181, 101, 29, 255)
-    /// - Airlock: #C0392B (192, 57, 43, 255)
-    /// - Machine: #2E86C1 (46, 134, 193, 255)
-    /// - Storage: #7D6608 (125, 102, 8, 255)
-    /// - Cable: #F1C40F (241, 196, 15, 255)
-    /// - tile_size_px: None (auto-compute from camera zoom)
+    /// Creates a new renderer with default styles for all 7 TileKinds:
+    /// - Wall: Solid #28283C (40, 40, 60, 255)
+    /// - Floor: Plating with base #DCD7C8 (220, 215, 200), line #C8C2B2 (200, 194, 178), every 2
+    /// - Door: Solid #B5651D (181, 101, 29, 255)
+    /// - Airlock: Solid #C0392B (192, 57, 43, 255)
+    /// - Machine: Solid #2E86C1 (46, 134, 193, 255)
+    /// - Storage: Solid #7D6608 (125, 102, 8, 255)
+    /// - Cable: Solid #F1C40F (241, 196, 15, 255)
     pub fn new() -> Self {
         Self {
-            wall_color: Color {
-                r: 40,
-                g: 40,
-                b: 60,
-                a: 255,
-            },
-            floor_color: Color {
-                r: 220,
-                g: 215,
-                b: 200,
-                a: 255,
-            },
-            door_color: Color {
-                r: 181,
-                g: 101,
-                b: 29,
-                a: 255,
-            },
-            airlock_color: Color {
-                r: 192,
-                g: 57,
-                b: 43,
-                a: 255,
-            },
-            machine_color: Color {
-                r: 46,
-                g: 134,
-                b: 193,
-                a: 255,
-            },
-            storage_color: Color {
-                r: 125,
-                g: 102,
-                b: 8,
-                a: 255,
-            },
-            cable_color: Color {
-                r: 241,
-                g: 196,
-                b: 15,
-                a: 255,
-            },
-            tile_size_px: None,
+            styles: [
+                TileStyle::Solid(Color {
+                    r: 40,
+                    g: 40,
+                    b: 60,
+                    a: 255,
+                }), // Wall
+                TileStyle::Plating {
+                    // Floor
+                    base: Color {
+                        r: 220,
+                        g: 215,
+                        b: 200,
+                        a: 255,
+                    },
+                    line: Color {
+                        r: 200,
+                        g: 194,
+                        b: 178,
+                        a: 255,
+                    },
+                    every: 2,
+                },
+                TileStyle::Solid(Color {
+                    r: 181,
+                    g: 101,
+                    b: 29,
+                    a: 255,
+                }), // Door
+                TileStyle::Solid(Color {
+                    r: 192,
+                    g: 57,
+                    b: 43,
+                    a: 255,
+                }), // Airlock
+                TileStyle::Solid(Color {
+                    r: 46,
+                    g: 134,
+                    b: 193,
+                    a: 255,
+                }), // Machine
+                TileStyle::Solid(Color {
+                    r: 125,
+                    g: 102,
+                    b: 8,
+                    a: 255,
+                }), // Storage
+                TileStyle::Solid(Color {
+                    r: 241,
+                    g: 196,
+                    b: 15,
+                    a: 255,
+                }), // Cable
+            ],
         }
     }
 
-    /// Sets a fixed tile pixel size. When `Some(px)`, each tile is drawn as
-    /// `px`×`px` screen pixels regardless of camera zoom. When `None`, tile
-    /// size equals `camera.zoom()` (existing behavior).
-    pub fn set_tile_size_px(&mut self, px: u32) {
-        self.tile_size_px = Some(px);
-    }
-
-    /// Returns the fixed tile pixel size, if one has been set.
-    pub fn tile_size_px(&self) -> Option<u32> {
-        self.tile_size_px
+    /// Sets the style for a specific tile kind.
+    pub fn set_style(&mut self, kind: TileKind, style: TileStyle) {
+        self.styles[kind as usize] = style;
     }
 
     /// Sets the colors used for wall and floor tiles (backward compatible).
-    /// For full control over all 7 tile kinds, set the fields directly.
+    /// For full control over all 7 tile kinds, use `set_style`.
     pub fn set_colors(&mut self, wall: Color, floor: Color) {
-        self.wall_color = wall;
-        self.floor_color = floor;
+        self.styles[TileKind::Wall as usize] = TileStyle::Solid(wall);
+        self.styles[TileKind::Floor as usize] = TileStyle::Solid(floor);
     }
 
     /// Draws all visible tiles from `snapshot` into `fb` using `camera`'s
@@ -122,12 +153,19 @@ impl TilemapRenderer {
     ///
     /// The visible world region is obtained from [`Camera::view_rect`]. Each
     /// tile inside that region is mapped to screen space via
-    /// [`Camera::world_to_screen`] and drawn with [`FrameBuffer::fill_rect`].
-    /// Tiles whose screen rect does not overlap the framebuffer are skipped.
+    /// [`Camera::world_to_screen`] and drawn with [`FrameBuffer::fill_rect`] or
+    /// [`FrameBuffer::blend_rect`] for the Plating style. Tiles whose screen
+    /// rect does not overlap the framebuffer are skipped.
     ///
-    /// Returns an error if any `fill_rect` call rejects a rectangle extending
-    /// past the framebuffer bounds; the error is propagated rather than
-    /// swallowed.
+    /// Tile rectangles are computed from **rounded integer edges** for
+    /// seam-free rendering: the left edge of tile (tx, ty) is the rounded
+    /// screen X of its left world edge, and the right edge is the rounded
+    /// screen X of its right world edge. Neighboring tiles share an edge
+    /// exactly (no gaps, no overlap) at any zoom level.
+    ///
+    /// Returns an error if any `fill_rect` or `blend_rect` call rejects a
+    /// rectangle extending past the framebuffer bounds; the error is
+    /// propagated rather than swallowed.
     pub fn draw(
         &self,
         snapshot: &RenderSnapshot,
@@ -139,14 +177,6 @@ impl TilemapRenderer {
         }
 
         let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
-
-        // One world tile maps to `tile_px` screen pixels in each dimension.
-        // Use the fixed tile pixel size from user config when set, otherwise
-        // fall back to the camera zoom (existing auto-compute behavior).
-        let tile_px: f32 = self
-            .tile_size_px
-            .map(|px| px as f32)
-            .unwrap_or_else(|| camera.zoom());
 
         let fb_w = fb.width() as f32;
         let fb_h = fb.height() as f32;
@@ -168,35 +198,34 @@ impl TilemapRenderer {
             for tx in start_tx..end_tx {
                 let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
                 let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
-                let color = match kind {
-                    TileKind::Wall => self.wall_color,
-                    TileKind::Floor => self.floor_color,
-                    TileKind::Door => self.door_color,
-                    TileKind::Airlock => self.airlock_color,
-                    TileKind::Machine => self.machine_color,
-                    TileKind::Storage => self.storage_color,
-                    TileKind::Cable => self.cable_color,
-                };
 
-                // World-space tile center -> screen space.
-                let (sx, sy) = camera.world_to_screen(tx as f32 + 0.5, ty as f32 + 0.5);
+                // Compute tile screen rect from rounded integer edges for seam-free rendering.
+                // Left edge of tile (tx, ty) in screen space:
+                let left_world_x = tx as f32;
+                let right_world_x = (tx + 1) as f32;
+                let top_world_y = ty as f32;
+                let bottom_world_y = (ty + 1) as f32;
 
-                let half = tile_px / 2.0;
-                let rect_left = sx - half;
-                let rect_top = sy - half;
-                let rect_right = sx + half;
-                let rect_bottom = sy + half;
+                let (screen_left, screen_top) = camera.world_to_screen(left_world_x, top_world_y);
+                let (screen_right, screen_bottom) =
+                    camera.world_to_screen(right_world_x, bottom_world_y);
+
+                // Round to integer pixel boundaries for seam-free rendering.
+                let x = screen_left.round() as i32;
+                let y = screen_top.round() as i32;
+                let right_x = screen_right.round() as i32;
+                let bottom_y = screen_bottom.round() as i32;
 
                 // Cull tiles whose screen rect does not overlap the framebuffer.
-                if !camera.screen_rect_visible(rect_left, rect_top, rect_right, rect_bottom) {
+                if right_x <= 0 || bottom_y <= 0 || x >= fb_w as i32 || y >= fb_h as i32 {
                     continue;
                 }
 
                 // Clamp to framebuffer bounds (inclusive-exclusive rect).
-                let x = rect_left.max(0.0).floor() as u32;
-                let y = rect_top.max(0.0).floor() as u32;
-                let end_x = rect_right.min(fb_w).ceil() as u32;
-                let end_y = rect_bottom.min(fb_h).ceil() as u32;
+                let x = x.max(0) as u32;
+                let y = y.max(0) as u32;
+                let end_x = right_x.min(fb_w as i32) as u32;
+                let end_y = bottom_y.min(fb_h as i32) as u32;
 
                 let w = end_x.saturating_sub(x);
                 let h = end_y.saturating_sub(y);
@@ -204,7 +233,31 @@ impl TilemapRenderer {
                     continue;
                 }
 
-                fb.fill_rect(x, y, w, h, color)?;
+                // Draw according to the tile's style.
+                match self.styles[kind as usize] {
+                    TileStyle::Solid(color) => {
+                        fb.fill_rect(x, y, w, h, color)?;
+                    }
+                    TileStyle::Plating { base, line, every } => {
+                        // Only draw lines if tile is large enough (>= 6px).
+                        if w >= 6 && h >= 6 {
+                            // Fill base color.
+                            fb.fill_rect(x, y, w, h, base)?;
+
+                            // Draw horizontal lines at top edge of tiles where ty % every == 0.
+                            if ty % every == 0 {
+                                fb.fill_rect(x, y, w, 1, line)?;
+                            }
+                            // Draw vertical lines at left edge of tiles where tx % every == 0.
+                            if tx % every == 0 {
+                                fb.fill_rect(x, y, 1, h, line)?;
+                            }
+                        } else {
+                            // Too small for lines, just draw base color.
+                            fb.fill_rect(x, y, w, h, base)?;
+                        }
+                    }
+                }
             }
         }
 

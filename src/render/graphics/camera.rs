@@ -115,4 +115,22 @@ impl Camera {
             && left < self.viewport_width as f32
             && top < self.viewport_height as f32
     }
+
+    /// Compute the zoom factor so that a rectangle of `tiles_w` x `tiles_h`
+    /// tiles fills `fill` fraction of the viewport on the tighter axis.
+    ///
+    /// The zoom is computed as `min(viewport_width / tiles_w, viewport_height / tiles_h) * fill`.
+    /// This is a pure function of the viewport and tile dimensions; it does not
+    /// modify the camera.
+    pub fn fit_zoom(
+        viewport_width: u32,
+        viewport_height: u32,
+        tiles_w: u32,
+        tiles_h: u32,
+        fill: f32,
+    ) -> f32 {
+        let zoom_x = viewport_width as f32 / tiles_w as f32;
+        let zoom_y = viewport_height as f32 / tiles_h as f32;
+        zoom_x.min(zoom_y) * fill
+    }
 }
