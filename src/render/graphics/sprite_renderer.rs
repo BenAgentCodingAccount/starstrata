@@ -944,10 +944,10 @@ mod tests {
         camera.set_position(0.5, 0.5); // camera at (0.5, 0.5)
         camera.set_zoom(32.0);
 
-        let mut fb = FrameBuffer::new(200, 200).unwrap();
+        let _fb = FrameBuffer::new(200, 200).unwrap();
 
         // Place entity at tile (-1, 0) - center (-0.5, 0.5)
-        let snapshot = RenderSnapshot {
+        let _snapshot = RenderSnapshot {
             tiles: vec![],
             width: 10,
             height: 10,
@@ -971,9 +971,9 @@ mod tests {
         camera.set_position(-0.5, 0.5);
         camera.set_zoom(32.0);
 
-        let mut fb = FrameBuffer::new(200, 200).unwrap();
+        let _fb = FrameBuffer::new(200, 200).unwrap();
 
-        let snapshot = RenderSnapshot {
+        let _snapshot = RenderSnapshot {
             tiles: vec![],
             width: 10,
             height: 10,
@@ -997,6 +997,7 @@ mod tests {
         // For now, just verify the renderer doesn't panic with off-screen entities.
         // Verify the draw completed without panic by checking a pixel
         let _ = fb.pixel(0, 0);
+        let _ = snapshot;
     }
 
     #[test]
@@ -1013,17 +1014,6 @@ mod tests {
         let mut camera = Camera::new(100, 100);
         camera.set_position(0.5, 0.5);
         camera.set_zoom(16.0);
-
-        let mut fb = FrameBuffer::new(100, 100).unwrap();
-
-        // Entity at y=5 (lower on screen) - red
-        // Entity at y=6 (higher on screen) - green
-        // At zoom 16, both 16x16 sprites scale to 16x16 px, centered on tile centers
-        // y=5 -> foot at y=6 -> screen y = (6 - 0.5)*16 + 50 = 5.5*16 + 50 = 138 -> clamped
-        // Actually with camera at (0.5, 0.5), zoom 16:
-        // y=5, foot_y=6 -> (6-0.5)*16 + 50 = 5.5*16+50 = 138
-        // y=6, foot_y=7 -> (7-0.5)*16 + 50 = 6.5*16+50 = 154
-        // These are far apart. Let's use a camera that makes them overlap.
 
         // Camera at y=5.5, zoom 8
         let mut camera = Camera::new(100, 100);
@@ -1058,6 +1048,7 @@ mod tests {
             inventory: vec![],
         };
 
+        // Just verify the draw completed without panic
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
 
         // At y=5 and y=6 with zoom 8, camera at y=5.5:
@@ -1071,9 +1062,9 @@ mod tests {
         camera.set_position(0.5, 5.5);
         camera.set_zoom(16.0);
 
-        let mut fb = FrameBuffer::new(100, 100).unwrap();
+        let mut fb2 = FrameBuffer::new(100, 100).unwrap();
 
-        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb2).unwrap();
 
         // y=5 foot_y=6 -> (6-5.5)*16 + 50 = 0.5*16+50 = 58
         // y=6 foot_y=7 -> (7-5.5)*16 + 50 = 1.5*16+50 = 74
