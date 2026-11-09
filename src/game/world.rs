@@ -276,6 +276,32 @@ impl Facing {
     }
 }
 
+/// Crew movement: remaining path steps; the next step is at index 0.
+/// An empty `Path` means the crew member is idle.
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
+pub struct Path(pub Vec<(u16, u16)>);
+
+/// Crew movement speed: number of ticks between steps. Crew default is 3.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct MoveSpeed {
+    pub ticks_per_step: u16,
+}
+
+/// Ticks remaining until the crew member's next step is allowed.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct StepCooldown(pub u16);
+
+/// A door this crew member opened and must close once past.
+/// `None` means the crew member has no open door to close.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct OpenedDoor(pub Option<(u16, u16)>);
+
 /// Player commands queued for execution on subsequent ticks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PlayerCommand {

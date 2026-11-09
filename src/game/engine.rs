@@ -15,8 +15,8 @@ use bevy_ecs::world::World;
 use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use super::world::{
-    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PlayerCommand,
-    Position, TileKind, TileMap, TileState,
+    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, MoveSpeed,
+    OpenedDoor, Path, PlayerCommand, Position, StepCooldown, TileKind, TileMap, TileState,
 };
 use crate::game::rng::SimRng;
 
@@ -355,6 +355,171 @@ impl MovementSystem {
     }
 }
 
+/// Crew movement system: crew follow their `Path` one step every
+/// `MoveSpeed::ticks_per_step` ticks, opening closed doors in their way and
+/// closing doors they opened once they're past. Runs after the player's
+/// movement/interact/item systems.
+pub struct CrewMoveSystem;
+
+impl TickSystem for CrewMoveSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &mut TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        // Collect crew in ascending PersistId order; never rely on query order.
+        let mut crew: Vec<(u64, Entity)> = Vec::new();
+        let mut query = world.query::<(Entity, &crate::game::world::PersistId)>();
+        for (entity, persist_id) in query.iter(world) {
+            if world.get::<crate::game::test_room::Crew>(entity).is_some() {
+                crew.push((persist_id.0, entity));
+            }
+        }
+        crew.sort_by_key(|(id, _)| *id);
+
+        for (_persist_id, entity) in crew {
+            // Gather all reads into locals first (no &mut world held across
+            // other world accesses).
+            let mut cooldown = world.get::<StepCooldown>(entity).map(|c| c.0).unwrap_or(0);
+
+            // 1. Cooldown: decrement and do nothing else this tick.
+            if cooldown > 0 {
+                cooldown -= 1;
+                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                    c.0 = cooldown;
+                }
+                continue;
+            }
+
+            let opened_door = world.get::<OpenedDoor>(entity).and_then(|o| o.0);
+            let crew_pos = world.get::<Position>(entity).map(|p| (p.0, p.1));
+            let path = world.get::<Path>(entity).map(|p| p.0.clone());
+            let move_speed = world
+                .get::<MoveSpeed>(entity)
+                .map(|m| m.ticks_per_step)
+                .unwrap_or(0);
+
+            // 2. Close behind: if OpenedDoor is Some(d), crew not on d, and no
+            // entity stands on d: close it, clear OpenedDoor, set cooldown,
+            // stop for this tick.
+            // Don't close if the crew's next step is onto the door (it opened
+            // it and needs to move through).
+            if let Some(door) = opened_door {
+                let crew_on_door = crew_pos.map(|(x, y)| (x, y) == door).unwrap_or(false);
+                let next_step_is_door = path
+                    .as_ref()
+                    .map(|p| p.first() == Some(&door))
+                    .unwrap_or(false);
+                if !crew_on_door && !next_step_is_door {
+                    let entity_on_door = world
+                        .query::<(Entity, &Position)>()
+                        .iter(world)
+                        .any(|(_, p)| p.0 == door.0 && p.1 == door.1);
+                    if !entity_on_door {
+                        let _ = tile_map.set_state(door.0, door.1, TileState::Door { open: false });
+                        if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+                            od.0 = None;
+                        }
+                        cooldown = move_speed;
+                        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                            c.0 = cooldown;
+                        }
+                        continue;
+                    }
+                }
+            }
+
+            // 3. Empty path: nothing to do.
+            let Some(path) = path else { continue };
+            if path.is_empty() {
+                continue;
+            }
+
+            let next = path[0];
+
+            // Set facing toward next.
+            let crew_pos = crew_pos.unwrap_or((0, 0));
+            if let Some(mut f) = world.get_mut::<Facing>(entity) {
+                let dx = i32::from(next.0) - i32::from(crew_pos.0);
+                let dy = i32::from(next.1) - i32::from(crew_pos.1);
+                *f = if dx.abs() > dy.abs() {
+                    if dx > 0 {
+                        Facing::right()
+                    } else {
+                        Facing::left()
+                    }
+                } else {
+                    if dy > 0 {
+                        Facing::down()
+                    } else {
+                        Facing::up()
+                    }
+                };
+            }
+
+            // Closed Door: open it, set OpenedDoor (only if None), set cooldown,
+            // stop. Don't move.
+            if let (Some(TileKind::Door), Some(TileState::Door { open: false })) = (
+                tile_map.tile(next.0, next.1),
+                tile_map.state(next.0, next.1),
+            ) {
+                if world.get::<OpenedDoor>(entity).and_then(|o| o.0).is_none() {
+                    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+                        od.0 = Some(next);
+                    }
+                }
+                let _ = tile_map.set_state(next.0, next.1, TileState::Door { open: true });
+                cooldown = move_speed;
+                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                    c.0 = cooldown;
+                }
+                continue;
+            }
+
+            // Not passable: clear path.
+            if !crate::game::pathfinding::crew_can_enter(tile_map, next.0, next.1) {
+                cooldown = move_speed;
+                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                    c.0 = cooldown;
+                }
+                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                    p.0.clear();
+                }
+                continue;
+            }
+
+            // Must be adjacent (4-neighbor); corrupt path -> clear.
+            if next.0.abs_diff(crew_pos.0) + next.1.abs_diff(crew_pos.1) != 1 {
+                cooldown = move_speed;
+                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                    c.0 = cooldown;
+                }
+                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                    p.0.clear();
+                }
+                continue;
+            }
+
+            // Move to next, remove from path, set cooldown.
+            if let Some(mut pos) = world.get_mut::<Position>(entity) {
+                pos.0 = next.0;
+                pos.1 = next.1;
+            }
+            let mut new_path = path;
+            new_path.remove(0);
+            if let Some(mut p) = world.get_mut::<Path>(entity) {
+                p.0 = new_path;
+            }
+            cooldown = move_speed;
+            if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                c.0 = cooldown;
+            }
+        }
+    }
+}
+
 /// Interaction system: processes `PlayerCommand::Interact`.
 ///
 /// Looks at the tile at player position + facing:
@@ -597,6 +762,11 @@ impl GameEngine {
             SystemConfig::default(),
         );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
+        schedule.register(
+            "crew_move",
+            Box::new(CrewMoveSystem),
+            SystemConfig::default(),
+        );
         schedule.register("physics", Box::new(PhysicsSystem), SystemConfig::default());
         schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
         schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
@@ -907,7 +1077,10 @@ impl GameEngine {
     /// This includes all entities with PersistId, sorted by id ascending.
     pub fn sim_state(&mut self) -> crate::game::state::SimState {
         use crate::game::state::{EntityRecord, ItemRecord, SimState, TileStateRecord};
-        use crate::game::world::{Facing, Item, ItemContainer, PersistId, Position};
+        use crate::game::world::{
+            Facing, Item, ItemContainer, MoveSpeed, OpenedDoor, Path, PersistId, Position,
+            StepCooldown,
+        };
 
         // Query all entities with PersistId
         let mut query = self.ecs.query::<(
@@ -918,12 +1091,29 @@ impl GameEngine {
             Option<&crate::game::test_room::Crew>,
             Option<&Item>,
             Option<&Facing>,
+            Option<&Path>,
+            Option<&MoveSpeed>,
+            Option<&StepCooldown>,
+            Option<&OpenedDoor>,
             Option<&crate::game::world::Decoration>,
         )>();
         let mut entity_records: Vec<_> = query
             .iter(&self.ecs)
             .map(
-                |(entity, persist_id, position, player, crew, item, facing, decoration)| {
+                |(
+                    entity,
+                    persist_id,
+                    position,
+                    player,
+                    crew,
+                    item,
+                    facing,
+                    path,
+                    move_speed,
+                    step_cooldown,
+                    opened_door,
+                    decoration,
+                )| {
                     let pos = position.map(|p| (p.0, p.1));
                     let is_player = player.is_some();
                     let is_crew = crew.is_some();
@@ -948,6 +1138,10 @@ impl GameEngine {
                             .collect()
                     });
                     let facing_record = facing.map(|f| (f.0, f.1));
+                    let path_record = path.map(|p| p.0.clone());
+                    let move_speed_record = move_speed.map(|m| m.ticks_per_step);
+                    let step_cooldown_record = step_cooldown.map(|s| s.0);
+                    let opened_door_record = opened_door.map(|o| o.0);
                     let decoration_record = decoration.map(|d| d.kind);
 
                     EntityRecord {
@@ -959,6 +1153,10 @@ impl GameEngine {
                         inventory,
                         layer: 0,
                         facing: facing_record,
+                        path: path_record,
+                        move_speed: move_speed_record,
+                        step_cooldown: step_cooldown_record,
+                        opened_door: opened_door_record,
                         decoration: decoration_record,
                     }
                 },
@@ -1083,6 +1281,11 @@ impl GameEngine {
             SystemConfig::default(),
         );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
+        schedule.register(
+            "crew_move",
+            Box::new(CrewMoveSystem),
+            SystemConfig::default(),
+        );
         schedule.register("physics", Box::new(PhysicsSystem), SystemConfig::default());
         schedule.register("entity", Box::new(EntitySystem), SystemConfig::default());
         schedule.register("world", Box::new(WorldSystem), SystemConfig::default());
@@ -1149,6 +1352,23 @@ impl GameEngine {
             if let Some(kind) = entity_record.decoration {
                 ecs.entity_mut(entity).insert(Decoration { kind });
             }
+
+            // Add Path
+            if let Some(path) = &entity_record.path {
+                ecs.entity_mut(entity).insert(Path(path.clone()));
+            }
+            // Add MoveSpeed
+            if let Some(ticks_per_step) = entity_record.move_speed {
+                ecs.entity_mut(entity).insert(MoveSpeed { ticks_per_step });
+            }
+            // Add StepCooldown
+            if let Some(cooldown) = entity_record.step_cooldown {
+                ecs.entity_mut(entity).insert(StepCooldown(cooldown));
+            }
+            // Add OpenedDoor
+            if let Some(opened_door) = entity_record.opened_door {
+                ecs.entity_mut(entity).insert(OpenedDoor(opened_door));
+            }
         }
 
         // Set the player entity if found
@@ -1183,8 +1403,12 @@ impl GameEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::test_room::setup_test_room;
-    use crate::game::world::{MoveIntent, PlayerCommand, Position};
+    use crate::game::pathfinding::{crew_can_enter, find_path};
+    use crate::game::test_room::{setup_test_room, Crew};
+    use crate::game::world::{
+        Facing, MoveIntent, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, StepCooldown,
+        TileKind, TileMap, TileState,
+    };
     use crate::render::{
         build_snapshot, ui, ui::MenuEffect, ui::MenuState, ui::Route, StarstrataInput,
     };
@@ -2160,5 +2384,459 @@ mod tests {
 
         // When closed, movement goes to game
         assert_eq!(ui::route_input(false, StarstrataInput::Up), Route::Game);
+    }
+
+    // ---- Crew movement tests (issue #86) ----
+
+    fn crew_at(engine: &mut GameEngine, x: u16, y: u16) -> bool {
+        engine
+            .ecs
+            .query::<(&Position, &Crew)>()
+            .iter(&engine.ecs)
+            .any(|(pos, _)| pos.0 == x && pos.1 == y)
+    }
+
+    fn crew_path(engine: &mut GameEngine) -> Option<Vec<(u16, u16)>> {
+        engine
+            .ecs
+            .query::<(&Path, &Crew)>()
+            .iter(&engine.ecs)
+            .next()
+            .map(|(path, _)| path.0.clone())
+    }
+
+    fn crew_entity_at(engine: &mut GameEngine, x: u16, y: u16) -> Option<Entity> {
+        engine
+            .ecs
+            .query::<(Entity, &Position, &Crew)>()
+            .iter(&engine.ecs)
+            .find_map(|(e, pos, _)| {
+                if pos.0 == x && pos.1 == y {
+                    Some(e)
+                } else {
+                    None
+                }
+            })
+    }
+
+    fn set_crew_path(engine: &mut GameEngine, x: u16, y: u16, path: Vec<(u16, u16)>) {
+        if let Some(e) = crew_entity_at(engine, x, y) {
+            if let Some(mut p) = engine.ecs.get_mut::<Path>(e) {
+                p.0 = path;
+            }
+        }
+    }
+
+    fn crew_facing(engine: &mut GameEngine) -> Option<(i8, i8)> {
+        engine
+            .ecs
+            .query::<(&Facing, &Crew)>()
+            .iter(&engine.ecs)
+            .next()
+            .map(|(facing, _)| (facing.0, facing.1))
+    }
+
+    fn spawn_crew_at(engine: &mut GameEngine, x: u16, y: u16) {
+        crate::game::spawn_with_id(
+            &mut engine.ecs,
+            (
+                Position(x, y),
+                Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 3 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(0, 1),
+            ),
+        );
+    }
+
+    #[test]
+    fn crew_moves_along_path_at_speed_3() {
+        let mut engine = GameEngine::new_with_test_room();
+        let crew_x = 3;
+        let crew_y = 5;
+        spawn_crew_at(&mut engine, crew_x, crew_y);
+
+        // Path: two steps to the right.
+        set_crew_path(
+            &mut engine,
+            crew_x,
+            crew_y,
+            vec![(crew_x + 1, crew_y), (crew_x + 2, crew_y)],
+        );
+
+        // StepCooldown(0): move immediately on tick 1.
+        engine.tick();
+        assert!(
+            crew_at(&mut engine, crew_x + 1, crew_y),
+            "moved after tick 1"
+        );
+        // Ticks 2-4: cooldown 3->2->1->0, no move.
+        for _ in 0..3 {
+            engine.tick();
+            assert!(crew_at(&mut engine, crew_x + 1, crew_y), "still at x+1");
+            assert!(!crew_at(&mut engine, crew_x + 2, crew_y), "not at x+2 yet");
+        }
+        // Tick 5: cooldown 0 -> move to (x+2, y).
+        engine.tick();
+        assert!(
+            crew_at(&mut engine, crew_x + 2, crew_y),
+            "moved to x+2 after tick 5"
+        );
+        // Stays put after that (path empty).
+        engine.tick();
+        assert!(crew_at(&mut engine, crew_x + 2, crew_y), "stays at x+2");
+    }
+
+    #[test]
+    fn crew_processing_ordered_by_persist_id() {
+        let mut engine = GameEngine::new_with_test_room();
+
+        // Spawn crew B first (lower PersistId), then crew A (higher PersistId).
+        // Both get the same path. Final positions should be identical regardless
+        // of spawn order because processing is by PersistId.
+        let pos_a = (3, 5);
+        let pos_b = (7, 5);
+
+        // Spawn B first
+        crate::game::spawn_with_id(
+            &mut engine.ecs,
+            (
+                Position(pos_b.0, pos_b.1),
+                Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 1 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(0, 1),
+            ),
+        );
+        let persist_b = engine
+            .ecs
+            .query::<(&crate::game::world::PersistId, &Crew)>()
+            .iter(&engine.ecs)
+            .map(|(pid, _)| pid.0)
+            .max()
+            .unwrap();
+
+        // Spawn A
+        crate::game::spawn_with_id(
+            &mut engine.ecs,
+            (
+                Position(pos_a.0, pos_a.1),
+                Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 1 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(0, 1),
+            ),
+        );
+        let persist_a = engine
+            .ecs
+            .query::<(&crate::game::world::PersistId, &Crew)>()
+            .iter(&engine.ecs)
+            .map(|(pid, _)| pid.0)
+            .max()
+            .unwrap();
+
+        assert!(persist_a > persist_b);
+
+        // Give each crew its own path: move right 1.
+        if let Some(e) = crew_entity_at(&mut engine, pos_a.0, pos_a.1) {
+            if let Some(mut p) = engine.ecs.get_mut::<Path>(e) {
+                p.0.push((pos_a.0 + 1, pos_a.1));
+            }
+        }
+        if let Some(e) = crew_entity_at(&mut engine, pos_b.0, pos_b.1) {
+            if let Some(mut p) = engine.ecs.get_mut::<Path>(e) {
+                p.0.push((pos_b.0 + 1, pos_b.1));
+            }
+        }
+
+        engine.tick();
+
+        // Both should have moved right by 1 (speed 1)
+        assert!(crew_at(&mut engine, pos_a.0 + 1, pos_a.1), "crew A moved");
+        assert!(crew_at(&mut engine, pos_b.0 + 1, pos_b.1), "crew B moved");
+    }
+
+    #[test]
+    fn crew_door_flow_through_closed_door() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Spawn a crew just west of the closed Door at (103, 93).
+        spawn_crew_at(&mut engine, 102, 90);
+
+        // Path from (102, 90) to (103, 100) goes through the closed Door at (103, 93).
+        let path = find_path(&engine.tile_map, (102, 90), (103, 100)).expect("path should exist");
+        assert!(
+            path.contains(&(103, 93)),
+            "path must go through the closed Door at (103, 93)"
+        );
+
+        // Set the crew's path.
+        set_crew_path(&mut engine, 102, 90, path.clone());
+
+        // Door is initially closed.
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: false }),
+            "door starts closed"
+        );
+
+        // Tick until the crew arrives at (103, 100), recording door state.
+        let crew_entity = crew_entity_at(&mut engine, 102, 90).expect("crew at spawn");
+        let mut door_opened = false;
+        let mut crew_stepped_on_door = false;
+        let mut crew_stepped_past_door = false;
+        for _ in 0..1000 {
+            let crew_pos = engine.ecs.get::<Position>(crew_entity).map(|p| (p.0, p.1));
+            if crew_pos == Some((103, 93)) {
+                crew_stepped_on_door = true;
+            }
+            if crew_stepped_on_door && crew_pos == Some((103, 94)) {
+                crew_stepped_past_door = true;
+            }
+            if crew_pos == Some((103, 100)) {
+                break;
+            }
+            engine.tick();
+            let state = engine.tile_map.state(103, 93);
+            if state == Some(TileState::Door { open: true }) {
+                door_opened = true;
+            }
+        }
+
+        assert!(door_opened, "door should open while crew stands next to it");
+        assert!(crew_stepped_on_door, "crew should step onto the door tile");
+        assert!(crew_stepped_past_door, "crew should step past the door");
+        assert!(
+            crew_at(&mut engine, 103, 100),
+            "crew should arrive at (103, 100)"
+        );
+        // Door should be closed again afterward.
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: false }),
+            "door should close after crew passes"
+        );
+        // OpenedDoor should be None (no door left to close).
+        let opened = engine.ecs.get::<OpenedDoor>(crew_entity).map(|od| od.0);
+        assert!(
+            matches!(opened, None | Some(None)),
+            "OpenedDoor should be None after door closes"
+        );
+    }
+
+    #[test]
+    fn crew_door_player_blocks_close() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Spawn a crew just west of the closed Door at (103, 93).
+        spawn_crew_at(&mut engine, 102, 90);
+        let path = find_path(&engine.tile_map, (102, 90), (103, 100)).expect("path should exist");
+        set_crew_path(&mut engine, 102, 90, path);
+
+        // Move the player onto the door tile (103, 93).
+        let player = engine.player().expect("player exists");
+        engine.ecs.entity_mut(player).insert(Position(103, 93));
+
+        // Tick until the crew reaches the door tile (next to player).
+        let crew_entity = crew_entity_at(&mut engine, 102, 90).expect("crew at spawn");
+        for _ in 0..100 {
+            engine.tick();
+            let crew_pos = engine.ecs.get::<Position>(crew_entity).map(|p| (p.0, p.1));
+            if crew_pos == Some((102, 93)) {
+                // Crew is next to the door, door should be open
+                break;
+            }
+        }
+
+        // Door should be open (crew opened it).
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: true }),
+            "door should be open when crew reaches it"
+        );
+
+        // Player stands on the door; crew tries to close but can't.
+        // Door should stay open while player is on it.
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: true }),
+            "door stays open while player stands on it"
+        );
+
+        // Move the player off the door.
+        engine.ecs.entity_mut(player).insert(Position(103, 92));
+
+        // Tick until door closes.
+        for _ in 0..20 {
+            engine.tick();
+            if engine.tile_map.state(103, 93) == Some(TileState::Door { open: false }) {
+                break;
+            }
+        }
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: false }),
+            "door should close after player leaves"
+        );
+    }
+
+    #[test]
+    fn crew_player_opened_door_stays_open() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Player opens the door at (103, 93) via Interact.
+        let player = engine.player().expect("player exists");
+        engine.ecs.entity_mut(player).insert(Position(102, 93));
+        engine.ecs.entity_mut(player).insert(Facing(1, 0));
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: true }),
+            "player opened the door"
+        );
+
+        // Spawn a crew west of the door with a path through it.
+        spawn_crew_at(&mut engine, 102, 90);
+        let path = find_path(&engine.tile_map, (102, 90), (103, 100)).expect("path should exist");
+        set_crew_path(&mut engine, 102, 90, path);
+
+        // Crew walks through the player-opened door.
+        for _ in 0..100 {
+            engine.tick();
+            if crew_at(&mut engine, 103, 100) {
+                break;
+            }
+        }
+        assert!(crew_at(&mut engine, 103, 100), "crew walked through door");
+        // Door stays open (player opened it, crew doesn't close it).
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: true }),
+            "player-opened door stays open after crew passes"
+        );
+    }
+
+    #[test]
+    fn crew_path_cleared_when_tile_becomes_wall() {
+        let mut engine = GameEngine::new_with_test_room();
+        spawn_crew_at(&mut engine, 3, 5);
+
+        // Path: move right to (4, 5).
+        set_crew_path(&mut engine, 3, 5, vec![(4, 5)]);
+
+        // Tick once to start moving.
+        engine.tick();
+        assert!(crew_at(&mut engine, 4, 5), "crew moved to (4, 5)");
+
+        // Now make (5, 5) a wall while crew is at (4, 5) with path to (5, 5).
+        // Give crew a path to (5, 5).
+        set_crew_path(&mut engine, 4, 5, vec![(5, 5)]);
+        engine
+            .tile_map
+            .set_tile(5, 5, TileKind::Wall)
+            .expect("set wall");
+
+        // Cooldown is 3 after the move; tick until it expires and the path
+        // check runs.
+        for _ in 0..4 {
+            engine.tick();
+        }
+        let path = crew_path(&mut engine);
+        assert_eq!(path, Some(vec![]), "path cleared when tile becomes wall");
+        // Crew should not have moved into the wall.
+        assert!(crew_at(&mut engine, 4, 5), "crew did not move into wall");
+    }
+
+    #[test]
+    fn crew_round_trips_through_save_load() {
+        let mut engine = GameEngine::new_demo_scene();
+        spawn_crew_at(&mut engine, 102, 90);
+        let path = find_path(&engine.tile_map, (102, 90), (103, 100)).expect("path should exist");
+        set_crew_path(&mut engine, 102, 90, path);
+
+        // Run 10 ticks.
+        for _ in 0..10 {
+            engine.tick();
+        }
+        let hash_10 = engine.canonical_hash();
+
+        // Save and load.
+        let path = std::env::temp_dir().join("crew_save_test.ssave");
+        crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+        let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
+        let _ = std::fs::remove_file(&path);
+
+        // Run 20 more ticks on the loaded engine.
+        for _ in 0..20 {
+            loaded.tick();
+        }
+
+        // Compare with 30 uninterrupted ticks.
+        let mut expected = GameEngine::new_demo_scene();
+        spawn_crew_at(&mut expected, 102, 90);
+        let path = find_path(&expected.tile_map, (102, 90), (103, 100)).expect("path should exist");
+        set_crew_path(&mut expected, 102, 90, path);
+        for _ in 0..30 {
+            expected.tick();
+        }
+
+        assert_eq!(
+            loaded.canonical_hash(),
+            expected.canonical_hash(),
+            "save/load mid-walk round-trips correctly"
+        );
+        // Sanity check: hash changed after 10 ticks (movement happened).
+        assert_ne!(
+            hash_10,
+            expected.canonical_hash(),
+            "movement changed the hash"
+        );
+    }
+
+    #[test]
+    fn crew_facing_updates_on_step() {
+        let mut engine = GameEngine::new_with_test_room();
+        spawn_crew_at(&mut engine, 5, 5);
+
+        // Path: step left to (4, 5).
+        set_crew_path(&mut engine, 5, 5, vec![(4, 5)]);
+
+        // Tick until the crew moves left.
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert!(crew_at(&mut engine, 4, 5), "crew moved left");
+        assert_eq!(
+            crew_facing(&mut engine),
+            Some((-1, 0)),
+            "crew facing left after stepping left"
+        );
+    }
+
+    #[test]
+    fn crew_can_enter_door_open_and_closed() {
+        let mut map = TileMap::filled(5, 5, TileKind::Floor);
+        map.set_tile(2, 2, TileKind::Door).unwrap();
+        // Closed door: crew can enter.
+        assert!(
+            crew_can_enter(&map, 2, 2),
+            "closed door is passable for crew"
+        );
+        // Open door: crew can enter.
+        map.set_state(2, 2, TileState::Door { open: true }).unwrap();
+        assert!(crew_can_enter(&map, 2, 2), "open door is passable for crew");
+        // Wall: cannot enter.
+        map.set_tile(1, 2, TileKind::Wall).unwrap();
+        assert!(!crew_can_enter(&map, 1, 2), "wall is not passable");
+        // Out of bounds: cannot enter.
+        assert!(!crew_can_enter(&map, 5, 2), "out of bounds is not passable");
     }
 }

@@ -153,7 +153,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because entities now have PersistIds assigned at spawn per #70.
 /// Updated because player now has 10-slot ItemContainer per #72.
 /// Updated because reactor entity added per #75.
-const DEMO_SCENE_HASH_1000: u64 = 17092626477537990399;
+/// Updated because crew movement components (Path, MoveSpeed, StepCooldown,
+/// OpenedDoor) added to EntityRecord per #86.
+const DEMO_SCENE_HASH_1000: u64 = 17668580405857435999;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {

@@ -38,6 +38,14 @@ pub struct EntityRecord {
     pub layer: u8,
     /// Facing direction if this entity has a Facing component.
     pub facing: Option<(i8, i8)>,
+    /// Remaining path steps if this entity is a crew member with a path.
+    pub path: Option<Vec<(u16, u16)>>,
+    /// Ticks per step if this entity is a crew member.
+    pub move_speed: Option<u16>,
+    /// Ticks until the crew member's next step is allowed.
+    pub step_cooldown: Option<u16>,
+    /// Door this crew member opened and must close, if any.
+    pub opened_door: Option<Option<(u16, u16)>>,
     /// Decoration kind if this entity is a decoration (e.g., reactor).
     pub decoration: Option<u16>,
 }
@@ -118,6 +126,10 @@ mod tests {
                     inventory: None,
                     layer: 2,
                     facing: Some((0, 1)),
+                    path: None,
+                    move_speed: None,
+                    step_cooldown: None,
+                    opened_door: None,
                     decoration: None,
                 },
                 EntityRecord {
@@ -129,6 +141,10 @@ mod tests {
                     inventory: None,
                     layer: 1,
                     facing: None,
+                    path: None,
+                    move_speed: None,
+                    step_cooldown: None,
+                    opened_door: None,
                     decoration: None,
                 },
                 EntityRecord {
@@ -144,6 +160,10 @@ mod tests {
                     inventory: None,
                     layer: 0,
                     facing: None,
+                    path: None,
+                    move_speed: None,
+                    step_cooldown: None,
+                    opened_door: None,
                     decoration: None,
                 },
             ],

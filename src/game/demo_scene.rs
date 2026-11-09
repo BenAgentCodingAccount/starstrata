@@ -10,7 +10,10 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::test_room::{Crew, Player};
-use super::world::{Decoration, ItemContainer, Position, TileKind, TileMap};
+use super::world::{
+    Decoration, Facing, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, StepCooldown,
+    TileKind, TileMap,
+};
 use crate::game::{item_of_kind, spawn_with_id};
 
 /// Build the demo station layout into the given `TileMap`.
@@ -128,7 +131,18 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     // Crew: 2 in quarters at (70, 78) and (84, 82); 2 in engineering at (99, 80) and (107, 80)
     let crew_positions = [(70, 78), (84, 82), (99, 80), (107, 80)];
     for (x, y) in crew_positions {
-        let entity = spawn_with_id(world, (Position(x, y), Crew));
+        let entity = spawn_with_id(
+            world,
+            (
+                Position(x, y),
+                Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 3 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(0, 1),
+            ),
+        );
         entities.push(entity);
     }
 
