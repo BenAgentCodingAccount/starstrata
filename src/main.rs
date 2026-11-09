@@ -685,13 +685,18 @@ fn run_graphics_loop(
             match route {
                 starstrata::render::ui::Route::Menu => {
                     if let Some(menu) = &mut menu_state {
-                        match menu.handle(input) {
-                            starstrata::render::ui::MenuAction::None => {}
-                            starstrata::render::ui::MenuAction::Activate(_) => {
-                                // Placeholder: #74 will handle actual menu actions
-                            }
-                            starstrata::render::ui::MenuAction::Close => {
+                        let snapshot = build_snapshot(&mut engine);
+                        let rows = &snapshot.inventory;
+                        match starstrata::render::ui::inventory_menu_input(menu, input, rows) {
+                            starstrata::render::ui::MenuEffect::None => {}
+                            starstrata::render::ui::MenuEffect::Close => {
                                 menu_state = None;
+                            }
+                            starstrata::render::ui::MenuEffect::Enqueue(cmd) => {
+                                engine.enqueue(cmd);
+                                // The menu stays open after a drop; refresh the
+                                // selection clamp against the (possibly shrunk)
+                                // inventory on the next input.
                             }
                         }
                     }
@@ -721,6 +726,7 @@ fn run_graphics_loop(
                             }
                         }
                         StarstrataInput::Skip => {} // No-op, just consume a tick
+                        StarstrataInput::Confirm => {} // No menu to act on when closed
                         StarstrataInput::PickUp => {
                             engine.enqueue(starstrata::game::world::PlayerCommand::PickUp);
                         }
@@ -782,49 +788,13 @@ fn run_graphics_loop(
                             overlay_visible = !overlay_visible;
                         }
                         StarstrataInput::ToggleInventory => {
-                            // Toggle inventory menu
-                            if let Some(_menu) = &mut menu_state {
-                                // Close if already open
-                                menu_state = None;
-                            } else {
-                                // Open with inventory rows from snapshot
-                                let snapshot = build_snapshot(&mut engine);
-                                let rows = starstrata::render::ui::inventory_menu_rows(
-                                    &snapshot.inventory,
-                                );
-                                menu_state =
-                                    Some(starstrata::render::ui::MenuState::new(rows.len()));
-                            }
-                        }
-                        StarstrataInput::Confirm => {
-                            // Handle menu activation (drop selected item)
-                            if let Some(menu) = &mut menu_state {
-                                let action = menu.handle(StarstrataInput::Confirm);
-                                if let starstrata::render::ui::MenuAction::Activate(idx) = action {
-                                    // Build current inventory rows to get the slot
-                                    let snapshot = build_snapshot(&mut engine);
-                                    if let Some(cmd) = starstrata::render::ui::inventory_activate(
-                                        &snapshot.inventory,
-                                        idx,
-                                    ) {
-                                        engine.enqueue(cmd);
-                                    }
-                                    // Refresh menu with updated inventory
-                                    let new_snapshot = build_snapshot(&mut engine);
-                                    let new_rows = starstrata::render::ui::inventory_menu_rows(
-                                        &new_snapshot.inventory,
-                                    );
-                                    menu.len = new_rows.len();
-                                    if menu.selected >= menu.len && menu.len > 0 {
-                                        menu.selected = menu.len - 1;
-                                    }
-                                } else if matches!(
-                                    action,
-                                    starstrata::render::ui::MenuAction::Close
-                                ) {
-                                    menu_state = None;
-                                }
-                            }
+                            // Open the inventory menu with current inventory rows.
+                            // When the menu is already open, `I` is routed to
+                            // `Route::Menu` and closes it there.
+                            let snapshot = build_snapshot(&mut engine);
+                            let rows =
+                                starstrata::render::ui::inventory_menu_rows(&snapshot.inventory);
+                            menu_state = Some(starstrata::render::ui::MenuState::new(rows.len()));
                         }
                     }
                 }
@@ -832,72 +802,54 @@ fn run_graphics_loop(
         }
 
         // Process held movement keys for continuous movement.
-        // Use the helper to only enqueue when queue is empty (prevents backlog).
-        let held_inputs = handler.take_held_movement();
-        for input in held_inputs {
-            // Route held input: if menu is open, send to menu (which consumes it);
-            // otherwise to game.
-            let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
-            match route {
-                starstrata::render::ui::Route::Menu => {
-                    // Menu consumes all held inputs, but doesn't act on movement
-                    if let Some(menu) = &mut menu_state {
-                        let _ = menu.handle(input);
+        // Held keys are swallowed while the inventory menu is open: do nothing
+        // while `menu_state.is_some()` (no `menu.handle` call).
+        if menu_state.is_none() {
+            // Use the helper to only enqueue when queue is empty (prevents backlog).
+            let held_inputs = handler.take_held_movement();
+            for input in held_inputs {
+                match input {
+                    StarstrataInput::Up
+                    | StarstrataInput::Down
+                    | StarstrataInput::Left
+                    | StarstrataInput::Right => {
+                        // Movement keys: only enqueue if queue is empty (one per tick max)
+                        if let Some(intent) =
+                            held_move_to_enqueue(engine.queued_intents(), Some(input))
+                        {
+                            engine.enqueue_move(intent);
+                        }
                     }
-                }
-                starstrata::render::ui::Route::Game => {
-                    match input {
-                        StarstrataInput::Up
-                        | StarstrataInput::Down
-                        | StarstrataInput::Left
-                        | StarstrataInput::Right => {
-                            // Movement keys: only enqueue if queue is empty (one per tick max)
-                            if let Some(intent) =
-                                held_move_to_enqueue(engine.queued_intents(), Some(input))
-                            {
-                                engine.enqueue_move(intent);
+                    StarstrataInput::PanUp
+                    | StarstrataInput::PanDown
+                    | StarstrataInput::PanLeft
+                    | StarstrataInput::PanRight => {
+                        // Pan inputs: not rate-limited by queue, apply directly to camera
+                        if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
+                        {
+                            let cam = sr.camera_mut();
+                            let (x, y) = cam.position();
+                            match input {
+                                StarstrataInput::PanUp => cam.set_position(x, y - PAN_STEP),
+                                StarstrataInput::PanDown => cam.set_position(x, y + PAN_STEP),
+                                StarstrataInput::PanLeft => cam.set_position(x - PAN_STEP, y),
+                                StarstrataInput::PanRight => cam.set_position(x + PAN_STEP, y),
+                                _ => unreachable!(),
                             }
                         }
-                        StarstrataInput::PanUp
-                        | StarstrataInput::PanDown
-                        | StarstrataInput::PanLeft
-                        | StarstrataInput::PanRight => {
-                            // Pan inputs: not rate-limited by queue, apply directly to camera
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
-                                let cam = sr.camera_mut();
-                                let (x, y) = cam.position();
-                                match input {
-                                    StarstrataInput::PanUp => cam.set_position(x, y - PAN_STEP),
-                                    StarstrataInput::PanDown => cam.set_position(x, y + PAN_STEP),
-                                    StarstrataInput::PanLeft => cam.set_position(x - PAN_STEP, y),
-                                    StarstrataInput::PanRight => cam.set_position(x + PAN_STEP, y),
-                                    _ => unreachable!(),
-                                }
-                            }
-                        }
-                        _ => {}
                     }
+                    _ => {}
                 }
             }
         }
 
         // Process held zoom keys for continuous zoom.
-        // Use multiplicative steps scaled by dt so zoom speed is frame-rate independent.
-        let held_zoom_inputs = handler.take_held_zoom();
-        for input in held_zoom_inputs {
-            // Route held input: if menu is open, send to menu (which consumes it);
-            // otherwise to game.
-            let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
-            match route {
-                starstrata::render::ui::Route::Menu => {
-                    // Menu consumes all held inputs, but doesn't act on zoom
-                    if let Some(menu) = &mut menu_state {
-                        let _ = menu.handle(input);
-                    }
-                }
-                starstrata::render::ui::Route::Game => match input {
+        // Held keys are swallowed while the inventory menu is open.
+        if menu_state.is_none() {
+            // Use multiplicative steps scaled by dt so zoom speed is frame-rate independent.
+            let held_zoom_inputs = handler.take_held_zoom();
+            for input in held_zoom_inputs {
+                match input {
                     StarstrataInput::ZoomIn => {
                         if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
                         {
@@ -925,7 +877,7 @@ fn run_graphics_loop(
                         }
                     }
                     _ => {}
-                },
+                }
             }
         }
 

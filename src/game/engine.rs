@@ -1175,7 +1175,9 @@ mod tests {
     use super::*;
     use crate::game::test_room::setup_test_room;
     use crate::game::world::{MoveIntent, PlayerCommand, Position};
-    use crate::render::{build_snapshot, ui, ui::MenuState, ui::Route, StarstrataInput};
+    use crate::render::{
+        build_snapshot, ui, ui::MenuEffect, ui::MenuState, ui::Route, StarstrataInput,
+    };
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -2064,14 +2066,19 @@ mod tests {
     fn inventory_menu_headless_flow_test() {
         let mut engine = GameEngine::new_demo_scene();
 
-        // Walk to Wrench at (70, 90) and PickUp
-        if let Some(player) = engine.player() {
-            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.0 = 70;
-                pos.1 = 90;
-            }
+        // Walk onto the Wrench at (70, 90): 20 steps left along the corridor.
+        for _ in 0..20 {
+            engine.enqueue_move(MoveIntent::left());
+            engine.tick();
         }
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        assert_eq!(
+            engine.player_position(),
+            Some(Position(70, 90)),
+            "player should walk onto the Wrench tile"
+        );
+
+        // Pick up the Wrench.
+        engine.enqueue(PlayerCommand::PickUp);
         engine.tick();
 
         // Verify Wrench is in inventory
@@ -2087,13 +2094,18 @@ mod tests {
             .unwrap_or(false);
         assert!(has_wrench);
 
-        // Build rows from snapshot and activate row 0 (Wrench)
+        // Open a menu state and confirm (drop) via inventory_menu_input, the
+        // function `main.rs` calls while the menu is open.
         let snapshot = build_snapshot(&mut engine);
-        let rows = ui::inventory_menu_rows(&snapshot.inventory);
+        let rows = &snapshot.inventory;
         assert!(!rows.is_empty());
-        if let Some(cmd) = ui::inventory_activate(&snapshot.inventory, 0) {
-            engine.enqueue(cmd);
-            engine.tick();
+        let mut menu = ui::MenuState::new(rows.len());
+        match ui::inventory_menu_input(&mut menu, StarstrataInput::Confirm, rows) {
+            MenuEffect::Enqueue(cmd) => {
+                engine.enqueue(cmd);
+                engine.tick();
+            }
+            other => panic!("expected Enqueue(Drop), got {:?}", other),
         }
 
         // Wrench should be back on player's tile

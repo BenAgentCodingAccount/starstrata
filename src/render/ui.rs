@@ -84,14 +84,15 @@ impl MenuState {
     /// Handle a single input, returning the resulting action.
     ///
     /// - Up/Down move the selection and wrap around.
-    /// - With `len == 0`, the selection stays at 0 and `Confirm` returns `None`.
-    /// - `Confirm` returns `Activate(selected)`.
+    /// - With `len == 0`, the selection stays at 0 and `Confirm` returns `None`
+    ///   (there is no row to activate).
+    /// - With `len > 0`, `Confirm` returns `Activate(selected)`.
     /// - `Quit` (Esc/Q) returns `Close`.
     /// - Every other input returns `None` and is **consumed**.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuAction {
         if self.len == 0 {
             match input {
-                StarstrataInput::Confirm => MenuAction::Activate(0),
+                StarstrataInput::Confirm => MenuAction::None,
                 StarstrataInput::Quit => MenuAction::Close,
                 _ => MenuAction::None,
             }
@@ -126,6 +127,21 @@ pub enum MenuAction {
     Activate(usize),
     /// Menu should close (e.g., Esc pressed).
     Close,
+}
+
+/// Effect of handling one input in the inventory menu.
+///
+/// Returned by [`inventory_menu_input`] and applied by the graphics loop in
+/// `src/main.rs`: `Close` closes the menu, `Enqueue` queues a player command
+/// (the menu stays open after a drop).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuEffect {
+    /// No action taken.
+    None,
+    /// Menu should close.
+    Close,
+    /// Enqueue the given player command (e.g. `PlayerCommand::Drop(slot)`).
+    Enqueue(crate::game::world::PlayerCommand),
 }
 
 /// Where an input should be routed.
@@ -204,6 +220,46 @@ pub fn inventory_activate(
 ) -> Option<crate::game::world::PlayerCommand> {
     rows.get(index)
         .map(|row| crate::game::world::PlayerCommand::Drop(row.slot))
+}
+
+/// Handle one input for the inventory menu, returning the effect to apply.
+///
+/// Owns everything the inventory menu does with a single key press:
+/// - `ToggleInventory` or `Quit` → `Close`.
+/// - `Confirm` → `Enqueue(Drop(slot))` via [`inventory_activate`], or `None`
+///   if `rows` is empty or the selected index is out of range.
+/// - `Up` / `Down` → move the selection (via [`MenuState::handle`]) → `None`.
+/// - Anything else → `None`.
+///
+/// Before handling, `menu.len` is synced to `rows.len()` and `selected` is
+/// clamped to `len - 1` (or `0` when empty), so a stale length can never pick
+/// the wrong slot.
+pub fn inventory_menu_input(
+    menu: &mut MenuState,
+    input: StarstrataInput,
+    rows: &[crate::render::snapshot::InventoryRow],
+) -> MenuEffect {
+    // Sync the (possibly stale) menu length to the current inventory and clamp
+    // the selection so it always indexes a real row.
+    menu.len = rows.len();
+    if menu.len == 0 {
+        menu.selected = 0;
+    } else if menu.selected >= menu.len {
+        menu.selected = menu.len - 1;
+    }
+
+    match input {
+        StarstrataInput::ToggleInventory | StarstrataInput::Quit => MenuEffect::Close,
+        StarstrataInput::Confirm => match inventory_activate(rows, menu.selected) {
+            Some(cmd) => MenuEffect::Enqueue(cmd),
+            None => MenuEffect::None,
+        },
+        StarstrataInput::Up | StarstrataInput::Down => {
+            menu.handle(input);
+            MenuEffect::None
+        }
+        _ => MenuEffect::None,
+    }
 }
 
 #[cfg(test)]
@@ -312,9 +368,9 @@ mod tests {
     #[test]
     fn menu_state_len_zero_does_not_panic() {
         let mut state = MenuState::new(0);
-        // Should not panic
+        // Should not panic: Confirm with no rows returns None.
         let action = state.handle(StarstrataInput::Confirm);
-        assert_eq!(action, MenuAction::Activate(0));
+        assert_eq!(action, MenuAction::None);
         let action = state.handle(StarstrataInput::Quit);
         assert_eq!(action, MenuAction::Close);
         let action = state.handle(StarstrataInput::Up);
@@ -398,5 +454,84 @@ mod tests {
             }
             _ => panic!("Expected Menu element"),
         }
+    }
+
+    fn wrench_ration_rows() -> Vec<crate::render::snapshot::InventoryRow> {
+        vec![
+            crate::render::snapshot::InventoryRow {
+                slot: 0,
+                name: "Wrench".to_string(),
+                count: 1,
+            },
+            crate::render::snapshot::InventoryRow {
+                slot: 3,
+                name: "Ration".to_string(),
+                count: 5,
+            },
+        ]
+    }
+
+    #[test]
+    fn inventory_menu_input_confirm_enqueues_drop() {
+        let rows = wrench_ration_rows();
+        let mut menu = MenuState::new(2);
+        menu.selected = 1;
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
+        assert_eq!(
+            effect,
+            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+        );
+    }
+
+    #[test]
+    fn inventory_menu_input_toggle_inventory_closes() {
+        let rows = wrench_ration_rows();
+        let mut menu = MenuState::new(2);
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::ToggleInventory, &rows);
+        assert_eq!(effect, MenuEffect::Close);
+    }
+
+    #[test]
+    fn inventory_menu_input_quit_closes() {
+        let rows = wrench_ration_rows();
+        let mut menu = MenuState::new(2);
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::Quit, &rows);
+        assert_eq!(effect, MenuEffect::Close);
+    }
+
+    #[test]
+    fn inventory_menu_input_confirm_empty_rows_none() {
+        let rows: Vec<crate::render::snapshot::InventoryRow> = vec![];
+        let mut menu = MenuState::new(0);
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
+        assert_eq!(effect, MenuEffect::None);
+    }
+
+    #[test]
+    fn inventory_menu_input_down_then_confirm_next_row() {
+        let rows = wrench_ration_rows();
+        let mut menu = MenuState::new(2);
+        // Move selection from row 0 (slot 0) to row 1 (slot 3).
+        let _ = inventory_menu_input(&mut menu, StarstrataInput::Down, &rows);
+        assert_eq!(menu.selected, 1);
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
+        assert_eq!(
+            effect,
+            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+        );
+    }
+
+    #[test]
+    fn inventory_menu_input_stale_len_clamped_to_last_row() {
+        // menu thinks there are 5 rows but only 2 exist; selected=4 is stale.
+        let rows = wrench_ration_rows();
+        let mut menu = MenuState::new(5);
+        menu.selected = 4;
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
+        // Clamped to the last real row (slot 3), not None.
+        assert_eq!(
+            effect,
+            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+        );
     }
 }
