@@ -10,7 +10,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::test_room::{Crew, Player};
-use super::world::{Position, TileKind, TileMap};
+use super::world::{ItemContainer, Position, TileKind, TileMap};
 use crate::game::{item_of_kind, spawn_with_id};
 
 /// Build the demo station layout into the given `TileMap`.
@@ -108,7 +108,14 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     // Player at the center of the corridor (90, 90) - unchanged from issue
     let player_pos = Position(width / 2, height / 2);
-    let player = spawn_with_id(world, (player_pos, Player));
+    let player = spawn_with_id(
+        world,
+        (
+            player_pos,
+            Player,
+            ItemContainer::new(10), // 10-slot inventory
+        ),
+    );
     entities.push(player);
 
     // Crew: 2 in quarters at (70, 78) and (84, 82); 2 in engineering at (99, 80) and (107, 80)

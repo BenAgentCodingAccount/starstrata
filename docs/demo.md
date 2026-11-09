@@ -60,6 +60,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | Quit | `Q` / `Esc` | `Q` / `Esc` |
 | Toggle debug overlay (F3) | — | `F3` |
 | Interact | `E` | `E` |
+| Pick up | `G` | `G` |
+| Drop slot 0–9 | `1`–`0` | `1`–`0` |
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.

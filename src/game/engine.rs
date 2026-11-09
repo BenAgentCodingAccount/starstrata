@@ -1662,4 +1662,374 @@ mod tests {
         // Queue should be preserved
         assert_eq!(loaded.queued_intents(), 2);
     }
+
+    // --- Item system tests (acceptance criteria for #72) ---
+
+    #[test]
+    fn pickup_wrench_at_70_90_in_demo() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to Wrench at (70, 90)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 70;
+                pos.1 = 90;
+            }
+        }
+
+        // PickUp the Wrench
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Wrench entity should be gone
+        let wrench_count = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .filter(|(_, pos, item)| pos.0 == 70 && pos.1 == 90 && item.item_type_id == 1)
+            .count();
+        assert_eq!(
+            wrench_count, 0,
+            "Wrench entity should be despawned after pickup"
+        );
+
+        // Player inventory should have Wrench x1
+        let inventory_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().filter(|s| s.is_some()).count())
+            .unwrap_or(0);
+        assert_eq!(
+            inventory_count, 1,
+            "Player should have 1 inventory slot filled"
+        );
+
+        let wrench_in_inv = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
+            })
+            .map(|s| s.as_ref().unwrap().stack_count)
+            .unwrap_or(0);
+        assert_eq!(wrench_in_inv, 1, "Player should have Wrench x1");
+    }
+
+    #[test]
+    fn pickup_stacks_rations() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move to first Ration at (70, 104) - Ration x3
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 70;
+                pos.1 = 104;
+            }
+        }
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Move to second Ration at (75, 104) - Ration x2
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 75;
+                pos.1 = 104;
+            }
+        }
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Should have single slot with Ration x5
+        let ration_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                    .map(|s| s.as_ref().unwrap().stack_count)
+            })
+            .unwrap_or(0);
+        assert_eq!(ration_count, 5, "Rations should stack to x5");
+    }
+
+    #[test]
+    fn drop_and_pickup_wrench() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to Wrench at (70, 90) and pick it up
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 70;
+                pos.1 = 90;
+            }
+        }
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Verify Wrench in inventory
+        let has_wrench = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .any(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
+            })
+            .unwrap_or(false);
+        assert!(has_wrench);
+
+        // Record the PersistId of the Wrench in inventory (not directly accessible, but we can check entity count)
+        let _item_count_before_drop = engine
+            .ecs
+            .query::<(Entity, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .count();
+
+        // Drop the Wrench (slot 0)
+        engine.enqueue(crate::game::world::PlayerCommand::Drop(0));
+        engine.tick();
+
+        // Wrench entity should be back on the tile
+        let wrench_on_tile = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .any(|(_, pos, item)| pos.0 == 70 && pos.1 == 90 && item.item_type_id == 1);
+        assert!(wrench_on_tile, "Wrench should be on tile after drop");
+
+        // Inventory should be empty
+        let inventory_empty = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inventory_empty, "Inventory should be empty after drop");
+
+        // Pick it up again
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Wrench should be back in inventory
+        let wrench_back = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .any(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
+            })
+            .unwrap_or(false);
+        assert!(
+            wrench_back,
+            "Wrench should be back in inventory after pickup"
+        );
+    }
+
+    #[test]
+    fn pickup_prefers_higher_persist_id() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Spawn two items on same tile with different PersistIds
+        let player = engine.player().unwrap();
+        let player_pos = engine.ecs.get::<Position>(player).copied().unwrap();
+
+        // Spawn first item (Wrench) - will get lower PersistId
+        let item1 = engine.spawn_with_id((
+            Position(player_pos.0, player_pos.1),
+            crate::game::item_of_kind(1, 1),
+        ));
+
+        // Spawn second item (Wrench) - will get higher PersistId
+        let item2 = engine.spawn_with_id((
+            Position(player_pos.0, player_pos.1),
+            crate::game::item_of_kind(1, 1),
+        ));
+
+        // Get their PersistIds
+        let pid1 = engine
+            .ecs
+            .get::<crate::game::world::PersistId>(item1)
+            .unwrap()
+            .0;
+        let pid2 = engine
+            .ecs
+            .get::<crate::game::world::PersistId>(item2)
+            .unwrap()
+            .0;
+        assert!(pid2 > pid1, "Second item should have higher PersistId");
+
+        // PickUp should take the one with higher PersistId (item2)
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Only one Wrench should remain on tile (the lower PersistId one)
+        let remaining_on_tile = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .filter(|(_, pos, item)| {
+                pos.0 == player_pos.0 && pos.1 == player_pos.1 && item.item_type_id == 1
+            })
+            .count();
+        assert_eq!(
+            remaining_on_tile, 1,
+            "Lower PersistId item should remain on tile"
+        );
+
+        // Inventory should have 1 Wrench
+        let inv_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().filter(|s| s.is_some()).count())
+            .unwrap_or(0);
+        assert_eq!(inv_count, 1);
+    }
+
+    #[test]
+    fn pickup_full_inventory_no_space_does_nothing() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Fill player's 10-slot inventory with unique items
+        if let Some(player) = engine.player() {
+            if let Some(mut inv) = engine
+                .ecs
+                .get_mut::<crate::game::world::ItemContainer>(player)
+            {
+                for i in 0..10 {
+                    inv.inventory.slots[i] = Some(crate::game::item_of_kind(100 + i as u16, 1));
+                }
+            }
+        }
+
+        // Move to Wrench at (70, 90)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 70;
+                pos.1 = 90;
+            }
+        }
+
+        // Try to PickUp - should fail because inventory is full
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Wrench should still be on tile
+        let wrench_on_tile = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .any(|(_, pos, item)| pos.0 == 70 && pos.1 == 90 && item.item_type_id == 1);
+        assert!(
+            wrench_on_tile,
+            "Wrench should remain on tile when inventory full"
+        );
+
+        // Inventory should still be full (10 items)
+        let inv_filled = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().filter(|s| s.is_some()).count())
+            .unwrap_or(0);
+        assert_eq!(inv_filled, 10);
+    }
+
+    #[test]
+    fn pickup_empty_tile_does_nothing() {
+        let mut engine = engine_with_test_room();
+
+        // Player starts at (5,5) with empty tile
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Inventory should still be empty
+        let inv_empty = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inv_empty);
+    }
+
+    #[test]
+    fn drop_empty_slot_does_nothing() {
+        let mut engine = engine_with_test_room();
+
+        // Try to drop from empty slot 0
+        engine.enqueue(crate::game::world::PlayerCommand::Drop(0));
+        engine.tick();
+
+        // No items should be spawned
+        let item_count = engine
+            .ecs
+            .query::<(Entity, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .count();
+        assert_eq!(item_count, 0);
+    }
+
+    #[test]
+    fn drop_out_of_range_slot_does_nothing() {
+        let mut engine = engine_with_test_room();
+
+        // Try to drop from out-of-range slot 15 (capacity is 10)
+        engine.enqueue(crate::game::world::PlayerCommand::Drop(15));
+        engine.tick();
+
+        // No items should be spawned
+        let item_count = engine
+            .ecs
+            .query::<(Entity, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .count();
+        assert_eq!(item_count, 0);
+    }
+
+    #[test]
+    fn save_load_preserves_inventory_and_dropped_items() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move to Wrench and pick it up
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 70;
+                pos.1 = 90;
+            }
+        }
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Drop the Wrench
+        engine.enqueue(crate::game::world::PlayerCommand::Drop(0));
+        engine.tick();
+
+        // Save state
+        let state = engine.sim_state();
+        let mut loaded = GameEngine::from_sim_state(&state);
+
+        // Verify inventory is empty (we dropped it)
+        let inv_empty = loaded
+            .player()
+            .and_then(|p| loaded.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inv_empty, "Inventory should be empty after load");
+
+        // Verify Wrench is on the tile
+        let wrench_on_tile = loaded
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&loaded.ecs)
+            .any(|(_, pos, item)| pos.0 == 70 && pos.1 == 90 && item.item_type_id == 1);
+        assert!(wrench_on_tile, "Wrench should be on tile after load");
+
+        // Hash should match
+        assert_eq!(engine.canonical_hash(), loaded.canonical_hash());
+    }
 }

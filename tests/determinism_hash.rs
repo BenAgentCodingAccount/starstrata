@@ -133,7 +133,8 @@ fn determinism_hash_input_buffer_sensitivity() {
 /// Updated because demo scene items now use ItemKind table (Wrench=1, Ration=2, Battery=3)
 /// with specific counts per #72.
 /// Updated because entities now have PersistIds assigned at spawn per #70.
-const DEMO_SCENE_HASH_1000: u64 = 12218382927418466409;
+/// Updated because player now has 10-slot ItemContainer per #72.
+const DEMO_SCENE_HASH_1000: u64 = 11546404413276429722;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
