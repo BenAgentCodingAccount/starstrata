@@ -12,12 +12,12 @@ pub mod world;
 
 // Re-export core types for convenient imports.
 pub use demo_scene::{setup_demo_scene, DemoScene};
-pub use engine::{GameEngine, CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, WALL_SPRITE};
+pub use engine::{GameEngine, CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, WALL_SPRITE, REACTOR_SPRITE};
 pub use items::{item_kind, item_of_kind, ItemKind, ITEM_KINDS};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Player};
 pub use world::{
-    discriminant_to_tile, Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand,
+    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand,
     Position, TileKind, TileMap, TileState,
 };
 

@@ -455,6 +455,16 @@ impl Inventory {
     }
 }
 
+/// A decoration entity (e.g., reactor) that has a visual representation
+/// but no gameplay mechanics beyond rendering.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct Decoration {
+    /// Decoration kind identifier (1 = reactor).
+    pub kind: u16,
+}
+
 /// An inventory container component for world-placed containers like crates.
 #[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
 pub struct ItemContainer {

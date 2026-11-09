@@ -286,6 +286,97 @@ pub fn draw_sprite_scaled(
     Ok(())
 }
 
+/// Blit `sprite` onto `fb` at `(x, y)` scaled by `scale`, respecting the
+/// alpha channel via source-over premultiplied-style blending.
+///
+/// The sprite is drawn at `sprite.width() * scale` × `sprite.height() * scale`
+/// screen pixels. The sprite origin `(x, y)` is the top-left corner of the
+/// scaled sprite. The sprite is **clipped** to the FrameBuffer bounds: only the
+/// overlapping region is drawn. Unlike `draw_sprite_scaled`, this function
+/// never returns an error for off-screen origins — it simply clips the drawn
+/// region to the framebuffer bounds.
+pub fn draw_sprite_scaled_clipped(
+    sprite: &Sprite,
+    x: i32,
+    y: i32,
+    scale: f32,
+    fb: &mut FrameBuffer,
+) -> Result<(), GraphicsError> {
+    let fb_width = fb.width() as i32;
+    let fb_height = fb.height() as i32;
+
+    // Scaled sprite dimensions in screen pixels.
+    let scaled_width = (sprite.width() as f32 * scale).round() as i32;
+    let scaled_height = (sprite.height() as f32 * scale).round() as i32;
+
+    // Compute the overlapping region.
+    let draw_left = x.max(0);
+    let draw_top = y.max(0);
+    let draw_right = (x + scaled_width).min(fb_width);
+    let draw_bottom = (y + scaled_height).min(fb_height);
+
+    let draw_width = draw_right - draw_left;
+    let draw_height = draw_bottom - draw_top;
+
+    if draw_width <= 0 || draw_height <= 0 {
+        return Ok(());
+    }
+
+    for row in 0..draw_height {
+        let fb_row = draw_top + row;
+
+        // Source row in sprite coordinates (nearest-neighbor sampling).
+        let src_y = ((draw_top - y + row) as f32 / scale).floor() as u32;
+        let src_row_offset = (src_y as usize) * (sprite.width() as usize) * 4;
+
+        for col in 0..draw_width {
+            // Source column in sprite coordinates (nearest-neighbor sampling).
+            let src_x = ((draw_left - x + col) as f32 / scale).floor() as u32;
+            let src_base = src_row_offset + (src_x as usize) * 4;
+
+            let sr = sprite.pixels[src_base];
+            let sg = sprite.pixels[src_base + 1];
+            let sb = sprite.pixels[src_base + 2];
+            let sa = sprite.pixels[src_base + 3];
+
+            let dest = match fb.pixel((draw_left + col) as u32, fb_row as u32) {
+                Some(c) => c,
+                None => {
+                    return Err(GraphicsError::InvalidFormat {
+                        format: "draw_sprite_scaled_clipped pixel out of bounds",
+                    });
+                }
+            };
+            let dr = dest.r;
+            let dg = dest.g;
+            let db = dest.b;
+            let da = dest.a;
+
+            // Source-over alpha blend: out = src * (sa/255) + dst * (1 - sa/255).
+            let sa_f = sa as u32;
+            let inv_sa = 255u32.saturating_sub(sa_f);
+
+            let out_r = ((sr as u32) * sa_f + (dr as u32) * inv_sa) / 255;
+            let out_g = ((sg as u32) * sa_f + (dg as u32) * inv_sa) / 255;
+            let out_b = ((sb as u32) * sa_f + (db as u32) * inv_sa) / 255;
+            let out_a = sa_f + ((da as u32) * inv_sa) / 255;
+
+            fb.put_pixel(
+                (draw_left + col) as u32,
+                fb_row as u32,
+                Color {
+                    r: out_r as u8,
+                    g: out_g as u8,
+                    b: out_b as u8,
+                    a: out_a as u8,
+                },
+            )?;
+        }
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

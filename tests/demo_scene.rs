@@ -67,12 +67,12 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
 }
 
 #[test]
-fn demo_scene_render_entities_returns_11_entities_with_correct_layers() {
+fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
     let mut engine = GameEngine::new_demo_scene();
     let entities = engine.render_entities();
 
-    // 11 entities total: 1 player, 4 crew, 6 items
-    assert_eq!(entities.len(), 11);
+    // 12 entities total: 1 player, 4 crew, 6 items, 1 reactor
+    assert_eq!(entities.len(), 12);
 
     // Count by sprite/layer
     let player_count = entities
@@ -83,6 +83,10 @@ fn demo_scene_render_entities_returns_11_entities_with_correct_layers() {
         .iter()
         .filter(|e| e.sprite == starstrata::game::engine::CREW_SPRITE && e.layer == 1)
         .count();
+    let reactor_count = entities
+        .iter()
+        .filter(|e| e.sprite == starstrata::game::engine::REACTOR_SPRITE && e.layer == 1)
+        .count();
     let item_count = entities
         .iter()
         .filter(|e| e.sprite == starstrata::game::engine::ITEM_SPRITE && e.layer == 0)
@@ -90,6 +94,7 @@ fn demo_scene_render_entities_returns_11_entities_with_correct_layers() {
 
     assert_eq!(player_count, 1, "exactly 1 player on layer 2");
     assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");
+    assert_eq!(reactor_count, 1, "exactly 1 reactor on layer 1");
     assert_eq!(item_count, 6, "exactly 6 items on layer 0");
 
     // Verify sorted by ascending layer
@@ -107,13 +112,15 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
     let snapshot = build_snapshot(&mut engine);
     let grid = snapshot_to_grid(&snapshot);
 
-    // Count characters: 'c' for crew, '!' for items, '@' for player
+    // Count characters: 'c' for crew, '!' for items, '@' for player, 'R' for reactor
     // grid is Vec<Vec<char>>, so flatten it
     let c_count = grid.iter().flatten().filter(|&&c| c == 'c').count();
     let excl_count = grid.iter().flatten().filter(|&&c| c == '!').count();
     let at_count = grid.iter().flatten().filter(|&&c| c == '@').count();
+    let r_count = grid.iter().flatten().filter(|&&c| c == 'R').count();
 
     assert_eq!(c_count, 4, "exactly 4 crew ('c')");
     assert_eq!(excl_count, 6, "exactly 6 items ('!')");
     assert_eq!(at_count, 1, "exactly 1 player ('@')");
+    assert_eq!(r_count, 1, "exactly 1 reactor ('R')");
 }

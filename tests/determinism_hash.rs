@@ -134,7 +134,8 @@ fn determinism_hash_input_buffer_sensitivity() {
 /// with specific counts per #72.
 /// Updated because entities now have PersistIds assigned at spawn per #70.
 /// Updated because player now has 10-slot ItemContainer per #72.
-const DEMO_SCENE_HASH_1000: u64 = 11546404413276429722;
+/// Updated because reactor entity added per #75.
+const DEMO_SCENE_HASH_1000: u64 = 8923908994587570434;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {

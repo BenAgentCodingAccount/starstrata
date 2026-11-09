@@ -38,6 +38,8 @@ pub struct EntityRecord {
     pub layer: u8,
     /// Facing direction if this entity has a Facing component.
     pub facing: Option<(i8, i8)>,
+    /// Decoration kind if this entity is a decoration (e.g., reactor).
+    pub decoration: Option<u16>,
 }
 
 /// Record of an item in the simulation state.
@@ -114,6 +116,7 @@ mod tests {
                     inventory: None,
                     layer: 2,
                     facing: Some((0, 1)),
+                    decoration: None,
                 },
                 EntityRecord {
                     id: 2,
@@ -124,6 +127,7 @@ mod tests {
                     inventory: None,
                     layer: 1,
                     facing: None,
+                    decoration: None,
                 },
                 EntityRecord {
                     id: 3,
@@ -138,6 +142,7 @@ mod tests {
                     inventory: None,
                     layer: 0,
                     facing: None,
+                    decoration: None,
                 },
             ],
             tile_states: vec![

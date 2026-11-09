@@ -204,6 +204,7 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
             2 => '@', // Player
             3 => 'c', // Crew
             4 => '!', // Item
+            5 => 'R', // Reactor
             _ => '?', // Unknown
         };
         grid[cy][cx] = ch;

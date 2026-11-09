@@ -15,17 +15,18 @@ use bevy_ecs::world::World;
 use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use super::world::{
-    discriminant_to_tile, Facing, Item, ItemContainer, MoveIntent, PlayerCommand, Position,
+    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PlayerCommand, Position,
     TileKind, TileMap, TileState,
 };
 
 /// Sprite IDs for entity types, matching the registration order in
-/// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4).
+/// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4, reactor=5).
 pub const WALL_SPRITE: u32 = 0;
 pub const FLOOR_SPRITE: u32 = 1;
 pub const PLAYER_SPRITE: u32 = 2;
 pub const CREW_SPRITE: u32 = 3;
 pub const ITEM_SPRITE: u32 = 4;
+pub const REACTOR_SPRITE: u32 = 5;
 
 /// Resource holding the entity designated as the player for movement.
 /// Written by `GameEngine::set_player()`, read by `MovementSystem`.
@@ -809,6 +810,22 @@ impl GameEngine {
             });
         }
 
+        // Reactor/Decorations (layer 1)
+        let mut query = self
+            .ecs
+            .query::<(Entity, &Position, &super::world::Decoration)>();
+        for (_, pos, decoration) in query.iter(&self.ecs) {
+            // Kind 1 = reactor
+            if decoration.kind == 1 {
+                entities.push(crate::render::RenderEntity {
+                    sprite: REACTOR_SPRITE,
+                    position: (u32::from(pos.0), u32::from(pos.1)),
+                    layer: 1,
+                    tint: (0, 0, 0, 0),
+                });
+            }
+        }
+
         // Items (layer 0 - bottom)
         let mut query = self.ecs.query::<(Entity, &Position, &Item)>();
         for (_, pos, _item) in query.iter(&self.ecs) {
@@ -898,11 +915,12 @@ impl GameEngine {
             Option<&crate::game::test_room::Crew>,
             Option<&Item>,
             Option<&Facing>,
+            Option<&crate::game::world::Decoration>,
         )>();
         let mut entity_records: Vec<_> = query
             .iter(&self.ecs)
             .map(
-                |(entity, persist_id, position, player, crew, item, facing)| {
+                |(entity, persist_id, position, player, crew, item, facing, decoration)| {
                     let pos = position.map(|p| (p.0, p.1));
                     let is_player = player.is_some();
                     let is_crew = crew.is_some();
@@ -927,6 +945,7 @@ impl GameEngine {
                             .collect()
                     });
                     let facing_record = facing.map(|f| (f.0, f.1));
+                    let decoration_record = decoration.map(|d| d.kind);
 
                     EntityRecord {
                         id: persist_id.0,
@@ -937,6 +956,7 @@ impl GameEngine {
                         inventory,
                         layer: 0,
                         facing: facing_record,
+                        decoration: decoration_record,
                     }
                 },
             )
@@ -1113,6 +1133,11 @@ impl GameEngine {
             // Add Facing
             if let Some((dx, dy)) = entity_record.facing {
                 ecs.entity_mut(entity).insert(Facing(dx, dy));
+            }
+
+            // Add Decoration
+            if let Some(kind) = entity_record.decoration {
+                ecs.entity_mut(entity).insert(Decoration { kind });
             }
         }
 

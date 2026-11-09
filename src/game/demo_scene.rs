@@ -10,7 +10,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::test_room::{Crew, Player};
-use super::world::{ItemContainer, Position, TileKind, TileMap};
+use super::world::{Decoration, ItemContainer, Position, TileKind, TileMap};
 use crate::game::{item_of_kind, spawn_with_id};
 
 /// Build the demo station layout into the given `TileMap`.
@@ -146,6 +146,13 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
         entities.push(entity);
     }
 
+    // Reactor at (103, 83) in engineering
+    let reactor = spawn_with_id(
+        world,
+        (Position(103, 83), Decoration { kind: 1 }),
+    );
+    entities.push(reactor);
+
     DemoScene { player, entities }
 }
 
@@ -169,8 +176,8 @@ mod tests {
         let mut world = World::new();
         world.insert_resource(NextPersistId(1));
         let demo = setup_demo_scene(&mut world);
-        // 1 Player + 4 Crew + 6 Items = 11 total
-        assert_eq!(demo.entities.len(), 11);
+        // 1 Player + 4 Crew + 6 Items + 1 Reactor = 12 total
+        assert_eq!(demo.entities.len(), 12);
 
         // Verify exactly one Player
         let player_count = demo
