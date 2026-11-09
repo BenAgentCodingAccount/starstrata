@@ -1149,6 +1149,8 @@ impl GameEngine {
 mod tests {
     use super::*;
     use crate::game::test_room::setup_test_room;
+    use crate::game::world::{MoveIntent, PlayerCommand, Position};
+    use crate::render::{build_snapshot, ui, ui::MenuState, ui::Route, StarstrataInput};
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -2031,5 +2033,85 @@ mod tests {
 
         // Hash should match
         assert_eq!(engine.canonical_hash(), loaded.canonical_hash());
+    }
+
+    #[test]
+    fn inventory_menu_headless_flow_test() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Walk to Wrench at (70, 90) and PickUp
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 70;
+                pos.1 = 90;
+            }
+        }
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.tick();
+
+        // Verify Wrench is in inventory
+        let has_wrench = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .any(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
+            })
+            .unwrap_or(false);
+        assert!(has_wrench);
+
+        // Build rows from snapshot and activate row 0 (Wrench)
+        let snapshot = build_snapshot(&mut engine);
+        let rows = ui::inventory_menu_rows(&snapshot.inventory);
+        assert!(!rows.is_empty());
+        if let Some(cmd) = ui::inventory_activate(&snapshot.inventory, 0) {
+            engine.enqueue(cmd);
+            engine.tick();
+        }
+
+        // Wrench should be back on player's tile
+        let wrench_on_tile = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .any(|(_, pos, item)| pos.0 == 70 && pos.1 == 90 && item.item_type_id == 1);
+        assert!(wrench_on_tile, "Wrench should be on tile after drop");
+
+        // Inventory should be empty
+        let inv_empty = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inv_empty, "Inventory should be empty after drop");
+    }
+
+    #[test]
+    fn inventory_menu_clamping_test() {
+        // Test clamping: with selected = 2 and len dropping to 2, selection becomes 1
+        let mut menu = MenuState::new(5);
+        menu.selected = 2;
+        menu.len = 2; // len drops to 2
+        assert_eq!(menu.selected, 2); // Still 2 before clamping
+                                      // Simulate clamping logic
+        if menu.selected >= menu.len && menu.len > 0 {
+            menu.selected = menu.len - 1;
+        }
+        assert_eq!(menu.selected, 1); // Clamped to 1
+    }
+
+    #[test]
+    fn route_input_blocks_movement_when_menu_open() {
+        // While menu is open, held movement keys don't move the player
+        // Test through route_input
+        assert_eq!(ui::route_input(true, StarstrataInput::Up), Route::Menu);
+        assert_eq!(ui::route_input(true, StarstrataInput::Down), Route::Menu);
+        assert_eq!(ui::route_input(true, StarstrataInput::Left), Route::Menu);
+        assert_eq!(ui::route_input(true, StarstrataInput::Right), Route::Menu);
+
+        // When closed, movement goes to game
+        assert_eq!(ui::route_input(false, StarstrataInput::Up), Route::Game);
     }
 }

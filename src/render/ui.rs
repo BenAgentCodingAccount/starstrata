@@ -148,9 +148,98 @@ pub fn route_input(menu_open: bool, _input: StarstrataInput) -> Route {
     }
 }
 
+/// Format inventory rows for display in a menu.
+///
+/// Takes a slice of `InventoryRow` and returns a vector of formatted strings
+/// like `"[1] Ration x5"`. Slot numbers are 1-based in the output.
+/// Returns `["(empty)"]` if the input is empty.
+pub fn inventory_menu_rows(rows: &[crate::render::snapshot::InventoryRow]) -> Vec<String> {
+    if rows.is_empty() {
+        vec!["(empty)".to_string()]
+    } else {
+        rows.iter()
+            .map(|row| format!("[{}] {} x{}", row.slot + 1, row.name, row.count))
+            .collect()
+    }
+}
+
+/// Map a menu activation index to a `PlayerCommand::Drop` command.
+///
+/// Returns `Some(PlayerCommand::Drop(slot))` if the index is valid and
+/// the row exists, otherwise `None`.
+pub fn inventory_activate(
+    rows: &[crate::render::snapshot::InventoryRow],
+    index: usize,
+) -> Option<crate::game::world::PlayerCommand> {
+    rows.get(index)
+        .map(|row| crate::game::world::PlayerCommand::Drop(row.slot))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::snapshot::InventoryRow;
+
+    #[test]
+    fn inventory_menu_rows_with_items() {
+        let rows = vec![
+            InventoryRow {
+                slot: 0,
+                name: "Wrench".to_string(),
+                count: 1,
+            },
+            InventoryRow {
+                slot: 3,
+                name: "Ration".to_string(),
+                count: 5,
+            },
+        ];
+        let result = inventory_menu_rows(&rows);
+        assert_eq!(result, vec!["[1] Wrench x1", "[4] Ration x5"]);
+    }
+
+    #[test]
+    fn inventory_menu_rows_empty() {
+        let rows: Vec<InventoryRow> = vec![];
+        let result = inventory_menu_rows(&rows);
+        assert_eq!(result, vec!["(empty)"]);
+    }
+
+    #[test]
+    fn inventory_activate_valid_index() {
+        let rows = vec![
+            InventoryRow {
+                slot: 0,
+                name: "Wrench".to_string(),
+                count: 1,
+            },
+            InventoryRow {
+                slot: 3,
+                name: "Ration".to_string(),
+                count: 5,
+            },
+        ];
+        let result = inventory_activate(&rows, 1);
+        assert_eq!(result, Some(crate::game::world::PlayerCommand::Drop(3)));
+    }
+
+    #[test]
+    fn inventory_activate_invalid_index() {
+        let rows = vec![InventoryRow {
+            slot: 0,
+            name: "Wrench".to_string(),
+            count: 1,
+        }];
+        let result = inventory_activate(&rows, 5);
+        assert_eq!(result, None);
+    }
+
+    #[test]
+    fn inventory_activate_empty_rows() {
+        let rows: Vec<InventoryRow> = vec![];
+        let result = inventory_activate(&rows, 0);
+        assert_eq!(result, None);
+    }
 
     #[test]
     fn menu_state_down_wraps() {

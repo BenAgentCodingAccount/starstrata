@@ -44,6 +44,8 @@ pub enum StarstrataInput {
     PickUp,
     /// Drop item from inventory slot 0-9 (1-9, 0)
     Drop(u8),
+    /// Toggle inventory screen (I)
+    ToggleInventory,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

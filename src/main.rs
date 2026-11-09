@@ -325,6 +325,7 @@ fn map_winit_key(
             KeyCode::F3 => Some(StarstrataInput::ToggleDebugOverlay),
             KeyCode::KeyG => Some(StarstrataInput::PickUp),
             KeyCode::KeyE => Some(StarstrataInput::Interact),
+            KeyCode::KeyI => Some(StarstrataInput::ToggleInventory),
             KeyCode::Digit1 => Some(StarstrataInput::Drop(0)),
             KeyCode::Digit2 => Some(StarstrataInput::Drop(1)),
             KeyCode::Digit3 => Some(StarstrataInput::Drop(2)),
@@ -502,6 +503,7 @@ fn run_terminal_loop(
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
+                StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -793,10 +795,49 @@ fn run_graphics_loop(
                         StarstrataInput::ToggleDebugOverlay => {
                             overlay_visible = !overlay_visible;
                         }
+                        StarstrataInput::ToggleInventory => {
+                            // Toggle inventory menu
+                            if let Some(_menu) = &mut menu_state {
+                                // Close if already open
+                                menu_state = None;
+                            } else {
+                                // Open with inventory rows from snapshot
+                                let snapshot = build_snapshot(&mut engine);
+                                let rows = starstrata::render::ui::inventory_menu_rows(
+                                    &snapshot.inventory,
+                                );
+                                menu_state =
+                                    Some(starstrata::render::ui::MenuState::new(rows.len()));
+                            }
+                        }
                         StarstrataInput::Confirm => {
-                            // Open a demo menu when Enter is pressed (placeholder for #74)
-                            if menu_state.is_none() {
-                                menu_state = Some(starstrata::render::ui::MenuState::new(3));
+                            // Handle menu activation (drop selected item)
+                            if let Some(menu) = &mut menu_state {
+                                let action = menu.handle(StarstrataInput::Confirm);
+                                if let starstrata::render::ui::MenuAction::Activate(idx) = action {
+                                    // Build current inventory rows to get the slot
+                                    let snapshot = build_snapshot(&mut engine);
+                                    if let Some(cmd) = starstrata::render::ui::inventory_activate(
+                                        &snapshot.inventory,
+                                        idx,
+                                    ) {
+                                        engine.enqueue(cmd);
+                                    }
+                                    // Refresh menu with updated inventory
+                                    let new_snapshot = build_snapshot(&mut engine);
+                                    let new_rows = starstrata::render::ui::inventory_menu_rows(
+                                        &new_snapshot.inventory,
+                                    );
+                                    menu.len = new_rows.len();
+                                    if menu.selected >= menu.len && menu.len > 0 {
+                                        menu.selected = menu.len - 1;
+                                    }
+                                } else if matches!(
+                                    action,
+                                    starstrata::render::ui::MenuAction::Close
+                                ) {
+                                    menu_state = None;
+                                }
                             }
                         }
                     }
@@ -950,20 +991,21 @@ fn run_graphics_loop(
                     });
             }
         }
-        // Add menu to UI if open
+        // Add inventory menu to UI if open
         if let Some(menu) = &menu_state {
+            let rows = starstrata::render::ui::inventory_menu_rows(&snapshot.inventory);
             snapshot.ui.push(starstrata::render::ui::UiElement::Menu {
                 anchor: starstrata::render::ui::Anchor::Center,
-                x: 400,
-                y: 300,
-                title: "Demo Menu".to_string(),
-                rows: vec![
-                    "Option 1".to_string(),
-                    "Option 2".to_string(),
-                    "Option 3".to_string(),
-                ],
-                selected: Some(menu.selected),
-                size: 1600, // 16.0 * 100
+                x: 0,
+                y: 0,
+                title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
+                rows,
+                selected: if snapshot.inventory.is_empty() {
+                    None
+                } else {
+                    Some(menu.selected)
+                },
+                size: 1800, // 18.0 * 100
             });
         }
         backend.draw(&snapshot)?;
