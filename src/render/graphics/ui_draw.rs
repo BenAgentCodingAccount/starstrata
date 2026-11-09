@@ -152,12 +152,12 @@ fn draw_text_block(
     fb.blend_rect(panel_x, panel_y, panel_w, panel_h, style::PANEL_FILL);
 
     // Draw each line of text
+    let line_h = font.line_height(size);
     let mut current_y = panel_y + style::PANEL_PADDING as i32;
     for line in lines {
         let text_x = panel_x + style::PANEL_PADDING as i32;
         font.rasterize_text(line, text_x, current_y, size, style::TEXT_COLOR, fb)?;
-        let (_, h) = font.measure_text(line, size);
-        current_y += h as i32 + style::LINE_SPACING as i32;
+        current_y += line_h as i32 + style::LINE_SPACING as i32;
     }
 
     Ok(())
@@ -194,15 +194,14 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
     }
 
     // Measure title
-    let (title_w, title_h) = font.measure_text(title, size);
+    let title_w = font.measure_text(title, size).0;
+    let title_h = font.line_height(size);
 
     // Measure all rows
-    let mut row_dims = Vec::new();
     let mut max_row_w: u32 = 0;
     for row in rows {
-        let (w, h) = font.measure_text(row, size);
+        let w = font.measure_text(row, size).0;
         max_row_w = max_row_w.max(w);
-        row_dims.push((w, h));
     }
 
     // Panel width: max of title and rows, plus padding
@@ -210,16 +209,12 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
     let panel_w = content_w + 2 * style::PANEL_PADDING;
 
     // Panel height: title + divider + rows + padding
-    let _row_h = if row_dims.is_empty() {
-        0
-    } else {
-        row_dims[0].1
-    };
-    let total_row_h = row_dims
-        .iter()
-        .map(|(_, h)| *h + style::LINE_SPACING)
-        .sum::<u32>()
-        .saturating_sub(style::LINE_SPACING);
+    let line_h = font.line_height(size);
+    let n_rows = rows.len();
+    let total_row_h = n_rows
+        .saturating_mul(line_h as usize)
+        .saturating_add(n_rows.saturating_sub(1) * style::LINE_SPACING as usize)
+        as u32;
     let panel_h = if title.is_empty() {
         2 * style::PANEL_PADDING + total_row_h
     } else {
@@ -258,7 +253,6 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
     // Draw rows
     for (i, row) in rows.iter().enumerate() {
         let is_selected = selected == Some(i);
-        let (_row_w, row_h) = row_dims[i];
 
         if is_selected {
             // Draw highlight bar behind the row
@@ -268,7 +262,7 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
                 highlight_x,
                 highlight_y,
                 panel_w,
-                row_h + style::LINE_SPACING,
+                line_h + style::LINE_SPACING,
                 style::SELECTED_ROW_HIGHLIGHT,
             );
         }
@@ -276,7 +270,7 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
         let text_x = panel_x + style::PANEL_PADDING as i32;
         font.rasterize_text(row, text_x, current_y, size, style::TEXT_COLOR, fb)?;
 
-        current_y += row_h as i32 + style::LINE_SPACING as i32;
+        current_y += line_h as i32 + style::LINE_SPACING as i32;
     }
 
     Ok(())

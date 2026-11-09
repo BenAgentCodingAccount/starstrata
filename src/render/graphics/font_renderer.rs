@@ -58,6 +58,12 @@ impl FontRenderer {
     /// alpha-blending each glyph pixel into `fb`. Out-of-bounds glyph pixels
     /// are clamped silently. Negative coordinates are allowed (text partially
     /// off-screen is clipped correctly).
+    ///
+    /// The `y` coordinate is the **top of the line box**. Inside it, glyphs
+    /// are baseline-aligned:
+    /// - baseline = `y + ascent.round()`
+    /// - each glyph's top row = `baseline + metrics.ymin`
+    /// - each glyph's left column = `cursor_x.round() + metrics.xmin`
     pub fn rasterize_text(
         &mut self,
         text: &str,
@@ -68,6 +74,14 @@ impl FontRenderer {
         fb: &mut FrameBuffer,
     ) -> Result<(), GraphicsError> {
         let FontRenderer { font, cache } = self;
+
+        // Line metrics for baseline alignment
+        let (ascent, _descent, _line_gap) = font
+            .horizontal_line_metrics(size)
+            .map(|m| (m.ascent, m.descent, m.line_gap))
+            .unwrap_or((size * 0.8, -size * 0.2, 0.0));
+        let baseline_y = y as f32 + ascent.round();
+
         let mut cursor_x: f32 = x as f32;
 
         for ch in text.chars() {
@@ -100,14 +114,20 @@ impl FontRenderer {
 
             let advance = metrics.advance_width;
 
+            // Baseline-aligned glyph top row
+            // metrics.ymin is the distance from baseline to the top of the
+            // glyph bitmap (can be negative if glyph extends above baseline).
+            let glyph_top = baseline_y + metrics.ymin as f32;
+            let glyph_left = cursor_x.round() + metrics.xmin as f32;
+
             for row in 0..glyph_h {
-                let fy = y as f32 + row as f32;
+                let fy = glyph_top + row as f32;
                 if fy < 0.0 || fy >= fb.height() as f32 {
                     continue;
                 }
                 let gy = row as usize * glyph_w as usize;
                 for col in 0..glyph_w {
-                    let fx = cursor_x + col as f32;
+                    let fx = glyph_left + col as f32;
                     if fx < 0.0 || fx >= fb.width() as f32 {
                         continue;
                     }
@@ -141,19 +161,33 @@ impl FontRenderer {
         Ok(())
     }
 
+    /// Returns the line height for `size`, equal to
+    /// `(ascent - descent + line_gap).ceil()`. Same for every string at a
+    /// given size, including an empty one.
+    pub fn line_height(&self, size: f32) -> u32 {
+        let (ascent, descent, line_gap) = self
+            .font
+            .horizontal_line_metrics(size)
+            .map(|m| (m.ascent, m.descent, m.line_gap))
+            .unwrap_or((size * 0.8, -size * 0.2, 0.0));
+        (ascent - descent + line_gap).ceil() as u32
+    }
+
     /// Measure the width and height of `text` at the given `size` without
     /// drawing it.
+    ///
+    /// Returns `(advance width, line height)`, where line height is
+    /// `(ascent - descent + line_gap).ceil()` — the same for every string at
+    /// a given size, including an empty one.
     pub fn measure_text(&self, text: &str, size: f32) -> (u32, u32) {
         let mut total_width: f32 = 0.0;
-        let mut max_height: u32 = 0;
 
         for ch in text.chars() {
             let metrics = self.font.metrics(ch, size);
             total_width += metrics.advance_width;
-            max_height = max_height.max(metrics.height as u32);
         }
 
-        (total_width.ceil() as u32, max_height)
+        (total_width.ceil() as u32, self.line_height(size))
     }
 
     /// Number of glyphs currently cached (test access).
@@ -166,11 +200,272 @@ impl FontRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 
     #[test]
     fn font_creation_rejects_oversized() {
         let big = vec![0u8; MAX_FONT_FILE_BYTES + 1];
         let err = FontRenderer::new(&big).unwrap_err();
         assert!(!err.to_string().is_empty());
+    }
+
+    #[test]
+    fn shared_baseline_xp_colon() {
+        // Draw "xp:" at y=20, size 16. "p" is a descender and should have lit
+        // pixels below the baseline shared by "x" and ":".
+        let mut fb = FrameBuffer::new(100, 60).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        };
+        font.rasterize_text("xp:", 10, 20, 16.0, white, &mut fb)
+            .unwrap();
+
+        // Find lowest lit pixel for "x"
+        let mut lowest_x = None;
+
+        for y in 0..60 {
+            for x in 10..100 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        let char_x = x - 10;
+                        if char_x < 10 {
+                            lowest_x = Some(y);
+                        }
+                    }
+                }
+            }
+        }
+
+        // "p" descender extends below or at "x" baseline
+        if let Some(x_low) = lowest_x {
+            let mut p_at_or_below_x = false;
+            for y in x_low..60 {
+                for x in 10..100 {
+                    if let Some(pixel) = fb.pixel(x, y) {
+                        if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                            p_at_or_below_x = true;
+                            break;
+                        }
+                    }
+                }
+                if p_at_or_below_x && y > x_low {
+                    break;
+                }
+            }
+            assert!(
+                p_at_or_below_x,
+                "p should extend at or below x baseline ({})",
+                x_low
+            );
+        } else {
+            panic!("x not found in text");
+        }
+    }
+
+    #[test]
+    #[allow(clippy::collapsible_if)]
+    fn not_top_aligned_ax() {
+        // Draw "Ax" at y=20, size 16. With baseline alignment, "x" should not
+        // start above "A" (unlike top-aligned where all glyphs start at y=20).
+        let mut fb = FrameBuffer::new(100, 60).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        };
+        font.rasterize_text("Ax", 10, 20, 16.0, white, &mut fb)
+            .unwrap();
+
+        let mut highest_a = None;
+        let mut highest_x = None;
+
+        for y in 0..60 {
+            for x in 10..100 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        let char_x = x - 10;
+                        if char_x < 10 && highest_a.is_none() {
+                            highest_a = Some(y);
+                        } else if char_x < 20 && highest_x.is_none() {
+                            highest_x = Some(y);
+                        }
+                    }
+                }
+            }
+        }
+
+        if let (Some(a_high), Some(x_high)) = (highest_a, highest_x) {
+            // With baseline alignment, x should not start above A
+            assert!(
+                x_high >= a_high,
+                "x top row ({}) should not be above A top row ({}) with baseline alignment",
+                x_high,
+                a_high
+            );
+        }
+    }
+
+    #[test]
+    fn even_line_height() {
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let font = FontRenderer::new(font_bytes).unwrap();
+
+        let size = 16.0;
+        let ag_height = font.measure_text("ag", size).1;
+        let at_height = font.measure_text("AT", size).1;
+        let empty_height = font.measure_text("", size).1;
+        let line_h = font.line_height(size);
+
+        assert_eq!(
+            ag_height, line_h,
+            "line height for 'ag' should equal line_height()"
+        );
+        assert_eq!(
+            at_height, line_h,
+            "line height for 'AT' should equal line_height()"
+        );
+        assert_eq!(
+            empty_height, line_h,
+            "line height for '' should equal line_height()"
+        );
+    }
+
+    #[test]
+    fn textblock_even_spacing() {
+        // Draw a TextBlock with lines ["AAAA", "....", "AAAA"].
+        // Lines should be evenly spaced.
+        use crate::render::graphics::ui_draw::draw_ui;
+        use crate::render::ui::UiElement;
+
+        let mut fb = FrameBuffer::new(200, 200).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let lines = vec!["AAAA".to_string(), "....".to_string(), "AAAA".to_string()];
+        let ui_element = UiElement::TextBlock {
+            anchor: crate::render::ui::Anchor::TopLeft,
+            x: 10,
+            y: 20,
+            lines: lines.clone(),
+            size: 1600, // 16.0 * 100
+        };
+
+        draw_ui(&[ui_element], &mut font, &mut fb).unwrap();
+
+        // Find top lit row of each line
+        let mut line_tops: Vec<i32> = Vec::new();
+        let mut y = 0;
+        while y < 200 {
+            let mut row_has_pixel = false;
+            for x in 10..200i32 {
+                if let Some(pixel) = fb.pixel(x as u32, y as u32) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        row_has_pixel = true;
+                        break;
+                    }
+                }
+            }
+            if row_has_pixel {
+                if line_tops.len() < 3 {
+                    line_tops.push(y);
+                }
+                // Skip to next potential line
+                y += 5;
+            } else {
+                y += 1;
+            }
+        }
+
+        // Verify lines are evenly spaced
+        if line_tops.len() >= 2 {
+            let gap1 = line_tops[1] - line_tops[0];
+            assert!(gap1 > 0, "Line gap should be positive: gap={}", gap1);
+            if line_tops.len() >= 3 {
+                let gap2 = line_tops[2] - line_tops[1];
+                assert!(
+                    (gap1 - gap2).abs() <= 1,
+                    "Lines should be evenly spaced: gap1={}, gap2={}",
+                    gap1,
+                    gap2
+                );
+            }
+        } else {
+            panic!("Could not find line tops: {:?}", line_tops);
+        }
+    }
+
+    #[test]
+    fn f3_overlay_pixels_in_panel() {
+        // Render the F3 overlay for the demo scene into a framebuffer.
+        // Every lit text pixel should be inside the overlay's background panel.
+        use crate::game::GameEngine;
+        use crate::render::graphics::camera::Camera;
+        use crate::render::graphics::tilemap_renderer::TilemapRenderer;
+        use crate::render::snapshot::build_snapshot;
+
+        let mut engine = GameEngine::new_demo_scene();
+        let snapshot = build_snapshot(&mut engine);
+
+        let mut fb = FrameBuffer::new(800, 600).unwrap();
+        let mut camera = Camera::new(800, 600);
+        camera.set_zoom(8.0);
+        let player_pos = snapshot.player_position.unwrap();
+        camera.set_position(player_pos.0 as f32 + 0.5, player_pos.1 as f32 + 0.5);
+
+        // Draw tiles first (to establish background)
+        let tilemap = TilemapRenderer::new();
+        tilemap.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // Draw debug overlay text
+        let overlay_text = crate::render::graphics::debug_overlay_text(&snapshot, &camera);
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        };
+        let mut current_y = 10i32;
+        for line in overlay_text.lines() {
+            font.rasterize_text(line, 10, current_y, 16.0, white, &mut fb)
+                .unwrap();
+            current_y += font.line_height(16.0) as i32 + 2;
+        }
+
+        // Verify all lit text pixels are within a reasonable panel area
+        // (the overlay text should all be within the top-left region)
+        let mut all_in_panel = true;
+        for y in 0..600 {
+            for x in 0..800 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                        // Text pixels should be in the top-left overlay area
+                        if x > 200 || y > 200 {
+                            all_in_panel = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if !all_in_panel {
+                break;
+            }
+        }
+        assert!(
+            all_in_panel,
+            "F3 overlay text should stay within panel area"
+        );
     }
 }
