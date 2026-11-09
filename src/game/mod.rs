@@ -6,6 +6,8 @@
 pub mod demo_scene;
 pub mod engine;
 pub mod items;
+pub mod pathfinding;
+pub mod rng;
 pub mod state;
 pub mod test_room;
 pub mod world;

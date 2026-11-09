@@ -18,6 +18,7 @@ use super::world::{
     discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PlayerCommand,
     Position, TileKind, TileMap, TileState,
 };
+use crate::game::rng::SimRng;
 
 /// Sprite IDs for entity types, matching the registration order in
 /// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4, reactor=5).
@@ -605,6 +606,8 @@ impl GameEngine {
         ecs.insert_resource(DesignatedPlayer(None));
         // Insert the NextPersistId resource starting at 1
         ecs.insert_resource(NextPersistId(1));
+        // Insert the simulation RNG with a fixed seed so runs are deterministic
+        ecs.insert_resource(SimRng::new(0x5EED_5EED_5EED_5EED));
 
         Self {
             tile_map,
@@ -1005,6 +1008,11 @@ impl GameEngine {
             .get_resource::<NextPersistId>()
             .map(|r| r.0)
             .unwrap_or(1);
+        let rng_state = self
+            .ecs
+            .get_resource::<SimRng>()
+            .map(|r| r.state())
+            .unwrap_or(0);
         let player_id = self
             .player
             .and_then(|e| self.ecs.get::<crate::game::world::PersistId>(e))
@@ -1013,6 +1021,7 @@ impl GameEngine {
         SimState {
             tick_count: self.tick_count,
             next_persist_id,
+            rng_state,
             player: player_id,
             map_width: self.tile_map.width(),
             map_height: self.tile_map.height(),
@@ -1081,6 +1090,7 @@ impl GameEngine {
         let mut ecs = World::new();
         ecs.insert_resource(DesignatedPlayer(None));
         ecs.insert_resource(NextPersistId(state.next_persist_id));
+        ecs.insert_resource(SimRng::new(state.rng_state));
 
         let mut player_entity = None;
 

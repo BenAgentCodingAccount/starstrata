@@ -5,6 +5,7 @@
 //! differences. Exercises only the public simulation API — no renderer,
 //! window, or GPU types.
 
+use starstrata::game::rng::SimRng;
 use starstrata::game::{GameEngine, MoveIntent, TileKind};
 use starstrata::launcher::save_system::{load_game, save_game};
 use tempfile::tempdir;
@@ -129,6 +130,21 @@ fn determinism_hash_input_buffer_sensitivity() {
     assert_ne!(a.canonical_hash(), b.canonical_hash());
 }
 
+/// Changing `SimRng`'s state changes `canonical_hash()` (rng_state is part of
+/// the canonical state and is hashed).
+#[test]
+fn determinism_hash_rng_state_sensitivity() {
+    let mut a = GameEngine::new_with_test_room();
+    let mut b = GameEngine::new_with_test_room();
+    for _ in 0..100 {
+        a.tick();
+        b.tick();
+    }
+    // Advance b's RNG state without changing any other simulation state.
+    b.ecs.get_resource_mut::<SimRng>().unwrap().next_u64();
+    assert_ne!(a.canonical_hash(), b.canonical_hash());
+}
+
 /// Pinned hash for the demo scene after 1000 ticks with the fixed input pattern.
 /// Changes only when simulation behavior or the demo map changes. Update it only
 /// on purpose, and say why in the commit message.
@@ -137,7 +153,7 @@ fn determinism_hash_input_buffer_sensitivity() {
 /// Updated because entities now have PersistIds assigned at spawn per #70.
 /// Updated because player now has 10-slot ItemContainer per #72.
 /// Updated because reactor entity added per #75.
-const DEMO_SCENE_HASH_1000: u64 = 8923908994587570434;
+const DEMO_SCENE_HASH_1000: u64 = 17092626477537990399;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -357,6 +373,7 @@ fn load_old_version_fails_with_version_error() {
     let v1_state = SimState {
         tick_count: 0,
         next_persist_id: 1,
+        rng_state: 0,
         player: None,
         map_width: 10,
         map_height: 10,

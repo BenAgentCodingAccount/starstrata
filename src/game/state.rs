@@ -67,6 +67,10 @@ pub struct SimState {
     pub tick_count: u64,
     /// Next PersistId to assign.
     pub next_persist_id: u64,
+    /// Current state of the simulation RNG (`SimRng`). Part of the canonical
+    /// state: hashed by `canonical_hash()` and preserved by save/load so runs
+    /// replay identically.
+    pub rng_state: u64,
     /// PersistId of the designated player entity, if any.
     pub player: Option<u64>,
     /// Tile map width in tiles.
@@ -99,6 +103,7 @@ mod tests {
         let state = SimState {
             tick_count: 100,
             next_persist_id: 5,
+            rng_state: 0,
             player: Some(1),
             map_width: 10,
             map_height: 10,
