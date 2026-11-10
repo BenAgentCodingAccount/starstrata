@@ -680,7 +680,8 @@ mod tests {
 
         // Text pixels are much brighter than the panel fill and the divider.
         let is_text = |p: Color| p.r > 150 && p.g > 150 && p.b > 150;
-        let above = (0..divider_y).any(|y| (0..400u32).any(|x| fb.pixel(x, y).is_some_and(is_text)));
+        let above =
+            (0..divider_y).any(|y| (0..400u32).any(|x| fb.pixel(x, y).is_some_and(is_text)));
         let below: Vec<(u32, u32)> = (divider_y + 1..200u32)
             .flat_map(|y| (0..400u32).map(move |x| (x, y)))
             .filter(|&(x, y)| fb.pixel(x, y).is_some_and(is_text))
