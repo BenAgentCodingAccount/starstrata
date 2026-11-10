@@ -423,7 +423,7 @@ impl TickSystem for CrewMoveSystem {
                         if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
                             od.0 = None;
                         }
-                        cooldown = move_speed;
+                        cooldown = move_speed.saturating_sub(1);
                         if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                             c.0 = cooldown;
                         }
@@ -472,7 +472,7 @@ impl TickSystem for CrewMoveSystem {
                     }
                 }
                 let _ = tile_map.set_state(next.0, next.1, TileState::Door { open: true });
-                cooldown = move_speed;
+                cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                     c.0 = cooldown;
                 }
@@ -481,7 +481,7 @@ impl TickSystem for CrewMoveSystem {
 
             // Not passable: clear path.
             if !crate::game::pathfinding::crew_can_enter(tile_map, next.0, next.1) {
-                cooldown = move_speed;
+                cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                     c.0 = cooldown;
                 }
@@ -493,7 +493,7 @@ impl TickSystem for CrewMoveSystem {
 
             // Must be adjacent (4-neighbor); corrupt path -> clear.
             if next.0.abs_diff(crew_pos.0) + next.1.abs_diff(crew_pos.1) != 1 {
-                cooldown = move_speed;
+                cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                     c.0 = cooldown;
                 }
@@ -513,7 +513,7 @@ impl TickSystem for CrewMoveSystem {
             if let Some(mut p) = world.get_mut::<Path>(entity) {
                 p.0 = new_path;
             }
-            cooldown = move_speed;
+            cooldown = move_speed.saturating_sub(1);
             if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                 c.0 = cooldown;
             }
@@ -2746,21 +2746,75 @@ mod tests {
             crew_at(&mut engine, crew_x + 1, crew_y),
             "moved after tick 1"
         );
-        // Ticks 2-4: cooldown 3->2->1->0, no move.
-        for _ in 0..3 {
+        // Ticks 2-3: cooldown 2->1->0, no move.
+        for _ in 0..2 {
             engine.tick();
             assert!(crew_at(&mut engine, crew_x + 1, crew_y), "still at x+1");
             assert!(!crew_at(&mut engine, crew_x + 2, crew_y), "not at x+2 yet");
         }
-        // Tick 5: cooldown 0 -> move to (x+2, y).
+        // Tick 4: cooldown 0 -> move to (x+2, y).
         engine.tick();
         assert!(
             crew_at(&mut engine, crew_x + 2, crew_y),
-            "moved to x+2 after tick 5"
+            "moved to x+2 after tick 4"
         );
         // Stays put after that (path empty).
         engine.tick();
         assert!(crew_at(&mut engine, crew_x + 2, crew_y), "stays at x+2");
+    }
+
+    #[test]
+    fn crew_moves_every_tick_at_speed_1() {
+        let mut engine = GameEngine::new_with_test_room();
+        let crew_x = 3;
+        let crew_y = 5;
+
+        // Spawn crew with speed 1 (ticks_per_step = 1).
+        crate::game::spawn_with_id(
+            &mut engine.ecs,
+            (
+                Position(crew_x, crew_y),
+                Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 1 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(0, 1),
+            ),
+        );
+
+        // Path: three steps to the right.
+        set_crew_path(
+            &mut engine,
+            crew_x,
+            crew_y,
+            vec![
+                (crew_x + 1, crew_y),
+                (crew_x + 2, crew_y),
+                (crew_x + 3, crew_y),
+            ],
+        );
+
+        // StepCooldown(0): move immediately on tick 1.
+        engine.tick();
+        assert!(
+            crew_at(&mut engine, crew_x + 1, crew_y),
+            "moved after tick 1"
+        );
+        // With speed 1 (ticks_per_step = 1), cooldown = 0, so move every tick.
+        engine.tick();
+        assert!(
+            crew_at(&mut engine, crew_x + 2, crew_y),
+            "moved to x+2 after tick 2"
+        );
+        engine.tick();
+        assert!(
+            crew_at(&mut engine, crew_x + 3, crew_y),
+            "moved to x+3 after tick 3"
+        );
+        // Path empty, stays put.
+        engine.tick();
+        assert!(crew_at(&mut engine, crew_x + 3, crew_y), "stays at x+3");
     }
 
     #[test]
