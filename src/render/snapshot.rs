@@ -25,6 +25,9 @@ pub struct RenderEntity {
     pub position: (u32, u32),
     pub layer: u8,
     pub tint: Color,
+    /// True when the entity's facing direction is left (dx < 0).
+    /// Entities without a Facing component get false.
+    pub flip_x: bool,
 }
 
 /// An inventory row for display.
@@ -65,6 +68,23 @@ pub struct RenderSnapshot {
     pub tile_states: Vec<Option<TileState>>,
     /// Player inventory rows for display (only occupied slots).
     pub inventory: Vec<InventoryRow>,
+    /// Crew debug info for the F3 overlay and F4 path view.
+    pub crew: Vec<CrewDebug>,
+}
+
+/// Debug info for a crew member, shown in the F3 overlay and F4 path view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrewDebug {
+    /// Crew entity's PersistId.
+    pub id: u64,
+    /// Crew role name.
+    pub role: &'static str,
+    /// Current phase: "home" or "work".
+    pub phase: &'static str,
+    /// Crew position in tile coordinates.
+    pub position: (u32, u32),
+    /// Remaining path steps (empty when idle).
+    pub path: Vec<(u32, u32)>,
 }
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
@@ -128,6 +148,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         ui: Vec::new(),
         tile_states,
         inventory,
+        crew: engine.crew_debug(),
     }
 }
 
@@ -249,6 +270,7 @@ mod tests {
             ui: vec![],
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -278,6 +300,7 @@ mod tests {
                     count: 1,
                 },
             ],
+            crew: vec![],
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(

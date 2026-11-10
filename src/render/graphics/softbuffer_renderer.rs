@@ -184,7 +184,7 @@ impl SoftbufferRenderer {
         // Draw UI elements (panels, text, menus).
         if !snapshot.ui.is_empty() {
             if let Some(font_renderer) = &mut self.font_renderer {
-                draw_ui(&snapshot.ui, font_renderer, fb)?;
+                draw_ui(&snapshot.ui, &self.camera, font_renderer, fb)?;
             }
         }
 

@@ -46,6 +46,8 @@ pub enum StarstrataInput {
     Drop(u8),
     /// Toggle inventory screen (I)
     ToggleInventory,
+    /// Toggle path debug view (F4, graphics mode only)
+    TogglePathDebug,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

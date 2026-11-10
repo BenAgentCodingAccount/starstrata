@@ -22,6 +22,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        crew: vec![],
     }
 }
 

@@ -322,6 +322,7 @@ fn map_winit_key(
             KeyCode::KeyG => Some(StarstrataInput::PickUp),
             KeyCode::KeyE => Some(StarstrataInput::Interact),
             KeyCode::KeyI => Some(StarstrataInput::ToggleInventory),
+            KeyCode::F4 => Some(StarstrataInput::TogglePathDebug),
             KeyCode::Digit1 => Some(StarstrataInput::Drop(0)),
             KeyCode::Digit2 => Some(StarstrataInput::Drop(1)),
             KeyCode::Digit3 => Some(StarstrataInput::Drop(2)),
@@ -500,6 +501,7 @@ fn run_terminal_loop(
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
                 StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
+                StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -652,6 +654,10 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut overlay_visible = false;
 
+    // Path debug visibility (F4 path dots, presentation state only).
+    #[cfg(feature = "graphics")]
+    let mut path_debug_visible = false;
+
     // Menu state (presentation only, not part of simulation).
     #[cfg(feature = "graphics")]
     let mut menu_state: Option<starstrata::render::ui::MenuState> = None;
@@ -786,6 +792,9 @@ fn run_graphics_loop(
                         }
                         StarstrataInput::ToggleDebugOverlay => {
                             overlay_visible = !overlay_visible;
+                        }
+                        StarstrataInput::TogglePathDebug => {
+                            path_debug_visible = !path_debug_visible;
                         }
                         StarstrataInput::ToggleInventory => {
                             // Open the inventory menu with current inventory rows.
@@ -951,6 +960,27 @@ fn run_graphics_loop(
             );
             snapshot.ui.push(menu_element);
         }
+
+        // Add crew path debug dots (F4 path view)
+        if path_debug_visible {
+            for crew in &snapshot.crew {
+                if crew.path.is_empty() {
+                    continue;
+                }
+                let color = match crew.role {
+                    "engineer" => (80, 200, 255, 160),
+                    "quartermaster" => (255, 180, 60, 160),
+                    _ => (200, 200, 200, 160),
+                };
+                snapshot
+                    .ui
+                    .push(starstrata::render::ui::UiElement::WorldDots {
+                        tiles: crew.path.clone(),
+                        color,
+                    });
+            }
+        }
+
         backend.draw(&snapshot)?;
     }
 

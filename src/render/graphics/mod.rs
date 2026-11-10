@@ -145,7 +145,24 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
         .count();
     let line4 = format!("visible {}", visible_count);
 
-    format!("{}\n{}\n{}\n{}", line1, line2, line3, line4)
+    // Lines 5+: crew debug info
+    let mut crew_lines: Vec<String> = Vec::new();
+    for crew in &snapshot.crew {
+        let line = format!(
+            "crew#{} {} -> {} ({} steps)",
+            crew.id,
+            crew.role,
+            crew.phase,
+            crew.path.len()
+        );
+        crew_lines.push(line);
+    }
+
+    let mut result = format!("{}\n{}\n{}\n{}", line1, line2, line3, line4);
+    for line in crew_lines {
+        result.push_str(&format!("\n{}", line));
+    }
+    result
 }
 
 #[cfg(test)]
@@ -170,6 +187,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         }
     }
 
@@ -179,6 +197,7 @@ mod tests {
             position: (x, y),
             layer: 0,
             tint: (255, 255, 255, 255),
+            flip_x: false,
         }
     }
 

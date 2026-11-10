@@ -62,10 +62,12 @@ fn sprite_renderer_draw_renders_registered_sprite() {
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
+            flip_x: false,
         }],
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        crew: vec![],
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -96,10 +98,12 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
+            flip_x: false,
         }],
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        crew: vec![],
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());

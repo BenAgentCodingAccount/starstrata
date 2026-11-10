@@ -301,6 +301,7 @@ pub fn draw_sprite_scaled_clipped(
     y: i32,
     scale: f32,
     fb: &mut FrameBuffer,
+    flip_x: bool,
 ) -> Result<(), GraphicsError> {
     let fb_width = fb.width() as i32;
     let fb_height = fb.height() as i32;
@@ -331,7 +332,13 @@ pub fn draw_sprite_scaled_clipped(
 
         for col in 0..draw_width {
             // Source column in sprite coordinates (nearest-neighbor sampling).
-            let src_x = ((draw_left - x + col) as f32 / scale).floor() as u32;
+            // When flip_x is true, mirror the column horizontally.
+            let src_x_unflipped = ((draw_left - x + col) as f32 / scale).floor() as u32;
+            let src_x = if flip_x {
+                sprite.width() - 1 - src_x_unflipped
+            } else {
+                src_x_unflipped
+            };
             let src_base = src_row_offset + (src_x as usize) * 4;
 
             let sr = sprite.pixels[src_base];

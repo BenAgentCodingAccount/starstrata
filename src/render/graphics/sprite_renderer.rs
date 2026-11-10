@@ -303,7 +303,7 @@ impl SpriteRenderer {
             let screen_y = screen_y_f.round() as i32;
 
             // Draw sprite with clipping
-            draw_sprite_scaled_clipped(sprite, screen_x, screen_y, scale, fb)?;
+            draw_sprite_scaled_clipped(sprite, screen_x, screen_y, scale, fb, entity.flip_x)?;
         }
 
         // Draw magenta fallback for entities with unregistered sprites
@@ -395,10 +395,12 @@ mod tests {
                 position: (0, 0), // tile coordinate
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -453,10 +455,12 @@ mod tests {
                 position: (10, 10),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -504,10 +508,12 @@ mod tests {
                 position: (10, 10), // player at room center
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -551,10 +557,12 @@ mod tests {
                 position: (0, 0),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -623,10 +631,12 @@ mod tests {
                 position: (0, 0),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -684,10 +694,12 @@ mod tests {
                 position: (0, 0),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -765,10 +777,12 @@ mod tests {
                 position: (0, 0),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -841,10 +855,12 @@ mod tests {
                 position: (0, 0),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -898,10 +914,12 @@ mod tests {
                 position: (0, 0), // tile (-1, 0) would be off-screen left
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         // Actually place entity at tile (-1, 0) by setting position to (0, 0) with camera at (-0.5, 0.5)
@@ -924,10 +942,12 @@ mod tests {
                 position: (0, 0), // tile (0,0)
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -959,10 +979,12 @@ mod tests {
                 position: (0, 0), // we'll pretend this is tile (-1, 0) by adjusting camera
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         // Camera at (-0.5, 0.5) so tile (-1, 0) center = (-1.5, 0.5) world
@@ -985,10 +1007,12 @@ mod tests {
                 position: (0, 0), // entity at tile (0,0) but camera sees it as (-1,0)
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             }],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         // This is getting complex. Let's simplify: just test that drawing with
@@ -1035,17 +1059,20 @@ mod tests {
                     position: (5, 5), // y=5, red
                     layer: 1,
                     tint: (0, 0, 0, 0),
+                    flip_x: false,
                 },
                 RenderEntity {
                     sprite: 2,
                     position: (5, 6), // y=6, green (lower on screen)
                     layer: 1,
                     tint: (0, 0, 0, 0),
+                    flip_x: false,
                 },
             ],
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            crew: vec![],
         };
 
         // Just verify the draw completed without panic

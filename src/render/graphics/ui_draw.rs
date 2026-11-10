@@ -3,6 +3,7 @@
 //! Gated behind `#[cfg(feature = "graphics")]`. Draws immediate-mode UI elements
 //! from `crate::render::ui` into a [`FrameBuffer`] using a [`FontRenderer`].
 
+use crate::render::graphics::camera::Camera;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics_errors::GraphicsError;
@@ -51,6 +52,7 @@ mod style {
 /// Returns an error if font rendering fails.
 pub fn draw_ui(
     elements: &[UiElement],
+    camera: &Camera,
     font: &mut FontRenderer,
     fb: &mut FrameBuffer,
 ) -> Result<(), GraphicsError> {
@@ -102,6 +104,23 @@ pub fn draw_ui(
                     font,
                     fb,
                 })?;
+            }
+            UiElement::WorldDots { tiles, color } => {
+                let color = Color::from(*color);
+                for &(tx, ty) in tiles {
+                    let (sx, sy) = camera.world_to_screen(tx as f32 + 0.5, ty as f32 + 0.5);
+                    let dot_size = (camera.zoom() / 4.0).max(2.0) as i32;
+                    let half = dot_size / 2;
+                    let dx = sx.round() as i32 - half;
+                    let dy = sy.round() as i32 - half;
+                    fb.fill_rect(
+                        dx.max(0) as u32,
+                        dy.max(0) as u32,
+                        dot_size as u32,
+                        dot_size as u32,
+                        color,
+                    )?;
+                }
             }
         }
     }
@@ -279,6 +298,7 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::graphics::camera::Camera;
     use crate::render::graphics::font_renderer::FontRenderer;
     use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 
@@ -427,7 +447,7 @@ mod tests {
             size: 1600, // 16.0 * 100
         };
 
-        draw_ui(&[menu], &mut font, &mut fb).unwrap();
+        draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb).unwrap();
 
         // Check that the highlight color appears at the second row's position
         // The exact position depends on layout, but we can verify the highlight was drawn
@@ -455,7 +475,7 @@ mod tests {
             size: 1800, // 18.0 * 100
         };
 
-        draw_ui(&[menu], &mut font, &mut fb).unwrap();
+        draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb).unwrap();
 
         // The menu is centered at (400, 300). The panel extends up and down from there.
         // We need to check that there are near-white pixels (r,g,b > 200) in each row's area.

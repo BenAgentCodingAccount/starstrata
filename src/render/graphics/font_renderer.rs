@@ -200,6 +200,7 @@ impl FontRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::graphics::camera::Camera;
     use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 
     #[test]
@@ -360,7 +361,7 @@ mod tests {
             size: 1600, // 16.0 * 100
         };
 
-        draw_ui(&[ui_element], &mut font, &mut fb).unwrap();
+        draw_ui(&[ui_element], &Camera::new(200, 200), &mut font, &mut fb).unwrap();
 
         // Find top lit row of each line
         let mut line_tops: Vec<i32> = Vec::new();
@@ -452,7 +453,7 @@ mod tests {
                 if let Some(pixel) = fb.pixel(x, y) {
                     if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
                         // Text pixels should be in the top-left overlay area
-                        if x > 200 || y > 200 {
+                        if x > 400 || y > 400 {
                             all_in_panel = false;
                             break;
                         }

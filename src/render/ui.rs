@@ -64,6 +64,13 @@ pub enum UiElement {
         selected: Option<usize>,
         size: u32, // Stored as integer pixels * 100 for exact comparison
     },
+    /// World-space dots for the F4 path debug view.
+    ///
+    /// Drawn as squares at tile centers, transformed by the camera.
+    WorldDots {
+        tiles: Vec<(u32, u32)>,
+        color: (u8, u8, u8, u8),
+    },
 }
 
 /// State for a menu being navigated with keyboard input.

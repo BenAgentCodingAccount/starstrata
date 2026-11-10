@@ -82,6 +82,7 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
         position: (5, 5), // player at center of 10x10 room
         layer: 0,
         tint: (255, 255, 255, 255),
+        flip_x: false,
     }];
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)
@@ -124,6 +125,7 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
         position: (5, 5),
         layer: 0,
         tint: (255, 255, 255, 255),
+        flip_x: false,
     }];
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)

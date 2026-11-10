@@ -38,6 +38,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        crew: vec![],
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -59,6 +60,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        crew: vec![],
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -73,6 +75,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        crew: vec![],
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

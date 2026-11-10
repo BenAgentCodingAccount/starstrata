@@ -1132,28 +1132,35 @@ impl GameEngine {
         let mut entities: Vec<crate::render::RenderEntity> = Vec::new();
 
         // Player (layer 2 - on top)
-        let mut query = self
-            .ecs
-            .query::<(Entity, &Position, &super::test_room::Player)>();
-        for (_, pos, _player) in query.iter(&self.ecs) {
+        let mut query = self.ecs.query::<(
+            Entity,
+            &Position,
+            &super::test_room::Player,
+            Option<&Facing>,
+        )>();
+        for (_, pos, _player, facing) in query.iter(&self.ecs) {
+            let flip_x = facing.map(|f| f.0 < 0).unwrap_or(false);
             entities.push(crate::render::RenderEntity {
                 sprite: PLAYER_SPRITE,
                 position: (u32::from(pos.0), u32::from(pos.1)),
                 layer: 2,
                 tint: (0, 0, 0, 0),
+                flip_x,
             });
         }
 
         // Crew (layer 1)
         let mut query = self
             .ecs
-            .query::<(Entity, &Position, &super::test_room::Crew)>();
-        for (_, pos, _crew) in query.iter(&self.ecs) {
+            .query::<(Entity, &Position, &super::test_room::Crew, Option<&Facing>)>();
+        for (_, pos, _crew, facing) in query.iter(&self.ecs) {
+            let flip_x = facing.map(|f| f.0 < 0).unwrap_or(false);
             entities.push(crate::render::RenderEntity {
                 sprite: CREW_SPRITE,
                 position: (u32::from(pos.0), u32::from(pos.1)),
                 layer: 1,
                 tint: (0, 0, 0, 0),
+                flip_x,
             });
         }
 
@@ -1169,6 +1176,7 @@ impl GameEngine {
                     position: (u32::from(pos.0), u32::from(pos.1)),
                     layer: 1,
                     tint: (0, 0, 0, 0),
+                    flip_x: false,
                 });
             }
         }
@@ -1181,6 +1189,7 @@ impl GameEngine {
                 position: (u32::from(pos.0), u32::from(pos.1)),
                 layer: 0,
                 tint: (0, 0, 0, 0),
+                flip_x: false,
             });
         }
 
@@ -1188,6 +1197,53 @@ impl GameEngine {
         entities.sort_by_key(|e| e.layer);
 
         entities
+    }
+
+    /// Crew debug data for the F3 overlay and F4 path view.
+    /// Returns crew sorted by PersistId.
+    pub fn crew_debug(&mut self) -> Vec<crate::render::snapshot::CrewDebug> {
+        let mut crew: Vec<(u64, crate::render::snapshot::CrewDebug)> = Vec::new();
+        let mut query = self.ecs.query::<(
+            Entity,
+            &crate::game::world::PersistId,
+            &Position,
+            &crate::game::test_room::Crew,
+            Option<&crate::game::world::CrewRole>,
+            Option<&crate::game::world::Routine>,
+            Option<&Path>,
+        )>();
+        for (_entity, persist_id, pos, _crew, role, routine, path) in query.iter(&self.ecs) {
+            let role_name = role
+                .map(|r| match r.0 {
+                    crate::game::routine::CrewRole::Engineer => "engineer",
+                    crate::game::routine::CrewRole::Quartermaster => "quartermaster",
+                })
+                .unwrap_or("crew");
+            let phase_name = routine
+                .map(|r| match r.phase {
+                    crate::game::routine::Phase::Home => "home",
+                    crate::game::routine::Phase::Work => "work",
+                })
+                .unwrap_or("idle");
+            crew.push((
+                persist_id.0,
+                crate::render::snapshot::CrewDebug {
+                    id: persist_id.0,
+                    role: role_name,
+                    phase: phase_name,
+                    position: (u32::from(pos.0), u32::from(pos.1)),
+                    path: path
+                        .map(|p| {
+                            p.0.iter()
+                                .map(|(x, y)| (u32::from(*x), u32::from(*y)))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                },
+            ));
+        }
+        crew.sort_by_key(|(id, _)| *id);
+        crew.into_iter().map(|(_, d)| d).collect()
     }
 
     /// Queue a move command. Nothing is applied until the next `tick`, which takes
