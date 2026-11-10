@@ -568,4 +568,130 @@ mod tests {
             "Text at negative y should draw on-screen portion"
         );
     }
+
+    #[test]
+    fn menu_title_above_divider() {
+        // Draw a menu with title and rows. The title text should be above the divider,
+        // and row text should be below the divider.
+        let mut fb = FrameBuffer::new(400, 200).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let rows = vec!["[1] Wrench x1".to_string()];
+        let menu = crate::render::ui::UiElement::Menu {
+            anchor: crate::render::ui::Anchor::TopLeft,
+            x: 10,
+            y: 10,
+            title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
+            rows: rows.clone(),
+            selected: None,
+            size: 1800, // 18.0 * 100
+        };
+
+        draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
+
+        // Find the divider row by looking for DIVIDER_COLOR pixels
+        let divider_color = style::DIVIDER_COLOR;
+        let mut divider_y = None;
+        for y in 0..200 {
+            for x in 0..400 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r == divider_color.r
+                        && pixel.g == divider_color.g
+                        && pixel.b == divider_color.b
+                        && pixel.a == divider_color.a
+                    {
+                        divider_y = Some(y);
+                        break;
+                    }
+                }
+            }
+            if divider_y.is_some() {
+                break;
+            }
+        }
+
+        assert!(divider_y.is_some(), "Divider line not found");
+        let dy = divider_y.unwrap();
+
+        // Check title text (white pixels) is above the divider
+        let mut title_above = false;
+        for y in 0..dy {
+            for x in 0..400 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 && pixel.a > 200 {
+                        title_above = true;
+                        break;
+                    }
+                }
+            }
+            if title_above {
+                break;
+            }
+        }
+        assert!(title_above, "Title text should be above the divider");
+
+        // Check row text (white pixels) is below the divider
+        let mut row_below = false;
+        for y in dy + 1..200 {
+            for x in 0..400 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 && pixel.a > 200 {
+                        row_below = true;
+                        break;
+                    }
+                }
+            }
+            if row_below {
+                break;
+            }
+        }
+        assert!(row_below, "Row text should be below the divider");
+    }
+
+    #[test]
+    fn menu_title_only_has_no_ink_below_divider() {
+        // A menu with a title and no rows: every text pixel must sit above the
+        // divider. Fails if glyphs are drawn below their line box (#79/#90).
+        let mut fb = FrameBuffer::new(400, 200).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let menu = crate::render::ui::UiElement::Menu {
+            anchor: crate::render::ui::Anchor::TopLeft,
+            x: 10,
+            y: 10,
+            title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
+            rows: vec![],
+            selected: None,
+            size: 1800,
+        };
+        draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
+
+        let d = style::DIVIDER_COLOR;
+        let divider_y = (0..200u32)
+            .find(|&y| {
+                (0..400u32).any(|x| {
+                    fb.pixel(x, y)
+                        .is_some_and(|p| p.r == d.r && p.g == d.g && p.b == d.b && p.a == d.a)
+                })
+            })
+            .expect("Divider line not found");
+
+        // Text pixels are much brighter than the panel fill and the divider.
+        let is_text = |p: Color| p.r > 150 && p.g > 150 && p.b > 150;
+        let above =
+            (0..divider_y).any(|y| (0..400u32).any(|x| fb.pixel(x, y).is_some_and(is_text)));
+        let below: Vec<(u32, u32)> = (divider_y + 1..200u32)
+            .flat_map(|y| (0..400u32).map(move |x| (x, y)))
+            .filter(|&(x, y)| fb.pixel(x, y).is_some_and(is_text))
+            .collect();
+        assert!(above, "Title text should be drawn above the divider");
+        assert!(
+            below.is_empty(),
+            "Title text leaked below the divider (y = {}): first pixels {:?}",
+            divider_y,
+            &below[..below.len().min(5)]
+        );
+    }
 }
