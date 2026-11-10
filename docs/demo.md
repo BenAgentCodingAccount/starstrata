@@ -110,10 +110,45 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | Entity | Sprite ID | Terminal glyph | Location |
 |--------|-----------|----------------|----------|
 | Player | 2 | `@` | Starts at (90, 90) — center of corridor |
-| Crew | 3 | `c` | Two in quarters (70,78) & (84,82); two in engineering (99,80) & (107,80) |
+| Crew | 3 | `c` | Four crew with shift routines (see **Crew behavior** below) |
 | Items | 4 | `!` | Four in storage at y=104; two in corridor at (70,90) & (110,90) |
+| Reactor | 5 | `R` | Engineering at (103, 83) |
 
-The player is controlled by you. Crew and items are stationary decorative entities for this demo.
+The player is controlled by you. Items and the reactor are stationary. Crew follow shift routines (see below).
+
+---
+
+## Crew behavior
+
+The demo includes **4 crew members** with assigned roles and shift routines. Each crew member has:
+
+- **Role**: Engineer (maintains machinery in Engineering) or Quartermaster (manages supplies in Storage).
+- **Home (bunk)**: Where they rest during Home phase.
+- **Work spot**: Where they perform duties during Work phase.
+- **Shift timer**: 300 ticks per phase (Home or Work), then they switch.
+
+### Crew roster
+
+| # | Role | Home (bunk) | Work spot | Starting phase | Phase ticks left |
+|---|------|-------------|-----------|----------------|------------------|
+| 0 | Engineer | (67, 74) | (95, 79) | Work | 300 |
+| 1 | Engineer | (71, 74) | (111, 79) | Home | 225 |
+| 2 | Quartermaster | (75, 74) | (72, 102) | Work | 150 |
+| 3 | Quartermaster | (79, 74) | (82, 102) | Home | 75 |
+
+### Routine mechanics
+
+1. **Phase timer**: Each tick, `phase_ticks_left` decrements. When it reaches 0, the phase flips (Home ↔ Work) and resets to 300.
+
+2. **Pathfinding**: When idle (no Path), crew plan a path to their current phase's spot using A* pathfinding. They move one step every 3 ticks (`MoveSpeed { ticks_per_step: 3 }`).
+
+3. **Door interaction**: Crew open closed doors in their path, step through, and close the door behind them once clear. They do **not** close doors the player opened.
+
+4. **Wandering**: When at or near their spot (within 2 tiles inside their room), they idle for 40–80 ticks, then pick a random nearby tile in the same room and walk there.
+
+5. **Obstacle handling**: If a tile on their path becomes impassable (e.g., door sealed, wall built), their Path clears and they replan after a short delay.
+
+6. **Determinism**: All crew behavior is fully deterministic. Same seed → same positions at every tick.
 
 ---
 
