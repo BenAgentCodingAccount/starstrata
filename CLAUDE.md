@@ -97,10 +97,17 @@ starstrata/
 
 ## Keeping `main` green
 
-Agents push directly to `main` (no branch protection), so these rules are what keep it working:
+Agents never push to `main`. Every ticket lands through its own pull request, and `main` only changes when a reviewer merges one. These rules are what keep it working:
 
-1. **Check CI before starting work.** Look at the latest CI run on `main` (`gh run list --branch main --limit 1`). If it is red, fixing it is your first task, before anything else.
-2. **Run the full gate before every push**, in both feature configs:
+1. **Check CI before starting work.** Look at the latest CI run on `main` (`gh run list --branch main --limit 1`). If it is red, report it on the issue tracker and stop; don't start a ticket on a red `main`.
+2. **One ticket, one branch, one pull request.**
+   - Branch from the latest `main`. Name the branch `agent/<N>-<short-slug>`, for example `agent/79-text-baseline`.
+   - Open one PR into `main` for that ticket. Put `Refs #<N>` in the PR body, and never `Closes`, `Fixes` or `Resolves`, so the issue stays open until review.
+   - Never merge your own PR, and never push to `main`. The pre-push hook refuses pushes to `main`.
+   - If review sends the ticket back, fix it on the **same branch and PR**.
+   - The reviewer merges the PR (squash) and closes the issue.
+3. **A blocked ticket waits until every blocker is closed.** Closed means its PR is merged. A blocker labeled `needs-review` is not done, because its code isn't on `main` yet.
+4. **Run the full gate before every push**, in both feature configs:
    ```bash
    cargo fmt --check
    cargo clippy --all-targets -- -D warnings
@@ -108,9 +115,11 @@ Agents push directly to `main` (no branch protection), so these rules are what k
    cargo test
    cargo test --features graphics
    ```
-   The checked-in pre-push hook runs exactly this. Enable it once per clone with `git config core.hooksPath .githooks`.
-3. **Never push with a failing gate, and never bypass it** (`--no-verify`, `#[allow]` to silence a real problem, deleting or `#[ignore]`-ing a failing test). If a test is stale because behavior changed on purpose, update the test and say so in the commit message.
-4. **Graphics code must stay behind `#[cfg(feature = "graphics")]`.** The default build is headless and must compile without winit/softbuffer/fontdue.
+   The checked-in pre-push hook runs exactly this, and CI runs it again on the PR. Enable the hook once per clone with `git config core.hooksPath .githooks`.
+5. **Never push with a failing gate, and never bypass it** (`--no-verify`, `#[allow]` to silence a real problem, deleting or `#[ignore]`-ing a failing test). If a test is stale because behavior changed on purpose, update the test and say so in the commit message.
+6. **Graphics code must stay behind `#[cfg(feature = "graphics")]`.** The default build is headless and must compile without winit/softbuffer/fontdue.
+
+Maintainers only: a direct push to `main` is possible for one push with `STARSTRATA_ALLOW_MAIN_PUSH=1` set. Agents must never set it.
 
 ---
 
