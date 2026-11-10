@@ -156,7 +156,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because crew movement components (Path, MoveSpeed, StepCooldown,
 /// OpenedDoor) added to EntityRecord per #86.
 /// Updated because crew role/routine components added to EntityRecord per #87.
-const DEMO_SCENE_HASH_1000: u64 = 15960210115594666922;
+const DEMO_SCENE_HASH_1000: u64 = 9484600108593917607;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -198,8 +198,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 
 /// Pinned hash for the demo scene after 3000 ticks with crew routines running
 /// and no player input. Used to verify crew routines are deterministic.
-/// Updated because crew role/routine components added per #87.
-const DEMO_CREW_HASH_3000: u64 = 2152897334100702134;
+/// Updated because crew movement timing fixed (ticks_per_step=3 now means 3 ticks per step, not 4) per #86.
+const DEMO_CREW_HASH_3000: u64 = 7234177516786689952;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
