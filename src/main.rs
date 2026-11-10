@@ -164,6 +164,8 @@ pub(crate) struct WinitInputHandler {
     pressed_zoom_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
     // Track the most recently pressed zoom key for continuous zoom
     last_pressed_zoom_key: Option<winit::keyboard::KeyCode>,
+    // Whether the inventory menu is currently open (for key handling)
+    menu_open: bool,
 }
 
 #[cfg(feature = "graphics")]
@@ -198,67 +200,7 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 self.modifiers = modifiers.state();
             }
             winit::event::WindowEvent::KeyboardInput { event, .. } => {
-                use winit::keyboard::KeyCode;
-                let is_movement_key = matches!(
-                    event.physical_key,
-                    winit::keyboard::PhysicalKey::Code(KeyCode::KeyW)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowUp)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::KeyS)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowDown)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::KeyA)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowLeft)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::KeyD)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight)
-                );
-                let is_zoom_key = matches!(
-                    event.physical_key,
-                    winit::keyboard::PhysicalKey::Code(KeyCode::Equal)
-                        | winit::keyboard::PhysicalKey::Code(KeyCode::Minus)
-                );
-                if !is_movement_key && !is_zoom_key {
-                    // Non-movement, non-zoom keys: only process press (not repeat)
-                    if event.state == winit::event::ElementState::Pressed && !event.repeat {
-                        if let Some(input) = map_winit_key(&event, self.modifiers) {
-                            self.inputs.push(input);
-                        }
-                    }
-                } else if is_movement_key {
-                    // Movement keys: track in pressed set and update last pressed
-                    if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
-                        match event.state {
-                            winit::event::ElementState::Pressed => {
-                                self.pressed_movement_keys.insert(code);
-                                self.last_pressed_movement_key = Some(code);
-                            }
-                            winit::event::ElementState::Released => {
-                                self.pressed_movement_keys.remove(&code);
-                                // If the released key was the last pressed, find a new last pressed
-                                if self.last_pressed_movement_key == Some(code) {
-                                    self.last_pressed_movement_key =
-                                        self.pressed_movement_keys.iter().next().copied();
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    // Zoom keys: track in pressed set and update last pressed
-                    if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
-                        match event.state {
-                            winit::event::ElementState::Pressed => {
-                                self.pressed_zoom_keys.insert(code);
-                                self.last_pressed_zoom_key = Some(code);
-                            }
-                            winit::event::ElementState::Released => {
-                                self.pressed_zoom_keys.remove(&code);
-                                // If the released key was the last pressed, find a new last pressed
-                                if self.last_pressed_zoom_key == Some(code) {
-                                    self.last_pressed_zoom_key =
-                                        self.pressed_zoom_keys.iter().next().copied();
-                                }
-                            }
-                        }
-                    }
-                }
+                self.on_key(&event);
             }
             winit::event::WindowEvent::Focused(false) => {
                 // Window lost focus - clear all pressed keys to prevent stuck movement
@@ -323,16 +265,16 @@ fn map_winit_key(
             KeyCode::KeyE => Some(StarstrataInput::Interact),
             KeyCode::KeyI => Some(StarstrataInput::ToggleInventory),
             KeyCode::F4 => Some(StarstrataInput::TogglePathDebug),
-            KeyCode::Digit1 => Some(StarstrataInput::Drop(0)),
-            KeyCode::Digit2 => Some(StarstrataInput::Drop(1)),
-            KeyCode::Digit3 => Some(StarstrataInput::Drop(2)),
-            KeyCode::Digit4 => Some(StarstrataInput::Drop(3)),
-            KeyCode::Digit5 => Some(StarstrataInput::Drop(4)),
-            KeyCode::Digit6 => Some(StarstrataInput::Drop(5)),
-            KeyCode::Digit7 => Some(StarstrataInput::Drop(6)),
-            KeyCode::Digit8 => Some(StarstrataInput::Drop(7)),
-            KeyCode::Digit9 => Some(StarstrataInput::Drop(8)),
-            KeyCode::Digit0 => Some(StarstrataInput::Drop(9)),
+            KeyCode::Digit1 => Some(StarstrataInput::SlotKey(0)),
+            KeyCode::Digit2 => Some(StarstrataInput::SlotKey(1)),
+            KeyCode::Digit3 => Some(StarstrataInput::SlotKey(2)),
+            KeyCode::Digit4 => Some(StarstrataInput::SlotKey(3)),
+            KeyCode::Digit5 => Some(StarstrataInput::SlotKey(4)),
+            KeyCode::Digit6 => Some(StarstrataInput::SlotKey(5)),
+            KeyCode::Digit7 => Some(StarstrataInput::SlotKey(6)),
+            KeyCode::Digit8 => Some(StarstrataInput::SlotKey(7)),
+            KeyCode::Digit9 => Some(StarstrataInput::SlotKey(8)),
+            KeyCode::Digit0 => Some(StarstrataInput::SlotKey(9)),
             _ => None,
         },
         winit::keyboard::PhysicalKey::Unidentified(_) => None,
@@ -384,6 +326,129 @@ impl WinitInputHandler {
             }
         }
         inputs
+    }
+
+    /// Handle a keyboard event. Extracted for testability.
+    fn on_key(&mut self, event: &winit::event::KeyEvent) {
+        use winit::keyboard::KeyCode;
+        let is_movement_key = matches!(
+            event.physical_key,
+            winit::keyboard::PhysicalKey::Code(KeyCode::KeyW)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowUp)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::KeyS)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowDown)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::KeyA)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowLeft)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::KeyD)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight)
+        );
+        let is_zoom_key = matches!(
+            event.physical_key,
+            winit::keyboard::PhysicalKey::Code(KeyCode::Equal)
+                | winit::keyboard::PhysicalKey::Code(KeyCode::Minus)
+        );
+
+        // Helper to map movement keys to StarstrataInput
+        fn movement_input(code: KeyCode, shift: bool) -> StarstrataInput {
+            match code {
+                KeyCode::KeyW | KeyCode::ArrowUp => {
+                    if shift {
+                        StarstrataInput::PanUp
+                    } else {
+                        StarstrataInput::Up
+                    }
+                }
+                KeyCode::KeyS | KeyCode::ArrowDown => {
+                    if shift {
+                        StarstrataInput::PanDown
+                    } else {
+                        StarstrataInput::Down
+                    }
+                }
+                KeyCode::KeyA | KeyCode::ArrowLeft => {
+                    if shift {
+                        StarstrataInput::PanLeft
+                    } else {
+                        StarstrataInput::Left
+                    }
+                }
+                KeyCode::KeyD | KeyCode::ArrowRight => {
+                    if shift {
+                        StarstrataInput::PanRight
+                    } else {
+                        StarstrataInput::Right
+                    }
+                }
+                _ => unreachable!(),
+            }
+        }
+
+        if !is_movement_key && !is_zoom_key {
+            // Non-movement, non-zoom keys: only process press (not repeat)
+            if event.state == winit::event::ElementState::Pressed && !event.repeat {
+                if let Some(input) = map_winit_key(event, self.modifiers) {
+                    self.inputs.push(input);
+                }
+            }
+        } else if is_movement_key {
+            if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
+                match event.state {
+                    winit::event::ElementState::Pressed => {
+                        if self.menu_open {
+                            // While menu is open: Up/Down push to inputs (including repeats),
+                            // Left/Right do nothing. Not added to pressed_movement_keys.
+                            if matches!(
+                                code,
+                                KeyCode::KeyW
+                                    | KeyCode::ArrowUp
+                                    | KeyCode::KeyS
+                                    | KeyCode::ArrowDown
+                            ) {
+                                let shift = self.modifiers.shift_key();
+                                self.inputs.push(movement_input(code, shift));
+                            }
+                            // Left/Right/A/D do nothing while menu is open
+                        } else {
+                            // Menu closed: normal movement tracking
+                            self.pressed_movement_keys.insert(code);
+                            self.last_pressed_movement_key = Some(code);
+                        }
+                    }
+                    winit::event::ElementState::Released => {
+                        if self.menu_open {
+                            // While menu is open: don't track in pressed_movement_keys
+                            // (they were never added)
+                        } else {
+                            // Menu closed: normal movement tracking
+                            self.pressed_movement_keys.remove(&code);
+                            // If the released key was the last pressed, find a new last pressed
+                            if self.last_pressed_movement_key == Some(code) {
+                                self.last_pressed_movement_key =
+                                    self.pressed_movement_keys.iter().next().copied();
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Zoom keys: track in pressed set and update last pressed
+            if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
+                match event.state {
+                    winit::event::ElementState::Pressed => {
+                        self.pressed_zoom_keys.insert(code);
+                        self.last_pressed_zoom_key = Some(code);
+                    }
+                    winit::event::ElementState::Released => {
+                        self.pressed_zoom_keys.remove(&code);
+                        // If the released key was the last pressed, find a new last pressed
+                        if self.last_pressed_zoom_key == Some(code) {
+                            self.last_pressed_zoom_key =
+                                self.pressed_zoom_keys.iter().next().copied();
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -509,6 +574,10 @@ fn run_terminal_loop(
                     engine.enqueue(starstrata::game::world::PlayerCommand::PickUp)
                 }
                 StarstrataInput::Drop(slot) => {
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot))
+                }
+                StarstrataInput::SlotKey(slot) => {
+                    // Terminal mode: number keys still map to Drop
                     engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot))
                 }
             }
@@ -669,6 +738,9 @@ fn run_graphics_loop(
             break;
         }
 
+        // Update handler's menu_open state before pumping events
+        handler.menu_open = menu_state.is_some();
+
         // Calculate time until next tick and pump winit events with that
         // timeout. This blocks until either an event arrives or the tick
         // is due, avoiding a busy spin.
@@ -685,6 +757,7 @@ fn run_graphics_loop(
         // +/- keys zoom the camera.
         let mut quit = false;
         let inputs = std::mem::take(&mut handler.inputs);
+        let menu_was_open = menu_state.is_some();
         for input in inputs {
             // Route input: if menu is open, send to menu; otherwise to game.
             let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
@@ -708,6 +781,12 @@ fn run_graphics_loop(
                     }
                 }
                 starstrata::render::ui::Route::Game => {
+                    // If menu was open and is now closed, clear pressed keys
+                    // so a key held while the menu was open doesn't start walking the player.
+                    if menu_was_open && menu_state.is_none() {
+                        handler.pressed_movement_keys.clear();
+                        handler.last_pressed_movement_key = None;
+                    }
                     match input {
                         StarstrataInput::Quit => {
                             quit = true;
@@ -737,6 +816,10 @@ fn run_graphics_loop(
                             engine.enqueue(starstrata::game::world::PlayerCommand::PickUp);
                         }
                         StarstrataInput::Drop(slot) => {
+                            engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot));
+                        }
+                        StarstrataInput::SlotKey(slot) => {
+                            // Outside the menu, SlotKey acts like Drop
                             engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot));
                         }
                         StarstrataInput::Up

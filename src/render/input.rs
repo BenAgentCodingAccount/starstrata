@@ -48,6 +48,8 @@ pub enum StarstrataInput {
     ToggleInventory,
     /// Toggle path debug view (F4, graphics mode only)
     TogglePathDebug,
+    /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
+    SlotKey(u8),
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

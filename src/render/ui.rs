@@ -236,6 +236,8 @@ pub fn inventory_activate(
 /// - `Confirm` → `Enqueue(Drop(slot))` via [`inventory_activate`], or `None`
 ///   if `rows` is empty or the selected index is out of range.
 /// - `Up` / `Down` → move the selection (via [`MenuState::handle`]) → `None`.
+/// - `SlotKey(s)` → set `selected` to the index of the row whose `slot == s`
+///   and return `None`. If no row has that slot, nothing changes. Never enqueues.
 /// - Anything else → `None`.
 ///
 /// Before handling, `menu.len` is synced to `rows.len()` and `selected` is
@@ -263,6 +265,13 @@ pub fn inventory_menu_input(
         },
         StarstrataInput::Up | StarstrataInput::Down => {
             menu.handle(input);
+            MenuEffect::None
+        }
+        StarstrataInput::SlotKey(s) => {
+            // Find the row with the matching slot and select it.
+            if let Some(idx) = rows.iter().position(|row| row.slot == s) {
+                menu.selected = idx;
+            }
             MenuEffect::None
         }
         _ => MenuEffect::None,
@@ -539,6 +548,63 @@ mod tests {
         assert_eq!(
             effect,
             MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+        );
+    }
+
+    #[test]
+    fn inventory_menu_input_slotkey_selects_row() {
+        // with rows for slots [0, 3, 4], SlotKey(3) selects index 1 and returns None
+        let rows = vec![
+            InventoryRow {
+                slot: 0,
+                name: "Wrench".to_string(),
+                count: 1,
+            },
+            InventoryRow {
+                slot: 3,
+                name: "Ration".to_string(),
+                count: 5,
+            },
+            InventoryRow {
+                slot: 4,
+                name: "Battery".to_string(),
+                count: 2,
+            },
+        ];
+        let mut menu = MenuState::new(3);
+        menu.selected = 0;
+
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::SlotKey(3), &rows);
+        assert_eq!(effect, MenuEffect::None);
+        assert_eq!(
+            menu.selected, 1,
+            "SlotKey(3) should select row with slot 3 (index 1)"
+        );
+    }
+
+    #[test]
+    fn inventory_menu_input_slotkey_no_such_row_unchanged() {
+        // SlotKey(7) (no such row) leaves selected unchanged
+        let rows = wrench_ration_rows(); // slots 0 and 3
+        let mut menu = MenuState::new(2);
+        menu.selected = 0;
+
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::SlotKey(7), &rows);
+        assert_eq!(effect, MenuEffect::None);
+        assert_eq!(menu.selected, 0, "SlotKey(7) should not change selection");
+    }
+
+    #[test]
+    fn inventory_menu_input_slotkey_never_enqueues() {
+        // SlotKey never returns Enqueue
+        let rows = wrench_ration_rows();
+        let mut menu = MenuState::new(2);
+        menu.selected = 0;
+
+        let effect = inventory_menu_input(&mut menu, StarstrataInput::SlotKey(0), &rows);
+        assert_ne!(
+            effect,
+            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(0))
         );
     }
 }
