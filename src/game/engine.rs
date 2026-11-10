@@ -563,6 +563,7 @@ impl TickSystem for CrewPlanSystem {
             };
 
             // 1. Decrement phase_ticks_left. When it reaches 0, flip phase.
+            // On phase flip, clear Path immediately so they plan route to new spot this tick.
             if routine.phase_ticks_left > 0 {
                 routine.phase_ticks_left -= 1;
             }
@@ -572,11 +573,16 @@ impl TickSystem for CrewPlanSystem {
                     crate::game::routine::Phase::Work => crate::game::routine::Phase::Home,
                 };
                 routine.phase_ticks_left = crate::game::routine::SHIFT_TICKS;
+                // Clear Path immediately on phase flip so they plan new route this tick.
+                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                    p.0.clear();
+                }
             }
 
             // 2. Replan delay.
             if routine.replan_ticks_left > 0 {
                 routine.replan_ticks_left -= 1;
+                // Write back and continue.
                 if let Some(mut r) = world.get_mut::<Routine>(entity) {
                     *r = routine.clone();
                 }
@@ -589,6 +595,10 @@ impl TickSystem for CrewPlanSystem {
                 .map(|p| p.0.is_empty())
                 .unwrap_or(true);
             if !path_empty {
+                // Write back routine (phase_ticks_left was decremented) and continue.
+                if let Some(mut r) = world.get_mut::<Routine>(entity) {
+                    *r = routine.clone();
+                }
                 continue;
             }
 
@@ -614,6 +624,7 @@ impl TickSystem for CrewPlanSystem {
                     // At or near spot: idle, then wander.
                     if routine.idle_ticks_left > 0 {
                         routine.idle_ticks_left -= 1;
+                        // Write back and continue.
                         if let Some(mut r) = world.get_mut::<Routine>(entity) {
                             *r = routine.clone();
                         }
@@ -641,7 +652,16 @@ impl TickSystem for CrewPlanSystem {
                                 crate::game::routine::WANDER_MAX_TICKS,
                             );
                         }
+                    } else {
+                        // Wander target rejected (outside room or not enterable): still reset idle_ticks_left
+                        // so we don't retry every tick and burn RNG.
+                        routine.idle_ticks_left = rng_range(
+                            world,
+                            crate::game::routine::WANDER_MIN_TICKS,
+                            crate::game::routine::WANDER_MAX_TICKS,
+                        );
                     }
+                    // Write back routine.
                     if let Some(mut r) = world.get_mut::<Routine>(entity) {
                         *r = routine.clone();
                     }
@@ -664,17 +684,10 @@ impl TickSystem for CrewPlanSystem {
                             routine.replan_ticks_left = crate::game::routine::REPLAN_DELAY_TICKS;
                         }
                     }
+                    // Write back routine.
                     if let Some(mut r) = world.get_mut::<Routine>(entity) {
                         *r = routine.clone();
                     }
-                }
-            }
-
-            // When phase flipped (phase_ticks_left was reset to SHIFT_TICKS),
-            // clear the Path so they set off to the new spot.
-            if routine.phase_ticks_left == crate::game::routine::SHIFT_TICKS {
-                if let Some(mut path) = world.get_mut::<Path>(entity) {
-                    path.0.clear();
                 }
             }
         }
@@ -1680,8 +1693,8 @@ mod tests {
     use crate::game::pathfinding::{crew_can_enter, find_path};
     use crate::game::test_room::{setup_test_room, Crew};
     use crate::game::world::{
-        Facing, MoveIntent, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, StepCooldown,
-        TileKind, TileMap, TileState,
+        Facing, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, PlayerCommand, Position,
+        Routine, StepCooldown, TileKind, TileMap, TileState,
     };
     use crate::render::{
         build_snapshot, ui, ui::MenuEffect, ui::MenuState, ui::Route, StarstrataInput,
@@ -3166,5 +3179,394 @@ mod tests {
         assert!(!crew_can_enter(&map, 1, 2), "wall is not passable");
         // Out of bounds: cannot enter.
         assert!(!crew_can_enter(&map, 5, 2), "out of bounds is not passable");
+    }
+
+    // ---- Crew routine acceptance tests (issue #87) ----
+
+    /// Test that the routine table is valid: every home/work in DEMO_ROUTINES
+    /// passes crew_can_enter, and find_path from home to work is Some.
+    #[test]
+    fn crew_routine_validate_demo_routines() {
+        let engine = GameEngine::new_demo_scene();
+        assert!(
+            crate::game::routine::validate_demo_routines(&engine.tile_map),
+            "all demo routines must be valid"
+        );
+    }
+
+    /// Test that at tick 0, the 4 crew are at their bunks (home positions).
+    #[test]
+    fn crew_at_bunks_at_tick_0() {
+        let mut engine = GameEngine::new_demo_scene();
+        // Crew 0: Engineer, home (67, 74)
+        // Crew 1: Engineer, home (71, 74)
+        // Crew 2: Quartermaster, home (75, 74)
+        // Crew 3: Quartermaster, home (79, 74)
+        let crew_positions: Vec<(u16, u16)> = engine
+            .ecs
+            .query::<(&Position, &Crew)>()
+            .iter(&engine.ecs)
+            .map(|(pos, _)| (pos.0, pos.1))
+            .collect();
+        assert_eq!(crew_positions.len(), 4);
+        assert!(
+            crew_positions.contains(&(67, 74)),
+            "crew 0 at home (67, 74)"
+        );
+        assert!(
+            crew_positions.contains(&(71, 74)),
+            "crew 1 at home (71, 74)"
+        );
+        assert!(
+            crew_positions.contains(&(75, 74)),
+            "crew 2 at home (75, 74)"
+        );
+        assert!(
+            crew_positions.contains(&(79, 74)),
+            "crew 3 at home (79, 74)"
+        );
+    }
+
+    /// Test that crew #2 (Quartermaster, work at (72, 102)) reaches storage
+    /// within WANDER_RADIUS of work spot after path_len * 3 + 30 ticks.
+    #[test]
+    fn crew_2_reaches_storage() {
+        let mut engine = GameEngine::new_demo_scene();
+        // Crew 2 is at index 2 (0-based), home (75, 74), work (72, 102), phase Work, 150 ticks
+        // Find crew 2 entity
+        let crew_entity = engine
+            .ecs
+            .query::<(Entity, &Position, &Crew, &Routine)>()
+            .iter(&engine.ecs)
+            .find_map(|(e, pos, _, routine)| {
+                if routine.def_index == 2 && pos.0 == 75 && pos.1 == 74 {
+                    Some(e)
+                } else {
+                    None
+                }
+            })
+            .expect("crew 2 at home");
+
+        // Calculate path from home to work
+        let path = find_path(&engine.tile_map, (75, 74), (72, 102)).expect("path exists");
+        let path_len = path.len();
+        // Time = path_len * 3 (ticks_per_step) + 30 (buffer)
+        let ticks_to_arrive = path_len * 3 + 30;
+
+        // Run ticks
+        for _ in 0..ticks_to_arrive {
+            engine.tick();
+        }
+
+        // Verify crew 2 is within WANDER_RADIUS of work spot (72, 102)
+        let crew_pos = engine
+            .ecs
+            .get::<Position>(crew_entity)
+            .expect("crew position");
+        let dx = crew_pos.0 as i32 - 72;
+        let dy = crew_pos.1 as i32 - 102;
+        let dist = dx.abs() + dy.abs();
+        assert!(
+            dist <= crate::game::routine::WANDER_RADIUS as i32,
+            "crew 2 should be within WANDER_RADIUS of (72, 102), was at ({}, {}) dist={}",
+            crew_pos.0,
+            crew_pos.1,
+            dist
+        );
+        // Print path length for final comment
+        println!(
+            "crew_2_reaches_storage: path_len={}, ticks_to_arrive={}",
+            path_len, ticks_to_arrive
+        );
+    }
+
+    /// Test that crew #0 (Engineer, work at (95, 79)) reaches engineering
+    /// within WANDER_RADIUS of work spot, then phase flips to Home at tick 300,
+    /// and is back at bunk within radius after 580 ticks.
+    #[test]
+    fn crew_0_work_then_home_cycle() {
+        let mut engine = GameEngine::new_demo_scene();
+        // Crew 0: def_index=0, home (67, 74), work (95, 79), phase Work, 300 ticks
+        let crew_entity = engine
+            .ecs
+            .query::<(Entity, &Position, &Crew, &Routine)>()
+            .iter(&engine.ecs)
+            .find_map(|(e, pos, _, routine)| {
+                if routine.def_index == 0 && pos.0 == 67 && pos.1 == 74 {
+                    Some(e)
+                } else {
+                    None
+                }
+            })
+            .expect("crew 0 at home");
+
+        // Path from home (67, 74) to work (95, 79)
+        let path_to_work =
+            find_path(&engine.tile_map, (67, 74), (95, 79)).expect("path to work exists");
+        let path_len_to_work = path_to_work.len();
+        let ticks_to_work = path_len_to_work * 3 + 30;
+
+        // Run until crew reaches work
+        for _ in 0..ticks_to_work {
+            engine.tick();
+        }
+
+        // Verify at work (within WANDER_RADIUS of (95, 79))
+        let crew_pos = engine
+            .ecs
+            .get::<Position>(crew_entity)
+            .expect("crew position");
+        let dx = crew_pos.0 as i32 - 95;
+        let dy = crew_pos.1 as i32 - 79;
+        let dist = dx.abs() + dy.abs();
+        assert!(
+            dist <= crate::game::routine::WANDER_RADIUS as i32,
+            "crew 0 should be within WANDER_RADIUS of work (95, 79), was at ({}, {}) dist={}",
+            crew_pos.0,
+            crew_pos.1,
+            dist
+        );
+
+        // Phase should still be Work (300 ticks, we used ~path_len*3+30 which should be < 300)
+        let routine = engine.ecs.get::<Routine>(crew_entity).expect("routine");
+        assert_eq!(
+            routine.phase,
+            crate::game::routine::Phase::Work,
+            "phase should be Work"
+        );
+
+        // Now run until phase flip (300 total ticks from start)
+        // We already ran ticks_to_work, need to run 300 - ticks_to_work more
+        let remaining_to_flip = 300 - ticks_to_work;
+        for _ in 0..remaining_to_flip {
+            engine.tick();
+        }
+
+        // Phase should now be Home
+        let routine = engine.ecs.get::<Routine>(crew_entity).expect("routine");
+        assert_eq!(
+            routine.phase,
+            crate::game::routine::Phase::Home,
+            "phase should flip to Home at tick 300"
+        );
+
+        // Path from work (95, 79) to home (67, 74)
+        let path_to_home =
+            find_path(&engine.tile_map, (95, 79), (67, 74)).expect("path to home exists");
+        let path_len_to_home = path_to_home.len();
+        let ticks_to_home = path_len_to_home * 3 + 30;
+
+        // Run until crew reaches home (total ~580 ticks from start)
+        for _ in 0..ticks_to_home {
+            engine.tick();
+        }
+
+        // Verify crew 0 is within WANDER_RADIUS of home (67, 74)
+        let crew_pos = engine
+            .ecs
+            .get::<Position>(crew_entity)
+            .expect("crew position");
+        let dx = crew_pos.0 as i32 - 67;
+        let dy = crew_pos.1 as i32 - 74;
+        let dist = dx.abs() + dy.abs();
+        assert!(
+            dist <= crate::game::routine::WANDER_RADIUS as i32,
+            "crew 0 should be within WANDER_RADIUS of home (67, 74), was at ({}, {}) dist={}",
+            crew_pos.0,
+            crew_pos.1,
+            dist
+        );
+
+        println!("crew_0_work_then_home_cycle: path_to_work_len={}, path_to_home_len={}, ticks_to_work={}, ticks_to_home={}",
+                 path_len_to_work, path_len_to_home, ticks_to_work, ticks_to_home);
+    }
+
+    /// Test that crew #0 passes through the engineering doorway at (103, 87).
+    #[test]
+    fn crew_0_passes_engineering_doorway() {
+        let mut engine = GameEngine::new_demo_scene();
+        let crew_entity = engine
+            .ecs
+            .query::<(Entity, &Position, &Crew, &Routine)>()
+            .iter(&engine.ecs)
+            .find_map(|(e, pos, _, routine)| {
+                if routine.def_index == 0 && pos.0 == 67 && pos.1 == 74 {
+                    Some(e)
+                } else {
+                    None
+                }
+            })
+            .expect("crew 0 at home");
+
+        // Track if crew passes through (103, 87)
+        let mut passed_doorway = false;
+        let path_to_work = find_path(&engine.tile_map, (67, 74), (95, 79)).expect("path exists");
+
+        // Run until crew reaches work
+        for _ in 0..path_to_work.len() * 3 + 30 {
+            let crew_pos = engine.ecs.get::<Position>(crew_entity).map(|p| (p.0, p.1));
+            if crew_pos == Some((103, 87)) {
+                passed_doorway = true;
+            }
+            engine.tick();
+        }
+
+        assert!(
+            passed_doorway,
+            "crew 0 should pass through engineering doorway at (103, 87)"
+        );
+    }
+
+    /// Test that wandering stays inside the room over 3000 ticks.
+    #[test]
+    fn crew_wandering_stays_in_room() {
+        let mut engine = GameEngine::new_demo_scene();
+        // Run 3000 ticks and verify all crew stay in their phase's room WHEN IDLE (wandering).
+        // When walking (Path non-empty), they transit through the corridor.
+        for _ in 0..3000 {
+            engine.tick();
+            let crew: Vec<(u64, Position, Routine)> = engine
+                .ecs
+                .query::<(&PersistId, &Position, &Crew, &Routine)>()
+                .iter(&engine.ecs)
+                .map(|(pid, pos, _, routine)| (pid.0, *pos, routine.clone()))
+                .collect();
+
+            for (persist_id, pos, routine) in crew {
+                // Get the path separately to check if idle.
+                let path = engine
+                    .ecs
+                    .query::<(&PersistId, &Path)>()
+                    .iter(&engine.ecs)
+                    .find_map(|(pid, p)| {
+                        if pid.0 == persist_id {
+                            Some(p.0.clone())
+                        } else {
+                            None
+                        }
+                    });
+                // Only check room containment when idle (Path is empty or None).
+                // When Path is non-empty, crew are walking between rooms via the corridor.
+                if path.is_none() || path.as_ref().unwrap().is_empty() {
+                    let def = &crate::game::routine::DEMO_ROUTINES[routine.def_index as usize];
+                    let room = crate::game::routine::routine_room(def, routine.phase);
+                    // Check crew is inside their phase's room
+                    assert!(
+                        pos.0 >= room.min.0
+                            && pos.0 <= room.max.0
+                            && pos.1 >= room.min.1
+                            && pos.1 <= room.max.1,
+                        "crew {} left room while idle: pos=({}, {}), room=({:?})",
+                        persist_id,
+                        pos.0,
+                        pos.1,
+                        room
+                    );
+                }
+            }
+        }
+    }
+
+    /// Test that 1000 ticks + save/load + 2000 ticks equals 3000 ticks (determinism).
+    #[test]
+    fn crew_save_load_roundtrip_3000_ticks() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Run 1000 ticks
+        for _ in 0..1000 {
+            engine.tick();
+        }
+        let hash_1000 = engine.canonical_hash();
+
+        // Save and load
+        let path = std::env::temp_dir().join("crew_routine_3000_test.ssave");
+        crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+        let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
+        let _ = std::fs::remove_file(&path);
+
+        // Run 2000 more ticks on loaded engine
+        for _ in 0..2000 {
+            loaded.tick();
+        }
+        let hash_loaded = loaded.canonical_hash();
+
+        // Compare with 3000 uninterrupted ticks
+        let mut expected = GameEngine::new_demo_scene();
+        for _ in 0..3000 {
+            expected.tick();
+        }
+        let hash_3000 = expected.canonical_hash();
+
+        assert_eq!(
+            hash_loaded, hash_3000,
+            "save/load mid-run should match uninterrupted 3000 ticks"
+        );
+        // Hash should have changed from 1000 to 3000
+        assert_ne!(hash_1000, hash_3000, "hash should change over 2000 ticks");
+    }
+
+    /// Test that the closed door at (103, 93) stays closed over 3000 ticks
+    /// (no crew route through sealed SE room).
+    #[test]
+    fn sealed_door_stays_closed_3000_ticks() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Verify door at (103, 93) is initially closed
+        assert_eq!(
+            engine.tile_map.state(103, 93),
+            Some(TileState::Door { open: false }),
+            "door at (103, 93) starts closed"
+        );
+
+        // Run 3000 ticks
+        for _ in 0..3000 {
+            engine.tick();
+            // Door should remain closed
+            let state = engine.tile_map.state(103, 93);
+            assert_eq!(
+                state,
+                Some(TileState::Door { open: false }),
+                "door at (103, 93) should stay closed, got {:?}",
+                state
+            );
+        }
+    }
+
+    /// Test that 3000 ticks run in under 2 seconds.
+    #[test]
+    fn crew_3000_ticks_under_2_seconds() {
+        let mut engine = GameEngine::new_demo_scene();
+        let start = std::time::Instant::now();
+        for _ in 0..3000 {
+            engine.tick();
+        }
+        let elapsed = start.elapsed();
+        assert!(
+            elapsed < std::time::Duration::from_secs(2),
+            "3000 ticks took {:?}, should be under 2 seconds",
+            elapsed
+        );
+    }
+
+    /// Test crew facing: a crew member stepping left ends with Facing(-1, 0).
+    #[test]
+    fn crew_facing_left_step() {
+        let mut engine = GameEngine::new_with_test_room();
+        spawn_crew_at(&mut engine, 5, 5);
+        // Path: step left to (4, 5)
+        set_crew_path(&mut engine, 5, 5, vec![(4, 5)]);
+
+        // Tick until the crew moves left (speed 3: tick 1 moves, ticks 2-3 cooldown, tick 4 moves if path not empty)
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert!(crew_at(&mut engine, 4, 5), "crew moved left");
+        let facing = crew_facing(&mut engine);
+        assert_eq!(
+            facing,
+            Some((-1, 0)),
+            "crew facing left after stepping left, got {:?}",
+            facing
+        );
     }
 }
