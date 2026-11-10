@@ -648,4 +648,49 @@ mod tests {
         }
         assert!(row_below, "Row text should be below the divider");
     }
+
+    #[test]
+    fn menu_title_only_has_no_ink_below_divider() {
+        // A menu with a title and no rows: every text pixel must sit above the
+        // divider. Fails if glyphs are drawn below their line box (#79/#90).
+        let mut fb = FrameBuffer::new(400, 200).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let menu = crate::render::ui::UiElement::Menu {
+            anchor: crate::render::ui::Anchor::TopLeft,
+            x: 10,
+            y: 10,
+            title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
+            rows: vec![],
+            selected: None,
+            size: 1800,
+        };
+        draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
+
+        let d = style::DIVIDER_COLOR;
+        let divider_y = (0..200u32)
+            .find(|&y| {
+                (0..400u32).any(|x| {
+                    fb.pixel(x, y)
+                        .is_some_and(|p| p.r == d.r && p.g == d.g && p.b == d.b && p.a == d.a)
+                })
+            })
+            .expect("Divider line not found");
+
+        // Text pixels are much brighter than the panel fill and the divider.
+        let is_text = |p: Color| p.r > 150 && p.g > 150 && p.b > 150;
+        let above = (0..divider_y).any(|y| (0..400u32).any(|x| fb.pixel(x, y).is_some_and(is_text)));
+        let below: Vec<(u32, u32)> = (divider_y + 1..200u32)
+            .flat_map(|y| (0..400u32).map(move |x| (x, y)))
+            .filter(|&(x, y)| fb.pixel(x, y).is_some_and(is_text))
+            .collect();
+        assert!(above, "Title text should be drawn above the divider");
+        assert!(
+            below.is_empty(),
+            "Title text leaked below the divider (y = {}): first pixels {:?}",
+            divider_y,
+            &below[..below.len().min(5)]
+        );
+    }
 }

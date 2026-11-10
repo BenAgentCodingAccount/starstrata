@@ -62,7 +62,9 @@ impl FontRenderer {
     /// The `y` coordinate is the **top of the line box**. Inside it, glyphs
     /// are baseline-aligned:
     /// - baseline = `y + ascent.round()`
-    /// - each glyph's top row = `baseline + metrics.ymin`
+    /// - each glyph's top row = `baseline - (metrics.height + metrics.ymin)`
+    ///   (`ymin` is the offset of the glyph bitmap's bottom edge from the
+    ///   baseline, positive up)
     /// - each glyph's left column = `cursor_x.round() + metrics.xmin`
     pub fn rasterize_text(
         &mut self,
