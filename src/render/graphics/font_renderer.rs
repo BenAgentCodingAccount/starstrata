@@ -115,9 +115,10 @@ impl FontRenderer {
             let advance = metrics.advance_width;
 
             // Baseline-aligned glyph top row
-            // metrics.ymin is the distance from baseline to the top of the
-            // glyph bitmap (can be negative if glyph extends above baseline).
-            let glyph_top = baseline_y + metrics.ymin as f32;
+            // metrics.ymin is the distance from baseline to the BOTTOM of the
+            // glyph bitmap (positive up). The glyph bitmap height is metrics.height.
+            // So glyph top = baseline - (height + ymin).
+            let glyph_top = baseline_y - (metrics.height as f32 + metrics.ymin as f32);
             let glyph_left = cursor_x.round() + metrics.xmin as f32;
 
             for row in 0..glyph_h {
@@ -270,7 +271,6 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::collapsible_if)]
     fn not_top_aligned_ax() {
         // Draw "Ax" at y=20, size 16. With baseline alignment, "x" should not
         // start above "A" (unlike top-aligned where all glyphs start at y=20).
@@ -467,6 +467,190 @@ mod tests {
         assert!(
             all_in_panel,
             "F3 overlay text should stay within panel area"
+        );
+    }
+
+    #[test]
+    fn ink_inside_line_box() {
+        // Draw "xpq:ygAj,.H" at y=20, size 16. Every pixel with ink (alpha > 0)
+        // must have a row in 20 .. 20 + line_height(16).
+        let mut fb = FrameBuffer::new(200, 80).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        };
+        font.rasterize_text("xpq:ygAj,.H", 10, 20, 16.0, white, &mut fb)
+            .unwrap();
+
+        let line_h = font.line_height(16.0);
+        let top = 20i32;
+        let bottom = top + line_h as i32;
+
+        let mut all_inside = true;
+        for y in 0..80 {
+            for x in 0..200 {
+                if let Some(pixel) = fb.pixel(x, y) {
+                    if pixel.a > 0 {
+                        let y_i32 = y as i32;
+                        if y_i32 < top || y_i32 >= bottom {
+                            all_inside = false;
+                            eprintln!(
+                                "Ink pixel at ({}, {}) outside line box [{}, {})",
+                                x, y, top, bottom
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert!(all_inside, "All ink must be inside the line box");
+    }
+
+    #[test]
+    fn x_and_h_share_bottom_row() {
+        // Draw "x" and "H" separately at the same y. The lowest inked row of each
+        // should be the same (±1 px).
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        };
+
+        // Draw "x"
+        let mut fb_x = FrameBuffer::new(50, 80).unwrap();
+        let mut font_x = FontRenderer::new(font_bytes).unwrap();
+        font_x
+            .rasterize_text("x", 10, 20, 16.0, white, &mut fb_x)
+            .unwrap();
+
+        // Draw "H"
+        let mut fb_h = FrameBuffer::new(50, 80).unwrap();
+        let mut font_h = FontRenderer::new(font_bytes).unwrap();
+        font_h
+            .rasterize_text("H", 10, 20, 16.0, white, &mut fb_h)
+            .unwrap();
+
+        // Find lowest inked row for "x"
+        let mut lowest_x = None;
+        for y in (0..80).rev() {
+            for x in 0..50 {
+                if let Some(pixel) = fb_x.pixel(x, y) {
+                    if pixel.a > 0 {
+                        lowest_x = Some(y);
+                        break;
+                    }
+                }
+            }
+            if lowest_x.is_some() {
+                break;
+            }
+        }
+
+        // Find lowest inked row for "H"
+        let mut lowest_h = None;
+        for y in (0..80).rev() {
+            for x in 0..50 {
+                if let Some(pixel) = fb_h.pixel(x, y) {
+                    if pixel.a > 0 {
+                        lowest_h = Some(y);
+                        break;
+                    }
+                }
+            }
+            if lowest_h.is_some() {
+                break;
+            }
+        }
+
+        assert!(
+            lowest_x.is_some() && lowest_h.is_some(),
+            "Both glyphs must have ink"
+        );
+        let diff = (lowest_x.unwrap() as i32 - lowest_h.unwrap() as i32).abs();
+        assert!(
+            diff <= 1,
+            "x and H should share bottom row: x={}, H={}, diff={}",
+            lowest_x.unwrap(),
+            lowest_h.unwrap(),
+            diff
+        );
+    }
+
+    #[test]
+    fn p_descends_below_x() {
+        // The lowest inked row of "p" should be at least 2 px below the lowest row of "x".
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let white = Color {
+            r: 255,
+            g: 255,
+            b: 255,
+            a: 255,
+        };
+
+        // Draw "x"
+        let mut fb_x = FrameBuffer::new(50, 80).unwrap();
+        let mut font_x = FontRenderer::new(font_bytes).unwrap();
+        font_x
+            .rasterize_text("x", 10, 20, 16.0, white, &mut fb_x)
+            .unwrap();
+
+        // Draw "p"
+        let mut fb_p = FrameBuffer::new(50, 80).unwrap();
+        let mut font_p = FontRenderer::new(font_bytes).unwrap();
+        font_p
+            .rasterize_text("p", 10, 20, 16.0, white, &mut fb_p)
+            .unwrap();
+
+        // Find lowest inked row for "x"
+        let mut lowest_x = None;
+        for y in (0..80).rev() {
+            for x in 0..50 {
+                if let Some(pixel) = fb_x.pixel(x, y) {
+                    if pixel.a > 0 {
+                        lowest_x = Some(y);
+                        break;
+                    }
+                }
+            }
+            if lowest_x.is_some() {
+                break;
+            }
+        }
+
+        // Find lowest inked row for "p"
+        let mut lowest_p = None;
+        for y in (0..80).rev() {
+            for x in 0..50 {
+                if let Some(pixel) = fb_p.pixel(x, y) {
+                    if pixel.a > 0 {
+                        lowest_p = Some(y);
+                        break;
+                    }
+                }
+            }
+            if lowest_p.is_some() {
+                break;
+            }
+        }
+
+        assert!(
+            lowest_x.is_some() && lowest_p.is_some(),
+            "Both glyphs must have ink"
+        );
+        let diff = lowest_p.unwrap() as i32 - lowest_x.unwrap() as i32;
+        assert!(
+            diff >= 2,
+            "p should descend at least 2 px below x: x_bottom={}, p_bottom={}, diff={}",
+            lowest_x.unwrap(),
+            lowest_p.unwrap(),
+            diff
         );
     }
 }
