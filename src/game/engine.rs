@@ -2798,6 +2798,101 @@ mod tests {
     }
 
     #[test]
+    fn item_system_drop_split_stack_cases() {
+        // Acceptance criteria: with Ration x5 in slot 0,
+        // - count 2 leaves x3 in the slot and a ground item with 2;
+        // - count 5 and count 99 both empty the slot and drop 5;
+        // - count 0 changes nothing.
+        fn ration_x5_in_slot_0(engine: &mut GameEngine) {
+            let player = engine.player().expect("player");
+            let player_pos = engine
+                .ecs
+                .get::<Position>(player)
+                .copied()
+                .expect("player position");
+            engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+            engine.enqueue(PlayerCommand::PickUp);
+            engine.tick();
+        }
+
+        fn ration_in_slot(engine: &GameEngine) -> u16 {
+            engine
+                .player()
+                .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+                .and_then(|c| {
+                    c.inventory
+                        .slots
+                        .iter()
+                        .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                        .map(|s| s.as_ref().unwrap().stack_count)
+                })
+                .unwrap_or(0)
+        }
+
+        fn ration_on_ground(engine: &mut GameEngine, count: u16) -> u32 {
+            engine
+                .ecs
+                .query::<(Entity, &Position, &crate::game::world::Item)>()
+                .iter(&engine.ecs)
+                .filter(|(_, _, item)| item.item_type_id == 2 && item.stack_count == count)
+                .count() as u32
+        }
+
+        // count 2 -> slot keeps x3, ground gets x2
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            assert_eq!(ration_in_slot(&engine), 5);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 2 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 3, "slot should keep x3");
+            assert_eq!(
+                ration_on_ground(&mut engine, 2),
+                1,
+                "ground should have one x2 stack"
+            );
+        }
+
+        // count 5 -> slot empty, ground gets x5
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 5 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 0, "slot should be empty");
+            assert_eq!(
+                ration_on_ground(&mut engine, 5),
+                1,
+                "ground should have one x5 stack"
+            );
+        }
+
+        // count 99 (more than the stack) -> slot empty, ground gets x5
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 99 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 0, "slot should be empty");
+            assert_eq!(
+                ration_on_ground(&mut engine, 5),
+                1,
+                "ground should have one x5 stack"
+            );
+        }
+
+        // count 0 -> nothing changes (inventory and ground untouched)
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 0 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 5, "slot still x5");
+            assert_eq!(ration_on_ground(&mut engine, 5), 0, "nothing dropped");
+        }
+    }
+
+    #[test]
     fn inventory_menu_clamping_test() {
         // Test clamping: with selected = 2 and len dropping to 2, selection becomes 1
         let mut menu = ui::MenuState::new(5);
