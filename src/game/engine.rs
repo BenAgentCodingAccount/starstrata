@@ -817,7 +817,7 @@ impl TickSystem for ItemSystem {
     ) {
         let command = match input_buffer.pop_front() {
             Some(PlayerCommand::PickUp) => PlayerCommand::PickUp,
-            Some(PlayerCommand::Drop(slot)) => PlayerCommand::Drop(slot),
+            Some(cmd @ PlayerCommand::Drop { .. }) => cmd,
             Some(other) => {
                 input_buffer.push_front(other);
                 return;
@@ -876,29 +876,52 @@ impl TickSystem for ItemSystem {
                     }
                 }
             }
-            PlayerCommand::Drop(slot) => {
-                let mut inventory_mut = world.get_mut::<ItemContainer>(player_entity);
-                let Some(inventory) = inventory_mut.as_deref_mut() else {
-                    return;
-                };
-
-                if slot as usize >= inventory.inventory.capacity {
+            PlayerCommand::Drop { slot, count } => {
+                if count == 0 {
                     return;
                 }
-
-                if let Some(item) = inventory.inventory.slots[slot as usize].take() {
-                    // Spawn new item entity at player position with new PersistId
-                    let next_id = {
-                        let mut next_id = world.get_resource_mut::<NextPersistId>().unwrap();
-                        let id = next_id.0;
-                        next_id.0 += 1;
-                        id
+                // Take the item and compute the split inside a block so the
+                // inventory borrow is released before we borrow `world` again.
+                let (keep_count, drop_count, item) = {
+                    let mut inventory_mut = world.get_mut::<ItemContainer>(player_entity);
+                    let Some(inventory) = inventory_mut.as_deref_mut() else {
+                        return;
                     };
-                    let _ = world.spawn((
-                        Position(player_pos.0, player_pos.1),
-                        item,
-                        crate::game::world::PersistId(next_id),
-                    ));
+                    if slot as usize >= inventory.inventory.capacity {
+                        return;
+                    }
+                    let Some(item) = inventory.inventory.slots[slot as usize].take() else {
+                        return; // empty slot
+                    };
+                    // `count >= stack_count` → drop the whole stack, as today.
+                    // Otherwise the slot keeps `stack_count - count` and a new item
+                    // entity with `count` items spawns on the player's tile.
+                    let (keep_count, drop_count) = if count >= item.stack_count {
+                        (0, item.stack_count)
+                    } else {
+                        (item.stack_count - count, count)
+                    };
+                    (keep_count, drop_count, item)
+                };
+                let dropped = Item::new(item.item_type_id, drop_count, item.max_stack);
+                let next_id = {
+                    let mut next_id = world.get_resource_mut::<NextPersistId>().unwrap();
+                    let id = next_id.0;
+                    next_id.0 += 1;
+                    id
+                };
+                let _ = world.spawn((
+                    Position(player_pos.0, player_pos.1),
+                    dropped,
+                    crate::game::world::PersistId(next_id),
+                ));
+                if keep_count > 0 {
+                    let mut item = item;
+                    item.stack_count = keep_count;
+                    let mut inventory_mut = world.get_mut::<ItemContainer>(player_entity);
+                    if let Some(inventory) = inventory_mut.as_deref_mut() {
+                        inventory.inventory.slots[slot as usize] = Some(item);
+                    }
                 }
             }
             // Move and Interact are handled by other systems
@@ -1493,7 +1516,7 @@ impl GameEngine {
                     PlayerCommand::Move(m) => (0, m.dx, m.dy),
                     PlayerCommand::Interact => (1, 0, 0),
                     PlayerCommand::PickUp => (2, 0, 0),
-                    PlayerCommand::Drop(slot) => (3, *slot as i16, 0),
+                    PlayerCommand::Drop { slot, count } => (3, *slot as i16, *count as i16),
                 })
                 .collect(),
         }
@@ -1673,7 +1696,10 @@ impl GameEngine {
                     0 => PlayerCommand::Move(MoveIntent::new(*p1, *p2)),
                     1 => PlayerCommand::Interact,
                     2 => PlayerCommand::PickUp,
-                    3 => PlayerCommand::Drop(*p1 as u8),
+                    3 => PlayerCommand::Drop {
+                        slot: *p1 as u8,
+                        count: *p2 as u16,
+                    },
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),
@@ -1696,9 +1722,7 @@ mod tests {
         Facing, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, PlayerCommand, Position,
         Routine, StepCooldown, TileKind, TileMap, TileState,
     };
-    use crate::render::{
-        build_snapshot, ui, ui::MenuEffect, ui::MenuState, ui::Route, StarstrataInput,
-    };
+    use crate::render::{build_snapshot, ui, StarstrataInput};
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -2390,7 +2414,10 @@ mod tests {
             .count();
 
         // Drop the Wrench (slot 0)
-        engine.enqueue(crate::game::world::PlayerCommand::Drop(0));
+        engine.enqueue(crate::game::world::PlayerCommand::Drop {
+            slot: 0,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Wrench entity should be back on the tile
@@ -2560,7 +2587,10 @@ mod tests {
         let mut engine = engine_with_test_room();
 
         // Try to drop from empty slot 0
-        engine.enqueue(crate::game::world::PlayerCommand::Drop(0));
+        engine.enqueue(crate::game::world::PlayerCommand::Drop {
+            slot: 0,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // No items should be spawned
@@ -2577,7 +2607,10 @@ mod tests {
         let mut engine = engine_with_test_room();
 
         // Try to drop from out-of-range slot 15 (capacity is 10)
-        engine.enqueue(crate::game::world::PlayerCommand::Drop(15));
+        engine.enqueue(crate::game::world::PlayerCommand::Drop {
+            slot: 15,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // No items should be spawned
@@ -2604,7 +2637,10 @@ mod tests {
         engine.tick();
 
         // Drop the Wrench
-        engine.enqueue(crate::game::world::PlayerCommand::Drop(0));
+        engine.enqueue(crate::game::world::PlayerCommand::Drop {
+            slot: 0,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Save state
@@ -2663,14 +2699,15 @@ mod tests {
             .unwrap_or(false);
         assert!(has_wrench);
 
-        // Open a menu state and confirm (drop) via inventory_menu_input, the
-        // function `main.rs` calls while the menu is open.
+        // Open an inventory screen and confirm (drop) via InventoryScreen, the
+        // function `main.rs` calls while the screen is open. The Wrench has count 1,
+        // so Confirm drops the whole stack with no prompt.
         let snapshot = build_snapshot(&mut engine);
         let rows = &snapshot.inventory;
         assert!(!rows.is_empty());
-        let mut menu = ui::MenuState::new(rows.len());
-        match ui::inventory_menu_input(&mut menu, StarstrataInput::Confirm, rows) {
-            MenuEffect::Enqueue(cmd) => {
+        let mut screen = ui::InventoryScreen::open(rows, None);
+        match screen.handle(StarstrataInput::Confirm, rows) {
+            ui::ScreenEffect::Enqueue(cmd) => {
                 engine.enqueue(cmd);
                 engine.tick();
             }
@@ -2695,9 +2732,218 @@ mod tests {
     }
 
     #[test]
+    fn inventory_screen_flow_splits_stack() {
+        // Acceptance criteria flow test (default build):
+        // 1. Walk onto a Ration x5, PickUp, tick.
+        // 2. Drive InventoryScreen (Confirm, Left, Left, Confirm), enqueue the
+        //    effect, tick.
+        // 3. Inventory now has Ration x2, and the tile has 3 rations.
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        // Spawn a Ration x5 on the player's tile.
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+
+        engine.enqueue(PlayerCommand::PickUp);
+        engine.tick();
+
+        // Verify Ration x5 in slot 0.
+        let ration_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                    .map(|s| s.as_ref().unwrap().stack_count)
+            })
+            .unwrap_or(0);
+        assert_eq!(ration_count, 5, "player should have Ration x5");
+
+        // 2. Drive the inventory screen: Confirm opens the prompt (value 5),
+        //    Left twice (value 3), Confirm drops 3.
+        let snapshot = build_snapshot(&mut engine);
+        let rows = &snapshot.inventory;
+        assert!(!rows.is_empty());
+        let mut screen = ui::InventoryScreen::open(rows, None);
+        assert_eq!(
+            screen.handle(StarstrataInput::Confirm, rows),
+            ui::ScreenEffect::None,
+            "confirm opens prompt"
+        );
+        screen.handle(StarstrataInput::Left, rows);
+        screen.handle(StarstrataInput::Left, rows);
+        match screen.handle(StarstrataInput::Confirm, rows) {
+            ui::ScreenEffect::Enqueue(cmd) => {
+                engine.enqueue(cmd);
+                engine.tick();
+            }
+            other => panic!("expected Enqueue(Drop), got {:?}", other),
+        }
+
+        // 3. Inventory now has Ration x2, and the tile has 3 rations.
+        let ration_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                    .map(|s| s.as_ref().unwrap().stack_count)
+            })
+            .unwrap_or(0);
+        assert_eq!(
+            ration_count, 2,
+            "inventory should have Ration x2 after split"
+        );
+
+        let rations_on_tile = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .filter(|(_, pos, item)| {
+                pos.0 == player_pos.0
+                    && pos.1 == player_pos.1
+                    && item.item_type_id == 2
+                    && item.stack_count == 3
+            })
+            .count();
+        assert_eq!(
+            rations_on_tile, 1,
+            "tile should have one Ration x3 stack after split"
+        );
+    }
+
+    #[test]
+    fn save_load_preserves_partial_stack_drop() {
+        // Acceptance criteria save/load test: partial drop, save, load, then
+        // sim_state() equals the state before the save.
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        // Spawn a Ration x5 on the player's tile.
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        engine.enqueue(PlayerCommand::PickUp);
+        engine.tick();
+
+        // Drop 2 of 5: slot keeps x3, ground gets x2.
+        engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 2 });
+        engine.tick();
+
+        let state_before = engine.sim_state();
+        let mut loaded = GameEngine::from_sim_state(&state_before);
+        assert_eq!(engine.sim_state(), loaded.sim_state());
+    }
+
+    #[test]
+    fn item_system_drop_split_stack_cases() {
+        // Acceptance criteria: with Ration x5 in slot 0,
+        // - count 2 leaves x3 in the slot and a ground item with 2;
+        // - count 5 and count 99 both empty the slot and drop 5;
+        // - count 0 changes nothing.
+        fn ration_x5_in_slot_0(engine: &mut GameEngine) {
+            let player = engine.player().expect("player");
+            let player_pos = engine
+                .ecs
+                .get::<Position>(player)
+                .copied()
+                .expect("player position");
+            engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+            engine.enqueue(PlayerCommand::PickUp);
+            engine.tick();
+        }
+
+        fn ration_in_slot(engine: &GameEngine) -> u16 {
+            engine
+                .player()
+                .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+                .and_then(|c| {
+                    c.inventory
+                        .slots
+                        .iter()
+                        .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                        .map(|s| s.as_ref().unwrap().stack_count)
+                })
+                .unwrap_or(0)
+        }
+
+        fn ration_on_ground(engine: &mut GameEngine, count: u16) -> u32 {
+            engine
+                .ecs
+                .query::<(Entity, &Position, &crate::game::world::Item)>()
+                .iter(&engine.ecs)
+                .filter(|(_, _, item)| item.item_type_id == 2 && item.stack_count == count)
+                .count() as u32
+        }
+
+        // count 2 -> slot keeps x3, ground gets x2
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            assert_eq!(ration_in_slot(&engine), 5);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 2 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 3, "slot should keep x3");
+            assert_eq!(
+                ration_on_ground(&mut engine, 2),
+                1,
+                "ground should have one x2 stack"
+            );
+        }
+
+        // count 5 -> slot empty, ground gets x5
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 5 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 0, "slot should be empty");
+            assert_eq!(
+                ration_on_ground(&mut engine, 5),
+                1,
+                "ground should have one x5 stack"
+            );
+        }
+
+        // count 99 (more than the stack) -> slot empty, ground gets x5
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 99 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 0, "slot should be empty");
+            assert_eq!(
+                ration_on_ground(&mut engine, 5),
+                1,
+                "ground should have one x5 stack"
+            );
+        }
+
+        // count 0 -> nothing changes (inventory and ground untouched)
+        {
+            let mut engine = GameEngine::new_with_test_room();
+            ration_x5_in_slot_0(&mut engine);
+            engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 0 });
+            engine.tick();
+            assert_eq!(ration_in_slot(&engine), 5, "slot still x5");
+            assert_eq!(ration_on_ground(&mut engine, 5), 0, "nothing dropped");
+        }
+    }
+
+    #[test]
     fn inventory_menu_clamping_test() {
         // Test clamping: with selected = 2 and len dropping to 2, selection becomes 1
-        let mut menu = MenuState::new(5);
+        let mut menu = ui::MenuState::new(5);
         menu.selected = 2;
         menu.len = 2; // len drops to 2
         assert_eq!(menu.selected, 2); // Still 2 before clamping
@@ -2712,13 +2958,22 @@ mod tests {
     fn route_input_blocks_movement_when_menu_open() {
         // While menu is open, held movement keys don't move the player
         // Test through route_input
-        assert_eq!(ui::route_input(true, StarstrataInput::Up), Route::Menu);
-        assert_eq!(ui::route_input(true, StarstrataInput::Down), Route::Menu);
-        assert_eq!(ui::route_input(true, StarstrataInput::Left), Route::Menu);
-        assert_eq!(ui::route_input(true, StarstrataInput::Right), Route::Menu);
+        assert_eq!(ui::route_input(true, StarstrataInput::Up), ui::Route::Menu);
+        assert_eq!(
+            ui::route_input(true, StarstrataInput::Down),
+            ui::Route::Menu
+        );
+        assert_eq!(
+            ui::route_input(true, StarstrataInput::Left),
+            ui::Route::Menu
+        );
+        assert_eq!(
+            ui::route_input(true, StarstrataInput::Right),
+            ui::Route::Menu
+        );
 
         // When closed, movement goes to game
-        assert_eq!(ui::route_input(false, StarstrataInput::Up), Route::Game);
+        assert_eq!(ui::route_input(false, StarstrataInput::Up), ui::Route::Game);
     }
 
     // ---- Crew movement tests (issue #86) ----

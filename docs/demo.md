@@ -62,7 +62,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle path debug view (F4) | — | `F4` |
 | Interact | `E` | `E` |
 | Pick up | `G` | `G` |
-| Drop slot 0–9 | `1`–`0` | `1`–`0` |
+| Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `1`–`0` (open inventory on that item) |
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
@@ -203,6 +203,8 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] `Space` / `.` waits a tick.
 - [ ] `Q` / `Esc` quits.
 - [ ] `F3` toggles debug overlay (graphics only).
+- [ ] Pressing a number key (`1`–`0`) outside the menu opens the inventory on that item (graphics); in terminal mode it drops the whole stack instantly.
+- [ ] Dropping a stack larger than 1 opens a quantity prompt (Left/Right adjust, digits type, Enter confirms, Esc backs out).
 - [ ] `F4` toggles crew path debug dots (graphics only): engineers blue `(80,200,255,160)`, quartermasters orange `(255,180,60,160)`, clipped to the screen and drawn behind open menus.
 - [ ] Door at (103, 93) and Airlock at (116, 90) block movement.
 - [ ] All five gate commands pass locally.

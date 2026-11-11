@@ -332,8 +332,9 @@ pub enum PlayerCommand {
     Interact,
     /// Pick up the item on the player's tile.
     PickUp,
-    /// Drop the item from the given inventory slot.
-    Drop(u8),
+    /// Drop `count` items from the given inventory slot.
+    /// `count >= stack_count` drops the whole stack; `count == 0` does nothing.
+    Drop { slot: u8, count: u16 },
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next

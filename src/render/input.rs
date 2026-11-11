@@ -359,6 +359,24 @@ mod tests {
     }
 
     #[test]
+    fn test_map_key_number_drops_whole_stack() {
+        // Terminal mode: number keys map to Drop(slot); the terminal loop turns
+        // these into PlayerCommand::Drop { slot, count: u16::MAX } (whole stack).
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('1'))),
+            Some(StarstrataInput::Drop(0))
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('5'))),
+            Some(StarstrataInput::Drop(4))
+        );
+        assert_eq!(
+            map_key(make_key_event(KeyCode::Char('0'))),
+            Some(StarstrataInput::Drop(9))
+        );
+    }
+
+    #[test]
     fn test_map_key_ignores_release() {
         let mut key = make_key_event(KeyCode::Up);
         key.kind = KeyEventKind::Release;
