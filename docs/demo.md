@@ -59,6 +59,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Wait / skip turn | `Space` / `.` | `Space` / `.` |
 | Quit | `Q` / `Esc` | `Q` / `Esc` |
 | Toggle debug overlay (F3) | — | `F3` |
+| Toggle path debug view (F4) | — | `F4` |
 | Interact | `E` | `E` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 | `1`–`0` | `1`–`0` |
@@ -202,6 +203,7 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] `Space` / `.` waits a tick.
 - [ ] `Q` / `Esc` quits.
 - [ ] `F3` toggles debug overlay (graphics only).
+- [ ] `F4` toggles crew path debug dots (graphics only): engineers blue `(80,200,255,160)`, quartermasters orange `(255,180,60,160)`, clipped to the screen and drawn behind open menus.
 - [ ] Door at (103, 93) and Airlock at (116, 90) block movement.
 - [ ] All five gate commands pass locally.
 - [ ] CI run shows green with `demo-screenshot` artifact.
