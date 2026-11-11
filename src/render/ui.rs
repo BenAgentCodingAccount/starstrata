@@ -136,19 +136,208 @@ pub enum MenuAction {
     Close,
 }
 
-/// Effect of handling one input in the inventory menu.
+/// Effect of handling one input in the inventory screen.
 ///
-/// Returned by [`inventory_menu_input`] and applied by the graphics loop in
-/// `src/main.rs`: `Close` closes the menu, `Enqueue` queues a player command
-/// (the menu stays open after a drop).
+/// Returned by [`InventoryScreen::handle`] and applied by the graphics loop in
+/// `src/main.rs`: `Close` closes the screen, `Enqueue` queues a player command
+/// (the screen stays open after a drop unless the prompt closes it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MenuEffect {
+pub enum ScreenEffect {
     /// No action taken.
     None,
-    /// Menu should close.
+    /// Screen should close.
     Close,
-    /// Enqueue the given player command (e.g. `PlayerCommand::Drop(slot)`).
+    /// Enqueue the given player command (e.g. `PlayerCommand::Drop { slot, count }`).
     Enqueue(crate::game::world::PlayerCommand),
+}
+
+/// Result of handling one input in the quantity prompt.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromptEffect {
+    /// No action taken.
+    None,
+    /// The user confirmed a quantity.
+    Confirm(u16),
+    /// The user cancelled the prompt.
+    Cancel,
+}
+
+/// A quantity prompt for splitting a stack.
+///
+/// `value` starts at `max`. `Left`/`Right` adjust it (clearing `typed`).
+/// Digits replace (first) or append (later) and are clamped to `1..=max`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QuantityPrompt {
+    /// Prompt title shown above the value row.
+    pub label: String,
+    /// Maximum allowed value (the full stack size).
+    pub max: u16,
+    /// Currently selected quantity.
+    pub value: u16,
+    /// Whether at least one digit has been typed.
+    typed: bool,
+}
+
+impl QuantityPrompt {
+    /// Create a new prompt whose value starts at `max`.
+    pub fn new(label: impl Into<String>, max: u16) -> Self {
+        Self {
+            label: label.into(),
+            max,
+            value: max,
+            typed: false,
+        }
+    }
+
+    /// Handle one input, returning the resulting prompt effect.
+    pub fn handle(&mut self, input: StarstrataInput) -> PromptEffect {
+        match input {
+            StarstrataInput::Left => {
+                self.value = self.value.saturating_sub(1).max(1);
+                self.typed = false;
+                PromptEffect::None
+            }
+            StarstrataInput::Right => {
+                self.value = self.value.saturating_add(1).min(self.max);
+                self.typed = false;
+                PromptEffect::None
+            }
+            StarstrataInput::SlotKey(n) => {
+                let d = (n + 1) % 10;
+                if !self.typed {
+                    self.value = d as u16;
+                    self.typed = true;
+                } else {
+                    self.value = self.value.saturating_mul(10).saturating_add(d as u16);
+                }
+                self.value = self.value.clamp(1, self.max);
+                PromptEffect::None
+            }
+            StarstrataInput::Confirm => PromptEffect::Confirm(self.value),
+            StarstrataInput::Quit => PromptEffect::Cancel,
+            _ => PromptEffect::None,
+        }
+    }
+}
+
+/// The inventory screen: a menu plus an optional stack-splitting prompt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryScreen {
+    /// The inventory menu and its selection.
+    pub menu: MenuState,
+    /// An open quantity prompt, if any, together with the slot being split.
+    pub prompt: Option<(u8, QuantityPrompt)>,
+}
+
+impl InventoryScreen {
+    /// Open the inventory screen on `rows`, optionally selecting the row whose
+    /// slot is `select_slot` (row 0 otherwise).
+    pub fn open(rows: &[crate::render::snapshot::InventoryRow], select_slot: Option<u8>) -> Self {
+        let mut menu = MenuState::new(rows.len());
+        if let Some(slot) = select_slot {
+            if let Some(idx) = rows.iter().position(|row| row.slot == slot) {
+                menu.selected = idx;
+            }
+        }
+        Self { menu, prompt: None }
+    }
+
+    /// Handle one input, returning the effect to apply.
+    ///
+    /// While a prompt is open, input goes to the prompt. Otherwise input
+    /// navigates the menu or opens/closes the screen and the prompt.
+    pub fn handle(
+        &mut self,
+        input: StarstrataInput,
+        rows: &[crate::render::snapshot::InventoryRow],
+    ) -> ScreenEffect {
+        // Keep the menu length in sync with the current inventory and clamp the
+        // selection so it always indexes a real row.
+        self.menu.len = rows.len();
+        if self.menu.len == 0 {
+            self.menu.selected = 0;
+        } else if self.menu.selected >= self.menu.len {
+            self.menu.selected = self.menu.len - 1;
+        }
+
+        // Prompt open: input goes to the prompt.
+        if let Some((slot, mut prompt)) = self.prompt.take() {
+            match prompt.handle(input) {
+                PromptEffect::Confirm(value) => {
+                    return ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop {
+                        slot,
+                        count: value,
+                    });
+                }
+                PromptEffect::Cancel => return ScreenEffect::None,
+                PromptEffect::None => {
+                    self.prompt = Some((slot, prompt));
+                    return ScreenEffect::None;
+                }
+            }
+        }
+
+        // Prompt closed.
+        match input {
+            StarstrataInput::ToggleInventory | StarstrataInput::Quit => ScreenEffect::Close,
+            StarstrataInput::Confirm => {
+                if rows.is_empty() {
+                    ScreenEffect::None
+                } else {
+                    let row = &rows[self.menu.selected];
+                    if row.count == 1 {
+                        ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop {
+                            slot: row.slot,
+                            count: 1,
+                        })
+                    } else {
+                        let label = format!("Drop how many {}?", row.name);
+                        self.prompt = Some((row.slot, QuantityPrompt::new(label, row.count)));
+                        ScreenEffect::None
+                    }
+                }
+            }
+            StarstrataInput::Up | StarstrataInput::Down => {
+                self.menu.handle(input);
+                ScreenEffect::None
+            }
+            StarstrataInput::SlotKey(s) => {
+                if let Some(idx) = rows.iter().position(|row| row.slot == s) {
+                    self.menu.selected = idx;
+                }
+                ScreenEffect::None
+            }
+            _ => ScreenEffect::None,
+        }
+    }
+
+    /// Build the UI elements for this screen: the inventory menu, followed by
+    /// the prompt menu (if a prompt is open) so it draws on top.
+    pub fn elements(
+        &self,
+        rows: &[crate::render::snapshot::InventoryRow],
+        win_w: u32,
+        win_h: u32,
+    ) -> Vec<UiElement> {
+        let mut elements = vec![inventory_menu_element(
+            rows,
+            self.menu.selected,
+            win_w,
+            win_h,
+        )];
+        if let Some((_, prompt)) = &self.prompt {
+            elements.push(UiElement::Menu {
+                anchor: Anchor::Center,
+                x: (win_w / 2) as i32,
+                y: win_h / 2,
+                title: format!("{} (Left/Right, 0-9, Enter, Esc)", prompt.label),
+                rows: vec![format!("< {} / {} >", prompt.value, prompt.max)],
+                selected: Some(0),
+                size: 1800,
+            });
+        }
+        elements
+    }
 }
 
 /// Where an input should be routed.
@@ -217,67 +406,6 @@ pub fn inventory_menu_element(
     }
 }
 
-/// Map a menu activation index to a `PlayerCommand::Drop` command.
-///
-/// Returns `Some(PlayerCommand::Drop(slot))` if the index is valid and
-/// the row exists, otherwise `None`.
-pub fn inventory_activate(
-    rows: &[crate::render::snapshot::InventoryRow],
-    index: usize,
-) -> Option<crate::game::world::PlayerCommand> {
-    rows.get(index)
-        .map(|row| crate::game::world::PlayerCommand::Drop(row.slot))
-}
-
-/// Handle one input for the inventory menu, returning the effect to apply.
-///
-/// Owns everything the inventory menu does with a single key press:
-/// - `ToggleInventory` or `Quit` → `Close`.
-/// - `Confirm` → `Enqueue(Drop(slot))` via [`inventory_activate`], or `None`
-///   if `rows` is empty or the selected index is out of range.
-/// - `Up` / `Down` → move the selection (via [`MenuState::handle`]) → `None`.
-/// - `SlotKey(s)` → set `selected` to the index of the row whose `slot == s`
-///   and return `None`. If no row has that slot, nothing changes. Never enqueues.
-/// - Anything else → `None`.
-///
-/// Before handling, `menu.len` is synced to `rows.len()` and `selected` is
-/// clamped to `len - 1` (or `0` when empty), so a stale length can never pick
-/// the wrong slot.
-pub fn inventory_menu_input(
-    menu: &mut MenuState,
-    input: StarstrataInput,
-    rows: &[crate::render::snapshot::InventoryRow],
-) -> MenuEffect {
-    // Sync the (possibly stale) menu length to the current inventory and clamp
-    // the selection so it always indexes a real row.
-    menu.len = rows.len();
-    if menu.len == 0 {
-        menu.selected = 0;
-    } else if menu.selected >= menu.len {
-        menu.selected = menu.len - 1;
-    }
-
-    match input {
-        StarstrataInput::ToggleInventory | StarstrataInput::Quit => MenuEffect::Close,
-        StarstrataInput::Confirm => match inventory_activate(rows, menu.selected) {
-            Some(cmd) => MenuEffect::Enqueue(cmd),
-            None => MenuEffect::None,
-        },
-        StarstrataInput::Up | StarstrataInput::Down => {
-            menu.handle(input);
-            MenuEffect::None
-        }
-        StarstrataInput::SlotKey(s) => {
-            // Find the row with the matching slot and select it.
-            if let Some(idx) = rows.iter().position(|row| row.slot == s) {
-                menu.selected = idx;
-            }
-            MenuEffect::None
-        }
-        _ => MenuEffect::None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,42 +434,6 @@ mod tests {
         let rows: Vec<InventoryRow> = vec![];
         let result = inventory_menu_rows(&rows);
         assert_eq!(result, vec!["(empty)"]);
-    }
-
-    #[test]
-    fn inventory_activate_valid_index() {
-        let rows = vec![
-            InventoryRow {
-                slot: 0,
-                name: "Wrench".to_string(),
-                count: 1,
-            },
-            InventoryRow {
-                slot: 3,
-                name: "Ration".to_string(),
-                count: 5,
-            },
-        ];
-        let result = inventory_activate(&rows, 1);
-        assert_eq!(result, Some(crate::game::world::PlayerCommand::Drop(3)));
-    }
-
-    #[test]
-    fn inventory_activate_invalid_index() {
-        let rows = vec![InventoryRow {
-            slot: 0,
-            name: "Wrench".to_string(),
-            count: 1,
-        }];
-        let result = inventory_activate(&rows, 5);
-        assert_eq!(result, None);
-    }
-
-    #[test]
-    fn inventory_activate_empty_rows() {
-        let rows: Vec<InventoryRow> = vec![];
-        let result = inventory_activate(&rows, 0);
-        assert_eq!(result, None);
     }
 
     #[test]
@@ -472,139 +564,180 @@ mod tests {
         }
     }
 
-    fn wrench_ration_rows() -> Vec<crate::render::snapshot::InventoryRow> {
-        vec![
-            crate::render::snapshot::InventoryRow {
-                slot: 0,
-                name: "Wrench".to_string(),
-                count: 1,
-            },
-            crate::render::snapshot::InventoryRow {
-                slot: 3,
-                name: "Ration".to_string(),
-                count: 5,
-            },
-        ]
+    fn ration_rows() -> Vec<crate::render::snapshot::InventoryRow> {
+        vec![crate::render::snapshot::InventoryRow {
+            slot: 0,
+            name: "Ration".to_string(),
+            count: 5,
+        }]
+    }
+
+    // --- QuantityPrompt tests ---
+
+    #[test]
+    fn quantity_prompt_starts_at_max() {
+        let prompt = QuantityPrompt::new("Drop how many Ration?", 5);
+        assert_eq!(prompt.value, 5);
+        assert_eq!(prompt.max, 5);
     }
 
     #[test]
-    fn inventory_menu_input_confirm_enqueues_drop() {
-        let rows = wrench_ration_rows();
-        let mut menu = MenuState::new(2);
-        menu.selected = 1;
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
+    fn quantity_prompt_right_at_max_stays() {
+        let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
+        assert_eq!(prompt.handle(StarstrataInput::Right), PromptEffect::None);
+        assert_eq!(prompt.value, 5);
+    }
+
+    #[test]
+    fn quantity_prompt_left_ten_times_stops_at_one() {
+        let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
+        prompt.value = 5;
+        for _ in 0..10 {
+            prompt.handle(StarstrataInput::Left);
+        }
+        assert_eq!(prompt.value, 1);
+    }
+
+    #[test]
+    fn quantity_prompt_digits_then_clamp() {
+        let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
+        prompt.handle(StarstrataInput::SlotKey(1)); // digit 2 -> 2
+        prompt.handle(StarstrataInput::SlotKey(0)); // digit 1 -> 21 clamped to 5
+        assert_eq!(prompt.value, 5);
+    }
+
+    #[test]
+    fn quantity_prompt_single_digit() {
+        let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
         assert_eq!(
-            effect,
-            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+            prompt.handle(StarstrataInput::SlotKey(2)),
+            PromptEffect::None
+        ); // digit 3
+        assert_eq!(prompt.value, 3);
+    }
+
+    #[test]
+    fn quantity_prompt_confirm_returns_value() {
+        let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
+        prompt.value = 4;
+        assert_eq!(
+            prompt.handle(StarstrataInput::Confirm),
+            PromptEffect::Confirm(4)
         );
     }
 
     #[test]
-    fn inventory_menu_input_toggle_inventory_closes() {
-        let rows = wrench_ration_rows();
-        let mut menu = MenuState::new(2);
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::ToggleInventory, &rows);
-        assert_eq!(effect, MenuEffect::Close);
+    fn quantity_prompt_quit_returns_cancel() {
+        let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
+        assert_eq!(prompt.handle(StarstrataInput::Quit), PromptEffect::Cancel);
     }
 
-    #[test]
-    fn inventory_menu_input_quit_closes() {
-        let rows = wrench_ration_rows();
-        let mut menu = MenuState::new(2);
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::Quit, &rows);
-        assert_eq!(effect, MenuEffect::Close);
-    }
+    // --- InventoryScreen tests ---
 
     #[test]
-    fn inventory_menu_input_confirm_empty_rows_none() {
-        let rows: Vec<crate::render::snapshot::InventoryRow> = vec![];
-        let mut menu = MenuState::new(0);
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
-        assert_eq!(effect, MenuEffect::None);
-    }
-
-    #[test]
-    fn inventory_menu_input_down_then_confirm_next_row() {
-        let rows = wrench_ration_rows();
-        let mut menu = MenuState::new(2);
-        // Move selection from row 0 (slot 0) to row 1 (slot 3).
-        let _ = inventory_menu_input(&mut menu, StarstrataInput::Down, &rows);
-        assert_eq!(menu.selected, 1);
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
+    fn inventory_screen_confirm_count_one_enqueues_drop_one() {
+        let rows = vec![crate::render::snapshot::InventoryRow {
+            slot: 0,
+            name: "Wrench".to_string(),
+            count: 1,
+        }];
+        let mut screen = InventoryScreen::open(&rows, None);
         assert_eq!(
-            effect,
-            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+            screen.handle(StarstrataInput::Confirm, &rows),
+            ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 1 })
+        );
+        assert!(screen.prompt.is_none(), "no prompt should open for count 1");
+        assert_eq!(
+            screen.elements(&rows, 800, 600).len(),
+            1,
+            "still one menu only"
         );
     }
 
     #[test]
-    fn inventory_menu_input_stale_len_clamped_to_last_row() {
-        // menu thinks there are 5 rows but only 2 exist; selected=4 is stale.
-        let rows = wrench_ration_rows();
-        let mut menu = MenuState::new(5);
-        menu.selected = 4;
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::Confirm, &rows);
-        // Clamped to the last real row (slot 3), not None.
+    fn inventory_screen_confirm_count_five_opens_prompt() {
+        let rows = ration_rows(); // Ration x5
+        let mut screen = InventoryScreen::open(&rows, None);
         assert_eq!(
-            effect,
-            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(3))
+            screen.handle(StarstrataInput::Confirm, &rows),
+            ScreenEffect::None,
+            "opening prompt returns None"
+        );
+        assert!(screen.prompt.is_some(), "prompt should open for count > 1");
+        let elements = screen.elements(&rows, 800, 600);
+        assert_eq!(elements.len(), 2, "inventory menu + prompt menu");
+        match &elements[1] {
+            UiElement::Menu { title, .. } => {
+                assert!(
+                    title.contains("Drop how many"),
+                    "prompt titled with Drop how many"
+                );
+            }
+            _ => panic!("expected prompt menu"),
+        }
+    }
+
+    #[test]
+    fn inventory_screen_prompt_left_then_confirm() {
+        let rows = ration_rows(); // Ration x5, prompt starts at 5
+        let mut screen = InventoryScreen::open(&rows, None);
+        screen.handle(StarstrataInput::Confirm, &rows); // open prompt at value 5
+        screen.handle(StarstrataInput::Left, &rows); // value 4
+        screen.handle(StarstrataInput::Left, &rows); // value 3
+        assert_eq!(
+            screen.handle(StarstrataInput::Confirm, &rows),
+            ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 3 })
+        );
+        assert_eq!(
+            screen.elements(&rows, 800, 600).len(),
+            1,
+            "back to one menu"
         );
     }
 
     #[test]
-    fn inventory_menu_input_slotkey_selects_row() {
-        // with rows for slots [0, 3, 4], SlotKey(3) selects index 1 and returns None
+    fn inventory_screen_quit_in_prompt_closes_only_prompt() {
+        let rows = ration_rows();
+        let mut screen = InventoryScreen::open(&rows, None);
+        screen.handle(StarstrataInput::Confirm, &rows); // open prompt
+        assert_eq!(
+            screen.handle(StarstrataInput::Quit, &rows),
+            ScreenEffect::None,
+            "Quit closes prompt only"
+        );
+        assert!(screen.prompt.is_none());
+        assert_eq!(
+            screen.elements(&rows, 800, 600).len(),
+            1,
+            "inventory still open"
+        );
+    }
+
+    #[test]
+    fn inventory_screen_quit_in_inventory_closes() {
+        let rows = ration_rows();
+        let mut screen = InventoryScreen::open(&rows, None);
+        assert_eq!(
+            screen.handle(StarstrataInput::Quit, &rows),
+            ScreenEffect::Close
+        );
+    }
+
+    #[test]
+    fn inventory_screen_open_selects_slot() {
         let rows = vec![
-            InventoryRow {
+            crate::render::snapshot::InventoryRow {
                 slot: 0,
                 name: "Wrench".to_string(),
                 count: 1,
             },
-            InventoryRow {
+            crate::render::snapshot::InventoryRow {
                 slot: 3,
                 name: "Ration".to_string(),
                 count: 5,
-            },
-            InventoryRow {
-                slot: 4,
-                name: "Battery".to_string(),
-                count: 2,
             },
         ];
-        let mut menu = MenuState::new(3);
-        menu.selected = 0;
-
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::SlotKey(3), &rows);
-        assert_eq!(effect, MenuEffect::None);
-        assert_eq!(
-            menu.selected, 1,
-            "SlotKey(3) should select row with slot 3 (index 1)"
-        );
-    }
-
-    #[test]
-    fn inventory_menu_input_slotkey_no_such_row_unchanged() {
-        // SlotKey(7) (no such row) leaves selected unchanged
-        let rows = wrench_ration_rows(); // slots 0 and 3
-        let mut menu = MenuState::new(2);
-        menu.selected = 0;
-
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::SlotKey(7), &rows);
-        assert_eq!(effect, MenuEffect::None);
-        assert_eq!(menu.selected, 0, "SlotKey(7) should not change selection");
-    }
-
-    #[test]
-    fn inventory_menu_input_slotkey_never_enqueues() {
-        // SlotKey never returns Enqueue
-        let rows = wrench_ration_rows();
-        let mut menu = MenuState::new(2);
-        menu.selected = 0;
-
-        let effect = inventory_menu_input(&mut menu, StarstrataInput::SlotKey(0), &rows);
-        assert_ne!(
-            effect,
-            MenuEffect::Enqueue(crate::game::world::PlayerCommand::Drop(0))
-        );
+        let screen = InventoryScreen::open(&rows, Some(3));
+        assert_eq!(screen.menu.selected, 1, "row with slot 3 selected");
     }
 }

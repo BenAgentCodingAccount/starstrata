@@ -61,7 +61,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle debug overlay (F3) | — | `F3` |
 | Interact | `E` | `E` |
 | Pick up | `G` | `G` |
-| Drop slot 0–9 | `1`–`0` | `1`–`0` |
+| Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `1`–`0` (open inventory on that item) |
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
@@ -202,6 +202,8 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] `Space` / `.` waits a tick.
 - [ ] `Q` / `Esc` quits.
 - [ ] `F3` toggles debug overlay (graphics only).
+- [ ] Pressing a number key (`1`–`0`) outside the menu opens the inventory on that item (graphics); in terminal mode it drops the whole stack instantly.
+- [ ] Dropping a stack larger than 1 opens a quantity prompt (Left/Right adjust, digits type, Enter confirms, Esc backs out).
 - [ ] Door at (103, 93) and Airlock at (116, 90) block movement.
 - [ ] All five gate commands pass locally.
 - [ ] CI run shows green with `demo-screenshot` artifact.

@@ -408,19 +408,26 @@ impl WinitInputHandler {
                     winit::event::ElementState::Pressed => {
                         if self.menu_open {
                             // While menu is open: Up/Down push to inputs (including repeats),
-                            // Left/Right do nothing. Not added to pressed_movement_keys.
-                            // Always push Up/Down (not PanUp/PanDown) while menu is open,
-                            // regardless of Shift modifier.
+                            // and Left/Right push Left/Right for navigating the quantity
+                            // prompt. Not added to pressed_movement_keys.
+                            // Always push Up/Down/Left/Right (not PanUp/PanDown) while
+                            // menu is open, regardless of Shift modifier.
                             if matches!(
                                 code,
                                 KeyCode::KeyW
                                     | KeyCode::ArrowUp
                                     | KeyCode::KeyS
                                     | KeyCode::ArrowDown
+                                    | KeyCode::KeyA
+                                    | KeyCode::ArrowLeft
+                                    | KeyCode::KeyD
+                                    | KeyCode::ArrowRight
                             ) {
+                                // While menu is open: Up/Down navigate the menu and
+                                // Left/Right navigate the quantity prompt. Not added to
+                                // pressed_movement_keys.
                                 self.inputs.push(movement_input(code, false));
                             }
-                            // Left/Right/A/D do nothing while menu is open
                         } else {
                             // Menu closed: normal movement tracking
                             self.pressed_movement_keys.insert(code);
@@ -585,11 +592,18 @@ fn run_terminal_loop(
                     engine.enqueue(starstrata::game::world::PlayerCommand::PickUp)
                 }
                 StarstrataInput::Drop(slot) => {
-                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot))
+                    // Terminal mode: instant whole-stack drop.
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
+                        slot,
+                        count: u16::MAX,
+                    })
                 }
                 StarstrataInput::SlotKey(slot) => {
-                    // Terminal mode: number keys still map to Drop
-                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot))
+                    // Terminal mode: instant whole-stack drop.
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
+                        slot,
+                        count: u16::MAX,
+                    })
                 }
             }
         }
@@ -738,9 +752,9 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut path_debug_visible = false;
 
-    // Menu state (presentation only, not part of simulation).
+    // Inventory screen (presentation only, not part of simulation).
     #[cfg(feature = "graphics")]
-    let mut menu_state: Option<starstrata::render::ui::MenuState> = None;
+    let mut inventory: Option<starstrata::render::ui::InventoryScreen> = None;
 
     // Main loop
     loop {
@@ -750,7 +764,7 @@ fn run_graphics_loop(
         }
 
         // Update handler's menu_open state before pumping events
-        handler.menu_open = menu_state.is_some();
+        handler.menu_open = inventory.is_some();
 
         // Calculate time until next tick and pump winit events with that
         // timeout. This blocks until either an event arrives or the tick
@@ -770,25 +784,25 @@ fn run_graphics_loop(
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
             // Route input: if menu is open, send to menu; otherwise to game.
-            let route = starstrata::render::ui::route_input(menu_state.is_some(), input);
+            let route = starstrata::render::ui::route_input(inventory.is_some(), input);
             match route {
                 starstrata::render::ui::Route::Menu => {
-                    if let Some(menu) = &mut menu_state {
+                    if let Some(screen) = &mut inventory {
                         let snapshot = build_snapshot(&mut engine);
                         let rows = &snapshot.inventory;
-                        match starstrata::render::ui::inventory_menu_input(menu, input, rows) {
-                            starstrata::render::ui::MenuEffect::None => {}
-                            starstrata::render::ui::MenuEffect::Close => {
-                                // Clear pressed keys at the moment the menu closes,
-                                // so a key held while the menu was open doesn't start
+                        match screen.handle(input, rows) {
+                            starstrata::render::ui::ScreenEffect::None => {}
+                            starstrata::render::ui::ScreenEffect::Close => {
+                                // Clear pressed keys at the moment the screen closes,
+                                // so a key held while the screen was open doesn't start
                                 // walking the player.
                                 handler.pressed_movement_keys.clear();
                                 handler.last_pressed_movement_key = None;
-                                menu_state = None;
+                                inventory = None;
                             }
-                            starstrata::render::ui::MenuEffect::Enqueue(cmd) => {
+                            starstrata::render::ui::ScreenEffect::Enqueue(cmd) => {
                                 engine.enqueue(cmd);
-                                // The menu stays open after a drop; refresh the
+                                // The screen stays open after a drop; refresh the
                                 // selection clamp against the (possibly shrunk)
                                 // inventory on the next input.
                             }
@@ -825,11 +839,22 @@ fn run_graphics_loop(
                             engine.enqueue(starstrata::game::world::PlayerCommand::PickUp);
                         }
                         StarstrataInput::Drop(slot) => {
-                            engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot));
+                            // Instant whole-stack drop outside the menu (matches
+                            // terminal mode behavior).
+                            engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
+                                slot,
+                                count: u16::MAX,
+                            });
                         }
                         StarstrataInput::SlotKey(slot) => {
-                            // Outside the menu, SlotKey acts like Drop
-                            engine.enqueue(starstrata::game::world::PlayerCommand::Drop(slot));
+                            // Outside the menu, open the inventory on that item's row
+                            // and drop nothing.
+                            let snapshot = build_snapshot(&mut engine);
+                            let rows = &snapshot.inventory;
+                            inventory = Some(starstrata::render::ui::InventoryScreen::open(
+                                rows,
+                                Some(slot),
+                            ));
                         }
                         StarstrataInput::Up
                         | StarstrataInput::Down
@@ -893,9 +918,9 @@ fn run_graphics_loop(
                             // When the menu is already open, `I` is routed to
                             // `Route::Menu` and closes it there.
                             let snapshot = build_snapshot(&mut engine);
-                            let rows =
-                                starstrata::render::ui::inventory_menu_rows(&snapshot.inventory);
-                            menu_state = Some(starstrata::render::ui::MenuState::new(rows.len()));
+                            let rows = &snapshot.inventory;
+                            inventory =
+                                Some(starstrata::render::ui::InventoryScreen::open(rows, None));
                         }
                     }
                 }
@@ -903,9 +928,9 @@ fn run_graphics_loop(
         }
 
         // Process held movement keys for continuous movement.
-        // Held keys are swallowed while the inventory menu is open: do nothing
-        // while `menu_state.is_some()` (no `menu.handle` call).
-        if menu_state.is_none() {
+        // Held keys are swallowed while the inventory screen is open: do nothing
+        // while `inventory.is_some()` (no `inventory.handle` call).
+        if inventory.is_none() {
             // Use the helper to only enqueue when queue is empty (prevents backlog).
             let held_inputs = handler.take_held_movement();
             for input in held_inputs {
@@ -945,8 +970,8 @@ fn run_graphics_loop(
         }
 
         // Process held zoom keys for continuous zoom.
-        // Held keys are swallowed while the inventory menu is open.
-        if menu_state.is_none() {
+        // Held keys are swallowed while the inventory screen is open.
+        if inventory.is_none() {
             // Use multiplicative steps scaled by dt so zoom speed is frame-rate independent.
             let held_zoom_inputs = handler.take_held_zoom();
             for input in held_zoom_inputs {
@@ -1040,17 +1065,13 @@ fn run_graphics_loop(
                     });
             }
         }
-        // Add inventory menu to UI if open
-        if let Some(menu) = &menu_state {
+        // Add inventory screen to UI if open
+        if let Some(screen) = &inventory {
             let win_w = backend.width();
             let win_h = backend.height();
-            let menu_element = starstrata::render::ui::inventory_menu_element(
-                &snapshot.inventory,
-                menu.selected,
-                win_w,
-                win_h,
-            );
-            snapshot.ui.push(menu_element);
+            for element in screen.elements(&snapshot.inventory, win_w, win_h) {
+                snapshot.ui.push(element);
+            }
         }
 
         // Add crew path debug dots (F4 path view)
@@ -1169,7 +1190,7 @@ mod tests {
     }
 
     #[test]
-    fn on_key_menu_open_arrow_left_no_input() {
+    fn on_key_menu_open_arrow_left_pushes_left() {
         let mut handler = WinitInputHandler {
             menu_open: true,
             ..Default::default()
@@ -1182,7 +1203,43 @@ mod tests {
             ModifiersState::empty(),
         );
 
-        assert!(handler.inputs.is_empty());
+        assert_eq!(handler.inputs, vec![StarstrataInput::Left]);
+        assert!(handler.pressed_movement_keys.is_empty());
+    }
+
+    #[test]
+    fn on_key_menu_open_arrow_right_pushes_right() {
+        let mut handler = WinitInputHandler {
+            menu_open: true,
+            ..Default::default()
+        };
+
+        handler.on_key_inner(
+            winit::keyboard::PhysicalKey::Code(KeyCode::ArrowRight),
+            winit::event::ElementState::Pressed,
+            false,
+            ModifiersState::empty(),
+        );
+
+        assert_eq!(handler.inputs, vec![StarstrataInput::Right]);
+        assert!(handler.pressed_movement_keys.is_empty());
+    }
+
+    #[test]
+    fn on_key_menu_open_key_d_pushes_right() {
+        let mut handler = WinitInputHandler {
+            menu_open: true,
+            ..Default::default()
+        };
+
+        handler.on_key_inner(
+            winit::keyboard::PhysicalKey::Code(KeyCode::KeyD),
+            winit::event::ElementState::Pressed,
+            false,
+            ModifiersState::empty(),
+        );
+
+        assert_eq!(handler.inputs, vec![StarstrataInput::Right]);
         assert!(handler.pressed_movement_keys.is_empty());
     }
 
