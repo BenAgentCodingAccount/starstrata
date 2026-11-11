@@ -1048,6 +1048,28 @@ fn run_graphics_loop(
 
         // Draw one frame from the current engine state.
         let mut snapshot = build_snapshot(&mut engine);
+
+        // Add crew path debug dots (F4 path view) - pushed first so they draw
+        // behind the F3 overlay and inventory menu.
+        if path_debug_visible {
+            for crew in &snapshot.crew {
+                if crew.path.is_empty() {
+                    continue;
+                }
+                let color = match crew.role {
+                    "engineer" => (80, 200, 255, 160),
+                    "quartermaster" => (255, 180, 60, 160),
+                    _ => (200, 200, 200, 160),
+                };
+                snapshot
+                    .ui
+                    .push(starstrata::render::ui::UiElement::WorldDots {
+                        tiles: crew.path.clone(),
+                        color,
+                    });
+            }
+        }
+
         if overlay_visible {
             if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
                 let lines = debug_overlay_text(&snapshot, sr.camera_mut())
@@ -1071,26 +1093,6 @@ fn run_graphics_loop(
             let win_h = backend.height();
             for element in screen.elements(&snapshot.inventory, win_w, win_h) {
                 snapshot.ui.push(element);
-            }
-        }
-
-        // Add crew path debug dots (F4 path view)
-        if path_debug_visible {
-            for crew in &snapshot.crew {
-                if crew.path.is_empty() {
-                    continue;
-                }
-                let color = match crew.role {
-                    "engineer" => (80, 200, 255, 160),
-                    "quartermaster" => (255, 180, 60, 160),
-                    _ => (200, 200, 200, 160),
-                };
-                snapshot
-                    .ui
-                    .push(starstrata::render::ui::UiElement::WorldDots {
-                        tiles: crew.path.clone(),
-                        color,
-                    });
             }
         }
 

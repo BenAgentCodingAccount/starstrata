@@ -96,3 +96,59 @@ fn build_snapshot_reflects_engine_state() {
     // Border walls present
     assert_eq!(snapshot.tiles[0], TileKind::Wall);
 }
+
+#[test]
+fn build_snapshot_crew_debug_populated() {
+    // Test that build_snapshot populates the crew list correctly
+    // The demo scene has 4 crew members with roles and paths
+    let mut engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&mut engine);
+
+    // Demo scene has exactly 4 crew
+    assert_eq!(snapshot.crew.len(), 4, "Demo scene should have 4 crew");
+
+    // Crew should be sorted by PersistId (ascending)
+    let ids: Vec<u64> = snapshot.crew.iter().map(|c| c.id).collect();
+    assert_eq!(
+        ids,
+        {
+            let mut sorted = ids.clone();
+            sorted.sort();
+            sorted
+        },
+        "Crew should be sorted by PersistId"
+    );
+
+    // Check roles are correct (2 engineers, 2 quartermasters in demo)
+    let roles: Vec<&str> = snapshot.crew.iter().map(|c| c.role).collect();
+    assert!(
+        roles.iter().filter(|r| **r == "engineer").count() >= 1,
+        "Should have engineers"
+    );
+    assert!(
+        roles.iter().filter(|r| **r == "quartermaster").count() >= 1,
+        "Should have quartermasters"
+    );
+
+    // Each crew member's path should match their Path component
+    for crew_debug in &snapshot.crew {
+        // The path in CrewDebug should be the same as the Path component
+        // We can't directly access the Path component from the test,
+        // but we can verify the path is a valid vec of tile coordinates
+        for &(x, y) in &crew_debug.path {
+            // Coordinates should be within the map bounds
+            assert!(
+                x < snapshot.width,
+                "Path x {} within width {}",
+                x,
+                snapshot.width
+            );
+            assert!(
+                y < snapshot.height,
+                "Path y {} within height {}",
+                y,
+                snapshot.height
+            );
+        }
+    }
+}

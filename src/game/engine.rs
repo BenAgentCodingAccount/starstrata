@@ -1929,6 +1929,54 @@ mod tests {
     }
 
     #[test]
+    fn render_entities_flip_x_matches_facing() {
+        let mut engine = GameEngine::new_with_test_room();
+
+        // Crew facing left (-1, 0) should render flipped horizontally.
+        crate::game::spawn_with_id(
+            &mut engine.ecs,
+            (
+                Position(3, 5),
+                crate::game::test_room::Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 1 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(-1, 0),
+            ),
+        );
+        // Crew facing right (1, 0) should not be flipped.
+        crate::game::spawn_with_id(
+            &mut engine.ecs,
+            (
+                Position(7, 5),
+                crate::game::test_room::Crew,
+                Path(vec![]),
+                MoveSpeed { ticks_per_step: 1 },
+                StepCooldown(0),
+                OpenedDoor(None),
+                Facing(1, 0),
+            ),
+        );
+
+        let entities = engine.render_entities();
+        let mut crew: Vec<_> = entities
+            .iter()
+            .filter(|e| e.sprite == CREW_SPRITE)
+            .collect();
+        assert_eq!(
+            crew.len(),
+            2,
+            "both crew members should appear in render output"
+        );
+        crew.sort_by_key(|e| e.position);
+        assert_eq!(crew[0].position, (3, 5));
+        assert!(crew[0].flip_x, "facing left (-1, 0) sets flip_x");
+        assert_eq!(crew[1].position, (7, 5));
+        assert!(!crew[1].flip_x, "facing right (1, 0) does not set flip_x");
+    }
+
+    #[test]
     fn demo_map_contains_all_7_tile_kinds() {
         let engine = GameEngine::new_demo_scene();
         let mut found = [false; 7];

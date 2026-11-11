@@ -27,3 +27,7 @@ mod camera_test;
 #[cfg(feature = "graphics")]
 #[path = "render/framebuffer_test.rs"]
 mod framebuffer_test;
+
+#[cfg(feature = "graphics")]
+#[path = "render/ui_draw_test.rs"]
+mod ui_draw_test;

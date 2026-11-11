@@ -113,13 +113,8 @@ pub fn draw_ui(
                     let half = dot_size / 2;
                     let dx = sx.round() as i32 - half;
                     let dy = sy.round() as i32 - half;
-                    fb.fill_rect(
-                        dx.max(0) as u32,
-                        dy.max(0) as u32,
-                        dot_size as u32,
-                        dot_size as u32,
-                        color,
-                    )?;
+                    // Use blend_rect for proper alpha blending and clipping
+                    fb.blend_rect(dx, dy, dot_size as u32, dot_size as u32, color);
                 }
             }
         }
