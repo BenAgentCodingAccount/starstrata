@@ -255,4 +255,51 @@ mod tests {
         let text = debug_overlay_text(&snapshot, &camera);
         assert!(text.contains("visible 0"));
     }
+
+    #[test]
+    fn debug_overlay_text_crew_lines() {
+        // Test that debug_overlay_text includes crew lines with correct format
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 800,
+            height: 600,
+            player_position: Some((100, 100)),
+            tick_count: 100,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            crew: vec![
+                // Sorted by id (ascending) as crew_debug() does
+                crate::render::snapshot::CrewDebug {
+                    id: 7,
+                    role: "quartermaster",
+                    phase: "home",
+                    position: (60, 60),
+                    path: vec![],
+                },
+                crate::render::snapshot::CrewDebug {
+                    id: 42,
+                    role: "engineer",
+                    phase: "work",
+                    position: (50, 50),
+                    path: vec![(51, 50), (52, 50)],
+                },
+            ],
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+
+        // Should have the 4 base lines plus 2 crew lines = 6 lines
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 6, "Should have 4 base + 2 crew lines");
+
+        // Crew lines should be at the end, sorted by id
+        assert!(lines[4].contains("crew#7 quartermaster -> home (0 steps)"));
+        assert!(lines[5].contains("crew#42 engineer -> work (2 steps)"));
+
+        // Format check: "crew#<id> <role> -> <phase> (<n> steps)"
+        assert!(text.contains("->"));
+    }
 }
