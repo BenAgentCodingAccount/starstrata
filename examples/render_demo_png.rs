@@ -53,12 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     cam.set_position(station_center_x, station_center_y);
 
     // Tilemap renderer
-    let tilemap = TilemapRenderer::new();
-
-    // Draw tiles
-    tilemap
-        .draw(&snapshot, &cam, &mut fb)
-        .map_err(|e| format!("Tilemap draw failed: {}", e))?;
+    let mut tilemap = TilemapRenderer::new();
 
     // Load sprites and register with sprite renderer
     let assets_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
@@ -69,6 +64,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for warning in warnings {
         eprintln!("Warning: {}", warning);
     }
+
+    let tile_warnings = tilemap.load_tile_sprites(&sprite_dir.join("tiles"));
+    for warning in tile_warnings {
+        eprintln!("Warning: {}", warning);
+    }
+
+    // Draw tiles (sprites loaded first so tile art shows, not fallback colors)
+    tilemap
+        .draw(&snapshot, &cam, &mut fb)
+        .map_err(|e| format!("Tilemap draw failed: {}", e))?;
 
     // Draw entities (sprites)
     sprite_renderer

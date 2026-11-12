@@ -17,9 +17,7 @@ pub mod world;
 pub use demo_scene::{
     setup_demo_scene, DemoScene, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
 };
-pub use engine::{
-    GameEngine, CREW_SPRITE, FLOOR_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE, WALL_SPRITE,
-};
+pub use engine::{GameEngine, CREW_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE};
 pub use items::{item_kind, item_of_kind, ItemKind, ITEM_KINDS};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};

@@ -244,6 +244,18 @@ impl FrameBuffer {
         &self.pixels
     }
 
+    /// Returns a mutable reference to the RGBA8 bytes of row `row`.
+    ///
+    /// Panics if `row` is out of bounds. Callers must clip the destination
+    /// rectangle to the framebuffer before calling, so every row touched is
+    /// guaranteed in bounds.
+    pub fn row_bytes_mut(&mut self, row: u32) -> &mut [u8] {
+        let width = self.width as usize;
+        let row_offset = (row as usize) * width * 4;
+        let stride = width * 4;
+        &mut self.pixels[row_offset..row_offset + stride]
+    }
+
     /// Returns the pixels as `u32` values in `0x00RRGGBB` format, suitable for
     /// `softbuffer::Buffer`.
     ///

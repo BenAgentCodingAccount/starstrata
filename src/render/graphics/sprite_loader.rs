@@ -52,6 +52,22 @@ impl Sprite {
             pixels,
         }
     }
+
+    #[cfg(test)]
+    /// Create a test sprite whose pixel at `(col, row)` is `f(col, row)`.
+    pub fn new_test_fn(width: u32, height: u32, f: impl Fn(u32, u32) -> [u8; 4]) -> Self {
+        let mut pixels = Vec::with_capacity((width * height * 4) as usize);
+        for row in 0..height {
+            for col in 0..width {
+                pixels.extend_from_slice(&f(col, row));
+            }
+        }
+        Sprite {
+            width,
+            height,
+            pixels,
+        }
+    }
 }
 
 /// Loads PNG assets into [`Sprite`] textures.
@@ -378,6 +394,85 @@ pub fn draw_sprite_scaled_clipped(
                     a: out_a as u8,
                 },
             )?;
+        }
+    }
+
+    Ok(())
+}
+
+/// Blit `sprite` into the axis-aligned destination rectangle `[x, x+w) x [y, y+h)`
+/// on screen, filling it exactly via nearest-neighbor sampling.
+///
+/// The sprite's top-left maps to the unclipped origin `(x, y)`, so tiles partly
+/// off-screen sample the correct part of the sprite. The destination rectangle
+/// is clipped to the framebuffer once, before the loops; tiles entirely outside
+/// the buffer are a no-op. Tiles are fully opaque, so pixels are copied straight
+/// into the framebuffer row buffer with no alpha blending and no per-pixel
+/// bounds checks.
+///
+/// Source column/row for each destination column/row are computed once per tile
+/// (integer math `src = off * sprite_dim / dim`), so the inner loop does only
+/// array lookups and byte copies.
+pub fn draw_sprite_to_rect(
+    sprite: &Sprite,
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    fb: &mut FrameBuffer,
+) -> Result<(), GraphicsError> {
+    let fb_width = fb.width() as i32;
+    let fb_height = fb.height() as i32;
+
+    // Clip the destination rectangle to the framebuffer once.
+    let draw_left = x.max(0);
+    let draw_top = y.max(0);
+    let draw_right = (x + w as i32).min(fb_width);
+    let draw_bottom = (y + h as i32).min(fb_height);
+
+    let draw_width = draw_right - draw_left;
+    let draw_height = draw_bottom - draw_top;
+
+    if draw_width <= 0 || draw_height <= 0 {
+        return Ok(());
+    }
+
+    // How many columns/rows of the sprite are cut off on the left/top.
+    // These are always >= 0 because draw_left >= x when x >= 0, and
+    // draw_left = 0 >= x when x < 0.
+    let x_off = draw_left - x;
+    let y_off = draw_top - y;
+
+    // Source column for each drawn column, nearest-neighbor, integer math.
+    // `w`/`h` are the full (unclipped) tile dimensions. `x_off`/`y_off` are
+    // always >= 0, and the products are small (tile/sprite dims), so they
+    // cannot overflow u32.
+    let src_cols: Vec<u32> = (0..draw_width)
+        .map(|i| (x_off + i) as u32 * sprite.width() / w)
+        .collect();
+    // Source row for each drawn row.
+    let src_rows: Vec<u32> = (0..draw_height)
+        .map(|j| (y_off + j) as u32 * sprite.height() / h)
+        .collect();
+
+    let pixels = sprite.as_bytes();
+    let stride = sprite.width() as usize * 4;
+    let draw_left_usize = draw_left as usize;
+
+    for j in 0..draw_height {
+        let fb_row = draw_top + j;
+        let src_row = src_rows[j as usize] as usize;
+        let src_row_offset = src_row * stride;
+        let row_slice = fb.row_bytes_mut(fb_row as u32);
+
+        for i in 0..draw_width {
+            let src_col = src_cols[i as usize] as usize;
+            let src_base = src_row_offset + src_col * 4;
+            // Absolute destination column = draw_left + i.
+            let base = (draw_left_usize + i as usize) * 4;
+
+            // Opaque tile: copy one RGBA8 pixel straight into the row buffer.
+            row_slice[base..base + 4].copy_from_slice(&pixels[src_base..src_base + 4]);
         }
     }
 

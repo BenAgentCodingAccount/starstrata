@@ -1,0 +1,67 @@
+# Sprite art spec (`docs/sprites.md`)
+
+This document lists every sprite file loaded by the game, its size, and how it
+is used. It is the reference for anyone replacing the placeholder art: keep the
+names and sizes, and drop replacement files into `assets/sprites/`.
+
+## Sprite files
+
+| Path | Pixel size | Size in tiles | Anchor | Mirrored when walking left? | Opaque? | Used for |
+|------|------------|---------------|--------|-----------------------------|---------|----------|
+| `sprites/tiles/wall.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Wall tiles (`TileVisual::Wall`) |
+| `sprites/tiles/floor.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Floor tiles (`TileVisual::Floor`) |
+| `sprites/tiles/door_closed.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Closed door tiles (`TileVisual::DoorClosed`) |
+| `sprites/tiles/door_open.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Open door tiles (`TileVisual::DoorOpen`) |
+| `sprites/tiles/airlock_sealed.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Sealed airlock tiles (`TileVisual::AirlockSealed`) |
+| `sprites/tiles/airlock_open.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
+| `sprites/tiles/machine.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
+| `sprites/tiles/storage.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
+| `sprites/tiles/cable.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
+| `sprites/entities/player.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
+| `sprites/entities/crew.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
+| `sprites/entities/crew_engineer.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`ENGINEER_SPRITE`) |
+| `sprites/entities/crew_quartermaster.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`QUARTERMASTER_SPRITE`) |
+| `sprites/entities/item.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Generic item fallback (`ITEM_SPRITE`) |
+| `sprites/entities/items/wrench.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Wrench items (`WRENCH_SPRITE`, type 1) |
+| `sprites/entities/items/ration.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Ration items (`RATION_SPRITE`, type 2) |
+| `sprites/entities/items/battery.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Battery items (`BATTERY_SPRITE`, type 3) |
+| `sprites/entities/reactor.png` | 32×32 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`REACTOR_SPRITE`) |
+
+- **Size in tiles** is the `SpriteDef::size_tiles`: how many tiles the sprite
+  covers on screen.
+- **Anchor** is the `SpriteDef::anchor`: the point within the sprite (as a
+  fraction of width/height from the top-left) that aligns with the entity's
+  foot point (world `x + 0.5, y + 1.0`).
+- Tile sprites are loaded by
+  [`TilemapRenderer::load_tile_sprites`](crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites)
+  from `assets/sprites/tiles/`. A missing tile sprite leaves that visual on its
+  color style and prints a warning; it never panics or makes a tile invisible.
+- Entity sprites are loaded by
+  [`SpriteRenderer::register_default_sprites`](crate::render::graphics::sprite_renderer::SpriteRenderer::register_default_sprites)
+  from `assets/sprites/`. A missing entity sprite falls back to the generic
+  sprite (`item.png` for ids 6–8, `crew.png` for ids 9–10) and prints a
+  warning; no entity becomes invisible.
+- Item sprite IDs are chosen by [`item_sprite`](crate::game::engine::item_sprite):
+  type 1 → wrench (6), type 2 → ration (7), type 3 → battery (8), anything else → item (4).
+- Crew sprite IDs are chosen from the crew's [`CrewRole`](crate::game::world::CrewRole):
+  engineer → engineer (9), quartermaster → quartermaster (10), no role → crew (3).
+
+## Sizes
+
+| Kind | Pixel size | Size in tiles |
+|------|------------|---------------|
+| Tiles | 16×16 | 1×1 |
+| Items | 16×16 | 1×1 |
+| Player, crew, role crew | 16×24 | 1×1.5 |
+| Reactor | 32×32 | 2×2 |
+
+## Replacing art
+
+1. Keep the file names and pixel sizes exactly as listed above.
+2. Draw pixel art at 16 px per tile.
+3. Entities (player, crew, items, reactor) should have a **transparent**
+   background; tiles must be **opaque**.
+4. Player and crew sprites are mirrored horizontally when the entity walks
+   left (the renderer handles this automatically).
+5. After replacing files, re-run `cargo run --example render_demo_png --features graphics -- <output.png>`
+   to regenerate the CI demo screenshot and confirm the result looks right.

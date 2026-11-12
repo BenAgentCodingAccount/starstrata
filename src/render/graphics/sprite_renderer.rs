@@ -13,6 +13,10 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::game::engine::{
+    BATTERY_SPRITE, ENGINEER_SPRITE, QUARTERMASTER_SPRITE, RATION_SPRITE, WRENCH_SPRITE,
+};
+use crate::game::{CREW_SPRITE, ITEM_SPRITE};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::sprite_loader::{draw_sprite_scaled_clipped, Sprite};
@@ -99,39 +103,16 @@ impl SpriteRenderer {
     ///
     /// Returns a list of warnings for sprites that failed to load.
     /// The following sprites are registered with their default definitions:
-    /// - WALL_SPRITE (0): `sprites/tiles/wall.png`
-    /// - FLOOR_SPRITE (1): `sprites/tiles/floor.png`
     /// - PLAYER_SPRITE (2): `sprites/entities/player.png` (size 1x1.5, anchor 0.5, 1.0)
     /// - CREW_SPRITE (3): `sprites/entities/crew.png` (size 1x1.5, anchor 0.5, 1.0)
     /// - ITEM_SPRITE (4): `sprites/entities/item.png` (default)
     /// - REACTOR_SPRITE (5): `sprites/entities/reactor.png` (size 2x2, anchor 0.25, 1.0)
+    ///
+    /// Tile sprites (wall, floor, doors, airlocks, machine, storage, cable)
+    /// are loaded separately by
+    /// [`crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites`].
     pub fn register_default_sprites(&mut self, sprite_dir: &Path) -> Vec<String> {
         let mut warnings = Vec::new();
-
-        // Wall and floor use default SpriteDef (1x1 tile, anchor bottom-center)
-        let wall_path = sprite_dir.join("tiles/wall.png");
-        if let Ok(sprite) =
-            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&wall_path)
-        {
-            self.register_sprite_with_def(0, sprite, SpriteDef::default());
-        } else {
-            warnings.push(format!(
-                "Failed to load wall sprite: {}",
-                wall_path.display()
-            ));
-        }
-
-        let floor_path = sprite_dir.join("tiles/floor.png");
-        if let Ok(sprite) =
-            crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&floor_path)
-        {
-            self.register_sprite_with_def(1, sprite, SpriteDef::default());
-        } else {
-            warnings.push(format!(
-                "Failed to load floor sprite: {}",
-                floor_path.display()
-            ));
-        }
 
         // Player and crew: 1 tile wide, 1.5 tiles tall, anchor at bottom-center
         let player_def = SpriteDef {
@@ -190,6 +171,60 @@ impl SpriteRenderer {
                 "Failed to load reactor sprite: {}",
                 reactor_path.display()
             ));
+        }
+
+        // Keep the generic item and crew sprites as fallbacks for the per-type
+        // and per-role sprites below.
+        let item_fallback = self.sprites.get(&ITEM_SPRITE).map(|rs| rs.sprite.clone());
+        let crew_fallback = self.sprites.get(&CREW_SPRITE).map(|rs| rs.sprite.clone());
+
+        // Per-item sprites (6-8): wrench, ration, battery. Fall back to the
+        // generic item sprite when the dedicated file is missing.
+        for (id, file_name) in [
+            (WRENCH_SPRITE, "entities/items/wrench.png"),
+            (RATION_SPRITE, "entities/items/ration.png"),
+            (BATTERY_SPRITE, "entities/items/battery.png"),
+        ] {
+            let path = sprite_dir.join(file_name);
+            match crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&path) {
+                Ok(sprite) => {
+                    self.register_sprite_with_def(id, sprite, SpriteDef::default());
+                }
+                Err(_) => {
+                    warnings.push(format!(
+                        "Failed to load {} sprite: {}",
+                        file_name,
+                        path.display()
+                    ));
+                    if let Some(sprite) = &item_fallback {
+                        self.register_sprite_with_def(id, sprite.clone(), SpriteDef::default());
+                    }
+                }
+            }
+        }
+
+        // Per-role crew sprites (9-10): engineer, quartermaster. Fall back to
+        // the generic crew sprite when the dedicated file is missing.
+        for (id, file_name) in [
+            (ENGINEER_SPRITE, "entities/crew_engineer.png"),
+            (QUARTERMASTER_SPRITE, "entities/crew_quartermaster.png"),
+        ] {
+            let path = sprite_dir.join(file_name);
+            match crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&path) {
+                Ok(sprite) => {
+                    self.register_sprite_with_def(id, sprite, player_def);
+                }
+                Err(_) => {
+                    warnings.push(format!(
+                        "Failed to load {} sprite: {}",
+                        file_name,
+                        path.display()
+                    ));
+                    if let Some(sprite) = &crew_fallback {
+                        self.register_sprite_with_def(id, sprite.clone(), player_def);
+                    }
+                }
+            }
         }
 
         warnings
@@ -1131,11 +1166,12 @@ mod tests {
         let mut renderer = SpriteRenderer::new();
         let nonexistent = std::path::Path::new("/this/path/does/not/exist");
         let warnings = renderer.register_default_sprites(nonexistent);
-        // Should return 6 warnings (one per sprite)
-        assert_eq!(warnings.len(), 6);
+        // Should return one warning per sprite (ids 2-10).
+        assert_eq!(warnings.len(), 9);
         for warning in &warnings {
             assert!(warning.contains("Failed to load"));
         }
+        assert!(renderer.sprites.is_empty());
     }
 
     #[test]
@@ -1146,12 +1182,75 @@ mod tests {
         let warnings = renderer.register_default_sprites(&sprite_dir);
         // Should have no warnings with real assets
         assert!(warnings.is_empty(), "warnings: {:?}", warnings);
-        // Should have all 6 sprites registered (0-5)
-        assert!(renderer.sprites.contains_key(&0)); // WALL_SPRITE
-        assert!(renderer.sprites.contains_key(&1)); // FLOOR_SPRITE
-        assert!(renderer.sprites.contains_key(&2)); // PLAYER_SPRITE
-        assert!(renderer.sprites.contains_key(&3)); // CREW_SPRITE
-        assert!(renderer.sprites.contains_key(&4)); // ITEM_SPRITE
-        assert!(renderer.sprites.contains_key(&5)); // REACTOR_SPRITE
+        // Should have all 9 sprites registered (ids 2-10).
+        for id in ITEM_SPRITE..=QUARTERMASTER_SPRITE {
+            assert!(
+                renderer.sprites.contains_key(&id),
+                "sprite id {id} should be registered"
+            );
+        }
+    }
+
+    #[test]
+    fn register_default_sprites_missing_item_and_crew_falls_back() {
+        // A temp dir with only item.png and crew.png: ids 6-10 still get
+        // registered via fallback to item.png / crew.png, and the 5 missing
+        // dedicated files each produce a warning.
+        let tmp = std::env::temp_dir().join("sprite_fallback_test");
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::fs::create_dir_all(tmp.join("entities/items")).unwrap();
+        // Copy the base sprites (item and crew) plus player and reactor so the
+        // only missing files are the 5 dedicated per-type/per-role ones.
+        let assets_root =
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
+        for file in [
+            "entities/item.png",
+            "entities/crew.png",
+            "entities/player.png",
+            "entities/reactor.png",
+        ] {
+            std::fs::copy(assets_root.join(file), tmp.join(file)).unwrap();
+        }
+
+        let mut renderer = SpriteRenderer::new();
+        let warnings = renderer.register_default_sprites(&tmp);
+        // The 5 dedicated files are missing → 5 warnings.
+        assert_eq!(
+            warnings.len(),
+            5,
+            "expected 5 missing-file warnings, got {warnings:?}"
+        );
+        // IDs 6-10 are registered via fallback.
+        for id in [
+            WRENCH_SPRITE,
+            RATION_SPRITE,
+            BATTERY_SPRITE,
+            ENGINEER_SPRITE,
+            QUARTERMASTER_SPRITE,
+        ] {
+            assert!(
+                renderer.sprites.contains_key(&id),
+                "sprite id {id} should be registered via fallback"
+            );
+        }
+        // The fallbacks use the generic sprites: item.png for 6-8, crew.png for 9-10.
+        let item_sprite = renderer.sprites.get(&ITEM_SPRITE).unwrap().sprite.clone();
+        let crew_sprite = renderer.sprites.get(&CREW_SPRITE).unwrap().sprite.clone();
+        for id in [WRENCH_SPRITE, RATION_SPRITE, BATTERY_SPRITE] {
+            assert_eq!(
+                renderer.sprites.get(&id).unwrap().sprite.as_bytes(),
+                item_sprite.as_bytes(),
+                "id {id} should fall back to item.png"
+            );
+        }
+        for id in [ENGINEER_SPRITE, QUARTERMASTER_SPRITE] {
+            assert_eq!(
+                renderer.sprites.get(&id).unwrap().sprite.as_bytes(),
+                crew_sprite.as_bytes(),
+                "id {id} should fall back to crew.png"
+            );
+        }
+
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

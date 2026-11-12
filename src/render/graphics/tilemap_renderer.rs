@@ -13,6 +13,8 @@ use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 #[cfg(feature = "graphics")]
+use crate::render::graphics::sprite_loader::{draw_sprite_to_rect, Sprite, SpriteLoader};
+#[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
 use crate::render::snapshot::RenderSnapshot;
@@ -53,6 +55,84 @@ impl Default for TileStyle {
     }
 }
 
+/// How a tile should appear: a tile kind plus, for doors and airlocks, their
+/// dynamic state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileVisual {
+    Wall,
+    Floor,
+    DoorClosed,
+    DoorOpen,
+    AirlockSealed,
+    AirlockOpen,
+    Machine,
+    Storage,
+    Cable,
+}
+
+impl TileVisual {
+    /// Every visual, in a fixed order used to index per-visual sprite storage.
+    pub const ALL: [TileVisual; 9] = [
+        TileVisual::Wall,
+        TileVisual::Floor,
+        TileVisual::DoorClosed,
+        TileVisual::DoorOpen,
+        TileVisual::AirlockSealed,
+        TileVisual::AirlockOpen,
+        TileVisual::Machine,
+        TileVisual::Storage,
+        TileVisual::Cable,
+    ];
+
+    /// The asset file name for this visual.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            TileVisual::Wall => "wall.png",
+            TileVisual::Floor => "floor.png",
+            TileVisual::DoorClosed => "door_closed.png",
+            TileVisual::DoorOpen => "door_open.png",
+            TileVisual::AirlockSealed => "airlock_sealed.png",
+            TileVisual::AirlockOpen => "airlock_open.png",
+            TileVisual::Machine => "machine.png",
+            TileVisual::Storage => "storage.png",
+            TileVisual::Cable => "cable.png",
+        }
+    }
+
+    /// Index into a per-visual array, matching [`ALL`].
+    pub const fn index(self) -> usize {
+        match self {
+            TileVisual::Wall => 0,
+            TileVisual::Floor => 1,
+            TileVisual::DoorClosed => 2,
+            TileVisual::DoorOpen => 3,
+            TileVisual::AirlockSealed => 4,
+            TileVisual::AirlockOpen => 5,
+            TileVisual::Machine => 6,
+            TileVisual::Storage => 7,
+            TileVisual::Cable => 8,
+        }
+    }
+}
+
+/// Pick the visual for a tile kind and optional state.
+///
+/// A door with no state counts as closed; an airlock with no state counts as
+/// sealed — matching the previous style-selection rules.
+pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
+    match (kind, state) {
+        (TileKind::Door, Some(TileState::Door { open: true })) => TileVisual::DoorOpen,
+        (TileKind::Door, _) => TileVisual::DoorClosed,
+        (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => TileVisual::AirlockOpen,
+        (TileKind::Airlock, _) => TileVisual::AirlockSealed,
+        (TileKind::Wall, _) => TileVisual::Wall,
+        (TileKind::Floor, _) => TileVisual::Floor,
+        (TileKind::Machine, _) => TileVisual::Machine,
+        (TileKind::Storage, _) => TileVisual::Storage,
+        (TileKind::Cable, _) => TileVisual::Cable,
+    }
+}
+
 /// Draws tiles from a [`RenderSnapshot`] into a [`FrameBuffer`] using a
 /// [`Camera`] world-to-screen transform.
 ///
@@ -73,6 +153,9 @@ pub struct TilemapRenderer {
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
     airlock_unsealed_style: TileStyle,
+    /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
+    /// When a visual has a sprite it is drawn instead of the color style.
+    tile_sprites: [Option<Sprite>; 9],
 }
 
 #[cfg(feature = "graphics")]
@@ -156,6 +239,7 @@ impl TilemapRenderer {
                 b: 138,
                 a: 255,
             }), // Airlock (unsealed) #F1948A
+            tile_sprites: std::array::from_fn(|_| None),
         }
     }
 
@@ -172,6 +256,27 @@ impl TilemapRenderer {
     /// Sets the style for unsealed airlocks.
     pub fn set_airlock_unsealed_style(&mut self, style: TileStyle) {
         self.airlock_unsealed_style = style;
+    }
+
+    /// Loads a sprite for every [`TileVisual`] from `tiles_dir`, keyed by
+    /// [`TileVisual::file_name`].
+    ///
+    /// A missing or unreadable file adds a warning and leaves that visual on
+    /// its current color style. Never panics.
+    pub fn load_tile_sprites(&mut self, tiles_dir: &std::path::Path) -> Vec<String> {
+        let mut warnings = Vec::new();
+        for visual in TileVisual::ALL {
+            let path = tiles_dir.join(visual.file_name());
+            match SpriteLoader::load_sprite(&path) {
+                Ok(sprite) => {
+                    self.tile_sprites[visual.index()] = Some(sprite);
+                }
+                Err(_) => {
+                    warnings.push(format!("Failed to load tile sprite: {}", path.display()));
+                }
+            }
+        }
+        warnings
     }
 
     /// Sets the colors used for wall and floor tiles (backward compatible).
@@ -255,49 +360,64 @@ impl TilemapRenderer {
                     continue;
                 }
 
-                // Clamp to framebuffer bounds (inclusive-exclusive rect).
-                let x = x.max(0) as u32;
-                let y = y.max(0) as u32;
+                // Clip the tile's screen rect to the framebuffer bounds. Keep
+                // the unclipped origin (x, y) and the full (unclipped) width
+                // and height for sprite sampling: tiles cut off by the left/
+                // top edge must still sample the correct part of the sprite.
+                let draw_x = x.max(0) as u32;
+                let draw_y = y.max(0) as u32;
                 let end_x = right_x.min(fb_w as i32) as u32;
                 let end_y = bottom_y.min(fb_h as i32) as u32;
 
-                let w = end_x.saturating_sub(x);
-                let h = end_y.saturating_sub(y);
-                if w == 0 || h == 0 {
+                let clip_w = end_x.saturating_sub(draw_x);
+                let clip_h = end_y.saturating_sub(draw_y);
+                if clip_w == 0 || clip_h == 0 {
                     continue;
                 }
 
-                // Select the appropriate style based on tile kind and state.
-                let style = match (kind, state) {
-                    (TileKind::Door, Some(TileState::Door { open: true })) => self.door_open_style,
-                    (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => {
-                        self.airlock_unsealed_style
-                    }
-                    _ => self.styles[kind as usize],
-                };
+                let full_w = (right_x - x) as u32;
+                let full_h = (bottom_y - y) as u32;
 
-                // Draw according to the tile's style.
-                match style {
-                    TileStyle::Solid(color) => {
-                        fb.fill_rect(x, y, w, h, color)?;
-                    }
-                    TileStyle::Plating { base, line, every } => {
-                        // Only draw lines if tile is large enough (>= 6px).
-                        if w >= 6 && h >= 6 {
-                            // Fill base color.
-                            fb.fill_rect(x, y, w, h, base)?;
+                // Select the visual for this tile. A sprite, when loaded, is
+                // drawn to fill the tile's screen rect exactly; otherwise the
+                // color style is used.
+                let visual = tile_visual(kind, state);
+                if let Some(sprite) = &self.tile_sprites[visual.index()] {
+                    draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
+                } else {
+                    let style = match (kind, state) {
+                        (TileKind::Door, Some(TileState::Door { open: true })) => {
+                            self.door_open_style
+                        }
+                        (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => {
+                            self.airlock_unsealed_style
+                        }
+                        _ => self.styles[kind as usize],
+                    };
 
-                            // Draw horizontal lines at top edge of tiles where ty % every == 0.
-                            if ty % every == 0 {
-                                fb.fill_rect(x, y, w, 1, line)?;
+                    // Draw according to the tile's style.
+                    match style {
+                        TileStyle::Solid(color) => {
+                            fb.fill_rect(draw_x, draw_y, clip_w, clip_h, color)?;
+                        }
+                        TileStyle::Plating { base, line, every } => {
+                            // Only draw lines if tile is large enough (>= 6px).
+                            if clip_w >= 6 && clip_h >= 6 {
+                                // Fill base color.
+                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
+
+                                // Draw horizontal lines at top edge of tiles where ty % every == 0.
+                                if ty % every == 0 {
+                                    fb.fill_rect(draw_x, draw_y, clip_w, 1, line)?;
+                                }
+                                // Draw vertical lines at left edge of tiles where tx % every == 0.
+                                if tx % every == 0 {
+                                    fb.fill_rect(draw_x, draw_y, 1, clip_h, line)?;
+                                }
+                            } else {
+                                // Too small for lines, just draw base color.
+                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
                             }
-                            // Draw vertical lines at left edge of tiles where tx % every == 0.
-                            if tx % every == 0 {
-                                fb.fill_rect(x, y, 1, h, line)?;
-                            }
-                        } else {
-                            // Too small for lines, just draw base color.
-                            fb.fill_rect(x, y, w, h, base)?;
                         }
                     }
                 }
@@ -312,5 +432,386 @@ impl TilemapRenderer {
 impl Default for TilemapRenderer {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(all(feature = "graphics", test))]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn tile_visual_covers_all_nine_visuals() {
+        assert_eq!(tile_visual(TileKind::Wall, None), TileVisual::Wall);
+        assert_eq!(tile_visual(TileKind::Floor, None), TileVisual::Floor);
+        // A door with no state counts as closed.
+        assert_eq!(tile_visual(TileKind::Door, None), TileVisual::DoorClosed);
+        assert_eq!(
+            tile_visual(TileKind::Door, Some(TileState::Door { open: false })),
+            TileVisual::DoorClosed
+        );
+        assert_eq!(
+            tile_visual(TileKind::Door, Some(TileState::Door { open: true })),
+            TileVisual::DoorOpen
+        );
+        // An airlock with no state counts as sealed.
+        assert_eq!(
+            tile_visual(TileKind::Airlock, None),
+            TileVisual::AirlockSealed
+        );
+        assert_eq!(
+            tile_visual(TileKind::Airlock, Some(TileState::Airlock { sealed: true })),
+            TileVisual::AirlockSealed
+        );
+        assert_eq!(
+            tile_visual(
+                TileKind::Airlock,
+                Some(TileState::Airlock { sealed: false })
+            ),
+            TileVisual::AirlockOpen
+        );
+        assert_eq!(tile_visual(TileKind::Machine, None), TileVisual::Machine);
+        assert_eq!(tile_visual(TileKind::Storage, None), TileVisual::Storage);
+        assert_eq!(tile_visual(TileKind::Cable, None), TileVisual::Cable);
+
+        // Every visual has a distinct file name and a valid index.
+        let mut names = std::collections::HashSet::new();
+        for (i, visual) in TileVisual::ALL.iter().enumerate() {
+            assert_eq!(visual.index(), i, "index must match position in ALL");
+            assert!(!visual.file_name().is_empty());
+            assert!(names.insert(visual.file_name()));
+        }
+        assert_eq!(names.len(), TileVisual::ALL.len());
+    }
+
+    #[test]
+    fn load_tile_sprites_real_assets_no_warnings() {
+        let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/sprites/tiles");
+        let mut renderer = TilemapRenderer::new();
+        let warnings = renderer.load_tile_sprites(&assets_root);
+        assert!(
+            warnings.is_empty(),
+            "real tile sprites should load without warnings: {warnings:?}"
+        );
+        // Every visual should now have a sprite.
+        for visual in TileVisual::ALL {
+            assert!(
+                renderer.tile_sprites[visual.index()].is_some(),
+                "{} sprite should be loaded",
+                visual.file_name()
+            );
+        }
+    }
+
+    #[test]
+    fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
+        let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
+        let mut renderer = TilemapRenderer::new();
+        let warnings = renderer.load_tile_sprites(&missing);
+        assert_eq!(
+            warnings.len(),
+            TileVisual::ALL.len(),
+            "missing directory should warn once per visual"
+        );
+        // No sprite should be loaded; all tiles fall back to their color style.
+        for visual in TileVisual::ALL {
+            assert!(
+                renderer.tile_sprites[visual.index()].is_none(),
+                "{} sprite should remain empty",
+                visual.file_name()
+            );
+        }
+    }
+
+    fn red_sprite() -> Sprite {
+        Sprite::new_test(16, 16, 255, 0, 0, 255)
+    }
+
+    fn blue_sprite() -> Sprite {
+        Sprite::new_test(16, 16, 0, 0, 255, 255)
+    }
+
+    fn floor_snapshot() -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![TileKind::Floor],
+            width: 1,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+        }
+    }
+
+    fn door_snapshot(open: bool) -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![TileKind::Door],
+            width: 1,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![Some(TileState::Door { open })],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+        }
+    }
+
+    fn camera_zoom_16() -> Camera {
+        let mut camera = Camera::new(32, 32);
+        camera.set_position(0.0, 0.0);
+        camera.set_zoom(16.0);
+        camera
+    }
+
+    #[test]
+    fn floor_sprite_fills_tile_rect_at_zoom_16() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+        let snapshot = floor_snapshot();
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        let red = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(24, 24), Some(red));
+        assert_eq!(fb.pixel(17, 17), Some(red));
+        assert_eq!(fb.pixel(30, 17), Some(red));
+        assert_eq!(fb.pixel(17, 30), Some(red));
+        assert_eq!(fb.pixel(30, 30), Some(red));
+        assert_ne!(fb.pixel(15, 15), Some(red));
+    }
+
+    #[test]
+    fn floor_sprite_fills_tile_rect_at_zoom_8() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+        let snapshot = floor_snapshot();
+        let mut camera = Camera::new(32, 32);
+        camera.set_position(0.0, 0.0);
+        camera.set_zoom(8.0);
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        let red = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(20, 20), Some(red));
+        assert_eq!(fb.pixel(17, 17), Some(red));
+        assert_eq!(fb.pixel(22, 17), Some(red));
+        assert_eq!(fb.pixel(17, 22), Some(red));
+        assert_eq!(fb.pixel(22, 22), Some(red));
+        assert_ne!(fb.pixel(15, 15), Some(red));
+    }
+
+    #[test]
+    fn door_sprite_changes_with_state() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::DoorClosed.index()] = Some(red_sprite());
+        renderer.tile_sprites[TileVisual::DoorOpen.index()] = Some(blue_sprite());
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer
+            .draw(&door_snapshot(false), &camera, &mut fb)
+            .unwrap();
+        assert_eq!(
+            fb.pixel(24, 24),
+            Some(Color {
+                r: 255,
+                g: 0,
+                b: 0,
+                a: 255
+            })
+        );
+        renderer
+            .draw(&door_snapshot(true), &camera, &mut fb)
+            .unwrap();
+        assert_eq!(
+            fb.pixel(24, 24),
+            Some(Color {
+                r: 0,
+                g: 0,
+                b: 255,
+                a: 255
+            })
+        );
+    }
+
+    #[test]
+    fn wall_falls_back_to_style_when_no_tile_sprite() {
+        let renderer = TilemapRenderer::new();
+        // No tile sprites loaded: every visual falls back to its color style.
+        let snapshot = RenderSnapshot {
+            tiles: vec![TileKind::Wall],
+            width: 1,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+        };
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        let wall = Color {
+            r: 40,
+            g: 40,
+            b: 60,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(24, 24), Some(wall));
+    }
+
+    fn four_tile_floor_snapshot() -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![TileKind::Floor; 4],
+            width: 4,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None, None, None, None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+        }
+    }
+
+    fn camera_at(zoom: f32) -> Camera {
+        let mut camera = Camera::new(200, 200);
+        camera.set_position(2.0, 0.0);
+        camera.set_zoom(zoom);
+        camera
+    }
+
+    /// Combined screen rect of the 4 floor tiles, computed from the same
+    /// rounded-edge logic used by `draw`, so the test checks exactly the
+    /// region the renderer is supposed to fill.
+    fn four_tile_screen_rect(camera: &Camera) -> (i32, i32, i32, i32) {
+        let mut left = i32::MAX;
+        let mut right = i32::MIN;
+        let mut top = i32::MAX;
+        let mut bottom = i32::MIN;
+        for tx in 0..4 {
+            let (sl, st) = camera.world_to_screen(tx as f32, 0.0);
+            let (sr, sb) = camera.world_to_screen((tx + 1) as f32, 1.0);
+            left = left.min(sl.round() as i32);
+            right = right.max(sr.round() as i32);
+            top = top.min(st.round() as i32);
+            bottom = bottom.max(sb.round() as i32);
+        }
+        (left, right, top, bottom)
+    }
+
+    /// Every pixel inside the 4 tiles' combined screen rect must be the sprite
+    /// color, at fractional zooms where tile rects are not a whole number of
+    /// pixels wide. This catches one-pixel gaps between tiles.
+    #[test]
+    fn tile_sprites_leave_no_gaps_at_fractional_zoom() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] =
+            Some(Sprite::new_test(16, 16, 255, 0, 0, 255));
+        let snapshot = four_tile_floor_snapshot();
+        let red = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+
+        for zoom in [16.3, 13.7] {
+            let camera = camera_at(zoom);
+            let mut fb = FrameBuffer::new(200, 200).unwrap();
+            renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+            let (left, right, top, bottom) = four_tile_screen_rect(&camera);
+
+            // Every pixel inside the combined rect is red — no gaps.
+            for y in top..bottom {
+                for x in left..right {
+                    assert_eq!(
+                        fb.pixel(x as u32, y as u32),
+                        Some(red),
+                        "pixel ({x},{y}) at zoom {zoom} should be red, no gaps"
+                    );
+                }
+            }
+            // Just outside the left edge of the combined rect is the
+            // transparent-black background, confirming the rect bounds.
+            if left > 0 {
+                let mid_y = top + (bottom - top) / 2;
+                assert_eq!(
+                    fb.pixel((left - 1) as u32, mid_y as u32),
+                    Some(Color {
+                        r: 0,
+                        g: 0,
+                        b: 0,
+                        a: 0
+                    }),
+                    "pixel just left of the map at zoom {zoom} should be background"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn tile_sprite_partly_offscreen_samples_correct_columns() {
+        // Sprite: left half red (cols 0-7), right half blue (cols 8-15).
+        let sprite = Sprite::new_test_fn(16, 16, |col, _row| {
+            if col < 8 {
+                [255, 0, 0, 255] // red
+            } else {
+                [0, 0, 255, 255] // blue
+            }
+        });
+
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(sprite);
+        let snapshot = four_tile_floor_snapshot();
+
+        // Camera so the tile's left 8 screen pixels are cut off by the FB's
+        // left edge: screen_left of tile (0,0) = -8 at zoom 16.
+        // screen_left = (0 - cam_x) * 16 + 16 = -8  =>  cam_x = 1.5
+        let mut camera = Camera::new(32, 32);
+        camera.set_position(1.5, 0.0);
+        camera.set_zoom(16.0);
+
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // The tile's screen rect is [-8, 8) x [16, 32); clipped to the FB it
+        // covers columns 0..7. Column 0 is the first on-screen pixel, which
+        // samples sprite column 8 (the first blue column), not column 0 (red).
+        let blue = Color {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255,
+        };
+        for y in 16..32 {
+            assert_eq!(fb.pixel(0, y), Some(blue), "row {y} column 0 must be blue");
+            assert_eq!(fb.pixel(7, y), Some(blue), "row {y} column 7 must be blue");
+        }
     }
 }

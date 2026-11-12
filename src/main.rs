@@ -716,6 +716,14 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
         eprintln!("Warning: {}", warning);
     }
 
+    // --- Load tile sprites ---
+    let tile_warnings = renderer
+        .tilemap_renderer_mut()
+        .load_tile_sprites(&sprite_dir.join("tiles"));
+    for warning in tile_warnings {
+        eprintln!("Warning: {}", warning);
+    }
+
     Ok(())
 }
 
