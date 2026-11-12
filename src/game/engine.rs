@@ -2907,8 +2907,8 @@ mod tests {
                 .ecs
                 .get_mut::<crate::game::world::ItemContainer>(player)
             {
-                for i in 0..10 {
-                    inv.inventory.slots[i] = Some(crate::game::item_of_kind(100 + i as u16, 1));
+                for (i, slot) in inv.inventory.slots.iter_mut().enumerate().take(10) {
+                    *slot = Some(crate::game::item_of_kind(100 + i as u16, 1));
                 }
             }
         }
