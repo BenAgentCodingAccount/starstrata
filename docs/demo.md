@@ -69,6 +69,7 @@ The table below lists every mapped action and its key bindings in each mode.
 - Shift + movement keys pan the camera independently of the player (graphics only).
 - Unknown keys in terminal mode map to `Skip` (wait a tick).
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
+- **Pick up (`G`):** When there is more than one item on the player's tile, or a single stack larger than 1, `G` opens a pick-up list showing each stack (`"{name} x{count}"`) sorted by id. Choose a stack with Up/Down or a number key, then `Enter` takes as many as fit (a whole stack if it fits, otherwise a prompt asks how many, up to what fits). With a single stack of 1 and room in the inventory, `G` picks it up immediately. If nothing fits, it shows "Inventory full".
 
 ---
 
