@@ -13,7 +13,7 @@ use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 #[cfg(feature = "graphics")]
-use crate::render::graphics::sprite_loader::{draw_sprite_scaled_clipped, Sprite, SpriteLoader};
+use crate::render::graphics::sprite_loader::{draw_sprite_to_rect, Sprite, SpriteLoader};
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
@@ -360,27 +360,30 @@ impl TilemapRenderer {
                     continue;
                 }
 
-                // Clamp to framebuffer bounds (inclusive-exclusive rect).
-                let x = x.max(0) as u32;
-                let y = y.max(0) as u32;
+                // Clip the tile's screen rect to the framebuffer bounds. Keep
+                // the unclipped origin (x, y) and the full (unclipped) width
+                // and height for sprite sampling: tiles cut off by the left/
+                // top edge must still sample the correct part of the sprite.
+                let draw_x = x.max(0) as u32;
+                let draw_y = y.max(0) as u32;
                 let end_x = right_x.min(fb_w as i32) as u32;
                 let end_y = bottom_y.min(fb_h as i32) as u32;
 
-                let w = end_x.saturating_sub(x);
-                let h = end_y.saturating_sub(y);
-                if w == 0 || h == 0 {
+                let clip_w = end_x.saturating_sub(draw_x);
+                let clip_h = end_y.saturating_sub(draw_y);
+                if clip_w == 0 || clip_h == 0 {
                     continue;
                 }
 
+                let full_w = (right_x - x) as u32;
+                let full_h = (bottom_y - y) as u32;
+
                 // Select the visual for this tile. A sprite, when loaded, is
-                // drawn to fill the tile's screen rect; otherwise the color
-                // style is used.
+                // drawn to fill the tile's screen rect exactly; otherwise the
+                // color style is used.
                 let visual = tile_visual(kind, state);
                 if let Some(sprite) = &self.tile_sprites[visual.index()] {
-                    // Scale so one sprite covers one tile (zoom screen pixels).
-                    let scale = camera.zoom() / sprite.width() as f32;
-                    let _ =
-                        draw_sprite_scaled_clipped(sprite, x as i32, y as i32, scale, fb, false);
+                    draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
                 } else {
                     let style = match (kind, state) {
                         (TileKind::Door, Some(TileState::Door { open: true })) => {
@@ -395,25 +398,25 @@ impl TilemapRenderer {
                     // Draw according to the tile's style.
                     match style {
                         TileStyle::Solid(color) => {
-                            fb.fill_rect(x, y, w, h, color)?;
+                            fb.fill_rect(draw_x, draw_y, clip_w, clip_h, color)?;
                         }
                         TileStyle::Plating { base, line, every } => {
                             // Only draw lines if tile is large enough (>= 6px).
-                            if w >= 6 && h >= 6 {
+                            if clip_w >= 6 && clip_h >= 6 {
                                 // Fill base color.
-                                fb.fill_rect(x, y, w, h, base)?;
+                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
 
                                 // Draw horizontal lines at top edge of tiles where ty % every == 0.
                                 if ty % every == 0 {
-                                    fb.fill_rect(x, y, w, 1, line)?;
+                                    fb.fill_rect(draw_x, draw_y, clip_w, 1, line)?;
                                 }
                                 // Draw vertical lines at left edge of tiles where tx % every == 0.
                                 if tx % every == 0 {
-                                    fb.fill_rect(x, y, 1, h, line)?;
+                                    fb.fill_rect(draw_x, draw_y, 1, clip_h, line)?;
                                 }
                             } else {
                                 // Too small for lines, just draw base color.
-                                fb.fill_rect(x, y, w, h, base)?;
+                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
                             }
                         }
                     }
@@ -540,6 +543,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![None],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         }
     }
@@ -556,6 +560,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![Some(TileState::Door { open })],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         }
     }
@@ -661,6 +666,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![None],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
         let camera = camera_zoom_16();
@@ -673,5 +679,139 @@ mod tests {
             a: 255,
         };
         assert_eq!(fb.pixel(24, 24), Some(wall));
+    }
+
+    fn four_tile_floor_snapshot() -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![TileKind::Floor; 4],
+            width: 4,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None, None, None, None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+        }
+    }
+
+    fn camera_at(zoom: f32) -> Camera {
+        let mut camera = Camera::new(200, 200);
+        camera.set_position(2.0, 0.0);
+        camera.set_zoom(zoom);
+        camera
+    }
+
+    /// Combined screen rect of the 4 floor tiles, computed from the same
+    /// rounded-edge logic used by `draw`, so the test checks exactly the
+    /// region the renderer is supposed to fill.
+    fn four_tile_screen_rect(camera: &Camera) -> (i32, i32, i32, i32) {
+        let mut left = i32::MAX;
+        let mut right = i32::MIN;
+        let mut top = i32::MAX;
+        let mut bottom = i32::MIN;
+        for tx in 0..4 {
+            let (sl, st) = camera.world_to_screen(tx as f32, 0.0);
+            let (sr, sb) = camera.world_to_screen((tx + 1) as f32, 1.0);
+            left = left.min(sl.round() as i32);
+            right = right.max(sr.round() as i32);
+            top = top.min(st.round() as i32);
+            bottom = bottom.max(sb.round() as i32);
+        }
+        (left, right, top, bottom)
+    }
+
+    /// Every pixel inside the 4 tiles' combined screen rect must be the sprite
+    /// color, at fractional zooms where tile rects are not a whole number of
+    /// pixels wide. This catches one-pixel gaps between tiles.
+    #[test]
+    fn tile_sprites_leave_no_gaps_at_fractional_zoom() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] =
+            Some(Sprite::new_test(16, 16, 255, 0, 0, 255));
+        let snapshot = four_tile_floor_snapshot();
+        let red = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+
+        for zoom in [16.3, 13.7] {
+            let camera = camera_at(zoom);
+            let mut fb = FrameBuffer::new(200, 200).unwrap();
+            renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+            let (left, right, top, bottom) = four_tile_screen_rect(&camera);
+
+            // Every pixel inside the combined rect is red — no gaps.
+            for y in top..bottom {
+                for x in left..right {
+                    assert_eq!(
+                        fb.pixel(x as u32, y as u32),
+                        Some(red),
+                        "pixel ({x},{y}) at zoom {zoom} should be red, no gaps"
+                    );
+                }
+            }
+            // Just outside the left edge of the combined rect is the
+            // transparent-black background, confirming the rect bounds.
+            if left > 0 {
+                let mid_y = top + (bottom - top) / 2;
+                assert_eq!(
+                    fb.pixel((left - 1) as u32, mid_y as u32),
+                    Some(Color {
+                        r: 0,
+                        g: 0,
+                        b: 0,
+                        a: 0
+                    }),
+                    "pixel just left of the map at zoom {zoom} should be background"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn tile_sprite_partly_offscreen_samples_correct_columns() {
+        // Sprite: left half red (cols 0-7), right half blue (cols 8-15).
+        let sprite = Sprite::new_test_fn(16, 16, |col, _row| {
+            if col < 8 {
+                [255, 0, 0, 255] // red
+            } else {
+                [0, 0, 255, 255] // blue
+            }
+        });
+
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(sprite);
+        let snapshot = four_tile_floor_snapshot();
+
+        // Camera so the tile's left 8 screen pixels are cut off by the FB's
+        // left edge: screen_left of tile (0,0) = -8 at zoom 16.
+        // screen_left = (0 - cam_x) * 16 + 16 = -8  =>  cam_x = 1.5
+        let mut camera = Camera::new(32, 32);
+        camera.set_position(1.5, 0.0);
+        camera.set_zoom(16.0);
+
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+
+        // The tile's screen rect is [-8, 8) x [16, 32); clipped to the FB it
+        // covers columns 0..7. Column 0 is the first on-screen pixel, which
+        // samples sprite column 8 (the first blue column), not column 0 (red).
+        let blue = Color {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255,
+        };
+        for y in 16..32 {
+            assert_eq!(fb.pixel(0, y), Some(blue), "row {y} column 0 must be blue");
+            assert_eq!(fb.pixel(7, y), Some(blue), "row {y} column 7 must be blue");
+        }
     }
 }
