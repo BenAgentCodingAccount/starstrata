@@ -70,6 +70,7 @@ The table below lists every mapped action and its key bindings in each mode.
 - Unknown keys in terminal mode map to `Skip` (wait a tick).
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
 - Sprite art is specified in [`docs/sprites.md`](sprites.md): every sprite file, its size, anchor, and how it is used.
+- **Pick up (`G`):** When there is more than one item on the player's tile, or a single stack larger than 1, `G` opens a pick-up list showing each stack (`"{name} x{count}"`) sorted by id. Choose a stack with Up/Down or a number key, then `Enter`: a single item is taken at once, and a larger stack opens a prompt asking how many to take (up to what fits; the default is the most that fits). `G` or `Esc` closes the list. With a single stack of 1 and room in the inventory, `G` picks it up immediately. If nothing fits, it shows "Inventory full".
 
 ---
 

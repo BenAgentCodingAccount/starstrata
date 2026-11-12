@@ -435,6 +435,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -495,6 +496,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -548,6 +550,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -597,6 +600,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -671,6 +675,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -734,6 +739,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -817,6 +823,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -895,6 +902,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -954,6 +962,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -982,6 +991,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -1019,6 +1029,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -1047,6 +1058,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 
@@ -1107,6 +1119,7 @@ mod tests {
             ui: Vec::new(),
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
 

@@ -820,9 +820,11 @@ impl TickSystem for InteractSystem {
 
 /// Item system: processes `PlayerCommand::PickUp` and `PlayerCommand::Drop`.
 ///
-/// PickUp: Takes the item entity on the player's tile (highest PersistId if multiple).
-///         Adds to player's inventory. If full stack fits, despawns entity.
-///         If partial fit, updates entity's stack_count. If no fit, does nothing.
+/// PickUp { item, count }: Takes `n = min(count, stack_count, space)` items of
+///     the item entity with `PersistId` == `item` on the player's tile.
+///     `count == 0`, a missing id, or an item on another tile → nothing.
+///     If `n == stack_count`, despawns the entity; otherwise reduces its
+///     `stack_count` by `n`. `space` comes from `Inventory::space_for`.
 ///
 /// Drop(slot): If slot has item, empties slot and spawns whole stack as new
 ///             item entity at player position with new PersistId.
@@ -836,7 +838,7 @@ impl TickSystem for ItemSystem {
         input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
         let command = match input_buffer.pop_front() {
-            Some(PlayerCommand::PickUp) => PlayerCommand::PickUp,
+            Some(cmd @ PlayerCommand::PickUp { .. }) => cmd,
             Some(cmd @ PlayerCommand::Drop { .. }) => cmd,
             Some(other) => {
                 input_buffer.push_front(other);
@@ -858,41 +860,55 @@ impl TickSystem for ItemSystem {
         };
 
         match command {
-            PlayerCommand::PickUp => {
-                // Find item entities on player's tile, pick highest PersistId
+            PlayerCommand::PickUp { item, count } => {
+                if count == 0 {
+                    return;
+                }
+                // Find the item entity with the given PersistId on the player's tile.
                 let mut query =
                     world.query::<(Entity, &Position, &Item, &crate::game::world::PersistId)>();
-                let mut best_entity: Option<(Entity, u64, Item)> = None;
-                for (entity, pos, item, persist_id) in query.iter(world) {
-                    if pos.0 == player_pos.0
-                        && pos.1 == player_pos.1
-                        && (best_entity.is_none() || persist_id.0 > best_entity.as_ref().unwrap().1)
-                    {
-                        best_entity = Some((entity, persist_id.0, *item));
-                    }
-                }
-
-                let Some((item_entity, _persist_id, item)) = best_entity else {
-                    return; // no item on tile
+                let Some((item_entity, item)) =
+                    query
+                        .iter(world)
+                        .find_map(|(entity, pos, item_comp, persist_id)| {
+                            if persist_id.0 == item
+                                && pos.0 == player_pos.0
+                                && pos.1 == player_pos.1
+                            {
+                                Some((entity, *item_comp))
+                            } else {
+                                None
+                            }
+                        })
+                else {
+                    return; // wrong id, or item on another tile
                 };
 
-                // Try to add to player's inventory
+                // Compute how much fits in the player's inventory.
                 let mut inventory_mut = world.get_mut::<ItemContainer>(player_entity);
                 let Some(inventory) = inventory_mut.as_deref_mut() else {
                     return;
                 };
+                let space = inventory
+                    .inventory
+                    .space_for(item.item_type_id, item.max_stack);
+                let take = count.min(item.stack_count).min(space);
+                if take == 0 {
+                    return; // no room at all
+                }
 
-                let leftover = inventory.inventory.add_item(item);
-                match leftover {
-                    None => {
-                        // Everything fit, despawn the entity
-                        world.despawn(item_entity);
-                    }
-                    Some(leftover_item) => {
-                        // Partial fit, update the entity's stack_count
-                        if let Some(mut item_comp) = world.get_mut::<Item>(item_entity) {
-                            item_comp.stack_count = leftover_item.stack_count;
-                        }
+                // Add the taken items to the inventory.
+                let taken = Item::new(item.item_type_id, take, item.max_stack);
+                let leftover = inventory.inventory.add_item(taken);
+                debug_assert!(leftover.is_none(), "space_for should guarantee fit");
+
+                if take == item.stack_count {
+                    // Took the whole stack: despawn the entity.
+                    world.despawn(item_entity);
+                } else {
+                    // Partial take: reduce the entity's stack_count.
+                    if let Some(mut item_comp) = world.get_mut::<Item>(item_entity) {
+                        item_comp.stack_count -= take;
                     }
                 }
             }
@@ -1265,6 +1281,41 @@ impl GameEngine {
         entities
     }
 
+    /// Items on the player's tile, sorted by ascending `PersistId`, with how
+    /// many of each fit in the player's inventory. Read-only render data.
+    pub fn ground_items(&mut self) -> Vec<crate::render::snapshot::GroundItemRow> {
+        let Some(player) = self.player else {
+            return Vec::new();
+        };
+        let Some(player_pos) = self.ecs.get::<Position>(player).copied() else {
+            return Vec::new();
+        };
+        let mut rows: Vec<crate::render::snapshot::GroundItemRow> = Vec::new();
+        let mut query = self
+            .ecs
+            .query::<(&crate::game::world::PersistId, &Position, &Item)>();
+        for (persist_id, pos, item) in query.iter(&self.ecs) {
+            if pos.0 == player_pos.0 && pos.1 == player_pos.1 {
+                let space = self
+                    .ecs
+                    .get::<ItemContainer>(player)
+                    .map(|c| c.inventory.space_for(item.item_type_id, item.max_stack))
+                    .unwrap_or(0);
+                let name = crate::game::items::item_kind(item.item_type_id)
+                    .map(|k| k.name.to_string())
+                    .unwrap_or_else(|| "Unknown".to_string());
+                rows.push(crate::render::snapshot::GroundItemRow {
+                    id: persist_id.0,
+                    name,
+                    count: item.stack_count,
+                    fits: item.stack_count.min(space),
+                });
+            }
+        }
+        rows.sort_by_key(|row| row.id);
+        rows
+    }
+
     /// Crew debug data for the F3 overlay and F4 path view.
     /// Returns crew sorted by PersistId.
     pub fn crew_debug(&mut self) -> Vec<crate::render::snapshot::CrewDebug> {
@@ -1545,7 +1596,7 @@ impl GameEngine {
                 .map(|c| match c {
                     PlayerCommand::Move(m) => (0, m.dx, m.dy),
                     PlayerCommand::Interact => (1, 0, 0),
-                    PlayerCommand::PickUp => (2, 0, 0),
+                    PlayerCommand::PickUp { item, count } => (2, *item as i16, *count as i16),
                     PlayerCommand::Drop { slot, count } => (3, *slot as i16, *count as i16),
                 })
                 .collect(),
@@ -1725,7 +1776,10 @@ impl GameEngine {
                 .map(|(cmd, p1, p2)| match cmd {
                     0 => PlayerCommand::Move(MoveIntent::new(*p1, *p2)),
                     1 => PlayerCommand::Interact,
-                    2 => PlayerCommand::PickUp,
+                    2 => PlayerCommand::PickUp {
+                        item: *p1 as u64,
+                        count: *p2 as u16,
+                    },
                     3 => PlayerCommand::Drop {
                         slot: *p1 as u8,
                         count: *p2 as u16,
@@ -1760,6 +1814,22 @@ mod tests {
 
     fn player_pos(engine: &GameEngine) -> Position {
         engine.player_position().expect("player position")
+    }
+
+    /// PersistId of the highest-id item of `item_type_id` on the player's tile,
+    /// if any.
+    fn ground_item_id_at_player(engine: &mut GameEngine, item_type_id: u16) -> Option<u64> {
+        let player = engine.player()?;
+        let pos = engine.ecs.get::<Position>(player).copied()?;
+        engine
+            .ecs
+            .query::<(&Position, &Item, &PersistId)>()
+            .iter(&engine.ecs)
+            .filter(|(p, item, _)| {
+                p.0 == pos.0 && p.1 == pos.1 && item.item_type_id == item_type_id
+            })
+            .map(|(_, _, pid)| pid.0)
+            .max()
     }
 
     #[test]
@@ -2329,8 +2399,12 @@ mod tests {
             }
         }
 
-        // PickUp the Wrench
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        // PickUp the Wrench (whole stack, by id)
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: wrench_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Wrench entity should be gone
@@ -2381,7 +2455,11 @@ mod tests {
                 pos.1 = 104;
             }
         }
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration at 70,104");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: ration_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Move to second Ration at (75, 104) - Ration x2
@@ -2391,7 +2469,11 @@ mod tests {
                 pos.1 = 104;
             }
         }
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration at 75,104");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: ration_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Should have single slot with Ration x5
@@ -2420,7 +2502,11 @@ mod tests {
                 pos.1 = 90;
             }
         }
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: wrench_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Verify Wrench in inventory
@@ -2466,8 +2552,12 @@ mod tests {
             .unwrap_or(true);
         assert!(inventory_empty, "Inventory should be empty after drop");
 
-        // Pick it up again
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        // Pick it up again (it respawned with a new PersistId)
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: wrench_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Wrench should be back in inventory
@@ -2521,7 +2611,10 @@ mod tests {
         assert!(pid2 > pid1, "Second item should have higher PersistId");
 
         // PickUp should take the one with higher PersistId (item2)
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: pid2,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Only one Wrench should remain on tile (the lower PersistId one)
@@ -2572,7 +2665,11 @@ mod tests {
         }
 
         // Try to PickUp - should fail because inventory is full
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: wrench_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Wrench should still be on tile
@@ -2600,7 +2697,7 @@ mod tests {
         let mut engine = engine_with_test_room();
 
         // Player starts at (5,5) with empty tile
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp { item: 0, count: 1 });
         engine.tick();
 
         // Inventory should still be empty
@@ -2663,7 +2760,11 @@ mod tests {
                 pos.1 = 90;
             }
         }
-        engine.enqueue(crate::game::world::PlayerCommand::PickUp);
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: wrench_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Drop the Wrench
@@ -2713,7 +2814,11 @@ mod tests {
         );
 
         // Pick up the Wrench.
-        engine.enqueue(PlayerCommand::PickUp);
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine.enqueue(PlayerCommand::PickUp {
+            item: wrench_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Verify Wrench is in inventory
@@ -2778,7 +2883,11 @@ mod tests {
         // Spawn a Ration x5 on the player's tile.
         engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
 
-        engine.enqueue(PlayerCommand::PickUp);
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+        engine.enqueue(PlayerCommand::PickUp {
+            item: ration_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Verify Ration x5 in slot 0.
@@ -2863,7 +2972,11 @@ mod tests {
             .expect("player position");
         // Spawn a Ration x5 on the player's tile.
         engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-        engine.enqueue(PlayerCommand::PickUp);
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+        engine.enqueue(PlayerCommand::PickUp {
+            item: ration_id,
+            count: u16::MAX,
+        });
         engine.tick();
 
         // Drop 2 of 5: slot keeps x3, ground gets x2.
@@ -2889,7 +3002,11 @@ mod tests {
                 .copied()
                 .expect("player position");
             engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-            engine.enqueue(PlayerCommand::PickUp);
+            let ration_id = ground_item_id_at_player(engine, 2).expect("ration on tile");
+            engine.enqueue(PlayerCommand::PickUp {
+                item: ration_id,
+                count: u16::MAX,
+            });
             engine.tick();
         }
 
@@ -2968,6 +3085,354 @@ mod tests {
             assert_eq!(ration_in_slot(&engine), 5, "slot still x5");
             assert_eq!(ration_on_ground(&mut engine, 5), 0, "nothing dropped");
         }
+    }
+
+    #[test]
+    fn pickup_takes_requested_count_from_stack() {
+        // Acceptance criteria: Ration x5 on the player's tile.
+        // PickUp { count: 2 } leaves Ration x3 in the slot... (ground) and +2 in inventory.
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: ration_id,
+            count: 2,
+        });
+        engine.tick();
+
+        let ration_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                    .map(|s| s.as_ref().unwrap().stack_count)
+            })
+            .unwrap_or(0);
+        assert_eq!(ration_count, 2, "inventory should have Ration x2");
+
+        let rations_on_ground = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .filter(|(_, pos, item)| {
+                pos.0 == player_pos.0 && pos.1 == player_pos.1 && item.item_type_id == 2
+            })
+            .map(|(_, _, item)| item.stack_count)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            rations_on_ground,
+            vec![3],
+            "ground should have one Ration x3 stack"
+        );
+    }
+
+    #[test]
+    fn pickup_limited_by_inventory_space() {
+        // Acceptance criteria: with space for only 3, count 5 takes 3 and
+        // the ground keeps 2.
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        // Ground: Ration x5.
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+        // Inventory: Ration x7 in slot 0 (3 space left), rest full of wrenches.
+        if let Some(mut inv) = engine
+            .player()
+            .and_then(|p| engine.ecs.get_mut::<crate::game::world::ItemContainer>(p))
+        {
+            inv.inventory.slots[0] = Some(crate::game::Item::new(2, 7, 10));
+            for i in 1..inv.inventory.capacity {
+                inv.inventory.slots[i] = Some(crate::game::Item::new(1, 1, 1));
+            }
+        }
+
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: ration_id,
+            count: 5,
+        });
+        engine.tick();
+
+        let ration_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                    .map(|s| s.as_ref().unwrap().stack_count)
+            })
+            .unwrap_or(0);
+        // Slot 0 had x7, took 3 → x10.
+        assert_eq!(ration_count, 10, "slot should be topped up to x10");
+
+        let rations_on_ground = engine
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .filter(|(_, pos, item)| {
+                pos.0 == player_pos.0 && pos.1 == player_pos.1 && item.item_type_id == 2
+            })
+            .map(|(_, _, item)| item.stack_count)
+            .collect::<Vec<_>>();
+        assert_eq!(rations_on_ground, vec![2], "ground should keep Ration x2");
+    }
+
+    #[test]
+    fn pickup_wrong_id_does_nothing() {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: 9999,
+            count: 2,
+        });
+        engine.tick();
+
+        // Nothing changed: no inventory, nothing on ground moved.
+        let inv_empty = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inv_empty, "inventory should be empty");
+        let item_count = engine
+            .ecs
+            .query::<(Entity, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .count();
+        assert_eq!(item_count, 1, "ground item should still exist");
+    }
+
+    #[test]
+    fn pickup_item_on_other_tile_does_nothing() {
+        let mut engine = GameEngine::new_with_test_room();
+        // Item on a different tile.
+        engine.spawn_with_id((Position(7, 7), crate::game::item_of_kind(2, 5)));
+        let other_id = engine
+            .ecs
+            .query::<(
+                &crate::game::world::PersistId,
+                &Position,
+                &crate::game::world::Item,
+            )>()
+            .iter(&engine.ecs)
+            .find_map(|(pid, pos, item)| {
+                (pos.0 == 7 && pos.1 == 7 && item.item_type_id == 2).then_some(pid.0)
+            })
+            .expect("other tile item");
+
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: other_id,
+            count: 2,
+        });
+        engine.tick();
+
+        let inv_empty = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inv_empty, "inventory should be empty");
+        let item_count = engine
+            .ecs
+            .query::<(Entity, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .count();
+        assert_eq!(item_count, 1, "item on other tile untouched");
+    }
+
+    #[test]
+    fn pickup_count_zero_does_nothing() {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: ration_id,
+            count: 0,
+        });
+        engine.tick();
+
+        let inv_empty = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+            .unwrap_or(true);
+        assert!(inv_empty, "inventory should be empty");
+        let item_count = engine
+            .ecs
+            .query::<(Entity, &crate::game::world::Item)>()
+            .iter(&engine.ecs)
+            .count();
+        assert_eq!(item_count, 1, "ground item should still exist");
+    }
+
+    #[test]
+    fn ground_items_two_on_tile_one_elsewhere() {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        // Two stacks on the player's tile, one elsewhere.
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(1, 1)));
+        engine.spawn_with_id((Position(7, 7), crate::game::item_of_kind(2, 3)));
+
+        let rows = engine.ground_items();
+        assert_eq!(rows.len(), 2, "only items on the player's tile");
+        // Ascending id.
+        assert!(rows[0].id < rows[1].id);
+        // Names and counts.
+        assert_eq!(rows[0].name, "Ration");
+        assert_eq!(rows[0].count, 5);
+        assert_eq!(rows[0].fits, 5); // empty inventory, space for all
+        assert_eq!(rows[1].name, "Wrench");
+        assert_eq!(rows[1].count, 1);
+        assert_eq!(rows[1].fits, 1);
+    }
+
+    #[test]
+    fn terminal_pick_up_picks_highest_id_whole_stack() {
+        // Terminal-mode behavior: G picks up the whole stack of the highest-id
+        // item on the player's tile (count u16::MAX).
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(1, 1)));
+
+        // Mirror the terminal loop: build the snapshot, take the highest id.
+        let snapshot = build_snapshot(&mut engine);
+        let highest_id = snapshot
+            .ground_items
+            .iter()
+            .map(|row| row.id)
+            .max()
+            .expect("two items on tile");
+
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: highest_id,
+            count: u16::MAX,
+        });
+        engine.tick();
+
+        // The highest-id item is gone; the lower-id item remains.
+        let remaining = engine
+            .ecs
+            .query::<(
+                Entity,
+                &Position,
+                &crate::game::world::Item,
+                &crate::game::world::PersistId,
+            )>()
+            .iter(&engine.ecs)
+            .filter(|(_, pos, _, _)| pos.0 == player_pos.0 && pos.1 == player_pos.1)
+            .map(|(_, _, item, pid)| (pid.0, item.item_type_id, item.stack_count))
+            .collect::<Vec<_>>();
+        assert_eq!(remaining.len(), 1, "one item remains on the tile");
+        assert_ne!(remaining[0].0, highest_id, "highest-id item was taken");
+        assert_eq!(remaining[0].1, 2, "the remaining item is the Ration");
+    }
+
+    #[test]
+    fn pickup_flow_take_part_of_stack_through_screen() {
+        // Acceptance criteria flow test (default build): two stacks on one tile.
+        // 1. Pick 2 of the rations through PickUpScreen, enqueue the effect, tick.
+        // 2. Check the inventory and the ground.
+        // 3. The screen stays open with the updated counts.
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().expect("player");
+        let player_pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 3)));
+
+        let snapshot = build_snapshot(&mut engine);
+        let rows = &snapshot.ground_items;
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].id < rows[1].id, "ascending id");
+        // Empty 10-slot inventory: fits = min(count, 100) = count.
+        assert_eq!(rows[0].fits, rows[0].count);
+
+        let mut screen = ui::PickUpScreen::open(rows);
+        assert_eq!(
+            screen.handle(StarstrataInput::Confirm, rows),
+            ui::PickUpEffect::None,
+            "confirm opens prompt"
+        );
+        // Prompt value starts at fits. Left three times: 5 -> 2.
+        for _ in 0..3 {
+            screen.handle(StarstrataInput::Left, rows);
+        }
+        match screen.handle(StarstrataInput::Confirm, rows) {
+            ui::PickUpEffect::Enqueue(cmd) => {
+                engine.enqueue(cmd);
+                engine.tick();
+            }
+            other => panic!("expected Enqueue(PickUp), got {:?}", other),
+        }
+
+        // Inventory now has Ration x2.
+        let ration_count = engine
+            .player()
+            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+            .and_then(|c| {
+                c.inventory
+                    .slots
+                    .iter()
+                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
+                    .map(|s| s.as_ref().unwrap().stack_count)
+            })
+            .unwrap_or(0);
+        assert_eq!(ration_count, 2, "inventory should have Ration x2");
+
+        // Ground: first stack now x3, second still x3.
+        let snapshot = build_snapshot(&mut engine);
+        let rows = &snapshot.ground_items;
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().any(|r| r.count == 3));
+
+        // Screen stays open with updated counts when rebuilt.
+        let screen2 = ui::PickUpScreen::open(rows);
+        assert_eq!(screen2.menu.len, 2);
     }
 
     #[test]

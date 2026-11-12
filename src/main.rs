@@ -589,7 +589,19 @@ fn run_terminal_loop(
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
                 StarstrataInput::PickUp => {
-                    engine.enqueue(starstrata::game::world::PlayerCommand::PickUp)
+                    // Terminal mode: pick up the whole stack of the highest-id
+                    // item on the player's tile (keeps today's behavior).
+                    let snapshot = build_snapshot(&mut engine);
+                    let item = snapshot
+                        .ground_items
+                        .iter()
+                        .map(|row| row.id)
+                        .max()
+                        .unwrap_or(0);
+                    engine.enqueue(starstrata::game::world::PlayerCommand::PickUp {
+                        item,
+                        count: u16::MAX,
+                    })
                 }
                 StarstrataInput::Drop(slot) => {
                     // Terminal mode: instant whole-stack drop.
@@ -764,6 +776,14 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut inventory: Option<starstrata::render::ui::InventoryScreen> = None;
 
+    // Pick-up screen (presentation only, not part of simulation).
+    #[cfg(feature = "graphics")]
+    let mut pickup: Option<starstrata::render::ui::PickUpScreen> = None;
+
+    // Transient message shown for 2 seconds (presentation only).
+    #[cfg(feature = "graphics")]
+    let mut message: Option<(String, Instant)> = None;
+
     // Main loop
     loop {
         // Check for shutdown signal
@@ -772,7 +792,7 @@ fn run_graphics_loop(
         }
 
         // Update handler's menu_open state before pumping events
-        handler.menu_open = inventory.is_some();
+        handler.menu_open = inventory.is_some() || pickup.is_some();
 
         // Calculate time until next tick and pump winit events with that
         // timeout. This blocks until either an event arrives or the tick
@@ -792,10 +812,28 @@ fn run_graphics_loop(
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
             // Route input: if menu is open, send to menu; otherwise to game.
-            let route = starstrata::render::ui::route_input(inventory.is_some(), input);
+            let route =
+                starstrata::render::ui::route_input(inventory.is_some() || pickup.is_some(), input);
             match route {
                 starstrata::render::ui::Route::Menu => {
-                    if let Some(screen) = &mut inventory {
+                    if let Some(screen) = &mut pickup {
+                        let snapshot = build_snapshot(&mut engine);
+                        let rows = &snapshot.ground_items;
+                        match screen.handle(input, rows) {
+                            starstrata::render::ui::PickUpEffect::None => {}
+                            starstrata::render::ui::PickUpEffect::Close => {
+                                handler.pressed_movement_keys.clear();
+                                handler.last_pressed_movement_key = None;
+                                pickup = None;
+                            }
+                            starstrata::render::ui::PickUpEffect::Enqueue(cmd) => {
+                                engine.enqueue(cmd);
+                            }
+                            starstrata::render::ui::PickUpEffect::Message(text) => {
+                                message = Some((text, Instant::now()));
+                            }
+                        }
+                    } else if let Some(screen) = &mut inventory {
                         let snapshot = build_snapshot(&mut engine);
                         let rows = &snapshot.inventory;
                         match screen.handle(input, rows) {
@@ -844,7 +882,22 @@ fn run_graphics_loop(
                         StarstrataInput::Skip => {} // No-op, just consume a tick
                         StarstrataInput::Confirm => {} // No menu to act on when closed
                         StarstrataInput::PickUp => {
-                            engine.enqueue(starstrata::game::world::PlayerCommand::PickUp);
+                            // No screen is open (Route::Game): decide what G does
+                            // using the pick-up list logic.
+                            let snapshot = build_snapshot(&mut engine);
+                            let rows = &snapshot.ground_items;
+                            match starstrata::render::ui::pick_up_pressed(rows) {
+                                starstrata::render::ui::PickUpStart::Nothing => {}
+                                starstrata::render::ui::PickUpStart::Enqueue(cmd) => {
+                                    engine.enqueue(cmd);
+                                }
+                                starstrata::render::ui::PickUpStart::Message(text) => {
+                                    message = Some((text, Instant::now()));
+                                }
+                                starstrata::render::ui::PickUpStart::Open(screen) => {
+                                    pickup = Some(screen);
+                                }
+                            }
                         }
                         StarstrataInput::Drop(slot) => {
                             // Instant whole-stack drop outside the menu (matches
@@ -936,9 +989,8 @@ fn run_graphics_loop(
         }
 
         // Process held movement keys for continuous movement.
-        // Held keys are swallowed while the inventory screen is open: do nothing
-        // while `inventory.is_some()` (no `inventory.handle` call).
-        if inventory.is_none() {
+        // Held keys are swallowed while a screen is open.
+        if inventory.is_none() && pickup.is_none() {
             // Use the helper to only enqueue when queue is empty (prevents backlog).
             let held_inputs = handler.take_held_movement();
             for input in held_inputs {
@@ -978,8 +1030,8 @@ fn run_graphics_loop(
         }
 
         // Process held zoom keys for continuous zoom.
-        // Held keys are swallowed while the inventory screen is open.
-        if inventory.is_none() {
+        // Held keys are swallowed while a screen is open.
+        if inventory.is_none() && pickup.is_none() {
             // Use multiplicative steps scaled by dt so zoom speed is frame-rate independent.
             let held_zoom_inputs = handler.take_held_zoom();
             for input in held_zoom_inputs {
@@ -1102,6 +1154,37 @@ fn run_graphics_loop(
             for element in screen.elements(&snapshot.inventory, win_w, win_h) {
                 snapshot.ui.push(element);
             }
+        }
+
+        // Add pick-up screen to UI if open
+        if let Some(screen) = &pickup {
+            let win_w = backend.width();
+            let win_h = backend.height();
+            for element in screen.elements(&snapshot.ground_items, win_w, win_h) {
+                snapshot.ui.push(element);
+            }
+        }
+
+        // Show a transient message (e.g. "Inventory full") for 2 seconds.
+        let message_expired = message
+            .as_ref()
+            .map(|(_, when)| when.elapsed() >= Duration::from_secs(2))
+            .unwrap_or(false);
+        if message_expired {
+            message = None;
+        }
+        if let Some((text, _)) = &message {
+            // Anchor::Center puts the block's middle at (x, y), so keep y well
+            // above the bottom edge or half the text is drawn off-screen.
+            snapshot
+                .ui
+                .push(starstrata::render::ui::UiElement::TextBlock {
+                    anchor: starstrata::render::ui::Anchor::Center,
+                    x: (backend.width() / 2) as i32,
+                    y: backend.height().saturating_sub(48),
+                    lines: vec![text.clone()],
+                    size: 1600,
+                });
         }
 
         backend.draw(&snapshot)?;
