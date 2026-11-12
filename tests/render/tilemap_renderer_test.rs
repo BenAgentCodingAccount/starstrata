@@ -8,7 +8,7 @@ use starstrata::game::world::TileKind;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::{Color, FrameBuffer};
 use starstrata::render::graphics::tilemap_renderer::{TileStyle, TilemapRenderer};
-use starstrata::render::snapshot::RenderSnapshot;
+use starstrata::render::snapshot::{PowerView, RenderSnapshot};
 
 fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
     RenderSnapshot {
@@ -24,6 +24,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     }
 }
 

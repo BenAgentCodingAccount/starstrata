@@ -8,6 +8,9 @@
 //! Renderers (terminal, graphics) draw from this snapshot; they never touch
 //! the engine directly.
 
+use std::collections::HashSet;
+
+use crate::game::power::NetworkPower;
 use crate::game::world::{TileKind, TileState};
 use crate::game::{GameEngine, Position};
 use crate::render::ui::UiElement;
@@ -85,6 +88,24 @@ pub struct RenderSnapshot {
     pub ground_items: Vec<GroundItemRow>,
     /// Crew debug info for the F3 overlay and F4 path view.
     pub crew: Vec<CrewDebug>,
+    /// Power readout: which machines are unpowered and the per-network
+    /// supply/demand, copied from `PowerStatus` in the same order.
+    pub power: PowerView,
+}
+
+/// Power readout for a renderer.
+///
+/// `unpowered_machines` lists every `Machine` tile on the map that is not
+/// powered (off, unconnected or shed). Entries are `(x, y)` tile coords,
+/// sorted by `(x, y)`, matching `PowerStatus::powered`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PowerView {
+    /// Every `Machine` tile on the map that is not powered (off, unconnected
+    /// or shed), sorted by `(x, y)`.
+    pub unpowered_machines: Vec<(u16, u16)>,
+    /// Per-network power, copied from `PowerStatus::networks` in the same
+    /// order.
+    pub networks: Vec<NetworkPower>,
 }
 
 /// Debug info for a crew member, shown in the F3 overlay and F4 path view.
@@ -165,6 +186,30 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         inventory,
         ground_items: engine.ground_items(),
         crew: engine.crew_debug(),
+        power: power_view(engine),
+    }
+}
+
+/// Build the [`PowerView`] for a snapshot from the engine's current
+/// `PowerStatus`.
+fn power_view(engine: &GameEngine) -> PowerView {
+    let power_status = engine.power_status();
+    let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
+
+    let tile_map = engine.tile_map();
+    let mut unpowered_machines = Vec::new();
+    for y in 0..tile_map.height() {
+        for x in 0..tile_map.width() {
+            if tile_map.tile(x, y) == Some(TileKind::Machine) && !powered.contains(&(x, y)) {
+                unpowered_machines.push((x, y));
+            }
+        }
+    }
+    unpowered_machines.sort();
+
+    PowerView {
+        unpowered_machines,
+        networks: power_status.networks.clone(),
     }
 }
 
@@ -176,7 +221,8 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
 /// - `TileKind::Floor` → `'.'`
 /// - `TileKind::Door` → `'+'` (closed) or `'/'` (open)
 /// - `TileKind::Airlock` → `'A'` (sealed) or `'a'` (unsealed)
-/// - `TileKind::Machine` → `'M'`
+/// - `TileKind::Machine` → `'M'` when powered, `'m'` when unpowered
+///   (see [`PowerView::unpowered_machines`])
 /// - `TileKind::Storage` → `'S'`
 /// - `TileKind::Cable` → `'='`
 ///
@@ -199,6 +245,10 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
 
     let mut grid: Vec<Vec<char>> = (0..height).map(|_| vec!['.'; width]).collect();
 
+    // Set of unpowered machine (x, y) coords, built once per grid.
+    let unpowered_machines: HashSet<(u16, u16)> =
+        snapshot.power.unpowered_machines.iter().copied().collect();
+
     // Fill all tile kinds with their glyphs
     for (y, row) in grid.iter_mut().enumerate().take(height) {
         for (x, cell) in row.iter_mut().enumerate().take(width) {
@@ -216,7 +266,13 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                         Some(TileState::Airlock { sealed: false }) => 'a',
                         _ => 'A', // sealed or no state
                     },
-                    TileKind::Machine => 'M',
+                    TileKind::Machine => {
+                        if unpowered_machines.contains(&(x as u16, y as u16)) {
+                            'm'
+                        } else {
+                            'M'
+                        }
+                    }
                     TileKind::Storage => 'S',
                     TileKind::Cable => '=',
                 };
@@ -288,6 +344,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -319,6 +376,7 @@ mod tests {
             ],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(

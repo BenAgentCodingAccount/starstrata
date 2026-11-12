@@ -162,14 +162,33 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
     for line in crew_lines {
         result.push_str(&format!("\n{}", line));
     }
+
+    // Power: one line per network that has at least one machine.
+    let networks_with_machines: Vec<_> = snapshot
+        .power
+        .networks
+        .iter()
+        .filter(|net| net.machines >= 1)
+        .collect();
+    if networks_with_machines.is_empty() {
+        result.push_str("\nPower: no machines");
+    } else {
+        for net in networks_with_machines {
+            result.push_str(&format!(
+                "\nPower: {}/{} ({} of {} machines powered)",
+                net.supply, net.demand, net.powered_machines, net.machines
+            ));
+        }
+    }
     result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::power::NetworkPower;
     use crate::render::graphics::camera::Camera;
-    use crate::render::snapshot::{RenderEntity, RenderSnapshot};
+    use crate::render::snapshot::{PowerView, RenderEntity, RenderSnapshot};
 
     fn make_snapshot(
         tick_count: u64,
@@ -189,6 +208,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         }
     }
 
@@ -289,19 +309,82 @@ mod tests {
                     path: vec![(51, 50), (52, 50)],
                 },
             ],
+            power: PowerView::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
 
-        // Should have the 4 base lines plus 2 crew lines = 6 lines
+        // Should have the 4 base lines, 2 crew lines, and the power line
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines.len(), 6, "Should have 4 base + 2 crew lines");
+        assert_eq!(
+            lines.len(),
+            7,
+            "Should have 4 base + 2 crew + 1 power lines"
+        );
 
-        // Crew lines should be at the end, sorted by id
+        // Crew lines come right after the base lines, sorted by id.
         assert!(lines[4].contains("crew#7 quartermaster -> home (0 steps)"));
         assert!(lines[5].contains("crew#42 engineer -> work (2 steps)"));
 
+        // Power line is last.
+        assert_eq!(lines[6], "Power: no machines");
+
         // Format check: "crew#<id> <role> -> <phase> (<n> steps)"
         assert!(text.contains("->"));
+    }
+
+    #[test]
+    fn debug_overlay_text_power_line() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 180,
+            height: 180,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView {
+                unpowered_machines: vec![(111, 76)],
+                networks: vec![NetworkPower {
+                    supply: 20,
+                    demand: 24,
+                    machines: 3,
+                    powered_machines: 2,
+                }],
+            },
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(
+            text.contains("Power: 20/24 (2 of 3 machines powered)"),
+            "F3 should show the supply/demand and powered machines: {text}"
+        );
+    }
+
+    #[test]
+    fn debug_overlay_text_power_no_machines() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 180,
+            height: 180,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("Power: no machines"));
     }
 }

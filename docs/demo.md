@@ -69,6 +69,7 @@ The table below lists every mapped action and its key bindings in each mode.
 - Shift + movement keys pan the camera independently of the player (graphics only).
 - Unknown keys in terminal mode map to `Skip` (wait a tick).
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
+- The debug overlay (F3) shows one `Power: <supply>/<demand> (<powered> of <machines> machines powered)` line per power network that has machines, or `Power: no machines` when there are none.
 - Sprite art is specified in [`docs/sprites.md`](sprites.md): every sprite file, its size, anchor, and how it is used.
 - **Pick up (`G`):** When there is more than one item on the player's tile, or a single stack larger than 1, `G` opens a pick-up list showing each stack (`"{name} x{count}"`) sorted by id. Choose a stack with Up/Down or a number key, then `Enter`: a single item is taken at once, and a larger stack opens a prompt asking how many to take (up to what fits; the default is the most that fits). `G` or `Esc` closes the list. With a single stack of 1 and room in the inventory, `G` picks it up immediately. If nothing fits, it shows "Inventory full".
 
@@ -100,7 +101,7 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | Door | Open | `#E8C9A0` | `/` | No |
 | Airlock | Sealed | `#C0392B` | `A` | Yes |
 | Airlock | Unsealed | `#F1948A` | `a` | No |
-| Machine | — | `#2E86C1` | `M` | No |
+| Machine | — | `#2E86C1` | `M` (powered) / `m` (unpowered) | No |
 | Storage | — | `#7D6608` | `S` | No |
 | Cable | — | `#F1C40F` | `=` | No |
 
@@ -108,7 +109,7 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 >
 > **Airlock at (116, 90):** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
 >
-> **Machines at (95, 76), (103, 76), (111, 76):** Press **E** while facing a machine to switch it on or off. A machine only receives power if it is on and connected by cable to the reactor; in the demo the reactor supplies 20 power units and each machine draws 8, so the first two machines in `(y, x)` order are powered and the third is shed.
+> **Machines at (95, 76), (103, 76), (111, 76):** Press **E** while facing a machine to switch it on or off. A machine only receives power if it is on and connected by cable to the reactor; in the demo the reactor supplies 20 power units and each machine draws 8, so the first two machines in `(y, x)` order are powered and the third is shed. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
 
 ### Entities
 

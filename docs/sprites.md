@@ -29,6 +29,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/airlock_sealed.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Sealed airlock tiles (`TileVisual::AirlockSealed`) |
 | `sprites/tiles/airlock_open.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
 | `sprites/tiles/machine.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
+| `sprites/tiles/machine_off.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
 | `sprites/tiles/storage.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
 | `sprites/tiles/cable.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
 | `sprites/entities/player.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
@@ -48,8 +49,11 @@ throwaway test sprites in a temporary folder.
   foot point (world `x + 0.5, y + 1.0`).
 - Tile sprites are loaded by
   [`TilemapRenderer::load_tile_sprites`](crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites)
-  from `assets/sprites/tiles/`. A missing tile sprite leaves that visual on its
-  color style and prints a warning; it never panics or makes a tile invisible.
+  from `assets/sprites/tiles/`. A missing required tile sprite leaves that
+  visual on its color style and prints a warning; it never panics or makes a
+  tile invisible. `machine_off.png` is **optional**: when it is missing, an
+  unpowered machine is drawn as the normal machine look darkened instead, and
+  no warning is printed.
 - Entity sprites are loaded by
   [`SpriteRenderer::register_default_sprites`](crate::render::graphics::sprite_renderer::SpriteRenderer::register_default_sprites)
   from `assets/sprites/`. A missing entity sprite falls back to the generic

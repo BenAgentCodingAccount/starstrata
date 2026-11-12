@@ -384,7 +384,7 @@ mod tests {
     use crate::render::graphics::camera::Camera;
     use crate::render::graphics::framebuffer::FrameBuffer;
     use crate::render::graphics::sprite_loader::Sprite;
-    use crate::render::snapshot::{RenderEntity, RenderSnapshot};
+    use crate::render::snapshot::{PowerView, RenderEntity, RenderSnapshot};
 
     #[test]
     fn new_is_empty() {
@@ -437,6 +437,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -498,6 +499,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -552,6 +554,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -602,6 +605,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -677,6 +681,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -741,6 +746,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -825,6 +831,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -904,6 +911,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -964,6 +972,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         // Actually place entity at tile (-1, 0) by setting position to (0, 0) with camera at (-0.5, 0.5)
@@ -993,6 +1002,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -1031,6 +1041,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         // Camera at (-0.5, 0.5) so tile (-1, 0) center = (-1.5, 0.5) world
@@ -1060,6 +1071,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         // This is getting complex. Let's simplify: just test that drawing with
@@ -1121,6 +1133,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
 
         // Just verify the draw completed without panic
