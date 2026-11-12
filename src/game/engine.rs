@@ -833,7 +833,26 @@ impl TickSystem for InteractSystem {
 
 /// Power system: rebuilds the `PowerStatus` resource every tick from the tile
 /// map and the connected producers.
-pub struct PowerSystem;
+pub struct PowerSystem {
+    last_generation: u64,
+    cached: Option<PowerStatus>,
+}
+
+impl PowerSystem {
+    pub fn new() -> Self {
+        Self {
+            last_generation: u64::MAX,
+            cached: None,
+        }
+    }
+}
+
+impl Default for PowerSystem {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TickSystem for PowerSystem {
     fn run(
         &mut self,
@@ -848,7 +867,18 @@ impl TickSystem for PowerSystem {
             .iter(world)
             .map(|(p, d)| (Position(p.0, p.1), d.kind))
             .collect();
-        let status = compute_power_status(tile_map, &decorations);
+        // Recompute the allocation every tick, but skip the full grid scan
+        // when nothing changed (same tile map + states => same result).
+        let status = if tile_map.generation() == self.last_generation {
+            self.cached
+                .clone()
+                .expect("power cache populated after first scan")
+        } else {
+            let status = compute_power_status(tile_map, &decorations);
+            self.last_generation = tile_map.generation();
+            self.cached = Some(status.clone());
+            status
+        };
         if let Some(mut s) = world.get_resource_mut::<PowerStatus>() {
             *s = status;
         } else {
@@ -1041,7 +1071,11 @@ impl GameEngine {
             Box::new(InteractSystem),
             SystemConfig::default(),
         );
-        schedule.register("power", Box::new(PowerSystem), SystemConfig::default());
+        schedule.register(
+            "power",
+            Box::new(PowerSystem::new()),
+            SystemConfig::default(),
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -1714,7 +1748,11 @@ impl GameEngine {
             Box::new(InteractSystem),
             SystemConfig::default(),
         );
-        schedule.register("power", Box::new(PowerSystem), SystemConfig::default());
+        schedule.register(
+            "power",
+            Box::new(PowerSystem::new()),
+            SystemConfig::default(),
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
