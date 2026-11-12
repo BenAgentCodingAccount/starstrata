@@ -1166,12 +1166,14 @@ fn run_graphics_loop(
             message = None;
         }
         if let Some((text, _)) = &message {
+            // Anchor::Center puts the block's middle at (x, y), so keep y well
+            // above the bottom edge or half the text is drawn off-screen.
             snapshot
                 .ui
                 .push(starstrata::render::ui::UiElement::TextBlock {
                     anchor: starstrata::render::ui::Anchor::Center,
                     x: (backend.width() / 2) as i32,
-                    y: backend.height().saturating_sub(4),
+                    y: backend.height().saturating_sub(48),
                     lines: vec![text.clone()],
                     size: 1600,
                 });
