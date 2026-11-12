@@ -85,7 +85,7 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Corridor** | y 88..92, x 65..115 | Central horizontal hallway (Floor) |
 | **Divider walls** | y=87, y=93, x=90 | Wall cross-walls splitting the station into four quadrants |
 | **Crew quarters** | NW (x 65..89, y 73..86) | Doorway at (77, 87); two crew members inside |
-| **Engineering** | NE (x 91..115, y 73..86) | Doorway at (103, 87); three Machine tiles at y=76 connected by Cable at y=77 |
+| **Engineering** | NE (x 91..115, y 73..86) | Doorway at (103, 87); three Machine tiles at y=76 connected by Cable at y=77, plus a vertical cable at x=103 from y=78 to y=82 linking the line to the reactor at (103, 83) |
 | **Storage** | SW (x 65..89, y 94..107) | Doorway at (77, 93); Storage tiles along y=100 |
 | **Sealed room** | SE (x 91..115, y 94..107) | Only entrance is a **Door** at (103, 93) — **blocks movement** |
 | **Airlock** | East hull at (116, 90) | **Airlock** tile — **blocks movement** |
@@ -107,6 +107,8 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 > **Door at (103, 93):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
 >
 > **Airlock at (116, 90):** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
+>
+> **Machines at (95, 76), (103, 76), (111, 76):** Press **E** while facing a machine to switch it on or off. A machine only receives power if it is on and connected by cable to the reactor; in the demo the reactor supplies 20 power units and each machine draws 8, so the first two machines in `(y, x)` order are powered and the third is shed.
 
 ### Entities
 
