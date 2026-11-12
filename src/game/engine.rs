@@ -831,10 +831,15 @@ impl TickSystem for InteractSystem {
     }
 }
 
-/// Power system: rebuilds the `PowerStatus` resource every tick from the tile
-/// map and the connected producers.
+/// Power system: sets the `PowerStatus` resource every tick from the tile map
+/// and the producers (decorations).
+///
+/// The result depends only on the tiles, their states and the producers'
+/// positions and kinds, so it is cached and recomputed only when one of those
+/// changes: the tile map's generation counter, or the producer list.
 pub struct PowerSystem {
     last_generation: u64,
+    last_decorations: Vec<(crate::game::world::Position, u16)>,
     cached: Option<PowerStatus>,
 }
 
@@ -842,6 +847,7 @@ impl PowerSystem {
     pub fn new() -> Self {
         Self {
             last_generation: u64::MAX,
+            last_decorations: Vec::new(),
             cached: None,
         }
     }
@@ -867,17 +873,19 @@ impl TickSystem for PowerSystem {
             .iter(world)
             .map(|(p, d)| (Position(p.0, p.1), d.kind))
             .collect();
-        // Recompute the allocation every tick, but skip the full grid scan
-        // when nothing changed (same tile map + states => same result).
-        let status = if tile_map.generation() == self.last_generation {
-            self.cached
-                .clone()
-                .expect("power cache populated after first scan")
-        } else {
-            let status = compute_power_status(tile_map, &decorations);
-            self.last_generation = tile_map.generation();
-            self.cached = Some(status.clone());
-            status
+        // Reuse the last result only when neither the tiles (generation) nor
+        // the producers changed; otherwise recompute everything.
+        let unchanged =
+            tile_map.generation() == self.last_generation && decorations == self.last_decorations;
+        let status = match (&self.cached, unchanged) {
+            (Some(cached), true) => cached.clone(),
+            _ => {
+                let status = compute_power_status(tile_map, &decorations);
+                self.last_generation = tile_map.generation();
+                self.last_decorations = decorations;
+                self.cached = Some(status.clone());
+                status
+            }
         };
         if let Some(mut s) = world.get_resource_mut::<PowerStatus>() {
             *s = status;
@@ -1098,11 +1106,11 @@ impl GameEngine {
         ecs.insert_resource(NextPersistId(1));
         // Insert the simulation RNG with a fixed seed so runs are deterministic
         ecs.insert_resource(SimRng::new(0x5EED_5EED_5EED_5EED));
-        // Power status: rebuilt each tick by PowerSystem; starts empty until
-        // decorations exist (new_demo_scene / from_sim_state rebuild it).
+        // Power status: rebuilt each tick by PowerSystem, and computed once
+        // here so it is correct before the first tick.
         ecs.insert_resource(PowerStatus::new());
 
-        Self {
+        let mut engine = Self {
             tile_map,
             ecs,
             input_buffer: VecDeque::new(),
@@ -1110,7 +1118,9 @@ impl GameEngine {
             tick_count: 0,
             schedule,
             debug: false,
-        }
+        };
+        engine.rebuild_power_status();
+        engine
     }
 
     /// Set debug mode for optional logging.
@@ -2370,6 +2380,38 @@ mod tests {
             engine.tile_map.state(95, 76),
             Some(TileState::Machine { on: true })
         );
+    }
+
+    #[test]
+    fn power_updates_when_a_reactor_appears_without_tile_changes() {
+        use crate::game::world::Decoration;
+        // Cable line y = 5, x 2..=6, with a machine above (4, 4). No reactor.
+        let mut map = TileMap::filled(10, 10, TileKind::Floor);
+        for x in 2..=6 {
+            let _ = map.set_tile(x, 5, TileKind::Cable);
+        }
+        let _ = map.set_tile(4, 4, TileKind::Machine);
+        let mut engine = GameEngine::new(map);
+
+        // Correct before the first tick: one network, no supply.
+        assert!(engine.power_status().powered.is_empty());
+        assert_eq!(engine.power_status().networks.len(), 1);
+        engine.tick();
+        assert!(engine.power_status().powered.is_empty());
+
+        // A reactor appears next to the cable; no tile changes at all.
+        engine.ecs.spawn((Position(4, 6), Decoration { kind: 1 }));
+        engine.tick();
+        assert_eq!(engine.power_status().powered, vec![(4, 4)]);
+        assert_eq!(engine.power_status().networks[0].supply, 20);
+
+        // It moves away from the cable: power goes again.
+        let mut q = engine.ecs.query::<(&mut Position, &Decoration)>();
+        for (mut pos, _) in q.iter_mut(&mut engine.ecs) {
+            pos.1 = 8;
+        }
+        engine.tick();
+        assert!(engine.power_status().powered.is_empty());
     }
 
     #[test]

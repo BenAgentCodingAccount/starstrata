@@ -163,9 +163,8 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
             if tile_map.tile(nx, ny) != Some(TileKind::Cable) {
                 continue;
             }
-            let j = match cable_cells.iter().position(|c| *c == (nx, ny)) {
-                Some(j) => j,
-                None => continue,
+            let Some(&j) = cable_index.get(&(nx, ny)) else {
+                continue;
             };
             let net = cable_net[j].expect("cable cell has a network");
             if !touched.contains(&net) {
@@ -198,9 +197,8 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
             if tile_map.tile(nx, ny) != Some(TileKind::Cable) {
                 continue;
             }
-            let j = match cable_cells.iter().position(|c| *c == (nx, ny)) {
-                Some(j) => j,
-                None => continue,
+            let Some(&j) = cable_index.get(&(nx, ny)) else {
+                continue;
             };
             let net = cable_net[j].expect("cable cell has a network");
             if !touched.contains(&net) {
