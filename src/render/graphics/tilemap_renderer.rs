@@ -6,6 +6,8 @@
 //!
 //! Gated behind `#[cfg(feature = "graphics")]`.
 
+use std::collections::HashSet;
+
 #[cfg(feature = "graphics")]
 use crate::game::world::{TileKind, TileState};
 #[cfg(feature = "graphics")]
@@ -66,13 +68,14 @@ pub enum TileVisual {
     AirlockSealed,
     AirlockOpen,
     Machine,
+    MachineOff,
     Storage,
     Cable,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 9] = [
+    pub const ALL: [TileVisual; 10] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -80,6 +83,7 @@ impl TileVisual {
         TileVisual::AirlockSealed,
         TileVisual::AirlockOpen,
         TileVisual::Machine,
+        TileVisual::MachineOff,
         TileVisual::Storage,
         TileVisual::Cable,
     ];
@@ -94,6 +98,7 @@ impl TileVisual {
             TileVisual::AirlockSealed => "airlock_sealed.png",
             TileVisual::AirlockOpen => "airlock_open.png",
             TileVisual::Machine => "machine.png",
+            TileVisual::MachineOff => "machine_off.png",
             TileVisual::Storage => "storage.png",
             TileVisual::Cable => "cable.png",
         }
@@ -109,8 +114,9 @@ impl TileVisual {
             TileVisual::AirlockSealed => 4,
             TileVisual::AirlockOpen => 5,
             TileVisual::Machine => 6,
-            TileVisual::Storage => 7,
-            TileVisual::Cable => 8,
+            TileVisual::MachineOff => 7,
+            TileVisual::Storage => 8,
+            TileVisual::Cable => 9,
         }
     }
 }
@@ -155,7 +161,7 @@ pub struct TilemapRenderer {
     airlock_unsealed_style: TileStyle,
     /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
     /// When a visual has a sprite it is drawn instead of the color style.
-    tile_sprites: [Option<Sprite>; 9],
+    tile_sprites: [Option<Sprite>; 10],
 }
 
 #[cfg(feature = "graphics")]
@@ -272,7 +278,12 @@ impl TilemapRenderer {
                     self.tile_sprites[visual.index()] = Some(sprite);
                 }
                 Err(_) => {
-                    warnings.push(format!("Failed to load tile sprite: {}", path.display()));
+                    // `machine_off.png` is optional: an unpowered machine falls
+                    // back to the normal machine look darkened, so a missing
+                    // file must not produce a warning.
+                    if visual != TileVisual::MachineOff {
+                        warnings.push(format!("Failed to load tile sprite: {}", path.display()));
+                    }
                 }
             }
         }
@@ -332,6 +343,16 @@ impl TilemapRenderer {
         let start_ty = min_ty.max(0) as u32;
         let end_ty = (max_ty as u32).min(snapshot.height);
 
+        // Set of unpowered machine (x, y) coords, built once per frame so the
+        // per-tile lookup is O(1) instead of a search through the whole list.
+        let unpowered: HashSet<(u32, u32)> = snapshot
+            .power
+            .unpowered_machines
+            .iter()
+            .copied()
+            .map(|(x, y)| (x as u32, y as u32))
+            .collect();
+
         for ty in start_ty..end_ty {
             for tx in start_tx..end_tx {
                 let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
@@ -378,24 +399,40 @@ impl TilemapRenderer {
                 let full_w = (right_x - x) as u32;
                 let full_h = (bottom_y - y) as u32;
 
-                // Select the visual for this tile. A sprite, when loaded, is
-                // drawn to fill the tile's screen rect exactly; otherwise the
-                // color style is used.
-                let visual = tile_visual(kind, state);
-                if let Some(sprite) = &self.tile_sprites[visual.index()] {
+                // Select the visual for this tile. An unpowered machine uses
+                // `MachineOff`; everything else is unchanged.
+                let mut visual = tile_visual(kind, state);
+                if kind == TileKind::Machine && unpowered.contains(&(tx, ty)) {
+                    visual = TileVisual::MachineOff;
+                }
+
+                // Whether to fall back to the machine's normal look darkened:
+                // only when `machine_off.png` is not loaded for an unpowered
+                // machine.
+                let darken = matches!(visual, TileVisual::MachineOff)
+                    && self.tile_sprites[TileVisual::MachineOff.index()].is_none();
+
+                // For the darkened fallback, draw the machine's normal base
+                // (sprite or color style); otherwise draw `visual` as usual.
+                let base_visual = if darken { TileVisual::Machine } else { visual };
+
+                if let Some(sprite) = &self.tile_sprites[base_visual.index()] {
                     draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
                 } else {
-                    let style = match (kind, state) {
-                        (TileKind::Door, Some(TileState::Door { open: true })) => {
-                            self.door_open_style
+                    let style = if darken {
+                        self.styles[TileKind::Machine as usize]
+                    } else {
+                        match (kind, state) {
+                            (TileKind::Door, Some(TileState::Door { open: true })) => {
+                                self.door_open_style
+                            }
+                            (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => {
+                                self.airlock_unsealed_style
+                            }
+                            _ => self.styles[kind as usize],
                         }
-                        (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => {
-                            self.airlock_unsealed_style
-                        }
-                        _ => self.styles[kind as usize],
                     };
 
-                    // Draw according to the tile's style.
                     match style {
                         TileStyle::Solid(color) => {
                             fb.fill_rect(draw_x, draw_y, clip_w, clip_h, color)?;
@@ -406,12 +443,14 @@ impl TilemapRenderer {
                                 // Fill base color.
                                 fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
 
-                                // Draw horizontal lines at top edge of tiles where ty % every == 0.
-                                if ty % every == 0 {
+                                // Draw horizontal lines at top edge of tiles where ty is a
+                                // multiple of every.
+                                if ty.is_multiple_of(every) {
                                     fb.fill_rect(draw_x, draw_y, clip_w, 1, line)?;
                                 }
-                                // Draw vertical lines at left edge of tiles where tx % every == 0.
-                                if tx % every == 0 {
+                                // Draw vertical lines at left edge of tiles where tx is a
+                                // multiple of every.
+                                if tx.is_multiple_of(every) {
                                     fb.fill_rect(draw_x, draw_y, 1, clip_h, line)?;
                                 }
                             } else {
@@ -420,6 +459,21 @@ impl TilemapRenderer {
                             }
                         }
                     }
+                }
+
+                if darken {
+                    fb.blend_rect(
+                        draw_x as i32,
+                        draw_y as i32,
+                        clip_w,
+                        clip_h,
+                        Color {
+                            r: 0,
+                            g: 0,
+                            b: 0,
+                            a: 140,
+                        },
+                    );
                 }
             }
         }
@@ -438,7 +492,10 @@ impl Default for TilemapRenderer {
 #[cfg(all(feature = "graphics", test))]
 mod tests {
     use super::*;
+    use crate::render::snapshot::PowerView;
+    use image::save_buffer;
     use std::path::PathBuf;
+    use tempfile::tempdir;
 
     #[test]
     fn tile_visual_covers_all_nine_visuals() {
@@ -508,10 +565,12 @@ mod tests {
         let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
         let mut renderer = TilemapRenderer::new();
         let warnings = renderer.load_tile_sprites(&missing);
+        // `machine_off.png` is optional, so a missing directory warns once per
+        // required visual (all of `ALL` except `MachineOff`).
         assert_eq!(
             warnings.len(),
-            TileVisual::ALL.len(),
-            "missing directory should warn once per visual"
+            TileVisual::ALL.len() - 1,
+            "missing directory warns once per required visual"
         );
         // No sprite should be loaded; all tiles fall back to their color style.
         for visual in TileVisual::ALL {
@@ -545,6 +604,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         }
     }
 
@@ -562,6 +622,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         }
     }
 
@@ -668,6 +729,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -695,6 +757,7 @@ mod tests {
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
+            power: PowerView::default(),
         }
     }
 
@@ -813,5 +876,119 @@ mod tests {
             assert_eq!(fb.pixel(0, y), Some(blue), "row {y} column 0 must be blue");
             assert_eq!(fb.pixel(7, y), Some(blue), "row {y} column 7 must be blue");
         }
+    }
+
+    /// A single-tile snapshot whose only tile is a `Machine` at (0, 0).
+    fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![TileKind::Machine],
+            width: 1,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: if unpowered {
+                PowerView {
+                    unpowered_machines: vec![(0, 0)],
+                    networks: vec![],
+                }
+            } else {
+                PowerView::default()
+            },
+        }
+    }
+
+    #[test]
+    fn unpowered_machine_draws_machine_off_sprite_when_loaded() {
+        // machine.png = (100, 150, 200), machine_off.png = blue.
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Machine.index()] =
+            Some(Sprite::new_test(16, 16, 100, 150, 200, 255));
+        renderer.tile_sprites[TileVisual::MachineOff.index()] =
+            Some(Sprite::new_test(16, 16, 0, 0, 255, 255));
+        let snapshot = machine_snapshot(true);
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        let blue = Color {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(24, 24), Some(blue));
+    }
+
+    #[test]
+    fn unpowered_machine_darkened_without_machine_off_sprite() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Machine.index()] =
+            Some(Sprite::new_test(16, 16, 100, 150, 200, 255));
+        // No machine_off.png sprite is loaded.
+        let snapshot = machine_snapshot(true);
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        let machine_color = Color {
+            r: 100,
+            g: 150,
+            b: 200,
+            a: 255,
+        };
+        let darkened = fb.pixel(24, 24).expect("center pixel of unpowered machine");
+        assert!(darkened.r < machine_color.r);
+        assert!(darkened.g < machine_color.g);
+        assert!(darkened.b < machine_color.b);
+        assert_ne!(
+            darkened,
+            Color {
+                r: 0,
+                g: 0,
+                b: 0,
+                a: 0
+            }
+        );
+
+        // A powered machine shows the machine.png color.
+        let snapshot = machine_snapshot(false);
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        assert_eq!(fb.pixel(24, 24), Some(machine_color));
+    }
+
+    #[test]
+    fn load_tile_sprites_no_machine_off_no_warnings() {
+        let dir = tempdir().unwrap();
+        for name in [
+            "wall.png",
+            "floor.png",
+            "door_closed.png",
+            "door_open.png",
+            "airlock_sealed.png",
+            "airlock_open.png",
+            "machine.png",
+            "storage.png",
+            "cable.png",
+        ] {
+            let path = dir.path().join(name);
+            let pixels: Vec<u8> = std::iter::repeat([10u8, 20, 30, 255])
+                .flatten()
+                .take(16 * 16 * 4)
+                .collect();
+            save_buffer(path, &pixels, 16, 16, image::ColorType::Rgba8).unwrap();
+        }
+        // No machine_off.png is written: it is optional, so no warning.
+        let mut renderer = TilemapRenderer::new();
+        let warnings = renderer.load_tile_sprites(dir.path());
+        assert!(
+            warnings.is_empty(),
+            "missing optional machine_off.png must not warn: {warnings:?}"
+        );
     }
 }

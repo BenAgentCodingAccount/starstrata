@@ -12,7 +12,7 @@ use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
-use starstrata::render::snapshot::{RenderEntity, RenderSnapshot};
+use starstrata::render::snapshot::{PowerView, RenderEntity, RenderSnapshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
@@ -93,6 +93,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -130,6 +131,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -198,6 +200,7 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());

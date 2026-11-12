@@ -5,7 +5,7 @@
 //! `snapshot_to_grid` API plus `GameEngine::new_with_test_room`.
 
 use starstrata::game::{GameEngine, TileKind, TileMap};
-use starstrata::render::snapshot::{build_snapshot, snapshot_to_grid};
+use starstrata::render::snapshot::{build_snapshot, snapshot_to_grid, PowerView};
 
 #[test]
 fn snapshot_determinism() {
@@ -40,6 +40,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -63,6 +64,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -79,6 +81,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
+        power: PowerView::default(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

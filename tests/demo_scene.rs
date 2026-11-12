@@ -4,7 +4,7 @@
 //! `crate::render` in the pure simulation `game/` module (AGENTS.md Rule #1).
 
 use starstrata::game::engine::GameEngine;
-use starstrata::game::world::Position;
+use starstrata::game::world::{Facing, PlayerCommand, Position, TileState};
 use starstrata::render::input::{held_move_to_enqueue, StarstrataInput};
 use starstrata::render::{build_snapshot, snapshot::snapshot_to_grid};
 
@@ -128,4 +128,62 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
     assert_eq!(excl_count, 6, "exactly 6 items ('!')");
     assert_eq!(at_count, 1, "exactly 1 player ('@')");
     assert_eq!(r_count, 1, "exactly 1 reactor ('R')");
+}
+
+#[test]
+fn demo_power_snapshot_unpowered_machines() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let snapshot = build_snapshot(&mut engine);
+
+    // Reactor supplies 20; three machines draw 8 each (demand 24), so the last
+    // machine in (x, y) order is shed.
+    assert_eq!(snapshot.power.unpowered_machines, vec![(111, 76)]);
+
+    assert_eq!(snapshot.power.networks.len(), 1);
+    let net = &snapshot.power.networks[0];
+    assert_eq!(net.supply, 20);
+    assert_eq!(net.demand, 24);
+    assert_eq!(net.machines, 3);
+    assert_eq!(net.powered_machines, 2);
+}
+
+#[test]
+fn demo_power_switch_off_machine() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+
+    // Place the player west of machine (95, 76) facing right, then E toggles
+    // that machine off.
+    if let Some(player) = engine.player() {
+        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+            pos.0 = 94;
+            pos.1 = 76;
+        }
+        engine.ecs.entity_mut(player).insert(Facing(1, 0));
+    }
+    engine.enqueue(PlayerCommand::Interact);
+    engine.tick();
+    assert_eq!(
+        engine.tile_map.state(95, 76),
+        Some(TileState::Machine { on: false })
+    );
+
+    let snapshot = build_snapshot(&mut engine);
+    // The off machine is unpowered; the other two stay powered (supply 20,
+    // demand now 16).
+    assert_eq!(snapshot.power.unpowered_machines, vec![(95, 76)]);
+}
+
+#[test]
+fn demo_power_grid_glyphs() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let snapshot = build_snapshot(&mut engine);
+    let grid = snapshot_to_grid(&snapshot);
+
+    // Machine (111, 76) is shed, (95, 76) and (103, 76) are powered.
+    assert_eq!(grid[76][111], 'm');
+    assert_eq!(grid[76][95], 'M');
+    assert_eq!(grid[76][103], 'M');
 }
