@@ -53,7 +53,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     cam.set_position(station_center_x, station_center_y);
 
     // Tilemap renderer
-    let tilemap = TilemapRenderer::new();
+    let mut tilemap = TilemapRenderer::new();
 
     // Draw tiles
     tilemap
@@ -67,6 +67,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let warnings = sprite_renderer.register_default_sprites(&sprite_dir);
     for warning in warnings {
+        eprintln!("Warning: {}", warning);
+    }
+
+    let tile_warnings = tilemap.load_tile_sprites(&sprite_dir.join("tiles"));
+    for warning in tile_warnings {
         eprintln!("Warning: {}", warning);
     }
 

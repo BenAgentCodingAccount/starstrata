@@ -220,13 +220,13 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
         let cx = entity.position.0.min(width as u32 - 1) as usize;
         let cy = entity.position.1.min(height as u32 - 1) as usize;
         let ch = match entity.sprite {
-            0 => '#', // Wall
-            1 => '.', // Floor
-            2 => '@', // Player
-            3 => 'c', // Crew
-            4 => '!', // Item
-            5 => 'R', // Reactor
-            _ => '?', // Unknown
+            0 => '#',             // Wall
+            1 => '.',             // Floor
+            2 => '@',             // Player
+            3 | 9 | 10 => 'c',    // Crew (generic, engineer, quartermaster)
+            4 | 6 | 7 | 8 => '!', // Item (generic, wrench, ration, battery)
+            5 => 'R',             // Reactor
+            _ => '?',             // Unknown
         };
         grid[cy][cx] = ch;
     }

@@ -69,6 +69,7 @@ The table below lists every mapped action and its key bindings in each mode.
 - Shift + movement keys pan the camera independently of the player (graphics only).
 - Unknown keys in terminal mode map to `Skip` (wait a tick).
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
+- Sprite art is specified in [`docs/sprites.md`](sprites.md): every sprite file, its size, anchor, and how it is used.
 
 ---
 

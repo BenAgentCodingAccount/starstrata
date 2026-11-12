@@ -81,16 +81,21 @@ fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
         .count();
     let crew_count = entities
         .iter()
-        .filter(|e| e.sprite == starstrata::game::engine::CREW_SPRITE && e.layer == 1)
+        .filter(|e| {
+            e.layer == 1
+                && matches!(
+                    e.sprite,
+                    starstrata::game::engine::CREW_SPRITE
+                        | starstrata::game::engine::ENGINEER_SPRITE
+                        | starstrata::game::engine::QUARTERMASTER_SPRITE
+                )
+        })
         .count();
     let reactor_count = entities
         .iter()
         .filter(|e| e.sprite == starstrata::game::engine::REACTOR_SPRITE && e.layer == 1)
         .count();
-    let item_count = entities
-        .iter()
-        .filter(|e| e.sprite == starstrata::game::engine::ITEM_SPRITE && e.layer == 0)
-        .count();
+    let item_count = entities.iter().filter(|e| e.layer == 0).count();
 
     assert_eq!(player_count, 1, "exactly 1 player on layer 2");
     assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");

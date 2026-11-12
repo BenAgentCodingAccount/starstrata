@@ -22,13 +22,33 @@ use crate::game::rng::SimRng;
 use crate::game::state::RoutineRecord;
 
 /// Sprite IDs for entity types, matching the registration order in
-/// `src/main.rs::load_graphics_assets` (wall=0, floor=1, player=2, crew=3, item=4, reactor=5).
-pub const WALL_SPRITE: u32 = 0;
-pub const FLOOR_SPRITE: u32 = 1;
+/// `src/main.rs::load_graphics_assets` and `SpriteRenderer::register_default_sprites`
+/// (player=2, crew=3, item=4, reactor=5, wrench=6, ration=7, battery=8,
+/// engineer=9, quartermaster=10).
+///
+/// Tiles are no longer drawn as entity sprites: they use [`TileVisual`]
+/// sprites loaded by [`crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites`].
 pub const PLAYER_SPRITE: u32 = 2;
 pub const CREW_SPRITE: u32 = 3;
 pub const ITEM_SPRITE: u32 = 4;
 pub const REACTOR_SPRITE: u32 = 5;
+pub const WRENCH_SPRITE: u32 = 6;
+pub const RATION_SPRITE: u32 = 7;
+pub const BATTERY_SPRITE: u32 = 8;
+pub const ENGINEER_SPRITE: u32 = 9;
+pub const QUARTERMASTER_SPRITE: u32 = 10;
+
+/// Returns the sprite ID for an item of the given type.
+/// Wrench (1), ration (2) and battery (3) get dedicated sprites; anything
+/// else falls back to the generic `ITEM_SPRITE`.
+pub fn item_sprite(item_type_id: u16) -> u32 {
+    match item_type_id {
+        1 => WRENCH_SPRITE,
+        2 => RATION_SPRITE,
+        3 => BATTERY_SPRITE,
+        _ => ITEM_SPRITE,
+    }
+}
 
 /// Resource holding the entity designated as the player for movement.
 /// Written by `GameEngine::set_player()`, read by `MovementSystem`.
@@ -1186,13 +1206,23 @@ impl GameEngine {
         }
 
         // Crew (layer 1)
-        let mut query = self
-            .ecs
-            .query::<(Entity, &Position, &super::test_room::Crew, Option<&Facing>)>();
-        for (_, pos, _crew, facing) in query.iter(&self.ecs) {
+        let mut query = self.ecs.query::<(
+            Entity,
+            &Position,
+            &super::test_room::Crew,
+            Option<&Facing>,
+            Option<&super::world::CrewRole>,
+        )>();
+        for (_, pos, _crew, facing, role) in query.iter(&self.ecs) {
             let flip_x = facing.map(|f| f.0 < 0).unwrap_or(false);
+            let sprite = role
+                .map(|r| match r.0 {
+                    crate::game::routine::CrewRole::Engineer => ENGINEER_SPRITE,
+                    crate::game::routine::CrewRole::Quartermaster => QUARTERMASTER_SPRITE,
+                })
+                .unwrap_or(CREW_SPRITE);
             entities.push(crate::render::RenderEntity {
-                sprite: CREW_SPRITE,
+                sprite,
                 position: (u32::from(pos.0), u32::from(pos.1)),
                 layer: 1,
                 tint: (0, 0, 0, 0),
@@ -1219,9 +1249,9 @@ impl GameEngine {
 
         // Items (layer 0 - bottom)
         let mut query = self.ecs.query::<(Entity, &Position, &Item)>();
-        for (_, pos, _item) in query.iter(&self.ecs) {
+        for (_, pos, item) in query.iter(&self.ecs) {
             entities.push(crate::render::RenderEntity {
-                sprite: ITEM_SPRITE,
+                sprite: item_sprite(item.item_type_id),
                 position: (u32::from(pos.0), u32::from(pos.1)),
                 layer: 0,
                 tint: (0, 0, 0, 0),
@@ -2974,6 +3004,108 @@ mod tests {
 
         // When closed, movement goes to game
         assert_eq!(ui::route_input(false, StarstrataInput::Up), ui::Route::Game);
+    }
+
+    #[test]
+    fn item_sprite_maps_item_types() {
+        assert_eq!(item_sprite(1), WRENCH_SPRITE);
+        assert_eq!(item_sprite(2), RATION_SPRITE);
+        assert_eq!(item_sprite(3), BATTERY_SPRITE);
+        assert_eq!(item_sprite(99), ITEM_SPRITE);
+        assert_eq!(item_sprite(0), ITEM_SPRITE);
+    }
+
+    #[test]
+    fn render_entities_uses_item_sprite_by_type() {
+        // Item type 3 (Battery) renders as BATTERY_SPRITE.
+        let mut engine = engine_with_test_room();
+        let player = engine.player().expect("player");
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((pos, crate::game::Item::new(3, 1, 5)));
+        let sprites: Vec<u32> = engine
+            .render_entities()
+            .iter()
+            .filter(|e| e.layer == 0)
+            .map(|e| e.sprite)
+            .collect();
+        assert!(
+            sprites.contains(&BATTERY_SPRITE),
+            "battery renders as BATTERY_SPRITE"
+        );
+    }
+
+    #[test]
+    fn render_entities_unknown_item_type_falls_back_to_item_sprite() {
+        let mut engine = engine_with_test_room();
+        let player = engine.player().expect("player");
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((pos, crate::game::Item::new(99, 1, 1)));
+        let sprites: Vec<u32> = engine
+            .render_entities()
+            .iter()
+            .filter(|e| e.layer == 0)
+            .map(|e| e.sprite)
+            .collect();
+        assert!(
+            sprites.contains(&ITEM_SPRITE),
+            "unknown item renders as ITEM_SPRITE"
+        );
+    }
+
+    #[test]
+    fn render_entities_crew_engineer_uses_engineer_sprite() {
+        let mut engine = engine_with_test_room();
+        let player = engine.player().expect("player");
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((
+            pos,
+            crate::game::test_room::Crew,
+            crate::game::world::CrewRole(crate::game::routine::CrewRole::Engineer),
+        ));
+        let sprites: Vec<u32> = engine
+            .render_entities()
+            .iter()
+            .filter(|e| e.layer == 1)
+            .map(|e| e.sprite)
+            .collect();
+        assert!(
+            sprites.contains(&ENGINEER_SPRITE),
+            "engineer crew renders as ENGINEER_SPRITE"
+        );
+    }
+
+    #[test]
+    fn render_entities_crew_without_role_uses_crew_sprite() {
+        let mut engine = engine_with_test_room();
+        let player = engine.player().expect("player");
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        engine.spawn_with_id((pos, crate::game::test_room::Crew));
+        let sprites: Vec<u32> = engine
+            .render_entities()
+            .iter()
+            .filter(|e| e.layer == 1)
+            .map(|e| e.sprite)
+            .collect();
+        assert!(
+            sprites.contains(&CREW_SPRITE),
+            "role-less crew renders as CREW_SPRITE"
+        );
     }
 
     // ---- Crew movement tests (issue #86) ----
