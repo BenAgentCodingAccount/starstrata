@@ -41,6 +41,19 @@ pub struct InventoryRow {
     pub count: u16,
 }
 
+/// A single item stack on the ground, for the pick-up list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroundItemRow {
+    /// The item entity's `PersistId`.
+    pub id: u64,
+    /// Item name (e.g., "Ration").
+    pub name: String,
+    /// Stack count on the tile.
+    pub count: u16,
+    /// How many of these fit in the inventory (`min(count, space_for)`).
+    pub fits: u16,
+}
+
 /// Read-only snapshot of everything a renderer needs to draw one frame.
 ///
 /// Owns its tile data so renderers can borrow it freely for the duration of
@@ -68,6 +81,8 @@ pub struct RenderSnapshot {
     pub tile_states: Vec<Option<TileState>>,
     /// Player inventory rows for display (only occupied slots).
     pub inventory: Vec<InventoryRow>,
+    /// Item stacks on the player's tile, sorted by ascending id.
+    pub ground_items: Vec<GroundItemRow>,
     /// Crew debug info for the F3 overlay and F4 path view.
     pub crew: Vec<CrewDebug>,
 }
@@ -148,6 +163,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         ui: Vec::new(),
         tile_states,
         inventory,
+        ground_items: engine.ground_items(),
         crew: engine.crew_debug(),
     }
 }
@@ -270,6 +286,7 @@ mod tests {
             ui: vec![],
             tile_states: vec![],
             inventory: vec![],
+            ground_items: vec![],
             crew: vec![],
         };
         let lines = inventory_lines(&snapshot);
@@ -300,6 +317,7 @@ mod tests {
                     count: 1,
                 },
             ],
+            ground_items: vec![],
             crew: vec![],
         };
         let lines = inventory_lines(&snapshot);

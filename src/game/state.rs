@@ -114,8 +114,8 @@ pub struct SimState {
     /// Each command is encoded as (cmd, p1, p2):
     ///   Move:      (0, dx, dy)
     ///   Interact:  (1, 0, 0)
-    ///   PickUp:    (2, 0, 0)
-    ///   Drop:      (3, slot, 0)
+    ///   PickUp:    (2, item_id as i16, count)
+    ///   Drop:      (3, slot, count)
     pub input_buffer: Vec<(u8, i16, i16)>,
 }
 

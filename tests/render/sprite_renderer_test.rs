@@ -91,6 +91,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        ground_items: vec![],
         crew: vec![],
     };
 
@@ -127,6 +128,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        ground_items: vec![],
         crew: vec![],
     };
 
@@ -194,6 +196,7 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
         ui: Vec::new(),
         tile_states: vec![],
         inventory: vec![],
+        ground_items: vec![],
         crew: vec![],
     };
 

@@ -330,8 +330,9 @@ pub enum PlayerCommand {
     Move(MoveIntent),
     /// Interact with the tile at player position + facing.
     Interact,
-    /// Pick up the item on the player's tile.
-    PickUp,
+    /// Pick up `count` items of the entity with `PersistId` `item` from the
+    /// player's tile. `count == 0` or a missing/wrong id does nothing.
+    PickUp { item: u64, count: u16 },
     /// Drop `count` items from the given inventory slot.
     /// `count >= stack_count` drops the whole stack; `count == 0` does nothing.
     Drop { slot: u8, count: u16 },
@@ -500,6 +501,28 @@ impl Inventory {
             }
         }
         removed
+    }
+
+    /// Returns the total free room for `item_type_id` (`max_stack` cap):
+    /// free space in existing stacks of that type, plus `max_stack` for each
+    /// empty slot. Saturates at `u16::MAX`.
+    pub fn space_for(&self, item_type_id: u16, max_stack: u16) -> u16 {
+        let mut space: u32 = 0;
+        for slot in &self.slots {
+            match slot {
+                Some(item) if item.item_type_id == item_type_id => {
+                    space += item.space_remaining() as u32;
+                }
+                None => {
+                    space += max_stack as u32;
+                }
+                _ => {}
+            }
+            if space >= u16::MAX as u32 {
+                return u16::MAX;
+            }
+        }
+        space as u16
     }
 }
 
@@ -737,5 +760,31 @@ mod tests {
         let intent = MoveIntent::right();
         let f = Facing(intent.dx as i8, intent.dy as i8);
         assert_eq!(f, Facing(1, 0));
+    }
+
+    #[test]
+    fn inventory_space_for_empty_inventory() {
+        let inv = Inventory::new(4);
+        // 4 empty slots × max_stack 10 = 40
+        assert_eq!(inv.space_for(2, 10), 40);
+    }
+
+    #[test]
+    fn inventory_space_for_partial_stack_and_full_slots() {
+        let mut inv = Inventory::new(4);
+        // Ration x7 in slot 0: 10 - 7 = 3 space left in that stack.
+        inv.slots[0] = Some(Item::new(2, 7, 10));
+        // Slots 1-3 full of wrenches (max_stack 1, different type): no ration space.
+        inv.slots[1] = Some(Item::new(1, 1, 1));
+        inv.slots[2] = Some(Item::new(1, 1, 1));
+        inv.slots[3] = Some(Item::new(1, 1, 1));
+        assert_eq!(inv.space_for(2, 10), 3);
+    }
+
+    #[test]
+    fn inventory_space_for_saturates_at_u16_max() {
+        let inv = Inventory::new(100);
+        // 100 empty slots × max_stack u16::MAX saturates.
+        assert_eq!(inv.space_for(1, u16::MAX), u16::MAX);
     }
 }
