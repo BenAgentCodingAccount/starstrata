@@ -139,6 +139,81 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
     }
 }
 
+/// Connection mask for a cable tile: which neighbours it connects to.
+///
+/// Bits: **N = 1, E = 2, S = 4, W = 8**. A bit is set when that side's
+/// neighbour tile is in bounds and is `TileKind::Cable` or `TileKind::Machine`.
+/// Machines count, so a cable visibly runs into the machine it feeds.
+/// Diagonals never count. Out-of-bounds counts as not connected.
+///
+/// Read only `snapshot.tiles` / `width` / `height`. Render-only: changes
+/// nothing in the simulation.
+#[cfg(feature = "graphics")]
+pub fn cable_mask(snapshot: &RenderSnapshot, x: u32, y: u32) -> u8 {
+    let mut mask: u8 = 0;
+    let width = snapshot.width;
+    let height = snapshot.height;
+
+    let connected = |nx: u32, ny: u32| -> bool {
+        nx < width
+            && ny < height
+            && matches!(
+                snapshot
+                    .tiles
+                    .get((ny as usize) * (width as usize) + (nx as usize)),
+                Some(TileKind::Cable | TileKind::Machine)
+            )
+    };
+
+    // N = 1
+    if y > 0 && connected(x, y - 1) {
+        mask |= 1;
+    }
+    // E = 2
+    if let Some(nx) = x.checked_add(1) {
+        if connected(nx, y) {
+            mask |= 2;
+        }
+    }
+    // S = 4
+    if let Some(ny) = y.checked_add(1) {
+        if connected(x, ny) {
+            mask |= 4;
+        }
+    }
+    // W = 8
+    if x > 0 && connected(x - 1, y) {
+        mask |= 8;
+    }
+    mask
+}
+
+/// File name for a cable variant sprite, given a connection mask.
+///
+/// Letters of the set bits are appended in the order n, e, s, w. Mask 0 is
+/// `cable_none.png`. Example: mask 10 (E+W) → `cable_ew.png`.
+#[cfg(feature = "graphics")]
+pub fn cable_variant_file_name(mask: u8) -> String {
+    let mut name = String::from("cable_");
+    if mask & 1 != 0 {
+        name.push('n');
+    }
+    if mask & 2 != 0 {
+        name.push('e');
+    }
+    if mask & 4 != 0 {
+        name.push('s');
+    }
+    if mask & 8 != 0 {
+        name.push('w');
+    }
+    if name == "cable_" {
+        name.push_str("none");
+    }
+    name.push_str(".png");
+    name
+}
+
 /// Draws tiles from a [`RenderSnapshot`] into a [`FrameBuffer`] using a
 /// [`Camera`] world-to-screen transform.
 ///
@@ -162,6 +237,11 @@ pub struct TilemapRenderer {
     /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
     /// When a visual has a sprite it is drawn instead of the color style.
     tile_sprites: [Option<Sprite>; 10],
+    /// Optional per-variant cable sprite, indexed by connection mask (see
+    /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
+    /// etc. When a variant is not loaded the renderer falls back to `cable.png`
+    /// and then to the cable color style.
+    cable_sprites: [Option<Sprite>; 16],
 }
 
 #[cfg(feature = "graphics")]
@@ -246,6 +326,7 @@ impl TilemapRenderer {
                 a: 255,
             }), // Airlock (unsealed) #F1948A
             tile_sprites: std::array::from_fn(|_| None),
+            cable_sprites: std::array::from_fn(|_| None),
         }
     }
 
@@ -269,6 +350,15 @@ impl TilemapRenderer {
     ///
     /// A missing or unreadable file adds a warning and leaves that visual on
     /// its current color style. Never panics.
+    ///
+    /// Also loads the cable variant sprites from `tiles_dir/cable/`, one per
+    /// connection mask (see [`cable_variant_file_name`]), indexed by mask into
+    /// [`cable_sprites`].
+    ///
+    /// - If the `cable/` folder does not exist: no warnings (the art may not
+    ///   be there yet).
+    /// - If the folder exists: one warning per missing variant file, so a
+    ///   misnamed file gets noticed.
     pub fn load_tile_sprites(&mut self, tiles_dir: &std::path::Path) -> Vec<String> {
         let mut warnings = Vec::new();
         for visual in TileVisual::ALL {
@@ -282,6 +372,23 @@ impl TilemapRenderer {
                     // back to the normal machine look darkened, so a missing
                     // file must not produce a warning.
                     if visual != TileVisual::MachineOff {
+                        warnings.push(format!("Failed to load tile sprite: {}", path.display()));
+                    }
+                }
+            }
+        }
+        // Cable variant sprites, one per connection mask. The `cable/` folder
+        // is optional: when it is absent there are no warnings.
+        let cable_dir = tiles_dir.join("cable");
+        if cable_dir.is_dir() {
+            for mask in 0..16u8 {
+                let name = cable_variant_file_name(mask);
+                let path = cable_dir.join(&name);
+                match SpriteLoader::load_sprite(&path) {
+                    Ok(sprite) => {
+                        self.cable_sprites[mask as usize] = Some(sprite);
+                    }
+                    Err(_) => {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }
                 }
@@ -399,6 +506,23 @@ impl TilemapRenderer {
                 let full_w = (right_x - x) as u32;
                 let full_h = (bottom_y - y) as u32;
 
+                // Cable tiles: pick the variant sprite from neighbour
+                // connections so cable runs that turn or branch look joined
+                // up. Machines count as connected, so a cable visibly runs
+                // into the machine it feeds.
+                if kind == TileKind::Cable {
+                    let mask = cable_mask(snapshot, tx, ty);
+                    if let Some(sprite) = self.cable_sprites[mask as usize]
+                        .as_ref()
+                        .or(self.tile_sprites[TileVisual::Cable.index()].as_ref())
+                    {
+                        draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
+                        continue;
+                    }
+                    // No variant sprite and no cable.png: fall through to the
+                    // color style below.
+                }
+
                 // Select the visual for this tile. An unpowered machine uses
                 // `MachineOff`; everything else is unchanged.
                 let mut visual = tile_visual(kind, state);
@@ -492,7 +616,8 @@ impl Default for TilemapRenderer {
 #[cfg(all(feature = "graphics", test))]
 mod tests {
     use super::*;
-    use crate::render::snapshot::PowerView;
+    use crate::game::GameEngine;
+    use crate::render::snapshot::{build_snapshot, PowerView};
     use image::save_buffer;
     use std::path::PathBuf;
     use tempfile::tempdir;
@@ -989,6 +1114,265 @@ mod tests {
         assert!(
             warnings.is_empty(),
             "missing optional machine_off.png must not warn: {warnings:?}"
+        );
+    }
+
+    fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: tiles.to_vec(),
+            width,
+            height,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None; (width * height) as usize],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+        }
+    }
+
+    const CABLE_BASE_NAMES: [&str; 9] = [
+        "wall.png",
+        "floor.png",
+        "door_closed.png",
+        "door_open.png",
+        "airlock_sealed.png",
+        "airlock_open.png",
+        "machine.png",
+        "storage.png",
+        "cable.png",
+    ];
+
+    fn write_test_sprite(dir: &std::path::Path, name: &str) {
+        let path = dir.join(name);
+        let pixels: Vec<u8> = std::iter::repeat([10u8, 20, 30, 255])
+            .flatten()
+            .take(16 * 16 * 4)
+            .collect();
+        save_buffer(path, &pixels, 16, 16, image::ColorType::Rgba8).unwrap();
+    }
+
+    #[test]
+    fn cable_mask_isolated_cable_is_zero() {
+        let snap = cable_snapshot(&[TileKind::Cable], 1, 1);
+        assert_eq!(cable_mask(&snap, 0, 0), 0);
+    }
+
+    #[test]
+    fn cable_mask_horizontal_middle_is_ew() {
+        let tiles = [
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Floor,
+        ];
+        let snap = cable_snapshot(&tiles, 5, 1);
+        assert_eq!(cable_mask(&snap, 2, 0), 10);
+    }
+
+    #[test]
+    fn cable_mask_vertical_middle_is_ns() {
+        let tiles = [
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Floor,
+        ];
+        let snap = cable_snapshot(&tiles, 1, 5);
+        assert_eq!(cable_mask(&snap, 0, 2), 5);
+    }
+
+    #[test]
+    fn cable_mask_corner_e_s_is_6() {
+        let tiles = [
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Floor,
+        ];
+        let snap = cable_snapshot(&tiles, 2, 2);
+        assert_eq!(cable_mask(&snap, 0, 0), 6);
+    }
+
+    #[test]
+    fn cable_mask_t_e_s_w_is_14() {
+        let tiles = [
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Floor,
+        ];
+        let snap = cable_snapshot(&tiles, 3, 3);
+        assert_eq!(cable_mask(&snap, 1, 1), 14);
+    }
+
+    #[test]
+    fn cable_mask_cross_is_15() {
+        let tiles = [
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Floor,
+        ];
+        let snap = cable_snapshot(&tiles, 3, 3);
+        assert_eq!(cable_mask(&snap, 1, 1), 15);
+    }
+
+    #[test]
+    fn cable_mask_machine_n_and_cable_e_is_3() {
+        let tiles = [
+            TileKind::Floor,
+            TileKind::Machine,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Cable,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Floor,
+        ];
+        let snap = cable_snapshot(&tiles, 3, 3);
+        assert_eq!(cable_mask(&snap, 1, 1), 3);
+    }
+
+    #[test]
+    fn cable_mask_diagonal_cable_does_not_count() {
+        let tiles = [
+            TileKind::Cable,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Cable,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Floor,
+            TileKind::Cable,
+        ];
+        let snap = cable_snapshot(&tiles, 3, 3);
+        assert_eq!(cable_mask(&snap, 1, 1), 0);
+    }
+
+    #[test]
+    fn cable_mask_left_edge_w_bit_clear() {
+        let tiles = [TileKind::Cable, TileKind::Cable];
+        let snap = cable_snapshot(&tiles, 2, 1);
+        assert_eq!(cable_mask(&snap, 0, 0), 2);
+    }
+
+    #[test]
+    fn cable_mask_on_demo_snapshot() {
+        let mut engine = GameEngine::new_demo_scene();
+        let snap = build_snapshot(&mut engine);
+        assert_eq!(cable_mask(&snap, 103, 80), 5);
+        assert_eq!(cable_mask(&snap, 103, 77), 15);
+        assert_eq!(cable_mask(&snap, 95, 77), 3);
+        assert_eq!(cable_mask(&snap, 111, 77), 9);
+    }
+
+    #[test]
+    fn cable_variant_file_name_masks() {
+        assert_eq!(cable_variant_file_name(0), "cable_none.png");
+        assert_eq!(cable_variant_file_name(5), "cable_ns.png");
+        assert_eq!(cable_variant_file_name(10), "cable_ew.png");
+        assert_eq!(cable_variant_file_name(15), "cable_nesw.png");
+        let names: Vec<String> = (0..16).map(cable_variant_file_name).collect();
+        let uniq: std::collections::HashSet<_> = names.iter().collect();
+        assert_eq!(uniq.len(), 16, "all 16 variant names must differ");
+    }
+
+    #[test]
+    fn cable_draws_red_ns_variant_for_middle_of_vertical_cable() {
+        // 3-tile vertical cable at zoom 16; red cable_ns (mask 5) loaded.
+        let mut renderer = TilemapRenderer::new();
+        renderer.cable_sprites[5] = Some(red_sprite());
+        let tiles = [TileKind::Cable, TileKind::Cable, TileKind::Cable];
+        let snap = cable_snapshot(&tiles, 1, 3);
+        let mut camera = Camera::new(32, 64);
+        camera.set_position(0.0, 1.0);
+        camera.set_zoom(16.0);
+        let mut fb = FrameBuffer::new(32, 64).unwrap();
+        renderer.draw(&snap, &camera, &mut fb).unwrap();
+        let red = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+        // Tile (0,1) centre is at screen (24, 40) with this camera.
+        assert_eq!(fb.pixel(24, 40), Some(red));
+    }
+
+    #[test]
+    fn cable_draws_blue_cable_png_when_no_variants_loaded() {
+        // No cable variants loaded, but cable.png is blue → middle tile blue.
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Cable.index()] = Some(blue_sprite());
+        let tiles = [TileKind::Cable, TileKind::Cable, TileKind::Cable];
+        let snap = cable_snapshot(&tiles, 1, 3);
+        let mut camera = Camera::new(32, 64);
+        camera.set_position(0.0, 1.0);
+        camera.set_zoom(16.0);
+        let mut fb = FrameBuffer::new(32, 64).unwrap();
+        renderer.draw(&snap, &camera, &mut fb).unwrap();
+        let blue = Color {
+            r: 0,
+            g: 0,
+            b: 255,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(24, 40), Some(blue));
+    }
+
+    #[test]
+    fn load_tile_sprites_without_cable_folder_no_extra_warnings() {
+        let dir = tempdir().unwrap();
+        for name in CABLE_BASE_NAMES {
+            write_test_sprite(dir.path(), name);
+        }
+        // No cable/ subfolder: no extra warnings.
+        let mut renderer = TilemapRenderer::new();
+        let warnings = renderer.load_tile_sprites(dir.path());
+        assert!(
+            warnings.is_empty(),
+            "missing cable/ folder must not warn: {warnings:?}"
+        );
+    }
+
+    #[test]
+    fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
+        let dir = tempdir().unwrap();
+        for name in CABLE_BASE_NAMES {
+            write_test_sprite(dir.path(), name);
+        }
+        let cable_dir = dir.path().join("cable");
+        std::fs::create_dir_all(&cable_dir).unwrap();
+        write_test_sprite(&cable_dir, "cable_ew.png");
+        let mut renderer = TilemapRenderer::new();
+        let warnings = renderer.load_tile_sprites(dir.path());
+        assert_eq!(
+            warnings.len(),
+            15,
+            "15 missing variant warnings: {warnings:?}"
+        );
+        assert!(
+            renderer.cable_sprites[10].is_some(),
+            "cable_sprites[10] (mask E+W = cable_ew.png) should be loaded"
         );
     }
 }

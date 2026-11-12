@@ -32,6 +32,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/machine_off.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
 | `sprites/tiles/storage.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
 | `sprites/tiles/cable.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
+| `sprites/tiles/cable/cable_<nesw>.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
 | `sprites/entities/player.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
 | `sprites/entities/crew.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
 | `sprites/entities/crew_engineer.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`ENGINEER_SPRITE`) |
@@ -54,6 +55,40 @@ throwaway test sprites in a temporary folder.
   tile invisible. `machine_off.png` is **optional**: when it is missing, an
   unpowered machine is drawn as the normal machine look darkened instead, and
   no warning is printed.
+- Cable variant sprites live in `assets/sprites/tiles/cable/`, one file per
+  connection mask (see [`cable_mask`] and [`cable_variant_file_name`]).
+  The file name is `cable_` followed by the letters of the set bits in the
+  order n, e, s, w, then `.png`; mask 0 is `cable_none.png` and mask 15 is
+  `cable_nesw.png`. For example: mask 10 (E+W) → `cable_ew.png`, mask 5
+  (N+S) → `cable_ns.png`.
+
+  | Mask | File | Shape |
+  |---|---|---|
+  | 0 | `cable_none.png` | isolated stub |
+  | 1 | `cable_n.png` | end (N) |
+  | 2 | `cable_e.png` | end (E) |
+  | 3 | `cable_ne.png` | corner N–E |
+  | 4 | `cable_s.png` | end (S) |
+  | 5 | `cable_ns.png` | straight vertical |
+  | 6 | `cable_es.png` | corner E–S |
+  | 7 | `cable_nes.png` | T (no W) |
+  | 8 | `cable_w.png` | end (W) |
+  | 9 | `cable_nw.png` | corner N–W |
+  | 10 | `cable_ew.png` | straight horizontal |
+  | 11 | `cable_new.png` | T (no S) |
+  | 12 | `cable_sw.png` | corner S–W |
+  | 13 | `cable_nsw.png` | T (no E) |
+  | 14 | `cable_esw.png` | T (no N) |
+  | 15 | `cable_nesw.png` | cross |
+
+  Alignment rule (all 16×16 and opaque):
+  - horizontal arms cover rows 6–10 and touch x = 0 and/or x = 15;
+  - vertical arms cover columns 6–10 and touch y = 0 and/or y = 15;
+
+  This keeps cable runs that turn or branch seamlessly joined. The `cable/`
+  folder is optional: when it is absent there are no warnings and cables fall
+  back to `cable.png`; when present, one warning is printed per missing
+  variant file.
 - Entity sprites are loaded by
   [`SpriteRenderer::register_default_sprites`](crate::render::graphics::sprite_renderer::SpriteRenderer::register_default_sprites)
   from `assets/sprites/`. A missing entity sprite falls back to the generic
