@@ -1,8 +1,22 @@
 # Sprite art spec (`docs/sprites.md`)
 
 This document lists every sprite file loaded by the game, its size, and how it
-is used. It is the reference for anyone replacing the placeholder art: keep the
-names and sizes, and drop replacement files into `assets/sprites/`.
+is used. It is the reference for anyone replacing the art: keep the names and sizes,
+and drop replacement files into `assets/sprites/`.
+
+## Where the art comes from
+
+The 18 files in `assets/sprites/` come from the Starstrata sprite pack (v1).
+`art/sprite_pack/PALETTE.txt` lists its 33 colors, and
+`art/sprite_pack/preview.png` shows every sprite at 4x, plus mock rooms that
+show how the tiles join. The pack also drew sprites the game doesn't use yet
+(more tiles, items, medic and cyborgs). Add those with the ticket that needs
+them.
+
+**Don't point `examples/gen_sprites.rs` at `assets/`.** It draws the old
+programmer placeholders. Its output differs from the pack for all 18 files, so
+writing into `assets/` would replace the real art. Use it only to make
+throwaway test sprites in a temporary folder.
 
 ## Sprite files
 

@@ -1,0 +1,36 @@
+Starstrata sprite pack palette
+33 colours (alpha is 0 or 255 only)
+
+#0C0C14  outline / near-black
+#1E1E2E  slate 1 (deep shade)
+#28283C  slate 2 (wall base)
+#3A3A54  slate 3
+#55557A  slate 4 (highlight)
+#9C9686  deck 1 (seam / shadow)
+#C4BEAD  deck 2
+#DCD7C8  deck 3 (floor base)
+#EFEBDF  deck 4 (highlight / paper)
+#7A4212  door orange dark
+#B5651D  door orange (base)
+#FFB43C  quartermaster orange / amber light
+#E8C9A0  open-door tan
+#7A2219  airlock red dark
+#C0392B  airlock red (base)
+#F1948A  airlock pale red
+#F1C40F  hazard / cable yellow
+#A68A12  yellow dark
+#1B4F72  machine blue dark
+#2E86C1  machine blue (base)
+#50C8FF  engineer blue / screen glow
+#4E4006  olive dark
+#7D6608  olive (storage base)
+#B0952A  olive light
+#3EECD6  player cyan / core glow
+#C8FFF6  core white-cyan
+#E6B08A  skin
+#B97A55  skin shade
+#4A2E1C  hair
+#5C6378  jumpsuit grey-blue
+#828AA0  jumpsuit light / metal
+#2F7A3A  ration green dark
+#5CBF4E  ration green

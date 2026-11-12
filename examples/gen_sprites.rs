@@ -1,5 +1,9 @@
 //! Sprite generator: creates deterministic PNG sprites.
 //!
+//! These are programmer placeholders. The real art in `assets/sprites/` comes
+//! from the sprite pack (see `docs/sprites.md`): never write this generator's
+//! output into `assets/`.
+//!
 //! Run with: `cargo run --example gen_sprites --features graphics -- <output_dir>`
 //!
 //! Generates eighteen sprites:
