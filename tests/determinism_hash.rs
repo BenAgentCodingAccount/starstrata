@@ -157,7 +157,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// OpenedDoor) added to EntityRecord per #86.
 /// Updated because crew role/routine components added to EntityRecord per #87.
 /// Updated because crew routine phase timer fix (phase_ticks_left now decrements while walking) per #87.
-const DEMO_SCENE_HASH_1000: u64 = 9868412375181835543;
+/// Updated because demo engineering now has a vertical cable (x=103, y=78..=82) from
+/// the cable line to the reactor at (103, 83) per #107, changing the tile map.
+const DEMO_SCENE_HASH_1000: u64 = 3540678747855325340;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -201,7 +203,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// and no player input. Used to verify crew routines are deterministic.
 /// Updated because crew movement timing fixed (ticks_per_step=3 now means 3 ticks per step, not 4) per #86.
 /// Updated because crew routine phase timer fix (phase_ticks_left now decrements while walking) per #87.
-const DEMO_CREW_HASH_3000: u64 = 9351365238299369073;
+/// Updated because demo engineering now has a vertical cable (x=103, y=78..=82) from
+/// the cable line to the reactor at (103, 83) per #107, changing the tile map.
+const DEMO_CREW_HASH_3000: u64 = 7785962020855608398;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

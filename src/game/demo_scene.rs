@@ -27,7 +27,8 @@ use bevy_ecs::world::World;
 /// - Divider walls: Wall at y=87 and y=93 for x 65..=115; Wall at x=90 for y 73..=86 and y 94..=107
 /// - Crew quarters (NW): doorway (Floor) at (77, 87)
 /// - Engineering (NE): doorway (Floor) at (103, 87); Machine tiles at (95, 76), (103, 76), (111, 76);
-///   Cable tiles along y=77 from x=95 to 111
+///   Cable tiles along y=77 from x=95 to 111, plus a vertical cable at x=103 from y=78 to y=82
+///   connecting the line to the reactor at (103, 83);
 /// - Storage (SW): doorway (Floor) at (77, 93); Storage tiles along y=100 from x=68 to 86
 /// - Sealed room (SE): Door at (103, 93)
 /// - Airlock: Airlock tile at (116, 90)
@@ -81,6 +82,10 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
     // Cable tiles along y = 77 from x 95 to 111 connecting them
     for x in 95..=111 {
         let _ = tile_map.set_tile(x, 77, TileKind::Cable);
+    }
+    // Vertical cable from the line down to the reactor at (103, 83)
+    for y in 78..=82 {
+        let _ = tile_map.set_tile(103, y, TileKind::Cable);
     }
 
     // Storage (south-west): doorway (Floor) at (77, 93)

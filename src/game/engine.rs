@@ -18,6 +18,7 @@ use super::world::{
     discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, MoveSpeed,
     OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown, TileKind, TileMap, TileState,
 };
+use crate::game::power::{compute_power_status, PowerStatus};
 use crate::game::rng::SimRng;
 use crate::game::state::RoutineRecord;
 
@@ -772,6 +773,11 @@ impl TickSystem for InteractSystem {
             return;
         };
         let Some(mut state) = tile_map.state(tx, ty) else {
+            // No state: a Machine with no state counts as on, so E switches
+            // it off. Other tile kinds do nothing.
+            if tile_kind == TileKind::Machine {
+                let _ = tile_map.set_state(tx, ty, TileState::Machine { on: false });
+            }
             return;
         };
 
@@ -813,7 +819,78 @@ impl TickSystem for InteractSystem {
                     let _ = tile_map.set_state(tx, ty, state);
                 }
             }
+            TileKind::Machine => {
+                let new_on = match state {
+                    TileState::Machine { on } => !on,
+                    _ => false,
+                };
+                let _ = tile_map.set_state(tx, ty, TileState::Machine { on: new_on });
+            }
             _ => {}
+        }
+    }
+}
+
+/// Power system: sets the `PowerStatus` resource every tick from the tile map
+/// and the producers (decorations).
+///
+/// The result depends only on the tiles, their states and the producers'
+/// positions and kinds, so it is cached and recomputed only when one of those
+/// changes: the tile map's generation counter, or the producer list.
+pub struct PowerSystem {
+    last_generation: u64,
+    last_decorations: Vec<(crate::game::world::Position, u16)>,
+    cached: Option<PowerStatus>,
+}
+
+impl PowerSystem {
+    pub fn new() -> Self {
+        Self {
+            last_generation: u64::MAX,
+            last_decorations: Vec::new(),
+            cached: None,
+        }
+    }
+}
+
+impl Default for PowerSystem {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TickSystem for PowerSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &mut TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        use crate::game::world::{Decoration, Position};
+        let decorations: Vec<(Position, u16)> = world
+            .query::<(&Position, &Decoration)>()
+            .iter(world)
+            .map(|(p, d)| (Position(p.0, p.1), d.kind))
+            .collect();
+        // Reuse the last result only when neither the tiles (generation) nor
+        // the producers changed; otherwise recompute everything.
+        let unchanged =
+            tile_map.generation() == self.last_generation && decorations == self.last_decorations;
+        let status = match (&self.cached, unchanged) {
+            (Some(cached), true) => cached.clone(),
+            _ => {
+                let status = compute_power_status(tile_map, &decorations);
+                self.last_generation = tile_map.generation();
+                self.last_decorations = decorations;
+                self.cached = Some(status.clone());
+                status
+            }
+        };
+        if let Some(mut s) = world.get_resource_mut::<PowerStatus>() {
+            *s = status;
+        } else {
+            world.insert_resource(status);
         }
     }
 }
@@ -1002,6 +1079,11 @@ impl GameEngine {
             Box::new(InteractSystem),
             SystemConfig::default(),
         );
+        schedule.register(
+            "power",
+            Box::new(PowerSystem::new()),
+            SystemConfig::default(),
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -1024,8 +1106,11 @@ impl GameEngine {
         ecs.insert_resource(NextPersistId(1));
         // Insert the simulation RNG with a fixed seed so runs are deterministic
         ecs.insert_resource(SimRng::new(0x5EED_5EED_5EED_5EED));
+        // Power status: rebuilt each tick by PowerSystem, and computed once
+        // here so it is correct before the first tick.
+        ecs.insert_resource(PowerStatus::new());
 
-        Self {
+        let mut engine = Self {
             tile_map,
             ecs,
             input_buffer: VecDeque::new(),
@@ -1033,7 +1118,9 @@ impl GameEngine {
             tick_count: 0,
             schedule,
             debug: false,
-        }
+        };
+        engine.rebuild_power_status();
+        engine
     }
 
     /// Set debug mode for optional logging.
@@ -1097,6 +1184,7 @@ impl GameEngine {
         let mut engine = GameEngine::new(tile_map);
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
+        engine.rebuild_power_status();
         engine
     }
 
@@ -1157,6 +1245,30 @@ impl GameEngine {
 
     pub fn tick_count(&self) -> u64 {
         self.tick_count
+    }
+
+    /// Returns the power status computed for the most recent tick.
+    pub fn power_status(&self) -> &PowerStatus {
+        self.ecs
+            .get_resource::<PowerStatus>()
+            .expect("PowerStatus resource must be present")
+    }
+
+    /// Rebuild `PowerStatus` from the current tile map and decorations.
+    fn rebuild_power_status(&mut self) {
+        use crate::game::world::{Decoration, Position};
+        let decorations: Vec<(Position, u16)> = self
+            .ecs
+            .query::<(&Position, &Decoration)>()
+            .iter(&self.ecs)
+            .map(|(p, d)| (Position(p.0, p.1), d.kind))
+            .collect();
+        let status = compute_power_status(&self.tile_map, &decorations);
+        if let Some(mut s) = self.ecs.get_resource_mut::<PowerStatus>() {
+            *s = status;
+        } else {
+            self.ecs.insert_resource(status);
+        }
     }
 
     /// Canonical deterministic 64-bit hash of the engine's simulation-relevant
@@ -1552,6 +1664,7 @@ impl GameEngine {
                         let (kind_byte, bool_val) = match state {
                             TileState::Door { open } => (0u8, open),
                             TileState::Airlock { sealed } => (1u8, !sealed), // store "open" = !sealed
+                            TileState::Machine { on } => (2u8, on),
                         };
                         states.push(TileStateRecord {
                             x,
@@ -1628,6 +1741,7 @@ impl GameEngine {
             let state = match ts.kind {
                 0 => TileState::Door { open: ts.value },
                 1 => TileState::Airlock { sealed: !ts.value },
+                2 => TileState::Machine { on: ts.value },
                 _ => continue,
             };
             let _ = tile_map.set_state(ts.x, ts.y, state);
@@ -1642,6 +1756,11 @@ impl GameEngine {
         schedule.register(
             "interact",
             Box::new(InteractSystem),
+            SystemConfig::default(),
+        );
+        schedule.register(
+            "power",
+            Box::new(PowerSystem::new()),
             SystemConfig::default(),
         );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
@@ -1767,7 +1886,7 @@ impl GameEngine {
             ecs.insert_resource(DesignatedPlayer(Some(player)));
         }
 
-        let engine = Self {
+        let mut engine = Self {
             tile_map,
             ecs,
             input_buffer: state
@@ -1793,6 +1912,7 @@ impl GameEngine {
             debug: false,
         };
 
+        engine.rebuild_power_status();
         engine
     }
 }
@@ -1806,7 +1926,9 @@ mod tests {
         Facing, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, PlayerCommand, Position,
         Routine, StepCooldown, TileKind, TileMap, TileState,
     };
+    use crate::launcher::save_system::{load_game, save_game};
     use crate::render::{build_snapshot, ui, StarstrataInput};
+    use tempfile::tempdir;
 
     fn engine_with_test_room() -> GameEngine {
         GameEngine::new_with_test_room()
@@ -2225,6 +2347,141 @@ mod tests {
             engine.tile_map.state(103, 93),
             Some(crate::game::world::TileState::Door { open: true })
         );
+    }
+
+    #[test]
+    fn interact_toggles_machine_off_and_on() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Place player west of the machine at (95, 76), facing right.
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 94;
+                pos.1 = 76;
+            }
+            engine.ecs.entity_mut(player).insert(Facing(1, 0));
+        }
+
+        // Machine at (95, 76) starts with no state -> counts as on.
+        assert_eq!(engine.tile_map.state(95, 76), None);
+
+        // E -> off
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(95, 76),
+            Some(TileState::Machine { on: false })
+        );
+
+        // E again -> on
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(95, 76),
+            Some(TileState::Machine { on: true })
+        );
+    }
+
+    #[test]
+    fn power_updates_when_a_reactor_appears_without_tile_changes() {
+        use crate::game::world::Decoration;
+        // Cable line y = 5, x 2..=6, with a machine above (4, 4). No reactor.
+        let mut map = TileMap::filled(10, 10, TileKind::Floor);
+        for x in 2..=6 {
+            let _ = map.set_tile(x, 5, TileKind::Cable);
+        }
+        let _ = map.set_tile(4, 4, TileKind::Machine);
+        let mut engine = GameEngine::new(map);
+
+        // Correct before the first tick: one network, no supply.
+        assert!(engine.power_status().powered.is_empty());
+        assert_eq!(engine.power_status().networks.len(), 1);
+        engine.tick();
+        assert!(engine.power_status().powered.is_empty());
+
+        // A reactor appears next to the cable; no tile changes at all.
+        engine.ecs.spawn((Position(4, 6), Decoration { kind: 1 }));
+        engine.tick();
+        assert_eq!(engine.power_status().powered, vec![(4, 4)]);
+        assert_eq!(engine.power_status().networks[0].supply, 20);
+
+        // It moves away from the cable: power goes again.
+        let mut q = engine.ecs.query::<(&mut Position, &Decoration)>();
+        for (mut pos, _) in q.iter_mut(&mut engine.ecs) {
+            pos.1 = 8;
+        }
+        engine.tick();
+        assert!(engine.power_status().powered.is_empty());
+    }
+
+    #[test]
+    fn demo_power_status_after_one_tick() {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.tick();
+
+        let status = engine.power_status();
+        // 1 network: reactor + cable line + vertical cable to reactor.
+        assert_eq!(status.networks.len(), 1);
+        let net = &status.networks[0];
+        assert_eq!(net.supply, 20);
+        assert_eq!(net.demand, 24); // 3 machines on x 8
+        assert_eq!(net.machines, 3);
+        assert_eq!(net.powered_machines, 2);
+        // First two in (y, x) order: (95, 76), (103, 76); (111, 76) shed.
+        assert_eq!(status.powered, vec![(95, 76), (103, 76)]);
+    }
+
+    #[test]
+    fn save_load_keeps_machine_state_and_power_status() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Switch off the machine at (95, 76): place player west of it, facing right.
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.0 = 94;
+                pos.1 = 76;
+            }
+            engine.ecs.entity_mut(player).insert(Facing(1, 0));
+        }
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(
+            engine.tile_map.state(95, 76),
+            Some(TileState::Machine { on: false })
+        );
+
+        let hash_before = engine.canonical_hash();
+        let status_before = engine.power_status().clone();
+
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("test_power.ssave");
+        save_game(&mut engine, &path).expect("save should succeed");
+        let mut loaded = load_game(&path).expect("load should succeed");
+
+        // Machine state intact after load.
+        assert_eq!(
+            loaded.tile_map.state(95, 76),
+            Some(TileState::Machine { on: false })
+        );
+
+        // Hash matches after save/load.
+        assert_eq!(loaded.canonical_hash(), hash_before);
+
+        // PowerStatus recomputed after load equals the one before saving.
+        assert_eq!(loaded.power_status(), &status_before);
+    }
+
+    #[test]
+    fn power_status_not_in_canonical_hash() {
+        // PowerStatus is derived each tick and is not part of SimState, so two
+        // engines with identical state hash identically regardless of
+        // PowerStatus.
+        let mut a = GameEngine::new_demo_scene();
+        let mut b = GameEngine::new_demo_scene();
+        a.tick();
+        b.tick();
+        assert_eq!(a.canonical_hash(), b.canonical_hash());
+        assert_eq!(a.power_status(), b.power_status());
     }
 
     #[test]

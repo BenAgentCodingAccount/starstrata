@@ -26,15 +26,19 @@ pub enum TileKind {
     Cable,
 }
 
-/// Per-tile dynamic state for doors and airlocks.
+/// Per-tile dynamic state for doors, airlocks, and machines.
 ///
-/// Only doors and airlocks have state; other tile kinds ignore it.
+/// Only doors, airlocks, and machines have state; other tile kinds ignore it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TileState {
     /// Door state: `true` = open (walkable), `false` = closed (blocking).
     Door { open: bool },
     /// Airlock state: `true` = sealed (blocking), `false` = open (walkable).
     Airlock { sealed: bool },
+    /// Machine state: `true` = on (can receive power), `false` = off.
+    ///
+    /// A `Machine` tile with no `TileState` counts as on.
+    Machine { on: bool },
 }
 
 impl TileState {
@@ -43,6 +47,7 @@ impl TileState {
         match self {
             TileState::Door { .. } => TileKind::Door,
             TileState::Airlock { .. } => TileKind::Airlock,
+            TileState::Machine { .. } => TileKind::Machine,
         }
     }
 
@@ -51,6 +56,7 @@ impl TileState {
         match self {
             TileState::Door { open } => !open,
             TileState::Airlock { sealed } => *sealed,
+            TileState::Machine { .. } => false,
         }
     }
 }
@@ -62,6 +68,9 @@ pub struct TileMap {
     tiles: Vec<TileKind>,
     /// Dynamic state for doors and airlocks, keyed by (y * width + x).
     states: Vec<Option<TileState>>,
+    /// Incremented whenever a tile or its state changes, so consumers (e.g.
+    /// the power system) can avoid rescanning an unchanged grid.
+    generation: u64,
 }
 
 impl TileMap {
@@ -84,6 +93,7 @@ impl TileMap {
             height,
             tiles: vec![fill; size],
             states: vec![None; size],
+            generation: 0,
         }
     }
 
@@ -99,6 +109,12 @@ impl TileMap {
 
     pub fn height(&self) -> u16 {
         self.height
+    }
+
+    /// Generation counter: incremented whenever a tile or its state changes.
+    /// Consumers can use this to avoid rescanning an unchanged grid.
+    pub fn generation(&self) -> u64 {
+        self.generation
     }
 
     /// Returns the height as `u32` for use at the render/viewport boundary,
@@ -134,6 +150,12 @@ impl TileMap {
         }
     }
 
+    /// Row-major tiles slice and per-cell state slice (same length), for
+    /// full-grid scans where bounds are already known.
+    pub(crate) fn cells(&self) -> (&[TileKind], &[Option<TileState>]) {
+        (&self.tiles, &self.states)
+    }
+
     /// Set the dynamic state for a tile.
     pub fn set_state(&mut self, x: u16, y: u16, state: TileState) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
@@ -141,6 +163,7 @@ impl TileMap {
         }
         let idx = self.index(x, y);
         self.states[idx] = Some(state);
+        self.generation += 1;
         Ok(())
     }
 
@@ -171,6 +194,8 @@ impl TileMap {
                 self.states[idx] = None;
             }
         }
+
+        self.generation += 1;
 
         Ok(())
     }

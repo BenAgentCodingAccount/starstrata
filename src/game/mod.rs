@@ -7,6 +7,7 @@ pub mod demo_scene;
 pub mod engine;
 pub mod items;
 pub mod pathfinding;
+pub mod power;
 pub mod rng;
 pub mod routine;
 pub mod state;
