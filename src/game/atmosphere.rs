@@ -193,8 +193,8 @@ impl Atmosphere {
             return GasMix::empty();
         };
         let mut amounts = [0u32; GAS_COUNT];
-        for (g, a) in amounts.iter_mut().enumerate() {
-            *a = self.amounts[g][idx];
+        for (a, src_row) in amounts.iter_mut().zip(self.amounts.iter()) {
+            *a = src_row[idx];
         }
         GasMix {
             amounts,
@@ -207,8 +207,8 @@ impl Atmosphere {
         let Some(idx) = self.idx(x, y) else {
             return Err("out of bounds");
         };
-        for (g, dst_row) in self.amounts.iter_mut().enumerate() {
-            dst_row[idx] = mix.amounts[g];
+        for (dst_row, src_val) in self.amounts.iter_mut().zip(mix.amounts.iter()) {
+            dst_row[idx] = *src_val;
         }
         self.temperatures[idx] = mix.temperature;
         Ok(())
@@ -273,8 +273,8 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
     atmos.dirty = false;
 
     // Snapshot start-of-step values into back buffers (no allocation per step).
-    for (g, back_row) in atmos.back_amounts.iter_mut().enumerate() {
-        back_row.copy_from_slice(&atmos.amounts[g]);
+    for (back_row, src_row) in atmos.back_amounts.iter_mut().zip(atmos.amounts.iter()) {
+        back_row.copy_from_slice(src_row);
     }
     atmos.back_temperatures.copy_from_slice(&atmos.temperatures);
 
