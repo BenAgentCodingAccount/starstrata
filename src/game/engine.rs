@@ -16,6 +16,7 @@ use bevy_ecs::world::World;
 use super::demo_scene::setup_demo_scene;
 use super::spawn_with_id;
 use super::test_room::setup_test_room;
+use crate::game::atmosphere::{atmosphere_step, Atmosphere, ATMOS_TICK_INTERVAL, GAS_COUNT};
 use crate::game::construction::{
     apply_build, build_blocks, deconstruct, site_options, structure_cost, ConstructionSite,
     SiteAction,
@@ -308,6 +309,27 @@ impl TickSystem for WorldSystem {
         _tick: u64,
         _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
+    }
+}
+
+/// Atmosphere system: runs the atmosphere simulation step.
+///
+/// Registered with `RunCondition::FixedInterval(ATMOS_TICK_INTERVAL)` so it
+/// runs every N ticks. The interval slows flow per game tick because the
+/// flow per step is fixed.
+pub struct AtmosphereSystem;
+impl TickSystem for AtmosphereSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        tile_map: &mut TileMap,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let Some(mut atmos) = world.get_resource_mut::<Atmosphere>() else {
+            return;
+        };
+        atmosphere_step(&mut atmos, tile_map);
     }
 }
 
@@ -1608,7 +1630,7 @@ impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
         let mut schedule = SystemSchedule::new();
         // Register Phase 1 systems in order: PlaceSite -> CancelSite ->
-        // Movement -> Interact -> Work -> Power -> Item -> CrewPlan ->
+        // Movement -> Interact -> Work -> Power -> Atmosphere -> Item -> CrewPlan ->
         // CrewMove -> Physics -> Entity -> World
         schedule.register(
             "place_site",
@@ -1636,6 +1658,15 @@ impl GameEngine {
             Box::new(PowerSystem::new()),
             SystemConfig::default(),
         );
+        // Atmosphere runs after power, on a configurable interval (default every tick).
+        schedule.register(
+            "atmosphere",
+            Box::new(AtmosphereSystem),
+            SystemConfig {
+                run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
+                ..Default::default()
+            },
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -1661,6 +1692,8 @@ impl GameEngine {
         // Power status: rebuilt each tick by PowerSystem, and computed once
         // here so it is correct before the first tick.
         ecs.insert_resource(PowerStatus::new());
+        // Atmosphere resource
+        ecs.insert_resource(Atmosphere::new(tile_map.width(), tile_map.height()));
 
         let mut engine = Self {
             tile_map,
@@ -1734,6 +1767,10 @@ impl GameEngine {
         // Build the demo station layout (hull, rooms, corridor, etc.)
         crate::game::demo_scene::build_demo_station(&mut tile_map);
         let mut engine = GameEngine::new(tile_map);
+        // Replace default atmosphere with demo atmosphere (station starts full of air)
+        engine
+            .ecs
+            .insert_resource(Atmosphere::new_demo(&engine.tile_map));
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
         engine.rebuild_power_status();
@@ -2254,6 +2291,18 @@ impl GameEngine {
             }
         }
 
+        // Atmosphere
+        let atmos = self
+            .ecs
+            .get_resource::<Atmosphere>()
+            .expect("Atmosphere resource should exist");
+        let mut atmos_amounts = Vec::with_capacity(GAS_COUNT);
+        for amounts_row in atmos.amounts.iter() {
+            atmos_amounts.push(amounts_row.clone());
+        }
+        let atmos_temperatures = atmos.temperatures.clone();
+        let atmos_energy = atmos.energy().to_vec();
+
         // Collect tile states (doors and airlocks)
         let tile_states = {
             let mut states = Vec::new();
@@ -2302,6 +2351,9 @@ impl GameEngine {
             tiles,
             underlay,
             subfloor,
+            atmos_amounts,
+            atmos_temperatures,
+            atmos_energy,
             entities,
             tile_states,
             input_buffer: self
@@ -2391,6 +2443,15 @@ impl GameEngine {
             Box::new(PowerSystem::new()),
             SystemConfig::default(),
         );
+        // Atmosphere runs after power, on a configurable interval (default every tick).
+        schedule.register(
+            "atmosphere",
+            Box::new(AtmosphereSystem),
+            SystemConfig {
+                run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
+                ..Default::default()
+            },
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -2410,6 +2471,23 @@ impl GameEngine {
         ecs.insert_resource(DesignatedPlayer(None));
         ecs.insert_resource(NextPersistId(state.next_persist_id));
         ecs.insert_resource(SimRng::new(state.rng_state));
+        // Atmosphere resource: restore from saved data if available, otherwise create empty
+        let atmos = if state.atmos_amounts.len() == GAS_COUNT
+            && state.atmos_temperatures.len()
+                == (tile_map.width() as usize * tile_map.height() as usize)
+            && state.atmos_energy.len() == (tile_map.width() as usize * tile_map.height() as usize)
+        {
+            Atmosphere::from_parts(
+                tile_map.width(),
+                tile_map.height(),
+                state.atmos_amounts.clone(),
+                state.atmos_temperatures.clone(),
+                state.atmos_energy.clone(),
+            )
+        } else {
+            Atmosphere::new(tile_map.width(), tile_map.height())
+        };
+        ecs.insert_resource(atmos);
 
         let mut player_entity = None;
 

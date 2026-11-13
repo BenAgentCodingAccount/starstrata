@@ -192,7 +192,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
 /// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
 /// Parts stacks per #121, adding hashed item entities to SimState.
-const DEMO_SCENE_HASH_1000: u64 = 16457049612270240808;
+const DEMO_SCENE_HASH_1000: u64 = 13439909369045720403;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -240,9 +240,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the cable line to the reactor at (103, 83) per #107, changing the tile map.
 /// Updated because the demo map now has underlay Space, Space outside the hull,
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
-/// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
-/// Parts stacks per #121, adding hashed item entities to SimState.
-const DEMO_CREW_HASH_3000: u64 = 16349537695743867338;
+/// Updated because atmosphere simulation added per-tile air and temperature per #133.
+const DEMO_CREW_HASH_3000: u64 = 14922019970386254097;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -451,6 +450,9 @@ fn load_old_version_fails_with_version_error() {
         tiles: vec![0; 100],
         underlay: 0,
         subfloor: vec![false; 100],
+        atmos_amounts: vec![vec![0; 100]; starstrata::game::atmosphere::GAS_COUNT],
+        atmos_temperatures: vec![0; 100],
+        atmos_energy: vec![0; 100],
         entities: vec![],
         tile_states: vec![],
         input_buffer: vec![],
@@ -466,12 +468,12 @@ fn load_old_version_fails_with_version_error() {
     let path = dir.path().join("v1_save.ssave");
     std::fs::write(&path, compressed).unwrap();
 
-    // Try to load with current version (5) - should fail
+    // Try to load with current version (6) - should fail
     let result = load_game(&path);
     assert!(result.is_err());
     let err = format!("{}", result.err().unwrap());
     assert!(
-        err.contains("1") && err.contains("5"),
+        err.contains("1") && err.contains("6"),
         "Error should mention both versions: {}",
         err
     );
