@@ -190,7 +190,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the cable line to the reactor at (103, 83) per #107, changing the tile map.
 /// Updated because the demo map now has underlay Space, Space outside the hull,
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
-const DEMO_SCENE_HASH_1000: u64 = 15341716819316331659;
+/// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
+/// Parts stacks per #121, adding hashed item entities to SimState.
+const DEMO_SCENE_HASH_1000: u64 = 16457049612270240808;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -238,7 +240,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the cable line to the reactor at (103, 83) per #107, changing the tile map.
 /// Updated because the demo map now has underlay Space, Space outside the hull,
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
-const DEMO_CREW_HASH_3000: u64 = 16657863206407302607;
+/// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
+/// Parts stacks per #121, adding hashed item entities to SimState.
+const DEMO_CREW_HASH_3000: u64 = 16349537695743867338;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -289,8 +293,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     // Should be 1, 2, 3, ... with no gaps
     assert_eq!(
         ids.len(),
-        12,
-        "demo scene has 1 player + 4 crew + 6 items + 1 reactor"
+        15,
+        "demo scene has 1 player + 4 crew + 9 items + 1 reactor"
     );
     for (i, id) in ids.iter().enumerate() {
         assert_eq!(
@@ -417,7 +421,7 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
 
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 4, "exactly 4 crew");
-    assert_eq!(item_count, 6, "exactly 6 items");
+    assert_eq!(item_count, 9, "exactly 9 items");
     assert_eq!(reactor_count, 1, "exactly 1 reactor");
 
     // Verify hash matches
@@ -462,12 +466,12 @@ fn load_old_version_fails_with_version_error() {
     let path = dir.path().join("v1_save.ssave");
     std::fs::write(&path, compressed).unwrap();
 
-    // Try to load with current version (4) - should fail
+    // Try to load with current version (5) - should fail
     let result = load_game(&path);
     assert!(result.is_err());
     let err = format!("{}", result.err().unwrap());
     assert!(
-        err.contains("1") && err.contains("4"),
+        err.contains("1") && err.contains("5"),
         "Error should mention both versions: {}",
         err
     );
@@ -477,7 +481,7 @@ fn load_old_version_fails_with_version_error() {
 #[test]
 fn next_persist_id_after_load_no_clash() {
     let mut engine = GameEngine::new_demo_scene();
-    // Demo scene has 12 entities with IDs 1..12
+    // Demo scene has 15 entities with IDs 1..15
     let state_before = engine.sim_state();
     let max_id_before = state_before.next_persist_id;
 

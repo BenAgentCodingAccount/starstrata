@@ -52,6 +52,12 @@ pub struct EntityRecord {
     pub routine: Option<RoutineRecord>,
     /// Decoration kind if this entity is a decoration (e.g., reactor).
     pub decoration: Option<u16>,
+    /// Construction site action (as `u8` encoding) if this entity is a site.
+    pub construction_site: Option<u8>,
+    /// Construction site progress ticks if this entity is a site.
+    pub construction_progress: Option<u16>,
+    /// Tile the player is working on, if any.
+    pub working_on: Option<(u16, u16)>,
 }
 
 /// Record of an item in the simulation state.
@@ -158,6 +164,9 @@ mod tests {
                     crew_role: None,
                     routine: None,
                     decoration: None,
+                    construction_site: None,
+                    construction_progress: None,
+                    working_on: None,
                 },
                 EntityRecord {
                     id: 2,
@@ -175,6 +184,9 @@ mod tests {
                     crew_role: None,
                     routine: None,
                     decoration: None,
+                    construction_site: None,
+                    construction_progress: None,
+                    working_on: None,
                 },
                 EntityRecord {
                     id: 3,
@@ -196,6 +208,9 @@ mod tests {
                     crew_role: None,
                     routine: None,
                     decoration: None,
+                    construction_site: None,
+                    construction_progress: None,
+                    working_on: None,
                 },
             ],
             tile_states: vec![
