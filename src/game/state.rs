@@ -106,6 +106,10 @@ pub struct SimState {
     pub map_height: u16,
     /// Tile discriminants row-major (y outer, x inner).
     pub tiles: Vec<u8>,
+    /// Map-wide underlay: 0 = Ground, 1 = Space.
+    pub underlay: u8,
+    /// Subfloor flag per tile, row-major, `width * height` long.
+    pub subfloor: Vec<bool>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
     /// Door and airlock states (sorted by y, then x).
@@ -135,6 +139,8 @@ mod tests {
             map_width: 10,
             map_height: 10,
             tiles: vec![0; 100],
+            underlay: 0,
+            subfloor: vec![false; 100],
             entities: vec![
                 EntityRecord {
                     id: 1,

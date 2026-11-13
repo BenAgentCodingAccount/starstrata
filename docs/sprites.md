@@ -32,6 +32,9 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/machine_off.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
 | `sprites/tiles/storage.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
 | `sprites/tiles/cable.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
+| `sprites/tiles/ground.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) — optional |
+| `sprites/tiles/space.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) — optional |
+| `sprites/tiles/subfloor.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) — optional |
 | `sprites/tiles/cable/cable_<nesw>.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
 | `sprites/entities/player.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
 | `sprites/entities/crew.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
@@ -89,6 +92,16 @@ throwaway test sprites in a temporary folder.
   folder is optional: when it is absent there are no warnings and cables fall
   back to `cable.png`; when present, one warning is printed per missing
   variant file.
+
+- **Tile layer order** (for docs and the construction ticket): underlay
+  (`Ground` or `Space`, map-wide) → optional `Subfloor` → `Floor` → a thing
+  on the floor (`Wall`, `Door`, `Airlock`, `Machine`, `Storage`, `Cable`).
+  The top layer is the tile's `TileKind`. The per-tile subfloor flag says
+  whether a subfloor lies under whatever is on top. Ground, Space and
+  Subfloor sprites are optional: when missing, the tile draws its fallback
+  color (`ground.png` → `#6B5236`, `space.png` → `#0B0D14`,
+  `subfloor.png` → `#3A3D44`) with no warning.
+
 - Entity sprites are loaded by
   [`SpriteRenderer::register_default_sprites`](crate::render::graphics::sprite_renderer::SpriteRenderer::register_default_sprites)
   from `assets/sprites/`. A missing entity sprite falls back to the generic

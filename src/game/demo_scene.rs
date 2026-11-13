@@ -10,7 +10,7 @@ use super::test_room::{Crew, Player};
 use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
 use crate::game::world::{
     CrewRole, Decoration, Facing, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, Routine,
-    StepCooldown, TileKind, TileMap,
+    StepCooldown, TileKind, TileMap, Underlay,
 };
 use crate::game::{item_of_kind, spawn_with_id};
 use bevy_ecs::entity::Entity;
@@ -19,7 +19,10 @@ use bevy_ecs::world::World;
 /// Build the demo station layout into the given `TileMap`.
 ///
 /// Creates a space station section in the middle of the 180x180 demo map
-/// using all 7 `TileKind`s. Coordinates are inclusive.
+/// using all 10 `TileKind`s. The station sits in space: the map-wide
+/// underlay is `Space`, every tile outside the hull rectangle is `Space`,
+/// and every tile inside or on the hull has a subfloor flag set.
+/// Coordinates are inclusive.
 ///
 /// Layout (x 64..=116, y 72..=108):
 /// - Hull: Wall along the outline
@@ -40,6 +43,20 @@ pub const STATION_MIN_Y: u16 = 72;
 pub const STATION_MAX_Y: u16 = 108;
 
 pub fn build_demo_station(tile_map: &mut TileMap) {
+    // The station sits in space: the map-wide underlay is Space, and every
+    // tile outside the hull rectangle becomes Space. Tiles inside the hull
+    // keep their floor tile kinds and each gets a subfloor flag.
+    tile_map.set_underlay(Underlay::Space);
+    for y in 0..tile_map.height() {
+        for x in 0..tile_map.width() {
+            if !(STATION_MIN_X..=STATION_MAX_X).contains(&x)
+                || !(STATION_MIN_Y..=STATION_MAX_Y).contains(&y)
+            {
+                let _ = tile_map.set_tile(x, y, TileKind::Space);
+            }
+        }
+    }
+
     // Hull: Wall along the outline of x 64..=116, y 72..=108
     for x in 64..=116 {
         let _ = tile_map.set_tile(x, 72, TileKind::Wall);
@@ -100,6 +117,13 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
 
     // Airlock: an Airlock tile at (116, 90), the east end of the corridor, set into the hull
     let _ = tile_map.set_tile(116, 90, TileKind::Airlock);
+
+    // Every tile inside or on the hull gets a subfloor flag.
+    for y in STATION_MIN_Y..=STATION_MAX_Y {
+        for x in STATION_MIN_X..=STATION_MAX_X {
+            let _ = tile_map.set_subfloor(x, y, true);
+        }
+    }
 }
 
 /// Handle to the demo scene's spawned entities.
@@ -201,6 +225,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 mod tests {
     use super::*;
     use crate::game::{engine::NextPersistId, Item};
+    use crate::game::{routine::validate_demo_routines, GameEngine};
 
     #[test]
     fn demo_scene_spawns_player_at_center() {
@@ -276,5 +301,69 @@ mod tests {
         ];
 
         assert_eq!(items, expected);
+    }
+
+    #[test]
+    fn demo_underlay_is_space() {
+        let engine = GameEngine::new_demo_scene();
+        assert_eq!(engine.tile_map().underlay(), Underlay::Space);
+    }
+
+    #[test]
+    fn demo_tiles_outside_hull_are_space_without_subfloor() {
+        let engine = GameEngine::new_demo_scene();
+        let tm = engine.tile_map();
+        for (x, y) in [(10, 10), (117, 90), (63, 90)] {
+            assert_eq!(
+                tm.tile(x, y),
+                Some(TileKind::Space),
+                "({x}, {y}) should be Space"
+            );
+            assert!(!tm.has_subfloor(x, y), "({x}, {y}) should have no subfloor");
+        }
+    }
+
+    #[test]
+    fn demo_hull_tiles_have_subfloor() {
+        let engine = GameEngine::new_demo_scene();
+        let tm = engine.tile_map();
+        assert_eq!(tm.tile(64, 72), Some(TileKind::Wall));
+        assert!(
+            tm.has_subfloor(64, 72),
+            "(64, 72) hull wall should have subfloor"
+        );
+        assert_eq!(tm.tile(100, 80), Some(TileKind::Floor));
+        assert!(
+            tm.has_subfloor(100, 80),
+            "(100, 80) floor should have subfloor"
+        );
+    }
+
+    #[test]
+    fn demo_no_entity_on_space_tile() {
+        let mut engine = GameEngine::new_demo_scene();
+        let state = engine.sim_state();
+        let tm = engine.tile_map();
+        for entity in &state.entities {
+            if let Some((x, y)) = entity.position {
+                assert_ne!(
+                    tm.tile(x, y),
+                    Some(TileKind::Space),
+                    "entity id {} at ({}, {}) must not stand on a Space tile",
+                    entity.id,
+                    x,
+                    y
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn demo_validate_demo_routines_passes() {
+        let engine = GameEngine::new_demo_scene();
+        assert!(
+            validate_demo_routines(engine.tile_map()),
+            "demo routines must validate"
+        );
     }
 }

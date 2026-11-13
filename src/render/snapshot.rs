@@ -257,6 +257,9 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                 let state = snapshot.tile_states.get(tile_idx).and_then(|s| *s);
                 *cell = match snapshot.tiles[tile_idx] {
                     TileKind::Wall => '#',
+                    TileKind::Ground => ',',
+                    TileKind::Space => ' ',
+                    TileKind::Subfloor => ':',
                     TileKind::Floor => '.',
                     TileKind::Door => match state {
                         Some(TileState::Door { open: true }) => '/',
@@ -383,5 +386,26 @@ mod tests {
             lines,
             vec!["Inventory:", "  [1] Ration x5", "  [3] Wrench x1",]
         );
+    }
+
+    #[test]
+    fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![TileKind::Ground, TileKind::Space, TileKind::Subfloor],
+            width: 3,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: vec![],
+            tile_states: vec![None, None, None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+        };
+        let grid = snapshot_to_grid(&snapshot);
+        assert_eq!(grid, vec![vec![',', ' ', ':']]);
     }
 }

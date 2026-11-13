@@ -25,23 +25,26 @@ const NEIGHBORS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 /// Passability rule for crew.
 ///
 /// - Wall: blocked.
+/// - Space: blocked (it is the void outside a station).
 /// - Sealed Airlock: blocked; an unsealed one is passable.
 /// - Out of bounds: blocked.
 /// - Door: passable whether open or closed (the extra cost for a closed door
 ///   is applied by [`find_path`]).
-/// - Every other tile kind: passable.
+/// - Every other tile kind: passable (Floor, Ground, Subfloor, Machine,
+///   Storage, Cable).
 pub fn crew_can_enter(map: &TileMap, x: u16, y: u16) -> bool {
     if !map.in_bounds(x, y) {
         return false;
     }
     match map.tile(x, y) {
         Some(TileKind::Wall) => false,
+        Some(TileKind::Space) => false,
         Some(TileKind::Door) => true,
         Some(TileKind::Airlock) => match map.state(x, y) {
             Some(TileState::Airlock { sealed }) => !sealed,
             _ => true,
         },
-        Some(_) => true, // Floor, Machine, Storage, Cable
+        Some(_) => true, // Floor, Ground, Subfloor, Machine, Storage, Cable
         None => false,
     }
 }
@@ -370,5 +373,31 @@ mod tests {
         let map = demo_station_map();
         // (117, 90) is outside the hull past the sealed airlock at (116, 90).
         assert_eq!(find_path(&map, (90, 90), (117, 90)), None);
+    }
+
+    #[test]
+    fn space_tile_blocks_pathfinding() {
+        // A 5-wide corridor of Floor with a 1-wide Space gap at x=2.
+        let mut map = TileMap::filled(5, 1, TileKind::Floor);
+        let _ = map.set_tile(2, 0, TileKind::Space);
+        // No path across the Space gap.
+        assert_eq!(find_path(&map, (0, 0), (4, 0)), None);
+        // But each side is reachable from its own side.
+        assert_eq!(find_path(&map, (0, 0), (1, 0)), Some(vec![(1, 0)]));
+        assert_eq!(find_path(&map, (3, 0), (4, 0)), Some(vec![(4, 0)]));
+    }
+
+    #[test]
+    fn path_goes_around_space_tile() {
+        // A 3x3 Floor block with Space in the center; path from one corner
+        // to the opposite corner must go around the Space tile.
+        let mut map = TileMap::filled(3, 3, TileKind::Floor);
+        let _ = map.set_tile(1, 1, TileKind::Space);
+        let path = find_path(&map, (0, 0), (2, 2)).expect("path should exist around Space");
+        assert!(
+            !path.contains(&(1, 1)),
+            "path must not cross the Space tile"
+        );
+        assert_eq!(path.last(), Some(&(2, 2)));
     }
 }
