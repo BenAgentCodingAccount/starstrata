@@ -192,7 +192,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
 /// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
 /// Parts stacks per #121, adding hashed item entities to SimState.
-const DEMO_SCENE_HASH_1000: u64 = 8916577044322307220;
+const DEMO_SCENE_HASH_1000: u64 = 13439909369045720403;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -241,7 +241,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the demo map now has underlay Space, Space outside the hull,
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
 /// Updated because atmosphere simulation added per-tile air and temperature per #133.
-const DEMO_CREW_HASH_3000: u64 = 9242825778853274044;
+const DEMO_CREW_HASH_3000: u64 = 14922019970386254097;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -452,6 +452,7 @@ fn load_old_version_fails_with_version_error() {
         subfloor: vec![false; 100],
         atmos_amounts: vec![vec![0; 100]; starstrata::game::atmosphere::GAS_COUNT],
         atmos_temperatures: vec![0; 100],
+        atmos_energy: vec![0; 100],
         entities: vec![],
         tile_states: vec![],
         input_buffer: vec![],

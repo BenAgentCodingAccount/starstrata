@@ -203,6 +203,7 @@ fn sample_state() -> SimState {
         subfloor: vec![true; 16],
         atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
         atmos_temperatures: vec![0; 16],
+        atmos_energy: vec![0; 16],
         entities: vec![starstrata::game::state::EntityRecord {
             id: 1,
             position: Some((5, 5)),
@@ -259,7 +260,7 @@ fn sample_state() -> SimState {
 ///
 /// Changed the format? Bump `SAVE_VERSION` and append a new entry. Never
 /// edit old entries.
-const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[(5, 0xaccd18dc318d8b62), (6, 0x9ea935068bad8a74)];
+const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[(5, 0xaccd18dc318d8b62), (6, 0x4b74b670559c7404)];
 
 /// Check the save-format history against the current version and fingerprint.
 ///

@@ -2293,6 +2293,7 @@ impl GameEngine {
             atmos_amounts.push(amounts_row.clone());
         }
         let atmos_temperatures = atmos.temperatures.clone();
+        let atmos_energy = atmos.energy().to_vec();
 
         // Collect tile states (doors and airlocks)
         let tile_states = {
@@ -2344,6 +2345,7 @@ impl GameEngine {
             subfloor,
             atmos_amounts,
             atmos_temperatures,
+            atmos_energy,
             entities,
             tile_states,
             input_buffer: self
@@ -2465,12 +2467,14 @@ impl GameEngine {
         let atmos = if state.atmos_amounts.len() == GAS_COUNT
             && state.atmos_temperatures.len()
                 == (tile_map.width() as usize * tile_map.height() as usize)
+            && state.atmos_energy.len() == (tile_map.width() as usize * tile_map.height() as usize)
         {
             Atmosphere::from_parts(
                 tile_map.width(),
                 tile_map.height(),
                 state.atmos_amounts.clone(),
                 state.atmos_temperatures.clone(),
+                state.atmos_energy.clone(),
             )
         } else {
             Atmosphere::new(tile_map.width(), tile_map.height())

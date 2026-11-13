@@ -187,15 +187,22 @@ impl Atmosphere {
         height: u16,
         amounts: Vec<Vec<u32>>,
         temperatures: Vec<u32>,
+        energy: Vec<u64>,
     ) -> Self {
         let size = (width as usize) * (height as usize);
-        let mut back_energy = vec![0u64; size];
-        for idx in 0..size {
-            let total: u64 = amounts.iter().map(|row| row[idx] as u64).sum();
-            if total > 0 {
-                back_energy[idx] = total * temperatures[idx] as u64;
+        // Use saved energy if provided and correct size, otherwise rebuild from amounts*temperatures
+        let back_energy = if energy.len() == size {
+            energy
+        } else {
+            let mut back_energy = vec![0u64; size];
+            for idx in 0..size {
+                let total: u64 = amounts.iter().map(|row| row[idx] as u64).sum();
+                if total > 0 {
+                    back_energy[idx] = total * temperatures[idx] as u64;
+                }
             }
-        }
+            back_energy
+        };
         Self {
             width,
             height,
@@ -224,6 +231,11 @@ impl Atmosphere {
             amounts,
             temperature: self.temperatures[idx],
         }
+    }
+
+    /// Get the energy buffer (E = n * T per tile) for saving.
+    pub fn energy(&self) -> &[u64] {
+        &self.back_energy
     }
 
     /// Set the GasMix at (x, y). Out of bounds returns Err.
@@ -1349,5 +1361,80 @@ mod tests {
         // 3. Adding starting amounts for the new gas
         // 4. The flow math already loops over GAS_COUNT
         assert_eq!(GAS_COUNT, 1);
+    }
+
+    #[test]
+    fn atmosphere_save_load_mid_flow_mixed_temperatures() {
+        // Test that save/load mid-flow with mixed temperatures is deterministic.
+        // This catches the bug where back_energy wasn't saved, so on load
+        // temperatures were rebuilt from n*T, dropping the remainder E - n*⌊E/n⌋.
+        // Uses a sealed room with two tiles at different amounts AND temperatures
+        // so the energy remainders are non-zero.
+        let mut map = TileMap::filled(5, 3, TileKind::Wall);
+        map.set_tile(1, 1, TileKind::Floor).unwrap();
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        let mut atmos = Atmosphere::new(5, 3);
+        // Tile A: n=3, T=30000 -> E = 90,000,000 (T = 30000 exactly)
+        // Tile B: n=2, T=28000 -> E = 56,000,000 (T = 28000 exactly)
+        // These are exact, so let's use amounts that give remainders:
+        // Tile A: n=3, T=30001 -> E = 90,003,000 (remainder 3)
+        // Tile B: n=2, T=28001 -> E = 56,002,000 (remainder 2)
+        atmos
+            .set_mix(
+                1,
+                1,
+                GasMix {
+                    amounts: [3_000_000],
+                    temperature: 30_001,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                2,
+                1,
+                GasMix {
+                    amounts: [2_000_000],
+                    temperature: 28_001,
+                },
+            )
+            .unwrap();
+
+        // Run 10 ticks to develop mixed state
+        for _ in 0..10 {
+            atmosphere_step(&mut atmos, &map);
+        }
+
+        // Save state via SimState-like reconstruction
+        let width = 5;
+        let height = 3;
+        let amounts = atmos.amounts.clone();
+        let temperatures = atmos.temperatures.clone();
+        let energy = atmos.back_energy.clone();
+
+        // Create a fresh atmosphere from the saved parts (simulating load)
+        let mut atmos_loaded = Atmosphere::from_parts(width, height, amounts, temperatures, energy);
+
+        // Run 50 more ticks on both
+        for _ in 0..50 {
+            atmosphere_step(&mut atmos, &map);
+            atmosphere_step(&mut atmos_loaded, &map);
+        }
+
+        // Compare canonical state: amounts and temperatures must be identical
+        for y in 0..height {
+            for x in 0..width {
+                let mix1 = atmos.mix(x, y);
+                let mix2 = atmos_loaded.mix(x, y);
+                assert_eq!(
+                    mix1.amounts, mix2.amounts,
+                    "amounts mismatch at ({x},{y}) after save/load"
+                );
+                assert_eq!(
+                    mix1.temperature, mix2.temperature,
+                    "temperature mismatch at ({x},{y}) after save/load"
+                );
+            }
+        }
     }
 }
