@@ -451,6 +451,8 @@ fn load_old_version_fails_with_version_error() {
         tiles: vec![0; 100],
         underlay: 0,
         subfloor: vec![false; 100],
+        atmos_amounts: vec![vec![0; 100]; starstrata::game::atmosphere::GAS_COUNT],
+        atmos_temperatures: vec![0; 100],
         entities: vec![],
         tile_states: vec![],
         input_buffer: vec![],

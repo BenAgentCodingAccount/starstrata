@@ -116,6 +116,11 @@ pub struct SimState {
     pub underlay: u8,
     /// Subfloor flag per tile, row-major, `width * height` long.
     pub subfloor: Vec<bool>,
+    /// Atmosphere: per-gas amounts, row-major, `GAS_COUNT * width * height` long.
+    /// Each gas has its own contiguous array.
+    pub atmos_amounts: Vec<Vec<u32>>,
+    /// Atmosphere: temperatures, row-major, `width * height` long.
+    pub atmos_temperatures: Vec<u32>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
     /// Door and airlock states (sorted by y, then x).
@@ -147,6 +152,8 @@ mod tests {
             tiles: vec![0; 100],
             underlay: 0,
             subfloor: vec![false; 100],
+            atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
+            atmos_temperatures: vec![0; 100],
             entities: vec![
                 EntityRecord {
                     id: 1,

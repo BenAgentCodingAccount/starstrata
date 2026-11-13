@@ -3,6 +3,7 @@
 //! Pure simulation layer — no rendering, no input libraries, no delta time.
 //! See AGENTS.md Rule #1 and #2.
 
+pub mod atmosphere;
 pub mod construction;
 pub mod demo_scene;
 pub mod engine;
