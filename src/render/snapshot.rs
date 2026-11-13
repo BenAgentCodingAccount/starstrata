@@ -700,7 +700,8 @@ mod tests {
         assert!(snapshot.site_menu[0].affordable);
         assert_eq!(snapshot.site_menu[0].command, PlayerCommand::CancelSite);
         // The faced site is reported for F3.
-        assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 0)));
+        // Progress is 1 because PlaceSite now auto-starts work (work runs after place_site in the same tick).
+        assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 1)));
     }
 
     #[test]
@@ -751,9 +752,10 @@ mod tests {
         assert_eq!(site.x, 5);
         assert_eq!(site.y, 6);
         assert_eq!(site.label, "Wall");
-        assert_eq!(site.progress, 0);
+        // Progress is 1 because PlaceSite now auto-starts work (work runs after place_site in the same tick).
+        assert_eq!(site.progress, 1);
         assert!(!site.deconstruct);
-        assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 0)));
+        assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 1)));
     }
 
     #[test]
@@ -772,7 +774,8 @@ mod tests {
         let site = &snapshot.sites[0];
         assert_eq!(site.label, "Deconstruct");
         assert!(site.deconstruct);
-        assert_eq!(snapshot.faced_site, Some(("Deconstruct".to_string(), 0)));
+        // Progress is 1 because PlaceSite now auto-starts work (work runs after place_site in the same tick).
+        assert_eq!(snapshot.faced_site, Some(("Deconstruct".to_string(), 1)));
     }
 
     #[test]

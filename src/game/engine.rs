@@ -1190,6 +1190,14 @@ impl TickSystem for PlaceSiteSystem {
                 },
             ),
         );
+
+        // Auto-start work: insert WorkingOn on the player, replacing any existing.
+        if let Some(mut player_mut) = world.get_mut::<WorkingOn>(player_entity) {
+            player_mut.0 = tx;
+            player_mut.1 = ty;
+        } else {
+            world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
+        }
     }
 }
 
@@ -6065,11 +6073,12 @@ mod tests {
                 .any(|(p, _)| p.0 == 5 && p.1 == 6),
             "site placed at (5,6)"
         );
-        // Start working.
+        // Start working (now auto-starts on PlaceSite; Interact re-inserts WorkingOn).
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
-        // Work to progress 19.
-        for _ in 0..18 {
+        // Work to progress 19. With auto-start: tick 1 (place) = progress 1, tick 2 (interact) = 2.
+        // Need 17 more ticks to reach 19 (2 + 17 = 19).
+        for _ in 0..17 {
             engine.tick();
         }
         // Spawn a crew member on (5,6).
@@ -6578,5 +6587,143 @@ mod tests {
             "site finished into a Wall"
         );
         assert_eq!(sites_at(&mut engine, 5, 6), 0, "site removed on finish");
+    }
+
+    // --- Review additions for #132: tests for auto-start work on site placement ---
+
+    #[test]
+    fn place_site_starts_work_without_interact() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        // Give the player a Steel Sheet (kind 4, count 1).
+        give(&mut engine, player, 4, 1);
+        // Player at (5,5) facing down, place Wall site at (5,6).
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        // Site placed and work auto-started (progress 1 on placement tick).
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(1));
+        assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+        // No Interact enqueued - just keep ticking.
+        for _ in 0..19 {
+            engine.tick();
+        }
+        // After 20 working ticks total (1 from placement + 19 more), wall is built.
+        assert_eq!(engine.tile_map.tile(5, 6), Some(TileKind::Wall));
+        // WorkingOn removed on finish.
+        assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+        // Verify no Interact was ever in the input buffer (it was never enqueued).
+        // The test only enqueued PlaceSite, so this is implicit.
+    }
+
+    #[test]
+    fn place_deconstruct_site_starts_work_without_interact() {
+        use crate::game::construction::SiteAction;
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        // Turn (5,6) into a Wall with subfloor so deconstruct gives Floor + refund.
+        let _ = engine.tile_map.set_subfloor(5, 6, true);
+        let _ = engine.tile_map.set_tile(5, 6, TileKind::Wall);
+        // Place deconstruct site - no materials needed.
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Deconstruct,
+        });
+        engine.tick();
+        // Site placed and work auto-started (progress 1 on placement tick).
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(1));
+        assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+        // No Interact enqueued - just keep ticking.
+        for _ in 0..19 {
+            engine.tick();
+        }
+        // After 20 working ticks total, deconstruct finishes.
+        assert_eq!(engine.tile_map.tile(5, 6), Some(TileKind::Floor));
+        assert!(engine.tile_map.has_subfloor(5, 6), "subfloor kept");
+        // WorkingOn removed on finish.
+        assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+        // +1 Steel Sheet refunded.
+        assert_eq!(held(&engine, player, 4), 1, "refunded 1 Steel Sheet");
+    }
+
+    #[test]
+    fn rejected_place_site_keeps_existing_work() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        // Give Steel Sheet for the first Wall site.
+        give(&mut engine, player, 4, 1);
+        // Place Wall site at (5,6) and work 3 ticks (progress 4: 1 placement + 3 work).
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick(); // placement tick: progress 1
+        for _ in 0..3 {
+            engine.tick(); // 3 work ticks: progress 2, 3, 4
+        }
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(4));
+        assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+        // Now enqueue a failing PlaceSite (Build Machine with no Machine Parts).
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Machine),
+        });
+        engine.tick(); // placement fails, but existing work continues
+                       // WorkingOn should still be at (5,6) (the Wall site).
+        let working_on = engine.ecs.get::<WorkingOn>(player).expect("WorkingOn kept");
+        assert_eq!(working_on.0, 5);
+        assert_eq!(working_on.1, 6);
+        // Progress should have continued (now 5).
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+        // No new Machine site should exist.
+        assert_eq!(sites_at(&mut engine, 5, 6), 1); // Only the Wall site
+                                                    // Machine site not placed at all (invalid action for Floor anyway, but also rejected due to missing materials)
+                                                    // Verify by checking no site at another tile - actually Machine can't go on Floor either per site_options,
+                                                    // but the key assertion is the existing work wasn't disturbed.
+    }
+
+    #[test]
+    fn move_pauses_auto_work_and_e_resumes() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        // Give Steel Sheet for Wall site.
+        give(&mut engine, player, 4, 1);
+        // Place Wall site at (5,6) - auto-starts work.
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick(); // placement tick: progress 1 (WorkSystem runs after PlaceSiteSystem)
+                       // Work 4 more ticks (total 5 working ticks: 1 auto + 4 explicit).
+        for _ in 0..4 {
+            engine.tick();
+        }
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+        // Move right (away from site) - this pauses work, keeps progress.
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+        // WorkingOn removed, progress stays at 5.
+        assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+        // Move back to (5,5) and face down toward the site.
+        // (MoveIntent::left would set facing left; we need facing down.)
+        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+            pos.0 = 5;
+            pos.1 = 5;
+        }
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert(crate::game::world::Facing(0, 1));
+        // Resume working with E (Interact).
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick(); // progress 6 (Interact re-inserts WorkingOn, WorkSystem increments)
+                       // Work 14 more ticks (total working ticks = 5 + 1 + 14 = 20).
+        for _ in 0..14 {
+            engine.tick();
+        }
+        // Wall built after 20 working ticks total.
+        assert_eq!(engine.tile_map.tile(5, 6), Some(TileKind::Wall));
+        assert!(engine.ecs.get::<WorkingOn>(player).is_none());
     }
 }

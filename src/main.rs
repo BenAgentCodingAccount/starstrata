@@ -874,6 +874,10 @@ fn run_graphics_loop(
                             }
                             starstrata::render::ui::BuildEffect::Enqueue(cmd) => {
                                 engine.enqueue(cmd);
+                                // Show hint for build/deconstruct placement.
+                                if let Some(hint) = starstrata::render::ui::build_hint(&cmd) {
+                                    message = Some((hint, Instant::now()));
+                                }
                                 handler.pressed_movement_keys.clear();
                                 handler.last_pressed_movement_key = None;
                                 build = None;

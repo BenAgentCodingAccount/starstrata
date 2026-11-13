@@ -111,6 +111,26 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 >
 > **Machines at (95, 76), (103, 76), (111, 76):** Press **E** while facing a machine to switch it on or off. A machine only receives power if it is on and connected by cable to the reactor; in the demo the reactor supplies 20 power units and each machine draws 8, so the first two machines in `(y, x)` order are powered and the third is shed. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
 
+---
+
+## Building
+
+Construction lets you place walls, doors, machines and other structures, or deconstruct existing ones.
+
+**Materials:** Steel Sheets (item type 4) are stored in the **Storage room** (south-west quadrant, along y=100). Machine Parts (item type 6) are also in Storage. Pick them up with **G** before building.
+
+**Opening the build menu:** Face the tile you want to build on and press **B**. A menu appears listing every valid action for that tile (build options first, then Deconstruct if allowed). Rows show the structure name and its cost, e.g. `Wall — 1 Steel Sheet`.
+
+**Placing a site:** Move the selection with **Up/Down** arrows or press a digit key (`1`–`9`) to jump to a row. Press **Enter** to confirm. If you can afford the cost, the site is placed **and work starts immediately** — you don't need to press **E**. A progress bar appears on the tile.
+
+**Working:** While you stand still facing the site, progress increases by 1 per tick (20 ticks to finish). Any **movement key** (even a tap to turn) pauses the work and keeps the progress. Press **E** on the site to resume.
+
+**Cancelling:** Open the build menu on a tile that already has a site; the menu shows a `Cancel <Structure>` row. Confirming it removes the site and refunds the full build cost (overflow drops on your tile if your inventory is full).
+
+**Deconstructing:** Works the same way but goes one layer at a time: Wall → Floor → Subfloor → Ground/Space. Each layer refunds its full cost (Floor/Subfloor refund 1 Steel Sheet).
+
+**On-screen hint (graphics mode):** When you place a build or deconstruct site, a transient message appears for 2 seconds: `Building… stand still (moving pauses, E resumes)` or `Deconstructing… stand still (moving pauses, E resumes)`.
+
 ### Entities
 
 | Entity | Sprite ID | Terminal glyph | Location |
