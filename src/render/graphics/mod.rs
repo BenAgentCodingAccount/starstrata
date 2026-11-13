@@ -57,6 +57,7 @@ pub mod camera;
 #[cfg(feature = "graphics")]
 pub mod tilemap_renderer;
 
+use crate::game::world::TileKind;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
@@ -185,15 +186,66 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
     if let Some((label, progress)) = &snapshot.faced_site {
         result.push_str(&format!("\nSite: {} {}/20", label, progress));
     }
+
+    // F3: atmosphere read-out for the player's tile and the faced tile.
+    if let Some((px, py)) = snapshot.player_position {
+        let here = air_readout(snapshot, px as u16, py as u16);
+        let ahead = snapshot
+            .player_facing
+            .and_then(|(dx, dy)| {
+                let tx = px as i32 + dx as i32;
+                let ty = py as i32 + dy as i32;
+                if tx < 0 || ty < 0 {
+                    return None;
+                }
+                let (tx, ty) = (tx as u16, ty as u16);
+                if tx >= snapshot.width as u16 || ty >= snapshot.height as u16 {
+                    return None;
+                }
+                Some((tx, ty))
+            })
+            .map(|(tx, ty)| air_readout(snapshot, tx, ty))
+            .unwrap_or_else(|| "–".to_string());
+        result.push_str(&format!("\nAir: here {here} | ahead {ahead}"));
+    }
     result
+}
+
+/// Format the atmosphere read-out for a single tile.
+///
+/// - A tile that holds air with pressure shows `"<pressure> kPa <temperature> °C"`.
+/// - A tile that can hold air but is empty, or a Space tile, shows `"vacuum"`.
+/// - A tile that cannot hold air (wall, closed door, sealed airlock) shows `"sealed"`.
+fn air_readout(snapshot: &RenderSnapshot, x: u16, y: u16) -> String {
+    use crate::render::atmos_colors::tile_holds_air;
+
+    let idx = (y as usize) * (snapshot.width as usize) + (x as usize);
+    let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
+    let state = snapshot.tile_states.get(idx).and_then(|s| *s);
+
+    if tile_holds_air(kind, state) {
+        let pressure_pa = snapshot.atmos.pressure_pa.get(idx).copied().unwrap_or(0);
+        if pressure_pa == 0 {
+            return "vacuum".to_string();
+        }
+        let temperature_ck = snapshot.atmos.temperature_ck.get(idx).copied().unwrap_or(0);
+        let pressure_kpa = pressure_pa as f32 / 1000.0;
+        let temp_c = temperature_ck as f32 / 100.0 - 273.15;
+        format!("{pressure_kpa:.1} kPa {temp_c:.1} °C")
+    } else if kind == TileKind::Space {
+        "vacuum".to_string()
+    } else {
+        "sealed".to_string()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::game::power::NetworkPower;
+    use crate::render::atmos_colors::AtmosOverlayMode;
     use crate::render::graphics::camera::Camera;
-    use crate::render::snapshot::{PowerView, RenderEntity, RenderSnapshot};
+    use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
 
     fn make_snapshot(
         tick_count: u64,
@@ -205,6 +257,7 @@ mod tests {
             width: 180,
             height: 180,
             player_position: player_pos,
+            player_facing: None,
             tick_count,
             debug_text: String::new(),
             entities,
@@ -214,6 +267,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -293,6 +348,7 @@ mod tests {
             width: 800,
             height: 600,
             player_position: Some((100, 100)),
+            player_facing: None,
             tick_count: 100,
             debug_text: String::new(),
             entities: vec![],
@@ -318,6 +374,8 @@ mod tests {
                 },
             ],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -325,12 +383,17 @@ mod tests {
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
 
-        // Should have the 4 base lines, 2 crew lines, and the power line
+        // Should have the 4 base lines, 2 crew lines, the power line, and
+        // the air line (player at (100, 100) on an empty map reads vacuum).
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(
             lines.len(),
-            7,
-            "Should have 4 base + 2 crew + 1 power lines"
+            8,
+            "Should have 4 base + 2 crew + 1 power + 1 air lines"
+        );
+        assert!(
+            text.contains("Air: here vacuum | ahead –"),
+            "air line should report vacuum with no facing: {text}"
         );
 
         // Crew lines come right after the base lines, sorted by id.
@@ -339,6 +402,7 @@ mod tests {
 
         // Power line is last.
         assert_eq!(lines[6], "Power: no machines");
+        assert_eq!(lines[7], "Air: here vacuum | ahead –");
 
         // Format check: "crew#<id> <role> -> <phase> (<n> steps)"
         assert!(text.contains("->"));
@@ -351,6 +415,7 @@ mod tests {
             width: 180,
             height: 180,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -368,6 +433,8 @@ mod tests {
                     powered_machines: 2,
                 }],
             },
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -387,6 +454,7 @@ mod tests {
             width: 180,
             height: 180,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -396,6 +464,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -406,12 +476,84 @@ mod tests {
     }
 
     #[test]
-    fn debug_overlay_text_f3_site_line() {
+    fn debug_overlay_text_air_line() {
+        // Two floor tiles with air; player at (0, 0) facing right, so the
+        // faced tile is (1, 0).
+        let snapshot = RenderSnapshot {
+            tiles: vec![TileKind::Floor, TileKind::Floor],
+            width: 2,
+            height: 1,
+            player_position: Some((0, 0)),
+            player_facing: Some((1, 0)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None, None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            atmos: AtmosView {
+                pressure_pa: vec![101_325, 98_000],
+                temperature_ck: vec![29_315, 29_215],
+            },
+            atmos_overlay: AtmosOverlayMode::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(
+            text.contains("Air: here 101.3 kPa 20.0 °C | ahead 98.0 kPa 19.0 °C"),
+            "text was:\n{text}"
+        );
+    }
+
+    #[test]
+    fn debug_overlay_text_air_line_vacuum_and_sealed() {
+        // Player at (0,0) on Space (vacuum), facing a Wall (sealed).
+        let snapshot = RenderSnapshot {
+            tiles: vec![TileKind::Space, TileKind::Wall],
+            width: 2,
+            height: 1,
+            player_position: Some((0, 0)),
+            player_facing: Some((1, 0)),
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None, None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            atmos: AtmosView {
+                pressure_pa: vec![0, 0],
+                temperature_ck: vec![0, 0],
+            },
+            atmos_overlay: AtmosOverlayMode::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(
+            text.contains("Air: here vacuum | ahead sealed"),
+            "text was:\n{text}"
+        );
+    }
+
+    #[test]
+    fn debug_overlay_text_air_line_no_player() {
         let snapshot = RenderSnapshot {
             tiles: vec![],
             width: 180,
             height: 180,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -421,6 +563,36 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(!text.contains("Air:"));
+    }
+
+    #[test]
+    fn debug_overlay_text_f3_site_line() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 180,
+            height: 180,
+            player_position: None,
+            player_facing: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: Some(("Wall".to_string(), 12)),
@@ -437,6 +609,7 @@ mod tests {
             width: 180,
             height: 180,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -446,6 +619,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

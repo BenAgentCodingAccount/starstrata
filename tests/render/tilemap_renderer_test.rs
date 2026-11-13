@@ -5,10 +5,11 @@
 //! and `RenderSnapshot` API.
 
 use starstrata::game::world::TileKind;
+use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::{Color, FrameBuffer};
 use starstrata::render::graphics::tilemap_renderer::{TileStyle, TilemapRenderer};
-use starstrata::render::snapshot::{PowerView, RenderSnapshot};
+use starstrata::render::snapshot::{AtmosView, PowerView, RenderSnapshot};
 
 fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
     RenderSnapshot {
@@ -16,6 +17,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         width: w,
         height: h,
         player_position: None,
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
@@ -25,6 +27,8 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,

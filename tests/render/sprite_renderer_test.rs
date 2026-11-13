@@ -8,11 +8,12 @@
 //! inline in `src/render/graphics/sprite_renderer.rs`.
 
 use image::ImageBuffer;
+use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
-use starstrata::render::snapshot::{PowerView, RenderEntity, RenderSnapshot};
+use starstrata::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
@@ -79,6 +80,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         width: 0,
         height: 0,
         player_position: None,
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
@@ -94,6 +96,8 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
@@ -120,6 +124,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         width: 0,
         height: 0,
         player_position: None,
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
@@ -135,6 +140,8 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
@@ -192,6 +199,7 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
         width: 0,
         height: 0,
         player_position: None,
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![RenderEntity {
@@ -207,6 +215,8 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,

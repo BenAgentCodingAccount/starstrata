@@ -14,7 +14,7 @@
 use std::path::Path;
 
 use starstrata::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
-use starstrata::game::GameEngine;
+use starstrata::game::{GameEngine, TileKind};
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
@@ -24,17 +24,50 @@ use starstrata::render::snapshot::{build_snapshot, SiteView};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 2 {
-        eprintln!("Usage: {} <output-path>", args[0]);
+    if args.len() < 2 || args.len() > 4 {
+        eprintln!("Usage: {} <output-path> [--overlay pressure]", args[0]);
         std::process::exit(1);
     }
     let output_path = Path::new(&args[1]);
 
-    // Build the demo scene (no ticks)
+    let mut overlay = None;
+    if args.len() >= 3 {
+        let overlay_arg = if args.len() == 4 && args[2] == "--overlay" {
+            &args[3]
+        } else {
+            &args[2]
+        };
+        if overlay_arg == "--overlay pressure" || overlay_arg == "pressure" {
+            overlay = Some(starstrata::render::atmos_colors::AtmosOverlayMode::Pressure);
+        } else if overlay_arg == "--overlay" {
+            // "--overlay" without a value is invalid here.
+            eprintln!("Usage: {} <output-path> [--overlay pressure]", args[0]);
+            std::process::exit(1);
+        } else {
+            eprintln!("Unknown argument: {overlay_arg}");
+            std::process::exit(1);
+        }
+    }
+
+    // Build the demo scene.
     let mut engine = GameEngine::new_demo_scene();
+
+    // When the pressure overlay is requested, make a breach in the hull wall
+    // at (64, 90) and let the atmosphere run for 100 ticks so air flows out
+    // and the pressure near the breach drops.
+    if overlay.is_some() {
+        engine
+            .tile_map
+            .set_tile(64, 90, TileKind::Floor)
+            .expect("breach tile (64, 90) in bounds");
+        for _ in 0..100 {
+            engine.tick();
+        }
+    }
 
     // Build snapshot
     let mut snapshot = build_snapshot(&mut engine);
+    snapshot.atmos_overlay = overlay.unwrap_or_default();
 
     // Place a demonstration construction site in front of the player (the
     // player faces down, so the site goes on tile (90, 91), a corridor floor
@@ -96,6 +129,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     draw_site_overlays(&snapshot.sites, &cam, &mut fb, Some(&site_sprite))
         .map_err(|e| format!("Site overlay draw failed: {}", e))?;
 
+    // Draw the F5 atmosphere overlay (pressure or temperature tint) after the
+    // tiles and site overlays, before entities.
+    starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::draw_atmos_overlay(
+        &snapshot, &cam, &mut fb,
+    )
+    .map_err(|e| format!("Atmosphere overlay draw failed: {}", e))?;
+
     // Report a pixel from the centre of the demonstration site's tile: with
     // the alpha-blended overlay it must be the floor colour, not black.
     let (csl, cst) = cam.world_to_screen(90.5, 91.5);
@@ -120,6 +160,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         left + bar_w / 2,
         bottom - 1,
         bar_px
+    );
+
+    // Report pixels along the corridor: next to the breach and far from it.
+    let (bp_x, bp_y) = cam.world_to_screen(65.5, 90.5);
+    let breach_px = fb.pixel(bp_x.round() as u32, bp_y.round() as u32);
+    println!(
+        "Corridor tile next to breach (65, 90) centre pixel at ({}, {}): {:?}",
+        bp_x.round() as u32,
+        bp_y.round() as u32,
+        breach_px
+    );
+    let (fp_x, fp_y) = cam.world_to_screen(100.5, 90.5);
+    let far_px = fb.pixel(fp_x.round() as u32, fp_y.round() as u32);
+    println!(
+        "Corridor tile far from breach (100, 90) centre pixel at ({}, {}): {:?}",
+        fp_x.round() as u32,
+        fp_y.round() as u32,
+        far_px
     );
 
     // Draw entities (sprites)

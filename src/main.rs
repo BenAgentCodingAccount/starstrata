@@ -27,6 +27,8 @@ use starstrata::render::{
 };
 
 #[cfg(feature = "graphics")]
+use starstrata::render::atmos_colors::AtmosOverlayMode;
+#[cfg(feature = "graphics")]
 use starstrata::render::graphics::asset_loader::load_font;
 #[cfg(feature = "graphics")]
 use starstrata::render::graphics::debug_overlay_text;
@@ -261,6 +263,7 @@ fn map_key(
             KeyCode::KeyB => Some(StarstrataInput::Build),
             KeyCode::KeyI => Some(StarstrataInput::ToggleInventory),
             KeyCode::F4 => Some(StarstrataInput::TogglePathDebug),
+            KeyCode::F5 => Some(StarstrataInput::CycleAtmosOverlay),
             KeyCode::Digit1 => Some(StarstrataInput::SlotKey(0)),
             KeyCode::Digit2 => Some(StarstrataInput::SlotKey(1)),
             KeyCode::Digit3 => Some(StarstrataInput::SlotKey(2)),
@@ -587,6 +590,7 @@ fn run_terminal_loop(
                 StarstrataInput::Build => {}              // No build menu in terminal mode
                 StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
+                StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -776,6 +780,10 @@ fn run_graphics_loop(
     // Path debug visibility (F4 path dots, presentation state only).
     #[cfg(feature = "graphics")]
     let mut path_debug_visible = false;
+
+    // Atmosphere overlay mode (F5, presentation state only).
+    #[cfg(feature = "graphics")]
+    let mut atmos_overlay = starstrata::render::atmos_colors::AtmosOverlayMode::Off;
 
     // Inventory screen (presentation only, not part of simulation).
     #[cfg(feature = "graphics")]
@@ -1018,6 +1026,9 @@ fn run_graphics_loop(
                         StarstrataInput::TogglePathDebug => {
                             path_debug_visible = !path_debug_visible;
                         }
+                        StarstrataInput::CycleAtmosOverlay => {
+                            atmos_overlay.cycle();
+                        }
                         StarstrataInput::ToggleInventory => {
                             // Open the inventory menu with current inventory rows.
                             // When the menu is already open, `I` is routed to
@@ -1165,6 +1176,23 @@ fn run_graphics_loop(
 
         // Draw one frame from the current engine state.
         let mut snapshot = build_snapshot(&mut engine);
+        snapshot.atmos_overlay = atmos_overlay;
+
+        // Add the F5 atmosphere overlay legend while the overlay is on.
+        if snapshot.atmos_overlay != AtmosOverlayMode::Off {
+            let label = match snapshot.atmos_overlay {
+                AtmosOverlayMode::Pressure => "Overlay: pressure (F5)",
+                AtmosOverlayMode::Temperature => "Overlay: temperature (F5)",
+                AtmosOverlayMode::Off => unreachable!(),
+            };
+            snapshot.ui.push(starstrata::render::ui::UiElement::Text {
+                x: 10,
+                y: 10,
+                size: 1600,
+                color: (255, 255, 255, 255),
+                text: label.to_string(),
+            });
+        }
 
         // Add crew path debug dots (F4 path view) - pushed first so they draw
         // behind the F3 overlay and inventory menu.
