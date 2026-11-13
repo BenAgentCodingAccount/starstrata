@@ -1168,6 +1168,14 @@ impl TickSystem for PlaceSiteSystem {
                 },
             ),
         );
+
+        // Auto-start work: insert WorkingOn on the player, replacing any existing.
+        if let Some(mut player_mut) = world.get_mut::<WorkingOn>(player_entity) {
+            player_mut.0 = tx;
+            player_mut.1 = ty;
+        } else {
+            world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
+        }
     }
 }
 
@@ -5987,11 +5995,12 @@ mod tests {
                 .any(|(p, _)| p.0 == 5 && p.1 == 6),
             "site placed at (5,6)"
         );
-        // Start working.
+        // Start working (now auto-starts on PlaceSite; Interact re-inserts WorkingOn).
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
-        // Work to progress 19.
-        for _ in 0..18 {
+        // Work to progress 19. With auto-start: tick 1 (place) = progress 1, tick 2 (interact) = 2.
+        // Need 17 more ticks to reach 19 (2 + 17 = 19).
+        for _ in 0..17 {
             engine.tick();
         }
         // Spawn a crew member on (5,6).
