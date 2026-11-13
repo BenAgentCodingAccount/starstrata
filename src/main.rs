@@ -1146,6 +1146,19 @@ fn run_graphics_loop(
             last_tick = Instant::now();
         }
 
+        // Close the pick-up screen as soon as there are no ground items left
+        // under the player, so the menu does not linger after the last stack
+        // is taken. A failed pick-up (e.g. a full inventory) leaves the items
+        // on the ground, so the screen stays open.
+        if pickup.is_some() {
+            let snapshot = build_snapshot(&mut engine);
+            if !starstrata::render::ui::pick_up_screen_still_needed(&snapshot.ground_items) {
+                handler.pressed_movement_keys.clear();
+                handler.last_pressed_movement_key = None;
+                pickup = None;
+            }
+        }
+
         // Draw one frame from the current engine state.
         let mut snapshot = build_snapshot(&mut engine);
 
