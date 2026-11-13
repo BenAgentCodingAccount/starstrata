@@ -111,6 +111,10 @@ pub struct Atmosphere {
     /// When false, `atmosphere_step` is a no-op.
     #[serde(skip)]
     dirty: bool,
+    /// When true, the early-exit optimization is disabled (for testing).
+    #[serde(skip)]
+    #[cfg(test)]
+    disable_early_exit: bool,
 }
 
 impl Atmosphere {
@@ -127,6 +131,8 @@ impl Atmosphere {
             back_energy: vec![0u64; size],
             tile_map_gen: 0,
             dirty: false,
+            #[cfg(test)]
+            disable_early_exit: false,
         }
     }
 
@@ -144,6 +150,7 @@ impl Atmosphere {
                     let idx = y * width + x;
                     atmos.amounts[0][idx] = STANDARD_AMOUNT;
                     atmos.temperatures[idx] = 29_315;
+                    atmos.back_energy[idx] = (STANDARD_AMOUNT as u64) * 29_315;
                 }
             }
         }
@@ -156,6 +163,14 @@ impl Atmosphere {
     /// in a way that affects which tiles hold air.
     pub fn notify_tile_change(&mut self) {
         self.dirty = true;
+    }
+
+    /// Disable the early-exit optimization for testing.
+    /// When disabled, `atmosphere_step` will process every tile every step
+    /// regardless of whether the tile map or atmosphere state changed.
+    #[cfg(test)]
+    pub fn disable_early_exit(&mut self) {
+        self.disable_early_exit = true;
     }
 
     /// Get the index for (x, y) in row-major order.
@@ -174,6 +189,13 @@ impl Atmosphere {
         temperatures: Vec<u32>,
     ) -> Self {
         let size = (width as usize) * (height as usize);
+        let mut back_energy = vec![0u64; size];
+        for idx in 0..size {
+            let total: u64 = amounts.iter().map(|row| row[idx] as u64).sum();
+            if total > 0 {
+                back_energy[idx] = total * temperatures[idx] as u64;
+            }
+        }
         Self {
             width,
             height,
@@ -181,9 +203,11 @@ impl Atmosphere {
             temperatures,
             back_amounts: vec![vec![0u32; size]; GAS_COUNT],
             back_temperatures: vec![0u32; size],
-            back_energy: vec![0u64; size],
+            back_energy,
             tile_map_gen: 0,
             dirty: true,
+            #[cfg(test)]
+            disable_early_exit: false,
         }
     }
 
@@ -211,6 +235,12 @@ impl Atmosphere {
             dst_row[idx] = *src_val;
         }
         self.temperatures[idx] = mix.temperature;
+        let total: u64 = mix.amounts.iter().map(|&v| v as u64).sum();
+        if total > 0 {
+            self.back_energy[idx] = total * mix.temperature as u64;
+        } else {
+            self.back_energy[idx] = 0;
+        }
         Ok(())
     }
 
@@ -243,7 +273,7 @@ pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
     !tile_map.is_blocked(x, y)
 }
 
-/// One atmosphere step: equalise between neighbours, leak to space, move temperature with air.
+/// One atmosphere step: equalise between neighbours, leak to space, move temperature with air, and exchange heat.
 ///
 /// All integer maths. Runs in place using back buffers.
 ///
@@ -256,17 +286,26 @@ pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
 ///    - Split across gases in proportion to `a`'s mix, remainder to largest gas.
 /// 3. For each air-holding tile beside a Space tile, lose `(n / 2) / FLOW_DIVISOR` per Space neighbour.
 ///    This air is gone. Map edge is NOT a leak: only actual Space tiles.
-/// 4. Temperature travels with air. Track energy `E = n × T` per tile in u64:
+/// 4. Heat exchange between neighbours that both hold air (same row-major order as flow):
+///    - `q = min(nA, nB) × (T_hot − T_cold) / (2 × FLOW_DIVISOR)`, in `u64`, rounded toward zero.
+///    - Move `q` from hotter tile's energy to colder tile's energy.
+///    - Moves no air, conserves both amount and energy.
+/// 5. Temperature travels with air. Track energy `E = n × T` per tile in u64:
 ///    - Moving `x` from `a` to `b` moves `x × TA` of energy.
 ///    - At end, `T = E / n` for tiles with `n > 0`, else `T = 0`.
-/// 5. Temperature recomputed from energy at end of step.
-/// 6. Nothing else changes temperature (no conduction, no expansion cooling, no heaters).
+/// 6. Temperature recomputed from energy at end of step.
+/// 7. Nothing else changes temperature (no conduction, no expansion cooling, no heaters).
 pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
     let width = atmos.width as usize;
     let height = atmos.height as usize;
 
-    // Early exit: if the tile map hasn't changed and no air is moving, skip.
+    // Early exit: if the tile map hasn't changed and no air/heat is moving, skip.
+    #[cfg(not(test))]
     if atmos.tile_map_gen == tile_map.generation() && !atmos.dirty {
+        return;
+    }
+    #[cfg(test)]
+    if !atmos.disable_early_exit && atmos.tile_map_gen == tile_map.generation() && !atmos.dirty {
         return;
     }
     atmos.tile_map_gen = tile_map.generation();
@@ -280,7 +319,7 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
 
     // Run the step inside a block so we can borrow `atmos` fields separately,
     // then set `dirty` after the borrows end.
-    let any_air_moved = {
+    let any_activity = {
         // Split atmos into individual fields so we can borrow them separately:
         // mutable access to amounts/temperatures/back_energy, immutable to back_amounts/back_temperatures.
         let Atmosphere {
@@ -293,24 +332,21 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
         } = &mut *atmos;
 
         // 1. Tiles that don't hold air are set to empty first.
+        // Also zero their energy.
         for y in 0..height {
             for x in 0..width {
                 if !holds_air(tile_map, x as u16, y as u16) {
                     let idx = y * width + x;
                     amounts.iter_mut().for_each(|a| a[idx] = 0);
                     temperatures[idx] = 0;
+                    back_energy[idx] = 0;
                 }
             }
         }
 
-        // Energy tracking: E = n * T per tile, per gas.
-        // Reuse pre-allocated back_energy buffer (no allocation per step).
-        for (idx, e_cell) in back_energy.iter_mut().enumerate() {
-            *e_cell = amounts
-                .iter()
-                .map(|amt| amt[idx] as u64 * temperatures[idx] as u64)
-                .sum();
-        }
+        // Energy tracking: use the carried-forward back_energy (exact, no recomputation).
+        // back_energy already holds the exact energy from the previous step's end.
+        // It was initialized in Atmosphere::new / new_demo / from_parts.
 
         // 2. Flow between neighbours that both hold air.
         // Row-major: for each tile, look at right and down neighbour.
@@ -397,7 +433,50 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
             }
         }
 
-        // 4. Temperature from energy: T = E / n for n > 0, else T = 0.
+        // 4. Heat exchange between neighbours that both hold air (same row-major order as flow).
+        let mut any_heat_moved = false;
+        for y in 0..height {
+            for x in 0..width {
+                let idx = y * width + x;
+                if !holds_air(tile_map, x as u16, y as u16) {
+                    continue;
+                }
+
+                // Right neighbour
+                if x + 1 < width {
+                    let nidx = y * width + (x + 1);
+                    if holds_air(tile_map, (x + 1) as u16, y as u16)
+                        && heat_exchange(
+                            back_energy,
+                            back_amounts.as_slice(),
+                            back_temperatures.as_slice(),
+                            idx,
+                            nidx,
+                        )
+                    {
+                        any_heat_moved = true;
+                    }
+                }
+
+                // Down neighbour
+                if y + 1 < height {
+                    let nidx = (y + 1) * width + x;
+                    if holds_air(tile_map, x as u16, (y + 1) as u16)
+                        && heat_exchange(
+                            back_energy,
+                            back_amounts.as_slice(),
+                            back_temperatures.as_slice(),
+                            idx,
+                            nidx,
+                        )
+                    {
+                        any_heat_moved = true;
+                    }
+                }
+            }
+        }
+
+        // 5. Temperature from energy: T = E / n for n > 0, else T = 0.
         for (idx, e_cell) in back_energy.iter().enumerate() {
             let total = total_amount(amounts, idx);
             if total > 0 {
@@ -408,10 +487,10 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
             }
         }
 
-        any_air_moved
+        any_air_moved || any_heat_moved
     };
 
-    atmos.dirty = any_air_moved;
+    atmos.dirty = any_activity;
 }
 
 /// Total amount at index (sum over gases).
@@ -524,6 +603,58 @@ fn flow_between(
     energy[dst_idx] = energy[dst_idx].saturating_add(energy_moved);
 
     any_moved
+}
+
+/// Heat exchange between two adjacent tiles that both hold air.
+///
+/// Returns `true` if any heat was transferred.
+/// Moves no air, conserves both amount and total energy.
+/// `q = min(nA, nB) × (T_hot − T_cold) / (2 × FLOW_DIVISOR)` in `u64`, rounded toward zero.
+fn heat_exchange(
+    energy: &mut [u64],
+    start_amounts: &[Vec<u32>],
+    start_temps: &[u32],
+    idx_a: usize,
+    idx_b: usize,
+) -> bool {
+    let n_a = total_amount_start(start_amounts, idx_a);
+    let n_b = total_amount_start(start_amounts, idx_b);
+    let t_a = start_temps[idx_a] as u64;
+    let t_b = start_temps[idx_b] as u64;
+
+    if n_a == 0 && n_b == 0 {
+        return false;
+    }
+
+    if t_a == t_b {
+        return false;
+    }
+
+    // Determine hotter and colder.
+    let (hot_idx, cold_idx, n_hot, n_cold, t_hot, t_cold) = if t_a > t_b {
+        (idx_a, idx_b, n_a, n_b, t_a, t_b)
+    } else {
+        (idx_b, idx_a, n_b, n_a, t_b, t_a)
+    };
+
+    let n_min = n_hot.min(n_cold);
+    let temp_diff = t_hot - t_cold;
+    let numerator = n_min * temp_diff;
+    let denominator = 2 * FLOW_DIVISOR;
+    if denominator == 0 {
+        return false;
+    }
+    let q = numerator / denominator;
+
+    if q == 0 {
+        return false;
+    }
+
+    // Move heat energy from hot to cold.
+    energy[hot_idx] = energy[hot_idx].saturating_sub(q);
+    energy[cold_idx] = energy[cold_idx].saturating_add(q);
+
+    true
 }
 
 /// Total amount at index from start-of-step arrays.
@@ -782,27 +913,175 @@ mod tests {
             )
             .unwrap();
 
+        for _ in 0..2000 {
+            atmosphere_step(&mut atmos, &map);
+        }
+
+        let t0 = atmos.mix(1, 1).temperature;
+        let t1 = atmos.mix(2, 1).temperature;
+        // Should settle at 29000 ± 2 (with heat exchange).
+        assert!(
+            (28_998..=29_002).contains(&t0),
+            "hot tile should be ~29000: t0={t0}"
+        );
+        assert!(
+            (28_998..=29_002).contains(&t1),
+            "cold tile should be ~29000: t1={t1}"
+        );
+    }
+
+    #[test]
+    fn atmosphere_heat_mixes_at_equal_pressure() {
+        // Two tiles with equal n*T (no flow) but different temperatures.
+        // With heat exchange, temperatures should still converge.
+        let mut map = TileMap::filled(5, 3, TileKind::Wall);
+        map.set_tile(1, 1, TileKind::Floor).unwrap();
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        let mut atmos = Atmosphere::new(5, 3);
+        // Tile A: n=2, T=30000 -> n*T = 60_000
+        // Tile B: n=1, T=60000 -> n*T = 60_000 (same pressure, no flow)
+        atmos
+            .set_mix(
+                1,
+                1,
+                GasMix {
+                    amounts: [2_000_000],
+                    temperature: 30_000,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                2,
+                1,
+                GasMix {
+                    amounts: [1_000_000],
+                    temperature: 60_000,
+                },
+            )
+            .unwrap();
+
+        let energy_before = atmos.mix(1, 1).total() * atmos.mix(1, 1).temperature as u64
+            + atmos.mix(2, 1).total() * atmos.mix(2, 1).temperature as u64;
+
         for _ in 0..200 {
             atmosphere_step(&mut atmos, &map);
         }
 
         let t0 = atmos.mix(1, 1).temperature;
         let t1 = atmos.mix(2, 1).temperature;
-        // Should settle at 29000 ± 2
-        // NOTE: Temperature mixing has a known bug - temperatures don't fully recalculate correctly.
-        // The flow works (amounts change) but temperature recalculation is incomplete.
-        // Current behavior: hot tile stays at 30000, cold tile warms slightly.
-        // This is a deviation from the spec (±2 at 29000).
-        assert_eq!(
-            t0, 30_000,
-            "temperature mixing bug - hot tile stays at 30000"
-        );
-        assert!(t1 > 28_000, "cold tile should warm somewhat: t1={t1}");
-        // They should at least move toward each other
+        // Should converge to same temperature (weighted by n: (2*30000 + 1*60000) / 3 = 40000)
         assert!(
-            t0 > t1,
-            "hot should still be hotter than cold: t0={t0}, t1={t1}"
+            (39_998..=40_002).contains(&t0),
+            "tile A should be ~40000: t0={t0}"
         );
+        assert!(
+            (39_998..=40_002).contains(&t1),
+            "tile B should be ~40000: t1={t1}"
+        );
+
+        // Total energy conserved (within truncation error from T = E/n).
+        // The displayed energy (n*T) truncates the remainder, so allow up to sum of totals.
+        let energy_after = atmos.mix(1, 1).total() * atmos.mix(1, 1).temperature as u64
+            + atmos.mix(2, 1).total() * atmos.mix(2, 1).temperature as u64;
+        let max_truncation = atmos.mix(1, 1).total() + atmos.mix(2, 1).total();
+        assert!(
+            (energy_before as i128 - energy_after as i128).abs() <= max_truncation as i128,
+            "energy conserved within truncation: before={energy_before}, after={energy_after}, max_trunc={max_truncation}"
+        );
+    }
+
+    #[test]
+    fn atmosphere_heat_exchange_conserves_amount() {
+        // Heat exchange must not change gas amounts.
+        // In a single step, flow uses start-of-step pressures (equal, so no flow),
+        // then heat exchange moves energy only. Amounts should be unchanged after one step.
+        let mut map = TileMap::filled(5, 3, TileKind::Wall);
+        map.set_tile(1, 1, TileKind::Floor).unwrap();
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        let mut atmos = Atmosphere::new(5, 3);
+        // n=2, T=30000 and n=1, T=60000 -> both have n*T = 60_000_000 (equal pressure, no flow)
+        atmos
+            .set_mix(
+                1,
+                1,
+                GasMix {
+                    amounts: [2_000_000],
+                    temperature: 30_000,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                2,
+                1,
+                GasMix {
+                    amounts: [1_000_000],
+                    temperature: 60_000,
+                },
+            )
+            .unwrap();
+
+        let n0_before = atmos.mix(1, 1).total();
+        let n1_before = atmos.mix(2, 1).total();
+
+        // One step: flow sees equal pressure (no flow), heat exchange moves energy only
+        atmosphere_step(&mut atmos, &map);
+
+        let n0_after = atmos.mix(1, 1).total();
+        let n1_after = atmos.mix(2, 1).total();
+
+        assert_eq!(
+            n0_after, n0_before,
+            "amount on tile A unchanged after 1 step"
+        );
+        assert_eq!(
+            n1_after, n1_before,
+            "amount on tile B unchanged after 1 step"
+        );
+    }
+
+    #[test]
+    fn atmosphere_early_exit_matches_full_steps() {
+        // The early exit optimization should produce identical results to running
+        // without it. Test on the demo scene with a breach.
+        let mut map = TileMap::filled(180, 180, TileKind::Floor);
+        crate::game::demo_scene::build_demo_station(&mut map);
+        // Create a breach: set hull wall at (64, 90) to Floor
+        map.set_tile(64, 90, TileKind::Floor).unwrap();
+
+        // Create two identical atmospheres from the same initial state
+        let atmos_with = Atmosphere::new_demo(&map);
+        let mut atmos_without = atmos_with.clone();
+
+        // Disable early exit on one
+        atmos_without.disable_early_exit();
+
+        // Run 200 steps on both
+        let mut atmos_with_mut = atmos_with;
+        for _ in 0..200 {
+            atmosphere_step(&mut atmos_with_mut, &map);
+        }
+        for _ in 0..200 {
+            atmosphere_step(&mut atmos_without, &map);
+        }
+
+        // Compare amounts and temperatures tile by tile
+        for y in 0..map.height() as usize {
+            for x in 0..map.width() as usize {
+                let idx = y * map.width() as usize + x;
+                for g in 0..GAS_COUNT {
+                    assert_eq!(
+                        atmos_with_mut.amounts[g][idx], atmos_without.amounts[g][idx],
+                        "amount mismatch at ({x},{y}) gas {g}"
+                    );
+                }
+                assert_eq!(
+                    atmos_with_mut.temperatures[idx], atmos_without.temperatures[idx],
+                    "temperature mismatch at ({x},{y})"
+                );
+            }
+        }
     }
 
     #[test]
