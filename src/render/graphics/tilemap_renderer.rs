@@ -15,7 +15,9 @@ use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 #[cfg(feature = "graphics")]
-use crate::render::graphics::sprite_loader::{draw_sprite_to_rect, Sprite, SpriteLoader};
+use crate::render::graphics::sprite_loader::{
+    draw_sprite_scaled_clipped, draw_sprite_to_rect, Sprite, SpriteLoader,
+};
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
@@ -305,8 +307,12 @@ pub fn draw_site_overlays(
         let full_h = (bottom - top) as u32;
 
         // Overlay: site.png alpha-blended over the tile, else a 1px outline.
+        // `draw_sprite_scaled_clipped` blends per-pixel alpha, so transparent
+        // (alpha-0) pixels of site.png leave the tile underneath visible
+        // instead of painting them black.
         if let Some(sprite) = site_overlay {
-            draw_sprite_to_rect(sprite, left, top, full_w, full_h, fb)?;
+            let scale = full_w as f32 / sprite.width() as f32;
+            draw_sprite_scaled_clipped(sprite, left, top, scale, fb, false)?;
         } else {
             fb.fill_rect(draw_x, draw_y, clip_w, 1, outline)?; // top edge
             fb.fill_rect(draw_x, end_y.saturating_sub(1), clip_w, 1, outline)?; // bottom edge
@@ -1847,5 +1853,36 @@ mod tests {
         assert_eq!(fb.pixel(15, 0), Some(OUTLINE_COLOR));
         assert_eq!(fb.pixel(0, 15), Some(OUTLINE_COLOR));
         assert_eq!(fb.pixel(15, 15), Some(OUTLINE_COLOR));
+    }
+
+    #[test]
+    fn draw_site_overlays_alpha_blends_transparent_centre() {
+        // site.png is mostly transparent: an alpha-blended overlay must leave
+        // the floor visible at the sprite's transparent centre and draw only
+        // the opaque border on top of the tile.
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        fill_floor(&mut fb);
+        let cam = overlay_camera();
+        let sprite = Sprite::new_test_fn(16, 16, |col, row| {
+            if col == 0 || col == 15 || row == 0 || row == 15 {
+                [0, 0, 255, 255] // opaque blue border
+            } else {
+                [0, 0, 0, 0] // transparent centre
+            }
+        });
+        draw_site_overlays(&[test_site(0, false)], &cam, &mut fb, Some(&sprite)).unwrap();
+
+        // Centre pixel still shows the floor colour (alpha-0 blends through).
+        assert_eq!(fb.pixel(8, 8), Some(FLOOR_COLOR));
+        // Border pixel is the overlay's colour (alpha-255 overwrites).
+        assert_eq!(
+            fb.pixel(0, 8),
+            Some(Color {
+                r: 0,
+                g: 0,
+                b: 255,
+                a: 255
+            })
+        );
     }
 }

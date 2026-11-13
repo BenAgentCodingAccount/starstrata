@@ -17,6 +17,7 @@ use starstrata::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, 
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
+use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
 use starstrata::render::graphics::tilemap_renderer::{draw_site_overlays, TilemapRenderer};
 use starstrata::render::snapshot::{build_snapshot, SiteView};
@@ -86,9 +87,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .draw(&snapshot, &cam, &mut fb)
         .map_err(|e| format!("Tilemap draw failed: {}", e))?;
 
-    // Draw construction site overlays and progress bars on top of the tiles.
-    draw_site_overlays(&snapshot.sites, &cam, &mut fb, None)
+    // Load the real site overlay sprite (tiles/site.png) and draw construction
+    // site overlays and progress bars on top of the tiles. The overlay is
+    // alpha-blended, so the mostly-transparent site.png leaves the floor
+    // visible at its transparent centre instead of painting the tile black.
+    let site_sprite = SpriteLoader::load_sprite(&sprite_dir.join("tiles").join("site.png"))
+        .map_err(|e| format!("Failed to load site overlay sprite: {}", e))?;
+    draw_site_overlays(&snapshot.sites, &cam, &mut fb, Some(&site_sprite))
         .map_err(|e| format!("Site overlay draw failed: {}", e))?;
+
+    // Report a pixel from the centre of the demonstration site's tile: with
+    // the alpha-blended overlay it must be the floor colour, not black.
+    let (csl, cst) = cam.world_to_screen(90.5, 91.5);
+    let centre_px = fb.pixel(csl.round() as u32, cst.round() as u32);
+    println!(
+        "Site tile centre pixel at ({}, {}): {:?} (expected the floor colour, not black)",
+        csl.round() as u32,
+        cst.round() as u32,
+        centre_px
+    );
 
     // Report a pixel from the demonstration site's progress bar.
     let (sl, _) = cam.world_to_screen(90.0, 91.0);
