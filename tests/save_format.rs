@@ -4,13 +4,19 @@
 //! fingerprint stays pinned to `SAVE_VERSION`, so a format change without a
 //! `SAVE_VERSION` bump fails.
 //!
-//! The fingerprint covers the *shape* of `SimState` (field names and value
-//! kinds, never values) plus the structural encodings the struct shape can't
-//! show (tile discriminants, `SiteAction` codes, `input_buffer` command
-//! codes, and the `underlay` u8).
+//! The fingerprint has two parts:
+//!   * `structure_fingerprint`: the *shape* of `SimState` (field names and
+//!     value kinds, never values), read from the serialized `ron::Value`.
+//!   * `encodings_fingerprint`: the structural encodings the struct shape
+//!     cannot show (tile discriminants, `SiteAction` codes, `PlayerCommand`
+//!     command codes, and the `underlay` u8), each read from the code itself.
+//!
+//! A change to either part changes the total fingerprint.
 
-use starstrata::game::state::{EntityRecord, ItemRecord, RoutineRecord, SimState, TileStateRecord};
-use starstrata::game::world::{tile_to_discriminant, TileKind};
+use starstrata::game::construction::{SiteAction, Structure};
+use starstrata::game::engine::GameEngine;
+use starstrata::game::state::{SimState, TileStateRecord};
+use starstrata::game::world::{tile_to_discriminant, PlayerCommand, TileKind, TileMap, Underlay};
 use starstrata::launcher::save_system::SAVE_VERSION;
 
 /// FNV-1a 64-bit parameters (same style as `GameEngine::canonical_hash`).
@@ -78,20 +84,19 @@ fn feed_u8(hash: &mut u64, label: &[u8], value: u8) {
     feed(hash, &[value]);
 }
 
-/// Compute a `u64` fingerprint of a save format's shape, independent of game
-/// values. Serializes `state` to RON, parses back as `ron::Value`, and walks
-/// it hashing only field names and value kinds. Then hashes the structural
-/// encodings the struct shape can't show.
-fn save_format_fingerprint(state: &SimState) -> u64 {
-    let mut hash: u64 = FNV_OFFSET;
+/// Fingerprint of the structural encodings that `SimState`'s shape can't show.
+///
+/// Every encoding is read from the code itself — never hard-coded literals:
+///   * one `tile_discriminant:` entry per `TileKind`, via `tile_to_discriminant`;
+///   * one `site_action:` entry per `SiteAction`, via `SiteAction::as_u8`
+///     (every `Structure`, plus `Deconstruct`);
+///   * one `command_code:` entry per saved `PlayerCommand`, read by enqueuing
+///     each variant on a `GameEngine` and inspecting `sim_state().input_buffer`;
+///   * both `underlay:` meanings, read from `sim_state()` of engines whose map
+///     underlay is `Ground` and `Space`.
+fn default_encodings() -> Vec<(&'static [u8], u8)> {
+    let mut table: Vec<(&'static [u8], u8)> = Vec::new();
 
-    let ron_text = ron::ser::to_string(state).expect("ron serialize");
-    let value: ron::Value = ron::de::from_str(&ron_text).expect("ron parse");
-    hash_value(&mut hash, &value);
-
-    // Encodings the struct shape can't show.
-    // Constant locks: every tile discriminant, every `SiteAction` code, every
-    // saved `PlayerCommand` command code, and both `underlay` meanings.
     for kind in [
         TileKind::Wall,
         TileKind::Floor,
@@ -104,28 +109,82 @@ fn save_format_fingerprint(state: &SimState) -> u64 {
         TileKind::Space,
         TileKind::Subfloor,
     ] {
-        feed_u8(&mut hash, b"tile_discriminant:", tile_to_discriminant(kind));
-    }
-    for action in 0u8..=8u8 {
-        feed_u8(&mut hash, b"site_action:", action);
-    }
-    // One of each `PlayerCommand` command code.
-    for code in 0u8..=5u8 {
-        feed_u8(&mut hash, b"command_code:", code);
-    }
-    feed_u8(&mut hash, b"underlay:", 0);
-    feed_u8(&mut hash, b"underlay:", 1);
-
-    // State-sensitive encodings: the actual tile discriminants and the actual
-    // saved command codes present in this state. These make the fingerprint
-    // change when a tile discriminant or a command code in the state differs.
-    for &d in &state.tiles {
-        feed_u8(&mut hash, b"tile:", d);
-    }
-    for &(code, _, _) in &state.input_buffer {
-        feed_u8(&mut hash, b"command:", code);
+        table.push((b"tile_discriminant:", tile_to_discriminant(kind)));
     }
 
+    for structure in [
+        Structure::Subfloor,
+        Structure::Floor,
+        Structure::Wall,
+        Structure::Door,
+        Structure::Airlock,
+        Structure::Machine,
+        Structure::Storage,
+        Structure::Cable,
+    ] {
+        table.push((b"site_action:", SiteAction::Build(structure).as_u8()));
+    }
+    table.push((b"site_action:", SiteAction::Deconstruct.as_u8()));
+
+    // One of each saved `PlayerCommand` command code, read by enqueuing each
+    // variant on a `GameEngine` and inspecting `sim_state().input_buffer`.
+    let mut eng = GameEngine::new_with_test_room();
+    for cmd in [
+        PlayerCommand::Move(Default::default()),
+        PlayerCommand::Interact,
+        PlayerCommand::PickUp { item: 7, count: 2 },
+        PlayerCommand::Drop { slot: 0, count: 3 },
+        PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        },
+        PlayerCommand::CancelSite,
+    ] {
+        eng.enqueue(cmd);
+    }
+    for &(code, _, _) in &eng.sim_state().input_buffer {
+        table.push((b"command_code:", code));
+    }
+
+    // Both `underlay` meanings, read from `sim_state().underlay`.
+    for underlay in [Underlay::Ground, Underlay::Space] {
+        let mut map = TileMap::filled(4, 4, TileKind::Floor);
+        map.set_underlay(underlay);
+        let mut eng = GameEngine::new(map);
+        table.push((b"underlay:", eng.sim_state().underlay));
+    }
+
+    table
+}
+
+/// Fingerprint of an encoding table: each `(label, u8)` entry hashed with its
+/// bytes. The table is a parameter so a test can feed a changed table.
+fn encodings_fingerprint(table: &[(&'static [u8], u8)]) -> u64 {
+    let mut hash: u64 = FNV_OFFSET;
+    for &(label, value) in table {
+        feed_u8(&mut hash, label, value);
+    }
+    hash
+}
+
+/// Fingerprint of `SimState`'s structure: field names and value kinds, never
+/// values. Changing a sample value (tick count etc.) does not change this.
+fn structure_fingerprint(state: &SimState) -> u64 {
+    let mut hash: u64 = FNV_OFFSET;
+
+    let ron_text = ron::ser::to_string(state).expect("ron serialize");
+    let value: ron::Value = ron::de::from_str(&ron_text).expect("ron parse");
+    hash_value(&mut hash, &value);
+
+    hash
+}
+
+/// Total save-format fingerprint: structure plus encodings.
+fn save_format_fingerprint(state: &SimState) -> u64 {
+    let mut hash: u64 = FNV_OFFSET;
+    let structure = structure_fingerprint(state).to_ne_bytes();
+    let encodings = encodings_fingerprint(&default_encodings()).to_ne_bytes();
+    feed(&mut hash, &structure[..]);
+    feed(&mut hash, &encodings[..]);
     hash
 }
 
@@ -142,18 +201,18 @@ fn sample_state() -> SimState {
         tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
         underlay: 1,
         subfloor: vec![true; 16],
-        entities: vec![EntityRecord {
+        entities: vec![starstrata::game::state::EntityRecord {
             id: 1,
             position: Some((5, 5)),
             player: true,
             crew: false,
-            item: Some(ItemRecord {
+            item: Some(starstrata::game::state::ItemRecord {
                 item_type_id: 1,
                 stack_count: 2,
                 max_stack: 10,
             }),
             inventory: Some(vec![
-                Some(ItemRecord {
+                Some(starstrata::game::state::ItemRecord {
                     item_type_id: 2,
                     stack_count: 1,
                     max_stack: 5,
@@ -167,7 +226,7 @@ fn sample_state() -> SimState {
             step_cooldown: Some(0),
             opened_door: Some(None),
             crew_role: Some(0),
-            routine: Some(RoutineRecord {
+            routine: Some(starstrata::game::state::RoutineRecord {
                 def_index: 0,
                 phase: 0,
                 phase_ticks_left: 5,
@@ -198,7 +257,7 @@ fn sample_state() -> SimState {
 ///
 /// Changed the format? Bump `SAVE_VERSION` and append a new entry. Never
 /// edit old entries.
-const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[(5, 0x7f7c472dfda62841)];
+const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[(5, 0xaccd18dc318d8b62)];
 
 /// Check the save-format history against the current version and fingerprint.
 ///
@@ -266,16 +325,16 @@ mod tests {
         let mut b = sample_state();
         b.tick_count = 999; // only a value differs
         assert_eq!(
-            save_format_fingerprint(&a),
-            save_format_fingerprint(&b),
-            "changing a value must not change the fingerprint"
+            structure_fingerprint(&a),
+            structure_fingerprint(&b),
+            "changing a value must not change the structure fingerprint"
         );
     }
 
-    /// An extra field changes the fingerprint.
+    /// An extra field changes the structure fingerprint.
     #[test]
     fn fingerprint_changes_with_extra_field() {
-        let base = save_format_fingerprint(&sample_state());
+        let base = structure_fingerprint(&sample_state());
         let ron_text = ron::ser::to_string(&sample_state()).unwrap();
         let mut value: ron::Value = ron::de::from_str(&ron_text).unwrap();
         if let ron::Value::Map(map) = &mut value {
@@ -289,10 +348,10 @@ mod tests {
         assert_ne!(hash, base, "an extra field must change the fingerprint");
     }
 
-    /// A renamed field changes the fingerprint.
+    /// A renamed field changes the structure fingerprint.
     #[test]
     fn fingerprint_changes_with_renamed_field() {
-        let base = save_format_fingerprint(&sample_state());
+        let base = structure_fingerprint(&sample_state());
         let ron_text = ron::ser::to_string(&sample_state()).unwrap();
         let mut value: ron::Value = ron::de::from_str(&ron_text).unwrap();
         if let ron::Value::Map(map) = &mut value {
@@ -306,30 +365,46 @@ mod tests {
         assert_ne!(hash, base, "a renamed field must change the fingerprint");
     }
 
-    /// A different tile discriminant changes the fingerprint.
+    /// Two unedited copies have the same structure fingerprint.
+    #[test]
+    fn structure_fingerprint_is_same_for_two_copies() {
+        let a = structure_fingerprint(&sample_state());
+        let b = structure_fingerprint(&sample_state());
+        assert_eq!(a, b, "two unedited copies must have the same fingerprint");
+    }
+
+    /// A different tile discriminant changes the encoding fingerprint.
     #[test]
     fn fingerprint_changes_with_tile_discriminant() {
-        let base = save_format_fingerprint(&sample_state());
-        let mut changed = sample_state();
-        // Flip the first tile from Floor(1) to Wall(0): discriminant differs.
-        changed.tiles[0] = tile_to_discriminant(TileKind::Wall);
+        let floor_disc = tile_to_discriminant(TileKind::Floor);
+        let wall_disc = tile_to_discriminant(TileKind::Wall);
+        let mut table = default_encodings();
+        if let Some(entry) = table
+            .iter_mut()
+            .find(|(label, value)| *label == b"tile_discriminant:" && *value == floor_disc)
+        {
+            entry.1 = wall_disc;
+        }
         assert_ne!(
-            save_format_fingerprint(&changed),
-            base,
+            encodings_fingerprint(&table),
+            encodings_fingerprint(&default_encodings()),
             "a different tile discriminant must change the fingerprint"
         );
     }
 
-    /// A different command code changes the fingerprint.
+    /// A different command code changes the encoding fingerprint.
     #[test]
     fn fingerprint_changes_with_command_code() {
-        let base = save_format_fingerprint(&sample_state());
-        let mut changed = sample_state();
-        // Change the first command's code from Move(0) to PlaceSite(4).
-        changed.input_buffer[0].0 = 4;
+        let mut table = default_encodings();
+        if let Some(entry) = table
+            .iter_mut()
+            .find(|(label, value)| *label == b"command_code:" && *value == 0)
+        {
+            entry.1 = 4; // Move(0) -> PlaceSite(4)
+        }
         assert_ne!(
-            save_format_fingerprint(&changed),
-            base,
+            encodings_fingerprint(&table),
+            encodings_fingerprint(&default_encodings()),
             "a different command code must change the fingerprint"
         );
     }
