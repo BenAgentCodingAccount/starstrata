@@ -111,9 +111,9 @@ pub struct Atmosphere {
     /// When false, `atmosphere_step` is a no-op.
     #[serde(skip)]
     dirty: bool,
-    /// When true, the early-exit optimization is disabled (for testing).
+    /// When true, the early-exit optimization is disabled (for testing and
+    /// benchmarks).
     #[serde(skip)]
-    #[cfg(test)]
     disable_early_exit: bool,
 }
 
@@ -131,7 +131,6 @@ impl Atmosphere {
             back_energy: vec![0u64; size],
             tile_map_gen: 0,
             dirty: false,
-            #[cfg(test)]
             disable_early_exit: false,
         }
     }
@@ -165,10 +164,9 @@ impl Atmosphere {
         self.dirty = true;
     }
 
-    /// Disable the early-exit optimization for testing.
+    /// Disable the early-exit optimization for testing and benchmarks.
     /// When disabled, `atmosphere_step` will process every tile every step
     /// regardless of whether the tile map or atmosphere state changed.
-    #[cfg(test)]
     pub fn disable_early_exit(&mut self) {
         self.disable_early_exit = true;
     }
@@ -213,7 +211,6 @@ impl Atmosphere {
             back_energy,
             tile_map_gen: 0,
             dirty: true,
-            #[cfg(test)]
             disable_early_exit: false,
         }
     }
@@ -746,6 +743,7 @@ fn leak_to_space(
 mod tests {
     use super::*;
     use crate::game::world::TileMap;
+    use std::time::{Duration, Instant};
 
     #[test]
     fn pressure_pa_standard() {
@@ -1094,6 +1092,32 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn atmosphere_100_steps_on_demo_under_2_seconds() {
+        // 100 atmosphere steps on the demo map, with the early exit disabled
+        // and a breach at (64, 90) so air keeps moving. Must finish under
+        // 2 s in a normal debug test run (#139).
+        let mut tile_map = TileMap::filled(180, 180, TileKind::Floor);
+        crate::game::demo_scene::build_demo_station(&mut tile_map);
+        tile_map
+            .set_tile(64, 90, TileKind::Floor)
+            .expect("breach tile (64, 90) in bounds");
+
+        let mut atmos = Atmosphere::new_demo(&tile_map);
+        atmos.disable_early_exit();
+
+        let start = Instant::now();
+        for _ in 0..100 {
+            atmosphere_step(&mut atmos, &tile_map);
+        }
+        let elapsed = start.elapsed();
+        assert!(
+            elapsed < Duration::from_secs(2),
+            "100 atmosphere steps took {:?}, expected under 2 s",
+            elapsed
+        );
     }
 
     #[test]

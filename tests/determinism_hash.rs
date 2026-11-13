@@ -5,6 +5,7 @@
 //! differences. Exercises only the public simulation API — no renderer,
 //! window, or GPU types.
 
+use starstrata::game::atmosphere::{Atmosphere, GasMix};
 use starstrata::game::rng::SimRng;
 use starstrata::game::world::Underlay;
 use starstrata::game::{GameEngine, MoveIntent, TileKind};
@@ -498,5 +499,162 @@ fn next_persist_id_after_load_no_clash() {
     assert_eq!(
         state_after_load.next_persist_id, max_id_before,
         "next_persist_id should be preserved"
+    );
+}
+
+/// Engine-level save/load mid-flow with mixed temperatures (#139).
+///
+/// Starts from the demo scene, gives a few corridor tiles non-standard
+/// amounts and temperatures (so E / n has a remainder), ticks 10 times, then
+/// saves and reloads via `sim_state()` / `from_sim_state`. Both engines are
+/// ticked 50 more times and must agree on `canonical_hash` and every tile's
+/// amounts and temperature.
+#[test]
+fn engine_save_load_mid_flow_mixed_temperatures() {
+    let mut engine = GameEngine::new_demo_scene();
+
+    // Give a few corridor tiles different amounts AND temperatures
+    // (non-standard, so E / n has a remainder) through the engine's resource.
+    {
+        let mut atmos = engine
+            .ecs
+            .get_resource_mut::<Atmosphere>()
+            .expect("Atmosphere resource present");
+        atmos
+            .set_mix(
+                70,
+                90,
+                GasMix {
+                    amounts: [3_000_000],
+                    temperature: 30_001,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                90,
+                90,
+                GasMix {
+                    amounts: [2_000_000],
+                    temperature: 28_001,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                110,
+                90,
+                GasMix {
+                    amounts: [5_000_000],
+                    temperature: 31_001,
+                },
+            )
+            .unwrap();
+    }
+
+    // Tick 10 times to develop mixed state.
+    for _ in 0..10 {
+        engine.tick();
+    }
+
+    // Save via sim_state() and reload via from_sim_state().
+    let state = engine.sim_state();
+    let mut loaded = GameEngine::from_sim_state(&state);
+
+    // Tick both engines 50 more times.
+    for _ in 0..50 {
+        engine.tick();
+        loaded.tick();
+    }
+
+    // canonical_hash must be identical.
+    assert_eq!(
+        engine.canonical_hash(),
+        loaded.canonical_hash(),
+        "canonical_hash must match after save/load mid-flow"
+    );
+
+    // Every tile's amounts and temperature must be identical.
+    let a_atmos = engine
+        .ecs
+        .get_resource::<Atmosphere>()
+        .expect("Atmosphere present");
+    let b_atmos = loaded
+        .ecs
+        .get_resource::<Atmosphere>()
+        .expect("Atmosphere present");
+    let width = a_atmos.width() as usize;
+    let height = a_atmos.height() as usize;
+    for y in 0..height {
+        for x in 0..width {
+            let m1 = a_atmos.mix(x as u16, y as u16);
+            let m2 = b_atmos.mix(x as u16, y as u16);
+            assert_eq!(
+                m1.amounts, m2.amounts,
+                "amounts mismatch at ({x},{y}) after save/load"
+            );
+            assert_eq!(
+                m1.temperature, m2.temperature,
+                "temperature mismatch at ({x},{y}) after save/load"
+            );
+        }
+    }
+}
+
+/// Same as `engine_save_load_mid_flow_mixed_temperatures`, but the loaded
+/// state's `atmos_energy` is zeroed before `from_sim_state()`. The hashes must
+/// differ after 50 ticks, proving the test is sensitive to the stored energy
+/// (i.e. it would catch a save/load that drops or rebuilds the energy).
+#[test]
+fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
+    let mut engine = GameEngine::new_demo_scene();
+
+    {
+        let mut atmos = engine
+            .ecs
+            .get_resource_mut::<Atmosphere>()
+            .expect("Atmosphere resource present");
+        atmos
+            .set_mix(
+                70,
+                90,
+                GasMix {
+                    amounts: [3_000_000],
+                    temperature: 30_001,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                90,
+                90,
+                GasMix {
+                    amounts: [2_000_000],
+                    temperature: 28_001,
+                },
+            )
+            .unwrap();
+    }
+
+    for _ in 0..10 {
+        engine.tick();
+    }
+
+    let mut state = engine.sim_state();
+    // Zero the loaded state's atmos_energy before from_sim_state.
+    for e in state.atmos_energy.iter_mut() {
+        *e = 0;
+    }
+    let mut loaded = GameEngine::from_sim_state(&state);
+
+    for _ in 0..50 {
+        engine.tick();
+        loaded.tick();
+    }
+
+    assert_ne!(
+        engine.canonical_hash(),
+        loaded.canonical_hash(),
+        "hashes must differ when atmos_energy was zeroed before reload"
     );
 }
