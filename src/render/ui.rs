@@ -383,6 +383,15 @@ pub fn pick_up_pressed(rows: &[crate::render::snapshot::GroundItemRow]) -> PickU
     PickUpStart::Open(PickUpScreen::open(rows))
 }
 
+/// Whether the pick-up screen is still needed.
+///
+/// Returns `false` when there are no ground items under the player (the menu
+/// should close), and `true` otherwise. A failed pick-up (for example a full
+/// inventory) leaves the items on the ground, so the screen stays open.
+pub fn pick_up_screen_still_needed(rows: &[crate::render::snapshot::GroundItemRow]) -> bool {
+    !rows.is_empty()
+}
+
 /// The pick-up screen: a menu of ground items plus an optional quantity prompt.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PickUpScreen {
@@ -999,6 +1008,17 @@ mod tests {
             PickUpStart::Open(_) => {}
             other => panic!("expected Open, got {:?}", other),
         }
+    }
+
+    #[test]
+    fn pick_up_screen_still_needed_empty_rows_false() {
+        assert!(!pick_up_screen_still_needed(&[]));
+    }
+
+    #[test]
+    fn pick_up_screen_still_needed_one_row_true() {
+        let rows = vec![ration_ground_row(7, 5, 5)];
+        assert!(pick_up_screen_still_needed(&rows));
     }
 
     // --- PickUpScreen tests ---

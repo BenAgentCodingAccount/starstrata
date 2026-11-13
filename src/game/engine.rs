@@ -3589,6 +3589,90 @@ mod tests {
     }
 
     #[test]
+    fn pickup_last_stack_empties_ground_and_screen_no_longer_needed() {
+        let mut engine = engine_with_test_room();
+        let player = engine.player().unwrap();
+
+        // Spawn a stack (count > 1) under the player.
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        let item = crate::game::item_of_kind(4, 5); // Steel Sheet x5
+        let entity = engine.spawn_with_id((pos, item));
+        let pid = engine
+            .ecs
+            .get::<crate::game::world::PersistId>(entity)
+            .expect("persist id")
+            .0;
+
+        // Inventory has room: take the whole stack.
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: pid,
+            count: 5,
+        });
+        engine.tick();
+
+        let snapshot = build_snapshot(&mut engine);
+        assert!(
+            snapshot.ground_items.is_empty(),
+            "ground should be empty after taking the last stack"
+        );
+        assert!(
+            !ui::pick_up_screen_still_needed(&snapshot.ground_items),
+            "screen no longer needed once the ground is empty"
+        );
+    }
+
+    #[test]
+    fn pickup_last_stack_failed_keeps_screen_needed() {
+        let mut engine = engine_with_test_room();
+        let player = engine.player().unwrap();
+
+        // Spawn a stack under the player.
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        let item = crate::game::item_of_kind(4, 5); // Steel Sheet x5
+        let entity = engine.spawn_with_id((pos, item));
+        let pid = engine
+            .ecs
+            .get::<crate::game::world::PersistId>(entity)
+            .expect("persist id")
+            .0;
+
+        // Fill the player's 10-slot inventory so the pick-up cannot succeed.
+        if let Some(mut inv) = engine
+            .ecs
+            .get_mut::<crate::game::world::ItemContainer>(player)
+        {
+            for slot in inv.inventory.slots.iter_mut().take(10) {
+                *slot = Some(crate::game::item_of_kind(100, 1));
+            }
+        }
+
+        // Pick-up should fail (inventory full): the stack stays on the ground.
+        engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+            item: pid,
+            count: 5,
+        });
+        engine.tick();
+
+        let snapshot = build_snapshot(&mut engine);
+        assert!(
+            !snapshot.ground_items.is_empty(),
+            "stack should remain on the ground"
+        );
+        assert!(
+            ui::pick_up_screen_still_needed(&snapshot.ground_items),
+            "screen still needed while items remain on the ground"
+        );
+    }
+
+    #[test]
     fn pickup_empty_tile_does_nothing() {
         let mut engine = engine_with_test_room();
 
