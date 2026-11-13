@@ -2289,8 +2289,8 @@ impl GameEngine {
             .get_resource::<Atmosphere>()
             .expect("Atmosphere resource should exist");
         let mut atmos_amounts = Vec::with_capacity(GAS_COUNT);
-        for g in 0..GAS_COUNT {
-            atmos_amounts.push(atmos.amounts[g].clone());
+        for amounts_row in atmos.amounts.iter() {
+            atmos_amounts.push(amounts_row.clone());
         }
         let atmos_temperatures = atmos.temperatures.clone();
 
