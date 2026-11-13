@@ -258,6 +258,7 @@ fn map_key(
             KeyCode::F3 => Some(StarstrataInput::ToggleDebugOverlay),
             KeyCode::KeyG => Some(StarstrataInput::PickUp),
             KeyCode::KeyE => Some(StarstrataInput::Interact),
+            KeyCode::KeyB => Some(StarstrataInput::Build),
             KeyCode::KeyI => Some(StarstrataInput::ToggleInventory),
             KeyCode::F4 => Some(StarstrataInput::TogglePathDebug),
             KeyCode::Digit1 => Some(StarstrataInput::SlotKey(0)),
@@ -583,6 +584,7 @@ fn run_terminal_loop(
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
+                StarstrataInput::Build => {}              // No build menu in terminal mode
                 StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
                 StarstrataInput::Interact => {
@@ -724,6 +726,9 @@ fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
         eprintln!("Warning: {}", warning);
     }
 
+    // --- Load the optional site overlay sprite ---
+    renderer.load_site_overlay(&sprite_dir.join("tiles/site.png"));
+
     Ok(())
 }
 
@@ -780,6 +785,10 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut pickup: Option<starstrata::render::ui::PickUpScreen> = None;
 
+    // Build screen (presentation only, not part of simulation).
+    #[cfg(feature = "graphics")]
+    let mut build: Option<starstrata::render::ui::BuildScreen> = None;
+
     // Transient message shown for 2 seconds (presentation only).
     #[cfg(feature = "graphics")]
     let mut message: Option<(String, Instant)> = None;
@@ -792,7 +801,7 @@ fn run_graphics_loop(
         }
 
         // Update handler's menu_open state before pumping events
-        handler.menu_open = inventory.is_some() || pickup.is_some();
+        handler.menu_open = inventory.is_some() || pickup.is_some() || build.is_some();
 
         // Calculate time until next tick and pump winit events with that
         // timeout. This blocks until either an event arrives or the tick
@@ -812,8 +821,10 @@ fn run_graphics_loop(
         let inputs = std::mem::take(&mut handler.inputs);
         for input in inputs {
             // Route input: if menu is open, send to menu; otherwise to game.
-            let route =
-                starstrata::render::ui::route_input(inventory.is_some() || pickup.is_some(), input);
+            let route = starstrata::render::ui::route_input(
+                inventory.is_some() || pickup.is_some() || build.is_some(),
+                input,
+            );
             match route {
                 starstrata::render::ui::Route::Menu => {
                     if let Some(screen) = &mut pickup {
@@ -853,6 +864,24 @@ fn run_graphics_loop(
                                 // inventory on the next input.
                             }
                         }
+                    } else if let Some(screen) = &mut build {
+                        match screen.handle(input) {
+                            starstrata::render::ui::BuildEffect::None => {}
+                            starstrata::render::ui::BuildEffect::Close => {
+                                handler.pressed_movement_keys.clear();
+                                handler.last_pressed_movement_key = None;
+                                build = None;
+                            }
+                            starstrata::render::ui::BuildEffect::Enqueue(cmd) => {
+                                engine.enqueue(cmd);
+                                handler.pressed_movement_keys.clear();
+                                handler.last_pressed_movement_key = None;
+                                build = None;
+                            }
+                            starstrata::render::ui::BuildEffect::Message(text) => {
+                                message = Some((text, Instant::now()));
+                            }
+                        }
                     }
                 }
                 starstrata::render::ui::Route::Game => {
@@ -881,6 +910,17 @@ fn run_graphics_loop(
                         }
                         StarstrataInput::Skip => {} // No-op, just consume a tick
                         StarstrataInput::Confirm => {} // No menu to act on when closed
+                        StarstrataInput::Build => {
+                            let snapshot = build_snapshot(&mut engine);
+                            if snapshot.site_menu.is_empty() {
+                                message =
+                                    Some(("Nothing to build here".to_string(), Instant::now()));
+                            } else {
+                                build = Some(starstrata::render::ui::BuildScreen::open(
+                                    &snapshot.site_menu,
+                                ));
+                            }
+                        }
                         StarstrataInput::PickUp => {
                             // No screen is open (Route::Game): decide what G does
                             // using the pick-up list logic.
@@ -1174,6 +1214,15 @@ fn run_graphics_loop(
             let win_w = backend.width();
             let win_h = backend.height();
             for element in screen.elements(&snapshot.ground_items, win_w, win_h) {
+                snapshot.ui.push(element);
+            }
+        }
+
+        // Add build screen to UI if open
+        if let Some(screen) = &build {
+            let win_w = backend.width();
+            let win_h = backend.height();
+            for element in screen.elements(win_w, win_h) {
                 snapshot.ui.push(element);
             }
         }

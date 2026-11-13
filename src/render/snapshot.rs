@@ -10,8 +10,11 @@
 
 use std::collections::HashSet;
 
+use crate::game::construction::{
+    cost_string, site_options, structure_cost, structure_name, top_to_structure, SiteAction,
+};
 use crate::game::power::NetworkPower;
-use crate::game::world::{TileKind, TileState};
+use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
 use crate::game::{GameEngine, Position};
 use crate::render::ui::UiElement;
 
@@ -31,6 +34,36 @@ pub struct RenderEntity {
     /// True when the entity's facing direction is left (dx < 0).
     /// Entities without a Facing component get false.
     pub flip_x: bool,
+}
+
+/// A construction site for display: its tile, label, progress, and whether it
+/// is a deconstruct site.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteView {
+    /// Tile X coordinate.
+    pub x: u16,
+    /// Tile Y coordinate.
+    pub y: u16,
+    /// The build's name (e.g. "Wall") or "Deconstruct".
+    pub label: String,
+    /// Progress ticks toward the 20-tick completion threshold.
+    pub progress: u16,
+    /// True when the site is a deconstruct site.
+    pub deconstruct: bool,
+}
+
+/// A row of the build menu for the tile the player faces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteMenuRow {
+    /// Row label, e.g. "Wall" or "Cancel Wall".
+    pub label: String,
+    /// Display cost, e.g. "2 Steel Sheet + 1 Machine Parts" (empty for a
+    /// cancel row).
+    pub cost: String,
+    /// Whether the player can afford the cost.
+    pub affordable: bool,
+    /// The `PlayerCommand` to enqueue when the row is confirmed.
+    pub command: PlayerCommand,
 }
 
 /// An inventory row for display.
@@ -79,6 +112,12 @@ pub struct RenderSnapshot {
     pub entities: Vec<RenderEntity>,
     /// Immediate-mode UI elements to draw (graphics renderer).
     pub ui: Vec<UiElement>,
+    /// Construction sites on the map, for the site overlay and progress bars.
+    pub sites: Vec<SiteView>,
+    /// Build menu rows for the tile the player faces.
+    pub site_menu: Vec<SiteMenuRow>,
+    /// The label and progress of a site on the faced tile, for the F3 line.
+    pub faced_site: Option<(String, u16)>,
     /// Tile states (doors/airlocks) row-major, same layout as `tiles`.
     /// `None` for tiles without state (floor, wall, etc.).
     pub tile_states: Vec<Option<TileState>>,
@@ -127,6 +166,20 @@ pub struct CrewDebug {
 ///
 /// This is the canonical constructor for [`RenderSnapshot`].
 pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
+    // All construction sites on the map. This takes a mutable borrow of the
+    // engine, so it is done before any immutable `tile_map` borrow is taken.
+    let sites: Vec<SiteView> = engine
+        .construction_sites()
+        .into_iter()
+        .map(|(x, y, action, progress)| SiteView {
+            x,
+            y,
+            label: site_label(&action),
+            progress,
+            deconstruct: matches!(action, SiteAction::Deconstruct),
+        })
+        .collect();
+
     let tile_map = engine.tile_map();
     let width = tile_map.width_u32();
     let height = tile_map.height_u32();
@@ -143,6 +196,25 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
     let player_position = engine
         .player_position()
         .map(|Position(x, y)| (u32::from(x), u32::from(y)));
+
+    // The tile the player faces: player position + facing, clamped to the map.
+    let faced_tile = player_position
+        .and_then(|(px, py)| {
+            engine
+                .player_facing()
+                .map(|Facing(dx, dy)| (px as i32 + dx as i32, py as i32 + dy as i32))
+        })
+        .and_then(|(tx, ty)| {
+            if tx >= 0
+                && ty >= 0
+                && (tx as u16) < tile_map.width()
+                && (ty as u16) < tile_map.height()
+            {
+                Some((tx as u16, ty as u16))
+            } else {
+                None
+            }
+        });
 
     // Build inventory rows for the player
     let inventory = if let Some(player) = engine.player() {
@@ -173,6 +245,62 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         Vec::new()
     };
 
+    let player_container = engine
+        .player()
+        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
+
+    // Build menu for the faced tile.
+    let site_menu = match faced_tile {
+        Some((fx, fy)) => {
+            let site_here = sites.iter().find(|s| s.x == fx && s.y == fy);
+            match site_here {
+                Some(site) => vec![SiteMenuRow {
+                    label: format!("Cancel {}", site.label),
+                    cost: String::new(),
+                    affordable: true,
+                    command: PlayerCommand::CancelSite,
+                }],
+                None => site_options(tile_map, fx, fy)
+                    .into_iter()
+                    .map(|action| match action {
+                        SiteAction::Build(structure) => {
+                            let cost = structure_cost(structure);
+                            SiteMenuRow {
+                                label: structure_name(structure).to_string(),
+                                cost: cost_string(cost),
+                                affordable: inventory_affords(player_container, cost),
+                                command: PlayerCommand::PlaceSite {
+                                    action: SiteAction::Build(structure),
+                                },
+                            }
+                        }
+                        SiteAction::Deconstruct => {
+                            let cost = deconstruct_refund(tile_map, fx, fy);
+                            SiteMenuRow {
+                                label: "Deconstruct".to_string(),
+                                cost: cost_string(cost),
+                                affordable: true,
+                                command: PlayerCommand::PlaceSite {
+                                    action: SiteAction::Deconstruct,
+                                },
+                            }
+                        }
+                    })
+                    .collect(),
+            }
+        }
+        None => Vec::new(),
+    };
+
+    let faced_site = sites
+        .iter()
+        .find(|s| {
+            faced_tile
+                .map(|(fx, fy)| s.x == fx && s.y == fy)
+                .unwrap_or(false)
+        })
+        .map(|site| (site.label.clone(), site.progress));
+
     RenderSnapshot {
         tiles,
         width,
@@ -182,11 +310,63 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         debug_text: String::new(),
         entities: engine.render_entities(),
         ui: Vec::new(),
+        sites,
+        site_menu,
+        faced_site,
         tile_states,
         inventory,
         ground_items: engine.ground_items(),
         crew: engine.crew_debug(),
         power: power_view(engine),
+    }
+}
+
+/// Whether the player's inventory can afford a build cost.
+fn inventory_affords(
+    container: Option<&crate::game::world::ItemContainer>,
+    cost: &'static [(u16, u16)],
+) -> bool {
+    let Some(container) = container else {
+        return false;
+    };
+    cost.iter().all(|&(item_type_id, count)| {
+        let owned: u16 = container
+            .inventory
+            .slots
+            .iter()
+            .filter_map(|s| s.as_ref())
+            .filter(|i| i.item_type_id == item_type_id)
+            .map(|i| i.stack_count)
+            .sum();
+        owned >= count
+    })
+}
+
+/// The refund for deconstructing the tile at `(x, y)`, without mutating the
+/// map.
+fn deconstruct_refund(tile_map: &TileMap, x: u16, y: u16) -> &'static [(u16, u16)] {
+    let Some(top) = tile_map.tile(x, y) else {
+        return &[];
+    };
+    match top {
+        TileKind::Wall
+        | TileKind::Door
+        | TileKind::Airlock
+        | TileKind::Machine
+        | TileKind::Storage
+        | TileKind::Cable => structure_cost(
+            top_to_structure(top).expect("a deconstructable kind maps to a structure"),
+        ),
+        TileKind::Floor | TileKind::Subfloor => &[(4, 1)],
+        TileKind::Ground | TileKind::Space => &[],
+    }
+}
+
+/// The display label for a site action: the structure's name, or "Deconstruct".
+fn site_label(action: &SiteAction) -> String {
+    match action {
+        SiteAction::Build(structure) => structure_name(*structure).to_string(),
+        SiteAction::Deconstruct => "Deconstruct".to_string(),
     }
 }
 
@@ -249,6 +429,10 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
     let unpowered_machines: HashSet<(u16, u16)> =
         snapshot.power.unpowered_machines.iter().copied().collect();
 
+    // Site tiles render as `%` in the terminal, under entities which draw on
+    // top (players, crew, items).
+    let site_tiles: HashSet<(u16, u16)> = snapshot.sites.iter().map(|s| (s.x, s.y)).collect();
+
     // Fill all tile kinds with their glyphs
     for (y, row) in grid.iter_mut().enumerate().take(height) {
         for (x, cell) in row.iter_mut().enumerate().take(width) {
@@ -279,6 +463,9 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Storage => 'S',
                     TileKind::Cable => '=',
                 };
+                if site_tiles.contains(&(x as u16, y as u16)) {
+                    *cell = '%';
+                }
             }
         }
     }
@@ -295,13 +482,13 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
         let cx = entity.position.0.min(width as u32 - 1) as usize;
         let cy = entity.position.1.min(height as u32 - 1) as usize;
         let ch = match entity.sprite {
-            0 => '#',             // Wall
-            1 => '.',             // Floor
-            2 => '@',             // Player
-            3 | 9 | 10 => 'c',    // Crew (generic, engineer, quartermaster)
-            4 | 6 | 7 | 8 => '!', // Item (generic, wrench, ration, battery)
-            5 => 'R',             // Reactor
-            _ => '?',             // Unknown
+            0 => '#',                            // Wall
+            1 => '.',                            // Floor
+            2 => '@',                            // Player
+            3 | 9 | 10 => 'c',                   // Crew (generic, engineer, quartermaster)
+            4 | 6 | 7 | 8 | 11 | 12 | 13 => '!', // Item (generic, wrench, ration, battery, steel sheet, cable coil, machine parts)
+            5 => 'R',                            // Reactor
+            _ => '?',                            // Unknown
         };
         grid[cy][cx] = ch;
     }
@@ -331,6 +518,7 @@ pub fn inventory_lines(snapshot: &RenderSnapshot) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::construction::Structure;
 
     #[test]
     fn inventory_lines_empty() {
@@ -348,6 +536,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -380,6 +571,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(
@@ -404,8 +598,211 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let grid = snapshot_to_grid(&snapshot);
         assert_eq!(grid, vec![vec![',', ' ', ':']]);
+    }
+
+    // --- Construction snapshot tests ---
+
+    fn test_room_engine() -> GameEngine {
+        GameEngine::new_with_test_room()
+    }
+
+    /// Player stands at (5, 5) facing down, so the faced tile is (5, 6).
+    fn faced_tile_is_floor(engine: &GameEngine) -> bool {
+        engine.player_position() == Some(Position(5, 5))
+            && engine.player_facing() == Some(crate::game::world::Facing::down())
+            && engine.tile_map().tile(5, 6) == Some(TileKind::Floor)
+    }
+
+    fn row_by_label<'a>(menu: &'a [SiteMenuRow], label: &str) -> &'a SiteMenuRow {
+        menu.iter()
+            .find(|r| r.label == label)
+            .expect("menu row {label} not found")
+    }
+
+    #[test]
+    fn snapshot_site_menu_floor_labels_and_costs() {
+        let mut engine = test_room_engine();
+        assert!(faced_tile_is_floor(&engine));
+        let snapshot = build_snapshot(&mut engine);
+        let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
+        assert_eq!(
+            labels,
+            vec![
+                "Wall",
+                "Door",
+                "Airlock",
+                "Machine",
+                "Storage",
+                "Cable",
+                "Deconstruct"
+            ]
+        );
+        assert_eq!(
+            row_by_label(&snapshot.site_menu, "Wall").cost,
+            "1 Steel Sheet"
+        );
+        assert_eq!(
+            row_by_label(&snapshot.site_menu, "Door").cost,
+            "2 Steel Sheet"
+        );
+        assert_eq!(
+            row_by_label(&snapshot.site_menu, "Airlock").cost,
+            "2 Steel Sheet + 1 Machine Parts"
+        );
+        assert_eq!(
+            row_by_label(&snapshot.site_menu, "Machine").cost,
+            "1 Machine Parts"
+        );
+        assert_eq!(
+            row_by_label(&snapshot.site_menu, "Storage").cost,
+            "2 Steel Sheet"
+        );
+        assert_eq!(
+            row_by_label(&snapshot.site_menu, "Cable").cost,
+            "1 Cable Coil"
+        );
+        // Nothing affordable with an empty inventory.
+        assert!(!row_by_label(&snapshot.site_menu, "Machine").affordable);
+        assert!(!row_by_label(&snapshot.site_menu, "Wall").affordable);
+    }
+
+    #[test]
+    fn snapshot_site_menu_affordable_after_pickup() {
+        let mut engine = test_room_engine();
+        // Give the player Steel Sheets, then Machine Parts.
+        give_player_item(&mut engine, 4, 20);
+        let snapshot = build_snapshot(&mut engine);
+        assert!(!row_by_label(&snapshot.site_menu, "Machine").affordable);
+        give_player_item(&mut engine, 6, 1);
+        let snapshot = build_snapshot(&mut engine);
+        assert!(row_by_label(&snapshot.site_menu, "Machine").affordable);
+        assert!(row_by_label(&snapshot.site_menu, "Wall").affordable);
+    }
+
+    #[test]
+    fn snapshot_site_menu_cancel_row_when_site_present() {
+        let mut engine = test_room_engine();
+        give_player_item(&mut engine, 4, 1);
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        let snapshot = build_snapshot(&mut engine);
+        assert_eq!(snapshot.site_menu.len(), 1);
+        assert_eq!(snapshot.site_menu[0].label, "Cancel Wall");
+        assert_eq!(snapshot.site_menu[0].cost, "");
+        assert!(snapshot.site_menu[0].affordable);
+        assert_eq!(snapshot.site_menu[0].command, PlayerCommand::CancelSite);
+        // The faced site is reported for F3.
+        assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 0)));
+    }
+
+    #[test]
+    fn snapshot_site_menu_only_subfloor_on_bare_space() {
+        let mut engine = test_room_engine();
+        engine
+            .tile_map
+            .set_tile(5, 6, TileKind::Space)
+            .expect("space tile in bounds");
+        let snapshot = build_snapshot(&mut engine);
+        let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
+        assert_eq!(labels, vec!["Subfloor"]);
+    }
+
+    #[test]
+    fn snapshot_site_menu_rows_listed_on_reactor_tile() {
+        let mut engine = test_room_engine();
+        // A reactor (decoration kind 1) stands on the faced floor tile.
+        engine.spawn_with_id((Position(5, 6), crate::game::world::Decoration { kind: 1 }));
+        let snapshot = build_snapshot(&mut engine);
+        // Rows are still listed even though the simulation will ignore placement.
+        let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
+        assert_eq!(
+            labels,
+            vec![
+                "Wall",
+                "Door",
+                "Airlock",
+                "Machine",
+                "Storage",
+                "Cable",
+                "Deconstruct"
+            ]
+        );
+    }
+
+    #[test]
+    fn snapshot_sites_and_faced_site() {
+        let mut engine = test_room_engine();
+        give_player_item(&mut engine, 4, 1);
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        let snapshot = build_snapshot(&mut engine);
+        assert_eq!(snapshot.sites.len(), 1);
+        let site = &snapshot.sites[0];
+        assert_eq!(site.x, 5);
+        assert_eq!(site.y, 6);
+        assert_eq!(site.label, "Wall");
+        assert_eq!(site.progress, 0);
+        assert!(!site.deconstruct);
+        assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 0)));
+    }
+
+    #[test]
+    fn snapshot_deconstruct_site_flag_and_label() {
+        let mut engine = test_room_engine();
+        engine
+            .tile_map
+            .set_tile(5, 6, TileKind::Wall)
+            .expect("wall tile in bounds");
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Deconstruct,
+        });
+        engine.tick();
+        let snapshot = build_snapshot(&mut engine);
+        assert_eq!(snapshot.sites.len(), 1);
+        let site = &snapshot.sites[0];
+        assert_eq!(site.label, "Deconstruct");
+        assert!(site.deconstruct);
+        assert_eq!(snapshot.faced_site, Some(("Deconstruct".to_string(), 0)));
+    }
+
+    #[test]
+    fn snapshot_terminal_percent_on_site_tile() {
+        let mut engine = test_room_engine();
+        give_player_item(&mut engine, 4, 1);
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        let snapshot = build_snapshot(&mut engine);
+        let grid = snapshot_to_grid(&snapshot);
+        // Player '@' at (5, 5), site '%' at (5, 6).
+        assert_eq!(grid[5][5], '@');
+        assert_eq!(grid[6][5], '%');
+    }
+
+    /// Spawn an item stack on the player's tile and pick it up in one tick.
+    fn give_player_item(engine: &mut GameEngine, item_type_id: u16, count: u16) {
+        use crate::game::world::{PersistId, PlayerCommand, Position};
+        let player = engine.player().expect("player");
+        let pos = engine
+            .ecs
+            .get::<Position>(player)
+            .copied()
+            .expect("player position");
+        let item = crate::game::items::item_of_kind(item_type_id, count);
+        let entity = engine.spawn_with_id((pos, item));
+        let pid = engine.ecs.get::<PersistId>(entity).expect("persist id").0;
+        engine.enqueue(PlayerCommand::PickUp { item: pid, count });
+        engine.tick();
     }
 }

@@ -4,6 +4,7 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
+use crate::game::items::item_kind;
 use crate::game::world::{TileKind, TileMap, Underlay};
 
 /// A buildable structure.
@@ -87,6 +88,33 @@ pub fn structure_cost(structure: Structure) -> &'static [(u16, u16)] {
         Structure::Storage => &[(4, 2)],
         Structure::Cable => &[(5, 1)],
     }
+}
+
+/// Human-readable name of a structure, for the build menu and site labels.
+pub fn structure_name(structure: Structure) -> &'static str {
+    match structure {
+        Structure::Subfloor => "Subfloor",
+        Structure::Floor => "Floor",
+        Structure::Wall => "Wall",
+        Structure::Door => "Door",
+        Structure::Airlock => "Airlock",
+        Structure::Machine => "Machine",
+        Structure::Storage => "Storage",
+        Structure::Cable => "Cable",
+    }
+}
+
+/// Format a build cost as a display string, e.g. `"2 Steel Sheet + 1 Machine Parts"`.
+pub fn cost_string(cost: &'static [(u16, u16)]) -> String {
+    cost.iter()
+        .map(|(item_type_id, count)| {
+            let name = item_kind(*item_type_id)
+                .map(|k| k.name)
+                .unwrap_or("Unknown");
+            format!("{} {}", count, name)
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
 }
 
 /// Tile kinds a build is allowed on top of.

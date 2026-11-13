@@ -55,12 +55,16 @@ pub enum UiElement {
     /// The menu is laid out at draw time: a background panel sized to the content
     /// plus 8px padding, a title line with a 1px divider, then the rows.
     /// The selected row gets a highlight bar behind it.
+    /// Rows whose `dimmed` entry is true are drawn in a dimmed color (e.g. an
+    /// unaffordable build row).
     Menu {
         anchor: Anchor,
         x: i32,
         y: u32,
         title: String,
         rows: Vec<String>,
+        /// Whether each row is dimmed, parallel to `rows`.
+        dimmed: Vec<bool>,
         selected: Option<usize>,
         size: u32, // Stored as integer pixels * 100 for exact comparison
     },
@@ -332,6 +336,7 @@ impl InventoryScreen {
                 y: win_h / 2,
                 title: format!("{} (Left/Right, 0-9, Enter, Esc)", prompt.label),
                 rows: vec![format!("< {} / {} >", prompt.value, prompt.max)],
+                dimmed: vec![false],
                 selected: Some(0),
                 size: 1800,
             });
@@ -497,12 +502,14 @@ impl PickUpScreen {
         } else {
             Some(self.menu.selected)
         };
+        let row_count = formatted_rows.len();
         let mut elements = vec![UiElement::Menu {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
             title: "Pick up (Enter: take, G/Esc: close)".to_string(),
             rows: formatted_rows,
+            dimmed: vec![false; row_count],
             selected,
             size: 1800,
         }];
@@ -513,11 +520,117 @@ impl PickUpScreen {
                 y: win_h / 2,
                 title: format!("{} (Left/Right, 0-9, Enter, Esc)", prompt.label),
                 rows: vec![format!("< {} / {} >", prompt.value, prompt.max)],
+                dimmed: vec![false],
                 selected: Some(0),
                 size: 1800,
             });
         }
         elements
+    }
+}
+
+/// Effect of handling one input in the build screen.
+///
+/// Returned by [`BuildScreen::handle`] and applied by the graphics loop in
+/// `src/main.rs`: `Close` closes the screen, `Enqueue` queues a player
+/// command and closes the screen.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BuildEffect {
+    /// No action taken.
+    None,
+    /// Screen should close.
+    Close,
+    /// Enqueue the given player command and close the screen.
+    Enqueue(crate::game::world::PlayerCommand),
+    /// Show a transient message to the player.
+    Message(String),
+}
+
+/// The build menu: a menu over [`crate::render::snapshot::SiteMenuRow`] for
+/// the tile the player faces.
+///
+/// Built like [`PickUpScreen`]: arrows and digits move the selection, Enter
+/// confirms, Escape closes. Confirming an affordable row enqueues its command
+/// and closes; confirming an unaffordable row does nothing and leaves the
+/// screen open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BuildScreen {
+    /// The build menu and its selection.
+    pub menu: MenuState,
+    /// The rows the menu is built over (kept so affordability can be
+    /// re-rendered while the screen is open).
+    pub rows: Vec<crate::render::snapshot::SiteMenuRow>,
+}
+
+impl BuildScreen {
+    /// Open the build screen on `rows`, selecting row 0.
+    pub fn open(rows: &[crate::render::snapshot::SiteMenuRow]) -> Self {
+        Self {
+            menu: MenuState::new(rows.len()),
+            rows: rows.to_vec(),
+        }
+    }
+
+    /// Handle one input, returning the effect to apply.
+    pub fn handle(&mut self, input: StarstrataInput) -> BuildEffect {
+        // Keep the menu length in sync with the rows and clamp the selection.
+        self.menu.len = self.rows.len();
+        if self.menu.len == 0 {
+            self.menu.selected = 0;
+            return BuildEffect::Close;
+        } else if self.menu.selected >= self.menu.len {
+            self.menu.selected = self.menu.len - 1;
+        }
+
+        match input {
+            StarstrataInput::Confirm => {
+                let row = &self.rows[self.menu.selected];
+                if row.affordable {
+                    BuildEffect::Enqueue(row.command)
+                } else {
+                    // Unaffordable: do nothing, screen stays open.
+                    BuildEffect::None
+                }
+            }
+            StarstrataInput::Quit => BuildEffect::Close,
+            StarstrataInput::Up | StarstrataInput::Down => {
+                self.menu.handle(input);
+                BuildEffect::None
+            }
+            StarstrataInput::SlotKey(n) => {
+                let n = n as usize;
+                if n < self.rows.len() {
+                    self.menu.selected = n;
+                }
+                BuildEffect::None
+            }
+            _ => BuildEffect::None,
+        }
+    }
+
+    /// Build the UI elements for this screen: the build menu.
+    pub fn elements(&self, win_w: u32, win_h: u32) -> Vec<crate::render::ui::UiElement> {
+        let formatted_rows: Vec<String> = self
+            .rows
+            .iter()
+            .map(|row| format!("{} — {}", row.label, row.cost))
+            .collect();
+        let dimmed: Vec<bool> = self.rows.iter().map(|row| !row.affordable).collect();
+        let selected = if self.rows.is_empty() {
+            None
+        } else {
+            Some(self.menu.selected)
+        };
+        vec![UiElement::Menu {
+            anchor: Anchor::Center,
+            x: (win_w / 2) as i32,
+            y: win_h / 2,
+            title: "Build (Enter: place, Esc: close)".to_string(),
+            rows: formatted_rows,
+            dimmed,
+            selected,
+            size: 1800,
+        }]
     }
 }
 
@@ -576,12 +689,14 @@ pub fn inventory_menu_element(
     } else {
         Some(selected)
     };
+    let row_count = formatted_rows.len();
     UiElement::Menu {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
         y: win_h / 2,
         title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
         rows: formatted_rows,
+        dimmed: vec![false; row_count],
         selected,
         size: 1800, // 18.0 * 100
     }
@@ -706,6 +821,7 @@ mod tests {
                 rows,
                 selected,
                 size,
+                ..
             } => {
                 assert_eq!(anchor, Anchor::Center);
                 assert_eq!(x, 400);
@@ -732,6 +848,7 @@ mod tests {
                 rows,
                 selected,
                 size,
+                ..
             } => {
                 assert_eq!(anchor, Anchor::Center);
                 assert_eq!(x, 400);
@@ -1090,6 +1207,98 @@ mod tests {
             screen.handle(StarstrataInput::Confirm, &[]),
             PickUpEffect::Close,
             "empty rows → Close"
+        );
+    }
+
+    // --- BuildScreen tests ---
+
+    fn wall_row() -> crate::render::snapshot::SiteMenuRow {
+        crate::render::snapshot::SiteMenuRow {
+            label: "Wall".to_string(),
+            cost: "1 Steel Sheet".to_string(),
+            affordable: true,
+            command: crate::game::world::PlayerCommand::PlaceSite {
+                action: crate::game::construction::SiteAction::Build(
+                    crate::game::construction::Structure::Wall,
+                ),
+            },
+        }
+    }
+
+    fn unaffordable_machine_row() -> crate::render::snapshot::SiteMenuRow {
+        crate::render::snapshot::SiteMenuRow {
+            label: "Machine".to_string(),
+            cost: "1 Machine Parts".to_string(),
+            affordable: false,
+            command: crate::game::world::PlayerCommand::PlaceSite {
+                action: crate::game::construction::SiteAction::Build(
+                    crate::game::construction::Structure::Machine,
+                ),
+            },
+        }
+    }
+
+    #[test]
+    fn build_screen_enter_affordable_enqueues_and_closes() {
+        let mut screen = BuildScreen::open(&[wall_row()]);
+        assert_eq!(
+            screen.handle(StarstrataInput::Confirm),
+            BuildEffect::Enqueue(crate::game::world::PlayerCommand::PlaceSite {
+                action: crate::game::construction::SiteAction::Build(
+                    crate::game::construction::Structure::Wall,
+                ),
+            })
+        );
+    }
+
+    #[test]
+    fn build_screen_enter_unaffordable_does_nothing() {
+        let mut screen = BuildScreen::open(&[unaffordable_machine_row()]);
+        assert_eq!(
+            screen.handle(StarstrataInput::Confirm),
+            BuildEffect::None,
+            "unaffordable row does nothing"
+        );
+        // Screen stays open: selection unchanged.
+        assert_eq!(screen.menu.selected, 0);
+    }
+
+    #[test]
+    fn build_screen_escape_closes() {
+        let mut screen = BuildScreen::open(&[wall_row()]);
+        assert_eq!(screen.handle(StarstrataInput::Quit), BuildEffect::Close);
+    }
+
+    #[test]
+    fn build_screen_digits_select_rows() {
+        let rows = vec![
+            wall_row(),
+            crate::render::snapshot::SiteMenuRow {
+                label: "Door".to_string(),
+                cost: "2 Steel Sheet".to_string(),
+                affordable: true,
+                command: crate::game::world::PlayerCommand::PlaceSite {
+                    action: crate::game::construction::SiteAction::Build(
+                        crate::game::construction::Structure::Door,
+                    ),
+                },
+            },
+        ];
+        let mut screen = BuildScreen::open(&rows);
+        assert_eq!(screen.menu.selected, 0);
+        screen.handle(StarstrataInput::SlotKey(1));
+        assert_eq!(screen.menu.selected, 1);
+        screen.handle(StarstrataInput::SlotKey(0));
+        assert_eq!(screen.menu.selected, 0);
+    }
+
+    #[test]
+    fn build_screen_empty_does_not_open() {
+        let mut screen = BuildScreen::open(&[]);
+        assert_eq!(
+            screen.handle(StarstrataInput::Confirm),
+            BuildEffect::Close,
+            "empty menu → Close"
         );
     }
 }

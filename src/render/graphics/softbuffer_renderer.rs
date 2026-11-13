@@ -11,6 +11,7 @@
 //! in `new()` and reused across frames. The surface is resized in `resize()`.
 
 use std::io;
+use std::path::Path;
 
 #[cfg(feature = "graphics")]
 use super::ui_draw::draw_ui;
@@ -23,6 +24,7 @@ use crate::render::graphics::font_renderer::FontRenderer;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::limits::{MAX_FRAMEBUFFER_BYTES, MAX_FRAMEBUFFER_DIMENSION};
 #[cfg(feature = "graphics")]
+use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics::sprite_renderer::SpriteRenderer;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::tilemap_renderer::TilemapRenderer;
@@ -56,6 +58,8 @@ pub struct SoftbufferRenderer {
     tilemap_renderer: TilemapRenderer,
     sprite_renderer: SpriteRenderer,
     font_renderer: Option<FontRenderer>,
+    /// Optional `tiles/site.png` overlay drawn on construction site tiles.
+    site_overlay: Option<Sprite>,
     width: u32,
     height: u32,
 }
@@ -119,6 +123,7 @@ impl SoftbufferRenderer {
             tilemap_renderer: TilemapRenderer::new(),
             sprite_renderer: SpriteRenderer::new(),
             font_renderer: None,
+            site_overlay: None,
             width,
             height,
         })
@@ -177,6 +182,15 @@ impl SoftbufferRenderer {
 
         // Draw tiles through the camera-transformed tilemap renderer.
         self.tilemap_renderer.draw(snapshot, &self.camera, fb)?;
+
+        // Draw construction site overlays and progress bars (after tiles,
+        // before entities).
+        crate::render::graphics::tilemap_renderer::draw_site_overlays(
+            &snapshot.sites,
+            &self.camera,
+            fb,
+            self.site_overlay.as_ref(),
+        )?;
 
         // Draw entities through the camera-transformed sprite renderer.
         self.sprite_renderer.draw(snapshot, &self.camera, fb)?;
@@ -278,6 +292,17 @@ impl SoftbufferRenderer {
     /// Returns a mutable reference to the sprite renderer for sprite registration.
     pub fn sprite_renderer_mut(&mut self) -> &mut SpriteRenderer {
         &mut self.sprite_renderer
+    }
+
+    /// Loads the optional `tiles/site.png` overlay sprite.
+    ///
+    /// A missing file leaves `site_overlay` as `None` with no warning: sites
+    /// then draw a `#F1C40F` outline instead.
+    pub fn load_site_overlay(&mut self, path: &Path) {
+        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(path)
+        {
+            self.site_overlay = Some(sprite);
+        }
     }
 
     /// Loads a font from bytes and installs it as the debug-text renderer.

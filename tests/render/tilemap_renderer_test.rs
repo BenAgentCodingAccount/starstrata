@@ -25,6 +25,9 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     }
 }
 

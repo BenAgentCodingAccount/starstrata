@@ -180,6 +180,11 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
             ));
         }
     }
+
+    // F3: the faced construction site, if any.
+    if let Some((label, progress)) = &snapshot.faced_site {
+        result.push_str(&format!("\nSite: {} {}/20", label, progress));
+    }
     result
 }
 
@@ -209,6 +214,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         }
     }
 
@@ -310,6 +318,9 @@ mod tests {
                 },
             ],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -357,6 +368,9 @@ mod tests {
                     powered_machines: 2,
                 }],
             },
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -382,9 +396,62 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
         assert!(text.contains("Power: no machines"));
+    }
+
+    #[test]
+    fn debug_overlay_text_f3_site_line() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 180,
+            height: 180,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: Some(("Wall".to_string(), 12)),
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(text.contains("Site: Wall 12/20"));
+    }
+
+    #[test]
+    fn debug_overlay_text_f3_no_site_line_when_no_faced_site() {
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 180,
+            height: 180,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
+        };
+        let camera = Camera::new(800, 600);
+        let text = debug_overlay_text(&snapshot, &camera);
+        assert!(!text.contains("Site:"));
     }
 }
