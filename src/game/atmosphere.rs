@@ -207,8 +207,8 @@ impl Atmosphere {
         let Some(idx) = self.idx(x, y) else {
             return Err("out of bounds");
         };
-        for g in 0..GAS_COUNT {
-            self.amounts[g][idx] = mix.amounts[g];
+        for (g, dst_row) in self.amounts.iter_mut().enumerate() {
+            dst_row[idx] = mix.amounts[g];
         }
         self.temperatures[idx] = mix.temperature;
         Ok(())
