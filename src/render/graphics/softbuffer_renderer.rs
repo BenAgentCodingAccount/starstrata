@@ -17,6 +17,10 @@ use std::path::Path;
 use super::ui_draw::draw_ui;
 #[cfg(feature = "graphics")]
 use super::GraphicsRenderer;
+use crate::game::world::TileKind;
+use crate::render::atmos_colors::{
+    pressure_color, temperature_color, tile_holds_air, AtmosOverlayMode, OVERLAY_ALPHA,
+};
 #[cfg(feature = "graphics")]
 use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
@@ -192,6 +196,11 @@ impl SoftbufferRenderer {
             self.site_overlay.as_ref(),
         )?;
 
+        // Draw the F5 atmosphere overlay (after tiles and site overlays,
+        // before entities).
+        let camera = &self.camera;
+        Self::draw_atmos_overlay(snapshot, camera, fb)?;
+
         // Draw entities through the camera-transformed sprite renderer.
         self.sprite_renderer.draw(snapshot, &self.camera, fb)?;
 
@@ -220,6 +229,111 @@ impl SoftbufferRenderer {
         }
 
         self.present()
+    }
+
+    /// Draw the F5 atmosphere overlay as alpha-blended tints over the tiles
+    /// that hold air (and Space tiles for the pressure overlay), at alpha
+    /// [`OVERLAY_ALPHA`].
+    ///
+    /// This is presentation-only: it reads the overlay mode and per-tile
+    /// atmosphere from the snapshot and never touches the simulation.
+    pub fn draw_atmos_overlay(
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+        fb: &mut FrameBuffer,
+    ) -> Result<(), GraphicsError> {
+        let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
+        let fb_w = fb.width() as f32;
+        let fb_h = fb.height() as f32;
+
+        // Tile coordinate range that could overlap the viewport, expanded by
+        // one tile on each side to catch tiles straddling the view rect edge.
+        let min_tx = view_left.floor() as i32 - 1;
+        let max_tx = view_right.ceil() as i32;
+        let min_ty = view_top.floor() as i32 - 1;
+        let max_ty = view_bottom.ceil() as i32;
+
+        // Clamp the iteration range to the snapshot grid bounds.
+        let start_tx = min_tx.max(0) as u32;
+        let end_tx = (max_tx as u32).min(snapshot.width);
+        let start_ty = min_ty.max(0) as u32;
+        let end_ty = (max_ty as u32).min(snapshot.height);
+
+        for ty in start_ty..end_ty {
+            for tx in start_tx..end_tx {
+                let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
+                let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
+                let state = snapshot.tile_states.get(idx).and_then(|s| *s);
+                let holds = tile_holds_air(kind, state);
+
+                // Pick the overlay colour for this tile, or None to skip it.
+                let overlay = match snapshot.atmos_overlay {
+                    AtmosOverlayMode::Off => None,
+                    AtmosOverlayMode::Pressure => {
+                        if holds {
+                            let p = snapshot.atmos.pressure_pa.get(idx).copied().unwrap_or(0);
+                            if p == 0 {
+                                None // holds air but empty: vacuum, no tint
+                            } else {
+                                Some(pressure_color(p))
+                            }
+                        } else if kind == TileKind::Space {
+                            Some(pressure_color(0)) // dark
+                        } else {
+                            None // wall / closed door / sealed airlock: no tint
+                        }
+                    }
+                    AtmosOverlayMode::Temperature => {
+                        if holds {
+                            let t = snapshot.atmos.temperature_ck.get(idx).copied().unwrap_or(0);
+                            Some(temperature_color(t))
+                        } else {
+                            None // empty tiles get no tint
+                        }
+                    }
+                };
+
+                let Some((r, g, b)) = overlay else {
+                    continue;
+                };
+
+                // Compute the tile's screen rect from rounded integer edges.
+                let (screen_left, screen_top) = camera.world_to_screen(tx as f32, ty as f32);
+                let (screen_right, screen_bottom) =
+                    camera.world_to_screen((tx + 1) as f32, (ty + 1) as f32);
+                let left = screen_left.round() as i32;
+                let top = screen_top.round() as i32;
+                let right_x = screen_right.round() as i32;
+                let bottom_y = screen_bottom.round() as i32;
+
+                // Cull tiles whose screen rect does not overlap the framebuffer.
+                if right_x <= 0 || bottom_y <= 0 || left >= fb_w as i32 || top >= fb_h as i32 {
+                    continue;
+                }
+
+                let draw_x = left.max(0) as u32;
+                let draw_y = top.max(0) as u32;
+                let end_x = right_x.min(fb_w as i32) as u32;
+                let end_y = bottom_y.min(fb_h as i32) as u32;
+                let clip_w = end_x.saturating_sub(draw_x);
+                let clip_h = end_y.saturating_sub(draw_y);
+                if clip_w == 0 || clip_h == 0 {
+                    continue;
+                }
+
+                let color = Color { r, g, b, a: 255 };
+                fb.tint_rect(
+                    draw_x as i32,
+                    draw_y as i32,
+                    clip_w,
+                    clip_h,
+                    color,
+                    OVERLAY_ALPHA,
+                );
+            }
+        }
+
+        Ok(())
     }
 
     /// Resize the framebuffer to `width` x `height` pixels.
@@ -366,5 +480,145 @@ impl RenderTarget for SoftbufferRenderer {
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+}
+
+#[cfg(all(feature = "graphics", test))]
+mod tests {
+    use super::*;
+    use crate::game::world::TileKind;
+    use crate::render::atmos_colors::AtmosOverlayMode;
+    use crate::render::graphics::framebuffer::Color;
+    use crate::render::snapshot::{AtmosView, PowerView, RenderSnapshot};
+
+    fn camera_zoom_16() -> Camera {
+        let mut camera = Camera::new(32, 32);
+        camera.set_position(0.0, 0.0);
+        camera.set_zoom(16.0);
+        camera
+    }
+
+    /// Single floor tile with standard air at 20 °C, pressure overlay on.
+    fn pressure_floor_snapshot() -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![TileKind::Floor],
+            width: 1,
+            height: 1,
+            player_position: None,
+            player_facing: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            atmos: AtmosView {
+                pressure_pa: vec![101_325],
+                temperature_ck: vec![29_315],
+            },
+            atmos_overlay: AtmosOverlayMode::Pressure,
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
+        }
+    }
+
+    #[test]
+    fn draw_atmos_overlay_pressure_tints_floor_tile() {
+        let snapshot = pressure_floor_snapshot();
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        // Base: floor tile colour.
+        let floor = Color {
+            r: 220,
+            g: 215,
+            b: 200,
+            a: 255,
+        };
+        fb.fill_rect(16, 16, 16, 16, floor).unwrap();
+        SoftbufferRenderer::draw_atmos_overlay(&snapshot, &camera, &mut fb).unwrap();
+        // Floor #DCD7C8 blended with blue #2E86C1 at alpha 110. tint_rect uses
+        // integer rounding (+127 before /255), so r rounds 144.94 up to 145;
+        // within ±1 of blend_rect's 144.
+        let expected = Color {
+            r: 145,
+            g: 180,
+            b: 197,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(24, 24), Some(expected), "floor tile centre tinted");
+    }
+
+    #[test]
+    fn draw_atmos_overlay_pressure_leaves_wall_unchanged() {
+        let mut snapshot = pressure_floor_snapshot();
+        snapshot.tiles[0] = TileKind::Wall;
+        snapshot.atmos.pressure_pa[0] = 0; // walls hold no air
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        let wall = Color {
+            r: 40,
+            g: 40,
+            b: 60,
+            a: 255,
+        };
+        fb.fill_rect(16, 16, 16, 16, wall).unwrap();
+        SoftbufferRenderer::draw_atmos_overlay(&snapshot, &camera, &mut fb).unwrap();
+        assert_eq!(
+            fb.pixel(24, 24),
+            Some(wall),
+            "wall tile unchanged under pressure overlay"
+        );
+    }
+
+    #[test]
+    fn draw_atmos_overlay_off_changes_nothing() {
+        let mut snapshot = pressure_floor_snapshot();
+        snapshot.atmos_overlay = AtmosOverlayMode::Off;
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        let floor = Color {
+            r: 220,
+            g: 215,
+            b: 200,
+            a: 255,
+        };
+        fb.fill_rect(16, 16, 16, 16, floor).unwrap();
+        SoftbufferRenderer::draw_atmos_overlay(&snapshot, &camera, &mut fb).unwrap();
+        assert_eq!(fb.pixel(24, 24), Some(floor), "overlay off changes nothing");
+    }
+
+    #[test]
+    fn draw_atmos_overlay_temperature_tints_floor_tile() {
+        let mut snapshot = pressure_floor_snapshot();
+        snapshot.atmos_overlay = AtmosOverlayMode::Temperature;
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        let floor = Color {
+            r: 220,
+            g: 215,
+            b: 200,
+            a: 255,
+        };
+        fb.fill_rect(16, 16, 16, 16, floor).unwrap();
+        SoftbufferRenderer::draw_atmos_overlay(&snapshot, &camera, &mut fb).unwrap();
+        // 20 °C → green #5CBF4E. Floor blended with green at alpha 110.
+        // tint_rect uses integer rounding (+127 before /255): r 164.2→165,
+        // g 204.4→205, b 147.9→147; within ±1 of blend_rect truncation
+        // (164, 204, 147).
+        let expected = Color {
+            r: 165,
+            g: 205,
+            b: 147,
+            a: 255,
+        };
+        assert_eq!(
+            fb.pixel(24, 24),
+            Some(expected),
+            "floor tile centre tinted green for temperature overlay"
+        );
     }
 }

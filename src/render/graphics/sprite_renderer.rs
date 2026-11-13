@@ -403,10 +403,11 @@ impl Default for SpriteRenderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::atmos_colors::AtmosOverlayMode;
     use crate::render::graphics::camera::Camera;
     use crate::render::graphics::framebuffer::FrameBuffer;
     use crate::render::graphics::sprite_loader::Sprite;
-    use crate::render::snapshot::{PowerView, RenderEntity, RenderSnapshot};
+    use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
 
     #[test]
     fn new_is_empty() {
@@ -445,6 +446,7 @@ mod tests {
             width: 20,
             height: 20,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -460,6 +462,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -510,6 +514,7 @@ mod tests {
             width: 20,
             height: 20,
             player_position: Some((10, 10)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -525,6 +530,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -568,6 +575,7 @@ mod tests {
             width: 20,
             height: 20,
             player_position: Some((10, 10)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -583,6 +591,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -622,6 +632,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -637,6 +648,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -701,6 +714,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -716,6 +730,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -769,6 +785,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -784,6 +801,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -857,6 +876,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -872,6 +892,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -940,6 +962,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -955,6 +978,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1004,6 +1029,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -1019,6 +1045,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1037,6 +1065,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -1052,6 +1081,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1079,6 +1110,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -1094,6 +1126,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1112,6 +1146,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![RenderEntity {
@@ -1127,6 +1162,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1168,6 +1205,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: Some((0, 0)),
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![
@@ -1192,6 +1230,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

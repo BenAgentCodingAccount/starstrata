@@ -10,12 +10,14 @@
 
 use std::collections::HashSet;
 
+use crate::game::atmosphere::holds_air;
 use crate::game::construction::{
     cost_string, site_options, structure_cost, structure_name, top_to_structure, SiteAction,
 };
 use crate::game::power::NetworkPower;
 use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
 use crate::game::{GameEngine, Position};
+use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
 
 /// RGBA color stub.
@@ -104,6 +106,8 @@ pub struct RenderSnapshot {
     pub height: u32,
     /// Player position if present, in tile coords.
     pub player_position: Option<(u32, u32)>,
+    /// Player facing direction, if present, in tile coords (dx, dy).
+    pub player_facing: Option<(i8, i8)>,
     /// Monotonic tick count from the engine (read-only bookkeeping).
     pub tick_count: u64,
     /// Optional debug text overlay (used by terminal renderer).
@@ -130,6 +134,26 @@ pub struct RenderSnapshot {
     /// Power readout: which machines are unpowered and the per-network
     /// supply/demand, copied from `PowerStatus` in the same order.
     pub power: PowerView,
+    /// Atmosphere readout: pressure and temperature per tile, row-major,
+    /// same layout as `tiles`. Uses 0 for tiles that hold no air.
+    pub atmos: AtmosView,
+    /// F5 atmosphere overlay mode (Off / Pressure / Temperature). Presentation
+    /// state only, set by the graphics loop each frame.
+    pub atmos_overlay: AtmosOverlayMode,
+}
+
+/// Atmosphere readout for a renderer, row-major, same layout as `tiles`.
+///
+/// `pressure_pa` is pressure in pascals (0 for tiles holding no air).
+/// `temperature_ck` is temperature in hundredths of a kelvin (0 for tiles
+/// holding no air).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AtmosView {
+    /// Pressure in pascals per tile, row-major, `width * height` cells.
+    pub pressure_pa: Vec<u32>,
+    /// Temperature in hundredths of a kelvin per tile, row-major,
+    /// `width * height` cells.
+    pub temperature_ck: Vec<u32>,
 }
 
 /// Power readout for a renderer.
@@ -193,9 +217,31 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         }
     }
 
+    // Atmosphere readout: pressure and temperature per tile, row-major.
+    let atmos_engine = engine.atmosphere();
+    let mut pressure_pa = Vec::with_capacity(width as usize * height as usize);
+    let mut temperature_ck = Vec::with_capacity(width as usize * height as usize);
+    for y in 0..tile_map.height() {
+        for x in 0..tile_map.width() {
+            if holds_air(tile_map, x, y) {
+                let mix = atmos_engine.mix(x, y);
+                pressure_pa.push(mix.pressure_pa() as u32);
+                temperature_ck.push(mix.temperature);
+            } else {
+                pressure_pa.push(0);
+                temperature_ck.push(0);
+            }
+        }
+    }
+    let atmos = AtmosView {
+        pressure_pa,
+        temperature_ck,
+    };
+
     let player_position = engine
         .player_position()
         .map(|Position(x, y)| (u32::from(x), u32::from(y)));
+    let player_facing = engine.player_facing().map(|Facing(dx, dy)| (dx, dy));
 
     // The tile the player faces: player position + facing, clamped to the map.
     let faced_tile = player_position
@@ -306,6 +352,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         width,
         height,
         player_position,
+        player_facing,
         tick_count: engine.tick_count(),
         debug_text: String::new(),
         entities: engine.render_entities(),
@@ -318,6 +365,8 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         ground_items: engine.ground_items(),
         crew: engine.crew_debug(),
         power: power_view(engine),
+        atmos,
+        atmos_overlay: AtmosOverlayMode::default(),
     }
 }
 
@@ -527,6 +576,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -536,6 +586,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -551,6 +603,7 @@ mod tests {
             width: 10,
             height: 10,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -571,6 +624,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -589,6 +644,7 @@ mod tests {
             width: 3,
             height: 1,
             player_position: None,
+            player_facing: None,
             tick_count: 0,
             debug_text: String::new(),
             entities: vec![],
@@ -598,6 +654,8 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

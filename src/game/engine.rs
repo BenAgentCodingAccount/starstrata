@@ -1843,6 +1843,13 @@ impl GameEngine {
             .expect("PowerStatus resource must be present")
     }
 
+    /// Returns the atmosphere resource for read-only consumption by renderers.
+    pub fn atmosphere(&self) -> &Atmosphere {
+        self.ecs
+            .get_resource::<Atmosphere>()
+            .expect("Atmosphere resource must be present")
+    }
+
     /// Rebuild `PowerStatus` from the current tile map and decorations.
     fn rebuild_power_status(&mut self) {
         use crate::game::world::{Decoration, Position};

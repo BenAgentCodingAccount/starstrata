@@ -5,7 +5,8 @@
 //! `snapshot_to_grid` API plus `GameEngine::new_with_test_room`.
 
 use starstrata::game::{GameEngine, TileKind, TileMap};
-use starstrata::render::snapshot::{build_snapshot, snapshot_to_grid, PowerView};
+use starstrata::render::atmos_colors::AtmosOverlayMode;
+use starstrata::render::snapshot::{build_snapshot, snapshot_to_grid, AtmosView, PowerView};
 
 #[test]
 fn snapshot_determinism() {
@@ -32,6 +33,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         width: 3,
         height: 3,
         player_position: Some((100, 100)),
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
@@ -41,6 +43,8 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
@@ -59,6 +63,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         width: 0,
         height: 5,
         player_position: None,
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
@@ -68,6 +73,8 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
@@ -79,6 +86,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         width: 5,
         height: 0,
         player_position: None,
+        player_facing: None,
         tick_count: 0,
         debug_text: String::new(),
         entities: vec![],
@@ -88,6 +96,8 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        atmos: AtmosView::default(),
+        atmos_overlay: AtmosOverlayMode::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
@@ -112,9 +122,33 @@ fn build_snapshot_reflects_engine_state() {
     assert_eq!(snapshot.tiles[0], TileKind::Wall);
 }
 
+// Atmosphere read-out matches the demo station: air inside the hull, vacuum
+// outside.
+#[test]
+fn snapshot_atmos_readout_demo() {
+    let mut engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&mut engine);
+    let width = engine.tile_map().width() as usize;
+
+    // (100, 80) is inside the hull: ~101.3 kPa, 20 °C.
+    let idx = 80 * width + 100;
+    assert!(
+        (101_000..=102_000).contains(&snapshot.atmos.pressure_pa[idx]),
+        "pressure at (100, 80) = {}",
+        snapshot.atmos.pressure_pa[idx]
+    );
+    assert_eq!(
+        snapshot.atmos.temperature_ck[idx], 29_315,
+        "temperature at (100, 80)"
+    );
+
+    // (10, 10) is Space: no air.
+    assert_eq!(snapshot.atmos.pressure_pa[10 * width + 10], 0);
+    assert_eq!(snapshot.atmos.temperature_ck[10 * width + 10], 0);
+}
+
 #[test]
 fn build_snapshot_crew_debug_populated() {
-    // Test that build_snapshot populates the crew list correctly
     // The demo scene has 4 crew members with roles and paths
     let mut engine = GameEngine::new_demo_scene();
     let snapshot = build_snapshot(&mut engine);

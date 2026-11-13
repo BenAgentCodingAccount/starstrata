@@ -34,7 +34,7 @@ fn run_bench() {
 
     // Build the demo scene (no ticks).
     let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let mut snapshot = build_snapshot(&mut engine);
 
     // 1920x1080 framebuffer, camera at zoom 32 centered on the station.
     let mut fb = FrameBuffer::new(1920, 1080).expect("framebuffer");
@@ -59,6 +59,29 @@ fn run_bench() {
         "Color tiles (no sprites): {:.3} ms/frame (avg over {ITERATIONS})",
         color_ms
     );
+
+    // With the pressure atmosphere overlay drawn on top of the colour tiles.
+    snapshot.atmos_overlay = starstrata::render::atmos_colors::AtmosOverlayMode::Pressure;
+    let mut total = 0.0;
+    for _ in 0..ITERATIONS {
+        let start = Instant::now();
+        renderer.draw(&snapshot, &cam, &mut fb).unwrap();
+        starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::draw_atmos_overlay(
+            &snapshot, &cam, &mut fb,
+        )
+        .unwrap();
+        total += start.elapsed().as_secs_f64();
+    }
+    let overlay_ms = total / ITERATIONS as f64 * 1000.0;
+    println!(
+        "Color tiles + pressure overlay: {:.3} ms/frame (avg over {ITERATIONS})",
+        overlay_ms
+    );
+    if overlay_ms < 2.0 * color_ms {
+        println!("TARGET MET: pressure overlay under 2x color-tile time");
+    } else {
+        println!("TARGET NOT MET: pressure overlay >= 2x color-tile time");
+    }
 
     // With tile sprites loaded.
     let tile_warnings = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"));

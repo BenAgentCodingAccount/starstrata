@@ -60,6 +60,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Quit | `Q` / `Esc` | `Q` / `Esc` |
 | Toggle debug overlay (F3) | — | `F3` |
 | Toggle path debug view (F4) | — | `F4` |
+| Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `1`–`0` (open inventory on that item) |
@@ -69,7 +70,7 @@ The table below lists every mapped action and its key bindings in each mode.
 - Shift + movement keys pan the camera independently of the player (graphics only).
 - Unknown keys in terminal mode map to `Skip` (wait a tick).
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
-- The debug overlay (F3) shows one `Power: <supply>/<demand> (<powered> of <machines> machines powered)` line per power network that has machines, or `Power: no machines` when there are none.
+- The debug overlay (F3) shows one `Power: <supply>/<demand> (<powered> of <machines> machines powered)` line per power network that has machines, or `Power: no machines` when there are none, plus an `Air: here <pressure> kPa <temperature> °C | ahead <pressure> kPa <temperature> °C` line giving the pressure and temperature of the player's tile and the faced tile (`vacuum` for Space or an empty air-holding tile, `sealed` for a wall, closed door or sealed airlock).
 - Sprite art is specified in [`docs/sprites.md`](sprites.md): every sprite file, its size, anchor, and how it is used.
 - **Pick up (`G`):** When there is more than one item on the player's tile, or a single stack larger than 1, `G` opens a pick-up list showing each stack (`"{name} x{count}"`) sorted by id. Choose a stack with Up/Down or a number key, then `Enter`: a single item is taken at once, and a larger stack opens a prompt asking how many to take (up to what fits; the default is the most that fits). `G` or `Esc` closes the list. With a single stack of 1 and room in the inventory, `G` picks it up immediately. If nothing fits, it shows "Inventory full".
 
@@ -175,6 +176,43 @@ The demo includes **4 crew members** with assigned roles and shift routines. Eac
 5. **Obstacle handling**: If a tile on their path becomes impassable (e.g., door sealed, wall built), their Path clears and they replan after a short delay.
 
 6. **Determinism**: All crew behavior is fully deterministic. Same seed → same positions at every tick.
+
+---
+
+## 3.5. Atmosphere display
+
+### F3 air read-out
+Press **F3** to toggle the debug overlay. It includes an `Air:` line showing the pressure and temperature of the player's tile (`here`) and the tile the player faces (`ahead`), e.g.:
+
+```
+Air: here 101.3 kPa 20.0 °C | ahead 98.2 kPa 19.9 °C
+```
+
+- A tile holding air shows its pressure (kPa) and temperature (°C).
+- **vacuum**: a Space tile, or an air-holding tile that currently has no air.
+- **sealed**: a tile that cannot hold air (a wall, a closed door or a sealed airlock).
+
+### F5 pressure / temperature overlay
+Press **F5** to cycle the atmosphere overlay: **off → pressure → temperature → off**. While on, tiles that hold air (and Space tiles for the pressure overlay) are tinted with an alpha-blended colour:
+
+- **Pressure overlay:**
+  - ≥ 90 kPa: blue `#2E86C1`
+  - 90 kPa down to 20 kPa: a straight blend from blue to red `#C0392B`
+  - below 20 kPa: red
+  - exactly 0, or Space: dark `#0C0C14`
+- **Temperature overlay:**
+  - ≤ 0 °C: blue `#2E86C1`
+  - 0 → 20 °C: blue to green `#5CBF4E`
+  - 20 → 60 °C: green to red `#C0392B`
+  - ≥ 60 °C: red
+
+A small legend (`Overlay: pressure (F5)` or `Overlay: temperature (F5)`) appears in the top-left corner while the overlay is on.
+
+### Watching a breach
+To see the atmosphere in action, make a breach in the hull and watch the room drain:
+- Deconstruct the hull wall at the west end of the corridor (tile (64, 90)), or open the airlock at the east end of the corridor (tile (116, 90)), then stand still.
+- Air flows out through the breach and the pressure near it drops, which you can see as the pressure overlay shifting from blue toward red, and eventually dark near the leak.
+- With the F3 read-out, watch the corridor tile's pressure fall as the room equalises with space.
 
 ---
 

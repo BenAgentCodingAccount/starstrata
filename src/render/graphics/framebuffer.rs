@@ -210,6 +210,61 @@ impl FrameBuffer {
         }
     }
 
+    /// Tint the axis-aligned rectangle `[x, x+w) x [y, y+h)` with `color`
+    /// using integer source-over alpha blending at `alpha` (0..=255).
+    ///
+    /// Faster than [`blend_rect`](Self::blend_rect): clips once up front,
+    /// works on whole rows via [`row_bytes_mut`](Self::row_bytes_mut), and
+    /// uses integer maths with no per-pixel bounds checks or floating point.
+    ///
+    /// The destination alpha is left unchanged. Per pixel:
+    ///   `out = (dst * (255 - alpha) + overlay * alpha + 127) / 255`
+    /// which rounds to nearest, so results match [`blend_rect`] within ±1 per
+    /// channel.
+    ///
+    /// Clips to the buffer bounds. Never returns an error for out-of-bounds
+    /// rectangles; they are simply clipped. A fully off-screen rectangle is a
+    /// no-op.
+    pub fn tint_rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: Color, alpha: u8) {
+        if w == 0 || h == 0 || alpha == 0 {
+            return;
+        }
+
+        // Clip rectangle to buffer bounds once, up front.
+        let x_start = x.max(0) as u32;
+        let y_start = y.max(0) as u32;
+        let x_end = (x + w as i32).max(0).min(self.width as i32) as u32;
+        let y_end = (y + h as i32).max(0).min(self.height as i32) as u32;
+
+        if x_start >= x_end || y_start >= y_end {
+            return; // Fully off-screen
+        }
+
+        let inv = 255u32 - alpha as u32;
+        // Premultiply source channels by alpha once, not per pixel.
+        let src_r = color.r as u32 * alpha as u32;
+        let src_g = color.g as u32 * alpha as u32;
+        let src_b = color.b as u32 * alpha as u32;
+
+        for row in y_start..y_end {
+            let row = self.row_bytes_mut(row);
+            let col_start = x_start as usize * 4;
+            let col_end = x_end as usize * 4;
+            for col in (col_start..col_end).step_by(4) {
+                let base = col;
+                let dst_r = row[base] as u32;
+                let dst_g = row[base + 1] as u32;
+                let dst_b = row[base + 2] as u32;
+
+                // Integer alpha blend, rounding to nearest (+127 before /255).
+                row[base] = ((dst_r * inv + src_r + 127) / 255) as u8;
+                row[base + 1] = ((dst_g * inv + src_g + 127) / 255) as u8;
+                row[base + 2] = ((dst_b * inv + src_b + 127) / 255) as u8;
+                // row[base + 3] (destination alpha) is left unchanged.
+            }
+        }
+    }
+
     /// Returns the color at pixel `(x, y)`, or `None` if out of bounds.
     pub fn pixel(&self, x: u32, y: u32) -> Option<Color> {
         if x >= self.width || y >= self.height {
@@ -269,5 +324,245 @@ impl FrameBuffer {
             .iter()
             .map(|c| (c[0] as u32) << 16 | (c[1] as u32) << 8 | (c[2] as u32))
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fill_all(fb: &mut FrameBuffer, color: Color) {
+        fb.fill_rect(0, 0, fb.width(), fb.height(), color).unwrap();
+    }
+
+    #[test]
+    fn tint_rect_matches_blend_rect_within_one_channel() {
+        // Grey base, blue overlay at alpha 110. tint_rect should be within
+        // ±1 per channel of blend_rect (which reads alpha from color.a).
+        let base = Color {
+            r: 220,
+            g: 215,
+            b: 200,
+            a: 255,
+        };
+        let overlay = Color {
+            r: 46,
+            g: 134,
+            b: 193,
+            a: 110,
+        };
+        let alpha = 110u8;
+
+        let mut a = FrameBuffer::new(32, 32).unwrap();
+        fill_all(&mut a, base);
+        a.blend_rect(8, 8, 16, 16, overlay);
+
+        let mut b = FrameBuffer::new(32, 32).unwrap();
+        fill_all(&mut b, base);
+        b.tint_rect(8, 8, 16, 16, overlay, alpha);
+
+        for y in 8..24 {
+            for x in 8..24 {
+                let pa = a.pixel(x, y).unwrap();
+                let pb = b.pixel(x, y).unwrap();
+                assert!(
+                    (pa.r as i32 - pb.r as i32).abs() <= 1,
+                    "r mismatch at ({x},{y}): blend={} tint={}",
+                    pa.r,
+                    pb.r
+                );
+                assert!(
+                    (pa.g as i32 - pb.g as i32).abs() <= 1,
+                    "g mismatch at ({x},{y}): blend={} tint={}",
+                    pa.g,
+                    pb.g
+                );
+                assert!(
+                    (pa.b as i32 - pb.b as i32).abs() <= 1,
+                    "b mismatch at ({x},{y}): blend={} tint={}",
+                    pa.b,
+                    pb.b
+                );
+                assert_eq!(pa.a, pb.a, "alpha unchanged at ({x},{y})");
+                assert_eq!(pb.a, 255, "tint alpha stays 255 at ({x},{y})");
+            }
+        }
+    }
+
+    #[test]
+    fn tint_rect_matches_blend_rect_various_alphas() {
+        let base = Color {
+            r: 100,
+            g: 150,
+            b: 200,
+            a: 255,
+        };
+
+        for alpha in [1u8, 64u8, 128u8, 200u8, 255u8] {
+            let overlay = Color {
+                r: 200,
+                g: 50,
+                b: 30,
+                a: alpha,
+            };
+            let mut a = FrameBuffer::new(16, 16).unwrap();
+            fill_all(&mut a, base);
+            a.blend_rect(2, 2, 12, 12, overlay);
+
+            let mut b = FrameBuffer::new(16, 16).unwrap();
+            fill_all(&mut b, base);
+            b.tint_rect(2, 2, 12, 12, overlay, alpha);
+
+            for y in 2..14 {
+                for x in 2..14 {
+                    let pa = a.pixel(x, y).unwrap();
+                    let pb = b.pixel(x, y).unwrap();
+                    assert!(
+                        (pa.r as i32 - pb.r as i32).abs() <= 1,
+                        "alpha {alpha}: r mismatch at ({x},{y}): blend={} tint={}",
+                        pa.r,
+                        pb.r
+                    );
+                    assert!(
+                        (pa.g as i32 - pb.g as i32).abs() <= 1,
+                        "alpha {alpha}: g mismatch at ({x},{y}): blend={} tint={}",
+                        pa.g,
+                        pb.g
+                    );
+                    assert!(
+                        (pa.b as i32 - pb.b as i32).abs() <= 1,
+                        "alpha {alpha}: b mismatch at ({x},{y}): blend={} tint={}",
+                        pa.b,
+                        pb.b
+                    );
+                    assert_eq!(pb.a, 255);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn tint_rect_clipped_at_edges() {
+        let base = Color {
+            r: 200,
+            g: 200,
+            b: 200,
+            a: 255,
+        };
+        let overlay = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 200,
+        };
+
+        // Rect partly off the top-left corner: clipped at left and top edges.
+        let mut a = FrameBuffer::new(16, 16).unwrap();
+        fill_all(&mut a, base);
+        a.blend_rect(-4, -4, 10, 10, overlay);
+
+        let mut b = FrameBuffer::new(16, 16).unwrap();
+        fill_all(&mut b, base);
+        b.tint_rect(-4, -4, 10, 10, overlay, 200);
+
+        for y in 0..6 {
+            for x in 0..6 {
+                let pa = a.pixel(x, y).unwrap();
+                let pb = b.pixel(x, y).unwrap();
+                assert!(
+                    (pa.r as i32 - pb.r as i32).abs() <= 1,
+                    "edge clip r mismatch at ({x},{y})"
+                );
+                assert!(
+                    (pa.g as i32 - pb.g as i32).abs() <= 1,
+                    "edge clip g mismatch at ({x},{y})"
+                );
+                assert!(
+                    (pa.b as i32 - pb.b as i32).abs() <= 1,
+                    "edge clip b mismatch at ({x},{y})"
+                );
+            }
+        }
+        // Pixels outside the clipped rect stay the base colour.
+        assert_eq!(b.pixel(6, 6), Some(base));
+    }
+
+    #[test]
+    fn tint_rect_zero_alpha_no_change() {
+        let base = Color {
+            r: 100,
+            g: 100,
+            b: 100,
+            a: 255,
+        };
+        let overlay = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+        let mut fb = FrameBuffer::new(8, 8).unwrap();
+        fill_all(&mut fb, base);
+        fb.tint_rect(0, 0, 8, 8, overlay, 0);
+        for y in 0..8 {
+            for x in 0..8 {
+                assert_eq!(fb.pixel(x, y), Some(base));
+            }
+        }
+    }
+
+    #[test]
+    fn tint_rect_fully_offscreen_no_change() {
+        let base = Color {
+            r: 10,
+            g: 20,
+            b: 30,
+            a: 255,
+        };
+        let mut fb = FrameBuffer::new(8, 8).unwrap();
+        fill_all(&mut fb, base);
+        fb.tint_rect(
+            100,
+            100,
+            8,
+            8,
+            Color {
+                r: 255,
+                g: 0,
+                b: 0,
+                a: 255,
+            },
+            255,
+        );
+        for y in 0..8 {
+            for x in 0..8 {
+                assert_eq!(fb.pixel(x, y), Some(base));
+            }
+        }
+    }
+
+    #[test]
+    fn tint_rect_destination_alpha_unchanged() {
+        let base = Color {
+            r: 100,
+            g: 100,
+            b: 100,
+            a: 128,
+        };
+        let overlay = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+        let mut fb = FrameBuffer::new(8, 8).unwrap();
+        fill_all(&mut fb, base);
+        fb.tint_rect(0, 0, 8, 8, overlay, 200);
+        for y in 0..8 {
+            for x in 0..8 {
+                let p = fb.pixel(x, y).unwrap();
+                assert_eq!(p.a, 128, "destination alpha unchanged at ({x},{y})");
+            }
+        }
     }
 }

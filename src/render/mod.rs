@@ -17,6 +17,7 @@
 //! The renderer knows nothing about game logic, ECS, tiles, or bevy_ecs.
 //! It simply draws a grid of characters and reports raw key input.
 
+pub mod atmos_colors;
 #[cfg(feature = "graphics")]
 pub mod graphics;
 pub mod graphics_context;
