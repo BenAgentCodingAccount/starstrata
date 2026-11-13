@@ -41,6 +41,9 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -65,6 +68,9 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -82,6 +88,9 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

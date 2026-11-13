@@ -94,6 +94,9 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -132,6 +135,9 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -201,6 +207,9 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
+        sites: vec![],
+        site_menu: vec![],
+        faced_site: None,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
