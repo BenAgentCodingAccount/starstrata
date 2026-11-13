@@ -1294,6 +1294,9 @@ mod tests {
         // sprite and draw their fallback color #0B0D14.
         let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
         let _ = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"));
+        // This test checks the Space fallback colour, so it must not depend on
+        // whether `space.png` is in the assets: drop any loaded Space sprite.
+        renderer.tile_sprites[TileVisual::Space.index()] = None;
 
         let mut fb = FrameBuffer::new(960, 720).unwrap();
         renderer.draw(&snapshot, &cam, &mut fb).unwrap();

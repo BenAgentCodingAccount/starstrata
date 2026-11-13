@@ -1741,8 +1741,8 @@ impl GameEngine {
 
         let mut tile_map = TileMap::filled(state.map_width, state.map_height, TileKind::Floor);
         for (idx, &tile_byte) in state.tiles.iter().enumerate() {
-            let x = idx as u16 % state.map_width;
-            let y = idx as u16 / state.map_width;
+            let x = (idx % state.map_width as usize) as u16;
+            let y = (idx / state.map_width as usize) as u16;
             if let Ok(kind) = discriminant_to_tile(tile_byte) {
                 let _ = tile_map.set_tile(x, y, kind);
             }
@@ -1757,8 +1757,8 @@ impl GameEngine {
 
         // Restore per-tile subfloor flags (row-major, width * height long).
         for (idx, &flag) in state.subfloor.iter().enumerate() {
-            let x = idx as u16 % state.map_width;
-            let y = idx as u16 / state.map_width;
+            let x = (idx % state.map_width as usize) as u16;
+            let y = (idx / state.map_width as usize) as u16;
             let _ = tile_map.set_subfloor(x, y, flag);
         }
 
@@ -2456,6 +2456,31 @@ mod tests {
         assert_eq!(net.powered_machines, 2);
         // First two in (y, x) order: (95, 76), (103, 76); (111, 76) shed.
         assert_eq!(status.powered, vec![(95, 76), (103, 76)]);
+    }
+
+    #[test]
+    fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
+        // 300 x 300 = 90000 tiles: indexes past u16::MAX must not wrap.
+        let mut engine = GameEngine::new_with_test_room();
+        let mut state = engine.sim_state();
+        state.map_width = 300;
+        state.map_height = 300;
+        state.tiles = vec![1; 300 * 300];
+        state.subfloor = vec![false; 300 * 300];
+        state.underlay = 1;
+        let last = 300 * 300 - 1;
+        state.tiles[last] = 8; // Space at (299, 299)
+        state.subfloor[last - 1] = true; // subfloor at (298, 299)
+        let restored = GameEngine::from_sim_state(&state);
+        let tm = restored.tile_map();
+        assert_eq!(tm.underlay(), crate::game::world::Underlay::Space);
+        assert_eq!(tm.tile(299, 299), Some(TileKind::Space));
+        assert!(tm.has_subfloor(298, 299));
+        assert!(!tm.has_subfloor(299, 299));
+        assert!(
+            !tm.has_subfloor(162, 81),
+            "(162, 81) is where a wrapped u16 index lands"
+        );
     }
 
     #[test]
