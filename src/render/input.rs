@@ -40,6 +40,8 @@ pub enum StarstrataInput {
     Confirm,
     /// Interact with the tile the player faces (E)
     Interact,
+    /// Open the build menu for the faced tile (B)
+    Build,
     /// Pick up item on player's tile (G)
     PickUp,
     /// Drop item from inventory slot 0-9 (1-9, 0)
@@ -98,6 +100,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Enter => Some(StarstrataInput::Confirm),
         KeyCode::Char('g') | KeyCode::Char('G') => Some(StarstrataInput::PickUp),
         KeyCode::Char('e') | KeyCode::Char('E') => Some(StarstrataInput::Interact),
+        KeyCode::Char('b') | KeyCode::Char('B') => Some(StarstrataInput::Build),
         KeyCode::Char('1') => Some(StarstrataInput::Drop(0)),
         KeyCode::Char('2') => Some(StarstrataInput::Drop(1)),
         KeyCode::Char('3') => Some(StarstrataInput::Drop(2)),

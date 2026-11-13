@@ -19,7 +19,7 @@ use crate::render::graphics::sprite_loader::{draw_sprite_to_rect, Sprite, Sprite
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
-use crate::render::snapshot::RenderSnapshot;
+use crate::render::snapshot::{RenderSnapshot, SiteView};
 
 /// Visual style for a tile kind.
 ///
@@ -230,6 +230,120 @@ pub fn cable_variant_file_name(mask: u8) -> String {
     }
     name.push_str(".png");
     name
+}
+
+/// Draw construction site overlays and progress bars on top of the drawn
+/// tiles, before entities are drawn.
+///
+/// Every site tile gets the optional `tiles/site.png` sprite, alpha-blended
+/// over the tile. When that sprite is missing, a 1-pixel `#F1C40F` outline is
+/// drawn around the tile instead. Along the bottom of each site tile a
+/// progress bar is drawn: `full_w * progress / 20` wide, green for builds and
+/// orange for deconstructs.
+///
+/// Returns an error if any blit rejects a rectangle extending past the
+/// framebuffer bounds.
+#[cfg(feature = "graphics")]
+pub fn draw_site_overlays(
+    sites: &[SiteView],
+    camera: &Camera,
+    fb: &mut FrameBuffer,
+    site_overlay: Option<&Sprite>,
+) -> Result<(), GraphicsError> {
+    if sites.is_empty() {
+        return Ok(());
+    }
+
+    let fb_w = fb.width() as i32;
+    let fb_h = fb.height() as i32;
+
+    let outline = Color {
+        r: 241,
+        g: 196,
+        b: 15,
+        a: 255,
+    }; // #F1C40F
+    let build_bar = Color {
+        r: 46,
+        g: 204,
+        b: 113,
+        a: 255,
+    }; // #2ECC71
+    let deconstruct_bar = Color {
+        r: 230,
+        g: 126,
+        b: 34,
+        a: 255,
+    }; // #E67E22
+
+    for site in sites {
+        let tx = site.x as f32;
+        let ty = site.y as f32;
+        let (screen_left, screen_top) = camera.world_to_screen(tx, ty);
+        let (screen_right, screen_bottom) = camera.world_to_screen(tx + 1.0, ty + 1.0);
+
+        let left = screen_left.round() as i32;
+        let top = screen_top.round() as i32;
+        let right = screen_right.round() as i32;
+        let bottom = screen_bottom.round() as i32;
+
+        // Cull tiles that do not overlap the framebuffer.
+        if right <= 0 || bottom <= 0 || left >= fb_w || top >= fb_h {
+            continue;
+        }
+
+        let draw_x = left.max(0) as u32;
+        let draw_y = top.max(0) as u32;
+        let end_x = right.min(fb_w) as u32;
+        let end_y = bottom.min(fb_h) as u32;
+        let clip_w = end_x.saturating_sub(draw_x);
+        let clip_h = end_y.saturating_sub(draw_y);
+        if clip_w == 0 || clip_h == 0 {
+            continue;
+        }
+        let full_w = (right - left) as u32;
+        let full_h = (bottom - top) as u32;
+
+        // Overlay: site.png alpha-blended over the tile, else a 1px outline.
+        if let Some(sprite) = site_overlay {
+            draw_sprite_to_rect(sprite, left, top, full_w, full_h, fb)?;
+        } else {
+            fb.fill_rect(draw_x, draw_y, clip_w, 1, outline)?; // top edge
+            fb.fill_rect(draw_x, end_y.saturating_sub(1), clip_w, 1, outline)?; // bottom edge
+            fb.fill_rect(draw_x, draw_y, 1, clip_h, outline)?; // left edge
+            fb.fill_rect(end_x.saturating_sub(1), draw_y, 1, clip_h, outline)?; // right edge
+        }
+
+        // Progress bar along the bottom of the tile.
+        let bar_h = if full_h < 8 { 1 } else { 2 };
+        let bar_w = full_w
+            .saturating_mul(site.progress as u32)
+            .saturating_div(20);
+        if bar_w > 0 && bar_h > 0 {
+            let bar_color = if site.deconstruct {
+                deconstruct_bar
+            } else {
+                build_bar
+            };
+            let mut bar_y = bottom - bar_h;
+            let mut bar_h_u32 = bar_h as u32;
+            if bar_y < 0 {
+                bar_h_u32 = bar_h_u32.saturating_sub((-bar_y) as u32);
+                bar_y = 0;
+            }
+            let bar_end_y = (bar_y + bar_h_u32 as i32).min(fb_h);
+            bar_h_u32 = (bar_end_y - bar_y) as u32;
+            if bar_h_u32 > 0 {
+                let bar_end_x = (draw_x as i32 + bar_w as i32).min(end_x as i32);
+                let bar_w_u32 = (bar_end_x - draw_x as i32) as u32;
+                if bar_w_u32 > 0 {
+                    fb.fill_rect(draw_x, bar_y as u32, bar_w_u32, bar_h_u32, bar_color)?;
+                }
+            }
+        }
+    }
+
+    Ok(())
 }
 
 /// Draws tiles from a [`RenderSnapshot`] into a [`FrameBuffer`] using a
@@ -788,6 +902,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         }
     }
 
@@ -806,6 +923,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         }
     }
 
@@ -913,6 +1033,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -941,6 +1064,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         }
     }
 
@@ -1084,6 +1210,9 @@ mod tests {
             } else {
                 PowerView::default()
             },
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         }
     }
 
@@ -1195,6 +1324,9 @@ mod tests {
                 ground_items: vec![],
                 crew: vec![],
                 power: PowerView::default(),
+                sites: vec![],
+                site_menu: vec![],
+                faced_site: None,
             };
             let camera = camera_zoom_16();
             let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1258,6 +1390,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1349,6 +1484,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         }
     }
 
@@ -1591,5 +1729,123 @@ mod tests {
             renderer.cable_sprites[10].is_some(),
             "cable_sprites[10] (mask E+W = cable_ew.png) should be loaded"
         );
+    }
+
+    // --- Construction site overlay and progress bar tests ---
+
+    const FLOOR_COLOR: Color = Color {
+        r: 220,
+        g: 215,
+        b: 200,
+        a: 255,
+    };
+    const OUTLINE_COLOR: Color = Color {
+        r: 241,
+        g: 196,
+        b: 15,
+        a: 255,
+    }; // #F1C40F
+    const GREEN_BAR: Color = Color {
+        r: 46,
+        g: 204,
+        b: 113,
+        a: 255,
+    }; // #2ECC71
+    const ORANGE_BAR: Color = Color {
+        r: 230,
+        g: 126,
+        b: 34,
+        a: 255,
+    }; // #E67E22
+
+    fn overlay_camera() -> Camera {
+        // Position the camera so world (0, 0) maps to screen (0, 0): tile
+        // (0, 0) then covers [0, 16) x [0, 16) at zoom 16.
+        let mut camera = Camera::new(32, 32);
+        camera.set_position(1.0, 1.0);
+        camera.set_zoom(16.0);
+        camera
+    }
+
+    fn fill_floor(fb: &mut FrameBuffer) {
+        let _ = fb.fill_rect(0, 0, 32, 32, FLOOR_COLOR);
+    }
+
+    fn test_site(progress: u16, deconstruct: bool) -> SiteView {
+        SiteView {
+            x: 0,
+            y: 0,
+            label: "Wall".to_string(),
+            progress,
+            deconstruct,
+        }
+    }
+
+    #[test]
+    fn draw_site_overlays_build_bar_is_green() {
+        // Zoom 16 -> a tile is 16 px. Progress 10/20 -> an 8-px-wide bar across
+        // the bottom-left half of the tile.
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        fill_floor(&mut fb);
+        let cam = overlay_camera();
+        draw_site_overlays(&[test_site(10, false)], &cam, &mut fb, None).unwrap();
+
+        for y in 14..16 {
+            for x in 0..8 {
+                assert_eq!(fb.pixel(x, y), Some(GREEN_BAR), "green bar at ({x}, {y})");
+            }
+        }
+        // Floor colour shows above the bar.
+        assert_eq!(fb.pixel(4, 10), Some(FLOOR_COLOR));
+        // With no site.png, a #F1C40F outline is drawn around the tile.
+        assert_eq!(fb.pixel(0, 0), Some(OUTLINE_COLOR));
+        assert_eq!(fb.pixel(15, 15), Some(OUTLINE_COLOR));
+    }
+
+    #[test]
+    fn draw_site_overlays_deconstruct_bar_is_orange() {
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        fill_floor(&mut fb);
+        let cam = overlay_camera();
+        draw_site_overlays(&[test_site(10, true)], &cam, &mut fb, None).unwrap();
+
+        for y in 14..16 {
+            for x in 0..8 {
+                assert_eq!(fb.pixel(x, y), Some(ORANGE_BAR), "orange bar at ({x}, {y})");
+            }
+        }
+    }
+
+    #[test]
+    fn draw_site_overlays_sprite_draws_opaque_pixels() {
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        fill_floor(&mut fb);
+        let cam = overlay_camera();
+        let sprite = Sprite::new_test(16, 16, 255, 0, 0, 255); // opaque red
+        draw_site_overlays(&[test_site(0, false)], &cam, &mut fb, Some(&sprite)).unwrap();
+
+        // The opaque site.png sprite appears over the tile.
+        assert_eq!(
+            fb.pixel(8, 8),
+            Some(Color {
+                r: 255,
+                g: 0,
+                b: 0,
+                a: 255
+            })
+        );
+    }
+
+    #[test]
+    fn draw_site_overlays_outline_when_no_sprite() {
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        fill_floor(&mut fb);
+        let cam = overlay_camera();
+        draw_site_overlays(&[test_site(0, false)], &cam, &mut fb, None).unwrap();
+
+        assert_eq!(fb.pixel(0, 0), Some(OUTLINE_COLOR));
+        assert_eq!(fb.pixel(15, 0), Some(OUTLINE_COLOR));
+        assert_eq!(fb.pixel(0, 15), Some(OUTLINE_COLOR));
+        assert_eq!(fb.pixel(15, 15), Some(OUTLINE_COLOR));
     }
 }

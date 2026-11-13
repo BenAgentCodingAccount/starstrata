@@ -45,6 +45,11 @@ pub const RATION_SPRITE: u32 = 7;
 pub const BATTERY_SPRITE: u32 = 8;
 pub const ENGINEER_SPRITE: u32 = 9;
 pub const QUARTERMASTER_SPRITE: u32 = 10;
+/// Sprite IDs for the construction materials added in #121, following the
+/// existing item sprite ids (wrench=6, ration=7, battery=8).
+pub const STEEL_SHEET_SPRITE: u32 = 11;
+pub const CABLE_COIL_SPRITE: u32 = 12;
+pub const MACHINE_PARTS_SPRITE: u32 = 13;
 
 /// Returns the sprite ID for an item of the given type.
 /// Wrench (1), ration (2) and battery (3) get dedicated sprites; anything
@@ -54,6 +59,9 @@ pub fn item_sprite(item_type_id: u16) -> u32 {
         1 => WRENCH_SPRITE,
         2 => RATION_SPRITE,
         3 => BATTERY_SPRITE,
+        4 => STEEL_SHEET_SPRITE,
+        5 => CABLE_COIL_SPRITE,
+        6 => MACHINE_PARTS_SPRITE,
         _ => ITEM_SPRITE,
     }
 }
@@ -1842,6 +1850,23 @@ impl GameEngine {
         self.player
             .and_then(|e| self.ecs.get::<Position>(e))
             .copied()
+    }
+
+    /// Player facing direction for read-only consumption by renderers.
+    pub fn player_facing(&self) -> Option<Facing> {
+        self.player.and_then(|e| self.ecs.get::<Facing>(e)).copied()
+    }
+
+    /// All construction sites on the map: `(tile_x, tile_y, action, progress)`.
+    /// Read-only consumption by renderers.
+    pub fn construction_sites(&mut self) -> Vec<(u16, u16, SiteAction, u16)> {
+        let mut sites: Vec<(u16, u16, SiteAction, u16)> = Vec::new();
+        let mut query = self.ecs.query::<(&Position, &ConstructionSite)>();
+        for (pos, site) in query.iter(&self.ecs) {
+            sites.push((pos.0, pos.1, site.action, site.progress));
+        }
+        sites.sort_by_key(|(x, y, _, _)| (*y, *x));
+        sites
     }
 
     /// Entities eligible for rendering, exposed as read-only render data.
@@ -6366,5 +6391,30 @@ mod tests {
         }
         assert_eq!(engine.tile_map.tile(5, 6), Some(TileKind::Floor));
         assert_eq!(site_progress(&mut engine, 5, 6), Some(20));
+    }
+
+    #[test]
+    fn end_to_end_pickup_place_and_finish_wall() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 1); // Steel Sheet x1
+                                         // Player faces down: the faced tile (5, 6) is Floor.
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        assert_eq!(sites_at(&mut engine, 5, 6), 1, "site placed");
+        // Work on the site with E for enough ticks to reach progress 20.
+        engine.enqueue(PlayerCommand::Interact);
+        for _ in 0..25 {
+            engine.tick();
+        }
+        assert_eq!(
+            engine.tile_map.tile(5, 6),
+            Some(TileKind::Wall),
+            "site finished into a Wall"
+        );
+        assert_eq!(sites_at(&mut engine, 5, 6), 0, "site removed on finish");
     }
 }

@@ -18,8 +18,8 @@ use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
-use starstrata::render::graphics::tilemap_renderer::TilemapRenderer;
-use starstrata::render::snapshot::build_snapshot;
+use starstrata::render::graphics::tilemap_renderer::{draw_site_overlays, TilemapRenderer};
+use starstrata::render::snapshot::{build_snapshot, SiteView};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
@@ -33,7 +33,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = GameEngine::new_demo_scene();
 
     // Build snapshot
-    let snapshot = build_snapshot(&mut engine);
+    let mut snapshot = build_snapshot(&mut engine);
+
+    // Place a demonstration construction site in front of the player (the
+    // player faces down, so the site goes on tile (90, 91), a corridor floor
+    // tile), at 50 % progress.
+    snapshot.sites.push(SiteView {
+        x: 90,
+        y: 91,
+        label: "Wall".to_string(),
+        progress: 10,
+        deconstruct: false,
+    });
 
     // Create 960x720 framebuffer
     let mut fb =
@@ -74,6 +85,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     tilemap
         .draw(&snapshot, &cam, &mut fb)
         .map_err(|e| format!("Tilemap draw failed: {}", e))?;
+
+    // Draw construction site overlays and progress bars on top of the tiles.
+    draw_site_overlays(&snapshot.sites, &cam, &mut fb, None)
+        .map_err(|e| format!("Site overlay draw failed: {}", e))?;
+
+    // Report a pixel from the demonstration site's progress bar.
+    let (sl, _) = cam.world_to_screen(90.0, 91.0);
+    let (sr, sb) = cam.world_to_screen(91.0, 92.0);
+    let left = sl.round() as u32;
+    let bottom = sb.round() as u32;
+    let full_w = (sr - sl).round() as u32;
+    let bar_w = full_w * 10 / 20;
+    let bar_px = fb.pixel(left + bar_w / 2, bottom - 1);
+    println!(
+        "Site progress bar pixel at ({}, {}): {:?} (expected green #2ECC71)",
+        left + bar_w / 2,
+        bottom - 1,
+        bar_px
+    );
 
     // Draw entities (sprites)
     sprite_renderer

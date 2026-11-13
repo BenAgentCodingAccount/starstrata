@@ -26,6 +26,13 @@ mod style {
         b: 255,
         a: 255,
     };
+    /// Dimmed text color: used for rows the player cannot afford.
+    pub const DIMMED_TEXT_COLOR: Color = Color {
+        r: 120,
+        g: 120,
+        b: 120,
+        a: 255,
+    };
     /// Selected menu row highlight color.
     pub const SELECTED_ROW_HIGHLIGHT: Color = Color {
         r: 70,
@@ -89,6 +96,7 @@ pub fn draw_ui(
                 y,
                 title,
                 rows,
+                dimmed,
                 selected,
                 size,
             } => {
@@ -99,6 +107,7 @@ pub fn draw_ui(
                     y: *y,
                     title,
                     rows,
+                    dimmed,
                     selected: *selected,
                     size: size_f32,
                     font,
@@ -184,6 +193,8 @@ struct MenuDrawParams<'a> {
     y: u32,
     title: &'a str,
     rows: &'a [String],
+    /// Whether each row is dimmed, parallel to `rows`.
+    dimmed: &'a [bool],
     selected: Option<usize>,
     size: f32,
     font: &'a mut FontRenderer,
@@ -198,6 +209,7 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
         y,
         title,
         rows,
+        dimmed,
         selected,
         size,
         font,
@@ -282,7 +294,12 @@ fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
         }
 
         let text_x = panel_x + style::PANEL_PADDING as i32;
-        font.rasterize_text(row, text_x, current_y, size, style::TEXT_COLOR, fb)?;
+        let row_color = if dimmed.get(i).copied().unwrap_or(false) {
+            style::DIMMED_TEXT_COLOR
+        } else {
+            style::TEXT_COLOR
+        };
+        font.rasterize_text(row, text_x, current_y, size, row_color, fb)?;
 
         current_y += line_h as i32 + style::LINE_SPACING as i32;
     }
@@ -438,6 +455,7 @@ mod tests {
             y: 10,
             title: "Test Menu".to_string(),
             rows: rows.clone(),
+            dimmed: vec![false; rows.len()],
             selected: Some(1),
             size: 1600, // 16.0 * 100
         };
@@ -466,6 +484,7 @@ mod tests {
             y: 300,
             title: "Inventory".to_string(),
             rows: rows.clone(),
+            dimmed: vec![false; rows.len()],
             selected: Some(0),
             size: 1800, // 18.0 * 100
         };
@@ -579,6 +598,7 @@ mod tests {
             y: 10,
             title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
             rows: rows.clone(),
+            dimmed: vec![false; rows.len()],
             selected: None,
             size: 1800, // 18.0 * 100
         };
@@ -658,6 +678,7 @@ mod tests {
             y: 10,
             title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
             rows: vec![],
+            dimmed: vec![],
             selected: None,
             size: 1800,
         };

@@ -14,7 +14,8 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::game::engine::{
-    BATTERY_SPRITE, ENGINEER_SPRITE, QUARTERMASTER_SPRITE, RATION_SPRITE, WRENCH_SPRITE,
+    BATTERY_SPRITE, CABLE_COIL_SPRITE, ENGINEER_SPRITE, MACHINE_PARTS_SPRITE, QUARTERMASTER_SPRITE,
+    RATION_SPRITE, STEEL_SHEET_SPRITE, WRENCH_SPRITE,
 };
 use crate::game::{CREW_SPRITE, ITEM_SPRITE};
 use crate::render::graphics::camera::Camera;
@@ -196,6 +197,27 @@ impl SpriteRenderer {
                         file_name,
                         path.display()
                     ));
+                    if let Some(sprite) = &item_fallback {
+                        self.register_sprite_with_def(id, sprite.clone(), SpriteDef::default());
+                    }
+                }
+            }
+        }
+
+        // Per-item sprites for the construction materials (11-13): steel
+        // sheet, cable coil, machine parts. Optional: a missing file falls
+        // back to the generic item sprite with no warning.
+        for (id, file_name) in [
+            (STEEL_SHEET_SPRITE, "entities/items/steel_sheet.png"),
+            (CABLE_COIL_SPRITE, "entities/items/cable_coil.png"),
+            (MACHINE_PARTS_SPRITE, "entities/items/machine_parts.png"),
+        ] {
+            let path = sprite_dir.join(file_name);
+            match crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(&path) {
+                Ok(sprite) => {
+                    self.register_sprite_with_def(id, sprite, SpriteDef::default());
+                }
+                Err(_) => {
                     if let Some(sprite) = &item_fallback {
                         self.register_sprite_with_def(id, sprite.clone(), SpriteDef::default());
                     }
@@ -438,6 +460,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -500,6 +525,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -555,6 +583,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -606,6 +637,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -682,6 +716,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -747,6 +784,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -832,6 +872,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -912,6 +955,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -973,6 +1019,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         // Actually place entity at tile (-1, 0) by setting position to (0, 0) with camera at (-0.5, 0.5)
@@ -1003,6 +1052,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -1042,6 +1094,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         // Camera at (-0.5, 0.5) so tile (-1, 0) center = (-1.5, 0.5) world
@@ -1072,6 +1127,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         // This is getting complex. Let's simplify: just test that drawing with
@@ -1134,6 +1192,9 @@ mod tests {
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
         };
 
         // Just verify the draw completed without panic
