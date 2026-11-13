@@ -71,11 +71,17 @@ pub enum TileVisual {
     MachineOff,
     Storage,
     Cable,
+    /// Ground underneath the floor.
+    Ground,
+    /// Open space (the void outside a station).
+    Space,
+    /// A subfloor layer under a floor.
+    Subfloor,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 10] = [
+    pub const ALL: [TileVisual; 13] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -86,6 +92,9 @@ impl TileVisual {
         TileVisual::MachineOff,
         TileVisual::Storage,
         TileVisual::Cable,
+        TileVisual::Ground,
+        TileVisual::Space,
+        TileVisual::Subfloor,
     ];
 
     /// The asset file name for this visual.
@@ -101,6 +110,9 @@ impl TileVisual {
             TileVisual::MachineOff => "machine_off.png",
             TileVisual::Storage => "storage.png",
             TileVisual::Cable => "cable.png",
+            TileVisual::Ground => "ground.png",
+            TileVisual::Space => "space.png",
+            TileVisual::Subfloor => "subfloor.png",
         }
     }
 
@@ -117,6 +129,9 @@ impl TileVisual {
             TileVisual::MachineOff => 7,
             TileVisual::Storage => 8,
             TileVisual::Cable => 9,
+            TileVisual::Ground => 10,
+            TileVisual::Space => 11,
+            TileVisual::Subfloor => 12,
         }
     }
 }
@@ -136,6 +151,9 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Machine, _) => TileVisual::Machine,
         (TileKind::Storage, _) => TileVisual::Storage,
         (TileKind::Cable, _) => TileVisual::Cable,
+        (TileKind::Ground, _) => TileVisual::Ground,
+        (TileKind::Space, _) => TileVisual::Space,
+        (TileKind::Subfloor, _) => TileVisual::Subfloor,
     }
 }
 
@@ -228,15 +246,15 @@ pub fn cable_variant_file_name(mask: u8) -> String {
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
 pub struct TilemapRenderer {
-    /// Style for each of the 7 TileKinds (indexed by discriminant).
-    styles: [TileStyle; 7],
+    /// Style for each tile kind (indexed by discriminant, 0..=9).
+    styles: [TileStyle; 10],
     /// Style for open doors.
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
     airlock_unsealed_style: TileStyle,
     /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
     /// When a visual has a sprite it is drawn instead of the color style.
-    tile_sprites: [Option<Sprite>; 10],
+    tile_sprites: [Option<Sprite>; 13],
     /// Optional per-variant cable sprite, indexed by connection mask (see
     /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
@@ -311,6 +329,24 @@ impl TilemapRenderer {
                     b: 15,
                     a: 255,
                 }), // Cable
+                TileStyle::Solid(Color {
+                    r: 107,
+                    g: 82,
+                    b: 54,
+                    a: 255,
+                }), // Ground #6B5236
+                TileStyle::Solid(Color {
+                    r: 11,
+                    g: 13,
+                    b: 20,
+                    a: 255,
+                }), // Space #0B0D14
+                TileStyle::Solid(Color {
+                    r: 58,
+                    g: 61,
+                    b: 68,
+                    a: 255,
+                }), // Subfloor #3A3D44
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {
@@ -368,10 +404,18 @@ impl TilemapRenderer {
                     self.tile_sprites[visual.index()] = Some(sprite);
                 }
                 Err(_) => {
-                    // `machine_off.png` is optional: an unpowered machine falls
-                    // back to the normal machine look darkened, so a missing
-                    // file must not produce a warning.
-                    if visual != TileVisual::MachineOff {
+                    // `machine_off.png` is optional, and the three under-floor
+                    // tile sprites (`ground.png`, `space.png`, `subfloor.png`)
+                    // are optional too: the art is drawn separately and a
+                    // missing file falls back to the color style with no
+                    // warning.
+                    if !matches!(
+                        visual,
+                        TileVisual::MachineOff
+                            | TileVisual::Ground
+                            | TileVisual::Space
+                            | TileVisual::Subfloor
+                    ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }
                 }
@@ -675,8 +719,21 @@ mod tests {
             warnings.is_empty(),
             "real tile sprites should load without warnings: {warnings:?}"
         );
-        // Every visual should now have a sprite.
-        for visual in TileVisual::ALL {
+        // Every original tile visual should have a sprite from the real
+        // assets. The three under-floor sprites (ground, space, subfloor) are
+        // optional and not part of the art pack yet, so they may be absent.
+        for visual in [
+            TileVisual::Wall,
+            TileVisual::Floor,
+            TileVisual::DoorClosed,
+            TileVisual::DoorOpen,
+            TileVisual::AirlockSealed,
+            TileVisual::AirlockOpen,
+            TileVisual::Machine,
+            TileVisual::MachineOff,
+            TileVisual::Storage,
+            TileVisual::Cable,
+        ] {
             assert!(
                 renderer.tile_sprites[visual.index()].is_some(),
                 "{} sprite should be loaded",
@@ -690,11 +747,12 @@ mod tests {
         let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
         let mut renderer = TilemapRenderer::new();
         let warnings = renderer.load_tile_sprites(&missing);
-        // `machine_off.png` is optional, so a missing directory warns once per
-        // required visual (all of `ALL` except `MachineOff`).
+        // `machine_off.png`, `ground.png`, `space.png` and `subfloor.png` are
+        // optional, so a missing directory warns once per required visual
+        // (all of `ALL` except those four).
         assert_eq!(
             warnings.len(),
-            TileVisual::ALL.len() - 1,
+            TileVisual::ALL.len() - 4,
             "missing directory warns once per required visual"
         );
         // No sprite should be loaded; all tiles fall back to their color style.
@@ -1115,6 +1173,162 @@ mod tests {
             warnings.is_empty(),
             "missing optional machine_off.png must not warn: {warnings:?}"
         );
+    }
+
+    /// With no sprites loaded, Space/Ground/Subfloor tiles draw their fallback
+    /// colors (#0B0D14, #6B5236, #3A3D44).
+    #[test]
+    fn space_ground_subfloor_draw_fallback_colors() {
+        fn draw_tile(kind: TileKind) -> Color {
+            let renderer = TilemapRenderer::new();
+            let snapshot = RenderSnapshot {
+                tiles: vec![kind],
+                width: 1,
+                height: 1,
+                player_position: None,
+                tick_count: 0,
+                debug_text: String::new(),
+                entities: vec![],
+                ui: Vec::new(),
+                tile_states: vec![None],
+                inventory: vec![],
+                ground_items: vec![],
+                crew: vec![],
+                power: PowerView::default(),
+            };
+            let camera = camera_zoom_16();
+            let mut fb = FrameBuffer::new(32, 32).unwrap();
+            renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+            fb.pixel(24, 24).expect("center pixel of single tile")
+        }
+
+        let space = draw_tile(TileKind::Space);
+        assert_eq!(
+            space,
+            Color {
+                r: 0x0B,
+                g: 0x0D,
+                b: 0x14,
+                a: 255
+            },
+            "Space fallback color"
+        );
+        let ground = draw_tile(TileKind::Ground);
+        assert_eq!(
+            ground,
+            Color {
+                r: 0x6B,
+                g: 0x52,
+                b: 0x36,
+                a: 255
+            },
+            "Ground fallback color"
+        );
+        let subfloor = draw_tile(TileKind::Subfloor);
+        assert_eq!(
+            subfloor,
+            Color {
+                r: 0x3A,
+                g: 0x3D,
+                b: 0x44,
+                a: 255
+            },
+            "Subfloor fallback color"
+        );
+    }
+
+    /// With a loaded test sprite for Space, the sprite is drawn instead of the
+    /// fallback color.
+    #[test]
+    fn space_tile_draws_loaded_sprite() {
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Space.index()] =
+            Some(Sprite::new_test(16, 16, 255, 0, 0, 255));
+        let snapshot = RenderSnapshot {
+            tiles: vec![TileKind::Space],
+            width: 1,
+            height: 1,
+            player_position: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![],
+            ui: Vec::new(),
+            tile_states: vec![None],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+        };
+        let camera = camera_zoom_16();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        let red = Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        };
+        assert_eq!(fb.pixel(24, 24), Some(red));
+    }
+
+    /// Replicates `render_demo_png`'s camera and reads pixel values from a
+    /// Space tile outside the hull and a floor tile inside it.
+    #[test]
+    fn demo_render_space_and_floor_pixels() {
+        use crate::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
+
+        let mut engine = GameEngine::new_demo_scene();
+        let snapshot = crate::render::snapshot::build_snapshot(&mut engine);
+
+        let tiles_w = (STATION_MAX_X - STATION_MIN_X + 1) as u32; // 53
+        let tiles_h = (STATION_MAX_Y - STATION_MIN_Y + 1) as u32; // 37
+        let zoom = Camera::fit_zoom(960, 720, tiles_w, tiles_h, 0.9);
+        let mut cam = Camera::new(960, 720);
+        let center_x = (STATION_MIN_X + STATION_MAX_X) as f32 / 2.0 + 0.5; // 90.5
+        let center_y = (STATION_MIN_Y + STATION_MAX_Y) as f32 / 2.0 + 0.5; // 90.5
+        cam.set_zoom(zoom);
+        cam.set_position(center_x, center_y);
+
+        let mut renderer = TilemapRenderer::new();
+        // Load real assets so floor tiles draw floor.png; space tiles have no
+        // sprite and draw their fallback color #0B0D14.
+        let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let _ = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"));
+
+        let mut fb = FrameBuffer::new(960, 720).unwrap();
+        renderer.draw(&snapshot, &cam, &mut fb).unwrap();
+
+        // Space tile (117, 90) is outside the hull; its centre should be the
+        // Space fallback color #0B0D14.
+        let (sx, sy) = tile_screen_center(&cam, 117, 90);
+        let space_px = fb.pixel(sx, sy).expect("space tile pixel");
+        println!("Space tile (117,90) pixel at ({sx},{sy}): {:?}", space_px);
+        assert_eq!(
+            space_px,
+            Color {
+                r: 0x0B,
+                g: 0x0D,
+                b: 0x14,
+                a: 255
+            },
+            "space tile should draw its fallback color"
+        );
+
+        // Floor tile (100, 80) is inside the hull.
+        let (fx, fy) = tile_screen_center(&cam, 100, 80);
+        let floor_px = fb.pixel(fx, fy).expect("floor tile pixel");
+        println!("Floor tile (100,80) pixel at ({fx},{fy}): {:?}", floor_px);
+    }
+
+    /// Centre screen pixel of a tile under `cam`, matching the renderer's
+    /// rounded-edge fill rect.
+    fn tile_screen_center(cam: &Camera, tx: u32, ty: u32) -> (u32, u32) {
+        let (sl, st) = cam.world_to_screen(tx as f32, ty as f32);
+        let (sr, sb) = cam.world_to_screen((tx + 1) as f32, (ty + 1) as f32);
+        (
+            ((sl.round() as i32 + sr.round() as i32) / 2) as u32,
+            ((st.round() as i32 + sb.round() as i32) / 2) as u32,
+        )
     }
 
     fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {

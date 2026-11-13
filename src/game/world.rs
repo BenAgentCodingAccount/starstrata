@@ -24,6 +24,22 @@ pub enum TileKind {
     Storage,
     /// Cable: power grid connection. Not blocking.
     Cable,
+    /// Ground: the natural surface under a floor. Walkable.
+    Ground,
+    /// Space: the void outside a station. Blocks movement.
+    Space,
+    /// Subfloor: a structural layer under a floor. Walkable.
+    Subfloor,
+}
+
+/// What lies underneath every tile on a map-wide basis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Underlay {
+    /// Solid ground underneath the floor.
+    #[default]
+    Ground,
+    /// Open space underneath the floor (e.g. a station in orbit).
+    Space,
 }
 
 /// Per-tile dynamic state for doors, airlocks, and machines.
@@ -68,6 +84,11 @@ pub struct TileMap {
     tiles: Vec<TileKind>,
     /// Dynamic state for doors and airlocks, keyed by (y * width + x).
     states: Vec<Option<TileState>>,
+    /// What lies underneath every tile on this map: Ground or Space.
+    underlay: Underlay,
+    /// One bool per tile (row-major, `width * height` long): whether a
+    /// subfloor lies under that tile.
+    subfloor: Vec<bool>,
     /// Incremented whenever a tile or its state changes, so consumers (e.g.
     /// the power system) can avoid rescanning an unchanged grid.
     generation: u64,
@@ -84,6 +105,8 @@ impl TileMap {
 
     /// Build a map of the given size, every cell initialized to `fill`.
     ///
+    /// Defaults to underlay `Ground` and no subfloor anywhere.
+    ///
     /// Assumption: `width * height` fits in `usize` (guaranteed for `u16`
     /// dimensions on all supported targets).
     pub fn filled(width: u16, height: u16, fill: TileKind) -> Self {
@@ -93,8 +116,17 @@ impl TileMap {
             height,
             tiles: vec![fill; size],
             states: vec![None; size],
+            underlay: Underlay::Ground,
+            subfloor: vec![false; size],
             generation: 0,
         }
+    }
+
+    /// Build a floor-filled map of the given size.
+    ///
+    /// Defaults to underlay `Ground` and no subfloor anywhere.
+    pub fn new(width: u16, height: u16) -> Self {
+        Self::filled(width, height, TileKind::Floor)
     }
 
     pub fn width(&self) -> u16 {
@@ -115,6 +147,41 @@ impl TileMap {
     /// Consumers can use this to avoid rescanning an unchanged grid.
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// What lies underneath every tile on this map: `Ground` or `Space`.
+    pub fn underlay(&self) -> Underlay {
+        self.underlay
+    }
+
+    /// Sets the map-wide underlay.
+    pub fn set_underlay(&mut self, underlay: Underlay) {
+        self.underlay = underlay;
+    }
+
+    /// Returns whether a subfloor lies under tile `(x, y)`.
+    ///
+    /// Out-of-bounds reads return `false`.
+    pub fn has_subfloor(&self, x: u16, y: u16) -> bool {
+        if self.in_bounds(x, y) {
+            self.subfloor[self.index(x, y)]
+        } else {
+            false
+        }
+    }
+
+    /// Sets the subfloor flag for tile `(x, y)`.
+    ///
+    /// Returns `Err` out of bounds, like [`TileMap::set_tile`]. Changing the
+    /// flag bumps [`generation`].
+    pub fn set_subfloor(&mut self, x: u16, y: u16, value: bool) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_subfloor out of bounds");
+        }
+        let idx = self.index(x, y);
+        self.subfloor[idx] = value;
+        self.generation += 1;
+        Ok(())
     }
 
     /// Returns the height as `u32` for use at the render/viewport boundary,
@@ -201,13 +268,14 @@ impl TileMap {
     }
 
     /// A tile blocks movement if it is out of bounds or a blocking tile kind.
-    /// Blocking kinds: Wall, Door (when closed), Airlock (when sealed).
+    /// Blocking kinds: Wall, Door (when closed), Airlock (when sealed), Space.
     pub fn is_blocked(&self, x: u16, y: u16) -> bool {
         if !self.in_bounds(x, y) {
             return true;
         }
         match self.tile(x, y) {
             Some(TileKind::Wall) => true,
+            Some(TileKind::Space) => true,
             Some(TileKind::Door) => self
                 .state(x, y)
                 .map(|s| s.blocks_movement())
@@ -240,6 +308,9 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         4 => Ok(TileKind::Machine),
         5 => Ok(TileKind::Storage),
         6 => Ok(TileKind::Cable),
+        7 => Ok(TileKind::Ground),
+        8 => Ok(TileKind::Space),
+        9 => Ok(TileKind::Subfloor),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -256,6 +327,9 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Machine => 4,
         TileKind::Storage => 5,
         TileKind::Cable => 6,
+        TileKind::Ground => 7,
+        TileKind::Space => 8,
+        TileKind::Subfloor => 9,
     }
 }
 
@@ -811,5 +885,109 @@ mod tests {
         let inv = Inventory::new(100);
         // 100 empty slots × max_stack u16::MAX saturates.
         assert_eq!(inv.space_for(1, u16::MAX), u16::MAX);
+    }
+
+    #[test]
+    fn tile_kind_discriminants_round_trip() {
+        let kinds = [
+            TileKind::Wall,
+            TileKind::Floor,
+            TileKind::Door,
+            TileKind::Airlock,
+            TileKind::Machine,
+            TileKind::Storage,
+            TileKind::Cable,
+            TileKind::Ground,
+            TileKind::Space,
+            TileKind::Subfloor,
+        ];
+        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        for (i, kind) in kinds.iter().enumerate() {
+            assert_eq!(tile_to_discriminant(*kind), expected[i]);
+            assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
+        }
+        assert!(discriminant_to_tile(10).is_err());
+        assert!(discriminant_to_tile(255).is_err());
+    }
+
+    #[test]
+    fn tile_map_filled_defaults_to_ground_underlay_no_subfloor() {
+        let map = TileMap::filled(4, 3, TileKind::Floor);
+        assert_eq!(map.underlay(), Underlay::Ground);
+        for y in 0..map.height() {
+            for x in 0..map.width() {
+                assert!(!map.has_subfloor(x, y));
+            }
+        }
+        assert_eq!(map.generation(), 0);
+    }
+
+    #[test]
+    fn tile_map_new_defaults_to_ground_underlay_no_subfloor() {
+        let map = TileMap::new(4, 3);
+        assert_eq!(map.underlay(), Underlay::Ground);
+        assert_eq!(map.tile(0, 0), Some(TileKind::Floor));
+        for y in 0..map.height() {
+            for x in 0..map.width() {
+                assert!(!map.has_subfloor(x, y));
+            }
+        }
+    }
+
+    #[test]
+    fn set_subfloor_in_bounds_works_and_bumps_generation() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        let gen = map.generation();
+        assert!(map.set_subfloor(2, 1, true).is_ok());
+        assert!(map.has_subfloor(2, 1));
+        assert!(!map.has_subfloor(2, 2));
+        assert_eq!(map.generation(), gen + 1);
+        let gen2 = map.generation();
+        assert!(map.set_subfloor(2, 1, false).is_ok());
+        assert!(!map.has_subfloor(2, 1));
+        assert_eq!(map.generation(), gen2 + 1);
+    }
+
+    #[test]
+    fn set_subfloor_out_of_bounds_returns_err_and_no_change() {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        let gen = map.generation();
+        assert!(map.set_subfloor(4, 0, true).is_err());
+        assert!(map.set_subfloor(0, 3, true).is_err());
+        assert!(map.set_subfloor(9, 9, true).is_err());
+        assert!(!map.has_subfloor(4, 0));
+        assert_eq!(map.generation(), gen);
+    }
+
+    #[test]
+    fn has_subfloor_out_of_bounds_returns_false() {
+        let map = TileMap::filled(4, 3, TileKind::Floor);
+        assert!(!map.has_subfloor(4, 0));
+        assert!(!map.has_subfloor(0, 3));
+        assert!(!map.has_subfloor(9, 9));
+    }
+
+    #[test]
+    fn space_is_blocked_ground_and_subfloor_are_not() {
+        let mut map = TileMap::new(4, 3);
+        // Underlay defaults to Ground; an untouched tile is Floor here.
+        assert!(!map.is_blocked(1, 1));
+        let _ = map.set_tile(1, 1, TileKind::Space);
+        assert!(map.is_blocked(1, 1));
+        let _ = map.set_tile(1, 1, TileKind::Ground);
+        assert!(!map.is_blocked(1, 1));
+        let _ = map.set_subfloor(1, 1, true);
+        let _ = map.set_tile(1, 1, TileKind::Subfloor);
+        assert!(!map.is_blocked(1, 1));
+    }
+
+    #[test]
+    fn set_underlay_changes_underlay() {
+        let mut map = TileMap::new(4, 3);
+        assert_eq!(map.underlay(), Underlay::Ground);
+        map.set_underlay(Underlay::Space);
+        assert_eq!(map.underlay(), Underlay::Space);
+        map.set_underlay(Underlay::Ground);
+        assert_eq!(map.underlay(), Underlay::Ground);
     }
 }

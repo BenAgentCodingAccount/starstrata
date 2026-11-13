@@ -1655,6 +1655,16 @@ impl GameEngine {
             tiles
         };
 
+        let underlay = self.tile_map.underlay() as u8;
+        let mut subfloor = Vec::with_capacity(
+            (self.tile_map.width() as usize) * (self.tile_map.height() as usize),
+        );
+        for y in 0..self.tile_map.height() {
+            for x in 0..self.tile_map.width() {
+                subfloor.push(self.tile_map.has_subfloor(x, y));
+            }
+        }
+
         // Collect tile states (doors and airlocks)
         let tile_states = {
             let mut states = Vec::new();
@@ -1701,6 +1711,8 @@ impl GameEngine {
             map_width: self.tile_map.width(),
             map_height: self.tile_map.height(),
             tiles,
+            underlay,
+            subfloor,
             entities,
             tile_states,
             input_buffer: self
@@ -1724,7 +1736,7 @@ impl GameEngine {
     pub fn from_sim_state(state: &crate::game::state::SimState) -> Self {
         use crate::game::world::{
             CrewRole, Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position,
-            Routine, TileKind, TileMap, TileState,
+            Routine, TileKind, TileMap, TileState, Underlay,
         };
 
         let mut tile_map = TileMap::filled(state.map_width, state.map_height, TileKind::Floor);
@@ -1734,6 +1746,20 @@ impl GameEngine {
             if let Ok(kind) = discriminant_to_tile(tile_byte) {
                 let _ = tile_map.set_tile(x, y, kind);
             }
+        }
+
+        // Restore map-wide underlay (0 = Ground, 1 = Space).
+        tile_map.set_underlay(if state.underlay == 1 {
+            Underlay::Space
+        } else {
+            Underlay::Ground
+        });
+
+        // Restore per-tile subfloor flags (row-major, width * height long).
+        for (idx, &flag) in state.subfloor.iter().enumerate() {
+            let x = idx as u16 % state.map_width;
+            let y = idx as u16 / state.map_width;
+            let _ = tile_map.set_subfloor(x, y, flag);
         }
 
         // Restore tile states
@@ -2214,6 +2240,7 @@ mod tests {
                         TileKind::Machine => found[4] = true,
                         TileKind::Storage => found[5] = true,
                         TileKind::Cable => found[6] = true,
+                        TileKind::Ground | TileKind::Space | TileKind::Subfloor => {}
                     }
                 }
             }

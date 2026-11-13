@@ -6,6 +6,7 @@
 //! window, or GPU types.
 
 use starstrata::game::rng::SimRng;
+use starstrata::game::world::Underlay;
 use starstrata::game::{GameEngine, MoveIntent, TileKind};
 use starstrata::launcher::save_system::{load_game, save_game};
 use tempfile::tempdir;
@@ -130,6 +131,34 @@ fn determinism_hash_input_buffer_sensitivity() {
     assert_ne!(a.canonical_hash(), b.canonical_hash());
 }
 
+#[test]
+fn determinism_hash_subfloor_flag_changes_hash() {
+    // Flipping a single subfloor flag changes the canonical hash.
+    let mut a = GameEngine::new_with_test_room();
+    let mut b = GameEngine::new_with_test_room();
+    for _ in 0..100 {
+        a.tick();
+        b.tick();
+    }
+    b.tile_map
+        .set_subfloor(2, 2, true)
+        .expect("interior tile in bounds");
+    assert_ne!(a.canonical_hash(), b.canonical_hash());
+}
+
+#[test]
+fn determinism_hash_underlay_changes_hash() {
+    // Changing the map-wide underlay changes the canonical hash.
+    let mut a = GameEngine::new_with_test_room();
+    let mut b = GameEngine::new_with_test_room();
+    for _ in 0..100 {
+        a.tick();
+        b.tick();
+    }
+    b.tile_map.set_underlay(Underlay::Space);
+    assert_ne!(a.canonical_hash(), b.canonical_hash());
+}
+
 /// Changing `SimRng`'s state changes `canonical_hash()` (rng_state is part of
 /// the canonical state and is hashed).
 #[test]
@@ -159,7 +188,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because crew routine phase timer fix (phase_ticks_left now decrements while walking) per #87.
 /// Updated because demo engineering now has a vertical cable (x=103, y=78..=82) from
 /// the cable line to the reactor at (103, 83) per #107, changing the tile map.
-const DEMO_SCENE_HASH_1000: u64 = 3540678747855325340;
+/// Updated because the demo map now has underlay Space, Space outside the hull,
+/// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
+const DEMO_SCENE_HASH_1000: u64 = 15341716819316331659;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -205,7 +236,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because crew routine phase timer fix (phase_ticks_left now decrements while walking) per #87.
 /// Updated because demo engineering now has a vertical cable (x=103, y=78..=82) from
 /// the cable line to the reactor at (103, 83) per #107, changing the tile map.
-const DEMO_CREW_HASH_3000: u64 = 7785962020855608398;
+/// Updated because the demo map now has underlay Space, Space outside the hull,
+/// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
+const DEMO_CREW_HASH_3000: u64 = 16657863206407302607;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -400,6 +433,7 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
 fn load_old_version_fails_with_version_error() {
     use ron::ser::to_string;
     use starstrata::game::state::SimState;
+    use starstrata::launcher::save_system::SaveData;
     use zstd::bulk::compress;
 
     // Create a fake v1 save
@@ -411,11 +445,17 @@ fn load_old_version_fails_with_version_error() {
         map_width: 10,
         map_height: 10,
         tiles: vec![0; 100],
+        underlay: 0,
+        subfloor: vec![false; 100],
         entities: vec![],
         tile_states: vec![],
         input_buffer: vec![],
     };
-    let ron_text = to_string(&v1_state).unwrap();
+    let save_data = SaveData {
+        version: 1,
+        state: v1_state,
+    };
+    let ron_text = to_string(&save_data).unwrap();
     let compressed = compress(ron_text.as_bytes(), 0).unwrap();
 
     let dir = tempdir().unwrap();
