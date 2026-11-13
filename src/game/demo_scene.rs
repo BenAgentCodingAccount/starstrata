@@ -200,13 +200,20 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     // Storage (85, 104): Battery x2 (kind 3)
     // Corridor (70, 90): Wrench x1 (kind 1)
     // Corridor (110, 90): Ration x1 (kind 2)
+    // Construction materials per #121:
+    // Storage room floor (70, 106): Steel Sheet x20 (kind 4)
+    // Storage room floor (75, 106): Cable Coil x10 (kind 5)
+    // Storage room floor (80, 106): Machine Parts x3 (kind 6)
     let item_positions = [
-        (70, 104, 2, 3), // Ration x3
-        (75, 104, 2, 2), // Ration x2
-        (80, 104, 3, 1), // Battery x1
-        (85, 104, 3, 2), // Battery x2
-        (70, 90, 1, 1),  // Wrench x1
-        (110, 90, 2, 1), // Ration x1
+        (70, 104, 2, 3),  // Ration x3
+        (75, 104, 2, 2),  // Ration x2
+        (80, 104, 3, 1),  // Battery x1
+        (85, 104, 3, 2),  // Battery x2
+        (70, 90, 1, 1),   // Wrench x1
+        (110, 90, 2, 1),  // Ration x1
+        (70, 106, 4, 20), // Steel Sheet x20
+        (75, 106, 5, 10), // Cable Coil x10
+        (80, 106, 6, 3),  // Machine Parts x3
     ];
 
     for (x, y, kind_id, count) in item_positions {
@@ -242,8 +249,8 @@ mod tests {
         let mut world = World::new();
         world.insert_resource(NextPersistId(1));
         let demo = setup_demo_scene(&mut world);
-        // 1 Player + 4 Crew + 6 Items + 1 Reactor = 12 total
-        assert_eq!(demo.entities.len(), 12);
+        // 1 Player + 4 Crew + 9 Items + 1 Reactor = 15 total
+        assert_eq!(demo.entities.len(), 15);
 
         // Verify exactly one Player
         let player_count = demo
@@ -261,13 +268,13 @@ mod tests {
             .count();
         assert_eq!(crew_count, 4);
 
-        // Verify 6 Items
+        // Verify 9 Items
         let item_count = demo
             .entities
             .iter()
             .filter(|e| world.get::<Item>(**e).is_some())
             .count();
-        assert_eq!(item_count, 6);
+        assert_eq!(item_count, 9);
     }
 
     #[test]
@@ -290,14 +297,18 @@ mod tests {
         // Sort by type_id then stack_count for deterministic comparison
         items.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
 
-        // Expected: 3x Ration(2,3), 1x Ration(2,2), 1x Ration(2,1), 1x Battery(3,2), 1x Battery(3,1), 1x Wrench(1,1)
+        // Expected: 3x Ration(2,3), 1x Ration(2,2), 1x Ration(2,1), 1x Battery(3,2), 1x Battery(3,1), 1x Wrench(1,1),
+        //           1x Steel Sheet(4,20), 1x Cable Coil(5,10), 1x Machine Parts(6,3)
         let expected = vec![
-            (1, 1), // Wrench
-            (2, 1), // Ration x1
-            (2, 2), // Ration x2
-            (2, 3), // Ration x3
-            (3, 1), // Battery x1
-            (3, 2), // Battery x2
+            (1, 1),  // Wrench
+            (2, 1),  // Ration x1
+            (2, 2),  // Ration x2
+            (2, 3),  // Ration x3
+            (3, 1),  // Battery x1
+            (3, 2),  // Battery x2
+            (4, 20), // Steel Sheet x20
+            (5, 10), // Cable Coil x10
+            (6, 3),  // Machine Parts x3
         ];
 
         assert_eq!(items, expected);

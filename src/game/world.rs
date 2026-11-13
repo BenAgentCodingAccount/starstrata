@@ -375,6 +375,16 @@ impl Facing {
     }
 }
 
+/// The player is working on the construction site at `(x, y)`.
+///
+/// Present on the player entity while `Interact` is being used on a faced
+/// site. Progress lives on the `ConstructionSite` component; this component
+/// only records *where* the player is working so a `Move` can interrupt it.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct WorkingOn(pub u16, pub u16);
+
 /// Crew movement: remaining path steps; the next step is at index 0.
 /// An empty `Path` means the crew member is idle.
 #[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
@@ -435,6 +445,14 @@ pub enum PlayerCommand {
     /// Drop `count` items from the given inventory slot.
     /// `count >= stack_count` drops the whole stack; `count == 0` does nothing.
     Drop { slot: u8, count: u16 },
+    /// Place a construction site for `action` on the tile at player position
+    /// + facing. Consumed by `PlaceSiteSystem`.
+    PlaceSite {
+        action: crate::game::construction::SiteAction,
+    },
+    /// Cancel the construction site on the faced tile. Consumed by
+    /// `CancelSiteSystem`.
+    CancelSite,
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next

@@ -3,6 +3,7 @@
 //! Pure simulation layer — no rendering, no input libraries, no delta time.
 //! See AGENTS.md Rule #1 and #2.
 
+pub mod construction;
 pub mod demo_scene;
 pub mod engine;
 pub mod items;
@@ -15,6 +16,7 @@ pub mod test_room;
 pub mod world;
 
 // Re-export core types for convenient imports.
+pub use construction::{ConstructionSite, SiteAction, Structure};
 pub use demo_scene::{
     setup_demo_scene, DemoScene, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
 };
@@ -24,7 +26,7 @@ pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{
     discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PersistId,
-    PlayerCommand, Position, TileKind, TileMap, TileState,
+    PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
 };
 
 /// Spawn an entity with a `PersistId` assigned from the `NextPersistId` resource.

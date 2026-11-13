@@ -33,6 +33,21 @@ pub const ITEM_KINDS: &[ItemKind] = &[
         name: "Battery",
         max_stack: 5,
     },
+    ItemKind {
+        id: 4,
+        name: "Steel Sheet",
+        max_stack: 20,
+    },
+    ItemKind {
+        id: 5,
+        name: "Cable Coil",
+        max_stack: 20,
+    },
+    ItemKind {
+        id: 6,
+        name: "Machine Parts",
+        max_stack: 5,
+    },
 ];
 
 /// Look up an item kind by its numeric ID.
@@ -81,5 +96,26 @@ mod tests {
         // For unknown items, max_stack defaults to 1, so stack_count is capped at 1
         assert_eq!(item.stack_count, 1);
         assert_eq!(item.max_stack, 1);
+    }
+
+    #[test]
+    fn item_kind_steel_sheet() {
+        let k = item_kind(4).expect("steel sheet exists");
+        assert_eq!(k.name, "Steel Sheet");
+        assert_eq!(k.max_stack, 20);
+    }
+
+    #[test]
+    fn item_kind_cable_coil() {
+        let k = item_kind(5).expect("cable coil exists");
+        assert_eq!(k.name, "Cable Coil");
+        assert_eq!(k.max_stack, 20);
+    }
+
+    #[test]
+    fn item_kind_machine_parts() {
+        let k = item_kind(6).expect("machine parts exists");
+        assert_eq!(k.name, "Machine Parts");
+        assert_eq!(k.max_stack, 5);
     }
 }
