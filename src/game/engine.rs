@@ -1650,6 +1650,15 @@ impl GameEngine {
             Box::new(PowerSystem::new()),
             SystemConfig::default(),
         );
+        // Atmosphere runs after power, on a configurable interval (default every tick).
+        schedule.register(
+            "atmosphere",
+            Box::new(AtmosphereSystem),
+            SystemConfig {
+                run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
+                ..Default::default()
+            },
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -1751,7 +1760,9 @@ impl GameEngine {
         crate::game::demo_scene::build_demo_station(&mut tile_map);
         let mut engine = GameEngine::new(tile_map);
         // Replace default atmosphere with demo atmosphere (station starts full of air)
-        engine.ecs.insert_resource(Atmosphere::new_demo(&engine.tile_map));
+        engine
+            .ecs
+            .insert_resource(Atmosphere::new_demo(&engine.tile_map));
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
         engine.rebuild_power_status();
@@ -2452,7 +2463,8 @@ impl GameEngine {
         ecs.insert_resource(SimRng::new(state.rng_state));
         // Atmosphere resource: restore from saved data if available, otherwise create empty
         let atmos = if state.atmos_amounts.len() == GAS_COUNT
-            && state.atmos_temperatures.len() == (tile_map.width() as usize * tile_map.height() as usize)
+            && state.atmos_temperatures.len()
+                == (tile_map.width() as usize * tile_map.height() as usize)
         {
             Atmosphere::from_parts(
                 tile_map.width(),

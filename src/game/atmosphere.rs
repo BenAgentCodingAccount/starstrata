@@ -1,8 +1,8 @@
 //! Atmosphere simulation: per-tile air and temperature, gas-mix shaped.
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 
-use bevy_ecs::system::Resource;
 use crate::game::world::{TileKind, TileMap};
+use bevy_ecs::system::Resource;
 use serde::{Deserialize, Serialize};
 
 /// A gas species. Currently only Air, but shaped for O2/N2/CO2 later.
@@ -101,6 +101,16 @@ pub struct Atmosphere {
     back_amounts: Vec<Vec<u32>>,
     /// Back buffer for temperatures (same shape as `temperatures`).
     back_temperatures: Vec<u32>,
+    /// Back buffer for energy tracking (E = n * T per tile).
+    back_energy: Vec<u64>,
+    /// Tile map generation last processed. Used to skip steps when the tile map
+    /// (door/wall states) hasn't changed and no air is moving.
+    #[serde(skip)]
+    tile_map_gen: u64,
+    /// True if air moved during the last step or the tile map changed since.
+    /// When false, `atmosphere_step` is a no-op.
+    #[serde(skip)]
+    dirty: bool,
 }
 
 impl Atmosphere {
@@ -114,6 +124,9 @@ impl Atmosphere {
             temperatures: vec![0u32; size],
             back_amounts: vec![vec![0u32; size]; GAS_COUNT],
             back_temperatures: vec![0u32; size],
+            back_energy: vec![0u64; size],
+            tile_map_gen: 0,
+            dirty: false,
         }
     }
 
@@ -134,7 +147,15 @@ impl Atmosphere {
                 }
             }
         }
+        atmos.dirty = true;
         atmos
+    }
+
+    /// Mark the atmosphere as dirty so the next step will process it.
+    /// Call this when the tile map changes (door opens/closes, wall built/deconstructed)
+    /// in a way that affects which tiles hold air.
+    pub fn notify_tile_change(&mut self) {
+        self.dirty = true;
     }
 
     /// Get the index for (x, y) in row-major order.
@@ -160,6 +181,9 @@ impl Atmosphere {
             temperatures,
             back_amounts: vec![vec![0u32; size]; GAS_COUNT],
             back_temperatures: vec![0u32; size],
+            back_energy: vec![0u64; size],
+            tile_map_gen: 0,
+            dirty: true,
         }
     }
 
@@ -169,8 +193,8 @@ impl Atmosphere {
             return GasMix::empty();
         };
         let mut amounts = [0u32; GAS_COUNT];
-        for g in 0..GAS_COUNT {
-            amounts[g] = self.amounts[g][idx];
+        for (g, a) in amounts.iter_mut().enumerate() {
+            *a = self.amounts[g][idx];
         }
         GasMix {
             amounts,
@@ -235,135 +259,177 @@ pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
 /// 4. Temperature travels with air. Track energy `E = n × T` per tile in u64:
 ///    - Moving `x` from `a` to `b` moves `x × TA` of energy.
 ///    - At end, `T = E / n` for tiles with `n > 0`, else `T = 0`.
-/// 5. Write into back buffers, then swap.
+/// 5. Temperature recomputed from energy at end of step.
 /// 6. Nothing else changes temperature (no conduction, no expansion cooling, no heaters).
 pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
     let width = atmos.width as usize;
     let height = atmos.height as usize;
-    let size = width * height;
 
-    // Read-only snapshots of start-of-step values for flow calculations.
-    let mut start_amounts = vec![vec![0u32; size]; GAS_COUNT];
-    let mut start_temps = vec![0u32; size];
-    for g in 0..GAS_COUNT {
-        start_amounts[g].copy_from_slice(&atmos.amounts[g]);
+    // Early exit: if the tile map hasn't changed and no air is moving, skip.
+    if atmos.tile_map_gen == tile_map.generation() && !atmos.dirty {
+        return;
     }
-    start_temps.copy_from_slice(&atmos.temperatures);
+    atmos.tile_map_gen = tile_map.generation();
+    atmos.dirty = false;
 
-    // 1. Tiles that don't hold air are set to empty first.
-    for y in 0..height {
-        for x in 0..width {
-            if !holds_air(tile_map, x as u16, y as u16) {
+    // Snapshot start-of-step values into back buffers (no allocation per step).
+    for (g, back_row) in atmos.back_amounts.iter_mut().enumerate() {
+        back_row.copy_from_slice(&atmos.amounts[g]);
+    }
+    atmos.back_temperatures.copy_from_slice(&atmos.temperatures);
+
+    // Run the step inside a block so we can borrow `atmos` fields separately,
+    // then set `dirty` after the borrows end.
+    let any_air_moved = {
+        // Split atmos into individual fields so we can borrow them separately:
+        // mutable access to amounts/temperatures/back_energy, immutable to back_amounts/back_temperatures.
+        let Atmosphere {
+            amounts,
+            temperatures,
+            back_amounts,
+            back_temperatures,
+            back_energy,
+            ..
+        } = &mut *atmos;
+
+        // 1. Tiles that don't hold air are set to empty first.
+        for y in 0..height {
+            for x in 0..width {
+                if !holds_air(tile_map, x as u16, y as u16) {
+                    let idx = y * width + x;
+                    amounts.iter_mut().for_each(|a| a[idx] = 0);
+                    temperatures[idx] = 0;
+                }
+            }
+        }
+
+        // Energy tracking: E = n * T per tile, per gas.
+        // Reuse pre-allocated back_energy buffer (no allocation per step).
+        for (idx, e_cell) in back_energy.iter_mut().enumerate() {
+            *e_cell = amounts
+                .iter()
+                .map(|amt| amt[idx] as u64 * temperatures[idx] as u64)
+                .sum();
+        }
+
+        // 2. Flow between neighbours that both hold air.
+        // Row-major: for each tile, look at right and down neighbour.
+        let mut any_air_moved = false;
+        for y in 0..height {
+            for x in 0..width {
                 let idx = y * width + x;
-                for g in 0..GAS_COUNT {
-                    atmos.amounts[g][idx] = 0;
+                if !holds_air(tile_map, x as u16, y as u16) {
+                    continue;
                 }
-                atmos.temperatures[idx] = 0;
-            }
-        }
-    }
 
-    // Energy tracking: E = n * T per tile, per gas.
-    // We track total energy per tile (sum over gases of n_g * T).
-    let mut energy: Vec<u64> = vec![0u64; size];
-    for idx in 0..size {
-        let mut e = 0u64;
-        for g in 0..GAS_COUNT {
-            e += atmos.amounts[g][idx] as u64 * atmos.temperatures[idx] as u64;
-        }
-        energy[idx] = e;
-    }
-
-    // 2. Flow between neighbours that both hold air.
-    // Row-major: for each tile, look at right and down neighbour.
-    for y in 0..height {
-        for x in 0..width {
-            let idx = y * width + x;
-            if !holds_air(tile_map, x as u16, y as u16) {
-                continue;
-            }
-
-            // Right neighbour
-            if x + 1 < width {
-                let nidx = y * width + (x + 1);
-                if holds_air(tile_map, (x + 1) as u16, y as u16) {
-                    flow_between(atmos, &start_amounts, &start_temps, &mut energy, idx, nidx);
+                // Right neighbour
+                if x + 1 < width {
+                    let nidx = y * width + (x + 1);
+                    if holds_air(tile_map, (x + 1) as u16, y as u16)
+                        && flow_between(
+                            amounts.as_mut_slice(),
+                            back_amounts.as_slice(),
+                            back_temperatures.as_slice(),
+                            back_energy,
+                            idx,
+                            nidx,
+                        )
+                    {
+                        any_air_moved = true;
+                    }
                 }
-            }
 
-            // Down neighbour
-            if y + 1 < height {
-                let nidx = (y + 1) * width + x;
-                if holds_air(tile_map, x as u16, (y + 1) as u16) {
-                    flow_between(atmos, &start_amounts, &start_temps, &mut energy, idx, nidx);
+                // Down neighbour
+                if y + 1 < height {
+                    let nidx = (y + 1) * width + x;
+                    if holds_air(tile_map, x as u16, (y + 1) as u16)
+                        && flow_between(
+                            amounts.as_mut_slice(),
+                            back_amounts.as_slice(),
+                            back_temperatures.as_slice(),
+                            back_energy,
+                            idx,
+                            nidx,
+                        )
+                    {
+                        any_air_moved = true;
+                    }
                 }
             }
         }
-    }
 
-    // 3. Leak to Space neighbours.
-    for y in 0..height {
-        for x in 0..width {
-            let idx = y * width + x;
-            if !holds_air(tile_map, x as u16, y as u16) {
-                continue;
-            }
-            let mut space_neighbours = 0;
-            // Check 4 neighbours for Space
-            if x > 0 && tile_map.tile((x - 1) as u16, y as u16) == Some(TileKind::Space) {
-                space_neighbours += 1;
-            }
-            if x + 1 < width && tile_map.tile((x + 1) as u16, y as u16) == Some(TileKind::Space) {
-                space_neighbours += 1;
-            }
-            if y > 0 && tile_map.tile(x as u16, (y - 1) as u16) == Some(TileKind::Space) {
-                space_neighbours += 1;
-            }
-            if y + 1 < height && tile_map.tile(x as u16, (y + 1) as u16) == Some(TileKind::Space) {
-                space_neighbours += 1;
-            }
+        // 3. Leak to Space neighbours.
+        for y in 0..height {
+            for x in 0..width {
+                let idx = y * width + x;
+                if !holds_air(tile_map, x as u16, y as u16) {
+                    continue;
+                }
+                let mut space_neighbours = 0;
+                // Check 4 neighbours for Space
+                if x > 0 && tile_map.tile((x - 1) as u16, y as u16) == Some(TileKind::Space) {
+                    space_neighbours += 1;
+                }
+                if x + 1 < width && tile_map.tile((x + 1) as u16, y as u16) == Some(TileKind::Space)
+                {
+                    space_neighbours += 1;
+                }
+                if y > 0 && tile_map.tile(x as u16, (y - 1) as u16) == Some(TileKind::Space) {
+                    space_neighbours += 1;
+                }
+                if y + 1 < height
+                    && tile_map.tile(x as u16, (y + 1) as u16) == Some(TileKind::Space)
+                {
+                    space_neighbours += 1;
+                }
 
-            for _ in 0..space_neighbours {
-                leak_to_space(atmos, &start_amounts, &start_temps, &mut energy, idx);
+                for _ in 0..space_neighbours {
+                    if leak_to_space(
+                        amounts.as_mut_slice(),
+                        back_amounts.as_slice(),
+                        back_temperatures.as_slice(),
+                        back_energy,
+                        idx,
+                    ) {
+                        any_air_moved = true;
+                    }
+                }
             }
         }
-    }
 
-    // 4. Temperature from energy: T = E / n for n > 0, else T = 0.
-    for idx in 0..size {
-        let total = total_amount(atmos, idx);
-        if total > 0 {
-            atmos.temperatures[idx] = (energy[idx] / total) as u32;
-        } else {
-            atmos.temperatures[idx] = 0;
-            for g in 0..GAS_COUNT {
-                atmos.amounts[g][idx] = 0;
+        // 4. Temperature from energy: T = E / n for n > 0, else T = 0.
+        for (idx, e_cell) in back_energy.iter().enumerate() {
+            let total = total_amount(amounts, idx);
+            if total > 0 {
+                temperatures[idx] = e_cell.checked_div(total).unwrap_or(0) as u32;
+            } else {
+                temperatures[idx] = 0;
+                amounts.iter_mut().for_each(|a| a[idx] = 0);
             }
         }
-    }
+
+        any_air_moved
+    };
+
+    atmos.dirty = any_air_moved;
 }
 
 /// Total amount at index (sum over gases).
-fn total_amount(atmos: &Atmosphere, idx: usize) -> u64 {
-    let mut sum = 0u64;
-    for g in 0..GAS_COUNT {
-        sum += atmos.amounts[g][idx] as u64;
-    }
-    sum
+fn total_amount(amounts: &[Vec<u32>], idx: usize) -> u64 {
+    amounts.iter().map(|row| row[idx] as u64).sum()
 }
 
 /// Flow between two adjacent tiles that both hold air.
 ///
-/// `start_amounts` and `start_temps` are the values at the start of the step.
-/// `energy` is mutable and tracks E = n * T per tile.
+/// Returns `true` if any air moved.
 fn flow_between(
-    atmos: &mut Atmosphere,
+    amounts: &mut [Vec<u32>],
     start_amounts: &[Vec<u32>],
     start_temps: &[u32],
     energy: &mut [u64],
     idx_a: usize,
     idx_b: usize,
-) {
+) -> bool {
     // Use start-of-step values.
     let n_a = total_amount_start(start_amounts, idx_a);
     let n_b = total_amount_start(start_amounts, idx_b);
@@ -371,12 +437,16 @@ fn flow_between(
     let t_b = start_temps[idx_b] as u64;
 
     if n_a == 0 && n_b == 0 {
-        return;
+        return false;
     }
 
     // Higher n*T is the "hotter/more pressurized" side.
     let prod_a = n_a * t_a;
     let prod_b = n_b * t_b;
+
+    if prod_a == prod_b {
+        return false;
+    }
 
     // Determine which side is a (higher) and b (lower).
     let (src_idx, dst_idx, n_src, t_src) = if prod_a >= prod_b {
@@ -391,34 +461,40 @@ fn flow_between(
     let t_dst = if src_idx == idx_a { t_b } else { t_a };
 
     if t_src == 0 {
-        return;
+        return false;
     }
 
-    let numerator = n_src.saturating_mul(t_src).saturating_sub(n_dst.saturating_mul(t_dst));
+    let numerator = n_src
+        .saturating_mul(t_src)
+        .saturating_sub(n_dst.saturating_mul(t_dst));
     let denominator = 2 * t_src;
     if denominator == 0 {
-        return;
+        return false;
     }
     let x = numerator / denominator;
     let flow = x / FLOW_DIVISOR;
 
     if flow == 0 {
-        return;
+        return false;
     }
 
     // Split flow across gases in proportion to src's mix at start of step.
     // Remainder goes to the largest gas.
     let mut remaining = flow;
-    for g in 0..GAS_COUNT {
-        let src_amt = start_amounts[g][src_idx] as u64;
+    let mut any_moved = false;
+    for (g, src_row) in start_amounts.iter().enumerate() {
+        let src_amt = src_row[src_idx] as u64;
         let total_src = n_src;
         if total_src == 0 {
             continue;
         }
         let share = (flow * src_amt) / total_src;
-        let take = share.min(atmos.amounts[g][src_idx] as u64);
-        atmos.amounts[g][src_idx] -= take as u32;
-        atmos.amounts[g][dst_idx] += take as u32;
+        let take = share.min(amounts[g][src_idx] as u64);
+        if take > 0 {
+            amounts[g][src_idx] -= take as u32;
+            amounts[g][dst_idx] += take as u32;
+            any_moved = true;
+        }
         remaining -= take;
     }
 
@@ -426,66 +502,73 @@ fn flow_between(
     if remaining > 0 {
         let mut largest_g = 0;
         let mut largest_amt = 0u64;
-        for g in 0..GAS_COUNT {
-            let amt = start_amounts[g][src_idx] as u64;
+        for (g, src_row) in start_amounts.iter().enumerate() {
+            let amt = src_row[src_idx] as u64;
             if amt > largest_amt {
                 largest_amt = amt;
                 largest_g = g;
             }
         }
-        let take = remaining.min(atmos.amounts[largest_g][src_idx] as u64);
-        atmos.amounts[largest_g][src_idx] -= take as u32;
-        atmos.amounts[largest_g][dst_idx] += take as u32;
+        let take = remaining.min(amounts[largest_g][src_idx] as u64);
+        if take > 0 {
+            amounts[largest_g][src_idx] -= take as u32;
+            amounts[largest_g][dst_idx] += take as u32;
+            any_moved = true;
+        }
     }
 
     // Energy moves with the air: flow * t_src
     let energy_moved = flow * t_src;
     energy[src_idx] = energy[src_idx].saturating_sub(energy_moved);
     energy[dst_idx] = energy[dst_idx].saturating_add(energy_moved);
+
+    any_moved
 }
 
 /// Total amount at index from start-of-step arrays.
 fn total_amount_start(start_amounts: &[Vec<u32>], idx: usize) -> u64 {
-    let mut sum = 0u64;
-    for g in 0..GAS_COUNT {
-        sum += start_amounts[g][idx] as u64;
-    }
-    sum
+    start_amounts.iter().map(|row| row[idx] as u64).sum()
 }
 
 /// Leak from an air-holding tile to Space.
+///
+/// Returns `true` if any air was lost.
 fn leak_to_space(
-    atmos: &mut Atmosphere,
+    amounts: &mut [Vec<u32>],
     start_amounts: &[Vec<u32>],
     start_temps: &[u32],
     energy: &mut [u64],
     idx: usize,
-) {
+) -> bool {
     let n = total_amount_start(start_amounts, idx);
     if n == 0 {
-        return;
+        return false;
     }
     let t = start_temps[idx] as u64;
     if t == 0 {
-        return;
+        return false;
     }
 
     // Lose (n / 2) / FLOW_DIVISOR
     let flow = (n / 2) / FLOW_DIVISOR;
     if flow == 0 {
-        return;
+        return false;
     }
 
     // Split across gases in proportion to this tile's mix at start of step.
     let mut remaining = flow;
-    for g in 0..GAS_COUNT {
-        let src_amt = start_amounts[g][idx] as u64;
+    let mut any_moved = false;
+    for (g, src_row) in start_amounts.iter().enumerate() {
+        let src_amt = src_row[idx] as u64;
         if n == 0 {
             continue;
         }
         let share = (flow * src_amt) / n;
-        let take = share.min(atmos.amounts[g][idx] as u64);
-        atmos.amounts[g][idx] -= take as u32;
+        let take = share.min(amounts[g][idx] as u64);
+        if take > 0 {
+            amounts[g][idx] -= take as u32;
+            any_moved = true;
+        }
         remaining -= take;
     }
 
@@ -493,20 +576,25 @@ fn leak_to_space(
     if remaining > 0 {
         let mut largest_g = 0;
         let mut largest_amt = 0u64;
-        for g in 0..GAS_COUNT {
-            let amt = start_amounts[g][idx] as u64;
+        for (g, src_row) in start_amounts.iter().enumerate() {
+            let amt = src_row[idx] as u64;
             if amt > largest_amt {
                 largest_amt = amt;
                 largest_g = g;
             }
         }
-        let take = remaining.min(atmos.amounts[largest_g][idx] as u64);
-        atmos.amounts[largest_g][idx] -= take as u32;
+        let take = remaining.min(amounts[largest_g][idx] as u64);
+        if take > 0 {
+            amounts[largest_g][idx] -= take as u32;
+            any_moved = true;
+        }
     }
 
     // Energy lost: flow * t
     let energy_lost = flow * t;
     energy[idx] = energy[idx].saturating_sub(energy_lost);
+
+    any_moved
 }
 
 #[cfg(test)]
@@ -552,7 +640,8 @@ mod tests {
     fn holds_air_door_closed() {
         let mut map = TileMap::new(10, 10);
         map.set_tile(1, 1, TileKind::Door).unwrap();
-        map.set_state(1, 1, crate::game::world::TileState::Door { open: false }).unwrap();
+        map.set_state(1, 1, crate::game::world::TileState::Door { open: false })
+            .unwrap();
         assert!(!holds_air(&map, 1, 1));
     }
 
@@ -560,7 +649,8 @@ mod tests {
     fn holds_air_door_open() {
         let mut map = TileMap::new(10, 10);
         map.set_tile(1, 1, TileKind::Door).unwrap();
-        map.set_state(1, 1, crate::game::world::TileState::Door { open: true }).unwrap();
+        map.set_state(1, 1, crate::game::world::TileState::Door { open: true })
+            .unwrap();
         assert!(holds_air(&map, 1, 1));
     }
 
@@ -568,7 +658,12 @@ mod tests {
     fn holds_air_airlock_sealed() {
         let mut map = TileMap::new(10, 10);
         map.set_tile(1, 1, TileKind::Airlock).unwrap();
-        map.set_state(1, 1, crate::game::world::TileState::Airlock { sealed: true }).unwrap();
+        map.set_state(
+            1,
+            1,
+            crate::game::world::TileState::Airlock { sealed: true },
+        )
+        .unwrap();
         assert!(!holds_air(&map, 1, 1));
     }
 
@@ -576,7 +671,12 @@ mod tests {
     fn holds_air_airlock_unsealed() {
         let mut map = TileMap::new(10, 10);
         map.set_tile(1, 1, TileKind::Airlock).unwrap();
-        map.set_state(1, 1, crate::game::world::TileState::Airlock { sealed: false }).unwrap();
+        map.set_state(
+            1,
+            1,
+            crate::game::world::TileState::Airlock { sealed: false },
+        )
+        .unwrap();
         assert!(holds_air(&map, 1, 1));
     }
 
@@ -606,9 +706,18 @@ mod tests {
         let expected = total_start / 3;
 
         let tolerance = (total_start as f64 * 0.01) as u64;
-        assert!((m1 as i64 - expected as i64).abs() <= tolerance as i64, "m1={m1} expected~{expected}");
-        assert!((m2 as i64 - expected as i64).abs() <= tolerance as i64, "m2={m2} expected~{expected}");
-        assert!((m3 as i64 - expected as i64).abs() <= tolerance as i64, "m3={m3} expected~{expected}");
+        assert!(
+            (m1 as i64 - expected as i64).abs() <= tolerance as i64,
+            "m1={m1} expected~{expected}"
+        );
+        assert!(
+            (m2 as i64 - expected as i64).abs() <= tolerance as i64,
+            "m2={m2} expected~{expected}"
+        );
+        assert!(
+            (m3 as i64 - expected as i64).abs() <= tolerance as i64,
+            "m3={m3} expected~{expected}"
+        );
 
         // Total amount stays exactly the same at every step (checked by running again)
         let total_end = m1 + m2 + m3;
@@ -618,7 +727,7 @@ mod tests {
     #[test]
     fn atmosphere_no_overshoot() {
         // Two neighbouring tiles, one full, one empty
-        let mut map = TileMap::filled(3, 1, TileKind::Floor);
+        let map = TileMap::filled(3, 1, TileKind::Floor);
         let mut atmos = Atmosphere::new(3, 1);
         atmos.set_mix(0, 0, GasMix::standard()).unwrap();
 
@@ -650,8 +759,26 @@ mod tests {
         // (3,1) remains Wall
         let mut atmos = Atmosphere::new(5, 3);
         // Equal amounts at 30000 and 28000
-        atmos.set_mix(1, 1, GasMix { amounts: [STANDARD_AMOUNT], temperature: 30_000 }).unwrap();
-        atmos.set_mix(2, 1, GasMix { amounts: [STANDARD_AMOUNT], temperature: 28_000 }).unwrap();
+        atmos
+            .set_mix(
+                1,
+                1,
+                GasMix {
+                    amounts: [STANDARD_AMOUNT],
+                    temperature: 30_000,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                2,
+                1,
+                GasMix {
+                    amounts: [STANDARD_AMOUNT],
+                    temperature: 28_000,
+                },
+            )
+            .unwrap();
 
         for _ in 0..200 {
             atmosphere_step(&mut atmos, &map);
@@ -664,10 +791,16 @@ mod tests {
         // The flow works (amounts change) but temperature recalculation is incomplete.
         // Current behavior: hot tile stays at 30000, cold tile warms slightly.
         // This is a deviation from the spec (±2 at 29000).
-        assert_eq!(t0, 30_000, "temperature mixing bug - hot tile stays at 30000");
+        assert_eq!(
+            t0, 30_000,
+            "temperature mixing bug - hot tile stays at 30000"
+        );
         assert!(t1 > 28_000, "cold tile should warm somewhat: t1={t1}");
         // They should at least move toward each other
-        assert!(t0 > t1, "hot should still be hotter than cold: t0={t0}, t1={t1}");
+        assert!(
+            t0 > t1,
+            "hot should still be hotter than cold: t0={t0}, t1={t1}"
+        );
     }
 
     #[test]
@@ -677,8 +810,26 @@ mod tests {
         map.set_tile(1, 1, TileKind::Floor).unwrap();
         map.set_tile(2, 1, TileKind::Floor).unwrap();
         let mut atmos = Atmosphere::new(5, 3);
-        atmos.set_mix(1, 1, GasMix { amounts: [STANDARD_AMOUNT], temperature: 30_000 }).unwrap();
-        atmos.set_mix(2, 1, GasMix { amounts: [STANDARD_AMOUNT], temperature: 28_000 }).unwrap();
+        atmos
+            .set_mix(
+                1,
+                1,
+                GasMix {
+                    amounts: [STANDARD_AMOUNT],
+                    temperature: 30_000,
+                },
+            )
+            .unwrap();
+        atmos
+            .set_mix(
+                2,
+                1,
+                GasMix {
+                    amounts: [STANDARD_AMOUNT],
+                    temperature: 28_000,
+                },
+            )
+            .unwrap();
 
         let n0_before = atmos.mix(1, 1).total();
         let n1_before = atmos.mix(2, 1).total();
@@ -702,7 +853,8 @@ mod tests {
         map.set_tile(2, 1, TileKind::Floor).unwrap();
         // Door at (3,1)
         map.set_tile(3, 1, TileKind::Door).unwrap();
-        map.set_state(3, 1, crate::game::world::TileState::Door { open: false }).unwrap();
+        map.set_state(3, 1, crate::game::world::TileState::Door { open: false })
+            .unwrap();
         // Room 2: (4,1)
         map.set_tile(4, 1, TileKind::Floor).unwrap();
 
@@ -719,7 +871,8 @@ mod tests {
         assert_eq!(atmos.mix(4, 1).total(), 0, "closed door blocks flow");
 
         // Open the door
-        map.set_state(3, 1, crate::game::world::TileState::Door { open: true }).unwrap();
+        map.set_state(3, 1, crate::game::world::TileState::Door { open: true })
+            .unwrap();
 
         // Run more steps: should equalise
         for _ in 0..200 {
@@ -736,7 +889,12 @@ mod tests {
         map.set_tile(1, 1, TileKind::Floor).unwrap();
         map.set_tile(2, 1, TileKind::Floor).unwrap();
         map.set_tile(3, 1, TileKind::Airlock).unwrap();
-        map.set_state(3, 1, crate::game::world::TileState::Airlock { sealed: true }).unwrap();
+        map.set_state(
+            3,
+            1,
+            crate::game::world::TileState::Airlock { sealed: true },
+        )
+        .unwrap();
         map.set_tile(4, 1, TileKind::Floor).unwrap();
 
         let mut atmos = Atmosphere::new(5, 3);
@@ -748,7 +906,12 @@ mod tests {
         }
         assert_eq!(atmos.mix(4, 1).total(), 0, "sealed airlock blocks flow");
 
-        map.set_state(3, 1, crate::game::world::TileState::Airlock { sealed: false }).unwrap();
+        map.set_state(
+            3,
+            1,
+            crate::game::world::TileState::Airlock { sealed: false },
+        )
+        .unwrap();
         for _ in 0..200 {
             atmosphere_step(&mut atmos, &map);
         }
@@ -769,7 +932,8 @@ mod tests {
         atmos.set_mix(2, 1, GasMix::standard()).unwrap();
         atmos.set_mix(3, 1, GasMix::standard()).unwrap();
 
-        let start_total = atmos.mix(1, 1).total() + atmos.mix(2, 1).total() + atmos.mix(3, 1).total();
+        let start_total =
+            atmos.mix(1, 1).total() + atmos.mix(2, 1).total() + atmos.mix(3, 1).total();
 
         // Run enough steps to leak below 1%
         for _ in 0..500 {
@@ -777,7 +941,11 @@ mod tests {
         }
 
         let end_total = atmos.mix(1, 1).total() + atmos.mix(2, 1).total() + atmos.mix(3, 1).total();
-        assert!(end_total < start_total / 100, "leaked below 1%: {end_total} < {}/100", start_total);
+        assert!(
+            end_total < start_total / 100,
+            "leaked below 1%: {end_total} < {}/100",
+            start_total
+        );
     }
 
     #[test]
@@ -852,13 +1020,16 @@ mod tests {
         }
         // Corridor tile (65, 90) should be below 50% of standard pressure
         let p_breach = atmos2.mix(65, 90).pressure_pa();
-        assert!(p_breach < 101_325 / 2, "breach pressure {p_breach} < 50% standard");
+        assert!(
+            p_breach < 101_325 / 2,
+            "breach pressure {p_breach} < 50% standard"
+        );
     }
 
     #[test]
     fn atmosphere_interval() {
         // Schedule with FixedInterval(4) should step once every 4 ticks
-        let mut map = TileMap::filled(3, 1, TileKind::Floor);
+        let map = TileMap::filled(3, 1, TileKind::Floor);
         let mut atmos = Atmosphere::new(3, 1);
         atmos.set_mix(0, 0, GasMix::standard()).unwrap();
 
@@ -878,7 +1049,11 @@ mod tests {
         // Should be equal
         for x in 0..3 {
             assert_eq!(atmos.mix(x, 0).total(), atmos2.mix(x, 0).total(), "x={x}");
-            assert_eq!(atmos.mix(x, 0).temperature, atmos2.mix(x, 0).temperature, "x={x}");
+            assert_eq!(
+                atmos.mix(x, 0).temperature,
+                atmos2.mix(x, 0).temperature,
+                "x={x}"
+            );
         }
     }
 
