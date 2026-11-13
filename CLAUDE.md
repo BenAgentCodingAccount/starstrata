@@ -116,6 +116,7 @@ Agents never push to `main`. Every ticket lands through its own pull request, an
    cargo test --features graphics
    ```
    The checked-in pre-push hook runs exactly this, and CI runs it again on the PR. Enable the hook once per clone with `git config core.hooksPath .githooks`.
+   A save-format fingerprint test lives in `tests/save_format.rs`: if you change `SimState` or any save encoding, bump `SAVE_VERSION` in `launcher/save_system.rs` and append a new entry to `SAVE_FORMAT_HISTORY` there.
 5. **Never push with a failing gate, and never bypass it** (`--no-verify`, `#[allow]` to silence a real problem, deleting or `#[ignore]`-ing a failing test). If a test is stale because behavior changed on purpose, update the test and say so in the commit message.
 6. **Graphics code must stay behind `#[cfg(feature = "graphics")]`.** The default build is headless and must compile without winit/softbuffer/fontdue.
 
