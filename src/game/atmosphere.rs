@@ -482,17 +482,17 @@ fn flow_between(
     // Remainder goes to the largest gas.
     let mut remaining = flow;
     let mut any_moved = false;
-    for (g, src_row) in start_amounts.iter().enumerate() {
+    for (src_row, dst_row) in start_amounts.iter().zip(amounts.iter_mut()) {
         let src_amt = src_row[src_idx] as u64;
         let total_src = n_src;
         if total_src == 0 {
             continue;
         }
         let share = (flow * src_amt) / total_src;
-        let take = share.min(amounts[g][src_idx] as u64);
+        let take = share.min(dst_row[src_idx] as u64);
         if take > 0 {
-            amounts[g][src_idx] -= take as u32;
-            amounts[g][dst_idx] += take as u32;
+            dst_row[src_idx] -= take as u32;
+            dst_row[dst_idx] += take as u32;
             any_moved = true;
         }
         remaining -= take;
@@ -509,10 +509,11 @@ fn flow_between(
                 largest_g = g;
             }
         }
-        let take = remaining.min(amounts[largest_g][src_idx] as u64);
+        let mut dst_rows: Vec<&mut Vec<u32>> = amounts.iter_mut().collect();
+        let take = remaining.min(dst_rows[largest_g][src_idx] as u64);
         if take > 0 {
-            amounts[largest_g][src_idx] -= take as u32;
-            amounts[largest_g][dst_idx] += take as u32;
+            dst_rows[largest_g][src_idx] -= take as u32;
+            dst_rows[largest_g][dst_idx] += take as u32;
             any_moved = true;
         }
     }
@@ -558,15 +559,15 @@ fn leak_to_space(
     // Split across gases in proportion to this tile's mix at start of step.
     let mut remaining = flow;
     let mut any_moved = false;
-    for (g, src_row) in start_amounts.iter().enumerate() {
+    for (src_row, dst_row) in start_amounts.iter().zip(amounts.iter_mut()) {
         let src_amt = src_row[idx] as u64;
         if n == 0 {
             continue;
         }
         let share = (flow * src_amt) / n;
-        let take = share.min(amounts[g][idx] as u64);
+        let take = share.min(dst_row[idx] as u64);
         if take > 0 {
-            amounts[g][idx] -= take as u32;
+            dst_row[idx] -= take as u32;
             any_moved = true;
         }
         remaining -= take;
@@ -583,9 +584,10 @@ fn leak_to_space(
                 largest_g = g;
             }
         }
-        let take = remaining.min(amounts[largest_g][idx] as u64);
+        let mut dst_rows: Vec<&mut Vec<u32>> = amounts.iter_mut().collect();
+        let take = remaining.min(dst_rows[largest_g][idx] as u64);
         if take > 0 {
-            amounts[largest_g][idx] -= take as u32;
+            dst_rows[largest_g][idx] -= take as u32;
             any_moved = true;
         }
     }
