@@ -192,7 +192,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
 /// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
 /// Parts stacks per #121, adding hashed item entities to SimState.
-const DEMO_SCENE_HASH_1000: u64 = 16457049612270240808;
+const DEMO_SCENE_HASH_1000: u64 = 8916577044322307220;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -240,9 +240,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the cable line to the reactor at (103, 83) per #107, changing the tile map.
 /// Updated because the demo map now has underlay Space, Space outside the hull,
 /// and a subfloor flag on every hull tile per #120, adding hashed fields to SimState.
-/// Updated because the demo scene now spawns Steel Sheet, Cable Coil and Machine
-/// Parts stacks per #121, adding hashed item entities to SimState.
-const DEMO_CREW_HASH_3000: u64 = 16349537695743867338;
+/// Updated because atmosphere simulation added per-tile air and temperature per #133.
+const DEMO_CREW_HASH_3000: u64 = 9242825778853274044;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
