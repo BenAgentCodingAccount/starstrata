@@ -466,12 +466,12 @@ fn load_old_version_fails_with_version_error() {
     let path = dir.path().join("v1_save.ssave");
     std::fs::write(&path, compressed).unwrap();
 
-    // Try to load with current version (4) - should fail
+    // Try to load with current version (5) - should fail
     let result = load_game(&path);
     assert!(result.is_err());
     let err = format!("{}", result.err().unwrap());
     assert!(
-        err.contains("1") && err.contains("4"),
+        err.contains("1") && err.contains("5"),
         "Error should mention both versions: {}",
         err
     );

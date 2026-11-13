@@ -1291,7 +1291,9 @@ impl TickSystem for WorkSystem {
 
         let Some(action) = site_action else { return };
 
-        let new_progress = site_progress.saturating_add(1);
+        // Progress stops at 20: a finished site that must wait for its tile
+        // to clear stays at 20 instead of counting past it.
+        let new_progress = site_progress.saturating_add(1).min(20);
         if let Some(mut site) = world.get_mut::<ConstructionSite>(site_entity) {
             site.progress = new_progress;
         }
@@ -6147,5 +6149,222 @@ mod tests {
             .iter(&engine.ecs)
             .any(|(p, item)| item.item_type_id == 1 && !(p.0 == 5 && p.1 == 6));
         assert!(wrench_moved, "wrench moved off the wall tile");
+    }
+
+    // ---- Review additions for #121 ----
+
+    fn give(engine: &mut GameEngine, player: Entity, kind: u16, count: u16) {
+        let item = crate::game::items::item_of_kind(kind, count);
+        let _ = engine
+            .ecs
+            .get_mut::<ItemContainer>(player)
+            .unwrap()
+            .inventory
+            .add_item(item);
+    }
+
+    fn held(engine: &GameEngine, player: Entity, kind: u16) -> u16 {
+        engine
+            .ecs
+            .get::<ItemContainer>(player)
+            .unwrap()
+            .inventory
+            .slots
+            .iter()
+            .flatten()
+            .filter(|i| i.item_type_id == kind)
+            .map(|i| i.stack_count)
+            .sum()
+    }
+
+    fn sites_at(engine: &mut GameEngine, x: u16, y: u16) -> usize {
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .filter(|(p, _)| p.0 == x && p.1 == y)
+            .count()
+    }
+
+    fn site_progress(engine: &mut GameEngine, x: u16, y: u16) -> Option<u16> {
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .find(|(p, _)| p.0 == x && p.1 == y)
+            .map(|(_, s)| s.progress)
+    }
+
+    #[test]
+    fn each_of_the_8_builds_finishes_with_the_right_tile_state_and_cost() {
+        use crate::game::construction::{structure_cost, SiteAction, Structure};
+        // (structure, tile under the site, expected kind, expected state, expected subfloor)
+        let cases = [
+            (
+                Structure::Subfloor,
+                TileKind::Space,
+                TileKind::Subfloor,
+                None,
+                true,
+            ),
+            (
+                Structure::Floor,
+                TileKind::Ground,
+                TileKind::Floor,
+                None,
+                false,
+            ),
+            (
+                Structure::Wall,
+                TileKind::Floor,
+                TileKind::Wall,
+                None,
+                false,
+            ),
+            (
+                Structure::Door,
+                TileKind::Floor,
+                TileKind::Door,
+                Some(TileState::Door { open: false }),
+                false,
+            ),
+            (
+                Structure::Airlock,
+                TileKind::Floor,
+                TileKind::Airlock,
+                Some(TileState::Airlock { sealed: true }),
+                false,
+            ),
+            (
+                Structure::Machine,
+                TileKind::Floor,
+                TileKind::Machine,
+                None,
+                false,
+            ),
+            (
+                Structure::Storage,
+                TileKind::Floor,
+                TileKind::Storage,
+                None,
+                false,
+            ),
+            (
+                Structure::Cable,
+                TileKind::Floor,
+                TileKind::Cable,
+                None,
+                false,
+            ),
+        ];
+        for (structure, under, kind, state, subfloor) in cases {
+            let mut engine = GameEngine::new_with_test_room();
+            let player = engine.player().unwrap();
+            engine.tile_map.set_tile(5, 6, under).unwrap();
+            give(&mut engine, player, 4, 20);
+            give(&mut engine, player, 5, 20);
+            give(&mut engine, player, 6, 5);
+            place_and_work_site(&mut engine, player, 5, 6, SiteAction::Build(structure), 20);
+            assert_eq!(engine.tile_map.tile(5, 6), Some(kind), "{structure:?} tile");
+            assert_eq!(engine.tile_map.state(5, 6), state, "{structure:?} state");
+            assert_eq!(
+                engine.tile_map.has_subfloor(5, 6),
+                subfloor,
+                "{structure:?} subfloor flag"
+            );
+            assert_eq!(sites_at(&mut engine, 5, 6), 0, "{structure:?} site removed");
+            for (item, full) in [(4u16, 20u16), (5, 20), (6, 5)] {
+                let spent: u16 = structure_cost(structure)
+                    .iter()
+                    .filter(|(id, _)| *id == item)
+                    .map(|(_, n)| *n)
+                    .sum();
+                assert_eq!(
+                    held(&engine, player, item),
+                    full - spent,
+                    "{structure:?} cost of item {item}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn place_site_ignored_when_action_not_valid_for_tile() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 5);
+        // (5, 6) is Floor, and a Subfloor can only go on Ground or Space.
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Subfloor),
+        });
+        engine.tick();
+        assert_eq!(sites_at(&mut engine, 5, 6), 0);
+        assert_eq!(held(&engine, player, 4), 5, "nothing taken");
+    }
+
+    #[test]
+    fn place_site_ignored_when_a_site_already_exists() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 5);
+        for _ in 0..2 {
+            engine.enqueue(PlayerCommand::PlaceSite {
+                action: SiteAction::Build(Structure::Wall),
+            });
+            engine.tick();
+        }
+        assert_eq!(sites_at(&mut engine, 5, 6), 1);
+        assert_eq!(held(&engine, player, 4), 4, "charged once");
+    }
+
+    #[test]
+    fn place_site_ignored_when_crew_or_reactor_on_tile() {
+        use crate::game::construction::{SiteAction, Structure};
+        for blocker in ["crew", "reactor"] {
+            let mut engine = GameEngine::new_with_test_room();
+            let player = engine.player().unwrap();
+            give(&mut engine, player, 4, 5);
+            if blocker == "crew" {
+                spawn_crew_at(&mut engine, 5, 6);
+            } else {
+                crate::game::spawn_with_id(
+                    &mut engine.ecs,
+                    (Position(5, 6), crate::game::world::Decoration { kind: 1 }),
+                );
+            }
+            engine.enqueue(PlayerCommand::PlaceSite {
+                action: SiteAction::Build(Structure::Wall),
+            });
+            engine.tick();
+            assert_eq!(sites_at(&mut engine, 5, 6), 0, "{blocker} blocks placement");
+            assert_eq!(held(&engine, player, 4), 5, "{blocker}: nothing taken");
+        }
+    }
+
+    #[test]
+    fn waiting_site_stays_at_progress_20() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 1);
+        spawn_crew_at(&mut engine, 4, 6);
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        engine.enqueue(PlayerCommand::Interact);
+        for _ in 0..30 {
+            // Keep the crew member standing on the site.
+            engine
+                .ecs
+                .query::<(&mut Position, &Crew)>()
+                .iter_mut(&mut engine.ecs)
+                .for_each(|(mut pos, _)| *pos = Position(5, 6));
+            engine.tick();
+        }
+        assert_eq!(engine.tile_map.tile(5, 6), Some(TileKind::Floor));
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(20));
     }
 }
