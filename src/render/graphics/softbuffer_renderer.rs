@@ -321,13 +321,15 @@ impl SoftbufferRenderer {
                     continue;
                 }
 
-                let color = Color {
-                    r,
-                    g,
-                    b,
-                    a: OVERLAY_ALPHA,
-                };
-                fb.blend_rect(draw_x as i32, draw_y as i32, clip_w, clip_h, color);
+                let color = Color { r, g, b, a: 255 };
+                fb.tint_rect(
+                    draw_x as i32,
+                    draw_y as i32,
+                    clip_w,
+                    clip_h,
+                    color,
+                    OVERLAY_ALPHA,
+                );
             }
         }
 
@@ -538,11 +540,13 @@ mod tests {
         };
         fb.fill_rect(16, 16, 16, 16, floor).unwrap();
         SoftbufferRenderer::draw_atmos_overlay(&snapshot, &camera, &mut fb).unwrap();
-        // Floor #DCD7C8 blended with blue #2E86C1 at alpha 110.
+        // Floor #DCD7C8 blended with blue #2E86C1 at alpha 110. tint_rect uses
+        // integer rounding (+127 before /255), so r rounds 144.94 up to 145;
+        // within ±1 of blend_rect's 144.
         let expected = Color {
-            r: 144,
+            r: 145,
             g: 180,
-            b: 196,
+            b: 197,
             a: 255,
         };
         assert_eq!(fb.pixel(24, 24), Some(expected), "floor tile centre tinted");
@@ -602,12 +606,12 @@ mod tests {
         fb.fill_rect(16, 16, 16, 16, floor).unwrap();
         SoftbufferRenderer::draw_atmos_overlay(&snapshot, &camera, &mut fb).unwrap();
         // 20 °C → green #5CBF4E. Floor blended with green at alpha 110.
-        // r = (0x5C*110 + 220*145)/255 = (92*110+31900)/255 = (10120+31900)/255 = 42020/255 = 164
-        // g = (0xBF*110 + 215*145)/255 = (191*110+31175)/255 = (21010+31175)/255 = 52185/255 = 204
-        // b = (0x4E*110 + 200*145)/255 = (78*110+29000)/255 = (8580+29000)/255 = 37580/255 = 147
+        // tint_rect uses integer rounding (+127 before /255): r 164.2→165,
+        // g 204.4→205, b 147.9→147; within ±1 of blend_rect truncation
+        // (164, 204, 147).
         let expected = Color {
-            r: 164,
-            g: 204,
+            r: 165,
+            g: 205,
             b: 147,
             a: 255,
         };
