@@ -51,7 +51,9 @@ fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
 #[test]
 fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
     let mut engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&mut engine);
+    let mut snapshot = build_snapshot(&mut engine);
+    // This test checks base tile/sprite colors, so disable lighting.
+    snapshot.lighting_enabled = false;
 
     let mut fb = FrameBuffer::new(80, 60).unwrap();
     let cam = Camera::new(80, 60);

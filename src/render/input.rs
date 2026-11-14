@@ -52,6 +52,8 @@ pub enum StarstrataInput {
     TogglePathDebug,
     /// Cycle the atmosphere overlay off → pressure → temperature → off (F5, graphics mode only)
     CycleAtmosOverlay,
+    /// Toggle lighting off → on → off (F6, graphics mode only)
+    ToggleLighting,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
     SlotKey(u8),
 }

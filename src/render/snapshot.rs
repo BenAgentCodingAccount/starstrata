@@ -140,6 +140,13 @@ pub struct RenderSnapshot {
     /// F5 atmosphere overlay mode (Off / Pressure / Temperature). Presentation
     /// state only, set by the graphics loop each frame.
     pub atmos_overlay: AtmosOverlayMode,
+    /// Per-tile light level, row-major, `width * height` cells, levels 0-15,
+    /// copied from the simulation `LightMap`.
+    pub light: Vec<u8>,
+    /// Lighting master toggle (F6). When `false`, every tile is drawn at
+    /// level 15 (full brightness). Presentation state only, set by the
+    /// graphics loop each frame.
+    pub lighting_enabled: bool,
 }
 
 /// Atmosphere readout for a renderer, row-major, same layout as `tiles`.
@@ -347,6 +354,15 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         })
         .map(|site| (site.label.clone(), site.progress));
 
+    // Per-tile light levels, copied from the derived LightMap.
+    let light_map = engine.light_map();
+    let mut light = Vec::with_capacity(width as usize * height as usize);
+    for y in 0..tile_map.height() {
+        for x in 0..tile_map.width() {
+            light.push(light_map.light(x, y).level);
+        }
+    }
+
     RenderSnapshot {
         tiles,
         width,
@@ -367,6 +383,8 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         power: power_view(engine),
         atmos,
         atmos_overlay: AtmosOverlayMode::default(),
+        light,
+        lighting_enabled: true,
     }
 }
 
@@ -590,6 +608,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -628,6 +648,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -658,6 +680,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

@@ -39,6 +39,11 @@ impl Sprite {
         &self.pixels
     }
 
+    /// Returns a mutable reference to the raw RGBA8 pixel bytes, row-major.
+    pub fn pixels_mut(&mut self) -> &mut [u8] {
+        &mut self.pixels
+    }
+
     #[cfg(test)]
     /// Create a test sprite with solid color.
     pub fn new_test(width: u32, height: u32, r: u8, g: u8, b: u8, a: u8) -> Self {

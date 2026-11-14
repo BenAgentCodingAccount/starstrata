@@ -1,10 +1,13 @@
-//! Benchmark `TilemapRenderer::draw` with and without tile sprites.
+//! Benchmark `TilemapRenderer::draw` with and without tile sprites and lighting.
 //!
 //! Usage: `cargo run --example bench_draw --features graphics --release`
 //!
 //! Builds the demo snapshot, sets a 1920x1080 camera at zoom 32, and times
-//! 20 calls of `TilemapRenderer::draw`, with and without `load_tile_sprites`.
-//! Prints the average per-frame time for each.
+//! 20 calls of `TilemapRenderer::draw` in several configurations:
+//! colour tiles (no sprites), colour tiles with the pressure overlay, tile
+//! sprites with lighting off, and tile sprites with lighting on (using the
+//! demo's real `LightMap`). Also reports the time to build the darkened
+//! sprite cache.
 
 fn main() {
     #[cfg(feature = "graphics")]
@@ -34,7 +37,7 @@ fn run_bench() {
 
     // Build the demo scene (no ticks).
     let mut engine = GameEngine::new_demo_scene();
-    let mut snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&mut engine);
 
     // 1920x1080 framebuffer, camera at zoom 32 centered on the station.
     let mut fb = FrameBuffer::new(1920, 1080).expect("framebuffer");
@@ -46,7 +49,7 @@ fn run_bench() {
 
     let assets_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
 
-    // Baseline: color tiles (no sprites loaded).
+    // Baseline: colour tiles (no sprites loaded).
     let mut renderer = TilemapRenderer::new();
     let mut total = 0.0;
     for _ in 0..ITERATIONS {
@@ -56,11 +59,12 @@ fn run_bench() {
     }
     let color_ms = total / ITERATIONS as f64 * 1000.0;
     println!(
-        "Color tiles (no sprites): {:.3} ms/frame (avg over {ITERATIONS})",
+        "Colour tiles (no sprites): {:.3} ms/frame (avg over {ITERATIONS})",
         color_ms
     );
 
     // With the pressure atmosphere overlay drawn on top of the colour tiles.
+    let mut snapshot = snapshot;
     snapshot.atmos_overlay = starstrata::render::atmos_colors::AtmosOverlayMode::Pressure;
     let mut total = 0.0;
     for _ in 0..ITERATIONS {
@@ -74,35 +78,65 @@ fn run_bench() {
     }
     let overlay_ms = total / ITERATIONS as f64 * 1000.0;
     println!(
-        "Color tiles + pressure overlay: {:.3} ms/frame (avg over {ITERATIONS})",
+        "Colour tiles + pressure overlay: {:.3} ms/frame (avg over {ITERATIONS})",
         overlay_ms
     );
     if overlay_ms < 2.0 * color_ms {
-        println!("TARGET MET: pressure overlay under 2x color-tile time");
+        println!("TARGET MET: pressure overlay under 2x colour-tile time");
     } else {
-        println!("TARGET NOT MET: pressure overlay >= 2x color-tile time");
+        println!("TARGET NOT MET: pressure overlay >= 2x colour-tile time");
     }
 
-    // With tile sprites loaded.
+    // Time how long the darkened sprite cache takes to build.
+    let cache_start = Instant::now();
     let tile_warnings = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"));
     for w in &tile_warnings {
         eprintln!("Warning: {w}");
     }
+    let cache_ms = cache_start.elapsed().as_secs_f64() * 1000.0;
+    println!("Darkened sprite cache build time: {:.3} ms", cache_ms);
+
+    // Tile sprites with lighting off (every tile draws at level 15).
+    let mut snapshot_off = snapshot.clone();
+    snapshot_off.lighting_enabled = false;
     let mut total = 0.0;
     for _ in 0..ITERATIONS {
         let start = Instant::now();
-        renderer.draw(&snapshot, &cam, &mut fb).unwrap();
+        renderer.draw(&snapshot_off, &cam, &mut fb).unwrap();
         total += start.elapsed().as_secs_f64();
     }
-    let sprite_ms = total / ITERATIONS as f64 * 1000.0;
+    let sprite_off_ms = total / ITERATIONS as f64 * 1000.0;
     println!(
-        "Tile sprites: {:.3} ms/frame (avg over {ITERATIONS})",
-        sprite_ms
+        "Tile sprites, lighting off: {:.3} ms/frame (avg over {ITERATIONS})",
+        sprite_off_ms
     );
-    println!("Ratio (sprites / color): {:.2}", sprite_ms / color_ms);
-    if sprite_ms < 2.0 * color_ms {
-        println!("TARGET MET: sprites under 2x color-tile time");
+
+    // Tile sprites with lighting on, using the demo's real LightMap.
+    let mut snapshot_on = snapshot;
+    snapshot_on.lighting_enabled = true;
+    let mut total = 0.0;
+    for _ in 0..ITERATIONS {
+        let start = Instant::now();
+        renderer.draw(&snapshot_on, &cam, &mut fb).unwrap();
+        total += start.elapsed().as_secs_f64();
+    }
+    let sprite_on_ms = total / ITERATIONS as f64 * 1000.0;
+    println!(
+        "Tile sprites, lighting on: {:.3} ms/frame (avg over {ITERATIONS})",
+        sprite_on_ms
+    );
+    println!(
+        "Ratio (lit sprites / colour): {:.2}",
+        sprite_on_ms / color_ms
+    );
+    if sprite_on_ms < 2.0 * color_ms {
+        println!("TARGET MET: lit sprites under 2x colour-tile time");
     } else {
-        println!("TARGET NOT MET: sprites >= 2x color-tile time");
+        println!("TARGET NOT MET: lit sprites >= 2x colour-tile time");
+    }
+    if sprite_on_ms < 2.0 * color_ms {
+        println!("TARGET MET: lit sprites under 2x colour-tile time");
+    } else {
+        println!("TARGET NOT MET: lit sprites >= 2x colour-tile time");
     }
 }

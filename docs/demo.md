@@ -87,7 +87,7 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Corridor** | y 88..92, x 65..115 | Central horizontal hallway (Floor) |
 | **Divider walls** | y=87, y=93, x=90 | Wall cross-walls splitting the station into four quadrants |
 | **Crew quarters** | NW (x 65..89, y 73..86) | Doorway at (77, 87); two crew members inside |
-| **Engineering** | NE (x 91..115, y 73..86) | Doorway at (103, 87); three Machine tiles at y=76 connected by Cable at y=77, plus a vertical cable at x=103 from y=78 to y=82 linking the line to the reactor at (103, 83) |
+| **Engineering** | NE (x 91..115, y 73..86) | Doorway at (103, 87); three Machine tiles at y=76 connected by Cable at y=77, plus a vertical cable at x=103 from y=78 to y=82 linking the line to the reactor at (103, 83); two Lamps at (96, 76) and (107, 76) wired into the reactor network and powered |
 | **Storage** | SW (x 65..89, y 94..107) | Doorway at (77, 93); Storage tiles along y=100 |
 | **Sealed room** | SE (x 91..115, y 94..107) | Only entrance is a **Door** at (103, 93) — **blocks movement** |
 | **Airlock** | East hull at (116, 90) | **Airlock** tile — **blocks movement** |
@@ -207,6 +207,13 @@ Press **F5** to cycle the atmosphere overlay: **off → pressure → temperature
   - ≥ 60 °C: red
 
 A small legend (`Overlay: pressure (F5)` or `Overlay: temperature (F5)`) appears in the top-left corner while the overlay is on.
+
+### Lighting
+Lamps cast light that spreads through the station. In the demo:
+- **Engineering** has two Lamps at (96, 76) and (107, 76) wired into the reactor network. They are **powered** and cast light level 15, fading by 1 per tile.
+- **Crew quarters, Storage and the Sealed room** each have one unwired Lamp. These start **dark** (level 0) — the player can wire them with Cable later.
+- Light is blocked by Wall, closed Door and sealed Airlock (those tiles are lit but block light beyond them), but **Space does not block light** — it shines through vacuum.
+- Press **F6** to toggle lighting off and on for debugging.
 
 ### Watching a breach
 To see the atmosphere in action, make a breach in the hull and watch the room drain:
