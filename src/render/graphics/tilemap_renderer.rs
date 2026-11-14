@@ -1042,6 +1042,35 @@ mod tests {
     }
 
     #[test]
+    fn floor_tile_level_0_draws_darkened() {
+        // A floor tile at level 0 draws darkened (darken(floor base, 0)).
+        let snapshot = RenderSnapshot {
+            light: vec![0],
+            ..floor_snapshot()
+        };
+        let renderer = TilemapRenderer::new();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        let camera = camera_zoom_16();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        // Floor base #DCD7C8 = (220,215,200), darkened at level 0.
+        let floor_base = Color {
+            r: 220,
+            g: 215,
+            b: 200,
+            a: 255,
+        };
+        let expected = Color {
+            r: 12,
+            g: 12,
+            b: 11,
+            a: 255,
+        };
+        let actual = fb.pixel(16, 16).expect("tile pixel");
+        assert_eq!(actual, expected);
+        // Darkened tile must be darker than or equal to the base colour.
+        assert!(actual.r <= floor_base.r && actual.g <= floor_base.g && actual.b <= floor_base.b);
+    }
+    #[test]
     fn floor_sprite_fills_tile_rect_at_zoom_8() {
         let mut renderer = TilemapRenderer::new();
         renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
