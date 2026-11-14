@@ -136,15 +136,15 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&mut engine);
 
-    // Reactor supplies 20; three machines draw 8 each (demand 24), so the last
-    // machine in (x, y) order is shed.
+    // Reactor supplies 20; three machines draw 8 each and two lamps draw 2 each
+    // (demand 28), so the last machine in (x, y) order is shed.
     assert_eq!(snapshot.power.unpowered_machines, vec![(111, 76)]);
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 20);
-    assert_eq!(net.demand, 24);
-    assert_eq!(net.machines, 3);
+    assert_eq!(net.demand, 28);
+    assert_eq!(net.machines, 5);
     assert_eq!(net.powered_machines, 2);
 }
 
@@ -186,4 +186,44 @@ fn demo_power_grid_glyphs() {
     assert_eq!(grid[76][111], 'm');
     assert_eq!(grid[76][95], 'M');
     assert_eq!(grid[76][103], 'M');
+}
+
+#[test]
+fn demo_unwired_rooms_are_dark() {
+    let mut engine = GameEngine::new_demo_scene();
+    // Tick once so the light map accounts for the player's position.
+    engine.tick();
+    let light = engine.light_map();
+
+    // Unwired lamps (crew quarters, storage, sealed room) give no light.
+    // Each probe tile is on its room's floor, at least 6 tiles from the
+    // player (90, 90) and from any lit source, but not on the lamp itself.
+    assert_eq!(light.light(67, 78).level, 0); // crew quarters
+    assert_eq!(light.light(67, 100).level, 0); // storage
+    assert_eq!(light.light(112, 104).level, 0); // sealed room
+
+    // An engineering floor tile next to a wired lamp is above 10.
+    assert!(light.light(97, 76).level > 10);
+}
+
+#[test]
+fn light_map_identical_after_save_load() {
+    let mut engine = GameEngine::new_demo_scene();
+    for _ in 0..5 {
+        engine.tick();
+    }
+    let original = engine.light_map().clone();
+    let state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state);
+    let width = loaded.tile_map().width();
+    let height = loaded.tile_map().height();
+    for y in 0..height {
+        for x in 0..width {
+            assert_eq!(
+                original.light(x, y),
+                loaded.light_map().light(x, y),
+                "light at ({x}, {y}) differs after save/load"
+            );
+        }
+    }
 }

@@ -8,6 +8,7 @@ pub mod construction;
 pub mod demo_scene;
 pub mod engine;
 pub mod items;
+pub mod lighting;
 pub mod pathfinding;
 pub mod power;
 pub mod rng;

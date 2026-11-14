@@ -19,6 +19,7 @@ pub enum Structure {
     Machine,
     Storage,
     Cable,
+    Lamp,
 }
 
 /// The tile kind a finished build becomes, plus whether it sets the subfloor
@@ -42,11 +43,20 @@ pub enum SiteAction {
 impl SiteAction {
     /// Stable `u8` encoding for saves.
     ///
-    /// `Build(Structure)` encodes as the structure's index (0..8),
-    /// `Deconstruct` encodes as 8.
+    /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Cable`
+    /// are 0..7, `Lamp` is 9). `Deconstruct` encodes as 8. Existing codes are
+    /// never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
-            SiteAction::Build(s) => s as u8,
+            SiteAction::Build(Structure::Subfloor) => 0,
+            SiteAction::Build(Structure::Floor) => 1,
+            SiteAction::Build(Structure::Wall) => 2,
+            SiteAction::Build(Structure::Door) => 3,
+            SiteAction::Build(Structure::Airlock) => 4,
+            SiteAction::Build(Structure::Machine) => 5,
+            SiteAction::Build(Structure::Storage) => 6,
+            SiteAction::Build(Structure::Cable) => 7,
+            SiteAction::Build(Structure::Lamp) => 9,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -62,6 +72,7 @@ impl SiteAction {
             6 => Some(SiteAction::Build(Structure::Storage)),
             7 => Some(SiteAction::Build(Structure::Cable)),
             8 => Some(SiteAction::Deconstruct),
+            9 => Some(SiteAction::Build(Structure::Lamp)),
             _ => None,
         }
     }
@@ -87,6 +98,7 @@ pub fn structure_cost(structure: Structure) -> &'static [(u16, u16)] {
         Structure::Machine => &[(6, 1)],
         Structure::Storage => &[(4, 2)],
         Structure::Cable => &[(5, 1)],
+        Structure::Lamp => &[(4, 1), (5, 1)],
     }
 }
 
@@ -101,6 +113,7 @@ pub fn structure_name(structure: Structure) -> &'static str {
         Structure::Machine => "Machine",
         Structure::Storage => "Storage",
         Structure::Cable => "Cable",
+        Structure::Lamp => "Lamp",
     }
 }
 
@@ -128,6 +141,7 @@ fn build_allowed_on(structure: Structure) -> &'static [TileKind] {
         Structure::Machine => &[TileKind::Floor],
         Structure::Storage => &[TileKind::Floor],
         Structure::Cable => &[TileKind::Floor],
+        Structure::Lamp => &[TileKind::Floor],
     }
 }
 
@@ -171,6 +185,11 @@ fn build_result(structure: Structure) -> BuildResult {
         },
         Structure::Cable => BuildResult {
             kind: TileKind::Cable,
+            subfloor: false,
+            blocks: false,
+        },
+        Structure::Lamp => BuildResult {
+            kind: TileKind::Lamp,
             subfloor: false,
             blocks: false,
         },
@@ -222,6 +241,7 @@ pub fn top_to_structure(top: TileKind) -> Option<Structure> {
         TileKind::Storage => Some(Structure::Storage),
         TileKind::Cable => Some(Structure::Cable),
         TileKind::Floor | TileKind::Subfloor | TileKind::Ground | TileKind::Space => None,
+        TileKind::Lamp => Some(Structure::Lamp),
     }
 }
 
@@ -254,7 +274,8 @@ pub fn deconstruct(tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult 
         | TileKind::Airlock
         | TileKind::Machine
         | TileKind::Storage
-        | TileKind::Cable => {
+        | TileKind::Cable
+        | TileKind::Lamp => {
             let refund = structure_cost(top_to_structure(top).expect("mapped kind has structure"));
             let _ = tile_map.set_tile(x, y, TileKind::Floor);
             DeconstructResult {
@@ -315,6 +336,7 @@ pub fn site_options(tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
         Structure::Machine,
         Structure::Storage,
         Structure::Cable,
+        Structure::Lamp,
     ] {
         if build_allowed_on(structure).contains(&top) {
             options.push(SiteAction::Build(structure));
@@ -344,6 +366,7 @@ mod tests {
                 SiteAction::Build(Structure::Machine),
                 SiteAction::Build(Structure::Storage),
                 SiteAction::Build(Structure::Cable),
+                SiteAction::Build(Structure::Lamp),
                 SiteAction::Deconstruct,
             ]
         );
@@ -411,10 +434,35 @@ mod tests {
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=8u8 {
+        for byte in 0..=9u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
-        assert!(SiteAction::from_u8(9).is_none());
+        assert!(SiteAction::from_u8(10).is_none());
         assert!(SiteAction::from_u8(255).is_none());
+    }
+
+    #[test]
+    fn lamp_structure_cost() {
+        assert_eq!(structure_cost(Structure::Lamp), &[(4, 1), (5, 1)]);
+    }
+
+    #[test]
+    fn lamp_site_option_on_floor() {
+        let map = TileMap::new(4, 4);
+        let opts = site_options(&map, 1, 1);
+        assert!(opts.contains(&SiteAction::Build(Structure::Lamp)));
+    }
+
+    #[test]
+    fn lamp_build_and_deconstruct() {
+        let mut map = TileMap::new(4, 4);
+        // Build a Lamp on Floor at (1, 1).
+        apply_build(&mut map, 1, 1, Structure::Lamp).unwrap();
+        assert_eq!(map.tile(1, 1), Some(TileKind::Lamp));
+        // Deconstructing it yields Floor and refunds Steel Sheet + Cable Coil.
+        let result = deconstruct(&mut map, 1, 1);
+        assert_eq!(result.kind, TileKind::Floor);
+        assert_eq!(result.refund, &[(4, 1), (5, 1)]);
+        assert_eq!(map.tile(1, 1), Some(TileKind::Floor));
     }
 }

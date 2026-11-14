@@ -21,6 +21,7 @@ use crate::game::construction::{
     apply_build, build_blocks, deconstruct, site_options, structure_cost, ConstructionSite,
     SiteAction,
 };
+use crate::game::lighting::{compute_light_map, LightMap, LightSystem};
 use crate::game::power::{compute_power_status, PowerStatus};
 use crate::game::rng::SimRng;
 use crate::game::state::RoutineRecord;
@@ -1584,7 +1585,8 @@ fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Underlay
         | TileKind::Airlock
         | TileKind::Machine
         | TileKind::Storage
-        | TileKind::Cable => TileKind::Floor,
+        | TileKind::Cable
+        | TileKind::Lamp => TileKind::Floor,
         TileKind::Floor => {
             if has_subfloor {
                 TileKind::Subfloor
@@ -1667,6 +1669,13 @@ impl GameEngine {
                 ..Default::default()
             },
         );
+        // Lighting runs after power and atmosphere. It caches the derived
+        // light map and recomputes only when its inputs change.
+        schedule.register(
+            "light",
+            Box::new(LightSystem::new()),
+            SystemConfig::default(),
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -1694,6 +1703,9 @@ impl GameEngine {
         ecs.insert_resource(PowerStatus::new());
         // Atmosphere resource
         ecs.insert_resource(Atmosphere::new(tile_map.width(), tile_map.height()));
+        // Light map: derived, computed straight away so it is correct before
+        // the first tick.
+        ecs.insert_resource(LightMap::new(tile_map.width(), tile_map.height()));
 
         let mut engine = Self {
             tile_map,
@@ -1705,6 +1717,7 @@ impl GameEngine {
             debug: false,
         };
         engine.rebuild_power_status();
+        engine.rebuild_light_map();
         engine
     }
 
@@ -1843,6 +1856,13 @@ impl GameEngine {
             .expect("PowerStatus resource must be present")
     }
 
+    /// Returns the derived light map computed for the most recent tick.
+    pub fn light_map(&self) -> &LightMap {
+        self.ecs
+            .get_resource::<LightMap>()
+            .expect("LightMap resource must be present")
+    }
+
     /// Returns the atmosphere resource for read-only consumption by renderers.
     pub fn atmosphere(&self) -> &Atmosphere {
         self.ecs
@@ -1864,6 +1884,34 @@ impl GameEngine {
             *s = status;
         } else {
             self.ecs.insert_resource(status);
+        }
+    }
+
+    /// Recompute the derived `LightMap` from the current tile map, power
+    /// status, reactors and player position, and store it as a resource.
+    fn rebuild_light_map(&mut self) {
+        use crate::game::world::{Decoration, Position};
+        let decorations: Vec<(Position, u16)> = self
+            .ecs
+            .query::<(&Position, &Decoration)>()
+            .iter(&self.ecs)
+            .map(|(p, d)| (Position(p.0, p.1), d.kind))
+            .collect();
+        let player_pos = self
+            .ecs
+            .get_resource::<DesignatedPlayer>()
+            .and_then(|dp| dp.0)
+            .and_then(|e| self.ecs.get::<Position>(e).copied());
+        let power_status = self
+            .ecs
+            .get_resource::<PowerStatus>()
+            .expect("power status resource present")
+            .clone();
+        let light_map = compute_light_map(&self.tile_map, &power_status, &decorations, player_pos);
+        if let Some(mut lm) = self.ecs.get_resource_mut::<LightMap>() {
+            *lm = light_map;
+        } else {
+            self.ecs.insert_resource(light_map);
         }
     }
 
@@ -2459,6 +2507,13 @@ impl GameEngine {
                 ..Default::default()
             },
         );
+        // Lighting runs after power and atmosphere. It caches the derived
+        // light map and recomputes only when its inputs change.
+        schedule.register(
+            "light",
+            Box::new(LightSystem::new()),
+            SystemConfig::default(),
+        );
         schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
         schedule.register(
             "crew_plan",
@@ -2644,6 +2699,7 @@ impl GameEngine {
         };
 
         engine.rebuild_power_status();
+        engine.rebuild_light_map();
         engine
     }
 }
@@ -2945,7 +3001,10 @@ mod tests {
                         TileKind::Machine => found[4] = true,
                         TileKind::Storage => found[5] = true,
                         TileKind::Cable => found[6] = true,
-                        TileKind::Ground | TileKind::Space | TileKind::Subfloor => {}
+                        TileKind::Ground
+                        | TileKind::Space
+                        | TileKind::Subfloor
+                        | TileKind::Lamp => {}
                     }
                 }
             }
@@ -3156,11 +3215,17 @@ mod tests {
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
         assert_eq!(net.supply, 20);
-        assert_eq!(net.demand, 24); // 3 machines on x 8
-        assert_eq!(net.machines, 3);
+        // 3 machines on x 8 + 2 lamps x 2 = 28.
+        assert_eq!(net.demand, 28);
+        assert_eq!(net.machines, 5);
         assert_eq!(net.powered_machines, 2);
-        // First two in (y, x) order: (95, 76), (103, 76); (111, 76) shed.
-        assert_eq!(status.powered, vec![(95, 76), (103, 76)]);
+        // Consumers shed in (y, x) order, mixing lamps and machines:
+        // (76,95) machine 8, (76,96) lamp 2, (76,103) machine 8,
+        // (76,107) lamp 2 -> running 20; (76,111) machine 8 shed.
+        assert_eq!(
+            status.powered,
+            vec![(95, 76), (96, 76), (103, 76), (107, 76)]
+        );
     }
 
     #[test]
@@ -5652,6 +5717,9 @@ mod tests {
                 ),
                 crate::game::construction::SiteAction::Build(
                     crate::game::construction::Structure::Cable
+                ),
+                crate::game::construction::SiteAction::Build(
+                    crate::game::construction::Structure::Lamp
                 ),
                 crate::game::construction::SiteAction::Deconstruct,
             ]

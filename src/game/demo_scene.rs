@@ -118,6 +118,20 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
     // Airlock: an Airlock tile at (116, 90), the east end of the corridor, set into the hull
     let _ = tile_map.set_tile(116, 90, TileKind::Airlock);
 
+    // Lamps (Issue #144).
+    // Engineering (north-east): 2 lamps next to the cable line at y = 77, so
+    // they are on the reactor network and powered. Both tiles are Floor and
+    // touch a cable tile at y = 77.
+    let _ = tile_map.set_tile(96, 76, TileKind::Lamp);
+    let _ = tile_map.set_tile(107, 76, TileKind::Lamp);
+    // Each other room: 1 lamp, not wired to any cable, so it starts dark.
+    // Crew quarters (north-west): (70, 80).
+    let _ = tile_map.set_tile(70, 80, TileKind::Lamp);
+    // Storage (south-west): (70, 96).
+    let _ = tile_map.set_tile(70, 96, TileKind::Lamp);
+    // Sealed room (south-east): (100, 100).
+    let _ = tile_map.set_tile(100, 100, TileKind::Lamp);
+
     // Every tile inside or on the hull gets a subfloor flag.
     for y in STATION_MIN_Y..=STATION_MAX_Y {
         for x in STATION_MIN_X..=STATION_MAX_X {

@@ -17,6 +17,9 @@ pub fn decoration_power_output(kind: u16) -> u32 {
 /// Power drawn by each machine that is on, per tick.
 pub const MACHINE_DRAW: u32 = 8;
 
+/// Power drawn by each lamp, per tick.
+pub const LAMP_DRAW: u32 = 2;
+
 /// One side of the grid: (dy, dx).
 const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
 
@@ -64,9 +67,10 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
     let width = tile_map.width();
     let height = tile_map.height();
 
-    // --- Single pass: collect cable and machine tiles ---
+    // --- Single pass: collect cable, machine, and lamp tiles ---
     let mut cable_cells: Vec<(u16, u16)> = Vec::new();
     let mut machine_cells: Vec<(u16, u16, bool)> = Vec::new(); // (x, y, on)
+    let mut lamp_cells: Vec<(u16, u16)> = Vec::new();
     let (tiles, states) = tile_map.cells();
     for y in 0..height {
         let row = y as usize * width as usize;
@@ -81,6 +85,7 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
                     };
                     machine_cells.push((x, y, on));
                 }
+                TileKind::Lamp => lamp_cells.push((x, y)),
                 _ => {}
             }
         }
@@ -126,10 +131,10 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
         }
     }
 
-    // --- Determine which networks each machine/producer touches ---
-    // For each machine, find adjacent cable nets. Merge all touched nets.
+    // --- Determine which networks each consumer (machine or lamp) touches ---
+    // For each consumer, find adjacent cable nets. Merge all touched nets.
     let num_nets = networks.len();
-    // union-find over networks (for merging when a machine bridges multiple)
+    // union-find over networks (for merging when a consumer bridges multiple)
     let mut parent: Vec<usize> = (0..num_nets).collect();
     fn find(parent: &mut [usize], mut x: usize) -> usize {
         while parent[x] != x {
@@ -146,13 +151,27 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
         }
     }
 
-    // machine -> set of net ids touched
-    let mut machine_touched: Vec<Vec<usize>> = vec![Vec::new(); machine_cells.len()];
-    for (mi, (mx, my, _)) in machine_cells.iter().enumerate() {
+    /// A powered load: a machine (when on) or a lamp (always on), each drawing
+    /// its own amount per tick. Connected to a network via an adjacent cable.
+    struct Consumer {
+        x: u16,
+        y: u16,
+        draw: u32,
+        on: bool,
+    }
+
+    // Which cable networks a cell touches, via its 4 side neighbours.
+    fn touched_nets(
+        tile_map: &TileMap,
+        cable_index: &std::collections::HashMap<(u16, u16), usize>,
+        cable_net: &[Option<usize>],
+        x: u16,
+        y: u16,
+    ) -> Vec<usize> {
         let mut touched: Vec<usize> = Vec::new();
         for (dy, dx) in NEIGHBORS {
-            let nx = *mx as i32 + dx as i32;
-            let ny = *my as i32 + dy as i32;
+            let nx = x as i32 + dx as i32;
+            let ny = y as i32 + dy as i32;
             let (nx, ny) = match (u16::try_from(nx).ok(), u16::try_from(ny).ok()) {
                 (Some(nx), Some(ny)) => (nx, ny),
                 _ => continue,
@@ -171,13 +190,47 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
                 touched.push(net);
             }
         }
-        // merge all touched nets into one
-        for &n in &touched {
-            for &m in &touched {
+        touched
+    }
+
+    // Build the consumer list and each consumer's touched nets. Machines and
+    // lamps that are not next to any cable are not connected to a network.
+    let mut consumers: Vec<Consumer> = Vec::new();
+    let mut consumer_touched: Vec<Vec<usize>> = Vec::new();
+    for (mx, my, on) in machine_cells {
+        let touched = touched_nets(tile_map, &cable_index, &cable_net, mx, my);
+        if touched.is_empty() {
+            continue;
+        }
+        consumers.push(Consumer {
+            x: mx,
+            y: my,
+            draw: MACHINE_DRAW,
+            on,
+        });
+        consumer_touched.push(touched);
+    }
+    for (lx, ly) in lamp_cells {
+        let touched = touched_nets(tile_map, &cable_index, &cable_net, lx, ly);
+        if touched.is_empty() {
+            continue;
+        }
+        consumers.push(Consumer {
+            x: lx,
+            y: ly,
+            draw: LAMP_DRAW,
+            on: true, // a lamp is always on
+        });
+        consumer_touched.push(touched);
+    }
+
+    // Merge all nets touched by the same consumer into one network.
+    for touched in &consumer_touched {
+        for &n in touched {
+            for &m in touched {
                 union(&mut parent, n, m);
             }
         }
-        machine_touched[mi] = touched;
     }
 
     // Producers (reactors) positions
@@ -248,13 +301,13 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
             cable_cells_net.extend_from_slice(&networks[nid]);
         }
 
-        // Machines connected to this merged network: those touching any of its nets.
-        let mut connected_machines: Vec<(usize, u16, u16, bool)> = Vec::new(); // (mi, x, y, on)
-        for (mi, touched) in machine_touched.iter().enumerate() {
+        // Consumers connected to this merged network: those touching any of its nets.
+        let mut connected_consumers: Vec<(usize, u16, u16, u32, bool)> = Vec::new(); // (ci, x, y, draw, on)
+        for (ci, touched) in consumer_touched.iter().enumerate() {
             let touches = net_ids.iter().any(|nid| touched.contains(nid));
             if touches {
-                let (mx, my, on) = machine_cells[mi];
-                connected_machines.push((mi, mx, my, on));
+                let c = &consumers[ci];
+                connected_consumers.push((ci, c.x, c.y, c.draw, c.on));
             }
         }
 
@@ -267,24 +320,27 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
             }
         }
 
-        // Machines on, sorted by (y, x).
-        let mut on_machines: Vec<(u16, u16)> = connected_machines
+        // Consumers on, sorted by (y, x). Lamps and machines are shed together.
+        let mut on_consumers: Vec<(u16, u16, u32)> = connected_consumers
             .iter()
-            .filter(|(_, _, _, on)| *on)
-            .map(|(_, x, y, _)| (*y, *x))
+            .filter(|(_, _, _, _, on)| *on)
+            .map(|(_, x, y, draw, _)| (*y, *x, *draw))
             .collect();
-        on_machines.sort();
+        on_consumers.sort();
 
-        let demand = MACHINE_DRAW * on_machines.len() as u32;
-        let machines_count = connected_machines.len() as u16;
+        let demand: u32 = on_consumers.iter().map(|(_, _, draw)| draw).sum();
+        let machines_count = connected_consumers.len() as u16;
 
-        // Allocate power: each on machine gets power while running total <= supply.
+        // Allocate power: each on consumer gets power while running total <= supply,
+        // in (y, x) order, each with its own draw.
         let mut running: u32 = 0;
         let mut powered_machines: u16 = 0;
-        for (y, x) in &on_machines {
-            if running + MACHINE_DRAW <= supply {
-                running += MACHINE_DRAW;
-                powered_machines += 1;
+        for (y, x, draw) in &on_consumers {
+            if running + draw <= supply {
+                running += draw;
+                if *draw == MACHINE_DRAW {
+                    powered_machines += 1;
+                }
                 powered_set.insert((*x, *y));
             }
         }
@@ -492,5 +548,37 @@ mod tests {
     #[test]
     fn machine_draw_constant() {
         assert_eq!(MACHINE_DRAW, 8);
+    }
+
+    #[test]
+    fn lamp_draw_constant() {
+        assert_eq!(LAMP_DRAW, 2);
+    }
+
+    #[test]
+    fn nine_lamps_and_one_machine_shed_in_yx_order() {
+        let mut map = TileMap::filled(20, 20, TileKind::Floor);
+        let _ = map.set_tile(5, 5, TileKind::Floor); // reactor position tile
+                                                     // Cable line at y = 6 from x = 5 to x = 14.
+        for x in 5..=14 {
+            let _ = map.set_tile(x, 6, TileKind::Cable);
+        }
+        // Nine lamps at (5..=13, 7), all adjacent to the cable.
+        for x in 5..=13 {
+            let _ = map.set_tile(x, 7, TileKind::Lamp);
+        }
+        // One machine at (14, 7) - last in (y, x) order, so it is shed first.
+        let _ = map.set_tile(14, 7, TileKind::Machine);
+        let decorations = vec![(Position(5, 5), 1)];
+        let status = compute_power_status(&map, &decorations);
+        assert_eq!(status.networks.len(), 1);
+        assert_eq!(status.networks[0].supply, 20);
+        // 9 lamps x 2 + 1 machine x 8 = 26.
+        assert_eq!(status.networks[0].demand, 26);
+        assert_eq!(status.networks[0].machines, 10);
+        // All 9 lamps powered (running 18 <= 20), machine shed (18 + 8 > 20).
+        let expected: Vec<(u16, u16)> = (5..=13).map(|x| (x, 7)).collect();
+        assert_eq!(status.powered, expected);
+        assert_eq!(status.networks[0].powered_machines, 0);
     }
 }

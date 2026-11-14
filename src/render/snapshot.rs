@@ -403,7 +403,8 @@ fn deconstruct_refund(tile_map: &TileMap, x: u16, y: u16) -> &'static [(u16, u16
         | TileKind::Airlock
         | TileKind::Machine
         | TileKind::Storage
-        | TileKind::Cable => structure_cost(
+        | TileKind::Cable
+        | TileKind::Lamp => structure_cost(
             top_to_structure(top).expect("a deconstructable kind maps to a structure"),
         ),
         TileKind::Floor | TileKind::Subfloor => &[(4, 1)],
@@ -511,6 +512,7 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     }
                     TileKind::Storage => 'S',
                     TileKind::Cable => '=',
+                    TileKind::Lamp => 'L',
                 };
                 if site_tiles.contains(&(x as u16, y as u16)) {
                     *cell = '%';
@@ -698,6 +700,7 @@ mod tests {
                 "Machine",
                 "Storage",
                 "Cable",
+                "Lamp",
                 "Deconstruct"
             ]
         );
@@ -791,6 +794,7 @@ mod tests {
                 "Machine",
                 "Storage",
                 "Cable",
+                "Lamp",
                 "Deconstruct"
             ]
         );
