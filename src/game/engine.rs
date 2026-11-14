@@ -1856,6 +1856,13 @@ impl GameEngine {
             .expect("PowerStatus resource must be present")
     }
 
+    /// Returns the derived light map computed for the most recent tick.
+    pub fn light_map(&self) -> &LightMap {
+        self.ecs
+            .get_resource::<LightMap>()
+            .expect("LightMap resource must be present")
+    }
+
     /// Returns the atmosphere resource for read-only consumption by renderers.
     pub fn atmosphere(&self) -> &Atmosphere {
         self.ecs

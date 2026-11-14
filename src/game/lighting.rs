@@ -490,6 +490,26 @@ mod tests {
     }
 
     #[test]
+    fn two_sources_take_max() {
+        // Two lamps 6 tiles apart on an open powered network.
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let _ = tile_map.set_tile(26, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20), (26, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        // Each lamp is at full brightness on its own tile.
+        assert_eq!(light_at(&lm, 20, 20), 15);
+        assert_eq!(light_at(&lm, 26, 20), 15);
+        // Tile 2 from lamp A (level 13) and 4 from lamp B (level 11): max is 13.
+        assert_eq!(light_at(&lm, 22, 20), 13);
+        // Midpoint: 3 from each, level 12 from both -> 12.
+        assert_eq!(light_at(&lm, 23, 20), 12);
+    }
+
+    #[test]
     fn reactor_gives_level_10() {
         let tile_map = empty_map();
         let lm = compute_light_map(
