@@ -123,3 +123,138 @@ impl DarkenedCache {
         self.slots.len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn red_sprite() -> Sprite {
+        Sprite::new_test(16, 16, 255, 0, 0, 255)
+    }
+
+    fn pixel(sprite: &Sprite, col: u32, row: u32) -> [u8; 4] {
+        let bytes = sprite.as_bytes();
+        let base = ((row as usize) * (sprite.width() as usize) + (col as usize)) * 4;
+        [
+            bytes[base],
+            bytes[base + 1],
+            bytes[base + 2],
+            bytes[base + 3],
+        ]
+    }
+
+    #[test]
+    fn brightness_endpoints_and_monotonic() {
+        assert_eq!(brightness(0), 16);
+        assert_eq!(brightness(15), 255);
+        let mut prev = brightness(0);
+        for level in 1..=15 {
+            let cur = brightness(level);
+            assert!(cur >= prev, "brightness must be monotonic: level {level}");
+            prev = cur;
+        }
+    }
+
+    #[test]
+    fn darken_leaves_alpha_unchanged() {
+        let color = Color {
+            r: 200,
+            g: 100,
+            b: 50,
+            a: 128,
+        };
+        let darkened = darken(color, 7);
+        assert_eq!(darkened.a, 128, "alpha must be unchanged");
+        // Level 7 multiplier is 16 + 7*239/15 = 16 + 111 = 127.
+        assert_eq!(darkened.r, (200u32 * 127 / 255) as u8);
+        assert_eq!(darkened.g, (100u32 * 127 / 255) as u8);
+        assert_eq!(darkened.b, (50u32 * 127 / 255) as u8);
+    }
+
+    #[test]
+    fn darken_full_brightness_is_unchanged() {
+        let color = Color {
+            r: 200,
+            g: 100,
+            b: 50,
+            a: 255,
+        };
+        assert_eq!(darken(color, 15), color);
+    }
+
+    #[test]
+    fn darkened_cache_level_15_is_original() {
+        let mut cache = DarkenedCache::new();
+        let sprite = red_sprite();
+        cache.register(0, sprite.clone());
+        let level15 = cache.get(0, 15).expect("level 15 copy");
+        assert_eq!(
+            level15.as_bytes(),
+            sprite.as_bytes(),
+            "level 15 is byte-identical"
+        );
+    }
+
+    #[test]
+    fn darkened_cache_level_7_matches_darken() {
+        let mut cache = DarkenedCache::new();
+        let sprite = red_sprite();
+        cache.register(0, sprite.clone());
+        let level7 = cache.get(0, 7).expect("level 7 copy");
+        for row in 0..sprite.height() {
+            for col in 0..sprite.width() {
+                let p = pixel(&sprite, col, row);
+                let expected = darken(
+                    Color {
+                        r: p[0],
+                        g: p[1],
+                        b: p[2],
+                        a: p[3],
+                    },
+                    7,
+                );
+                let actual = pixel(level7, col, row);
+                assert_eq!(
+                    actual,
+                    [expected.r, expected.g, expected.b, expected.a],
+                    "pixel at ({col}, {row})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn darkened_cache_builds_for_all_levels() {
+        let mut cache = DarkenedCache::new();
+        cache.register(3, red_sprite());
+        for level in 0..=15 {
+            assert!(
+                cache.get(3, level).is_some(),
+                "level {level} copy must exist"
+            );
+        }
+        assert_eq!(
+            cache.get(3, 15).unwrap().as_bytes(),
+            red_sprite().as_bytes()
+        );
+    }
+
+    #[test]
+    fn effective_level_off_is_full_brightness() {
+        assert_eq!(effective_level(false, 0), 15);
+        assert_eq!(effective_level(false, 7), 15);
+        assert_eq!(effective_level(false, 15), 15);
+    }
+
+    #[test]
+    fn effective_level_on_keeps_level() {
+        assert_eq!(effective_level(true, 0), 0);
+        assert_eq!(effective_level(true, 7), 7);
+        assert_eq!(effective_level(true, 15), 15);
+    }
+
+    #[test]
+    fn effective_level_clamps_above_max() {
+        assert_eq!(effective_level(true, 200), 15);
+    }
+}
