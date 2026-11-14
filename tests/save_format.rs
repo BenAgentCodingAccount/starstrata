@@ -121,6 +121,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         Structure::Machine,
         Structure::Storage,
         Structure::Cable,
+        Structure::Lamp,
     ] {
         table.push((b"site_action:", SiteAction::Build(structure).as_u8()));
     }
@@ -260,7 +261,11 @@ fn sample_state() -> SimState {
 ///
 /// Changed the format? Bump `SAVE_VERSION` and append a new entry. Never
 /// edit old entries.
-const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[(5, 0xaccd18dc318d8b62), (6, 0x4b74b670559c7404)];
+const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
+    (5, 0xaccd18dc318d8b62),
+    (6, 0x4b74b670559c7404),
+    (7, 0xe0178eeb4e619922),
+];
 
 /// Check the save-format history against the current version and fingerprint.
 ///

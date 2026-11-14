@@ -30,6 +30,9 @@ pub enum TileKind {
     Space,
     /// Subfloor: a structural layer under a floor. Walkable.
     Subfloor,
+    /// Lamp: a powered light source. Walkable and holds air, like Machine.
+    /// Built on Floor; deconstructs to Floor.
+    Lamp,
 }
 
 /// What lies underneath every tile on a map-wide basis.
@@ -311,6 +314,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         7 => Ok(TileKind::Ground),
         8 => Ok(TileKind::Space),
         9 => Ok(TileKind::Subfloor),
+        10 => Ok(TileKind::Lamp),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -330,6 +334,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Ground => 7,
         TileKind::Space => 8,
         TileKind::Subfloor => 9,
+        TileKind::Lamp => 10,
     }
 }
 
@@ -918,13 +923,14 @@ mod tests {
             TileKind::Ground,
             TileKind::Space,
             TileKind::Subfloor,
+            TileKind::Lamp,
         ];
-        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
         for (i, kind) in kinds.iter().enumerate() {
             assert_eq!(tile_to_discriminant(*kind), expected[i]);
             assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
         }
-        assert!(discriminant_to_tile(10).is_err());
+        assert!(discriminant_to_tile(11).is_err());
         assert!(discriminant_to_tile(255).is_err());
     }
 

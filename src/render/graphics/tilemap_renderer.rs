@@ -79,11 +79,13 @@ pub enum TileVisual {
     Space,
     /// A subfloor layer under a floor.
     Subfloor,
+    /// Lamp: a powered light source.
+    Lamp,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 13] = [
+    pub const ALL: [TileVisual; 14] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -97,6 +99,7 @@ impl TileVisual {
         TileVisual::Ground,
         TileVisual::Space,
         TileVisual::Subfloor,
+        TileVisual::Lamp,
     ];
 
     /// The asset file name for this visual.
@@ -115,6 +118,7 @@ impl TileVisual {
             TileVisual::Ground => "ground.png",
             TileVisual::Space => "space.png",
             TileVisual::Subfloor => "subfloor.png",
+            TileVisual::Lamp => "lamp.png",
         }
     }
 
@@ -134,6 +138,7 @@ impl TileVisual {
             TileVisual::Ground => 10,
             TileVisual::Space => 11,
             TileVisual::Subfloor => 12,
+            TileVisual::Lamp => 13,
         }
     }
 }
@@ -156,6 +161,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Ground, _) => TileVisual::Ground,
         (TileKind::Space, _) => TileVisual::Space,
         (TileKind::Subfloor, _) => TileVisual::Subfloor,
+        (TileKind::Lamp, _) => TileVisual::Lamp,
     }
 }
 
@@ -181,7 +187,7 @@ pub fn cable_mask(snapshot: &RenderSnapshot, x: u32, y: u32) -> u8 {
                 snapshot
                     .tiles
                     .get((ny as usize) * (width as usize) + (nx as usize)),
-                Some(TileKind::Cable | TileKind::Machine)
+                Some(TileKind::Cable | TileKind::Machine | TileKind::Lamp)
             )
     };
 
@@ -367,14 +373,14 @@ pub fn draw_site_overlays(
 #[cfg(feature = "graphics")]
 pub struct TilemapRenderer {
     /// Style for each tile kind (indexed by discriminant, 0..=9).
-    styles: [TileStyle; 10],
+    styles: [TileStyle; 11],
     /// Style for open doors.
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
     airlock_unsealed_style: TileStyle,
     /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
     /// When a visual has a sprite it is drawn instead of the color style.
-    tile_sprites: [Option<Sprite>; 13],
+    tile_sprites: [Option<Sprite>; 14],
     /// Optional per-variant cable sprite, indexed by connection mask (see
     /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
@@ -384,16 +390,18 @@ pub struct TilemapRenderer {
 
 #[cfg(feature = "graphics")]
 impl TilemapRenderer {
-    /// Creates a new renderer with default styles for all 7 TileKinds:
+    /// Creates a new renderer with default color styles for all `TileKind`s:
     /// - Wall: Solid #28283C (40, 40, 60, 255)
     /// - Floor: Plating with base #DCD7C8 (220, 215, 200), line #C8C2B2 (200, 194, 178), every 2
     /// - Door (closed): Solid #B5651D (181, 101, 29, 255)
-    /// - Door (open): Solid #E8C9A0 (232, 201, 160, 255)
     /// - Airlock (sealed): Solid #C0392B (192, 57, 43, 255)
-    /// - Airlock (unsealed): Solid #F1948A (241, 148, 138, 255)
     /// - Machine: Solid #2E86C1 (46, 134, 193, 255)
     /// - Storage: Solid #7D6608 (125, 102, 8, 255)
     /// - Cable: Solid #F1C40F (241, 196, 15, 255)
+    /// - Ground: Solid #6B5236 (107, 82, 54, 255)
+    /// - Space: Solid #0B0D14 (11, 13, 20, 255)
+    /// - Subfloor: Solid #3A3D44 (58, 61, 68, 255)
+    /// - Lamp: Solid #F1C40F (241, 196, 15, 255)
     pub fn new() -> Self {
         Self {
             styles: [
@@ -467,6 +475,12 @@ impl TilemapRenderer {
                     b: 68,
                     a: 255,
                 }), // Subfloor #3A3D44
+                TileStyle::Solid(Color {
+                    r: 241,
+                    g: 196,
+                    b: 15,
+                    a: 255,
+                }), // Lamp #F1C40F (brief-specified fallback colour)
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {
@@ -528,13 +542,15 @@ impl TilemapRenderer {
                     // tile sprites (`ground.png`, `space.png`, `subfloor.png`)
                     // are optional too: the art is drawn separately and a
                     // missing file falls back to the color style with no
-                    // warning.
+                    // warning. `lamp.png` is optional as well (the darkened
+                    // lamp art is a later item).
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
                             | TileVisual::Ground
                             | TileVisual::Space
                             | TileVisual::Subfloor
+                            | TileVisual::Lamp
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }
@@ -868,12 +884,12 @@ mod tests {
         let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
         let mut renderer = TilemapRenderer::new();
         let warnings = renderer.load_tile_sprites(&missing);
-        // `machine_off.png`, `ground.png`, `space.png` and `subfloor.png` are
-        // optional, so a missing directory warns once per required visual
-        // (all of `ALL` except those four).
+        // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png` and
+        // `lamp.png` are optional, so a missing directory warns once per
+        // required visual (all of `ALL` except those five).
         assert_eq!(
             warnings.len(),
-            TileVisual::ALL.len() - 4,
+            TileVisual::ALL.len() - 5,
             "missing directory warns once per required visual"
         );
         // No sprite should be loaded; all tiles fall back to their color style.

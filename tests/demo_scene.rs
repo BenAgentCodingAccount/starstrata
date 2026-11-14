@@ -136,15 +136,15 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&mut engine);
 
-    // Reactor supplies 20; three machines draw 8 each (demand 24), so the last
-    // machine in (x, y) order is shed.
+    // Reactor supplies 20; three machines draw 8 each and two lamps draw 2 each
+    // (demand 28), so the last machine in (x, y) order is shed.
     assert_eq!(snapshot.power.unpowered_machines, vec![(111, 76)]);
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 20);
-    assert_eq!(net.demand, 24);
-    assert_eq!(net.machines, 3);
+    assert_eq!(net.demand, 28);
+    assert_eq!(net.machines, 5);
     assert_eq!(net.powered_machines, 2);
 }
 
