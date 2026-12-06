@@ -6,10 +6,9 @@
 //! moving, disables the early-exit optimization, and averages 200
 //! `atmosphere_step` calls. Prints milliseconds per step.
 
-use std::ops::DerefMut;
 use std::time::Instant;
 
-use starstrata::game::atmosphere::{atmosphere_step, Atmosphere};
+use starstrata::game::atmosphere::atmosphere_step;
 use starstrata::game::world::TileKind;
 use starstrata::game::GameEngine;
 
@@ -23,28 +22,17 @@ fn run_bench() {
     let mut engine = GameEngine::new_demo_scene();
     // Breach at (64, 90) so air keeps moving and the early exit stays relevant.
     engine
-        .tile_map
+        .tile_map_mut()
         .set_tile(64, 90, TileKind::Floor)
         .expect("breach tile (64, 90) in bounds");
 
-    {
-        let mut atmos = engine
-            .ecs
-            .get_resource_mut::<Atmosphere>()
-            .expect("Atmosphere resource present");
-        atmos.disable_early_exit();
-    }
+    let station = engine.grids.primary_mut();
+    station.atmos.disable_early_exit();
 
     let mut total = 0.0;
     for _ in 0..STEPS {
         let start = Instant::now();
-        {
-            let mut atmos = engine
-                .ecs
-                .get_resource_mut::<Atmosphere>()
-                .expect("Atmosphere resource present");
-            atmosphere_step(atmos.deref_mut(), &engine.tile_map);
-        }
+        atmosphere_step(&mut station.atmos, &station.tile_map);
         total += start.elapsed().as_secs_f64();
     }
 

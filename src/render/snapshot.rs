@@ -17,7 +17,7 @@ use crate::game::construction::{
 };
 use crate::game::power::NetworkPower;
 use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
-use crate::game::{GameEngine, PlayerAction, PlayerActionKind, Position};
+use crate::game::{GameEngine, PlayerAction, PlayerActionKind};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
 
@@ -256,7 +256,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         })
         .collect();
 
-    let tile_map = engine.tile_map();
+    let tile_map = &engine.view_grid().tile_map;
     let width = tile_map.width_u32();
     let height = tile_map.height_u32();
 
@@ -270,7 +270,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
     }
 
     // Atmosphere readout: pressure and temperature per tile, row-major.
-    let atmos_engine = engine.atmosphere();
+    let atmos_engine = &engine.view_grid().atmos;
     let mut pressure_pa = Vec::with_capacity(width as usize * height as usize);
     let mut temperature_ck = Vec::with_capacity(width as usize * height as usize);
     for y in 0..tile_map.height() {
@@ -292,7 +292,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
 
     let player_position = engine
         .player_position()
-        .map(|Position(x, y)| (u32::from(x), u32::from(y)));
+        .map(|p| (u32::from(p.x), u32::from(p.y)));
     let player_facing = engine.player_facing().map(|Facing(dx, dy)| (dx, dy));
 
     // The tile the player faces: player position + facing, clamped to the map.
@@ -400,7 +400,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         .map(|site| (site.label.clone(), site.progress));
 
     // Per-tile light levels, copied from the derived LightMap.
-    let light_map = engine.light_map();
+    let light_map = &engine.view_grid().light;
     let mut light = Vec::with_capacity(width as usize * height as usize);
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {
@@ -487,10 +487,10 @@ fn site_label(action: &SiteAction) -> String {
 /// Build the [`PowerView`] for a snapshot from the engine's current
 /// `PowerStatus`.
 fn power_view(engine: &GameEngine) -> PowerView {
-    let power_status = engine.power_status();
+    let power_status = &engine.view_grid().power;
     let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
 
-    let tile_map = engine.tile_map();
+    let tile_map = &engine.view_grid().tile_map;
     let mut unpowered_machines = Vec::new();
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {
@@ -634,6 +634,7 @@ pub fn inventory_lines(snapshot: &RenderSnapshot) -> Vec<String> {
 mod tests {
     use super::*;
     use crate::game::construction::Structure;
+    use crate::game::Position;
 
     #[test]
     fn inventory_lines_empty() {
@@ -747,7 +748,7 @@ mod tests {
 
     /// Player stands at (5, 5) facing down, so the faced tile is (5, 6).
     fn faced_tile_is_floor(engine: &GameEngine) -> bool {
-        engine.player_position() == Some(Position(5, 5))
+        engine.player_position() == Some(Position::primary(5, 5))
             && engine.player_facing() == Some(crate::game::world::Facing::down())
             && engine.tile_map().tile(5, 6) == Some(TileKind::Floor)
     }
@@ -842,7 +843,7 @@ mod tests {
     fn snapshot_site_menu_only_subfloor_on_bare_space() {
         let mut engine = test_room_engine();
         engine
-            .tile_map
+            .tile_map_mut()
             .set_tile(5, 6, TileKind::Space)
             .expect("space tile in bounds");
         let snapshot = build_snapshot(&mut engine);
@@ -854,7 +855,10 @@ mod tests {
     fn snapshot_site_menu_rows_listed_on_reactor_tile() {
         let mut engine = test_room_engine();
         // A reactor (decoration kind 1) stands on the faced floor tile.
-        engine.spawn_with_id((Position(5, 6), crate::game::world::Decoration { kind: 1 }));
+        engine.spawn_with_id((
+            Position::primary(5, 6),
+            crate::game::world::Decoration { kind: 1 },
+        ));
         let snapshot = build_snapshot(&mut engine);
         // Rows are still listed even though the simulation will ignore placement.
         let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
@@ -897,7 +901,7 @@ mod tests {
     fn snapshot_deconstruct_site_flag_and_label() {
         let mut engine = test_room_engine();
         engine
-            .tile_map
+            .tile_map_mut()
             .set_tile(5, 6, TileKind::Wall)
             .expect("wall tile in bounds");
         engine.enqueue(PlayerCommand::PlaceSite {

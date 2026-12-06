@@ -24,8 +24,8 @@ pub struct TileStateRecord {
 pub struct EntityRecord {
     /// Persistent entity identifier.
     pub id: u64,
-    /// Entity position, if it has a Position component.
-    pub position: Option<(u16, u16)>,
+    /// Entity position as `(grid, x, y)`, if it has a Position component.
+    pub position: Option<(u16, u16, u16)>,
     /// Whether this entity is the designated player.
     pub player: bool,
     /// Whether this entity is a crew member.
@@ -86,6 +86,41 @@ pub struct RoutineRecord {
     pub replan_ticks_left: u32,
 }
 
+/// One grid (station or ship) in a save: its place in space, tiles and air.
+///
+/// Power and light are derived each tick and are not saved.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct GridRecord {
+    /// Grid id (`GridId`).
+    pub id: u16,
+    /// `GridTransform` as `(x, y, angle)`.
+    pub transform: (i64, i64, u16),
+    /// Whether the grid is anchored (cannot move).
+    pub anchored: bool,
+    /// Tile map width in tiles.
+    pub map_width: u16,
+    /// Tile map height in tiles.
+    pub map_height: u16,
+    /// Tile discriminants row-major (y outer, x inner).
+    pub tiles: Vec<u8>,
+    /// Grid-wide underlay: 0 = Ground, 1 = Space.
+    pub underlay: u8,
+    /// Subfloor flag per tile, row-major, `width * height` long.
+    pub subfloor: Vec<bool>,
+    /// Atmosphere: per-gas amounts, row-major, `GAS_COUNT * width * height` long.
+    /// Each gas has its own contiguous array.
+    pub atmos_amounts: Vec<Vec<u32>>,
+    /// Atmosphere: temperatures, row-major, `width * height` long.
+    /// Kept for display/maths; the authoritative temperature is derived from energy.
+    pub atmos_temperatures: Vec<u32>,
+    /// Atmosphere: exact energy per tile (E = n * T), row-major, `width * height` long.
+    /// This is the stored quantity that makes save/load deterministic for mixed temperatures.
+    /// SAVE_VERSION 6+.
+    pub atmos_energy: Vec<u64>,
+    /// Door and airlock states (sorted by y, then x).
+    pub tile_states: Vec<TileStateRecord>,
+}
+
 /// Canonical simulation state for hashing and saving.
 ///
 /// This struct contains the complete state of the simulation that is
@@ -106,30 +141,10 @@ pub struct SimState {
     pub rng_state: u64,
     /// PersistId of the designated player entity, if any.
     pub player: Option<u64>,
-    /// Tile map width in tiles.
-    pub map_width: u16,
-    /// Tile map height in tiles.
-    pub map_height: u16,
-    /// Tile discriminants row-major (y outer, x inner).
-    pub tiles: Vec<u8>,
-    /// Map-wide underlay: 0 = Ground, 1 = Space.
-    pub underlay: u8,
-    /// Subfloor flag per tile, row-major, `width * height` long.
-    pub subfloor: Vec<bool>,
-    /// Atmosphere: per-gas amounts, row-major, `GAS_COUNT * width * height` long.
-    /// Each gas has its own contiguous array.
-    pub atmos_amounts: Vec<Vec<u32>>,
-    /// Atmosphere: temperatures, row-major, `width * height` long.
-    /// Kept for display/maths; the authoritative temperature is derived from energy.
-    pub atmos_temperatures: Vec<u32>,
-    /// Atmosphere: exact energy per tile (E = n * T), row-major, `width * height` long.
-    /// This is the stored quantity that makes save/load deterministic for mixed temperatures.
-    /// SAVE_VERSION 6+.
-    pub atmos_energy: Vec<u64>,
+    /// Every grid (station or ship), in id order.
+    pub grids: Vec<GridRecord>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
-    /// Door and airlock states (sorted by y, then x).
-    pub tile_states: Vec<TileStateRecord>,
     /// Queued player commands.
     /// Each command is encoded as (cmd, p1, p2):
     ///   Move:      (0, dx, dy)
@@ -152,18 +167,29 @@ mod tests {
             next_persist_id: 5,
             rng_state: 0,
             player: Some(1),
-            map_width: 10,
-            map_height: 10,
-            tiles: vec![0; 100],
-            underlay: 0,
-            subfloor: vec![false; 100],
-            atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
-            atmos_temperatures: vec![0; 100],
-            atmos_energy: vec![0; 100],
+            grids: vec![GridRecord {
+                id: 0,
+                transform: (0, 0, 0),
+                anchored: true,
+                map_width: 10,
+                map_height: 10,
+                tiles: vec![0; 100],
+                underlay: 0,
+                subfloor: vec![false; 100],
+                atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
+                atmos_temperatures: vec![0; 100],
+                atmos_energy: vec![0; 100],
+                tile_states: vec![TileStateRecord {
+                    x: 3,
+                    y: 4,
+                    kind: 0,
+                    value: true,
+                }],
+            }],
             entities: vec![
                 EntityRecord {
                     id: 1,
-                    position: Some((5, 5)),
+                    position: Some((0, 5, 5)),
                     player: true,
                     crew: false,
                     item: None,
@@ -183,7 +209,7 @@ mod tests {
                 },
                 EntityRecord {
                     id: 2,
-                    position: Some((6, 5)),
+                    position: Some((0, 6, 5)),
                     player: false,
                     crew: true,
                     item: None,
@@ -203,7 +229,7 @@ mod tests {
                 },
                 EntityRecord {
                     id: 3,
-                    position: Some((7, 5)),
+                    position: Some((0, 7, 5)),
                     player: false,
                     crew: false,
                     item: Some(ItemRecord {
@@ -224,20 +250,6 @@ mod tests {
                     construction_site: None,
                     construction_progress: None,
                     working_on: None,
-                },
-            ],
-            tile_states: vec![
-                TileStateRecord {
-                    x: 5,
-                    y: 5,
-                    kind: 0,
-                    value: true,
-                },
-                TileStateRecord {
-                    x: 6,
-                    y: 6,
-                    kind: 1,
-                    value: false,
                 },
             ],
             input_buffer: vec![(0, 1, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],

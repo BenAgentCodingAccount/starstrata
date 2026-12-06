@@ -22,7 +22,7 @@ fn snapshot_to_grid_places_player_at_position() {
     let grid = snapshot_to_grid(&snapshot);
 
     let pos = engine.player_position().expect("player position");
-    let (px, py) = (u32::from(pos.0), u32::from(pos.1));
+    let (px, py) = (u32::from(pos.x), u32::from(pos.y));
     assert_eq!(grid[py as usize][px as usize], '@');
 }
 
@@ -125,7 +125,7 @@ fn build_snapshot_reflects_engine_state() {
         snapshot.player_position,
         engine
             .player_position()
-            .map(|pos| (u32::from(pos.0), u32::from(pos.1)))
+            .map(|pos| (u32::from(pos.x), u32::from(pos.y)))
     );
     // Border walls present
     assert_eq!(snapshot.tiles[0], TileKind::Wall);

@@ -1214,7 +1214,7 @@ fn run_graphics_loop(
                 if let Some(pos) = engine.player_position() {
                     // Player position is tile coordinate; add 0.5 to center on tile center
                     // matching TilemapRenderer and SpriteRenderer conventions.
-                    cam.set_position(pos.0 as f32 + 0.5, pos.1 as f32 + 0.5);
+                    cam.set_position(pos.x as f32 + 0.5, pos.y as f32 + 0.5);
                 }
             }
 

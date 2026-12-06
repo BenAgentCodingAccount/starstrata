@@ -152,7 +152,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         let mut map = TileMap::filled(4, 4, TileKind::Floor);
         map.set_underlay(underlay);
         let mut eng = GameEngine::new(map);
-        table.push((b"underlay:", eng.sim_state().underlay));
+        table.push((b"underlay:", eng.sim_state().grids[0].underlay));
     }
 
     table
@@ -198,17 +198,28 @@ fn sample_state() -> SimState {
         next_persist_id: 3,
         rng_state: 0xDEAD_BEEF,
         player: Some(1),
-        map_width: 4,
-        map_height: 4,
-        tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
-        underlay: 1,
-        subfloor: vec![true; 16],
-        atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
-        atmos_temperatures: vec![0; 16],
-        atmos_energy: vec![0; 16],
+        grids: vec![starstrata::game::state::GridRecord {
+            id: 0,
+            transform: (1, -2, 3),
+            anchored: true,
+            map_width: 4,
+            map_height: 4,
+            tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
+            underlay: 1,
+            subfloor: vec![true; 16],
+            atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
+            atmos_temperatures: vec![0; 16],
+            atmos_energy: vec![0; 16],
+            tile_states: vec![TileStateRecord {
+                x: 0,
+                y: 0,
+                kind: 0,
+                value: true,
+            }],
+        }],
         entities: vec![starstrata::game::state::EntityRecord {
             id: 1,
-            position: Some((5, 5)),
+            position: Some((0, 5, 5)),
             player: true,
             crew: false,
             item: Some(starstrata::game::state::ItemRecord {
@@ -243,12 +254,6 @@ fn sample_state() -> SimState {
             construction_progress: Some(5),
             working_on: Some((5, 6)),
         }],
-        tile_states: vec![TileStateRecord {
-            x: 0,
-            y: 0,
-            kind: 0,
-            value: true,
-        }],
         input_buffer: vec![
             (0, 1, 0), // Move
             (1, 0, 0), // Interact
@@ -267,6 +272,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (6, 0x4b74b670559c7404),
     (7, 0xe0178eeb4e619922),
     (8, 0xc04d8d03a87f49da),
+    (9, 0xc5eb79b6aac2f4e6),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
@@ -424,7 +430,7 @@ mod tests {
     fn check_rejects_repeated_version() {
         let a = save_format_fingerprint(&sample_state());
         let mut b = sample_state();
-        b.tiles[0] = tile_to_discriminant(TileKind::Wall);
+        b.grids[0].tiles[0] = tile_to_discriminant(TileKind::Wall);
         let b_fp = save_format_fingerprint(&b);
         let history = [(5u32, a), (5u32, b_fp)];
         let err = check_save_format_history(&history, SAVE_VERSION, a).unwrap_err();
