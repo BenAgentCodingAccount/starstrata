@@ -520,6 +520,8 @@ mod tests {
                 temperature_ck: vec![29_315],
             },
             atmos_overlay: AtmosOverlayMode::Pressure,
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

@@ -1787,6 +1787,7 @@ impl GameEngine {
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
         engine.rebuild_power_status();
+        engine.rebuild_light_map();
         engine
     }
 

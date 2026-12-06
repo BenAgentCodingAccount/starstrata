@@ -23,6 +23,8 @@ pub mod graphics;
 pub mod graphics_context;
 pub mod graphics_errors;
 pub mod input;
+#[cfg(feature = "graphics")]
+pub mod lighting;
 pub mod snapshot;
 pub mod terminal;
 pub mod ui;

@@ -180,6 +180,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         far_px
     );
 
+    // Lit engineering tile: the powered lamp at (96, 76) is at level 15.
+    let (le_x, le_y) = cam.world_to_screen(96.5, 76.5);
+    let lit_px = fb.pixel(le_x.round() as u32, le_y.round() as u32);
+    println!(
+        "Lit engineering lamp tile (96, 76) centre pixel at ({}, {}): {:?}",
+        le_x.round() as u32,
+        le_y.round() as u32,
+        lit_px
+    );
+
+    // Dark unwired room: storage-room floor at (70, 100), far from the player
+    // and any wired lamp, so it receives no light.
+    let (dw_x, dw_y) = cam.world_to_screen(70.5, 100.5);
+    let dark_px = fb.pixel(dw_x.round() as u32, dw_y.round() as u32);
+    println!(
+        "Dark unwired storage-room floor tile (70, 100) centre pixel at ({}, {}): {:?}",
+        dw_x.round() as u32,
+        dw_y.round() as u32,
+        dark_px
+    );
+
     // Draw entities (sprites)
     sprite_renderer
         .draw(&snapshot, &cam, &mut fb)

@@ -21,6 +21,8 @@ use crate::render::graphics::sprite_loader::{
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
+use crate::render::lighting::{darken, effective_level, DarkenedCache, MAX_LEVEL};
+#[cfg(feature = "graphics")]
 use crate::render::snapshot::{RenderSnapshot, SiteView};
 
 /// Visual style for a tile kind.
@@ -386,6 +388,11 @@ pub struct TilemapRenderer {
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
     /// and then to the cable color style.
     cable_sprites: [Option<Sprite>; 16],
+    /// Pre-darkened copies of each tile sprite, one per light level (0-15),
+    /// built once when sprites load.
+    tile_cache: DarkenedCache,
+    /// Pre-darkened copies of each cable variant sprite, one per light level.
+    cable_cache: DarkenedCache,
 }
 
 #[cfg(feature = "graphics")]
@@ -497,6 +504,8 @@ impl TilemapRenderer {
             }), // Airlock (unsealed) #F1948A
             tile_sprites: std::array::from_fn(|_| None),
             cable_sprites: std::array::from_fn(|_| None),
+            tile_cache: DarkenedCache::new(),
+            cable_cache: DarkenedCache::new(),
         }
     }
 
@@ -574,6 +583,21 @@ impl TilemapRenderer {
                 }
             }
         }
+
+        // Build the pre-darkened caches once the sprites are loaded, so
+        // drawing can pick the copy for each tile's light level with no
+        // per-pixel work.
+        for visual in TileVisual::ALL {
+            if let Some(sprite) = &self.tile_sprites[visual.index()] {
+                self.tile_cache.register(visual.index(), sprite.clone());
+            }
+        }
+        for mask in 0..16u8 {
+            if let Some(sprite) = &self.cable_sprites[mask as usize] {
+                self.cable_cache.register(mask as usize, sprite.clone());
+            }
+        }
+
         warnings
     }
 
@@ -686,21 +710,31 @@ impl TilemapRenderer {
                 let full_w = (right_x - x) as u32;
                 let full_h = (bottom_y - y) as u32;
 
-                // Cable tiles: pick the variant sprite from neighbour
-                // connections so cable runs that turn or branch look joined
-                // up. Machines count as connected, so a cable visibly runs
-                // into the machine it feeds.
+                // Light level for this tile. When lighting is off (F6), every
+                // tile draws at level 15 (full brightness).
+                let level = effective_level(
+                    snapshot.lighting_enabled,
+                    snapshot.light.get(idx).copied().unwrap_or(MAX_LEVEL),
+                );
+
+                // Cable tiles: draw the darkened variant sprite for this
+                // connection mask, so cable runs that turn or branch look
+                // joined up. Machines count as connected. Fall back to the
+                // raw variant sprite (and then cable.png) when the cache has
+                // no entry for this mask.
                 if kind == TileKind::Cable {
                     let mask = cable_mask(snapshot, tx, ty);
-                    if let Some(sprite) = self.cable_sprites[mask as usize]
-                        .as_ref()
-                        .or(self.tile_sprites[TileVisual::Cable.index()].as_ref())
-                    {
+                    let cable_sprite = self
+                        .cable_cache
+                        .get(mask as usize, level)
+                        .or(self.cable_sprites[mask as usize].as_ref())
+                        .or(self.tile_sprites[TileVisual::Cable.index()].as_ref());
+                    if let Some(sprite) = cable_sprite {
                         draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
                         continue;
                     }
-                    // No variant sprite and no cable.png: fall through to the
-                    // color style below.
+                    // No cable sprite at all: fall through to the color
+                    // style below, darkened by the tile's level.
                 }
 
                 // Select the visual for this tile. An unpowered machine uses
@@ -713,17 +747,35 @@ impl TilemapRenderer {
                 // Whether to fall back to the machine's normal look darkened:
                 // only when `machine_off.png` is not loaded for an unpowered
                 // machine.
-                let darken = matches!(visual, TileVisual::MachineOff)
+                let machine_off_fallback = matches!(visual, TileVisual::MachineOff)
                     && self.tile_sprites[TileVisual::MachineOff.index()].is_none();
 
                 // For the darkened fallback, draw the machine's normal base
                 // (sprite or color style); otherwise draw `visual` as usual.
-                let base_visual = if darken { TileVisual::Machine } else { visual };
+                let base_visual = if machine_off_fallback {
+                    TileVisual::Machine
+                } else {
+                    visual
+                };
 
-                if let Some(sprite) = &self.tile_sprites[base_visual.index()] {
+                // Draw the tile from its darkened sprite copy. Level 15 is the
+                // original sprite unchanged, so full brightness draws exactly
+                // as today. Only consult the cache when this visual has a
+                // sprite loaded, so the cache stays consistent with
+                // `tile_sprites` (a test may null a visual to force its colour
+                // style).
+                let tile_sprite = if self.tile_sprites[base_visual.index()].is_some() {
+                    self.tile_cache
+                        .get(base_visual.index(), level)
+                        .or(self.tile_sprites[base_visual.index()].as_ref())
+                } else {
+                    None
+                };
+                if let Some(sprite) = tile_sprite {
                     draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
                 } else {
-                    let style = if darken {
+                    // Colour-style fallback: darken the fill colour per tile.
+                    let style = if machine_off_fallback {
                         self.styles[TileKind::Machine as usize]
                     } else {
                         match (kind, state) {
@@ -736,36 +788,34 @@ impl TilemapRenderer {
                             _ => self.styles[kind as usize],
                         }
                     };
-
+                    let base_colour = match style {
+                        TileStyle::Solid(color) => color,
+                        TileStyle::Plating { base, .. } => base,
+                    };
+                    let darkened = darken(base_colour, level);
                     match style {
-                        TileStyle::Solid(color) => {
-                            fb.fill_rect(draw_x, draw_y, clip_w, clip_h, color)?;
+                        TileStyle::Solid(_) => {
+                            fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
                         }
-                        TileStyle::Plating { base, line, every } => {
+                        TileStyle::Plating { line, every, .. } => {
                             // Only draw lines if tile is large enough (>= 6px).
                             if clip_w >= 6 && clip_h >= 6 {
-                                // Fill base color.
-                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
-
-                                // Draw horizontal lines at top edge of tiles where ty is a
-                                // multiple of every.
+                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
                                 if ty.is_multiple_of(every) {
-                                    fb.fill_rect(draw_x, draw_y, clip_w, 1, line)?;
+                                    fb.fill_rect(draw_x, draw_y, clip_w, 1, darken(line, level))?;
                                 }
-                                // Draw vertical lines at left edge of tiles where tx is a
-                                // multiple of every.
                                 if tx.is_multiple_of(every) {
-                                    fb.fill_rect(draw_x, draw_y, 1, clip_h, line)?;
+                                    fb.fill_rect(draw_x, draw_y, 1, clip_h, darken(line, level))?;
                                 }
                             } else {
                                 // Too small for lines, just draw base color.
-                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, base)?;
+                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
                             }
                         }
                     }
                 }
 
-                if darken {
+                if machine_off_fallback {
                     fb.blend_rect(
                         draw_x as i32,
                         draw_y as i32,
@@ -928,6 +978,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -952,6 +1004,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -987,6 +1041,35 @@ mod tests {
         assert_ne!(fb.pixel(15, 15), Some(red));
     }
 
+    #[test]
+    fn floor_tile_level_0_draws_darkened() {
+        // A floor tile at level 0 draws darkened (darken(floor base, 0)).
+        let snapshot = RenderSnapshot {
+            light: vec![0],
+            ..floor_snapshot()
+        };
+        let renderer = TilemapRenderer::new();
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        let camera = camera_zoom_16();
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        // Floor base #DCD7C8 = (220,215,200), darkened at level 0.
+        let floor_base = Color {
+            r: 220,
+            g: 215,
+            b: 200,
+            a: 255,
+        };
+        let expected = Color {
+            r: 12,
+            g: 12,
+            b: 11,
+            a: 255,
+        };
+        let actual = fb.pixel(16, 16).expect("tile pixel");
+        assert_eq!(actual, expected);
+        // Darkened tile must be darker than or equal to the base colour.
+        assert!(actual.r <= floor_base.r && actual.g <= floor_base.g && actual.b <= floor_base.b);
+    }
     #[test]
     fn floor_sprite_fills_tile_rect_at_zoom_8() {
         let mut renderer = TilemapRenderer::new();
@@ -1065,6 +1148,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1099,6 +1184,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1248,6 +1335,8 @@ mod tests {
             },
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1365,6 +1454,8 @@ mod tests {
                 power: PowerView::default(),
                 atmos: AtmosView::default(),
                 atmos_overlay: AtmosOverlayMode::default(),
+                light: vec![],
+                lighting_enabled: true,
                 sites: vec![],
                 site_menu: vec![],
                 faced_site: None,
@@ -1434,6 +1525,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1457,7 +1550,10 @@ mod tests {
         use crate::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
 
         let mut engine = GameEngine::new_demo_scene();
-        let snapshot = crate::render::snapshot::build_snapshot(&mut engine);
+        let mut snapshot = crate::render::snapshot::build_snapshot(&mut engine);
+        // This test checks the base fallback colours, so disable lighting
+        // (every tile draws at level 15 / full brightness).
+        snapshot.lighting_enabled = false;
 
         let tiles_w = (STATION_MAX_X - STATION_MIN_X + 1) as u32; // 53
         let tiles_h = (STATION_MAX_Y - STATION_MIN_Y + 1) as u32; // 37
@@ -1531,6 +1627,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

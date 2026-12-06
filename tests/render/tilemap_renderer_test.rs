@@ -29,6 +29,8 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
+        light: vec![],
+        lighting_enabled: true,
         sites: vec![],
         site_menu: vec![],
         faced_site: None,

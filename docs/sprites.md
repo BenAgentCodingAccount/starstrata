@@ -35,6 +35,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/ground.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) — optional |
 | `sprites/tiles/space.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) — optional |
 | `sprites/tiles/subfloor.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) — optional |
+| `sprites/tiles/lamp.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — optional; falls back to `#F1C40F` when missing |
 | `sprites/tiles/cable/cable_<nesw>.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
 | `sprites/entities/player.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
 | `sprites/entities/crew.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |

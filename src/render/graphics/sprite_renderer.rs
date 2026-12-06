@@ -22,6 +22,7 @@ use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::sprite_loader::{draw_sprite_scaled_clipped, Sprite};
 use crate::render::graphics_errors::GraphicsError;
+use crate::render::lighting::{effective_level, DarkenedCache, MAX_LEVEL};
 use crate::render::snapshot::{RenderSnapshot, SpriteId};
 
 /// Definition for how a sprite should be drawn relative to its entity tile.
@@ -66,6 +67,9 @@ struct RegisteredSprite {
 #[derive(Debug)]
 pub struct SpriteRenderer {
     sprites: HashMap<SpriteId, RegisteredSprite>,
+    /// Pre-darkened copies of each registered sprite, one per light level
+    /// (0-15), keyed by sprite id. Built as sprites register.
+    entity_cache: DarkenedCache,
 }
 
 impl SpriteRenderer {
@@ -73,6 +77,7 @@ impl SpriteRenderer {
     pub fn new() -> Self {
         SpriteRenderer {
             sprites: HashMap::new(),
+            entity_cache: DarkenedCache::new(),
         }
     }
 
@@ -95,6 +100,9 @@ impl SpriteRenderer {
         sprite: Sprite,
         def: SpriteDef,
     ) -> bool {
+        // Precompute the darkened copies for this sprite before it is moved
+        // into the sprite map.
+        self.entity_cache.register(id as usize, sprite.clone());
         self.sprites
             .insert(id, RegisteredSprite { sprite, def })
             .is_none()
@@ -359,8 +367,22 @@ impl SpriteRenderer {
             let screen_x = screen_x_f.round() as i32;
             let screen_y = screen_y_f.round() as i32;
 
+            // Light level for the entity's tile; lighting off (F6) means level 15.
+            let entity_idx = (entity.position.1 as usize) * (snapshot.width as usize)
+                + (entity.position.0 as usize);
+            let level = effective_level(
+                snapshot.lighting_enabled,
+                snapshot.light.get(entity_idx).copied().unwrap_or(MAX_LEVEL),
+            );
+            // Draw the darkened copy when available; otherwise the original
+            // sprite, so the alpha-blended path is unchanged.
+            let draw_sprite = self
+                .entity_cache
+                .get(entity.sprite as usize, level)
+                .unwrap_or(sprite);
+
             // Draw sprite with clipping
-            draw_sprite_scaled_clipped(sprite, screen_x, screen_y, scale, fb, entity.flip_x)?;
+            draw_sprite_scaled_clipped(draw_sprite, screen_x, screen_y, scale, fb, entity.flip_x)?;
         }
 
         // Draw magenta fallback for entities with unregistered sprites
@@ -464,6 +486,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -532,6 +556,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -593,6 +619,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -650,6 +678,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -732,6 +762,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -803,6 +835,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -894,6 +928,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -980,6 +1016,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1047,6 +1085,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1083,6 +1123,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1128,6 +1170,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1164,6 +1208,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1232,6 +1278,8 @@ mod tests {
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
