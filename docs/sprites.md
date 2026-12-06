@@ -41,17 +41,22 @@ throwaway test sprites in a temporary folder.
 | `sprites/entities/crew.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
 | `sprites/entities/crew_engineer.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`ENGINEER_SPRITE`) |
 | `sprites/entities/crew_quartermaster.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`QUARTERMASTER_SPRITE`) |
-| `sprites/entities/item.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Generic item fallback (`ITEM_SPRITE`) |
-| `sprites/entities/items/wrench.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Wrench items (`WRENCH_SPRITE`, type 1) |
-| `sprites/entities/items/ration.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Ration items (`RATION_SPRITE`, type 2) |
-| `sprites/entities/items/battery.png` | 16×16 | 1×1 | (0.5, 0.5) | No | No (transparent) | Battery items (`BATTERY_SPRITE`, type 3) |
+| `sprites/entities/item.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`ITEM_SPRITE`) |
+| `sprites/entities/items/wrench.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`WRENCH_SPRITE`, type 1) |
+| `sprites/entities/items/ration.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`RATION_SPRITE`, type 2) |
+| `sprites/entities/items/battery.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`BATTERY_SPRITE`, type 3) |
 | `sprites/entities/reactor.png` | 32×32 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`REACTOR_SPRITE`) |
 
 - **Size in tiles** is the `SpriteDef::size_tiles`: how many tiles the sprite
   covers on screen.
 - **Anchor** is the `SpriteDef::anchor`: the point within the sprite (as a
   fraction of width/height from the top-left) that aligns with the entity's
-  foot point (world `x + 0.5, y + 1.0`).
+  foot point (world `x + 0.5, y + 1.0`): the bottom-centre of the tile the
+  entity is on. Every entity sprite stands on the bottom edge of its tile: a
+  1×1 sprite exactly covers its tile, and a taller sprite (player, crew,
+  reactor) reaches up into the tile above. Draw character art with the feet on
+  the bottom pixel row, so the feet land on the tile's bottom row.
+  (Tile sprites are drawn by the tilemap renderer and always fill their tile.)
 - Tile sprites are loaded by
   [`TilemapRenderer::load_tile_sprites`](crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites)
   from `assets/sprites/tiles/`. A missing required tile sprite leaves that

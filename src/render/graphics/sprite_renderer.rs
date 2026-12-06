@@ -31,8 +31,11 @@ use crate::render::snapshot::{RenderSnapshot, SpriteId};
 ///   means the sprite covers exactly one tile.
 /// - `anchor`: The point within the sprite's rectangle (as a fraction of its
 ///   width/height from the top-left) that aligns with the entity's foot point
-///   (world `x + 0.5, y + 1.0`). Default is `(0.5, 1.0)` — centered horizontally,
-///   bottom edge at the foot point.
+///   (world `x + 0.5, y + 1.0`: the bottom-centre of the entity's tile).
+///   Default is `(0.5, 1.0)`, centred horizontally with the sprite's bottom
+///   edge on the tile's bottom edge, so a 1x1 sprite exactly covers its tile
+///   and a taller sprite stands on its tile and reaches up into the tile
+///   above.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SpriteDef {
     /// Size of the sprite in tiles (width, height).
@@ -45,7 +48,7 @@ impl Default for SpriteDef {
     fn default() -> Self {
         SpriteDef {
             size_tiles: (1.0, 1.0),
-            anchor: (0.5, 0.5),
+            anchor: (0.5, 1.0),
         }
     }
 }
@@ -308,21 +311,10 @@ impl SpriteRenderer {
         };
 
         for (entity, sprite, def) in entities_with_sprites {
-            // Determine foot point based on SpriteDef for backward compatibility.
-            // Default SpriteDef (size 1x1, anchor center) uses the old behavior:
-            // sprites centered on tile center (x+0.5, y+0.5).
-            // For SpriteDefs with anchor.y == 1.0 and size_tiles.1 > 1.0 (tall sprites
-            // anchored at bottom), the foot point is at tile center (y+0.5) to match
-            // the expected visual alignment where the sprite sits on the tile.
-            let is_default_def = def.size_tiles == (1.0, 1.0) && def.anchor == (0.5, 0.5);
-            let is_tall_bottom_anchored = def.anchor.1 == 1.0_f32 && def.size_tiles.1 > 1.0_f32;
+            // The foot point is the bottom-centre of the entity's tile: every
+            // sprite stands on the bottom edge of the tile it is on.
             let foot_x = entity.position.0 as f32 + 0.5;
-            let foot_y = entity.position.1 as f32
-                + if is_default_def || is_tall_bottom_anchored {
-                    0.5
-                } else {
-                    1.0
-                };
+            let foot_y = entity.position.1 as f32 + 1.0;
 
             // Compute sprite's screen rect for culling.
             let (size_w, size_h) = def.size_tiles;
@@ -883,7 +875,7 @@ mod tests {
     }
 
     #[test]
-    fn sprite_16x24_at_zoom_16_size_1x1p5_anchor_bottom_center() {
+    fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         // A 16x24 sprite with size (1.0, 1.5) and anchor (0.5, 1.0) at zoom 16
         // should cover 16x24 px: bottom edge at tile bottom, 8px above tile top.
         let sprite = Sprite::new_test(16, 24, 255, 0, 0, 255); // red
@@ -937,37 +929,102 @@ mod tests {
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
 
-        // Foot point at (0.5, 0.5) in world = tile center (for tall bottom-anchored sprites per acceptance criteria)
-        // Camera at (0.5, 0.5) zoom 16 -> screen center (50, 50)
-        // size_tiles (1.0, 1.5) at zoom 16 -> 16x24 px target
-        // 16x24 sprite -> scale = min(16/16, 24/24) = 1.0 -> 16x24 px
-        // Anchor (0.5, 1.0) -> bottom-center of sprite at foot point
-        // Foot point screen = (50, 50)
-        // Sprite 16x24, anchor (0.5, 1.0) -> anchor at (8, 24) from top-left
-        // Top-left = (50-8, 50-24) = (42, 26)
-        // Covers x: [42, 58), y: [26, 50)
-        // Bottom edge at y=50 (tile center), top at y=26 (8px above tile top at y=34)
+        // Foot point = bottom-centre of tile (0,0) = world (0.5, 1.0).
+        // Camera at (0.5, 0.5) zoom 16 -> tile (0,0) covers screen y [42, 58),
+        // and the foot point is at screen (50, 58).
+        // 16x24 sprite at scale 1.0, anchor (0.5, 1.0) -> top-left (42, 34).
+        // Covers x [42, 58), y [34, 58): its bottom row is the tile's bottom
+        // row (57), and it reaches 8 px into the tile above (tile top y = 42).
 
-        let center = fb.pixel(50, 42).expect("center pixel"); // 16px from top of 24px sprite
-        assert_eq!(center.r, 255);
-        assert_eq!(center.g, 0);
-        assert_eq!(center.b, 0);
-        assert_eq!(center.a, 255);
+        let middle = fb.pixel(50, 50).expect("middle pixel");
+        assert_eq!((middle.r, middle.g, middle.b, middle.a), (255, 0, 0, 255));
 
-        // Bottom edge at y=50 (tile center) - sprite covers y=[26, 50), so last pixel at y=49
-        let bottom = fb.pixel(50, 49).expect("bottom pixel");
-        assert_eq!(bottom.r, 255);
+        // The sprite's bottom row is the tile's bottom pixel row.
+        let bottom = fb.pixel(50, 57).expect("bottom pixel");
+        assert_eq!(bottom.r, 255, "feet on the tile's bottom row");
+        let below = fb.pixel(50, 58).expect("below the tile");
+        assert_eq!(below.a, 0, "nothing drawn below the tile");
 
-        // Top edge at y=26 (8px above tile top at y=34)
-        let top = fb.pixel(50, 26).expect("top pixel");
+        // Top edge at y=34, 8 px above the tile's top (y=42).
+        let top = fb.pixel(50, 34).expect("top pixel");
         assert_eq!(top.r, 255);
+        let outside_top = fb.pixel(50, 33).expect("outside top");
+        assert_eq!(outside_top.a, 0, "nothing drawn above the sprite");
+    }
 
-        // Outside above top should be transparent
-        let outside_top = fb.pixel(50, 25).expect("outside top");
-        assert_eq!(outside_top.r, 0);
-        assert_eq!(outside_top.g, 0);
-        assert_eq!(outside_top.b, 0);
-        assert_eq!(outside_top.a, 0);
+    /// One entity with `sprite` at tile (0,0), camera at (0.5, 0.5) zoom 16 on
+    /// a 100x100 framebuffer: tile (0,0) covers screen x and y [42, 58).
+    fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> FrameBuffer {
+        let mut camera = Camera::new(100, 100);
+        camera.set_position(0.5, 0.5);
+        camera.set_zoom(16.0);
+        let mut fb = FrameBuffer::new(100, 100).unwrap();
+        let snapshot = RenderSnapshot {
+            tiles: vec![],
+            width: 10,
+            height: 10,
+            player_position: Some((0, 0)),
+            player_facing: None,
+            tick_count: 0,
+            debug_text: String::new(),
+            entities: vec![RenderEntity {
+                sprite,
+                position: (0, 0),
+                layer: 0,
+                tint: (0, 0, 0, 0),
+                flip_x: false,
+            }],
+            ui: Vec::new(),
+            tile_states: vec![],
+            inventory: vec![],
+            ground_items: vec![],
+            crew: vec![],
+            power: PowerView::default(),
+            atmos: AtmosView::default(),
+            atmos_overlay: AtmosOverlayMode::default(),
+            light: vec![],
+            lighting_enabled: true,
+            sites: vec![],
+            site_menu: vec![],
+            faced_site: None,
+        };
+        renderer.draw(&snapshot, &camera, &mut fb).unwrap();
+        fb
+    }
+
+    /// The lowest and highest screen rows with any drawn pixel.
+    fn drawn_rows(fb: &FrameBuffer) -> (u32, u32) {
+        let rows: Vec<u32> = (0..fb.height())
+            .filter(|&y| (0..fb.width()).any(|x| fb.pixel(x, y).is_some_and(|p| p.a > 0)))
+            .collect();
+        (
+            *rows.first().expect("something drawn"),
+            *rows.last().unwrap(),
+        )
+    }
+
+    #[test]
+    fn real_player_and_crew_feet_on_tile_bottom_row() {
+        // With the real art, the player's and crew's lowest drawn pixel is the
+        // tile's bottom pixel row (57).
+        let mut renderer = SpriteRenderer::new();
+        let sprite_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("sprites");
+        renderer.register_default_sprites(&sprite_dir);
+        for (id, name) in [(2, "player"), (3, "crew")] {
+            let fb = draw_one_entity_at_origin(&renderer, id);
+            let (_, lowest) = drawn_rows(&fb);
+            assert_eq!(lowest, 57, "{name} feet on the tile's bottom row");
+        }
+    }
+
+    #[test]
+    fn default_1x1_sprite_covers_exactly_its_tile() {
+        let mut renderer = SpriteRenderer::new();
+        renderer.register_sprite(1, Sprite::new_test(16, 16, 255, 0, 0, 255));
+        let fb = draw_one_entity_at_origin(&renderer, 1);
+        assert_eq!(drawn_rows(&fb), (42, 57));
     }
 
     #[test]
