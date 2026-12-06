@@ -18,6 +18,11 @@ cargo run -- --renderer terminal
 cargo run --features graphics -- --renderer graphics
 ```
 
+The window is drawn by the GPU (wgpu: Direct3D 12, Vulkan or Metal). The
+first line of output names the GPU in use. When no GPU renderer can start,
+the game says so and draws on the CPU instead; `--software-render` asks for
+the CPU renderer directly. Both draw the same picture.
+
 ### CLI flags
 
 | Flag | Description |
@@ -25,6 +30,7 @@ cargo run --features graphics -- --renderer graphics
 | `--renderer terminal` | Run in terminal mode (ASCII/colored output) |
 | `--renderer graphics` | Run in graphics mode (requires `--features graphics`) |
 | `--renderer auto` | Try graphics, fall back to terminal (default) |
+| `--software-render` | Draw the graphics window on the CPU instead of the GPU (also `software_render = true` in the options file) |
 | `--debug` | Enable verbose debug output (prints tick/position to stderr) |
 | `--save <slot>` | Save the game to autosave slot `SLOT` (u32) and exit |
 | `--load <path>` | Load a game from `PATH` and resume |

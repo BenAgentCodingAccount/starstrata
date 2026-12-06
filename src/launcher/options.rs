@@ -45,6 +45,10 @@ pub struct Options {
     /// Tile size in pixels (human-editable config).
     #[serde(default = "default_tile_size_px")]
     pub tile_size_px: u32,
+    /// Draw the graphics window on the CPU instead of the GPU. The GPU
+    /// renderer is the default; the CPU one is also used when no GPU starts.
+    #[serde(default)]
+    pub software_render: bool,
 }
 
 fn default_tick_rate() -> u32 {
@@ -67,6 +71,7 @@ impl Default for Options {
             debug: false,
             renderer: default_renderer(),
             tile_size_px: default_tile_size_px(),
+            software_render: false,
         }
     }
 }
@@ -163,6 +168,7 @@ mod tests {
             debug: true,
             renderer: RendererChoice::Terminal,
             tile_size_px: 64,
+            software_render: true,
         };
         options.save(&path).unwrap();
 
@@ -200,6 +206,7 @@ mod tests {
             debug: false,
             renderer: RendererChoice::Auto,
             tile_size_px: 128,
+            software_render: false,
         };
         options.save(&path).unwrap();
         let loaded = Options::load_or_create(&path).unwrap();

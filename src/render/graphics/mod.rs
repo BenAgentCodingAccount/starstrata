@@ -25,6 +25,15 @@
 pub mod limits;
 
 #[cfg(feature = "graphics")]
+pub mod canvas;
+
+#[cfg(feature = "graphics")]
+pub mod frame;
+
+#[cfg(feature = "graphics")]
+pub mod gpu;
+
+#[cfg(feature = "graphics")]
 pub mod ui_draw;
 
 #[cfg(feature = "graphics")]
@@ -106,6 +115,11 @@ pub trait GraphicsRenderer {
     /// without a camera can return a dummy or panic. Callers should prefer
     /// this over downcasting to a concrete renderer type.
     fn camera_mut(&mut self) -> &mut Camera;
+
+    /// Returns the renderer's assets, for loading sprites, the font and the
+    /// site overlay into it.
+    #[cfg(feature = "graphics")]
+    fn assets_mut(&mut self) -> &mut frame::RenderAssets;
 }
 
 /// Generate debug overlay text for the given snapshot and camera.

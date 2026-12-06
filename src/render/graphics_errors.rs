@@ -125,6 +125,12 @@ pub enum GraphicsError {
     SizeZero { dimension: &'static str },
     /// A pixel/asset format was not recognized. Non-fatal.
     InvalidFormat { format: &'static str },
+    /// The GPU renderer failed at `stage` (no adapter, device, surface or
+    /// frame). The caller falls back to the CPU renderer or skips the frame.
+    Gpu {
+        stage: &'static str,
+        message: String,
+    },
 }
 
 impl GraphicsError {
@@ -157,6 +163,9 @@ impl GraphicsError {
             }
             GraphicsError::InvalidFormat { format } => {
                 format!("Invalid format: {format}")
+            }
+            GraphicsError::Gpu { stage, message } => {
+                format!("GPU renderer failed ({stage}): {message}")
             }
         }
     }
@@ -207,7 +216,8 @@ impl std::error::Error for GraphicsError {
             GraphicsError::AssetLoad { source, .. } => Some(source),
             GraphicsError::NoDisplay
             | GraphicsError::SizeZero { .. }
-            | GraphicsError::InvalidFormat { .. } => None,
+            | GraphicsError::InvalidFormat { .. }
+            | GraphicsError::Gpu { .. } => None,
         }
     }
 }

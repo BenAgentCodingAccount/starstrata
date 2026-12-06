@@ -50,6 +50,7 @@ pub fn run() -> Result<LauncherAction, String> {
     };
     let options = Options {
         debug: options.debug || cli.debug,
+        software_render: options.software_render || cli.software_render,
         ..options
     };
 
