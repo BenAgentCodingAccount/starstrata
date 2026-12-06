@@ -100,9 +100,10 @@ starstrata/
 Agents never push to `main`. Every ticket lands through its own pull request, and `main` only changes when a reviewer merges one. These rules are what keep it working:
 
 1. **Check CI before starting work.** Look at the latest CI run on `main` (`gh run list --branch main --limit 1`). If it is red, report it on the issue tracker and stop; don't start a ticket on a red `main`.
-2. **One ticket, one branch, one pull request.**
-   - Branch from the latest `main`. Name the branch `agent/<N>-<short-slug>`, for example `agent/79-text-baseline`.
-   - Open one PR into `main` for that ticket. Put `Refs #<N>` in the PR body, and never `Closes`, `Fixes` or `Resolves`, so the issue stays open until review.
+2. **One change, one branch, one pull request.**
+   - **No issue for work done right away.** When the maintainer asks for a change and it is implemented at once, don't open a GitHub issue to track it. Issues are for work that is deferred: ideas, bugs or features to do later.
+   - Branch from the latest `main`. Name the branch `agent/<short-slug>`, or `agent/<N>-<short-slug>` when there is an issue, for example `agent/79-text-baseline`.
+   - Open one PR into `main` for that change. The PR body says what changed. When there is an issue, put `Refs #<N>` in the PR body, and never `Closes`, `Fixes` or `Resolves`, so the issue stays open until review.
    - Never merge your own PR, and never push to `main`. The pre-push hook refuses pushes to `main`.
    - If review sends the ticket back, fix it on the **same branch and PR**.
    - The reviewer merges the PR (squash) and closes the issue.
