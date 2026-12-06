@@ -64,6 +64,11 @@ impl Camera {
         self.zoom
     }
 
+    /// Viewport size in pixels, `(width, height)`.
+    pub fn viewport(&self) -> (u32, u32) {
+        (self.viewport_width, self.viewport_height)
+    }
+
     /// Update the viewport dimensions (e.g. after a window resize).
     pub fn set_viewport(&mut self, width: u32, height: u32) {
         self.viewport_width = width;

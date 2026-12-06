@@ -1,0 +1,201 @@
+//! The GPU renderer draws the same picture as the CPU renderer.
+//!
+//! Each scenario renders the demo scene with both and compares 8x8 pixel
+//! block averages. Blocks absorb the one expected difference: nearest-
+//! neighbour sampling picks texels at a pixel's centre on the GPU and at its
+//! left/top edge on the CPU, so pixel art scaled by a fractional zoom
+//! repeats different texel rows. A missing layer, a wrong colour or an
+//! offset shifts whole blocks and fails.
+//!
+//! Needs a GPU adapter. Without one (CI runners), each test prints a note
+//! and passes.
+
+#![cfg(feature = "graphics")]
+
+use std::path::Path;
+
+use starstrata::game::GameEngine;
+use starstrata::render::atmos_colors::AtmosOverlayMode;
+use starstrata::render::graphics::camera::Camera;
+use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
+use starstrata::render::graphics::framebuffer::FrameBuffer;
+use starstrata::render::graphics::gpu::OffscreenGpu;
+use starstrata::render::snapshot::{build_snapshot, RenderSnapshot, SiteView};
+use starstrata::render::ui::{Anchor, UiElement};
+
+const W: u32 = 640;
+const H: u32 = 480;
+const BLOCK: u32 = 8;
+
+fn gpu() -> Option<OffscreenGpu> {
+    match OffscreenGpu::new() {
+        Ok(gpu) => Some(gpu),
+        Err(e) => {
+            eprintln!("skipping GPU parity test: {e}");
+            None
+        }
+    }
+}
+
+fn assets(with_sprites: bool) -> RenderAssets {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let mut assets = RenderAssets::new();
+    if with_sprites {
+        assets.load_from(&root);
+    } else {
+        let font =
+            starstrata::render::graphics::asset_loader::load_font(&root.join("fonts/default.ttf"))
+                .expect("font file");
+        assets.load_font(&font).expect("font loads");
+    }
+    assets
+}
+
+fn scene() -> RenderSnapshot {
+    let mut engine = GameEngine::new_demo_scene();
+    let mut snapshot = build_snapshot(&mut engine);
+    snapshot.sites.push(SiteView {
+        x: 90,
+        y: 91,
+        label: "Wall".to_string(),
+        progress: 10,
+        deconstruct: false,
+    });
+    snapshot.sites.push(SiteView {
+        x: 92,
+        y: 91,
+        label: "Wall".to_string(),
+        progress: 15,
+        deconstruct: true,
+    });
+    snapshot.ui.push(UiElement::Menu {
+        anchor: Anchor::TopLeft,
+        x: 20,
+        y: 60,
+        title: "Build".to_string(),
+        rows: vec!["Wall".into(), "Door".into()],
+        dimmed: vec![false, true],
+        selected: Some(1),
+        size: 1600,
+    });
+    snapshot.ui.push(UiElement::Panel {
+        x: 300,
+        y: 400,
+        w: 200,
+        h: 40,
+        fill: (200, 50, 50, 160),
+    });
+    snapshot.debug_text = "tick 0\npos 90,90".to_string();
+    snapshot
+}
+
+fn camera(zoom: f32, x: f32, y: f32) -> Camera {
+    let mut camera = Camera::new(W, H);
+    camera.set_zoom(zoom);
+    camera.set_position(x, y);
+    camera
+}
+
+/// Render with both backends; returns the share of 8x8 blocks whose mean
+/// colour differs by more than 12 in any channel, and the largest such
+/// difference.
+fn compare(
+    gpu: &mut OffscreenGpu,
+    assets: &mut RenderAssets,
+    snapshot: &RenderSnapshot,
+    camera: &Camera,
+) -> (f64, f64) {
+    let mut fb = FrameBuffer::new(W, H).unwrap();
+    draw_frame_cpu(assets, snapshot, camera, &mut fb).unwrap();
+    let cpu = fb.as_bytes();
+    let gpu_px = gpu.render(assets, snapshot, camera).unwrap();
+    assert_eq!(gpu_px.len(), cpu.len());
+
+    let (bw, bh) = (W / BLOCK, H / BLOCK);
+    let mut bad = 0usize;
+    let mut worst = 0f64;
+    for by in 0..bh {
+        for bx in 0..bw {
+            let mut sum = [[0f64; 3]; 2];
+            for y in by * BLOCK..(by + 1) * BLOCK {
+                for x in bx * BLOCK..(bx + 1) * BLOCK {
+                    let i = ((y * W + x) * 4) as usize;
+                    for c in 0..3 {
+                        sum[0][c] += cpu[i + c] as f64;
+                        sum[1][c] += gpu_px[i + c] as f64;
+                    }
+                }
+            }
+            let n = (BLOCK * BLOCK) as f64;
+            let d = (0..3)
+                .map(|c| (sum[0][c] - sum[1][c]).abs() / n)
+                .fold(0f64, f64::max);
+            worst = worst.max(d);
+            if d > 12.0 {
+                bad += 1;
+            }
+        }
+    }
+    (bad as f64 / (bw * bh) as f64, worst)
+}
+
+fn check(name: &str, result: (f64, f64)) {
+    let (bad_share, worst) = result;
+    eprintln!(
+        "{name}: {:.2}% blocks differ, worst {worst:.1}",
+        bad_share * 100.0
+    );
+    assert!(
+        bad_share < 0.02,
+        "{name}: {:.2}% of blocks differ (worst {worst:.1}); the GPU picture does not match the CPU one",
+        bad_share * 100.0
+    );
+}
+
+#[test]
+fn gpu_matches_cpu_lit_station() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let snapshot = scene();
+    check(
+        "lit station",
+        compare(&mut gpu, &mut assets, &snapshot, &camera(11.3, 90.5, 90.5)),
+    );
+}
+
+#[test]
+fn gpu_matches_cpu_zoomed_in_with_overlay() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let mut snapshot = scene();
+    snapshot.atmos_overlay = AtmosOverlayMode::Pressure;
+    check(
+        "pressure overlay",
+        compare(&mut gpu, &mut assets, &snapshot, &camera(40.0, 91.0, 85.0)),
+    );
+}
+
+#[test]
+fn gpu_matches_cpu_lighting_off() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let mut snapshot = scene();
+    snapshot.lighting_enabled = false;
+    check(
+        "lighting off",
+        compare(&mut gpu, &mut assets, &snapshot, &camera(24.0, 96.0, 80.0)),
+    );
+}
+
+#[test]
+fn gpu_matches_cpu_colour_styles_without_sprites() {
+    // No sprites: plating lines, solid colours, magenta entities and site
+    // outlines.
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(false);
+    let snapshot = scene();
+    check(
+        "colour styles",
+        compare(&mut gpu, &mut assets, &snapshot, &camera(20.0, 90.5, 90.5)),
+    );
+}

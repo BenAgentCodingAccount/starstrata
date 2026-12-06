@@ -8,7 +8,8 @@
 use std::panic;
 use std::path::PathBuf;
 
-use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+use crate::render::graphics::canvas::Canvas;
+use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::glyph_cache::GlyphCache;
 use crate::render::graphics::limits::*;
 use crate::render::graphics_errors::{FontError, GraphicsError};
@@ -55,7 +56,7 @@ impl FontRenderer {
     }
 
     /// Rasterize `text` starting at pixel `(x, y)` with `size` and `color`,
-    /// alpha-blending each glyph pixel into `fb`. Out-of-bounds glyph pixels
+    /// alpha-blending each glyph pixel into `canvas`. Out-of-bounds glyph pixels
     /// are clamped silently. Negative coordinates are allowed (text partially
     /// off-screen is clipped correctly).
     ///
@@ -66,14 +67,14 @@ impl FontRenderer {
     ///   (`ymin` is the offset of the glyph bitmap's bottom edge from the
     ///   baseline, positive up)
     /// - each glyph's left column = `cursor_x.round() + metrics.xmin`
-    pub fn rasterize_text(
+    pub fn rasterize_text<C: Canvas + ?Sized>(
         &mut self,
         text: &str,
         x: i32,
         y: i32,
         size: f32,
         color: Color,
-        fb: &mut FrameBuffer,
+        canvas: &mut C,
     ) -> Result<(), GraphicsError> {
         let FontRenderer { font, cache } = self;
 
@@ -123,40 +124,15 @@ impl FontRenderer {
             let glyph_top = baseline_y - (metrics.height as f32 + metrics.ymin as f32);
             let glyph_left = cursor_x.round() + metrics.xmin as f32;
 
-            for row in 0..glyph_h {
-                let fy = glyph_top + row as f32;
-                if fy < 0.0 || fy >= fb.height() as f32 {
-                    continue;
-                }
-                let gy = row as usize * glyph_w as usize;
-                for col in 0..glyph_w {
-                    let fx = glyph_left + col as f32;
-                    if fx < 0.0 || fx >= fb.width() as f32 {
-                        continue;
-                    }
-                    let alpha = pixels[gy + col as usize];
-                    if alpha == 0 {
-                        continue;
-                    }
-                    let px = fx as u32;
-                    let py = fy as u32;
-                    let src_a = alpha as f32 / 255.0;
-                    let inv_src_a = 1.0 - src_a;
-                    let dst = fb.pixel(px, py).unwrap_or(Color {
-                        r: 0,
-                        g: 0,
-                        b: 0,
-                        a: 0,
-                    });
-                    let blended = Color {
-                        r: (color.r as f32 * src_a + dst.r as f32 * inv_src_a) as u8,
-                        g: (color.g as f32 * src_a + dst.g as f32 * inv_src_a) as u8,
-                        b: (color.b as f32 * src_a + dst.b as f32 * inv_src_a) as u8,
-                        a: (dst.a as f32 * inv_src_a + color.a as f32 * src_a) as u8,
-                    };
-                    fb.put_pixel(px, py, blended)?;
-                }
-            }
+            canvas.draw_glyph(
+                key,
+                glyph_left as i32,
+                glyph_top as i32,
+                glyph_w,
+                glyph_h,
+                &pixels,
+                color,
+            )?;
 
             cursor_x += advance;
         }

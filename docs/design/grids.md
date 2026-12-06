@@ -1,0 +1,126 @@
+# Grids: stations, ships and docking
+
+Status: agreed design, being built in phases. Phase 0 (the GPU renderer) is done.
+
+## Goal
+
+A ship is a station that moves. It is designed, built and simulated exactly
+like the station: the same tiles, atmosphere, power, lighting, construction
+and crew. It can be docked to a station or to another ship, undock, and fly
+around in space next to them, with every system still working. It moves
+smoothly, below tile precision, and turns freely.
+
+"Shuttle" is shorthand for this behaviour in general: any **grid** that can
+move.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Flying | A pilot stands at a **Helm** and flies directly. No inertia yet, but motion is stored as a velocity so inertia can be added later. |
+| Helm controls | W/S thrust forward and back. A/D strafe left and right. Left and right arrows turn. A helm menu has **Undock**, and **Dock** when a port is in range. Richer menus and sub-menus come later. |
+| Rotation | Free rotation. |
+| EVA | Not yet. The only way between grids is a docked connection. |
+| Collisions | A moving ship that would overlap another grid stops. Each hit is reported to a tile-damage framework. No damage effects yet: walls are indestructible. |
+| Camera | Turns with the grid you are on. |
+| Sprites | Rotate with their grid. When grids are docked, the **parent grid** sets "up" for everything on all of them. |
+| Docking | Done with a **Dock** command from the helm menu when the ship's docking port is close to a free port on another grid. The ship snaps into exact tile alignment. |
+| Parent grid | The grid that was **not** being flown when the dock happened. Docked chains form a tree, and its root sets the orientation. |
+| While docked | Walking, crew pathfinding and air behave as if the grids were one. Power, and later data cables and other subfloor systems, cross only through the docking port. |
+| Ship design | The first shuttle is laid out in code in the demo, like the station. Players will build ships themselves later, so grid creation goes through one function that a player "launch" can call. |
+| Saves | Existing saves have no value. The save format can change freely: tests that depend on it are rewritten, and there is no migration. |
+| Renderer | The GPU renderer (wgpu) draws the game. The CPU renderer stays for tests, the CI screenshot and machines without a GPU. |
+
+## Model
+
+A **grid** has:
+- its own `TileMap`;
+- its own atmosphere, light map and power state (today these are global
+  resources);
+- a **transform**: position and angle in space;
+- a flag saying whether it can move. The station is a grid that can't.
+
+Entity positions are local to their grid: `Position { grid, x, y }`. A crew
+member on a flying ship never changes position; the ship's transform does.
+
+**Deterministic motion.** Transforms use integer fixed-point math, so replays
+and saves stay deterministic:
+- position in 1/65536-tile steps;
+- the angle as a 16-bit binary angle (65536 is one full turn);
+- sine and cosine from a lookup table.
+
+Smooth movement on screen comes from the renderer blending between the last
+two tick transforms. The simulation never sees frame time.
+
+### Docking
+
+Docked grids stay separate grids. A `DockLink` joins one port tile on each
+grid. While docked, the child's transform is locked to the parent at an exact
+tile offset and a quarter-turn rotation. Each system decides how it crosses
+the link:
+
+| System | Across a dock |
+|---|---|
+| Walking and crew pathfinding | The two port tiles are neighbours |
+| Air | Gas flows between the port tiles, as if they were adjacent, while the port doors are open |
+| Power | Only through the port's connector, which joins the two networks |
+| Future subfloor systems | Through the port, each system opting in |
+| Lighting | Stays per grid for now |
+
+Undocking removes the link: both port doors close first, and undocking is
+refused while someone stands in a port tile. Crew aboard stay aboard.
+
+**Dock command.** The helm menu offers **Dock** when the flown ship's port is
+within about 2 tiles of a free port on another grid and within about 20° of
+square. Choosing it snaps the ship into alignment and creates the link. If the
+snapped ship would overlap any tiles, Dock stays greyed out with the reason.
+
+### Collisions and damage
+
+1. Each tick the motion system works out the ship's next transform.
+2. It tests the ship's solid tiles against nearby grids: a bounding-box check
+   first, then an exact rotated-square overlap test in integer math. Grids in
+   the same dock tree are skipped.
+3. On any overlap the ship stays where it was.
+4. Each hit becomes a `TileImpact { grid, tile, strength }` event.
+5. A `TileDamageSystem` reads the events and calls a durability hook, which
+   does nothing for now.
+
+### Rendering
+
+- Tiles and sprites are textured quads. World quads are placed by a camera
+  matrix in the shader, so a grid's transform and the camera's rotation are
+  one more matrix each.
+- Space becomes a world background layer, and each grid's empty tiles are
+  drawn transparent.
+- Camera: when docked, the root grid's angle; aboard an undocked ship, that
+  ship's angle (your ship looks still and the station turns round it).
+
+### Player-built ships later
+
+- Every grid is created by `spawn_grid(tile_map, transform, flags) -> GridId`.
+- Ports and the helm are ordinary buildable structures.
+- A grid can grow past its starting bounds (`TileMap::grow`).
+- Later: splitting a grid when the tile connecting two parts is
+  deconstructed, and building a new grid from nothing.
+
+## Phases
+
+Each phase is one or more pull requests with the full gate green.
+
+0. **GPU renderer (done).** wgpu backend drawing the same picture as the CPU
+   renderer, checked by `tests/gpu_parity.rs` and `examples/gpu_compare.rs`.
+1. **Multi-grid refactor.** The grid list, per-grid resources, `Position`
+   with a grid, systems that loop over grids, a new save format. Still one
+   grid, so no behaviour change.
+2. **Transforms and a second grid.** The shuttle exists, floating free; it is
+   drawn at any angle, and the camera turns with your grid.
+3. **Docking.** Port structure, `DockLink`, walking, crew and air across the
+   link, power through the port, dock-tree orientation, Dock and Undock. The
+   demo shuttle starts docked.
+4. **Helm and flight.** The Helm structure, piloting mode, the controls
+   above, the helm menu, fixed-point motion and interpolated drawing.
+5. **Collisions** and the tile-damage framework.
+
+Later: inertia, EVA, player-built ships, grid splitting, light through ports,
+data cables through ports.

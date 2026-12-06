@@ -29,11 +29,13 @@ use starstrata::render::{
 #[cfg(feature = "graphics")]
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 #[cfg(feature = "graphics")]
-use starstrata::render::graphics::asset_loader::load_font;
-#[cfg(feature = "graphics")]
 use starstrata::render::graphics::debug_overlay_text;
 #[cfg(feature = "graphics")]
+use starstrata::render::graphics::gpu::WgpuRenderer;
+#[cfg(feature = "graphics")]
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
+#[cfg(feature = "graphics")]
+use starstrata::render::graphics::GraphicsRenderer;
 
 #[cfg(feature = "graphics")]
 use winit::keyboard::KeyCode;
@@ -89,7 +91,7 @@ fn resolve_renderer(
 /// `SoftbufferRenderer` from them. Returns the backend plus the event loop
 /// and input handler so the game loop can pump window events each tick.
 #[cfg(feature = "graphics")]
-fn resolve_graphics_choice(_options: &Options) -> io::Result<ResolvedRenderer> {
+fn resolve_graphics_choice(options: &Options) -> io::Result<ResolvedRenderer> {
     let mut event_loop = winit::event_loop::EventLoop::new()
         .map_err(|e| io::Error::other(format!("failed to create winit event loop: {e}")))?;
 
@@ -104,21 +106,47 @@ fn resolve_graphics_choice(_options: &Options) -> io::Result<ResolvedRenderer> {
 
     let width = 800u32;
     let height = 600u32;
-
-    let mut renderer = starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::new(
-        window, width, height,
-    )
-    .map_err(|e| io::Error::other(format!("failed to create softbuffer renderer: {e}")))?;
+    let window = Arc::new(window);
 
     // Start zoomed in so the demo station fills the window.
     // Station bounds: x 64..=116 (53 tiles), y 72..=108 (37 tiles).
     // Use fit_zoom to fill 90% of the viewport on the tighter axis.
     let fit_zoom =
         starstrata::render::graphics::camera::Camera::fit_zoom(width, height, 53, 37, 0.9);
-    renderer.camera_mut().set_zoom(fit_zoom);
+
+    // The GPU renderer is the default; the CPU one is used when asked for
+    // (`--software-render`) or when no GPU starts.
+    let gpu = if options.software_render {
+        None
+    } else {
+        match WgpuRenderer::new(Arc::clone(&window), width, height) {
+            Ok(renderer) => {
+                eprintln!("Graphics: GPU renderer on {}", renderer.adapter_name());
+                Some(renderer)
+            }
+            Err(e) => {
+                eprintln!("Warning: {e}; drawing on the CPU instead");
+                None
+            }
+        }
+    };
+    let renderer: Box<dyn starstrata::render::RenderTarget> = match gpu {
+        Some(mut renderer) => {
+            renderer.camera_mut().set_zoom(fit_zoom);
+            Box::new(renderer)
+        }
+        None => {
+            let mut renderer =
+                SoftbufferRenderer::new_shared(window, width, height).map_err(|e| {
+                    io::Error::other(format!("failed to create softbuffer renderer: {e}"))
+                })?;
+            renderer.camera_mut().set_zoom(fit_zoom);
+            Box::new(renderer)
+        }
+    };
 
     Ok(ResolvedRenderer::Graphics {
-        backend: RenderBackend::new(Box::new(renderer)),
+        backend: RenderBackend::new(renderer),
         event_loop: Box::new(event_loop),
         handler: Box::new(handler),
     })
@@ -740,70 +768,29 @@ fn run_terminal_loop(
 
 /// Load graphics assets (font + sprites) into the renderer.
 ///
-/// Attempts to load a font and placeholder sprites from the assets directory.
-/// All failures are non-fatal: a warning is printed and rendering continues
+/// Loads the font and sprites from the repository's `assets/` folder. All
+/// failures are non-fatal: a warning is printed and rendering continues
 /// without the missing asset.
 #[cfg(feature = "graphics")]
-fn load_graphics_assets(renderer: &mut SoftbufferRenderer) -> io::Result<()> {
-    use std::path::Path;
-
-    // --- Load font ---
+fn load_graphics_assets(renderer: &mut dyn GraphicsRenderer) {
     let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    let font_candidates = [assets_root.join("fonts/default.ttf")];
-    let mut font_loaded = false;
-    for font_path in font_candidates {
-        match load_font(Path::new(&font_path)) {
-            Ok(bytes) => {
-                let bytes: Vec<u8> = bytes;
-                match renderer.load_font(&bytes) {
-                    Ok(()) => {
-                        font_loaded = true;
-                        break;
-                    }
-                    Err(e) => {
-                        eprintln!(
-                            "Warning: failed to load font {}: {}",
-                            font_path.display(),
-                            e
-                        );
-                    }
-                }
-            }
-            Err(e) => {
-                eprintln!(
-                    "Warning: failed to read font {}: {}",
-                    font_path.display(),
-                    e
-                );
-            }
-        }
+    for warning in renderer.assets_mut().load_from(&assets_root) {
+        eprintln!("Warning: {warning}");
     }
-    if !font_loaded {
-        eprintln!("Warning: no font loaded; text rendering will be unavailable. Provide a valid .ttf font at assets/fonts/default.ttf to enable text rendering.");
+}
+
+/// The graphics renderer behind `backend` (GPU or CPU), or `None` for the
+/// terminal renderer.
+#[cfg(feature = "graphics")]
+fn graphics_renderer(backend: &mut RenderBackend) -> Option<&mut dyn GraphicsRenderer> {
+    let any = backend.as_any_mut();
+    if any.is::<WgpuRenderer>() {
+        return any
+            .downcast_mut::<WgpuRenderer>()
+            .map(|r| r as &mut dyn GraphicsRenderer);
     }
-
-    // --- Load sprites ---
-    let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    let sprite_dir = assets_root.join("sprites");
-    let warnings = renderer
-        .sprite_renderer_mut()
-        .register_default_sprites(&sprite_dir);
-    for warning in warnings {
-        eprintln!("Warning: {}", warning);
-    }
-
-    // --- Load tile sprites ---
-    let tile_warnings = renderer
-        .tilemap_renderer_mut()
-        .load_tile_sprites(&sprite_dir.join("tiles"));
-    for warning in tile_warnings {
-        eprintln!("Warning: {}", warning);
-    }
-
-    // --- Load the optional site overlay sprite ---
-    renderer.load_site_overlay(&sprite_dir.join("tiles/site.png"));
-
-    Ok(())
+    any.downcast_mut::<SoftbufferRenderer>()
+        .map(|r| r as &mut dyn GraphicsRenderer)
 }
 
 /// Graphics-mode game loop. Does NOT enter raw terminal mode (per P1-4:
@@ -825,10 +812,8 @@ fn run_graphics_loop(
     const ZOOM_FACTOR: f32 = 1.1;
 
     // Load graphics assets (font + sprites) into the renderer.
-    if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
-        if let Err(e) = load_graphics_assets(sr) {
-            eprintln!("Warning: failed to load graphics assets: {}", e);
-        }
+    if let Some(renderer) = graphics_renderer(&mut backend) {
+        load_graphics_assets(renderer);
     }
 
     engine.set_debug(debug);
@@ -979,17 +964,13 @@ fn run_graphics_loop(
                             engine.enqueue(starstrata::game::world::PlayerCommand::Interact);
                         }
                         StarstrataInput::ZoomIn => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
+                            if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
                                 cam.set_zoom(cam.zoom() * ZOOM_FACTOR);
                             }
                         }
                         StarstrataInput::ZoomOut => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
+                            if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
                                 cam.set_zoom(cam.zoom() / ZOOM_FACTOR);
                             }
@@ -1072,36 +1053,28 @@ fn run_graphics_loop(
                         }
                         // Pan the camera independently of the player (Shift + arrow keys).
                         StarstrataInput::PanUp => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
+                            if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
                                 let (x, y) = cam.position();
                                 cam.set_position(x, y - PAN_STEP);
                             }
                         }
                         StarstrataInput::PanDown => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
+                            if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
                                 let (x, y) = cam.position();
                                 cam.set_position(x, y + PAN_STEP);
                             }
                         }
                         StarstrataInput::PanLeft => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
+                            if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
                                 let (x, y) = cam.position();
                                 cam.set_position(x - PAN_STEP, y);
                             }
                         }
                         StarstrataInput::PanRight => {
-                            if let Some(sr) =
-                                backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                            {
+                            if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
                                 let (x, y) = cam.position();
                                 cam.set_position(x + PAN_STEP, y);
@@ -1156,8 +1129,7 @@ fn run_graphics_loop(
                     | StarstrataInput::PanLeft
                     | StarstrataInput::PanRight => {
                         // Pan inputs: not rate-limited by queue, apply directly to camera
-                        if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                        {
+                        if let Some(sr) = graphics_renderer(&mut backend) {
                             let cam = sr.camera_mut();
                             let (x, y) = cam.position();
                             match input {
@@ -1182,8 +1154,7 @@ fn run_graphics_loop(
             for input in held_zoom_inputs {
                 match input {
                     StarstrataInput::ZoomIn => {
-                        if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                        {
+                        if let Some(sr) = graphics_renderer(&mut backend) {
                             let cam = sr.camera_mut();
                             let dt = tick_duration.as_secs_f32();
                             let new_zoom = starstrata::render::graphics::camera::Camera::zoom_step(
@@ -1195,8 +1166,7 @@ fn run_graphics_loop(
                         }
                     }
                     StarstrataInput::ZoomOut => {
-                        if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>()
-                        {
+                        if let Some(sr) = graphics_renderer(&mut backend) {
                             let cam = sr.camera_mut();
                             let dt = tick_duration.as_secs_f32();
                             let new_zoom = starstrata::render::graphics::camera::Camera::zoom_step(
@@ -1239,7 +1209,7 @@ fn run_graphics_loop(
 
             // Camera follows the player automatically: center the camera on
             // the player's world position (tile center) after each tick.
-            if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+            if let Some(sr) = graphics_renderer(&mut backend) {
                 let cam = sr.camera_mut();
                 if let Some(pos) = engine.player_position() {
                     // Player position is tile coordinate; add 0.5 to center on tile center
@@ -1307,7 +1277,7 @@ fn run_graphics_loop(
         }
 
         if overlay_visible {
-            if let Some(sr) = backend.as_any_mut().downcast_mut::<SoftbufferRenderer>() {
+            if let Some(sr) = graphics_renderer(&mut backend) {
                 let lines = debug_overlay_text(&snapshot, sr.camera_mut())
                     .lines()
                     .map(|s| s.to_string())

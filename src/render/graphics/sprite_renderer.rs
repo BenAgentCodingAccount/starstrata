@@ -111,6 +111,16 @@ impl SpriteRenderer {
             .is_none()
     }
 
+    /// The registered sprite and its definition for `id`, if any.
+    pub fn sprite(&self, id: SpriteId) -> Option<(&Sprite, SpriteDef)> {
+        self.sprites.get(&id).map(|rs| (&rs.sprite, rs.def))
+    }
+
+    /// Every registered sprite id, in no particular order.
+    pub fn sprite_ids(&self) -> impl Iterator<Item = SpriteId> + '_ {
+        self.sprites.keys().copied()
+    }
+
     /// Registers default sprites from the given directory.
     ///
     /// Returns a list of warnings for sprites that failed to load.

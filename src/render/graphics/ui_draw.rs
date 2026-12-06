@@ -4,8 +4,9 @@
 //! from `crate::render::ui` into a [`FrameBuffer`] using a [`FontRenderer`].
 
 use crate::render::graphics::camera::Camera;
+use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::font_renderer::FontRenderer;
-use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::ui::UiElement;
 
@@ -57,11 +58,11 @@ mod style {
 ///
 /// Elements are drawn in order: panels first, then text, then text blocks and menus.
 /// Returns an error if font rendering fails.
-pub fn draw_ui(
+pub fn draw_ui<C: Canvas + ?Sized>(
     elements: &[UiElement],
     camera: &Camera,
     font: &mut FontRenderer,
-    fb: &mut FrameBuffer,
+    fb: &mut C,
 ) -> Result<(), GraphicsError> {
     for element in elements {
         match element {
@@ -132,14 +133,14 @@ pub fn draw_ui(
 }
 
 /// Draw a text block with a background panel.
-fn draw_text_block(
+fn draw_text_block<C: Canvas + ?Sized>(
     anchor: crate::render::ui::Anchor,
     x: i32,
     y: u32,
     lines: &[String],
     size: f32,
     font: &mut FontRenderer,
-    fb: &mut FrameBuffer,
+    fb: &mut C,
 ) -> Result<(), GraphicsError> {
     if lines.is_empty() {
         return Ok(());
@@ -187,7 +188,7 @@ fn draw_text_block(
 }
 
 /// Parameters for drawing a menu.
-struct MenuDrawParams<'a> {
+struct MenuDrawParams<'a, C: Canvas + ?Sized> {
     anchor: crate::render::ui::Anchor,
     x: i32,
     y: u32,
@@ -198,11 +199,11 @@ struct MenuDrawParams<'a> {
     selected: Option<usize>,
     size: f32,
     font: &'a mut FontRenderer,
-    fb: &'a mut FrameBuffer,
+    fb: &'a mut C,
 }
 
 /// Draw a menu with title, rows, and selection highlight.
-fn draw_menu(params: MenuDrawParams<'_>) -> Result<(), GraphicsError> {
+fn draw_menu<C: Canvas + ?Sized>(params: MenuDrawParams<'_, C>) -> Result<(), GraphicsError> {
     let MenuDrawParams {
         anchor,
         x,

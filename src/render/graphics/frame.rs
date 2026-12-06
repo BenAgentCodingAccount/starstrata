@@ -1,0 +1,156 @@
+// Copyright (c) 2026 Starstrata Project
+// Licensed under the MIT License or Apache License 2.0, at your option.
+// See LICENSE-MIT and LICENSE-APACHE for details.
+//! What a graphics renderer draws with, and the CPU frame.
+//!
+//! [`RenderAssets`] holds every loaded asset a frame needs: tile sprites and
+//! styles, entity sprites, the font and the construction-site overlay. Both
+//! the CPU renderer ([`super::softbuffer_renderer::SoftbufferRenderer`]) and
+//! the GPU renderer ([`super::gpu::WgpuRenderer`]) own one, so assets load
+//! the same way for both.
+//!
+//! [`draw_frame_cpu`] draws a whole frame into a [`FrameBuffer`]. It is the
+//! reference picture: the GPU renderer draws the same layers in the same
+//! order.
+
+use std::path::Path;
+
+use crate::render::graphics::camera::Camera;
+use crate::render::graphics::font_renderer::FontRenderer;
+use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+use crate::render::graphics::sprite_loader::{Sprite, SpriteLoader};
+use crate::render::graphics::sprite_renderer::SpriteRenderer;
+use crate::render::graphics::tilemap_renderer::{draw_site_overlays, TilemapRenderer};
+use crate::render::graphics::ui_draw::draw_ui;
+use crate::render::graphics_errors::GraphicsError;
+use crate::render::snapshot::RenderSnapshot;
+
+/// Background colour behind the map: dark blue-grey `#1E1E23`.
+pub const CLEAR_COLOR: Color = Color {
+    r: 30,
+    g: 30,
+    b: 35,
+    a: 255,
+};
+
+/// Debug text: drawn at x 10, one line every 18 px from y 10, size 16.
+pub const DEBUG_TEXT_X: i32 = 10;
+/// Top of the first debug text line.
+pub const DEBUG_TEXT_Y: i32 = 10;
+/// Distance between debug text lines.
+pub const DEBUG_TEXT_LINE_STEP: i32 = 18;
+/// Debug text size in pixels.
+pub const DEBUG_TEXT_SIZE: f32 = 16.0;
+
+/// Every loaded asset a frame is drawn with.
+#[derive(Debug, Default)]
+pub struct RenderAssets {
+    /// Tile sprites, colour styles and the tile drawing rules.
+    pub tilemap: TilemapRenderer,
+    /// Entity sprites and their size and anchor.
+    pub sprites: SpriteRenderer,
+    /// Text renderer; `None` until a font loads (text is then skipped).
+    pub font: Option<FontRenderer>,
+    /// Optional `tiles/site.png` overlay drawn on construction site tiles.
+    pub site_overlay: Option<Sprite>,
+}
+
+impl RenderAssets {
+    /// Empty assets: colour styles only, no sprites, no font.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Loads a font from bytes and installs it as the text renderer.
+    ///
+    /// Replaces any previously installed font.
+    pub fn load_font(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
+        self.font = Some(FontRenderer::new(font_bytes)?);
+        Ok(())
+    }
+
+    /// Load the game's assets from `assets_root` (the repository's `assets/`
+    /// folder): the font `fonts/default.ttf`, entity sprites from `sprites/`,
+    /// tile sprites from `sprites/tiles/` and the site overlay.
+    ///
+    /// Nothing here is fatal: each missing or broken asset adds a warning
+    /// and drawing falls back (no text, colour styles, magenta entities).
+    pub fn load_from(&mut self, assets_root: &Path) -> Vec<String> {
+        let mut warnings = Vec::new();
+        let font_path = assets_root.join("fonts/default.ttf");
+        match crate::render::graphics::asset_loader::load_font(&font_path) {
+            Ok(bytes) => {
+                if let Err(e) = self.load_font(&bytes) {
+                    warnings.push(format!("failed to load font {}: {e}", font_path.display()));
+                }
+            }
+            Err(e) => warnings.push(format!("failed to read font {}: {e}", font_path.display())),
+        }
+        if self.font.is_none() {
+            warnings.push(
+                "no font loaded; text rendering will be unavailable. Provide a valid .ttf                  font at assets/fonts/default.ttf to enable text rendering."
+                    .to_string(),
+            );
+        }
+        let sprite_dir = assets_root.join("sprites");
+        warnings.extend(self.sprites.register_default_sprites(&sprite_dir));
+        warnings.extend(self.tilemap.load_tile_sprites(&sprite_dir.join("tiles")));
+        self.load_site_overlay(&sprite_dir.join("tiles/site.png"));
+        warnings
+    }
+
+    /// Loads the optional `tiles/site.png` overlay sprite.
+    ///
+    /// A missing file leaves `site_overlay` as `None` with no warning: sites
+    /// then draw a `#F1C40F` outline instead.
+    pub fn load_site_overlay(&mut self, path: &Path) {
+        if let Ok(sprite) = SpriteLoader::load_sprite(path) {
+            self.site_overlay = Some(sprite);
+        }
+    }
+}
+
+/// Draw one whole frame from `snapshot` into `fb` on the CPU.
+///
+/// Layers, back to front: background, tiles (lit or overlay-tinted),
+/// construction sites, entities, UI, debug text.
+pub fn draw_frame_cpu(
+    assets: &mut RenderAssets,
+    snapshot: &RenderSnapshot,
+    camera: &Camera,
+    fb: &mut FrameBuffer,
+) -> Result<(), GraphicsError> {
+    let (w, h) = (fb.width(), fb.height());
+    fb.fill_rect(0, 0, w, h, CLEAR_COLOR)?;
+
+    assets.tilemap.draw(snapshot, camera, fb)?;
+    draw_site_overlays(&snapshot.sites, camera, fb, assets.site_overlay.as_ref())?;
+    assets.sprites.draw(snapshot, camera, fb)?;
+
+    if let Some(font) = &mut assets.font {
+        if !snapshot.ui.is_empty() {
+            draw_ui(&snapshot.ui, camera, font, fb)?;
+        }
+        draw_debug_text(&snapshot.debug_text, font, fb)?;
+    }
+    Ok(())
+}
+
+/// Draw the debug text lines (if any) in white at the top-left.
+pub fn draw_debug_text<C: crate::render::graphics::canvas::Canvas + ?Sized>(
+    debug_text: &str,
+    font: &mut FontRenderer,
+    canvas: &mut C,
+) -> Result<(), GraphicsError> {
+    let white = Color {
+        r: 255,
+        g: 255,
+        b: 255,
+        a: 255,
+    };
+    for (i, line) in debug_text.lines().enumerate() {
+        let y = DEBUG_TEXT_Y + (i as i32) * DEBUG_TEXT_LINE_STEP;
+        font.rasterize_text(line, DEBUG_TEXT_X, y, DEBUG_TEXT_SIZE, white, canvas)?;
+    }
+    Ok(())
+}

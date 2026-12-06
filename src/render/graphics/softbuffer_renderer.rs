@@ -14,17 +14,13 @@ use std::io;
 use std::path::Path;
 
 #[cfg(feature = "graphics")]
-use super::ui_draw::draw_ui;
+use super::frame::{draw_frame_cpu, RenderAssets};
 #[cfg(feature = "graphics")]
 use super::GraphicsRenderer;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
-use crate::render::graphics::font_renderer::FontRenderer;
-#[cfg(feature = "graphics")]
 use crate::render::graphics::limits::{MAX_FRAMEBUFFER_BYTES, MAX_FRAMEBUFFER_DIMENSION};
-#[cfg(feature = "graphics")]
-use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics::sprite_renderer::SpriteRenderer;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::tilemap_renderer::TilemapRenderer;
@@ -33,7 +29,7 @@ use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
 use crate::render::snapshot::RenderSnapshot;
 #[cfg(feature = "graphics")]
-use crate::render::{Color, FrameBuffer, RenderTarget};
+use crate::render::{FrameBuffer, RenderTarget};
 
 /// Real softbuffer renderer wrapping `winit` + `softbuffer`.
 ///
@@ -55,11 +51,8 @@ pub struct SoftbufferRenderer {
     >,
     framebuffer: FrameBuffer,
     camera: Camera,
-    tilemap_renderer: TilemapRenderer,
-    sprite_renderer: SpriteRenderer,
-    font_renderer: Option<FontRenderer>,
-    /// Optional `tiles/site.png` overlay drawn on construction site tiles.
-    site_overlay: Option<Sprite>,
+    /// Tile and entity sprites, font and site overlay.
+    assets: RenderAssets,
     width: u32,
     height: u32,
 }
@@ -72,6 +65,16 @@ impl SoftbufferRenderer {
     /// [`MAX_FRAMEBUFFER_BYTES`] before allocating any `softbuffer::Buffer`.
     pub fn new(
         window: winit::window::Window,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, GraphicsError> {
+        Self::new_shared(std::sync::Arc::new(window), width, height)
+    }
+
+    /// Like [`Self::new`], for a window that is already shared (for example
+    /// after the GPU renderer failed to start on it).
+    pub fn new_shared(
+        window: std::sync::Arc<winit::window::Window>,
         width: u32,
         height: u32,
     ) -> Result<Self, GraphicsError> {
@@ -99,7 +102,6 @@ impl SoftbufferRenderer {
         let framebuffer = FrameBuffer::new(width, height)?;
         let camera = Camera::new(width, height);
 
-        let window = std::sync::Arc::new(window);
         let context = softbuffer::Context::new(std::sync::Arc::clone(&window))
             .map_err(|source| GraphicsError::BufferCreation { source })?;
         let mut surface = softbuffer::Surface::new(&context, std::sync::Arc::clone(&window))
@@ -120,10 +122,7 @@ impl SoftbufferRenderer {
             surface,
             framebuffer,
             camera,
-            tilemap_renderer: TilemapRenderer::new(),
-            sprite_renderer: SpriteRenderer::new(),
-            font_renderer: None,
-            site_overlay: None,
+            assets: RenderAssets::new(),
             width,
             height,
         })
@@ -169,59 +168,12 @@ impl SoftbufferRenderer {
     /// all positioned by [`Camera`], into the [`FrameBuffer`], then presents
     /// via [`Self::present`].
     pub fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError> {
-        let fb = &mut self.framebuffer;
-
-        // Clear: dark background.
-        let dark = Color {
-            r: 30,
-            g: 30,
-            b: 35,
-            a: 255,
-        };
-        fb.fill_rect(0, 0, self.width, self.height, dark)?;
-
-        // Draw tiles through the camera-transformed tilemap renderer.
-        self.tilemap_renderer.draw(snapshot, &self.camera, fb)?;
-
-        // Draw construction site overlays and progress bars (after tiles,
-        // before entities).
-        crate::render::graphics::tilemap_renderer::draw_site_overlays(
-            &snapshot.sites,
+        draw_frame_cpu(
+            &mut self.assets,
+            snapshot,
             &self.camera,
-            fb,
-            self.site_overlay.as_ref(),
+            &mut self.framebuffer,
         )?;
-
-        // The F5 atmosphere overlay is drawn by the tilemap renderer, from
-        // pre-tinted tile copies.
-
-        // Draw entities through the camera-transformed sprite renderer.
-        self.sprite_renderer.draw(snapshot, &self.camera, fb)?;
-
-        // Draw UI elements (panels, text, menus).
-        if !snapshot.ui.is_empty() {
-            if let Some(font_renderer) = &mut self.font_renderer {
-                draw_ui(&snapshot.ui, &self.camera, font_renderer, fb)?;
-            }
-        }
-
-        // Draw optional debug text overlay (for terminal renderer compatibility).
-        if !snapshot.debug_text.is_empty() {
-            if let Some(font_renderer) = &mut self.font_renderer {
-                let white = Color {
-                    r: 255,
-                    g: 255,
-                    b: 255,
-                    a: 255,
-                };
-                // Draw each line separately, 18px apart
-                for (i, line) in snapshot.debug_text.lines().enumerate() {
-                    let y = 10 + (i as i32) * 18;
-                    font_renderer.rasterize_text(line, 10, y, 16.0, white, fb)?;
-                }
-            }
-        }
-
         self.present()
     }
 
@@ -289,12 +241,12 @@ impl SoftbufferRenderer {
 
     /// Returns a mutable reference to the tilemap renderer for color tuning.
     pub fn tilemap_renderer_mut(&mut self) -> &mut TilemapRenderer {
-        &mut self.tilemap_renderer
+        &mut self.assets.tilemap
     }
 
     /// Returns a mutable reference to the sprite renderer for sprite registration.
     pub fn sprite_renderer_mut(&mut self) -> &mut SpriteRenderer {
-        &mut self.sprite_renderer
+        &mut self.assets.sprites
     }
 
     /// Loads the optional `tiles/site.png` overlay sprite.
@@ -302,10 +254,7 @@ impl SoftbufferRenderer {
     /// A missing file leaves `site_overlay` as `None` with no warning: sites
     /// then draw a `#F1C40F` outline instead.
     pub fn load_site_overlay(&mut self, path: &Path) {
-        if let Ok(sprite) = crate::render::graphics::sprite_loader::SpriteLoader::load_sprite(path)
-        {
-            self.site_overlay = Some(sprite);
-        }
+        self.assets.load_site_overlay(path);
     }
 
     /// Loads a font from bytes and installs it as the debug-text renderer.
@@ -314,9 +263,7 @@ impl SoftbufferRenderer {
     /// `panic::catch_unwind` so malformed fonts map to [`GraphicsError::FontLoad`]
     /// rather than aborting.
     pub fn load_font(&mut self, font_bytes: &[u8]) -> Result<(), GraphicsError> {
-        let font_renderer = FontRenderer::new(font_bytes)?;
-        self.font_renderer = Some(font_renderer);
-        Ok(())
+        self.assets.load_font(font_bytes)
     }
 }
 
@@ -344,6 +291,10 @@ impl GraphicsRenderer for SoftbufferRenderer {
 
     fn camera_mut(&mut self) -> &mut Camera {
         &mut self.camera
+    }
+
+    fn assets_mut(&mut self) -> &mut RenderAssets {
+        &mut self.assets
     }
 }
 

@@ -34,6 +34,10 @@ pub struct Cli {
     #[arg(long, value_enum)]
     pub renderer: Option<RendererChoice>,
 
+    /// Draw the graphics window on the CPU instead of the GPU.
+    #[arg(long)]
+    pub software_render: bool,
+
     /// Placeholder for the performance-test mode (accepted, no-op for now).
     #[arg(long)]
     pub benchmark: bool,
@@ -103,6 +107,12 @@ mod tests {
         assert!(cli.benchmark);
         assert_eq!(cli.action(), Action::Benchmark);
         assert_eq!(cli.renderer, None);
+    }
+
+    #[test]
+    fn software_render_flag_parses() {
+        assert!(!Cli::parse_from(["starstrata"]).software_render);
+        assert!(Cli::parse_from(["starstrata", "--software-render"]).software_render);
     }
 
     #[test]
