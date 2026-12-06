@@ -458,6 +458,10 @@ pub enum PlayerCommand {
     /// Cancel the construction site on the faced tile. Consumed by
     /// `CancelSiteSystem`.
     CancelSite,
+    /// Turn the player in place to face `(dx, dy)`, one of the four unit
+    /// directions, without moving. Consumed by `FaceSystem`, which runs first
+    /// each tick, so a turn doesn't use up the tick's move or action.
+    Face { dx: i8, dy: i8 },
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next

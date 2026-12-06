@@ -334,6 +334,53 @@ impl TickSystem for AtmosphereSystem {
     }
 }
 
+/// Face system: processes `PlayerCommand::Face`, turning the player in place.
+///
+/// Runs first each tick, so a turn followed by a move or an action in the
+/// queue both happen in the same tick. A direction that isn't one of the four
+/// unit directions is ignored. Turning away from the tile the player is
+/// working on stops the work (`WorkingOn` is removed; the site keeps its
+/// progress), the same as moving. Turning to the direction already faced
+/// changes nothing.
+pub struct FaceSystem;
+impl TickSystem for FaceSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        _tile_map: &mut TileMap,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let (dx, dy) = match input_buffer.front() {
+            Some(PlayerCommand::Face { dx, dy }) => (*dx, *dy),
+            _ => return,
+        };
+        input_buffer.pop_front();
+        if !matches!((dx, dy), (0, 1) | (0, -1) | (1, 0) | (-1, 0)) {
+            return;
+        }
+        let Some(player_entity) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+            return;
+        };
+        if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
+            facing.0 = dx;
+            facing.1 = dy;
+        }
+        // Stop work on a tile the player no longer faces.
+        let pos = world.get::<Position>(player_entity).copied();
+        let working_on = world.get::<WorkingOn>(player_entity).copied();
+        if let (Some(pos), Some(work)) = (pos, working_on) {
+            let faced = (
+                i32::from(pos.0) + i32::from(dx),
+                i32::from(pos.1) + i32::from(dy),
+            );
+            if faced != (i32::from(work.0), i32::from(work.1)) {
+                world.entity_mut(player_entity).remove::<WorkingOn>();
+            }
+        }
+    }
+}
+
 /// Movement system: processes `PlayerCommand::Move` intents.
 ///
 /// Target must be in bounds and not a blocking tile; otherwise the intent is
@@ -1098,7 +1145,8 @@ impl TickSystem for ItemSystem {
             PlayerCommand::Move(_)
             | PlayerCommand::Interact
             | PlayerCommand::PlaceSite { .. }
-            | PlayerCommand::CancelSite => {}
+            | PlayerCommand::CancelSite
+            | PlayerCommand::Face { .. } => {}
         }
     }
 }
@@ -1631,9 +1679,10 @@ const MAX_QUEUED_INTENTS: usize = 1000;
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
         let mut schedule = SystemSchedule::new();
-        // Register Phase 1 systems in order: PlaceSite -> CancelSite ->
+        // Register Phase 1 systems in order: Face -> PlaceSite -> CancelSite ->
         // Movement -> Interact -> Work -> Power -> Atmosphere -> Item -> CrewPlan ->
         // CrewMove -> Physics -> Entity -> World
+        schedule.register("face", Box::new(FaceSystem), SystemConfig::default());
         schedule.register(
             "place_site",
             Box::new(PlaceSiteSystem),
@@ -2422,6 +2471,7 @@ impl GameEngine {
                     PlayerCommand::Drop { slot, count } => (3, *slot as i16, *count as i16),
                     PlayerCommand::PlaceSite { action } => (4, action.as_u8() as i16, 0),
                     PlayerCommand::CancelSite => (5, 0, 0),
+                    PlayerCommand::Face { dx, dy } => (6, i16::from(*dx), i16::from(*dy)),
                 })
                 .collect(),
         }
@@ -2473,6 +2523,7 @@ impl GameEngine {
         }
 
         let mut schedule = SystemSchedule::new();
+        schedule.register("face", Box::new(FaceSystem), SystemConfig::default());
         schedule.register(
             "place_site",
             Box::new(PlaceSiteSystem),
@@ -2690,6 +2741,10 @@ impl GameEngine {
                         action: SiteAction::from_u8(*p1 as u8).expect("valid site action"),
                     },
                     5 => PlayerCommand::CancelSite,
+                    6 => PlayerCommand::Face {
+                        dx: *p1 as i8,
+                        dy: *p2 as i8,
+                    },
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),
@@ -6692,6 +6747,101 @@ mod tests {
         assert!(engine.ecs.get::<WorkingOn>(player).is_none());
         // Verify no Interact was ever in the input buffer (it was never enqueued).
         // The test only enqueued PlaceSite, so this is implicit.
+    }
+
+    #[test]
+    fn face_turns_in_place_without_moving() {
+        let mut engine = GameEngine::new_with_test_room();
+        let start = engine.player_position().unwrap();
+        engine.enqueue(PlayerCommand::Face { dx: -1, dy: 0 });
+        engine.tick();
+        assert_eq!(
+            engine.player_position(),
+            Some(start),
+            "turning doesn't move"
+        );
+        assert_eq!(engine.player_facing(), Some(Facing::left()));
+    }
+
+    #[test]
+    fn face_ignores_a_non_unit_direction() {
+        let mut engine = GameEngine::new_with_test_room();
+        let before = engine.player_facing();
+        engine.enqueue(PlayerCommand::Face { dx: 1, dy: 1 });
+        engine.enqueue(PlayerCommand::Face { dx: 0, dy: 0 });
+        engine.tick();
+        engine.tick();
+        assert_eq!(engine.player_facing(), before);
+        assert_eq!(engine.queued_intents(), 0, "bad turns are still consumed");
+    }
+
+    #[test]
+    fn face_does_not_use_up_the_tick() {
+        // A turn followed by a move both happen in one tick.
+        let mut engine = GameEngine::new_with_test_room();
+        let start = engine.player_position().unwrap();
+        engine.enqueue(PlayerCommand::Face { dx: -1, dy: 0 });
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+        assert_eq!(
+            engine.player_position(),
+            Some(Position(start.0 + 1, start.1))
+        );
+        assert_eq!(engine.player_facing(), Some(Facing::right()));
+        assert_eq!(engine.queued_intents(), 0);
+    }
+
+    #[test]
+    fn face_away_stops_work_and_turning_back_does_not_resume() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 1);
+        // Player at (5,5) facing down: Wall site at (5,6), work auto-starts.
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+
+        // Turning to the direction already faced keeps working.
+        engine.enqueue(PlayerCommand::Face { dx: 0, dy: 1 });
+        engine.tick();
+        assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(6));
+
+        // Turning away stops the work; the site keeps its progress.
+        engine.enqueue(PlayerCommand::Face { dx: 1, dy: 0 });
+        engine.tick();
+        assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(6));
+
+        // Turning back doesn't resume by itself...
+        engine.enqueue(PlayerCommand::Face { dx: 0, dy: 1 });
+        for _ in 0..3 {
+            engine.tick();
+        }
+        assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(6));
+
+        // ...E (Interact) does.
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick();
+        assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+        assert_eq!(site_progress(&mut engine, 5, 6), Some(7));
+    }
+
+    #[test]
+    fn save_load_roundtrip_preserves_queued_face() {
+        let mut engine = GameEngine::new_with_test_room();
+        engine.enqueue(PlayerCommand::Face { dx: -1, dy: 0 });
+        let state = engine.sim_state();
+        let mut loaded = GameEngine::from_sim_state(&state);
+        assert_eq!(loaded.queued_intents(), 1);
+        loaded.tick();
+        assert_eq!(loaded.player_facing(), Some(Facing::left()));
     }
 
     #[test]

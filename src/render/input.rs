@@ -10,14 +10,22 @@ use crate::game::MoveIntent;
 /// Game logic should translate these into intent commands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StarstrataInput {
-    /// Move up (W or Up arrow)
+    /// Move up (W)
     Up,
-    /// Move down (S or Down arrow)
+    /// Move down (S)
     Down,
-    /// Move left (A or Left arrow)
+    /// Move left (A)
     Left,
-    /// Move right (D or Right arrow)
+    /// Move right (D)
     Right,
+    /// Turn to face up without moving (Up arrow)
+    FaceUp,
+    /// Turn to face down without moving (Down arrow)
+    FaceDown,
+    /// Turn to face left without moving (Left arrow)
+    FaceLeft,
+    /// Turn to face right without moving (Right arrow)
+    FaceRight,
     /// Quit the game (Q or Escape)
     Quit,
     /// Skip turn / wait (Space or Period)
@@ -58,7 +66,22 @@ pub enum StarstrataInput {
     SlotKey(u8),
 }
 
+/// The `(dx, dy)` facing direction for a `Face*` input, or `None` for any
+/// other input.
+pub fn face_direction(input: StarstrataInput) -> Option<(i8, i8)> {
+    match input {
+        StarstrataInput::FaceUp => Some((0, -1)),
+        StarstrataInput::FaceDown => Some((0, 1)),
+        StarstrataInput::FaceLeft => Some((-1, 0)),
+        StarstrataInput::FaceRight => Some((1, 0)),
+        _ => None,
+    }
+}
+
 /// Maps a crossterm KeyEvent to a StarstrataInput.
+///
+/// WASD moves (and turns to face the move); the arrow keys turn in place.
+/// With Shift, either set pans the camera.
 ///
 /// This is a pure function for testability. It ignores key modifiers
 /// except for Ctrl+C which is handled by the terminal.
@@ -69,32 +92,60 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
     }
 
     match key.code {
-        KeyCode::Up | KeyCode::Char('w') | KeyCode::Char('W') => {
+        KeyCode::Char('w') | KeyCode::Char('W') => {
             if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Some(StarstrataInput::PanUp)
             } else {
                 Some(StarstrataInput::Up)
             }
         }
-        KeyCode::Down | KeyCode::Char('s') | KeyCode::Char('S') => {
+        KeyCode::Up => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanUp)
+            } else {
+                Some(StarstrataInput::FaceUp)
+            }
+        }
+        KeyCode::Char('s') | KeyCode::Char('S') => {
             if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Some(StarstrataInput::PanDown)
             } else {
                 Some(StarstrataInput::Down)
             }
         }
-        KeyCode::Left | KeyCode::Char('a') | KeyCode::Char('A') => {
+        KeyCode::Down => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanDown)
+            } else {
+                Some(StarstrataInput::FaceDown)
+            }
+        }
+        KeyCode::Char('a') | KeyCode::Char('A') => {
             if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Some(StarstrataInput::PanLeft)
             } else {
                 Some(StarstrataInput::Left)
             }
         }
-        KeyCode::Right | KeyCode::Char('d') | KeyCode::Char('D') => {
+        KeyCode::Left => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanLeft)
+            } else {
+                Some(StarstrataInput::FaceLeft)
+            }
+        }
+        KeyCode::Char('d') | KeyCode::Char('D') => {
             if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Some(StarstrataInput::PanRight)
             } else {
                 Some(StarstrataInput::Right)
+            }
+        }
+        KeyCode::Right => {
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                Some(StarstrataInput::PanRight)
+            } else {
+                Some(StarstrataInput::FaceRight)
             }
         }
         KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => Some(StarstrataInput::Quit),
@@ -237,7 +288,8 @@ mod tests {
     fn test_map_key_up() {
         assert_eq!(
             map_key(make_key_event(KeyCode::Up)),
-            Some(StarstrataInput::Up)
+            Some(StarstrataInput::FaceUp),
+            "the Up arrow turns in place"
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('w'))),
@@ -253,7 +305,8 @@ mod tests {
     fn test_map_key_down() {
         assert_eq!(
             map_key(make_key_event(KeyCode::Down)),
-            Some(StarstrataInput::Down)
+            Some(StarstrataInput::FaceDown),
+            "the Down arrow turns in place"
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('s'))),
@@ -269,7 +322,8 @@ mod tests {
     fn test_map_key_left() {
         assert_eq!(
             map_key(make_key_event(KeyCode::Left)),
-            Some(StarstrataInput::Left)
+            Some(StarstrataInput::FaceLeft),
+            "the Left arrow turns in place"
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('a'))),
@@ -285,7 +339,8 @@ mod tests {
     fn test_map_key_right() {
         assert_eq!(
             map_key(make_key_event(KeyCode::Right)),
-            Some(StarstrataInput::Right)
+            Some(StarstrataInput::FaceRight),
+            "the Right arrow turns in place"
         );
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('d'))),
@@ -295,6 +350,29 @@ mod tests {
             map_key(make_key_event(KeyCode::Char('D'))),
             Some(StarstrataInput::Right)
         );
+    }
+
+    #[test]
+    fn test_map_key_shift_arrows_pan() {
+        for (code, pan) in [
+            (KeyCode::Up, StarstrataInput::PanUp),
+            (KeyCode::Down, StarstrataInput::PanDown),
+            (KeyCode::Left, StarstrataInput::PanLeft),
+            (KeyCode::Right, StarstrataInput::PanRight),
+        ] {
+            let mut key = make_key_event(code);
+            key.modifiers = KeyModifiers::SHIFT;
+            assert_eq!(map_key(key), Some(pan));
+        }
+    }
+
+    #[test]
+    fn face_direction_maps_each_face_input() {
+        assert_eq!(face_direction(StarstrataInput::FaceUp), Some((0, -1)));
+        assert_eq!(face_direction(StarstrataInput::FaceDown), Some((0, 1)));
+        assert_eq!(face_direction(StarstrataInput::FaceLeft), Some((-1, 0)));
+        assert_eq!(face_direction(StarstrataInput::FaceRight), Some((1, 0)));
+        assert_eq!(face_direction(StarstrataInput::Up), None);
     }
 
     #[test]
