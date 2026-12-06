@@ -34,6 +34,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     }
 }
 

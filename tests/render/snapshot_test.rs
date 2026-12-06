@@ -50,6 +50,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -82,6 +83,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -107,6 +109,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

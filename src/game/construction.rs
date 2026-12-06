@@ -231,6 +231,23 @@ pub fn apply_build(
     Ok(())
 }
 
+/// Ticks of work a construction site needs to finish (build or deconstruct).
+pub const SITE_WORK_TICKS: u16 = 20;
+
+/// Display name of a tile's top layer, e.g. "Wall" or "Floor".
+pub fn tile_name(kind: TileKind) -> &'static str {
+    match top_to_structure(kind) {
+        Some(structure) => structure_name(structure),
+        None => match kind {
+            TileKind::Floor => "Floor",
+            TileKind::Subfloor => "Subfloor",
+            TileKind::Ground => "Ground",
+            TileKind::Space => "Space",
+            _ => "Tile",
+        },
+    }
+}
+
 /// Convert a tile kind to the structure that builds it (for deconstruct costs).
 pub fn top_to_structure(top: TileKind) -> Option<Structure> {
     match top {

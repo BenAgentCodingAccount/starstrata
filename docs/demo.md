@@ -134,6 +134,8 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 **Deconstructing:** Works the same way but goes one layer at a time: Wall → Floor → Subfloor → Ground/Space. Each layer refunds its full cost (Floor/Subfloor refund 1 Steel Sheet).
 
+**Progress bar (graphics mode):** While you work on a site, a wide bar at the bottom centre of the screen shows the action and how far along it is, e.g. `Building Wall: 65%` or `Deconstructing Floor: 30%`. It's green for builds and orange for deconstructs, and it disappears when the work finishes or stops. The small bar along the bottom of the site's tile stays, so you can see a paused site's progress after walking away. The bar is general: any future timed player action shows in it too.
+
 **On-screen hint (graphics mode):** When you place a build or deconstruct site, a transient message appears for 2 seconds: `Building… stand still (moving pauses, E resumes)` or `Deconstructing… stand still (moving pauses, E resumes)`.
 
 ### Entities

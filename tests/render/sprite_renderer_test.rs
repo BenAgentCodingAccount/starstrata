@@ -103,6 +103,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -149,6 +150,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -226,6 +228,7 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
         sites: vec![],
         site_menu: vec![],
         faced_site: None,
+        player_action: None,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());

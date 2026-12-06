@@ -483,6 +483,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -553,6 +554,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -616,6 +618,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -675,6 +678,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -759,6 +763,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -832,6 +837,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -925,6 +931,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -987,6 +994,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
         fb
@@ -1078,6 +1086,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -1147,6 +1156,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         // Actually place entity at tile (-1, 0) by setting position to (0, 0) with camera at (-0.5, 0.5)
@@ -1185,6 +1195,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -1232,6 +1243,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         // Camera at (-0.5, 0.5) so tile (-1, 0) center = (-1.5, 0.5) world
@@ -1270,6 +1282,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         // This is getting complex. Let's simplify: just test that drawing with
@@ -1340,6 +1353,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
 
         // Just verify the draw completed without panic
