@@ -1350,6 +1350,16 @@ fn run_graphics_loop(
             }
         }
 
+        // HUD progress bar for the player's timed action (e.g. building).
+        if let Some(action) = &snapshot.player_action {
+            let elements = starstrata::render::ui::action_bar_elements(
+                action,
+                backend.width(),
+                backend.height(),
+            );
+            snapshot.ui.extend(elements);
+        }
+
         // Show a transient message (e.g. "Inventory full") for 2 seconds.
         let message_expired = message
             .as_ref()
@@ -1361,12 +1371,18 @@ fn run_graphics_loop(
         if let Some((text, _)) = &message {
             // Anchor::Center puts the block's middle at (x, y), so keep y well
             // above the bottom edge or half the text is drawn off-screen.
+            // While the action bar shows, sit above its label instead.
+            let message_y = if snapshot.player_action.is_some() {
+                starstrata::render::ui::action_bar_top(backend.height()).saturating_sub(64)
+            } else {
+                backend.height().saturating_sub(48)
+            };
             snapshot
                 .ui
                 .push(starstrata::render::ui::UiElement::TextBlock {
                     anchor: starstrata::render::ui::Anchor::Center,
                     x: (backend.width() / 2) as i32,
-                    y: backend.height().saturating_sub(48),
+                    y: message_y,
                     lines: vec![text.clone()],
                     size: 1600,
                 });

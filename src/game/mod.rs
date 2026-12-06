@@ -3,6 +3,7 @@
 //! Pure simulation layer — no rendering, no input libraries, no delta time.
 //! See AGENTS.md Rule #1 and #2.
 
+pub mod action;
 pub mod atmosphere;
 pub mod construction;
 pub mod demo_scene;
@@ -18,6 +19,7 @@ pub mod test_room;
 pub mod world;
 
 // Re-export core types for convenient imports.
+pub use action::{PlayerAction, PlayerActionKind};
 pub use construction::{ConstructionSite, SiteAction, Structure};
 pub use demo_scene::{
     setup_demo_scene, DemoScene, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,

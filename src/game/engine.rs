@@ -19,7 +19,7 @@ use super::test_room::setup_test_room;
 use crate::game::atmosphere::{atmosphere_step, Atmosphere, ATMOS_TICK_INTERVAL, GAS_COUNT};
 use crate::game::construction::{
     apply_build, build_blocks, deconstruct, site_options, structure_cost, ConstructionSite,
-    SiteAction,
+    SiteAction, SITE_WORK_TICKS,
 };
 use crate::game::lighting::{compute_light_map, LightMap, LightSystem};
 use crate::game::power::{compute_power_status, PowerStatus};
@@ -1380,12 +1380,12 @@ impl TickSystem for WorkSystem {
 
         // Progress stops at 20: a finished site that must wait for its tile
         // to clear stays at 20 instead of counting past it.
-        let new_progress = site_progress.saturating_add(1).min(20);
+        let new_progress = site_progress.saturating_add(1).min(SITE_WORK_TICKS);
         if let Some(mut site) = world.get_mut::<ConstructionSite>(site_entity) {
             site.progress = new_progress;
         }
 
-        if new_progress < 20 {
+        if new_progress < SITE_WORK_TICKS {
             return;
         }
 
@@ -2005,6 +2005,44 @@ impl GameEngine {
     /// Player facing direction for read-only consumption by renderers.
     pub fn player_facing(&self) -> Option<Facing> {
         self.player.and_then(|e| self.ecs.get::<Facing>(e)).copied()
+    }
+
+    /// The player's timed action in progress, or `None` when the player is
+    /// not busy.
+    ///
+    /// Today the only timed action is work on a construction site: the
+    /// player has `WorkingOn` for a tile they face that holds a site. The
+    /// progress is the site's, out of [`SITE_WORK_TICKS`]. A site waiting at
+    /// full progress for its tile to clear still reports, at 100%.
+    pub fn player_action(&mut self) -> Option<crate::game::PlayerAction> {
+        use crate::game::{PlayerAction, PlayerActionKind};
+        let player = self.player()?;
+        let work = *self.ecs.get::<WorkingOn>(player)?;
+        let pos = *self.ecs.get::<Position>(player)?;
+        let facing = *self.ecs.get::<Facing>(player)?;
+        let faced = (
+            i32::from(pos.0) + i32::from(facing.0),
+            i32::from(pos.1) + i32::from(facing.1),
+        );
+        if faced != (i32::from(work.0), i32::from(work.1)) {
+            return None;
+        }
+        let (action, progress) = self
+            .construction_sites()
+            .into_iter()
+            .find(|(x, y, _, _)| (*x, *y) == (work.0, work.1))
+            .map(|(_, _, action, progress)| (action, progress))?;
+        let kind = match action {
+            SiteAction::Build(structure) => PlayerActionKind::Build(structure),
+            SiteAction::Deconstruct => {
+                PlayerActionKind::Deconstruct(self.tile_map.tile(work.0, work.1)?)
+            }
+        };
+        Some(PlayerAction {
+            kind,
+            progress,
+            total: SITE_WORK_TICKS,
+        })
     }
 
     /// All construction sites on the map: `(tile_x, tile_y, action, progress)`.
@@ -6831,6 +6869,77 @@ mod tests {
         engine.tick();
         assert!(engine.ecs.get::<WorkingOn>(player).is_some());
         assert_eq!(site_progress(&mut engine, 5, 6), Some(7));
+    }
+
+    #[test]
+    fn player_action_reports_build_progress_until_done() {
+        use crate::game::construction::{SiteAction, Structure};
+        use crate::game::{PlayerAction, PlayerActionKind};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        assert_eq!(engine.player_action(), None, "idle player has no action");
+        give(&mut engine, player, 4, 1);
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        for _ in 0..13 {
+            engine.tick();
+        }
+        let action = engine.player_action().expect("building");
+        assert_eq!(
+            action,
+            PlayerAction {
+                kind: PlayerActionKind::Build(Structure::Wall),
+                progress: 13,
+                total: 20,
+            }
+        );
+        assert_eq!(action.percent(), 65);
+        for _ in 0..7 {
+            engine.tick();
+        }
+        assert_eq!(engine.tile_map.tile(5, 6), Some(TileKind::Wall));
+        assert_eq!(
+            engine.player_action(),
+            None,
+            "a finished build ends the action"
+        );
+    }
+
+    #[test]
+    fn player_action_reports_what_is_deconstructed() {
+        use crate::game::construction::SiteAction;
+        use crate::game::PlayerActionKind;
+        let mut engine = GameEngine::new_with_test_room();
+        let _ = engine.tile_map.set_tile(5, 6, TileKind::Wall);
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Deconstruct,
+        });
+        engine.tick();
+        let action = engine.player_action().expect("deconstructing");
+        assert_eq!(action.kind, PlayerActionKind::Deconstruct(TileKind::Wall));
+        assert_eq!(action.progress, 1);
+    }
+
+    #[test]
+    fn player_action_ends_when_the_player_moves_or_turns_away() {
+        use crate::game::construction::{SiteAction, Structure};
+        for stop in [
+            PlayerCommand::Face { dx: 1, dy: 0 },
+            PlayerCommand::Move(MoveIntent::left()),
+        ] {
+            let mut engine = GameEngine::new_with_test_room();
+            let player = engine.player().unwrap();
+            give(&mut engine, player, 4, 1);
+            engine.enqueue(PlayerCommand::PlaceSite {
+                action: SiteAction::Build(Structure::Wall),
+            });
+            engine.tick();
+            assert!(engine.player_action().is_some());
+            engine.enqueue(stop);
+            engine.tick();
+            assert_eq!(engine.player_action(), None, "{stop:?} ends the action");
+        }
     }
 
     #[test]

@@ -1070,6 +1070,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         }
     }
 
@@ -1096,6 +1097,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         }
     }
 
@@ -1401,6 +1403,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1437,6 +1440,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         }
     }
 
@@ -1588,6 +1592,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         }
     }
 
@@ -1707,6 +1712,7 @@ mod tests {
                 sites: vec![],
                 site_menu: vec![],
                 faced_site: None,
+                player_action: None,
             };
             let camera = camera_zoom_16();
             let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1778,6 +1784,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1880,6 +1887,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         }
     }
 

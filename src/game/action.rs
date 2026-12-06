@@ -1,0 +1,66 @@
+//! The player's current timed action, as read-only data for the HUD.
+//!
+//! A timed action is anything the player does over several ticks while
+//! standing still: today, working on a construction site (build or
+//! deconstruct). [`GameEngine::player_action`](crate::game::GameEngine::player_action)
+//! reports the one in progress, if any. A new timed action adds a
+//! [`PlayerActionKind`] variant and a branch there, and it gets the HUD
+//! progress bar with no renderer change.
+//!
+//! This is a view computed from the simulation state each time it's asked
+//! for. It isn't stored or saved, so it can never disagree with the state it
+//! reports on.
+
+use crate::game::construction::Structure;
+use crate::game::world::TileKind;
+
+/// What the player's timed action is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlayerActionKind {
+    /// Building `Structure` on a construction site.
+    Build(Structure),
+    /// Deconstructing the top layer of a tile, currently of this kind.
+    Deconstruct(TileKind),
+}
+
+/// A timed action in progress: `progress` of `total` ticks done.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerAction {
+    /// What is being done.
+    pub kind: PlayerActionKind,
+    /// Ticks of work done so far (`0..=total`).
+    pub progress: u16,
+    /// Ticks of work the action needs in total (never 0).
+    pub total: u16,
+}
+
+impl PlayerAction {
+    /// Progress as a whole percentage, `0..=100`, rounded down.
+    pub fn percent(&self) -> u16 {
+        let total = u32::from(self.total.max(1));
+        (u32::from(self.progress.min(self.total)) * 100 / total) as u16
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn percent_rounds_down_and_clamps() {
+        let mut action = PlayerAction {
+            kind: PlayerActionKind::Build(Structure::Wall),
+            progress: 13,
+            total: 20,
+        };
+        assert_eq!(action.percent(), 65);
+        action.progress = 0;
+        assert_eq!(action.percent(), 0);
+        action.progress = 20;
+        assert_eq!(action.percent(), 100);
+        action.progress = 25;
+        assert_eq!(action.percent(), 100, "progress past the total clamps");
+        action.total = 0;
+        assert_eq!(action.percent(), 0, "a zero total doesn't divide by zero");
+    }
+}

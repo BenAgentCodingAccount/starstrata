@@ -12,11 +12,12 @@ use std::collections::HashSet;
 
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::{
-    cost_string, site_options, structure_cost, structure_name, top_to_structure, SiteAction,
+    cost_string, site_options, structure_cost, structure_name, tile_name, top_to_structure,
+    SiteAction,
 };
 use crate::game::power::NetworkPower;
 use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
-use crate::game::{GameEngine, Position};
+use crate::game::{GameEngine, PlayerAction, PlayerActionKind, Position};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
 
@@ -36,6 +37,44 @@ pub struct RenderEntity {
     /// True when the entity's facing direction is left (dx < 0).
     /// Entities without a Facing component get false.
     pub flip_x: bool,
+}
+
+/// The player's timed action for display: a label such as "Building Wall",
+/// its progress out of `total` ticks, and its whole percentage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerActionView {
+    /// What the player is doing, e.g. "Building Wall" or "Deconstructing
+    /// Floor".
+    pub label: String,
+    /// Ticks of work done.
+    pub progress: u16,
+    /// Ticks of work the action needs.
+    pub total: u16,
+    /// Progress as a whole percentage, `0..=100`.
+    pub percent: u16,
+    /// True for a deconstruct (the bar is orange instead of green).
+    pub deconstruct: bool,
+}
+
+impl PlayerActionView {
+    /// The display view of a simulation [`PlayerAction`].
+    pub fn from_action(action: &PlayerAction) -> Self {
+        let (label, deconstruct) = match action.kind {
+            PlayerActionKind::Build(structure) => {
+                (format!("Building {}", structure_name(structure)), false)
+            }
+            PlayerActionKind::Deconstruct(kind) => {
+                (format!("Deconstructing {}", tile_name(kind)), true)
+            }
+        };
+        Self {
+            label,
+            progress: action.progress,
+            total: action.total,
+            percent: action.percent(),
+            deconstruct,
+        }
+    }
 }
 
 /// A construction site for display: its tile, label, progress, and whether it
@@ -122,6 +161,8 @@ pub struct RenderSnapshot {
     pub site_menu: Vec<SiteMenuRow>,
     /// The label and progress of a site on the faced tile, for the F3 line.
     pub faced_site: Option<(String, u16)>,
+    /// The player's timed action in progress, for the HUD progress bar.
+    pub player_action: Option<PlayerActionView>,
     /// Tile states (doors/airlocks) row-major, same layout as `tiles`.
     /// `None` for tiles without state (floor, wall, etc.).
     pub tile_states: Vec<Option<TileState>>,
@@ -199,6 +240,10 @@ pub struct CrewDebug {
 pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
     // All construction sites on the map. This takes a mutable borrow of the
     // engine, so it is done before any immutable `tile_map` borrow is taken.
+    let player_action = engine
+        .player_action()
+        .map(|action| PlayerActionView::from_action(&action));
+
     let sites: Vec<SiteView> = engine
         .construction_sites()
         .into_iter()
@@ -376,6 +421,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         sites,
         site_menu,
         faced_site,
+        player_action,
         tile_states,
         inventory,
         ground_items: engine.ground_items(),
@@ -613,6 +659,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -653,6 +700,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
         let lines = inventory_lines(&snapshot);
         assert_eq!(
@@ -685,6 +733,7 @@ mod tests {
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
+            player_action: None,
         };
         let grid = snapshot_to_grid(&snapshot);
         assert_eq!(grid, vec![vec![',', ' ', ':']]);
