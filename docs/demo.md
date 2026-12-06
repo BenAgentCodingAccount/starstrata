@@ -46,10 +46,11 @@ The table below lists every mapped action and its key bindings in each mode.
 
 | Action | Terminal | Graphics |
 |--------|----------|----------|
-| Move up | `W` / `Up Arrow` | `W` / `Up Arrow` |
-| Move down | `S` / `Down Arrow` | `S` / `Down Arrow` |
-| Move left | `A` / `Left Arrow` | `A` / `Left Arrow` |
-| Move right | `D` / `Right Arrow` | `D` / `Right Arrow` |
+| Move up (and face up) | `W` | `W` |
+| Move down (and face down) | `S` | `S` |
+| Move left (and face left) | `A` | `A` |
+| Move right (and face right) | `D` | `D` |
+| Turn to face up / down / left / right, without moving | Arrow keys | Arrow keys |
 | Pan camera up | — | `Shift + W` / `Shift + Up Arrow` |
 | Pan camera down | — | `Shift + S` / `Shift + Down Arrow` |
 | Pan camera left | — | `Shift + A` / `Shift + Left Arrow` |
@@ -67,7 +68,10 @@ The table below lists every mapped action and its key bindings in each mode.
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
-- Shift + movement keys pan the camera independently of the player (graphics only).
+- WASD moves the player and turns them to face the way they walk. The arrow keys only turn the player in place (one turn per press; holding an arrow doesn't repeat). Facing decides which tile `E` interacts with and `B` builds on.
+- A turn doesn't use up the player's step: a turn and a move or action in the same tick both happen.
+- While a menu, list or prompt is open, the arrow keys (and WASD) move the selection instead.
+- Shift + WASD or Shift + arrow keys pan the camera independently of the player (graphics only).
 - Unknown keys in terminal mode map to `Skip` (wait a tick).
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
 - The debug overlay (F3) shows one `Power: <supply>/<demand> (<powered> of <machines> machines powered)` line per power network that has machines, or `Power: no machines` when there are none, plus an `Air: here <pressure> kPa <temperature> °C | ahead <pressure> kPa <temperature> °C` line giving the pressure and temperature of the player's tile and the faced tile (`vacuum` for Space or an empty air-holding tile, `sealed` for a wall, closed door or sealed airlock).
@@ -124,7 +128,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 **Placing a site:** Move the selection with **Up/Down** arrows or press a digit key (`1`–`9`) to jump to a row. Press **Enter** to confirm. If you can afford the cost, the site is placed **and work starts immediately** — you don't need to press **E**. A progress bar appears on the tile.
 
-**Working:** While you stand still facing the site, progress increases by 1 per tick (20 ticks to finish). Any **movement key** (even a tap to turn) pauses the work and keeps the progress. Press **E** on the site to resume.
+**Working:** While you stand still facing the site, progress increases by 1 per tick (20 ticks to finish). Moving (WASD), or turning away from the site with the arrow keys, stops the work and keeps the progress. Turning back doesn't resume it on its own: press **E** on the site to resume.
 
 **Cancelling:** Open the build menu on a tile that already has a site; the menu shows a `Cancel <Structure>` row. Confirming it removes the site and refunds the full build cost (overflow drops on your tile if your inventory is full).
 
@@ -268,9 +272,9 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 
 ## Quick verification checklist
 
-- [ ] `cargo run` launches terminal demo; player moves with WASD/arrows.
+- [ ] `cargo run` launches terminal demo; player moves with WASD and turns in place with the arrow keys.
 - [ ] `cargo run --features graphics -- --renderer graphics` launches graphics demo; camera follows player.
-- [ ] Shift + arrows pans camera (graphics only).
+- [ ] Shift + WASD or Shift + arrows pans the camera (graphics only).
 - [ ] `=` / `-` zooms in/out.
 - [ ] `Space` / `.` waits a tick.
 - [ ] `Q` / `Esc` quits.

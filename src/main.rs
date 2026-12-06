@@ -224,32 +224,60 @@ fn map_key(
     let shift = modifiers.shift_key();
     match physical_key {
         winit::keyboard::PhysicalKey::Code(code) => match code {
-            KeyCode::KeyW | KeyCode::ArrowUp => {
+            KeyCode::KeyW => {
                 if shift {
                     Some(StarstrataInput::PanUp)
                 } else {
                     Some(StarstrataInput::Up)
                 }
             }
-            KeyCode::KeyS | KeyCode::ArrowDown => {
+            KeyCode::ArrowUp => {
+                if shift {
+                    Some(StarstrataInput::PanUp)
+                } else {
+                    Some(StarstrataInput::FaceUp)
+                }
+            }
+            KeyCode::KeyS => {
                 if shift {
                     Some(StarstrataInput::PanDown)
                 } else {
                     Some(StarstrataInput::Down)
                 }
             }
-            KeyCode::KeyA | KeyCode::ArrowLeft => {
+            KeyCode::ArrowDown => {
+                if shift {
+                    Some(StarstrataInput::PanDown)
+                } else {
+                    Some(StarstrataInput::FaceDown)
+                }
+            }
+            KeyCode::KeyA => {
                 if shift {
                     Some(StarstrataInput::PanLeft)
                 } else {
                     Some(StarstrataInput::Left)
                 }
             }
-            KeyCode::KeyD | KeyCode::ArrowRight => {
+            KeyCode::ArrowLeft => {
+                if shift {
+                    Some(StarstrataInput::PanLeft)
+                } else {
+                    Some(StarstrataInput::FaceLeft)
+                }
+            }
+            KeyCode::KeyD => {
                 if shift {
                     Some(StarstrataInput::PanRight)
                 } else {
                     Some(StarstrataInput::Right)
+                }
+            }
+            KeyCode::ArrowRight => {
+                if shift {
+                    Some(StarstrataInput::PanRight)
+                } else {
+                    Some(StarstrataInput::FaceRight)
                 }
             }
             KeyCode::KeyQ | KeyCode::Escape => Some(StarstrataInput::Quit),
@@ -305,7 +333,20 @@ impl WinitInputHandler {
                     }
                     _ => return inputs,
                 };
-                inputs.push(if shift { pan } else { movement });
+                let is_arrow = matches!(
+                    code,
+                    KeyCode::ArrowUp
+                        | KeyCode::ArrowDown
+                        | KeyCode::ArrowLeft
+                        | KeyCode::ArrowRight
+                );
+                if shift {
+                    inputs.push(pan);
+                } else if !is_arrow {
+                    // A held arrow without Shift does nothing: arrows turn
+                    // once per press, they don't move.
+                    inputs.push(movement);
+                }
             }
         }
         inputs
@@ -434,9 +475,28 @@ impl WinitInputHandler {
                                 self.inputs.push(movement_input(code, false));
                             }
                         } else {
-                            // Menu closed: normal movement tracking
-                            self.pressed_movement_keys.insert(code);
-                            self.last_pressed_movement_key = Some(code);
+                            // Menu closed: an arrow without Shift turns the
+                            // player once per press (repeats ignored). WASD,
+                            // and arrows with Shift (camera pan), are tracked
+                            // as held keys.
+                            let face = match code {
+                                KeyCode::ArrowUp => Some(StarstrataInput::FaceUp),
+                                KeyCode::ArrowDown => Some(StarstrataInput::FaceDown),
+                                KeyCode::ArrowLeft => Some(StarstrataInput::FaceLeft),
+                                KeyCode::ArrowRight => Some(StarstrataInput::FaceRight),
+                                _ => None,
+                            };
+                            match face {
+                                Some(face) if !modifiers.shift_key() => {
+                                    if !repeat {
+                                        self.inputs.push(face);
+                                    }
+                                }
+                                _ => {
+                                    self.pressed_movement_keys.insert(code);
+                                    self.last_pressed_movement_key = Some(code);
+                                }
+                            }
                         }
                     }
                     winit::event::ElementState::Released => {
@@ -579,6 +639,14 @@ fn run_terminal_loop(
                 StarstrataInput::Down => engine.enqueue_move(MoveIntent::down()),
                 StarstrataInput::Left => engine.enqueue_move(MoveIntent::left()),
                 StarstrataInput::Right => engine.enqueue_move(MoveIntent::right()),
+                StarstrataInput::FaceUp
+                | StarstrataInput::FaceDown
+                | StarstrataInput::FaceLeft
+                | StarstrataInput::FaceRight => {
+                    if let Some((dx, dy)) = starstrata::render::input::face_direction(input) {
+                        engine.enqueue(starstrata::game::world::PlayerCommand::Face { dx, dy });
+                    }
+                }
                 StarstrataInput::Quit => break,
                 StarstrataInput::Skip => {} // No-op, just consume a tick
                 StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
@@ -955,6 +1023,19 @@ fn run_graphics_loop(
                                 starstrata::render::ui::PickUpStart::Open(screen) => {
                                     pickup = Some(screen);
                                 }
+                            }
+                        }
+                        StarstrataInput::FaceUp
+                        | StarstrataInput::FaceDown
+                        | StarstrataInput::FaceLeft
+                        | StarstrataInput::FaceRight => {
+                            // Arrow keys: turn in place.
+                            if let Some((dx, dy)) = starstrata::render::input::face_direction(input)
+                            {
+                                engine.enqueue(starstrata::game::world::PlayerCommand::Face {
+                                    dx,
+                                    dy,
+                                });
                             }
                         }
                         StarstrataInput::Drop(slot) => {
@@ -1440,22 +1521,100 @@ mod tests {
         assert!(handler.pressed_movement_keys.is_empty());
     }
 
+    fn press(handler: &mut WinitInputHandler, code: KeyCode, repeat: bool, mods: ModifiersState) {
+        handler.on_key_inner(
+            winit::keyboard::PhysicalKey::Code(code),
+            winit::event::ElementState::Pressed,
+            repeat,
+            mods,
+        );
+    }
+
     #[test]
-    fn on_key_menu_closed_arrow_down_tracks_in_pressed() {
+    fn on_key_menu_closed_arrow_turns_once_per_press() {
         let mut handler = WinitInputHandler {
             menu_open: false,
             ..Default::default()
         };
-
-        handler.on_key_inner(
-            winit::keyboard::PhysicalKey::Code(KeyCode::ArrowDown),
-            winit::event::ElementState::Pressed,
+        press(
+            &mut handler,
+            KeyCode::ArrowDown,
             false,
             ModifiersState::empty(),
         );
+        press(
+            &mut handler,
+            KeyCode::ArrowDown,
+            true,
+            ModifiersState::empty(),
+        );
+        assert_eq!(
+            handler.inputs,
+            vec![StarstrataInput::FaceDown],
+            "repeats ignored"
+        );
+        assert!(
+            !handler.pressed_movement_keys.contains(&KeyCode::ArrowDown),
+            "an arrow is not a held movement key"
+        );
+        assert!(
+            handler.take_held_movement().is_empty(),
+            "a turn never moves"
+        );
+    }
 
+    #[test]
+    fn on_key_menu_closed_wasd_tracks_as_held_movement() {
+        let mut handler = WinitInputHandler {
+            menu_open: false,
+            ..Default::default()
+        };
+        press(&mut handler, KeyCode::KeyS, false, ModifiersState::empty());
         assert!(handler.inputs.is_empty());
-        assert!(handler.pressed_movement_keys.contains(&KeyCode::ArrowDown));
+        assert!(handler.pressed_movement_keys.contains(&KeyCode::KeyS));
+        assert_eq!(handler.take_held_movement(), vec![StarstrataInput::Down]);
+    }
+
+    #[test]
+    fn on_key_menu_closed_shift_arrow_pans() {
+        let mut handler = WinitInputHandler {
+            menu_open: false,
+            ..Default::default()
+        };
+        handler.modifiers = ModifiersState::SHIFT;
+        press(
+            &mut handler,
+            KeyCode::ArrowLeft,
+            false,
+            ModifiersState::SHIFT,
+        );
+        assert!(handler.inputs.is_empty());
+        assert_eq!(handler.take_held_movement(), vec![StarstrataInput::PanLeft]);
+        // Letting go of Shift while still holding the arrow doesn't move.
+        handler.modifiers = ModifiersState::empty();
+        assert!(handler.take_held_movement().is_empty());
+    }
+
+    #[test]
+    fn map_key_arrows_face_and_wasd_move() {
+        let none = ModifiersState::empty();
+        let code = |c| winit::keyboard::PhysicalKey::Code(c);
+        assert_eq!(
+            map_key(code(KeyCode::ArrowUp), none),
+            Some(StarstrataInput::FaceUp)
+        );
+        assert_eq!(
+            map_key(code(KeyCode::ArrowRight), none),
+            Some(StarstrataInput::FaceRight)
+        );
+        assert_eq!(
+            map_key(code(KeyCode::KeyW), none),
+            Some(StarstrataInput::Up)
+        );
+        assert_eq!(
+            map_key(code(KeyCode::ArrowUp), ModifiersState::SHIFT),
+            Some(StarstrataInput::PanUp)
+        );
     }
 
     #[test]
