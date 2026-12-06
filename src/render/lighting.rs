@@ -9,6 +9,7 @@
 //!
 //! Gated behind `#[cfg(feature = "graphics")]`.
 
+use crate::render::atmos_colors::{band_color, AtmosOverlayMode, BAND_SLOTS, OVERLAY_ALPHA};
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::sprite_loader::Sprite;
 
@@ -119,6 +120,87 @@ impl DarkenedCache {
     }
 
     /// Number of registered slots.
+    pub fn slot_count(&self) -> usize {
+        self.slots.len()
+    }
+}
+
+/// Blend a sprite with an overlay colour at `alpha`, into a new sprite at the
+/// sprite's native size. Each pixel's RGB becomes
+/// [`blend_over_opaque`](crate::render::atmos_colors::blend_over_opaque) of
+/// the pixel and `color`; alpha is unchanged.
+pub fn tint_sprite(sprite: &Sprite, color: (u8, u8, u8), alpha: u8) -> Sprite {
+    let mut out = sprite.clone();
+    for chunk in out.pixels_mut().chunks_mut(4) {
+        let (r, g, b) = crate::render::atmos_colors::blend_over_opaque(
+            (chunk[0], chunk[1], chunk[2]),
+            color,
+            alpha,
+        );
+        chunk[0] = r;
+        chunk[1] = g;
+        chunk[2] = b;
+    }
+    out
+}
+
+/// A cache of overlay-tinted sprite copies: for each sprite slot, one copy
+/// per F5 overlay mode (pressure, temperature) and band (the 16 scale bands
+/// plus the vacuum band).
+///
+/// Copies start from the original sprite, not a darkened one: overlay tiles
+/// are drawn unlit so the reading is clear in a dark room. Like
+/// [`DarkenedCache`], it is built once when sprites load, at native size.
+#[derive(Debug, Clone, Default)]
+pub struct TintedCache {
+    /// `slots[slot][mode * BAND_SLOTS + band]`; `mode` 0 is pressure, 1 is
+    /// temperature.
+    slots: Vec<Option<Vec<Sprite>>>,
+}
+
+impl TintedCache {
+    /// Create an empty cache.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    fn mode_index(mode: AtmosOverlayMode) -> Option<usize> {
+        match mode {
+            AtmosOverlayMode::Off => None,
+            AtmosOverlayMode::Pressure => Some(0),
+            AtmosOverlayMode::Temperature => Some(1),
+        }
+    }
+
+    /// Register a base sprite for `slot` and precompute its tinted copies for
+    /// both overlay modes and every band. Calling again replaces the entry.
+    pub fn register(&mut self, slot: usize, sprite: &Sprite) {
+        if slot >= self.slots.len() {
+            self.slots.resize_with(slot + 1, || None);
+        }
+        let mut copies = Vec::with_capacity(2 * BAND_SLOTS);
+        for mode in [AtmosOverlayMode::Pressure, AtmosOverlayMode::Temperature] {
+            for band in 0..BAND_SLOTS as u8 {
+                copies.push(tint_sprite(sprite, band_color(mode, band), OVERLAY_ALPHA));
+            }
+        }
+        self.slots[slot] = Some(copies);
+    }
+
+    /// The tinted copy for `slot` in `mode` at `band`, or `None` when the
+    /// slot has no sprite, the mode is Off, or the band is out of range.
+    pub fn get(&self, slot: usize, mode: AtmosOverlayMode, band: u8) -> Option<&Sprite> {
+        let mode = Self::mode_index(mode)?;
+        if usize::from(band) >= BAND_SLOTS {
+            return None;
+        }
+        self.slots
+            .get(slot)?
+            .as_ref()?
+            .get(mode * BAND_SLOTS + usize::from(band))
+    }
+
+    /// Number of slots (registered or not).
     pub fn slot_count(&self) -> usize {
         self.slots.len()
     }
@@ -256,5 +338,51 @@ mod tests {
     #[test]
     fn effective_level_clamps_above_max() {
         assert_eq!(effective_level(true, 200), 15);
+    }
+
+    #[test]
+    fn tint_sprite_blends_every_pixel_keeps_alpha() {
+        let sprite = Sprite::new_test(16, 16, 200, 100, 50, 128);
+        let tinted = tint_sprite(&sprite, (0, 0, 255), OVERLAY_ALPHA);
+        let expected = crate::render::atmos_colors::blend_over_opaque(
+            (200, 100, 50),
+            (0, 0, 255),
+            OVERLAY_ALPHA,
+        );
+        for (col, row) in [(0, 0), (8, 8), (15, 15)] {
+            let p = pixel(&tinted, col, row);
+            assert_eq!((p[0], p[1], p[2]), expected);
+            assert_eq!(p[3], 128, "alpha unchanged");
+        }
+    }
+
+    #[test]
+    fn tinted_cache_holds_every_mode_and_band() {
+        let mut cache = TintedCache::new();
+        cache.register(2, &red_sprite());
+        assert_eq!(cache.slot_count(), 3);
+        assert!(
+            cache.get(0, AtmosOverlayMode::Pressure, 0).is_none(),
+            "unregistered slot"
+        );
+        assert!(
+            cache.get(2, AtmosOverlayMode::Off, 0).is_none(),
+            "Off has no copies"
+        );
+        assert!(cache
+            .get(2, AtmosOverlayMode::Pressure, BAND_SLOTS as u8)
+            .is_none());
+        for mode in [AtmosOverlayMode::Pressure, AtmosOverlayMode::Temperature] {
+            for band in 0..BAND_SLOTS as u8 {
+                let copy = cache.get(2, mode, band).expect("tinted copy");
+                let expected = crate::render::atmos_colors::blend_over_opaque(
+                    (255, 0, 0),
+                    band_color(mode, band),
+                    OVERLAY_ALPHA,
+                );
+                let p = pixel(copy, 3, 3);
+                assert_eq!((p[0], p[1], p[2]), expected, "{mode:?} band {band}");
+            }
+        }
     }
 }

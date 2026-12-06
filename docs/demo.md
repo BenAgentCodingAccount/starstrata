@@ -206,6 +206,8 @@ Press **F5** to cycle the atmosphere overlay: **off → pressure → temperature
   - 20 → 60 °C: green to red `#C0392B`
   - ≥ 60 °C: red
 
+Each scale is drawn in **16 colour steps** rather than a smooth blend: band 0 is the blue end, band 15 the red end, and a vacuum (0 kPa) or Space tile has its own dark band. Tinted tiles are drawn **unlit**, so the reading is clear even in a dark room. Walls, closed doors and sealed airlocks stay lit as usual. The tinted tile copies are built once when sprites load, so the overlay costs no more per frame than drawing without it.
+
 A small legend (`Overlay: pressure (F5)` or `Overlay: temperature (F5)`) appears in the top-left corner while the overlay is on.
 
 ### Lighting

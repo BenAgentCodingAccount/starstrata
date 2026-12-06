@@ -85,6 +85,94 @@ pub fn temperature_color(temperature_ck: u32) -> (u8, u8, u8) {
     (r, g, b)
 }
 
+/// Number of colour bands each overlay scale is cut into (bands `0..=15`).
+pub const OVERLAY_BANDS: u8 = 16;
+
+/// The band for "vacuum / empty": a tile that holds no air, or a Space tile,
+/// under the pressure overlay. It sits after the 16 scale bands.
+pub const VACUUM_BAND: u8 = OVERLAY_BANDS;
+
+/// Number of band slots per overlay mode: the 16 scale bands plus
+/// [`VACUUM_BAND`].
+pub const BAND_SLOTS: usize = OVERLAY_BANDS as usize + 1;
+
+/// The colour band (`0..=15`) for a pressure or temperature value.
+///
+/// Each scale is sampled at 16 evenly spaced points, from its blue end
+/// (band 0) to its red end (band 15). A value falls in the band whose sample
+/// point is nearest. So band 0 and band 15 are exactly the scale's end
+/// colours, and each band's colour is the colour at the band's centre.
+///
+/// - **Pressure** (`value` in Pa): 90 kPa and above is band 0, and 20 kPa and
+///   below is band 15. Exactly 0 Pa is [`VACUUM_BAND`].
+/// - **Temperature** (`value` in hundredths of a kelvin): 0 °C and below is
+///   band 0, and 60 °C and above is band 15. 20 °C (green) is band 5.
+/// - **Off:** always band 0. Callers only ask for a band while the overlay
+///   is on.
+///
+/// The band never goes down as pressure falls or as temperature rises.
+pub fn overlay_band(mode: AtmosOverlayMode, value: u32) -> u8 {
+    let top = u32::from(OVERLAY_BANDS - 1);
+    match mode {
+        AtmosOverlayMode::Off => 0,
+        AtmosOverlayMode::Pressure => {
+            if value == 0 {
+                return VACUUM_BAND;
+            }
+            // 0 at 90 kPa (blue), 70_000 at 20 kPa (red).
+            let along = 90_000u32.saturating_sub(value).min(70_000);
+            ((along * top + 35_000) / 70_000) as u8
+        }
+        AtmosOverlayMode::Temperature => {
+            // Hundredths of a degree Celsius above 0 °C, clamped to 0..=60 °C.
+            let along = value.saturating_sub(27_315).min(6_000);
+            ((along * top + 3_000) / 6_000) as u8
+        }
+    }
+}
+
+/// The colour of a band: the scale's colour at the band's centre.
+/// [`VACUUM_BAND`] is the dark vacuum colour. Off is treated as pressure.
+pub fn band_color(mode: AtmosOverlayMode, band: u8) -> (u8, u8, u8) {
+    let top = u32::from(OVERLAY_BANDS - 1);
+    let band = u32::from(band);
+    match mode {
+        AtmosOverlayMode::Temperature => temperature_color(27_315 + band.min(top) * 6_000 / top),
+        AtmosOverlayMode::Off | AtmosOverlayMode::Pressure => {
+            if band >= u32::from(VACUUM_BAND) {
+                pressure_color(0)
+            } else {
+                pressure_color(90_000 - band * 70_000 / top)
+            }
+        }
+    }
+}
+
+/// The overlay band for one tile, or `None` when the tile is not tinted.
+///
+/// - **Pressure:** a tile that holds air gets the band for its pressure, or
+///   [`VACUUM_BAND`] when it is empty. A Space tile gets [`VACUUM_BAND`].
+///   Walls, closed doors and sealed airlocks are not tinted.
+/// - **Temperature:** only tiles that hold air are tinted.
+/// - **Off:** nothing is tinted.
+pub fn tile_overlay_band(
+    mode: AtmosOverlayMode,
+    kind: TileKind,
+    state: Option<TileState>,
+    pressure_pa: u32,
+    temperature_ck: u32,
+) -> Option<u8> {
+    let holds = tile_holds_air(kind, state);
+    match mode {
+        AtmosOverlayMode::Off => None,
+        AtmosOverlayMode::Pressure if holds => Some(overlay_band(mode, pressure_pa)),
+        AtmosOverlayMode::Pressure if kind == TileKind::Space => Some(VACUUM_BAND),
+        AtmosOverlayMode::Pressure => None,
+        AtmosOverlayMode::Temperature if holds => Some(overlay_band(mode, temperature_ck)),
+        AtmosOverlayMode::Temperature => None,
+    }
+}
+
 /// Composite `overlay` over `base` with source-over alpha blending, assuming
 /// `base` is fully opaque (alpha 255). `alpha` is 0..=255.
 ///
@@ -215,5 +303,110 @@ mod tests {
         ));
         // Airlock with no state counts as sealed.
         assert!(!tile_holds_air(TileKind::Airlock, None));
+    }
+
+    #[test]
+    fn overlay_band_pressure_ends_and_vacuum() {
+        let p = AtmosOverlayMode::Pressure;
+        assert_eq!(
+            overlay_band(p, 101_325),
+            0,
+            "101.3 kPa is the blue-end band"
+        );
+        assert_eq!(overlay_band(p, 90_000), 0);
+        assert_eq!(overlay_band(p, 10_000), 15, "10 kPa is the red-end band");
+        assert_eq!(overlay_band(p, 20_000), 15);
+        assert_eq!(overlay_band(p, 1), 15, "a trace of air is still red");
+        assert_eq!(overlay_band(p, 0), VACUUM_BAND, "vacuum has its own band");
+        assert_eq!(band_color(p, 0), (0x2E, 0x86, 0xC1));
+        assert_eq!(band_color(p, 15), (0xC0, 0x39, 0x2B));
+        assert_eq!(band_color(p, VACUUM_BAND), pressure_color(0));
+    }
+
+    #[test]
+    fn overlay_band_temperature_ends_and_green() {
+        let t = AtmosOverlayMode::Temperature;
+        assert_eq!(overlay_band(t, 0), 0, "below 0 °C is the blue band");
+        assert_eq!(overlay_band(t, 27_315), 0);
+        assert_eq!(overlay_band(t, 29_315), 5, "20 °C is the green band");
+        assert_eq!(band_color(t, 5), (0x5C, 0xBF, 0x4E));
+        assert_eq!(overlay_band(t, 27_315 + 6_000), 15);
+        assert_eq!(overlay_band(t, 50_000), 15);
+        assert_eq!(band_color(t, 0), (0x2E, 0x86, 0xC1));
+        assert_eq!(band_color(t, 15), (0xC0, 0x39, 0x2B));
+    }
+
+    #[test]
+    fn overlay_band_is_monotonic() {
+        let p = AtmosOverlayMode::Pressure;
+        let mut last = 0;
+        for pa in (1..=120_000u32).rev().step_by(97) {
+            let band = overlay_band(p, pa);
+            assert!(band >= last, "pressure band went down at {pa} Pa");
+            assert!(band < OVERLAY_BANDS);
+            last = band;
+        }
+        let t = AtmosOverlayMode::Temperature;
+        let mut last = 0;
+        for ck in (20_000..=40_000u32).step_by(13) {
+            let band = overlay_band(t, ck);
+            assert!(band >= last, "temperature band went down at {ck} cK");
+            assert!(band < OVERLAY_BANDS);
+            last = band;
+        }
+    }
+
+    #[test]
+    fn band_colour_is_the_scale_colour_at_the_band_centre() {
+        // Every band's colour is a value the scale produces for a value in
+        // that band, so the band holds its own colour.
+        for band in 0..OVERLAY_BANDS {
+            let pa = 90_000 - u32::from(band) * 70_000 / 15;
+            assert_eq!(overlay_band(AtmosOverlayMode::Pressure, pa), band);
+            assert_eq!(
+                band_color(AtmosOverlayMode::Pressure, band),
+                pressure_color(pa)
+            );
+            let ck = 27_315 + u32::from(band) * 400;
+            assert_eq!(overlay_band(AtmosOverlayMode::Temperature, ck), band);
+            assert_eq!(
+                band_color(AtmosOverlayMode::Temperature, band),
+                temperature_color(ck)
+            );
+        }
+    }
+
+    #[test]
+    fn tile_overlay_band_picks_tiles() {
+        let p = AtmosOverlayMode::Pressure;
+        let t = AtmosOverlayMode::Temperature;
+        assert_eq!(
+            tile_overlay_band(p, TileKind::Floor, None, 101_325, 29_315),
+            Some(0)
+        );
+        assert_eq!(
+            tile_overlay_band(p, TileKind::Floor, None, 0, 0),
+            Some(VACUUM_BAND)
+        );
+        assert_eq!(
+            tile_overlay_band(p, TileKind::Space, None, 0, 0),
+            Some(VACUUM_BAND)
+        );
+        assert_eq!(tile_overlay_band(p, TileKind::Wall, None, 0, 0), None);
+        assert_eq!(tile_overlay_band(t, TileKind::Space, None, 0, 0), None);
+        assert_eq!(
+            tile_overlay_band(t, TileKind::Floor, None, 101_325, 29_315),
+            Some(5)
+        );
+        assert_eq!(
+            tile_overlay_band(
+                AtmosOverlayMode::Off,
+                TileKind::Floor,
+                None,
+                101_325,
+                29_315
+            ),
+            None
+        );
     }
 }
