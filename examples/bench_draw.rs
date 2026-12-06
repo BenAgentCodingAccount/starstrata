@@ -5,9 +5,10 @@
 //! Builds the demo snapshot, sets a 1920x1080 camera at zoom 32, and times
 //! 20 calls of `TilemapRenderer::draw` in several configurations:
 //! colour tiles (no sprites), colour tiles with the pressure overlay, tile
-//! sprites with lighting off, and tile sprites with lighting on (using the
-//! demo's real `LightMap`). Also reports the time to build the darkened
-//! sprite cache.
+//! sprites with lighting off, tile sprites with lighting on (using the
+//! demo's real `LightMap`), and lit tile sprites with the pressure overlay.
+//! Also reports the time to load sprites and build the darkened and tinted
+//! caches.
 
 fn main() {
     #[cfg(feature = "graphics")]
@@ -63,29 +64,18 @@ fn run_bench() {
         color_ms
     );
 
-    // With the pressure atmosphere overlay drawn on top of the colour tiles.
+    // Colour tiles with the pressure overlay on: tinted tiles get a blended
+    // fill colour, once per tile.
     let mut snapshot = snapshot;
-    snapshot.atmos_overlay = starstrata::render::atmos_colors::AtmosOverlayMode::Pressure;
-    let mut total = 0.0;
-    for _ in 0..ITERATIONS {
-        let start = Instant::now();
-        renderer.draw(&snapshot, &cam, &mut fb).unwrap();
-        starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::draw_atmos_overlay(
-            &snapshot, &cam, &mut fb,
-        )
-        .unwrap();
-        total += start.elapsed().as_secs_f64();
-    }
-    let overlay_ms = total / ITERATIONS as f64 * 1000.0;
+    let pressure = starstrata::render::atmos_colors::AtmosOverlayMode::Pressure;
+    snapshot.atmos_overlay = pressure;
+    let overlay_ms = time_draw(&renderer, &snapshot, &cam, &mut fb, ITERATIONS);
     println!(
         "Colour tiles + pressure overlay: {:.3} ms/frame (avg over {ITERATIONS})",
         overlay_ms
     );
-    if overlay_ms < 2.0 * color_ms {
-        println!("TARGET MET: pressure overlay under 2x colour-tile time");
-    } else {
-        println!("TARGET NOT MET: pressure overlay >= 2x colour-tile time");
-    }
+    report_target("colour + pressure overlay", overlay_ms, color_ms);
+    snapshot.atmos_overlay = starstrata::render::atmos_colors::AtmosOverlayMode::Off;
 
     // Time how long the darkened sprite cache takes to build.
     let cache_start = Instant::now();
@@ -94,7 +84,10 @@ fn run_bench() {
         eprintln!("Warning: {w}");
     }
     let cache_ms = cache_start.elapsed().as_secs_f64() * 1000.0;
-    println!("Darkened sprite cache build time: {:.3} ms", cache_ms);
+    println!(
+        "Sprite load + darkened and tinted cache build time: {:.3} ms",
+        cache_ms
+    );
 
     // Tile sprites with lighting off (every tile draws at level 15).
     let mut snapshot_off = snapshot.clone();
@@ -129,14 +122,44 @@ fn run_bench() {
         "Ratio (lit sprites / colour): {:.2}",
         sprite_on_ms / color_ms
     );
-    if sprite_on_ms < 2.0 * color_ms {
-        println!("TARGET MET: lit sprites under 2x colour-tile time");
-    } else {
-        println!("TARGET NOT MET: lit sprites >= 2x colour-tile time");
+    report_target("lit sprites", sprite_on_ms, color_ms);
+
+    // Tile sprites, lighting on, with the pressure overlay on: tinted tiles
+    // draw from their pre-tinted copies.
+    let mut snapshot_overlay = snapshot_on;
+    snapshot_overlay.atmos_overlay = pressure;
+    let lit_overlay_ms = time_draw(&renderer, &snapshot_overlay, &cam, &mut fb, ITERATIONS);
+    println!(
+        "Tile sprites, lighting on + pressure overlay: {:.3} ms/frame (avg over {ITERATIONS})",
+        lit_overlay_ms
+    );
+    report_target("lit sprites + pressure overlay", lit_overlay_ms, color_ms);
+}
+
+/// Average milliseconds per `TilemapRenderer::draw` over `iterations` calls.
+#[cfg(feature = "graphics")]
+fn time_draw(
+    renderer: &starstrata::render::graphics::tilemap_renderer::TilemapRenderer,
+    snapshot: &starstrata::render::snapshot::RenderSnapshot,
+    cam: &starstrata::render::graphics::camera::Camera,
+    fb: &mut starstrata::render::graphics::framebuffer::FrameBuffer,
+    iterations: u32,
+) -> f64 {
+    let mut total = 0.0;
+    for _ in 0..iterations {
+        let start = std::time::Instant::now();
+        renderer.draw(snapshot, cam, fb).unwrap();
+        total += start.elapsed().as_secs_f64();
     }
-    if sprite_on_ms < 2.0 * color_ms {
-        println!("TARGET MET: lit sprites under 2x colour-tile time");
+    total / iterations as f64 * 1000.0
+}
+
+/// Print whether `ms` is under twice the colour-tile time.
+#[cfg(feature = "graphics")]
+fn report_target(label: &str, ms: f64, color_ms: f64) {
+    if ms < 2.0 * color_ms {
+        println!("TARGET MET: {label} under 2x colour-tile time");
     } else {
-        println!("TARGET NOT MET: lit sprites >= 2x colour-tile time");
+        println!("TARGET NOT MET: {label} >= 2x colour-tile time");
     }
 }

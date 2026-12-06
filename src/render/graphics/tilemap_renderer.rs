@@ -11,6 +11,10 @@ use std::collections::HashSet;
 #[cfg(feature = "graphics")]
 use crate::game::world::{TileKind, TileState};
 #[cfg(feature = "graphics")]
+use crate::render::atmos_colors::{
+    band_color, blend_over_opaque, tile_overlay_band, OVERLAY_ALPHA,
+};
+#[cfg(feature = "graphics")]
 use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
@@ -21,7 +25,7 @@ use crate::render::graphics::sprite_loader::{
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
-use crate::render::lighting::{darken, effective_level, DarkenedCache, MAX_LEVEL};
+use crate::render::lighting::{darken, effective_level, DarkenedCache, TintedCache, MAX_LEVEL};
 #[cfg(feature = "graphics")]
 use crate::render::snapshot::{RenderSnapshot, SiteView};
 
@@ -393,6 +397,11 @@ pub struct TilemapRenderer {
     tile_cache: DarkenedCache,
     /// Pre-darkened copies of each cable variant sprite, one per light level.
     cable_cache: DarkenedCache,
+    /// F5 overlay-tinted copies of each tile sprite, one per overlay mode and
+    /// band, built once when sprites load.
+    tile_tint: TintedCache,
+    /// F5 overlay-tinted copies of each cable variant sprite.
+    cable_tint: TintedCache,
 }
 
 #[cfg(feature = "graphics")]
@@ -506,6 +515,8 @@ impl TilemapRenderer {
             cable_sprites: std::array::from_fn(|_| None),
             tile_cache: DarkenedCache::new(),
             cable_cache: DarkenedCache::new(),
+            tile_tint: TintedCache::new(),
+            cable_tint: TintedCache::new(),
         }
     }
 
@@ -590,11 +601,13 @@ impl TilemapRenderer {
         for visual in TileVisual::ALL {
             if let Some(sprite) = &self.tile_sprites[visual.index()] {
                 self.tile_cache.register(visual.index(), sprite.clone());
+                self.tile_tint.register(visual.index(), sprite);
             }
         }
         for mask in 0..16u8 {
             if let Some(sprite) = &self.cable_sprites[mask as usize] {
                 self.cable_cache.register(mask as usize, sprite.clone());
+                self.cable_tint.register(mask as usize, sprite);
             }
         }
 
@@ -717,6 +730,31 @@ impl TilemapRenderer {
                     snapshot.light.get(idx).copied().unwrap_or(MAX_LEVEL),
                 );
 
+                // F5 overlay band for this tile, or None when it is not
+                // tinted. A tinted tile is drawn unlit, from a pre-tinted
+                // sprite copy (or a blended fill colour), so the overlay
+                // costs no per-pixel work.
+                let mode = snapshot.atmos_overlay;
+                let band = tile_overlay_band(
+                    mode,
+                    kind,
+                    state,
+                    snapshot.atmos.pressure_pa.get(idx).copied().unwrap_or(0),
+                    snapshot.atmos.temperature_ck.get(idx).copied().unwrap_or(0),
+                );
+                // Tinted tiles are unlit, so any fallback draws at full brightness.
+                let level = if band.is_some() { MAX_LEVEL } else { level };
+                // How a fill colour is shaded: blended with the band colour
+                // when tinted, otherwise darkened by the light level.
+                let shade = |c: Color| match band {
+                    Some(b) => {
+                        let (r, g, b) =
+                            blend_over_opaque((c.r, c.g, c.b), band_color(mode, b), OVERLAY_ALPHA);
+                        Color { r, g, b, a: c.a }
+                    }
+                    None => darken(c, level),
+                };
+
                 // Cable tiles: draw the darkened variant sprite for this
                 // connection mask, so cable runs that turn or branch look
                 // joined up. Machines count as connected. Fall back to the
@@ -724,13 +762,22 @@ impl TilemapRenderer {
                 // no entry for this mask.
                 if kind == TileKind::Cable {
                     let mask = cable_mask(snapshot, tx, ty);
-                    let cable_sprite = self
-                        .cable_cache
-                        .get(mask as usize, level)
-                        .or(self.cable_sprites[mask as usize].as_ref())
-                        .or(self.tile_sprites[TileVisual::Cable.index()].as_ref());
+                    let tinted = band.and_then(|b| {
+                        self.cable_tint
+                            .get(mask as usize, mode, b)
+                            .or(self.tile_tint.get(TileVisual::Cable.index(), mode, b))
+                    });
+                    let cable_sprite = tinted.or_else(|| {
+                        self.cable_cache
+                            .get(mask as usize, level)
+                            .or(self.cable_sprites[mask as usize].as_ref())
+                            .or(self.tile_sprites[TileVisual::Cable.index()].as_ref())
+                    });
                     if let Some(sprite) = cable_sprite {
                         draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
+                        if tinted.is_none() {
+                            tint_uncached(fb, band, mode, draw_x, draw_y, clip_w, clip_h);
+                        }
                         continue;
                     }
                     // No cable sprite at all: fall through to the color
@@ -764,17 +811,30 @@ impl TilemapRenderer {
                 // sprite loaded, so the cache stays consistent with
                 // `tile_sprites` (a test may null a visual to force its colour
                 // style).
-                let tile_sprite = if self.tile_sprites[base_visual.index()].is_some() {
-                    self.tile_cache
-                        .get(base_visual.index(), level)
-                        .or(self.tile_sprites[base_visual.index()].as_ref())
+                //
+                // With the F5 overlay on, a tinted tile draws its pre-tinted
+                // copy instead.
+                let has_sprite = self.tile_sprites[base_visual.index()].is_some();
+                let tinted = band
+                    .filter(|_| has_sprite)
+                    .and_then(|b| self.tile_tint.get(base_visual.index(), mode, b));
+                let tile_sprite = if has_sprite {
+                    tinted.or_else(|| {
+                        self.tile_cache
+                            .get(base_visual.index(), level)
+                            .or(self.tile_sprites[base_visual.index()].as_ref())
+                    })
                 } else {
                     None
                 };
                 if let Some(sprite) = tile_sprite {
                     draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
+                    if tinted.is_none() {
+                        tint_uncached(fb, band, mode, draw_x, draw_y, clip_w, clip_h);
+                    }
                 } else {
-                    // Colour-style fallback: darken the fill colour per tile.
+                    // Colour-style fallback: shade the fill colour once per tile
+                    // (tinted for the F5 overlay, otherwise darkened).
                     let style = if machine_off_fallback {
                         self.styles[TileKind::Machine as usize]
                     } else {
@@ -792,7 +852,7 @@ impl TilemapRenderer {
                         TileStyle::Solid(color) => color,
                         TileStyle::Plating { base, .. } => base,
                     };
-                    let darkened = darken(base_colour, level);
+                    let darkened = shade(base_colour);
                     match style {
                         TileStyle::Solid(_) => {
                             fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
@@ -802,10 +862,10 @@ impl TilemapRenderer {
                             if clip_w >= 6 && clip_h >= 6 {
                                 fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
                                 if ty.is_multiple_of(every) {
-                                    fb.fill_rect(draw_x, draw_y, clip_w, 1, darken(line, level))?;
+                                    fb.fill_rect(draw_x, draw_y, clip_w, 1, shade(line))?;
                                 }
                                 if tx.is_multiple_of(every) {
-                                    fb.fill_rect(draw_x, draw_y, 1, clip_h, darken(line, level))?;
+                                    fb.fill_rect(draw_x, draw_y, 1, clip_h, shade(line))?;
                                 }
                             } else {
                                 // Too small for lines, just draw base color.
@@ -836,6 +896,33 @@ impl TilemapRenderer {
     }
 }
 
+/// Tint a drawn tile the slow way, with a per-pixel blend. Used only for a
+/// sprite that has no tinted copy (a sprite set without
+/// [`TilemapRenderer::load_tile_sprites`]); does nothing when `band` is
+/// `None`.
+#[cfg(feature = "graphics")]
+fn tint_uncached(
+    fb: &mut FrameBuffer,
+    band: Option<u8>,
+    mode: crate::render::atmos_colors::AtmosOverlayMode,
+    x: u32,
+    y: u32,
+    w: u32,
+    h: u32,
+) {
+    if let Some(b) = band {
+        let (r, g, b) = band_color(mode, b);
+        fb.tint_rect(
+            x as i32,
+            y as i32,
+            w,
+            h,
+            Color { r, g, b, a: 255 },
+            OVERLAY_ALPHA,
+        );
+    }
+}
+
 #[cfg(feature = "graphics")]
 impl Default for TilemapRenderer {
     fn default() -> Self {
@@ -847,7 +934,7 @@ impl Default for TilemapRenderer {
 mod tests {
     use super::*;
     use crate::game::GameEngine;
-    use crate::render::atmos_colors::AtmosOverlayMode;
+    use crate::render::atmos_colors::{AtmosOverlayMode, VACUUM_BAND};
     use crate::render::snapshot::{build_snapshot, AtmosView, PowerView};
     use image::save_buffer;
     use std::path::PathBuf;
@@ -1039,6 +1126,167 @@ mod tests {
         assert_eq!(fb.pixel(17, 30), Some(red));
         assert_eq!(fb.pixel(30, 30), Some(red));
         assert_ne!(fb.pixel(15, 15), Some(red));
+    }
+
+    /// One-tile snapshot with standard air at 20 °C, dark (light level 0),
+    /// with the given tile kind and overlay mode.
+    fn overlay_snapshot(kind: TileKind, mode: AtmosOverlayMode) -> RenderSnapshot {
+        RenderSnapshot {
+            tiles: vec![kind],
+            atmos: AtmosView {
+                pressure_pa: vec![101_325],
+                temperature_ck: vec![29_315],
+            },
+            atmos_overlay: mode,
+            light: vec![0],
+            ..floor_snapshot()
+        }
+    }
+
+    fn draw_centre(renderer: &TilemapRenderer, snapshot: &RenderSnapshot) -> Color {
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        renderer.draw(snapshot, &camera_zoom_16(), &mut fb).unwrap();
+        fb.pixel(24, 24).expect("tile centre pixel")
+    }
+
+    fn blended(base: (u8, u8, u8), mode: AtmosOverlayMode, band: u8) -> Color {
+        let (r, g, b) = blend_over_opaque(base, band_color(mode, band), OVERLAY_ALPHA);
+        Color { r, g, b, a: 255 }
+    }
+
+    fn assert_close(actual: Color, expected: Color, what: &str) {
+        let close = |a: u8, b: u8| a.abs_diff(b) <= 1;
+        assert!(
+            close(actual.r, expected.r)
+                && close(actual.g, expected.g)
+                && close(actual.b, expected.b),
+            "{what}: {actual:?} not within 1 of {expected:?}"
+        );
+    }
+
+    #[test]
+    fn overlay_pressure_tints_colour_floor_unlit() {
+        // A dark (level 0) floor under the pressure overlay is drawn unlit:
+        // its fill colour blended once with the blue band colour.
+        let renderer = TilemapRenderer::new();
+        let snapshot = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Pressure);
+        let expected = blended((220, 215, 200), AtmosOverlayMode::Pressure, 0);
+        assert_eq!(draw_centre(&renderer, &snapshot), expected);
+    }
+
+    #[test]
+    fn overlay_temperature_tints_colour_floor_green() {
+        let renderer = TilemapRenderer::new();
+        let snapshot = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Temperature);
+        // 20 °C is band 5, the green #5CBF4E.
+        let expected = blended((220, 215, 200), AtmosOverlayMode::Temperature, 5);
+        assert_eq!(draw_centre(&renderer, &snapshot), expected);
+    }
+
+    #[test]
+    fn overlay_floor_sprite_draws_tinted_copy() {
+        // A floor with a sprite draws its pre-tinted copy for the band.
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+        renderer
+            .tile_tint
+            .register(TileVisual::Floor.index(), &red_sprite());
+        let snapshot = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Pressure);
+        let expected = blended((255, 0, 0), AtmosOverlayMode::Pressure, 0);
+        assert_eq!(draw_centre(&renderer, &snapshot), expected);
+    }
+
+    #[test]
+    fn overlay_sprite_without_tinted_copy_still_tints() {
+        // A sprite set without `load_tile_sprites` has no tinted copy: it
+        // falls back to drawing the sprite and tinting it per pixel.
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+        let snapshot = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Pressure);
+        let expected = blended((255, 0, 0), AtmosOverlayMode::Pressure, 0);
+        assert_close(draw_centre(&renderer, &snapshot), expected, "uncached tint");
+    }
+
+    #[test]
+    fn overlay_leaves_wall_unchanged_and_lit() {
+        // Walls hold no air: under the overlay they draw exactly as with the
+        // overlay off, darkened by their light level.
+        let renderer = TilemapRenderer::new();
+        let on = overlay_snapshot(TileKind::Wall, AtmosOverlayMode::Pressure);
+        let off = overlay_snapshot(TileKind::Wall, AtmosOverlayMode::Off);
+        let wall_off = draw_centre(&renderer, &off);
+        assert_eq!(draw_centre(&renderer, &on), wall_off);
+        let wall_full = draw_centre(
+            &renderer,
+            &RenderSnapshot {
+                light: vec![15],
+                ..off.clone()
+            },
+        );
+        assert_ne!(
+            wall_off, wall_full,
+            "the wall is still lit (dark at level 0)"
+        );
+    }
+
+    #[test]
+    fn overlay_space_gets_vacuum_band() {
+        let renderer = TilemapRenderer::new();
+        let mut snapshot = overlay_snapshot(TileKind::Space, AtmosOverlayMode::Pressure);
+        snapshot.atmos.pressure_pa[0] = 0;
+        let base = match renderer.styles[TileKind::Space as usize] {
+            TileStyle::Solid(c) | TileStyle::Plating { base: c, .. } => (c.r, c.g, c.b),
+        };
+        let expected = blended(base, AtmosOverlayMode::Pressure, VACUUM_BAND);
+        assert_eq!(draw_centre(&renderer, &snapshot), expected);
+    }
+
+    #[test]
+    fn overlay_off_draws_as_without_atmosphere_data() {
+        // With the overlay off, atmosphere data changes nothing.
+        let mut renderer = TilemapRenderer::new();
+        renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+        renderer
+            .tile_tint
+            .register(TileVisual::Floor.index(), &red_sprite());
+        let with_air = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Off);
+        let without = RenderSnapshot {
+            light: vec![0],
+            ..floor_snapshot()
+        };
+        assert_eq!(
+            draw_centre(&renderer, &with_air),
+            draw_centre(&renderer, &without)
+        );
+    }
+
+    #[test]
+    fn overlay_real_floor_sprite_is_tinted_original() {
+        // With the real tile art, a tinted floor's centre pixel is the
+        // original floor sprite's pixel blended with the band colour.
+        let mut renderer = TilemapRenderer::new();
+        let tiles_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("sprites")
+            .join("tiles");
+        renderer.load_tile_sprites(&tiles_dir);
+        let original = renderer.tile_sprites[TileVisual::Floor.index()]
+            .clone()
+            .expect("floor.png loads");
+        let mut fb = FrameBuffer::new(32, 32).unwrap();
+        let plain = RenderSnapshot {
+            light: vec![15],
+            ..floor_snapshot()
+        };
+        renderer.draw(&plain, &camera_zoom_16(), &mut fb).unwrap();
+        let base = fb.pixel(24, 24).unwrap();
+        let tinted = draw_centre(
+            &renderer,
+            &overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Pressure),
+        );
+        let expected = blended((base.r, base.g, base.b), AtmosOverlayMode::Pressure, 0);
+        assert_close(tinted, expected, "real floor tinted");
+        assert_eq!(original.width(), 16);
     }
 
     #[test]

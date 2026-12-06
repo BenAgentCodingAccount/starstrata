@@ -129,12 +129,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     draw_site_overlays(&snapshot.sites, &cam, &mut fb, Some(&site_sprite))
         .map_err(|e| format!("Site overlay draw failed: {}", e))?;
 
-    // Draw the F5 atmosphere overlay (pressure or temperature tint) after the
-    // tiles and site overlays, before entities.
-    starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer::draw_atmos_overlay(
-        &snapshot, &cam, &mut fb,
-    )
-    .map_err(|e| format!("Atmosphere overlay draw failed: {}", e))?;
+    // The F5 atmosphere overlay (pressure or temperature tint) is drawn by
+    // `tilemap.draw` above, from pre-tinted tile copies.
 
     // Report a pixel from the centre of the demonstration site's tile: with
     // the alpha-blended overlay it must be the floor colour, not black.
