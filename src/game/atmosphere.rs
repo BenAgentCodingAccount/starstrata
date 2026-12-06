@@ -2,7 +2,6 @@
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 
 use crate::game::world::{TileKind, TileMap};
-use bevy_ecs::system::Resource;
 use serde::{Deserialize, Serialize};
 
 /// A gas species. Currently only Air, but shaped for O2/N2/CO2 later.
@@ -89,7 +88,7 @@ pub const FLOW_DIVISOR: u64 = 8;
 ///
 /// Each array is `width * height` long, row-major (y outer, x inner).
 /// Back buffers of the same shape are reused every step: no allocation per step.
-#[derive(Debug, Clone, Serialize, Deserialize, Resource)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Atmosphere {
     width: u16,
     height: u16,

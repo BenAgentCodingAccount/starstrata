@@ -4,7 +4,6 @@
 //! Tick steps. `PowerStatus` is a non-saved ECS resource rebuilt every tick.
 
 use crate::game::world::{Position, TileKind, TileMap, TileState};
-use bevy_ecs::system::Resource;
 
 /// Power output of a decoration (e.g., a reactor) by its kind.
 pub fn decoration_power_output(kind: u16) -> u32 {
@@ -54,9 +53,6 @@ impl PowerStatus {
         }
     }
 }
-
-/// `Resource` marker so `PowerStatus` can live in the ECS world.
-impl Resource for PowerStatus {}
 
 /// Computes `PowerStatus` for the given tile map.
 ///
@@ -238,8 +234,8 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
     for (pi, (pos, _kind)) in decorations.iter().enumerate() {
         let mut touched: Vec<usize> = Vec::new();
         for (dy, dx) in NEIGHBORS {
-            let nx = pos.0 as i32 + dx as i32;
-            let ny = pos.1 as i32 + dy as i32;
+            let nx = pos.x as i32 + dx as i32;
+            let ny = pos.y as i32 + dy as i32;
             let (nx, ny) = match (u16::try_from(nx).ok(), u16::try_from(ny).ok()) {
                 (Some(nx), Some(ny)) => (nx, ny),
                 _ => continue,
@@ -382,7 +378,7 @@ mod tests {
         }
         let _ = map.set_tile(5, 7, TileKind::Machine);
         let _ = map.set_tile(7, 7, TileKind::Machine);
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.networks.len(), 1);
         assert_eq!(status.networks[0].supply, 20);
@@ -402,7 +398,7 @@ mod tests {
         let _ = map.set_tile(5, 7, TileKind::Machine);
         let _ = map.set_tile(6, 7, TileKind::Machine);
         let _ = map.set_tile(7, 7, TileKind::Machine);
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.networks[0].supply, 20);
         assert_eq!(status.networks[0].demand, 24);
@@ -420,7 +416,7 @@ mod tests {
             let _ = map.set_tile(x, 6, TileKind::Cable);
         }
         let _ = map.set_tile(0, 7, TileKind::Machine);
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         // Only the cable network exists (the isolated reactor forms none);
         // supply 0, machine unpowered.
@@ -445,7 +441,7 @@ mod tests {
             let _ = map.set_tile(x, 6, TileKind::Cable);
         }
         let _ = map.set_tile(0, 7, TileKind::Machine);
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.networks.len(), 2);
         let powered_net = status
@@ -470,7 +466,7 @@ mod tests {
         }
         let _ = map.set_tile(6, 6, TileKind::Machine);
         let _ = map.set_tile(6, 8, TileKind::Machine);
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.networks.len(), 1);
         assert_eq!(status.networks[0].machines, 2);
@@ -481,7 +477,7 @@ mod tests {
         let mut map = make_map();
         let _ = map.set_tile(5, 5, TileKind::Floor);
         let _ = map.set_tile(6, 6, TileKind::Cable); // diagonal to reactor
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.networks.len(), 1);
         assert_eq!(status.networks[0].supply, 0);
@@ -497,7 +493,7 @@ mod tests {
         }
         let _ = map.set_tile(5, 7, TileKind::Machine);
         // no state set -> counts as on
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.powered, vec![(5, 7)]);
         assert_eq!(status.networks[0].demand, 8);
@@ -512,7 +508,7 @@ mod tests {
         }
         let _ = map.set_tile(5, 7, TileKind::Machine);
         let _ = map.set_state(5, 7, TileState::Machine { on: false });
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert!(status.powered.is_empty());
         assert_eq!(status.networks[0].demand, 0);
@@ -531,7 +527,7 @@ mod tests {
         let _ = map.set_tile(7, 7, TileKind::Machine);
         // switch off first machine (5,7)
         let _ = map.set_state(5, 7, TileState::Machine { on: false });
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         // on machines in (y,x) order: (7,6),(7,7); supply 20 powers both
         assert_eq!(status.powered, vec![(6, 7), (7, 7)]);
@@ -569,7 +565,7 @@ mod tests {
         }
         // One machine at (14, 7) - last in (y, x) order, so it is shed first.
         let _ = map.set_tile(14, 7, TileKind::Machine);
-        let decorations = vec![(Position(5, 5), 1)];
+        let decorations = vec![(Position::primary(5, 5), 1)];
         let status = compute_power_status(&map, &decorations);
         assert_eq!(status.networks.len(), 1);
         assert_eq!(status.networks[0].supply, 20);

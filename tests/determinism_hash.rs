@@ -5,7 +5,7 @@
 //! differences. Exercises only the public simulation API — no renderer,
 //! window, or GPU types.
 
-use starstrata::game::atmosphere::{Atmosphere, GasMix};
+use starstrata::game::atmosphere::GasMix;
 use starstrata::game::rng::SimRng;
 use starstrata::game::world::Underlay;
 use starstrata::game::{GameEngine, MoveIntent, TileKind};
@@ -113,7 +113,7 @@ fn determinism_hash_tile_map_sensitivity() {
         a.tick();
         b.tick();
     }
-    b.tile_map
+    b.tile_map_mut()
         .set_tile(2, 2, TileKind::Wall)
         .expect("flip interior tile in bounds");
     assert_ne!(a.canonical_hash(), b.canonical_hash());
@@ -141,7 +141,7 @@ fn determinism_hash_subfloor_flag_changes_hash() {
         a.tick();
         b.tick();
     }
-    b.tile_map
+    b.tile_map_mut()
         .set_subfloor(2, 2, true)
         .expect("interior tile in bounds");
     assert_ne!(a.canonical_hash(), b.canonical_hash());
@@ -156,7 +156,7 @@ fn determinism_hash_underlay_changes_hash() {
         a.tick();
         b.tick();
     }
-    b.tile_map.set_underlay(Underlay::Space);
+    b.tile_map_mut().set_underlay(Underlay::Space);
     assert_ne!(a.canonical_hash(), b.canonical_hash());
 }
 
@@ -196,7 +196,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the demo scene now places lamps per #144: two wired lamps
 /// in engineering and one unwired lamp in each other room, changing the tile
 /// map discriminants.
-const DEMO_SCENE_HASH_1000: u64 = 2808082970764785833;
+/// Updated because the save format now holds a list of grids and entity
+/// positions name their grid (multi-grid refactor); the simulation is unchanged.
+const DEMO_SCENE_HASH_1000: u64 = 13233614668410731587;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -248,7 +250,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the demo scene now places lamps per #144: two wired lamps
 /// in engineering and one unwired lamp in each other room, changing the tile
 /// map discriminants.
-const DEMO_CREW_HASH_3000: u64 = 8914674778024837225;
+/// Updated because the save format now holds a list of grids and entity
+/// positions name their grid (multi-grid refactor); the simulation is unchanged.
+const DEMO_CREW_HASH_3000: u64 = 17496478962584456637;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -326,19 +330,19 @@ fn spawn_order_independence_same_ids() {
     world1.insert_resource(NextPersistId(1));
     let player1 = spawn_with_id(
         &mut world1,
-        (Position(5, 5), Player, ItemContainer::new(10)),
+        (Position::primary(5, 5), Player, ItemContainer::new(10)),
     );
-    let crew1 = spawn_with_id(&mut world1, (Position(6, 5), Crew));
-    let item1 = spawn_with_id(&mut world1, (Position(7, 5), item_of_kind(1, 1)));
+    let crew1 = spawn_with_id(&mut world1, (Position::primary(6, 5), Crew));
+    let item1 = spawn_with_id(&mut world1, (Position::primary(7, 5), item_of_kind(1, 1)));
 
     // Order 2: Item, Crew, Player (different order, same IDs assigned)
     let mut world2 = World::new();
     world2.insert_resource(NextPersistId(1));
-    let item2 = spawn_with_id(&mut world2, (Position(7, 5), item_of_kind(1, 1)));
-    let crew2 = spawn_with_id(&mut world2, (Position(6, 5), Crew));
+    let item2 = spawn_with_id(&mut world2, (Position::primary(7, 5), item_of_kind(1, 1)));
+    let crew2 = spawn_with_id(&mut world2, (Position::primary(6, 5), Crew));
     let player2 = spawn_with_id(
         &mut world2,
-        (Position(5, 5), Player, ItemContainer::new(10)),
+        (Position::primary(5, 5), Player, ItemContainer::new(10)),
     );
 
     // Verify same IDs assigned
@@ -452,16 +456,8 @@ fn load_old_version_fails_with_version_error() {
         next_persist_id: 1,
         rng_state: 0,
         player: None,
-        map_width: 10,
-        map_height: 10,
-        tiles: vec![0; 100],
-        underlay: 0,
-        subfloor: vec![false; 100],
-        atmos_amounts: vec![vec![0; 100]; starstrata::game::atmosphere::GAS_COUNT],
-        atmos_temperatures: vec![0; 100],
-        atmos_energy: vec![0; 100],
+        grids: vec![],
         entities: vec![],
-        tile_states: vec![],
         input_buffer: vec![],
     };
     let save_data = SaveData {
@@ -523,10 +519,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
     // Give a few corridor tiles different amounts AND temperatures
     // (non-standard, so E / n has a remainder) through the engine's resource.
     {
-        let mut atmos = engine
-            .ecs
-            .get_resource_mut::<Atmosphere>()
-            .expect("Atmosphere resource present");
+        let atmos = &mut engine.grids.primary_mut().atmos;
         atmos
             .set_mix(
                 70,
@@ -582,14 +575,8 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
     );
 
     // Every tile's amounts and temperature must be identical.
-    let a_atmos = engine
-        .ecs
-        .get_resource::<Atmosphere>()
-        .expect("Atmosphere present");
-    let b_atmos = loaded
-        .ecs
-        .get_resource::<Atmosphere>()
-        .expect("Atmosphere present");
+    let a_atmos = engine.atmosphere();
+    let b_atmos = loaded.atmosphere();
     let width = a_atmos.width() as usize;
     let height = a_atmos.height() as usize;
     for y in 0..height {
@@ -617,10 +604,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
     let mut engine = GameEngine::new_demo_scene();
 
     {
-        let mut atmos = engine
-            .ecs
-            .get_resource_mut::<Atmosphere>()
-            .expect("Atmosphere resource present");
+        let atmos = &mut engine.grids.primary_mut().atmos;
         atmos
             .set_mix(
                 70,
@@ -649,7 +633,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
 
     let mut state = engine.sim_state();
     // Zero the loaded state's atmos_energy before from_sim_state.
-    for e in state.atmos_energy.iter_mut() {
+    for e in state.grids[0].atmos_energy.iter_mut() {
         *e = 0;
     }
     let mut loaded = GameEngine::from_sim_state(&state);

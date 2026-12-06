@@ -57,7 +57,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // and the pressure near the breach drops.
     if overlay.is_some() {
         engine
-            .tile_map
+            .tile_map_mut()
             .set_tile(64, 90, TileKind::Floor)
             .expect("breach tile (64, 90) in bounds");
         for _ in 0..100 {

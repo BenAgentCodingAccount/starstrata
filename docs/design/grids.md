@@ -1,6 +1,7 @@
 # Grids: stations, ships and docking
 
-Status: agreed design, being built in phases. Phase 0 (the GPU renderer) is done.
+Status: agreed design, being built in phases. Phases 0 (the GPU renderer) and
+1 (the multi-grid refactor) are done.
 
 ## Goal
 
@@ -35,8 +36,7 @@ move.
 
 A **grid** has:
 - its own `TileMap`;
-- its own atmosphere, light map and power state (today these are global
-  resources);
+- its own atmosphere, light map and power state;
 - a **transform**: position and angle in space;
 - a flag saying whether it can move. The station is a grid that can't.
 
@@ -110,9 +110,12 @@ Each phase is one or more pull requests with the full gate green.
 
 0. **GPU renderer (done).** wgpu backend drawing the same picture as the CPU
    renderer, checked by `tests/gpu_parity.rs` and `examples/gpu_compare.rs`.
-1. **Multi-grid refactor.** The grid list, per-grid resources, `Position`
-   with a grid, systems that loop over grids, a new save format. Still one
-   grid, so no behaviour change.
+1. **Multi-grid refactor (done).** The grid list (`src/game/grid.rs`),
+   per-grid atmosphere, light and power, `Position { grid, x, y }`, systems
+   that loop over grids or use the acting entity's grid, and save version 9
+   with one record per grid. Still one grid, so no behaviour change: a
+   scripted 1500-tick demo run gives the same state, power and light as
+   before.
 2. **Transforms and a second grid.** The shuttle exists, floating free; it is
    drawn at any angle, and the camera turns with your grid.
 3. **Docking.** Port structure, `DockLink`, walking, crew and air across the

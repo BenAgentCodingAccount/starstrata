@@ -160,7 +160,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     let mut entities = Vec::new();
 
     // Player at the center of the corridor (90, 90) - unchanged from issue
-    let player_pos = Position(width / 2, height / 2);
+    let player_pos = Position::primary(width / 2, height / 2);
     let player = spawn_with_id(
         world,
         (
@@ -187,7 +187,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
         let entity = spawn_with_id(
             world,
             (
-                Position(pos.0, pos.1),
+                Position::primary(pos.0, pos.1),
                 Crew,
                 CrewRole(*role),
                 Path(vec![]),
@@ -231,12 +231,15 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     ];
 
     for (x, y, kind_id, count) in item_positions {
-        let entity = spawn_with_id(world, (Position(x, y), item_of_kind(kind_id, count)));
+        let entity = spawn_with_id(
+            world,
+            (Position::primary(x, y), item_of_kind(kind_id, count)),
+        );
         entities.push(entity);
     }
 
     // Reactor at (103, 83) in engineering
-    let reactor = spawn_with_id(world, (Position(103, 83), Decoration { kind: 1 }));
+    let reactor = spawn_with_id(world, (Position::primary(103, 83), Decoration { kind: 1 }));
     entities.push(reactor);
 
     DemoScene { player, entities }
@@ -254,7 +257,7 @@ mod tests {
         world.insert_resource(NextPersistId(1));
         let demo = setup_demo_scene(&mut world);
         let pos = world.get::<Position>(demo.player).expect("player position");
-        assert_eq!(*pos, Position(90, 90)); // DEMO_ROOM_WIDTH/2 = 90
+        assert_eq!(*pos, Position::primary(90, 90)); // DEMO_ROOM_WIDTH/2 = 90
         assert!(world.get::<Player>(demo.player).is_some());
     }
 
@@ -370,7 +373,7 @@ mod tests {
         let state = engine.sim_state();
         let tm = engine.tile_map();
         for entity in &state.entities {
-            if let Some((x, y)) = entity.position {
+            if let Some((_, x, y)) = entity.position {
                 assert_ne!(
                     tm.tile(x, y),
                     Some(TileKind::Space),

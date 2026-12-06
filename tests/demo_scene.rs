@@ -38,13 +38,13 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
         // Player should move exactly 1 tile per tick
         assert_eq!(
             engine.player_position(),
-            Some(Position(5 + total_ticks as u16, 5)),
+            Some(Position::primary(5 + total_ticks as u16, 5)),
             "after tick {total_ticks}"
         );
     }
 
     // After 3 ticks, player should be at (8, 5) - moved 3 tiles
-    assert_eq!(engine.player_position(), Some(Position(8, 5)));
+    assert_eq!(engine.player_position(), Some(Position::primary(8, 5)));
 
     // Stop holding the key, tick 2 more times
     // At most 1 more tile should be moved (the intent already queued)
@@ -61,7 +61,7 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
     // So final position should be (8, 5) regardless.
     assert_eq!(
         engine.player_position(),
-        Some(Position(8, 5)),
+        Some(Position::primary(8, 5)),
         "player should not move past wall after key release"
     );
 }
@@ -157,15 +157,15 @@ fn demo_power_switch_off_machine() {
     // that machine off.
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.0 = 94;
-            pos.1 = 76;
+            pos.x = 94;
+            pos.y = 76;
         }
         engine.ecs.entity_mut(player).insert(Facing(1, 0));
     }
     engine.enqueue(PlayerCommand::Interact);
     engine.tick();
     assert_eq!(
-        engine.tile_map.state(95, 76),
+        engine.tile_map().state(95, 76),
         Some(TileState::Machine { on: false })
     );
 

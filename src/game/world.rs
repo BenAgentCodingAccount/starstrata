@@ -338,9 +338,50 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
     }
 }
 
-/// Entity position on the tile grid, in whole tiles (no sub-tile coords).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, bevy_ecs::component::Component)]
-pub struct Position(pub u16, pub u16);
+/// Where an entity stands: a whole tile on one grid.
+///
+/// `x` and `y` are local to `grid`: a crew member aboard a moving ship keeps
+/// the same position while the ship's transform changes. Two positions are
+/// on the same tile only when the grid matches too.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, bevy_ecs::component::Component)]
+pub struct Position {
+    /// The grid (station or ship) the entity is on.
+    pub grid: crate::game::grid::GridId,
+    /// Tile column on that grid.
+    pub x: u16,
+    /// Tile row on that grid.
+    pub y: u16,
+}
+
+impl Position {
+    /// Tile `(x, y)` of `grid`.
+    pub const fn new(grid: crate::game::grid::GridId, x: u16, y: u16) -> Self {
+        Position { grid, x, y }
+    }
+
+    /// Tile `(x, y)` of the primary grid.
+    pub const fn primary(x: u16, y: u16) -> Self {
+        Position::new(crate::game::grid::GridId::PRIMARY, x, y)
+    }
+
+    /// The tile coordinates, without the grid.
+    pub const fn xy(&self) -> (u16, u16) {
+        (self.x, self.y)
+    }
+
+    /// Whether this is tile `(x, y)` of `grid`.
+    pub fn is_at(&self, grid: crate::game::grid::GridId, x: u16, y: u16) -> bool {
+        self.grid == grid && self.x == x && self.y == y
+    }
+
+    /// The tile one step along `facing` on the same grid, or `None` when
+    /// that would leave the `u16` coordinate range.
+    pub fn faced(&self, facing: Facing) -> Option<(u16, u16)> {
+        let x = u16::try_from(i32::from(self.x) + i32::from(facing.0)).ok()?;
+        let y = u16::try_from(i32::from(self.y) + i32::from(facing.1)).ok()?;
+        Some((x, y))
+    }
+}
 
 /// Stable entity identifier used by the save/load system to track entities
 /// across save/load cycles.

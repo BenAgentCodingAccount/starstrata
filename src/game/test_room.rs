@@ -21,14 +21,14 @@ pub struct Crew;
 /// Populate `world` with the Phase 1 test room and return the player entity.
 ///
 /// Walls on the border (x or y at 0 or max), floor inside; player spawned at
-/// `Position(5, 5)` with a [`Player`] marker and a 10-slot inventory.
+/// `Position::primary(5, 5)` with a [`Player`] marker and a 10-slot inventory.
 /// The authoritative [`TileMap`] lives on `GameEngine` (built from the same
 /// constants), so the world only carries entities here.
 pub fn setup_test_room(world: &mut World) -> Entity {
     let width = TileMap::TEST_ROOM_WIDTH;
     let height = TileMap::TEST_ROOM_HEIGHT;
-    let player_pos = Position(width / 2, height / 2);
-    debug_assert_eq!(player_pos, Position(5, 5));
+    let player_pos = Position::primary(width / 2, height / 2);
+    debug_assert_eq!(player_pos, Position::primary(5, 5));
 
     spawn_with_id(
         world,
@@ -51,7 +51,7 @@ mod tests {
         world.insert_resource(NextPersistId(1));
         let player = setup_test_room(&mut world);
         let pos = world.get::<Position>(player).expect("position");
-        assert_eq!(*pos, Position(5, 5));
+        assert_eq!(*pos, Position::primary(5, 5));
         assert!(world.get::<Player>(player).is_some());
     }
 }
