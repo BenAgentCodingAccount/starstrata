@@ -16,14 +16,16 @@ use bevy_ecs::world::World;
 use super::demo_scene::setup_demo_scene;
 use super::spawn_with_id;
 use super::test_room::setup_test_room;
-use crate::game::atmosphere::{atmosphere_step, Atmosphere, ATMOS_TICK_INTERVAL, GAS_COUNT};
+use crate::game::atmosphere::{
+    atmosphere_step_covered, exchange_across, Atmosphere, ATMOS_TICK_INTERVAL, GAS_COUNT,
+};
 use crate::game::construction::{
     apply_build, build_blocks, deconstruct, site_options, structure_cost, ConstructionSite,
     SiteAction, SITE_WORK_TICKS,
 };
 use crate::game::grid::{Grid, GridId, GridTransform, Grids};
 use crate::game::lighting::{compute_light_map, LightMap, LightSystem};
-use crate::game::power::{compute_power_status, PowerStatus};
+use crate::game::power::PowerStatus;
 use crate::game::rng::SimRng;
 use crate::game::state::RoutineRecord;
 use crate::game::world::{
@@ -331,8 +333,27 @@ impl TickSystem for AtmosphereSystem {
         _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
         let _ = world;
-        for grid in grids.iter_mut() {
-            atmosphere_step(&mut grid.atmos, &grid.tile_map);
+        // Each grid on its own; a docked port's outside side doesn't leak.
+        let covered: Vec<_> = grids
+            .iter()
+            .map(|g| grids.docks.covered_ports(g.id))
+            .collect();
+        for (grid, covered) in grids.iter_mut().zip(&covered) {
+            atmosphere_step_covered(&mut grid.atmos, &grid.tile_map, covered);
+        }
+        // Then air and heat cross each dock, between the two port tiles.
+        let links = grids.docks.links().to_vec();
+        for link in links {
+            if let Some((p, c)) = grids.pair_mut(link.parent.grid, link.child.grid) {
+                exchange_across(
+                    &mut p.atmos,
+                    &p.tile_map,
+                    link.parent.tile,
+                    &mut c.atmos,
+                    &c.tile_map,
+                    link.child.tile,
+                );
+            }
         }
     }
 }
@@ -430,6 +451,28 @@ impl TickSystem for MovementSystem {
         if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
             facing.0 = command.dx as i8;
             facing.1 = command.dy as i8;
+        }
+
+        // Stepping out of a docked port crosses to the port on the other
+        // grid, when that one is open.
+        let Some(here) = world.get::<Position>(player_entity).copied() else {
+            return;
+        };
+        if let Some((there, dir)) = grids
+            .docks
+            .step_across(here, (command.dx as i8, command.dy as i8))
+        {
+            let open = grids
+                .get(there.grid)
+                .map(|g| !g.tile_map.is_blocked(there.x, there.y))
+                .unwrap_or(false);
+            if open {
+                world.entity_mut(player_entity).insert(there);
+                if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
+                    *facing = Facing(dir.0, dir.1);
+                }
+            }
+            return;
         }
 
         // Get the player's Position and apply movement.
@@ -539,7 +582,7 @@ impl TickSystem for CrewMoveSystem {
                 let crew_on_door = crew_pos.map(|(x, y)| (x, y) == door).unwrap_or(false);
                 let next_step_is_door = path
                     .as_ref()
-                    .map(|p| p.first() == Some(&door))
+                    .map(|p| p.first() == Some(&Position::new(grid_id, door.0, door.1)))
                     .unwrap_or(false);
                 if !crew_on_door && !next_step_is_door {
                     let entity_on_door = world
@@ -567,6 +610,51 @@ impl TickSystem for CrewMoveSystem {
             }
 
             let next = path[0];
+
+            // A step onto another grid crosses a dock: allowed only from a
+            // docked port to the port across from it, when that one is open.
+            if next.grid != grid_id {
+                let link_side = grids
+                    .docks
+                    .link_at(here)
+                    .and_then(|l| l.sides(grid_id))
+                    .filter(|(_, there)| there.position() == next);
+                let enterable = grids
+                    .get(next.grid)
+                    .map(|g| crate::game::pathfinding::crew_can_enter(&g.tile_map, next.x, next.y))
+                    .unwrap_or(false);
+                match link_side {
+                    Some((port, _)) if enterable => {
+                        if let Some(mut f) = world.get_mut::<Facing>(entity) {
+                            *f = Facing(port.normal.0, port.normal.1);
+                        }
+                        if let Some(mut pos) = world.get_mut::<Position>(entity) {
+                            *pos = next;
+                        }
+                        let mut new_path = path;
+                        new_path.remove(0);
+                        if let Some(mut p) = world.get_mut::<Path>(entity) {
+                            p.0 = new_path;
+                        }
+                        // A door it opened stays open: it is on the grid
+                        // left behind.
+                        if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+                            od.0 = None;
+                        }
+                    }
+                    _ => {
+                        if let Some(mut p) = world.get_mut::<Path>(entity) {
+                            p.0.clear();
+                        }
+                    }
+                }
+                cooldown = move_speed.saturating_sub(1);
+                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                    c.0 = cooldown;
+                }
+                continue;
+            }
+            let next = next.xy();
 
             // Set facing toward next.
             let crew_pos = here.xy();
@@ -736,22 +824,27 @@ impl TickSystem for CrewPlanSystem {
             let Some(here) = world.get::<Position>(entity).copied() else {
                 continue;
             };
-            let Some(grid) = grids.get_mut(here.grid) else {
+            let grids: &Grids = grids;
+            let Some(grid) = grids.get(here.grid) else {
                 continue;
             };
             let tile_map = &grid.tile_map;
             let crew_pos = Some(here.xy());
+            // Routine spots and rooms are on the station (the primary grid).
+            let on_station = here.grid == GridId::PRIMARY;
 
             // Check if at or near the spot (within WANDER_RADIUS inside the room).
             let at_spot = crew_pos.map(|(x, y)| {
-                let dx = x as i32 - spot.0 as i32;
-                let dy = y as i32 - spot.1 as i32;
-                dx.abs() + dy.abs() == 0
-                    || (dx.abs() + dy.abs() <= crate::game::routine::WANDER_RADIUS as i32
-                        && x >= room.min.0
-                        && x <= room.max.0
-                        && y >= room.min.1
-                        && y <= room.max.1)
+                on_station && {
+                    let dx = x as i32 - spot.0 as i32;
+                    let dy = y as i32 - spot.1 as i32;
+                    dx.abs() + dy.abs() == 0
+                        || (dx.abs() + dy.abs() <= crate::game::routine::WANDER_RADIUS as i32
+                            && x >= room.min.0
+                            && x <= room.max.0
+                            && y >= room.min.1
+                            && y <= room.max.1)
+                }
             });
 
             match at_spot {
@@ -771,8 +864,9 @@ impl TickSystem for CrewPlanSystem {
                         crate::game::routine::pick_wander_target(&mut rng, room, tile_map, spot)
                     };
                     if let Some(target) = target {
+                        let target = Position::new(GridId::PRIMARY, target.0, target.1);
                         if let Some(path) =
-                            crate::game::pathfinding::find_path(tile_map, here.xy(), target)
+                            crate::game::pathfinding::find_path_across(grids, here, target)
                         {
                             if !path.is_empty() {
                                 if let Some(mut p) = world.get_mut::<Path>(entity) {
@@ -801,9 +895,10 @@ impl TickSystem for CrewPlanSystem {
                 }
                 Some(false) | None => {
                     // Not at spot: path to it.
-                    if let Some(cpos) = crew_pos {
+                    if crew_pos.is_some() {
+                        let goal = Position::new(GridId::PRIMARY, spot.0, spot.1);
                         if let Some(path) =
-                            crate::game::pathfinding::find_path(tile_map, cpos, spot)
+                            crate::game::pathfinding::find_path_across(grids, here, goal)
                         {
                             if !path.is_empty() {
                                 if let Some(mut p) = world.get_mut::<Path>(entity) {
@@ -874,10 +969,12 @@ impl TickSystem for InteractSystem {
             return;
         };
 
-        let Some((tx, ty)) = player_pos.faced(facing) else {
+        // The faced tile; out of a docked port, the port across the dock.
+        let Some(target) = grids.docks.neighbour(player_pos, (facing.0, facing.1)) else {
             return; // out of bounds
         };
-        let gid = player_pos.grid;
+        let (tx, ty) = target.xy();
+        let gid = target.grid;
         let Some(grid) = grids.get_mut(gid) else {
             return;
         };
@@ -889,10 +986,12 @@ impl TickSystem for InteractSystem {
 
         // If there's a construction site on the faced tile, work on it
         // instead of toggling a door or machine.
-        let site_on_tile = world
-            .query::<(&Position, &ConstructionSite)>()
-            .iter(world)
-            .any(|(pos, _)| pos.is_at(gid, tx, ty));
+        // (Work happens on the player's own grid only.)
+        let site_on_tile = gid == player_pos.grid
+            && world
+                .query::<(&Position, &ConstructionSite)>()
+                .iter(world)
+                .any(|(pos, _)| pos.is_at(gid, tx, ty));
         if site_on_tile {
             world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
             return;
@@ -957,22 +1056,27 @@ impl TickSystem for InteractSystem {
     }
 }
 
-/// Power system: sets the `PowerStatus` resource every tick from the tile map
-/// and the producers (decorations).
+/// Power system: sets every grid's `PowerStatus` each tick from its tiles
+/// and producers (decorations), sharing power across docks.
 ///
-/// The result depends only on the tiles, their states and the producers'
-/// positions and kinds, so it is cached and recomputed only when one of those
-/// changes: the tile map's generation counter, or the producer list.
+/// Each grid's networks depend only on its tiles, their states and the
+/// producers' positions and kinds, so they are cached and found again only
+/// when one of those changes: the tile map's generation counter, or the
+/// producer list. Sharing power out is cheap and runs every tick.
+///
+/// A dock joins two networks when each port has a cable beside it (the
+/// port's connector): the joined network pools its supply. Nothing else
+/// crosses a dock.
 pub struct PowerSystem {
-    /// One cache per grid: each grid's power is worked out on its own.
+    /// One cache per grid: each grid's networks are found on their own.
     caches: std::collections::BTreeMap<GridId, PowerCache>,
 }
 
-/// The inputs and result of a grid's last power computation.
+/// The inputs and result of a grid's last network search.
 struct PowerCache {
     generation: u64,
     decorations: Vec<(Position, u16)>,
-    status: PowerStatus,
+    networks: crate::game::power::GridNetworks,
 }
 
 impl PowerSystem {
@@ -998,32 +1102,47 @@ impl TickSystem for PowerSystem {
         _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
         let all_decorations = decorations(world);
-        for grid in grids.iter_mut() {
+        let ids: Vec<GridId> = grids.iter().map(|g| g.id).collect();
+        for grid in grids.iter() {
             let decorations: Vec<(Position, u16)> = all_decorations
                 .iter()
                 .filter(|(p, _)| p.grid == grid.id)
                 .copied()
                 .collect();
-            // Reuse the last result only when neither the tiles (generation)
-            // nor the producers changed; otherwise recompute everything.
             let generation = grid.tile_map.generation();
-            match self.caches.get(&grid.id) {
-                Some(c) if c.generation == generation && c.decorations == decorations => {
-                    grid.power = c.status.clone();
-                }
-                _ => {
-                    let status = compute_power_status(&grid.tile_map, &decorations);
-                    grid.power = status.clone();
-                    self.caches.insert(
-                        grid.id,
-                        PowerCache {
-                            generation,
-                            decorations,
-                            status,
-                        },
-                    );
-                }
+            let fresh = matches!(
+                self.caches.get(&grid.id),
+                Some(c) if c.generation == generation && c.decorations == decorations
+            );
+            if !fresh {
+                let networks = crate::game::power::grid_networks(&grid.tile_map, &decorations);
+                self.caches.insert(
+                    grid.id,
+                    PowerCache {
+                        generation,
+                        decorations,
+                        networks,
+                    },
+                );
             }
+        }
+        let nets: Vec<&crate::game::power::GridNetworks> =
+            ids.iter().map(|id| &self.caches[id].networks).collect();
+        let index = |id: GridId| ids.iter().position(|g| *g == id);
+        let joins: Vec<((usize, usize), (usize, usize))> = grids
+            .docks
+            .links()
+            .iter()
+            .filter_map(|l| {
+                let (pg, cg) = (index(l.parent.grid)?, index(l.child.grid)?);
+                let pn = nets[pg].touching(l.parent.tile.0, l.parent.tile.1)?;
+                let cn = nets[cg].touching(l.child.tile.0, l.child.tile.1)?;
+                Some(((pg, pn), (cg, cn)))
+            })
+            .collect();
+        let statuses = crate::game::power::share_across(&nets, &joins);
+        for (grid, status) in grids.iter_mut().zip(statuses) {
+            grid.power = status;
         }
     }
 }
@@ -1169,7 +1288,9 @@ impl TickSystem for ItemSystem {
             | PlayerCommand::PlaceSite { .. }
             | PlayerCommand::CancelSite
             | PlayerCommand::Face { .. }
-            | PlayerCommand::DebugBoardNextGrid => {}
+            | PlayerCommand::DebugBoardNextGrid
+            | PlayerCommand::Dock
+            | PlayerCommand::Undock => {}
         }
     }
 }
@@ -1662,6 +1783,77 @@ impl TickSystem for BoardSystem {
     }
 }
 
+/// What the last Dock or Undock command did, for the player to read: a
+/// presentation resource, not saved or hashed. Taken by
+/// [`GameEngine::take_dock_notice`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::system::Resource)]
+pub struct DockNotice(pub &'static str);
+
+/// Dock system: runs `PlayerCommand::Dock` and `PlayerCommand::Undock` for
+/// the grid the player is on, then rebuilds every docked grid's transform
+/// from its tree's root (every tick, never accumulated).
+///
+/// Undocking is refused while anything stands in either port tile. It drops
+/// every crew path that crosses a dock, so nobody tries to walk across a
+/// link that no longer exists.
+pub struct DockSystem;
+
+impl TickSystem for DockSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        grids: &mut Grids,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let command = input_buffer.front().copied();
+        if matches!(command, Some(PlayerCommand::Dock | PlayerCommand::Undock)) {
+            input_buffer.pop_front();
+            let ship = world
+                .get_resource::<DesignatedPlayer>()
+                .and_then(|d| d.0)
+                .and_then(|p| world.get::<Position>(p))
+                .map(|p| p.grid);
+            if let Some(ship) = ship {
+                let notice = if command == Some(PlayerCommand::Dock) {
+                    match crate::game::dock::dock(grids, ship) {
+                        Ok(_) => "Docked",
+                        Err(why) => why,
+                    }
+                } else {
+                    let occupied: std::collections::HashSet<Position> =
+                        world.query::<&Position>().iter(world).copied().collect();
+                    match crate::game::dock::undock(grids, ship, |p| occupied.contains(&p)) {
+                        Ok(_) => {
+                            drop_paths_across_docks(world);
+                            "Undocked"
+                        }
+                        Err(why) => why,
+                    }
+                };
+                world.insert_resource(DockNotice(notice));
+            }
+        }
+        crate::game::dock::update_transforms(grids);
+    }
+}
+
+/// Clear every path that steps from one grid to another.
+fn drop_paths_across_docks(world: &mut World) {
+    let mut query = world.query::<(&Position, &mut Path)>();
+    for (pos, mut path) in query.iter_mut(world) {
+        let mut grid = pos.grid;
+        let crosses = path.0.iter().any(|s| {
+            let changed = s.grid != grid;
+            grid = s.grid;
+            changed
+        });
+        if crosses {
+            path.0.clear();
+        }
+    }
+}
+
 /// Where someone boarding a grid arrives: its centre tile if walkable,
 /// otherwise the nearest walkable tile to it.
 fn arrival_tile(tile_map: &TileMap) -> Option<(u16, u16)> {
@@ -1759,6 +1951,8 @@ fn default_schedule() -> SystemSchedule {
     );
     // Debug boarding (F7) runs right after movement, before work.
     schedule.register("board", Box::new(BoardSystem), SystemConfig::default());
+    // Dock and Undock, then every docked grid's transform from its root.
+    schedule.register("dock", Box::new(DockSystem), SystemConfig::default());
     schedule.register("work", Box::new(WorkSystem), SystemConfig::default());
     schedule.register(
         "power",
@@ -2023,7 +2217,7 @@ impl GameEngine {
         station.atmos = Atmosphere::new_demo(&station.tile_map);
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
-        // The demo shuttle: a second grid floating free beside the station.
+        // The demo shuttle: a second grid, docked to the station's airlock.
         let shuttle = engine.grids.spawn_grid(
             crate::game::demo_scene::build_demo_shuttle(),
             crate::game::demo_scene::SHUTTLE_TRANSFORM,
@@ -2033,6 +2227,8 @@ impl GameEngine {
         ship.atmos = Atmosphere::new_filled(&ship.tile_map);
         let (rx, ry) = crate::game::demo_scene::SHUTTLE_REACTOR;
         let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry), Decoration { kind: 1 }));
+        crate::game::dock::dock(&mut engine.grids, shuttle)
+            .expect("the demo shuttle starts docked");
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
@@ -2127,15 +2323,8 @@ impl GameEngine {
 
     /// Rebuild every grid's `PowerStatus` from its tiles and decorations.
     fn rebuild_power_status(&mut self) {
-        let decorations = decorations(&mut self.ecs);
-        for grid in self.grids.iter_mut() {
-            let on_grid: Vec<(Position, u16)> = decorations
-                .iter()
-                .filter(|(p, _)| p.grid == grid.id)
-                .copied()
-                .collect();
-            grid.power = compute_power_status(&grid.tile_map, &on_grid);
-        }
+        // The same rules as every tick, docks included.
+        PowerSystem::new().run(&mut self.ecs, &mut self.grids, 0, &mut VecDeque::new());
     }
 
     /// Recompute every grid's derived `LightMap` from its tiles, power,
@@ -2196,6 +2385,11 @@ impl GameEngine {
     }
 
     /// Player facing direction for read-only consumption by renderers.
+    /// What the last Dock or Undock command did, if not read yet.
+    pub fn take_dock_notice(&mut self) -> Option<&'static str> {
+        self.ecs.remove_resource::<DockNotice>().map(|n| n.0)
+    }
+
     pub fn player_facing(&self) -> Option<Facing> {
         self.player.and_then(|e| self.ecs.get::<Facing>(e)).copied()
     }
@@ -2435,7 +2629,8 @@ impl GameEngine {
                     path: path
                         .map(|p| {
                             p.0.iter()
-                                .map(|(x, y)| (u32::from(*x), u32::from(*y)))
+                                .filter(|s| s.grid == pos.grid)
+                                .map(|s| (u32::from(s.x), u32::from(s.y)))
                                 .collect()
                         })
                         .unwrap_or_default(),
@@ -2586,7 +2781,8 @@ impl GameEngine {
                             .collect()
                     });
                     let facing_record = facing.map(|f| (f.0, f.1));
-                    let path_record = path.map(|p| p.0.clone());
+                    let path_record =
+                        path.map(|p| p.0.iter().map(|s| (s.grid.0, s.x, s.y)).collect());
                     let move_speed_record = move_speed.map(|m| m.ticks_per_step);
                     let step_cooldown_record = step_cooldown.map(|s| s.0);
                     let opened_door_record = opened_door.map(|o| o.0);
@@ -2657,6 +2853,7 @@ impl GameEngine {
             rng_state,
             player: player_id,
             grids,
+            docks: self.grids.docks.links().to_vec(),
             entities,
             input_buffer: self
                 .input_buffer
@@ -2670,6 +2867,8 @@ impl GameEngine {
                     PlayerCommand::CancelSite => (5, 0, 0),
                     PlayerCommand::Face { dx, dy } => (6, i16::from(*dx), i16::from(*dy)),
                     PlayerCommand::DebugBoardNextGrid => (7, 0, 0),
+                    PlayerCommand::Dock => (8, 0, 0),
+                    PlayerCommand::Undock => (9, 0, 0),
                 })
                 .collect(),
         }
@@ -2690,6 +2889,7 @@ impl GameEngine {
         for record in &state.grids {
             grids.insert(grid_from_record(record));
         }
+        grids.docks.set_links(state.docks.clone());
 
         let schedule = default_schedule();
 
@@ -2769,7 +2969,11 @@ impl GameEngine {
 
             // Add Path
             if let Some(path) = &entity_record.path {
-                ecs.entity_mut(entity).insert(Path(path.clone()));
+                let steps = path
+                    .iter()
+                    .map(|&(g, x, y)| Position::new(GridId(g), x, y))
+                    .collect();
+                ecs.entity_mut(entity).insert(Path(steps));
             }
             // Add MoveSpeed
             if let Some(ticks_per_step) = entity_record.move_speed {
@@ -2838,6 +3042,8 @@ impl GameEngine {
                         dy: *p2 as i8,
                     },
                     7 => PlayerCommand::DebugBoardNextGrid,
+                    8 => PlayerCommand::Dock,
+                    9 => PlayerCommand::Undock,
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),
@@ -4902,7 +5108,7 @@ mod tests {
             .query::<(&Path, &Crew)>()
             .iter(&engine.ecs)
             .next()
-            .map(|(path, _)| path.0.clone())
+            .map(|(path, _)| path.0.iter().map(|s| s.xy()).collect())
     }
 
     fn crew_entity_at(engine: &mut GameEngine, x: u16, y: u16) -> Option<Entity> {
@@ -4922,7 +5128,10 @@ mod tests {
     fn set_crew_path(engine: &mut GameEngine, x: u16, y: u16, path: Vec<(u16, u16)>) {
         if let Some(e) = crew_entity_at(engine, x, y) {
             if let Some(mut p) = engine.ecs.get_mut::<Path>(e) {
-                p.0 = path;
+                p.0 = path
+                    .into_iter()
+                    .map(|(x, y)| Position::primary(x, y))
+                    .collect();
             }
         }
     }
@@ -5100,12 +5309,12 @@ mod tests {
         // Give each crew its own path: move right 1.
         if let Some(e) = crew_entity_at(&mut engine, pos_a.0, pos_a.1) {
             if let Some(mut p) = engine.ecs.get_mut::<Path>(e) {
-                p.0.push((pos_a.0 + 1, pos_a.1));
+                p.0.push(Position::primary(pos_a.0 + 1, pos_a.1));
             }
         }
         if let Some(e) = crew_entity_at(&mut engine, pos_b.0, pos_b.1) {
             if let Some(mut p) = engine.ecs.get_mut::<Path>(e) {
-                p.0.push((pos_b.0 + 1, pos_b.1));
+                p.0.push(Position::primary(pos_b.0 + 1, pos_b.1));
             }
         }
 

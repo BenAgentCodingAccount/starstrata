@@ -200,7 +200,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// positions name their grid (multi-grid refactor); the simulation is unchanged.
 /// Updated because the demo scene now has a second grid, the shuttle, with its
 /// own reactor, air and light (grids phase 2).
-const DEMO_SCENE_HASH_1000: u64 = 626469849700833558;
+/// Updated because the shuttle now starts docked to the station (with a
+/// cable at its port), and saves hold dock links and grid-aware crew paths
+/// (grids phase 3). Station crew end in the same places as before.
+const DEMO_SCENE_HASH_1000: u64 = 10935740318033446837;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -256,7 +259,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// positions name their grid (multi-grid refactor); the simulation is unchanged.
 /// Updated because the demo scene now has a second grid, the shuttle, with its
 /// own reactor, air and light (grids phase 2).
-const DEMO_CREW_HASH_3000: u64 = 7462132770403880168;
+/// Updated because the shuttle now starts docked to the station (with a
+/// cable at its port), and saves hold dock links and grid-aware crew paths
+/// (grids phase 3). Station crew end in the same places as before.
+const DEMO_CREW_HASH_3000: u64 = 14727442254527240329;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -464,6 +470,7 @@ fn load_old_version_fails_with_version_error() {
         rng_state: 0,
         player: None,
         grids: vec![],
+        docks: vec![],
         entities: vec![],
         input_buffer: vec![],
     };

@@ -38,8 +38,9 @@ pub struct EntityRecord {
     pub layer: u8,
     /// Facing direction if this entity has a Facing component.
     pub facing: Option<(i8, i8)>,
-    /// Remaining path steps if this entity is a crew member with a path.
-    pub path: Option<Vec<(u16, u16)>>,
+    /// Remaining path steps, each `(grid, x, y)`, if this entity is a crew
+    /// member with a path.
+    pub path: Option<Vec<(u16, u16, u16)>>,
     /// Ticks per step if this entity is a crew member.
     pub move_speed: Option<u16>,
     /// Ticks until the crew member's next step is allowed.
@@ -143,6 +144,8 @@ pub struct SimState {
     pub player: Option<u64>,
     /// Every grid (station or ship), in id order.
     pub grids: Vec<GridRecord>,
+    /// Every dock link, sorted by child grid id.
+    pub docks: Vec<crate::game::dock::DockLink>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
     /// Queued player commands.
@@ -186,6 +189,7 @@ mod tests {
                     value: true,
                 }],
             }],
+            docks: vec![],
             entities: vec![
                 EntityRecord {
                     id: 1,
