@@ -658,6 +658,27 @@ impl TilemapRenderer {
         camera: &Camera,
         fb: &mut FrameBuffer,
     ) -> Result<(), GraphicsError> {
+        self.draw_tiles(snapshot, camera, fb, None)
+    }
+
+    /// Draw only the tiles of one [`TilePass`] (see [`Self::draw`]).
+    pub fn draw_pass(
+        &self,
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+        fb: &mut FrameBuffer,
+        pass: TilePass,
+    ) -> Result<(), GraphicsError> {
+        self.draw_tiles(snapshot, camera, fb, Some(pass))
+    }
+
+    fn draw_tiles(
+        &self,
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+        fb: &mut FrameBuffer,
+        pass: Option<TilePass>,
+    ) -> Result<(), GraphicsError> {
         if snapshot.width == 0 || snapshot.height == 0 {
             return Ok(());
         }
@@ -727,6 +748,9 @@ impl TilemapRenderer {
                 let full_h = (bottom_y - y) as u32;
 
                 let look = self.tile_look(snapshot, tx, ty, &unpowered);
+                if pass.is_some_and(|p| !p.wants(snapshot, tx, ty, &look)) {
+                    continue;
+                }
                 let (level, band, mode) = (look.level, look.band, snapshot.atmos_overlay);
                 // How a fill colour is shaded: blended with the band colour
                 // when tinted, otherwise darkened by the light level.
@@ -825,6 +849,12 @@ impl TilemapRenderer {
             .and_then(|s| s.as_ref())
     }
 
+    /// The Space fallback colour (no `space.png`) at light `level`: the
+    /// colour of the space background when it has no sprite.
+    pub fn space_color(&self, level: u8) -> Color {
+        crate::render::lighting::darken(self.styles[TileKind::Space as usize].base(), level)
+    }
+
     /// Decide how tile `(tx, ty)` of `snapshot` looks: which sprite or colour
     /// style it draws with, its light level and its F5 overlay band.
     ///
@@ -917,6 +947,40 @@ pub const MACHINE_OFF_DIM: Color = Color {
     b: 0,
     a: 140,
 };
+
+/// The light level of empty space: unlit, or full when lighting is off.
+/// The space background is drawn at this level.
+pub fn background_level(lighting_enabled: bool) -> u8 {
+    effective_level(lighting_enabled, 0)
+}
+
+/// Which tiles a drawing pass covers. Frames draw lit space before any
+/// grid's solid tiles, so a grid beside a lit window is never hidden.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TilePass {
+    /// Space tiles that look different from the space background (lit, or
+    /// tinted by the overlay). Unlit space is left to the background.
+    LitSpace,
+    /// Every tile that is not Space.
+    Solid,
+}
+
+impl TilePass {
+    /// Whether tile `(tx, ty)`, which looks like `look`, is drawn in this
+    /// pass.
+    pub fn wants(self, snapshot: &RenderSnapshot, tx: u32, ty: u32, look: &TileLook) -> bool {
+        let idx = ty as usize * snapshot.width as usize + tx as usize;
+        let is_space = snapshot.tiles.get(idx) == Some(&TileKind::Space);
+        match self {
+            TilePass::Solid => !is_space,
+            TilePass::LitSpace => {
+                is_space
+                    && (look.level != background_level(snapshot.lighting_enabled)
+                        || look.band.is_some())
+            }
+        }
+    }
+}
 
 /// Coordinates of the unpowered machines in `snapshot`, for
 /// [`TilemapRenderer::tile_look`].
@@ -1162,6 +1226,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1189,6 +1254,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1495,6 +1561,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1532,6 +1599,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1684,6 +1752,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1804,6 +1873,7 @@ mod tests {
                 atmos_overlay: AtmosOverlayMode::default(),
                 light: vec![],
                 lighting_enabled: true,
+                grids: Default::default(),
                 sites: vec![],
                 site_menu: vec![],
                 faced_site: None,
@@ -1876,6 +1946,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -1979,6 +2050,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

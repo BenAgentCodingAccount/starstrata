@@ -4,8 +4,8 @@
 //! Atlas layout: where each image sits in the GPU atlas texture.
 //!
 //! Pure bookkeeping, no GPU: a shelf packer plus padded pixel blocks ready
-//! for upload. Every image gets a 1-pixel border so nearest sampling at a
-//! quad's edge never reads a neighbouring image:
+//! for upload. Every image gets a 2-pixel border so filtered sampling at a
+//! quad's edge, even on a turned grid, never reads a neighbouring image:
 //! - sprites repeat their edge pixels into the border, so a tile edge keeps
 //!   its colour;
 //! - glyphs get a transparent border.
@@ -18,7 +18,7 @@ use super::batch::ImageKey;
 pub const ATLAS_SIZE: u32 = 2048;
 
 /// Border round each image, in pixels.
-const PAD: u32 = 1;
+const PAD: u32 = 2;
 
 /// Shelf packer: images fill rows left to right; a new row starts below
 /// the tallest image of the last row.
@@ -202,17 +202,17 @@ mod tests {
         // 2x1 image: red, blue.
         let rgba = [255, 0, 0, 255, 0, 0, 255, 255];
         let up = atlas.add_rgba(ImageKey::Tile(0), 2, 1, &rgba).unwrap();
-        assert_eq!((up.w, up.h), (4, 3));
-        let px = |c: usize, r: usize| &up.rgba[(r * 4 + c) * 4..(r * 4 + c) * 4 + 4];
+        assert_eq!((up.w, up.h), (6, 5));
+        let px = |c: usize, r: usize| &up.rgba[(r * 6 + c) * 4..(r * 6 + c) * 4 + 4];
         assert_eq!(px(0, 0), [255, 0, 0, 255], "top-left border copies red");
         assert_eq!(
-            px(3, 2),
+            px(5, 4),
             [0, 0, 255, 255],
             "bottom-right border copies blue"
         );
         let uv = atlas.uv(ImageKey::Tile(0)).unwrap();
         let s = ATLAS_SIZE as f32;
-        assert_eq!(uv, [1.0 / s, 1.0 / s, 3.0 / s, 2.0 / s]);
+        assert_eq!(uv, [2.0 / s, 2.0 / s, 4.0 / s, 3.0 / s]);
     }
 
     #[test]
@@ -222,8 +222,8 @@ mod tests {
             .add_coverage(ImageKey::Glyph(7), 1, 1, &[200])
             .unwrap();
         assert_eq!(&up.rgba[0..4], [255, 255, 255, 0]);
-        // 1x1 glyph plus border: a 3x3 block; the glyph is the middle pixel.
-        let centre = (3 + 1) * 4;
+        // 1x1 glyph plus border: a 5x5 block; the glyph is the middle pixel.
+        let centre = (2 * 5 + 2) * 4;
         assert_eq!(&up.rgba[centre..centre + 4], [255, 255, 255, 200]);
     }
 

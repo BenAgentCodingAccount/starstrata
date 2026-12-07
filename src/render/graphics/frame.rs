@@ -13,7 +13,13 @@
 //! reference picture: the GPU renderer draws the same layers in the same
 //! order.
 
+use std::borrow::Cow;
 use std::path::Path;
+
+use crate::render::graphics::gpu::batch::{
+    layer_view, push_background, push_grid, push_tiles, Pose, TilePass,
+};
+use crate::render::graphics::raster::draw_quads;
 
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::font_renderer::FontRenderer;
@@ -112,8 +118,17 @@ impl RenderAssets {
 
 /// Draw one whole frame from `snapshot` into `fb` on the CPU.
 ///
-/// Layers, back to front: background, tiles (lit or overlay-tinted),
-/// construction sites, entities, UI, debug text.
+/// Layers, back to front, as in the GPU renderer
+/// ([`crate::render::graphics::gpu::batch::build_frame`]):
+/// 1. the space background, fixed to the world;
+/// 2. lit Space tiles of every grid;
+/// 3. each other grid's tiles, sites and entities, at its pose;
+/// 4. the snapshot grid's tiles, sites and entities;
+/// 5. UI and debug text.
+///
+/// The snapshot grid (the one the player is on) is never turned, so the
+/// tile and sprite renderers draw it. The background and other grids go
+/// through the quad rasterizer ([`crate::render::graphics::raster`]).
 pub fn draw_frame_cpu(
     assets: &mut RenderAssets,
     snapshot: &RenderSnapshot,
@@ -123,7 +138,31 @@ pub fn draw_frame_cpu(
     let (w, h) = (fb.width(), fb.height());
     fb.fill_rect(0, 0, w, h, CLEAR_COLOR)?;
 
-    assets.tilemap.draw(snapshot, camera, fb)?;
+    let layers: Vec<(Pose, Cow<RenderSnapshot>)> = snapshot
+        .grids
+        .others
+        .iter()
+        .map(|l| (Pose::from_transform(&l.pose), layer_view(snapshot, l)))
+        .collect();
+    let mut quads = Vec::new();
+    push_background(assets, snapshot, camera, &mut quads);
+    for (pose, layer) in &layers {
+        push_tiles(assets, layer, camera, *pose, TilePass::LitSpace, &mut quads);
+    }
+    draw_quads(assets, &quads, camera, fb);
+    assets
+        .tilemap
+        .draw_pass(snapshot, camera, fb, TilePass::LitSpace)?;
+
+    quads.clear();
+    for (pose, layer) in &layers {
+        push_grid(assets, layer, camera, *pose, &mut quads);
+    }
+    draw_quads(assets, &quads, camera, fb);
+
+    assets
+        .tilemap
+        .draw_pass(snapshot, camera, fb, TilePass::Solid)?;
     draw_site_overlays(&snapshot.sites, camera, fb, assets.site_overlay.as_ref())?;
     assets.sprites.draw(snapshot, camera, fb)?;
 

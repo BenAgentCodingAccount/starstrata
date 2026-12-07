@@ -31,6 +31,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
         lighting_enabled: true,
+        grids: Default::default(),
         sites: vec![],
         site_menu: vec![],
         faced_site: None,

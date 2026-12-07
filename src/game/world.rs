@@ -503,6 +503,10 @@ pub enum PlayerCommand {
     /// directions, without moving. Consumed by `FaceSystem`, which runs first
     /// each tick, so a turn doesn't use up the tick's move or action.
     Face { dx: i8, dy: i8 },
+    /// Debug: move the player onto the next grid (in id order, wrapping),
+    /// at the walkable tile nearest its centre. Stands in for boarding until
+    /// docking exists. Consumed by `BoardSystem`.
+    DebugBoardNextGrid,
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next

@@ -156,6 +156,25 @@ impl Atmosphere {
         atmos
     }
 
+    /// Standard air (as in the demo station) in every tile of `tile_map`
+    /// that holds air. For a sealed hull, such as the demo shuttle.
+    pub fn new_filled(tile_map: &TileMap) -> Self {
+        let mut atmos = Self::new(tile_map.width(), tile_map.height());
+        let width = tile_map.width() as usize;
+        for y in 0..tile_map.height() {
+            for x in 0..tile_map.width() {
+                if holds_air(tile_map, x, y) {
+                    let idx = y as usize * width + x as usize;
+                    atmos.amounts[0][idx] = STANDARD_AMOUNT;
+                    atmos.temperatures[idx] = 29_315;
+                    atmos.back_energy[idx] = (STANDARD_AMOUNT as u64) * 29_315;
+                }
+            }
+        }
+        atmos.dirty = true;
+        atmos
+    }
+
     /// Mark the atmosphere as dirty so the next step will process it.
     /// Call this when the tile map changes (door opens/closes, wall built/deconstructed)
     /// in a way that affects which tiles hold air.

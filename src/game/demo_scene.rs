@@ -7,6 +7,7 @@
 //! test room (`test_room.rs`) is unchanged and still used by tests and `--save`.
 
 use super::test_room::{Crew, Player};
+use crate::game::grid::GridTransform;
 use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
 use crate::game::world::{
     CrewRole, Decoration, Facing, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, Routine,
@@ -140,6 +141,58 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
     }
 }
 
+/// Where the demo shuttle floats: east of the station's airlock, turned
+/// about 20 degrees clockwise.
+pub const SHUTTLE_TRANSFORM: GridTransform = GridTransform::at_tile(124, 79, 0x0E39);
+
+/// Demo shuttle size in tiles.
+pub const SHUTTLE_WIDTH: u16 = 12;
+/// Demo shuttle size in tiles.
+pub const SHUTTLE_HEIGHT: u16 = 8;
+
+/// The demo shuttle's reactor tile, in shuttle tile coordinates.
+pub const SHUTTLE_REACTOR: (u16, u16) = (2, 5);
+
+/// Build the demo shuttle's tiles: a small sealed hull with an airlock on
+/// its west side (the future docking port), a reactor bay and two lamps on
+/// one cable run. Coordinates are the shuttle's own.
+///
+/// ```text
+///   0123456789AB
+/// 0 ############
+/// 1 #..L.......#
+/// 2 #..CCCCCL..#
+/// 3 #..C.......#
+/// 4 A..C.......#
+/// 5 #.RC.......#
+/// 6 #..........#
+/// 7 ############
+/// ```
+/// `R` is where the reactor (an entity) stands; its tile is floor.
+pub fn build_demo_shuttle() -> TileMap {
+    let (w, h) = (SHUTTLE_WIDTH, SHUTTLE_HEIGHT);
+    let mut map = TileMap::filled(w, h, TileKind::Floor);
+    map.set_underlay(Underlay::Space);
+    for y in 0..h {
+        for x in 0..w {
+            if x == 0 || y == 0 || x == w - 1 || y == h - 1 {
+                let _ = map.set_tile(x, y, TileKind::Wall);
+            }
+            let _ = map.set_subfloor(x, y, true);
+        }
+    }
+    let _ = map.set_tile(0, 4, TileKind::Airlock);
+    for y in 2..=5 {
+        let _ = map.set_tile(3, y, TileKind::Cable);
+    }
+    for x in 4..=7 {
+        let _ = map.set_tile(x, 2, TileKind::Cable);
+    }
+    let _ = map.set_tile(3, 1, TileKind::Lamp);
+    let _ = map.set_tile(8, 2, TileKind::Lamp);
+    map
+}
+
 /// Handle to the demo scene's spawned entities.
 pub struct DemoScene {
     /// The player entity, suitable for `engine.set_player()`.
@@ -249,7 +302,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 mod tests {
     use super::*;
     use crate::game::{engine::NextPersistId, Item};
-    use crate::game::{routine::validate_demo_routines, GameEngine};
+    use crate::game::{routine::validate_demo_routines, GameEngine, PlayerCommand};
 
     #[test]
     fn demo_scene_spawns_player_at_center() {
@@ -371,9 +424,13 @@ mod tests {
     fn demo_no_entity_on_space_tile() {
         let mut engine = GameEngine::new_demo_scene();
         let state = engine.sim_state();
-        let tm = engine.tile_map();
         for entity in &state.entities {
-            if let Some((_, x, y)) = entity.position {
+            if let Some((grid, x, y)) = entity.position {
+                let tm = &engine
+                    .grids
+                    .get(crate::game::GridId(grid))
+                    .expect("entity grid exists")
+                    .tile_map;
                 assert_ne!(
                     tm.tile(x, y),
                     Some(TileKind::Space),
@@ -393,5 +450,52 @@ mod tests {
             validate_demo_routines(engine.tile_map()),
             "demo routines must validate"
         );
+    }
+
+    #[test]
+    fn demo_shuttle_floats_beside_the_station_with_air_and_power() {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.tick();
+        assert_eq!(engine.grids.len(), 2);
+        let ship = engine.grids.get(crate::game::GridId(1)).expect("shuttle");
+        assert!(!ship.anchored);
+        assert_eq!(ship.transform, SHUTTLE_TRANSFORM);
+        assert_eq!(ship.tile_map.tile(0, 4), Some(TileKind::Airlock));
+        // Both lamps hang on the reactor's cable run and are powered.
+        assert!(ship.power.powered.contains(&(3, 1)));
+        assert!(ship.power.powered.contains(&(8, 2)));
+        assert!(ship.light.light(5, 3).level > 0, "the cabin is lit");
+        // The cabin holds air.
+        assert!(ship.atmos.mix(5, 3).pressure_pa() > 90_000);
+        // Its nearest corner sits clear of the station hull (x <= 116).
+        let (x, _) = ship.transform.to_parent(0, 8 << 16);
+        assert!(x > (117 << 16), "shuttle corner at x {}", x >> 16);
+    }
+
+    #[test]
+    fn debug_boarding_moves_the_player_between_grids() {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+        engine.tick();
+        let on_ship = engine.player_position().expect("player");
+        assert_eq!(on_ship.grid, crate::game::GridId(1));
+        assert_eq!(on_ship.xy(), (6, 4), "the shuttle's centre tile");
+        assert_eq!(engine.view_grid().id, crate::game::GridId(1));
+        // The player walks on the shuttle's tiles now.
+        engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::new(1, 0)));
+        engine.tick();
+        assert_eq!(engine.player_position().unwrap().xy(), (7, 4));
+        // Boarding again wraps round to the station.
+        engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+        engine.tick();
+        let back = engine.player_position().unwrap();
+        assert_eq!(back.grid, crate::game::GridId::PRIMARY);
+        // Saves keep the command and the player's grid.
+        engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        loaded.tick();
+        engine.tick();
+        assert_eq!(loaded.player_position(), engine.player_position());
+        assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
     }
 }

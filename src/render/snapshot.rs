@@ -17,7 +17,7 @@ use crate::game::construction::{
 };
 use crate::game::power::NetworkPower;
 use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
-use crate::game::{GameEngine, PlayerAction, PlayerActionKind};
+use crate::game::{GameEngine, Grid, GridId, GridTransform, PlayerAction, PlayerActionKind};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
 
@@ -188,6 +188,33 @@ pub struct RenderSnapshot {
     /// level 15 (full brightness). Presentation state only, set by the
     /// graphics loop each frame.
     pub lighting_enabled: bool,
+    /// Every other grid and the world, posed in this grid's frame.
+    pub grids: GridLayers,
+}
+
+/// The grids other than the one a snapshot describes, and where the world
+/// sits, all in the tile coordinates of the snapshot's own grid (the grid
+/// the player is on).
+///
+/// Drawing everything in that frame is what makes the camera turn with the
+/// player's grid: it never needs a transform, and everything else does.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GridLayers {
+    /// The world (the space background) as seen from this grid.
+    pub world_pose: GridTransform,
+    /// Every other grid, in id order.
+    pub others: Vec<GridLayer>,
+}
+
+/// One other grid: its own drawing data and where it sits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridLayer {
+    /// Maps the layer's tile coordinates into the snapshot grid's
+    /// coordinates.
+    pub pose: GridTransform,
+    /// The layer's tiles, light, air, entities and sites, in its own tile
+    /// coordinates. Player, menu and UI fields are empty.
+    pub snapshot: RenderSnapshot,
 }
 
 /// Atmosphere readout for a renderer, row-major, same layout as `tiles`.
@@ -236,59 +263,44 @@ pub struct CrewDebug {
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
 ///
-/// This is the canonical constructor for [`RenderSnapshot`].
+/// This is the canonical constructor for [`RenderSnapshot`]. The snapshot
+/// describes the grid the player is on ([`GameEngine::view_grid`]) in that
+/// grid's own tile coordinates; every other grid comes in
+/// [`RenderSnapshot::grids`] with its pose in those coordinates.
 pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
-    // All construction sites on the map. This takes a mutable borrow of the
-    // engine, so it is done before any immutable `tile_map` borrow is taken.
+    let view = engine.view_grid().id;
+    let view_transform = engine.view_grid().transform;
     let player_action = engine
         .player_action()
         .map(|action| PlayerActionView::from_action(&action));
 
-    let sites: Vec<SiteView> = engine
-        .construction_sites()
-        .into_iter()
-        .map(|(x, y, action, progress)| SiteView {
-            x,
-            y,
-            label: site_label(&action),
-            progress,
-            deconstruct: matches!(action, SiteAction::Deconstruct),
-        })
+    let mut snapshot = grid_layer_snapshot(engine, view);
+    let others: Vec<GridId> = engine
+        .grids
+        .iter()
+        .map(|g| g.id)
+        .filter(|id| *id != view)
         .collect();
+    let mut layers = Vec::with_capacity(others.len());
+    for id in others {
+        let pose = engine
+            .grids
+            .get(id)
+            .expect("listed grid exists")
+            .transform
+            .relative_to(&view_transform);
+        layers.push(GridLayer {
+            pose,
+            snapshot: grid_layer_snapshot(engine, id),
+        });
+    }
+    snapshot.grids = GridLayers {
+        world_pose: GridTransform::IDENTITY.relative_to(&view_transform),
+        others: layers,
+    };
 
     let tile_map = &engine.view_grid().tile_map;
-    let width = tile_map.width_u32();
-    let height = tile_map.height_u32();
-
-    let mut tiles = Vec::with_capacity(width as usize * height as usize);
-    let mut tile_states = Vec::with_capacity(width as usize * height as usize);
-    for y in 0..tile_map.height() {
-        for x in 0..tile_map.width() {
-            tiles.push(tile_map.tile(x, y).expect("in-bounds tile"));
-            tile_states.push(tile_map.state(x, y));
-        }
-    }
-
-    // Atmosphere readout: pressure and temperature per tile, row-major.
-    let atmos_engine = &engine.view_grid().atmos;
-    let mut pressure_pa = Vec::with_capacity(width as usize * height as usize);
-    let mut temperature_ck = Vec::with_capacity(width as usize * height as usize);
-    for y in 0..tile_map.height() {
-        for x in 0..tile_map.width() {
-            if holds_air(tile_map, x, y) {
-                let mix = atmos_engine.mix(x, y);
-                pressure_pa.push(mix.pressure_pa() as u32);
-                temperature_ck.push(mix.temperature);
-            } else {
-                pressure_pa.push(0);
-                temperature_ck.push(0);
-            }
-        }
-    }
-    let atmos = AtmosView {
-        pressure_pa,
-        temperature_ck,
-    };
+    let sites = &snapshot.sites;
 
     let player_position = engine
         .player_position()
@@ -399,12 +411,60 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         })
         .map(|site| (site.label.clone(), site.progress));
 
-    // Per-tile light levels, copied from the derived LightMap.
-    let light_map = &engine.view_grid().light;
-    let mut light = Vec::with_capacity(width as usize * height as usize);
+    snapshot.player_position = player_position;
+    snapshot.player_facing = player_facing;
+    snapshot.tick_count = engine.tick_count();
+    snapshot.site_menu = site_menu;
+    snapshot.faced_site = faced_site;
+    snapshot.player_action = player_action;
+    snapshot.inventory = inventory;
+    snapshot.ground_items = engine.ground_items();
+    snapshot.crew = engine.crew_debug();
+    snapshot
+}
+
+/// A snapshot of one grid's own drawing data, in its tile coordinates:
+/// tiles, tile states, air, light, power, entities and construction sites.
+/// Player, menu and UI fields are left empty.
+fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot {
+    let sites: Vec<SiteView> = engine
+        .construction_sites_on(grid)
+        .into_iter()
+        .map(|(x, y, action, progress)| SiteView {
+            x,
+            y,
+            label: site_label(&action),
+            progress,
+            deconstruct: matches!(action, SiteAction::Deconstruct),
+        })
+        .collect();
+    let entities = engine.render_entities_on(grid);
+
+    let g = engine.grids.get(grid).expect("grid exists");
+    let tile_map = &g.tile_map;
+    let width = tile_map.width_u32();
+    let height = tile_map.height_u32();
+    let cells = width as usize * height as usize;
+
+    let mut tiles = Vec::with_capacity(cells);
+    let mut tile_states = Vec::with_capacity(cells);
+    let mut pressure_pa = Vec::with_capacity(cells);
+    let mut temperature_ck = Vec::with_capacity(cells);
+    let mut light = Vec::with_capacity(cells);
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {
-            light.push(light_map.light(x, y).level);
+            tiles.push(tile_map.tile(x, y).expect("in-bounds tile"));
+            tile_states.push(tile_map.state(x, y));
+            // Atmosphere readout: 0 for tiles that hold no air.
+            if holds_air(tile_map, x, y) {
+                let mix = g.atmos.mix(x, y);
+                pressure_pa.push(mix.pressure_pa() as u32);
+                temperature_ck.push(mix.temperature);
+            } else {
+                pressure_pa.push(0);
+                temperature_ck.push(0);
+            }
+            light.push(g.light.light(x, y).level);
         }
     }
 
@@ -412,25 +472,29 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
         tiles,
         width,
         height,
-        player_position,
-        player_facing,
-        tick_count: engine.tick_count(),
+        player_position: None,
+        player_facing: None,
+        tick_count: 0,
         debug_text: String::new(),
-        entities: engine.render_entities(),
+        entities,
         ui: Vec::new(),
         sites,
-        site_menu,
-        faced_site,
-        player_action,
+        site_menu: Vec::new(),
+        faced_site: None,
+        player_action: None,
         tile_states,
-        inventory,
-        ground_items: engine.ground_items(),
-        crew: engine.crew_debug(),
-        power: power_view(engine),
-        atmos,
+        inventory: Vec::new(),
+        ground_items: Vec::new(),
+        crew: Vec::new(),
+        power: power_view(g),
+        atmos: AtmosView {
+            pressure_pa,
+            temperature_ck,
+        },
         atmos_overlay: AtmosOverlayMode::default(),
         light,
         lighting_enabled: true,
+        grids: GridLayers::default(),
     }
 }
 
@@ -484,13 +548,13 @@ fn site_label(action: &SiteAction) -> String {
     }
 }
 
-/// Build the [`PowerView`] for a snapshot from the engine's current
+/// Build the [`PowerView`] for a snapshot from a grid's current
 /// `PowerStatus`.
-fn power_view(engine: &GameEngine) -> PowerView {
-    let power_status = &engine.view_grid().power;
+fn power_view(grid: &Grid) -> PowerView {
+    let power_status = &grid.power;
     let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
 
-    let tile_map = &engine.view_grid().tile_map;
+    let tile_map = &grid.tile_map;
     let mut unpowered_machines = Vec::new();
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {
@@ -657,6 +721,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -698,6 +763,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -731,6 +797,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

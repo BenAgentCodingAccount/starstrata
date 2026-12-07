@@ -321,6 +321,7 @@ fn map_key(
             KeyCode::F4 => Some(StarstrataInput::TogglePathDebug),
             KeyCode::F5 => Some(StarstrataInput::CycleAtmosOverlay),
             KeyCode::F6 => Some(StarstrataInput::ToggleLighting),
+            KeyCode::F7 => Some(StarstrataInput::DebugBoardNextGrid),
             KeyCode::Digit1 => Some(StarstrataInput::SlotKey(0)),
             KeyCode::Digit2 => Some(StarstrataInput::SlotKey(1)),
             KeyCode::Digit3 => Some(StarstrataInput::SlotKey(2)),
@@ -689,6 +690,7 @@ fn run_terminal_loop(
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
+                StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -1091,6 +1093,11 @@ fn run_graphics_loop(
                         }
                         StarstrataInput::ToggleLighting => {
                             lighting_enabled = !lighting_enabled;
+                        }
+                        StarstrataInput::DebugBoardNextGrid => {
+                            engine.enqueue(
+                                starstrata::game::world::PlayerCommand::DebugBoardNextGrid,
+                            );
                         }
                         StarstrataInput::ToggleInventory => {
                             // Open the inventory menu with current inventory rows.

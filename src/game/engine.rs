@@ -1168,7 +1168,8 @@ impl TickSystem for ItemSystem {
             | PlayerCommand::Interact
             | PlayerCommand::PlaceSite { .. }
             | PlayerCommand::CancelSite
-            | PlayerCommand::Face { .. } => {}
+            | PlayerCommand::Face { .. }
+            | PlayerCommand::DebugBoardNextGrid => {}
         }
     }
 }
@@ -1621,6 +1622,56 @@ fn move_items_off_tile(world: &mut World, grid: GridId, sx: u16, sy: u16, tile_m
     }
 }
 
+/// Debug boarding: moves the player onto the next grid when a
+/// `DebugBoardNextGrid` command is at the front of the queue.
+pub struct BoardSystem;
+
+impl TickSystem for BoardSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        grids: &mut Grids,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        if input_buffer.front() != Some(&PlayerCommand::DebugBoardNextGrid) {
+            return;
+        }
+        input_buffer.pop_front();
+        let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+            return;
+        };
+        let Some(here) = world.get::<Position>(player).copied() else {
+            return;
+        };
+        let target = grids
+            .iter()
+            .map(|g| g.id)
+            .find(|id| *id > here.grid)
+            .unwrap_or_else(|| grids.primary().id);
+        if target == here.grid {
+            return;
+        }
+        let Some(arrival) = grids.get(target).and_then(|g| arrival_tile(&g.tile_map)) else {
+            return;
+        };
+        let mut entity = world.entity_mut(player);
+        entity.insert(Position::new(target, arrival.0, arrival.1));
+        let _ = entity.remove::<WorkingOn>();
+        let _ = entity.remove::<Path>();
+    }
+}
+
+/// Where someone boarding a grid arrives: its centre tile if walkable,
+/// otherwise the nearest walkable tile to it.
+fn arrival_tile(tile_map: &TileMap) -> Option<(u16, u16)> {
+    let (cx, cy) = (tile_map.width() / 2, tile_map.height() / 2);
+    if !tile_map.is_blocked(cx, cy) {
+        return Some((cx, cy));
+    }
+    nearest_walkable(tile_map, cx, cy)
+}
+
 /// Nearest walkable (not blocked) tile to `(sx, sy)`, searching outward ring
 /// by ring with a fixed tie order of (y, x).
 fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(u16, u16)> {
@@ -1706,6 +1757,8 @@ fn default_schedule() -> SystemSchedule {
         Box::new(InteractSystem),
         SystemConfig::default(),
     );
+    // Debug boarding (F7) runs right after movement, before work.
+    schedule.register("board", Box::new(BoardSystem), SystemConfig::default());
     schedule.register("work", Box::new(WorkSystem), SystemConfig::default());
     schedule.register(
         "power",
@@ -1970,6 +2023,16 @@ impl GameEngine {
         station.atmos = Atmosphere::new_demo(&station.tile_map);
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
+        // The demo shuttle: a second grid floating free beside the station.
+        let shuttle = engine.grids.spawn_grid(
+            crate::game::demo_scene::build_demo_shuttle(),
+            crate::game::demo_scene::SHUTTLE_TRANSFORM,
+            false,
+        );
+        let ship = engine.grids.get_mut(shuttle).expect("shuttle just spawned");
+        ship.atmos = Atmosphere::new_filled(&ship.tile_map);
+        let (rx, ry) = crate::game::demo_scene::SHUTTLE_REACTOR;
+        let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry), Decoration { kind: 1 }));
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
@@ -2176,6 +2239,11 @@ impl GameEngine {
     /// renderers.
     pub fn construction_sites(&mut self) -> Vec<(u16, u16, SiteAction, u16)> {
         let grid = self.view_grid().id;
+        self.construction_sites_on(grid)
+    }
+
+    /// Construction sites on `grid`: `(tile_x, tile_y, action, progress)`.
+    pub fn construction_sites_on(&mut self, grid: GridId) -> Vec<(u16, u16, SiteAction, u16)> {
         let mut sites: Vec<(u16, u16, SiteAction, u16)> = Vec::new();
         let mut query = self.ecs.query::<(&Position, &ConstructionSite)>();
         for (pos, site) in query.iter(&self.ecs) {
@@ -2194,6 +2262,12 @@ impl GameEngine {
     /// entity state; `engine.ecs` is not accessible from render modules.
     pub fn render_entities(&mut self) -> Vec<crate::render::RenderEntity> {
         let grid = self.view_grid().id;
+        self.render_entities_on(grid)
+    }
+
+    /// Entities on `grid`, as read-only render data in that grid's tile
+    /// coordinates.
+    pub fn render_entities_on(&mut self, grid: GridId) -> Vec<crate::render::RenderEntity> {
         let mut entities: Vec<crate::render::RenderEntity> = Vec::new();
 
         // Player (layer 2 - on top)
@@ -2595,6 +2669,7 @@ impl GameEngine {
                     PlayerCommand::PlaceSite { action } => (4, action.as_u8() as i16, 0),
                     PlayerCommand::CancelSite => (5, 0, 0),
                     PlayerCommand::Face { dx, dy } => (6, i16::from(*dx), i16::from(*dy)),
+                    PlayerCommand::DebugBoardNextGrid => (7, 0, 0),
                 })
                 .collect(),
         }
@@ -2762,6 +2837,7 @@ impl GameEngine {
                         dx: *p1 as i8,
                         dy: *p2 as i8,
                     },
+                    7 => PlayerCommand::DebugBoardNextGrid,
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),
