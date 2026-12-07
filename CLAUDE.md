@@ -6,7 +6,7 @@ This file contains project-specific instructions for AI agents (and developers) 
 
 ## Context
 
-Starstrata is a high-fidelity space simulation RPG written in Rust, inspired by the deep simulation mechanics of *Dwarf Fortress*. The core simulation is built as a pure data layer (`starstrata_core`) that is completely decoupled from any rendering or viewport layer.
+Starstrata is a high-fidelity space simulation RPG written in Rust, inspired by the deep simulation mechanics of *Dwarf Fortress*. The core simulation is a pure data layer (`src/game/`) that is completely decoupled from any rendering or viewport layer (`src/render/`).
 
 The project is built incrementally, component-by-component, with strict separation between simulation logic and presentation.
 
@@ -16,7 +16,7 @@ The project is built incrementally, component-by-component, with strict separati
 
 Use this file whenever:
 - You are about to implement new simulation logic or systems.
-- You are modifying core simulation data structures (`starstrata_core`).
+- You are modifying core simulation data structures (`src/game/`).
 - You are working on a new viewport/renderer layer (terminal, 2D tilemap, 3D).
 - You need to decide how to add new components or systems.
 
@@ -26,7 +26,7 @@ Use this file whenever:
 
 ### 1. Pure Simulation Decoupling
 
-- **Never** import graphics, windowing, UI, or TUI libraries into `starstrata_core`.
+- **Never** import graphics, windowing, UI, or TUI libraries into `src/game/`. The simulation builds and runs headless; nothing in it may need the `graphics` feature.
 - **Never** pass rendering `dt` (delta-time) into simulation systems.
 - Simulation operates exclusively on discrete `Tick` steps and data components.
 - Viewports consume read-only snapshots of the world state during or between ticks.
@@ -49,46 +49,63 @@ Use this file whenever:
 
 ```
 starstrata/
-├── AGENTS.md          # General AI agent guidelines (this file)
-├── CLAUDE.md          # Project-specific coding instructions for AI agents
-├── README.md          # Project overview
-├── Cargo.toml         # Rust workspace and dependencies
+├── AGENTS.md            # Architecture rules for AI agents and developers
+├── CLAUDE.md            # Project-specific coding instructions (this file)
+├── CONTEXT_EXPORT.md    # Project context for new sessions
+├── README.md            # Project overview
+├── Cargo.toml           # Crate manifest; the `graphics` feature gates the renderer
 ├── src/
-│   └── starstrata_core/  # Pure simulation domain (no rendering deps)
-│       ├── mod.rs
-│       ├── tick/
-│       │   ├── mod.rs
-│       │   └── scheduler.rs
-│       ├── spatial/
-│       │   ├── mod.rs
-│       │   ├── tile_map.rs
-│       │   └── tile.rs
-│       ├── ecs/
-│       │   ├── mod.rs
-│       │   └── components.rs
-│       └── viewport/
-│           └── mod.rs   # Renderer adapters (terminal, tilemap, 3d)
-└── docs/
-    └── superpowers/
-        └── specs/
-            └── 2026-11-05-starstrata-architecture-design.md
+│   ├── main.rs          # Binary: launcher, fixed-tick game loop, renderer choice
+│   ├── lib.rs
+│   ├── game/            # Pure simulation (no rendering deps, no dt)
+│   │   ├── mod.rs       # Re-exports and `spawn_with_id`
+│   │   ├── engine.rs    # `GameEngine`: constructors, `tick()`, read-only accessors
+│   │   ├── schedule.rs  # `TickSystem`, `SystemSchedule`, `default_schedule()` (fixed order)
+│   │   ├── systems/     # Tick systems, one file per area, each with its unit tests
+│   │   │   ├── movement.rs      # FaceSystem, MovementSystem
+│   │   │   ├── crew.rs          # CrewPlanSystem, CrewMoveSystem
+│   │   │   ├── interact.rs      # InteractSystem
+│   │   │   ├── items.rs         # ItemSystem
+│   │   │   ├── construction.rs  # PlaceSiteSystem, CancelSiteSystem, WorkSystem
+│   │   │   ├── power.rs         # PowerSystem
+│   │   │   ├── atmosphere.rs    # AtmosphereSystem
+│   │   │   └── dock.rs          # BoardSystem, DockSystem
+│   │   ├── persistence.rs  # `sim_state()`, `from_sim_state()`, `canonical_hash()`
+│   │   ├── test_support.rs # Shared helpers for the unit tests
+│   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position`, `Path`, ...)
+│   │   ├── state.rs     # `SimState` save records
+│   │   ├── grid.rs      # `Grids`: stations and ships, transforms
+│   │   ├── dock.rs      # Dock links between grids
+│   │   ├── atmosphere.rs, power.rs, lighting.rs, construction.rs, items.rs
+│   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
+│   │   └── demo_scene.rs, test_room.rs   # Starting scenes
+│   ├── render/          # Viewports: terminal, snapshots, UI; `graphics/` behind the feature
+│   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
+│   └── assets/          # Embedded and on-disk assets
+├── tests/               # Integration tests (determinism hashes, save format, rendering)
+├── examples/            # Benchmarks and render tools
+└── docs/                # Design docs; `docs/archive/` holds old reports
 ```
+
+The schedule and system types can still be imported from
+`crate::game::engine::...` through re-exports. New code should import them
+from `crate::game::schedule` and `crate::game::systems`.
 
 ---
 
 ## Coding Standards
 
-1. **Add new simulation components in `starstrata_core/ecs/components.rs`**.
-2. **Add new tick systems in `starstrata_core/tick/` modules**.
-3. **Never add graphics code directly into `starstrata_core`**.
+1. **Add new simulation components in `src/game/world.rs`**, or in the module that owns the feature (for example `src/game/construction.rs`).
+2. **Add new tick systems in `src/game/systems/`**, one file per area, and register them in `default_schedule()` in `src/game/schedule.rs`. Registration order is part of determinism: never reorder existing systems.
+3. **Never add graphics code directly into `src/game/`**. Renderers live in `src/render/`, and graphics code stays behind `#[cfg(feature = "graphics")]`.
 4. **Document component interactions** in inline comments and docstrings.
-5. **Write unit tests for all core simulation logic**.
+5. **Write unit tests for all core simulation logic**, in a `#[cfg(test)] mod tests` in the system's own file. Shared test helpers are in `src/game/test_support.rs`.
 
 ---
 
 ## Common Pitfalls to Avoid
 
-- Leaking rendering dependencies into `starstrata_core`.
+- Leaking rendering dependencies into `src/game/`.
 - Passing frame-based `dt` into tick systems.
 - Assuming a single global state that spans viewports.
 - Implementing monolithic rewrites without design approval.
