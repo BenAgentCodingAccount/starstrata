@@ -30,6 +30,7 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
             .get(i as usize)
             .and_then(|v| assets.tilemap.tile_image(*v, heading)),
         ImageKey::Cable(mask) => assets.tilemap.cable_sprite(mask),
+        ImageKey::Ledge(mask) => assets.tilemap.ledge_sprite(mask),
         ImageKey::Entity(id, heading) => assets
             .sprites
             .images(id)

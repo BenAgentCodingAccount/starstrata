@@ -93,7 +93,7 @@ starstrata/
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids`: stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
-│   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`
+│   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
 │   │   ├── dock.rs      # Dock links between grids
 │   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`

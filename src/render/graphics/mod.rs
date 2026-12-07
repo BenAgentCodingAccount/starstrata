@@ -300,6 +300,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         }
     }
 
@@ -414,6 +417,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -480,6 +486,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -518,6 +527,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -558,6 +570,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -600,6 +615,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -638,6 +656,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -673,6 +694,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -708,6 +732,9 @@ mod tests {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);

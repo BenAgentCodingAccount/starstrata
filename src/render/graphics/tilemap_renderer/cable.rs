@@ -57,22 +57,8 @@ pub fn cable_mask(snapshot: &RenderSnapshot, x: u32, y: u32) -> u8 {
 /// `cable_none.png`. Example: mask 10 (E+W) → `cable_ew.png`.
 #[cfg(feature = "graphics")]
 pub fn cable_variant_file_name(mask: u8) -> String {
-    let mut name = String::from("cable_");
-    if mask & 1 != 0 {
-        name.push('n');
+    match mask_letters(mask) {
+        letters if letters.is_empty() => "cable_none.png".to_string(),
+        letters => format!("cable_{letters}.png"),
     }
-    if mask & 2 != 0 {
-        name.push('e');
-    }
-    if mask & 4 != 0 {
-        name.push('s');
-    }
-    if mask & 8 != 0 {
-        name.push('w');
-    }
-    if name == "cable_" {
-        name.push_str("none");
-    }
-    name.push_str(".png");
-    name
 }

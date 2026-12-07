@@ -114,7 +114,7 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Stairs** | Crew quarters at (70, 84), level 0 | Climb north to the **upper deck** (level +1); walk back south onto the stairwell to drop down onto them |
 | **Ladder** | Engineering at (112, 84), levels 0 and −1 | Climb down to the **lower deck** (level −1) and back up with `Page Down` / `Page Up` or the right-click menu on your own tile |
 
-The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. The HUD shows your level in the top-right corner.
+The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner.
 
 ### Tile colors (graphics) / glyphs (terminal)
 

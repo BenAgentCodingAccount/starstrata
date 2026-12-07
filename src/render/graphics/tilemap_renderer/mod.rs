@@ -10,7 +10,11 @@ mod cable;
 #[cfg(feature = "graphics")]
 mod draw;
 #[cfg(feature = "graphics")]
+mod ledge;
+#[cfg(feature = "graphics")]
 mod look;
+#[cfg(feature = "graphics")]
+mod masks;
 mod sites;
 #[cfg(all(feature = "graphics", test))]
 mod tests;
@@ -18,7 +22,11 @@ mod visual;
 
 pub use cable::*;
 #[cfg(feature = "graphics")]
+pub use ledge::*;
+#[cfg(feature = "graphics")]
 pub use look::*;
+#[cfg(feature = "graphics")]
+pub use masks::*;
 pub use sites::*;
 pub use visual::*;
 
@@ -42,12 +50,14 @@ use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::heading_images::{slot, HeadingImages};
 #[cfg(feature = "graphics")]
 use crate::render::graphics::sprite_loader::{
-    draw_sprite_scaled_clipped, draw_sprite_to_rect, Sprite, SpriteLoader,
+    draw_sprite_scaled_clipped, draw_sprite_to_rect, Sprite,
 };
 #[cfg(feature = "graphics")]
 use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
-use crate::render::lighting::{darken, effective_level, DarkenedCache, TintedCache, MAX_LEVEL};
+use crate::render::lighting::{
+    darken, drawn_level, effective_level, DarkenedCache, TintedCache, MAX_LEVEL,
+};
 #[cfg(feature = "graphics")]
 use crate::render::snapshot::{LadderLook, RenderSnapshot, SiteView};
 
@@ -111,21 +121,20 @@ pub struct TilemapRenderer {
     /// one per heading for kinds drawn per heading. When a visual has
     /// images they are drawn instead of the color style.
     tile_sprites: [Option<HeadingImages>; TileVisual::ALL.len()],
-    /// Optional per-variant cable sprite, indexed by connection mask (see
+    /// Optional per-variant cable sprite, by connection mask (see
     /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
     /// and then to the cable color style.
-    cable_sprites: [Option<Sprite>; 16],
+    cables: MaskSprites,
+    /// Optional open-space ledge overlays, by side mask (see
+    /// [`ledge_mask`]), masks 1-15 from `open_edge/`.
+    ledges: MaskSprites,
     /// Pre-darkened copies of each tile image, one per light level (0-15),
     /// built once when sprites load, keyed by [`tile_slot`].
     tile_cache: DarkenedCache,
-    /// Pre-darkened copies of each cable variant sprite, one per light level.
-    cable_cache: DarkenedCache,
     /// F5 overlay-tinted copies of each tile image, one per overlay mode and
     /// band, built once when sprites load, keyed by [`tile_slot`].
     tile_tint: TintedCache,
-    /// F5 overlay-tinted copies of each cable variant sprite.
-    cable_tint: TintedCache,
 }
 
 #[cfg(feature = "graphics")]
@@ -272,11 +281,10 @@ impl TilemapRenderer {
                 a: 255,
             }), // Airlock (unsealed) #F1948A
             tile_sprites: std::array::from_fn(|_| None),
-            cable_sprites: std::array::from_fn(|_| None),
+            cables: MaskSprites::new(),
+            ledges: MaskSprites::new(),
             tile_cache: DarkenedCache::new(),
-            cable_cache: DarkenedCache::new(),
             tile_tint: TintedCache::new(),
-            cable_tint: TintedCache::new(),
         }
     }
 
@@ -352,35 +360,23 @@ impl TilemapRenderer {
                 }
             }
         }
-        // Cable variant sprites, one per connection mask. The `cable/` folder
-        // is optional: when it is absent there are no warnings.
-        let cable_dir = tiles_dir.join("cable");
-        if cable_dir.is_dir() {
-            for mask in 0..16u8 {
-                let name = cable_variant_file_name(mask);
-                let path = cable_dir.join(&name);
-                match SpriteLoader::load_sprite(&path) {
-                    Ok(sprite) => {
-                        self.cable_sprites[mask as usize] = Some(sprite);
-                    }
-                    Err(_) => {
-                        warnings.push(format!("Failed to load tile sprite: {}", path.display()));
-                    }
-                }
-            }
-        }
+        // Cable variant sprites, one per connection mask, and the open-space
+        // ledges, one per side mask but 0. Both folders are optional: when
+        // one is absent there are no warnings.
+        warnings.extend(
+            self.cables
+                .load(&tiles_dir.join("cable"), 0..16, cable_variant_file_name),
+        );
+        warnings.extend(
+            self.ledges
+                .load(&tiles_dir.join("open_edge"), 1..16, ledge_file_name),
+        );
 
         // Build the pre-darkened caches once the sprites are loaded, so
         // drawing can pick the copy for each tile's light level with no
         // per-pixel work.
         for visual in TileVisual::ALL {
             self.cache_tile_images(visual);
-        }
-        for mask in 0..16u8 {
-            if let Some(sprite) = &self.cable_sprites[mask as usize] {
-                self.cable_cache.register(mask as usize, sprite.clone());
-                self.cable_tint.register(mask as usize, sprite);
-            }
         }
 
         warnings

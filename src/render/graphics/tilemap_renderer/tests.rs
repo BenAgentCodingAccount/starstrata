@@ -144,6 +144,9 @@ fn floor_snapshot() -> RenderSnapshot {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     }
 }
 
@@ -175,6 +178,9 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     }
 }
 
@@ -486,6 +492,9 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -527,6 +536,9 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     }
 }
 
@@ -684,6 +696,9 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     }
 }
 
@@ -811,6 +826,9 @@ fn space_ground_subfloor_draw_fallback_colors() {
             player_action: None,
             level: 0,
             ladders: Default::default(),
+            below: Vec::new(),
+            depth: 0,
+            see_depth: Vec::new(),
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -888,6 +906,9 @@ fn space_tile_draws_loaded_sprite() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -995,6 +1016,9 @@ fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     }
 }
 
@@ -1163,7 +1187,7 @@ fn cable_variant_file_name_masks() {
 fn cable_draws_red_ns_variant_for_middle_of_vertical_cable() {
     // 3-tile vertical cable at zoom 16; red cable_ns (mask 5) loaded.
     let mut renderer = TilemapRenderer::new();
-    renderer.cable_sprites[5] = Some(red_sprite());
+    renderer.cables.sprites[5] = Some(red_sprite());
     let tiles = [TileKind::Cable, TileKind::Cable, TileKind::Cable];
     let snap = cable_snapshot(&tiles, 1, 3);
     let mut camera = Camera::new(32, 64);
@@ -1234,7 +1258,7 @@ fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
         "15 missing variant warnings: {warnings:?}"
     );
     assert!(
-        renderer.cable_sprites[10].is_some(),
+        renderer.cable_sprite(10).is_some(),
         "cable_sprites[10] (mask E+W = cable_ew.png) should be loaded"
     );
 }

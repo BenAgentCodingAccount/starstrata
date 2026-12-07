@@ -12,6 +12,7 @@
 use crate::render::atmos_colors::{band_color, AtmosOverlayMode, BAND_SLOTS, OVERLAY_ALPHA};
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::sprite_loader::Sprite;
+use crate::render::snapshot::{RenderSnapshot, DEPTH_DIM};
 
 /// Number of light levels: `0..=15`.
 pub const LIGHT_LEVELS: usize = 16;
@@ -52,6 +53,17 @@ pub fn effective_level(lighting_enabled: bool, level: u8) -> u8 {
     } else {
         MAX_LEVEL
     }
+}
+
+/// The light level tile `idx` (row-major) of a snapshot layer is drawn at:
+/// its [`effective_level`], [`DEPTH_DIM`] levels darker for each level the
+/// layer is below the drawn one. Tiles and entities both use it.
+pub fn drawn_level(snapshot: &RenderSnapshot, idx: usize) -> u8 {
+    let level = effective_level(
+        snapshot.lighting_enabled,
+        snapshot.light.get(idx).copied().unwrap_or(MAX_LEVEL),
+    );
+    level.saturating_sub(snapshot.depth.saturating_mul(DEPTH_DIM))
 }
 
 /// Darken a sprite into a new sprite at a given light level, at the sprite's

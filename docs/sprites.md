@@ -58,7 +58,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
 | `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — optional; falls back to `#8A8F98` |
 | `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — optional; falls back to `#6E7480` |
-| `sprites/tiles/open_edge/open_edge_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files). Not drawn yet: z-levels phase 5 |
+| `sprites/tiles/open_edge/open_edge_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
 | `sprites/tiles/cable_riser.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — optional; falls back to `#C9A227` |
 | `sprites/tiles/ramp_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ramps. Not drawn yet: ramps come later |
 | `sprites/entities/player_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |

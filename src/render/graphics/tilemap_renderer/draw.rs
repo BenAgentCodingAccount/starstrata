@@ -130,18 +130,9 @@ impl TilemapRenderer {
                     TileSource::Sprite(slot) => {
                         // A tinted tile draws its pre-tinted copy; an untinted
                         // one its darkened copy (level 15 is the original).
-                        let (tinted, sprite) = match slot {
-                            SpriteSlot::Cable(mask) => {
-                                let m = mask as usize;
-                                let tinted = band.and_then(|b| self.cable_tint.get(m, mode, b));
-                                let sprite = tinted.or_else(|| {
-                                    self.cable_cache
-                                        .get(m, level)
-                                        .or(self.cable_sprites[m].as_ref())
-                                });
-                                (tinted, sprite)
-                            }
-                            SpriteSlot::Tile(visual, heading) => {
+                        let (tinted, sprite) = match (slot, self.mask_set(slot)) {
+                            (_, Some((set, mask))) => set.pick(mask, level, mode, band),
+                            (SpriteSlot::Tile(visual, heading), None) => {
                                 let i = tile_slot(visual, heading);
                                 let tinted = band.and_then(|b| self.tile_tint.get(i, mode, b));
                                 let sprite = tinted.or_else(|| {
@@ -149,16 +140,18 @@ impl TilemapRenderer {
                                         .get(i, level)
                                         .or(self.tile_image(visual, heading))
                                 });
-                                (tinted, sprite)
+                                (tinted.is_some(), sprite)
                             }
+                            (_, None) => (false, None),
                         };
                         if let Some(sprite) = sprite {
                             draw_sprite_to_rect(sprite, x, y, full_w, full_h, look.flip_x, fb)?;
-                            if tinted.is_none() {
+                            if !tinted {
                                 tint_uncached(fb, band, mode, draw_x, draw_y, clip_w, clip_h);
                             }
                         }
                     }
+                    TileSource::Nothing => {}
                     TileSource::Style(style) => {
                         let darkened = shade(style.base());
                         match style {

@@ -72,6 +72,9 @@ fn inventory_lines_empty() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -117,6 +120,9 @@ fn inventory_lines_with_items() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(
@@ -154,6 +160,9 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid, vec![vec![',', ' ', ':']]);
@@ -401,4 +410,58 @@ fn headings_are_listed_only_for_kinds_drawn_per_heading() {
     assert_eq!(snapshot.heading_at(3, 3), Heading::E);
     assert_eq!(snapshot.heading_at(6, 3), Heading::S);
     assert_eq!(snapshot.heading_at(4, 3), Heading::S);
+}
+
+/// The demo with the player on the upper deck, beside its hole.
+fn on_the_upper_deck() -> (GameEngine, (u16, u16)) {
+    let mut engine = GameEngine::new_demo_scene();
+    let (hx, hy) = crate::game::demo_levels::UPPER_DECK_HOLE.min;
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() =
+        Position::new(GridId::PRIMARY, hx - 1, hy, 1);
+    (engine, (hx, hy))
+}
+
+#[test]
+fn the_level_below_is_carried_where_the_hole_shows_it() {
+    let (mut engine, (hx, hy)) = on_the_upper_deck();
+    let snapshot = build_snapshot(&mut engine);
+    assert_eq!(snapshot.level, 1);
+    assert_eq!(snapshot.depth, 0);
+    assert_eq!(snapshot.below.len(), 1, "level 0's floor stops the view");
+    let idx = |x: u16, y: u16| y as usize * snapshot.width as usize + x as usize;
+    assert_eq!(snapshot.see_depth_at(idx(hx, hy)), 1);
+    assert_eq!(snapshot.see_depth_at(idx(hx - 1, hy)), 0, "a floor");
+    assert!(snapshot.sees_below(idx(hx, hy)));
+    let below = &snapshot.below[0];
+    assert_eq!(below.depth, 1);
+    assert!(below.drawn_at(idx(hx, hy)));
+    assert!(!below.drawn_at(idx(hx - 1, hy)), "hidden under the deck");
+    assert!(below.sites.is_empty() && below.below.is_empty());
+}
+
+#[test]
+fn only_the_things_seen_through_the_hole_are_carried_below() {
+    let (mut engine, (hx, hy)) = on_the_upper_deck();
+    let item = engine.defs().new_item(1, 1);
+    engine.spawn_with_id((Position::new(GridId::PRIMARY, hx, hy, 0), item));
+    engine.spawn_with_id((Position::new(GridId::PRIMARY, hx - 3, hy, 0), item));
+    let snapshot = build_snapshot(&mut engine);
+    let seen: Vec<(u32, u32)> = snapshot.below[0]
+        .entities
+        .iter()
+        .map(|e| e.position)
+        .collect();
+    assert!(seen.contains(&(u32::from(hx), u32::from(hy))));
+    assert!(!seen.contains(&(u32::from(hx - 3), u32::from(hy))));
+}
+
+#[test]
+fn a_ladder_shows_the_level_below_it() {
+    let mut engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&mut engine);
+    let (lx, ly) = crate::game::demo_levels::LADDER;
+    let idx = ly as usize * snapshot.width as usize + lx as usize;
+    assert_eq!(snapshot.see_depth_at(idx), 1);
+    assert_eq!(snapshot.below.len(), 1);
 }

@@ -39,6 +39,9 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        depth: 0,
+        see_depth: Vec::new(),
+        below: Vec::new(),
     }
 }
 

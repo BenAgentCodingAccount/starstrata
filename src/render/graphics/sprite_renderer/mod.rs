@@ -20,7 +20,7 @@ use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::heading_images::{slot, HeadingImages};
 use crate::render::graphics::sprite_loader::{draw_sprite_scaled_clipped, Sprite};
 use crate::render::graphics_errors::GraphicsError;
-use crate::render::lighting::{effective_level, DarkenedCache, MAX_LEVEL};
+use crate::render::lighting::{drawn_level, DarkenedCache};
 use crate::render::snapshot::{RenderSnapshot, SpriteId};
 
 /// Definition for how a sprite should be drawn relative to its entity tile.
@@ -243,10 +243,7 @@ impl SpriteRenderer {
             // Light level for the entity's tile; lighting off (F6) means level 15.
             let entity_idx = (entity.position.1 as usize) * (snapshot.width as usize)
                 + (entity.position.0 as usize);
-            let level = effective_level(
-                snapshot.lighting_enabled,
-                snapshot.light.get(entity_idx).copied().unwrap_or(MAX_LEVEL),
-            );
+            let level = drawn_level(snapshot, entity_idx);
             // Draw the darkened copy when available; otherwise the original
             // sprite, so the alpha-blended path is unchanged.
             let draw_sprite = self
