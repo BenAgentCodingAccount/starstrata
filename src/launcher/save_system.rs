@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 15);
+        assert_eq!(SaveData::VERSION, 16);
     }
 
     #[test]
