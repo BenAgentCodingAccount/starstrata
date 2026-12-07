@@ -22,6 +22,7 @@ pub mod engine;
 pub mod grid;
 pub mod heading;
 pub mod items;
+pub mod level;
 pub mod lighting;
 pub mod look;
 pub mod pathfinding;

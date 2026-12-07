@@ -79,7 +79,7 @@ impl TickSystem for InteractSystem {
             let x = i32::from(player_pos.x) + i32::from(dx);
             let y = i32::from(player_pos.y) + i32::from(dy);
             match (u16::try_from(x), u16::try_from(y)) {
-                (Ok(x), Ok(y)) => Some(Position::new(player_pos.grid, x, y)),
+                (Ok(x), Ok(y)) => Some(player_pos.with_xy(x, y)),
                 _ => None,
             }
         };
@@ -88,10 +88,10 @@ impl TickSystem for InteractSystem {
         };
         let (tx, ty) = target.xy();
         let gid = target.grid;
-        let Some(grid) = grids.get_mut(gid) else {
+        let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
             return;
         };
-        let tile_map = &mut grid.tile_map;
+        let tile_map = &mut level.tile_map;
 
         let Some(tile_kind) = tile_map.tile(tx, ty) else {
             return;
@@ -105,7 +105,7 @@ impl TickSystem for InteractSystem {
             && world
                 .query::<(&Position, &ConstructionSite)>()
                 .iter(world)
-                .any(|(pos, _)| pos.is_at(gid, tx, ty));
+                .any(|(pos, _)| *pos == target);
         if site_on_tile {
             world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
             return;
@@ -120,7 +120,7 @@ impl TickSystem for InteractSystem {
             if tile_kind == TileKind::Helm && gid == player_pos.grid {
                 world
                     .entity_mut(player_entity)
-                    .insert(Piloting::new(gid, (tx, ty)));
+                    .insert(Piloting::new(gid, target.z, (tx, ty)));
                 world.insert_resource(Notice("At the helm"));
             }
             return;
@@ -142,7 +142,7 @@ impl TickSystem for InteractSystem {
         let mut entity_on_tile = false;
         let mut query = world.query::<(Entity, &Position)>();
         for (_entity, pos) in query.iter(world) {
-            if pos.is_at(gid, tx, ty) {
+            if *pos == target {
                 entity_on_tile = true;
                 break;
             }

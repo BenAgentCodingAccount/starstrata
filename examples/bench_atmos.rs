@@ -26,7 +26,7 @@ fn run_bench() {
         .set_tile(64, 90, TileKind::Floor)
         .expect("breach tile (64, 90) in bounds");
 
-    let station = engine.grids.primary_mut();
+    let station = engine.base_level_mut();
     station.atmos.disable_early_exit();
 
     let mut total = 0.0;

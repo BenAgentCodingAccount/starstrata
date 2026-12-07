@@ -165,7 +165,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         let mut map = TileMap::filled(4, 4, TileKind::Floor);
         map.set_underlay(underlay);
         let mut eng = GameEngine::new(map);
-        table.push((b"underlay:", eng.sim_state().grids[0].underlay));
+        table.push((b"underlay:", eng.sim_state().grids[0].levels[0].underlay));
     }
 
     table
@@ -264,34 +264,37 @@ fn sample_state() -> SimState {
         player: Some(1),
         grids: vec![starstrata::game::state::GridRecord {
             id: 0,
-            transform: (1, -2, 3),
+            transform: (1, -2, 3, -4),
             anchored: true,
             velocity: (4, -5, 6),
-            tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
+            lowest: -1,
+            levels: vec![starstrata::game::state::LevelRecord {
+                tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
+                    .into_iter()
+                    .collect(),
+                tile_overrides: [(
+                    (1, 2),
+                    starstrata::game::grid::TileOverride {
+                        kind: TileKind::Machine,
+                        stats: sample_overrides(),
+                    },
+                )]
                 .into_iter()
                 .collect(),
-            tile_overrides: [(
-                (1, 2),
-                starstrata::game::grid::TileOverride {
-                    kind: TileKind::Machine,
-                    stats: sample_overrides(),
-                },
-            )]
-            .into_iter()
-            .collect(),
-            map_width: 4,
-            map_height: 4,
-            tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
-            underlay: 1,
-            subfloor: vec![true; 16],
-            atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
-            atmos_temperatures: vec![0; 16],
-            atmos_energy: vec![0; 16],
-            tile_states: vec![TileStateRecord {
-                x: 0,
-                y: 0,
-                kind: 0,
-                value: true,
+                map_width: 4,
+                map_height: 4,
+                tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
+                underlay: 1,
+                subfloor: vec![true; 16],
+                atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
+                atmos_temperatures: vec![0; 16],
+                atmos_energy: vec![0; 16],
+                tile_states: vec![TileStateRecord {
+                    x: 0,
+                    y: 0,
+                    kind: 0,
+                    value: true,
+                }],
             }],
         }],
         docks: vec![starstrata::game::dock::DockLink::new(
@@ -299,16 +302,18 @@ fn sample_state() -> SimState {
                 grid: starstrata::game::grid::GridId(0),
                 tile: (3, 1),
                 normal: (1, 0),
+                z: -1,
             },
             starstrata::game::dock::PortRef {
                 grid: starstrata::game::grid::GridId(1),
                 tile: (0, 2),
                 normal: (-1, 0),
+                z: 2,
             },
         )],
         entities: vec![starstrata::game::state::EntityRecord {
             id: 1,
-            position: Some((0, 5, 5)),
+            position: Some((0, 5, 5, -1)),
             player: true,
             crew: false,
             item: Some(starstrata::game::state::ItemRecord {
@@ -326,7 +331,7 @@ fn sample_state() -> SimState {
             ]),
             layer: 2,
             facing: Some(starstrata::game::heading::Heading::E),
-            path: Some(vec![(0, 6, 5)]),
+            path: Some(vec![(0, 6, 5, -1)]),
             move_speed: Some(3),
             step_cooldown: Some(0),
             opened_door: Some(None),
@@ -342,7 +347,7 @@ fn sample_state() -> SimState {
             construction_site: Some(0),
             construction_progress: Some(5),
             working_on: Some((5, 6)),
-            piloting: Some((1, 3, 1, 1, -1, 0)),
+            piloting: Some((1, 2, 3, 1, 1, -1, 0)),
             overrides: Some(sample_overrides()),
         }],
         input_buffer: vec![
@@ -370,6 +375,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (13, 0x553a0783cb7f3dff),
     (14, 0xbf1964d3569ed10a),
     (15, 0xf86160f76ba3a245),
+    (16, 0x2aec3481f5f3de1e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
@@ -527,7 +533,7 @@ mod tests {
     fn check_rejects_repeated_version() {
         let a = save_format_fingerprint(&sample_state());
         let mut b = sample_state();
-        b.grids[0].tiles[0] = tile_to_discriminant(TileKind::Wall);
+        b.grids[0].levels[0].tiles[0] = tile_to_discriminant(TileKind::Wall);
         let b_fp = save_format_fingerprint(&b);
         let history = [(5u32, a), (5u32, b_fp)];
         let err = check_save_format_history(&history, SAVE_VERSION, a).unwrap_err();

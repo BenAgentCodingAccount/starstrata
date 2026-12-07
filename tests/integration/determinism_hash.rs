@@ -212,7 +212,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because saves now hold headings (Heading replaces the (dx, dy)
 /// facing, tiles keep sparse headings, defs carry HeadingDef). A digest of
 /// entities and grids after the same runs matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 17141887842247307339;
+/// Updated because saves now hold levels (SAVE_VERSION 16: grid records
+/// hold their levels by z, positions and paths hold z, the transform holds
+/// its world level). A digest of entities, grids, power and light after the
+/// same runs matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 13783334623451216043;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -280,7 +284,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because saves now hold headings (Heading replaces the (dx, dy)
 /// facing, tiles keep sparse headings, defs carry HeadingDef). A digest of
 /// entities and grids after the same runs matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 9580320521110510520;
+/// Updated because saves now hold levels (SAVE_VERSION 16: grid records
+/// hold their levels by z, positions and paths hold z, the transform holds
+/// its world level). A digest of entities, grids, power and light after the
+/// same runs matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 6441361493587557856;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -552,7 +560,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
     // Give a few corridor tiles different amounts AND temperatures
     // (non-standard, so E / n has a remainder) through the engine's resource.
     {
-        let atmos = &mut engine.grids.primary_mut().atmos;
+        let atmos = &mut engine.grids.primary_mut().level_mut(0).unwrap().atmos;
         atmos
             .set_mix(
                 70,
@@ -637,7 +645,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
     let mut engine = GameEngine::new_demo_scene();
 
     {
-        let atmos = &mut engine.grids.primary_mut().atmos;
+        let atmos = &mut engine.grids.primary_mut().level_mut(0).unwrap().atmos;
         atmos
             .set_mix(
                 70,
@@ -666,7 +674,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
 
     let mut state = engine.sim_state();
     // Zero the loaded state's atmos_energy before from_sim_state.
-    for e in state.grids[0].atmos_energy.iter_mut() {
+    for e in state.grids[0].levels[0].atmos_energy.iter_mut() {
         *e = 0;
     }
     let mut loaded = GameEngine::from_sim_state(&state);

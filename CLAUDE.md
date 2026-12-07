@@ -86,11 +86,12 @@ starstrata/
 │   │   │   ├── atmosphere.rs    # AtmosphereSystem
 │   │   │   ├── dock.rs          # BoardSystem, DockSystem
 │   │   │   └── flight.rs        # FlightSystem (helm controls, grid motion)
-│   │   ├── persistence.rs  # `sim_state()`, `from_sim_state()`, `canonical_hash()`
+│   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
-│   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position`, `Path`, ...)
+│   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position` with its level `z`, `Path`, ...)
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids`: stations and ships, transforms
+│   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
 │   │   ├── dock.rs      # Dock links between grids
 │   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`

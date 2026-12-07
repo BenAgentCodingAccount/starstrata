@@ -1,7 +1,7 @@
 # Z-levels: grids several levels tall
 
-Status: planned with the maintainer, not started. Each phase below is one
-pull request. Under Rule 0, every PR also splits the oversized files it
+Status: phase 1 (levels in the model) done; phases 2 to 5 to do. Each
+phase below is one pull request. Under Rule 0, every PR also splits the oversized files it
 touches.
 
 ## Goal
@@ -33,7 +33,7 @@ level 0, or that levels are only above it.
 | Falling | It happens where there is gravity. There is no gravity system yet, so everywhere has gravity for now, behind one function (`has_gravity`). There is no damage yet, because there is no health system. |
 | Air | Flows through Open tiles between levels. |
 | Light | Passes through Open tiles between levels. |
-| Power | Each level has its own cable networks, joined at **cable risers**: a riser tile joins the network on its level to a riser directly above it. This works like tgstation's multi-z cable hub. |
+| Power | Each level has its own cable networks and `PowerStatus`, joined at **cable risers**: a riser tile joins the network on its level to a riser directly above it. This works like tgstation's multi-z cable hub. |
 | Viewing | You see your own level. Through Open tiles you see the level below, darkened, down a few levels. Levels above are hidden: the camera is under the ceiling. |
 | Out of scope | Adding or removing levels on a built grid, ramps, elevators, float up, gravity, projectiles, and changing a ship's world level. Every one of them must be possible later without a refactor (see *Built to grow*). |
 
@@ -45,13 +45,15 @@ level 0, or that levels are only above it.
   level 0 of the primary grid.
 - `Grid` keeps its transform, velocity and flags. Its tile data moves into a
   `Levels` stack:
-  - `Levels { lowest: i16, levels: Vec<Level> }`, addressed only by `z`
-    (`level(z)`, `level_mut(z)`, `range()`, `contains(z)`). No code outside
-    `Levels` turns a `z` into a vector index.
-  - `Level { tile_map, atmos, light, tile_overrides }`: today's per-grid
-    tile state, one per level.
-  - Power stays one `PowerStatus` per grid. Its networks span levels through
-    risers, so machines are keyed by `(x, y, z)`.
+  - `Levels { lowest: i16, levels: Vec<Level> }` (`src/game/level.rs`),
+    addressed only by `z` (`get(z)`, `get_mut(z)`, `zs()`, `contains(z)`,
+    `base_z()`; `Grid::level(z)` and `level_mut(z)` call them). No code
+    outside `Levels` turns a `z` into a vector index.
+  - `Level { tile_map, atmos, light, power, tile_overrides }`: the per-grid
+    tile state from before, one per level.
+  - Power is one `PowerStatus` per level. The power system finds each
+    level's networks on their own, then joins them with `share_across`: at
+    dock ports now, and at riser pairs in phase 4, the same way.
 - `GridTransform` gains `level: i16`, the world level of the grid's level 0.
   Dock-tree recomputation sets it for child grids from the link, like `x`,
   `y` and the angle, exactly and never accumulated. Drawing never blends it:
@@ -188,20 +190,21 @@ Things deliberately left out, and how the model leaves room for them:
 
 Each phase is one PR with the full gate green.
 
-1. **Levels in the model.**
+1. **Levels in the model.** Done.
    - `Levels`, `Level`, `z` on `Position` and `level` on `GridTransform`.
    - Every system reads and writes through the level of the position it acts
-     on.
-   - Save version bump.
+     on. Atmosphere, light and power run on every level, each on its own.
+   - Docking already matches world levels, and the snapshot draws other
+     grids at the viewer's world level.
+   - Save version 16.
    - Every grid still has one level, level 0, so behaviour is unchanged. The
-     digest check proves it.
+     digest check proved it.
 2. **Several levels.**
    - Open, the `vertical` defs field and the per-level underlay.
-   - Every system runs on every level independently: atmosphere, light,
-     power, items, crew, construction and interaction.
+   - Check that every system works on levels other than 0 (phase 1 made
+     them level-aware): items, crew, construction and interaction.
    - The demo station gets levels −1, 0 and +1, laid out in code, with
      stairs, a ladder and a hole placed for the later phases.
-   - Docking matches world levels.
    - Drawing shows the player's level, and the HUD shows which level it is.
    - Tests reach other levels by placing entities there directly.
 3. **Moving between levels.**
@@ -218,6 +221,6 @@ Each phase is one PR with the full gate green.
    - Other grids by world level.
    - Mouse look on Open tiles.
 
-New art needed: Open (an edge or shadow treatment rather than a full tile),
-stairs `_s/_n/_e`, a ladder, and a cable riser. Commission it early so it
-arrives before phases 3 to 5. Until then, stand-ins can be drawn in code.
+New art: open-space ledges, stairs `_s/_n/_e`, ramps (for later), ladders and the
+cable riser, commissioned with `docs/art/z-levels-art-prompt.md` so it arrives
+before phases 3 to 5. Until then, stand-ins can be drawn in code.

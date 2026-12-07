@@ -6,14 +6,15 @@ use crate::game::construction::{site_options, top_to_structure, SiteAction};
 use crate::game::world::TileMap;
 use crate::game::GameEngine;
 
-/// The build menu rows for tile `(x, y)` of the view grid: "Cancel ..." for
+/// The build menu rows for tile `(x, y)` of the view level: "Cancel ..." for
 /// a site there, otherwise what can be built there and "Deconstruct". The
 /// rows' commands act on the faced tile, so the player must face `(x, y)`
 /// before one is enqueued.
 pub fn site_menu_at(engine: &mut GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
     let view = engine.view_grid().id;
+    let z = engine.view_z();
     let site_here = engine
-        .construction_sites_on(view)
+        .construction_sites_on(view, z)
         .into_iter()
         .find(|(sx, sy, _, _)| (*sx, *sy) == (x, y));
     if let Some((_, _, action, _)) = site_here {
@@ -27,7 +28,7 @@ pub fn site_menu_at(engine: &mut GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow>
     let player_container = engine
         .player()
         .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
-    let tile_map = &engine.view_grid().tile_map;
+    let tile_map = &engine.view_level().tile_map;
     let defs = engine.defs();
     site_options(tile_map, x, y)
         .into_iter()

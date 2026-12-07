@@ -1,0 +1,238 @@
+// Copyright (c) 2026 Starstrata Project
+// Licensed under the MIT License or Apache License 2.0, at your option.
+// See LICENSE-MIT and LICENSE-APACHE for details.
+//! Levels: the stack of tile layers a grid is made of.
+//!
+//! A grid is one or more **levels** tall, stacked by `z`. Level 0 is the
+//! grid's base level; levels above it have positive `z` and levels below it
+//! negative `z`, so a grid can span, say, −2 to +1. Every level has the same
+//! width and height, so the tile above `(x, y, z)` is `(x, y, z + 1)`.
+//!
+//! [`Levels`] is addressed by `z` only: no code outside it turns a `z` into
+//! a vector index, and nothing caches how many levels a grid has, so levels
+//! can be added on top or underneath later. See `docs/design/z-levels.md`.
+
+use std::collections::BTreeMap;
+
+use crate::game::atmosphere::Atmosphere;
+use crate::game::defs::StatOverrides;
+use crate::game::grid::TileOverride;
+use crate::game::lighting::LightMap;
+use crate::game::power::PowerStatus;
+use crate::game::world::TileMap;
+
+/// One level of a grid: its tiles and the simulation state that lives per
+/// tile.
+pub struct Level {
+    /// Tiles, tile states, subfloor, underlay and headings.
+    pub tile_map: TileMap,
+    /// Gas in each tile.
+    pub atmos: Atmosphere,
+    /// Light level of each tile, rebuilt by the light system.
+    pub light: LightMap,
+    /// Which machines are powered, rebuilt by the power system.
+    pub power: PowerStatus,
+    /// Tiles whose stats differ from their definitions, by tile. An entry
+    /// applies only while the tile is still `kind`: rebuilt or removed, the
+    /// tile goes back to its definition.
+    pub tile_overrides: BTreeMap<(u16, u16), TileOverride>,
+}
+
+impl Level {
+    /// A level over `tile_map` with empty air, light and power and no
+    /// overrides.
+    pub fn new(tile_map: TileMap) -> Self {
+        let (w, h) = (tile_map.width(), tile_map.height());
+        Level {
+            tile_map,
+            atmos: Atmosphere::new(w, h),
+            light: LightMap::new(w, h),
+            power: PowerStatus::new(),
+            tile_overrides: BTreeMap::new(),
+        }
+    }
+
+    /// The overrides of tile `(x, y)` if it is still the kind they were
+    /// made for.
+    pub fn tile_override(&self, x: u16, y: u16) -> Option<&StatOverrides> {
+        let o = self.tile_overrides.get(&(x, y))?;
+        (self.tile_map.tile(x, y) == Some(o.kind)).then_some(&o.stats)
+    }
+}
+
+/// A grid's levels, from its lowest `z` up, contiguous.
+///
+/// A `TileMap` converts into a stack of one level, at `z` 0.
+pub struct Levels {
+    /// The `z` of `levels[0]`.
+    lowest: i16,
+    /// Every level, lowest first. Never empty.
+    levels: Vec<Level>,
+}
+
+impl Levels {
+    /// One level, at `z` 0.
+    pub fn single(level: Level) -> Self {
+        Levels {
+            lowest: 0,
+            levels: vec![level],
+        }
+    }
+
+    /// Levels from `lowest` up, in order. `None` when `levels` is empty or
+    /// their sizes differ (every level of a grid has the same footprint).
+    pub fn from_levels(lowest: i16, levels: Vec<Level>) -> Option<Self> {
+        let first = levels.first()?;
+        let size = (first.tile_map.width(), first.tile_map.height());
+        let same = levels
+            .iter()
+            .all(|l| (l.tile_map.width(), l.tile_map.height()) == size);
+        let fits = i16::try_from(levels.len())
+            .ok()
+            .and_then(|n| lowest.checked_add(n - 1))
+            .is_some();
+        (same && fits).then_some(Levels { lowest, levels })
+    }
+
+    fn index(&self, z: i16) -> Option<usize> {
+        let i = usize::try_from(i32::from(z) - i32::from(self.lowest)).ok()?;
+        (i < self.levels.len()).then_some(i)
+    }
+
+    /// The level at `z`, if the grid has one there.
+    pub fn get(&self, z: i16) -> Option<&Level> {
+        self.index(z).map(|i| &self.levels[i])
+    }
+
+    /// The level at `z`, mutably, if the grid has one there.
+    pub fn get_mut(&mut self, z: i16) -> Option<&mut Level> {
+        self.index(z).map(|i| &mut self.levels[i])
+    }
+
+    /// Whether the grid has a level at `z`.
+    pub fn contains(&self, z: i16) -> bool {
+        self.index(z).is_some()
+    }
+
+    /// The lowest level's `z`.
+    pub fn lowest(&self) -> i16 {
+        self.lowest
+    }
+
+    /// Where to arrive when nothing else picks a level: level 0 when the
+    /// grid has one, else its lowest level.
+    pub fn base_z(&self) -> i16 {
+        if self.contains(0) {
+            0
+        } else {
+            self.lowest
+        }
+    }
+
+    /// The highest level's `z`.
+    pub fn highest(&self) -> i16 {
+        // `from_levels` checked that this fits.
+        self.lowest + (self.levels.len() as i16 - 1)
+    }
+
+    /// Every `z`, lowest first.
+    pub fn zs(&self) -> std::ops::RangeInclusive<i16> {
+        self.lowest..=self.highest()
+    }
+
+    /// Every level with its `z`, lowest first.
+    pub fn iter(&self) -> impl Iterator<Item = (i16, &Level)> {
+        self.zs().zip(self.levels.iter())
+    }
+
+    /// Every level with its `z`, mutably, lowest first.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (i16, &mut Level)> {
+        self.zs().zip(self.levels.iter_mut())
+    }
+
+    /// The width and height every level shares.
+    pub fn size(&self) -> (u16, u16) {
+        let map = &self.levels[0].tile_map;
+        (map.width(), map.height())
+    }
+}
+
+impl From<TileMap> for Levels {
+    fn from(tile_map: TileMap) -> Self {
+        Levels::single(Level::new(tile_map))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::world::TileKind;
+
+    fn level(kind: TileKind) -> Level {
+        Level::new(TileMap::filled(3, 2, kind))
+    }
+
+    #[test]
+    fn a_single_level_is_level_zero() {
+        let levels = Levels::single(level(TileKind::Floor));
+        assert_eq!(levels.zs(), 0..=0);
+        assert!(levels.get(0).is_some());
+        assert!(levels.get(1).is_none());
+        assert!(levels.get(-1).is_none());
+        assert_eq!(levels.size(), (3, 2));
+    }
+
+    #[test]
+    fn levels_can_reach_below_zero() {
+        let stack = vec![
+            level(TileKind::Ground),
+            level(TileKind::Floor),
+            level(TileKind::Wall),
+        ];
+        let levels = Levels::from_levels(-2, stack).unwrap();
+        assert_eq!((levels.lowest(), levels.highest()), (-2, 0));
+        assert_eq!(levels.base_z(), 0);
+        assert_eq!(
+            levels.get(-2).unwrap().tile_map.tile(0, 0),
+            Some(TileKind::Ground)
+        );
+        assert_eq!(
+            levels.get(0).unwrap().tile_map.tile(0, 0),
+            Some(TileKind::Wall)
+        );
+        assert!(!levels.contains(1));
+        assert!(!levels.contains(-3));
+        let zs: Vec<i16> = levels.iter().map(|(z, _)| z).collect();
+        assert_eq!(zs, vec![-2, -1, 0]);
+    }
+
+    #[test]
+    fn levels_must_share_a_footprint_and_not_be_empty() {
+        let other = Level::new(TileMap::filled(4, 2, TileKind::Floor));
+        assert!(Levels::from_levels(0, vec![level(TileKind::Floor), other]).is_none());
+        assert!(Levels::from_levels(0, Vec::new()).is_none());
+    }
+
+    #[test]
+    fn a_stack_past_the_top_z_is_refused() {
+        let stack = vec![level(TileKind::Floor), level(TileKind::Floor)];
+        assert!(Levels::from_levels(i16::MAX, stack).is_none());
+        let above = Levels::from_levels(2, vec![level(TileKind::Floor)]).unwrap();
+        assert_eq!(above.base_z(), 2);
+    }
+
+    #[test]
+    fn an_override_applies_only_to_its_kind() {
+        let mut l = level(TileKind::Floor);
+        l.tile_overrides.insert(
+            (1, 1),
+            TileOverride {
+                kind: TileKind::Wall,
+                stats: StatOverrides::default(),
+            },
+        );
+        assert!(l.tile_override(1, 1).is_none());
+        l.tile_map.set_tile(1, 1, TileKind::Wall).unwrap();
+        assert!(l.tile_override(1, 1).is_some());
+    }
+}

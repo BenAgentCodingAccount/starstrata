@@ -177,6 +177,7 @@ pub(crate) fn add_second_grid(engine: &mut GameEngine) -> GridId {
             x: 3 << 16,
             y: -(5 << 16),
             angle: 0x4000,
+            level: 0,
         },
         false,
     )

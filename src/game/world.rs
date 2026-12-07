@@ -424,27 +424,30 @@ pub struct Position {
     pub x: u16,
     /// Tile row on that grid.
     pub y: u16,
+    /// The grid's level (see [`crate::game::level`]): 0 is its base level,
+    /// and levels below it are negative.
+    pub z: i16,
 }
 
 impl Position {
-    /// Tile `(x, y)` of `grid`.
-    pub const fn new(grid: crate::game::grid::GridId, x: u16, y: u16) -> Self {
-        Position { grid, x, y }
+    /// Tile `(x, y)` of level `z` of `grid`.
+    pub const fn new(grid: crate::game::grid::GridId, x: u16, y: u16, z: i16) -> Self {
+        Position { grid, x, y, z }
     }
 
-    /// Tile `(x, y)` of the primary grid.
+    /// Tile `(x, y)` of the primary grid's level 0.
     pub const fn primary(x: u16, y: u16) -> Self {
-        Position::new(crate::game::grid::GridId::PRIMARY, x, y)
+        Position::new(crate::game::grid::GridId::PRIMARY, x, y, 0)
+    }
+
+    /// Tile `(x, y)` on the same grid and level as this position.
+    pub const fn with_xy(&self, x: u16, y: u16) -> Self {
+        Position::new(self.grid, x, y, self.z)
     }
 
     /// The tile coordinates, without the grid.
     pub const fn xy(&self) -> (u16, u16) {
         (self.x, self.y)
-    }
-
-    /// Whether this is tile `(x, y)` of `grid`.
-    pub fn is_at(&self, grid: crate::game::grid::GridId, x: u16, y: u16) -> bool {
-        self.grid == grid && self.x == x && self.y == y
     }
 
     /// The tile one step along `facing` on the same grid, or `None` when
@@ -580,6 +583,8 @@ pub enum PlayerCommand {
 pub struct Piloting {
     /// The grid being flown: the player's own.
     pub grid: crate::game::grid::GridId,
+    /// The level of that grid the helm is on.
+    pub z: i16,
     /// The helm tile, in that grid's coordinates.
     pub helm: (u16, u16),
     /// -1, 0 or 1: reverse, coast or forward thrust.
@@ -591,10 +596,11 @@ pub struct Piloting {
 }
 
 impl Piloting {
-    /// At the helm `helm` of `grid` with every control at rest.
-    pub fn new(grid: crate::game::grid::GridId, helm: (u16, u16)) -> Self {
+    /// At the helm `helm` on level `z` of `grid`, every control at rest.
+    pub fn new(grid: crate::game::grid::GridId, z: i16, helm: (u16, u16)) -> Self {
         Piloting {
             grid,
+            z,
             helm,
             forward: 0,
             strafe: 0,

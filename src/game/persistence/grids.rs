@@ -1,0 +1,140 @@
+//! Save records of grids and their levels: [`grid_record`] writes one,
+//! [`grid_from_record`] reads it back. Power and light are derived, so they
+//! are neither saved nor restored here.
+
+use crate::game::atmosphere::{Atmosphere, GAS_COUNT};
+use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
+use crate::game::level::{Level, Levels};
+use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
+use crate::game::world::{discriminant_to_tile, TileKind, TileMap, TileState, Underlay};
+
+/// The save record of one grid.
+pub(super) fn grid_record(grid: &Grid) -> GridRecord {
+    let t = grid.transform;
+    GridRecord {
+        id: grid.id.0,
+        transform: (t.x, t.y, t.angle, t.level),
+        anchored: grid.anchored,
+        velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
+        lowest: grid.levels.lowest(),
+        levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
+    }
+}
+
+/// The save record of one level.
+fn level_record(level: &Level) -> LevelRecord {
+    let map = &level.tile_map;
+    let (w, h) = (map.width(), map.height());
+    let mut tiles = Vec::with_capacity(w as usize * h as usize);
+    let mut subfloor = Vec::with_capacity(w as usize * h as usize);
+    let mut tile_states = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            tiles.push(map.tile(x, y).expect("tile in bounds") as u8);
+            subfloor.push(map.has_subfloor(x, y));
+            if let Some(state) = map.state(x, y) {
+                let (kind, value) = match state {
+                    TileState::Door { open } => (0u8, open),
+                    TileState::Airlock { sealed } => (1u8, !sealed), // store "open" = !sealed
+                    TileState::Machine { on } => (2u8, on),
+                };
+                tile_states.push(TileStateRecord { x, y, kind, value });
+            }
+        }
+    }
+    LevelRecord {
+        tile_overrides: level.tile_overrides.clone(),
+        tile_headings: map.headings().clone(),
+        map_width: w,
+        map_height: h,
+        tiles,
+        underlay: map.underlay() as u8,
+        subfloor,
+        atmos_amounts: level.atmos.amounts.to_vec(),
+        atmos_temperatures: level.atmos.temperatures.clone(),
+        atmos_energy: level.atmos.energy().to_vec(),
+        tile_states,
+    }
+}
+
+/// Rebuild a grid from its save record. Power and light are derived and
+/// left empty: the engine recomputes them after loading.
+///
+/// # Panics
+///
+/// When the record has no levels, levels of different sizes, or more levels
+/// than fit above `lowest`: no save the game writes is like that.
+pub(super) fn grid_from_record(record: &GridRecord) -> Grid {
+    let levels = record.levels.iter().map(level_from_record).collect();
+    let levels = Levels::from_levels(record.lowest, levels)
+        .expect("a saved grid has levels of one size, in range");
+    let (x, y, angle, level) = record.transform;
+    let mut grid = Grid::new(
+        GridId(record.id),
+        levels,
+        GridTransform { x, y, angle, level },
+        record.anchored,
+    );
+    let (vx, vy, vangle) = record.velocity;
+    grid.velocity = GridVelocity {
+        x: vx,
+        y: vy,
+        angle: vangle,
+    };
+    grid
+}
+
+/// Rebuild a level from its save record, power and light left empty.
+fn level_from_record(record: &LevelRecord) -> Level {
+    let (w, h) = (record.map_width, record.map_height);
+    let mut tile_map = TileMap::filled(w, h, TileKind::Floor);
+    for (idx, &tile_byte) in record.tiles.iter().enumerate() {
+        let x = (idx % w as usize) as u16;
+        let y = (idx / w as usize) as u16;
+        if let Ok(kind) = discriminant_to_tile(tile_byte) {
+            let _ = tile_map.set_tile(x, y, kind);
+        }
+    }
+    // Level-wide underlay (0 = Ground, 1 = Space).
+    tile_map.set_underlay(if record.underlay == 1 {
+        Underlay::Space
+    } else {
+        Underlay::Ground
+    });
+    for (idx, &flag) in record.subfloor.iter().enumerate() {
+        let x = (idx % w as usize) as u16;
+        let y = (idx / w as usize) as u16;
+        let _ = tile_map.set_subfloor(x, y, flag);
+    }
+    for ts in &record.tile_states {
+        let state = match ts.kind {
+            0 => TileState::Door { open: ts.value },
+            1 => TileState::Airlock { sealed: !ts.value },
+            2 => TileState::Machine { on: ts.value },
+            _ => continue,
+        };
+        let _ = tile_map.set_state(ts.x, ts.y, state);
+    }
+    for (&(x, y), &heading) in &record.tile_headings {
+        let _ = tile_map.set_heading(x, y, heading);
+    }
+    let mut level = Level::new(tile_map);
+    level.tile_overrides = record.tile_overrides.clone();
+    // Restore the air when the saved arrays fit the map; otherwise leave it
+    // empty.
+    let cells = w as usize * h as usize;
+    if record.atmos_amounts.len() == GAS_COUNT
+        && record.atmos_amounts.iter().all(|a| a.len() == cells)
+        && record.atmos_temperatures.len() == cells
+        && record.atmos_energy.len() == cells
+    {
+        level.atmos = Atmosphere::from_parts(
+            w,
+            h,
+            record.atmos_amounts.clone(),
+            record.atmos_temperatures.clone(),
+            record.atmos_energy.clone(),
+        );
+    }
+    level
+}

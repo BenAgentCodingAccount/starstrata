@@ -126,7 +126,8 @@ impl TickSystem for MovementSystem {
         {
             let open = grids
                 .get(there.grid)
-                .map(|g| !g.tile_map.is_blocked(there.x, there.y))
+                .and_then(|g| g.level(there.z))
+                .map(|l| !l.tile_map.is_blocked(there.x, there.y))
                 .unwrap_or(false);
             if open {
                 world.entity_mut(player_entity).insert(there);
@@ -144,10 +145,10 @@ impl TickSystem for MovementSystem {
         let Some(mut pos) = world.get_mut::<Position>(player_entity) else {
             return;
         };
-        let Some(grid) = grids.get_mut(pos.grid) else {
+        let Some(level) = grids.get_mut(pos.grid).and_then(|g| g.level_mut(pos.z)) else {
             return;
         };
-        Self::apply_movement(&mut grid.tile_map, &mut pos, command);
+        Self::apply_movement(&mut level.tile_map, &mut pos, command);
     }
 }
 

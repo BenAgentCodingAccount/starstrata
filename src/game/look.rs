@@ -60,6 +60,8 @@ pub struct LookNetwork {
 pub struct TileLook {
     /// The grid the tile is on (the view grid).
     pub grid: GridId,
+    /// The level the tile is on (the view level).
+    pub z: i16,
     /// Tile column.
     pub x: u16,
     /// Tile row.
@@ -133,7 +135,9 @@ impl GameEngine {
     /// ([`GameEngine::view_grid`]), or `None` off the map.
     pub fn look_at(&mut self, x: u16, y: u16) -> Option<TileLook> {
         let grid_id = self.view_grid().id;
-        let here = |p: &Position| p.is_at(grid_id, x, y);
+        let z = self.view_z();
+        let at = Position::new(grid_id, x, y, z);
+        let here = |p: &Position| *p == at;
 
         let mut items: Vec<LookItem> = {
             let mut query = self.ecs.query::<(&PersistId, &Position, &Item)>();
@@ -208,7 +212,7 @@ impl GameEngine {
 
         let player = self.player_position().is_some_and(|p| here(&p));
         let site = self
-            .construction_sites_on(grid_id)
+            .construction_sites_on(grid_id, z)
             .into_iter()
             .find(|(sx, sy, _, _)| (*sx, *sy) == (x, y))
             .map(|(_, _, action, _)| match action {
@@ -218,21 +222,22 @@ impl GameEngine {
 
         let producers: Vec<(Position, u32)> = crate::game::systems::producers(&mut self.ecs)
             .into_iter()
-            .filter(|(p, _)| p.grid == grid_id)
+            .filter(|(p, _)| p.grid == grid_id && p.z == z)
             .collect();
         let defs = self.defs();
-        let grid = self.grids.get(grid_id)?;
-        let tile_map = &grid.tile_map;
+        let level = self.grids.get(grid_id)?.level(z)?;
+        let tile_map = &level.tile_map;
         let tile = tile_map.tile(x, y)?;
         let def = defs.tile(tile);
         let power_draw =
-            StatOverrides::u32_or(grid.tile_override(x, y), Stat::PowerDraw, def.power_draw);
+            StatOverrides::u32_or(level.tile_override(x, y), Stat::PowerDraw, def.power_draw);
         let has_air = crate::game::atmosphere::holds_air(tile_map, x, y);
-        let mix = grid.atmos.mix(x, y);
-        let network = network_at(grid, &producers, defs, x, y);
+        let mix = level.atmos.mix(x, y);
+        let network = network_at(level, &producers, defs, x, y);
 
         Some(TileLook {
             grid: grid_id,
+            z,
             x,
             y,
             tile,
@@ -240,13 +245,13 @@ impl GameEngine {
             tile_use: def.default_use,
             state: tile_map.state(x, y),
             power_draw,
-            powered: grid.power.powered.binary_search(&(x, y)).is_ok(),
+            powered: level.power.powered.binary_search(&(x, y)).is_ok(),
             decoration,
             items,
             crew,
             player,
             site,
-            light: grid.light.light(x, y).level,
+            light: level.light.light(x, y).level,
             pressure_pa: has_air.then(|| mix.pressure_pa()),
             temperature_ck: has_air.then_some(mix.temperature),
             network,
@@ -255,17 +260,17 @@ impl GameEngine {
 }
 
 /// The power network a tile is part of or touches. Found afresh from the
-/// grid (one search, only for the tile being looked at).
+/// level (one search, only for the tile being looked at).
 fn network_at(
-    grid: &crate::game::grid::Grid,
+    level: &crate::game::level::Level,
     producers: &[(Position, u32)],
     defs: &crate::game::defs::Defs,
     x: u16,
     y: u16,
 ) -> Option<LookNetwork> {
-    let networks = crate::game::power::grid_networks(&grid.tile_map, producers, |cx, cy, kind| {
+    let networks = crate::game::power::grid_networks(&level.tile_map, producers, |cx, cy, kind| {
         StatOverrides::u32_or(
-            grid.tile_override(cx, cy),
+            level.tile_override(cx, cy),
             Stat::PowerDraw,
             defs.tile(kind).power_draw,
         )

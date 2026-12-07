@@ -13,7 +13,6 @@ fn main() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
 
-    let station = engine.grids.primary();
     let decorations: Vec<(Position, u16)> = engine
         .ecs
         .query::<(&Position, &Decoration)>()
@@ -21,6 +20,7 @@ fn main() {
         .map(|(p, d)| (*p, d.kind))
         .collect();
     let player_pos = engine.player_position();
+    let station = engine.base_level();
 
     let mut total = 0.0;
     for _ in 0..ITERS {
