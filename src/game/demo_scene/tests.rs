@@ -1,0 +1,545 @@
+//! Unit tests for the demo scene.
+
+use super::*;
+use crate::game::TileState;
+use crate::game::{engine::NextPersistId, Item};
+use crate::game::{routine::validate_demo_routines, GameEngine, PlayerCommand};
+
+#[test]
+fn demo_scene_spawns_player_at_center() {
+    let mut world = World::new();
+    world.insert_resource(NextPersistId(1));
+    let demo = setup_demo_scene(&mut world);
+    let pos = world.get::<Position>(demo.player).expect("player position");
+    assert_eq!(*pos, Position::primary(90, 90)); // DEMO_ROOM_WIDTH/2 = 90
+    assert!(world.get::<Player>(demo.player).is_some());
+}
+
+#[test]
+fn demo_scene_spawns_entities() {
+    let mut world = World::new();
+    world.insert_resource(NextPersistId(1));
+    let demo = setup_demo_scene(&mut world);
+    // 1 Player + 4 Crew + 9 Items + 1 Reactor = 15 total
+    assert_eq!(demo.entities.len(), 15);
+
+    // Verify exactly one Player
+    let player_count = demo
+        .entities
+        .iter()
+        .filter(|e| world.get::<Player>(**e).is_some())
+        .count();
+    assert_eq!(player_count, 1);
+
+    // Verify 4 Crew
+    let crew_count = demo
+        .entities
+        .iter()
+        .filter(|e| world.get::<Crew>(**e).is_some())
+        .count();
+    assert_eq!(crew_count, 4);
+
+    // Verify 9 Items
+    let item_count = demo
+        .entities
+        .iter()
+        .filter(|e| world.get::<Item>(**e).is_some())
+        .count();
+    assert_eq!(item_count, 9);
+}
+
+#[test]
+fn demo_scene_items_have_correct_kinds_and_counts() {
+    let mut world = World::new();
+    world.insert_resource(NextPersistId(1));
+    let demo = setup_demo_scene(&mut world);
+
+    // Check item kinds and counts at specific positions
+    let mut items: Vec<_> = demo
+        .entities
+        .iter()
+        .filter_map(|e| {
+            world
+                .get::<Item>(*e)
+                .map(|i| (i.item_type_id, i.stack_count))
+        })
+        .collect();
+
+    // Sort by type_id then stack_count for deterministic comparison
+    items.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+
+    // Expected: 3x Ration(2,3), 1x Ration(2,2), 1x Ration(2,1), 1x Battery(3,2), 1x Battery(3,1), 1x Wrench(1,1),
+    //           1x Steel Sheet(4,20), 1x Cable Coil(5,10), 1x Machine Parts(6,3)
+    let expected = vec![
+        (1, 1),  // Wrench
+        (2, 1),  // Ration x1
+        (2, 2),  // Ration x2
+        (2, 3),  // Ration x3
+        (3, 1),  // Battery x1
+        (3, 2),  // Battery x2
+        (4, 20), // Steel Sheet x20
+        (5, 10), // Cable Coil x10
+        (6, 3),  // Machine Parts x3
+    ];
+
+    assert_eq!(items, expected);
+}
+
+#[test]
+fn demo_underlay_is_space() {
+    let engine = GameEngine::new_demo_scene();
+    assert_eq!(engine.tile_map().underlay(), Underlay::Space);
+}
+
+#[test]
+fn demo_tiles_outside_hull_are_space_without_subfloor() {
+    let engine = GameEngine::new_demo_scene();
+    let tm = engine.tile_map();
+    for (x, y) in [(10, 10), (117, 90), (63, 90)] {
+        assert_eq!(
+            tm.tile(x, y),
+            Some(TileKind::Space),
+            "({x}, {y}) should be Space"
+        );
+        assert!(!tm.has_subfloor(x, y), "({x}, {y}) should have no subfloor");
+    }
+}
+
+#[test]
+fn demo_hull_tiles_have_subfloor() {
+    let engine = GameEngine::new_demo_scene();
+    let tm = engine.tile_map();
+    assert_eq!(tm.tile(64, 72), Some(TileKind::Wall));
+    assert!(
+        tm.has_subfloor(64, 72),
+        "(64, 72) hull wall should have subfloor"
+    );
+    assert_eq!(tm.tile(100, 80), Some(TileKind::Floor));
+    assert!(
+        tm.has_subfloor(100, 80),
+        "(100, 80) floor should have subfloor"
+    );
+}
+
+#[test]
+fn demo_no_entity_on_space_tile() {
+    let mut engine = GameEngine::new_demo_scene();
+    let state = engine.sim_state();
+    for entity in &state.entities {
+        if let Some((grid, x, y, z)) = entity.position {
+            let tm = &engine
+                .grids
+                .get(crate::game::GridId(grid))
+                .and_then(|g| g.level(z))
+                .expect("entity level exists")
+                .tile_map;
+            assert_ne!(
+                tm.tile(x, y),
+                Some(TileKind::Space),
+                "entity id {} at ({}, {}) must not stand on a Space tile",
+                entity.id,
+                x,
+                y
+            );
+        }
+    }
+}
+
+#[test]
+fn demo_validate_demo_routines_passes() {
+    let engine = GameEngine::new_demo_scene();
+    assert!(
+        validate_demo_routines(engine.tile_map()),
+        "demo routines must validate"
+    );
+}
+
+#[test]
+fn demo_shuttle_starts_docked_with_air_and_power() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    assert_eq!(engine.grids.len(), 2);
+    let ship = engine.grids.get(crate::game::GridId(1)).expect("shuttle");
+    assert!(!ship.anchored);
+    assert_eq!(ship.transform, SHUTTLE_TRANSFORM);
+    assert_eq!(
+        ship.level(0).unwrap().tile_map.tile(0, 6),
+        Some(TileKind::Airlock)
+    );
+    assert_eq!(
+        ship.level(0).unwrap().tile_map.tile(3, 1),
+        Some(TileKind::Helm)
+    );
+    let link = engine.grids.docks.parent_link(ship.id).expect("docked");
+    assert_eq!(link.parent.grid, crate::game::GridId::PRIMARY);
+    assert_eq!(
+        (link.parent.tile, link.child.tile),
+        (STATION_PORT, SHUTTLE_PORT)
+    );
+    // Both lamps hang on the reactor's cable run and are powered.
+    assert!(ship.level(0).unwrap().power.powered.contains(&(2, 3)));
+    assert!(ship.level(0).unwrap().power.powered.contains(&(5, 9)));
+    assert!(
+        ship.level(0).unwrap().light.light(5, 4).level > 0,
+        "the cabin is lit"
+    );
+    // The cabin holds air.
+    assert!(ship.level(0).unwrap().atmos.mix(5, 4).pressure_pa() > 90_000);
+}
+
+/// Put the player on `pos`, facing `facing`.
+fn place_player(engine: &mut GameEngine, pos: Position, facing: Heading) {
+    let player = engine.player().expect("player");
+    engine.ecs.entity_mut(player).insert((pos, facing));
+}
+
+fn step(engine: &mut GameEngine, command: PlayerCommand) {
+    engine.enqueue(command);
+    engine.tick();
+}
+
+fn east() -> PlayerCommand {
+    PlayerCommand::Move(crate::game::MoveIntent::new(1, 0))
+}
+
+fn west() -> PlayerCommand {
+    PlayerCommand::Move(crate::game::MoveIntent::new(-1, 0))
+}
+
+#[test]
+fn the_player_walks_through_the_dock_both_ways() {
+    let mut engine = GameEngine::new_demo_scene();
+    let ship = crate::game::GridId(1);
+    let station = crate::game::GridId::PRIMARY;
+    place_player(&mut engine, Position::new(station, 115, 90, 0), Heading::E);
+    // Both ports start sealed.
+    step(&mut engine, east());
+    assert_eq!(
+        engine.player_position().unwrap(),
+        Position::new(station, 115, 90, 0)
+    );
+    step(&mut engine, PlayerCommand::Interact); // unseal the station port
+    step(&mut engine, east());
+    assert_eq!(
+        engine.player_position().unwrap(),
+        Position::new(station, 116, 90, 0)
+    );
+    // Heading out of the station port, E works the ship's port across.
+    step(&mut engine, PlayerCommand::Interact);
+    let ship_port = engine
+        .grids
+        .get(ship)
+        .unwrap()
+        .level(0)
+        .unwrap()
+        .tile_map
+        .state(0, 6);
+    assert_eq!(ship_port, Some(TileState::Airlock { sealed: false }));
+    step(&mut engine, east());
+    assert_eq!(
+        engine.player_position().unwrap(),
+        Position::new(ship, 0, 6, 0)
+    );
+    assert_eq!(engine.player_facing(), Some(Heading::E));
+    step(&mut engine, east());
+    assert_eq!(
+        engine.player_position().unwrap(),
+        Position::new(ship, 1, 6, 0)
+    );
+    // And back.
+    step(&mut engine, west());
+    step(&mut engine, west());
+    assert_eq!(
+        engine.player_position().unwrap(),
+        Position::new(station, 116, 90, 0)
+    );
+}
+
+#[test]
+fn air_crosses_an_open_dock_and_does_not_leak() {
+    let mut engine = GameEngine::new_demo_scene();
+    let ship = crate::game::GridId(1);
+    for (g, (x, y)) in [
+        (crate::game::GridId::PRIMARY, STATION_PORT),
+        (ship, SHUTTLE_PORT),
+    ] {
+        let map = &mut engine
+            .grids
+            .get_mut(g)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .tile_map;
+        let _ = map.set_state(x, y, TileState::Airlock { sealed: false });
+    }
+    // Empty the ship's cabin: station air flows in through the ports.
+    let empty = crate::game::atmosphere::GasMix::empty();
+    {
+        let s = engine.grids.get_mut(ship).unwrap();
+        for y in 0..SHUTTLE_HEIGHT {
+            for x in 0..SHUTTLE_WIDTH {
+                let _ = s.level_mut(0).unwrap().atmos.set_mix(x, y, empty);
+            }
+        }
+    }
+    let total = |engine: &GameEngine| -> u64 {
+        engine
+            .grids
+            .iter()
+            .map(|g| {
+                let mut sum = 0;
+                for y in 0..g.level(0).unwrap().tile_map.height() {
+                    for x in 0..g.level(0).unwrap().tile_map.width() {
+                        sum += g.level(0).unwrap().atmos.mix(x, y).total();
+                    }
+                }
+                sum
+            })
+            .sum()
+    };
+    let before = total(&engine);
+    for _ in 0..200 {
+        engine.tick();
+    }
+    let cabin = engine
+        .grids
+        .get(ship)
+        .unwrap()
+        .level(0)
+        .unwrap()
+        .atmos
+        .mix(5, 4)
+        .total();
+    assert!(cabin > 0, "air reached the cabin");
+    // Nothing leaked out of the open station port into space.
+    assert_eq!(total(&engine), before);
+}
+
+#[test]
+fn a_cable_at_each_port_joins_the_power_networks() {
+    let mut engine = GameEngine::new_demo_scene();
+    let station = crate::game::GridId::PRIMARY;
+    // A lamp on the station by its port, wired only to the port.
+    {
+        let map = &mut engine
+            .grids
+            .get_mut(station)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .tile_map;
+        let _ = map.set_tile(115, 90, TileKind::Cable);
+        let _ = map.set_tile(115, 89, TileKind::Lamp);
+    }
+    engine.tick();
+    let station_power = &engine.grids.get(station).unwrap().level(0).unwrap().power;
+    assert!(
+        station_power.powered.contains(&(115, 89)),
+        "fed by the shuttle's reactor"
+    );
+    // Undocked, the lamp has no supply.
+    take_the_helm(&mut engine);
+    step(&mut engine, PlayerCommand::Undock);
+    assert_eq!(engine.take_notice(), Some("Undocked"));
+    let station_power = &engine.grids.get(station).unwrap().level(0).unwrap().power;
+    assert!(!station_power.powered.contains(&(115, 89)));
+}
+
+/// Items in a port don't keep it from undocking: the port seals and
+/// pushes them out.
+#[test]
+fn undocking_pushes_items_out_of_the_port() {
+    let mut engine = GameEngine::new_demo_scene();
+    let ship = crate::game::GridId(1);
+    let (px, py) = SHUTTLE_PORT;
+    let port = Position::new(ship, px, py, 0);
+    let item = engine.spawn_with_id((port, crate::game::items::item_of_kind(1, 3)));
+    take_the_helm(&mut engine);
+    step(&mut engine, PlayerCommand::Undock);
+    assert_eq!(engine.take_notice(), Some("Undocked"));
+    let at = *engine.ecs.get::<Position>(item).unwrap();
+    assert_ne!(at, port, "pushed out of the sealed port");
+    let map = &engine.grids.get(ship).unwrap().level(0).unwrap().tile_map;
+    assert!(!map.is_blocked(at.x, at.y));
+}
+
+/// A port taken down while docked takes the link with it: nobody can
+/// step across from the floor left behind.
+#[test]
+fn deconstructing_a_docked_port_drops_the_link() {
+    let mut engine = GameEngine::new_demo_scene();
+    assert_eq!(engine.grids.docks.links().len(), 1);
+    let (px, py) = STATION_PORT;
+    engine
+        .tile_map_mut()
+        .set_tile(px, py, TileKind::Floor)
+        .unwrap();
+    engine.tick();
+    assert!(engine.grids.docks.links().is_empty());
+    let floor = Position::primary(px, py);
+    assert_eq!(engine.grids.docks.step_across(floor, (1, 0)), None);
+}
+
+/// Put the player at the shuttle's helm and take it.
+fn take_the_helm(engine: &mut GameEngine) {
+    let ship = crate::game::GridId(1);
+    let (hx, hy) = SHUTTLE_HELM;
+    place_player(engine, Position::new(ship, hx, hy + 1, 0), Heading::N);
+    step(engine, PlayerCommand::Interact);
+    assert_eq!(engine.take_notice(), Some("At the helm"));
+}
+
+#[test]
+fn undock_and_dock_again_from_the_helm() {
+    let mut engine = GameEngine::new_demo_scene();
+    let ship = crate::game::GridId(1);
+    // Away from the helm, the helm commands are refused.
+    place_player(&mut engine, Position::new(ship, 5, 4, 0), Heading::E);
+    step(&mut engine, PlayerCommand::Undock);
+    assert_eq!(engine.take_notice(), Some("Take the helm first"));
+    assert!(engine.grids.docks.parent_link(ship).is_some());
+    take_the_helm(&mut engine);
+    assert!(engine.piloted_grid_docked());
+    // Someone in the port keeps it from undocking.
+    let crew = engine
+        .ecs
+        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
+        .iter(&engine.ecs)
+        .next()
+        .expect("demo crew");
+    let (px, py) = SHUTTLE_PORT;
+    engine.ecs.entity_mut(crew).insert((
+        Position::new(ship, px, py, 0),
+        crate::game::world::Path(vec![]),
+    ));
+    step(&mut engine, PlayerCommand::Undock);
+    assert_eq!(engine.take_notice(), Some("The port is not clear"));
+    engine
+        .ecs
+        .entity_mut(crew)
+        .insert(Position::new(ship, 5, 8, 0));
+    step(&mut engine, PlayerCommand::Undock);
+    assert_eq!(engine.take_notice(), Some("Undocked"));
+    assert!(engine.grids.docks.links().is_empty());
+    // The shuttle has not moved, so it is still in range.
+    assert_eq!(engine.dock_check(), Ok(()));
+    step(&mut engine, PlayerCommand::Dock);
+    assert_eq!(engine.take_notice(), Some("Docked"));
+    assert!(engine.grids.docks.parent_link(ship).is_some());
+    // Fly away and the station port is out of range.
+    step(&mut engine, PlayerCommand::Undock);
+    step(
+        &mut engine,
+        PlayerCommand::Helm {
+            forward: 0,
+            strafe: 1,
+            turn: 0,
+        },
+    );
+    for _ in 0..20 {
+        engine.tick();
+    }
+    assert_eq!(engine.dock_check(), Err("No free port in range"));
+    step(&mut engine, PlayerCommand::Dock);
+    assert_eq!(engine.take_notice(), Some("No free port in range"));
+    // Fly back and dock again.
+    step(
+        &mut engine,
+        PlayerCommand::Helm {
+            forward: 0,
+            strafe: -1,
+            turn: 0,
+        },
+    );
+    for _ in 0..20 {
+        engine.tick();
+    }
+    step(
+        &mut engine,
+        PlayerCommand::Helm {
+            forward: 0,
+            strafe: 0,
+            turn: 0,
+        },
+    );
+    step(&mut engine, PlayerCommand::Dock);
+    assert_eq!(engine.take_notice(), Some("Docked"));
+    let shuttle = engine.grids.get(ship).unwrap();
+    assert_eq!(shuttle.transform, SHUTTLE_TRANSFORM);
+}
+
+#[test]
+fn crew_on_the_shuttle_walk_home_across_the_dock() {
+    let mut engine = GameEngine::new_demo_scene();
+    let ship = crate::game::GridId(1);
+    for (g, (x, y)) in [
+        (crate::game::GridId::PRIMARY, STATION_PORT),
+        (ship, SHUTTLE_PORT),
+    ] {
+        let map = &mut engine
+            .grids
+            .get_mut(g)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .tile_map;
+        let _ = map.set_state(x, y, TileState::Airlock { sealed: false });
+    }
+    let crew = engine
+        .ecs
+        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
+        .iter(&engine.ecs)
+        .next()
+        .expect("demo crew");
+    engine.ecs.entity_mut(crew).insert((
+        Position::new(ship, 5, 4, 0),
+        crate::game::world::Path(vec![]),
+    ));
+    let mut crossed = false;
+    for _ in 0..600 {
+        engine.tick();
+        if engine.ecs.get::<Position>(crew).unwrap().grid == crate::game::GridId::PRIMARY {
+            crossed = true;
+            break;
+        }
+    }
+    assert!(crossed, "the crew member walked back onto the station");
+}
+
+#[test]
+fn saves_keep_the_dock() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+    assert_eq!(loaded.grids.docks.links(), engine.grids.docks.links());
+    loaded.tick();
+    engine.tick();
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn debug_boarding_moves_the_player_between_grids() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+    engine.tick();
+    let on_ship = engine.player_position().expect("player");
+    assert_eq!(on_ship.grid, crate::game::GridId(1));
+    assert_eq!(on_ship.xy(), (4, 6), "the shuttle's centre tile");
+    assert_eq!(engine.view_grid().id, crate::game::GridId(1));
+    // The player walks on the shuttle's tiles now.
+    engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::new(1, 0)));
+    engine.tick();
+    assert_eq!(engine.player_position().unwrap().xy(), (5, 6));
+    // Boarding again wraps round to the station.
+    engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+    engine.tick();
+    let back = engine.player_position().unwrap();
+    assert_eq!(back.grid, crate::game::GridId::PRIMARY);
+    // Saves keep the command and the player's grid.
+    engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+    loaded.tick();
+    engine.tick();
+    assert_eq!(loaded.player_position(), engine.player_position());
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}

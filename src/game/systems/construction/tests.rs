@@ -1,0 +1,1148 @@
+//! Unit tests for construction systems.
+
+use super::*;
+use crate::game::test_support::*;
+
+#[test]
+fn site_options_floor_variety() {
+    let engine = GameEngine::new_with_test_room();
+    // Floor at (1,1) inside the room.
+    let opts = crate::game::construction::site_options(engine.tile_map(), 1, 1);
+    assert_eq!(
+        opts,
+        vec![
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Wall
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Door
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Airlock
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Machine
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Storage
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Cable
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Lamp
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Helm
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Stairs
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Ladder
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::CableRiser
+            ),
+            crate::game::construction::SiteAction::Deconstruct,
+        ]
+    );
+}
+
+#[test]
+fn site_options_bare_space_subfloor_only() {
+    let mut engine = GameEngine::new_with_test_room();
+    engine
+        .tile_map_mut()
+        .set_tile(1, 1, TileKind::Space)
+        .expect("set space");
+    let opts = crate::game::construction::site_options(engine.tile_map(), 1, 1);
+    assert_eq!(
+        opts,
+        vec![crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Subfloor
+        )]
+    );
+}
+
+#[test]
+fn place_site_ignored_when_materials_missing() {
+    let mut engine = GameEngine::new_with_test_room();
+    // Wall costs 1 Steel Sheet; player inventory empty.
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    // Nothing changed: no site at player+down, inventory empty.
+    let pos = engine.player_position().unwrap();
+    let site_exists = engine
+        .ecs
+        .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+        .iter(&engine.ecs)
+        .any(|(p, _)| p.x == pos.x && p.y == pos.y);
+    assert!(!site_exists, "no site placed without materials");
+}
+
+#[test]
+fn place_site_build_wall_finishes_after_20_work_ticks() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Give the player a Steel Sheet (kind 4, count 1).
+    let sheet = crate::game::items::item_of_kind(4, 1);
+    let _ = engine
+        .ecs
+        .entity_mut(player)
+        .get_mut::<crate::game::world::ItemContainer>()
+        .unwrap()
+        .inventory
+        .add_item(sheet);
+    // Face down, place Wall site at (5, 6) (player is at (5,5)).
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .any(|(p, _)| p.x == 5 && p.y == 6),
+        "site placed at (5,6)"
+    );
+    // Inventory should now be empty.
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    assert!(
+        container.inventory.slots.iter().all(|s| s.is_none()),
+        "cost removed"
+    );
+    // Start working: E on faced site.
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.tick();
+    assert!(engine
+        .ecs
+        .get::<crate::game::world::WorkingOn>(player)
+        .is_some());
+    // Work 19 more ticks (20 total incl. the one started above): total
+    // working ticks = 20 -> finishes.
+    for _ in 0..19 {
+        engine.tick();
+    }
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Wall),
+        "wall built after 20 working ticks"
+    );
+    // No site remains.
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .all(|(p, _)| !(p.x == 5 && p.y == 6)),
+        "site removed when finished"
+    );
+}
+
+#[test]
+fn deconstruct_wall_gives_floor_keeps_subfloor_and_refunds_sheet() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Floor at (5,6) with subfloor flag, then turn into a Wall.
+    let _ = engine.tile_map_mut().set_subfloor(5, 6, true);
+    let _ = engine.tile_map_mut().set_tile(5, 6, TileKind::Wall);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Floor),
+        "wall deconstructs to floor"
+    );
+    assert!(
+        engine.tile_map().has_subfloor(5, 6),
+        "subfloor flag still set"
+    );
+    // +1 Steel Sheet in inventory.
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    let sheets: u16 = container
+        .inventory
+        .slots
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter(|i| i.item_type_id == 4)
+        .map(|i| i.stack_count)
+        .sum();
+    assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
+    // Site gone.
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .all(|(p, _)| !(p.x == 5 && p.y == 6)),
+        "site removed"
+    );
+}
+
+#[test]
+fn floor_deconstruct_gives_subfloor_when_flag_set() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let _ = engine.tile_map_mut().set_subfloor(5, 6, true);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Subfloor),
+        "floor deconstructs to subfloor when flag set"
+    );
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    let sheets: u16 = container
+        .inventory
+        .slots
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter(|i| i.item_type_id == 4)
+        .map(|i| i.stack_count)
+        .sum();
+    assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
+}
+
+#[test]
+fn floor_deconstruct_gives_ground_on_ground_underlay() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Floor with no subfloor flag, underlay Ground.
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Ground),
+        "floor deconstructs to ground underlay"
+    );
+    assert!(!engine.tile_map().has_subfloor(5, 6));
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    let sheets: u16 = container
+        .inventory
+        .slots
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter(|i| i.item_type_id == 4)
+        .map(|i| i.stack_count)
+        .sum();
+    assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
+}
+
+#[test]
+fn subfloor_deconstruct_gives_space_clears_flag() {
+    // Map with underlay Space.
+    let mut map = TileMap::filled(10, 10, TileKind::Floor);
+    map.set_underlay(crate::game::world::Underlay::Space);
+    let _ = map.set_subfloor(5, 6, true);
+    let _ = map.set_tile(5, 6, TileKind::Subfloor);
+    let mut engine = GameEngine::new(map);
+    let player = setup_test_room(&mut engine.ecs);
+    engine.set_player(player);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Space),
+        "subfloor deconstructs to space underlay"
+    );
+    assert!(!engine.tile_map().has_subfloor(5, 6), "flag cleared");
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    let sheets: u16 = container
+        .inventory
+        .slots
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter(|i| i.item_type_id == 4)
+        .map(|i| i.stack_count)
+        .sum();
+    assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
+}
+
+#[test]
+fn cancel_site_removes_site_no_refund_for_deconstruct() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Turn (5,6) into a Wall so deconstruct is valid, place a deconstruct site.
+    let _ = engine.tile_map_mut().set_tile(5, 6, TileKind::Wall);
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Deconstruct,
+    });
+    engine.tick();
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .any(|(p, _)| p.x == 5 && p.y == 6),
+        "deconstruct site placed"
+    );
+    // Cancel it.
+    engine.enqueue(crate::game::world::PlayerCommand::CancelSite);
+    engine.tick();
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .all(|(p, _)| !(p.x == 5 && p.y == 6)),
+        "deconstruct site removed"
+    );
+    // No refund: inventory still empty.
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    assert!(
+        container.inventory.slots.iter().all(|s| s.is_none()),
+        "deconstruct cancel refunds nothing"
+    );
+}
+
+#[test]
+fn cancel_site_refunds_build_cost() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Give the player a Steel Sheet.
+    let sheet = crate::game::items::item_of_kind(4, 1);
+    let _ = engine
+        .ecs
+        .entity_mut(player)
+        .get_mut::<crate::game::world::ItemContainer>()
+        .unwrap()
+        .inventory
+        .add_item(sheet);
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    // Cancel: site removed, sheet refunded.
+    engine.enqueue(crate::game::world::PlayerCommand::CancelSite);
+    engine.tick();
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .all(|(p, _)| !(p.x == 5 && p.y == 6)),
+        "build site removed"
+    );
+    let container = engine
+        .ecs
+        .get::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    let sheets: u16 = container
+        .inventory
+        .slots
+        .iter()
+        .filter_map(|s| s.as_ref())
+        .filter(|i| i.item_type_id == 4)
+        .map(|i| i.stack_count)
+        .sum();
+    assert_eq!(sheets, 1, "build cost refunded");
+}
+
+#[test]
+fn full_inventory_refund_drops_overflow_on_player_tile() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Fill all 10 inventory slots with Wrenches (max_stack 1 each).
+    let mut container = engine
+        .ecs
+        .get_mut::<crate::game::world::ItemContainer>(player)
+        .unwrap();
+    for slot in container.inventory.slots.iter_mut() {
+        *slot = Some(crate::game::world::Item::new(1, 1, 1));
+    }
+    // Deconstruct a Wall that refunds 1 Steel Sheet: inventory full → dropped on player tile.
+    let _ = engine.tile_map_mut().set_tile(5, 6, TileKind::Wall);
+    let pos = engine.player_position().unwrap();
+    // Player at (5,5), target wall at (5,6) facing down.
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    // A Steel Sheet item entity should now be on the player's tile (5,5).
+    let dropped = engine
+        .ecs
+        .query::<(&Position, &Item, &crate::game::world::PersistId)>()
+        .iter(&engine.ecs)
+        .any(|(p, item, _)| p.x == pos.x && p.y == pos.y && item.item_type_id == 4);
+    assert!(dropped, "overflow dropped on player's tile");
+}
+
+#[test]
+fn wall_site_waits_at_20_while_crew_on_tile_then_finishes() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Player at (5,5) facing down; Wall site at (5,6) (empty).
+    let sheet = crate::game::items::item_of_kind(4, 1);
+    let _ = engine
+        .ecs
+        .entity_mut(player)
+        .get_mut::<crate::game::world::ItemContainer>()
+        .unwrap()
+        .inventory
+        .add_item(sheet);
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    assert!(
+        engine
+            .ecs
+            .query::<(&Position, &crate::game::construction::ConstructionSite)>()
+            .iter(&engine.ecs)
+            .any(|(p, _)| p.x == 5 && p.y == 6),
+        "site placed at (5,6)"
+    );
+    // Start working (now auto-starts on PlaceSite; Interact re-inserts WorkingOn).
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.tick();
+    // Work to progress 19. With auto-start: tick 1 (place) = progress 1, tick 2 (interact) = 2.
+    // Need 17 more ticks to reach 19 (2 + 17 = 19).
+    for _ in 0..17 {
+        engine.tick();
+    }
+    // Spawn a crew member on (5,6).
+    engine.spawn_with_id((
+        crate::game::test_room::Crew,
+        Position::primary(5, 6),
+        crate::game::world::Path(vec![]),
+        crate::game::world::MoveSpeed { ticks_per_step: 1 },
+        crate::game::world::StepCooldown(0),
+        crate::game::world::OpenedDoor(None),
+        crate::game::world::Heading::S,
+    ));
+    // One more tick: progress hits 20 but crew is on the tile → waits.
+    engine.tick();
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Floor),
+        "wall not built while crew on tile"
+    );
+    assert!(engine
+        .ecs
+        .get::<crate::game::world::WorkingOn>(player)
+        .is_some());
+    // Crew leaves (move to (9, 6)).
+    engine
+        .ecs
+        .query::<(&mut Position, &crate::game::test_room::Crew)>()
+        .iter_mut(&mut engine.ecs)
+        .for_each(|(mut pos, _)| pos.x = 9);
+    // Next tick: finishes.
+    engine.tick();
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Wall),
+        "wall built after crew leaves"
+    );
+    assert!(engine
+        .ecs
+        .get::<crate::game::world::WorkingOn>(player)
+        .is_none());
+}
+
+#[test]
+fn deconstruct_machine_updates_power_status() {
+    let mut map = TileMap::filled(10, 10, TileKind::Floor);
+    for x in 2..=6 {
+        let _ = map.set_tile(x, 5, TileKind::Cable);
+    }
+    let _ = map.set_tile(4, 4, TileKind::Machine);
+    let mut engine = GameEngine::new(map);
+    let player = setup_test_room(&mut engine.ecs);
+    // Reposition player at (4,3) facing down so Interact targets (4,4).
+    if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+        pos.x = 4;
+        pos.y = 3;
+    }
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(crate::game::world::Heading::S);
+    engine.set_player(player);
+    // Reactor next to cable powers the machine.
+    engine.ecs.spawn((
+        Position::primary(4, 6),
+        crate::game::world::Decoration { kind: 1 },
+    ));
+    engine.tick();
+    assert!(engine.power_status().powered.contains(&(4, 4)));
+    // Deconstruct the machine → Floor.
+    place_and_work_site(
+        &mut engine,
+        player,
+        4,
+        4,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(4, 4),
+        Some(TileKind::Floor),
+        "machine deconstructed to floor"
+    );
+    // Next tick: power updates, machine no longer powered.
+    engine.tick();
+    assert!(!engine.power_status().powered.contains(&(4, 4)));
+}
+
+#[test]
+fn move_interrupts_work_keeps_progress() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Player at (5,5) facing down; Wall site at (5,6).
+    let sheet = crate::game::items::item_of_kind(4, 1);
+    let _ = engine
+        .ecs
+        .entity_mut(player)
+        .get_mut::<crate::game::world::ItemContainer>()
+        .unwrap()
+        .inventory
+        .add_item(sheet);
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.tick();
+    // Work 4 ticks: progress 5.
+    for _ in 0..4 {
+        engine.tick();
+    }
+    // A move interrupts: progress kept (5), WorkingOn removed.
+    engine.enqueue_move(MoveIntent::right());
+    engine.tick();
+    assert!(engine
+        .ecs
+        .get::<crate::game::world::WorkingOn>(player)
+        .is_none());
+    // Reposition to face the site again (a turn-only isn't a command, so
+    // set position/facing directly as other tests do).
+    if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+        pos.x = 5;
+        pos.y = 5;
+    }
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(crate::game::world::Heading::S);
+    // Resume working: progress continues from 5.
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.tick();
+    for _ in 0..14 {
+        engine.tick();
+    }
+    // Total working ticks = 5 + 1 + 14 = 20 → wall built.
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Wall),
+        "wall built after 20 working ticks split by a move"
+    );
+}
+
+#[test]
+fn ground_items_move_off_tile_that_becomes_wall() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Drop a Wrench on (5,6), then build a Wall there.
+    let wrench = crate::game::items::item_of_kind(1, 1);
+    engine.spawn_with_id((Position::primary(5, 6), wrench));
+    let sheet = crate::game::items::item_of_kind(4, 1);
+    let _ = engine
+        .ecs
+        .entity_mut(player)
+        .get_mut::<crate::game::world::ItemContainer>()
+        .unwrap()
+        .inventory
+        .add_item(sheet);
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.tick();
+    for _ in 0..19 {
+        engine.tick();
+    }
+    // Tile is now Wall; the wrench moved to nearest walkable non-Space tile.
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Wall),
+        "wall built"
+    );
+    let wrench_moved = engine
+        .ecs
+        .query::<(&Position, &Item)>()
+        .iter(&engine.ecs)
+        .any(|(p, item)| item.item_type_id == 1 && !(p.x == 5 && p.y == 6));
+    assert!(wrench_moved, "wrench moved off the wall tile");
+}
+
+#[test]
+fn each_of_the_8_builds_finishes_with_the_right_tile_state_and_cost() {
+    use crate::game::construction::{SiteAction, Structure};
+    let structure_cost = |s| crate::game::defs::Defs::builtin().structure_cost(s);
+    // (structure, tile under the site, expected kind, expected state, expected subfloor)
+    let cases = [
+        (
+            Structure::Subfloor,
+            TileKind::Space,
+            TileKind::Subfloor,
+            None,
+            true,
+        ),
+        (
+            Structure::Floor,
+            TileKind::Ground,
+            TileKind::Floor,
+            None,
+            false,
+        ),
+        (
+            Structure::Wall,
+            TileKind::Floor,
+            TileKind::Wall,
+            None,
+            false,
+        ),
+        (
+            Structure::Door,
+            TileKind::Floor,
+            TileKind::Door,
+            Some(TileState::Door { open: false }),
+            false,
+        ),
+        (
+            Structure::Airlock,
+            TileKind::Floor,
+            TileKind::Airlock,
+            Some(TileState::Airlock { sealed: true }),
+            false,
+        ),
+        (
+            Structure::Machine,
+            TileKind::Floor,
+            TileKind::Machine,
+            None,
+            false,
+        ),
+        (
+            Structure::Storage,
+            TileKind::Floor,
+            TileKind::Storage,
+            None,
+            false,
+        ),
+        (
+            Structure::Cable,
+            TileKind::Floor,
+            TileKind::Cable,
+            None,
+            false,
+        ),
+    ];
+    for (structure, under, kind, state, subfloor) in cases {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        engine.tile_map_mut().set_tile(5, 6, under).unwrap();
+        give(&mut engine, player, 4, 20);
+        give(&mut engine, player, 5, 20);
+        give(&mut engine, player, 6, 5);
+        place_and_work_site(&mut engine, player, 5, 6, SiteAction::Build(structure), 20);
+        assert_eq!(
+            engine.tile_map().tile(5, 6),
+            Some(kind),
+            "{structure:?} tile"
+        );
+        assert_eq!(engine.tile_map().state(5, 6), state, "{structure:?} state");
+        assert_eq!(
+            engine.tile_map().has_subfloor(5, 6),
+            subfloor,
+            "{structure:?} subfloor flag"
+        );
+        assert_eq!(sites_at(&mut engine, 5, 6), 0, "{structure:?} site removed");
+        for (item, full) in [(4u16, 20u16), (5, 20), (6, 5)] {
+            let spent: u16 = structure_cost(structure)
+                .iter()
+                .filter(|(id, _)| *id == item)
+                .map(|(_, n)| *n)
+                .sum();
+            assert_eq!(
+                held(&engine, player, item),
+                full - spent,
+                "{structure:?} cost of item {item}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_built_machine_faces_away_from_its_builder() {
+    use crate::game::construction::{SiteAction, Structure};
+    use crate::game::heading::Heading;
+    for builder in Heading::ALL {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        engine.ecs.entity_mut(player).insert(builder);
+        let (x, y) = (
+            (5 + i32::from(builder.dx())) as u16,
+            (5 + i32::from(builder.dy())) as u16,
+        );
+        engine
+            .tile_map_mut()
+            .set_tile(x, y, TileKind::Floor)
+            .unwrap();
+        give(&mut engine, player, 6, 1);
+        place_and_work_site(
+            &mut engine,
+            player,
+            x,
+            y,
+            SiteAction::Build(Structure::Machine),
+            20,
+        );
+        assert_eq!(engine.tile_map().tile(x, y), Some(TileKind::Machine));
+        assert_eq!(
+            engine.tile_map().heading(x, y),
+            builder.opposite(),
+            "built facing {builder:?}"
+        );
+    }
+}
+
+#[test]
+fn a_built_wall_stores_no_heading() {
+    use crate::game::construction::{SiteAction, Structure};
+    use crate::game::heading::Heading;
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Facing south, a machine would face north; a wall has no heading.
+    give(&mut engine, player, 4, 1);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        SiteAction::Build(Structure::Wall),
+        20,
+    );
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Wall));
+    assert_eq!(engine.tile_map().heading(5, 6), Heading::S);
+    assert!(engine.tile_map().headings().is_empty());
+}
+
+#[test]
+fn deconstructing_a_machine_drops_its_heading() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 6, 1);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        SiteAction::Build(Structure::Machine),
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().headings().len(),
+        1,
+        "facing south builds a north machine"
+    );
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
+    assert!(engine.tile_map().headings().is_empty());
+}
+
+#[test]
+fn place_site_ignored_when_action_not_valid_for_tile() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 4, 5);
+    // (5, 6) is Floor, and a Subfloor can only go on Ground or Space.
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Subfloor),
+    });
+    engine.tick();
+    assert_eq!(sites_at(&mut engine, 5, 6), 0);
+    assert_eq!(held(&engine, player, 4), 5, "nothing taken");
+}
+
+#[test]
+fn place_site_ignored_when_a_site_already_exists() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 4, 5);
+    for _ in 0..2 {
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+    }
+    assert_eq!(sites_at(&mut engine, 5, 6), 1);
+    assert_eq!(held(&engine, player, 4), 4, "charged once");
+}
+
+#[test]
+fn place_site_ignored_when_crew_or_reactor_on_tile() {
+    use crate::game::construction::{SiteAction, Structure};
+    for blocker in ["crew", "reactor"] {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 5);
+        if blocker == "crew" {
+            spawn_crew_at(&mut engine, 5, 6);
+        } else {
+            crate::game::spawn_with_id(
+                &mut engine.ecs,
+                (
+                    Position::primary(5, 6),
+                    crate::game::world::Decoration { kind: 1 },
+                ),
+            );
+        }
+        engine.enqueue(PlayerCommand::PlaceSite {
+            action: SiteAction::Build(Structure::Wall),
+        });
+        engine.tick();
+        assert_eq!(sites_at(&mut engine, 5, 6), 0, "{blocker} blocks placement");
+        assert_eq!(held(&engine, player, 4), 5, "{blocker}: nothing taken");
+    }
+}
+
+#[test]
+fn waiting_site_stays_at_progress_20() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 4, 1);
+    spawn_crew_at(&mut engine, 4, 6);
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Wall),
+    });
+    engine.tick();
+    engine.enqueue(PlayerCommand::Interact);
+    for _ in 0..30 {
+        // Keep the crew member standing on the site.
+        engine
+            .ecs
+            .query::<(&mut Position, &Crew)>()
+            .iter_mut(&mut engine.ecs)
+            .for_each(|(mut pos, _)| *pos = Position::primary(5, 6));
+        engine.tick();
+    }
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(20));
+}
+
+#[test]
+fn end_to_end_pickup_place_and_finish_wall() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 4, 1); // Steel Sheet x1
+                                     // Player faces down: the faced tile (5, 6) is Floor.
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Wall),
+    });
+    engine.tick();
+    assert_eq!(sites_at(&mut engine, 5, 6), 1, "site placed");
+    // Work on the site with E for enough ticks to reach progress 20.
+    engine.enqueue(PlayerCommand::Interact);
+    for _ in 0..25 {
+        engine.tick();
+    }
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Wall),
+        "site finished into a Wall"
+    );
+    assert_eq!(sites_at(&mut engine, 5, 6), 0, "site removed on finish");
+}
+
+// --- Review additions for #132: tests for auto-start work on site placement ---
+
+#[test]
+fn place_site_starts_work_without_interact() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Give the player a Steel Sheet (kind 4, count 1).
+    give(&mut engine, player, 4, 1);
+    // Player at (5,5) facing down, place Wall site at (5,6).
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Wall),
+    });
+    engine.tick();
+    // Site placed and work auto-started (progress 1 on placement tick).
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(1));
+    assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+    // No Interact enqueued - just keep ticking.
+    for _ in 0..19 {
+        engine.tick();
+    }
+    // After 20 working ticks total (1 from placement + 19 more), wall is built.
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Wall));
+    // WorkingOn removed on finish.
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+    // Verify no Interact was ever in the input buffer (it was never enqueued).
+    // The test only enqueued PlaceSite, so this is implicit.
+}
+
+#[test]
+fn face_away_stops_work_and_turning_back_does_not_resume() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 4, 1);
+    // Player at (5,5) facing down: Wall site at (5,6), work auto-starts.
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Wall),
+    });
+    for _ in 0..5 {
+        engine.tick();
+    }
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+
+    // Turning to the direction already faced keeps working.
+    engine.enqueue(PlayerCommand::Face { dx: 0, dy: 1 });
+    engine.tick();
+    assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(6));
+
+    // Turning away stops the work; the site keeps its progress.
+    engine.enqueue(PlayerCommand::Face { dx: 1, dy: 0 });
+    engine.tick();
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(6));
+
+    // Turning back doesn't resume by itself...
+    engine.enqueue(PlayerCommand::Face { dx: 0, dy: 1 });
+    for _ in 0..3 {
+        engine.tick();
+    }
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(6));
+
+    // ...E (Interact) does.
+    engine.enqueue(PlayerCommand::Interact);
+    engine.tick();
+    assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(7));
+}
+
+#[test]
+fn place_deconstruct_site_starts_work_without_interact() {
+    use crate::game::construction::SiteAction;
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Turn (5,6) into a Wall with subfloor so deconstruct gives Floor + refund.
+    let _ = engine.tile_map_mut().set_subfloor(5, 6, true);
+    let _ = engine.tile_map_mut().set_tile(5, 6, TileKind::Wall);
+    // Place deconstruct site - no materials needed.
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Deconstruct,
+    });
+    engine.tick();
+    // Site placed and work auto-started (progress 1 on placement tick).
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(1));
+    assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+    // No Interact enqueued - just keep ticking.
+    for _ in 0..19 {
+        engine.tick();
+    }
+    // After 20 working ticks total, deconstruct finishes.
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
+    assert!(engine.tile_map().has_subfloor(5, 6), "subfloor kept");
+    // WorkingOn removed on finish.
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+    // +1 Steel Sheet refunded.
+    assert_eq!(held(&engine, player, 4), 1, "refunded 1 Steel Sheet");
+}
+
+#[test]
+fn rejected_place_site_keeps_existing_work() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Give Steel Sheet for the first Wall site.
+    give(&mut engine, player, 4, 1);
+    // Place Wall site at (5,6) and work 3 ticks (progress 4: 1 placement + 3 work).
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Wall),
+    });
+    engine.tick(); // placement tick: progress 1
+    for _ in 0..3 {
+        engine.tick(); // 3 work ticks: progress 2, 3, 4
+    }
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(4));
+    assert!(engine.ecs.get::<WorkingOn>(player).is_some());
+    // Now enqueue a failing PlaceSite (Build Machine with no Machine Parts).
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Machine),
+    });
+    engine.tick(); // placement fails, but existing work continues
+                   // WorkingOn should still be at (5,6) (the Wall site).
+    let working_on = engine.ecs.get::<WorkingOn>(player).expect("WorkingOn kept");
+    assert_eq!(working_on.0.xy(), (5, 6));
+    // Progress should have continued (now 5).
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+    // No new Machine site should exist.
+    assert_eq!(sites_at(&mut engine, 5, 6), 1); // Only the Wall site
+                                                // Machine site not placed at all (invalid action for Floor anyway, but also rejected due to missing materials)
+                                                // Verify by checking no site at another tile - actually Machine can't go on Floor either per site_options,
+                                                // but the key assertion is the existing work wasn't disturbed.
+}
+
+#[test]
+fn move_pauses_auto_work_and_e_resumes() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    // Give Steel Sheet for Wall site.
+    give(&mut engine, player, 4, 1);
+    // Place Wall site at (5,6) - auto-starts work.
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Build(Structure::Wall),
+    });
+    engine.tick(); // placement tick: progress 1 (WorkSystem runs after PlaceSiteSystem)
+                   // Work 4 more ticks (total 5 working ticks: 1 auto + 4 explicit).
+    for _ in 0..4 {
+        engine.tick();
+    }
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+    // Move right (away from site) - this pauses work, keeps progress.
+    engine.enqueue_move(MoveIntent::right());
+    engine.tick();
+    // WorkingOn removed, progress stays at 5.
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
+    // Move back to (5,5) and face down toward the site.
+    // (MoveIntent::left would set facing left; we need facing down.)
+    if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+        pos.x = 5;
+        pos.y = 5;
+    }
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(crate::game::world::Heading::S);
+    // Resume working with E (Interact).
+    engine.enqueue(PlayerCommand::Interact);
+    engine.tick(); // progress 6 (Interact re-inserts WorkingOn, WorkSystem increments)
+                   // Work 14 more ticks (total working ticks = 5 + 1 + 14 = 20).
+    for _ in 0..14 {
+        engine.tick();
+    }
+    // Wall built after 20 working ticks total.
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Wall));
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+}
+
+#[test]
+fn something_on_another_grid_does_not_block_building_here() {
+    let mut engine = GameEngine::new_with_test_room();
+    let ship = add_second_grid(&mut engine);
+    // A reactor on the ship at the same tile numbers as the faced tile.
+    engine.ecs.spawn((
+        Position::new(ship, 5, 6, 0),
+        crate::game::world::Decoration { kind: 1 },
+    ));
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Deconstruct,
+    });
+    engine.tick();
+    let sites = engine.construction_sites();
+    assert_eq!(sites.len(), 1, "the site is placed: {sites:?}");
+    assert_eq!((sites[0].0, sites[0].1), (5, 6));
+}
+
+/// Items on a tile that finishes blocking (a closed door, a sealed
+/// airlock, a wall) are pushed out; on one that does not (a machine)
+/// they stay and share it.
+#[test]
+fn a_blocking_build_pushes_items_out_and_others_share_the_tile() {
+    for (structure, pushed) in [
+        (crate::game::construction::Structure::Door, true),
+        (crate::game::construction::Structure::Airlock, true),
+        (crate::game::construction::Structure::Wall, true),
+        (crate::game::construction::Structure::Machine, false),
+    ] {
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 4, 20);
+        give(&mut engine, player, 5, 20);
+        give(&mut engine, player, 6, 5);
+        let item = engine.spawn_with_id((
+            Position::primary(5, 6),
+            crate::game::items::item_of_kind(1, 3),
+        ));
+        place_and_work_site(&mut engine, player, 5, 6, SiteAction::Build(structure), 20);
+        let at = *engine.ecs.get::<Position>(item).unwrap();
+        assert_eq!(at != Position::primary(5, 6), pushed, "{structure:?}");
+        assert!(!engine.tile_map().is_blocked(at.x, at.y), "{structure:?}");
+    }
+}
