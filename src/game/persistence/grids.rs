@@ -8,6 +8,8 @@ use crate::game::level::{Level, Levels};
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
 use crate::game::world::{discriminant_to_tile, TileKind, TileMap, TileState, Underlay};
 
+use super::validate::{bad, LoadError};
+
 /// The save record of one grid.
 pub(super) fn grid_record(grid: &Grid) -> GridRecord {
     let t = grid.transform;
@@ -60,14 +62,22 @@ fn level_record(level: &Level) -> LevelRecord {
 /// Rebuild a grid from its save record. Power and light are derived and
 /// left empty: the engine recomputes them after loading.
 ///
-/// # Panics
-///
-/// When the record has no levels, levels of different sizes, or more levels
-/// than fit above `lowest`: no save the game writes is like that.
-pub(super) fn grid_from_record(record: &GridRecord) -> Grid {
-    let levels = record.levels.iter().map(level_from_record).collect();
-    let levels = Levels::from_levels(record.lowest, levels)
-        .expect("a saved grid has levels of one size, in range");
+/// Fails when the record has no levels, levels of different sizes, more
+/// levels than fit above `lowest`, or a level that fails
+/// [`level_from_record`]: no save the game writes is like that.
+pub(super) fn grid_from_record(record: &GridRecord) -> Result<Grid, LoadError> {
+    let levels = record
+        .levels
+        .iter()
+        .map(level_from_record)
+        .collect::<Result<_, _>>()
+        .map_err(|e| bad(format!("grid {}: {}", record.id, e.0)))?;
+    let levels = Levels::from_levels(record.lowest, levels).ok_or_else(|| {
+        bad(format!(
+            "grid {} has no levels, levels of different sizes, or too many",
+            record.id
+        ))
+    })?;
     let (x, y, angle, level) = record.transform;
     let mut grid = Grid::new(
         GridId(record.id),
@@ -81,19 +91,31 @@ pub(super) fn grid_from_record(record: &GridRecord) -> Grid {
         y: vy,
         angle: vangle,
     };
-    grid
+    Ok(grid)
 }
 
 /// Rebuild a level from its save record, power and light left empty.
-fn level_from_record(record: &LevelRecord) -> Level {
+///
+/// Fails unless the map is at least 1x1 and the record holds exactly one
+/// known tile and one subfloor flag per cell. That also bounds the map's
+/// size by the save's: a small save can't ask for a huge map.
+fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
+    let cells = w as usize * h as usize;
+    if cells == 0 || record.tiles.len() != cells || record.subfloor.len() != cells {
+        return Err(bad(format!(
+            "a {w}x{h} level holds {} tiles and {} subfloor flags",
+            record.tiles.len(),
+            record.subfloor.len()
+        )));
+    }
     let mut tile_map = TileMap::filled(w, h, TileKind::Floor);
     for (idx, &tile_byte) in record.tiles.iter().enumerate() {
         let x = (idx % w as usize) as u16;
         let y = (idx / w as usize) as u16;
-        if let Ok(kind) = discriminant_to_tile(tile_byte) {
-            let _ = tile_map.set_tile(x, y, kind);
-        }
+        let kind = discriminant_to_tile(tile_byte)
+            .map_err(|_| bad(format!("unknown tile {tile_byte} at ({x}, {y})")))?;
+        let _ = tile_map.set_tile(x, y, kind);
     }
     // Level-wide underlay (0 = Ground, 1 = Space, 2 = Open).
     tile_map.set_underlay(match record.underlay {
@@ -122,7 +144,6 @@ fn level_from_record(record: &LevelRecord) -> Level {
     level.tile_overrides = record.tile_overrides.clone();
     // Restore the air when the saved arrays fit the map; otherwise leave it
     // empty.
-    let cells = w as usize * h as usize;
     if record.atmos_amounts.len() == GAS_COUNT
         && record.atmos_amounts.iter().all(|a| a.len() == cells)
         && record.atmos_temperatures.len() == cells
@@ -136,5 +157,5 @@ fn level_from_record(record: &LevelRecord) -> Level {
             record.atmos_energy.clone(),
         );
     }
-    level
+    Ok(level)
 }

@@ -14,7 +14,7 @@ This outranks convenience in every change, feature or fix.
 Oversized now, split it when you work in or next to it (counts as of 2026-12-07; drop a file from the list once it is split):
 
 - Too much code in one file: `src/game/world.rs` (886 lines of code), `src/game/dock.rs` (686), `src/render/graphics/gpu/batch/mod.rs` (669), `src/render/mouse.rs` (600).
-- Inline tests push it past 700 lines; move them to a sibling `tests.rs` (see Tests): `src/game/persistence/mod.rs` (994), `src/render/graphics/ui_draw.rs` (885), `src/game/engine.rs` (779), `src/render/graphics/mod.rs` (749), `src/game/power.rs` (743).
+- Inline tests push it past 700 lines; move them to a sibling `tests.rs` (see Tests): `src/render/graphics/ui_draw.rs` (885), `src/game/engine.rs` (779), `src/render/graphics/mod.rs` (749), `src/game/power.rs` (743).
 
 ## Simulation rules
 

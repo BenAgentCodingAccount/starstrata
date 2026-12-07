@@ -28,7 +28,8 @@ pub struct EntityRecord {
     /// SAVE_VERSION 16+: holds the level `z`. `None` loads as an entity
     /// with no position: one is never made up.
     pub position: Option<(u16, u16, u16, i16)>,
-    /// Whether this entity is the designated player.
+    /// Whether this entity has the `Player` marker. Loading designates
+    /// `SimState::player` instead, which names the same entity.
     pub player: bool,
     /// Whether this entity is a crew member.
     pub crew: bool,
@@ -36,7 +37,8 @@ pub struct EntityRecord {
     pub item: Option<ItemRecord>,
     /// Inventory contents if this entity has an inventory.
     pub inventory: Option<Vec<Option<ItemRecord>>>,
-    /// Render layer (0=bottom, 1=middle, 2=top).
+    /// Unused: always saved as 0 and ignored on load. Drop it at the next
+    /// `SAVE_VERSION` bump.
     pub layer: u8,
     /// Heading, if this entity has one (characters always do).
     /// SAVE_VERSION 15+: a `Heading`, was `(dx, dy)`.

@@ -120,18 +120,36 @@ pub(crate) fn producers(world: &mut World) -> Vec<(Position, u32)> {
         })
         .filter(|(_, _, output)| *output > 0)
         .collect();
-    all.sort_by_key(|(p, kind, _)| (p.grid, p.y, p.x, *kind));
+    all.sort_by_key(|(p, kind, output)| (p.grid, p.z, p.y, p.x, *kind, *output));
     all.into_iter().map(|(p, _, output)| (p, output)).collect()
 }
 
 /// Every decoration (reactors and the like) with its position, in a fixed
-/// order (grid, y, x, kind): never the query's, which save and load change.
+/// order (grid, z, y, x, kind): never the query's, which save and load
+/// change.
 pub(crate) fn decorations(world: &mut World) -> Vec<(Position, u16)> {
     let mut all: Vec<(Position, u16)> = world
         .query::<(&Position, &Decoration)>()
         .iter(world)
         .map(|(p, d)| (*p, d.kind))
         .collect();
-    all.sort_by_key(|(p, kind)| (p.grid, p.y, p.x, *kind));
+    all.sort_by_key(|(p, kind)| (p.grid, p.z, p.y, p.x, *kind));
     all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::grid::GridId;
+    use crate::game::world::Decoration;
+
+    #[test]
+    fn decorations_on_one_tile_sort_by_level_not_spawn_order() {
+        let mut world = World::new();
+        for z in [1, 0, -1] {
+            world.spawn((Position::new(GridId(0), 4, 4, z), Decoration { kind: 1 }));
+        }
+        let levels: Vec<i16> = decorations(&mut world).iter().map(|(p, _)| p.z).collect();
+        assert_eq!(levels, [-1, 0, 1]);
+    }
 }

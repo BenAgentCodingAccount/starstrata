@@ -214,7 +214,7 @@ fn light_map_identical_after_save_load() {
     }
     let original = engine.light_map().clone();
     let state = engine.sim_state();
-    let loaded = GameEngine::from_sim_state(&state);
+    let loaded = GameEngine::from_sim_state(&state).unwrap();
     let width = loaded.tile_map().width();
     let height = loaded.tile_map().height();
     for y in 0..height {

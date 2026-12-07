@@ -151,8 +151,8 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
         ));
     }
 
-    let engine = GameEngine::from_sim_state(&save_data.state);
-    Ok(engine)
+    GameEngine::from_sim_state(&save_data.state)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
 #[cfg(test)]

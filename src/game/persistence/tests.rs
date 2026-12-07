@@ -1,0 +1,662 @@
+//! Unit tests for saving and loading the simulation.
+
+use super::*;
+use crate::game::test_support::*;
+use crate::game::world::PlayerCommand;
+
+#[test]
+fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
+    // 300 x 300 = 90000 tiles: indexes past u16::MAX must not wrap.
+    let mut engine = GameEngine::new_with_test_room();
+    let mut state = engine.sim_state();
+    let grid = &mut state.grids[0].levels[0];
+    grid.map_width = 300;
+    grid.map_height = 300;
+    grid.tiles = vec![1; 300 * 300];
+    grid.subfloor = vec![false; 300 * 300];
+    grid.underlay = 1;
+    let last = 300 * 300 - 1;
+    grid.tiles[last] = 8; // Space at (299, 299)
+    grid.subfloor[last - 1] = true; // subfloor at (298, 299)
+    let restored = GameEngine::from_sim_state(&state).unwrap();
+    let tm = restored.tile_map();
+    assert_eq!(tm.underlay(), crate::game::world::Underlay::Space);
+    assert_eq!(tm.tile(299, 299), Some(TileKind::Space));
+    assert!(tm.has_subfloor(298, 299));
+    assert!(!tm.has_subfloor(299, 299));
+    assert!(
+        !tm.has_subfloor(162, 81),
+        "(162, 81) is where a wrapped u16 index lands"
+    );
+}
+
+#[test]
+fn save_load_keeps_machine_state_and_power_status() {
+    let mut engine = GameEngine::new_demo_scene();
+
+    // Switch off the machine at (95, 76): place player west of it, facing right.
+    if let Some(player) = engine.player() {
+        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+            pos.x = 94;
+            pos.y = 76;
+        }
+        engine.ecs.entity_mut(player).insert(Heading::E);
+    }
+    engine.enqueue(PlayerCommand::Interact);
+    engine.tick();
+    assert_eq!(
+        engine.tile_map().state(95, 76),
+        Some(TileState::Machine { on: false })
+    );
+
+    let hash_before = engine.canonical_hash();
+    let status_before = engine.power_status().clone();
+
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("test_power.ssave");
+    save_game(&mut engine, &path).expect("save should succeed");
+    let mut loaded = load_game(&path).expect("load should succeed");
+
+    // Machine state intact after load.
+    assert_eq!(
+        loaded.tile_map().state(95, 76),
+        Some(TileState::Machine { on: false })
+    );
+
+    // Hash matches after save/load.
+    assert_eq!(loaded.canonical_hash(), hash_before);
+
+    // PowerStatus recomputed after load equals the one before saving.
+    assert_eq!(loaded.power_status(), &status_before);
+}
+
+#[test]
+fn power_status_not_in_canonical_hash() {
+    // PowerStatus is derived each tick and is not part of SimState, so two
+    // engines with identical state hash identically regardless of
+    // PowerStatus.
+    let mut a = GameEngine::new_demo_scene();
+    let mut b = GameEngine::new_demo_scene();
+    a.tick();
+    b.tick();
+    assert_eq!(a.canonical_hash(), b.canonical_hash());
+    assert_eq!(a.power_status(), b.power_status());
+}
+
+#[test]
+fn door_state_changes_hash() {
+    let mut a = GameEngine::new_demo_scene();
+    let mut b = GameEngine::new_demo_scene();
+
+    // Move player to door position in both
+    for engine in [&mut a, &mut b] {
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.x = 103;
+                pos.y = 92;
+            }
+        }
+    }
+
+    // Open door in a only
+    a.enqueue_move(MoveIntent::down());
+    a.tick();
+
+    assert_ne!(a.canonical_hash(), b.canonical_hash());
+}
+
+#[test]
+fn save_load_roundtrip_preserves_door_state() {
+    let mut engine = GameEngine::new_demo_scene();
+
+    // Move player to door and open it
+    if let Some(player) = engine.player() {
+        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+            pos.x = 103;
+            pos.y = 92;
+        }
+    }
+    engine.enqueue_move(MoveIntent::down());
+    engine.tick();
+
+    // Verify door is open
+    assert!(!engine.tile_map().is_blocked(103, 93));
+
+    // Save and load
+    let state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state).unwrap();
+
+    // Door should still be open
+    assert!(!loaded.tile_map().is_blocked(103, 93));
+    assert_eq!(
+        loaded.tile_map().state(103, 93),
+        Some(crate::game::world::TileState::Door { open: true })
+    );
+}
+
+#[test]
+fn save_load_roundtrip_keeps_levels_below_zero() {
+    use crate::game::grid::GridTransform;
+    use crate::game::level::{Level, Levels};
+    use crate::game::world::{Item, TileKind, TileMap};
+    let mut engine = engine_with_test_room();
+    let floor = |kind| Level::new(TileMap::filled(4, 3, kind));
+    let levels = Levels::from_levels(-1, vec![floor(TileKind::Ground), floor(TileKind::Floor)])
+        .expect("two levels of one size");
+    let mut transform = GridTransform::at_tile(20, 0, 0);
+    transform.level = -3;
+    let id = engine.grids.spawn_grid(levels, transform, true);
+    let deep = engine.grids.get_mut(id).unwrap().level_mut(-1).unwrap();
+    deep.tile_map.set_tile(2, 1, TileKind::Wall).unwrap();
+    let item = engine.defs().new_item(1, 2);
+    engine.spawn_with_id((Position::new(id, 1, 1, -1), item));
+
+    let state = engine.sim_state();
+    let mut loaded = GameEngine::from_sim_state(&state).unwrap();
+    assert_eq!(loaded.sim_state(), state);
+    let grid = loaded.grids.get(id).unwrap();
+    assert_eq!((grid.levels.lowest(), grid.levels.highest()), (-1, 0));
+    assert_eq!(grid.transform.level, -3);
+    assert_eq!(
+        grid.level(-1).unwrap().tile_map.tile(2, 1),
+        Some(TileKind::Wall)
+    );
+    let at = loaded
+        .ecs
+        .query::<(&Position, &Item)>()
+        .iter(&loaded.ecs)
+        .find(|(p, _)| p.grid == id)
+        .map(|(p, _)| *p);
+    assert_eq!(at, Some(Position::new(id, 1, 1, -1)));
+}
+
+#[test]
+fn save_load_roundtrip_preserves_tile_headings() {
+    use crate::game::heading::Heading;
+    let mut engine = engine_with_test_room();
+    engine
+        .tile_map_mut()
+        .set_tile(2, 2, TileKind::Machine)
+        .unwrap();
+    engine.tile_map_mut().set_heading(2, 2, Heading::E).unwrap();
+    let state = engine.sim_state();
+    assert_eq!(
+        state.grids[0].levels[0].tile_headings.len(),
+        1,
+        "only the non-default is saved"
+    );
+    let loaded = GameEngine::from_sim_state(&state).unwrap();
+    assert_eq!(loaded.tile_map().heading(2, 2), Heading::E);
+    assert_eq!(loaded.tile_map().headings().len(), 1);
+}
+
+#[test]
+fn save_load_roundtrip_preserves_facing() {
+    let mut engine = engine_with_test_room();
+
+    // Move right to set facing
+    engine.enqueue_move(MoveIntent::right());
+    engine.tick();
+
+    // Verify facing is right
+    let facing = engine
+        .player()
+        .and_then(|p| engine.ecs.get::<Heading>(p).copied());
+    assert_eq!(facing, Some(Heading::E));
+
+    // Save and load
+    let state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state).unwrap();
+
+    // Heading should be preserved
+    let loaded_facing = loaded
+        .player()
+        .and_then(|p| loaded.ecs.get::<Heading>(p).copied());
+    assert_eq!(loaded_facing, Some(Heading::E));
+}
+
+#[test]
+fn save_load_roundtrip_preserves_queued_interact() {
+    let mut engine = engine_with_test_room();
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.enqueue_move(MoveIntent::right());
+
+    let state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state).unwrap();
+
+    // Queue should be preserved
+    assert_eq!(loaded.queued_intents(), 2);
+}
+
+#[test]
+fn save_load_preserves_inventory_and_dropped_items() {
+    let mut engine = GameEngine::new_demo_scene();
+
+    // Move to Wrench and pick it up
+    if let Some(player) = engine.player() {
+        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+            pos.x = 70;
+            pos.y = 90;
+        }
+    }
+    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+        item: wrench_id,
+        count: u16::MAX,
+    });
+    engine.tick();
+
+    // Drop the Wrench
+    engine.enqueue(crate::game::world::PlayerCommand::Drop {
+        slot: 0,
+        count: u16::MAX,
+    });
+    engine.tick();
+
+    // Save state
+    let state = engine.sim_state();
+    let mut loaded = GameEngine::from_sim_state(&state).unwrap();
+
+    // Verify inventory is empty (we dropped it)
+    let inv_empty = loaded
+        .player()
+        .and_then(|p| loaded.ecs.get::<crate::game::world::ItemContainer>(p))
+        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
+        .unwrap_or(true);
+    assert!(inv_empty, "Inventory should be empty after load");
+
+    // Verify Wrench is on the tile
+    let wrench_on_tile = loaded
+        .ecs
+        .query::<(Entity, &Position, &crate::game::world::Item)>()
+        .iter(&loaded.ecs)
+        .any(|(_, pos, item)| pos.x == 70 && pos.y == 90 && item.item_type_id == 1);
+    assert!(wrench_on_tile, "Wrench should be on tile after load");
+
+    // Hash should match
+    assert_eq!(engine.canonical_hash(), loaded.canonical_hash());
+}
+
+#[test]
+fn save_load_preserves_partial_stack_drop() {
+    // Acceptance criteria save/load test: partial drop, save, load, then
+    // sim_state() equals the state before the save.
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().expect("player");
+    let player_pos = engine
+        .ecs
+        .get::<Position>(player)
+        .copied()
+        .expect("player position");
+    // Spawn a Ration x5 on the player's tile.
+    engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+    let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+    engine.enqueue(PlayerCommand::PickUp {
+        item: ration_id,
+        count: u16::MAX,
+    });
+    engine.tick();
+
+    // Drop 2 of 5: slot keeps x3, ground gets x2.
+    engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 2 });
+    engine.tick();
+
+    let state_before = engine.sim_state();
+    let mut loaded = GameEngine::from_sim_state(&state_before).unwrap();
+    assert_eq!(engine.sim_state(), loaded.sim_state());
+}
+
+#[test]
+fn crew_round_trips_through_save_load() {
+    let mut engine = GameEngine::new_demo_scene();
+    spawn_crew_at(&mut engine, 102, 90);
+    let path = find_path(engine.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    set_crew_path(&mut engine, 102, 90, path);
+
+    // Run 10 ticks.
+    for _ in 0..10 {
+        engine.tick();
+    }
+    let hash_10 = engine.canonical_hash();
+
+    // Save and load.
+    let path = std::env::temp_dir().join("crew_save_test.ssave");
+    crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+    let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
+    let _ = std::fs::remove_file(&path);
+
+    // Run 20 more ticks on the loaded engine.
+    for _ in 0..20 {
+        loaded.tick();
+    }
+
+    // Compare with 30 uninterrupted ticks.
+    let mut expected = GameEngine::new_demo_scene();
+    spawn_crew_at(&mut expected, 102, 90);
+    let path = find_path(expected.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    set_crew_path(&mut expected, 102, 90, path);
+    for _ in 0..30 {
+        expected.tick();
+    }
+
+    assert_eq!(
+        loaded.canonical_hash(),
+        expected.canonical_hash(),
+        "save/load mid-walk round-trips correctly"
+    );
+    // Sanity check: hash changed after 10 ticks (movement happened).
+    assert_ne!(
+        hash_10,
+        expected.canonical_hash(),
+        "movement changed the hash"
+    );
+}
+
+/// Test that 1000 ticks + save/load + 2000 ticks equals 3000 ticks (determinism).
+#[test]
+fn crew_save_load_roundtrip_3000_ticks() {
+    let mut engine = GameEngine::new_demo_scene();
+
+    // Run 1000 ticks
+    for _ in 0..1000 {
+        engine.tick();
+    }
+    let hash_1000 = engine.canonical_hash();
+
+    // Save and load
+    let path = std::env::temp_dir().join("crew_routine_3000_test.ssave");
+    crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+    let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
+    let _ = std::fs::remove_file(&path);
+
+    // Run 2000 more ticks on loaded engine
+    for _ in 0..2000 {
+        loaded.tick();
+    }
+    let hash_loaded = loaded.canonical_hash();
+
+    // Compare with 3000 uninterrupted ticks
+    let mut expected = GameEngine::new_demo_scene();
+    for _ in 0..3000 {
+        expected.tick();
+    }
+    let hash_3000 = expected.canonical_hash();
+
+    assert_eq!(
+        hash_loaded, hash_3000,
+        "save/load mid-run should match uninterrupted 3000 ticks"
+    );
+    // Hash should have changed from 1000 to 3000
+    assert_ne!(hash_1000, hash_3000, "hash should change over 2000 ticks");
+}
+
+#[test]
+fn save_load_mid_site_matches_no_save() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let sheet = crate::game::items::item_of_kind(4, 1);
+    let _ = engine
+        .ecs
+        .entity_mut(player)
+        .get_mut::<crate::game::world::ItemContainer>()
+        .unwrap()
+        .inventory
+        .add_item(sheet);
+    engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
+        action: crate::game::construction::SiteAction::Build(
+            crate::game::construction::Structure::Wall,
+        ),
+    });
+    engine.tick();
+    // Start working, save mid-progress.
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
+    engine.tick();
+    for _ in 0..5 {
+        engine.tick();
+    }
+
+    let path = std::env::temp_dir().join("mid_site_test.ssave");
+    crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+    let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
+    let _ = std::fs::remove_file(&path);
+
+    // Finish working on both.
+    for _ in 0..14 {
+        engine.tick();
+        loaded.tick();
+    }
+    assert_eq!(
+        loaded.canonical_hash(),
+        engine.canonical_hash(),
+        "save/load mid-site matches"
+    );
+}
+
+#[test]
+fn input_buffer_round_trip_placesite_and_cancelsite() {
+    let mut engine = GameEngine::new_with_test_room();
+    // Encode PlaceSite (cmd 4) for Wall (action 2) and CancelSite (cmd 5).
+    let state = engine.sim_state();
+    let mut input = state.input_buffer.clone();
+    input.push((4, 2, 0)); // PlaceSite Build(Wall)
+    input.push((5, 0, 0)); // CancelSite
+    let mut state2 = state;
+    state2.input_buffer = input;
+    let mut restored = GameEngine::from_sim_state(&state2).unwrap();
+    // Decode back.
+    let restored_state = restored.sim_state();
+    let cmds: Vec<CommandRecord> = restored_state.input_buffer;
+    assert_eq!(cmds.last(), Some(&(5, 0, 0)));
+    assert_eq!(cmds[cmds.len() - 2], (4, 2, 0));
+}
+
+#[test]
+fn a_queued_pick_up_keeps_an_item_id_past_i16_through_a_save() {
+    let mut engine = GameEngine::new_with_test_room();
+    let pick_up = PlayerCommand::PickUp {
+        item: 40_000,
+        count: 3,
+    };
+    engine.enqueue(pick_up);
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("pick_up.sav");
+    save_game(&mut engine, &path).expect("save");
+    let mut loaded = load_game(&path).expect("load");
+    assert_eq!(
+        loaded.sim_state().input_buffer,
+        engine.sim_state().input_buffer
+    );
+    assert_eq!(
+        loaded.sim_state().input_buffer.last(),
+        Some(&(2, 40_000, 3))
+    );
+}
+
+#[test]
+fn an_entity_saved_without_a_position_loads_without_one() {
+    let mut engine = GameEngine::new_with_test_room();
+    let mut state = engine.sim_state();
+    let mut held = state.entities[0].clone();
+    held.id = state.next_persist_id;
+    held.player = false;
+    held.position = None;
+    state.next_persist_id += 1;
+    state.entities.push(held.clone());
+    let mut loaded = GameEngine::from_sim_state(&state).unwrap();
+    let at = loaded
+        .ecs
+        .query::<(&PersistId, Option<&Position>)>()
+        .iter(&loaded.ecs)
+        .find(|(id, _)| id.0 == held.id)
+        .map(|(_, p)| p.copied())
+        .expect("the entity loads");
+    assert_eq!(at, None, "no position is made up");
+    let saved = loaded.sim_state();
+    let again = saved.entities.iter().find(|e| e.id == held.id).unwrap();
+    assert_eq!(again.position, None);
+}
+
+#[test]
+fn save_load_roundtrip_preserves_queued_face() {
+    let mut engine = GameEngine::new_with_test_room();
+    engine.enqueue(PlayerCommand::Face { dx: -1, dy: 0 });
+    let state = engine.sim_state();
+    let mut loaded = GameEngine::from_sim_state(&state).unwrap();
+    assert_eq!(loaded.queued_intents(), 1);
+    loaded.tick();
+    assert_eq!(loaded.player_facing(), Some(Heading::W));
+}
+
+#[test]
+fn save_load_keeps_every_grid() {
+    let mut engine = GameEngine::new_with_test_room();
+    let ship = add_second_grid(&mut engine);
+    let _ = engine
+        .grids
+        .get_mut(ship)
+        .unwrap()
+        .level_mut(0)
+        .unwrap()
+        .tile_map
+        .set_tile(2, 3, TileKind::Wall);
+    let _ = engine.spawn_with_id((
+        Position::new(ship, 1, 2, 0),
+        crate::game::world::Decoration { kind: 1 },
+    ));
+    engine.tick();
+
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+    assert_eq!(loaded.grids.len(), 2);
+    let (a, b) = (
+        engine.grids.get(ship).unwrap(),
+        loaded.grids.get(ship).unwrap(),
+    );
+    assert_eq!(b.transform, a.transform);
+    assert!(!b.anchored);
+    assert!(loaded.grids.primary().anchored);
+    assert_eq!(
+        b.level(0).unwrap().tile_map.tile(2, 3),
+        Some(TileKind::Wall)
+    );
+    assert_eq!(
+        b.level(0).unwrap().power.powered,
+        a.level(0).unwrap().power.powered,
+        "power rebuilt on load"
+    );
+    let reactor_at = loaded
+        .ecs
+        .query::<(&Position, &crate::game::world::Decoration)>()
+        .iter(&loaded.ecs)
+        .map(|(p, _)| *p)
+        .next();
+    assert_eq!(reactor_at, Some(Position::new(ship, 1, 2, 0)));
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    for _ in 0..20 {
+        engine.tick();
+        loaded.tick();
+    }
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn the_designated_player_survives_a_save_even_without_the_marker_at_first() {
+    let mut engine = GameEngine::new_with_test_room();
+    let old = engine.player().unwrap();
+    let new = engine.spawn_with_id(Position::primary(3, 3));
+    engine.set_player(new);
+    assert!(engine
+        .ecs
+        .get::<crate::game::test_room::Player>(old)
+        .is_none());
+    let new_id = engine
+        .ecs
+        .get::<crate::game::world::PersistId>(new)
+        .unwrap()
+        .0;
+
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+    let player = loaded.player().expect("a player after loading");
+    let id = loaded
+        .ecs
+        .get::<crate::game::world::PersistId>(player)
+        .unwrap()
+        .0;
+    assert_eq!(id, new_id, "the player is the entity set_player named");
+    let markers = loaded
+        .ecs
+        .query::<&crate::game::test_room::Player>()
+        .iter(&loaded.ecs)
+        .count();
+    assert_eq!(markers, 1, "only the player has the marker");
+}
+
+#[test]
+fn a_malformed_save_is_refused_not_a_panic() {
+    use crate::game::state::SimState;
+    type Break = fn(&mut SimState);
+    let cases: [(&str, Break); 13] = [
+        ("no grids", |s| s.grids.clear()),
+        ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
+        ("a grid with no levels", |s| s.grids[0].levels.clear()),
+        ("a tile short", |s| {
+            s.grids[0].levels[0].tiles.pop();
+        }),
+        ("an unknown tile", |s| s.grids[0].levels[0].tiles[0] = 255),
+        ("two entities, one id", |s| {
+            s.entities.push(s.entities[0].clone())
+        }),
+        ("an id not below next_persist_id", |s| {
+            s.next_persist_id = s.entities.iter().map(|e| e.id).max().unwrap()
+        }),
+        ("an entity off the map", |s| {
+            let e = s
+                .entities
+                .iter_mut()
+                .find(|e| e.position.is_some())
+                .unwrap();
+            e.position.as_mut().unwrap().1 = u16::MAX;
+        }),
+        ("an unknown site action", |s| {
+            s.entities[0].construction_site = Some(u8::MAX)
+        }),
+        ("an unknown routine", |s| {
+            let e = s.entities.iter_mut().find(|e| e.routine.is_some()).unwrap();
+            e.routine.as_mut().unwrap().def_index = u8::MAX;
+        }),
+        ("a player that isn't saved", |s| s.player = Some(u64::MAX)),
+        ("a dock to a missing grid", |s| {
+            s.docks[0].child.grid = GridId(999)
+        }),
+        ("a grid docked twice", |s| s.docks.push(s.docks[0])),
+    ];
+    let mut engine = GameEngine::new_demo_scene();
+    let good = engine.sim_state();
+    assert!(GameEngine::from_sim_state(&good).is_ok());
+    for (what, break_it) in cases {
+        let mut state = good.clone();
+        break_it(&mut state);
+        assert!(
+            GameEngine::from_sim_state(&state).is_err(),
+            "{what}: should be refused"
+        );
+    }
+}
+
+#[test]
+fn a_dock_whose_port_is_gone_is_dropped_on_load() {
+    // A save made in the tick a docked airlock was deconstructed.
+    let mut engine = GameEngine::new_demo_scene();
+    let mut state = engine.sim_state();
+    let port = state.docks[0].parent;
+    let grid = state
+        .grids
+        .iter_mut()
+        .find(|g| g.id == port.grid.0)
+        .unwrap();
+    let level = &mut grid.levels[(port.z - grid.lowest) as usize];
+    let at = port.tile.1 as usize * level.map_width as usize + port.tile.0 as usize;
+    level.tiles[at] = crate::game::world::tile_to_discriminant(crate::game::world::TileKind::Wall);
+
+    let loaded = GameEngine::from_sim_state(&state).expect("loads");
+    assert!(loaded.grids.docks.links().is_empty());
+}
