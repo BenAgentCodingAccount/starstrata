@@ -1,0 +1,166 @@
+//! Input with no screen open: walking, turning, clicks on tiles, the
+//! camera, the toggles, and the keys that open screens.
+
+use starstrata::game::world::PlayerCommand;
+use starstrata::game::{GameEngine, MoveIntent};
+use starstrata::render::mouse::{ClickEffect, ContextMenu, LookScreen};
+use starstrata::render::ui::{
+    pick_up_pressed, BuildScreen, HelmScreen, InventoryScreen, PickUpStart,
+};
+use starstrata::render::{build_snapshot, RenderBackend, StarstrataInput};
+
+use super::click::apply_click;
+use super::glue::{pan, player_at, tile_under, window_to_fb, zoom_with};
+use super::state::UiState;
+use crate::app::winit_input::WinitInputHandler;
+
+/// Camera pan per key press, in tiles.
+pub(super) const PAN_STEP: f32 = 1.0;
+/// Zoom factor per `=`/`-` press.
+const ZOOM_FACTOR: f32 = 1.1;
+
+/// Act on `input` in the game. Returns `true` to quit.
+pub(super) fn handle_game_input(
+    input: StarstrataInput,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) -> bool {
+    use StarstrataInput as I;
+    // At a helm, WASD and the arrows fly the ship (read from the held keys
+    // each frame): they neither walk nor turn the player.
+    let piloting = engine.piloting().is_some();
+    match input {
+        I::Quit => return true,
+        I::Interact if piloting => {
+            ui.screens.helm = Some(HelmScreen::open(
+                engine.piloted_grid_docked(),
+                engine.dock_check(),
+            ));
+        }
+        I::Interact => engine.enqueue(PlayerCommand::Interact),
+        I::MouseLeft { x, y } => left_click(
+            window_to_fb(handler, backend, x, y),
+            piloting,
+            engine,
+            backend,
+            ui,
+        ),
+        I::MouseRight { x, y } => right_click(
+            window_to_fb(handler, backend, x, y),
+            piloting,
+            engine,
+            backend,
+            ui,
+        ),
+        I::FaceUp
+        | I::FaceDown
+        | I::FaceLeft
+        | I::FaceRight
+        | I::Up
+        | I::Down
+        | I::Left
+        | I::Right
+            if piloting => {}
+        I::FaceUp | I::FaceDown | I::FaceLeft | I::FaceRight => {
+            if let Some((dx, dy)) = starstrata::render::input::face_direction(input) {
+                engine.enqueue(PlayerCommand::Face { dx, dy });
+            }
+        }
+        I::Up => engine.enqueue_move(MoveIntent::up()),
+        I::Down => engine.enqueue_move(MoveIntent::down()),
+        I::Left => engine.enqueue_move(MoveIntent::left()),
+        I::Right => engine.enqueue_move(MoveIntent::right()),
+        I::ZoomIn => zoom_with(backend, |z| z * ZOOM_FACTOR),
+        I::ZoomOut => zoom_with(backend, |z| z / ZOOM_FACTOR),
+        I::PanUp => pan(backend, 0.0, -PAN_STEP),
+        I::PanDown => pan(backend, 0.0, PAN_STEP),
+        I::PanLeft => pan(backend, -PAN_STEP, 0.0),
+        I::PanRight => pan(backend, PAN_STEP, 0.0),
+        I::Skip | I::Confirm => {}
+        I::Build => {
+            let snapshot = build_snapshot(engine);
+            if snapshot.site_menu.is_empty() {
+                ui.say("Nothing to build here");
+            } else {
+                ui.screens.build = Some(BuildScreen::open(&snapshot.site_menu));
+            }
+        }
+        I::PickUp => {
+            let snapshot = build_snapshot(engine);
+            match pick_up_pressed(&snapshot.ground_items) {
+                PickUpStart::Nothing => {}
+                PickUpStart::Enqueue(cmd) => engine.enqueue(cmd),
+                PickUpStart::Message(text) => ui.say(text),
+                PickUpStart::Open(screen) => ui.screens.pickup = Some(screen),
+            }
+        }
+        // Outside the menu, a drop is the whole stack at once.
+        I::Drop(slot) => engine.enqueue(PlayerCommand::Drop {
+            slot,
+            count: u16::MAX,
+        }),
+        // A slot key opens the inventory on that item's row; it drops nothing.
+        I::SlotKey(slot) => {
+            let snapshot = build_snapshot(engine);
+            ui.screens.inventory = Some(InventoryScreen::open(&snapshot.inventory, Some(slot)));
+        }
+        // With the inventory open, `I` is routed to the menu and closes it.
+        I::ToggleInventory => {
+            let snapshot = build_snapshot(engine);
+            ui.screens.inventory = Some(InventoryScreen::open(&snapshot.inventory, None));
+        }
+        I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
+        I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,
+        I::CycleAtmosOverlay => ui.view.atmos.cycle(),
+        I::ToggleLighting => ui.view.lighting = !ui.view.lighting,
+        I::DebugBoardNextGrid => engine.enqueue(PlayerCommand::DebugBoardNextGrid),
+    }
+    false
+}
+
+/// A left click at framebuffer pixel `fb`: act on the tile under it. At a
+/// helm the hands are busy, so a click only looks.
+fn left_click(
+    (fx, fy): (f32, f32),
+    piloting: bool,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) {
+    let tile = tile_under(backend, fx, fy);
+    let look = tile.and_then(|(tx, ty)| engine.look_at(tx, ty));
+    let (Some(look), Some(player)) = (look, player_at(engine)) else {
+        return;
+    };
+    let effect = if piloting {
+        ClickEffect::Look(LookScreen::detailed(&look))
+    } else {
+        starstrata::render::mouse::left_click(&look, player)
+    };
+    apply_click(effect, engine, (look.x, look.y), ui);
+}
+
+/// A right click at framebuffer pixel `fb`: open the menu for the tile
+/// under it (only "look" rows while piloting).
+fn right_click(
+    (fx, fy): (f32, f32),
+    piloting: bool,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) {
+    let Some((tx, ty)) = tile_under(backend, fx, fy) else {
+        return;
+    };
+    let Some(look) = engine.look_at(tx, ty) else {
+        return;
+    };
+    let rows = if piloting {
+        Vec::new()
+    } else {
+        starstrata::render::snapshot::site_menu_at(engine, tx, ty)
+    };
+    ui.screens.context = Some(ContextMenu::open(&look, (fx as i32, fy as i32), &rows));
+}

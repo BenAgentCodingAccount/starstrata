@@ -1,0 +1,127 @@
+//! The winit window and its input: window creation, window events, and the
+//! keys held down right now. Key-to-input mapping lives in `keys.rs`.
+
+mod keys;
+#[cfg(test)]
+mod tests;
+
+use std::collections::HashSet;
+
+use starstrata::render::StarstrataInput;
+use winit::keyboard::KeyCode;
+
+/// Receives winit events and turns them into [`StarstrataInput`]s.
+#[derive(Default)]
+pub(crate) struct WinitInputHandler {
+    pub(crate) window: Option<winit::window::Window>,
+    pub(crate) inputs: Vec<StarstrataInput>,
+    pub(crate) resize: Option<(u32, u32)>,
+    pub(crate) close: bool,
+    pub(crate) modifiers: winit::keyboard::ModifiersState,
+    /// Movement keys held down that walk the player or pan the camera.
+    pub(crate) pressed_movement_keys: HashSet<KeyCode>,
+    /// The most recently pressed movement key still held.
+    pub(crate) last_pressed_movement_key: Option<KeyCode>,
+    /// Zoom keys held down, for continuous zoom.
+    pub(crate) pressed_zoom_keys: HashSet<KeyCode>,
+    /// The most recently pressed zoom key still held.
+    pub(crate) last_pressed_zoom_key: Option<KeyCode>,
+    /// Whether a menu or screen is open (changes what keys do).
+    pub(crate) menu_open: bool,
+    /// Every movement key (WASD and arrows) held down right now, menu open or
+    /// not: the helm controls read these.
+    pub(crate) held_keys: HashSet<KeyCode>,
+    /// The mouse cursor in window pixels, while it is over the window.
+    pub(crate) cursor: Option<(f64, f64)>,
+    /// The window's inner size in pixels (cursor positions are in these).
+    pub(crate) window_size: (u32, u32),
+}
+
+impl winit::application::ApplicationHandler<()> for WinitInputHandler {
+    fn resumed(&mut self, event_loop: &winit::event_loop::ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let monitor = event_loop
+            .primary_monitor()
+            .or_else(|| event_loop.available_monitors().next());
+        let window = event_loop
+            .create_window(super::window_size::attributes(monitor.as_ref()))
+            .expect("failed to create winit window");
+        let size = window.inner_size();
+        self.window_size = (size.width, size.height);
+        self.window = Some(window);
+    }
+
+    fn window_event(
+        &mut self,
+        _event_loop: &winit::event_loop::ActiveEventLoop,
+        _id: winit::window::WindowId,
+        event: winit::event::WindowEvent,
+    ) {
+        use winit::event::WindowEvent;
+        match event {
+            WindowEvent::Resized(size) => {
+                self.resize = Some((size.width, size.height));
+                self.window_size = (size.width, size.height);
+            }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = Some((position.x, position.y));
+            }
+            WindowEvent::CursorLeft { .. } => self.cursor = None,
+            WindowEvent::MouseInput {
+                state: winit::event::ElementState::Pressed,
+                button,
+                ..
+            } => self.on_mouse_press(button),
+            WindowEvent::CloseRequested => self.close = true,
+            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
+            WindowEvent::KeyboardInput { event, .. } => self.on_key(&event),
+            WindowEvent::Focused(false) => {
+                // Lost focus: forget held keys so nothing keeps moving.
+                self.pressed_movement_keys.clear();
+                self.held_keys.clear();
+            }
+            _ => {}
+        }
+    }
+}
+
+impl WinitInputHandler {
+    /// A mouse button went down at the cursor.
+    fn on_mouse_press(&mut self, button: winit::event::MouseButton) {
+        let Some((x, y)) = self.cursor else {
+            return;
+        };
+        let (x, y) = (x as i32, y as i32);
+        match button {
+            winit::event::MouseButton::Left => {
+                self.inputs.push(StarstrataInput::MouseLeft { x, y })
+            }
+            winit::event::MouseButton::Right => {
+                self.inputs.push(StarstrataInput::MouseRight { x, y })
+            }
+            _ => {}
+        }
+    }
+
+    /// Forget the held movement keys, so a key held while a screen was open
+    /// doesn't start walking the player when it closes.
+    pub(crate) fn release_held_movement(&mut self) {
+        self.pressed_movement_keys.clear();
+        self.last_pressed_movement_key = None;
+    }
+
+    /// Which helm keys are held right now.
+    pub(crate) fn helm_keys(&self) -> starstrata::render::ui::HelmKeys {
+        let held = |code| self.held_keys.contains(&code);
+        starstrata::render::ui::HelmKeys {
+            forward: held(KeyCode::KeyW),
+            back: held(KeyCode::KeyS),
+            left: held(KeyCode::KeyA),
+            right: held(KeyCode::KeyD),
+            turn_left: held(KeyCode::ArrowLeft),
+            turn_right: held(KeyCode::ArrowRight),
+        }
+    }
+}

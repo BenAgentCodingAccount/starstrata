@@ -1,0 +1,57 @@
+//! Applying what a mouse click on a tile decided.
+
+use starstrata::game::world::PlayerCommand;
+use starstrata::game::GameEngine;
+use starstrata::render::mouse::ClickEffect;
+
+use super::state::UiState;
+
+/// Apply `effect`, the result of a click on tile `(x, y)`.
+pub(super) fn apply_click(
+    effect: ClickEffect,
+    engine: &mut GameEngine,
+    (x, y): (u16, u16),
+    ui: &mut UiState,
+) {
+    match effect {
+        ClickEffect::None => {}
+        ClickEffect::Enqueue { commands, message } => {
+            for command in commands {
+                engine.enqueue(command);
+            }
+            if let Some(text) = message {
+                ui.say(text);
+            }
+        }
+        ClickEffect::Look(screen) => ui.screens.look = Some(screen),
+        ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
+    }
+}
+
+/// Open the build screen for tile `(x, y)`, turning to face it first.
+fn open_build_at(
+    engine: &mut GameEngine,
+    (x, y): (u16, u16),
+    face: Option<(i8, i8)>,
+    ui: &mut UiState,
+) {
+    let rows: Vec<_> = starstrata::render::snapshot::site_menu_at(engine, x, y)
+        .into_iter()
+        .filter(|row| {
+            matches!(
+                row.command,
+                PlayerCommand::PlaceSite {
+                    action: starstrata::game::SiteAction::Build(_)
+                }
+            )
+        })
+        .collect();
+    if rows.is_empty() {
+        ui.say("Nothing to build here");
+        return;
+    }
+    if let Some((dx, dy)) = face {
+        engine.enqueue(PlayerCommand::Face { dx, dy });
+    }
+    ui.screens.build = Some(starstrata::render::ui::BuildScreen::open(&rows));
+}
