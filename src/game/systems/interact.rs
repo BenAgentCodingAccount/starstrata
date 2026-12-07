@@ -107,7 +107,7 @@ impl TickSystem for InteractSystem {
                 .iter(world)
                 .any(|(pos, _)| *pos == target);
         if site_on_tile {
-            world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
+            world.entity_mut(player_entity).insert(WorkingOn(target));
             return;
         }
 

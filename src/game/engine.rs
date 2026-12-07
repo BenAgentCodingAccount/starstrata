@@ -403,22 +403,23 @@ impl GameEngine {
         let work = *self.ecs.get::<WorkingOn>(player)?;
         let pos = *self.ecs.get::<Position>(player)?;
         let facing = *self.ecs.get::<Heading>(player)?;
-        if pos.faced(facing) != Some((work.0, work.1)) {
+        let site = work.0;
+        if pos.faced(facing).map(|(x, y)| pos.with_xy(x, y)) != Some(site) {
             return None;
         }
         let (action, progress) = self
-            .construction_sites()
+            .construction_sites_on(site.grid, site.z)
             .into_iter()
-            .find(|(x, y, _, _)| (*x, *y) == (work.0, work.1))
+            .find(|(x, y, _, _)| (*x, *y) == site.xy())
             .map(|(_, _, action, progress)| (action, progress))?;
         let kind = match action {
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
             SiteAction::Deconstruct => PlayerActionKind::Deconstruct(
                 self.grids
-                    .get(pos.grid)?
-                    .level(pos.z)?
+                    .get(site.grid)?
+                    .level(site.z)?
                     .tile_map
-                    .tile(work.0, work.1)?,
+                    .tile(site.x, site.y)?,
             ),
         };
         Some(PlayerAction {

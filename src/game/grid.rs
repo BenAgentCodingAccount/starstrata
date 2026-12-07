@@ -283,6 +283,14 @@ impl Grids {
             .map(|i| &mut self.grids[i])
     }
 
+    /// Open the closed door at `at` (on its own grid and level); `true`
+    /// when there was one. See [`crate::game::world::TileMap::open_closed_door`].
+    pub fn open_closed_door(&mut self, at: crate::game::world::Position) -> bool {
+        self.get_mut(at.grid)
+            .and_then(|g| g.level_mut(at.z))
+            .is_some_and(|l| l.tile_map.open_closed_door(at.x, at.y))
+    }
+
     /// The first grid. Every game has at least one.
     ///
     /// Panics when there are no grids.

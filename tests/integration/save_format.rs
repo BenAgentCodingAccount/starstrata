@@ -340,7 +340,7 @@ fn sample_state() -> SimState {
             path: Some(vec![(0, 6, 5, -1)]),
             move_speed: Some(3),
             step_cooldown: Some(0),
-            opened_door: Some(None),
+            opened_door: Some(Some((0, 7, 5, -1))),
             crew_role: Some(0),
             routine: Some(starstrata::game::state::RoutineRecord {
                 def_index: 0,
@@ -352,7 +352,7 @@ fn sample_state() -> SimState {
             decoration: Some(1),
             construction_site: Some(0),
             construction_progress: Some(5),
-            working_on: Some((5, 6)),
+            working_on: Some((0, 5, 6, 0)),
             piloting: Some((1, 2, 3, 1, 1, -1, 0)),
             overrides: Some(sample_overrides()),
         }],
@@ -383,6 +383,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (15, 0xf86160f76ba3a245),
     (16, 0x2aec3481f5f3de1e),
     (17, 0xf59ec5527216e77a),
+    (18, 0xb370dc7081776191),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

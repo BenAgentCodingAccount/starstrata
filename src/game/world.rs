@@ -278,6 +278,25 @@ impl TileMap {
         (&self.tiles, &self.states)
     }
 
+    /// Open the door at (x, y) if it is a closed door. Returns `true` when
+    /// it opened one: a step into a closed door opens it instead of moving.
+    pub fn open_closed_door(&mut self, x: u16, y: u16) -> bool {
+        let closed = matches!(
+            (self.tile(x, y), self.state(x, y)),
+            (Some(TileKind::Door), Some(TileState::Door { open: false }))
+        );
+        closed && self.set_state(x, y, TileState::Door { open: true }).is_ok()
+    }
+
+    /// Close the door at (x, y) if it is a door; any other tile is left as
+    /// it is. Returns `true` when it closed one.
+    pub fn close_door(&mut self, x: u16, y: u16) -> bool {
+        self.tile(x, y) == Some(TileKind::Door)
+            && self
+                .set_state(x, y, TileState::Door { open: false })
+                .is_ok()
+    }
+
     /// Set the dynamic state for a tile.
     pub fn set_state(&mut self, x: u16, y: u16, state: TileState) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
@@ -497,7 +516,9 @@ impl Position {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bevy_ecs::component::Component)]
 pub struct PersistId(pub u64);
 
-/// The player is working on the construction site at `(x, y)`.
+/// The player is working on the construction site at this position (its
+/// grid and level included: work goes on only while the player faces it
+/// from that level).
 ///
 /// Present on the player entity while `Interact` is being used on a faced
 /// site. Progress lives on the `ConstructionSite` component; this component
@@ -505,7 +526,7 @@ pub struct PersistId(pub u64);
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
 )]
-pub struct WorkingOn(pub u16, pub u16);
+pub struct WorkingOn(pub Position);
 
 /// Crew movement: remaining path steps; the next step is at index 0.
 /// An empty `Path` means the crew member is idle.
@@ -526,12 +547,14 @@ pub struct MoveSpeed {
 )]
 pub struct StepCooldown(pub u16);
 
-/// A door this crew member opened and must close once past.
+/// A door this crew member opened and must close once past, with its grid
+/// and level: the crew member may be on another level by then (down the
+/// stairs whose landing is the door).
 /// `None` means the crew member has no open door to close.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
 )]
-pub struct OpenedDoor(pub Option<(u16, u16)>);
+pub struct OpenedDoor(pub Option<Position>);
 
 /// Crew role: determines home/work spots and shift behavior.
 #[derive(

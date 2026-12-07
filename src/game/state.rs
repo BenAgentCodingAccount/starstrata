@@ -48,8 +48,9 @@ pub struct EntityRecord {
     pub move_speed: Option<u16>,
     /// Ticks until the crew member's next step is allowed.
     pub step_cooldown: Option<u16>,
-    /// Door this crew member opened and must close, if any.
-    pub opened_door: Option<Option<(u16, u16)>>,
+    /// Door this crew member opened and must close, if any, as `(grid, x,
+    /// y, z)`. SAVE_VERSION 18+: holds the grid and level.
+    pub opened_door: Option<Option<(u16, u16, u16, i16)>>,
     /// Crew role, if this entity is a crew member.
     pub crew_role: Option<u8>,
     /// Crew routine state, if this entity is a crew member with a routine.
@@ -60,8 +61,9 @@ pub struct EntityRecord {
     pub construction_site: Option<u8>,
     /// Construction site progress ticks if this entity is a site.
     pub construction_progress: Option<u16>,
-    /// Tile the player is working on, if any.
-    pub working_on: Option<(u16, u16)>,
+    /// Site the player is working on, if any, as `(grid, x, y, z)`.
+    /// SAVE_VERSION 18+: holds the grid and level.
+    pub working_on: Option<(u16, u16, u16, i16)>,
     /// The helm the player is flying from, if any, as `(grid, helm z,
     /// helm x, helm y, forward, strafe, turn)`. SAVE_VERSION 12+; the helm's
     /// level since 16.

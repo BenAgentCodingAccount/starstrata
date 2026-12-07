@@ -9,8 +9,7 @@ use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::TickSystem;
 use crate::game::world::{
-    Heading, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown, TileKind,
-    TileState,
+    Heading, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown,
 };
 
 /// Crew movement system: crew follow their `Path` one step every
@@ -28,6 +27,16 @@ fn tile_map_at(grids: &mut Grids, at: Position) -> &mut crate::game::world::Tile
         .and_then(|g| g.level_mut(at.z))
         .expect("the crew member's level exists")
         .tile_map
+}
+
+/// Record `door` as the door this crew member opened and must close,
+/// unless it already has one to close.
+fn remember_door(world: &mut World, entity: Entity, door: Position) {
+    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+        if od.0.is_none() {
+            od.0 = Some(door);
+        }
+    }
 }
 
 impl TickSystem for CrewMoveSystem {
@@ -71,7 +80,6 @@ impl TickSystem for CrewMoveSystem {
             if grids.get(grid_id).and_then(|g| g.level(here.z)).is_none() {
                 continue;
             }
-            let crew_pos = Some(here.xy());
             let path = world.get::<Path>(entity).map(|p| p.0.clone());
             let move_speed = world
                 .get::<MoveSpeed>(entity)
@@ -80,26 +88,27 @@ impl TickSystem for CrewMoveSystem {
 
             // 2. Close behind: if OpenedDoor is Some(d), crew not on d, and no
             // entity stands on d: close it, clear OpenedDoor, set cooldown,
-            // stop for this tick.
+            // stop for this tick. The door is closed on its own level, which
+            // may not be the crew's any more (down the stairs it lands on).
             // Don't close if the crew's next step is onto the door (it opened
             // it and needs to move through).
             if let Some(door) = opened_door {
-                let crew_on_door = crew_pos.map(|(x, y)| (x, y) == door).unwrap_or(false);
+                let crew_on_door = here == door;
                 let next_step_is_door = path
                     .as_ref()
-                    .map(|p| p.first() == Some(&here.with_xy(door.0, door.1)))
+                    .map(|p| p.first() == Some(&door))
                     .unwrap_or(false);
                 if !crew_on_door && !next_step_is_door {
                     let entity_on_door = world
                         .query::<(Entity, &Position)>()
                         .iter(world)
-                        .any(|(_, p)| *p == here.with_xy(door.0, door.1));
+                        .any(|(_, p)| *p == door);
                     if !entity_on_door {
-                        let _ = tile_map_at(grids, here).set_state(
-                            door.0,
-                            door.1,
-                            TileState::Door { open: false },
-                        );
+                        if let Some(level) =
+                            grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z))
+                        {
+                            level.tile_map.close_door(door.x, door.y);
+                        }
                         if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
                             od.0 = None;
                         }
@@ -175,6 +184,15 @@ impl TickSystem for CrewMoveSystem {
                 let way = crate::game::vertical::vertical_moves(grids, defs, here)
                     .into_iter()
                     .any(|(to, _)| to == next);
+                // Up the stairs into a closed door: open it and wait, as a
+                // step into one on the level does.
+                if way && grids.open_closed_door(next) {
+                    remember_door(world, entity, next);
+                    if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                        c.0 = move_speed.saturating_sub(1);
+                    }
+                    continue;
+                }
                 let mut crew = world.entity_mut(entity);
                 if way {
                     crew.insert(next);
@@ -214,16 +232,8 @@ impl TickSystem for CrewMoveSystem {
 
             // Closed Door: open it, set OpenedDoor (only if None), set cooldown,
             // stop. Don't move.
-            if let (Some(TileKind::Door), Some(TileState::Door { open: false })) = (
-                tile_map.tile(next.0, next.1),
-                tile_map.state(next.0, next.1),
-            ) {
-                if world.get::<OpenedDoor>(entity).and_then(|o| o.0).is_none() {
-                    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
-                        od.0 = Some(next);
-                    }
-                }
-                let _ = tile_map.set_state(next.0, next.1, TileState::Door { open: true });
+            if tile_map.open_closed_door(next.0, next.1) {
+                remember_door(world, entity, here.with_xy(next.0, next.1));
                 cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                     c.0 = cooldown;
