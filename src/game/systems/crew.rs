@@ -8,6 +8,7 @@ use bevy_ecs::world::World;
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::TickSystem;
+use crate::game::systems::{person_at, push_items_off};
 use crate::game::world::{
     Heading, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown,
 };
@@ -99,15 +100,14 @@ impl TickSystem for CrewMoveSystem {
                     .map(|p| p.first() == Some(&door))
                     .unwrap_or(false);
                 if !crew_on_door && !next_step_is_door {
-                    let entity_on_door = world
-                        .query::<(Entity, &Position)>()
-                        .iter(world)
-                        .any(|(_, p)| *p == door);
-                    if !entity_on_door {
+                    // Only a person in the doorway stops it closing; items
+                    // there are pushed out.
+                    if !person_at(world, door) {
                         if let Some(level) =
                             grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z))
                         {
                             level.tile_map.close_door(door.x, door.y);
+                            push_items_off(world, door, &level.tile_map);
                         }
                         if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
                             od.0 = None;
@@ -1242,5 +1242,34 @@ mod tests {
             "crew facing left after stepping left, got {:?}",
             facing
         );
+    }
+
+    /// Items in the doorway don't keep a crew member's door open: it closes
+    /// behind them and pushes the items out.
+    #[test]
+    fn crew_close_their_door_on_items_and_push_them_out() {
+        let mut engine = GameEngine::new_demo_scene();
+        let door = Position::primary(103, 93);
+        let _ = engine
+            .tile_map_mut()
+            .set_state(103, 93, TileState::Door { open: true });
+        let crew = engine.spawn_with_id((
+            crate::game::test_room::Crew,
+            Position::primary(103, 95),
+            Path(Vec::new()),
+            MoveSpeed { ticks_per_step: 3 },
+            StepCooldown(0),
+            OpenedDoor(Some(door)),
+        ));
+        let item = engine.spawn_with_id((door, crate::game::items::item_of_kind(1, 3)));
+        engine.tick();
+        assert_eq!(
+            engine.tile_map().state(103, 93),
+            Some(TileState::Door { open: false })
+        );
+        assert_eq!(engine.ecs.get::<OpenedDoor>(crew), Some(&OpenedDoor(None)));
+        let at = *engine.ecs.get::<Position>(item).unwrap();
+        assert_ne!(at, door);
+        assert!(!engine.tile_map().is_blocked(at.x, at.y));
     }
 }

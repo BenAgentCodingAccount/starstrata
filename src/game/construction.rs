@@ -209,21 +209,9 @@ fn build_result(structure: Structure) -> BuildResult {
 
 /// Whether `top` kind may have a deconstruct site placed on it.
 fn deconstruct_allowed(top: TileKind) -> bool {
-    matches!(
-        top,
-        TileKind::Wall
-            | TileKind::Door
-            | TileKind::Airlock
-            | TileKind::Machine
-            | TileKind::Storage
-            | TileKind::Cable
-            | TileKind::Helm
-            | TileKind::Stairs
-            | TileKind::Ladder
-            | TileKind::CableRiser
-            | TileKind::Floor
-            | TileKind::Subfloor
-    )
+    // Anything built can be taken down, and so can a floor or subfloor:
+    // derived from `top_to_structure`, so a new structure is never left out.
+    top_to_structure(top).is_some() || matches!(top, TileKind::Floor | TileKind::Subfloor)
 }
 
 /// Whether the finished tile of `structure` blocks movement.
@@ -575,5 +563,19 @@ mod tests {
         assert_eq!(result.kind, TileKind::Floor);
         assert_eq!(result.refund, &[(4, 1), (5, 1)]);
         assert_eq!(map.tile(1, 1), Some(TileKind::Floor));
+    }
+
+    #[test]
+    fn everything_built_can_be_taken_down() {
+        for structure in Structure::ALL {
+            let mut map = TileMap::new(3, 3);
+            let floor = build_allowed_on(structure)[0];
+            map.set_tile(1, 1, floor).unwrap();
+            apply_build(&mut map, 1, 1, structure).unwrap();
+            assert!(
+                site_options(&map, 1, 1).contains(&SiteAction::Deconstruct),
+                "{structure:?}"
+            );
+        }
     }
 }

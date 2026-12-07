@@ -328,14 +328,34 @@ pub struct GridNetworks {
 }
 
 impl GridNetworks {
-    /// The network a connector at tile `(x, y)` joins: the first network
-    /// with a cable on one of its four sides.
-    pub fn touching(&self, x: u16, y: u16) -> Option<usize> {
+    /// Every network a connector at tile `(x, y)` joins: each one with a
+    /// cable on one of its four sides, in network order. A connector beside
+    /// two networks joins both, as a machine bridging them does.
+    pub fn touching(&self, x: u16, y: u16) -> Vec<usize> {
         let near = |(cx, cy): (u16, u16)| cx.abs_diff(x) + cy.abs_diff(y) == 1;
         self.nets
             .iter()
-            .position(|n| n.cables.iter().any(|&c| near(c)))
+            .enumerate()
+            .filter(|(_, n)| n.cables.iter().any(|&c| near(c)))
+            .map(|(i, _)| i)
+            .collect()
     }
+}
+
+/// Joins for two connectors that link (a docked port pair, a riser pair):
+/// every network beside the first, `(grid a, a_nets)`, with every network
+/// beside the second, as `share_across` pairs. Nothing when either side
+/// touches no network.
+pub fn join_all(a: (usize, &[usize]), b: (usize, &[usize])) -> Vec<(NetRef, NetRef)> {
+    let (Some(&first), true) = (a.1.first(), !b.1.is_empty()) else {
+        return Vec::new();
+    };
+    let first = (a.0, first);
+    a.1[1..]
+        .iter()
+        .map(|&n| (first, (a.0, n)))
+        .chain(b.1.iter().map(|&n| (first, (b.0, n))))
+        .collect()
 }
 
 /// Share power out over one group of networks joined together: supply is
@@ -709,5 +729,15 @@ mod tests {
         let expected: Vec<(u16, u16)> = (5..=13).map(|x| (x, 7)).collect();
         assert_eq!(status.powered, expected);
         assert_eq!(status.networks[0].powered_machines, 0);
+    }
+
+    #[test]
+    fn join_all_pairs_every_network_on_both_sides() {
+        assert_eq!(
+            join_all((0, &[1, 2]), (1, &[3])),
+            vec![((0, 1), (0, 2)), ((0, 1), (1, 3))]
+        );
+        assert!(join_all((0, &[]), (1, &[3])).is_empty());
+        assert!(join_all((0, &[1, 2]), (1, &[])).is_empty());
     }
 }

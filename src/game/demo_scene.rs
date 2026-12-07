@@ -667,6 +667,24 @@ mod tests {
         assert!(!station_power.powered.contains(&(115, 89)));
     }
 
+    /// Items in a port don't keep it from undocking: the port seals and
+    /// pushes them out.
+    #[test]
+    fn undocking_pushes_items_out_of_the_port() {
+        let mut engine = GameEngine::new_demo_scene();
+        let ship = crate::game::GridId(1);
+        let (px, py) = SHUTTLE_PORT;
+        let port = Position::new(ship, px, py, 0);
+        let item = engine.spawn_with_id((port, crate::game::items::item_of_kind(1, 3)));
+        take_the_helm(&mut engine);
+        step(&mut engine, PlayerCommand::Undock);
+        assert_eq!(engine.take_notice(), Some("Undocked"));
+        let at = *engine.ecs.get::<Position>(item).unwrap();
+        assert_ne!(at, port, "pushed out of the sealed port");
+        let map = &engine.grids.get(ship).unwrap().level(0).unwrap().tile_map;
+        assert!(!map.is_blocked(at.x, at.y));
+    }
+
     /// Put the player at the shuttle's helm and take it.
     fn take_the_helm(engine: &mut GameEngine) {
         let ship = crate::game::GridId(1);

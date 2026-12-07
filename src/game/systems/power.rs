@@ -6,6 +6,7 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::{Defs, Stat, StatOverrides};
 use crate::game::grid::{GridId, Grids};
+use crate::game::power::{join_all, NetRef};
 use crate::game::schedule::TickSystem;
 use crate::game::systems::producers;
 use crate::game::world::{PlayerCommand, Position};
@@ -117,18 +118,18 @@ impl TickSystem for PowerSystem {
         let nets: Vec<&crate::game::power::GridNetworks> =
             ids.iter().map(|id| &self.caches[id].networks).collect();
         let index = |id: GridId, z: i16| ids.iter().position(|g| *g == (id, z));
-        let mut joins: Vec<((usize, usize), (usize, usize))> = grids
-            .docks
-            .links()
-            .iter()
-            .filter_map(|l| {
-                let pg = index(l.parent.grid, l.parent.z)?;
-                let cg = index(l.child.grid, l.child.z)?;
-                let pn = nets[pg].touching(l.parent.tile.0, l.parent.tile.1)?;
-                let cn = nets[cg].touching(l.child.tile.0, l.child.tile.1)?;
-                Some(((pg, pn), (cg, cn)))
-            })
-            .collect();
+        let mut joins: Vec<(NetRef, NetRef)> = Vec::new();
+        for l in grids.docks.links() {
+            let (Some(pg), Some(cg)) = (
+                index(l.parent.grid, l.parent.z),
+                index(l.child.grid, l.child.z),
+            ) else {
+                continue;
+            };
+            let pn = nets[pg].touching(l.parent.tile.0, l.parent.tile.1);
+            let cn = nets[cg].touching(l.child.tile.0, l.child.tile.1);
+            joins.extend(join_all((pg, &pn), (cg, &cn)));
+        }
         // Riser pairs: a riser and the riser right above it.
         for (low, &(grid, z)) in ids.iter().enumerate() {
             let Some(high) = z.checked_add(1).and_then(|up| index(grid, up)) else {
@@ -139,10 +140,9 @@ impl TickSystem for PowerSystem {
                 let paired = above
                     .binary_search_by_key(&(y, x), |&(ax, ay)| (ay, ax))
                     .is_ok();
-                if let (true, Some(a), Some(b)) =
-                    (paired, nets[low].touching(x, y), nets[high].touching(x, y))
-                {
-                    joins.push(((low, a), (high, b)));
+                if paired {
+                    let (a, b) = (nets[low].touching(x, y), nets[high].touching(x, y));
+                    joins.extend(join_all((low, &a), (high, &b)));
                 }
             }
         }
@@ -333,5 +333,19 @@ mod tests {
         let base = &engine.grids.primary().level(0).unwrap().power;
         assert_eq!(lower.networks[0].supply, 20);
         assert!(base.networks.iter().any(|n| n.supply == 20));
+    }
+
+    #[test]
+    fn a_riser_joins_every_network_beside_it() {
+        // A second lamp below, on its own cable north of the riser.
+        let mut engine = lower_deck_lamp(true);
+        let lower = &mut engine.grids.primary_mut().level_mut(-1).unwrap().tile_map;
+        lower.set_tile(100, 80, TileKind::Lamp).unwrap();
+        lower.set_tile(100, 81, TileKind::Cable).unwrap();
+        engine.tick();
+        let lower = &engine.grids.primary().level(-1).unwrap().power;
+        assert_eq!(lower.networks.len(), 2, "two networks below");
+        assert!(lower.powered.contains(&(97, 82)), "the west lamp");
+        assert!(lower.powered.contains(&(100, 80)), "and the north lamp");
     }
 }
