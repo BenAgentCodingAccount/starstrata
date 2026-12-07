@@ -1,6 +1,7 @@
-//! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`):
-//! every file is there at its exact size, alpha is 0 or 255 only, tiles are
-//! opaque, and cable and pipe pieces join up at the tile edges.
+//! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`,
+//! and `docs/art/z-levels-art-prompt.md` for the level art): every file is
+//! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
+//! overlays, and cable and pipe pieces join up at the tile edges.
 
 #![cfg(feature = "graphics")]
 
@@ -32,13 +33,29 @@ const TILES: &[&str] = &[
     "vent",
     "window",
     "site",
+    "ladder_up",
+    "ladder_down",
+    "ladder_both",
+    "cable_riser",
 ];
 
 /// Tiles that may be transparent (overlays).
 const OVERLAY_TILES: &[&str] = &["site", "window"];
 
+/// The folder of the open-space ledge overlays, one per mask of floor
+/// edges (every mask but `none`). They are transparent except the ledge.
+const OPEN_EDGE_DIR: &str = "tiles/open_edge";
+
 /// Tiles drawn per heading (`_s`, `_n`, `_e`).
-const HEADING_TILES: &[&str] = &["helm", "machine", "machine_off", "locker", "bunk"];
+const HEADING_TILES: &[&str] = &[
+    "helm",
+    "machine",
+    "machine_off",
+    "locker",
+    "bunk",
+    "stairs",
+    "ramp",
+];
 
 /// Characters, drawn per heading at 1×1.5 tiles.
 const CHARACTERS: &[&str] = &[
@@ -89,6 +106,9 @@ fn expected() -> Vec<(String, (u32, u32))> {
         for m in MASKS {
             files.push((format!("tiles/{kind}/{kind}_{m}.png"), (TILE, TILE)));
         }
+    }
+    for m in MASKS.iter().filter(|m| **m != "none") {
+        files.push((format!("{OPEN_EDGE_DIR}/open_edge_{m}.png"), (TILE, TILE)));
     }
     for t in HEADING_TILES {
         for h in HEADINGS {
@@ -168,7 +188,8 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
         let has_clear = img.pixels().any(|p| p[3] == 0);
         let overlay = OVERLAY_TILES
             .iter()
-            .any(|t| rel == format!("tiles/{t}.png"));
+            .any(|t| rel == format!("tiles/{t}.png"))
+            || rel.starts_with(OPEN_EDGE_DIR);
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");
         } else if rel.starts_with("entities/") {

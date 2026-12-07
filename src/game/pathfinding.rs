@@ -12,7 +12,10 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::hash::Hash;
 
+use crate::game::defs::Defs;
 use crate::game::grid::Grids;
+use crate::game::heading::Heading;
+use crate::game::vertical;
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
 /// Maximum number of tiles that may be expanded before the search gives up.
@@ -241,14 +244,25 @@ pub fn find_path(map: &TileMap, start: (u16, u16), goal: (u16, u16)) -> Option<V
     )
 }
 
-/// Find a path between two positions, across dock links: grids docked
-/// together are walked as one. A docked port's outside neighbour is the
-/// port on the other grid.
+/// Find a path between two positions, across dock links and levels: grids
+/// docked together are walked as one. A docked port's outside neighbour is
+/// the port on the other grid.
+///
+/// Moves between levels come from [`vertical::vertical_moves`] (stairs and
+/// ladders), each at its way's cost; a step uphill off stairs only ever goes
+/// up them. Nobody chooses to fall, and Open can't be entered.
 ///
 /// The heuristic and tie-breaks use each tile's place in its dock tree's
-/// root frame, so on a single grid this gives exactly [`find_path`]'s path.
-/// A goal on a grid outside the start's dock tree returns `None`.
-pub fn find_path_across(grids: &Grids, start: Position, goal: Position) -> Option<Vec<Position>> {
+/// root frame, ignoring the level (every vertical move costs at least 1, so
+/// the heuristic still never overestimates). On a single level with no
+/// stairs or ladders this gives exactly [`find_path`]'s path. A goal on a
+/// grid outside the start's dock tree returns `None`.
+pub fn find_path_across(
+    grids: &Grids,
+    defs: &Defs,
+    start: Position,
+    goal: Position,
+) -> Option<Vec<Position>> {
     if start == goal {
         return Some(vec![]);
     }
@@ -265,7 +279,15 @@ pub fn find_path_across(grids: &Grids, start: Position, goal: Position) -> Optio
         goal,
         |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y)),
         |p, out| {
+            let grid = grids.get(p.grid);
             for (dx, dy) in NEIGHBORS {
+                let uphill = grid.is_some_and(|g| {
+                    Heading::from_offset(dx as i8, dy as i8)
+                        .is_some_and(|h| vertical::climbs_stairs(g, p, h))
+                });
+                if uphill {
+                    continue;
+                }
                 let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
                     continue;
                 };
@@ -279,6 +301,9 @@ pub fn find_path_across(grids: &Grids, start: Position, goal: Position) -> Optio
                 if crew_can_enter(map, n.x, n.y) {
                     out.push((n, 1 + door_enter_cost(map, n.x, n.y)));
                 }
+            }
+            for (n, way) in vertical::vertical_moves(grids, defs, p) {
+                out.push((n, way.path_cost()));
             }
         },
     )

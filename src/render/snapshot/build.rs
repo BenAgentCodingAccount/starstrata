@@ -9,7 +9,9 @@ use super::*;
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::SiteAction;
 use crate::game::level::Level;
+use crate::game::vertical::ladder_ends;
 use crate::game::world::Heading;
+use crate::game::world::Position;
 use crate::game::world::TileMap;
 use crate::game::{GameEngine, GridId};
 
@@ -173,11 +175,8 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderS
         .collect();
     let entities = engine.render_entities_on(grid, z);
 
-    let level = engine
-        .grids
-        .get(grid)
-        .and_then(|g| g.level(z))
-        .expect("the level exists");
+    let the_grid = engine.grids.get(grid).expect("the grid exists");
+    let level = the_grid.level(z).expect("the level exists");
     let tile_map = &level.tile_map;
     let width = tile_map.width_u32();
     let height = tile_map.height_u32();
@@ -188,9 +187,18 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderS
     let mut pressure_pa = Vec::with_capacity(cells);
     let mut temperature_ck = Vec::with_capacity(cells);
     let mut light = Vec::with_capacity(cells);
+    let mut ladders = std::collections::BTreeMap::new();
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {
-            tiles.push(tile_map.tile(x, y).expect("in-bounds tile"));
+            let kind = tile_map.tile(x, y).expect("in-bounds tile");
+            tiles.push(kind);
+            if kind == TileKind::Ladder {
+                let (up, down) = ladder_ends(the_grid, Position::new(grid, x, y, z));
+                let look = LadderLook::from_ends(up, down);
+                if look != LadderLook::default() {
+                    ladders.insert((u32::from(x), u32::from(y)), look);
+                }
+            }
             tile_states.push(tile_map.state(x, y));
             // Atmosphere readout: 0 for tiles that hold no air.
             if holds_air(tile_map, x, y) {
@@ -236,6 +244,7 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderS
         lighting_enabled: true,
         grids: GridLayers::default(),
         level: 0,
+        ladders,
     }
 }
 

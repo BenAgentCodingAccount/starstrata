@@ -88,10 +88,12 @@ enum Through { Fall, Air, Light, Sight /* later: Projectile, ... */ }
 fn passes(grid: &Grid, defs: &Defs, x: u16, y: u16, lower_z: i16, what: Through) -> bool
 ```
 
-It reads the floor of the upper tile `(x, y, lower_z + 1)`: its definition's
-`vertical` rules and its subfloor. Air, light, sight and falling all call it,
-and so will projectiles. The rule for a new kind of thing passing is one new
-case here.
+It reads the floor of the upper tile `(x, y, lower_z + 1)`: its kind's
+`vertical` rules in the definitions. (A subfloor needs no rule of its own:
+building one on Open makes the tile a Subfloor, which lets nothing through.)
+Air, light, sight and falling all call it, and so will projectiles. The rule
+for a new kind of thing passing is one new case here. It lives in
+`src/game/vertical.rs` with the rest of this section.
 
 ### Ways between levels
 
@@ -215,11 +217,29 @@ Each phase is one PR with the full gate green.
      corner (`src/render/hud.rs`).
    - Save version 17. Loading sizes its buffer from the zstd frame header,
      since mostly-Space levels compress past the old fixed ratio.
-3. **Moving between levels.**
-   - `vertical_moves` and `passes`.
-   - Stairs, ladders with the climb action and keys, and `FallSystem`.
-   - Crew pathfinding across levels.
-   - Stairs art per heading, ladder art.
+3. **Moving between levels.** Done.
+   - `passes`, `vertical_moves`, `has_gravity` and `fall_target` in
+     `src/game/vertical.rs`.
+   - `TileKind::Stairs` and `Ladder` (discriminants 13 and 14), buildable on
+     Floor (site codes 11 and 12). Stairs face away from their builder like
+     every oriented tile, so they climb toward them.
+   - Walking uphill off stairs goes up them (or nowhere, without headroom
+     or a landing). `PlayerCommand::Climb { up }` (save code 13) climbs a
+     ladder, from `Page Up`/`Page Down` or the right-click menu's "Climb
+     up"/"Climb down" on the player's own tile.
+   - `FallSystem` runs last each tick: the player, crew and loose items on
+     a tile whose floor lets a fall through drop one level, onto anything
+     that doesn't block.
+   - `find_path_across` takes the definitions and adds `vertical_moves` as
+     edges (ladders cost 2); crew walk them, and never step onto Open.
+   - The demo has stairs at the stairwell and a ladder between engineering
+     and the lower deck. The snapshot's `ladders` map picks each ladder's
+     look (`ladder_up`, `ladder_down`, `ladder_both`); stairs draw from
+     `stairs_s/_n/_e`. Both are optional art with colour fallbacks.
+   - No save format change (new tile and command codes only), so the save
+     version stays 17. The pinned hashes are re-pinned after the digest
+     check: level 0 and every entity match main, reading the two new tiles
+     as the floor they were.
 4. **Air, light and power between levels.**
    - Vertical air exchange and light through Open.
    - Cable risers with their art.

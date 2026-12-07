@@ -28,11 +28,19 @@ pub enum TileVisual {
     Helm,
     /// Open: a hole down to the level below.
     Open,
+    /// Stairs, drawn per heading (the uphill one).
+    Stairs,
+    /// A ladder's bottom end (or a lone ladder), rising to a hatch.
+    LadderUp,
+    /// A ladder's top end: a hatch with the ladder going down.
+    LadderDown,
+    /// A ladder's middle, through a hatch both ways.
+    LadderBoth,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 16] = [
+    pub const ALL: [TileVisual; 20] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -49,6 +57,10 @@ impl TileVisual {
         TileVisual::Lamp,
         TileVisual::Helm,
         TileVisual::Open,
+        TileVisual::Stairs,
+        TileVisual::LadderUp,
+        TileVisual::LadderDown,
+        TileVisual::LadderBoth,
     ];
 
     /// The asset file name for this visual.
@@ -70,6 +82,10 @@ impl TileVisual {
             TileVisual::Lamp => "lamp.png",
             TileVisual::Helm => "helm.png",
             TileVisual::Open => "open.png",
+            TileVisual::Stairs => "stairs.png",
+            TileVisual::LadderUp => "ladder_up.png",
+            TileVisual::LadderDown => "ladder_down.png",
+            TileVisual::LadderBoth => "ladder_both.png",
         }
     }
 
@@ -90,6 +106,10 @@ impl TileVisual {
             TileVisual::Lamp => TileKind::Lamp,
             TileVisual::Helm => TileKind::Helm,
             TileVisual::Open => TileKind::Open,
+            TileVisual::Stairs => TileKind::Stairs,
+            TileVisual::LadderUp | TileVisual::LadderDown | TileVisual::LadderBoth => {
+                TileKind::Ladder
+            }
         }
     }
 
@@ -112,6 +132,10 @@ impl TileVisual {
             TileVisual::Lamp => 13,
             TileVisual::Helm => 14,
             TileVisual::Open => 15,
+            TileVisual::Stairs => 16,
+            TileVisual::LadderUp => 17,
+            TileVisual::LadderDown => 18,
+            TileVisual::LadderBoth => 19,
         }
     }
 }
@@ -119,7 +143,8 @@ impl TileVisual {
 /// Pick the visual for a tile kind and optional state.
 ///
 /// A door with no state counts as closed; an airlock with no state counts as
-/// sealed — matching the previous style-selection rules.
+/// sealed — matching the previous style-selection rules. A ladder is its
+/// bottom end here; [`ladder_visual`] picks its look by what it joins.
 pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
     match (kind, state) {
         (TileKind::Door, Some(TileState::Door { open: true })) => TileVisual::DoorOpen,
@@ -137,5 +162,16 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Lamp, _) => TileVisual::Lamp,
         (TileKind::Helm, _) => TileVisual::Helm,
         (TileKind::Open, _) => TileVisual::Open,
+        (TileKind::Stairs, _) => TileVisual::Stairs,
+        (TileKind::Ladder, _) => TileVisual::LadderUp,
+    }
+}
+
+/// The visual of a ladder drawn as `look`.
+pub const fn ladder_visual(look: LadderLook) -> TileVisual {
+    match look {
+        LadderLook::Up => TileVisual::LadderUp,
+        LadderLook::Down => TileVisual::LadderDown,
+        LadderLook::Both => TileVisual::LadderBoth,
     }
 }

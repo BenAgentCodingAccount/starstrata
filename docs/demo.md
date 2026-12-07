@@ -69,6 +69,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
+| Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |
@@ -110,6 +111,10 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Storage** | SW (x 65..89, y 94..107) | Doorway at (77, 93); Storage tiles along y=100 |
 | **Sealed room** | SE (x 91..115, y 94..107) | Only entrance is a **Door** at (103, 93) — **blocks movement** |
 | **Airlock** | East hull at (116, 90) | **Airlock** tile — **blocks movement** |
+| **Stairs** | Crew quarters at (70, 84), level 0 | Climb north to the **upper deck** (level +1); walk back south onto the stairwell to drop down onto them |
+| **Ladder** | Engineering at (112, 84), levels 0 and −1 | Climb down to the **lower deck** (level −1) and back up with `Page Down` / `Page Up` or the right-click menu on your own tile |
+
+The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. The HUD shows your level in the top-right corner.
 
 ### Tile colors (graphics) / glyphs (terminal)
 
@@ -124,6 +129,9 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | Machine | — | `#2E86C1` | `M` (powered) / `m` (unpowered) | No |
 | Storage | — | `#7D6608` | `S` | No |
 | Cable | — | `#F1C40F` | `=` | No |
+| Open (a hole) | — | `#1A1C24` | `_` | No (you fall) |
+| Stairs | — | `#8A8F98` | `<` | No |
+| Ladder | — | `#6E7480` | `h` | No |
 
 > **Door at (103, 93):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
 >

@@ -90,12 +90,12 @@ fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
     // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png`,
-    // `lamp.png`, `helm.png` and `open.png` are optional, so a missing
-    // directory warns once per required visual (all of `ALL` except those
-    // seven).
+    // `lamp.png`, `helm.png`, `open.png`, the stairs and the three ladder
+    // looks are optional, so a missing directory warns once per required
+    // visual (all of `ALL` except those eleven).
     assert_eq!(
         warnings.len(),
-        TileVisual::ALL.len() - 7,
+        TileVisual::ALL.len() - 11,
         "missing directory warns once per required visual"
     );
     // No sprite should be loaded; all tiles fall back to their color style.
@@ -143,6 +143,7 @@ fn floor_snapshot() -> RenderSnapshot {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     }
 }
 
@@ -173,6 +174,7 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     }
 }
 
@@ -483,6 +485,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -523,6 +526,7 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     }
 }
 
@@ -679,6 +683,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     }
 }
 
@@ -805,6 +810,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -881,6 +887,7 @@ fn space_tile_draws_loaded_sprite() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -987,6 +994,7 @@ fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     }
 }
 

@@ -930,7 +930,9 @@ mod tests {
                         | TileKind::Subfloor
                         | TileKind::Lamp
                         | TileKind::Helm
-                        | TileKind::Open => {}
+                        | TileKind::Open
+                        | TileKind::Stairs
+                        | TileKind::Ladder => {}
                     }
                 }
             }

@@ -1,12 +1,16 @@
-//! Z-levels phase 2: every system works on the demo station's levels −1 and
-//! +1, not only on level 0. Nothing moves between levels yet, so each test
-//! places the player or things on a level directly.
+//! Z-levels on the demo station (levels −1 to +1).
+//!
+//! - Phase 2: every system works on levels −1 and +1, not only on level 0.
+//!   Those tests place the player or things on a level directly.
+//! - Phase 3: moving between levels: the stairs, the ladder, falling, and
+//!   crew paths across levels.
 
-use starstrata::game::demo_levels::{LADDER, LOWER_DECK, UPPER_DECK_HOLE};
+use starstrata::game::demo_levels::{LADDER, LOWER_DECK, STAIRWELL, UPPER_DECK_HOLE};
 use starstrata::game::engine::GameEngine;
 use starstrata::game::pathfinding::find_path_across;
 use starstrata::game::world::{
-    Decoration, Heading, ItemContainer, PersistId, PlayerCommand, Position, TileKind, Underlay,
+    Decoration, Heading, ItemContainer, MoveIntent, Path, PersistId, PlayerCommand, Position,
+    TileKind, Underlay,
 };
 use starstrata::game::{GridId, SiteAction};
 use starstrata::render::build_snapshot;
@@ -172,13 +176,18 @@ fn power_and_light_stay_on_their_level() {
 fn crew_paths_stay_on_their_level_and_never_cross_open() {
     let engine = GameEngine::new_demo_scene();
     let on = |x, y, z| Position::new(GridId::PRIMARY, x, y, z);
-    let path = find_path_across(&engine.grids, on(93, 80, -1), on(LADDER.0, LADDER.1, -1))
-        .expect("the lower deck is one room");
+    let path = find_path_across(
+        &engine.grids,
+        engine.defs(),
+        on(93, 80, -1),
+        on(LADDER.0, LADDER.1, -1),
+    )
+    .expect("the lower deck is one room");
     assert!(path.iter().all(|p| p.z == -1));
     // Across the upper deck, around the hole.
     let hole = UPPER_DECK_HOLE;
     let (y, from, to) = (hole.min.1, hole.min.0 - 1, hole.max.0 + 1);
-    let path = find_path_across(&engine.grids, on(from, y, 1), on(to, y, 1))
+    let path = find_path_across(&engine.grids, engine.defs(), on(from, y, 1), on(to, y, 1))
         .expect("there is a way round the hole");
     for step in &path {
         assert_eq!(step.z, 1);
@@ -202,4 +211,160 @@ fn the_view_follows_the_players_level() {
     assert_eq!(snapshot.entities.len(), 1);
     let look = engine.look_at(hx, hy).expect("on the map");
     assert_eq!((look.z, look.tile), (1, TileKind::Open));
+}
+
+// ---- Phase 3: moving between levels ----
+
+fn player_at(engine: &GameEngine) -> Position {
+    engine.player_position().expect("the demo has a player")
+}
+
+#[test]
+fn the_player_walks_up_the_stairs_and_drops_back_down_the_stairwell() {
+    let (sx, sy) = STAIRWELL;
+    // On the stairs, which climb north.
+    let mut engine = demo_with_player_at(sx, sy, 0, Heading::N);
+    engine.enqueue_move(MoveIntent::up());
+    engine.tick();
+    assert_eq!(
+        player_at(&engine),
+        Position::new(GridId::PRIMARY, sx, sy - 1, 1),
+        "up on the landing"
+    );
+    // Back south onto the open stairwell: the player falls onto the stairs.
+    engine.enqueue_move(MoveIntent::down());
+    engine.tick();
+    assert_eq!(
+        player_at(&engine),
+        Position::new(GridId::PRIMARY, sx, sy, 0)
+    );
+    // Walking off the stairs downhill stays on level 0.
+    engine.enqueue_move(MoveIntent::down());
+    engine.tick();
+    assert_eq!(
+        player_at(&engine),
+        Position::new(GridId::PRIMARY, sx, sy + 1, 0)
+    );
+}
+
+#[test]
+fn the_player_climbs_the_ladder_both_ways_and_the_menu_offers_it() {
+    let (lx, ly) = LADDER;
+    let mut engine = demo_with_player_at(lx, ly, 0, Heading::S);
+    let look = engine.look_at(lx, ly).unwrap();
+    assert_eq!(look.climb, (false, true), "the top end only goes down");
+    // Climbing up from the top end goes nowhere.
+    engine.enqueue(PlayerCommand::Climb { up: true });
+    engine.tick();
+    assert_eq!(player_at(&engine).z, 0);
+    engine.enqueue(PlayerCommand::Climb { up: false });
+    engine.tick();
+    assert_eq!(
+        player_at(&engine),
+        Position::new(GridId::PRIMARY, lx, ly, -1)
+    );
+    let look = engine.look_at(lx, ly).unwrap();
+    assert_eq!(look.climb, (true, false));
+    let menu = starstrata::render::mouse::ContextMenu::open(&look, (0, 0), &[]);
+    assert!(menu.rows.iter().any(|(label, _)| label == "Climb up"));
+    engine.enqueue(PlayerCommand::Climb { up: true });
+    engine.tick();
+    assert_eq!(
+        player_at(&engine),
+        Position::new(GridId::PRIMARY, lx, ly, 0)
+    );
+}
+
+#[test]
+fn items_dropped_into_the_hole_fall_to_the_level_below() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (hx, hy) = UPPER_DECK_HOLE.min;
+    let item = engine.defs().new_item(1, 1);
+    let e = engine.spawn_with_id((Position::new(GridId::PRIMARY, hx, hy, 1), item));
+    engine.tick();
+    assert_eq!(
+        *engine.ecs.get::<Position>(e).unwrap(),
+        Position::new(GridId::PRIMARY, hx, hy, 0)
+    );
+}
+
+#[test]
+fn crew_paths_use_the_ladder_and_the_stairs() {
+    let engine = GameEngine::new_demo_scene();
+    let on = |x, y, z| Position::new(GridId::PRIMARY, x, y, z);
+    let (lx, ly) = LADDER;
+    // From the lower deck up into engineering: by the ladder.
+    let path = find_path_across(
+        &engine.grids,
+        engine.defs(),
+        on(93, 80, -1),
+        on(lx - 3, ly, 0),
+    )
+    .expect("the ladder joins the lower deck to engineering");
+    let up = path.iter().position(|p| p.z == 0).expect("reaches level 0");
+    assert_eq!(path[up], on(lx, ly, 0), "it goes up the ladder");
+    // From the crew quarters up to the upper deck: by the stairs.
+    let (sx, sy) = STAIRWELL;
+    let path = find_path_across(
+        &engine.grids,
+        engine.defs(),
+        on(sx, sy + 2, 0),
+        on(80, 76, 1),
+    )
+    .expect("the stairs join the quarters to the upper deck");
+    let up = path
+        .iter()
+        .position(|p| p.z == 1)
+        .expect("reaches level +1");
+    assert_eq!(path[up - 1], on(sx, sy, 0), "from the stairs");
+    assert_eq!(path[up], on(sx, sy - 1, 1), "to their landing");
+    // Never through the hole or onto the stairwell.
+    for step in &path {
+        assert_ne!(tile(&engine, step.x, step.y, step.z), Some(TileKind::Open));
+    }
+}
+
+#[test]
+fn a_crew_member_walks_a_path_up_the_ladder() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (lx, ly) = LADDER;
+    let crew = engine
+        .ecs
+        .query::<(bevy_ecs::entity::Entity, &Path)>()
+        .iter(&engine.ecs)
+        .map(|(e, _)| e)
+        .next()
+        .expect("the demo has crew");
+    let start = Position::new(GridId::PRIMARY, lx - 2, ly, -1);
+    let goal = Position::new(GridId::PRIMARY, lx, ly - 2, 0);
+    *engine.ecs.get_mut::<Position>(crew).unwrap() = start;
+    let path = find_path_across(&engine.grids, engine.defs(), start, goal).unwrap();
+    engine.ecs.get_mut::<Path>(crew).unwrap().0 = path;
+    let mut reached = false;
+    for _ in 0..200 {
+        engine.tick();
+        if *engine.ecs.get::<Position>(crew).unwrap() == goal {
+            reached = true;
+            break;
+        }
+    }
+    assert!(reached, "the crew member climbed up and walked on");
+}
+
+#[test]
+fn the_snapshot_draws_each_ladder_end_by_what_it_joins() {
+    use starstrata::render::LadderLook;
+    let (lx, ly) = LADDER;
+    let mut engine = demo_with_player_at(lx, ly, 0, Heading::S);
+    let snapshot = build_snapshot(&mut engine);
+    assert_eq!(
+        snapshot.ladder_look_at(u32::from(lx), u32::from(ly)),
+        LadderLook::Down
+    );
+    let mut engine = demo_with_player_at(lx, ly, -1, Heading::S);
+    let snapshot = build_snapshot(&mut engine);
+    assert_eq!(
+        snapshot.ladder_look_at(u32::from(lx), u32::from(ly)),
+        LadderLook::Up
+    );
 }

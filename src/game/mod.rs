@@ -38,6 +38,7 @@ pub mod test_room;
 #[cfg(test)]
 mod test_support;
 pub mod trig;
+pub mod vertical;
 pub mod world;
 
 // Re-export core types for convenient imports.
