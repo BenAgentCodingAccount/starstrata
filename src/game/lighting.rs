@@ -9,7 +9,7 @@
 use crate::game::engine::TickSystem;
 use crate::game::grid::{GridId, Grids};
 use crate::game::power::PowerStatus;
-use crate::game::world::{Decoration, Position, TileKind, TileMap, TileState};
+use crate::game::world::{Position, TileKind, TileMap, TileState};
 use std::collections::VecDeque;
 
 /// A light level.
@@ -290,11 +290,7 @@ impl TickSystem for LightSystem {
         _tick: u64,
         _input_buffer: &mut VecDeque<crate::game::world::PlayerCommand>,
     ) {
-        let all_decorations: Vec<(Position, u16)> = world
-            .query::<(&Position, &Decoration)>()
-            .iter(world)
-            .map(|(p, d)| (*p, d.kind))
-            .collect();
+        let all_decorations = crate::game::systems::decorations(world);
         let player = world
             .get_resource::<crate::game::engine::DesignatedPlayer>()
             .and_then(|dp| dp.0)
@@ -344,7 +340,7 @@ mod tests {
     use super::*;
     use crate::game::engine::DesignatedPlayer;
     use crate::game::grid::GridTransform;
-    use crate::game::world::{TileMap, TileState};
+    use crate::game::world::{Decoration, TileMap, TileState};
     use bevy_ecs::world::World;
 
     fn empty_map() -> TileMap {

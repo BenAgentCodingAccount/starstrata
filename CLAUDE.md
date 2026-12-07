@@ -110,6 +110,7 @@ from `crate::game::schedule` and `crate::game::systems`.
 - Passing frame-based `dt` into tick systems.
 - Assuming a single global state that spans viewports.
 - Implementing monolithic rewrites without design approval.
+- Letting iteration order leak into the simulation. `HashMap`/`HashSet` are for lookups only (iterating one in `src/game/` is a clippy error, `iter_over_hash_type`). `Query::iter` order changes across save and load: sort by `PersistId` (or position) before order can change the result, as the crew systems do.
 
 ---
 

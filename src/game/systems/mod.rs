@@ -62,11 +62,14 @@ pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(
     None
 }
 
-/// Every persisted decoration (reactors and the like) with its position.
+/// Every decoration (reactors and the like) with its position, in a fixed
+/// order (grid, y, x, kind): never the query's, which save and load change.
 pub(crate) fn decorations(world: &mut World) -> Vec<(Position, u16)> {
-    world
+    let mut all: Vec<(Position, u16)> = world
         .query::<(&Position, &Decoration)>()
         .iter(world)
         .map(|(p, d)| (*p, d.kind))
-        .collect()
+        .collect();
+    all.sort_by_key(|(p, kind)| (p.grid, p.y, p.x, *kind));
+    all
 }
