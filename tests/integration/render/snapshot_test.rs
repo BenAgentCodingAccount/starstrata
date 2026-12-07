@@ -29,6 +29,7 @@ fn snapshot_to_grid_places_player_at_position() {
 #[test]
 fn snapshot_to_grid_oob_player_clamped_no_panic() {
     let snapshot = starstrata::render::snapshot::RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Floor; 9],
         width: 3,
         height: 3,
@@ -63,6 +64,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
 #[test]
 fn snapshot_to_grid_zero_dims_returns_empty() {
     let snapshot = starstrata::render::snapshot::RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 0,
         height: 5,
@@ -90,6 +92,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
     let snapshot = starstrata::render::snapshot::RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 5,
         height: 0,

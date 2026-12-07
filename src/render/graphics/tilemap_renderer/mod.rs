@@ -7,19 +7,29 @@
 //! Gated behind `#[cfg(feature = "graphics")]`.
 
 mod cable;
+#[cfg(feature = "graphics")]
+mod draw;
+#[cfg(feature = "graphics")]
+mod look;
 mod sites;
 #[cfg(all(feature = "graphics", test))]
 mod tests;
 mod visual;
 
 pub use cable::*;
+#[cfg(feature = "graphics")]
+pub use look::*;
 pub use sites::*;
 pub use visual::*;
 
 use std::collections::HashSet;
 
 #[cfg(feature = "graphics")]
+use crate::game::heading::Heading;
+#[cfg(feature = "graphics")]
 use crate::game::world::{TileKind, TileState};
+#[cfg(feature = "graphics")]
+use crate::game::Defs;
 #[cfg(feature = "graphics")]
 use crate::render::atmos_colors::{
     band_color, blend_over_opaque, tile_overlay_band, OVERLAY_ALPHA,
@@ -28,6 +38,8 @@ use crate::render::atmos_colors::{
 use crate::render::graphics::camera::Camera;
 #[cfg(feature = "graphics")]
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+#[cfg(feature = "graphics")]
+use crate::render::graphics::heading_images::{slot, HeadingImages};
 #[cfg(feature = "graphics")]
 use crate::render::graphics::sprite_loader::{
     draw_sprite_scaled_clipped, draw_sprite_to_rect, Sprite, SpriteLoader,
@@ -95,21 +107,22 @@ pub struct TilemapRenderer {
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
     airlock_unsealed_style: TileStyle,
-    /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
-    /// When a visual has a sprite it is drawn instead of the color style.
-    tile_sprites: [Option<Sprite>; TileVisual::ALL.len()],
+    /// Optional images per [`TileVisual`], indexed by [`TileVisual::index`],
+    /// one per heading for kinds drawn per heading. When a visual has
+    /// images they are drawn instead of the color style.
+    tile_sprites: [Option<HeadingImages>; TileVisual::ALL.len()],
     /// Optional per-variant cable sprite, indexed by connection mask (see
     /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
     /// and then to the cable color style.
     cable_sprites: [Option<Sprite>; 16],
-    /// Pre-darkened copies of each tile sprite, one per light level (0-15),
-    /// built once when sprites load.
+    /// Pre-darkened copies of each tile image, one per light level (0-15),
+    /// built once when sprites load, keyed by [`tile_slot`].
     tile_cache: DarkenedCache,
     /// Pre-darkened copies of each cable variant sprite, one per light level.
     cable_cache: DarkenedCache,
-    /// F5 overlay-tinted copies of each tile sprite, one per overlay mode and
-    /// band, built once when sprites load.
+    /// F5 overlay-tinted copies of each tile image, one per overlay mode and
+    /// band, built once when sprites load, keyed by [`tile_slot`].
     tile_tint: TintedCache,
     /// F5 overlay-tinted copies of each cable variant sprite.
     cable_tint: TintedCache,
@@ -253,8 +266,10 @@ impl TilemapRenderer {
         self.airlock_unsealed_style = style;
     }
 
-    /// Loads a sprite for every [`TileVisual`] from `tiles_dir`, keyed by
-    /// [`TileVisual::file_name`].
+    /// Loads the images of every [`TileVisual`] from `tiles_dir`, keyed by
+    /// [`TileVisual::file_name`]. A kind drawn per heading (its definition
+    /// in `defs`) also loads its `_n`, `_e` and maybe `_w` images (see
+    /// [`HeadingImages::load`]).
     ///
     /// A missing or unreadable file adds a warning and leaves that visual on
     /// its current color style. Never panics.
@@ -267,13 +282,14 @@ impl TilemapRenderer {
     ///   be there yet).
     /// - If the folder exists: one warning per missing variant file, so a
     ///   misnamed file gets noticed.
-    pub fn load_tile_sprites(&mut self, tiles_dir: &std::path::Path) -> Vec<String> {
+    pub fn load_tile_sprites(&mut self, tiles_dir: &std::path::Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
         for visual in TileVisual::ALL {
             let path = tiles_dir.join(visual.file_name());
-            match SpriteLoader::load_kind_sprite(&path) {
-                Ok(sprite) => {
-                    self.tile_sprites[visual.index()] = Some(sprite);
+            let heading = defs.tile(visual.kind()).heading;
+            match HeadingImages::load(&path, heading) {
+                Ok(images) => {
+                    self.tile_sprites[visual.index()] = Some(images);
                 }
                 Err(_) => {
                     // `machine_off.png` is optional, and the three under-floor
@@ -318,10 +334,7 @@ impl TilemapRenderer {
         // drawing can pick the copy for each tile's light level with no
         // per-pixel work.
         for visual in TileVisual::ALL {
-            if let Some(sprite) = &self.tile_sprites[visual.index()] {
-                self.tile_cache.register(visual.index(), sprite.clone());
-                self.tile_tint.register(visual.index(), sprite);
-            }
+            self.cache_tile_images(visual);
         }
         for mask in 0..16u8 {
             if let Some(sprite) = &self.cable_sprites[mask as usize] {
@@ -338,453 +351,6 @@ impl TilemapRenderer {
     pub fn set_colors(&mut self, wall: Color, floor: Color) {
         self.styles[TileKind::Wall as usize] = TileStyle::Solid(wall);
         self.styles[TileKind::Floor as usize] = TileStyle::Solid(floor);
-    }
-
-    /// Draws all visible tiles from `snapshot` into `fb` using `camera`'s
-    /// world-to-screen transform.
-    ///
-    /// The visible world region is obtained from [`Camera::view_rect`]. Each
-    /// tile inside that region is mapped to screen space via
-    /// [`Camera::world_to_screen`] and drawn with [`FrameBuffer::fill_rect`] or
-    /// [`FrameBuffer::blend_rect`] for the Plating style. Tiles whose screen
-    /// rect does not overlap the framebuffer are skipped.
-    ///
-    /// Tile rectangles are computed from **rounded integer edges** for
-    /// seam-free rendering: the left edge of tile (tx, ty) is the rounded
-    /// screen X of its left world edge, and the right edge is the rounded
-    /// screen X of its right world edge. Neighboring tiles share an edge
-    /// exactly (no gaps, no overlap) at any zoom level.
-    ///
-    /// Returns an error if any `fill_rect` or `blend_rect` call rejects a
-    /// rectangle extending past the framebuffer bounds; the error is
-    /// propagated rather than swallowed.
-    pub fn draw(
-        &self,
-        snapshot: &RenderSnapshot,
-        camera: &Camera,
-        fb: &mut FrameBuffer,
-    ) -> Result<(), GraphicsError> {
-        self.draw_tiles(snapshot, camera, fb, None)
-    }
-
-    /// Draw only the tiles of one [`TilePass`] (see [`Self::draw`]).
-    pub fn draw_pass(
-        &self,
-        snapshot: &RenderSnapshot,
-        camera: &Camera,
-        fb: &mut FrameBuffer,
-        pass: TilePass,
-    ) -> Result<(), GraphicsError> {
-        self.draw_tiles(snapshot, camera, fb, Some(pass))
-    }
-
-    fn draw_tiles(
-        &self,
-        snapshot: &RenderSnapshot,
-        camera: &Camera,
-        fb: &mut FrameBuffer,
-        pass: Option<TilePass>,
-    ) -> Result<(), GraphicsError> {
-        if snapshot.width == 0 || snapshot.height == 0 {
-            return Ok(());
-        }
-
-        let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
-
-        let fb_w = fb.width() as f32;
-        let fb_h = fb.height() as f32;
-
-        // Tile coordinate range that could overlap the viewport, expanded by
-        // one tile on each side to catch tiles straddling the view rect edge.
-        let min_tx = view_left.floor() as i32 - 1;
-        let max_tx = view_right.ceil() as i32;
-        let min_ty = view_top.floor() as i32 - 1;
-        let max_ty = view_bottom.ceil() as i32;
-
-        // Clamp the iteration range to the snapshot grid bounds.
-        let start_tx = min_tx.max(0) as u32;
-        let end_tx = (max_tx as u32).min(snapshot.width);
-        let start_ty = min_ty.max(0) as u32;
-        let end_ty = (max_ty as u32).min(snapshot.height);
-
-        // Set of unpowered machine (x, y) coords, built once per frame so the
-        // per-tile lookup is O(1) instead of a search through the whole list.
-        let unpowered = unpowered_machines(snapshot);
-
-        for ty in start_ty..end_ty {
-            for tx in start_tx..end_tx {
-                // Compute tile screen rect from rounded integer edges for seam-free rendering.
-                // Left edge of tile (tx, ty) in screen space:
-                let left_world_x = tx as f32;
-                let right_world_x = (tx + 1) as f32;
-                let top_world_y = ty as f32;
-                let bottom_world_y = (ty + 1) as f32;
-
-                let (screen_left, screen_top) = camera.world_to_screen(left_world_x, top_world_y);
-                let (screen_right, screen_bottom) =
-                    camera.world_to_screen(right_world_x, bottom_world_y);
-
-                // Round to integer pixel boundaries for seam-free rendering.
-                let x = screen_left.round() as i32;
-                let y = screen_top.round() as i32;
-                let right_x = screen_right.round() as i32;
-                let bottom_y = screen_bottom.round() as i32;
-
-                // Cull tiles whose screen rect does not overlap the framebuffer.
-                if right_x <= 0 || bottom_y <= 0 || x >= fb_w as i32 || y >= fb_h as i32 {
-                    continue;
-                }
-
-                // Clip the tile's screen rect to the framebuffer bounds. Keep
-                // the unclipped origin (x, y) and the full (unclipped) width
-                // and height for sprite sampling: tiles cut off by the left/
-                // top edge must still sample the correct part of the sprite.
-                let draw_x = x.max(0) as u32;
-                let draw_y = y.max(0) as u32;
-                let end_x = right_x.min(fb_w as i32) as u32;
-                let end_y = bottom_y.min(fb_h as i32) as u32;
-
-                let clip_w = end_x.saturating_sub(draw_x);
-                let clip_h = end_y.saturating_sub(draw_y);
-                if clip_w == 0 || clip_h == 0 {
-                    continue;
-                }
-
-                let full_w = (right_x - x) as u32;
-                let full_h = (bottom_y - y) as u32;
-
-                let look = self.tile_look(snapshot, tx, ty, &unpowered);
-                if pass.is_some_and(|p| !p.wants(snapshot, tx, ty, &look)) {
-                    continue;
-                }
-                let (level, band, mode) = (look.level, look.band, snapshot.atmos_overlay);
-                // How a fill colour is shaded: blended with the band colour
-                // when tinted, otherwise darkened by the light level.
-                let shade = |c: Color| look.shade(c, mode);
-
-                match look.source {
-                    TileSource::Sprite(slot) => {
-                        // A tinted tile draws its pre-tinted copy; an untinted
-                        // one its darkened copy (level 15 is the original).
-                        let (tinted, sprite) = match slot {
-                            SpriteSlot::Cable(mask) => {
-                                let m = mask as usize;
-                                let tinted = band.and_then(|b| self.cable_tint.get(m, mode, b));
-                                let sprite = tinted.or_else(|| {
-                                    self.cable_cache
-                                        .get(m, level)
-                                        .or(self.cable_sprites[m].as_ref())
-                                });
-                                (tinted, sprite)
-                            }
-                            SpriteSlot::Tile(visual) => {
-                                let i = visual.index();
-                                let tinted = band.and_then(|b| self.tile_tint.get(i, mode, b));
-                                let sprite = tinted.or_else(|| {
-                                    self.tile_cache
-                                        .get(i, level)
-                                        .or(self.tile_sprites[i].as_ref())
-                                });
-                                (tinted, sprite)
-                            }
-                        };
-                        if let Some(sprite) = sprite {
-                            draw_sprite_to_rect(sprite, x, y, full_w, full_h, fb)?;
-                            if tinted.is_none() {
-                                tint_uncached(fb, band, mode, draw_x, draw_y, clip_w, clip_h);
-                            }
-                        }
-                    }
-                    TileSource::Style(style) => {
-                        let darkened = shade(style.base());
-                        match style {
-                            TileStyle::Solid(_) => {
-                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
-                            }
-                            TileStyle::Plating { line, every, .. } => {
-                                fb.fill_rect(draw_x, draw_y, clip_w, clip_h, darkened)?;
-                                // Only draw lines if tile is large enough (>= 6px).
-                                if clip_w >= 6 && clip_h >= 6 {
-                                    if ty.is_multiple_of(every) {
-                                        fb.fill_rect(draw_x, draw_y, clip_w, 1, shade(line))?;
-                                    }
-                                    if tx.is_multiple_of(every) {
-                                        fb.fill_rect(draw_x, draw_y, 1, clip_h, shade(line))?;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if look.dim {
-                    fb.blend_rect(
-                        draw_x as i32,
-                        draw_y as i32,
-                        clip_w,
-                        clip_h,
-                        MACHINE_OFF_DIM,
-                    );
-                }
-            }
-        }
-
-        Ok(())
-    }
-}
-
-#[cfg(feature = "graphics")]
-impl TilemapRenderer {
-    /// Use `sprite` for a tile visual (replacing any loaded one), with its
-    /// darkened and tinted copies.
-    pub fn set_tile_sprite(&mut self, visual: TileVisual, sprite: Sprite) {
-        self.tile_cache.register(visual.index(), sprite.clone());
-        self.tile_tint.register(visual.index(), &sprite);
-        self.tile_sprites[visual.index()] = Some(sprite);
-    }
-
-    /// The loaded sprite for a tile visual, if any.
-    pub fn tile_sprite(&self, visual: TileVisual) -> Option<&Sprite> {
-        self.tile_sprites[visual.index()].as_ref()
-    }
-
-    /// The loaded cable variant sprite for a connection mask (0-15), if any.
-    pub fn cable_sprite(&self, mask: u8) -> Option<&Sprite> {
-        self.cable_sprites
-            .get(mask as usize)
-            .and_then(|s| s.as_ref())
-    }
-
-    /// The Space fallback colour (no `space.png`) at light `level`: the
-    /// colour of the space background when it has no sprite.
-    pub fn space_color(&self, level: u8) -> Color {
-        crate::render::lighting::darken(self.styles[TileKind::Space as usize].base(), level)
-    }
-
-    /// Decide how tile `(tx, ty)` of `snapshot` looks: which sprite or colour
-    /// style it draws with, its light level and its F5 overlay band.
-    ///
-    /// This is the single set of tile drawing rules; the CPU and GPU
-    /// renderers both draw from it. `unpowered` holds the coordinates of
-    /// unpowered machines (see [`unpowered_machines`]).
-    ///
-    /// - A cable uses the variant sprite for its connection mask, else
-    ///   `cable.png`, else the cable colour.
-    /// - An unpowered machine uses `machine_off.png`; without it, the machine's
-    ///   normal look with a dark overlay (`dim`).
-    /// - Any other tile uses its visual's sprite, else its colour style (doors
-    ///   and airlocks by state).
-    /// - A tile tinted by the F5 overlay is drawn unlit (level 15).
-    pub fn tile_look(
-        &self,
-        snapshot: &RenderSnapshot,
-        tx: u32,
-        ty: u32,
-        unpowered: &HashSet<(u32, u32)>,
-    ) -> TileLook {
-        let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
-        let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
-        let state = snapshot.tile_states.get(idx).and_then(|s| *s);
-
-        // Light level; lighting off (F6) draws every tile at level 15.
-        let level = effective_level(
-            snapshot.lighting_enabled,
-            snapshot.light.get(idx).copied().unwrap_or(MAX_LEVEL),
-        );
-        let band = tile_overlay_band(
-            snapshot.atmos_overlay,
-            kind,
-            state,
-            snapshot.atmos.pressure_pa.get(idx).copied().unwrap_or(0),
-            snapshot.atmos.temperature_ck.get(idx).copied().unwrap_or(0),
-        );
-        let level = if band.is_some() { MAX_LEVEL } else { level };
-
-        if kind == TileKind::Cable {
-            let mask = cable_mask(snapshot, tx, ty);
-            if self.cable_sprites[mask as usize].is_some() {
-                return TileLook {
-                    source: TileSource::Sprite(SpriteSlot::Cable(mask)),
-                    level,
-                    band,
-                    dim: false,
-                };
-            }
-        }
-
-        let mut visual = tile_visual(kind, state);
-        if kind == TileKind::Machine && unpowered.contains(&(tx, ty)) {
-            visual = TileVisual::MachineOff;
-        }
-        // Without `machine_off.png`, an unpowered machine draws its normal
-        // look under a dark overlay.
-        let dim = visual == TileVisual::MachineOff
-            && self.tile_sprites[TileVisual::MachineOff.index()].is_none();
-        let base_visual = if dim { TileVisual::Machine } else { visual };
-
-        let source = if self.tile_sprites[base_visual.index()].is_some() {
-            TileSource::Sprite(SpriteSlot::Tile(base_visual))
-        } else if dim {
-            TileSource::Style(self.styles[TileKind::Machine as usize])
-        } else {
-            TileSource::Style(match (kind, state) {
-                (TileKind::Door, Some(TileState::Door { open: true })) => self.door_open_style,
-                (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => {
-                    self.airlock_unsealed_style
-                }
-                _ => self.styles[kind as usize],
-            })
-        };
-        TileLook {
-            source,
-            level,
-            band,
-            dim,
-        }
-    }
-}
-
-/// The overlay drawn over an unpowered machine that has no
-/// `machine_off.png`: black at alpha 140.
-#[cfg(feature = "graphics")]
-pub const MACHINE_OFF_DIM: Color = Color {
-    r: 0,
-    g: 0,
-    b: 0,
-    a: 140,
-};
-
-/// The light level of empty space: unlit, or full when lighting is off.
-/// The space background is drawn at this level.
-pub fn background_level(lighting_enabled: bool) -> u8 {
-    effective_level(lighting_enabled, 0)
-}
-
-/// Which tiles a drawing pass covers. Frames draw lit space before any
-/// grid's solid tiles, so a grid beside a lit window is never hidden.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TilePass {
-    /// Space tiles that look different from the space background (lit, or
-    /// tinted by the overlay). Unlit space is left to the background.
-    LitSpace,
-    /// Every tile that is not Space.
-    Solid,
-}
-
-impl TilePass {
-    /// Whether tile `(tx, ty)`, which looks like `look`, is drawn in this
-    /// pass.
-    pub fn wants(self, snapshot: &RenderSnapshot, tx: u32, ty: u32, look: &TileLook) -> bool {
-        let idx = ty as usize * snapshot.width as usize + tx as usize;
-        let is_space = snapshot.tiles.get(idx) == Some(&TileKind::Space);
-        match self {
-            TilePass::Solid => !is_space,
-            TilePass::LitSpace => {
-                is_space
-                    && (look.level != background_level(snapshot.lighting_enabled)
-                        || look.band.is_some())
-            }
-        }
-    }
-}
-
-/// Coordinates of the unpowered machines in `snapshot`, for
-/// [`TilemapRenderer::tile_look`].
-#[cfg(feature = "graphics")]
-pub fn unpowered_machines(snapshot: &RenderSnapshot) -> HashSet<(u32, u32)> {
-    snapshot
-        .power
-        .unpowered_machines
-        .iter()
-        .map(|&(x, y)| (x as u32, y as u32))
-        .collect()
-}
-
-/// Which loaded sprite a tile draws.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg(feature = "graphics")]
-pub enum SpriteSlot {
-    /// A tile visual's sprite.
-    Tile(TileVisual),
-    /// The cable variant sprite for a connection mask.
-    Cable(u8),
-}
-
-/// What a tile is drawn from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg(feature = "graphics")]
-pub enum TileSource {
-    /// A loaded sprite.
-    Sprite(SpriteSlot),
-    /// A colour style (no sprite is loaded for it).
-    Style(TileStyle),
-}
-
-/// How one tile looks: see [`TilemapRenderer::tile_look`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg(feature = "graphics")]
-pub struct TileLook {
-    /// Sprite or colour style.
-    pub source: TileSource,
-    /// Light level 0-15 (15 when tinted by the overlay).
-    pub level: u8,
-    /// F5 overlay band, or `None` when the tile is not tinted.
-    pub band: Option<u8>,
-    /// Draw [`MACHINE_OFF_DIM`] over the tile.
-    pub dim: bool,
-}
-
-#[cfg(feature = "graphics")]
-impl TileLook {
-    /// Shade a fill colour for this tile: blended with the overlay band
-    /// colour when tinted, otherwise darkened by the light level.
-    pub fn shade(&self, c: Color, mode: crate::render::atmos_colors::AtmosOverlayMode) -> Color {
-        match self.band {
-            Some(b) => {
-                let (r, g, b) =
-                    blend_over_opaque((c.r, c.g, c.b), band_color(mode, b), OVERLAY_ALPHA);
-                Color { r, g, b, a: c.a }
-            }
-            None => darken(c, self.level),
-        }
-    }
-}
-
-#[cfg(feature = "graphics")]
-impl TileStyle {
-    /// The style's fill colour (the base colour for plating).
-    pub fn base(self) -> Color {
-        match self {
-            TileStyle::Solid(color) => color,
-            TileStyle::Plating { base, .. } => base,
-        }
-    }
-}
-
-/// Tint a drawn tile the slow way, with a per-pixel blend. Used only for a
-/// sprite that has no tinted copy (a sprite set without
-/// [`TilemapRenderer::load_tile_sprites`]); does nothing when `band` is
-/// `None`.
-#[cfg(feature = "graphics")]
-fn tint_uncached(
-    fb: &mut FrameBuffer,
-    band: Option<u8>,
-    mode: crate::render::atmos_colors::AtmosOverlayMode,
-    x: u32,
-    y: u32,
-    w: u32,
-    h: u32,
-) {
-    if let Some(b) = band {
-        let (r, g, b) = band_color(mode, b);
-        fb.tint_rect(
-            x as i32,
-            y as i32,
-            w,
-            h,
-            Color { r, g, b, a: 255 },
-            OVERLAY_ALPHA,
-        );
     }
 }
 

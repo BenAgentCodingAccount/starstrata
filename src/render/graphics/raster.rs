@@ -26,11 +26,14 @@ use crate::render::graphics::tilemap_renderer::TileVisual;
 /// none.
 pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
     match key {
-        ImageKey::Tile(i) => TileVisual::ALL
+        ImageKey::Tile(i, heading) => TileVisual::ALL
             .get(i as usize)
-            .and_then(|v| assets.tilemap.tile_sprite(*v)),
+            .and_then(|v| assets.tilemap.tile_image(*v, heading)),
         ImageKey::Cable(mask) => assets.tilemap.cable_sprite(mask),
-        ImageKey::Entity(id) => assets.sprites.sprite(id).map(|(s, _)| s),
+        ImageKey::Entity(id, heading) => assets
+            .sprites
+            .images(id)
+            .and_then(|(images, _)| images.image(heading)),
         ImageKey::SiteOverlay => assets.site_overlay.as_ref(),
         ImageKey::White | ImageKey::Glyph(_) => None,
     }

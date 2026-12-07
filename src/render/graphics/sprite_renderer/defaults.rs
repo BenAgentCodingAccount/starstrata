@@ -8,8 +8,9 @@ use crate::game::engine::{
     BATTERY_SPRITE, CABLE_COIL_SPRITE, ENGINEER_SPRITE, MACHINE_PARTS_SPRITE, PLAYER_SPRITE,
     QUARTERMASTER_SPRITE, RATION_SPRITE, REACTOR_SPRITE, STEEL_SHEET_SPRITE, WRENCH_SPRITE,
 };
+use crate::game::heading::HeadingDef;
 use crate::game::{CREW_SPRITE, ITEM_SPRITE};
-use crate::render::graphics::sprite_loader::SpriteLoader;
+use crate::render::graphics::heading_images::HeadingImages;
 use crate::render::snapshot::SpriteId;
 
 /// A character: 1 tile wide, 1.5 tall, standing on its tile.
@@ -31,6 +32,20 @@ const REACTOR: SpriteDef = SpriteDef {
     anchor: (0.25, 1.0),
 };
 
+/// Characters turn, and are drawn per heading, west mirroring east.
+const TURNS: HeadingDef = HeadingDef {
+    oriented: true,
+    sprite_per_heading: true,
+    mirror_west: true,
+};
+
+/// Drawn the same at every heading.
+const FIXED: HeadingDef = HeadingDef {
+    oriented: false,
+    sprite_per_heading: false,
+    mirror_west: true,
+};
+
 /// What happens when a sprite's file is missing.
 #[derive(Clone, Copy, PartialEq)]
 enum Missing {
@@ -44,69 +59,92 @@ enum Missing {
 
 /// Every default sprite, in load order: a fallback must come before the
 /// sprites that fall back to it. Paths are relative to the sprite folder;
-/// a kind drawn per heading may ship `<name>_s.png` instead of `<name>.png`
-/// (see [`SpriteLoader::load_kind_sprite`]).
-const DEFAULT_SPRITES: &[(SpriteId, &str, SpriteDef, Missing)] = &[
+/// a kind drawn per heading ships `<name>_s.png`, `_n` and `_e` instead of
+/// `<name>.png` (see [`HeadingImages::load`]). Characters mirror east for
+/// west.
+const DEFAULT_SPRITES: &[(SpriteId, &str, SpriteDef, HeadingDef, Missing)] = &[
     (
         PLAYER_SPRITE,
         "entities/player.png",
         CHARACTER,
+        TURNS,
         Missing::Warn,
     ),
-    (CREW_SPRITE, "entities/crew.png", CHARACTER, Missing::Warn),
-    (ITEM_SPRITE, "entities/item.png", ONE_TILE, Missing::Warn),
+    (
+        CREW_SPRITE,
+        "entities/crew.png",
+        CHARACTER,
+        TURNS,
+        Missing::Warn,
+    ),
+    (
+        ITEM_SPRITE,
+        "entities/item.png",
+        ONE_TILE,
+        FIXED,
+        Missing::Warn,
+    ),
     (
         REACTOR_SPRITE,
         "entities/reactor.png",
         REACTOR,
+        FIXED,
         Missing::Warn,
     ),
     (
         WRENCH_SPRITE,
         "entities/items/wrench.png",
         ONE_TILE,
+        FIXED,
         Missing::WarnUse(ITEM_SPRITE),
     ),
     (
         RATION_SPRITE,
         "entities/items/ration.png",
         ONE_TILE,
+        FIXED,
         Missing::WarnUse(ITEM_SPRITE),
     ),
     (
         BATTERY_SPRITE,
         "entities/items/battery.png",
         ONE_TILE,
+        FIXED,
         Missing::WarnUse(ITEM_SPRITE),
     ),
     (
         STEEL_SHEET_SPRITE,
         "entities/items/steel_sheet.png",
         ONE_TILE,
+        FIXED,
         Missing::Use(ITEM_SPRITE),
     ),
     (
         CABLE_COIL_SPRITE,
         "entities/items/cable_coil.png",
         ONE_TILE,
+        FIXED,
         Missing::Use(ITEM_SPRITE),
     ),
     (
         MACHINE_PARTS_SPRITE,
         "entities/items/machine_parts.png",
         ONE_TILE,
+        FIXED,
         Missing::Use(ITEM_SPRITE),
     ),
     (
         ENGINEER_SPRITE,
         "entities/crew_engineer.png",
         CHARACTER,
+        TURNS,
         Missing::WarnUse(CREW_SPRITE),
     ),
     (
         QUARTERMASTER_SPRITE,
         "entities/crew_quartermaster.png",
         CHARACTER,
+        TURNS,
         Missing::WarnUse(CREW_SPRITE),
     ),
 ];
@@ -119,22 +157,22 @@ impl SpriteRenderer {
     /// [`crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites`].
     pub fn register_default_sprites(&mut self, sprite_dir: &Path) -> Vec<String> {
         let mut warnings = Vec::new();
-        for &(id, file, def, missing) in DEFAULT_SPRITES {
+        for &(id, file, def, heading, missing) in DEFAULT_SPRITES {
             let path = sprite_dir.join(file);
-            if let Ok(sprite) = SpriteLoader::load_kind_sprite(&path) {
-                self.register_sprite_with_def(id, sprite, def);
+            if let Ok(images) = HeadingImages::load(&path, heading) {
+                self.register_images(id, images, def);
                 continue;
             }
             if !matches!(missing, Missing::Use(_)) {
                 warnings.push(format!("Failed to load {file} sprite: {}", path.display()));
             }
             let stand_in = match missing {
-                Missing::WarnUse(other) | Missing::Use(other) => self.sprite(other),
+                Missing::WarnUse(other) | Missing::Use(other) => self.images(other),
                 Missing::Warn => None,
             };
-            if let Some((sprite, _)) = stand_in {
-                let sprite = sprite.clone();
-                self.register_sprite_with_def(id, sprite, def);
+            if let Some((images, _)) = stand_in {
+                let images = images.clone();
+                self.register_images(id, images, def);
             }
         }
         warnings

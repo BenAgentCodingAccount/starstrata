@@ -25,7 +25,7 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 2. **Window and start zoom** (done). Size the window to about 85% of the monitor, and fit 25 tiles along the longer axis at startup. `main.rs` was split into `src/app/` as part of this.
 3. **Texels per tile, and the new art** (done). The art arrived before this step, all native 32 px, so the stand-in upscaler was never built.
    - The renderers already sized sprites in tiles (`SpriteDef::size_tiles`), and the atlas packs any size, so the 32 px art drops in.
-   - The delivered set replaces the 16 px files. Kinds drawn per heading load their `_s` image until step 5 (`SpriteLoader::load_kind_sprite`).
+   - The delivered set replaces the 16 px files. Kinds drawn per heading loaded only their `_s` image until step 5.
    - `tests/integration/assets/sprite_set.rs` checks the set against the prompt's spec.
    - `tilemap_renderer.rs` and `sprite_renderer.rs` are split into folders; the default sprites are a table.
 4. **Heading data model** (done). `src/game/heading.rs`.
@@ -34,8 +34,14 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
    - The sparse tile heading map on `TileMap`, and the placement rule (`face_built_tile`, applied when a build finishes).
    - `Heading::to_world` and `to_local` turn a direction written for the default heading into the world one, and back.
    - SAVE_VERSION 15: grid records keep `tile_headings`, and entity records keep a `Heading`.
-5. **Drawing by heading.**
-   - Load `<name>_{s,n,e[,w]}.png`, mirror west, and draw characters and oriented tiles by heading.
-   - A kind without heading art falls back to its single sprite.
-   - Split `snapshot.rs` as it gains heading data.
+5. **Drawing by heading** (done). `src/render/graphics/heading_images.rs`.
+   - `HeadingImages` loads `<name>_{s,n,e}.png`, plus `_w` for a kind with `mirror_west: false`.
+     - Characters and tiles with `sprite_per_heading` are the kinds loaded this way.
+     - `pick` chooses the image for a heading. West without its own image is the east one mirrored at draw time: the GPU swaps texture coordinates, the CPU reads columns backwards.
+     - A heading with no image of its own falls back to `_s`, unmirrored. So does a kind with one image at every heading.
+   - `RenderEntity` carries a `Heading` in place of `flip_x`.
+   - The snapshot lists tile headings row-major (`RenderSnapshot::headings`), only for kinds drawn per heading, and only when one of them is turned.
+   - Image keys, darkened and tinted caches and the GPU atlas hold one image per heading.
+   - `RenderAssets::load_from` takes the `Defs`, which say which kinds are drawn per heading.
+   - `snapshot.rs` is split into `src/render/snapshot/` (types, build, site menu, text, tests).
 6. **New art drop-in** (done in step 3). Remaining: load the art that has no game use yet (pipes, cyborgs, the medic, more items) with the features that need it.

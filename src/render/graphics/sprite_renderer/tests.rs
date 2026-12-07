@@ -44,6 +44,7 @@ fn sprite_centered_on_tile_center() {
 
     // Entity at tile (0, 0) - should render centered on that tile
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 20,
         height: 20,
@@ -56,7 +57,7 @@ fn sprite_centered_on_tile_center() {
             position: (0, 0), // tile coordinate
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -116,6 +117,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
 
     // Entity at tile (10, 10) - player start in demo scene
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 20,
         height: 20,
@@ -128,7 +130,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
             position: (10, 10),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -181,6 +183,7 @@ fn player_at_room_center_aligned() {
     let mut fb = FrameBuffer::new(800, 600).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 20,
         height: 20,
@@ -193,7 +196,7 @@ fn player_at_room_center_aligned() {
             position: (10, 10), // player at room center
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -242,6 +245,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
     let mut fb = FrameBuffer::new(100, 100).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -254,7 +258,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -328,6 +332,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
     let mut fb = FrameBuffer::new(200, 200).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -340,7 +345,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -403,6 +408,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
     let mut fb = FrameBuffer::new(200, 200).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -415,7 +421,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -498,6 +504,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
     let mut fb = FrameBuffer::new(100, 100).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -510,7 +517,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -562,6 +569,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
     camera.set_zoom(16.0);
     let mut fb = FrameBuffer::new(100, 100).unwrap();
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -574,7 +582,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -655,6 +663,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
     let mut fb = FrameBuffer::new(200, 200).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -667,7 +676,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -726,6 +735,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
     let _fb = FrameBuffer::new(200, 200).unwrap();
 
     let _snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -738,7 +748,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             position: (0, 0), // tile (-1, 0) would be off-screen left
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -766,6 +776,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
     let mut fb = FrameBuffer::new(200, 200).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -778,7 +789,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             position: (0, 0), // tile (0,0)
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -815,6 +826,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
 
     // Place entity at tile (-1, 0) - center (-0.5, 0.5)
     let _snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -827,7 +839,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             position: (0, 0), // we'll pretend this is tile (-1, 0) by adjusting camera
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -855,6 +867,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
     let _fb = FrameBuffer::new(200, 200).unwrap();
 
     let _snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -867,7 +880,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             position: (0, 0), // entity at tile (0,0) but camera sees it as (-1,0)
             layer: 0,
             tint: (0, 0, 0, 0),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -918,6 +931,7 @@ fn draw_order_y_sort_within_layer() {
     let mut fb = FrameBuffer::new(100, 100).unwrap();
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 10,
         height: 10,
@@ -931,14 +945,14 @@ fn draw_order_y_sort_within_layer() {
                 position: (5, 5), // y=5, red
                 layer: 1,
                 tint: (0, 0, 0, 0),
-                flip_x: false,
+                heading: Heading::S,
             },
             RenderEntity {
                 sprite: 2,
                 position: (5, 6), // y=6, green (lower on screen)
                 layer: 1,
                 tint: (0, 0, 0, 0),
-                flip_x: false,
+                heading: Heading::S,
             },
         ],
         ui: Vec::new(),
@@ -1068,18 +1082,30 @@ fn register_default_sprites_missing_item_and_crew_falls_back() {
         );
     }
     // The fallbacks use the generic sprites: item.png for 6-8, crew.png for 9-10.
-    let item_sprite = renderer.sprites.get(&ITEM_SPRITE).unwrap().sprite.clone();
-    let crew_sprite = renderer.sprites.get(&CREW_SPRITE).unwrap().sprite.clone();
+    let item_sprite = renderer
+        .sprites
+        .get(&ITEM_SPRITE)
+        .unwrap()
+        .images
+        .south()
+        .clone();
+    let crew_sprite = renderer
+        .sprites
+        .get(&CREW_SPRITE)
+        .unwrap()
+        .images
+        .south()
+        .clone();
     for id in [WRENCH_SPRITE, RATION_SPRITE, BATTERY_SPRITE] {
         assert_eq!(
-            renderer.sprites.get(&id).unwrap().sprite.as_bytes(),
+            renderer.sprites.get(&id).unwrap().images.south().as_bytes(),
             item_sprite.as_bytes(),
             "id {id} should fall back to item.png"
         );
     }
     for id in [ENGINEER_SPRITE, QUARTERMASTER_SPRITE] {
         assert_eq!(
-            renderer.sprites.get(&id).unwrap().sprite.as_bytes(),
+            renderer.sprites.get(&id).unwrap().images.south().as_bytes(),
             crew_sprite.as_bytes(),
             "id {id} should fall back to crew.png"
         );

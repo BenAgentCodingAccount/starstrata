@@ -61,6 +61,9 @@ pub mod font_renderer;
 pub mod sprite_loader;
 
 #[cfg(feature = "graphics")]
+pub mod heading_images;
+
+#[cfg(feature = "graphics")]
 pub mod sprite_renderer;
 
 #[cfg(feature = "graphics")]
@@ -259,6 +262,7 @@ fn air_readout(snapshot: &RenderSnapshot, x: u16, y: u16) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::heading::Heading;
     use crate::game::power::NetworkPower;
     use crate::render::atmos_colors::AtmosOverlayMode;
     use crate::render::graphics::camera::Camera;
@@ -270,6 +274,7 @@ mod tests {
         entities: Vec<RenderEntity>,
     ) -> RenderSnapshot {
         RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 180,
             height: 180,
@@ -302,7 +307,7 @@ mod tests {
             position: (x, y),
             layer: 0,
             tint: (255, 255, 255, 255),
-            flip_x: false,
+            heading: Heading::S,
         }
     }
 
@@ -365,6 +370,7 @@ mod tests {
     fn debug_overlay_text_crew_lines() {
         // Test that debug_overlay_text includes crew lines with correct format
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 800,
             height: 600,
@@ -436,6 +442,7 @@ mod tests {
     #[test]
     fn debug_overlay_text_power_line() {
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 180,
             height: 180,
@@ -479,6 +486,7 @@ mod tests {
     #[test]
     fn debug_overlay_text_power_no_machines() {
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 180,
             height: 180,
@@ -513,6 +521,7 @@ mod tests {
         // Two floor tiles with air; player at (0, 0) facing right, so the
         // faced tile is (1, 0).
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![TileKind::Floor, TileKind::Floor],
             width: 2,
             height: 1,
@@ -552,6 +561,7 @@ mod tests {
     fn debug_overlay_text_air_line_vacuum_and_sealed() {
         // Player at (0,0) on Space (vacuum), facing a Wall (sealed).
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![TileKind::Space, TileKind::Wall],
             width: 2,
             height: 1,
@@ -590,6 +600,7 @@ mod tests {
     #[test]
     fn debug_overlay_text_air_line_no_player() {
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 180,
             height: 180,
@@ -622,6 +633,7 @@ mod tests {
     #[test]
     fn debug_overlay_text_f3_site_line() {
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 180,
             height: 180,
@@ -654,6 +666,7 @@ mod tests {
     #[test]
     fn debug_overlay_text_f3_no_site_line_when_no_faced_site() {
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![],
             width: 180,
             height: 180,

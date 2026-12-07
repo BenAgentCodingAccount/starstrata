@@ -466,13 +466,13 @@ impl GameEngine {
             if pos.grid != grid {
                 continue;
             }
-            let flip_x = facing.map(|f| *f == Heading::W).unwrap_or(false);
+            let heading = facing.copied().unwrap_or_default();
             entities.push(crate::render::RenderEntity {
                 sprite: PLAYER_SPRITE,
                 position: (u32::from(pos.x), u32::from(pos.y)),
                 layer: 2,
                 tint: (0, 0, 0, 0),
-                flip_x,
+                heading,
             });
         }
 
@@ -488,7 +488,7 @@ impl GameEngine {
             if pos.grid != grid {
                 continue;
             }
-            let flip_x = facing.map(|f| *f == Heading::W).unwrap_or(false);
+            let heading = facing.copied().unwrap_or_default();
             let sprite = role
                 .map(|r| match r.0 {
                     crate::game::routine::CrewRole::Engineer => ENGINEER_SPRITE,
@@ -500,7 +500,7 @@ impl GameEngine {
                 position: (u32::from(pos.x), u32::from(pos.y)),
                 layer: 1,
                 tint: (0, 0, 0, 0),
-                flip_x,
+                heading,
             });
         }
 
@@ -519,7 +519,7 @@ impl GameEngine {
                     position: (u32::from(pos.x), u32::from(pos.y)),
                     layer: 1,
                     tint: (0, 0, 0, 0),
-                    flip_x: false,
+                    heading: Heading::S,
                 });
             }
         }
@@ -535,7 +535,7 @@ impl GameEngine {
                 position: (u32::from(pos.x), u32::from(pos.y)),
                 layer: 0,
                 tint: (0, 0, 0, 0),
-                flip_x: false,
+                heading: Heading::S,
             });
         }
 
@@ -799,10 +799,10 @@ mod tests {
     }
 
     #[test]
-    fn render_entities_flip_x_matches_facing() {
+    fn render_entities_carry_their_heading() {
         let mut engine = GameEngine::new_with_test_room();
 
-        // Crew facing left (-1, 0) should render flipped horizontally.
+        // Each entity's heading picks its image when drawn.
         crate::game::spawn_with_id(
             &mut engine.ecs,
             (
@@ -815,7 +815,7 @@ mod tests {
                 Heading::W,
             ),
         );
-        // Crew facing right (1, 0) should not be flipped.
+        // A second crew member, facing east.
         crate::game::spawn_with_id(
             &mut engine.ecs,
             (
@@ -841,9 +841,9 @@ mod tests {
         );
         crew.sort_by_key(|e| e.position);
         assert_eq!(crew[0].position, (3, 5));
-        assert!(crew[0].flip_x, "facing left (-1, 0) sets flip_x");
+        assert_eq!(crew[0].heading, Heading::W);
         assert_eq!(crew[1].position, (7, 5));
-        assert!(!crew[1].flip_x, "facing right (1, 0) does not set flip_x");
+        assert_eq!(crew[1].heading, Heading::E);
     }
 
     #[test]

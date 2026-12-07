@@ -14,8 +14,10 @@ mod defaults;
 
 use std::collections::HashMap;
 
+use crate::game::heading::Heading;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+use crate::render::graphics::heading_images::{slot, HeadingImages};
 use crate::render::graphics::sprite_loader::{draw_sprite_scaled_clipped, Sprite};
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::{effective_level, DarkenedCache, MAX_LEVEL};
@@ -49,11 +51,16 @@ impl Default for SpriteDef {
     }
 }
 
-/// Registered sprite with its draw definition.
+/// Registered images, one per heading, with their draw definition.
 #[derive(Debug)]
 struct RegisteredSprite {
-    sprite: Sprite,
+    images: HeadingImages,
     def: SpriteDef,
+}
+
+/// The darkened-cache slot of sprite `id`'s image for `heading`.
+fn cache_slot(id: SpriteId, heading: Heading) -> usize {
+    id as usize * 4 + slot(heading)
 }
 
 /// Draws registered sprite textures into a [`FrameBuffer`] for each entity in
@@ -99,17 +106,35 @@ impl SpriteRenderer {
         sprite: Sprite,
         def: SpriteDef,
     ) -> bool {
-        // Precompute the darkened copies for this sprite before it is moved
-        // into the sprite map.
-        self.entity_cache.register(id as usize, sprite.clone());
-        self.sprites
-            .insert(id, RegisteredSprite { sprite, def })
-            .is_none()
+        self.register_images(id, HeadingImages::single(sprite), def)
     }
 
-    /// The registered sprite and its definition for `id`, if any.
+    /// Registers per-heading images under `id` with a custom [`SpriteDef`].
+    ///
+    /// Returns `true` if inserted, `false` if `id` was already registered
+    /// (the existing images are left untouched).
+    pub fn register_images(&mut self, id: SpriteId, images: HeadingImages, def: SpriteDef) -> bool {
+        if self.sprites.contains_key(&id) {
+            return false;
+        }
+        // Precompute the darkened copies of every image.
+        for (heading, sprite) in images.images() {
+            self.entity_cache
+                .register(cache_slot(id, heading), sprite.clone());
+        }
+        self.sprites.insert(id, RegisteredSprite { images, def });
+        true
+    }
+
+    /// The registered default (south) image and its definition for `id`, if
+    /// any.
     pub fn sprite(&self, id: SpriteId) -> Option<(&Sprite, SpriteDef)> {
-        self.sprites.get(&id).map(|rs| (&rs.sprite, rs.def))
+        self.sprites.get(&id).map(|rs| (rs.images.south(), rs.def))
+    }
+
+    /// The registered images and definition for `id`, if any.
+    pub fn images(&self, id: SpriteId) -> Option<(&HeadingImages, SpriteDef)> {
+        self.sprites.get(&id).map(|rs| (&rs.images, rs.def))
     }
 
     /// Every registered sprite id, in no particular order.
@@ -143,9 +168,11 @@ impl SpriteRenderer {
             .entities
             .iter()
             .filter_map(|entity| {
-                self.sprites
-                    .get(&entity.sprite)
-                    .map(|rs| (entity, &rs.sprite, &rs.def))
+                self.sprites.get(&entity.sprite).map(|rs| {
+                    let pick = rs.images.pick(entity.heading);
+                    let (sprite, _) = rs.images.sprite_for(entity.heading);
+                    (entity, sprite, &rs.def, pick)
+                })
             })
             .collect();
 
@@ -164,7 +191,7 @@ impl SpriteRenderer {
             a: 255,
         };
 
-        for (entity, sprite, def) in entities_with_sprites {
+        for (entity, sprite, def, pick) in entities_with_sprites {
             // The foot point is the bottom-centre of the entity's tile: every
             // sprite stands on the bottom edge of the tile it is on.
             let foot_x = entity.position.0 as f32 + 0.5;
@@ -224,11 +251,11 @@ impl SpriteRenderer {
             // sprite, so the alpha-blended path is unchanged.
             let draw_sprite = self
                 .entity_cache
-                .get(entity.sprite as usize, level)
+                .get(cache_slot(entity.sprite, pick.image), level)
                 .unwrap_or(sprite);
 
             // Draw sprite with clipping
-            draw_sprite_scaled_clipped(draw_sprite, screen_x, screen_y, scale, fb, entity.flip_x)?;
+            draw_sprite_scaled_clipped(draw_sprite, screen_x, screen_y, scale, fb, pick.flip_x)?;
         }
 
         // Draw magenta fallback for entities with unregistered sprites

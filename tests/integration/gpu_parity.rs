@@ -20,7 +20,7 @@
 
 use std::path::Path;
 
-use starstrata::game::GameEngine;
+use starstrata::game::{Defs, GameEngine};
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
@@ -47,7 +47,7 @@ fn assets(with_sprites: bool) -> RenderAssets {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     let mut assets = RenderAssets::new();
     if with_sprites {
-        assets.load_from(&root);
+        assets.load_from(&root, Defs::builtin());
     } else {
         let font =
             starstrata::render::graphics::asset_loader::load_font(&root.join("fonts/default.ttf"))

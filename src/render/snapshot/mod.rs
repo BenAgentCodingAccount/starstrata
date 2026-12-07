@@ -1,0 +1,281 @@
+// Copyright (c) 2026 Starstrata Project
+// Licensed under the MIT License or Apache License 2.0, at your option.
+// See LICENSE-MIT and LICENSE-APACHE for details.
+//! RenderSnapshot: an engine-agnostic, read-only snapshot of simulation state
+//! consumed by renderers.
+//!
+//! `build_snapshot` builds one from a `GameEngine` without mutating it.
+//! Renderers (terminal, graphics) draw from this snapshot; they never touch
+//! the engine directly.
+
+mod build;
+mod site_menu;
+#[cfg(test)]
+mod tests;
+mod text;
+
+pub use build::{build_snapshot, build_snapshot_blended, tick_blend};
+pub use site_menu::site_menu_at;
+pub use text::{inventory_lines, snapshot_to_grid};
+
+use crate::game::power::NetworkPower;
+use crate::game::world::{Heading, PlayerCommand, TileKind, TileState};
+use crate::game::{Defs, GridTransform, PlayerAction, PlayerActionKind};
+use crate::render::atmos_colors::AtmosOverlayMode;
+use crate::render::ui::UiElement;
+
+/// RGBA color stub.
+pub type Color = (u8, u8, u8, u8);
+
+/// Sprite identifier stub.
+pub type SpriteId = u32;
+
+/// A single renderable entity.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderEntity {
+    pub sprite: SpriteId,
+    pub position: (u32, u32),
+    pub layer: u8,
+    pub tint: Color,
+    /// The entity's heading, which picks its image (see
+    /// `HeadingImages::pick`). `Heading::S`, the default, for entities
+    /// without one.
+    pub heading: Heading,
+}
+
+/// The player's timed action for display: a label such as "Building Wall",
+/// its progress out of `total` ticks, and its whole percentage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerActionView {
+    /// What the player is doing, e.g. "Building Wall" or "Deconstructing
+    /// Floor".
+    pub label: String,
+    /// Ticks of work done.
+    pub progress: u16,
+    /// Ticks of work the action needs.
+    pub total: u16,
+    /// Progress as a whole percentage, `0..=100`.
+    pub percent: u16,
+    /// True for a deconstruct (the bar is orange instead of green).
+    pub deconstruct: bool,
+}
+
+impl PlayerActionView {
+    /// The display view of a simulation [`PlayerAction`].
+    pub fn from_action(action: &PlayerAction, defs: &Defs) -> Self {
+        let (label, deconstruct) = match action.kind {
+            PlayerActionKind::Build(structure) => (
+                format!("Building {}", defs.structure_name(structure)),
+                false,
+            ),
+            PlayerActionKind::Deconstruct(kind) => {
+                (format!("Deconstructing {}", defs.tile_name(kind)), true)
+            }
+        };
+        Self {
+            label,
+            progress: action.progress,
+            total: action.total,
+            percent: action.percent(),
+            deconstruct,
+        }
+    }
+}
+
+/// A construction site for display: its tile, label, progress, and whether it
+/// is a deconstruct site.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteView {
+    /// Tile X coordinate.
+    pub x: u16,
+    /// Tile Y coordinate.
+    pub y: u16,
+    /// The build's name (e.g. "Wall") or "Deconstruct".
+    pub label: String,
+    /// Progress ticks toward the 20-tick completion threshold.
+    pub progress: u16,
+    /// True when the site is a deconstruct site.
+    pub deconstruct: bool,
+}
+
+/// A row of the build menu for the tile the player faces.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SiteMenuRow {
+    /// Row label, e.g. "Wall" or "Cancel Wall".
+    pub label: String,
+    /// Display cost, e.g. "2 Steel Sheet + 1 Machine Parts" (empty for a
+    /// cancel row).
+    pub cost: String,
+    /// Whether the player can afford the cost.
+    pub affordable: bool,
+    /// The `PlayerCommand` to enqueue when the row is confirmed.
+    pub command: PlayerCommand,
+}
+
+/// An inventory row for display.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryRow {
+    /// Slot number (0-based).
+    pub slot: u8,
+    /// Item name (e.g., "Ration").
+    pub name: String,
+    /// Item count.
+    pub count: u16,
+}
+
+/// A single item stack on the ground, for the pick-up list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroundItemRow {
+    /// The item entity's `PersistId`.
+    pub id: u64,
+    /// Item name (e.g., "Ration").
+    pub name: String,
+    /// Stack count on the tile.
+    pub count: u16,
+    /// How many of these fit in the inventory (`min(count, space_for)`).
+    pub fits: u16,
+}
+
+/// Read-only snapshot of everything a renderer needs to draw one frame.
+///
+/// Owns its tile data so renderers can borrow it freely for the duration of
+/// a draw call without holding engine borrows across ticks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenderSnapshot {
+    /// Tile grid, row-major, `width * height` cells.
+    pub tiles: Vec<TileKind>,
+    /// Grid width in tiles.
+    pub width: u32,
+    /// Grid height in tiles.
+    pub height: u32,
+    /// Player position if present, in tile coords.
+    pub player_position: Option<(u32, u32)>,
+    /// Player facing direction, if present, in tile coords (dx, dy).
+    pub player_facing: Option<(i8, i8)>,
+    /// Monotonic tick count from the engine (read-only bookkeeping).
+    pub tick_count: u64,
+    /// Optional debug text overlay (used by terminal renderer).
+    pub debug_text: String,
+    /// Entities to render.
+    pub entities: Vec<RenderEntity>,
+    /// Immediate-mode UI elements to draw (graphics renderer).
+    pub ui: Vec<UiElement>,
+    /// Construction sites on the map, for the site overlay and progress bars.
+    pub sites: Vec<SiteView>,
+    /// Build menu rows for the tile the player faces.
+    pub site_menu: Vec<SiteMenuRow>,
+    /// The label and progress of a site on the faced tile, for the F3 line.
+    pub faced_site: Option<(String, u16)>,
+    /// The player's timed action in progress, for the HUD progress bar.
+    pub player_action: Option<PlayerActionView>,
+    /// Tile states (doors/airlocks) row-major, same layout as `tiles`.
+    /// `None` for tiles without state (floor, wall, etc.).
+    pub tile_states: Vec<Option<TileState>>,
+    /// Tile headings, row-major, same layout as `tiles`, for kinds drawn per
+    /// heading (`sprite_per_heading` in their definition). Every other tile
+    /// reads as the default, `Heading::S`, and so does a missing entry: an
+    /// empty list means every tile is drawn at the default heading.
+    pub headings: Vec<Heading>,
+    /// Player inventory rows for display (only occupied slots).
+    pub inventory: Vec<InventoryRow>,
+    /// Item stacks on the player's tile, sorted by ascending id.
+    pub ground_items: Vec<GroundItemRow>,
+    /// Crew debug info for the F3 overlay and F4 path view.
+    pub crew: Vec<CrewDebug>,
+    /// Power readout: which machines are unpowered and the per-network
+    /// supply/demand, copied from `PowerStatus` in the same order.
+    pub power: PowerView,
+    /// Atmosphere readout: pressure and temperature per tile, row-major,
+    /// same layout as `tiles`. Uses 0 for tiles that hold no air.
+    pub atmos: AtmosView,
+    /// F5 atmosphere overlay mode (Off / Pressure / Temperature). Presentation
+    /// state only, set by the graphics loop each frame.
+    pub atmos_overlay: AtmosOverlayMode,
+    /// Per-tile light level, row-major, `width * height` cells, levels 0-15,
+    /// copied from the simulation `LightMap`.
+    pub light: Vec<u8>,
+    /// Lighting master toggle (F6). When `false`, every tile is drawn at
+    /// level 15 (full brightness). Presentation state only, set by the
+    /// graphics loop each frame.
+    pub lighting_enabled: bool,
+    /// Every other grid and the world, posed in this grid's frame.
+    pub grids: GridLayers,
+}
+
+/// The grids other than the one a snapshot describes, and where the world
+/// sits, all in the tile coordinates of the snapshot's own grid (the grid
+/// the player is on).
+///
+/// Drawing everything in that frame is what makes the camera turn with the
+/// player's grid: it never needs a transform, and everything else does.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GridLayers {
+    /// The world (the space background) as seen from this grid.
+    pub world_pose: GridTransform,
+    /// Every other grid, in id order.
+    pub others: Vec<GridLayer>,
+}
+
+/// One other grid: its own drawing data and where it sits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridLayer {
+    /// Maps the layer's tile coordinates into the snapshot grid's
+    /// coordinates.
+    pub pose: GridTransform,
+    /// The layer's tiles, light, air, entities and sites, in its own tile
+    /// coordinates. Player, menu and UI fields are empty.
+    pub snapshot: RenderSnapshot,
+}
+
+/// Atmosphere readout for a renderer, row-major, same layout as `tiles`.
+///
+/// `pressure_pa` is pressure in pascals (0 for tiles holding no air).
+/// `temperature_ck` is temperature in hundredths of a kelvin (0 for tiles
+/// holding no air).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AtmosView {
+    /// Pressure in pascals per tile, row-major, `width * height` cells.
+    pub pressure_pa: Vec<u32>,
+    /// Temperature in hundredths of a kelvin per tile, row-major,
+    /// `width * height` cells.
+    pub temperature_ck: Vec<u32>,
+}
+
+/// Power readout for a renderer.
+///
+/// `unpowered_machines` lists every `Machine` tile on the map that is not
+/// powered (off, unconnected or shed). Entries are `(x, y)` tile coords,
+/// sorted by `(x, y)`, matching `PowerStatus::powered`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PowerView {
+    /// Every `Machine` tile on the map that is not powered (off, unconnected
+    /// or shed), sorted by `(x, y)`.
+    pub unpowered_machines: Vec<(u16, u16)>,
+    /// Per-network power, copied from `PowerStatus::networks` in the same
+    /// order.
+    pub networks: Vec<NetworkPower>,
+}
+
+/// Debug info for a crew member, shown in the F3 overlay and F4 path view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrewDebug {
+    /// Crew entity's PersistId.
+    pub id: u64,
+    /// Crew role name.
+    pub role: &'static str,
+    /// Current phase: "home" or "work".
+    pub phase: &'static str,
+    /// Crew position in tile coordinates.
+    pub position: (u32, u32),
+    /// Remaining path steps (empty when idle).
+    pub path: Vec<(u32, u32)>,
+}
+
+impl RenderSnapshot {
+    /// The heading tile `(x, y)` is drawn at: its own for a kind drawn per
+    /// heading, `Heading::S` for anything else or out of range.
+    pub fn heading_at(&self, x: u32, y: u32) -> Heading {
+        let idx = y as usize * self.width as usize + x as usize;
+        self.headings.get(idx).copied().unwrap_or_default()
+    }
+}
