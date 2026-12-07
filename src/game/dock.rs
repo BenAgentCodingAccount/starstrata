@@ -436,15 +436,19 @@ fn solid_root_tiles(grids: &Grids, tree: &[GridId]) -> HashSet<(i32, i32, i32)> 
     out
 }
 
-/// Every port on every level of `grid`: `(z, tile, normal)`, lowest level
-/// first.
-fn grid_ports(grid: &Grid) -> Vec<(i16, (u16, u16), (i8, i8))> {
+/// Every port on every level of `grid`, lowest level first.
+fn grid_ports(grid: &Grid) -> Vec<PortRef> {
     grid.levels
         .iter()
         .flat_map(|(z, level)| {
             ports(&level.tile_map)
                 .into_iter()
-                .map(move |(tile, normal)| (z, tile, normal))
+                .map(move |(tile, normal)| PortRef {
+                    grid: grid.id,
+                    tile,
+                    z,
+                    normal,
+                })
         })
         .collect()
 }
@@ -485,38 +489,27 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
         if ship_tree.contains(&other.id) {
             continue;
         }
-        for (pz, ptile, pnormal) in grid_ports(other) {
-            if in_use(Position::new(other.id, ptile.0, ptile.1, pz)) {
+        for port in grid_ports(other) {
+            if in_use(port.position()) {
                 continue;
             }
+            let (pz, ptile) = (port.z, port.tile);
             let port_level = i32::from(other.transform.level) + i32::from(pz);
             let target = (
-                i32::from(ptile.0) + i32::from(pnormal.0),
-                i32::from(ptile.1) + i32::from(pnormal.1),
+                i32::from(ptile.0) + i32::from(port.normal.0),
+                i32::from(ptile.1) + i32::from(port.normal.1),
             );
             let target_world = world_centre(&other.transform, target.0, target.1);
-            for &(sz, stile, snormal) in &ship_ports {
-                if in_use(Position::new(ship, stile.0, stile.1, sz)) {
+            for &ship_port in &ship_ports {
+                if in_use(ship_port.position()) {
                     continue;
                 }
+                let (sz, stile) = (ship_port.z, ship_port.tile);
                 // Ports dock only on one world level.
                 if i32::from(ship_grid.transform.level) + i32::from(sz) != port_level {
                     continue;
                 }
-                let link = DockLink::new(
-                    PortRef {
-                        grid: other.id,
-                        tile: ptile,
-                        z: pz,
-                        normal: pnormal,
-                    },
-                    PortRef {
-                        grid: ship,
-                        tile: stile,
-                        z: sz,
-                        normal: snormal,
-                    },
-                );
+                let link = DockLink::new(port, ship_port);
                 let wanted = other
                     .transform
                     .angle

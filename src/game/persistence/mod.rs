@@ -616,6 +616,42 @@ mod tests {
     }
 
     #[test]
+    fn save_load_roundtrip_keeps_levels_below_zero() {
+        use crate::game::grid::GridTransform;
+        use crate::game::level::{Level, Levels};
+        use crate::game::world::{Item, TileKind, TileMap};
+        let mut engine = engine_with_test_room();
+        let floor = |kind| Level::new(TileMap::filled(4, 3, kind));
+        let levels = Levels::from_levels(-1, vec![floor(TileKind::Ground), floor(TileKind::Floor)])
+            .expect("two levels of one size");
+        let mut transform = GridTransform::at_tile(20, 0, 0);
+        transform.level = -3;
+        let id = engine.grids.spawn_grid(levels, transform, true);
+        let deep = engine.grids.get_mut(id).unwrap().level_mut(-1).unwrap();
+        deep.tile_map.set_tile(2, 1, TileKind::Wall).unwrap();
+        let item = engine.defs().new_item(1, 2);
+        engine.spawn_with_id((Position::new(id, 1, 1, -1), item));
+
+        let state = engine.sim_state();
+        let mut loaded = GameEngine::from_sim_state(&state);
+        assert_eq!(loaded.sim_state(), state);
+        let grid = loaded.grids.get(id).unwrap();
+        assert_eq!((grid.levels.lowest(), grid.levels.highest()), (-1, 0));
+        assert_eq!(grid.transform.level, -3);
+        assert_eq!(
+            grid.level(-1).unwrap().tile_map.tile(2, 1),
+            Some(TileKind::Wall)
+        );
+        let at = loaded
+            .ecs
+            .query::<(&Position, &Item)>()
+            .iter(&loaded.ecs)
+            .find(|(p, _)| p.grid == id)
+            .map(|(p, _)| *p);
+        assert_eq!(at, Some(Position::new(id, 1, 1, -1)));
+    }
+
+    #[test]
     fn save_load_roundtrip_preserves_tile_headings() {
         use crate::game::heading::Heading;
         let mut engine = engine_with_test_room();

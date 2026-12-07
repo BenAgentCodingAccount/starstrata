@@ -212,7 +212,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because saves now hold headings (Heading replaces the (dx, dy)
 /// facing, tiles keep sparse headings, defs carry HeadingDef). A digest of
 /// entities and grids after the same runs matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 17141887842247307339;
+/// Updated because saves now hold levels (SAVE_VERSION 16: grid records
+/// hold their levels by z, positions and paths hold z, the transform holds
+/// its world level). A digest of entities, grids, power and light after the
+/// same runs matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 13783334623451216043;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -280,7 +284,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because saves now hold headings (Heading replaces the (dx, dy)
 /// facing, tiles keep sparse headings, defs carry HeadingDef). A digest of
 /// entities and grids after the same runs matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 9580320521110510520;
+/// Updated because saves now hold levels (SAVE_VERSION 16: grid records
+/// hold their levels by z, positions and paths hold z, the transform holds
+/// its world level). A digest of entities, grids, power and light after the
+/// same runs matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 6441361493587557856;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

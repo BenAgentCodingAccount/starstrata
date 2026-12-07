@@ -450,11 +450,6 @@ impl Position {
         (self.x, self.y)
     }
 
-    /// Whether this is tile `(x, y)` of `grid`.
-    pub fn is_at(&self, grid: crate::game::grid::GridId, x: u16, y: u16) -> bool {
-        self.grid == grid && self.x == x && self.y == y
-    }
-
     /// The tile one step along `facing` on the same grid, or `None` when
     /// that would leave the `u16` coordinate range.
     pub fn faced(&self, facing: Heading) -> Option<(u16, u16)> {
