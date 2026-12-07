@@ -123,9 +123,15 @@ pub trait GraphicsRenderer {
     fn camera_mut(&mut self) -> &mut Camera;
 
     /// Returns the renderer's assets, for loading sprites, the font and the
-    /// site overlay into it.
+    /// site overlay into it. The GPU renderer rebuilds its atlas after this,
+    /// so only call it to change them: read through [`Self::assets`].
     #[cfg(feature = "graphics")]
     fn assets_mut(&mut self) -> &mut frame::RenderAssets;
+
+    /// The renderer's assets, read-only (measuring text against the font,
+    /// for example). Never marks anything to rebuild.
+    #[cfg(feature = "graphics")]
+    fn assets(&self) -> &frame::RenderAssets;
 }
 
 /// Generate debug overlay text for the given snapshot and camera.

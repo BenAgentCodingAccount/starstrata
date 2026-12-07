@@ -116,7 +116,7 @@ pub(super) fn fit_on_screen(backend: &mut RenderBackend, element: UiElement) -> 
     let Some(renderer) = graphics_renderer(backend) else {
         return element;
     };
-    let Some(font) = renderer.assets_mut().font.as_ref() else {
+    let Some(font) = renderer.assets().font.as_ref() else {
         return element;
     };
     let Some(layout) = element_menu_layout(font, &element) else {
@@ -157,6 +157,6 @@ pub(super) fn menu_hit(
     fy: f32,
 ) -> Option<Option<usize>> {
     let renderer = graphics_renderer(backend)?;
-    let font = renderer.assets_mut().font.as_ref()?;
+    let font = renderer.assets().font.as_ref()?;
     starstrata::render::graphics::ui_draw::menu_hit(font, element, fx as i32, fy as i32)
 }

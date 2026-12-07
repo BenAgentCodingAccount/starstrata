@@ -20,6 +20,8 @@ use crate::render::RenderTarget;
 /// drawn by the GPU.
 pub struct WgpuRenderer {
     window: Arc<winit::window::Window>,
+    /// Kept to recreate the surface when it is lost.
+    instance: wgpu::Instance,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     core: GpuCore,
@@ -59,13 +61,7 @@ impl WgpuRenderer {
             });
         }
         let instance = new_instance(Some(Box::new(Arc::clone(&window))));
-        let surface =
-            instance
-                .create_surface(Arc::clone(&window))
-                .map_err(|e| GraphicsError::Gpu {
-                    stage: "surface",
-                    message: e.to_string(),
-                })?;
+        let surface = create_surface(&instance, &window)?;
         let adapter = request_adapter(&instance, Some(&surface))?;
         let caps = surface.get_capabilities(&adapter);
         // Prefer a plain (non-sRGB) format: colours are stored bytes, as in
@@ -101,6 +97,7 @@ impl WgpuRenderer {
         surface.configure(core.device(), &config);
         Ok(WgpuRenderer {
             window,
+            instance,
             surface,
             camera: Camera::new(config.width, config.height),
             config,
@@ -127,17 +124,27 @@ impl WgpuRenderer {
                 self.surface.configure(self.core.device(), &self.config);
                 return result;
             }
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+            wgpu::CurrentSurfaceTexture::Outdated => {
+                self.surface.configure(self.core.device(), &self.config);
+                return Ok(());
+            }
+            // A lost surface cannot be reconfigured: make a new one on the
+            // same window, then skip this frame.
+            wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface = create_surface(&self.instance, &self.window)?;
                 self.surface.configure(self.core.device(), &self.config);
                 return Ok(());
             }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
                 return Ok(());
             }
-            other => {
+            // Only returned when an error scope or `on_uncaptured_error`
+            // caught a validation error; this renderer sets neither (wgpu
+            // panics first), so it means a bug, and is reported.
+            wgpu::CurrentSurfaceTexture::Validation => {
                 return Err(GraphicsError::Gpu {
                     stage: "frame",
-                    message: format!("{other:?}"),
+                    message: "validation error getting the frame".to_string(),
                 })
             }
         };
@@ -179,6 +186,19 @@ impl WgpuRenderer {
     }
 }
 
+/// A surface on `window` from `instance`.
+fn create_surface(
+    instance: &wgpu::Instance,
+    window: &Arc<winit::window::Window>,
+) -> Result<wgpu::Surface<'static>, GraphicsError> {
+    instance
+        .create_surface(Arc::clone(window))
+        .map_err(|e| GraphicsError::Gpu {
+            stage: "surface",
+            message: e.to_string(),
+        })
+}
+
 impl GraphicsRenderer for WgpuRenderer {
     fn draw(&mut self, snapshot: &RenderSnapshot) -> Result<(), GraphicsError> {
         WgpuRenderer::draw(self, snapshot)
@@ -208,6 +228,10 @@ impl GraphicsRenderer for WgpuRenderer {
         // The caller may change sprites or the font: rebuild the atlas.
         self.core.mark_assets_changed();
         &mut self.assets
+    }
+
+    fn assets(&self) -> &RenderAssets {
+        &self.assets
     }
 }
 
