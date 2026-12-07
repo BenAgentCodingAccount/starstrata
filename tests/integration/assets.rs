@@ -1,0 +1,7 @@
+//! Asset path-confinement integration test target.
+//!
+//! Pulls in the test modules that live under
+//! `tests/integration/assets/`.
+
+mod confinement;
+mod loader;

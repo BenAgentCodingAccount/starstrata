@@ -4,6 +4,19 @@ This file contains project-specific instructions for AI agents (and developers) 
 
 ---
 
+## Rule 0: maintainable, agent-editable, fast
+
+This rule outranks convenience in every change, feature or fix.
+
+1. **Keep code easy for agents to edit.** Small files with one concern each; small functions that each do one thing. Avoid large monolithic files whenever a split is possible.
+2. **Keep it as fast as it can be.** Performance is a design goal, not a later pass.
+3. **Refactor now if it will be needed later.** Before and during every change, check whether any part of the program's structure (files, modules, types, data flow, systems) should be restructured for long-term maintainability or speed. If the refactor will be needed eventually, do it now, even when it is expensive now. Weigh heavily in favour of refactoring.
+4. **Ask when unsure** whether a refactor is worth it.
+
+Oversized now, split them when you work in or next to them: `src/main.rs`, `src/render/graphics/tilemap_renderer.rs`, `src/render/ui.rs`, `src/render/snapshot.rs`, `src/render/graphics/sprite_renderer.rs`.
+
+---
+
 ## Context
 
 Starstrata is a high-fidelity space simulation RPG written in Rust, inspired by the deep simulation mechanics of *Dwarf Fortress*. The core simulation is a pure data layer (`src/game/`) that is completely decoupled from any rendering or viewport layer (`src/render/`).
@@ -86,7 +99,7 @@ starstrata/
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)
-├── tests/               # Integration tests (determinism hashes, save format, rendering)
+├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports
 ```
@@ -140,7 +153,9 @@ Agents never push to `main`. Every ticket lands through its own pull request, an
    cargo test --features graphics
    ```
    The checked-in pre-push hook runs exactly this, and CI runs it again on the PR. Enable the hook once per clone with `git config core.hooksPath .githooks`.
-   A save-format fingerprint test lives in `tests/save_format.rs`: if you change `SimState` or any save encoding, bump `SAVE_VERSION` in `launcher/save_system.rs` and append a new entry to `SAVE_FORMAT_HISTORY` there.
+   **Pushing is how you run the full gate:** don't run it by hand and then push, which builds and tests everything twice. While working, build and test only what the change touches (`cargo test --lib <module>`, one feature config).
+   Builds are heavy on disk, so keep their count down: no extra `target` directories (worktrees, `--target-dir`), and add integration tests as modules of `tests/integration/` (one binary), never as new files directly under `tests/`.
+   A save-format fingerprint test lives in `tests/integration/save_format.rs`: if you change `SimState` or any save encoding, bump `SAVE_VERSION` in `launcher/save_system.rs` and append a new entry to `SAVE_FORMAT_HISTORY` in that test file.
 5. **Never push with a failing gate, and never bypass it** (`--no-verify`, `#[allow]` to silence a real problem, deleting or `#[ignore]`-ing a failing test). If a test is stale because behavior changed on purpose, update the test and say so in the commit message.
 6. **Graphics code must stay behind `#[cfg(feature = "graphics")]`.** The default build is headless and must compile without winit/softbuffer/fontdue.
 

@@ -192,7 +192,7 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
 Each phase is one or more pull requests with the full gate green.
 
 0. **GPU renderer (done).** wgpu backend drawing the same picture as the CPU
-   renderer, checked by `tests/gpu_parity.rs` and `examples/gpu_compare.rs`.
+   renderer, checked by `tests/integration/gpu_parity.rs` and `examples/gpu_compare.rs`.
 1. **Multi-grid refactor (done).** The grid list (`src/game/grid.rs`),
    per-grid atmosphere, light and power, `Position { grid, x, y }`, systems
    that loop over grids or use the acting entity's grid, and save version 9
