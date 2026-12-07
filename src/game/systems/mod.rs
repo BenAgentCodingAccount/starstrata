@@ -37,10 +37,13 @@ pub const TAKE_THE_HELM: &str = "Take the helm first";
 use crate::game::world::{Decoration, Item, Position, TileMap};
 
 /// Nearest walkable (not blocked) tile to `(sx, sy)`, searching outward ring
-/// by ring with a fixed tie order of (y, x).
+/// by ring with a fixed tie order of (y, x). `None` on a map with no tiles.
 pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(u16, u16)> {
     let width = tile_map.width();
     let height = tile_map.height();
+    if width == 0 || height == 0 {
+        return None;
+    }
     let max_radius = width.max(height) as u32;
     for radius in 1u32..=max_radius {
         let y_start = sy.saturating_sub(radius as u16);
@@ -151,5 +154,12 @@ mod tests {
         }
         let levels: Vec<i16> = decorations(&mut world).iter().map(|(p, _)| p.z).collect();
         assert_eq!(levels, [-1, 0, 1]);
+    }
+
+    #[test]
+    fn an_empty_map_has_no_walkable_tile() {
+        for (w, h) in [(0, 0), (0, 5), (5, 0)] {
+            assert_eq!(nearest_walkable(&TileMap::new(w, h), 0, 0), None);
+        }
     }
 }

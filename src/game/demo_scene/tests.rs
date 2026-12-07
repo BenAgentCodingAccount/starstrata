@@ -199,11 +199,11 @@ fn step(engine: &mut GameEngine, command: PlayerCommand) {
 }
 
 fn east() -> PlayerCommand {
-    PlayerCommand::Move(crate::game::MoveIntent::new(1, 0))
+    PlayerCommand::Move(crate::game::MoveIntent::right())
 }
 
 fn west() -> PlayerCommand {
-    PlayerCommand::Move(crate::game::MoveIntent::new(-1, 0))
+    PlayerCommand::Move(crate::game::MoveIntent::left())
 }
 
 #[test]
@@ -527,7 +527,7 @@ fn debug_boarding_moves_the_player_between_grids() {
     assert_eq!(on_ship.xy(), (4, 6), "the shuttle's centre tile");
     assert_eq!(engine.view_grid().id, crate::game::GridId(1));
     // The player walks on the shuttle's tiles now.
-    engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::new(1, 0)));
+    engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::right()));
     engine.tick();
     assert_eq!(engine.player_position().unwrap().xy(), (5, 6));
     // Boarding again wraps round to the station.

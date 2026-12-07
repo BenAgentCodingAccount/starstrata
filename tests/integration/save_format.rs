@@ -134,7 +134,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
     // variant on a `GameEngine` and inspecting `sim_state().input_buffer`.
     let mut eng = GameEngine::new_with_test_room();
     for cmd in [
-        PlayerCommand::Move(Default::default()),
+        PlayerCommand::Move(starstrata::game::MoveIntent::right()),
         PlayerCommand::Interact,
         PlayerCommand::PickUp { item: 7, count: 2 },
         PlayerCommand::Drop { slot: 0, count: 3 },
