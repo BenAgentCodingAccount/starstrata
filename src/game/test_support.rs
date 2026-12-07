@@ -7,7 +7,7 @@ pub(crate) use crate::game::grid::{GridId, GridTransform};
 pub(crate) use crate::game::pathfinding::{crew_can_enter, find_path};
 pub(crate) use crate::game::test_room::{setup_test_room, Crew};
 pub(crate) use crate::game::world::{
-    Facing, Item, ItemContainer, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, Position,
+    Heading, Item, ItemContainer, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, Position,
     StepCooldown, TileKind, TileMap, TileState,
 };
 pub(crate) use crate::launcher::save_system::{load_game, save_game};
@@ -83,10 +83,10 @@ pub(crate) fn set_crew_path(engine: &mut GameEngine, x: u16, y: u16, path: Vec<(
 pub(crate) fn crew_facing(engine: &mut GameEngine) -> Option<(i8, i8)> {
     engine
         .ecs
-        .query::<(&Facing, &Crew)>()
+        .query::<(&Heading, &Crew)>()
         .iter(&engine.ecs)
         .next()
-        .map(|(facing, _)| (facing.0, facing.1))
+        .map(|(facing, _)| facing.offset())
 }
 
 pub(crate) fn spawn_crew_at(engine: &mut GameEngine, x: u16, y: u16) {
@@ -99,7 +99,7 @@ pub(crate) fn spawn_crew_at(engine: &mut GameEngine, x: u16, y: u16) {
             MoveSpeed { ticks_per_step: 3 },
             StepCooldown(0),
             OpenedDoor(None),
-            Facing(0, 1),
+            Heading::S,
         ),
     );
 }

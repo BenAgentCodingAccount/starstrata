@@ -4,7 +4,7 @@
 //! `crate::render` in the pure simulation `game/` module (AGENTS.md Rule #1).
 
 use starstrata::game::engine::GameEngine;
-use starstrata::game::world::{Facing, PlayerCommand, Position, TileState};
+use starstrata::game::world::{Heading, PlayerCommand, Position, TileState};
 use starstrata::render::input::{held_move_to_enqueue, StarstrataInput};
 use starstrata::render::{build_snapshot, snapshot::snapshot_to_grid};
 
@@ -160,7 +160,7 @@ fn demo_power_switch_off_machine() {
             pos.x = 94;
             pos.y = 76;
         }
-        engine.ecs.entity_mut(player).insert(Facing(1, 0));
+        engine.ecs.entity_mut(player).insert(Heading::E);
     }
     engine.enqueue(PlayerCommand::Interact);
     engine.tick();

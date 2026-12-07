@@ -15,7 +15,7 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 | `oriented` (defs) | Per kind: the thing's behaviour depends on its heading. Default false; true for characters. |
 | `sprite_per_heading` (defs) | Per kind: drawn differently per heading. Default false. The two flags are independent (all four combinations are valid). |
 | Sprite set | `_s`, `_n`, `_e` images. West is a mirrored `_e` by default. A kind may opt into its own `_w` image (`mirror_west: false`), which costs nothing at draw time. |
-| Storage | A thing with no heading, or at its default heading, stores nothing. Tiles keep a sparse per-grid map holding only non-default headings, like `tile_overrides`. Characters already carry `Facing`. |
+| Storage | A thing with no heading, or at its default heading, stores nothing. Each `TileMap` keeps a sparse map holding only non-default headings, and changing a tile resets its heading. Characters carry a `Heading` component. |
 | Placing | A built oriented thing turns its default (south) side **toward its builder**: its heading is the opposite of the builder's facing. A builder facing east, building on the tile to their east, gets a thing facing west. |
 | Behaviour by heading | A kind's directional behaviour (which neighbour it feeds, takes from, and so on) is defined for the default heading, as a list per local direction. The engine rotates that list by the thing's heading. None is implemented yet; the rotation helper and its tests come with the data model. |
 
@@ -28,12 +28,12 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
    - The delivered set replaces the 16 px files. Kinds drawn per heading load their `_s` image until step 5 (`SpriteLoader::load_kind_sprite`).
    - `tests/integration/assets/sprite_set.rs` checks the set against the prompt's spec.
    - `tilemap_renderer.rs` and `sprite_renderer.rs` are split into folders; the default sprites are a table.
-4. **Heading data model.**
-   - A `Heading` type, unified with `Facing`.
-   - `oriented`, `sprite_per_heading` and `mirror_west` in the defs files.
-   - The sparse per-grid tile heading map, and the placement rule.
-   - Local-direction rotation helpers.
-   - A save version bump.
+4. **Heading data model** (done). `src/game/heading.rs`.
+   - A `Heading` type, which replaced `Facing`.
+   - `heading: (oriented, sprite_per_heading, mirror_west)` on tile and decoration defs (`HeadingDef`). Machine and helm have `sprite_per_heading`; nothing is `oriented` yet, since no directional behaviour exists.
+   - The sparse tile heading map on `TileMap`, and the placement rule (`face_built_tile`, applied when a build finishes).
+   - `Heading::to_world` and `to_local` turn a direction written for the default heading into the world one, and back.
+   - SAVE_VERSION 15: grid records keep `tile_headings`, and entity records keep a `Heading`.
 5. **Drawing by heading.**
    - Load `<name>_{s,n,e[,w]}.png`, mirror west, and draw characters and oriented tiles by heading.
    - A kind without heading art falls back to its single sprite.

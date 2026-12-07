@@ -9,7 +9,7 @@ use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::TickSystem;
 use crate::game::world::{
-    Facing, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown, TileKind,
+    Heading, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown, TileKind,
     TileState,
 };
 
@@ -120,8 +120,11 @@ impl TickSystem for CrewMoveSystem {
                     .unwrap_or(false);
                 match link_side {
                     Some((port, _)) if enterable => {
-                        if let Some(mut f) = world.get_mut::<Facing>(entity) {
-                            *f = Facing(port.normal.0, port.normal.1);
+                        let normal = Heading::from_offset(port.normal.0, port.normal.1);
+                        if let (Some(mut f), Some(normal)) =
+                            (world.get_mut::<Heading>(entity), normal)
+                        {
+                            *f = normal;
                         }
                         if let Some(mut pos) = world.get_mut::<Position>(entity) {
                             *pos = next;
@@ -153,20 +156,20 @@ impl TickSystem for CrewMoveSystem {
 
             // Set facing toward next.
             let crew_pos = here.xy();
-            if let Some(mut f) = world.get_mut::<Facing>(entity) {
+            if let Some(mut f) = world.get_mut::<Heading>(entity) {
                 let dx = i32::from(next.0) - i32::from(crew_pos.0);
                 let dy = i32::from(next.1) - i32::from(crew_pos.1);
                 *f = if dx.abs() > dy.abs() {
                     if dx > 0 {
-                        Facing::right()
+                        Heading::E
                     } else {
-                        Facing::left()
+                        Heading::W
                     }
                 } else {
                     if dy > 0 {
-                        Facing::down()
+                        Heading::S
                     } else {
-                        Facing::up()
+                        Heading::N
                     }
                 };
             }
@@ -484,7 +487,7 @@ mod tests {
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
                 OpenedDoor(None),
-                Facing(0, 1),
+                Heading::S,
             ),
         );
 
@@ -542,7 +545,7 @@ mod tests {
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
                 OpenedDoor(None),
-                Facing(0, 1),
+                Heading::S,
             ),
         );
         let persist_b = engine
@@ -563,7 +566,7 @@ mod tests {
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
                 OpenedDoor(None),
-                Facing(0, 1),
+                Heading::S,
             ),
         );
         let persist_a = engine
@@ -736,7 +739,7 @@ mod tests {
             .ecs
             .entity_mut(player)
             .insert(Position::primary(102, 93));
-        engine.ecs.entity_mut(player).insert(Facing(1, 0));
+        engine.ecs.entity_mut(player).insert(Heading::E);
         engine.enqueue(PlayerCommand::Interact);
         engine.tick();
         assert_eq!(
@@ -1165,7 +1168,7 @@ mod tests {
         );
     }
 
-    /// Test crew facing: a crew member stepping left ends with Facing(-1, 0).
+    /// Test crew facing: a crew member stepping left ends with Heading::W.
     #[test]
     fn crew_facing_left_step() {
         let mut engine = GameEngine::new_with_test_room();

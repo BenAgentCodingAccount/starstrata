@@ -6,17 +6,23 @@
 //                (open/close, seal/unseal, on/off), Pilot, Browse, PickUp
 //   power_draw:  power a powered tile uses per tick while on (default 0);
 //                only machines and lamps take power today
+//   heading:     (oriented: bool, sprite_per_heading: bool, mirror_west: bool)
+//                oriented: behaviour depends on its heading;
+//                sprite_per_heading: drawn from _s/_n/_e images;
+//                mirror_west: west is the mirrored _e (default true).
+//                Default: no heading. A kind with either flag faces away
+//                from whoever builds it (its south side toward them).
 [
     (kind: Wall, name: "Wall"),
     (kind: Floor, name: "Floor"),
     (kind: Door, name: "Door", default_use: Toggle),
     (kind: Airlock, name: "Airlock", default_use: Toggle),
-    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8),
+    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true)),
     (kind: Storage, name: "Storage", default_use: Browse),
     (kind: Cable, name: "Cable"),
     (kind: Ground, name: "Ground"),
     (kind: Space, name: "Space"),
     (kind: Subfloor, name: "Subfloor"),
     (kind: Lamp, name: "Lamp", power_draw: 2),
-    (kind: Helm, name: "Helm", default_use: Pilot),
+    (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true)),
 ]

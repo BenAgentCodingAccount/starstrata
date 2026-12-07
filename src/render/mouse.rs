@@ -12,7 +12,7 @@
 
 use crate::game::defs::Use;
 use crate::game::look::TileLook;
-use crate::game::world::{Facing, PlayerCommand, TileState};
+use crate::game::world::{Heading, PlayerCommand, TileState};
 use crate::render::input::StarstrataInput;
 use crate::render::ui::{Anchor, MenuAction, MenuState, UiElement};
 
@@ -26,8 +26,8 @@ pub struct PlayerAt {
     pub x: u16,
     /// Tile row on the view grid.
     pub y: u16,
-    /// Facing.
-    pub facing: Facing,
+    /// Heading.
+    pub facing: Heading,
 }
 
 /// Whether a tile is in reach, and if not, which way to turn.
@@ -67,7 +67,7 @@ pub fn toward(dx: i32, dy: i32) -> Option<(i8, i8)> {
 pub fn reach(p: PlayerAt, x: u16, y: u16, span: Span) -> Reach {
     let dx = i32::from(x) - i32::from(p.x);
     let dy = i32::from(y) - i32::from(p.y);
-    let facing = (p.facing.0, p.facing.1);
+    let facing = p.facing.offset();
     let turn_to = |dir: Option<(i8, i8)>| dir.filter(|d| *d != facing);
     let near = dx.abs() <= 1 && dy.abs() <= 1;
     match span {
@@ -75,7 +75,7 @@ pub fn reach(p: PlayerAt, x: u16, y: u16, span: Span) -> Reach {
             if p.facing.reaches(dx as i8, dy as i8) {
                 Reach::InReach
             } else {
-                // Facing along either axis of the offset brings it into
+                // Heading along either axis of the offset brings it into
                 // the cone; prefer the horizontal one.
                 let (tx, ty) = toward(dx, dy).expect("not the own tile");
                 Reach::Turn(tx, ty)
@@ -565,13 +565,13 @@ mod tests {
     use super::*;
     use crate::game::GameEngine;
 
-    fn at(x: u16, y: u16, facing: Facing) -> PlayerAt {
+    fn at(x: u16, y: u16, facing: Heading) -> PlayerAt {
         PlayerAt { x, y, facing }
     }
 
     #[test]
     fn reach_cone_turn_and_far() {
-        let p = at(10, 10, Facing::down());
+        let p = at(10, 10, Heading::S);
         assert_eq!(reach(p, 10, 10, Span::Cone), Reach::InReach);
         assert_eq!(reach(p, 11, 11, Span::Cone), Reach::InReach);
         assert_eq!(reach(p, 11, 10, Span::Cone), Reach::Turn(1, 0));
@@ -584,7 +584,7 @@ mod tests {
 
     #[test]
     fn reach_ahead_only_for_building() {
-        let p = at(10, 10, Facing::down());
+        let p = at(10, 10, Heading::S);
         assert_eq!(reach(p, 10, 11, Span::Ahead), Reach::InReach);
         assert_eq!(reach(p, 9, 10, Span::Ahead), Reach::Turn(-1, 0));
         assert!(matches!(reach(p, 11, 11, Span::Ahead), Reach::TooFar(_)));
@@ -600,7 +600,7 @@ mod tests {
     fn left_click_door_in_reach_uses_it() {
         let mut engine = GameEngine::new_demo_scene();
         let look = door_look(&mut engine);
-        let effect = left_click(&look, at(102, 92, Facing::down()));
+        let effect = left_click(&look, at(102, 92, Heading::S));
         assert_eq!(
             effect,
             ClickEffect::Enqueue {
@@ -614,7 +614,7 @@ mod tests {
     fn left_click_near_unfaced_door_only_turns() {
         let mut engine = GameEngine::new_demo_scene();
         let look = door_look(&mut engine);
-        let effect = left_click(&look, at(102, 93, Facing::up()));
+        let effect = left_click(&look, at(102, 93, Heading::N));
         assert_eq!(
             effect,
             ClickEffect::Enqueue {
@@ -628,7 +628,7 @@ mod tests {
     fn left_click_far_door_turns_and_says_too_far() {
         let mut engine = GameEngine::new_demo_scene();
         let look = door_look(&mut engine);
-        let effect = left_click(&look, at(103, 80, Facing::left()));
+        let effect = left_click(&look, at(103, 80, Heading::W));
         assert_eq!(
             effect,
             ClickEffect::Enqueue {
@@ -642,7 +642,7 @@ mod tests {
     fn left_click_item_picks_up_and_wall_opens_a_look() {
         let mut engine = GameEngine::new_demo_scene();
         let wrench = engine.look_at(70, 90).expect("wrench tile");
-        match left_click(&wrench, at(70, 89, Facing::down())) {
+        match left_click(&wrench, at(70, 89, Heading::S)) {
             ClickEffect::Enqueue { commands, .. } => {
                 assert!(matches!(commands[..], [PlayerCommand::PickUp { .. }]))
             }
@@ -650,7 +650,7 @@ mod tests {
         }
         let wall = engine.look_at(64, 72).expect("the station's corner wall");
         assert!(matches!(
-            left_click(&wall, at(1, 1, Facing::down())),
+            left_click(&wall, at(1, 1, Heading::S)),
             ClickEffect::Look(_)
         ));
     }
@@ -671,7 +671,7 @@ mod tests {
     fn menu_use_turns_and_acts_in_one_go() {
         let mut engine = GameEngine::new_demo_scene();
         let look = door_look(&mut engine);
-        let effect = apply_choice(&MenuChoice::Use, &look, at(102, 93, Facing::up()));
+        let effect = apply_choice(&MenuChoice::Use, &look, at(102, 93, Heading::N));
         assert_eq!(
             effect,
             ClickEffect::Enqueue {
@@ -687,7 +687,7 @@ mod tests {
         engine
             .ecs
             .entity_mut(player)
-            .insert((crate::game::Position::primary(102, 93), Facing::up()));
+            .insert((crate::game::Position::primary(102, 93), Heading::N));
         if let ClickEffect::Enqueue { commands, .. } = effect {
             for c in commands {
                 engine.enqueue(c);

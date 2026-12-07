@@ -36,8 +36,9 @@ pub struct EntityRecord {
     pub inventory: Option<Vec<Option<ItemRecord>>>,
     /// Render layer (0=bottom, 1=middle, 2=top).
     pub layer: u8,
-    /// Facing direction if this entity has a Facing component.
-    pub facing: Option<(i8, i8)>,
+    /// Heading, if this entity has one (characters always do).
+    /// SAVE_VERSION 15+: a `Heading`, was `(dx, dy)`.
+    pub facing: Option<crate::game::heading::Heading>,
     /// Remaining path steps, each `(grid, x, y)`, if this entity is a crew
     /// member with a path.
     pub path: Option<Vec<(u16, u16, u16)>>,
@@ -108,6 +109,8 @@ pub struct GridRecord {
     pub velocity: (i64, i64, i16),
     /// Tiles whose stats differ from their definitions. SAVE_VERSION 13+.
     pub tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
+    /// Tiles not at the default heading (south), by `(x, y)`. SAVE_VERSION 15+.
+    pub tile_headings: std::collections::BTreeMap<(u16, u16), crate::game::heading::Heading>,
     /// Tile map width in tiles.
     pub map_width: u16,
     /// Tile map height in tiles.
@@ -191,6 +194,7 @@ mod tests {
                 anchored: true,
                 velocity: (0, 0, 0),
                 tile_overrides: Default::default(),
+                tile_headings: Default::default(),
                 map_width: 10,
                 map_height: 10,
                 tiles: vec![0; 100],
@@ -216,7 +220,7 @@ mod tests {
                     item: None,
                     inventory: None,
                     layer: 2,
-                    facing: Some((0, 1)),
+                    facing: Some(crate::game::heading::Heading::S),
                     path: None,
                     move_speed: None,
                     step_cooldown: None,

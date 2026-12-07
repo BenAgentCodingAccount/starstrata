@@ -35,7 +35,7 @@ pub use crate::game::systems::{
     WorkSystem,
 };
 use crate::game::world::{
-    Decoration, Facing, Item, ItemContainer, MoveIntent, Path, PlayerCommand, Position, TileKind,
+    Decoration, Heading, Item, ItemContainer, MoveIntent, Path, PlayerCommand, Position, TileKind,
     TileMap, WorkingOn,
 };
 
@@ -279,7 +279,7 @@ impl GameEngine {
     }
 
     /// Designate the entity that movement intents move.
-    /// Also assigns a PersistId and Facing if the entity doesn't already have them.
+    /// Also assigns a PersistId and Heading if the entity doesn't already have them.
     pub fn set_player(&mut self, entity: Entity) {
         self.player = Some(entity);
         self.ecs.insert_resource(DesignatedPlayer(Some(entity)));
@@ -299,9 +299,9 @@ impl GameEngine {
                 .entity_mut(entity)
                 .insert(crate::game::world::PersistId(next_id));
         }
-        // Ensure the player has a Facing (default down)
-        if self.ecs.get::<Facing>(entity).is_none() {
-            self.ecs.entity_mut(entity).insert(Facing::down());
+        // Ensure the player has a Heading (default down)
+        if self.ecs.get::<Heading>(entity).is_none() {
+            self.ecs.entity_mut(entity).insert(Heading::S);
         }
     }
 
@@ -379,8 +379,10 @@ impl GameEngine {
     }
 
     /// Player facing direction for read-only consumption by renderers.
-    pub fn player_facing(&self) -> Option<Facing> {
-        self.player.and_then(|e| self.ecs.get::<Facing>(e)).copied()
+    pub fn player_facing(&self) -> Option<Heading> {
+        self.player
+            .and_then(|e| self.ecs.get::<Heading>(e))
+            .copied()
     }
 
     /// The player's timed action in progress, or `None` when the player is
@@ -395,7 +397,7 @@ impl GameEngine {
         let player = self.player()?;
         let work = *self.ecs.get::<WorkingOn>(player)?;
         let pos = *self.ecs.get::<Position>(player)?;
-        let facing = *self.ecs.get::<Facing>(player)?;
+        let facing = *self.ecs.get::<Heading>(player)?;
         if pos.faced(facing) != Some((work.0, work.1)) {
             return None;
         }
@@ -458,13 +460,13 @@ impl GameEngine {
             Entity,
             &Position,
             &super::test_room::Player,
-            Option<&Facing>,
+            Option<&Heading>,
         )>();
         for (_, pos, _player, facing) in query.iter(&self.ecs) {
             if pos.grid != grid {
                 continue;
             }
-            let flip_x = facing.map(|f| f.0 < 0).unwrap_or(false);
+            let flip_x = facing.map(|f| *f == Heading::W).unwrap_or(false);
             entities.push(crate::render::RenderEntity {
                 sprite: PLAYER_SPRITE,
                 position: (u32::from(pos.x), u32::from(pos.y)),
@@ -479,14 +481,14 @@ impl GameEngine {
             Entity,
             &Position,
             &super::test_room::Crew,
-            Option<&Facing>,
+            Option<&Heading>,
             Option<&super::world::CrewRole>,
         )>();
         for (_, pos, _crew, facing, role) in query.iter(&self.ecs) {
             if pos.grid != grid {
                 continue;
             }
-            let flip_x = facing.map(|f| f.0 < 0).unwrap_or(false);
+            let flip_x = facing.map(|f| *f == Heading::W).unwrap_or(false);
             let sprite = role
                 .map(|r| match r.0 {
                     crate::game::routine::CrewRole::Engineer => ENGINEER_SPRITE,
@@ -652,7 +654,7 @@ impl GameEngine {
     /// Advance the simulation one discrete step. Always increments
     /// `tick_count`, even with an empty buffer. At most one command is consumed
     /// per tick; a blocked move or failed interact drops the command and leaves
-    /// state unchanged (except for Facing updates on moves).
+    /// state unchanged (except for Heading updates on moves).
     pub fn tick(&mut self) {
         // Remember where every grid was, for drawing between ticks.
         for grid in self.grids.iter_mut() {
@@ -810,7 +812,7 @@ mod tests {
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
                 OpenedDoor(None),
-                Facing(-1, 0),
+                Heading::W,
             ),
         );
         // Crew facing right (1, 0) should not be flipped.
@@ -823,7 +825,7 @@ mod tests {
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
                 OpenedDoor(None),
-                Facing(1, 0),
+                Heading::E,
             ),
         );
 

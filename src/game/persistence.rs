@@ -51,6 +51,7 @@ fn grid_record(grid: &Grid) -> crate::game::state::GridRecord {
         anchored: grid.anchored,
         velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
         tile_overrides: grid.tile_overrides.clone(),
+        tile_headings: map.headings().clone(),
         map_width: w,
         map_height: h,
         tiles,
@@ -94,6 +95,9 @@ fn grid_from_record(record: &crate::game::state::GridRecord) -> Grid {
             _ => continue,
         };
         let _ = tile_map.set_state(ts.x, ts.y, state);
+    }
+    for (&(x, y), &heading) in &record.tile_headings {
+        let _ = tile_map.set_heading(x, y, heading);
     }
     let (x, y, angle) = record.transform;
     let mut grid = Grid::new(
@@ -191,7 +195,7 @@ impl GameEngine {
     pub fn sim_state(&mut self) -> crate::game::state::SimState {
         use crate::game::state::{EntityRecord, ItemRecord, SimState};
         use crate::game::world::{
-            Facing, Item, ItemContainer, MoveSpeed, OpenedDoor, Path, PersistId, Position,
+            Heading, Item, ItemContainer, MoveSpeed, OpenedDoor, Path, PersistId, Position,
             StepCooldown,
         };
 
@@ -211,7 +215,7 @@ impl GameEngine {
             Option<&crate::game::test_room::Player>,
             Option<&crate::game::test_room::Crew>,
             Option<&Item>,
-            Option<&Facing>,
+            Option<&Heading>,
             Option<&Path>,
             Option<&MoveSpeed>,
             Option<&StepCooldown>,
@@ -268,7 +272,7 @@ impl GameEngine {
                             })
                             .collect()
                     });
-                    let facing_record = facing.map(|f| (f.0, f.1));
+                    let facing_record = facing.copied();
                     let path_record =
                         path.map(|p| p.0.iter().map(|s| (s.grid.0, s.x, s.y)).collect());
                     let move_speed_record = move_speed.map(|m| m.ticks_per_step);
@@ -391,8 +395,7 @@ impl GameEngine {
     /// command queue, and tick count.
     pub fn from_sim_state(state: &crate::game::state::SimState) -> Self {
         use crate::game::world::{
-            CrewRole, Facing, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position,
-            Routine,
+            CrewRole, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position, Routine,
         };
 
         let mut grids = Grids::new();
@@ -454,9 +457,9 @@ impl GameEngine {
                 ecs.entity_mut(entity).insert(item_container);
             }
 
-            // Add Facing
-            if let Some((dx, dy)) = entity_record.facing {
-                ecs.entity_mut(entity).insert(Facing(dx, dy));
+            // Add Heading
+            if let Some(heading) = entity_record.facing {
+                ecs.entity_mut(entity).insert(heading);
             }
 
             // Add Decoration
@@ -633,7 +636,7 @@ mod tests {
                 pos.x = 94;
                 pos.y = 76;
             }
-            engine.ecs.entity_mut(player).insert(Facing(1, 0));
+            engine.ecs.entity_mut(player).insert(Heading::E);
         }
         engine.enqueue(PlayerCommand::Interact);
         engine.tick();
@@ -728,6 +731,26 @@ mod tests {
     }
 
     #[test]
+    fn save_load_roundtrip_preserves_tile_headings() {
+        use crate::game::heading::Heading;
+        let mut engine = engine_with_test_room();
+        engine
+            .tile_map_mut()
+            .set_tile(2, 2, TileKind::Machine)
+            .unwrap();
+        engine.tile_map_mut().set_heading(2, 2, Heading::E).unwrap();
+        let state = engine.sim_state();
+        assert_eq!(
+            state.grids[0].tile_headings.len(),
+            1,
+            "only the non-default is saved"
+        );
+        let loaded = GameEngine::from_sim_state(&state);
+        assert_eq!(loaded.tile_map().heading(2, 2), Heading::E);
+        assert_eq!(loaded.tile_map().headings().len(), 1);
+    }
+
+    #[test]
     fn save_load_roundtrip_preserves_facing() {
         let mut engine = engine_with_test_room();
 
@@ -738,18 +761,18 @@ mod tests {
         // Verify facing is right
         let facing = engine
             .player()
-            .and_then(|p| engine.ecs.get::<Facing>(p).copied());
-        assert_eq!(facing, Some(Facing(1, 0)));
+            .and_then(|p| engine.ecs.get::<Heading>(p).copied());
+        assert_eq!(facing, Some(Heading::E));
 
         // Save and load
         let state = engine.sim_state();
         let loaded = GameEngine::from_sim_state(&state);
 
-        // Facing should be preserved
+        // Heading should be preserved
         let loaded_facing = loaded
             .player()
-            .and_then(|p| loaded.ecs.get::<Facing>(p).copied());
-        assert_eq!(loaded_facing, Some(Facing(1, 0)));
+            .and_then(|p| loaded.ecs.get::<Heading>(p).copied());
+        assert_eq!(loaded_facing, Some(Heading::E));
     }
 
     #[test]
@@ -996,7 +1019,7 @@ mod tests {
         let mut loaded = GameEngine::from_sim_state(&state);
         assert_eq!(loaded.queued_intents(), 1);
         loaded.tick();
-        assert_eq!(loaded.player_facing(), Some(Facing::left()));
+        assert_eq!(loaded.player_facing(), Some(Heading::W));
     }
 
     #[test]

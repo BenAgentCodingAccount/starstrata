@@ -3,6 +3,7 @@
 //! Pure simulation data: no rendering, no external input libraries, no delta
 //! time (AGENTS.md Rule #1 and #2). Coordinates are row-major `u16` pairs.
 
+pub use crate::game::heading::Heading;
 use serde::{Deserialize, Serialize};
 
 /// Kind of tile occupying a grid cell.
@@ -114,6 +115,9 @@ pub struct TileMap {
     /// One bool per tile (row-major, `width * height` long): whether a
     /// subfloor lies under that tile.
     subfloor: Vec<bool>,
+    /// Headings of the tiles that are not at the default (south), keyed by
+    /// `(x, y)`. Sparse: most tiles have no heading and store nothing.
+    headings: std::collections::BTreeMap<(u16, u16), Heading>,
     /// Incremented whenever a tile or its state changes, so consumers (e.g.
     /// the power system) can avoid rescanning an unchanged grid.
     generation: u64,
@@ -143,6 +147,7 @@ impl TileMap {
             states: vec![None; size],
             underlay: Underlay::Ground,
             subfloor: vec![false; size],
+            headings: std::collections::BTreeMap::new(),
             generation: 0,
         }
     }
@@ -262,12 +267,17 @@ impl TileMap {
     /// Set the tile at (x, y) to `kind`. Returns `Err` if out of bounds.
     ///
     /// Setting a Door or Airlock initializes its state if not already present.
-    /// Setting any other kind removes the state.
+    /// Setting any other kind removes the state. Changing the kind resets
+    /// the tile's heading to the default: the heading belonged to the old
+    /// thing.
     pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
             return Err("set_tile out of bounds");
         }
         let idx = self.index(x, y);
+        if self.tiles[idx] != kind {
+            self.headings.remove(&(x, y));
+        }
         self.tiles[idx] = kind;
 
         // Initialize or clear state based on tile kind
@@ -290,6 +300,34 @@ impl TileMap {
         self.generation += 1;
 
         Ok(())
+    }
+
+    /// The heading of the tile at `(x, y)`: the default (south) unless one
+    /// was set.
+    pub fn heading(&self, x: u16, y: u16) -> Heading {
+        self.headings.get(&(x, y)).copied().unwrap_or_default()
+    }
+
+    /// Set the heading of the tile at `(x, y)`. The default (south) is
+    /// stored as nothing. Returns `Err` if out of bounds.
+    pub fn set_heading(&mut self, x: u16, y: u16, heading: Heading) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_heading out of bounds");
+        }
+        let changed = if heading == Heading::default() {
+            self.headings.remove(&(x, y)).is_some()
+        } else {
+            self.headings.insert((x, y), heading) != Some(heading)
+        };
+        if changed {
+            self.generation += 1;
+        }
+        Ok(())
+    }
+
+    /// Every tile not at the default heading, by `(x, y)`.
+    pub fn headings(&self) -> &std::collections::BTreeMap<(u16, u16), Heading> {
+        &self.headings
     }
 
     /// A tile blocks movement if it is out of bounds or a blocking tile kind.
@@ -411,9 +449,9 @@ impl Position {
 
     /// The tile one step along `facing` on the same grid, or `None` when
     /// that would leave the `u16` coordinate range.
-    pub fn faced(&self, facing: Facing) -> Option<(u16, u16)> {
-        let x = u16::try_from(i32::from(self.x) + i32::from(facing.0)).ok()?;
-        let y = u16::try_from(i32::from(self.y) + i32::from(facing.1)).ok()?;
+    pub fn faced(&self, facing: Heading) -> Option<(u16, u16)> {
+        let x = u16::try_from(i32::from(self.x) + i32::from(facing.dx())).ok()?;
+        let y = u16::try_from(i32::from(self.y) + i32::from(facing.dy())).ok()?;
         Some((x, y))
     }
 }
@@ -422,54 +460,6 @@ impl Position {
 /// across save/load cycles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, bevy_ecs::component::Component)]
 pub struct PersistId(pub u64);
-
-/// Player facing direction, stored as a unit vector (dx, dy).
-///
-/// Default is facing down (0, 1). Updated on every move command,
-/// even if the move is blocked.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
-)]
-pub struct Facing(pub i8, pub i8);
-
-impl Default for Facing {
-    fn default() -> Self {
-        Facing::down()
-    }
-}
-
-impl Facing {
-    pub const fn down() -> Self {
-        Self(0, 1)
-    }
-
-    pub const fn up() -> Self {
-        Self(0, -1)
-    }
-
-    pub const fn left() -> Self {
-        Self(-1, 0)
-    }
-
-    pub const fn right() -> Self {
-        Self(1, 0)
-    }
-
-    /// Whether the tile at offset `(dx, dy)` from the player is in reach of
-    /// a click: the player's own tile, the faced tile and the two front
-    /// diagonals (a wide cone). Offsets beyond one tile never reach.
-    pub fn reaches(&self, dx: i8, dy: i8) -> bool {
-        if dx.abs() > 1 || dy.abs() > 1 {
-            return false;
-        }
-        if (dx, dy) == (0, 0) {
-            return true;
-        }
-        // Dot product with the facing: the faced tile and both front
-        // diagonals score 1; side tiles score 0 and behind -1.
-        i16::from(dx) * i16::from(self.0) + i16::from(dy) * i16::from(self.1) > 0
-    }
-}
 
 /// The player is working on the construction site at `(x, y)`.
 ///
@@ -536,7 +526,7 @@ pub enum PlayerCommand {
     /// Interact with the tile at player position + facing.
     Interact,
     /// Use the tile at player position + `(dx, dy)`, a left click: in reach
-    /// only (see [`Facing::reaches`]), else nothing. Straight ahead it is
+    /// only (see [`Heading::reaches`]), else nothing. Straight ahead it is
     /// `Interact`. Consumed by `InteractSystem`; an item pick-up in reach is
     /// `PickUp` instead.
     UseTile { dx: i8, dy: i8 },
@@ -910,6 +900,29 @@ mod tests {
     }
 
     #[test]
+    fn tile_headings_are_sparse_and_default_to_south() {
+        let mut map = TileMap::filled(4, 3, TileKind::Machine);
+        assert_eq!(map.heading(1, 1), Heading::S);
+        map.set_heading(1, 1, Heading::W).unwrap();
+        assert_eq!(map.heading(1, 1), Heading::W);
+        assert_eq!(map.headings().len(), 1);
+        map.set_heading(1, 1, Heading::S).unwrap();
+        assert!(map.headings().is_empty(), "south is stored as nothing");
+        assert!(map.set_heading(9, 9, Heading::N).is_err());
+    }
+
+    #[test]
+    fn changing_a_tile_resets_its_heading() {
+        let mut map = TileMap::filled(4, 3, TileKind::Machine);
+        map.set_heading(2, 1, Heading::E).unwrap();
+        map.set_tile(2, 1, TileKind::Machine).unwrap();
+        assert_eq!(map.heading(2, 1), Heading::E, "same kind keeps it");
+        map.set_tile(2, 1, TileKind::Floor).unwrap();
+        assert_eq!(map.heading(2, 1), Heading::S);
+        assert!(map.headings().is_empty());
+    }
+
+    #[test]
     fn set_tile_other_clears_state() {
         let mut map = TileMap::filled(4, 3, TileKind::Floor);
         map.set_tile(2, 1, TileKind::Door).unwrap();
@@ -1026,15 +1039,15 @@ mod tests {
 
     #[test]
     fn facing_default_is_down() {
-        let f = Facing::default();
-        assert_eq!(f, Facing(0, 1));
+        let f = Heading::default();
+        assert_eq!(f, Heading::S);
     }
 
     #[test]
     fn facing_from_move_intent() {
         let intent = MoveIntent::right();
-        let f = Facing(intent.dx as i8, intent.dy as i8);
-        assert_eq!(f, Facing(1, 0));
+        let f = Heading::from_offset(intent.dx as i8, intent.dy as i8).unwrap();
+        assert_eq!(f, Heading::E);
     }
 
     #[test]

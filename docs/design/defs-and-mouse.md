@@ -62,7 +62,7 @@ the definitions:
 ## As built: mouse controls (PR 2)
 
 - **Simulation.** `PlayerCommand::UseTile { dx, dy }` is a left click on a
-  tile in reach: `Facing::reaches` is the player's own tile, the faced tile
+  tile in reach: `Heading::reaches` is the player's own tile, the faced tile
   and the two front diagonals. `InteractSystem` takes it with `Interact`
   (`E`, straight ahead only) and follows the tile's `default_use`: `Toggle`
   toggles, `Pilot` takes the helm, anything else does nothing. Straight

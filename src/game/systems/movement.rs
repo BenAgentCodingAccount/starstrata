@@ -8,7 +8,7 @@ use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
 use crate::game::world::{
-    Facing, MoveIntent, PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
+    Heading, MoveIntent, PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
 };
 
 /// Face system: processes `PlayerCommand::Face`, turning the player in place.
@@ -40,9 +40,11 @@ impl TickSystem for FaceSystem {
         let Some(player_entity) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
             return;
         };
-        if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
-            facing.0 = dx;
-            facing.1 = dy;
+        if let (Some(mut facing), Some(heading)) = (
+            world.get_mut::<Heading>(player_entity),
+            Heading::from_offset(dx, dy),
+        ) {
+            *facing = heading;
         }
         // Stop work on a tile the player no longer faces.
         let pos = world.get::<Position>(player_entity).copied();
@@ -64,7 +66,7 @@ impl TickSystem for FaceSystem {
 /// Target must be in bounds and not a blocking tile; otherwise the intent is
 /// silently dropped. If the target is a closed Door, it opens instead of moving.
 /// If the target is a sealed Airlock, nothing happens. In all cases, the
-/// player's `Facing` is updated to the move direction.
+/// player's `Heading` is updated to the move direction.
 /// Pops exactly one command per tick from the input buffer.
 pub struct MovementSystem;
 
@@ -106,9 +108,11 @@ impl TickSystem for MovementSystem {
         };
 
         // Update facing to move direction (even if blocked)
-        if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
-            facing.0 = command.dx as i8;
-            facing.1 = command.dy as i8;
+        let heading = Heading::from_offset(command.dx as i8, command.dy as i8);
+        if let (Some(mut facing), Some(heading)) =
+            (world.get_mut::<Heading>(player_entity), heading)
+        {
+            *facing = heading;
         }
 
         // Stepping out of a docked port crosses to the port on the other
@@ -126,8 +130,11 @@ impl TickSystem for MovementSystem {
                 .unwrap_or(false);
             if open {
                 world.entity_mut(player_entity).insert(there);
-                if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
-                    *facing = Facing(dir.0, dir.1);
+                let heading = Heading::from_offset(dir.0, dir.1);
+                if let (Some(mut facing), Some(heading)) =
+                    (world.get_mut::<Heading>(player_entity), heading)
+                {
+                    *facing = heading;
                 }
             }
             return;
@@ -259,8 +266,8 @@ mod tests {
 
         // Player at x=1, facing should be left (-1, 0)
         if let Some(player) = engine.player() {
-            let facing = engine.ecs.get::<Facing>(player).copied();
-            assert_eq!(facing, Some(Facing(-1, 0)));
+            let facing = engine.ecs.get::<Heading>(player).copied();
+            assert_eq!(facing, Some(Heading::W));
         }
     }
 
@@ -309,7 +316,7 @@ mod tests {
             Some(start),
             "turning doesn't move"
         );
-        assert_eq!(engine.player_facing(), Some(Facing::left()));
+        assert_eq!(engine.player_facing(), Some(Heading::W));
     }
 
     #[test]
@@ -336,7 +343,7 @@ mod tests {
             engine.player_position(),
             Some(Position::primary(start.x + 1, start.y))
         );
-        assert_eq!(engine.player_facing(), Some(Facing::right()));
+        assert_eq!(engine.player_facing(), Some(Heading::E));
         assert_eq!(engine.queued_intents(), 0);
     }
 }

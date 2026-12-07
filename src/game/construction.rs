@@ -213,6 +213,26 @@ pub fn apply_build(
     Ok(())
 }
 
+/// Turn a just-built tile at `(x, y)` to face away from its builder (its
+/// default, south side toward them), when its kind has a heading
+/// ([`crate::game::heading::HeadingDef::has_heading`]). Other kinds stay at
+/// the default and store nothing.
+pub fn face_built_tile(
+    defs: &crate::game::defs::Defs,
+    tile_map: &mut TileMap,
+    x: u16,
+    y: u16,
+    builder: crate::game::heading::Heading,
+) -> Result<(), &'static str> {
+    let Some(kind) = tile_map.tile(x, y) else {
+        return Err("face_built_tile out of bounds");
+    };
+    if defs.tile(kind).heading.has_heading() {
+        tile_map.set_heading(x, y, crate::game::heading::Heading::placed_by(builder))?;
+    }
+    Ok(())
+}
+
 /// Ticks of work a construction site needs to finish (build or deconstruct).
 pub const SITE_WORK_TICKS: u16 = 20;
 

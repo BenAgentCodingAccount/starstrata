@@ -15,7 +15,7 @@ use crate::game::schedule::TickSystem;
 use crate::game::spawn_with_id;
 use crate::game::systems::nearest_walkable;
 use crate::game::world::{
-    Facing, Item, ItemContainer, PlayerCommand, Position, TileKind, TileMap, Underlay, WorkingOn,
+    Heading, Item, ItemContainer, PlayerCommand, Position, TileKind, TileMap, Underlay, WorkingOn,
 };
 
 /// `PlaceSite` system: places a construction site on the faced tile,
@@ -49,7 +49,7 @@ impl TickSystem for PlaceSiteSystem {
         let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
             return;
         };
-        let Some(facing) = world.get::<Facing>(player_entity).copied() else {
+        let Some(facing) = world.get::<Heading>(player_entity).copied() else {
             return;
         };
 
@@ -150,7 +150,7 @@ impl TickSystem for CancelSiteSystem {
         let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
             return;
         };
-        let Some(facing) = world.get::<Facing>(player_entity).copied() else {
+        let Some(facing) = world.get::<Heading>(player_entity).copied() else {
             return;
         };
 
@@ -211,7 +211,7 @@ impl TickSystem for WorkSystem {
         let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
             return;
         };
-        let Some(facing) = world.get::<Facing>(player_entity).copied() else {
+        let Some(facing) = world.get::<Heading>(player_entity).copied() else {
             return;
         };
         let Some(working_on) = world.get::<WorkingOn>(player_entity).copied() else {
@@ -284,18 +284,27 @@ impl TickSystem for WorkSystem {
             return;
         }
 
-        finish_site(world, tile_map, player_entity, player_pos, wx, wy, action);
+        finish_site(
+            world,
+            tile_map,
+            player_entity,
+            (player_pos, facing),
+            wx,
+            wy,
+            action,
+        );
         let _ = world.entity_mut(player_entity).remove::<WorkingOn>();
     }
 }
 
-/// Finish a site at progress 20: apply the tile change, move items off a
-/// tile that becomes Wall or Space, refund a deconstruct, then remove the site.
+/// Finish a site at progress 20: apply the tile change (a built thing with
+/// a heading faces away from the builder), move items off a tile that
+/// becomes Wall or Space, refund a deconstruct, then remove the site.
 fn finish_site(
     world: &mut World,
     tile_map: &mut TileMap,
     player_entity: bevy_ecs::entity::Entity,
-    player_pos: Position,
+    (player_pos, facing): (Position, Heading),
     wx: u16,
     wy: u16,
     action: SiteAction,
@@ -303,6 +312,8 @@ fn finish_site(
     match action {
         SiteAction::Build(structure) => {
             let _ = apply_build(tile_map, wx, wy, structure);
+            let _ =
+                crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
             // Items on a tile that finishes as Wall or Space move to the
             // nearest walkable non-Space tile.
             if matches!(
@@ -961,7 +972,7 @@ mod tests {
             crate::game::world::MoveSpeed { ticks_per_step: 1 },
             crate::game::world::StepCooldown(0),
             crate::game::world::OpenedDoor(None),
-            crate::game::world::Facing(0, 1),
+            crate::game::world::Heading::S,
         ));
         // One more tick: progress hits 20 but crew is on the tile → waits.
         engine.tick();
@@ -1010,7 +1021,7 @@ mod tests {
         engine
             .ecs
             .entity_mut(player)
-            .insert(crate::game::world::Facing(0, 1));
+            .insert(crate::game::world::Heading::S);
         engine.set_player(player);
         // Reactor next to cable powers the machine.
         engine.ecs.spawn((
@@ -1079,7 +1090,7 @@ mod tests {
         engine
             .ecs
             .entity_mut(player)
-            .insert(crate::game::world::Facing(0, 1));
+            .insert(crate::game::world::Heading::S);
         // Resume working: progress continues from 5.
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
@@ -1230,6 +1241,84 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_built_machine_faces_away_from_its_builder() {
+        use crate::game::construction::{SiteAction, Structure};
+        use crate::game::heading::Heading;
+        for builder in Heading::ALL {
+            let mut engine = GameEngine::new_with_test_room();
+            let player = engine.player().unwrap();
+            engine.ecs.entity_mut(player).insert(builder);
+            let (x, y) = (
+                (5 + i32::from(builder.dx())) as u16,
+                (5 + i32::from(builder.dy())) as u16,
+            );
+            engine
+                .tile_map_mut()
+                .set_tile(x, y, TileKind::Floor)
+                .unwrap();
+            give(&mut engine, player, 6, 1);
+            place_and_work_site(
+                &mut engine,
+                player,
+                x,
+                y,
+                SiteAction::Build(Structure::Machine),
+                20,
+            );
+            assert_eq!(engine.tile_map().tile(x, y), Some(TileKind::Machine));
+            assert_eq!(
+                engine.tile_map().heading(x, y),
+                builder.opposite(),
+                "built facing {builder:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_built_wall_stores_no_heading() {
+        use crate::game::construction::{SiteAction, Structure};
+        use crate::game::heading::Heading;
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        // Facing south, a machine would face north; a wall has no heading.
+        give(&mut engine, player, 4, 1);
+        place_and_work_site(
+            &mut engine,
+            player,
+            5,
+            6,
+            SiteAction::Build(Structure::Wall),
+            20,
+        );
+        assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Wall));
+        assert_eq!(engine.tile_map().heading(5, 6), Heading::S);
+        assert!(engine.tile_map().headings().is_empty());
+    }
+
+    #[test]
+    fn deconstructing_a_machine_drops_its_heading() {
+        use crate::game::construction::{SiteAction, Structure};
+        let mut engine = GameEngine::new_with_test_room();
+        let player = engine.player().unwrap();
+        give(&mut engine, player, 6, 1);
+        place_and_work_site(
+            &mut engine,
+            player,
+            5,
+            6,
+            SiteAction::Build(Structure::Machine),
+            20,
+        );
+        assert_eq!(
+            engine.tile_map().headings().len(),
+            1,
+            "facing south builds a north machine"
+        );
+        place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
+        assert!(engine.tile_map().headings().is_empty());
     }
 
     #[test]
@@ -1507,7 +1596,7 @@ mod tests {
         engine
             .ecs
             .entity_mut(player)
-            .insert(crate::game::world::Facing(0, 1));
+            .insert(crate::game::world::Heading::S);
         // Resume working with E (Interact).
         engine.enqueue(PlayerCommand::Interact);
         engine.tick(); // progress 6 (Interact re-inserts WorkingOn, WorkSystem increments)

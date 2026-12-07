@@ -285,7 +285,7 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
 
 #[test]
 fn sprite_renderer_facing_left_sets_flip_x() {
-    // Test that entities with Facing(-1, 0) get flip_x = true
+    // Test that entities heading west get flip_x = true
     // This is tested via the engine's render_entities() method
     // but we can test the RenderEntity construction directly
     let entity = RenderEntity {
@@ -293,7 +293,7 @@ fn sprite_renderer_facing_left_sets_flip_x() {
         position: (0, 0),
         layer: 0,
         tint: (255, 255, 255, 255),
-        flip_x: true, // Facing(-1, 0) -> flip_x = true
+        flip_x: true, // heading west -> flip_x = true
     };
     assert!(entity.flip_x);
 
@@ -302,7 +302,7 @@ fn sprite_renderer_facing_left_sets_flip_x() {
         position: (0, 0),
         layer: 0,
         tint: (255, 255, 255, 255),
-        flip_x: false, // Facing(1, 0) -> flip_x = false
+        flip_x: false, // heading east -> flip_x = false
     };
     assert!(!entity_right.flip_x);
 }

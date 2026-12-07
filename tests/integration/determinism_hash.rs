@@ -209,7 +209,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because saves now hold the game's definitions and per-instance
 /// stat overrides (definitions file). Entities, power and light after 3000
 /// ticks match the previous version exactly.
-const DEMO_SCENE_HASH_1000: u64 = 1217443854040793396;
+/// Updated because saves now hold headings (Heading replaces the (dx, dy)
+/// facing, tiles keep sparse headings, defs carry HeadingDef). A digest of
+/// entities and grids after the same runs matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 17141887842247307339;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -274,7 +277,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because saves now hold the game's definitions and per-instance
 /// stat overrides (definitions file). Entities, power and light after 3000
 /// ticks match the previous version exactly.
-const DEMO_CREW_HASH_3000: u64 = 3632087723668430802;
+/// Updated because saves now hold headings (Heading replaces the (dx, dy)
+/// facing, tiles keep sparse headings, defs carry HeadingDef). A digest of
+/// entities and grids after the same runs matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 9580320521110510520;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

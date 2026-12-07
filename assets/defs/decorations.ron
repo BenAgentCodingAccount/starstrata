@@ -4,6 +4,7 @@
 //   name:         shown in tooltips
 //   default_use:  what left-clicking it does (default Nothing)
 //   power_output: power it feeds into a cable beside it each tick (default 0)
+//   heading:      as in tiles.ron (default: no heading)
 [
     (kind: 1, name: "Reactor", power_output: 20),
 ]
