@@ -296,6 +296,10 @@ impl GraphicsRenderer for SoftbufferRenderer {
     fn assets_mut(&mut self) -> &mut RenderAssets {
         &mut self.assets
     }
+
+    fn assets(&self) -> &RenderAssets {
+        &self.assets
+    }
 }
 
 #[cfg(feature = "graphics")]
