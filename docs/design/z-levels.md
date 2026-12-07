@@ -1,0 +1,223 @@
+# Z-levels: grids several levels tall
+
+Status: planned with the maintainer, not started. Each phase below is one
+pull request. Under Rule 0, every PR also splits the oversized files it
+touches.
+
+## Goal
+
+A station or ship can be several levels tall, as in tgstation's multi-z
+maps. People walk up stairs, climb ladders and fall through holes. Air and
+light pass through holes, power passes through cable risers, and through a
+hole you see the level below.
+
+Tiles on every level behave exactly like today's tiles: floors, walls,
+subfloor, doors, machines, cables, building and deconstructing all work the
+same on level +1 or level −1 as on level 0. Nothing in a system may assume
+level 0, or that levels are only above it.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Model | A grid holds a stack of **levels**, all sharing the grid's transform. `Position` gains a `z`. Moving between levels never changes grid. |
+| Negative levels | Supported from the start. A grid's levels are any contiguous range of `z`, for example −2 to +1. Level 0 is the grid's base level, not its lowest. |
+| Footprint | Every level of a grid has the same width and height, so the tile above `(x, y, z)` is always `(x, y, z + 1)`. Growing a grid later grows all of its levels together. |
+| World levels | Levels exist in space. A grid sits at a **world level**, so its level `z` is at world level `grid level + z`. Ports dock only to ports at the same world level. Grids collide only where their world level ranges overlap (collisions are not built yet). Flight stays flat. |
+| Changing world level | Later, not in this project. A ship with the right engine will shift its whole stack up or down by **whole levels**, in discrete jumps, not smoothly like flight. The world level lives in the grid's transform, so a jump is one field change. |
+| Open space | A new tile kind, **Open**: no floor, so the level below shows through. It is a bare tile on any level above the lowest, the way Space is a bare tile in space. |
+| What passes a hole | One rule decides what passes between `(x, y, z)` and `(x, y, z ± 1)`. It asks what is passing (falling, air, light, sight; projectiles later) and looks at the floor between the two tiles. The floor between them belongs to the upper tile. |
+| Subfloor over Open | Subfloor is a solid floor. You can stand on it, and it blocks air, light and sight. Building a floor over Open starts with subfloor, as building over Space does now. |
+| Ways between levels, now | **Stairs** (walk in their uphill direction), **ladders** (a climb action) and **falling** through Open (people, crew and items). |
+| Ways between levels, later | **Ramps**: like stairs, but wheeled things can use them too; other differences may come later. **Elevators**, and a **float up** move where there is no gravity and the space above is clear. The code takes a new way as one new case in one place (see *Ways between levels*). |
+| Falling | It happens where there is gravity. There is no gravity system yet, so everywhere has gravity for now, behind one function (`has_gravity`). There is no damage yet, because there is no health system. |
+| Air | Flows through Open tiles between levels. |
+| Light | Passes through Open tiles between levels. |
+| Power | Each level has its own cable networks, joined at **cable risers**: a riser tile joins the network on its level to a riser directly above it. This works like tgstation's multi-z cable hub. |
+| Viewing | You see your own level. Through Open tiles you see the level below, darkened, down a few levels. Levels above are hidden: the camera is under the ceiling. |
+| Out of scope | Adding or removing levels on a built grid, ramps, elevators, float up, gravity, projectiles, and changing a ship's world level. Every one of them must be possible later without a refactor (see *Built to grow*). |
+
+## Model
+
+### Positions and levels
+
+- `Position { grid, x, y, z: i16 }`. `Position::primary(x, y)` keeps meaning
+  level 0 of the primary grid.
+- `Grid` keeps its transform, velocity and flags. Its tile data moves into a
+  `Levels` stack:
+  - `Levels { lowest: i16, levels: Vec<Level> }`, addressed only by `z`
+    (`level(z)`, `level_mut(z)`, `range()`, `contains(z)`). No code outside
+    `Levels` turns a `z` into a vector index.
+  - `Level { tile_map, atmos, light, tile_overrides }`: today's per-grid
+    tile state, one per level.
+  - Power stays one `PowerStatus` per grid. Its networks span levels through
+    risers, so machines are keyed by `(x, y, z)`.
+- `GridTransform` gains `level: i16`, the world level of the grid's level 0.
+  Dock-tree recomputation sets it for child grids from the link, like `x`,
+  `y` and the angle, exactly and never accumulated. Drawing never blends it:
+  a level change is a jump.
+
+### Tiles
+
+- `TileKind::Open`: no floor and not blocking. Walking onto it is allowed.
+  What happens to you then is up to the vertical rules.
+- `Underlay` gains `Open`. Each level keeps its own underlay:
+  - the lowest level is over Ground or Space, as today;
+  - levels above it are over Open;
+  - a level below 0 can be over Ground (a basement) or over Space.
+- Tile definitions in `assets/defs/tiles.ron` gain a `vertical: (...)` field
+  saying what the tile's floor lets through:
+  - Open lets everything through;
+  - Ladder holds you up but lets air, light and sight through;
+  - every other kind lets nothing through.
+
+  Defaults keep today's kinds solid.
+- New kinds: `Open`, `Stairs` (oriented, drawn per heading: the heading is
+  the uphill direction), `Ladder`, `CableRiser`. Each one is buildable from
+  the build menu like any other structure.
+
+### What passes between levels
+
+One function answers every vertical question:
+
+```rust
+enum Through { Fall, Air, Light, Sight /* later: Projectile, ... */ }
+fn passes(grid: &Grid, defs: &Defs, x: u16, y: u16, lower_z: i16, what: Through) -> bool
+```
+
+It reads the floor of the upper tile `(x, y, lower_z + 1)`: its definition's
+`vertical` rules and its subfloor. Air, light, sight and falling all call it,
+and so will projectiles. The rule for a new kind of thing passing is one new
+case here.
+
+### Ways between levels
+
+Movement and crew pathfinding share one function. It lists the vertical
+moves from a tile:
+
+```rust
+enum VerticalWay { Stairs, Ladder /* later: Ramp, Elevator, Float */ }
+fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Position, VerticalWay)>
+```
+
+- **Stairs** at `(x, y, z)` with uphill heading `d`: a move in direction `d`
+  goes to `(x + dx, y + dy, z + 1)`. It needs the tile above the stairs
+  `(x, y, z + 1)` to be open (headroom) and the landing to be enterable.
+  - Going down, you walk from the landing onto the open tile above the
+    stairs, then fall onto the stairs. No special case is needed.
+- **Ladder** at `(x, y, z)`: Climb up reaches `(x, y, z + 1)` when that tile
+  is also a ladder, and Climb down works the same way. A ladder's upper end
+  is an opening that holds you, so you don't fall down it.
+  - The player climbs with the right-click menu on their own tile, or with
+    keys (`PageUp`/`PageDown`) while standing on a ladder.
+- **Falling** is not a move anyone chooses. A new tick system,
+  `FallSystem`, is added at the **end** of the schedule (existing systems
+  are never reordered).
+  - It moves every person, crew member and loose item that stands on Open,
+    unsupported, with gravity, to the tile below.
+  - It moves one level per tick, so a deep shaft takes several ticks.
+  - It lands on the first tile it can enter. If the tile below is blocked
+    (a wall), the thing stays where it is, held up by what is below.
+- Crew pathfinding searches over `(grid, x, y, z)`. It takes its vertical
+  edges from `vertical_moves`, so crew use stairs and ladders, and any later
+  way, as soon as it is listed there. Crew never choose to fall.
+
+### Air, light and power
+
+- **Air:** each level keeps its own `Atmosphere`. After each level steps, a
+  vertical exchange runs between `(x, y, z)` and `(x, y, z + 1)` wherever
+  `passes(.., Air)` is true. It uses the same exchange as across a dock
+  port (`exchange_across`), from the lowest level up, in fixed order.
+- **Light:** the light flood fill treats `passes(.., Light)` as a neighbour
+  up or down, with the usual falloff. Light is derived, so nothing is
+  saved.
+- **Power:** cable networks are found per level, then joined at riser pairs
+  with the same join machinery as power through a dock port
+  (`share_across`).
+
+### Docking and grids
+
+- A port docks only to a port at the same world level. `DockLink` records the
+  level difference between the grids as well as the tile offset.
+- Walking, crew and air across a port happen on the port's level.
+- Collisions (grids phase 5, not built) must compare world level ranges
+  before tiles. The plan for that phase gets this rule.
+
+### Drawing
+
+- The snapshot describes the player's level of the view grid, as now. It also
+  carries the levels below it, down to a limit (3), each as a layer.
+- Drawing order runs from the lowest layer up. Each layer above the lowest
+  skips its Open tiles, so the lower layer shows through. Lower layers are
+  darkened by their depth.
+- Entities on lower levels are drawn in their layer, darkened.
+- Other grids are drawn at the viewer's world level, with their own lower
+  levels in the same way.
+- The HUD shows the player's level. The mouse look window describes an Open
+  tile as open and names what is below.
+- The terminal renderer draws the player's level only, with a glyph for Open.
+
+### Saves and determinism
+
+- The save version is bumped in phase 1:
+  - grid records hold their levels by `z`;
+  - entity records hold `z`;
+  - the transform holds its world level.
+- Phase 1 changes no behaviour. The pinned determinism hashes are re-pinned
+  only after the same behaviour digest check used in step 4 of the headings
+  plan: entities and grids match `main` after the same runs.
+
+### Built to grow
+
+Things deliberately left out, and how the model leaves room for them:
+
+- **Adding or removing levels:** `Levels` is addressed by `z`, so it can
+  push a level on top or underneath. No system caches the level count or a
+  vector index.
+- **Growing a grid:** all levels grow together (`TileMap::grow` per level).
+- **Ramps and elevators:** new `VerticalWay` cases, plus a tile kind (a ramp)
+  or an entity (an elevator platform).
+- **Float up:** a `VerticalWay` gated on `has_gravity` being false and the
+  tile above passing.
+- **Gravity:** replace `has_gravity` with real data (per grid or per level).
+- **Projectiles:** a new `Through` case.
+- **Ships changing world level:** set `GridTransform::level`, after an
+  overlap check against other grids.
+
+## Phases
+
+Each phase is one PR with the full gate green.
+
+1. **Levels in the model.**
+   - `Levels`, `Level`, `z` on `Position` and `level` on `GridTransform`.
+   - Every system reads and writes through the level of the position it acts
+     on.
+   - Save version bump.
+   - Every grid still has one level, level 0, so behaviour is unchanged. The
+     digest check proves it.
+2. **Several levels.**
+   - Open, the `vertical` defs field and the per-level underlay.
+   - Every system runs on every level independently: atmosphere, light,
+     power, items, crew, construction and interaction.
+   - The demo station gets levels −1, 0 and +1, laid out in code, with
+     stairs, a ladder and a hole placed for the later phases.
+   - Docking matches world levels.
+   - Drawing shows the player's level, and the HUD shows which level it is.
+   - Tests reach other levels by placing entities there directly.
+3. **Moving between levels.**
+   - `vertical_moves` and `passes`.
+   - Stairs, ladders with the climb action and keys, and `FallSystem`.
+   - Crew pathfinding across levels.
+   - Stairs art per heading, ladder art.
+4. **Air, light and power between levels.**
+   - Vertical air exchange and light through Open.
+   - Cable risers with their art.
+5. **Seeing below.**
+   - Lower-level layers in the snapshot, darkened drawing through Open (CPU
+     and GPU, checked by the parity test).
+   - Other grids by world level.
+   - Mouse look on Open tiles.
+
+New art needed: Open (an edge or shadow treatment rather than a full tile),
+stairs `_s/_n/_e`, a ladder, and a cable riser. Commission it early so it
+arrives before phases 3 to 5. Until then, stand-ins can be drawn in code.
