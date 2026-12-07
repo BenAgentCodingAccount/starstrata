@@ -69,8 +69,8 @@ impl TickSystem for FlightSystem {
             _ => {}
         }
 
-        // Pilots whose helm is gone, or who are not on the grid they fly,
-        // let go.
+        // Pilots whose helm is gone, or who are not beside it (within one
+        // tile, where they took it, on its grid and level), let go.
         let mut pilots: Vec<(Entity, Piloting)> = Vec::new();
         let mut gone: Vec<Entity> = Vec::new();
         for (entity, pos, piloting) in world.query::<(Entity, &Position, &Piloting)>().iter(world) {
@@ -79,7 +79,11 @@ impl TickSystem for FlightSystem {
                 .get(piloting.grid)
                 .and_then(|g| g.level(piloting.z))
                 .and_then(|l| l.tile_map.tile(hx, hy));
-            if pos.grid == piloting.grid && pos.z == piloting.z && helm == Some(TileKind::Helm) {
+            let beside = pos.grid == piloting.grid
+                && pos.z == piloting.z
+                && pos.x.abs_diff(hx) <= 1
+                && pos.y.abs_diff(hy) <= 1;
+            if beside && helm == Some(TileKind::Helm) {
                 pilots.push((entity, *piloting));
             } else {
                 gone.push(entity);
@@ -255,8 +259,18 @@ mod tests {
     fn moving_away_from_the_helm_lets_go_of_it() {
         let mut engine = at_the_helm();
         helm(&mut engine, 1, 0, 0);
-        engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::new(1, 0)));
+        engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::right()));
         engine.tick();
+        assert_eq!(engine.piloting(), None);
+    }
+
+    #[test]
+    fn a_pilot_carried_away_from_the_helm_lets_go() {
+        let mut engine = at_the_helm();
+        let player = engine.player().unwrap();
+        let (hx, hy) = SHUTTLE_HELM;
+        *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(SHIP, hx, hy + 3, 0);
+        helm(&mut engine, 1, 0, 0);
         assert_eq!(engine.piloting(), None);
     }
 

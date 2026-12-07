@@ -252,7 +252,7 @@ mod tests {
         );
         assert_eq!(
             build_hint(&crate::game::world::PlayerCommand::Move(
-                crate::game::world::MoveIntent::new(0, 0)
+                crate::game::world::MoveIntent::up()
             )),
             None
         );

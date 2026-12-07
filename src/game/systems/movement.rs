@@ -117,11 +117,9 @@ impl TickSystem for MovementSystem {
         };
 
         // Update facing to move direction (even if blocked)
-        let heading = Heading::from_offset(command.dx as i8, command.dy as i8);
-        if let (Some(mut facing), Some(heading)) =
-            (world.get_mut::<Heading>(player_entity), heading)
-        {
-            *facing = heading;
+        let dir = command.heading();
+        if let Some(mut facing) = world.get_mut::<Heading>(player_entity) {
+            *facing = dir;
         }
 
         // Stepping out of a docked port crosses to the port on the other
@@ -129,10 +127,7 @@ impl TickSystem for MovementSystem {
         let Some(here) = world.get::<Position>(player_entity).copied() else {
             return;
         };
-        if let Some((there, dir)) = grids
-            .docks
-            .step_across(here, (command.dx as i8, command.dy as i8))
-        {
+        if let Some((there, dir)) = grids.docks.step_across(here, dir.offset()) {
             let open = grids
                 .get(there.grid)
                 .and_then(|g| g.level(there.z))
@@ -152,12 +147,10 @@ impl TickSystem for MovementSystem {
 
         // Uphill off stairs: up to the level above, or nowhere. A closed
         // door at the top opens instead, as a step into one does.
-        let dir = Heading::from_offset(command.dx as i8, command.dy as i8);
         let up_stairs = grids
             .get(here.grid)
-            .zip(dir)
-            .filter(|(grid, dir)| vertical::climbs_stairs(grid, here, *dir))
-            .map(|(grid, _)| vertical::stairs_up(grid, world.resource::<Defs>(), here));
+            .filter(|grid| vertical::climbs_stairs(grid, here, dir))
+            .map(|grid| vertical::stairs_up(grid, world.resource::<Defs>(), here));
         if let Some(landing) = up_stairs {
             if let Some(landing) = landing.filter(|&l| !grids.open_closed_door(l)) {
                 world.entity_mut(player_entity).insert(landing);
@@ -199,8 +192,8 @@ impl MovementSystem {
     fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
         let (x, y) = (pos.x, pos.y);
         let target = (
-            i32::from(x) + i32::from(intent.dx),
-            i32::from(y) + i32::from(intent.dy),
+            i32::from(x) + i32::from(intent.dx()),
+            i32::from(y) + i32::from(intent.dy()),
         );
         let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
         let (tx, ty) = match (tx, ty) {

@@ -424,7 +424,11 @@ impl GameEngine {
         let mut engine = Self {
             grids,
             ecs,
-            input_buffer: state.input_buffer.iter().map(command_from_record).collect(),
+            input_buffer: state
+                .input_buffer
+                .iter()
+                .filter_map(command_from_record)
+                .collect(),
             tick_count: state.tick_count,
             schedule,
             debug: false,

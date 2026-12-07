@@ -666,43 +666,58 @@ impl Piloting {
     }
 }
 
-/// Queued request to move an entity by a tile delta, resolved on the next
-/// tick. Buffered in `GameEngine`'s input buffer; one intent consumed per tick.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Default,
-    bevy_ecs::component::Component,
-    Serialize,
-    Deserialize,
-)]
-pub struct MoveIntent {
-    pub dx: i16,
-    pub dy: i16,
-}
+/// Queued request to move the player one tile, resolved on the next tick.
+/// Buffered in `GameEngine`'s input buffer; one intent consumed per tick.
+///
+/// It holds a [`Heading`], so it is always exactly one step in one of the
+/// four directions: a move that skips tiles (through a wall) or goes
+/// diagonally can't be made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoveIntent(Heading);
 
 impl MoveIntent {
-    pub const fn new(dx: i16, dy: i16) -> Self {
-        Self { dx, dy }
+    /// A step toward `heading`.
+    pub const fn toward(heading: Heading) -> Self {
+        Self(heading)
+    }
+
+    /// A step by `(dx, dy)`, when that is one of the four unit steps.
+    pub const fn new(dx: i8, dy: i8) -> Option<Self> {
+        match Heading::from_offset(dx, dy) {
+            Some(heading) => Some(Self(heading)),
+            None => None,
+        }
     }
 
     pub const fn up() -> Self {
-        Self::new(0, -1)
+        Self(Heading::N)
     }
 
     pub const fn down() -> Self {
-        Self::new(0, 1)
+        Self(Heading::S)
     }
 
     pub const fn left() -> Self {
-        Self::new(-1, 0)
+        Self(Heading::W)
     }
 
     pub const fn right() -> Self {
-        Self::new(1, 0)
+        Self(Heading::E)
+    }
+
+    /// The direction of the step.
+    pub const fn heading(self) -> Heading {
+        self.0
+    }
+
+    /// The step's x change: -1, 0 or 1.
+    pub const fn dx(self) -> i8 {
+        self.0.dx()
+    }
+
+    /// The step's y change: -1, 0 or 1.
+    pub const fn dy(self) -> i8 {
+        self.0.dy()
     }
 }
 
@@ -1109,7 +1124,7 @@ mod tests {
     #[test]
     fn facing_from_move_intent() {
         let intent = MoveIntent::right();
-        let f = Heading::from_offset(intent.dx as i8, intent.dy as i8).unwrap();
+        let f = intent.heading();
         assert_eq!(f, Heading::E);
     }
 

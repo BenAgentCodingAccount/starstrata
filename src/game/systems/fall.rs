@@ -50,7 +50,8 @@ impl TickSystem for FallSystem {
         for (entity, to) in falls {
             let mut thing = world.entity_mut(entity);
             thing.insert(to);
-            thing.remove::<WorkingOn>();
+            // Falling lets go of whatever it was doing: work, the helm.
+            thing.remove::<(WorkingOn, crate::game::world::Piloting)>();
             if let Some(mut path) = thing.get_mut::<Path>() {
                 path.0.clear();
             }
@@ -61,6 +62,7 @@ impl TickSystem for FallSystem {
 #[cfg(test)]
 mod tests {
     use crate::game::demo_levels::UPPER_DECK_HOLE;
+    use crate::game::schedule::TickSystem;
     use crate::game::test_support::*;
     use crate::game::world::TileKind;
 
@@ -81,6 +83,21 @@ mod tests {
         assert_eq!(player_pos(&engine), Position { z: 0, ..at });
         engine.tick();
         assert_eq!(player_pos(&engine).z, 0, "the floor holds");
+    }
+
+    #[test]
+    fn a_fall_lets_go_of_the_helm() {
+        let (mut engine, at) = player_over_the_hole();
+        let player = engine.player().unwrap();
+        let piloting = crate::game::world::Piloting::new(at.grid, at.z, (at.x, at.y));
+        engine.ecs.entity_mut(player).insert(piloting);
+        // Run the fall alone: in a full tick, flight would drop this
+        // helmless pilot first.
+        let mut input = std::collections::VecDeque::new();
+        let (ecs, grids) = (&mut engine.ecs, &mut engine.grids);
+        super::FallSystem.run(ecs, grids, 0, &mut input);
+        assert_eq!(player_pos(&engine).z, 0);
+        assert_eq!(engine.piloting(), None);
     }
 
     #[test]
