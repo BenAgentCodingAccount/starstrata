@@ -12,12 +12,12 @@ use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
 use crate::game::systems::Notice;
 use crate::game::world::{
-    Facing, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
+    Heading, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
 };
 
 /// Interaction system: processes `PlayerCommand::Interact` (E: the tile
 /// straight ahead) and `PlayerCommand::UseTile` (a left click: any tile in
-/// reach, see [`Facing::reaches`]).
+/// reach, see [`Heading::reaches`]).
 ///
 /// Straight ahead, a construction site on the player's own grid is worked
 /// on. Otherwise the tile's `default_use` from the definitions decides:
@@ -59,7 +59,7 @@ impl TickSystem for InteractSystem {
         let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
             return;
         };
-        let Some(facing) = world.get::<Facing>(player_entity).copied() else {
+        let Some(facing) = world.get::<Heading>(player_entity).copied() else {
             return;
         };
 
@@ -67,10 +67,10 @@ impl TickSystem for InteractSystem {
         // across the dock), or a clicked tile in reach on the player's grid.
         let ahead = match offset {
             None => true,
-            Some(o) => o == (facing.0, facing.1),
+            Some(o) => o == facing.offset(),
         };
         let target = if ahead {
-            grids.docks.neighbour(player_pos, (facing.0, facing.1))
+            grids.docks.neighbour(player_pos, facing.offset())
         } else {
             let (dx, dy) = offset.unwrap_or_default();
             if !facing.reaches(dx, dy) {
@@ -297,7 +297,7 @@ mod tests {
                 pos.x = 94;
                 pos.y = 76;
             }
-            engine.ecs.entity_mut(player).insert(Facing(1, 0));
+            engine.ecs.entity_mut(player).insert(Heading::E);
         }
 
         // Machine at (95, 76) starts with no state -> counts as on.
@@ -364,7 +364,7 @@ mod tests {
     }
 
     /// The demo scene with the player at `(x, y)` on the station, facing `f`.
-    fn player_at(x: u16, y: u16, f: Facing) -> GameEngine {
+    fn player_at(x: u16, y: u16, f: Heading) -> GameEngine {
         let mut engine = GameEngine::new_demo_scene();
         let player = engine.player().unwrap();
         engine
@@ -376,21 +376,21 @@ mod tests {
 
     #[test]
     fn reach_is_own_tile_and_the_front_cone() {
-        let down = Facing::down();
+        let down = Heading::S;
         for (dx, dy) in [(0, 0), (0, 1), (-1, 1), (1, 1)] {
             assert!(down.reaches(dx, dy), "({dx},{dy}) in reach");
         }
         for (dx, dy) in [(1, 0), (-1, 0), (0, -1), (1, -1), (-1, -1), (0, 2), (2, 1)] {
             assert!(!down.reaches(dx, dy), "({dx},{dy}) out of reach");
         }
-        assert!(Facing::left().reaches(-1, -1));
-        assert!(!Facing::left().reaches(1, 0));
+        assert!(Heading::W.reaches(-1, -1));
+        assert!(!Heading::W.reaches(1, 0));
     }
 
     #[test]
     fn click_opens_a_door_on_a_front_diagonal() {
         // Door at (103, 93); player up and left of it, facing down.
-        let mut engine = player_at(102, 92, Facing::down());
+        let mut engine = player_at(102, 92, Heading::S);
         engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 1 });
         engine.tick();
         assert_eq!(
@@ -402,7 +402,7 @@ mod tests {
     #[test]
     fn click_out_of_reach_does_nothing() {
         // The door is to the side (facing up): out of reach.
-        let mut engine = player_at(102, 93, Facing::up());
+        let mut engine = player_at(102, 93, Heading::N);
         let before = engine.tile_map().state(103, 93);
         engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 0 });
         engine.tick();
@@ -411,10 +411,10 @@ mod tests {
 
     #[test]
     fn click_straight_ahead_matches_e() {
-        let mut clicked = player_at(103, 92, Facing::down());
+        let mut clicked = player_at(103, 92, Heading::S);
         clicked.enqueue(PlayerCommand::UseTile { dx: 0, dy: 1 });
         clicked.tick();
-        let mut pressed = player_at(103, 92, Facing::down());
+        let mut pressed = player_at(103, 92, Heading::S);
         pressed.enqueue(PlayerCommand::Interact);
         pressed.tick();
         assert_eq!(

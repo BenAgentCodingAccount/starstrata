@@ -8,14 +8,14 @@ use bevy_ecs::world::World;
 use crate::game::engine::{DesignatedPlayer, NextPersistId};
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
-use crate::game::world::{Facing, Item, ItemContainer, PlayerCommand, Position};
+use crate::game::world::{Heading, Item, ItemContainer, PlayerCommand, Position};
 
 /// Item system: processes `PlayerCommand::PickUp` and `PlayerCommand::Drop`.
 ///
 /// PickUp { item, count }: Takes `n = min(count, stack_count, space)` items of
 ///     the item entity with `PersistId` == `item` in reach: on the player's
 ///     tile or one of the three in front on the player's grid
-///     ([`Facing::reaches`]). `count == 0`, a missing id, or an item out of
+///     ([`Heading::reaches`]). `count == 0`, a missing id, or an item out of
 ///     reach → nothing.
 ///     If `n == stack_count`, despawns the entity; otherwise reduces its
 ///     `stack_count` by `n`. `space` comes from `Inventory::space_for`.
@@ -54,7 +54,7 @@ impl TickSystem for ItemSystem {
             return;
         };
         let facing = world
-            .get::<Facing>(player_entity)
+            .get::<Heading>(player_entity)
             .copied()
             .unwrap_or_default();
         let in_reach = |pos: &Position| {
@@ -1302,7 +1302,7 @@ mod tests {
     }
 
     /// Wrench at (70, 90): the player stands at `(x, y)` facing `f`.
-    fn wrench_pickup_from(x: u16, y: u16, f: crate::game::world::Facing) -> bool {
+    fn wrench_pickup_from(x: u16, y: u16, f: crate::game::heading::Heading) -> bool {
         let mut engine = GameEngine::new_demo_scene();
         let player = engine.player().unwrap();
         engine
@@ -1328,14 +1328,11 @@ mod tests {
 
     #[test]
     fn pickup_reaches_the_front_cone_only() {
-        use crate::game::world::Facing;
-        assert!(wrench_pickup_from(70, 89, Facing::down()), "straight ahead");
-        assert!(wrench_pickup_from(69, 89, Facing::down()), "front diagonal");
-        assert!(!wrench_pickup_from(69, 90, Facing::down()), "to the side");
-        assert!(!wrench_pickup_from(70, 91, Facing::down()), "behind");
-        assert!(
-            !wrench_pickup_from(70, 88, Facing::down()),
-            "two tiles away"
-        );
+        use crate::game::heading::Heading;
+        assert!(wrench_pickup_from(70, 89, Heading::S), "straight ahead");
+        assert!(wrench_pickup_from(69, 89, Heading::S), "front diagonal");
+        assert!(!wrench_pickup_from(69, 90, Heading::S), "to the side");
+        assert!(!wrench_pickup_from(70, 91, Heading::S), "behind");
+        assert!(!wrench_pickup_from(70, 88, Heading::S), "two tiles away");
     }
 }

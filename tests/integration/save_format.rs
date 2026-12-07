@@ -225,12 +225,22 @@ fn sample_defs() -> starstrata::game::Defs {
             name: "Wall".to_string(),
             default_use: starstrata::game::Use::Toggle,
             power_draw: 1,
+            heading: starstrata::game::heading::HeadingDef {
+                oriented: true,
+                sprite_per_heading: true,
+                mirror_west: false,
+            },
         }],
         decorations: vec![DecorationDef {
             kind: 1,
             name: "Reactor".to_string(),
             default_use: starstrata::game::Use::Nothing,
             power_output: 20,
+            heading: starstrata::game::heading::HeadingDef {
+                oriented: true,
+                sprite_per_heading: true,
+                mirror_west: false,
+            },
         }],
     }
 }
@@ -257,6 +267,9 @@ fn sample_state() -> SimState {
             transform: (1, -2, 3),
             anchored: true,
             velocity: (4, -5, 6),
+            tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
+                .into_iter()
+                .collect(),
             tile_overrides: [(
                 (1, 2),
                 starstrata::game::grid::TileOverride {
@@ -312,7 +325,7 @@ fn sample_state() -> SimState {
                 None,
             ]),
             layer: 2,
-            facing: Some((0, 1)),
+            facing: Some(starstrata::game::heading::Heading::E),
             path: Some(vec![(0, 6, 5)]),
             move_speed: Some(3),
             step_cooldown: Some(0),
@@ -356,6 +369,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (12, 0xce0e560193f92108),
     (13, 0x553a0783cb7f3dff),
     (14, 0xbf1964d3569ed10a),
+    (15, 0xf86160f76ba3a245),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

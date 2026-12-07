@@ -13,7 +13,7 @@ use std::collections::HashSet;
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::{site_options, top_to_structure, SiteAction};
 use crate::game::power::NetworkPower;
-use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
+use crate::game::world::{Heading, PlayerCommand, TileKind, TileMap, TileState};
 use crate::game::{Defs, GameEngine, Grid, GridId, GridTransform, PlayerAction, PlayerActionKind};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
@@ -32,7 +32,7 @@ pub struct RenderEntity {
     pub layer: u8,
     pub tint: Color,
     /// True when the entity's facing direction is left (dx < 0).
-    /// Entities without a Facing component get false.
+    /// Entities without a Heading component get false.
     pub flip_x: bool,
 }
 
@@ -323,14 +323,14 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     let player_position = engine
         .player_position()
         .map(|p| (u32::from(p.x), u32::from(p.y)));
-    let player_facing = engine.player_facing().map(|Facing(dx, dy)| (dx, dy));
+    let player_facing = engine.player_facing().map(Heading::offset);
 
     // The tile the player faces: player position + facing, clamped to the map.
     let faced_tile = player_position
         .and_then(|(px, py)| {
             engine
                 .player_facing()
-                .map(|Facing(dx, dy)| (px as i32 + dx as i32, py as i32 + dy as i32))
+                .map(|h| (px as i32 + h.dx() as i32, py as i32 + h.dy() as i32))
         })
         .and_then(|(tx, ty)| {
             if tx >= 0 && ty >= 0 && (tx as u16) < map_w && (ty as u16) < map_h {
@@ -879,7 +879,7 @@ mod tests {
     /// Player stands at (5, 5) facing down, so the faced tile is (5, 6).
     fn faced_tile_is_floor(engine: &GameEngine) -> bool {
         engine.player_position() == Some(Position::primary(5, 5))
-            && engine.player_facing() == Some(crate::game::world::Facing::down())
+            && engine.player_facing() == Some(crate::game::world::Heading::S)
             && engine.tile_map().tile(5, 6) == Some(TileKind::Floor)
     }
 

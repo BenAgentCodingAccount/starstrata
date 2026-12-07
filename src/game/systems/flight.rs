@@ -139,7 +139,7 @@ fn free_to_fly(grids: &Grids, grid: GridId) -> bool {
 mod tests {
     use super::*;
     use crate::game::demo_scene::{SHUTTLE_HELM, SHUTTLE_TRANSFORM};
-    use crate::game::world::Facing;
+    use crate::game::heading::Heading;
     use crate::game::{GameEngine, GridTransform};
 
     const SHIP: GridId = GridId(1);
@@ -160,7 +160,7 @@ mod tests {
         engine
             .ecs
             .entity_mut(player)
-            .insert((Position::new(SHIP, hx, hy + 1), Facing::up()));
+            .insert((Position::new(SHIP, hx, hy + 1), Heading::N));
         engine.enqueue(PlayerCommand::Interact);
         engine.tick();
         assert_eq!(engine.take_notice(), Some("At the helm"));

@@ -23,6 +23,7 @@ use std::sync::OnceLock;
 use serde::{Deserialize, Serialize};
 
 use crate::game::construction::Structure;
+use crate::game::heading::HeadingDef;
 use crate::game::world::{Item, TileKind};
 
 /// What left-clicking a thing does by default.
@@ -84,6 +85,9 @@ pub struct TileDef {
     /// Power used per tick while on (machines and lamps).
     #[serde(default)]
     pub power_draw: u32,
+    /// Whether it has a heading, and what for. Default: none.
+    #[serde(default)]
+    pub heading: HeadingDef,
 }
 
 /// One decoration kind (placed objects that are not tiles).
@@ -99,6 +103,9 @@ pub struct DecorationDef {
     /// Power fed into a cable beside it each tick.
     #[serde(default)]
     pub power_output: u32,
+    /// Whether it has a heading, and what for. Default: none.
+    #[serde(default)]
+    pub heading: HeadingDef,
 }
 
 /// A stat one instance can override.
@@ -387,7 +394,10 @@ mod tests {
             .contains("costs item id 4"));
         let no_helm = BUILTIN[2]
             .1
-            .replace("(kind: Helm, name: \"Helm\", default_use: Pilot),", "");
+            .replace(
+                "(kind: Helm, name: \"Helm\", default_use: Pilot, heading: (sprite_per_heading: true)),",
+                "",
+            );
         assert!(parse_with(items, &no_helm)
             .unwrap_err()
             .contains("Helm has 0 entries"));

@@ -10,7 +10,7 @@ use super::test_room::{Crew, Player};
 use crate::game::grid::GridTransform;
 use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
 use crate::game::world::{
-    CrewRole, Decoration, Facing, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, Routine,
+    CrewRole, Decoration, Heading, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, Routine,
     StepCooldown, TileKind, TileMap, Underlay,
 };
 use crate::game::{item_of_kind, spawn_with_id};
@@ -268,7 +268,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
                 MoveSpeed { ticks_per_step: 3 },
                 StepCooldown(0),
                 OpenedDoor(None),
-                Facing(0, 1),
+                Heading::S,
                 Routine {
                     def_index: def_index as u8,
                     phase: *phase,
@@ -500,7 +500,7 @@ mod tests {
     }
 
     /// Put the player on `pos`, facing `facing`.
-    fn place_player(engine: &mut GameEngine, pos: Position, facing: Facing) {
+    fn place_player(engine: &mut GameEngine, pos: Position, facing: Heading) {
         let player = engine.player().expect("player");
         engine.ecs.entity_mut(player).insert((pos, facing));
     }
@@ -523,11 +523,7 @@ mod tests {
         let mut engine = GameEngine::new_demo_scene();
         let ship = crate::game::GridId(1);
         let station = crate::game::GridId::PRIMARY;
-        place_player(
-            &mut engine,
-            Position::new(station, 115, 90),
-            Facing::right(),
-        );
+        place_player(&mut engine, Position::new(station, 115, 90), Heading::E);
         // Both ports start sealed.
         step(&mut engine, east());
         assert_eq!(
@@ -540,13 +536,13 @@ mod tests {
             engine.player_position().unwrap(),
             Position::new(station, 116, 90)
         );
-        // Facing out of the station port, E works the ship's port across.
+        // Heading out of the station port, E works the ship's port across.
         step(&mut engine, PlayerCommand::Interact);
         let ship_port = engine.grids.get(ship).unwrap().tile_map.state(0, 6);
         assert_eq!(ship_port, Some(TileState::Airlock { sealed: false }));
         step(&mut engine, east());
         assert_eq!(engine.player_position().unwrap(), Position::new(ship, 0, 6));
-        assert_eq!(engine.player_facing(), Some(Facing::right()));
+        assert_eq!(engine.player_facing(), Some(Heading::E));
         step(&mut engine, east());
         assert_eq!(engine.player_position().unwrap(), Position::new(ship, 1, 6));
         // And back.
@@ -632,7 +628,7 @@ mod tests {
     fn take_the_helm(engine: &mut GameEngine) {
         let ship = crate::game::GridId(1);
         let (hx, hy) = SHUTTLE_HELM;
-        place_player(engine, Position::new(ship, hx, hy + 1), Facing::up());
+        place_player(engine, Position::new(ship, hx, hy + 1), Heading::N);
         step(engine, PlayerCommand::Interact);
         assert_eq!(engine.take_notice(), Some("At the helm"));
     }
@@ -642,7 +638,7 @@ mod tests {
         let mut engine = GameEngine::new_demo_scene();
         let ship = crate::game::GridId(1);
         // Away from the helm, the helm commands are refused.
-        place_player(&mut engine, Position::new(ship, 5, 4), Facing::right());
+        place_player(&mut engine, Position::new(ship, 5, 4), Heading::E);
         step(&mut engine, PlayerCommand::Undock);
         assert_eq!(engine.take_notice(), Some("Take the helm first"));
         assert!(engine.grids.docks.parent_link(ship).is_some());

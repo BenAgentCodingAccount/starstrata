@@ -20,6 +20,7 @@ pub mod demo_scene;
 pub mod dock;
 pub mod engine;
 pub mod grid;
+pub mod heading;
 pub mod items;
 pub mod lighting;
 pub mod look;
@@ -52,7 +53,7 @@ pub use schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{
-    discriminant_to_tile, Decoration, Facing, Item, ItemContainer, MoveIntent, PersistId,
+    discriminant_to_tile, Decoration, Heading, Item, ItemContainer, MoveIntent, PersistId,
     PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
 };
 
