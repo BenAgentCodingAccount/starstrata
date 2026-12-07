@@ -454,6 +454,21 @@ impl Facing {
     pub const fn right() -> Self {
         Self(1, 0)
     }
+
+    /// Whether the tile at offset `(dx, dy)` from the player is in reach of
+    /// a click: the player's own tile, the faced tile and the two front
+    /// diagonals (a wide cone). Offsets beyond one tile never reach.
+    pub fn reaches(&self, dx: i8, dy: i8) -> bool {
+        if dx.abs() > 1 || dy.abs() > 1 {
+            return false;
+        }
+        if (dx, dy) == (0, 0) {
+            return true;
+        }
+        // Dot product with the facing: the faced tile and both front
+        // diagonals score 1; side tiles score 0 and behind -1.
+        i16::from(dx) * i16::from(self.0) + i16::from(dy) * i16::from(self.1) > 0
+    }
 }
 
 /// The player is working on the construction site at `(x, y)`.
@@ -520,6 +535,11 @@ pub enum PlayerCommand {
     Move(MoveIntent),
     /// Interact with the tile at player position + facing.
     Interact,
+    /// Use the tile at player position + `(dx, dy)`, a left click: in reach
+    /// only (see [`Facing::reaches`]), else nothing. Straight ahead it is
+    /// `Interact`. Consumed by `InteractSystem`; an item pick-up in reach is
+    /// `PickUp` instead.
+    UseTile { dx: i8, dy: i8 },
     /// Pick up `count` items of the entity with `PersistId` `item` from the
     /// player's tile. `count == 0` or a missing/wrong id does nothing.
     PickUp { item: u64, count: u16 },

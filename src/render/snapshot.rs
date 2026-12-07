@@ -315,8 +315,10 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
         others: layers,
     };
 
-    let tile_map = &engine.view_grid().tile_map;
-    let sites = &snapshot.sites;
+    let (map_w, map_h) = {
+        let tile_map = &engine.view_grid().tile_map;
+        (tile_map.width(), tile_map.height())
+    };
 
     let player_position = engine
         .player_position()
@@ -331,11 +333,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
                 .map(|Facing(dx, dy)| (px as i32 + dx as i32, py as i32 + dy as i32))
         })
         .and_then(|(tx, ty)| {
-            if tx >= 0
-                && ty >= 0
-                && (tx as u16) < tile_map.width()
-                && (ty as u16) < tile_map.height()
-            {
+            if tx >= 0 && ty >= 0 && (tx as u16) < map_w && (ty as u16) < map_h {
                 Some((tx as u16, ty as u16))
             } else {
                 None
@@ -368,54 +366,12 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
         Vec::new()
     };
 
-    let player_container = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
-
     // Build menu for the faced tile.
     let site_menu = match faced_tile {
-        Some((fx, fy)) => {
-            let site_here = sites.iter().find(|s| s.x == fx && s.y == fy);
-            match site_here {
-                Some(site) => vec![SiteMenuRow {
-                    label: format!("Cancel {}", site.label),
-                    cost: String::new(),
-                    affordable: true,
-                    command: PlayerCommand::CancelSite,
-                }],
-                None => site_options(tile_map, fx, fy)
-                    .into_iter()
-                    .map(|action| match action {
-                        SiteAction::Build(structure) => {
-                            let defs = engine.defs();
-                            let cost = defs.structure_cost(structure);
-                            SiteMenuRow {
-                                label: defs.structure_name(structure).to_string(),
-                                cost: defs.cost_string(cost),
-                                affordable: inventory_affords(player_container, cost),
-                                command: PlayerCommand::PlaceSite {
-                                    action: SiteAction::Build(structure),
-                                },
-                            }
-                        }
-                        SiteAction::Deconstruct => {
-                            let defs = engine.defs();
-                            let cost = deconstruct_refund(defs, tile_map, fx, fy);
-                            SiteMenuRow {
-                                label: "Deconstruct".to_string(),
-                                cost: defs.cost_string(cost),
-                                affordable: true,
-                                command: PlayerCommand::PlaceSite {
-                                    action: SiteAction::Deconstruct,
-                                },
-                            }
-                        }
-                    })
-                    .collect(),
-            }
-        }
+        Some((fx, fy)) => site_menu_at(engine, fx, fy),
         None => Vec::new(),
     };
+    let sites = &snapshot.sites;
 
     let faced_site = sites
         .iter()
@@ -436,6 +392,58 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     snapshot.ground_items = engine.ground_items();
     snapshot.crew = engine.crew_debug();
     snapshot
+}
+
+/// The build menu rows for tile `(x, y)` of the view grid: "Cancel ..." for
+/// a site there, otherwise what can be built there and "Deconstruct". The
+/// rows' commands act on the faced tile, so the player must face `(x, y)`
+/// before one is enqueued.
+pub fn site_menu_at(engine: &mut GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
+    let view = engine.view_grid().id;
+    let site_here = engine
+        .construction_sites_on(view)
+        .into_iter()
+        .find(|(sx, sy, _, _)| (*sx, *sy) == (x, y));
+    if let Some((_, _, action, _)) = site_here {
+        return vec![SiteMenuRow {
+            label: format!("Cancel {}", site_label(engine.defs(), &action)),
+            cost: String::new(),
+            affordable: true,
+            command: PlayerCommand::CancelSite,
+        }];
+    }
+    let player_container = engine
+        .player()
+        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
+    let tile_map = &engine.view_grid().tile_map;
+    let defs = engine.defs();
+    site_options(tile_map, x, y)
+        .into_iter()
+        .map(|action| match action {
+            SiteAction::Build(structure) => {
+                let cost = defs.structure_cost(structure);
+                SiteMenuRow {
+                    label: defs.structure_name(structure).to_string(),
+                    cost: defs.cost_string(cost),
+                    affordable: inventory_affords(player_container, cost),
+                    command: PlayerCommand::PlaceSite {
+                        action: SiteAction::Build(structure),
+                    },
+                }
+            }
+            SiteAction::Deconstruct => {
+                let cost = deconstruct_refund(defs, tile_map, x, y);
+                SiteMenuRow {
+                    label: "Deconstruct".to_string(),
+                    cost: defs.cost_string(cost),
+                    affordable: true,
+                    command: PlayerCommand::PlaceSite {
+                        action: SiteAction::Deconstruct,
+                    },
+                }
+            }
+        })
+        .collect()
 }
 
 /// A snapshot of one grid's own drawing data, in its tile coordinates:

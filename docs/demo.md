@@ -73,6 +73,9 @@ The table below lists every mapped action and its key bindings in each mode.
 | At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `1`–`0` (open inventory on that item) |
+| Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
+| Use, pick up or look at a tile | — | Left click |
+| Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
@@ -84,6 +87,10 @@ The table below lists every mapped action and its key bindings in each mode.
 - Key releases and repeats are ignored in terminal mode; graphics mode tracks held keys for continuous movement.
 - The debug overlay (F3) shows one `Power: <supply>/<demand> (<powered> of <machines> machines powered)` line per power network that has machines, or `Power: no machines` when there are none, plus an `Air: here <pressure> kPa <temperature> °C | ahead <pressure> kPa <temperature> °C` line giving the pressure and temperature of the player's tile and the faced tile (`vacuum` for Space or an empty air-holding tile, `sealed` for a wall, closed door or sealed airlock).
 - Sprite art is specified in [`docs/sprites.md`](sprites.md): every sprite file, its size, anchor, and how it is used.
+- **Mouse (graphics only):** hovering outlines the tile under the cursor and describes it in the bottom-right corner: its name and state ("Door (open)"), whether it has power, a construction site, objects, crew (by role) and items. A tile with no light shows "Too dark to see". With F3 on, the tooltip adds the air, temperature, light level, power network, draw, coordinates and grid. Only the grid the player is on can be hovered or clicked.
+- **Left click** does the thing's default use from `assets/defs/`: opens or closes a door, seals an airlock, switches a machine, takes a helm, picks up an item's whole stack. Crew open an inspect window (they are not disturbed); anything with no use (a wall, the floor, storage for now) opens the detailed look window. Using and picking up reach only the player's own tile and the three in front (straight ahead and both front diagonals). A near tile the player doesn't face turns them first (click again to act); a far tile turns them towards it and says "Too far". `E` still acts straight ahead only.
+- **Right click** opens a menu at the cursor for that tile: the use ("Open", "Seal", "Switch off", "Take the helm"), "Pick up" for each stack, "Inspect" for each crew member, "Deconstruct" or "Cancel ..." for a site, "Build..." (the build menu for that tile) and "Detailed look". Choosing a row turns the player if needed and acts at once; building and deconstructing need the tile straight ahead, as with `B`. Click a row or use the arrows and `Enter`; `Esc` or a click outside closes it.
+- Every open menu takes clicks: a click on a row chooses it (as `Enter`), a click outside closes the menu (as `Esc`). The detailed look window closes on `Esc`, `Enter` or any click.
 - **Pick up (`G`):** When there is more than one item on the player's tile, or a single stack larger than 1, `G` opens a pick-up list showing each stack (`"{name} x{count}"`) sorted by id. Choose a stack with Up/Down or a number key, then `Enter`: a single item is taken at once, and a larger stack opens a prompt asking how many to take (up to what fits; the default is the most that fits). `G` or `Esc` closes the list. With a single stack of 1 and room in the inventory, `G` picks it up immediately. If nothing fits, it shows "Inventory full".
 
 ---

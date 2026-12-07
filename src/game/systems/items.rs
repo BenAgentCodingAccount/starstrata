@@ -8,13 +8,15 @@ use bevy_ecs::world::World;
 use crate::game::engine::{DesignatedPlayer, NextPersistId};
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
-use crate::game::world::{Item, ItemContainer, PlayerCommand, Position};
+use crate::game::world::{Facing, Item, ItemContainer, PlayerCommand, Position};
 
 /// Item system: processes `PlayerCommand::PickUp` and `PlayerCommand::Drop`.
 ///
 /// PickUp { item, count }: Takes `n = min(count, stack_count, space)` items of
-///     the item entity with `PersistId` == `item` on the player's tile.
-///     `count == 0`, a missing id, or an item on another tile → nothing.
+///     the item entity with `PersistId` == `item` in reach: on the player's
+///     tile or one of the three in front on the player's grid
+///     ([`Facing::reaches`]). `count == 0`, a missing id, or an item out of
+///     reach → nothing.
 ///     If `n == stack_count`, despawns the entity; otherwise reduces its
 ///     `stack_count` by `n`. `space` comes from `Inventory::space_for`.
 ///
@@ -51,20 +53,32 @@ impl TickSystem for ItemSystem {
         let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
             return;
         };
+        let facing = world
+            .get::<Facing>(player_entity)
+            .copied()
+            .unwrap_or_default();
+        let in_reach = |pos: &Position| {
+            let dx = i32::from(pos.x) - i32::from(player_pos.x);
+            let dy = i32::from(pos.y) - i32::from(player_pos.y);
+            pos.grid == player_pos.grid
+                && dx.abs() <= 1
+                && dy.abs() <= 1
+                && facing.reaches(dx as i8, dy as i8)
+        };
 
         match command {
             PlayerCommand::PickUp { item, count } => {
                 if count == 0 {
                     return;
                 }
-                // Find the item entity with the given PersistId on the player's tile.
+                // Find the item entity with the given PersistId in reach.
                 let mut query =
                     world.query::<(Entity, &Position, &Item, &crate::game::world::PersistId)>();
                 let Some((item_entity, item)) =
                     query
                         .iter(world)
                         .find_map(|(entity, pos, item_comp, persist_id)| {
-                            if persist_id.0 == item && *pos == player_pos {
+                            if persist_id.0 == item && in_reach(pos) {
                                 Some((entity, *item_comp))
                             } else {
                                 None
@@ -149,6 +163,7 @@ impl TickSystem for ItemSystem {
             // Move and Interact are handled by other systems
             PlayerCommand::Move(_)
             | PlayerCommand::Interact
+            | PlayerCommand::UseTile { .. }
             | PlayerCommand::PlaceSite { .. }
             | PlayerCommand::CancelSite
             | PlayerCommand::Face { .. }
@@ -1284,5 +1299,43 @@ mod tests {
             .map(|(_, i)| (i.item_type_id, i.stack_count))
             .collect();
         assert!(stacks.contains(&(6, 3)));
+    }
+
+    /// Wrench at (70, 90): the player stands at `(x, y)` facing `f`.
+    fn wrench_pickup_from(x: u16, y: u16, f: crate::game::world::Facing) -> bool {
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().unwrap();
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert((Position::primary(70, 90), f));
+        let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert(Position::primary(x, y));
+        engine.enqueue(PlayerCommand::PickUp {
+            item: wrench_id,
+            count: 1,
+        });
+        engine.tick();
+        !engine
+            .ecs
+            .query::<&crate::game::world::PersistId>()
+            .iter(&engine.ecs)
+            .any(|p| p.0 == wrench_id)
+    }
+
+    #[test]
+    fn pickup_reaches_the_front_cone_only() {
+        use crate::game::world::Facing;
+        assert!(wrench_pickup_from(70, 89, Facing::down()), "straight ahead");
+        assert!(wrench_pickup_from(69, 89, Facing::down()), "front diagonal");
+        assert!(!wrench_pickup_from(69, 90, Facing::down()), "to the side");
+        assert!(!wrench_pickup_from(70, 91, Facing::down()), "behind");
+        assert!(
+            !wrench_pickup_from(70, 88, Facing::down()),
+            "two tiles away"
+        );
     }
 }

@@ -378,6 +378,7 @@ impl GameEngine {
                         i16::from(*turn),
                     ),
                     PlayerCommand::LeaveHelm => (11, 0, 0),
+                    PlayerCommand::UseTile { dx, dy } => (12, i16::from(*dx), i16::from(*dy)),
                 })
                 .collect(),
         }
@@ -572,6 +573,10 @@ impl GameEngine {
                         turn: *p2 as i8,
                     },
                     11 => PlayerCommand::LeaveHelm,
+                    12 => PlayerCommand::UseTile {
+                        dx: *p1 as i8,
+                        dy: *p2 as i8,
+                    },
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),
