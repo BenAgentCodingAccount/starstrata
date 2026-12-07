@@ -25,18 +25,31 @@ impl TickSystem for AtmosphereSystem {
         _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
         let _ = world;
-        // Each grid on its own; a docked port's outside side doesn't leak.
-        let covered: Vec<_> = grids
+        // Each level of each grid on its own, lowest first; a docked port's
+        // outside side doesn't leak.
+        let docks = &grids.docks;
+        let covered: Vec<Vec<_>> = grids
             .iter()
-            .map(|g| grids.docks.covered_ports(g.id))
+            .map(|g| {
+                g.levels
+                    .zs()
+                    .map(|z| docks.covered_ports(g.id, z))
+                    .collect()
+            })
             .collect();
         for (grid, covered) in grids.iter_mut().zip(&covered) {
-            atmosphere_step_covered(&mut grid.atmos, &grid.tile_map, covered);
+            for ((_, level), covered) in grid.levels.iter_mut().zip(covered) {
+                atmosphere_step_covered(&mut level.atmos, &level.tile_map, covered);
+            }
         }
         // Then air and heat cross each dock, between the two port tiles.
         let links = grids.docks.links().to_vec();
         for link in links {
             if let Some((p, c)) = grids.pair_mut(link.parent.grid, link.child.grid) {
+                let (Some(p), Some(c)) = (p.level_mut(link.parent.z), c.level_mut(link.child.z))
+                else {
+                    continue;
+                };
                 exchange_across(
                     &mut p.atmos,
                     &p.tile_map,

@@ -40,11 +40,14 @@ impl TickSystem for BoardSystem {
         if target == here.grid {
             return;
         }
-        let Some(arrival) = grids.get(target).and_then(|g| arrival_tile(&g.tile_map)) else {
+        let Some((z, arrival)) = grids.get(target).and_then(|g| {
+            let z = g.levels.base_z();
+            Some((z, arrival_tile(&g.level(z)?.tile_map)?))
+        }) else {
             return;
         };
         let mut entity = world.entity_mut(player);
-        entity.insert(Position::new(target, arrival.0, arrival.1));
+        entity.insert(Position::new(target, arrival.0, arrival.1, z));
         let _ = entity.remove::<WorkingOn>();
         let _ = entity.remove::<Path>();
         let _ = entity.remove::<Piloting>();

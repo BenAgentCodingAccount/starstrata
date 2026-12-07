@@ -552,7 +552,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
     // Give a few corridor tiles different amounts AND temperatures
     // (non-standard, so E / n has a remainder) through the engine's resource.
     {
-        let atmos = &mut engine.grids.primary_mut().atmos;
+        let atmos = &mut engine.grids.primary_mut().level_mut(0).unwrap().atmos;
         atmos
             .set_mix(
                 70,
@@ -637,7 +637,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
     let mut engine = GameEngine::new_demo_scene();
 
     {
-        let atmos = &mut engine.grids.primary_mut().atmos;
+        let atmos = &mut engine.grids.primary_mut().level_mut(0).unwrap().atmos;
         atmos
             .set_mix(
                 70,
@@ -666,7 +666,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
 
     let mut state = engine.sim_state();
     // Zero the loaded state's atmos_energy before from_sim_state.
-    for e in state.grids[0].atmos_energy.iter_mut() {
+    for e in state.grids[0].levels[0].atmos_energy.iter_mut() {
         *e = 0;
     }
     let mut loaded = GameEngine::from_sim_state(&state);

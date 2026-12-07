@@ -1,4 +1,4 @@
-//! The power tick system and its per-grid network cache.
+//! The power tick system and its per-level network cache.
 
 use std::collections::VecDeque;
 
@@ -10,10 +10,10 @@ use crate::game::schedule::TickSystem;
 use crate::game::systems::producers;
 use crate::game::world::{PlayerCommand, Position};
 
-/// Power system: sets every grid's `PowerStatus` each tick from its tiles
+/// Power system: sets every level's `PowerStatus` each tick from its tiles
 /// and producers (decorations), sharing power across docks.
 ///
-/// Each grid's networks depend only on its tiles, their states, the
+/// Each level's networks depend only on its tiles, their states, the
 /// producers (position and output) and the draws (definitions and tile
 /// overrides), so they are cached and found again only when one of those
 /// changes. Sharing power out is cheap and runs every tick.
@@ -22,11 +22,11 @@ use crate::game::world::{PlayerCommand, Position};
 /// port's connector): the joined network pools its supply. Nothing else
 /// crosses a dock.
 pub struct PowerSystem {
-    /// One cache per grid: each grid's networks are found on their own.
-    caches: std::collections::BTreeMap<GridId, PowerCache>,
+    /// One cache per level: each level's networks are found on their own.
+    caches: std::collections::BTreeMap<(GridId, i16), PowerCache>,
 }
 
-/// The inputs and result of a grid's last network search.
+/// The inputs and result of a level's last network search.
 struct PowerCache {
     generation: u64,
     producers: Vec<(Position, u32)>,
@@ -64,59 +64,72 @@ impl TickSystem for PowerSystem {
             .iter()
             .map(|k| defs.tile(*k).power_draw)
             .collect();
-        let ids: Vec<GridId> = grids.iter().map(|g| g.id).collect();
+        // Every level of every grid, in grid order then lowest first.
+        let mut ids: Vec<(GridId, i16)> = Vec::new();
         for grid in grids.iter() {
-            let producers: Vec<(Position, u32)> = all_producers
-                .iter()
-                .filter(|(p, _)| p.grid == grid.id)
-                .copied()
-                .collect();
-            let generation = grid.tile_map.generation();
-            let fresh = matches!(
-                self.caches.get(&grid.id),
-                Some(c) if c.generation == generation
-                    && c.producers == producers
-                    && c.draws == draws
-                    && c.tile_overrides == grid.tile_overrides
-            );
-            if !fresh {
-                let networks =
-                    crate::game::power::grid_networks(&grid.tile_map, &producers, |x, y, kind| {
-                        StatOverrides::u32_or(
-                            grid.tile_override(x, y),
-                            Stat::PowerDraw,
-                            defs.tile(kind).power_draw,
-                        )
-                    });
-                self.caches.insert(
-                    grid.id,
-                    PowerCache {
-                        generation,
-                        producers,
-                        draws: draws.clone(),
-                        tile_overrides: grid.tile_overrides.clone(),
-                        networks,
-                    },
+            for (z, level) in grid.levels.iter() {
+                ids.push((grid.id, z));
+                let producers: Vec<(Position, u32)> = all_producers
+                    .iter()
+                    .filter(|(p, _)| p.grid == grid.id && p.z == z)
+                    .copied()
+                    .collect();
+                let generation = level.tile_map.generation();
+                let fresh = matches!(
+                    self.caches.get(&(grid.id, z)),
+                    Some(c) if c.generation == generation
+                        && c.producers == producers
+                        && c.draws == draws
+                        && c.tile_overrides == level.tile_overrides
                 );
+                if !fresh {
+                    let networks = crate::game::power::grid_networks(
+                        &level.tile_map,
+                        &producers,
+                        |x, y, kind| {
+                            StatOverrides::u32_or(
+                                level.tile_override(x, y),
+                                Stat::PowerDraw,
+                                defs.tile(kind).power_draw,
+                            )
+                        },
+                    );
+                    self.caches.insert(
+                        (grid.id, z),
+                        PowerCache {
+                            generation,
+                            producers,
+                            draws: draws.clone(),
+                            tile_overrides: level.tile_overrides.clone(),
+                            networks,
+                        },
+                    );
+                }
             }
         }
         let nets: Vec<&crate::game::power::GridNetworks> =
             ids.iter().map(|id| &self.caches[id].networks).collect();
-        let index = |id: GridId| ids.iter().position(|g| *g == id);
+        let index = |id: GridId, z: i16| ids.iter().position(|g| *g == (id, z));
         let joins: Vec<((usize, usize), (usize, usize))> = grids
             .docks
             .links()
             .iter()
             .filter_map(|l| {
-                let (pg, cg) = (index(l.parent.grid)?, index(l.child.grid)?);
+                let pg = index(l.parent.grid, l.parent.z)?;
+                let cg = index(l.child.grid, l.child.z)?;
                 let pn = nets[pg].touching(l.parent.tile.0, l.parent.tile.1)?;
                 let cn = nets[cg].touching(l.child.tile.0, l.child.tile.1)?;
                 Some(((pg, pn), (cg, cn)))
             })
             .collect();
         let statuses = crate::game::power::share_across(&nets, &joins);
-        for (grid, status) in grids.iter_mut().zip(statuses) {
-            grid.power = status;
+        let mut statuses = statuses.into_iter();
+        for grid in grids.iter_mut() {
+            for (_, level) in grid.levels.iter_mut() {
+                if let Some(status) = statuses.next() {
+                    level.power = status;
+                }
+            }
         }
     }
 }
@@ -181,6 +194,8 @@ mod tests {
         engine
             .grids
             .primary_mut()
+            .level_mut(0)
+            .unwrap()
             .tile_overrides
             .insert((3, 4), tile_override);
         engine.tick();
@@ -193,7 +208,7 @@ mod tests {
         assert_eq!(loaded.power_status(), engine.power_status());
         // Rebuilt as a lamp, the tile no longer takes the override (it was
         // made for a machine): the lamp draws its definition's 2.
-        let map = &mut engine.grids.primary_mut().tile_map;
+        let map = &mut engine.grids.primary_mut().level_mut(0).unwrap().tile_map;
         let _ = map.set_tile(3, 4, TileKind::Lamp);
         engine.tick();
         assert_eq!(engine.power_status().networks[0].demand, 18);

@@ -4,21 +4,20 @@
 //! Grids: a station or a ship, each with its own tiles and simulation state.
 //!
 //! A **grid** is one connected structure in space. A station is a grid that
-//! cannot move; a ship is a grid that can. Every grid has its own
-//! [`TileMap`], [`Atmosphere`], [`LightMap`] and [`PowerStatus`], and the
-//! same tick systems run on each of them. Entities say which grid they are
-//! on through [`crate::game::world::Position::grid`]; their tile coordinates
-//! are local to that grid.
+//! cannot move; a ship is a grid that can. A grid is a stack of one or more
+//! [`Level`]s (see [`crate::game::level`]), each with its own [`TileMap`],
+//! atmosphere, light map and power, and the same tick systems run on each of
+//! them. Entities say which grid and level they are on through
+//! [`crate::game::world::Position`]; their tile coordinates are local to
+//! that grid.
 //!
 //! See `docs/design/grids.md` for the whole design. Grids join by docking:
 //! see [`crate::game::dock`].
 
-use crate::game::atmosphere::Atmosphere;
 use crate::game::dock::Docks;
-use crate::game::lighting::LightMap;
-use crate::game::power::PowerStatus;
+use crate::game::level::{Level, Levels};
 use crate::game::trig::{angle_delta, rotate};
-use crate::game::world::{TileKind, TileMap};
+use crate::game::world::TileKind;
 
 /// Identifies a grid. Ids are assigned in creation order and never reused.
 #[derive(
@@ -49,7 +48,10 @@ pub const TRANSFORM_UNITS_PER_TILE: i64 = 1 << 16;
 /// Integer fixed-point, so motion stays deterministic:
 /// - `x`, `y`: the position of the grid's tile `(0, 0)` corner, in
 ///   1/65536-tile steps ([`TRANSFORM_UNITS_PER_TILE`]);
-/// - `angle`: a binary angle, 65536 steps per full turn, clockwise.
+/// - `angle`: a binary angle, 65536 steps per full turn, clockwise;
+/// - `level`: the world level of the grid's level 0. A grid's level `z` is
+///   at world level `level + z`. It changes only in whole steps, so it is
+///   never blended for drawing.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
@@ -60,6 +62,8 @@ pub struct GridTransform {
     pub y: i64,
     /// Angle in 1/65536 turns.
     pub angle: u16,
+    /// World level of the grid's level 0.
+    pub level: i16,
 }
 
 impl GridTransform {
@@ -68,14 +72,17 @@ impl GridTransform {
         x: 0,
         y: 0,
         angle: 0,
+        level: 0,
     };
 
-    /// A transform at whole tile `(x, y)`, turned by `angle`.
+    /// A transform at whole tile `(x, y)`, turned by `angle`, at world
+    /// level 0.
     pub const fn at_tile(x: i64, y: i64, angle: u16) -> Self {
         GridTransform {
             x: x * TRANSFORM_UNITS_PER_TILE,
             y: y * TRANSFORM_UNITS_PER_TILE,
             angle,
+            level: 0,
         }
     }
 
@@ -102,13 +109,14 @@ impl GridTransform {
             x,
             y,
             angle: self.angle.wrapping_sub(frame.angle),
+            level: self.level.wrapping_sub(frame.level),
         }
     }
 
     /// The transform a fraction `t` of the way from `self` to `to`, where
     /// `t` runs from 0 (`self`) to 65536 (`to`). The angle takes the short
-    /// way round. For drawing between ticks only: the simulation never
-    /// reads it.
+    /// way round. The world level is a jump, not a slide: it is `to`'s. For
+    /// drawing between ticks only: the simulation never reads it.
     pub fn lerp(&self, to: &GridTransform, t: u32) -> GridTransform {
         let t = i128::from(t.min(65536));
         let step = |a: i64, b: i64| -> i64 {
@@ -119,6 +127,7 @@ impl GridTransform {
             x: step(self.x, to.x),
             y: step(self.y, to.y),
             angle: self.angle.wrapping_add(turn as i16 as u16),
+            level: to.level,
         }
     }
 }
@@ -153,24 +162,14 @@ pub struct GridVelocity {
 pub struct Grid {
     /// This grid's id.
     pub id: GridId,
-    /// Tiles, tile states, subfloor and underlay.
-    pub tile_map: TileMap,
-    /// Gas in each tile.
-    pub atmos: Atmosphere,
-    /// Light level of each tile, rebuilt by the light system.
-    pub light: LightMap,
-    /// Which machines are powered, rebuilt by the power system.
-    pub power: PowerStatus,
+    /// The grid's levels: tiles, air, light, power and overrides, by `z`.
+    pub levels: Levels,
     /// Where the grid is in space.
     pub transform: GridTransform,
     /// An anchored grid never moves (a station).
     pub anchored: bool,
     /// How far the grid moved on the last tick; see [`GridVelocity`].
     pub velocity: GridVelocity,
-    /// Tiles whose stats differ from their definitions, by tile. An entry
-    /// applies only while the tile is still `kind`: rebuilt or removed, the
-    /// tile goes back to its definition.
-    pub tile_overrides: std::collections::BTreeMap<(u16, u16), TileOverride>,
     /// Where the grid was before the last tick, for drawing between ticks
     /// ([`Grid::drawn_transform`]). Presentation only: not saved or
     /// hashed, and the simulation never reads it.
@@ -185,11 +184,14 @@ impl Grid {
         self.previous_transform.lerp(&self.transform, t)
     }
 
-    /// The overrides of tile `(x, y)` if it is still the kind they were
-    /// made for.
-    pub fn tile_override(&self, x: u16, y: u16) -> Option<&crate::game::defs::StatOverrides> {
-        let o = self.tile_overrides.get(&(x, y))?;
-        (self.tile_map.tile(x, y) == Some(o.kind)).then_some(&o.stats)
+    /// The level at `z`, if the grid has one there.
+    pub fn level(&self, z: i16) -> Option<&Level> {
+        self.levels.get(z)
+    }
+
+    /// The level at `z`, mutably, if the grid has one there.
+    pub fn level_mut(&mut self, z: i16) -> Option<&mut Level> {
+        self.levels.get_mut(z)
     }
 
     /// Whether the grid moved or turned on the last tick.
@@ -197,20 +199,21 @@ impl Grid {
         self.previous_transform != self.transform
     }
 
-    /// A grid over `tile_map` with empty atmosphere, light and power.
-    pub fn new(id: GridId, tile_map: TileMap, transform: GridTransform, anchored: bool) -> Self {
-        let (w, h) = (tile_map.width(), tile_map.height());
+    /// A grid made of `levels`. A bare `TileMap` makes a grid one level
+    /// tall, with empty air, light and power.
+    pub fn new(
+        id: GridId,
+        levels: impl Into<Levels>,
+        transform: GridTransform,
+        anchored: bool,
+    ) -> Self {
         Grid {
             id,
-            tile_map,
-            atmos: Atmosphere::new(w, h),
-            light: LightMap::new(w, h),
-            power: PowerStatus::new(),
+            levels: levels.into(),
             transform,
             anchored,
             velocity: GridVelocity::default(),
             previous_transform: transform,
-            tile_overrides: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -229,17 +232,18 @@ impl Grids {
         Self::default()
     }
 
-    /// Add a grid over `tile_map` and return its id: the one place grids are
-    /// created, for the demo today and for player-built ships later.
+    /// Add a grid made of `levels` and return its id: the one place grids
+    /// are created, for the demo today and for player-built ships later. A
+    /// bare `TileMap` makes a grid one level tall.
     pub fn spawn_grid(
         &mut self,
-        tile_map: TileMap,
+        levels: impl Into<Levels>,
         transform: GridTransform,
         anchored: bool,
     ) -> GridId {
         let id = self.next_id();
         self.grids
-            .push(Grid::new(id, tile_map, transform, anchored));
+            .push(Grid::new(id, levels.into(), transform, anchored));
         id
     }
 
@@ -334,7 +338,7 @@ impl Grids {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::world::TileKind;
+    use crate::game::world::{TileKind, TileMap};
 
     #[test]
     fn lerp_runs_from_one_transform_to_the_other() {
@@ -342,11 +346,13 @@ mod tests {
             x: 0,
             y: 100,
             angle: 65_000,
+            level: 0,
         };
         let b = GridTransform {
             x: 1000,
             y: -100,
             angle: 536,
+            level: 0,
         };
         assert_eq!(a.lerp(&b, 0), a);
         assert_eq!(a.lerp(&b, 65536), b);
@@ -357,7 +363,8 @@ mod tests {
             GridTransform {
                 x: 500,
                 y: 0,
-                angle: 0
+                angle: 0,
+                level: 0,
             }
         );
     }
@@ -377,7 +384,7 @@ mod tests {
         );
         assert_eq!((a, b), (GridId::PRIMARY, GridId(1)));
         assert_eq!(grids.primary().id, a);
-        assert_eq!(grids.get(b).unwrap().tile_map.height(), 3);
+        assert_eq!(grids.get(b).unwrap().level(0).unwrap().tile_map.height(), 3);
         assert!(grids.get(GridId(7)).is_none());
         assert_eq!(grids.iter().map(|g| g.id).collect::<Vec<_>>(), vec![a, b]);
     }
@@ -390,9 +397,15 @@ mod tests {
             GridTransform::IDENTITY,
             false,
         );
-        assert_eq!((grid.atmos.width(), grid.atmos.height()), (5, 2));
+        assert_eq!(
+            (
+                grid.level(0).unwrap().atmos.width(),
+                grid.level(0).unwrap().atmos.height()
+            ),
+            (5, 2)
+        );
         // The light map covers the map: its last tile reads without panicking.
-        assert_eq!(grid.light.light(4, 1).level, 0);
+        assert_eq!(grid.level(0).unwrap().light.light(4, 1).level, 0);
     }
 
     #[test]
@@ -401,6 +414,7 @@ mod tests {
             x: 120 << 16,
             y: -(7 << 16) + 123,
             angle: 0x1555,
+            level: 0,
         };
         for (x, y) in [(0, 0), (3 << 16, 5 << 16), (-(40 << 16), 17 << 16)] {
             let (px, py) = t.to_parent(x, y);

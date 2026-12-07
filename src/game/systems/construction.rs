@@ -10,7 +10,7 @@ use crate::game::construction::{
     SITE_WORK_TICKS,
 };
 use crate::game::engine::DesignatedPlayer;
-use crate::game::grid::{GridId, Grids};
+use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
 use crate::game::spawn_with_id;
 use crate::game::systems::nearest_walkable;
@@ -56,13 +56,13 @@ impl TickSystem for PlaceSiteSystem {
         let Some((tx, ty)) = player_pos.faced(facing) else {
             return; // out of bounds: ignored, nothing changes
         };
-        let gid = player_pos.grid;
-        let Some(grid) = grids.get(gid) else {
+        let here = player_pos.with_xy(tx, ty);
+        let Some(level) = grids.get(here.grid).and_then(|g| g.level(here.z)) else {
             return;
         };
 
         // Action must be valid for this tile.
-        if !site_options(&grid.tile_map, tx, ty).contains(&command) {
+        if !site_options(&level.tile_map, tx, ty).contains(&command) {
             return;
         }
 
@@ -70,13 +70,13 @@ impl TickSystem for PlaceSiteSystem {
         let site_exists = world
             .query::<(&Position, &ConstructionSite)>()
             .iter(world)
-            .any(|(pos, _)| pos.is_at(gid, tx, ty));
+            .any(|(pos, _)| *pos == here);
         if site_exists {
             return;
         }
 
         // Player, crew or a decoration (reactor) on the tile blocks placement.
-        if entity_blocks_placement(world, gid, tx, ty) {
+        if entity_blocks_placement(world, here) {
             return;
         }
 
@@ -101,7 +101,7 @@ impl TickSystem for PlaceSiteSystem {
         let _ = spawn_with_id(
             world,
             (
-                Position::new(gid, tx, ty),
+                here,
                 ConstructionSite {
                     action: command,
                     progress: 0,
@@ -157,7 +157,7 @@ impl TickSystem for CancelSiteSystem {
         let Some((tx, ty)) = player_pos.faced(facing) else {
             return;
         };
-        let gid = player_pos.grid;
+        let here = player_pos.with_xy(tx, ty);
 
         // Find the site on the faced tile.
         let mut site_entity = None;
@@ -165,7 +165,7 @@ impl TickSystem for CancelSiteSystem {
         let mut query = world.query::<(Entity, &ConstructionSite)>();
         for (entity, site) in query.iter(world) {
             if let Some(pos) = world.get::<Position>(entity) {
-                if pos.is_at(gid, tx, ty) {
+                if *pos == here {
                     site_entity = Some(entity);
                     site_action = Some(site.action);
                 }
@@ -223,11 +223,14 @@ impl TickSystem for WorkSystem {
         if player_pos.faced(facing) != Some((wx, wy)) {
             return;
         }
-        let gid = player_pos.grid;
-        let Some(grid) = grids.get_mut(gid) else {
+        let site_pos = player_pos.with_xy(wx, wy);
+        let Some(level) = grids
+            .get_mut(site_pos.grid)
+            .and_then(|g| g.level_mut(site_pos.z))
+        else {
             return;
         };
-        let tile_map = &mut grid.tile_map;
+        let tile_map = &mut level.tile_map;
 
         // Find the site entity at (wx, wy).
         let mut site_entity = None;
@@ -235,7 +238,7 @@ impl TickSystem for WorkSystem {
         let mut site_action = None;
         let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
         for (entity, pos, site) in query.iter(world) {
-            if pos.is_at(gid, wx, wy) {
+            if *pos == site_pos {
                 site_entity = Some(entity);
                 site_progress = site.progress;
                 site_action = Some(site.action);
@@ -273,11 +276,11 @@ impl TickSystem for WorkSystem {
             }
         };
 
-        let occupied = player_pos.is_at(gid, wx, wy)
+        let occupied = player_pos == site_pos
             || world
                 .query::<(Entity, &Position, &crate::game::test_room::Crew)>()
                 .iter(world)
-                .any(|(_, pos, _)| pos.is_at(gid, wx, wy));
+                .any(|(_, pos, _)| *pos == site_pos);
 
         if would_block && occupied {
             // Wait at 20; finishes on the first tick the tile is clear.
@@ -320,7 +323,7 @@ fn finish_site(
                 tile_map.tile(wx, wy),
                 Some(TileKind::Wall | TileKind::Space)
             ) {
-                move_items_off_tile(world, player_pos.grid, wx, wy, tile_map);
+                move_items_off_tile(world, player_pos.with_xy(wx, wy), tile_map);
             }
         }
         SiteAction::Deconstruct => {
@@ -328,7 +331,7 @@ fn finish_site(
             // Items on a tile that becomes Wall or Space move to the nearest
             // walkable non-Space tile.
             if matches!(result.kind, TileKind::Wall | TileKind::Space) {
-                move_items_off_tile(world, player_pos.grid, wx, wy, tile_map);
+                move_items_off_tile(world, player_pos.with_xy(wx, wy), tile_map);
             }
             // Refund the cost: inventory first, overflow dropped on the
             // player's tile.
@@ -340,7 +343,7 @@ fn finish_site(
     let mut site_entity = None;
     let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
     for (entity, pos, _site) in query.iter(world) {
-        if pos.is_at(player_pos.grid, wx, wy) {
+        if *pos == player_pos.with_xy(wx, wy) {
             site_entity = Some(entity);
         }
     }
@@ -350,11 +353,11 @@ fn finish_site(
 }
 
 /// True when a player, crew member, or decoration (reactor) stands on tile
-/// `(x, y)` of grid `grid`.
-fn entity_blocks_placement(world: &mut World, grid: GridId, x: u16, y: u16) -> bool {
+/// `at`.
+fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
     let mut query = world.query::<(Entity, &Position)>();
     for (entity, pos) in query.iter(world) {
-        if pos.is_at(grid, x, y)
+        if *pos == at
             && (world
                 .get::<crate::game::test_room::Player>(entity)
                 .is_some()
@@ -459,18 +462,18 @@ fn drop_ground_items(world: &mut World, at: Position, item: Item) {
     let _ = spawn_with_id(world, (at, item));
 }
 
-/// Move every ground item on tile `(sx, sy)` of grid `grid` (whose map is
-/// `tile_map`) to the nearest walkable non-Space tile, searching outward ring
+/// Move every ground item on tile `at` (whose level's map is `tile_map`) to
+/// the nearest walkable non-Space tile of that level, searching outward ring
 /// by ring with tie order (y, x).
-fn move_items_off_tile(world: &mut World, grid: GridId, sx: u16, sy: u16, tile_map: &TileMap) {
-    let target = nearest_walkable(tile_map, sx, sy);
+fn move_items_off_tile(world: &mut World, at: Position, tile_map: &TileMap) {
+    let target = nearest_walkable(tile_map, at.x, at.y);
     let Some((tx, ty)) = target else {
         return;
     };
     let mut to_move: Vec<bevy_ecs::entity::Entity> = Vec::new();
     let mut query = world.query::<(Entity, &Position, &Item)>();
     for (entity, pos, _item) in query.iter(world) {
-        if pos.is_at(grid, sx, sy) {
+        if *pos == at {
             to_move.push(entity);
         }
     }
@@ -1615,7 +1618,7 @@ mod tests {
         let ship = add_second_grid(&mut engine);
         // A reactor on the ship at the same tile numbers as the faced tile.
         engine.ecs.spawn((
-            Position::new(ship, 5, 6),
+            Position::new(ship, 5, 6, 0),
             crate::game::world::Decoration { kind: 1 },
         ));
         engine.enqueue(PlayerCommand::PlaceSite {

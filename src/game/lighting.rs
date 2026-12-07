@@ -239,17 +239,18 @@ fn flood_fill(
     }
 }
 
-/// `LightSystem` caches each grid's derived light map and recomputes a grid's
-/// map only when one of its inputs changes: the grid's tile generation, its
-/// powered list, its reactor positions, or the player's position on it.
+/// `LightSystem` caches each level's derived light map and recomputes a
+/// level's map only when one of its inputs changes: the level's tile
+/// generation, its powered list, its reactor positions, or the player's
+/// position on it.
 pub struct LightSystem {
-    caches: std::collections::BTreeMap<GridId, LightCache>,
+    caches: std::collections::BTreeMap<(GridId, i16), LightCache>,
     /// Number of times a light map has been (re)computed, over all grids. For
     /// testing the recompute-on-change behaviour.
     recompute_count: usize,
 }
 
-/// The inputs and result of one grid's last light computation.
+/// The inputs and result of one level's last light computation.
 struct LightCache {
     generation: u64,
     powered: Vec<(u16, u16)>,
@@ -297,40 +298,44 @@ impl TickSystem for LightSystem {
             .and_then(|e| world.get::<Position>(e).copied());
 
         for grid in grids.iter_mut() {
-            let decorations: Vec<(Position, u16)> = all_decorations
-                .iter()
-                .filter(|(p, _)| p.grid == grid.id)
-                .copied()
-                .collect();
-            let reactors = reactor_positions(&decorations);
-            // The player lights only the grid they stand on.
-            let player_pos = player.filter(|p| p.grid == grid.id);
-            let generation = grid.tile_map.generation();
-            let powered = &grid.power.powered;
+            let id = grid.id;
+            for (z, level) in grid.levels.iter_mut() {
+                let decorations: Vec<(Position, u16)> = all_decorations
+                    .iter()
+                    .filter(|(p, _)| p.grid == id && p.z == z)
+                    .copied()
+                    .collect();
+                let reactors = reactor_positions(&decorations);
+                // The player lights only the level they stand on.
+                let player_pos = player.filter(|p| p.grid == id && p.z == z);
+                let generation = level.tile_map.generation();
+                let powered = &level.power.powered;
 
-            if let Some(c) = self.caches.get(&grid.id) {
-                if c.generation == generation
-                    && &c.powered == powered
-                    && c.reactors == reactors
-                    && c.player_pos == player_pos
-                {
-                    grid.light = c.light.clone();
-                    continue;
+                if let Some(c) = self.caches.get(&(id, z)) {
+                    if c.generation == generation
+                        && &c.powered == powered
+                        && c.reactors == reactors
+                        && c.player_pos == player_pos
+                    {
+                        level.light = c.light.clone();
+                        continue;
+                    }
                 }
+                self.recompute_count += 1;
+                let light =
+                    compute_light_map(&level.tile_map, &level.power, &decorations, player_pos);
+                level.light = light.clone();
+                self.caches.insert(
+                    (id, z),
+                    LightCache {
+                        generation,
+                        powered: powered.clone(),
+                        reactors,
+                        player_pos,
+                        light,
+                    },
+                );
             }
-            self.recompute_count += 1;
-            let light = compute_light_map(&grid.tile_map, &grid.power, &decorations, player_pos);
-            grid.light = light.clone();
-            self.caches.insert(
-                grid.id,
-                LightCache {
-                    generation,
-                    powered: powered.clone(),
-                    reactors,
-                    player_pos,
-                    light,
-                },
-            );
         }
     }
 }
@@ -582,7 +587,13 @@ mod tests {
     fn one_grid(tile_map: TileMap, powered: Vec<(u16, u16)>) -> Grids {
         let mut grids = Grids::new();
         let id = grids.spawn_grid(tile_map, GridTransform::IDENTITY, true);
-        grids.get_mut(id).unwrap().power.powered = powered;
+        grids
+            .get_mut(id)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .power
+            .powered = powered;
         grids
     }
 
@@ -602,7 +613,10 @@ mod tests {
             sys.recompute_count, 1,
             "no recompute when nothing changes across 10 ticks"
         );
-        assert_eq!(light_at(&grids.primary().light, 20, 20), Light::MAX_LIGHT);
+        assert_eq!(
+            light_at(&grids.primary().level(0).unwrap().light, 20, 20),
+            Light::MAX_LIGHT
+        );
     }
 
     #[test]
@@ -613,7 +627,12 @@ mod tests {
         sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
         let after_first = sys.recompute_count;
         // Changing a tile bumps the generation, forcing a recompute.
-        let _ = grids.primary_mut().tile_map.set_subfloor(5, 5, true);
+        let _ = grids
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .tile_map
+            .set_subfloor(5, 5, true);
         sys.run(&mut world, &mut grids, 1, &mut VecDeque::new());
         assert_eq!(
             sys.recompute_count,
@@ -649,18 +668,30 @@ mod tests {
         let other = grids.spawn_grid(empty_map(), GridTransform::IDENTITY, false);
         let mut world = World::new();
         // The player and a reactor stand on the second grid.
-        let player = world.spawn(Position::new(other, 10, 10)).id();
+        let player = world.spawn(Position::new(other, 10, 10, 0)).id();
         world.insert_resource(DesignatedPlayer(Some(player)));
         world.spawn((
-            Position::new(other, 30, 30),
+            Position::new(other, 30, 30, 0),
             Decoration { kind: REACTOR_KIND },
         ));
         let mut sys = LightSystem::new();
         sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
-        assert_eq!(light_at(&grids.get(other).unwrap().light, 10, 10), 5);
-        assert_eq!(light_at(&grids.get(other).unwrap().light, 30, 30), 10);
-        assert_eq!(light_at(&grids.primary().light, 10, 10), 0);
-        assert_eq!(light_at(&grids.primary().light, 30, 30), 0);
+        assert_eq!(
+            light_at(&grids.get(other).unwrap().level(0).unwrap().light, 10, 10),
+            5
+        );
+        assert_eq!(
+            light_at(&grids.get(other).unwrap().level(0).unwrap().light, 30, 30),
+            10
+        );
+        assert_eq!(
+            light_at(&grids.primary().level(0).unwrap().light, 10, 10),
+            0
+        );
+        assert_eq!(
+            light_at(&grids.primary().level(0).unwrap().light, 30, 30),
+            0
+        );
 
         // Moving the player recomputes only the grid they are on.
         let before = sys.recompute_count;

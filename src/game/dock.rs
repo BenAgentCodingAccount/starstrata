@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeSet, HashSet};
 
-use crate::game::grid::{GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE};
+use crate::game::grid::{Grid, GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::trig::{angle_delta, QUARTER_TURN};
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
@@ -41,7 +41,7 @@ pub type PortSide = ((u16, u16), (i8, i8));
 
 /// How a dock candidate ranks: distance squared, then parent grid, parent
 /// port and ship port, so the choice is deterministic.
-type DockRank = (i128, GridId, (u16, u16), (u16, u16));
+type DockRank = (i128, GridId, i16, (u16, u16), i16, (u16, u16));
 
 /// Turn a unit direction by `turn` quarter turns clockwise (y down).
 pub fn turn_dir(turn: u8, (dx, dy): (i8, i8)) -> (i8, i8) {
@@ -102,13 +102,16 @@ pub fn ports(map: &TileMap) -> Vec<PortSide> {
     out
 }
 
-/// One side of a dock link: a grid, its port tile and the port's normal.
+/// One side of a dock link: a grid, its port tile, the level the port is
+/// on and the port's normal.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct PortRef {
     /// The grid.
     pub grid: GridId,
     /// The port tile, in that grid's coordinates.
     pub tile: (u16, u16),
+    /// The level of the grid the port is on.
+    pub z: i16,
     /// The port's normal (pointing outside), in that grid's coordinates.
     pub normal: (i8, i8),
 }
@@ -116,7 +119,7 @@ pub struct PortRef {
 impl PortRef {
     /// The port tile as a position.
     pub fn position(&self) -> Position {
-        Position::new(self.grid, self.tile.0, self.tile.1)
+        Position::new(self.grid, self.tile.0, self.tile.1, self.z)
     }
 }
 
@@ -133,6 +136,9 @@ pub struct DockLink {
     /// Where the child's tile `(0, 0)` lands, before turning, in parent
     /// tiles: child tile `t` maps to `turn_tile(turn, t) + offset`.
     pub offset: (i32, i32),
+    /// The child's level 0 in parent levels: child level `z` is parent
+    /// level `z + level`. Set so the two ports are on one world level.
+    pub level: i16,
 }
 
 impl DockLink {
@@ -154,6 +160,7 @@ impl DockLink {
             child,
             turn,
             offset: (target.0 - turned.0, target.1 - turned.1),
+            level: parent.z.wrapping_sub(child.z),
         }
     }
 
@@ -163,13 +170,16 @@ impl DockLink {
         (tx + self.offset.0, ty + self.offset.1)
     }
 
-    /// The child's transform in the parent's tile space.
+    /// The child's transform in the parent's tile space and levels.
     pub fn relative_transform(&self) -> GridTransform {
-        GridTransform::at_tile(
-            i64::from(self.offset.0),
-            i64::from(self.offset.1),
-            u16::from(self.turn) * QUARTER_TURN,
-        )
+        GridTransform {
+            level: self.level,
+            ..GridTransform::at_tile(
+                i64::from(self.offset.0),
+                i64::from(self.offset.1),
+                u16::from(self.turn) * QUARTER_TURN,
+            )
+        }
     }
 
     /// The side of this link on `grid`, and the other side.
@@ -309,15 +319,17 @@ impl Docks {
         }
         let x = u16::try_from(i32::from(pos.x) + i32::from(dir.0)).ok()?;
         let y = u16::try_from(i32::from(pos.y) + i32::from(dir.1)).ok()?;
-        Some(Position::new(pos.grid, x, y))
+        Some(pos.with_xy(x, y))
     }
 
-    /// The docked ports on `grid` with their normals: their outside side is
-    /// covered by the other grid's port, so air does not leak out there.
-    pub fn covered_ports(&self, grid: GridId) -> Vec<PortSide> {
+    /// The docked ports on level `z` of `grid` with their normals: their
+    /// outside side is covered by the other grid's port, so air does not
+    /// leak out there.
+    pub fn covered_ports(&self, grid: GridId, z: i16) -> Vec<PortSide> {
         self.links
             .iter()
             .filter_map(|l| l.sides(grid))
+            .filter(|(here, _)| here.z == z)
             .map(|(here, _)| (here.tile, here.normal))
             .collect()
     }
@@ -338,6 +350,22 @@ impl Docks {
         p
     }
 
+    /// Level `z` of `grid` in the levels of its tree's root. Exact: every
+    /// link is a whole number of levels.
+    pub fn to_root_level(&self, grid: GridId, z: i16) -> i32 {
+        let (mut g, mut level) = (grid, i32::from(z));
+        for _ in 0..=self.links.len() {
+            match self.parent_link(g) {
+                Some(l) => {
+                    level += i32::from(l.level);
+                    g = l.parent.grid;
+                }
+                None => break,
+            }
+        }
+        level
+    }
+
     /// Replace every link (loading a save).
     pub fn set_links(&mut self, mut links: Vec<DockLink>) {
         links.sort_by_key(|l| l.child.grid);
@@ -353,6 +381,7 @@ pub fn compose(parent: &GridTransform, relative: &GridTransform) -> GridTransfor
         x,
         y,
         angle: parent.angle.wrapping_add(relative.angle),
+        level: parent.level.wrapping_add(relative.level),
     }
 }
 
@@ -385,21 +414,39 @@ pub fn update_transforms(grids: &mut Grids) {
     }
 }
 
-/// The non-Space tiles of every grid in `tree`, in the root's tile space.
-fn solid_root_tiles(grids: &Grids, tree: &[GridId]) -> HashSet<(i32, i32)> {
+/// The non-Space tiles of every level of every grid in `tree`, as `(x, y,
+/// level)` in the root's tile space and levels.
+fn solid_root_tiles(grids: &Grids, tree: &[GridId]) -> HashSet<(i32, i32, i32)> {
     let mut out = HashSet::new();
     for &id in tree {
         let Some(grid) = grids.get(id) else { continue };
-        let map = &grid.tile_map;
-        for y in 0..map.height() {
-            for x in 0..map.width() {
-                if map.tile(x, y) != Some(TileKind::Space) {
-                    out.insert(grids.docks.to_root_tile(id, i32::from(x), i32::from(y)));
+        for (z, level) in grid.levels.iter() {
+            let map = &level.tile_map;
+            let root_z = grids.docks.to_root_level(id, z);
+            for y in 0..map.height() {
+                for x in 0..map.width() {
+                    if map.tile(x, y) != Some(TileKind::Space) {
+                        let (rx, ry) = grids.docks.to_root_tile(id, i32::from(x), i32::from(y));
+                        out.insert((rx, ry, root_z));
+                    }
                 }
             }
         }
     }
     out
+}
+
+/// Every port on every level of `grid`: `(z, tile, normal)`, lowest level
+/// first.
+fn grid_ports(grid: &Grid) -> Vec<(i16, (u16, u16), (i8, i8))> {
+    grid.levels
+        .iter()
+        .flat_map(|(z, level)| {
+            ports(&level.tile_map)
+                .into_iter()
+                .map(move |(tile, normal)| (z, tile, normal))
+        })
+        .collect()
 }
 
 /// Centre of tile `(x, y)` of a grid in world units (1/65536 tiles).
@@ -413,7 +460,8 @@ fn world_centre(t: &GridTransform, x: i32, y: i32) -> (i64, i64) {
 
 /// Find the dock for `ship`: its free port nearest to the spot outside a
 /// free port of another grid, within [`DOCK_RANGE_TILES`] and
-/// [`DOCK_MAX_ANGLE`] of square. The other grid becomes the parent.
+/// [`DOCK_MAX_ANGLE`] of square, on the same world level. The other grid
+/// becomes the parent.
 ///
 /// Errors say why Dock is not available, for the player to read.
 pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> {
@@ -432,33 +480,40 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
     let range2 = i128::from(range) * i128::from(range);
 
     let mut best: Option<(DockRank, DockLink)> = None;
-    let ship_ports = ports(&ship_grid.tile_map);
+    let ship_ports = grid_ports(ship_grid);
     for other in grids.iter() {
         if ship_tree.contains(&other.id) {
             continue;
         }
-        for (ptile, pnormal) in ports(&other.tile_map) {
-            if in_use(Position::new(other.id, ptile.0, ptile.1)) {
+        for (pz, ptile, pnormal) in grid_ports(other) {
+            if in_use(Position::new(other.id, ptile.0, ptile.1, pz)) {
                 continue;
             }
+            let port_level = i32::from(other.transform.level) + i32::from(pz);
             let target = (
                 i32::from(ptile.0) + i32::from(pnormal.0),
                 i32::from(ptile.1) + i32::from(pnormal.1),
             );
             let target_world = world_centre(&other.transform, target.0, target.1);
-            for &(stile, snormal) in &ship_ports {
-                if in_use(Position::new(ship, stile.0, stile.1)) {
+            for &(sz, stile, snormal) in &ship_ports {
+                if in_use(Position::new(ship, stile.0, stile.1, sz)) {
+                    continue;
+                }
+                // Ports dock only on one world level.
+                if i32::from(ship_grid.transform.level) + i32::from(sz) != port_level {
                     continue;
                 }
                 let link = DockLink::new(
                     PortRef {
                         grid: other.id,
                         tile: ptile,
+                        z: pz,
                         normal: pnormal,
                     },
                     PortRef {
                         grid: ship,
                         tile: stile,
+                        z: sz,
                         normal: snormal,
                     },
                 );
@@ -479,7 +534,7 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
                 if d2 > range2 {
                     continue;
                 }
-                let rank: DockRank = (d2, other.id, ptile, stile);
+                let rank: DockRank = (d2, other.id, pz, ptile, sz, stile);
                 if best.as_ref().map(|(b, _)| rank < *b).unwrap_or(true) {
                     best = Some((rank, link));
                 }
@@ -501,18 +556,27 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
     let occupied = solid_root_tiles(grids, &parent_tree);
     for &id in &ship_tree {
         let Some(g) = grids.get(id) else { continue };
-        let map = &g.tile_map;
-        for y in 0..map.height() {
-            for x in 0..map.width() {
-                if map.tile(x, y) == Some(TileKind::Space) {
-                    continue;
-                }
-                // Ship-tree tile -> ship root -> parent grid -> parent root.
-                let (sx, sy) = grids.docks.to_root_tile(id, i32::from(x), i32::from(y));
-                let (px, py) = link.child_to_parent(sx, sy);
-                let p = grids.docks.to_root_tile(link.parent.grid, px, py);
-                if occupied.contains(&p) {
-                    return Err("Docking there would overlap");
+        for (z, level) in g.levels.iter() {
+            let map = &level.tile_map;
+            // Ship-tree level -> ship root -> parent grid -> parent root.
+            let ship_root_z = grids.docks.to_root_level(id, z);
+            let parent_z = ship_root_z + i32::from(link.level);
+            let Ok(parent_z) = i16::try_from(parent_z) else {
+                return Err("Docking there would overlap");
+            };
+            let pz = grids.docks.to_root_level(link.parent.grid, parent_z);
+            for y in 0..map.height() {
+                for x in 0..map.width() {
+                    if map.tile(x, y) == Some(TileKind::Space) {
+                        continue;
+                    }
+                    // Ship-tree tile -> ship root -> parent grid -> parent root.
+                    let (sx, sy) = grids.docks.to_root_tile(id, i32::from(x), i32::from(y));
+                    let (px, py) = link.child_to_parent(sx, sy);
+                    let (rx, ry) = grids.docks.to_root_tile(link.parent.grid, px, py);
+                    if occupied.contains(&(rx, ry, pz)) {
+                        return Err("Docking there would overlap");
+                    }
                 }
             }
         }
@@ -527,9 +591,9 @@ pub fn dock(grids: &mut Grids, ship: GridId) -> Result<DockLink, &'static str> {
     let link = find_dock(grids, ship)?;
     grids.docks.add(link)?;
     update_transforms(grids);
-    for id in [link.parent.grid, link.child.grid] {
-        if let Some(g) = grids.get_mut(id) {
-            g.atmos.notify_tile_change();
+    for side in [link.parent, link.child] {
+        if let Some(level) = grids.get_mut(side.grid).and_then(|g| g.level_mut(side.z)) {
+            level.atmos.notify_tile_change();
         }
     }
     Ok(link)
@@ -550,15 +614,15 @@ pub fn undock(
         return Err("The port is not clear");
     }
     for side in [link.parent, link.child] {
-        if let Some(g) = grids.get_mut(side.grid) {
-            if g.tile_map.tile(side.tile.0, side.tile.1) == Some(TileKind::Airlock) {
-                let _ = g.tile_map.set_state(
+        if let Some(level) = grids.get_mut(side.grid).and_then(|g| g.level_mut(side.z)) {
+            if level.tile_map.tile(side.tile.0, side.tile.1) == Some(TileKind::Airlock) {
+                let _ = level.tile_map.set_state(
                     side.tile.0,
                     side.tile.1,
                     TileState::Airlock { sealed: true },
                 );
             }
-            g.atmos.notify_tile_change();
+            level.atmos.notify_tile_change();
         }
     }
     grids.docks.remove(ship);
@@ -643,11 +707,13 @@ mod tests {
                 grid: GridId(0),
                 tile: (10, 4),
                 normal: (1, 0),
+                z: 0,
             },
             PortRef {
                 grid: GridId(1),
                 tile: (0, 1),
                 normal: (-1, 0),
+                z: 0,
             },
         );
         assert_eq!(link.turn, 0);
@@ -658,11 +724,13 @@ mod tests {
                 grid: GridId(0),
                 tile: (10, 4),
                 normal: (1, 0),
+                z: 0,
             },
             PortRef {
                 grid: GridId(1),
                 tile: (2, 3),
                 normal: (0, 1),
+                z: 0,
             },
         );
         assert_eq!(turn_dir(link.turn, (0, 1)), (-1, 0));
@@ -678,6 +746,7 @@ mod tests {
             x: (11 << 16) + (1 << 15),
             y: 3 << 16,
             angle: 1820,
+            level: 0,
         };
         let (mut grids, station, ship) = station_and_ship(near);
         let link = dock(&mut grids, ship).expect("in range");
@@ -689,14 +758,14 @@ mod tests {
         assert_eq!(grids.docks.root(ship), station);
         assert_eq!(grids.docks.tree(ship), vec![station, ship]);
         // Stepping east out of the station port lands in the ship's port.
-        let from = Position::new(station, 10, 4);
+        let from = Position::new(station, 10, 4, 0);
         assert_eq!(
             grids.docks.step_across(from, (1, 0)),
-            Some((Position::new(ship, 0, 1), (1, 0)))
+            Some((Position::new(ship, 0, 1, 0), (1, 0)))
         );
         assert_eq!(grids.docks.step_across(from, (0, 1)), None);
         assert_eq!(
-            grids.docks.neighbour(Position::new(ship, 0, 1), (-1, 0)),
+            grids.docks.neighbour(Position::new(ship, 0, 1, 0), (-1, 0)),
             Some(from)
         );
         assert_eq!(grids.docks.to_root_tile(ship, 3, 2), (14, 5));
@@ -729,6 +798,8 @@ mod tests {
         let _ = grids
             .get_mut(station)
             .unwrap()
+            .level_mut(0)
+            .unwrap()
             .tile_map
             .set_tile(13, 4, TileKind::Wall);
         assert_eq!(find_dock(&grids, ship), Err("Docking there would overlap"));
@@ -739,13 +810,15 @@ mod tests {
         let (mut grids, station, ship) = station_and_ship(GridTransform::at_tile(11, 3, 0));
         dock(&mut grids, ship).unwrap();
         for (g, x, y) in [(station, 10, 4), (ship, 0, 1)] {
-            let _ = grids.get_mut(g).unwrap().tile_map.set_state(
-                x,
-                y,
-                TileState::Airlock { sealed: false },
-            );
+            let _ = grids
+                .get_mut(g)
+                .unwrap()
+                .level_mut(0)
+                .unwrap()
+                .tile_map
+                .set_state(x, y, TileState::Airlock { sealed: false });
         }
-        let busy = Position::new(ship, 0, 1);
+        let busy = Position::new(ship, 0, 1, 0);
         assert_eq!(
             undock(&mut grids, ship, |p| p == busy),
             Err("The port is not clear")
@@ -758,7 +831,7 @@ mod tests {
         );
         for (g, x, y) in [(station, 10, 4), (ship, 0, 1)] {
             assert_eq!(
-                grids.get(g).unwrap().tile_map.state(x, y),
+                grids.get(g).unwrap().level(0).unwrap().tile_map.state(x, y),
                 Some(TileState::Airlock { sealed: true })
             );
         }
@@ -772,6 +845,7 @@ mod tests {
             grid: GridId(g),
             tile: (x, 0),
             normal: n,
+            z: 0,
         };
         docks
             .add(DockLink::new(port(0, 5, (0, -1)), port(1, 2, (0, 1))))

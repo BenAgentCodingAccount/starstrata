@@ -24,6 +24,7 @@ use super::test_room::setup_test_room;
 use crate::game::atmosphere::Atmosphere;
 use crate::game::construction::{ConstructionSite, SiteAction, SITE_WORK_TICKS};
 use crate::game::grid::{Grid, GridId, GridTransform, Grids};
+use crate::game::level::{Level, Levels};
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
 use crate::game::rng::SimRng;
@@ -147,7 +148,11 @@ impl GameEngine {
         // and light are derived, and computed straight away so they are
         // correct before the first tick.
         let mut grids = Grids::new();
-        grids.spawn_grid(tile_map, GridTransform::IDENTITY, true);
+        grids.spawn_grid(
+            Levels::single(Level::new(tile_map)),
+            GridTransform::IDENTITY,
+            true,
+        );
 
         let mut engine = Self {
             grids,
@@ -229,19 +234,23 @@ impl GameEngine {
         let mut engine = GameEngine::new_with_defs(tile_map, defs);
         // Replace default atmosphere with demo atmosphere (station starts full of air)
         let station = engine.grids.primary_mut();
-        station.atmos = Atmosphere::new_demo(&station.tile_map);
+        for (_, level) in station.levels.iter_mut() {
+            level.atmos = Atmosphere::new_demo(&level.tile_map);
+        }
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
         // The demo shuttle: a second grid, docked to the station's airlock.
         let shuttle = engine.grids.spawn_grid(
-            crate::game::demo_scene::build_demo_shuttle(),
+            Levels::single(Level::new(crate::game::demo_scene::build_demo_shuttle())),
             crate::game::demo_scene::SHUTTLE_TRANSFORM,
             false,
         );
         let ship = engine.grids.get_mut(shuttle).expect("shuttle just spawned");
-        ship.atmos = Atmosphere::new_filled(&ship.tile_map);
+        for (_, level) in ship.levels.iter_mut() {
+            level.atmos = Atmosphere::new_filled(&level.tile_map);
+        }
         let (rx, ry) = crate::game::demo_scene::SHUTTLE_REACTOR;
-        let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry), Decoration { kind: 1 }));
+        let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry, 0), Decoration { kind: 1 }));
         crate::game::dock::dock(&mut engine.grids, shuttle)
             .expect("the demo shuttle starts docked");
         engine.rebuild_power_status();
@@ -249,14 +258,33 @@ impl GameEngine {
         engine
     }
 
-    /// The primary grid's tile map.
-    pub fn tile_map(&self) -> &TileMap {
-        &self.grids.primary().tile_map
+    /// The primary grid's base level (level 0), for scene setup and tests.
+    ///
+    /// Panics if the primary grid has no level 0.
+    pub fn base_level(&self) -> &Level {
+        self.grids
+            .primary()
+            .level(0)
+            .expect("the primary grid has a level 0")
     }
 
-    /// The primary grid's tile map, mutably (scene setup and tests).
+    /// The primary grid's base level, mutably (scene setup and tests).
+    pub fn base_level_mut(&mut self) -> &mut Level {
+        self.grids
+            .primary_mut()
+            .level_mut(0)
+            .expect("the primary grid has a level 0")
+    }
+
+    /// The primary grid's base-level tile map (scene setup and tests).
+    pub fn tile_map(&self) -> &TileMap {
+        &self.base_level().tile_map
+    }
+
+    /// The primary grid's base-level tile map, mutably (scene setup and
+    /// tests).
     pub fn tile_map_mut(&mut self) -> &mut TileMap {
-        &mut self.grids.primary_mut().tile_map
+        &mut self.base_level_mut().tile_map
     }
 
     /// Spawn an entity with a PersistId assigned from the NextPersistId counter.
@@ -321,19 +349,45 @@ impl GameEngine {
             .unwrap_or_else(|| self.grids.primary())
     }
 
-    /// The primary grid's power status from the most recent tick.
+    /// The level of the view grid the player is on: the one renderers draw.
+    /// Without a player, the view grid's base level (or its lowest, when it
+    /// has no level 0).
+    pub fn view_z(&self) -> i16 {
+        let grid = self.view_grid();
+        self.player_position()
+            .filter(|p| p.grid == grid.id && grid.levels.contains(p.z))
+            .map(|p| p.z)
+            .unwrap_or_else(|| {
+                if grid.levels.contains(0) {
+                    0
+                } else {
+                    grid.levels.lowest()
+                }
+            })
+    }
+
+    /// The level renderers draw ([`Self::view_grid`] at [`Self::view_z`]).
+    pub fn view_level(&self) -> &Level {
+        self.view_grid()
+            .level(self.view_z())
+            .expect("view_z is a level of the view grid")
+    }
+
+    /// The primary grid's base-level power status from the most recent tick
+    /// (tests).
     pub fn power_status(&self) -> &PowerStatus {
-        &self.grids.primary().power
+        &self.base_level().power
     }
 
-    /// The primary grid's light map from the most recent tick.
+    /// The primary grid's base-level light map from the most recent tick
+    /// (tests).
     pub fn light_map(&self) -> &LightMap {
-        &self.grids.primary().light
+        &self.base_level().light
     }
 
-    /// The primary grid's atmosphere, for read-only use by renderers.
+    /// The primary grid's base-level atmosphere (tests).
     pub fn atmosphere(&self) -> &Atmosphere {
-        &self.grids.primary().atmos
+        &self.base_level().atmos
     }
 
     /// Player position snapshot for read-only consumption by renderers.
@@ -409,7 +463,11 @@ impl GameEngine {
         let kind = match action {
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
             SiteAction::Deconstruct => PlayerActionKind::Deconstruct(
-                self.grids.get(pos.grid)?.tile_map.tile(work.0, work.1)?,
+                self.grids
+                    .get(pos.grid)?
+                    .level(pos.z)?
+                    .tile_map
+                    .tile(work.0, work.1)?,
             ),
         };
         Some(PlayerAction {
@@ -419,20 +477,25 @@ impl GameEngine {
         })
     }
 
-    /// Construction sites on the view grid ([`Self::view_grid`]):
+    /// Construction sites on the level renderers draw ([`Self::view_level`]):
     /// `(tile_x, tile_y, action, progress)`. Read-only consumption by
     /// renderers.
     pub fn construction_sites(&mut self) -> Vec<(u16, u16, SiteAction, u16)> {
-        let grid = self.view_grid().id;
-        self.construction_sites_on(grid)
+        let (grid, z) = (self.view_grid().id, self.view_z());
+        self.construction_sites_on(grid, z)
     }
 
-    /// Construction sites on `grid`: `(tile_x, tile_y, action, progress)`.
-    pub fn construction_sites_on(&mut self, grid: GridId) -> Vec<(u16, u16, SiteAction, u16)> {
+    /// Construction sites on level `z` of `grid`: `(tile_x, tile_y, action,
+    /// progress)`.
+    pub fn construction_sites_on(
+        &mut self,
+        grid: GridId,
+        z: i16,
+    ) -> Vec<(u16, u16, SiteAction, u16)> {
         let mut sites: Vec<(u16, u16, SiteAction, u16)> = Vec::new();
         let mut query = self.ecs.query::<(&Position, &ConstructionSite)>();
         for (pos, site) in query.iter(&self.ecs) {
-            if pos.grid == grid {
+            if pos.grid == grid && pos.z == z {
                 sites.push((pos.x, pos.y, site.action, site.progress));
             }
         }
@@ -446,13 +509,13 @@ impl GameEngine {
     /// This is the only sanctioned way for render code to inspect engine
     /// entity state; `engine.ecs` is not accessible from render modules.
     pub fn render_entities(&mut self) -> Vec<crate::render::RenderEntity> {
-        let grid = self.view_grid().id;
-        self.render_entities_on(grid)
+        let (grid, z) = (self.view_grid().id, self.view_z());
+        self.render_entities_on(grid, z)
     }
 
-    /// Entities on `grid`, as read-only render data in that grid's tile
-    /// coordinates.
-    pub fn render_entities_on(&mut self, grid: GridId) -> Vec<crate::render::RenderEntity> {
+    /// Entities on level `z` of `grid`, as read-only render data in that
+    /// grid's tile coordinates.
+    pub fn render_entities_on(&mut self, grid: GridId, z: i16) -> Vec<crate::render::RenderEntity> {
         let mut entities: Vec<crate::render::RenderEntity> = Vec::new();
 
         // Player (layer 2 - on top)
@@ -463,7 +526,7 @@ impl GameEngine {
             Option<&Heading>,
         )>();
         for (_, pos, _player, facing) in query.iter(&self.ecs) {
-            if pos.grid != grid {
+            if pos.grid != grid || pos.z != z {
                 continue;
             }
             let heading = facing.copied().unwrap_or_default();
@@ -485,7 +548,7 @@ impl GameEngine {
             Option<&super::world::CrewRole>,
         )>();
         for (_, pos, _crew, facing, role) in query.iter(&self.ecs) {
-            if pos.grid != grid {
+            if pos.grid != grid || pos.z != z {
                 continue;
             }
             let heading = facing.copied().unwrap_or_default();
@@ -509,7 +572,7 @@ impl GameEngine {
             .ecs
             .query::<(Entity, &Position, &super::world::Decoration)>();
         for (_, pos, decoration) in query.iter(&self.ecs) {
-            if pos.grid != grid {
+            if pos.grid != grid || pos.z != z {
                 continue;
             }
             // Kind 1 = reactor
@@ -527,7 +590,7 @@ impl GameEngine {
         // Items (layer 0 - bottom)
         let mut query = self.ecs.query::<(Entity, &Position, &Item)>();
         for (_, pos, item) in query.iter(&self.ecs) {
-            if pos.grid != grid {
+            if pos.grid != grid || pos.z != z {
                 continue;
             }
             entities.push(crate::render::RenderEntity {
@@ -579,9 +642,9 @@ impl GameEngine {
     }
 
     /// Crew debug data for the F3 overlay and F4 path view.
-    /// Returns the crew on the view grid, sorted by PersistId.
+    /// Returns the crew on the level renderers draw, sorted by PersistId.
     pub fn crew_debug(&mut self) -> Vec<crate::render::snapshot::CrewDebug> {
-        let grid = self.view_grid().id;
+        let (grid, z) = (self.view_grid().id, self.view_z());
         let mut crew: Vec<(u64, crate::render::snapshot::CrewDebug)> = Vec::new();
         let mut query = self.ecs.query::<(
             Entity,
@@ -593,7 +656,7 @@ impl GameEngine {
             Option<&Path>,
         )>();
         for (_entity, persist_id, pos, _crew, role, routine, path) in query.iter(&self.ecs) {
-            if pos.grid != grid {
+            if pos.grid != grid || pos.z != z {
                 continue;
             }
             let role_name = role
@@ -618,7 +681,7 @@ impl GameEngine {
                     path: path
                         .map(|p| {
                             p.0.iter()
-                                .filter(|s| s.grid == pos.grid)
+                                .filter(|s| s.grid == pos.grid && s.z == pos.z)
                                 .map(|s| (u32::from(s.x), u32::from(s.y)))
                                 .collect()
                         })

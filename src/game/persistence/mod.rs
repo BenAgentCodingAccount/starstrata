@@ -1,6 +1,6 @@
 //! Saving, loading and hashing an engine: `GameEngine::sim_state`,
 //! `GameEngine::from_sim_state`, `GameEngine::canonical_hash`, and the
-//! per-grid save records. Derived state (power, light) is rebuilt after a
+//! grid and level save records (`grids`). Derived state (power, light) is rebuilt after a
 //! load, never saved.
 
 use std::collections::HashMap;
@@ -9,154 +9,34 @@ use std::collections::VecDeque;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::atmosphere::{Atmosphere, GAS_COUNT};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::{DesignatedPlayer, GameEngine, NextPersistId};
-use crate::game::grid::{Grid, GridId, GridTransform, Grids};
-use crate::game::lighting::compute_light_map;
+use crate::game::grid::{GridId, Grids};
+use crate::game::lighting::LightSystem;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{default_schedule, TickSystem};
 use crate::game::state::RoutineRecord;
-use crate::game::systems::{decorations, PowerSystem};
+use crate::game::systems::PowerSystem;
 use crate::game::world::{
-    discriminant_to_tile, Decoration, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position,
-    Routine, StepCooldown, TileKind, TileMap, TileState, Underlay, WorkingOn,
+    Decoration, MoveSpeed, OpenedDoor, Path, PlayerCommand, Routine, StepCooldown, WorkingOn,
 };
 
-/// The save record of one grid.
-fn grid_record(grid: &Grid) -> crate::game::state::GridRecord {
-    let map = &grid.tile_map;
-    let (w, h) = (map.width(), map.height());
-    let mut tiles = Vec::with_capacity(w as usize * h as usize);
-    let mut subfloor = Vec::with_capacity(w as usize * h as usize);
-    let mut tile_states = Vec::new();
-    for y in 0..h {
-        for x in 0..w {
-            tiles.push(map.tile(x, y).expect("tile in bounds") as u8);
-            subfloor.push(map.has_subfloor(x, y));
-            if let Some(state) = map.state(x, y) {
-                let (kind, value) = match state {
-                    TileState::Door { open } => (0u8, open),
-                    TileState::Airlock { sealed } => (1u8, !sealed), // store "open" = !sealed
-                    TileState::Machine { on } => (2u8, on),
-                };
-                tile_states.push(crate::game::state::TileStateRecord { x, y, kind, value });
-            }
-        }
-    }
-    let t = grid.transform;
-    crate::game::state::GridRecord {
-        id: grid.id.0,
-        transform: (t.x, t.y, t.angle),
-        anchored: grid.anchored,
-        velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
-        tile_overrides: grid.tile_overrides.clone(),
-        tile_headings: map.headings().clone(),
-        map_width: w,
-        map_height: h,
-        tiles,
-        underlay: map.underlay() as u8,
-        subfloor,
-        atmos_amounts: grid.atmos.amounts.to_vec(),
-        atmos_temperatures: grid.atmos.temperatures.clone(),
-        atmos_energy: grid.atmos.energy().to_vec(),
-        tile_states,
-    }
-}
+mod grids;
 
-/// Rebuild a grid from its save record. Power and light are derived and
-/// left empty: the engine recomputes them after loading.
-fn grid_from_record(record: &crate::game::state::GridRecord) -> Grid {
-    let (w, h) = (record.map_width, record.map_height);
-    let mut tile_map = TileMap::filled(w, h, TileKind::Floor);
-    for (idx, &tile_byte) in record.tiles.iter().enumerate() {
-        let x = (idx % w as usize) as u16;
-        let y = (idx / w as usize) as u16;
-        if let Ok(kind) = discriminant_to_tile(tile_byte) {
-            let _ = tile_map.set_tile(x, y, kind);
-        }
-    }
-    // Grid-wide underlay (0 = Ground, 1 = Space).
-    tile_map.set_underlay(if record.underlay == 1 {
-        Underlay::Space
-    } else {
-        Underlay::Ground
-    });
-    for (idx, &flag) in record.subfloor.iter().enumerate() {
-        let x = (idx % w as usize) as u16;
-        let y = (idx / w as usize) as u16;
-        let _ = tile_map.set_subfloor(x, y, flag);
-    }
-    for ts in &record.tile_states {
-        let state = match ts.kind {
-            0 => TileState::Door { open: ts.value },
-            1 => TileState::Airlock { sealed: !ts.value },
-            2 => TileState::Machine { on: ts.value },
-            _ => continue,
-        };
-        let _ = tile_map.set_state(ts.x, ts.y, state);
-    }
-    for (&(x, y), &heading) in &record.tile_headings {
-        let _ = tile_map.set_heading(x, y, heading);
-    }
-    let (x, y, angle) = record.transform;
-    let mut grid = Grid::new(
-        GridId(record.id),
-        tile_map,
-        GridTransform { x, y, angle },
-        record.anchored,
-    );
-    grid.tile_overrides = record.tile_overrides.clone();
-    let (vx, vy, vangle) = record.velocity;
-    grid.velocity = crate::game::grid::GridVelocity {
-        x: vx,
-        y: vy,
-        angle: vangle,
-    };
-    // Restore the air when the saved arrays fit the map; otherwise leave it
-    // empty.
-    let cells = w as usize * h as usize;
-    if record.atmos_amounts.len() == GAS_COUNT
-        && record.atmos_amounts.iter().all(|a| a.len() == cells)
-        && record.atmos_temperatures.len() == cells
-        && record.atmos_energy.len() == cells
-    {
-        grid.atmos = Atmosphere::from_parts(
-            w,
-            h,
-            record.atmos_amounts.clone(),
-            record.atmos_temperatures.clone(),
-            record.atmos_energy.clone(),
-        );
-    }
-    grid
-}
+use grids::{grid_from_record, grid_record};
 
 impl GameEngine {
-    /// Rebuild every grid's `PowerStatus` from its tiles and decorations.
+    /// Rebuild every level's `PowerStatus` from its tiles and decorations.
     pub(super) fn rebuild_power_status(&mut self) {
         // The same rules as every tick, docks included.
         PowerSystem::new().run(&mut self.ecs, &mut self.grids, 0, &mut VecDeque::new());
     }
 
-    /// Recompute every grid's derived `LightMap` from its tiles, power,
-    /// reactors and (on the player's grid) the player's position.
+    /// Recompute every level's derived `LightMap` from its tiles, power,
+    /// reactors and (on the player's level) the player's position, by the
+    /// same rules as every tick.
     pub(super) fn rebuild_light_map(&mut self) {
-        let decorations = decorations(&mut self.ecs);
-        let player_pos = self
-            .ecs
-            .get_resource::<DesignatedPlayer>()
-            .and_then(|dp| dp.0)
-            .and_then(|e| self.ecs.get::<Position>(e).copied());
-        for grid in self.grids.iter_mut() {
-            let on_grid: Vec<(Position, u16)> = decorations
-                .iter()
-                .filter(|(p, _)| p.grid == grid.id)
-                .copied()
-                .collect();
-            let player_here = player_pos.filter(|p| p.grid == grid.id);
-            grid.light = compute_light_map(&grid.tile_map, &grid.power, &on_grid, player_here);
-        }
+        LightSystem::new().run(&mut self.ecs, &mut self.grids, 0, &mut VecDeque::new());
     }
 
     /// Canonical deterministic 64-bit hash of the engine's simulation-relevant
@@ -249,7 +129,7 @@ impl GameEngine {
                     let entity = *id_to_entity
                         .get(&persist_id.0)
                         .expect("every persisted entity has an entity handle");
-                    let pos = position.map(|p| (p.grid.0, p.x, p.y));
+                    let pos = position.map(|p| (p.grid.0, p.x, p.y, p.z));
                     let is_player = player.is_some();
                     let is_crew = crew.is_some();
                     let item_record = item.map(|i| ItemRecord {
@@ -274,7 +154,7 @@ impl GameEngine {
                     });
                     let facing_record = facing.copied();
                     let path_record =
-                        path.map(|p| p.0.iter().map(|s| (s.grid.0, s.x, s.y)).collect());
+                        path.map(|p| p.0.iter().map(|s| (s.grid.0, s.x, s.y, s.z)).collect());
                     let move_speed_record = move_speed.map(|m| m.ticks_per_step);
                     let step_cooldown_record = step_cooldown.map(|s| s.0);
                     let opened_door_record = opened_door.map(|o| o.0);
@@ -296,7 +176,11 @@ impl GameEngine {
                     let piloting = self
                         .ecs
                         .get::<crate::game::world::Piloting>(entity)
-                        .map(|p| (p.grid.0, p.helm.0, p.helm.1, p.forward, p.strafe, p.turn));
+                        .map(|p| {
+                            (
+                                p.grid.0, p.z, p.helm.0, p.helm.1, p.forward, p.strafe, p.turn,
+                            )
+                        });
                     let overrides = self
                         .ecs
                         .get::<crate::game::defs::StatOverrides>(entity)
@@ -415,8 +299,8 @@ impl GameEngine {
         let mut player_entity = None;
 
         for entity_record in &state.entities {
-            let (grid, x, y) = entity_record.position.unwrap_or((0, 0, 0));
-            let entity = ecs.spawn(Position::new(GridId(grid), x, y)).id();
+            let (grid, x, y, z) = entity_record.position.unwrap_or((0, 0, 0, 0));
+            let entity = ecs.spawn(Position::new(GridId(grid), x, y, z)).id();
 
             // Add PersistId
             ecs.entity_mut(entity).insert(PersistId(entity_record.id));
@@ -483,9 +367,10 @@ impl GameEngine {
             if let Some((x, y)) = entity_record.working_on {
                 ecs.entity_mut(entity).insert(WorkingOn(x, y));
             }
-            if let Some((grid, hx, hy, forward, strafe, turn)) = entity_record.piloting {
+            if let Some((grid, z, hx, hy, forward, strafe, turn)) = entity_record.piloting {
                 ecs.entity_mut(entity).insert(crate::game::world::Piloting {
                     grid: GridId(grid),
+                    z,
                     helm: (hx, hy),
                     forward,
                     strafe,
@@ -497,7 +382,7 @@ impl GameEngine {
             if let Some(path) = &entity_record.path {
                 let steps = path
                     .iter()
-                    .map(|&(g, x, y)| Position::new(GridId(g), x, y))
+                    .map(|&(g, x, y, z)| Position::new(GridId(g), x, y, z))
                     .collect();
                 ecs.entity_mut(entity).insert(Path(steps));
             }
@@ -605,7 +490,7 @@ mod tests {
         // 300 x 300 = 90000 tiles: indexes past u16::MAX must not wrap.
         let mut engine = GameEngine::new_with_test_room();
         let mut state = engine.sim_state();
-        let grid = &mut state.grids[0];
+        let grid = &mut state.grids[0].levels[0];
         grid.map_width = 300;
         grid.map_height = 300;
         grid.tiles = vec![1; 300 * 300];
@@ -741,7 +626,7 @@ mod tests {
         engine.tile_map_mut().set_heading(2, 2, Heading::E).unwrap();
         let state = engine.sim_state();
         assert_eq!(
-            state.grids[0].tile_headings.len(),
+            state.grids[0].levels[0].tile_headings.len(),
             1,
             "only the non-default is saved"
         );
@@ -1030,10 +915,12 @@ mod tests {
             .grids
             .get_mut(ship)
             .unwrap()
+            .level_mut(0)
+            .unwrap()
             .tile_map
             .set_tile(2, 3, TileKind::Wall);
         let _ = engine.spawn_with_id((
-            Position::new(ship, 1, 2),
+            Position::new(ship, 1, 2, 0),
             crate::game::world::Decoration { kind: 1 },
         ));
         engine.tick();
@@ -1047,15 +934,22 @@ mod tests {
         assert_eq!(b.transform, a.transform);
         assert!(!b.anchored);
         assert!(loaded.grids.primary().anchored);
-        assert_eq!(b.tile_map.tile(2, 3), Some(TileKind::Wall));
-        assert_eq!(b.power.powered, a.power.powered, "power rebuilt on load");
+        assert_eq!(
+            b.level(0).unwrap().tile_map.tile(2, 3),
+            Some(TileKind::Wall)
+        );
+        assert_eq!(
+            b.level(0).unwrap().power.powered,
+            a.level(0).unwrap().power.powered,
+            "power rebuilt on load"
+        );
         let reactor_at = loaded
             .ecs
             .query::<(&Position, &crate::game::world::Decoration)>()
             .iter(&loaded.ecs)
             .map(|(p, _)| *p)
             .next();
-        assert_eq!(reactor_at, Some(Position::new(ship, 1, 2)));
+        assert_eq!(reactor_at, Some(Position::new(ship, 1, 2, 0)));
         assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
         for _ in 0..20 {
             engine.tick();

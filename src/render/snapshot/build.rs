@@ -1,5 +1,6 @@
-//! Building a [`RenderSnapshot`] from the engine: the view grid, every other
-//! grid posed around it, and the player's HUD data.
+//! Building a [`RenderSnapshot`] from the engine: the view level, every
+//! other grid's level at the same world level posed around it, and the
+//! player's HUD data.
 
 use std::collections::HashSet;
 
@@ -7,15 +8,17 @@ use super::site_menu::{site_label, site_menu_at};
 use super::*;
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::SiteAction;
+use crate::game::level::Level;
 use crate::game::world::Heading;
 use crate::game::world::TileMap;
-use crate::game::{GameEngine, Grid, GridId};
+use crate::game::{GameEngine, GridId};
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
 ///
 /// This is the canonical constructor for [`RenderSnapshot`]. The snapshot
-/// describes the grid the player is on ([`GameEngine::view_grid`]) in that
-/// grid's own tile coordinates; every other grid comes in
+/// describes the level the player is on ([`GameEngine::view_grid`] at
+/// [`GameEngine::view_z`]) in that grid's own tile coordinates; every other
+/// grid with a level at the same world level comes in
 /// [`RenderSnapshot::grids`] with its pose in those coordinates.
 pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
     build_snapshot_blended(engine, 65536)
@@ -42,15 +45,21 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
         .player_action()
         .map(|action| PlayerActionView::from_action(&action, engine.defs()));
 
-    let mut snapshot = grid_layer_snapshot(engine, view);
-    let others: Vec<GridId> = engine
+    let view_z = engine.view_z();
+    let mut snapshot = grid_layer_snapshot(engine, view, view_z);
+    // Other grids are seen at the viewer's world level.
+    let world_level = i32::from(view_transform.level) + i32::from(view_z);
+    let others: Vec<(GridId, i16)> = engine
         .grids
         .iter()
-        .map(|g| g.id)
-        .filter(|id| *id != view)
+        .filter(|g| g.id != view)
+        .filter_map(|g| {
+            let z = i16::try_from(world_level - i32::from(g.transform.level)).ok()?;
+            g.levels.contains(z).then_some((g.id, z))
+        })
         .collect();
     let mut layers = Vec::with_capacity(others.len());
-    for id in others {
+    for (id, z) in others {
         let pose = engine
             .grids
             .get(id)
@@ -59,7 +68,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
             .relative_to(&view_transform);
         layers.push(GridLayer {
             pose,
-            snapshot: grid_layer_snapshot(engine, id),
+            snapshot: grid_layer_snapshot(engine, id, z),
         });
     }
     snapshot.grids = GridLayers {
@@ -68,7 +77,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     };
 
     let (map_w, map_h) = {
-        let tile_map = &engine.view_grid().tile_map;
+        let tile_map = &engine.view_level().tile_map;
         (tile_map.width(), tile_map.height())
     };
 
@@ -146,12 +155,12 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     snapshot
 }
 
-/// A snapshot of one grid's own drawing data, in its tile coordinates:
+/// A snapshot of level `z` of a grid, in the grid's tile coordinates:
 /// tiles, tile states, air, light, power, entities and construction sites.
 /// Player, menu and UI fields are left empty.
-fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot {
+fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
     let sites: Vec<SiteView> = engine
-        .construction_sites_on(grid)
+        .construction_sites_on(grid, z)
         .into_iter()
         .map(|(x, y, action, progress)| SiteView {
             x,
@@ -161,10 +170,14 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot 
             deconstruct: matches!(action, SiteAction::Deconstruct),
         })
         .collect();
-    let entities = engine.render_entities_on(grid);
+    let entities = engine.render_entities_on(grid, z);
 
-    let g = engine.grids.get(grid).expect("grid exists");
-    let tile_map = &g.tile_map;
+    let level = engine
+        .grids
+        .get(grid)
+        .and_then(|g| g.level(z))
+        .expect("the level exists");
+    let tile_map = &level.tile_map;
     let width = tile_map.width_u32();
     let height = tile_map.height_u32();
     let cells = width as usize * height as usize;
@@ -180,14 +193,14 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot 
             tile_states.push(tile_map.state(x, y));
             // Atmosphere readout: 0 for tiles that hold no air.
             if holds_air(tile_map, x, y) {
-                let mix = g.atmos.mix(x, y);
+                let mix = level.atmos.mix(x, y);
                 pressure_pa.push(mix.pressure_pa() as u32);
                 temperature_ck.push(mix.temperature);
             } else {
                 pressure_pa.push(0);
                 temperature_ck.push(0);
             }
-            light.push(g.light.light(x, y).level);
+            light.push(level.light.light(x, y).level);
         }
     }
 
@@ -212,7 +225,7 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot 
         inventory: Vec::new(),
         ground_items: Vec::new(),
         crew: Vec::new(),
-        power: power_view(g),
+        power: power_view(level),
         atmos: AtmosView {
             pressure_pa,
             temperature_ck,
@@ -224,13 +237,13 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot 
     }
 }
 
-/// Build the [`PowerView`] for a snapshot from a grid's current
+/// Build the [`PowerView`] for a snapshot from a level's current
 /// `PowerStatus`.
-fn power_view(grid: &Grid) -> PowerView {
-    let power_status = &grid.power;
+fn power_view(level: &Level) -> PowerView {
+    let power_status = &level.power;
     let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
 
-    let tile_map = &grid.tile_map;
+    let tile_map = &level.tile_map;
     let mut unpowered_machines = Vec::new();
     for y in 0..tile_map.height() {
         for x in 0..tile_map.width() {

@@ -24,8 +24,9 @@ pub struct TileStateRecord {
 pub struct EntityRecord {
     /// Persistent entity identifier.
     pub id: u64,
-    /// Entity position as `(grid, x, y)`, if it has a Position component.
-    pub position: Option<(u16, u16, u16)>,
+    /// Entity position as `(grid, x, y, z)`, if it has a Position component.
+    /// SAVE_VERSION 16+: holds the level `z`.
+    pub position: Option<(u16, u16, u16, i16)>,
     /// Whether this entity is the designated player.
     pub player: bool,
     /// Whether this entity is a crew member.
@@ -39,9 +40,9 @@ pub struct EntityRecord {
     /// Heading, if this entity has one (characters always do).
     /// SAVE_VERSION 15+: a `Heading`, was `(dx, dy)`.
     pub facing: Option<crate::game::heading::Heading>,
-    /// Remaining path steps, each `(grid, x, y)`, if this entity is a crew
-    /// member with a path.
-    pub path: Option<Vec<(u16, u16, u16)>>,
+    /// Remaining path steps, each `(grid, x, y, z)`, if this entity is a
+    /// crew member with a path. SAVE_VERSION 16+: holds the level `z`.
+    pub path: Option<Vec<(u16, u16, u16, i16)>>,
     /// Ticks per step if this entity is a crew member.
     pub move_speed: Option<u16>,
     /// Ticks until the crew member's next step is allowed.
@@ -60,9 +61,10 @@ pub struct EntityRecord {
     pub construction_progress: Option<u16>,
     /// Tile the player is working on, if any.
     pub working_on: Option<(u16, u16)>,
-    /// The helm the player is flying from, if any, as `(grid, helm x,
-    /// helm y, forward, strafe, turn)`. SAVE_VERSION 12+.
-    pub piloting: Option<(u16, u16, u16, i8, i8, i8)>,
+    /// The helm the player is flying from, if any, as `(grid, helm z,
+    /// helm x, helm y, forward, strafe, turn)`. SAVE_VERSION 12+; the helm's
+    /// level since 16.
+    pub piloting: Option<(u16, i16, u16, u16, i8, i8, i8)>,
     /// Stats this entity has that differ from its definition, if any.
     /// SAVE_VERSION 13+.
     pub overrides: Option<crate::game::defs::StatOverrides>,
@@ -94,19 +96,30 @@ pub struct RoutineRecord {
     pub replan_ticks_left: u32,
 }
 
-/// One grid (station or ship) in a save: its place in space, tiles and air.
+/// One grid (station or ship) in a save: its place in space and its levels.
 ///
 /// Power and light are derived each tick and are not saved.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct GridRecord {
     /// Grid id (`GridId`).
     pub id: u16,
-    /// `GridTransform` as `(x, y, angle)`.
-    pub transform: (i64, i64, u16),
+    /// `GridTransform` as `(x, y, angle, world level)`. SAVE_VERSION 16+:
+    /// holds the world level.
+    pub transform: (i64, i64, u16, i16),
     /// Whether the grid is anchored (cannot move).
     pub anchored: bool,
     /// `GridVelocity` as `(x, y, angle)`. SAVE_VERSION 12+.
     pub velocity: (i64, i64, i16),
+    /// The `z` of `levels[0]`. SAVE_VERSION 16+.
+    pub lowest: i16,
+    /// Every level, lowest first, all the same size. SAVE_VERSION 16+: the
+    /// tile fields below were on the grid record before.
+    pub levels: Vec<LevelRecord>,
+}
+
+/// One level of a grid in a save: its tiles and air.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LevelRecord {
     /// Tiles whose stats differ from their definitions. SAVE_VERSION 13+.
     pub tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
     /// Tiles not at the default heading (south), by `(x, y)`. SAVE_VERSION 15+.
@@ -117,7 +130,7 @@ pub struct GridRecord {
     pub map_height: u16,
     /// Tile discriminants row-major (y outer, x inner).
     pub tiles: Vec<u8>,
-    /// Grid-wide underlay: 0 = Ground, 1 = Space.
+    /// Level-wide underlay: 0 = Ground, 1 = Space.
     pub underlay: u8,
     /// Subfloor flag per tile, row-major, `width * height` long.
     pub subfloor: Vec<bool>,
@@ -190,31 +203,34 @@ mod tests {
             player: Some(1),
             grids: vec![GridRecord {
                 id: 0,
-                transform: (0, 0, 0),
+                transform: (0, 0, 0, 0),
                 anchored: true,
                 velocity: (0, 0, 0),
-                tile_overrides: Default::default(),
-                tile_headings: Default::default(),
-                map_width: 10,
-                map_height: 10,
-                tiles: vec![0; 100],
-                underlay: 0,
-                subfloor: vec![false; 100],
-                atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
-                atmos_temperatures: vec![0; 100],
-                atmos_energy: vec![0; 100],
-                tile_states: vec![TileStateRecord {
-                    x: 3,
-                    y: 4,
-                    kind: 0,
-                    value: true,
+                lowest: 0,
+                levels: vec![LevelRecord {
+                    tile_overrides: Default::default(),
+                    tile_headings: Default::default(),
+                    map_width: 10,
+                    map_height: 10,
+                    tiles: vec![0; 100],
+                    underlay: 0,
+                    subfloor: vec![false; 100],
+                    atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
+                    atmos_temperatures: vec![0; 100],
+                    atmos_energy: vec![0; 100],
+                    tile_states: vec![TileStateRecord {
+                        x: 3,
+                        y: 4,
+                        kind: 0,
+                        value: true,
+                    }],
                 }],
             }],
             docks: vec![],
             entities: vec![
                 EntityRecord {
                     id: 1,
-                    position: Some((0, 5, 5)),
+                    position: Some((0, 5, 5, 0)),
                     player: true,
                     crew: false,
                     item: None,
@@ -236,7 +252,7 @@ mod tests {
                 },
                 EntityRecord {
                     id: 2,
-                    position: Some((0, 6, 5)),
+                    position: Some((0, 6, 5, 0)),
                     player: false,
                     crew: true,
                     item: None,
@@ -258,7 +274,7 @@ mod tests {
                 },
                 EntityRecord {
                     id: 3,
-                    position: Some((0, 7, 5)),
+                    position: Some((0, 7, 5, 0)),
                     player: false,
                     crew: false,
                     item: Some(ItemRecord {

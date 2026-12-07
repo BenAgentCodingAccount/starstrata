@@ -77,8 +77,9 @@ impl TickSystem for FlightSystem {
             let (hx, hy) = piloting.helm;
             let helm = grids
                 .get(piloting.grid)
-                .and_then(|g| g.tile_map.tile(hx, hy));
-            if pos.grid == piloting.grid && helm == Some(TileKind::Helm) {
+                .and_then(|g| g.level(piloting.z))
+                .and_then(|l| l.tile_map.tile(hx, hy));
+            if pos.grid == piloting.grid && pos.z == piloting.z && helm == Some(TileKind::Helm) {
                 pilots.push((entity, *piloting));
             } else {
                 gone.push(entity);
@@ -87,7 +88,7 @@ impl TickSystem for FlightSystem {
         for entity in gone {
             world.entity_mut(entity).remove::<Piloting>();
         }
-        pilots.sort_by_key(|(_, p)| (p.grid, p.helm));
+        pilots.sort_by_key(|(_, p)| (p.grid, p.z, p.helm));
 
         for grid in grids.iter_mut() {
             grid.velocity = GridVelocity::default();
@@ -160,13 +161,13 @@ mod tests {
         engine
             .ecs
             .entity_mut(player)
-            .insert((Position::new(SHIP, hx, hy + 1), Heading::N));
+            .insert((Position::new(SHIP, hx, hy + 1, 0), Heading::N));
         engine.enqueue(PlayerCommand::Interact);
         engine.tick();
         assert_eq!(engine.take_notice(), Some("At the helm"));
         assert_eq!(
             engine.piloting(),
-            Some(Piloting::new(SHIP, SHUTTLE_HELM)),
+            Some(Piloting::new(SHIP, 0, SHUTTLE_HELM)),
             "E on the helm takes it"
         );
     }
@@ -267,6 +268,8 @@ mod tests {
         let _ = engine
             .grids
             .get_mut(SHIP)
+            .unwrap()
+            .level_mut(0)
             .unwrap()
             .tile_map
             .set_tile(hx, hy, TileKind::Floor);

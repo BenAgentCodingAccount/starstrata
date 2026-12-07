@@ -57,10 +57,10 @@ impl TickSystem for CrewMoveSystem {
                 continue;
             };
             let grid_id = here.grid;
-            let Some(grid) = grids.get_mut(grid_id) else {
+            let Some(level) = grids.get_mut(grid_id).and_then(|g| g.level_mut(here.z)) else {
                 continue;
             };
-            let tile_map = &mut grid.tile_map;
+            let tile_map = &mut level.tile_map;
             let crew_pos = Some(here.xy());
             let path = world.get::<Path>(entity).map(|p| p.0.clone());
             let move_speed = world
@@ -77,13 +77,13 @@ impl TickSystem for CrewMoveSystem {
                 let crew_on_door = crew_pos.map(|(x, y)| (x, y) == door).unwrap_or(false);
                 let next_step_is_door = path
                     .as_ref()
-                    .map(|p| p.first() == Some(&Position::new(grid_id, door.0, door.1)))
+                    .map(|p| p.first() == Some(&here.with_xy(door.0, door.1)))
                     .unwrap_or(false);
                 if !crew_on_door && !next_step_is_door {
                     let entity_on_door = world
                         .query::<(Entity, &Position)>()
                         .iter(world)
-                        .any(|(_, p)| p.is_at(grid_id, door.0, door.1));
+                        .any(|(_, p)| *p == here.with_xy(door.0, door.1));
                     if !entity_on_door {
                         let _ = tile_map.set_state(door.0, door.1, TileState::Door { open: false });
                         if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
@@ -116,7 +116,8 @@ impl TickSystem for CrewMoveSystem {
                     .filter(|(_, there)| there.position() == next);
                 let enterable = grids
                     .get(next.grid)
-                    .map(|g| crate::game::pathfinding::crew_can_enter(&g.tile_map, next.x, next.y))
+                    .and_then(|g| g.level(next.z))
+                    .map(|l| crate::game::pathfinding::crew_can_enter(&l.tile_map, next.x, next.y))
                     .unwrap_or(false);
                 match link_side {
                     Some((port, _)) if enterable => {
@@ -323,13 +324,13 @@ impl TickSystem for CrewPlanSystem {
                 continue;
             };
             let grids: &Grids = grids;
-            let Some(grid) = grids.get(here.grid) else {
+            let Some(level) = grids.get(here.grid).and_then(|g| g.level(here.z)) else {
                 continue;
             };
-            let tile_map = &grid.tile_map;
+            let tile_map = &level.tile_map;
             let crew_pos = Some(here.xy());
-            // Routine spots and rooms are on the station (the primary grid).
-            let on_station = here.grid == GridId::PRIMARY;
+            // Routine spots and rooms are on the station's base level.
+            let on_station = here.grid == GridId::PRIMARY && here.z == 0;
 
             // Check if at or near the spot (within WANDER_RADIUS inside the room).
             let at_spot = crew_pos.map(|(x, y)| {
@@ -362,7 +363,7 @@ impl TickSystem for CrewPlanSystem {
                         crate::game::routine::pick_wander_target(&mut rng, room, tile_map, spot)
                     };
                     if let Some(target) = target {
-                        let target = Position::new(GridId::PRIMARY, target.0, target.1);
+                        let target = Position::primary(target.0, target.1);
                         if let Some(path) =
                             crate::game::pathfinding::find_path_across(grids, here, target)
                         {
@@ -394,7 +395,7 @@ impl TickSystem for CrewPlanSystem {
                 Some(false) | None => {
                     // Not at spot: path to it.
                     if crew_pos.is_some() {
-                        let goal = Position::new(GridId::PRIMARY, spot.0, spot.1);
+                        let goal = Position::primary(spot.0, spot.1);
                         if let Some(path) =
                             crate::game::pathfinding::find_path_across(grids, here, goal)
                         {

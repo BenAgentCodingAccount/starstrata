@@ -254,7 +254,7 @@ pub fn find_path_across(grids: &Grids, start: Position, goal: Position) -> Optio
     if docks.root(start.grid) != docks.root(goal.grid) {
         return None;
     }
-    let goal_map = &grids.get(goal.grid)?.tile_map;
+    let goal_map = &grids.get(goal.grid)?.level(goal.z)?.tile_map;
     if !crew_can_enter(goal_map, goal.x, goal.y) {
         return None;
     }
@@ -267,7 +267,11 @@ pub fn find_path_across(grids: &Grids, start: Position, goal: Position) -> Optio
                 let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
                     continue;
                 };
-                let Some(map) = grids.get(n.grid).map(|g| &g.tile_map) else {
+                let Some(map) = grids
+                    .get(n.grid)
+                    .and_then(|g| g.level(n.z))
+                    .map(|l| &l.tile_map)
+                else {
                     continue;
                 };
                 if crew_can_enter(map, n.x, n.y) {
