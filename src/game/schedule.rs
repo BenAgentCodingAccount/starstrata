@@ -93,6 +93,14 @@ enum SystemPhase {
     Parallel(Vec<RegisteredSystem>),
 }
 
+impl SystemPhase {
+    fn systems(&self) -> &[RegisteredSystem] {
+        match self {
+            SystemPhase::Sequential(v) | SystemPhase::Parallel(v) => v,
+        }
+    }
+}
+
 /// Fixed-order system schedule with dynamic registration and per-system config.
 /// Systems are executed in registration order within each phase.
 /// Phase 1: all systems sequential; parallel execution reserved for Phase 2+.
@@ -108,54 +116,47 @@ impl SystemSchedule {
 
     /// Register a system with the given name and config.
     ///
-    /// Systems are appended to the last phase (or a new sequential phase if none).
-    /// Returns the index of the registered system.
+    /// Systems run in registration order. A system joins the last phase when
+    /// it is of the same kind (sequential, or parallel with the same phase
+    /// name), else starts a new phase: never an earlier phase, which would
+    /// run it ahead of systems registered before it. Returns the system's
+    /// index in the whole schedule.
     pub fn register(
         &mut self,
         name: impl Into<String>,
         system: Box<dyn TickSystem>,
         config: SystemConfig,
     ) -> usize {
-        let name = name.into();
-
-        // Extract config fields before moving config into RegisteredSystem
-        let is_parallelizable = config.parallelizable;
-        let phase_name = config.phase.clone();
-
+        let index = self.phases.iter().map(|p| p.systems().len()).sum();
+        let parallel = config
+            .parallelizable
+            .then(|| config.phase.clone())
+            .flatten();
         let registered = RegisteredSystem {
-            name,
+            name: name.into(),
             system,
             config,
         };
-
-        // If config has a phase name and parallelizable, try to find or create parallel phase
-        if is_parallelizable {
-            if let Some(phase_name) = &phase_name {
-                // Find existing parallel phase with same name
-                for phase in &mut self.phases {
-                    if let SystemPhase::Parallel(v) = phase {
-                        let found = v.first().and_then(|r| r.config.phase.as_deref());
-                        let target: Option<&str> = Some(phase_name.as_str());
-                        if found == target {
-                            v.push(registered);
-                            return v.len() - 1;
-                        }
-                    }
-                }
-                // Create new parallel phase
-                self.phases.push(SystemPhase::Parallel(vec![registered]));
-                return 0;
+        match (self.phases.last_mut(), parallel) {
+            (Some(SystemPhase::Sequential(v)), None) => v.push(registered),
+            (Some(SystemPhase::Parallel(v)), Some(phase))
+                if v.first().and_then(|r| r.config.phase.as_deref()) == Some(phase.as_str()) =>
+            {
+                v.push(registered)
             }
+            (_, None) => self.phases.push(SystemPhase::Sequential(vec![registered])),
+            (_, Some(_)) => self.phases.push(SystemPhase::Parallel(vec![registered])),
         }
+        index
+    }
 
-        // Default: append to last sequential phase or create new
-        if let Some(SystemPhase::Sequential(v)) = self.phases.last_mut() {
-            v.push(registered);
-            v.len() - 1
-        } else {
-            self.phases.push(SystemPhase::Sequential(vec![registered]));
-            0
-        }
+    /// Every system's name, in run order.
+    #[cfg(test)]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        self.phases
+            .iter()
+            .flat_map(|p| p.systems())
+            .map(|s| s.name.as_str())
     }
 
     /// Execute all systems in order, respecting run conditions.
@@ -322,6 +323,32 @@ mod tests {
         }
         let ticks = runs.lock().unwrap().clone();
         ticks
+    }
+
+    #[test]
+    fn a_parallel_system_never_runs_ahead_of_earlier_ones() {
+        let parallel = || SystemConfig {
+            parallelizable: true,
+            phase: Some("p".into()),
+            ..SystemConfig::default()
+        };
+        let mut schedule = SystemSchedule::new();
+        let runs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut add =
+            |name: &str, config| schedule.register(name, Box::new(Recorder(runs.clone())), config);
+        let indices = [
+            add("a", SystemConfig::default()),
+            add("b", parallel()),
+            add("c", parallel()),
+            add("d", SystemConfig::default()),
+            add("e", parallel()),
+        ];
+        assert_eq!(indices, [0, 1, 2, 3, 4], "indices count the whole schedule");
+        assert_eq!(
+            schedule.names().collect::<Vec<_>>(),
+            ["a", "b", "c", "d", "e"],
+            "e joins no earlier phase"
+        );
     }
 
     #[test]

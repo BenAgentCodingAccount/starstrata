@@ -39,10 +39,9 @@ use crate::game::world::{
     Decoration, Heading, MoveIntent, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
 };
 
-/// Resource holding the entity designated as the player for movement.
-/// Written by `GameEngine::set_player()`, read by `MovementSystem`.
-/// This avoids querying for the `Player` marker component, which could
-/// match multiple entities (only one should move per tick).
+/// The entity that player commands move: the one record of who the player
+/// is. Written only by `GameEngine::set_player()` (and loading), which also
+/// keeps the `Player` marker on this entity and no other.
 #[derive(Resource, Default, Debug)]
 pub struct DesignatedPlayer(pub Option<Entity>);
 
@@ -63,8 +62,6 @@ pub struct GameEngine {
     /// Buffered commands, resolved FIFO: one per tick (a turn and the
     /// command after it count as one; see [`take_tick_commands`]).
     pub(super) input_buffer: VecDeque<PlayerCommand>,
-    /// Player entity whose `Position` movement intents mutate.
-    pub(super) player: Option<Entity>,
     pub(super) tick_count: u64,
     /// Fixed-order system schedule.
     pub(super) schedule: SystemSchedule,
@@ -107,7 +104,6 @@ impl GameEngine {
             grids,
             ecs,
             input_buffer: VecDeque::new(),
-            player: None,
             tick_count: 0,
             schedule,
             debug: false,
@@ -258,10 +254,18 @@ impl GameEngine {
         entity
     }
 
-    /// Designate the entity that movement intents move.
-    /// Also assigns a PersistId and Heading if the entity doesn't already have them.
+    /// Designate the entity that player commands move. Moves the `Player`
+    /// marker from the old player to it, and gives it a PersistId and a
+    /// Heading if it has none.
     pub fn set_player(&mut self, entity: Entity) {
-        self.player = Some(entity);
+        if let Some(old) = self.player().filter(|&old| old != entity) {
+            if let Some(mut old) = self.ecs.get_entity_mut(old) {
+                old.remove::<crate::game::test_room::Player>();
+            }
+        }
+        self.ecs
+            .entity_mut(entity)
+            .insert(crate::game::test_room::Player);
         self.ecs.insert_resource(DesignatedPlayer(Some(entity)));
         // Ensure the player has a PersistId
         if self
@@ -286,7 +290,7 @@ impl GameEngine {
     }
 
     pub fn player(&self) -> Option<Entity> {
-        self.player
+        self.ecs.get_resource::<DesignatedPlayer>()?.0
     }
 
     pub fn tick_count(&self) -> u64 {
@@ -344,7 +348,7 @@ impl GameEngine {
 
     /// Player position snapshot for read-only consumption by renderers.
     pub fn player_position(&self) -> Option<Position> {
-        self.player
+        self.player()
             .and_then(|e| self.ecs.get::<Position>(e))
             .copied()
     }
@@ -363,7 +367,7 @@ impl GameEngine {
 
     /// The helm the player is flying from, if any.
     pub fn piloting(&self) -> Option<crate::game::world::Piloting> {
-        self.player
+        self.player()
             .and_then(|e| self.ecs.get::<crate::game::world::Piloting>(e))
             .copied()
     }
@@ -386,7 +390,7 @@ impl GameEngine {
 
     /// Player facing direction for read-only consumption by renderers.
     pub fn player_facing(&self) -> Option<Heading> {
-        self.player
+        self.player()
             .and_then(|e| self.ecs.get::<Heading>(e))
             .copied()
     }

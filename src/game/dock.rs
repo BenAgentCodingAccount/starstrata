@@ -365,12 +365,6 @@ impl Docks {
         }
         level
     }
-
-    /// Replace every link (loading a save).
-    pub fn set_links(&mut self, mut links: Vec<DockLink>) {
-        links.sort_by_key(|l| l.child.grid);
-        self.links = links;
-    }
 }
 
 /// Compose a child's transform from its parent's world transform and the

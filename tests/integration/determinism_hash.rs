@@ -622,7 +622,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
 
     // Save via sim_state() and reload via from_sim_state().
     let state = engine.sim_state();
-    let mut loaded = GameEngine::from_sim_state(&state);
+    let mut loaded = GameEngine::from_sim_state(&state).unwrap();
 
     // Tick both engines 50 more times.
     for _ in 0..50 {
@@ -699,7 +699,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
     for e in state.grids[0].levels[0].atmos_energy.iter_mut() {
         *e = 0;
     }
-    let mut loaded = GameEngine::from_sim_state(&state);
+    let mut loaded = GameEngine::from_sim_state(&state).unwrap();
 
     for _ in 0..50 {
         engine.tick();

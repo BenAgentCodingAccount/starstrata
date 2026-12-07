@@ -197,7 +197,7 @@ mod tests {
         // The definition is untouched.
         assert_eq!(engine.defs().power_output(1), 20);
         // Saves keep the override.
-        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
         loaded.tick();
         engine.tick();
         assert_eq!(loaded.power_status(), engine.power_status());
@@ -227,7 +227,7 @@ mod tests {
         assert_eq!(engine.power_status().networks[0].demand, 20);
         assert_eq!(engine.power_status().powered.len(), 3);
         // Saves keep it.
-        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
         loaded.tick();
         assert_eq!(loaded.power_status(), engine.power_status());
         // Rebuilt as a lamp, the tile no longer takes the override (it was

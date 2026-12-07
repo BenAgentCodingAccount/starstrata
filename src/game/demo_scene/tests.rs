@@ -510,7 +510,7 @@ fn crew_on_the_shuttle_walk_home_across_the_dock() {
 fn saves_keep_the_dock() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
     assert_eq!(loaded.grids.docks.links(), engine.grids.docks.links());
     loaded.tick();
     engine.tick();
@@ -537,7 +537,7 @@ fn debug_boarding_moves_the_player_between_grids() {
     assert_eq!(back.grid, crate::game::GridId::PRIMARY);
     // Saves keep the command and the player's grid.
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
-    let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
     loaded.tick();
     engine.tick();
     assert_eq!(loaded.player_position(), engine.player_position());

@@ -290,7 +290,7 @@ mod tests {
             turn: 0,
         });
         engine.enqueue(PlayerCommand::LeaveHelm);
-        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
         assert_eq!(loaded.piloting(), engine.piloting());
         for _ in 0..3 {
             engine.tick();
