@@ -21,9 +21,16 @@ Renderers size sprites in tiles (`SpriteDef::size_tiles`; tiles fill their
 tile), so the pixel size of the art never changes how big things are drawn.
 
 **Headings.** Characters and the helm, machine, locker and bunk tiles come as
-`<name>_s.png`, `_n` and `_e` (west is the mirrored `_e`). Until headings are
-drawn, the game loads `_s` wherever this table names `<name>.png`
-(`SpriteLoader::load_kind_sprite`).
+`<name>_s.png`, `_n` and `_e`. Each is drawn with the image for its heading
+(`HeadingImages` in `src/render/graphics/heading_images.rs`):
+
+- A heading without its own image draws the `_s` one; west draws `_e`
+  mirrored. Mirroring happens at draw time, so it costs nothing.
+- A kind whose definition says `mirror_west: false` loads its own `_w.png`
+  instead.
+- Only kinds drawn per heading load the extra images: tiles whose
+  definition has `sprite_per_heading`, and characters. A kind with a single
+  `<name>.png` draws it at every heading, unmirrored.
 
 **Don't point `examples/gen_sprites.rs` at `assets/`.** It draws old
 programmer placeholders and would overwrite the real art. Use it only for
@@ -148,8 +155,9 @@ throwaway test sprites in a temporary folder.
 2. Draw pixel art at 32 px per tile; `docs/art/gemini-art-prompt.md` has the full rules.
 3. Entities (player, crew, items, reactor) should have a **transparent**
    background; tiles must be **opaque**.
-4. Player and crew sprites are mirrored horizontally when the entity walks
-   left (the renderer handles this automatically).
+4. Kinds drawn per heading need `_s`, `_n` and `_e` images. West is the
+   `_e` image mirrored (the renderer does this), unless the kind's
+   definition sets `mirror_west: false` and ships `_w`.
 5. Run the sprite-set test (`cargo test --features graphics --test integration sprite_set`).
 6. After replacing files, re-run `cargo run --example render_demo_png --features graphics -- <output.png>`
    to regenerate the CI demo screenshot and confirm the result looks right.

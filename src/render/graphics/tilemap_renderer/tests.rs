@@ -56,7 +56,7 @@ fn tile_visual_covers_all_nine_visuals() {
 fn load_tile_sprites_real_assets_no_warnings() {
     let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/sprites/tiles");
     let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(&assets_root);
+    let warnings = renderer.load_tile_sprites(&assets_root, Defs::builtin());
     assert!(
         warnings.is_empty(),
         "real tile sprites should load without warnings: {warnings:?}"
@@ -88,7 +88,7 @@ fn load_tile_sprites_real_assets_no_warnings() {
 fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
     let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(&missing);
+    let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
     // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png`,
     // `lamp.png` and `helm.png` are optional, so a missing directory
     // warns once per required visual (all of `ALL` except those six).
@@ -117,6 +117,7 @@ fn blue_sprite() -> Sprite {
 
 fn floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Floor],
         width: 1,
         height: 1,
@@ -145,6 +146,7 @@ fn floor_snapshot() -> RenderSnapshot {
 
 fn door_snapshot(open: bool) -> RenderSnapshot {
     RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Door],
         width: 1,
         height: 1,
@@ -181,7 +183,7 @@ fn camera_zoom_16() -> Camera {
 #[test]
 fn floor_sprite_fills_tile_rect_at_zoom_16() {
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(red_sprite()));
     let snapshot = floor_snapshot();
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -257,10 +259,10 @@ fn overlay_temperature_tints_colour_floor_green() {
 fn overlay_floor_sprite_draws_tinted_copy() {
     // A floor with a sprite draws its pre-tinted copy for the band.
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(red_sprite()));
     renderer
         .tile_tint
-        .register(TileVisual::Floor.index(), &red_sprite());
+        .register(tile_slot(TileVisual::Floor, Heading::S), &red_sprite());
     let snapshot = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Pressure);
     let expected = blended((255, 0, 0), AtmosOverlayMode::Pressure, 0);
     assert_eq!(draw_centre(&renderer, &snapshot), expected);
@@ -271,7 +273,7 @@ fn overlay_sprite_without_tinted_copy_still_tints() {
     // A sprite set without `load_tile_sprites` has no tinted copy: it
     // falls back to drawing the sprite and tinting it per pixel.
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(red_sprite()));
     let snapshot = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Pressure);
     let expected = blended((255, 0, 0), AtmosOverlayMode::Pressure, 0);
     assert_close(draw_centre(&renderer, &snapshot), expected, "uncached tint");
@@ -315,10 +317,10 @@ fn overlay_space_gets_vacuum_band() {
 fn overlay_off_draws_as_without_atmosphere_data() {
     // With the overlay off, atmosphere data changes nothing.
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(red_sprite()));
     renderer
         .tile_tint
-        .register(TileVisual::Floor.index(), &red_sprite());
+        .register(tile_slot(TileVisual::Floor, Heading::S), &red_sprite());
     let with_air = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Off);
     let without = RenderSnapshot {
         light: vec![0],
@@ -339,9 +341,10 @@ fn overlay_real_floor_sprite_is_tinted_original() {
         .join("assets")
         .join("sprites")
         .join("tiles");
-    renderer.load_tile_sprites(&tiles_dir);
-    let original = renderer.tile_sprites[TileVisual::Floor.index()]
-        .clone()
+    renderer.load_tile_sprites(&tiles_dir, Defs::builtin());
+    let original = renderer
+        .tile_sprite(TileVisual::Floor)
+        .cloned()
         .expect("floor.png loads");
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     let plain = RenderSnapshot {
@@ -391,7 +394,7 @@ fn floor_tile_level_0_draws_darkened() {
 #[test]
 fn floor_sprite_fills_tile_rect_at_zoom_8() {
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] = Some(red_sprite());
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(red_sprite()));
     let snapshot = floor_snapshot();
     let mut camera = Camera::new(32, 32);
     camera.set_position(0.0, 0.0);
@@ -415,8 +418,10 @@ fn floor_sprite_fills_tile_rect_at_zoom_8() {
 #[test]
 fn door_sprite_changes_with_state() {
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::DoorClosed.index()] = Some(red_sprite());
-    renderer.tile_sprites[TileVisual::DoorOpen.index()] = Some(blue_sprite());
+    renderer.tile_sprites[TileVisual::DoorClosed.index()] =
+        Some(HeadingImages::single(red_sprite()));
+    renderer.tile_sprites[TileVisual::DoorOpen.index()] =
+        Some(HeadingImages::single(blue_sprite()));
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     renderer
@@ -450,6 +455,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
     let renderer = TilemapRenderer::new();
     // No tile sprites loaded: every visual falls back to its color style.
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Wall],
         width: 1,
         height: 1,
@@ -488,6 +494,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
 
 fn four_tile_floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Floor; 4],
         width: 4,
         height: 1,
@@ -546,8 +553,9 @@ fn four_tile_screen_rect(camera: &Camera) -> (i32, i32, i32, i32) {
 #[test]
 fn tile_sprites_leave_no_gaps_at_fractional_zoom() {
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] =
-        Some(Sprite::new_test(16, 16, 255, 0, 0, 255));
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(
+        Sprite::new_test(16, 16, 255, 0, 0, 255),
+    ));
     let snapshot = four_tile_floor_snapshot();
     let red = Color {
         r: 255,
@@ -603,7 +611,7 @@ fn tile_sprite_partly_offscreen_samples_correct_columns() {
     });
 
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Floor.index()] = Some(sprite);
+    renderer.tile_sprites[TileVisual::Floor.index()] = Some(HeadingImages::single(sprite));
     let snapshot = four_tile_floor_snapshot();
 
     // Camera so the tile's left 8 screen pixels are cut off by the FB's
@@ -634,6 +642,7 @@ fn tile_sprite_partly_offscreen_samples_correct_columns() {
 /// A single-tile snapshot whose only tile is a `Machine` at (0, 0).
 fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
     RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Machine],
         width: 1,
         height: 1,
@@ -671,10 +680,12 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
 fn unpowered_machine_draws_machine_off_sprite_when_loaded() {
     // machine.png = (100, 150, 200), machine_off.png = blue.
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Machine.index()] =
-        Some(Sprite::new_test(16, 16, 100, 150, 200, 255));
-    renderer.tile_sprites[TileVisual::MachineOff.index()] =
-        Some(Sprite::new_test(16, 16, 0, 0, 255, 255));
+    renderer.tile_sprites[TileVisual::Machine.index()] = Some(HeadingImages::single(
+        Sprite::new_test(16, 16, 100, 150, 200, 255),
+    ));
+    renderer.tile_sprites[TileVisual::MachineOff.index()] = Some(HeadingImages::single(
+        Sprite::new_test(16, 16, 0, 0, 255, 255),
+    ));
     let snapshot = machine_snapshot(true);
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -691,8 +702,9 @@ fn unpowered_machine_draws_machine_off_sprite_when_loaded() {
 #[test]
 fn unpowered_machine_darkened_without_machine_off_sprite() {
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Machine.index()] =
-        Some(Sprite::new_test(16, 16, 100, 150, 200, 255));
+    renderer.tile_sprites[TileVisual::Machine.index()] = Some(HeadingImages::single(
+        Sprite::new_test(16, 16, 100, 150, 200, 255),
+    ));
     // No machine_off.png sprite is loaded.
     let snapshot = machine_snapshot(true);
     let camera = camera_zoom_16();
@@ -748,7 +760,7 @@ fn load_tile_sprites_no_machine_off_no_warnings() {
     }
     // No machine_off.png is written: it is optional, so no warning.
     let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(dir.path());
+    let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
     assert!(
         warnings.is_empty(),
         "missing optional machine_off.png must not warn: {warnings:?}"
@@ -762,6 +774,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
     fn draw_tile(kind: TileKind) -> Color {
         let renderer = TilemapRenderer::new();
         let snapshot = RenderSnapshot {
+            headings: Vec::new(),
             tiles: vec![kind],
             width: 1,
             height: 1,
@@ -832,9 +845,11 @@ fn space_ground_subfloor_draw_fallback_colors() {
 #[test]
 fn space_tile_draws_loaded_sprite() {
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Space.index()] =
-        Some(Sprite::new_test(16, 16, 255, 0, 0, 255));
+    renderer.tile_sprites[TileVisual::Space.index()] = Some(HeadingImages::single(
+        Sprite::new_test(16, 16, 255, 0, 0, 255),
+    ));
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Space],
         width: 1,
         height: 1,
@@ -896,7 +911,7 @@ fn demo_render_space_and_floor_pixels() {
     // Load real assets so floor tiles draw floor.png; space tiles have no
     // sprite and draw their fallback color #0B0D14.
     let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    let _ = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"));
+    let _ = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"), Defs::builtin());
     // This test checks the Space fallback colour, so it must not depend on
     // whether `space.png` is in the assets: drop any loaded Space sprite.
     renderer.tile_sprites[TileVisual::Space.index()] = None;
@@ -939,6 +954,7 @@ fn tile_screen_center(cam: &Camera, tx: u32, ty: u32) -> (u32, u32) {
 
 fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
     RenderSnapshot {
+        headings: Vec::new(),
         tiles: tiles.to_vec(),
         width,
         height,
@@ -1152,7 +1168,7 @@ fn cable_draws_red_ns_variant_for_middle_of_vertical_cable() {
 fn cable_draws_blue_cable_png_when_no_variants_loaded() {
     // No cable variants loaded, but cable.png is blue → middle tile blue.
     let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Cable.index()] = Some(blue_sprite());
+    renderer.tile_sprites[TileVisual::Cable.index()] = Some(HeadingImages::single(blue_sprite()));
     let tiles = [TileKind::Cable, TileKind::Cable, TileKind::Cable];
     let snap = cable_snapshot(&tiles, 1, 3);
     let mut camera = Camera::new(32, 64);
@@ -1177,7 +1193,7 @@ fn load_tile_sprites_without_cable_folder_no_extra_warnings() {
     }
     // No cable/ subfolder: no extra warnings.
     let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(dir.path());
+    let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
     assert!(
         warnings.is_empty(),
         "missing cable/ folder must not warn: {warnings:?}"
@@ -1194,7 +1210,7 @@ fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
     std::fs::create_dir_all(&cable_dir).unwrap();
     write_test_sprite(&cable_dir, "cable_ew.png");
     let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(dir.path());
+    let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
     assert_eq!(
         warnings.len(),
         15,
@@ -1353,4 +1369,121 @@ fn draw_site_overlays_alpha_blends_transparent_centre() {
             a: 255
         })
     );
+}
+
+/// A 16x16 sprite, red on its left half and blue on its right.
+fn red_left_blue_right() -> Sprite {
+    Sprite::new_test_fn(16, 16, |x, _| {
+        if x < 8 {
+            [255, 0, 0, 255]
+        } else {
+            [0, 0, 255, 255]
+        }
+    })
+}
+
+/// One machine tile at `heading`, powered.
+fn turned_machine(heading: Heading) -> RenderSnapshot {
+    RenderSnapshot {
+        headings: vec![heading],
+        ..machine_snapshot(false)
+    }
+}
+
+/// The left and right pixels of tile (0, 0) at zoom 16 (it covers screen
+/// columns 16 to 31).
+fn left_and_right(renderer: &TilemapRenderer, snapshot: &RenderSnapshot) -> (Color, Color) {
+    let mut fb = FrameBuffer::new(32, 32).unwrap();
+    renderer.draw(snapshot, &camera_zoom_16(), &mut fb).unwrap();
+    (fb.pixel(18, 24).unwrap(), fb.pixel(29, 24).unwrap())
+}
+
+const RED: Color = Color {
+    r: 255,
+    g: 0,
+    b: 0,
+    a: 255,
+};
+const BLUE: Color = Color {
+    r: 0,
+    g: 0,
+    b: 255,
+    a: 255,
+};
+
+#[test]
+fn a_turned_tile_draws_the_image_for_its_heading() {
+    let mut renderer = TilemapRenderer::new();
+    renderer.set_tile_images(
+        TileVisual::Machine,
+        HeadingImages::new(red_sprite(), Some(blue_sprite()), None, None),
+    );
+    assert_eq!(draw_centre(&renderer, &turned_machine(Heading::N)), BLUE);
+    assert_eq!(
+        draw_centre(&renderer, &turned_machine(Heading::E)),
+        RED,
+        "no east image: the south one"
+    );
+    assert_eq!(
+        draw_centre(&renderer, &machine_snapshot(false)),
+        RED,
+        "no headings listed: south"
+    );
+}
+
+#[test]
+fn a_west_tile_draws_the_east_image_mirrored() {
+    let mut renderer = TilemapRenderer::new();
+    renderer.set_tile_images(
+        TileVisual::Machine,
+        HeadingImages::new(red_sprite(), None, Some(red_left_blue_right()), None),
+    );
+    assert_eq!(
+        left_and_right(&renderer, &turned_machine(Heading::E)),
+        (RED, BLUE)
+    );
+    assert_eq!(
+        left_and_right(&renderer, &turned_machine(Heading::W)),
+        (BLUE, RED)
+    );
+}
+
+#[test]
+fn tile_look_names_the_heading_image_and_the_mirror() {
+    let mut renderer = TilemapRenderer::new();
+    renderer.set_tile_images(
+        TileVisual::Machine,
+        HeadingImages::new(red_sprite(), None, Some(blue_sprite()), None),
+    );
+    let look = renderer.tile_look(&turned_machine(Heading::W), 0, 0, &HashSet::new());
+    assert_eq!(
+        look.source,
+        TileSource::Sprite(SpriteSlot::Tile(TileVisual::Machine, Heading::E))
+    );
+    assert!(look.flip_x);
+}
+
+#[test]
+fn kinds_drawn_per_heading_load_their_heading_images() {
+    let tiles = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites/tiles");
+    let mut renderer = TilemapRenderer::new();
+    renderer.load_tile_sprites(&tiles, Defs::builtin());
+    for visual in [
+        TileVisual::Machine,
+        TileVisual::MachineOff,
+        TileVisual::Helm,
+    ] {
+        for heading in [Heading::S, Heading::N, Heading::E] {
+            assert!(
+                renderer.tile_image(visual, heading).is_some(),
+                "{visual:?} {heading:?}"
+            );
+        }
+        assert!(
+            renderer.tile_image(visual, Heading::W).is_none(),
+            "{visual:?} mirrors west"
+        );
+    }
+    // A kind not drawn per heading keeps its single image.
+    assert!(renderer.tile_image(TileVisual::Wall, Heading::N).is_none());
 }

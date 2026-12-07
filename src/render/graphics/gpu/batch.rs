@@ -18,6 +18,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE};
+use crate::game::heading::Heading;
 use crate::game::trig::{cos_q30, sin_q30, ONE_Q30};
 use crate::render::atmos_colors::{band_color, OVERLAY_ALPHA};
 use crate::render::graphics::camera::Camera;
@@ -49,12 +50,14 @@ pub enum Space {
 pub enum ImageKey {
     /// A plain white block, for solid colour quads.
     White,
-    /// A tile visual's sprite, by [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
-    Tile(u8),
+    /// A tile visual's image for a heading, by
+    /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
+    Tile(u8, Heading),
     /// A cable variant sprite, by connection mask.
     Cable(u8),
-    /// An entity sprite.
-    Entity(SpriteId),
+    /// An entity sprite's image for a heading (see
+    /// [`crate::render::graphics::heading_images::HeadingImages`]).
+    Entity(SpriteId, Heading),
     /// The construction site overlay (`tiles/site.png`).
     SiteOverlay,
     /// A glyph coverage bitmap, by glyph key (character and size).
@@ -320,7 +323,7 @@ pub fn push_background(
     }
     let pose = Pose::from_transform(&snapshot.grids.world_pose);
     let (x0, y0, x1, y1) = visible_tiles(camera, pose);
-    let image = ImageKey::Tile(space.index() as u8);
+    let image = ImageKey::Tile(space.index() as u8, Heading::S);
     for ty in y0..y1 {
         for tx in x0..x1 {
             let (x, y) = (tx as f32, ty as f32);
@@ -369,10 +372,13 @@ pub fn push_tiles(
             match look.source {
                 TileSource::Sprite(slot) => {
                     let image = match slot {
-                        SpriteSlot::Tile(visual) => ImageKey::Tile(visual.index() as u8),
+                        SpriteSlot::Tile(visual, heading) => {
+                            ImageKey::Tile(visual.index() as u8, heading)
+                        }
                         SpriteSlot::Cable(mask) => ImageKey::Cable(mask),
                     };
                     let mut quad = Quad::image(Space::World, rect, image);
+                    quad.flip_x = look.flip_x;
                     match look.band {
                         Some(band) => {
                             let (r, g, b) = band_color(mode, band);
@@ -487,7 +493,12 @@ fn push_entities(
     let mut drawn: Vec<_> = snapshot
         .entities
         .iter()
-        .filter_map(|e| assets.sprites.sprite(e.sprite).map(|(s, d)| (e, s, d)))
+        .filter_map(|e| {
+            assets.sprites.images(e.sprite).map(|(images, d)| {
+                let (sprite, _) = images.sprite_for(e.heading);
+                (e, sprite, d, images.pick(e.heading))
+            })
+        })
         .collect();
     drawn.sort_by(|a, b| {
         a.0.layer
@@ -498,7 +509,7 @@ fn push_entities(
     let (x0, y0, x1, y1) = visible_tiles(camera, pose);
     let (view_left, view_top, view_right, view_bottom) =
         (x0 as f32, y0 as f32, x1 as f32 + 1.0, y1 as f32 + 1.0);
-    for (entity, sprite, def) in drawn {
+    for (entity, sprite, def, pick) in drawn {
         // Foot point: bottom-centre of the entity's tile.
         let foot_x = entity.position.0 as f32 + 0.5;
         let foot_y = entity.position.1 as f32 + 1.0;
@@ -528,8 +539,9 @@ fn push_entities(
             snapshot.lighting_enabled,
             snapshot.light.get(idx).copied().unwrap_or(MAX_LEVEL),
         );
-        let mut quad = Quad::image(Space::World, rect, ImageKey::Entity(entity.sprite));
-        quad.flip_x = entity.flip_x;
+        let image = ImageKey::Entity(entity.sprite, pick.image);
+        let mut quad = Quad::image(Space::World, rect, image);
+        quad.flip_x = pick.flip_x;
         quad.mul = light_mul(level);
         quads.push(quad);
     }
@@ -627,7 +639,9 @@ mod tests {
     use super::*;
     use crate::game::GameEngine;
     use crate::render::atmos_colors::AtmosOverlayMode;
+    use crate::render::graphics::heading_images::HeadingImages;
     use crate::render::graphics::sprite_loader::Sprite;
+    use crate::render::graphics::sprite_renderer::SpriteDef;
     use crate::render::graphics::tilemap_renderer::TileVisual;
     use crate::render::snapshot::build_snapshot;
     use crate::render::ui::UiElement;
@@ -742,7 +756,10 @@ mod tests {
             .iter()
             .find(|q| q.rect[0] == 90.0 && q.rect[1] == 90.0)
             .expect("quad for tile (90, 90)");
-        assert_eq!(quad.image, ImageKey::Tile(TileVisual::Floor.index() as u8));
+        assert_eq!(
+            quad.image,
+            ImageKey::Tile(TileVisual::Floor.index() as u8, Heading::S)
+        );
         let m = brightness(0);
         assert_eq!(quad.mul, [m, m, m, 255]);
         assert_eq!(quad.tint[3], 0, "not tinted");
@@ -774,21 +791,24 @@ mod tests {
     }
 
     #[test]
-    fn entities_draw_after_tiles_and_keep_their_flip() {
+    fn entities_draw_after_tiles_and_west_mirrors_east() {
         let mut assets = RenderAssets::new();
         let mut snapshot = demo();
         let sprite = snapshot.entities[0].sprite;
-        assets
-            .sprites
-            .register_sprite(sprite, Sprite::new_test(16, 16, 255, 255, 255, 255));
+        let white = Sprite::new_test(16, 16, 255, 255, 255, 255);
+        assets.sprites.register_images(
+            sprite,
+            HeadingImages::new(white.clone(), None, Some(white), None),
+            SpriteDef::default(),
+        );
         snapshot.entities.truncate(1);
-        snapshot.entities[0].flip_x = true;
+        snapshot.entities[0].heading = Heading::W;
         let (ex, ey) = snapshot.entities[0].position;
         let cam = camera(20.0, ex as f32 + 0.5, ey as f32 + 0.5);
         let batch = build_frame(&mut assets, &snapshot, &cam, &no_glyphs).unwrap();
         let last = batch.quads.last().unwrap();
-        assert_eq!(last.image, ImageKey::Entity(sprite));
-        assert!(last.flip_x);
+        assert_eq!(last.image, ImageKey::Entity(sprite, Heading::E));
+        assert!(last.flip_x, "west draws the east image mirrored");
         // A 1x1 sprite stands on its tile: it covers exactly that tile.
         assert_eq!(
             last.rect,

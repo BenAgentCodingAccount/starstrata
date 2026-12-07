@@ -13,6 +13,7 @@ use starstrata::render::snapshot::{AtmosView, PowerView, RenderSnapshot};
 
 fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
     RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![TileKind::Floor; (w * h) as usize],
         width: w,
         height: h,

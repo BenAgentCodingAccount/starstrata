@@ -21,6 +21,7 @@ use crate::render::graphics::gpu::batch::{
 };
 use crate::render::graphics::raster::draw_quads;
 
+use crate::game::Defs;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
@@ -77,11 +78,12 @@ impl RenderAssets {
 
     /// Load the game's assets from `assets_root` (the repository's `assets/`
     /// folder): the font `fonts/default.ttf`, entity sprites from `sprites/`,
-    /// tile sprites from `sprites/tiles/` and the site overlay.
+    /// tile sprites from `sprites/tiles/` and the site overlay. `defs` says
+    /// which kinds are drawn per heading.
     ///
     /// Nothing here is fatal: each missing or broken asset adds a warning
     /// and drawing falls back (no text, colour styles, magenta entities).
-    pub fn load_from(&mut self, assets_root: &Path) -> Vec<String> {
+    pub fn load_from(&mut self, assets_root: &Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
         let font_path = assets_root.join("fonts/default.ttf");
         match crate::render::graphics::asset_loader::load_font(&font_path) {
@@ -100,7 +102,10 @@ impl RenderAssets {
         }
         let sprite_dir = assets_root.join("sprites");
         warnings.extend(self.sprites.register_default_sprites(&sprite_dir));
-        warnings.extend(self.tilemap.load_tile_sprites(&sprite_dir.join("tiles")));
+        warnings.extend(
+            self.tilemap
+                .load_tile_sprites(&sprite_dir.join("tiles"), defs),
+        );
         self.load_site_overlay(&sprite_dir.join("tiles/site.png"));
         warnings
     }

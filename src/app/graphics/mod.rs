@@ -33,7 +33,7 @@ pub(crate) fn run_graphics_loop(
     handler: &mut WinitInputHandler,
     mut engine: GameEngine,
 ) -> io::Result<()> {
-    glue::load_graphics_assets(&mut backend);
+    glue::load_graphics_assets(&mut backend, engine.defs());
     engine.set_debug(debug);
     // The camera starts on the player, not on the world origin.
     glue::follow_player(&mut backend, &engine);

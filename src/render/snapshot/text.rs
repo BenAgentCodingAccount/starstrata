@@ -1,0 +1,129 @@
+//! Text views of a snapshot for the terminal renderer.
+
+use std::collections::HashSet;
+
+use super::*;
+
+/// Convert a [`RenderSnapshot`] into a `Vec<Vec<char>>` grid for terminal
+/// rendering.
+///
+/// Tile glyphs:
+/// - `TileKind::Wall` → `'#'`
+/// - `TileKind::Floor` → `'.'`
+/// - `TileKind::Door` → `'+'` (closed) or `'/'` (open)
+/// - `TileKind::Airlock` → `'A'` (sealed) or `'a'` (unsealed)
+/// - `TileKind::Machine` → `'M'` when powered, `'m'` when unpowered
+///   (see [`PowerView::unpowered_machines`])
+/// - `TileKind::Storage` → `'S'`
+/// - `TileKind::Cable` → `'='`
+///
+/// - `'@'` is placed at the player position (clamped into bounds).
+/// - Entities are drawn as characters based on sprite ID:
+///   - Sprite 0 → `'#'` (Wall)
+///   - Sprite 1 → `'.'` (Floor)
+///   - Sprite 2 → `'@'` (Player)
+///   - Sprite 3 → `'c'` (Crew)
+///   - Sprite 4 → `'!'` (Item)
+///   - Other → `'?'` (Unknown)
+/// - Zero width or height returns `vec![]`.
+pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
+    if snapshot.width == 0 || snapshot.height == 0 {
+        return vec![];
+    }
+
+    let width = snapshot.width as usize;
+    let height = snapshot.height as usize;
+
+    let mut grid: Vec<Vec<char>> = (0..height).map(|_| vec!['.'; width]).collect();
+
+    // Set of unpowered machine (x, y) coords, built once per grid.
+    let unpowered_machines: HashSet<(u16, u16)> =
+        snapshot.power.unpowered_machines.iter().copied().collect();
+
+    // Site tiles render as `%` in the terminal, under entities which draw on
+    // top (players, crew, items).
+    let site_tiles: HashSet<(u16, u16)> = snapshot.sites.iter().map(|s| (s.x, s.y)).collect();
+
+    // Fill all tile kinds with their glyphs
+    for (y, row) in grid.iter_mut().enumerate().take(height) {
+        for (x, cell) in row.iter_mut().enumerate().take(width) {
+            let tile_idx = y * width + x;
+            if tile_idx < snapshot.tiles.len() {
+                let state = snapshot.tile_states.get(tile_idx).and_then(|s| *s);
+                *cell = match snapshot.tiles[tile_idx] {
+                    TileKind::Wall => '#',
+                    TileKind::Ground => ',',
+                    TileKind::Space => ' ',
+                    TileKind::Subfloor => ':',
+                    TileKind::Floor => '.',
+                    TileKind::Door => match state {
+                        Some(TileState::Door { open: true }) => '/',
+                        _ => '+', // closed or no state
+                    },
+                    TileKind::Airlock => match state {
+                        Some(TileState::Airlock { sealed: false }) => 'a',
+                        _ => 'A', // sealed or no state
+                    },
+                    TileKind::Machine => {
+                        if unpowered_machines.contains(&(x as u16, y as u16)) {
+                            'm'
+                        } else {
+                            'M'
+                        }
+                    }
+                    TileKind::Storage => 'S',
+                    TileKind::Cable => '=',
+                    TileKind::Lamp => 'L',
+                    TileKind::Helm => 'H',
+                };
+                if site_tiles.contains(&(x as u16, y as u16)) {
+                    *cell = '%';
+                }
+            }
+        }
+    }
+
+    // Place '@' at player position, clamped into bounds
+    if let Some((px, py)) = snapshot.player_position {
+        let cx = px.min(width as u32 - 1) as usize;
+        let cy = py.min(height as u32 - 1) as usize;
+        grid[cy][cx] = '@';
+    }
+
+    // Draw entities as characters based on sprite ID
+    for entity in &snapshot.entities {
+        let cx = entity.position.0.min(width as u32 - 1) as usize;
+        let cy = entity.position.1.min(height as u32 - 1) as usize;
+        let ch = match entity.sprite {
+            0 => '#',                            // Wall
+            1 => '.',                            // Floor
+            2 => '@',                            // Player
+            3 | 9 | 10 => 'c',                   // Crew (generic, engineer, quartermaster)
+            4 | 6 | 7 | 8 | 11 | 12 | 13 => '!', // Item (generic, wrench, ration, battery, steel sheet, cable coil, machine parts)
+            5 => 'R',                            // Reactor
+            _ => '?',                            // Unknown
+        };
+        grid[cy][cx] = ch;
+    }
+
+    grid
+}
+
+/// Format inventory rows into terminal lines.
+///
+/// Returns a vector of strings: first "Inventory:", then one line per
+/// occupied slot as `  [1] Ration x5` (slot is 1-based), or just
+/// `  (empty)` if inventory is empty.
+pub fn inventory_lines(snapshot: &RenderSnapshot) -> Vec<String> {
+    let mut lines = vec!["Inventory:".to_string()];
+
+    if snapshot.inventory.is_empty() {
+        lines.push("  (empty)".to_string());
+    } else {
+        for row in &snapshot.inventory {
+            lines.push(format!("  [{}] {} x{}", row.slot + 1, row.name, row.count));
+        }
+    }
+
+    lines
+}

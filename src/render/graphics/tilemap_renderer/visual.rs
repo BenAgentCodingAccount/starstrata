@@ -69,6 +69,25 @@ impl TileVisual {
         }
     }
 
+    /// The tile kind this visual draws, whose definition says how it uses
+    /// headings.
+    pub const fn kind(self) -> TileKind {
+        match self {
+            TileVisual::Wall => TileKind::Wall,
+            TileVisual::Floor => TileKind::Floor,
+            TileVisual::DoorClosed | TileVisual::DoorOpen => TileKind::Door,
+            TileVisual::AirlockSealed | TileVisual::AirlockOpen => TileKind::Airlock,
+            TileVisual::Machine | TileVisual::MachineOff => TileKind::Machine,
+            TileVisual::Storage => TileKind::Storage,
+            TileVisual::Cable => TileKind::Cable,
+            TileVisual::Ground => TileKind::Ground,
+            TileVisual::Space => TileKind::Space,
+            TileVisual::Subfloor => TileKind::Subfloor,
+            TileVisual::Lamp => TileKind::Lamp,
+            TileVisual::Helm => TileKind::Helm,
+        }
+    }
+
     /// Index into a per-visual array, matching [`ALL`].
     pub const fn index(self) -> usize {
         match self {

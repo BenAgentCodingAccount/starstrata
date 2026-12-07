@@ -14,7 +14,7 @@
 use std::path::Path;
 
 use starstrata::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
-use starstrata::game::{GameEngine, TileKind};
+use starstrata::game::{Defs, GameEngine, TileKind};
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
@@ -110,7 +110,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("Warning: {}", warning);
     }
 
-    let tile_warnings = tilemap.load_tile_sprites(&sprite_dir.join("tiles"));
+    let tile_warnings = tilemap.load_tile_sprites(&sprite_dir.join("tiles"), Defs::builtin());
     for warning in tile_warnings {
         eprintln!("Warning: {}", warning);
     }

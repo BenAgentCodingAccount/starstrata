@@ -312,9 +312,11 @@ impl GpuCore {
         let white = [255u8; 4 * 4 * 4];
         uploads.extend(layout.add_rgba(ImageKey::White, 4, 4, &white));
         for visual in TileVisual::ALL {
-            if let Some(s) = assets.tilemap.tile_sprite(visual) {
-                let key = ImageKey::Tile(visual.index() as u8);
-                uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+            if let Some(images) = assets.tilemap.tile_images(visual) {
+                for (heading, s) in images.images() {
+                    let key = ImageKey::Tile(visual.index() as u8, heading);
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
             }
         }
         for mask in 0..16u8 {
@@ -326,9 +328,11 @@ impl GpuCore {
         let mut ids: Vec<_> = assets.sprites.sprite_ids().collect();
         ids.sort_unstable();
         for id in ids {
-            if let Some((s, _)) = assets.sprites.sprite(id) {
-                let key = ImageKey::Entity(id);
-                uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+            if let Some((images, _)) = assets.sprites.images(id) {
+                for (heading, s) in images.images() {
+                    let key = ImageKey::Entity(id, heading);
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
             }
         }
         if let Some(s) = &assets.site_overlay {

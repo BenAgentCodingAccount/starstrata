@@ -2,7 +2,7 @@
 //! renderer behind the backend, the camera, window-to-tile mapping and
 //! menu hit tests.
 
-use starstrata::game::GameEngine;
+use starstrata::game::{Defs, GameEngine};
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::gpu::WgpuRenderer;
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
@@ -12,14 +12,15 @@ use starstrata::render::RenderBackend;
 
 use crate::app::winit_input::WinitInputHandler;
 
-/// Load the font and sprites from the repository's `assets/` folder. A
-/// failure only warns: drawing goes on without the missing asset.
-pub(super) fn load_graphics_assets(backend: &mut RenderBackend) {
+/// Load the font and sprites from the repository's `assets/` folder; `defs`
+/// says which kinds are drawn per heading. A failure only warns: drawing
+/// goes on without the missing asset.
+pub(super) fn load_graphics_assets(backend: &mut RenderBackend, defs: &Defs) {
     let Some(renderer) = graphics_renderer(backend) else {
         return;
     };
     let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    for warning in renderer.assets_mut().load_from(&assets_root) {
+    for warning in renderer.assets_mut().load_from(&assets_root, defs) {
         eprintln!("Warning: {warning}");
     }
 }

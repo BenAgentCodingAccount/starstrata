@@ -16,7 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use starstrata::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
-use starstrata::game::GameEngine;
+use starstrata::game::{Defs, GameEngine};
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
@@ -39,7 +39,10 @@ fn bench() -> Result<(), Box<dyn std::error::Error>> {
     camera.set_zoom(Camera::fit_zoom(BW, BH, 180, 180, 1.0));
     camera.set_position(90.0, 90.0);
     let mut assets = RenderAssets::new();
-    assets.load_from(&Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"));
+    assets.load_from(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"),
+        Defs::builtin(),
+    );
 
     let mut fb = FrameBuffer::new(BW, BH)?;
     draw_frame_cpu(&mut assets, &snapshot, &camera, &mut fb)?;
@@ -107,7 +110,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let mut assets = RenderAssets::new();
-    for w in assets.load_from(&Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")) {
+    for w in assets.load_from(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"),
+        Defs::builtin(),
+    ) {
         eprintln!("Warning: {w}");
     }
 

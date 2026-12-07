@@ -79,25 +79,6 @@ impl Sprite {
 pub struct SpriteLoader;
 
 impl SpriteLoader {
-    /// Load the sprite of a kind of thing: `path`, or, when that file is
-    /// missing, its default-heading image `<name>_s.png` beside it. Kinds
-    /// drawn per heading ship `_s`, `_n` and `_e` files instead of one
-    /// `<name>.png`; until headings are drawn, `_s` stands for the kind.
-    pub fn load_kind_sprite(path: &Path) -> Result<Sprite, GraphicsError> {
-        if path.is_file() {
-            return Self::load_sprite(path);
-        }
-        match (path.file_stem(), path.extension()) {
-            (Some(stem), Some(ext)) => {
-                let mut name = stem.to_os_string();
-                name.push("_s.");
-                name.push(ext);
-                Self::load_sprite(&path.with_file_name(name))
-            }
-            _ => Self::load_sprite(path),
-        }
-    }
-
     /// Load a PNG from `path` into an RGBA8 [`Sprite`].
     ///
     /// Delegates decoding and limit enforcement to
@@ -436,13 +417,15 @@ pub fn draw_sprite_scaled_clipped(
 ///
 /// Source column/row for each destination column/row are computed once per tile
 /// (integer math `src = off * sprite_dim / dim`), so the inner loop does only
-/// array lookups and byte copies.
+/// array lookups and byte copies. `flip_x` mirrors the sprite left to right
+/// by reading those columns backwards, at no extra cost.
 pub fn draw_sprite_to_rect(
     sprite: &Sprite,
     x: i32,
     y: i32,
     w: u32,
     h: u32,
+    flip_x: bool,
     fb: &mut FrameBuffer,
 ) -> Result<(), GraphicsError> {
     let fb_width = fb.width() as i32;
@@ -471,8 +454,16 @@ pub fn draw_sprite_to_rect(
     // `w`/`h` are the full (unclipped) tile dimensions. `x_off`/`y_off` are
     // always >= 0, and the products are small (tile/sprite dims), so they
     // cannot overflow u32.
+    let last_col = sprite.width().saturating_sub(1);
     let src_cols: Vec<u32> = (0..draw_width)
-        .map(|i| (x_off + i) as u32 * sprite.width() / w)
+        .map(|i| {
+            let col = (x_off + i) as u32 * sprite.width() / w;
+            if flip_x {
+                last_col - col
+            } else {
+                col
+            }
+        })
         .collect();
     // Source row for each drawn row.
     let src_rows: Vec<u32> = (0..draw_height)

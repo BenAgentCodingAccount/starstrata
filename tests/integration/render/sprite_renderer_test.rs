@@ -8,9 +8,11 @@
 //! inline in `src/render/graphics/sprite_renderer/`.
 
 use image::ImageBuffer;
+use starstrata::game::heading::Heading;
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::framebuffer::FrameBuffer;
+use starstrata::render::graphics::heading_images::HeadingImages;
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
 use starstrata::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
@@ -76,6 +78,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
     camera.set_position(0.0, 0.0);
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 0,
         height: 0,
@@ -88,7 +91,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -124,6 +127,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
     camera.set_position(0.5, 0.5);
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 0,
         height: 0,
@@ -136,7 +140,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
-            flip_x: false,
+            heading: Heading::S,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -181,28 +185,30 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
 }
 
 #[test]
-fn sprite_renderer_flip_x_mirrors_sprite() {
-    // Test that flip_x=true mirrors the sprite horizontally
-    // Create a 4x4 sprite: left half (columns 0-1) red, right half (columns 2-3) blue
-    // Register with size_tiles=(2, 2) so at zoom 1.0 it draws as 2x2 pixels
-    let sprite = make_flip_test_sprite();
+fn sprite_renderer_draws_west_as_mirrored_east() {
+    // The east image is a 4x4 sprite: left half (columns 0-1) red, right
+    // half (columns 2-3) blue. South is a plain red test sprite. Registered with
+    // size_tiles=(2, 2), so at zoom 1.0 it draws as 2x2 pixels.
+    let east = make_flip_test_sprite();
+    let south = make_test_sprite();
 
     let mut renderer = SpriteRenderer::new();
-    renderer.register_sprite_with_def(
+    renderer.register_images(
         1,
-        sprite,
+        HeadingImages::new(south, None, Some(east), None),
         starstrata::render::graphics::sprite_renderer::SpriteDef {
             size_tiles: (2.0, 2.0),
             anchor: (0.5, 1.0),
         },
     );
 
-    // Test without flip_x - should draw red on left, blue on right
+    // Facing east: the east image as drawn, red on the left, blue on the right.
     let mut fb = FrameBuffer::new(8, 8).unwrap();
     let mut camera = Camera::new(8, 8);
     camera.set_position(0.0, 0.0);
 
     let snapshot = RenderSnapshot {
+        headings: Vec::new(),
         tiles: vec![],
         width: 0,
         height: 0,
@@ -215,7 +221,7 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
-            flip_x: false,
+            heading: Heading::E,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -242,18 +248,14 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
     // Left column (x=4) should be red, right column (x=5) should be blue
     let left_pixel = fb.pixel(4, 3).unwrap();
     let right_pixel = fb.pixel(5, 3).unwrap();
-    assert_eq!(
-        left_pixel,
-        (255, 0, 0, 255).into(),
-        "Left should be red without flip"
-    );
+    assert_eq!(left_pixel, (255, 0, 0, 255).into(), "east image, left red");
     assert_eq!(
         right_pixel,
         (0, 0, 255, 255).into(),
-        "Right should be blue without flip"
+        "east image, right blue"
     );
 
-    // Test with flip_x - should draw blue on left, red on right
+    // Facing west: no west image, so the east one mirrored.
     let mut fb2 = FrameBuffer::new(8, 8).unwrap();
     let snapshot_flipped = RenderSnapshot {
         entities: vec![RenderEntity {
@@ -261,48 +263,24 @@ fn sprite_renderer_flip_x_mirrors_sprite() {
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
-            flip_x: true,
+            heading: Heading::W,
         }],
         ..snapshot
     };
 
     assert!(renderer.draw(&snapshot_flipped, &camera, &mut fb2).is_ok());
 
-    // With flip_x, left should be blue, right should be red
+    // Mirrored: blue on the left, red on the right.
     let left_pixel_flipped = fb2.pixel(4, 3).unwrap();
     let right_pixel_flipped = fb2.pixel(5, 3).unwrap();
     assert_eq!(
         left_pixel_flipped,
         (0, 0, 255, 255).into(),
-        "Left should be blue with flip"
+        "mirrored east, left blue"
     );
     assert_eq!(
         right_pixel_flipped,
         (255, 0, 0, 255).into(),
-        "Right should be red with flip"
+        "mirrored east, right red"
     );
-}
-
-#[test]
-fn sprite_renderer_facing_left_sets_flip_x() {
-    // Test that entities heading west get flip_x = true
-    // This is tested via the engine's render_entities() method
-    // but we can test the RenderEntity construction directly
-    let entity = RenderEntity {
-        sprite: 1,
-        position: (0, 0),
-        layer: 0,
-        tint: (255, 255, 255, 255),
-        flip_x: true, // heading west -> flip_x = true
-    };
-    assert!(entity.flip_x);
-
-    let entity_right = RenderEntity {
-        sprite: 1,
-        position: (0, 0),
-        layer: 0,
-        tint: (255, 255, 255, 255),
-        flip_x: false, // heading east -> flip_x = false
-    };
-    assert!(!entity_right.flip_x);
 }

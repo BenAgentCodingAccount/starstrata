@@ -185,6 +185,7 @@ impl AtlasLayout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::heading::Heading;
 
     #[test]
     fn packer_fills_rows_then_wraps() {
@@ -201,7 +202,9 @@ mod tests {
         let mut atlas = AtlasLayout::new();
         // 2x1 image: red, blue.
         let rgba = [255, 0, 0, 255, 0, 0, 255, 255];
-        let up = atlas.add_rgba(ImageKey::Tile(0), 2, 1, &rgba).unwrap();
+        let up = atlas
+            .add_rgba(ImageKey::Tile(0, Heading::S), 2, 1, &rgba)
+            .unwrap();
         assert_eq!((up.w, up.h), (6, 5));
         let px = |c: usize, r: usize| &up.rgba[(r * 6 + c) * 4..(r * 6 + c) * 4 + 4];
         assert_eq!(px(0, 0), [255, 0, 0, 255], "top-left border copies red");
@@ -210,7 +213,7 @@ mod tests {
             [0, 0, 255, 255],
             "bottom-right border copies blue"
         );
-        let uv = atlas.uv(ImageKey::Tile(0)).unwrap();
+        let uv = atlas.uv(ImageKey::Tile(0, Heading::S)).unwrap();
         let s = ATLAS_SIZE as f32;
         assert_eq!(uv, [2.0 / s, 2.0 / s, 4.0 / s, 3.0 / s]);
     }

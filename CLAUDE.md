@@ -13,7 +13,7 @@ This rule outranks convenience in every change, feature or fix.
 3. **Refactor now if it will be needed later.** Before and during every change, check whether any part of the program's structure (files, modules, types, data flow, systems) should be restructured for long-term maintainability or speed. If the refactor will be needed eventually, do it now, even when it is expensive now. Weigh heavily in favour of refactoring.
 4. **Ask when unsure** whether a refactor is worth it.
 
-Oversized now, split them when you work in or next to them: `src/render/ui.rs`, `src/render/snapshot.rs`, `src/render/graphics/tilemap_renderer/mod.rs` (about 800 lines; its drawing code could split further).
+Oversized now, split it when you work in or next to it: `src/render/ui.rs`.
 
 ---
 
