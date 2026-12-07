@@ -130,7 +130,7 @@ pub struct LevelRecord {
     pub map_height: u16,
     /// Tile discriminants row-major (y outer, x inner).
     pub tiles: Vec<u8>,
-    /// Level-wide underlay: 0 = Ground, 1 = Space.
+    /// Level-wide underlay: 0 = Ground, 1 = Space, 2 = Open (SAVE_VERSION 17+).
     pub underlay: u8,
     /// Subfloor flag per tile, row-major, `width * height` long.
     pub subfloor: Vec<bool>,

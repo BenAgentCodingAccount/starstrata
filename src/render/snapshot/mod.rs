@@ -200,6 +200,9 @@ pub struct RenderSnapshot {
     pub lighting_enabled: bool,
     /// Every other grid and the world, posed in this grid's frame.
     pub grids: GridLayers,
+    /// The level of the grid this snapshot draws: the player's level, shown
+    /// on the HUD.
+    pub level: i16,
 }
 
 /// The grids other than the one a snapshot describes, and where the world

@@ -16,6 +16,7 @@ pub mod action;
 pub mod atmosphere;
 pub mod construction;
 pub mod defs;
+pub mod demo_levels;
 pub mod demo_scene;
 pub mod dock;
 pub mod engine;

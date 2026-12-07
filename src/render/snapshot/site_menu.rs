@@ -99,7 +99,7 @@ fn deconstruct_refund<'d>(defs: &'d Defs, tile_map: &TileMap, x: u16, y: u16) ->
         ),
         TileKind::Floor => defs.structure_cost(crate::game::construction::Structure::Floor),
         TileKind::Subfloor => defs.structure_cost(crate::game::construction::Structure::Subfloor),
-        TileKind::Ground | TileKind::Space => &[],
+        TileKind::Ground | TileKind::Space | TileKind::Open => &[],
     }
 }
 

@@ -61,6 +61,7 @@ impl TickSystem for ItemSystem {
             let dx = i32::from(pos.x) - i32::from(player_pos.x);
             let dy = i32::from(pos.y) - i32::from(player_pos.y);
             pos.grid == player_pos.grid
+                && pos.z == player_pos.z
                 && dx.abs() <= 1
                 && dy.abs() <= 1
                 && facing.reaches(dx as i8, dy as i8)

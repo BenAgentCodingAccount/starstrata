@@ -70,6 +70,7 @@ fn inventory_lines_empty() {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        level: 0,
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -113,6 +114,7 @@ fn inventory_lines_with_items() {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        level: 0,
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(
@@ -148,6 +150,7 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        level: 0,
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid, vec![vec![',', ' ', ':']]);

@@ -22,6 +22,7 @@ pub mod atmos_colors;
 pub mod graphics;
 pub mod graphics_context;
 pub mod graphics_errors;
+pub mod hud;
 pub mod input;
 #[cfg(feature = "graphics")]
 pub mod lighting;

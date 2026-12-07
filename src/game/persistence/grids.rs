@@ -95,11 +95,11 @@ fn level_from_record(record: &LevelRecord) -> Level {
             let _ = tile_map.set_tile(x, y, kind);
         }
     }
-    // Level-wide underlay (0 = Ground, 1 = Space).
-    tile_map.set_underlay(if record.underlay == 1 {
-        Underlay::Space
-    } else {
-        Underlay::Ground
+    // Level-wide underlay (0 = Ground, 1 = Space, 2 = Open).
+    tile_map.set_underlay(match record.underlay {
+        1 => Underlay::Space,
+        2 => Underlay::Open,
+        _ => Underlay::Ground,
     });
     for (idx, &flag) in record.subfloor.iter().enumerate() {
         let x = (idx % w as usize) as u16;

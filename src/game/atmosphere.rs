@@ -830,6 +830,14 @@ mod tests {
     use std::time::{Duration, Instant};
 
     #[test]
+    fn open_holds_air_and_does_not_vent() {
+        let mut map = TileMap::filled(3, 3, TileKind::Floor);
+        map.set_tile(1, 1, TileKind::Open).unwrap();
+        assert!(holds_air(&map, 1, 1));
+        assert!(!map.is_blocked(1, 1));
+    }
+
+    #[test]
     fn pressure_pa_standard() {
         let mix = GasMix::standard();
         let p = mix.pressure_pa();

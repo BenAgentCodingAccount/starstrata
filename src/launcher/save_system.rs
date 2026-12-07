@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 16;
+pub const SAVE_VERSION: u32 = 17;
 
 /// Directory (relative to CWD) holding all save files.
 const SAVES_DIR: &str = "saves";
@@ -99,6 +99,26 @@ pub fn save_game(engine: &mut GameEngine, path: &Path) -> io::Result<()> {
     fs::write(path, compressed)
 }
 
+/// The largest save text `load_game` will decompress: far above any real
+/// save, low enough that a corrupt or hostile file cannot exhaust memory.
+const MAX_SAVE_TEXT_BYTES: u64 = 1 << 30;
+
+/// The size of the save text inside `compressed`, from its zstd frame
+/// header (`save_game` always records it). Errors when the header has no
+/// size or claims more than [`MAX_SAVE_TEXT_BYTES`].
+fn decompressed_size(compressed: &[u8]) -> io::Result<usize> {
+    let invalid = |why: String| io::Error::new(io::ErrorKind::InvalidData, why);
+    let size = zstd::zstd_safe::get_frame_content_size(compressed)
+        .map_err(|e| invalid(format!("zstd frame header: {e:?}")))?
+        .ok_or_else(|| invalid("zstd frame header has no content size".to_string()))?;
+    if size > MAX_SAVE_TEXT_BYTES {
+        return Err(invalid(format!(
+            "save text of {size} bytes is over the {MAX_SAVE_TEXT_BYTES}-byte limit"
+        )));
+    }
+    usize::try_from(size).map_err(|_| invalid(format!("save text of {size} bytes does not fit")))
+}
+
 /// Read `path`, decompress with zstd, deserialize RON, and reconstruct a
 /// [`GameEngine`] via `from_sim_state`.
 pub fn load_game(path: &Path) -> io::Result<GameEngine> {
@@ -106,7 +126,7 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
     let compressed = fs::read(path)
         .map_err(|e| io::Error::new(io::ErrorKind::NotFound, format!("read save file: {e}")))?;
 
-    let capacity = compressed.len().saturating_mul(256) + 65536;
+    let capacity = decompressed_size(&compressed)?;
     let ron_text = zstd::bulk::decompress(&compressed, capacity)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("zstd decompress: {e}")))?;
 
@@ -142,8 +162,17 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn a_file_without_a_zstd_size_is_refused() {
+        let err = decompressed_size(b"not a zstd frame").unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::InvalidData);
+        // A real frame records its size.
+        let frame = zstd::bulk::compress(&[7u8; 5000], 0).unwrap();
+        assert_eq!(decompressed_size(&frame).unwrap(), 5000);
+    }
+
+    #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 16);
+        assert_eq!(SaveData::VERSION, 17);
     }
 
     #[test]

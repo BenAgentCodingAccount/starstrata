@@ -108,6 +108,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        level: 0,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -157,6 +158,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        level: 0,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());
@@ -238,6 +240,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        level: 0,
     };
 
     assert!(renderer.draw(&snapshot, &camera, &mut fb).is_ok());

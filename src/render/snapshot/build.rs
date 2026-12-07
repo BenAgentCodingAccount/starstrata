@@ -143,6 +143,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
         })
         .map(|site| (site.label.clone(), site.progress));
 
+    snapshot.level = view_z;
     snapshot.player_position = player_position;
     snapshot.player_facing = player_facing;
     snapshot.tick_count = engine.tick_count();
@@ -234,6 +235,7 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderS
         light,
         lighting_enabled: true,
         grids: GridLayers::default(),
+        level: 0,
     }
 }
 

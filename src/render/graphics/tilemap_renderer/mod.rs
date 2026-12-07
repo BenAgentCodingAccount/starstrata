@@ -101,8 +101,8 @@ impl Default for TileStyle {
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
 pub struct TilemapRenderer {
-    /// Style for each tile kind (indexed by discriminant, 0..=9).
-    styles: [TileStyle; 12],
+    /// Style for each tile kind, indexed by `TileKind as usize`.
+    styles: [TileStyle; TileKind::ALL.len()],
     /// Style for open doors.
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
@@ -143,6 +143,8 @@ impl TilemapRenderer {
     /// - Subfloor: Solid #3A3D44 (58, 61, 68, 255)
     /// - Lamp: Solid #F1C40F (241, 196, 15, 255)
     /// - Helm: Solid #50C8FF (80, 200, 255, 255)
+    /// - Open: Solid #1A1C24 (26, 28, 36, 255), a dark hole until the level
+    ///   below is drawn through it
     pub fn new() -> Self {
         Self {
             styles: [
@@ -228,6 +230,12 @@ impl TilemapRenderer {
                     b: 255,
                     a: 255,
                 }), // Helm #50C8FF
+                TileStyle::Solid(Color {
+                    r: 26,
+                    g: 28,
+                    b: 36,
+                    a: 255,
+                }), // Open #1A1C24
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {
@@ -298,6 +306,8 @@ impl TilemapRenderer {
                     // missing file falls back to the color style with no
                     // warning. `lamp.png` is optional as well (the darkened
                     // lamp art is a later item), and so is `helm.png`.
+                    // `open.png` too: an Open tile shows the level below
+                    // and its ledge overlays, not a picture of its own.
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
@@ -306,6 +316,7 @@ impl TilemapRenderer {
                             | TileVisual::Subfloor
                             | TileVisual::Lamp
                             | TileVisual::Helm
+                            | TileVisual::Open
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }

@@ -45,6 +45,10 @@ pub(super) fn compose_frame(
             starstrata::render::ui::action_bar_elements(action, backend.width(), backend.height());
         snapshot.ui.extend(bar);
     }
+    snapshot.ui.push(starstrata::render::hud::level_badge(
+        snapshot.level,
+        backend.width(),
+    ));
     push_message(&mut snapshot, backend, ui);
     snapshot
 }

@@ -38,11 +38,16 @@ pub enum TileKind {
     /// Walkable and holds air, like Machine. Built on Floor; deconstructs to
     /// Floor.
     Helm,
+    /// Open: no floor, so the level below shows through. The bare tile of
+    /// any level above a grid's lowest, the way Space is the bare tile in
+    /// space. Not blocking and holds air; what passes down through it is in
+    /// its definition's `vertical` rules.
+    Open,
 }
 
 impl TileKind {
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 12] = [
+    pub const ALL: [TileKind; 13] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -55,6 +60,7 @@ impl TileKind {
         TileKind::Subfloor,
         TileKind::Lamp,
         TileKind::Helm,
+        TileKind::Open,
     ];
 }
 
@@ -66,6 +72,9 @@ pub enum Underlay {
     Ground,
     /// Open space underneath the floor (e.g. a station in orbit).
     Space,
+    /// The level below, seen through: the underlay of a level above a
+    /// grid's lowest. Taking up its floor leaves an Open tile.
+    Open,
 }
 
 /// Per-tile dynamic state for doors, airlocks, and machines.
@@ -376,6 +385,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         9 => Ok(TileKind::Subfloor),
         10 => Ok(TileKind::Lamp),
         11 => Ok(TileKind::Helm),
+        12 => Ok(TileKind::Open),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -397,6 +407,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Subfloor => 9,
         TileKind::Lamp => 10,
         TileKind::Helm => 11,
+        TileKind::Open => 12,
     }
 }
 
@@ -1097,13 +1108,14 @@ mod tests {
             TileKind::Subfloor,
             TileKind::Lamp,
             TileKind::Helm,
+            TileKind::Open,
         ];
-        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
         for (i, kind) in kinds.iter().enumerate() {
             assert_eq!(tile_to_discriminant(*kind), expected[i]);
             assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
         }
-        assert!(discriminant_to_tile(12).is_err());
+        assert!(discriminant_to_tile(13).is_err());
         assert!(discriminant_to_tile(255).is_err());
     }
 

@@ -28,6 +28,7 @@ const NEIGHBORS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 ///
 /// - Wall: blocked.
 /// - Space: blocked (it is the void outside a station).
+/// - Open: blocked. There is no floor, and crew never choose to fall.
 /// - Sealed Airlock: blocked; an unsealed one is passable.
 /// - Out of bounds: blocked.
 /// - Door: passable whether open or closed (the extra cost for a closed door
@@ -41,6 +42,7 @@ pub fn crew_can_enter(map: &TileMap, x: u16, y: u16) -> bool {
     match map.tile(x, y) {
         Some(TileKind::Wall) => false,
         Some(TileKind::Space) => false,
+        Some(TileKind::Open) => false,
         Some(TileKind::Door) => true,
         Some(TileKind::Airlock) => match map.state(x, y) {
             Some(TileState::Airlock { sealed }) => !sealed,
@@ -288,6 +290,15 @@ mod tests {
 
     fn empty_10x10() -> TileMap {
         TileMap::filled(10, 10, TileKind::Floor)
+    }
+
+    #[test]
+    fn crew_never_choose_to_step_onto_open() {
+        let mut map = empty_10x10();
+        map.set_tile(5, 5, TileKind::Open).unwrap();
+        assert!(!crew_can_enter(&map, 5, 5));
+        let path = find_path(&map, (4, 5), (6, 5)).expect("a way round");
+        assert!(!path.contains(&(5, 5)));
     }
 
     #[test]

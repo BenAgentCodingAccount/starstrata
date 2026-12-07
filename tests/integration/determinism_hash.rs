@@ -216,7 +216,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// hold their levels by z, positions and paths hold z, the transform holds
 /// its world level). A digest of entities, grids, power and light after the
 /// same runs matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 13783334623451216043;
+/// Updated because the demo station gains levels -1 and +1 (z-levels phase
+/// 2), and saves hold the Open tile and underlay (SAVE_VERSION 17). A
+/// digest of level 0 (tiles, air, power, light) and of every entity after
+/// the same runs matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 3600416691289358010;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -288,7 +292,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// hold their levels by z, positions and paths hold z, the transform holds
 /// its world level). A digest of entities, grids, power and light after the
 /// same runs matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 6441361493587557856;
+/// Updated because the demo station gains levels -1 and +1 (z-levels phase
+/// 2), and saves hold the Open tile and underlay (SAVE_VERSION 17). A
+/// digest of level 0 (tiles, air, power, light) and of every entity after
+/// the same runs matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 13052203128483171563;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

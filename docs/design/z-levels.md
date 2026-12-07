@@ -1,6 +1,7 @@
 # Z-levels: grids several levels tall
 
-Status: phase 1 (levels in the model) done; phases 2 to 5 to do. Each
+Status: phases 1 (levels in the model) and 2 (several levels) done;
+phases 3 to 5 to do. Each
 phase below is one pull request. Under Rule 0, every PR also splits the oversized files it
 touches.
 
@@ -199,14 +200,21 @@ Each phase is one PR with the full gate green.
    - Save version 16.
    - Every grid still has one level, level 0, so behaviour is unchanged. The
      digest check proved it.
-2. **Several levels.**
-   - Open, the `vertical` defs field and the per-level underlay.
-   - Check that every system works on levels other than 0 (phase 1 made
-     them level-aware): items, crew, construction and interaction.
-   - The demo station gets levels −1, 0 and +1, laid out in code, with
-     stairs, a ladder and a hole placed for the later phases.
-   - Drawing shows the player's level, and the HUD shows which level it is.
-   - Tests reach other levels by placing entities there directly.
+2. **Several levels.** Done.
+   - `TileKind::Open`, `Underlay::Open` and the `vertical` defs field
+     (`fall`, `air`, `light`, `sight`; read from phase 3 on). Open holds
+     air, does not block, takes a subfloor build, and crew never path onto
+     it. Its art is a dark fallback colour until the ledge sprites arrive.
+   - Every system works on levels other than 0. Item pickup now checks the
+     level too; `tests/integration/levels.rs` covers building, items, air,
+     power and light, crew paths and drawing on levels −1 and +1.
+   - The demo station spans levels −1 to +1 (`src/game/demo_levels.rs`): a
+     lower deck under engineering, an upper deck over the crew quarters with
+     a 3×2 hole, and the stairwell and ladder spots for phase 3.
+   - Drawing shows the player's level, and the HUD shows it in the top-right
+     corner (`src/render/hud.rs`).
+   - Save version 17. Loading sizes its buffer from the zstd frame header,
+     since mostly-Space levels compress past the old fixed ratio.
 3. **Moving between levels.**
    - `vertical_moves` and `passes`.
    - Stairs, ladders with the climb action and keys, and `FallSystem`.
