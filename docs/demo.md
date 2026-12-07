@@ -69,6 +69,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
+| At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
+| At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `1`–`0` (open inventory on that item) |
 
@@ -230,11 +232,12 @@ Lamps cast light that spreads through the station. In the demo:
 - Press **F6** to toggle lighting off and on for debugging.
 
 ### The shuttle
-A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It has its own air and its own reactor, which powers two lamps.
+A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It points north, with a helm at its nose, and has its own air and its own reactor, which powers two lamps.
 - Walk to the airlock and press **E** to open it, step onto it, then press **E** again (still facing east) to open the shuttle's airlock across the dock. Step east to go aboard. Crew can walk across too.
 - With both airlocks open, air flows between the station and the shuttle. A docked airlock does not leak to space.
 - The shuttle's cable reaches its airlock. Build a Cable beside the station's airlock, at (115, 90), and the two power networks join: the shuttle's reactor helps power the station.
-- Press **F8** to undock the grid you are on (both airlocks seal first; nobody may stand in them), and **F8** again to dock when a free port is in range. The shuttle can't fly yet, so it stays where it was.
+- **Flying it:** walk to the helm at the shuttle's nose, face it and press **E** to take it. At the helm, **W/S** thrust forward and back, **A/D** strafe left and right, and the **left and right arrow keys** turn. The shuttle stops when you let go (no inertia yet), and it can only move once undocked. Ships pass through each other for now.
+- At the helm, **E** opens the helm menu: **Undock** when docked (nobody may stand in either airlock), otherwise **Dock** when the shuttle's airlock is within two tiles of a free airlock and lined up (dimmed, with the reason, when it isn't), and **Leave helm**. Walking away also leaves the helm.
 - Press **F7** (debug) to move the player onto the next grid without walking.
 - The view turns with the grid you are on.
 

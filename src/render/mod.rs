@@ -40,7 +40,9 @@ pub use graphics_errors::GraphicsError;
 pub use input::{
     disable_raw, enable_raw, held_move_to_enqueue, map_key, poll_input, RawGuard, StarstrataInput,
 };
-pub use snapshot::{build_snapshot, RenderEntity, RenderSnapshot, SpriteId};
+pub use snapshot::{
+    build_snapshot, build_snapshot_blended, RenderEntity, RenderSnapshot, SpriteId,
+};
 pub use terminal::{Renderer, TerminalRenderer};
 pub use viewport::Viewport;
 

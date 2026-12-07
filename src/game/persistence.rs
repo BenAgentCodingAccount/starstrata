@@ -49,6 +49,7 @@ fn grid_record(grid: &Grid) -> crate::game::state::GridRecord {
         id: grid.id.0,
         transform: (t.x, t.y, t.angle),
         anchored: grid.anchored,
+        velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
         map_width: w,
         map_height: h,
         tiles,
@@ -100,6 +101,12 @@ fn grid_from_record(record: &crate::game::state::GridRecord) -> Grid {
         GridTransform { x, y, angle },
         record.anchored,
     );
+    let (vx, vy, vangle) = record.velocity;
+    grid.velocity = crate::game::grid::GridVelocity {
+        x: vx,
+        y: vy,
+        angle: vangle,
+    };
     // Restore the air when the saved arrays fit the map; otherwise leave it
     // empty.
     let cells = w as usize * h as usize;
@@ -280,6 +287,10 @@ impl GameEngine {
                     let construction_site_record = construction_site.map(|s| s.action.as_u8());
                     let construction_progress_record = construction_site.map(|s| s.progress);
                     let working_on_record = working_on.map(|w| (w.0, w.1));
+                    let piloting = self
+                        .ecs
+                        .get::<crate::game::world::Piloting>(entity)
+                        .map(|p| (p.grid.0, p.helm.0, p.helm.1, p.forward, p.strafe, p.turn));
 
                     EntityRecord {
                         id: persist_id.0,
@@ -300,6 +311,7 @@ impl GameEngine {
                         construction_site: construction_site_record,
                         construction_progress: construction_progress_record,
                         working_on: working_on_record,
+                        piloting,
                     }
                 },
             )
@@ -348,6 +360,16 @@ impl GameEngine {
                     PlayerCommand::DebugBoardNextGrid => (7, 0, 0),
                     PlayerCommand::Dock => (8, 0, 0),
                     PlayerCommand::Undock => (9, 0, 0),
+                    PlayerCommand::Helm {
+                        forward,
+                        strafe,
+                        turn,
+                    } => (
+                        10,
+                        (i16::from(*forward) + 1) * 3 + (i16::from(*strafe) + 1),
+                        i16::from(*turn),
+                    ),
+                    PlayerCommand::LeaveHelm => (11, 0, 0),
                 })
                 .collect(),
         }
@@ -445,6 +467,15 @@ impl GameEngine {
             if let Some((x, y)) = entity_record.working_on {
                 ecs.entity_mut(entity).insert(WorkingOn(x, y));
             }
+            if let Some((grid, hx, hy, forward, strafe, turn)) = entity_record.piloting {
+                ecs.entity_mut(entity).insert(crate::game::world::Piloting {
+                    grid: GridId(grid),
+                    helm: (hx, hy),
+                    forward,
+                    strafe,
+                    turn,
+                });
+            }
 
             // Add Path
             if let Some(path) = &entity_record.path {
@@ -523,6 +554,12 @@ impl GameEngine {
                     7 => PlayerCommand::DebugBoardNextGrid,
                     8 => PlayerCommand::Dock,
                     9 => PlayerCommand::Undock,
+                    10 => PlayerCommand::Helm {
+                        forward: (*p1 / 3 - 1) as i8,
+                        strafe: (*p1 % 3 - 1) as i8,
+                        turn: *p2 as i8,
+                    },
+                    11 => PlayerCommand::LeaveHelm,
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),

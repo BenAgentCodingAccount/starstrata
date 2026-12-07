@@ -224,6 +224,27 @@ MACHINE_TOP = [
     "................",
 ]
 
+# Helm: a pilot's console seen from above. Screen at the top, a yoke with
+# two hazard-yellow grips below, a metal stand at the bottom.
+HELM_TOP = [
+    "................",
+    "................",
+    "..kkkkkkkkkkkk..",
+    "..kJJJJJJJJJJk..",
+    "..kJkkkkkkkkJk..",
+    "..kJkEEwEEEkJk..",
+    "..kJkECnnCEkJk..",
+    "..kJkkkkkkkkJk..",
+    "..knnnnnnnnnnk..",
+    "..knRnnGnnYnnk..",
+    "..kkkkJJJJkkkk..",
+    "..kYYkJnnJkYYk..",
+    "..kYYkkkkkkYYk..",
+    "..kkk.kJJk.kkk..",
+    "......kkkk......",
+    "................",
+]
+
 STORAGE_TOP = [
     "................",
     "................",
@@ -1230,6 +1251,7 @@ TILES = {
     "hydroponics": with_drop_shadow(FLOOR, HYDRO_TOP),
     "vent": overlay(FLOOR, VENT_TOP),
     "pipe": overlay(FLOOR, PIPE_TOP),
+    "helm": with_drop_shadow(FLOOR, HELM_TOP),
 }
 ENTITIES = {
     "player": (PLAYER, 16, 24),

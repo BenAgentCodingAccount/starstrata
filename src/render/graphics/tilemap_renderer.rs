@@ -87,11 +87,13 @@ pub enum TileVisual {
     Subfloor,
     /// Lamp: a powered light source.
     Lamp,
+    /// Helm: the console a pilot flies the grid from.
+    Helm,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 14] = [
+    pub const ALL: [TileVisual; 15] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -106,6 +108,7 @@ impl TileVisual {
         TileVisual::Space,
         TileVisual::Subfloor,
         TileVisual::Lamp,
+        TileVisual::Helm,
     ];
 
     /// The asset file name for this visual.
@@ -125,6 +128,7 @@ impl TileVisual {
             TileVisual::Space => "space.png",
             TileVisual::Subfloor => "subfloor.png",
             TileVisual::Lamp => "lamp.png",
+            TileVisual::Helm => "helm.png",
         }
     }
 
@@ -145,6 +149,7 @@ impl TileVisual {
             TileVisual::Space => 11,
             TileVisual::Subfloor => 12,
             TileVisual::Lamp => 13,
+            TileVisual::Helm => 14,
         }
     }
 }
@@ -168,6 +173,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Space, _) => TileVisual::Space,
         (TileKind::Subfloor, _) => TileVisual::Subfloor,
         (TileKind::Lamp, _) => TileVisual::Lamp,
+        (TileKind::Helm, _) => TileVisual::Helm,
     }
 }
 
@@ -392,14 +398,14 @@ pub fn draw_site_overlays(
 #[cfg(feature = "graphics")]
 pub struct TilemapRenderer {
     /// Style for each tile kind (indexed by discriminant, 0..=9).
-    styles: [TileStyle; 11],
+    styles: [TileStyle; 12],
     /// Style for open doors.
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
     airlock_unsealed_style: TileStyle,
     /// Optional sprite per [`TileVisual`], indexed by [`TileVisual::index`].
     /// When a visual has a sprite it is drawn instead of the color style.
-    tile_sprites: [Option<Sprite>; 14],
+    tile_sprites: [Option<Sprite>; TileVisual::ALL.len()],
     /// Optional per-variant cable sprite, indexed by connection mask (see
     /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
@@ -431,6 +437,7 @@ impl TilemapRenderer {
     /// - Space: Solid #0B0D14 (11, 13, 20, 255)
     /// - Subfloor: Solid #3A3D44 (58, 61, 68, 255)
     /// - Lamp: Solid #F1C40F (241, 196, 15, 255)
+    /// - Helm: Solid #50C8FF (80, 200, 255, 255)
     pub fn new() -> Self {
         Self {
             styles: [
@@ -510,6 +517,12 @@ impl TilemapRenderer {
                     b: 15,
                     a: 255,
                 }), // Lamp #F1C40F (brief-specified fallback colour)
+                TileStyle::Solid(Color {
+                    r: 80,
+                    g: 200,
+                    b: 255,
+                    a: 255,
+                }), // Helm #50C8FF
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {
@@ -576,7 +589,7 @@ impl TilemapRenderer {
                     // are optional too: the art is drawn separately and a
                     // missing file falls back to the color style with no
                     // warning. `lamp.png` is optional as well (the darkened
-                    // lamp art is a later item).
+                    // lamp art is a later item), and so is `helm.png`.
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
@@ -584,6 +597,7 @@ impl TilemapRenderer {
                             | TileVisual::Space
                             | TileVisual::Subfloor
                             | TileVisual::Lamp
+                            | TileVisual::Helm
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }
@@ -1180,12 +1194,12 @@ mod tests {
         let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
         let mut renderer = TilemapRenderer::new();
         let warnings = renderer.load_tile_sprites(&missing);
-        // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png` and
-        // `lamp.png` are optional, so a missing directory warns once per
-        // required visual (all of `ALL` except those five).
+        // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png`,
+        // `lamp.png` and `helm.png` are optional, so a missing directory
+        // warns once per required visual (all of `ALL` except those six).
         assert_eq!(
             warnings.len(),
-            TileVisual::ALL.len() - 5,
+            TileVisual::ALL.len() - 6,
             "missing directory warns once per required visual"
         );
         // No sprite should be loaded; all tiles fall back to their color style.

@@ -7,8 +7,8 @@ use bevy_ecs::world::World;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
-use crate::game::systems::nearest_walkable;
-use crate::game::world::{Path, PlayerCommand, Position, TileMap, WorkingOn};
+use crate::game::systems::{nearest_walkable, Notice, TAKE_THE_HELM};
+use crate::game::world::{Path, Piloting, PlayerCommand, Position, TileMap, WorkingOn};
 
 /// Debug boarding: moves the player onto the next grid when a
 /// `DebugBoardNextGrid` command is at the front of the queue.
@@ -47,17 +47,13 @@ impl TickSystem for BoardSystem {
         entity.insert(Position::new(target, arrival.0, arrival.1));
         let _ = entity.remove::<WorkingOn>();
         let _ = entity.remove::<Path>();
+        let _ = entity.remove::<Piloting>();
     }
 }
 
-/// What the last Dock or Undock command did, for the player to read: a
-/// presentation resource, not saved or hashed. Taken by
-/// [`GameEngine::take_dock_notice`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::system::Resource)]
-pub struct DockNotice(pub &'static str);
-
 /// Dock system: runs `PlayerCommand::Dock` and `PlayerCommand::Undock` for
-/// the grid the player is on, then rebuilds every docked grid's transform
+/// the grid the player is piloting (refused when the player is not at a
+/// helm), then rebuilds every docked grid's transform
 /// from its tree's root (every tick, never accumulated).
 ///
 /// Undocking is refused while anything stands in either port tile. It drops
@@ -76,11 +72,13 @@ impl TickSystem for DockSystem {
         let command = input_buffer.front().copied();
         if matches!(command, Some(PlayerCommand::Dock | PlayerCommand::Undock)) {
             input_buffer.pop_front();
-            let ship = world
-                .get_resource::<DesignatedPlayer>()
-                .and_then(|d| d.0)
-                .and_then(|p| world.get::<Position>(p))
+            let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
+            let ship = player
+                .and_then(|p| world.get::<Piloting>(p))
                 .map(|p| p.grid);
+            if player.is_some() && ship.is_none() {
+                world.insert_resource(Notice(TAKE_THE_HELM));
+            }
             if let Some(ship) = ship {
                 let notice = if command == Some(PlayerCommand::Dock) {
                     match crate::game::dock::dock(grids, ship) {
@@ -98,7 +96,7 @@ impl TickSystem for DockSystem {
                         Err(why) => why,
                     }
                 };
-                world.insert_resource(DockNotice(notice));
+                world.insert_resource(Notice(notice));
             }
         }
         crate::game::dock::update_transforms(grids);

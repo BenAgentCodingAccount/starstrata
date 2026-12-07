@@ -12,8 +12,8 @@ use crate::game::grid::Grids;
 use crate::game::lighting::LightSystem;
 use crate::game::systems::{
     AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockSystem,
-    FaceSystem, InteractSystem, ItemSystem, MovementSystem, PlaceSiteSystem, PowerSystem,
-    WorkSystem,
+    FaceSystem, FlightSystem, InteractSystem, ItemSystem, MovementSystem, PlaceSiteSystem,
+    PowerSystem, WorkSystem,
 };
 use crate::game::world::PlayerCommand;
 
@@ -244,6 +244,9 @@ pub(crate) fn default_schedule() -> SystemSchedule {
     schedule.register("board", Box::new(BoardSystem), SystemConfig::default());
     // Dock and Undock, then every docked grid's transform from its root.
     schedule.register("dock", Box::new(DockSystem), SystemConfig::default());
+    // Helm controls and flight: moves flown grids, then rebuilds docked
+    // transforms again.
+    schedule.register("flight", Box::new(FlightSystem), SystemConfig::default());
     schedule.register("work", Box::new(WorkSystem), SystemConfig::default());
     schedule.register(
         "power",

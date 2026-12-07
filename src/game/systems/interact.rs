@@ -9,13 +9,17 @@ use crate::game::construction::ConstructionSite;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
-use crate::game::world::{Facing, PlayerCommand, Position, TileKind, TileState, WorkingOn};
+use crate::game::systems::Notice;
+use crate::game::world::{
+    Facing, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
+};
 
 /// Interaction system: processes `PlayerCommand::Interact`.
 ///
 /// Looks at the tile at player position + facing:
 /// - Door: toggles open/closed (cannot close if entity on tile)
 /// - Airlock: toggles sealed/unsealed (cannot seal if entity on tile)
+/// - Helm (on the player's own grid): takes it (`Piloting`)
 /// - Other: no effect
 pub struct InteractSystem;
 
@@ -76,6 +80,15 @@ impl TickSystem for InteractSystem {
                 .any(|(pos, _)| pos.is_at(gid, tx, ty));
         if site_on_tile {
             world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
+            return;
+        }
+
+        // A helm on the player's own grid: take it.
+        if tile_kind == TileKind::Helm && gid == player_pos.grid {
+            world
+                .entity_mut(player_entity)
+                .insert(Piloting::new(gid, (tx, ty)));
+            world.insert_resource(Notice("At the helm"));
             return;
         }
 

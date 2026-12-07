@@ -59,6 +59,9 @@ pub struct EntityRecord {
     pub construction_progress: Option<u16>,
     /// Tile the player is working on, if any.
     pub working_on: Option<(u16, u16)>,
+    /// The helm the player is flying from, if any, as `(grid, helm x,
+    /// helm y, forward, strafe, turn)`. SAVE_VERSION 12+.
+    pub piloting: Option<(u16, u16, u16, i8, i8, i8)>,
 }
 
 /// Record of an item in the simulation state.
@@ -98,6 +101,8 @@ pub struct GridRecord {
     pub transform: (i64, i64, u16),
     /// Whether the grid is anchored (cannot move).
     pub anchored: bool,
+    /// `GridVelocity` as `(x, y, angle)`. SAVE_VERSION 12+.
+    pub velocity: (i64, i64, i16),
     /// Tile map width in tiles.
     pub map_width: u16,
     /// Tile map height in tiles.
@@ -174,6 +179,7 @@ mod tests {
                 id: 0,
                 transform: (0, 0, 0),
                 anchored: true,
+                velocity: (0, 0, 0),
                 map_width: 10,
                 map_height: 10,
                 tiles: vec![0; 100],
@@ -210,6 +216,7 @@ mod tests {
                     construction_site: None,
                     construction_progress: None,
                     working_on: None,
+                    piloting: None,
                 },
                 EntityRecord {
                     id: 2,
@@ -230,6 +237,7 @@ mod tests {
                     construction_site: None,
                     construction_progress: None,
                     working_on: None,
+                    piloting: None,
                 },
                 EntityRecord {
                     id: 3,
@@ -254,6 +262,7 @@ mod tests {
                     construction_site: None,
                     construction_progress: None,
                     working_on: None,
+                    piloting: None,
                 },
             ],
             input_buffer: vec![(0, 1, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],

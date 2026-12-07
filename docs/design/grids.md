@@ -146,9 +146,9 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
   cross between the two port tiles with the same flow rules as neighbours.
 - Power: a cable beside each port (its connector) joins the two networks,
   which pool their supply. Consumers get power in grid, then (y, x), order.
-- Until the helm exists, **Dock** and **Undock** are player commands for the
-  grid the player is on (F8). The reason a Dock or Undock fails is shown to
-  the player.
+- **Dock** and **Undock** come from the helm menu and act on the grid the
+  player is piloting; given away from a helm they are refused ("Take the
+  helm first"). The reason a Dock or Undock fails is shown to the player.
 - Only docks at no quarter turn (ports facing opposite ways in their own
   grids' frames) are allowed for now. The simulation handles any quarter
   turn; drawing a child turned a quarter from its root, with the root
@@ -205,9 +205,46 @@ Each phase is one or more pull requests with the full gate green.
    link, power through the port, dock-tree orientation, Dock and Undock. The
    demo shuttle starts docked. Left for later: seals and re-rooting, and
    quarter-turned docks.
-4. **Helm and flight.** The Helm structure, piloting mode, the controls
-   above, the helm menu, fixed-point motion and interpolated drawing.
+4. **Helm and flight (done).** The Helm structure, piloting mode, the
+   controls above, the helm menu, fixed-point motion and interpolated
+   drawing. See *Flight as built* below.
 5. **Collisions** and the tile-damage framework.
 
 Later: inertia, EVA, player-built ships, grid splitting, light through ports,
 data cables through ports.
+
+### Flight as built (phase 4)
+
+- **Helm.** `TileKind::Helm` / `Structure::Helm`: a console built on floor
+  (1 steel sheet, 1 machine parts), walkable and holding air like a machine. The
+  demo shuttle is redrawn 8 x 12, nose up (its forward is local -y), with
+  the helm at the nose (3, 1) and its port on the west side at (0, 6).
+- **Piloting.** E on a faced helm on your own grid adds the `Piloting`
+  component to the player (grid, helm tile, and the three controls). Leave
+  helm, any move, boarding another grid, or the helm tile ceasing to be a
+  helm removes it. It is saved with the player.
+- **Commands.** `PlayerCommand::Helm { forward, strafe, turn }` (each -1, 0
+  or 1) sets the controls, which hold until the next one;
+  `PlayerCommand::LeaveHelm` steps away. Dock and Undock need a pilot.
+- **Motion.** `FlightSystem` (registered after `dock`) sets each grid's
+  `GridVelocity` every tick: the local thrust `(strafe, -forward)` times
+  `FLIGHT_SPEED` (0.2 tiles per tick) turned by the grid's angle, and
+  `turn` times `TURN_RATE` (546 binary-angle steps, about 3 degrees). Only
+  a grid with no parent and nothing anchored in its dock tree moves. The
+  velocity is added to the transform, then docked transforms are rebuilt.
+  No inertia: the velocity is the controls, each tick, but it is saved so
+  inertia needs no format change. Grids pass through each other until
+  phase 5.
+- **Controls.** At a helm the graphics loop reads the held keys (W/S, A/D,
+  left/right arrows; Shift pans instead) and sends a `Helm` command when
+  they change; an open menu sends all zeros. WASD and the arrows don't walk
+  or turn the player while piloting. E opens the helm menu: Undock when
+  docked, otherwise Dock (dimmed with the reason when it can't), and Leave
+  helm. F8 is gone.
+- **Drawing between ticks.** Each grid keeps `previous_transform` (set at
+  the start of every tick; presentation only, never saved or hashed).
+  `build_snapshot_blended(engine, t)` poses every grid at
+  `previous.lerp(current, t)`, with `t` the integer fraction of the tick
+  gone (`tick_blend`), and the graphics loop wakes at least every 16 ms
+  while a grid moves.
+- Save version 12: grid velocity and the player's helm.

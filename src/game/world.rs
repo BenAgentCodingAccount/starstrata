@@ -33,6 +33,10 @@ pub enum TileKind {
     /// Lamp: a powered light source. Walkable and holds air, like Machine.
     /// Built on Floor; deconstructs to Floor.
     Lamp,
+    /// Helm: the console a pilot stands at to fly the grid it is on.
+    /// Walkable and holds air, like Machine. Built on Floor; deconstructs to
+    /// Floor.
+    Helm,
 }
 
 /// What lies underneath every tile on a map-wide basis.
@@ -315,6 +319,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         8 => Ok(TileKind::Space),
         9 => Ok(TileKind::Subfloor),
         10 => Ok(TileKind::Lamp),
+        11 => Ok(TileKind::Helm),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -335,6 +340,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Space => 8,
         TileKind::Subfloor => 9,
         TileKind::Lamp => 10,
+        TileKind::Helm => 11,
     }
 }
 
@@ -518,13 +524,55 @@ pub enum PlayerCommand {
     /// at the walkable tile nearest its centre, without walking across a
     /// dock. Consumed by `BoardSystem`.
     DebugBoardNextGrid,
-    /// Dock the grid the player is on to a free port in range on another
-    /// grid, which becomes its parent. Consumed by `DockSystem`. Stands in
-    /// for the helm menu's Dock until the helm exists.
+    /// Dock the grid the player is piloting to a free port in range on
+    /// another grid, which becomes its parent: the helm menu's Dock.
+    /// Consumed by `DockSystem`.
     Dock,
-    /// Undock the grid the player is on from its parent. Consumed by
-    /// `DockSystem`.
+    /// Undock the grid the player is piloting from its parent: the helm
+    /// menu's Undock. Consumed by `DockSystem`.
     Undock,
+    /// Set the helm controls of the grid the player is piloting, each -1, 0
+    /// or 1: `forward` (+1 thrusts towards the nose, local -y), `strafe` (+1
+    /// slides right, local +x) and `turn` (+1 turns clockwise). They hold
+    /// until the next `Helm`. Consumed by `FlightSystem`.
+    Helm { forward: i8, strafe: i8, turn: i8 },
+    /// Step away from the helm. Consumed by `FlightSystem`.
+    LeaveHelm,
+}
+
+/// The player is at a helm, flying its grid.
+///
+/// Added by `Interact` on a faced helm on the player's own grid; removed
+/// by `LeaveHelm`, by any `Move`, by boarding another grid, and by
+/// `FlightSystem` when the helm tile is no longer a helm. The controls
+/// hold from one `PlayerCommand::Helm` to the next.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
+)]
+pub struct Piloting {
+    /// The grid being flown: the player's own.
+    pub grid: crate::game::grid::GridId,
+    /// The helm tile, in that grid's coordinates.
+    pub helm: (u16, u16),
+    /// -1, 0 or 1: reverse, coast or forward thrust.
+    pub forward: i8,
+    /// -1, 0 or 1: slide left, hold or slide right.
+    pub strafe: i8,
+    /// -1, 0 or 1: turn anticlockwise, hold or turn clockwise.
+    pub turn: i8,
+}
+
+impl Piloting {
+    /// At the helm `helm` of `grid` with every control at rest.
+    pub fn new(grid: crate::game::grid::GridId, helm: (u16, u16)) -> Self {
+        Piloting {
+            grid,
+            helm,
+            forward: 0,
+            strafe: 0,
+            turn: 0,
+        }
+    }
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next
@@ -991,13 +1039,14 @@ mod tests {
             TileKind::Space,
             TileKind::Subfloor,
             TileKind::Lamp,
+            TileKind::Helm,
         ];
-        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
         for (i, kind) in kinds.iter().enumerate() {
             assert_eq!(tile_to_discriminant(*kind), expected[i]);
             assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
         }
-        assert!(discriminant_to_tile(11).is_err());
+        assert!(discriminant_to_tile(12).is_err());
         assert!(discriminant_to_tile(255).is_err());
     }
 

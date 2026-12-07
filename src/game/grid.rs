@@ -17,7 +17,7 @@ use crate::game::atmosphere::Atmosphere;
 use crate::game::dock::Docks;
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
-use crate::game::trig::rotate;
+use crate::game::trig::{angle_delta, rotate};
 use crate::game::world::TileMap;
 
 /// Identifies a grid. Ids are assigned in creation order and never reused.
@@ -104,6 +104,40 @@ impl GridTransform {
             angle: self.angle.wrapping_sub(frame.angle),
         }
     }
+
+    /// The transform a fraction `t` of the way from `self` to `to`, where
+    /// `t` runs from 0 (`self`) to 65536 (`to`). The angle takes the short
+    /// way round. For drawing between ticks only: the simulation never
+    /// reads it.
+    pub fn lerp(&self, to: &GridTransform, t: u32) -> GridTransform {
+        let t = i128::from(t.min(65536));
+        let step = |a: i64, b: i64| -> i64 {
+            (i128::from(a) + (i128::from(b) - i128::from(a)) * t / 65536) as i64
+        };
+        let turn = i128::from(angle_delta(self.angle, to.angle)) * t / 65536;
+        GridTransform {
+            x: step(self.x, to.x),
+            y: step(self.y, to.y),
+            angle: self.angle.wrapping_add(turn as i16 as u16),
+        }
+    }
+}
+
+/// How far a grid moves each tick: `x`, `y` in 1/65536 tiles in its
+/// parent's space, `angle` in binary-angle steps (clockwise). Flight sets
+/// it from the helm controls each tick; nothing keeps it between ticks yet
+/// (no inertia), but it is saved so inertia can come without a format
+/// change.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
+pub struct GridVelocity {
+    /// Movement along x per tick, in 1/65536 tiles.
+    pub x: i64,
+    /// Movement along y per tick, in 1/65536 tiles.
+    pub y: i64,
+    /// Turn per tick, in binary-angle steps (clockwise).
+    pub angle: i16,
 }
 
 /// One station or ship.
@@ -122,9 +156,27 @@ pub struct Grid {
     pub transform: GridTransform,
     /// An anchored grid never moves (a station).
     pub anchored: bool,
+    /// How far the grid moved on the last tick; see [`GridVelocity`].
+    pub velocity: GridVelocity,
+    /// Where the grid was before the last tick, for drawing between ticks
+    /// ([`Grid::drawn_transform`]). Presentation only: not saved or
+    /// hashed, and the simulation never reads it.
+    pub previous_transform: GridTransform,
 }
 
 impl Grid {
+    /// Where to draw the grid a fraction `t` of the way through the tick
+    /// after the last one (0 = where it was before the last tick, 65536 =
+    /// where it is now).
+    pub fn drawn_transform(&self, t: u32) -> GridTransform {
+        self.previous_transform.lerp(&self.transform, t)
+    }
+
+    /// Whether the grid moved or turned on the last tick.
+    pub fn moving(&self) -> bool {
+        self.previous_transform != self.transform
+    }
+
     /// A grid over `tile_map` with empty atmosphere, light and power.
     pub fn new(id: GridId, tile_map: TileMap, transform: GridTransform, anchored: bool) -> Self {
         let (w, h) = (tile_map.width(), tile_map.height());
@@ -136,6 +188,8 @@ impl Grid {
             power: PowerStatus::new(),
             transform,
             anchored,
+            velocity: GridVelocity::default(),
+            previous_transform: transform,
         }
     }
 }
@@ -260,6 +314,32 @@ impl Grids {
 mod tests {
     use super::*;
     use crate::game::world::TileKind;
+
+    #[test]
+    fn lerp_runs_from_one_transform_to_the_other() {
+        let a = GridTransform {
+            x: 0,
+            y: 100,
+            angle: 65_000,
+        };
+        let b = GridTransform {
+            x: 1000,
+            y: -100,
+            angle: 536,
+        };
+        assert_eq!(a.lerp(&b, 0), a);
+        assert_eq!(a.lerp(&b, 65536), b);
+        assert_eq!(a.lerp(&b, 1 << 20), b, "t past the end clamps");
+        // Halfway, and the angle takes the short way across zero.
+        assert_eq!(
+            a.lerp(&b, 32768),
+            GridTransform {
+                x: 500,
+                y: 0,
+                angle: 0
+            }
+        );
+    }
 
     #[test]
     fn grids_get_sequential_ids_and_stay_in_order() {

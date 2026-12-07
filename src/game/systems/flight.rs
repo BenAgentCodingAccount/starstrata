@@ -1,0 +1,299 @@
+//! Flight: the helm controls and moving grids through space.
+
+use std::collections::VecDeque;
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use crate::game::engine::DesignatedPlayer;
+use crate::game::grid::{GridId, GridVelocity, Grids};
+use crate::game::schedule::TickSystem;
+use crate::game::systems::Notice;
+use crate::game::trig::rotate;
+use crate::game::world::{Piloting, PlayerCommand, Position, TileKind};
+
+/// How far full thrust moves a grid each tick: 0.2 tiles, in 1/65536 tiles.
+pub const FLIGHT_SPEED: i64 = 13_107;
+
+/// How far a full turn of the helm turns a grid each tick: about 3 degrees,
+/// in binary-angle steps.
+pub const TURN_RATE: i16 = 546;
+
+/// Flight system: runs the helm commands, then moves every flown grid.
+///
+/// - `PlayerCommand::Helm` sets the controls of the player's `Piloting`;
+///   `PlayerCommand::LeaveHelm` removes it.
+/// - A pilot whose helm tile is no longer a helm, or who is no longer on
+///   the grid they fly, stops piloting.
+/// - Each grid's velocity is set from its pilot's controls: the local
+///   thrust `(strafe, -forward)` turned by the grid's angle, and `turn` as
+///   the turn rate. A grid with no pilot, a grid docked to a parent, and a
+///   grid whose dock tree holds an anchored grid get a zero velocity.
+///   There is no inertia yet: the velocity is the controls, each tick.
+/// - The velocity is added to the transform, then every docked grid's
+///   transform is rebuilt from its tree's root.
+///
+/// Grids do not collide yet: a flown grid passes through anything.
+pub struct FlightSystem;
+
+impl TickSystem for FlightSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        grids: &mut Grids,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
+        match input_buffer.front().copied() {
+            Some(PlayerCommand::Helm {
+                forward,
+                strafe,
+                turn,
+            }) => {
+                input_buffer.pop_front();
+                if let Some(mut piloting) = player.and_then(|p| world.get_mut::<Piloting>(p)) {
+                    piloting.forward = forward.signum();
+                    piloting.strafe = strafe.signum();
+                    piloting.turn = turn.signum();
+                }
+            }
+            Some(PlayerCommand::LeaveHelm) => {
+                input_buffer.pop_front();
+                if let Some(player) = player {
+                    if world.entity_mut(player).take::<Piloting>().is_some() {
+                        world.insert_resource(Notice("Left the helm"));
+                    }
+                }
+            }
+            _ => {}
+        }
+
+        // Pilots whose helm is gone, or who are not on the grid they fly,
+        // let go.
+        let mut pilots: Vec<(Entity, Piloting)> = Vec::new();
+        let mut gone: Vec<Entity> = Vec::new();
+        for (entity, pos, piloting) in world.query::<(Entity, &Position, &Piloting)>().iter(world) {
+            let (hx, hy) = piloting.helm;
+            let helm = grids
+                .get(piloting.grid)
+                .and_then(|g| g.tile_map.tile(hx, hy));
+            if pos.grid == piloting.grid && helm == Some(TileKind::Helm) {
+                pilots.push((entity, *piloting));
+            } else {
+                gone.push(entity);
+            }
+        }
+        for entity in gone {
+            world.entity_mut(entity).remove::<Piloting>();
+        }
+        pilots.sort_by_key(|(_, p)| (p.grid, p.helm));
+
+        for grid in grids.iter_mut() {
+            grid.velocity = GridVelocity::default();
+        }
+        for (_, piloting) in pilots {
+            if !free_to_fly(grids, piloting.grid) {
+                continue;
+            }
+            let Some(grid) = grids.get_mut(piloting.grid) else {
+                continue;
+            };
+            let local_x = i64::from(piloting.strafe) * FLIGHT_SPEED;
+            let local_y = -i64::from(piloting.forward) * FLIGHT_SPEED;
+            let (vx, vy) = rotate(local_x, local_y, grid.transform.angle);
+            let turn = i16::from(piloting.turn) * TURN_RATE;
+            // Two pilots on one grid add up; one is the usual case.
+            grid.velocity.x += vx;
+            grid.velocity.y += vy;
+            grid.velocity.angle = grid.velocity.angle.wrapping_add(turn);
+        }
+        for grid in grids.iter_mut() {
+            let v = grid.velocity;
+            if v == GridVelocity::default() {
+                continue;
+            }
+            grid.transform.x += v.x;
+            grid.transform.y += v.y;
+            grid.transform.angle = grid.transform.angle.wrapping_add(v.angle as u16);
+        }
+        crate::game::dock::update_transforms(grids);
+    }
+}
+
+/// Whether `grid` can move under its own helm: it is not docked to a
+/// parent, and nothing in its dock tree is anchored.
+fn free_to_fly(grids: &Grids, grid: GridId) -> bool {
+    if grids.docks.parent_link(grid).is_some() {
+        return false;
+    }
+    grids
+        .docks
+        .tree(grid)
+        .into_iter()
+        .chain(std::iter::once(grid))
+        .all(|id| grids.get(id).is_some_and(|g| !g.anchored))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::demo_scene::{SHUTTLE_HELM, SHUTTLE_TRANSFORM};
+    use crate::game::world::Facing;
+    use crate::game::{GameEngine, GridTransform};
+
+    const SHIP: GridId = GridId(1);
+
+    /// The demo scene with the player at the shuttle's helm, undocked.
+    fn at_the_helm() -> GameEngine {
+        let mut engine = GameEngine::new_demo_scene();
+        take_the_helm(&mut engine);
+        engine.enqueue(PlayerCommand::Undock);
+        engine.tick();
+        assert_eq!(engine.take_notice(), Some("Undocked"));
+        engine
+    }
+
+    fn take_the_helm(engine: &mut GameEngine) {
+        let player = engine.player().expect("player");
+        let (hx, hy) = SHUTTLE_HELM;
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert((Position::new(SHIP, hx, hy + 1), Facing::up()));
+        engine.enqueue(PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(engine.take_notice(), Some("At the helm"));
+        assert_eq!(
+            engine.piloting(),
+            Some(Piloting::new(SHIP, SHUTTLE_HELM)),
+            "E on the helm takes it"
+        );
+    }
+
+    fn helm(engine: &mut GameEngine, forward: i8, strafe: i8, turn: i8) {
+        engine.enqueue(PlayerCommand::Helm {
+            forward,
+            strafe,
+            turn,
+        });
+        engine.tick();
+    }
+
+    fn ship_transform(engine: &GameEngine) -> GridTransform {
+        engine.grids.get(SHIP).unwrap().transform
+    }
+
+    #[test]
+    fn forward_thrust_moves_the_ship_towards_its_nose() {
+        let mut engine = at_the_helm();
+        let start = ship_transform(&engine);
+        helm(&mut engine, 1, 0, 0);
+        let t = ship_transform(&engine);
+        assert_eq!((t.x, t.y - start.y), (start.x, -FLIGHT_SPEED), "nose is up");
+        // The controls hold from tick to tick.
+        engine.tick();
+        assert_eq!(ship_transform(&engine).y - start.y, -2 * FLIGHT_SPEED);
+        assert_eq!(
+            engine.grids.get(SHIP).unwrap().velocity,
+            GridVelocity {
+                x: 0,
+                y: -FLIGHT_SPEED,
+                angle: 0
+            }
+        );
+        // Letting go stops it at once: no inertia yet.
+        helm(&mut engine, 0, 0, 0);
+        let stopped = ship_transform(&engine);
+        engine.tick();
+        assert_eq!(ship_transform(&engine), stopped);
+    }
+
+    #[test]
+    fn strafe_and_turn_follow_the_ships_angle() {
+        let mut engine = at_the_helm();
+        let start = ship_transform(&engine);
+        helm(&mut engine, 0, 1, 0);
+        let t = ship_transform(&engine);
+        assert_eq!((t.x - start.x, t.y), (FLIGHT_SPEED, start.y));
+        // Turn a quarter turn clockwise: the nose points right.
+        helm(&mut engine, 0, 0, 1);
+        while ship_transform(&engine).angle < crate::game::trig::QUARTER_TURN {
+            engine.tick();
+        }
+        helm(&mut engine, 0, 0, 0);
+        let turned = ship_transform(&engine);
+        helm(&mut engine, 1, 0, 0);
+        let t = ship_transform(&engine);
+        assert!(t.x > turned.x, "thrust follows the nose round");
+        assert!((t.y - turned.y).abs() < FLIGHT_SPEED / 4);
+    }
+
+    #[test]
+    fn a_docked_ship_does_not_move_under_thrust() {
+        let mut engine = GameEngine::new_demo_scene();
+        take_the_helm(&mut engine);
+        helm(&mut engine, 1, 1, 1);
+        assert_eq!(ship_transform(&engine), SHUTTLE_TRANSFORM);
+    }
+
+    #[test]
+    fn leaving_the_helm_stops_the_ship() {
+        let mut engine = at_the_helm();
+        helm(&mut engine, 1, 0, 0);
+        engine.enqueue(PlayerCommand::LeaveHelm);
+        engine.tick();
+        assert_eq!(engine.take_notice(), Some("Left the helm"));
+        assert_eq!(engine.piloting(), None);
+        let here = ship_transform(&engine);
+        engine.tick();
+        assert_eq!(ship_transform(&engine), here);
+    }
+
+    #[test]
+    fn moving_away_from_the_helm_lets_go_of_it() {
+        let mut engine = at_the_helm();
+        helm(&mut engine, 1, 0, 0);
+        engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::new(1, 0)));
+        engine.tick();
+        assert_eq!(engine.piloting(), None);
+    }
+
+    #[test]
+    fn a_pilot_whose_helm_is_gone_lets_go() {
+        let mut engine = at_the_helm();
+        helm(&mut engine, 1, 0, 0);
+        let (hx, hy) = SHUTTLE_HELM;
+        let _ = engine
+            .grids
+            .get_mut(SHIP)
+            .unwrap()
+            .tile_map
+            .set_tile(hx, hy, TileKind::Floor);
+        engine.tick();
+        assert_eq!(engine.piloting(), None);
+        let here = ship_transform(&engine);
+        engine.tick();
+        assert_eq!(ship_transform(&engine), here);
+    }
+
+    #[test]
+    fn flight_and_controls_survive_a_save() {
+        let mut engine = at_the_helm();
+        helm(&mut engine, 1, -1, 1);
+        engine.enqueue(PlayerCommand::Helm {
+            forward: -1,
+            strafe: 1,
+            turn: 0,
+        });
+        engine.enqueue(PlayerCommand::LeaveHelm);
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        assert_eq!(loaded.piloting(), engine.piloting());
+        for _ in 0..3 {
+            engine.tick();
+            loaded.tick();
+            assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+        }
+        assert_eq!(ship_transform(&loaded), ship_transform(&engine));
+    }
+}
