@@ -25,12 +25,16 @@ use crate::game::world::PlayerCommand;
 ///
 /// Both crossings use [`exchange_across`]: the same rules as neighbours on
 /// one level.
+/// Air openings between a level and the one above, with the upper level's
+/// generation they were found from.
+type Openings = (u64, Vec<(u16, u16)>);
+
 #[derive(Default)]
 pub struct AtmosphereSystem {
     /// Where air crosses between each level and the one above it, by
     /// `(grid, lower z)`, with the generation of the upper level it was
     /// found from. Derived from the tiles, so never saved.
-    openings: BTreeMap<(GridId, i16), (u64, Vec<(u16, u16)>)>,
+    openings: BTreeMap<(GridId, i16), Openings>,
 }
 
 impl AtmosphereSystem {
