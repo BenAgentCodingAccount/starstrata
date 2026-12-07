@@ -13,7 +13,10 @@ This rule outranks convenience in every change, feature or fix.
 3. **Refactor now if it will be needed later.** Before and during every change, check whether any part of the program's structure (files, modules, types, data flow, systems) should be restructured for long-term maintainability or speed. If the refactor will be needed eventually, do it now, even when it is expensive now. Weigh heavily in favour of refactoring.
 4. **Ask when unsure** whether a refactor is worth it.
 
-Oversized now, split it when you work in or next to it: none listed at present.
+Oversized now, split it when you work in or next to it (counts as of 2026-12-07; drop a file from the list once it is split):
+
+- Too much code in one file: `src/game/world.rs` (886 lines of code), `src/game/dock.rs` (686), `src/render/graphics/gpu/batch/mod.rs` (669), `src/render/mouse.rs` (600).
+- Inline tests past 700 lines in total; move them to a sibling `tests.rs` (rule 6): `src/game/persistence/mod.rs` (994), `src/render/graphics/ui_draw.rs` (885), `src/game/engine.rs` (779), `src/render/graphics/mod.rs` (749), `src/game/power.rs` (743).
 
 ---
 
@@ -64,7 +67,6 @@ Use this file whenever:
 starstrata/
 ├── AGENTS.md            # Architecture rules for AI agents and developers
 ├── CLAUDE.md            # Project-specific coding instructions (this file)
-├── CONTEXT_EXPORT.md    # Project context for new sessions
 ├── README.md            # Project overview
 ├── Cargo.toml           # Crate manifest; the `graphics` feature gates the renderer
 ├── src/
