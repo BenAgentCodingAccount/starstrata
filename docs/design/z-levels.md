@@ -218,6 +218,6 @@ Each phase is one PR with the full gate green.
    - Other grids by world level.
    - Mouse look on Open tiles.
 
-New art needed: Open (an edge or shadow treatment rather than a full tile),
-stairs `_s/_n/_e`, a ladder, and a cable riser. Commission it early so it
-arrives before phases 3 to 5. Until then, stand-ins can be drawn in code.
+New art: open-space ledges, stairs `_s/_n/_e`, ramps (for later), ladders and the
+cable riser, commissioned with `docs/art/z-levels-art-prompt.md` so it arrives
+before phases 3 to 5. Until then, stand-ins can be drawn in code.
