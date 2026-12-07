@@ -59,9 +59,12 @@ impl TickSystem for BoardSystem {
 /// helm), then rebuilds every docked grid's transform
 /// from its tree's root (every tick, never accumulated).
 ///
-/// Undocking is refused while anything stands in either port tile. It drops
-/// every crew path that crosses a dock, so nobody tries to walk across a
-/// link that no longer exists.
+/// Undocking is refused while a person stands in either port tile (items
+/// there are pushed out). It drops every crew path that crosses a dock, so
+/// nobody tries to walk across a link that no longer exists.
+///
+/// First, every tick, a link whose port is gone (deconstructed, say) is
+/// dropped the same way ([`crate::game::dock::drop_broken_links`]).
 pub struct DockSystem;
 
 impl TickSystem for DockSystem {
@@ -72,6 +75,9 @@ impl TickSystem for DockSystem {
         _tick: u64,
         input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
+        if !crate::game::dock::drop_broken_links(grids).is_empty() {
+            drop_paths_across_docks(world);
+        }
         let command = input_buffer.front().copied();
         if matches!(command, Some(PlayerCommand::Dock | PlayerCommand::Undock)) {
             input_buffer.pop_front();

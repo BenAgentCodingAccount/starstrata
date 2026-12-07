@@ -483,7 +483,7 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
     let range = DOCK_RANGE_TILES * TRANSFORM_UNITS_PER_TILE;
     let range2 = i128::from(range) * i128::from(range);
 
-    let mut best: Option<(DockRank, DockLink)> = None;
+    let mut candidates: Vec<(DockRank, DockLink)> = Vec::new();
     let ship_ports = grid_ports(ship_grid);
     for other in grids.iter() {
         if ship_tree.contains(&other.id) {
@@ -528,26 +528,54 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
                     continue;
                 }
                 let rank: DockRank = (d2, other.id, pz, ptile, sz, stile);
-                if best.as_ref().map(|(b, _)| rank < *b).unwrap_or(true) {
-                    best = Some((rank, link));
-                }
+                candidates.push((rank, link));
             }
         }
     }
-    let Some((_, link)) = best else {
-        return Err("No free port in range");
-    };
-    if link.turn != 0 {
-        // The simulation handles any quarter turn, but drawing a docked
-        // grid turned a quarter from its root (sprites kept upright by the
-        // root) is not built yet.
-        return Err("These ports would dock at a quarter turn, which is not supported yet");
-    }
+    // The closest pair that can dock. A nearer pair that can't (a quarter
+    // turn, an overlap) does not hide it; when none can, the closest pair's
+    // reason is given.
+    candidates.sort_by_key(|(rank, _)| *rank);
+    first_that_docks(&candidates, |link| {
+        if link.turn != 0 {
+            // The simulation handles any quarter turn, but drawing a docked
+            // grid turned a quarter from its root (sprites kept upright by
+            // the root) is not built yet.
+            Some("These ports would dock at a quarter turn, which is not supported yet")
+        } else if overlaps(grids, &ship_tree, link) {
+            Some("Docking there would overlap")
+        } else {
+            None
+        }
+    })
+}
 
-    // The ship's tree must not overlap the parent's tree once snapped.
+/// The first of `candidates` (closest first) that `refusal` lets dock.
+/// When none does, the closest one's refusal; with no candidates, "No free
+/// port in range".
+fn first_that_docks(
+    candidates: &[(DockRank, DockLink)],
+    refusal: impl Fn(&DockLink) -> Option<&'static str>,
+) -> Result<DockLink, &'static str> {
+    let mut first_refusal = None;
+    for (_, link) in candidates {
+        match refusal(link) {
+            None => return Ok(*link),
+            Some(why) => {
+                first_refusal.get_or_insert(why);
+            }
+        }
+    }
+    Err(first_refusal.unwrap_or("No free port in range"))
+}
+
+/// Whether snapping the ship's tree (`ship_tree`) into place by `link`
+/// would overlap the parent's tree: a non-Space tile of one on a non-Space
+/// tile of the other, on the same level.
+fn overlaps(grids: &Grids, ship_tree: &BTreeSet<GridId>, link: &DockLink) -> bool {
     let parent_tree = grids.docks.tree(link.parent.grid);
     let occupied = solid_root_tiles(grids, &parent_tree);
-    for &id in &ship_tree {
+    for &id in ship_tree {
         let Some(g) = grids.get(id) else { continue };
         for (z, level) in g.levels.iter() {
             let map = &level.tile_map;
@@ -555,7 +583,7 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
             let ship_root_z = grids.docks.to_root_level(id, z);
             let parent_z = ship_root_z + i32::from(link.level);
             let Ok(parent_z) = i16::try_from(parent_z) else {
-                return Err("Docking there would overlap");
+                return true;
             };
             let pz = grids.docks.to_root_level(link.parent.grid, parent_z);
             for y in 0..map.height() {
@@ -568,13 +596,44 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
                     let (px, py) = link.child_to_parent(sx, sy);
                     let (rx, ry) = grids.docks.to_root_tile(link.parent.grid, px, py);
                     if occupied.contains(&(rx, ry, pz)) {
-                        return Err("Docking there would overlap");
+                        return true;
                     }
                 }
             }
         }
     }
-    Ok(link)
+    false
+}
+
+/// Drop every link whose port on either side is no longer that port: an
+/// airlock with the same one outside side (deconstructed, say, or built
+/// round). A link never outlives its ports, so nobody walks, and no air or
+/// power passes, through a port that is gone. Returns the dropped links;
+/// their grids keep their transforms, as on undock.
+pub fn drop_broken_links(grids: &mut Grids) -> Vec<DockLink> {
+    let still_port = |grids: &Grids, side: &PortRef| {
+        grids
+            .get(side.grid)
+            .and_then(|g| g.level(side.z))
+            .and_then(|l| port_normal(&l.tile_map, side.tile.0, side.tile.1))
+            == Some(side.normal)
+    };
+    let broken: Vec<DockLink> = grids
+        .docks
+        .links()
+        .iter()
+        .filter(|l| !still_port(grids, &l.parent) || !still_port(grids, &l.child))
+        .copied()
+        .collect();
+    for link in &broken {
+        grids.docks.remove(link.child.grid);
+        for side in [link.parent, link.child] {
+            if let Some(level) = grids.get_mut(side.grid).and_then(|g| g.level_mut(side.z)) {
+                level.atmos.notify_tile_change();
+            }
+        }
+    }
+    broken
 }
 
 /// Dock `ship` (see [`find_dock`]): add the link and snap the ship's tree
@@ -592,9 +651,10 @@ pub fn dock(grids: &mut Grids, ship: GridId) -> Result<DockLink, &'static str> {
     Ok(link)
 }
 
-/// Undock `ship` from its parent. Refused while `occupied` reports anything
-/// (anyone, or an item) in either port tile. Seals both port airlocks and removes the
-/// link in one step; the ship keeps its current transform.
+/// Undock `ship` from its parent. Refused while `occupied` reports either
+/// port tile (the dock system reports a person there). Seals both port
+/// airlocks and removes the link in one step; the ship keeps its current
+/// transform.
 pub fn undock(
     grids: &mut Grids,
     ship: GridId,
@@ -873,5 +933,60 @@ mod tests {
         );
         assert_eq!(grids.get(ship).unwrap().transform, expected);
         assert_eq!(expected, GridTransform::at_tile(97, 61, 0x4000));
+    }
+
+    #[test]
+    fn a_closer_pair_that_cannot_dock_does_not_hide_one_that_can() {
+        let port = |grid, tile, normal| PortRef {
+            grid: GridId(grid),
+            tile,
+            normal,
+            z: 0,
+        };
+        let station = port(0, (10, 4), (1, 0));
+        // Closest: a quarter turn. Next: face to face.
+        let turned = DockLink::new(station, port(1, (2, 3), (0, 1)));
+        let straight = DockLink::new(station, port(1, (0, 1), (-1, 0)));
+        assert_ne!(turned.turn, 0);
+        let rank = |d2| -> DockRank { (d2, GridId(0), 0, (0, 0), 0, (0, 0)) };
+        let candidates = [(rank(1), turned), (rank(4), straight)];
+        let refuse_turned = |l: &DockLink| (l.turn != 0).then_some("turned");
+        assert_eq!(first_that_docks(&candidates, refuse_turned), Ok(straight));
+        // None can: the closest one's reason.
+        assert_eq!(first_that_docks(&candidates, |_| Some("no")), Err("no"));
+        assert_eq!(
+            first_that_docks(&[], refuse_turned),
+            Err("No free port in range")
+        );
+    }
+
+    #[test]
+    fn a_link_whose_port_is_taken_down_is_dropped() {
+        let near = GridTransform::at_tile(11, 3, 0);
+        let (mut grids, station, ship) = station_and_ship(near);
+        let link = dock(&mut grids, ship).expect("in range");
+        assert!(
+            drop_broken_links(&mut grids).is_empty(),
+            "both ports intact"
+        );
+        // Deconstruct the station's port: the airlock becomes floor.
+        let map = &mut grids
+            .get_mut(station)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .tile_map;
+        map.set_tile(10, 4, TileKind::Floor).unwrap();
+        assert_eq!(drop_broken_links(&mut grids), vec![link]);
+        assert!(grids.docks.links().is_empty());
+        assert_eq!(
+            grids.docks.step_across(link.parent.position(), (1, 0)),
+            None
+        );
+        assert_eq!(
+            grids.get(ship).unwrap().transform,
+            near,
+            "the ship stays put"
+        );
     }
 }
