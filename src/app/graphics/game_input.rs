@@ -4,10 +4,11 @@
 use starstrata::game::world::PlayerCommand;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::render::mouse::{ClickEffect, ContextMenu, LookScreen};
+use starstrata::render::snapshot::{faced_site_menu, inventory_rows};
 use starstrata::render::ui::{
     pick_up_pressed, BuildScreen, HelmScreen, InventoryScreen, PickUpStart,
 };
-use starstrata::render::{build_snapshot, RenderBackend, StarstrataInput};
+use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
 use super::glue::{pan, player_at, tile_under, window_to_fb, zoom_with};
@@ -80,22 +81,19 @@ pub(super) fn handle_game_input(
         I::PanRight => pan(backend, PAN_STEP, 0.0),
         I::Skip | I::Confirm => {}
         I::Build => {
-            let snapshot = build_snapshot(engine);
-            if snapshot.site_menu.is_empty() {
+            let site_menu = faced_site_menu(engine);
+            if site_menu.is_empty() {
                 ui.say("Nothing to build here");
             } else {
-                ui.screens.build = Some(BuildScreen::open(&snapshot.site_menu));
+                ui.screens.build = Some(BuildScreen::open(&site_menu));
             }
         }
-        I::PickUp => {
-            let snapshot = build_snapshot(engine);
-            match pick_up_pressed(&snapshot.ground_items) {
-                PickUpStart::Nothing => {}
-                PickUpStart::Enqueue(cmd) => engine.enqueue(cmd),
-                PickUpStart::Message(text) => ui.say(text),
-                PickUpStart::Open(screen) => ui.screens.pickup = Some(screen),
-            }
-        }
+        I::PickUp => match pick_up_pressed(&engine.ground_items()) {
+            PickUpStart::Nothing => {}
+            PickUpStart::Enqueue(cmd) => engine.enqueue(cmd),
+            PickUpStart::Message(text) => ui.say(text),
+            PickUpStart::Open(screen) => ui.screens.pickup = Some(screen),
+        },
         // Outside the menu, a drop is the whole stack at once.
         I::Drop(slot) => engine.enqueue(PlayerCommand::Drop {
             slot,
@@ -103,13 +101,11 @@ pub(super) fn handle_game_input(
         }),
         // A slot key opens the inventory on that item's row; it drops nothing.
         I::SlotKey(slot) => {
-            let snapshot = build_snapshot(engine);
-            ui.screens.inventory = Some(InventoryScreen::open(&snapshot.inventory, Some(slot)));
+            ui.screens.inventory = Some(InventoryScreen::open(&inventory_rows(engine), Some(slot)));
         }
         // With the inventory open, `I` is routed to the menu and closes it.
         I::ToggleInventory => {
-            let snapshot = build_snapshot(engine);
-            ui.screens.inventory = Some(InventoryScreen::open(&snapshot.inventory, None));
+            ui.screens.inventory = Some(InventoryScreen::open(&inventory_rows(engine), None));
         }
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
         I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,

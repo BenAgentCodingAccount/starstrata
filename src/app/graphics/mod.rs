@@ -130,8 +130,7 @@ fn close_empty_pickup(engine: &mut GameEngine, handler: &mut WinitInputHandler, 
     if ui.screens.pickup.is_none() {
         return;
     }
-    let snapshot = starstrata::render::build_snapshot(engine);
-    if !starstrata::render::ui::pick_up_screen_still_needed(&snapshot.ground_items) {
+    if !starstrata::render::ui::pick_up_screen_still_needed(&engine.ground_items()) {
         handler.release_held_movement();
         ui.screens.pickup = None;
     }
