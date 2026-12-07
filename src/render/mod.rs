@@ -24,6 +24,8 @@ pub mod graphics_context;
 pub mod graphics_errors;
 pub mod hud;
 pub mod input;
+#[cfg(test)]
+mod item_flow_tests;
 #[cfg(feature = "graphics")]
 pub mod lighting;
 pub mod mouse;

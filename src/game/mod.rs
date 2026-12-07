@@ -36,9 +36,10 @@ pub mod state;
 pub mod systems;
 pub mod test_room;
 #[cfg(test)]
-mod test_support;
+pub(crate) mod test_support;
 pub mod trig;
 pub mod vertical;
+pub mod view;
 pub mod world;
 
 // Re-export core types for convenient imports.
@@ -48,7 +49,7 @@ pub use defs::{Defs, Stat, StatOverrides, Use};
 pub use demo_scene::{
     setup_demo_scene, DemoScene, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
 };
-pub use engine::{GameEngine, CREW_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE};
+pub use engine::GameEngine;
 pub use grid::{Grid, GridId, GridTransform, GridVelocity, Grids, TRANSFORM_UNITS_PER_TILE};
 pub use items::{item_kind, item_of_kind};
 pub use look::{LookCrew, LookDecoration, LookItem, LookNetwork, TileLook};

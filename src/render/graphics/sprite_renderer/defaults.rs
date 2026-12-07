@@ -4,14 +4,14 @@
 use std::path::Path;
 
 use super::{SpriteDef, SpriteRenderer};
-use crate::game::engine::{
+use crate::game::heading::HeadingDef;
+use crate::render::graphics::heading_images::HeadingImages;
+use crate::render::snapshot::SpriteId;
+use crate::render::snapshot::{
     BATTERY_SPRITE, CABLE_COIL_SPRITE, ENGINEER_SPRITE, MACHINE_PARTS_SPRITE, PLAYER_SPRITE,
     QUARTERMASTER_SPRITE, RATION_SPRITE, REACTOR_SPRITE, STEEL_SHEET_SPRITE, WRENCH_SPRITE,
 };
-use crate::game::heading::HeadingDef;
-use crate::game::{CREW_SPRITE, ITEM_SPRITE};
-use crate::render::graphics::heading_images::HeadingImages;
-use crate::render::snapshot::SpriteId;
+use crate::render::snapshot::{CREW_SPRITE, ITEM_SPRITE};
 
 /// A character: 1 tile wide, 1.5 tall, standing on its tile.
 const CHARACTER: SpriteDef = SpriteDef {

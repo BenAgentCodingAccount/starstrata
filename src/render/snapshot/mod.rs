@@ -9,12 +9,15 @@
 //! the engine directly.
 
 mod build;
+mod entities;
 mod site_menu;
 #[cfg(test)]
 mod tests;
 mod text;
 
+pub use crate::game::view::{CrewDebug, GroundItemRow};
 pub use build::{build_snapshot, build_snapshot_blended, see_depths, tick_blend};
+pub use entities::*;
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
 
@@ -121,19 +124,6 @@ pub struct InventoryRow {
     pub name: String,
     /// Item count.
     pub count: u16,
-}
-
-/// A single item stack on the ground, for the pick-up list.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GroundItemRow {
-    /// The item entity's `PersistId`.
-    pub id: u64,
-    /// Item name (e.g., "Ration").
-    pub name: String,
-    /// Stack count on the tile.
-    pub count: u16,
-    /// How many of these fit in the inventory (`min(count, space_for)`).
-    pub fits: u16,
 }
 
 /// Read-only snapshot of everything a renderer needs to draw one frame.
@@ -308,21 +298,6 @@ pub struct PowerView {
     /// Per-network power, copied from `PowerStatus::networks` in the same
     /// order.
     pub networks: Vec<NetworkPower>,
-}
-
-/// Debug info for a crew member, shown in the F3 overlay and F4 path view.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CrewDebug {
-    /// Crew entity's PersistId.
-    pub id: u64,
-    /// Crew role name.
-    pub role: &'static str,
-    /// Current phase: "home" or "work".
-    pub phase: &'static str,
-    /// Crew position in tile coordinates.
-    pub position: (u32, u32),
-    /// Remaining path steps (empty when idle).
-    pub path: Vec<(u32, u32)>,
 }
 
 impl RenderSnapshot {
