@@ -13,11 +13,16 @@ pub mod grid;
 pub mod items;
 pub mod lighting;
 pub mod pathfinding;
+pub mod persistence;
 pub mod power;
 pub mod rng;
 pub mod routine;
+pub mod schedule;
 pub mod state;
+pub mod systems;
 pub mod test_room;
+#[cfg(test)]
+mod test_support;
 pub mod trig;
 pub mod world;
 
@@ -30,6 +35,7 @@ pub use demo_scene::{
 pub use engine::{GameEngine, CREW_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE};
 pub use grid::{Grid, GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE};
 pub use items::{item_kind, item_of_kind, ItemKind, ITEM_KINDS};
+pub use schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{

@@ -1,0 +1,61 @@
+//! Tick systems, one file per area. `crate::game::schedule::default_schedule`
+//! registers them in a fixed order.
+
+mod atmosphere;
+mod construction;
+mod crew;
+mod dock;
+mod interact;
+mod items;
+mod movement;
+mod power;
+
+pub use atmosphere::AtmosphereSystem;
+pub use construction::{CancelSiteSystem, PlaceSiteSystem, WorkSystem};
+pub use crew::{CrewMoveSystem, CrewPlanSystem};
+pub use dock::{BoardSystem, DockNotice, DockSystem};
+pub use interact::InteractSystem;
+pub use items::ItemSystem;
+pub use movement::{FaceSystem, MovementSystem};
+pub use power::PowerSystem;
+
+use bevy_ecs::world::World;
+
+use crate::game::world::{Decoration, Position, TileMap};
+
+/// Nearest walkable (not blocked) tile to `(sx, sy)`, searching outward ring
+/// by ring with a fixed tie order of (y, x).
+pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(u16, u16)> {
+    let width = tile_map.width();
+    let height = tile_map.height();
+    let max_radius = width.max(height) as u32;
+    for radius in 1u32..=max_radius {
+        let y_start = sy.saturating_sub(radius as u16);
+        let y_end = (sy as u32 + radius).min(height as u32 - 1) as u16;
+        for y in y_start..=y_end {
+            let x_start = sx.saturating_sub(radius as u16);
+            let x_end = (sx as u32 + radius).min(width as u32 - 1) as u16;
+            for x in x_start..=x_end {
+                // Only cells on the boundary of this radius square.
+                if (x as i32 - sx as i32).abs() != radius as i32
+                    && (y as i32 - sy as i32).abs() != radius as i32
+                {
+                    continue;
+                }
+                if !tile_map.is_blocked(x, y) {
+                    return Some((x, y));
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Every persisted decoration (reactors and the like) with its position.
+pub(crate) fn decorations(world: &mut World) -> Vec<(Position, u16)> {
+    world
+        .query::<(&Position, &Decoration)>()
+        .iter(world)
+        .map(|(p, d)| (*p, d.kind))
+        .collect()
+}
