@@ -84,9 +84,8 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::PickUp => {
                     // Terminal mode: pick up the whole stack of the highest-id
                     // item on the player's tile (keeps today's behavior).
-                    let snapshot = build_snapshot(&mut engine);
-                    let item = snapshot
-                        .ground_items
+                    let item = engine
+                        .ground_items()
                         .iter()
                         .map(|row| row.id)
                         .max()

@@ -13,7 +13,7 @@ This rule outranks convenience in every change, feature or fix.
 3. **Refactor now if it will be needed later.** Before and during every change, check whether any part of the program's structure (files, modules, types, data flow, systems) should be restructured for long-term maintainability or speed. If the refactor will be needed eventually, do it now, even when it is expensive now. Weigh heavily in favour of refactoring.
 4. **Ask when unsure** whether a refactor is worth it.
 
-Oversized now, split it when you work in or next to it: `src/render/ui.rs`.
+Oversized now, split it when you work in or next to it: none listed at present.
 
 ---
 
@@ -103,7 +103,7 @@ starstrata/
 │   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene.rs, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
-│   ├── render/          # Viewports: terminal, snapshots, UI, HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature
+│   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)

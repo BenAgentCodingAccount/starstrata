@@ -465,3 +465,24 @@ fn a_ladder_shows_the_level_below_it() {
     assert_eq!(snapshot.see_depth_at(idx), 1);
     assert_eq!(snapshot.below.len(), 1);
 }
+
+/// The menus read the faced tile, its build menu and the inventory through
+/// the cheap helpers instead of a whole snapshot, so each must match what
+/// the snapshot draws.
+#[test]
+fn input_helpers_match_the_snapshot() {
+    let mut engine = test_room_engine();
+    let player = engine.player().expect("test room has a player");
+    engine
+        .ecs
+        .get_mut::<crate::game::world::ItemContainer>(player)
+        .expect("player carries a container")
+        .inventory
+        .add_item(crate::game::world::Item::new(1, 3, 10));
+    let snapshot = build_snapshot(&mut engine);
+    assert_eq!(faced_tile(&engine), Some((5, 6)));
+    assert_eq!(faced_site_menu(&mut engine), snapshot.site_menu);
+    assert!(!snapshot.inventory.is_empty());
+    assert_eq!(inventory_rows(&engine), snapshot.inventory);
+    assert_eq!(engine.ground_items(), snapshot.ground_items);
+}

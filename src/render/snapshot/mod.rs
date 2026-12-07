@@ -16,7 +16,10 @@ mod tests;
 mod text;
 
 pub use crate::game::view::{CrewDebug, GroundItemRow};
-pub use build::{build_snapshot, build_snapshot_blended, see_depths, tick_blend};
+pub use build::{
+    build_snapshot, build_snapshot_blended, faced_site_menu, faced_tile, inventory_rows,
+    see_depths, tick_blend,
+};
 pub use entities::*;
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};

@@ -3,8 +3,9 @@
 
 use starstrata::game::GameEngine;
 use starstrata::render::mouse::MenuEffect;
+use starstrata::render::snapshot::inventory_rows;
 use starstrata::render::ui::{BuildEffect, PickUpEffect, ScreenEffect, UiElement};
-use starstrata::render::{build_snapshot, RenderBackend, StarstrataInput};
+use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
 use super::glue::{fit_on_screen, menu_hit, player_at, window_to_fb};
@@ -94,12 +95,11 @@ fn click_on_keyboard_menu(
     ui: &mut UiState,
 ) -> Option<StarstrataInput> {
     let (win_w, win_h) = (backend.width(), backend.height());
-    let snapshot = build_snapshot(engine);
     let screens = &mut ui.screens;
     let elements = if let Some(screen) = &screens.pickup {
-        screen.elements(&snapshot.ground_items, win_w, win_h)
+        screen.elements(&engine.ground_items(), win_w, win_h)
     } else if let Some(screen) = &screens.inventory {
-        screen.elements(&snapshot.inventory, win_w, win_h)
+        screen.elements(&inventory_rows(engine), win_w, win_h)
     } else if let Some(screen) = &screens.build {
         screen.elements(win_w, win_h)
     } else if let Some(screen) = &screens.helm {
@@ -143,8 +143,7 @@ fn keyboard_menu_input(
 ) {
     let screens = &mut ui.screens;
     if let Some(screen) = &mut screens.pickup {
-        let snapshot = build_snapshot(engine);
-        match screen.handle(input, &snapshot.ground_items) {
+        match screen.handle(input, &engine.ground_items()) {
             PickUpEffect::None => {}
             PickUpEffect::Close => {
                 handler.release_held_movement();
@@ -154,8 +153,7 @@ fn keyboard_menu_input(
             PickUpEffect::Message(text) => ui.say(text),
         }
     } else if let Some(screen) = &mut screens.inventory {
-        let snapshot = build_snapshot(engine);
-        match screen.handle(input, &snapshot.inventory) {
+        match screen.handle(input, &inventory_rows(engine)) {
             ScreenEffect::None => {}
             ScreenEffect::Close => {
                 handler.release_held_movement();

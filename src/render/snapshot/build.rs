@@ -78,62 +78,13 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
         others: layers,
     };
 
-    let (map_w, map_h) = {
-        let tile_map = &engine.view_level().tile_map;
-        (tile_map.width(), tile_map.height())
-    };
-
     let player_position = engine
         .player_position()
         .map(|p| (u32::from(p.x), u32::from(p.y)));
     let player_facing = engine.player_facing().map(Heading::offset);
-
-    // The tile the player faces: player position + facing, clamped to the map.
-    let faced_tile = player_position
-        .and_then(|(px, py)| {
-            engine
-                .player_facing()
-                .map(|h| (px as i32 + h.dx() as i32, py as i32 + h.dy() as i32))
-        })
-        .and_then(|(tx, ty)| {
-            if tx >= 0 && ty >= 0 && (tx as u16) < map_w && (ty as u16) < map_h {
-                Some((tx as u16, ty as u16))
-            } else {
-                None
-            }
-        });
-
-    // Build inventory rows for the player
-    let inventory = if let Some(player) = engine.player() {
-        if let Some(container) = engine.ecs.get::<crate::game::world::ItemContainer>(player) {
-            container
-                .inventory
-                .slots
-                .iter()
-                .enumerate()
-                .filter_map(|(slot, item_opt)| {
-                    item_opt.map(|item| {
-                        let name = engine.defs().item_name(item.item_type_id).to_string();
-                        InventoryRow {
-                            slot: slot as u8,
-                            name,
-                            count: item.stack_count,
-                        }
-                    })
-                })
-                .collect()
-        } else {
-            Vec::new()
-        }
-    } else {
-        Vec::new()
-    };
-
-    // Build menu for the faced tile.
-    let site_menu = match faced_tile {
-        Some((fx, fy)) => site_menu_at(engine, fx, fy),
-        None => Vec::new(),
-    };
+    let faced_tile = faced_tile(engine);
+    let inventory = inventory_rows(engine);
+    let site_menu = faced_site_menu(engine);
     let sites = &snapshot.sites;
 
     let faced_site = sites
@@ -160,6 +111,51 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
 
 /// Level `z` of a grid with the levels seen below it through its holes
 /// ([`RenderSnapshot::below`]).
+/// The tile the player faces on the view level: their tile plus their
+/// facing, `None` off the map or with no player.
+pub fn faced_tile(engine: &GameEngine) -> Option<(u16, u16)> {
+    let pos = engine.player_position()?;
+    let heading = engine.player_facing()?;
+    let tile_map = &engine.view_level().tile_map;
+    let tx = i32::from(pos.x) + i32::from(heading.dx());
+    let ty = i32::from(pos.y) + i32::from(heading.dy());
+    let (tx, ty) = (u16::try_from(tx).ok()?, u16::try_from(ty).ok()?);
+    (tx < tile_map.width() && ty < tile_map.height()).then_some((tx, ty))
+}
+
+/// The build menu for the tile the player faces (empty when they face none).
+/// A key press needs only this, not a whole [`build_snapshot`].
+pub fn faced_site_menu(engine: &mut GameEngine) -> Vec<SiteMenuRow> {
+    match faced_tile(engine) {
+        Some((fx, fy)) => site_menu_at(engine, fx, fy),
+        None => Vec::new(),
+    }
+}
+
+/// The player's inventory, one row per filled slot. The inventory screen
+/// needs only this, not a whole [`build_snapshot`].
+pub fn inventory_rows(engine: &GameEngine) -> Vec<InventoryRow> {
+    let Some(container) = engine
+        .player()
+        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
+    else {
+        return Vec::new();
+    };
+    container
+        .inventory
+        .slots
+        .iter()
+        .enumerate()
+        .filter_map(|(slot, item)| {
+            item.map(|item| InventoryRow {
+                slot: slot as u8,
+                name: engine.defs().item_name(item.item_type_id).to_string(),
+                count: item.stack_count,
+            })
+        })
+        .collect()
+}
+
 fn grid_stack_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
     let see_depth = {
         let the_grid = engine.grids.get(grid).expect("the grid exists");
