@@ -98,7 +98,8 @@ starstrata/
 │   │   ├── dock.rs      # Dock links between grids
 │   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`LightSystem`, cached)
-│   │   ├── atmosphere.rs, power.rs, construction.rs, items.rs
+│   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
+│   │   ├── power.rs, construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
