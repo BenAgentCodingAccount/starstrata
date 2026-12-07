@@ -322,6 +322,7 @@ fn map_key(
             KeyCode::F5 => Some(StarstrataInput::CycleAtmosOverlay),
             KeyCode::F6 => Some(StarstrataInput::ToggleLighting),
             KeyCode::F7 => Some(StarstrataInput::DebugBoardNextGrid),
+            KeyCode::F8 => Some(StarstrataInput::ToggleDock),
             KeyCode::Digit1 => Some(StarstrataInput::SlotKey(0)),
             KeyCode::Digit2 => Some(StarstrataInput::SlotKey(1)),
             KeyCode::Digit3 => Some(StarstrataInput::SlotKey(2)),
@@ -691,6 +692,7 @@ fn run_terminal_loop(
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
+                StarstrataInput::ToggleDock => {}      // Graphics mode only
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -1094,6 +1096,17 @@ fn run_graphics_loop(
                         StarstrataInput::ToggleLighting => {
                             lighting_enabled = !lighting_enabled;
                         }
+                        StarstrataInput::ToggleDock => {
+                            use starstrata::game::world::PlayerCommand;
+                            let docked = engine
+                                .player_position()
+                                .is_some_and(|p| engine.grids.docks.parent_link(p.grid).is_some());
+                            engine.enqueue(if docked {
+                                PlayerCommand::Undock
+                            } else {
+                                PlayerCommand::Dock
+                            });
+                        }
                         StarstrataInput::DebugBoardNextGrid => {
                             engine.enqueue(
                                 starstrata::game::world::PlayerCommand::DebugBoardNextGrid,
@@ -1213,6 +1226,9 @@ fn run_graphics_loop(
         if elapsed >= tick_duration {
             // Advance simulation
             engine.tick();
+            if let Some(notice) = engine.take_dock_notice() {
+                message = Some((notice.to_string(), Instant::now()));
+            }
 
             // Camera follows the player automatically: center the camera on
             // the player's world position (tile center) after each tick.

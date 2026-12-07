@@ -7,6 +7,7 @@ pub mod action;
 pub mod atmosphere;
 pub mod construction;
 pub mod demo_scene;
+pub mod dock;
 pub mod engine;
 pub mod grid;
 pub mod items;

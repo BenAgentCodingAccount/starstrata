@@ -54,12 +54,10 @@ impl PowerStatus {
     }
 }
 
-/// Computes `PowerStatus` for the given tile map.
-///
-/// A machine tile, or a producer's `Position` tile, is connected to a network
-/// when one of its 4 side neighbors is a cable of that network. A machine or
-/// producer touching more than one cable network bridges them into one.
-pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)]) -> PowerStatus {
+/// Find the power networks of one grid: cables flood-filled into networks,
+/// networks bridged by a consumer or producer touching more than one merged,
+/// and each network's producers and consumers.
+pub fn grid_networks(tile_map: &TileMap, decorations: &[(Position, u16)]) -> GridNetworks {
     let width = tile_map.width();
     let height = tile_map.height();
 
@@ -145,15 +143,6 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
         if ra != rb {
             parent[rb] = ra;
         }
-    }
-
-    /// A powered load: a machine (when on) or a lamp (always on), each drawing
-    /// its own amount per tick. Connected to a network via an adjacent cable.
-    struct Consumer {
-        x: u16,
-        y: u16,
-        draw: u32,
-        on: bool,
     }
 
     // Which cable networks a cell touches, via its 4 side neighbours.
@@ -270,92 +259,208 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
         root_to_net.entry(root).or_default().push(net_id);
     }
 
-    // Compute a sort key per merged network: smallest (y, x) among all its cables.
-    let mut merged: Vec<(u16, u16, Vec<usize>)> = Vec::new(); // (sort_y, sort_x, net ids)
+    // One `Network` per merged group, in order of its smallest (y, x) cable.
+    let mut nets: Vec<Network> = Vec::new();
     for (_root, net_ids) in root_to_net {
-        let mut min_y = u16::MAX;
-        let mut min_x = u16::MAX;
+        let mut cables: Vec<(u16, u16)> = Vec::new();
         for &nid in &net_ids {
-            for &(cx, cy) in &networks[nid] {
-                if cy < min_y || (cy == min_y && cx < min_x) {
-                    min_y = cy;
-                    min_x = cx;
-                }
-            }
+            cables.extend_from_slice(&networks[nid]);
         }
-        merged.push((min_y, min_x, net_ids));
-    }
-    merged.sort_by_key(|(y, x, _)| (*y, *x));
+        cables.sort_by_key(|&(x, y)| (y, x));
 
-    // --- Compute per-network power ---
-    let mut networks_out: Vec<NetworkPower> = Vec::new();
-    let mut powered_set: std::collections::BTreeSet<(u16, u16)> = std::collections::BTreeSet::new();
-
-    for (_sort_y, _sort_x, net_ids) in merged {
-        let mut cable_cells_net: Vec<(u16, u16)> = Vec::new();
-        for &nid in &net_ids {
-            cable_cells_net.extend_from_slice(&networks[nid]);
-        }
-
-        // Consumers connected to this merged network: those touching any of its nets.
-        let mut connected_consumers: Vec<(usize, u16, u16, u32, bool)> = Vec::new(); // (ci, x, y, draw, on)
-        for (ci, touched) in consumer_touched.iter().enumerate() {
-            let touches = net_ids.iter().any(|nid| touched.contains(nid));
-            if touches {
-                let c = &consumers[ci];
-                connected_consumers.push((ci, c.x, c.y, c.draw, c.on));
-            }
-        }
-
-        // Supply: sum of decoration_power_output over connected producers.
-        let mut supply: u32 = 0;
-        for (pi, touched) in producer_touched.iter().enumerate() {
-            let touches = net_ids.iter().any(|nid| touched.contains(nid));
-            if touches {
-                supply += decoration_power_output(decorations[pi].1);
-            }
-        }
-
-        // Consumers on, sorted by (y, x). Lamps and machines are shed together.
-        let mut on_consumers: Vec<(u16, u16, u32)> = connected_consumers
+        let mut members: Vec<Consumer> = consumer_touched
             .iter()
-            .filter(|(_, _, _, _, on)| *on)
-            .map(|(_, x, y, draw, _)| (*y, *x, *draw))
+            .enumerate()
+            .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
+            .map(|(ci, _)| consumers[ci])
             .collect();
-        on_consumers.sort();
+        members.sort_by_key(|c| (c.y, c.x));
 
-        let demand: u32 = on_consumers.iter().map(|(_, _, draw)| draw).sum();
-        let machines_count = connected_consumers.len() as u16;
+        let supply = producer_touched
+            .iter()
+            .enumerate()
+            .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
+            .map(|(pi, _)| decoration_power_output(decorations[pi].1))
+            .sum();
 
-        // Allocate power: each on consumer gets power while running total <= supply,
-        // in (y, x) order, each with its own draw.
-        let mut running: u32 = 0;
-        let mut powered_machines: u16 = 0;
-        for (y, x, draw) in &on_consumers {
-            if running + draw <= supply {
-                running += draw;
-                if *draw == MACHINE_DRAW {
-                    powered_machines += 1;
-                }
-                powered_set.insert((*x, *y));
-            }
-        }
-
-        networks_out.push(NetworkPower {
+        nets.push(Network {
+            cables,
             supply,
-            demand,
-            machines: machines_count,
-            powered_machines,
+            consumers: members,
         });
     }
+    nets.sort_by_key(|n| n.cables.first().map(|&(x, y)| (y, x)));
+    GridNetworks { nets }
+}
 
-    let mut powered: Vec<(u16, u16)> = powered_set.into_iter().collect();
-    powered.sort();
+/// A powered load: a machine (when on) or a lamp (always on), each drawing
+/// its own amount per tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Consumer {
+    /// Tile column.
+    pub x: u16,
+    /// Tile row.
+    pub y: u16,
+    /// Power drawn per tick when on.
+    pub draw: u32,
+    /// Whether it is on.
+    pub on: bool,
+}
 
-    PowerStatus {
-        networks: networks_out,
-        powered,
+/// One power network of a grid, before power is shared out: its cables,
+/// what feeds it and what it feeds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Network {
+    /// Cable tiles, in (y, x) order.
+    pub cables: Vec<(u16, u16)>,
+    /// Sum of the connected producers' output.
+    pub supply: u32,
+    /// Connected machines and lamps, in (y, x) order.
+    pub consumers: Vec<Consumer>,
+}
+
+/// A grid's power networks, in order of each one's smallest (y, x) cable.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct GridNetworks {
+    /// The networks.
+    pub nets: Vec<Network>,
+}
+
+impl GridNetworks {
+    /// The network a connector at tile `(x, y)` joins: the first network
+    /// with a cable on one of its four sides.
+    pub fn touching(&self, x: u16, y: u16) -> Option<usize> {
+        let near = |(cx, cy): (u16, u16)| cx.abs_diff(x) + cy.abs_diff(y) == 1;
+        self.nets
+            .iter()
+            .position(|n| n.cables.iter().any(|&c| near(c)))
     }
+}
+
+/// Share power out over one group of networks joined together: supply is
+/// pooled, and the consumers that are on get power in order (grid, then
+/// y, then x) while the running total fits the supply.
+///
+/// Returns the group's totals and every powered consumer as
+/// `(part index, x, y)`.
+fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<(usize, u16, u16)>) {
+    let supply: u32 = parts.iter().map(|n| n.supply).sum();
+    let mut running: u32 = 0;
+    let mut demand: u32 = 0;
+    let mut machines: u16 = 0;
+    let mut powered_machines: u16 = 0;
+    let mut powered = Vec::new();
+    for (part, net) in parts.iter().enumerate() {
+        machines += net.consumers.len() as u16;
+        for c in net.consumers.iter().filter(|c| c.on) {
+            demand += c.draw;
+            if running + c.draw <= supply {
+                running += c.draw;
+                if c.draw == MACHINE_DRAW {
+                    powered_machines += 1;
+                }
+                powered.push((part, c.x, c.y));
+            }
+        }
+    }
+    (
+        NetworkPower {
+            supply,
+            demand,
+            machines,
+            powered_machines,
+        },
+        powered,
+    )
+}
+
+/// The power status of one grid on its own.
+pub fn status_of(networks: &GridNetworks) -> PowerStatus {
+    let mut status = PowerStatus::new();
+    for net in &networks.nets {
+        let (totals, powered) = allocate(&[net]);
+        status.networks.push(totals);
+        status
+            .powered
+            .extend(powered.into_iter().map(|(_, x, y)| (x, y)));
+    }
+    status.powered.sort();
+    status
+}
+
+/// Computes `PowerStatus` for the given tile map.
+///
+/// A machine tile, or a producer's `Position` tile, is connected to a network
+/// when one of its 4 side neighbors is a cable of that network. A machine or
+/// producer touching more than one cable network bridges them into one.
+pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)]) -> PowerStatus {
+    status_of(&grid_networks(tile_map, decorations))
+}
+
+/// A network of one grid in [`share_across`]: `(grid index, network index)`.
+pub type NetRef = (usize, usize);
+
+/// Power for several grids whose networks may be joined across docks.
+///
+/// `grids` lists each grid's networks; `joins` pairs networks
+/// `(grid index, network index)` that a dock connects. Joined networks pool
+/// their supply and share it in grid order, then (y, x). Each grid's status
+/// lists its own networks in order, a joined one with the whole group's
+/// totals.
+pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<PowerStatus> {
+    // Union-find over every (grid, network).
+    let mut ids: Vec<(usize, usize)> = Vec::new();
+    for (g, nets) in grids.iter().enumerate() {
+        ids.extend((0..nets.nets.len()).map(|n| (g, n)));
+    }
+    let index = |key: (usize, usize)| ids.iter().position(|&k| k == key);
+    let mut parent: Vec<usize> = (0..ids.len()).collect();
+    fn find(parent: &mut [usize], mut x: usize) -> usize {
+        while parent[x] != x {
+            parent[x] = parent[parent[x]];
+            x = parent[x];
+        }
+        x
+    }
+    for &(a, b) in joins {
+        if let (Some(a), Some(b)) = (index(a), index(b)) {
+            let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
+            if ra != rb {
+                parent[ra.max(rb)] = ra.min(rb);
+            }
+        }
+    }
+
+    let mut out: Vec<PowerStatus> = grids.iter().map(|_| PowerStatus::new()).collect();
+    // Allocate each group once; remember its totals for every member.
+    let mut group_totals: std::collections::BTreeMap<usize, NetworkPower> =
+        std::collections::BTreeMap::new();
+    for i in 0..ids.len() {
+        let root = find(&mut parent, i);
+        if group_totals.contains_key(&root) {
+            continue;
+        }
+        let members: Vec<usize> = (0..ids.len())
+            .filter(|&j| find(&mut parent, j) == root)
+            .collect();
+        let parts: Vec<&Network> = members
+            .iter()
+            .map(|&j| &grids[ids[j].0].nets[ids[j].1])
+            .collect();
+        let (totals, powered) = allocate(&parts);
+        for (part, x, y) in powered {
+            out[ids[members[part]].0].powered.push((x, y));
+        }
+        group_totals.insert(root, totals);
+    }
+    for (i, &(g, _)) in ids.iter().enumerate() {
+        let root = find(&mut parent, i);
+        out[g].networks.push(group_totals[&root].clone());
+    }
+    for status in &mut out {
+        status.powered.sort();
+    }
+    out
 }
 
 #[cfg(test)]

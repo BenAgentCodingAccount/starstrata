@@ -141,6 +141,8 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         PlayerCommand::CancelSite,
         PlayerCommand::Face { dx: 1, dy: 0 },
         PlayerCommand::DebugBoardNextGrid,
+        PlayerCommand::Dock,
+        PlayerCommand::Undock,
     ] {
         eng.enqueue(cmd);
     }
@@ -218,6 +220,18 @@ fn sample_state() -> SimState {
                 value: true,
             }],
         }],
+        docks: vec![starstrata::game::dock::DockLink::new(
+            starstrata::game::dock::PortRef {
+                grid: starstrata::game::grid::GridId(0),
+                tile: (3, 1),
+                normal: (1, 0),
+            },
+            starstrata::game::dock::PortRef {
+                grid: starstrata::game::grid::GridId(1),
+                tile: (0, 2),
+                normal: (-1, 0),
+            },
+        )],
         entities: vec![starstrata::game::state::EntityRecord {
             id: 1,
             position: Some((0, 5, 5)),
@@ -238,7 +252,7 @@ fn sample_state() -> SimState {
             ]),
             layer: 2,
             facing: Some((0, 1)),
-            path: Some(vec![(6, 5)]),
+            path: Some(vec![(0, 6, 5)]),
             move_speed: Some(3),
             step_cooldown: Some(0),
             opened_door: Some(None),
@@ -275,6 +289,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (8, 0xc04d8d03a87f49da),
     (9, 0xc5eb79b6aac2f4e6),
     (10, 0x39d22de613528c47),
+    (11, 0x17612ecad25bdd5b),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

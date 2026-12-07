@@ -678,7 +678,10 @@ mod tests {
     #[test]
     fn other_grids_draw_at_their_pose_behind_the_player_grid() {
         let mut assets = RenderAssets::new();
-        let snapshot = demo();
+        let mut snapshot = demo();
+        // The demo shuttle starts docked (unturned): float it free, turned
+        // about 20 degrees, beside the station.
+        snapshot.grids.others[0].pose = crate::game::grid::GridTransform::at_tile(124, 79, 0x0E39);
         let layer = &snapshot.grids.others[0];
         let pose = Pose::from_transform(&layer.pose);
         assert!(pose.sin > 0.3 && pose.sin < 0.36, "about 20 degrees");

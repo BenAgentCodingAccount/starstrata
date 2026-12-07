@@ -230,9 +230,13 @@ Lamps cast light that spreads through the station. In the demo:
 - Press **F6** to toggle lighting off and on for debugging.
 
 ### The shuttle
-A small shuttle floats east of the station, turned a little. It has its own air and its own reactor, which powers two lamps.
-- Press **F7** (debug) to move the player onto the next grid: from the station to the shuttle, and back again.
-- The view turns with the grid you are on: aboard the shuttle it is drawn upright and the station is turned.
+A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It has its own air and its own reactor, which powers two lamps.
+- Walk to the airlock and press **E** to open it, step onto it, then press **E** again (still facing east) to open the shuttle's airlock across the dock. Step east to go aboard. Crew can walk across too.
+- With both airlocks open, air flows between the station and the shuttle. A docked airlock does not leak to space.
+- The shuttle's cable reaches its airlock. Build a Cable beside the station's airlock, at (115, 90), and the two power networks join: the shuttle's reactor helps power the station.
+- Press **F8** to undock the grid you are on (both airlocks seal first; nobody may stand in them), and **F8** again to dock when a free port is in range. The shuttle can't fly yet, so it stays where it was.
+- Press **F7** (debug) to move the player onto the next grid without walking.
+- The view turns with the grid you are on.
 
 ### Watching a breach
 To see the atmosphere in action, make a breach in the hull and watch the room drain:

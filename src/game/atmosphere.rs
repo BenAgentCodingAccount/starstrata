@@ -323,6 +323,17 @@ pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
 /// 6. Temperature recomputed from energy at end of step.
 /// 7. Nothing else changes temperature (no conduction, no expansion cooling, no heaters).
 pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
+    atmosphere_step_covered(atmos, tile_map, &[]);
+}
+
+/// [`atmosphere_step`], with some outside sides covered: each entry is a
+/// tile and a direction whose Space neighbour does not leak, because a
+/// docked grid's port is pressed against it there.
+pub fn atmosphere_step_covered(
+    atmos: &mut Atmosphere,
+    tile_map: &TileMap,
+    covered: &[crate::game::dock::PortSide],
+) {
     let width = atmos.width as usize;
     let height = atmos.height as usize;
 
@@ -429,19 +440,29 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
                     continue;
                 }
                 let mut space_neighbours = 0;
+                let open = |dir: (i8, i8)| !covered.contains(&((x as u16, y as u16), dir));
                 // Check 4 neighbours for Space
-                if x > 0 && tile_map.tile((x - 1) as u16, y as u16) == Some(TileKind::Space) {
-                    space_neighbours += 1;
-                }
-                if x + 1 < width && tile_map.tile((x + 1) as u16, y as u16) == Some(TileKind::Space)
+                if x > 0
+                    && tile_map.tile((x - 1) as u16, y as u16) == Some(TileKind::Space)
+                    && open((-1, 0))
                 {
                     space_neighbours += 1;
                 }
-                if y > 0 && tile_map.tile(x as u16, (y - 1) as u16) == Some(TileKind::Space) {
+                if x + 1 < width
+                    && tile_map.tile((x + 1) as u16, y as u16) == Some(TileKind::Space)
+                    && open((1, 0))
+                {
+                    space_neighbours += 1;
+                }
+                if y > 0
+                    && tile_map.tile(x as u16, (y - 1) as u16) == Some(TileKind::Space)
+                    && open((0, -1))
+                {
                     space_neighbours += 1;
                 }
                 if y + 1 < height
                     && tile_map.tile(x as u16, (y + 1) as u16) == Some(TileKind::Space)
+                    && open((0, 1))
                 {
                     space_neighbours += 1;
                 }
@@ -518,6 +539,51 @@ pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
     };
 
     atmos.dirty = any_activity;
+}
+
+/// Flow and heat between two tiles on different grids that touch across a
+/// dock (the two port tiles), with the same rules as neighbours on one grid
+/// (steps 2 and 4 of [`atmosphere_step`]), from the values at the start of
+/// the exchange. Does nothing unless both tiles hold air. Amounts and energy
+/// are conserved. Returns whether anything moved; if so, both sides are
+/// marked to step again.
+pub fn exchange_across(
+    a: &mut Atmosphere,
+    a_map: &TileMap,
+    a_tile: (u16, u16),
+    b: &mut Atmosphere,
+    b_map: &TileMap,
+    b_tile: (u16, u16),
+) -> bool {
+    if !holds_air(a_map, a_tile.0, a_tile.1) || !holds_air(b_map, b_tile.0, b_tile.1) {
+        return false;
+    }
+    let (Some(ia), Some(ib)) = (a.idx(a_tile.0, a_tile.1), b.idx(b_tile.0, b_tile.1)) else {
+        return false;
+    };
+    // The two tiles as a two-tile atmosphere: index 0 is `a`, 1 is `b`.
+    let start: Vec<Vec<u32>> = (0..GAS_COUNT)
+        .map(|g| vec![a.amounts[g][ia], b.amounts[g][ib]])
+        .collect();
+    let temps = [a.temperatures[ia], b.temperatures[ib]];
+    let mut amounts = start.clone();
+    let mut energy = [a.back_energy[ia], b.back_energy[ib]];
+    let flowed = flow_between(&mut amounts, &start, &temps, &mut energy, 0, 1);
+    let heated = heat_exchange(&mut energy, &start, &temps, 0, 1);
+    if !flowed && !heated {
+        return false;
+    }
+    for (side, atmos, idx) in [(0, &mut *a, ia), (1, &mut *b, ib)] {
+        let mut total = 0u64;
+        for (g, row) in amounts.iter().enumerate() {
+            atmos.amounts[g][idx] = row[side];
+            total += u64::from(row[side]);
+        }
+        atmos.back_energy[idx] = energy[side];
+        atmos.temperatures[idx] = energy[side].checked_div(total).unwrap_or(0) as u32;
+        atmos.dirty = true;
+    }
+    true
 }
 
 /// Total amount at index (sum over gases).

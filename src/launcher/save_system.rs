@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 10;
+pub const SAVE_VERSION: u32 = 11;
 
 /// Directory (relative to CWD) holding all save files.
 const SAVES_DIR: &str = "saves";
@@ -143,7 +143,7 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 10);
+        assert_eq!(SaveData::VERSION, 11);
     }
 
     #[test]

@@ -343,7 +343,18 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
 /// `x` and `y` are local to `grid`: a crew member aboard a moving ship keeps
 /// the same position while the ship's transform changes. Two positions are
 /// on the same tile only when the grid matches too.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, bevy_ecs::component::Component)]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Hash,
+    Default,
+    bevy_ecs::component::Component,
+    Serialize,
+    Deserialize,
+)]
 pub struct Position {
     /// The grid (station or ship) the entity is on.
     pub grid: crate::game::grid::GridId,
@@ -434,7 +445,7 @@ pub struct WorkingOn(pub u16, pub u16);
 /// Crew movement: remaining path steps; the next step is at index 0.
 /// An empty `Path` means the crew member is idle.
 #[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
-pub struct Path(pub Vec<(u16, u16)>);
+pub struct Path(pub Vec<Position>);
 
 /// Crew movement speed: number of ticks between steps. Crew default is 3.
 #[derive(
@@ -504,9 +515,16 @@ pub enum PlayerCommand {
     /// each tick, so a turn doesn't use up the tick's move or action.
     Face { dx: i8, dy: i8 },
     /// Debug: move the player onto the next grid (in id order, wrapping),
-    /// at the walkable tile nearest its centre. Stands in for boarding until
-    /// docking exists. Consumed by `BoardSystem`.
+    /// at the walkable tile nearest its centre, without walking across a
+    /// dock. Consumed by `BoardSystem`.
     DebugBoardNextGrid,
+    /// Dock the grid the player is on to a free port in range on another
+    /// grid, which becomes its parent. Consumed by `DockSystem`. Stands in
+    /// for the helm menu's Dock until the helm exists.
+    Dock,
+    /// Undock the grid the player is on from its parent. Consumed by
+    /// `DockSystem`.
+    Undock,
 }
 
 /// Queued request to move an entity by a tile delta, resolved on the next

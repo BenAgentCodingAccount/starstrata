@@ -1,7 +1,7 @@
 # Grids: stations, ships and docking
 
-Status: agreed design, being built in phases. Phases 0 (the GPU renderer) and
-1 (the multi-grid refactor) are done.
+Status: agreed design, being built in phases. Phases 0 to 3 (the GPU
+renderer, the multi-grid refactor, transforms and docking) are done.
 
 ## Goal
 
@@ -74,12 +74,14 @@ review; each names the phase that first needs it.
   link's exact tile offset and quarter turn, never accumulated.
 - A second port that lines up between grids already in one tree becomes a
   **seal**: it joins air, power and walking but carries no transform.
+  *Not built yet:* today a second link inside one tree is refused.
 - Partial undock removes a link. If a seal still joins the two parts, the
   tree is re-rooted through it (a breadth-first walk) in the same tick, so a
-  part is never left without a transform.
-- Undocking needs both port doors sealed and both port tiles empty, and
-  happens in one step. It bumps a navigation epoch, which drops any crew path
-  that crossed a link.
+  part is never left without a transform. *Until seals exist, undocking
+  simply splits the tree; the undocked part keeps its last transform.*
+- Undocking needs both port tiles empty, seals both port doors, and happens
+  in one step. It drops every crew path that crosses a dock (in place of a
+  navigation epoch: the effect is the same).
 
 **Motion and collisions (phases 4 and 5).**
 - The renderer keeps the previous and current transform of every grid and
@@ -123,12 +125,34 @@ the link:
 | Lighting | Stays per grid for now |
 
 Undocking removes the link: both port doors close first, and undocking is
-refused while someone stands in a port tile. Crew aboard stay aboard.
+refused while anything stands in a port tile. Crew aboard stay aboard.
 
 **Dock command.** The helm menu offers **Dock** when the flown ship's port is
 within about 2 tiles of a free port on another grid and within about 20° of
 square. Choosing it snaps the ship into alignment and creates the link. If the
 snapped ship would overlap any tiles, Dock stays greyed out with the reason.
+
+**As built (phase 3).** `src/game/dock.rs`.
+- A **port** is an Airlock tile with exactly one side open to the outside (a
+  Space tile or the map edge); that side is its normal. No new structure was
+  needed: any airlock built into a hull is a port.
+- A `DockLink` stores both ports, the quarter turn and the whole-tile offset
+  from child to parent, so tile mapping is exact. Saves keep the links.
+- Walking: stepping out of a docked port along its normal lands on the other
+  port, if it is open. Interact (E) out of a docked port works the port
+  across. Crew paths are lists of `(grid, x, y)` found by one A* over the
+  whole dock tree, measured in the root's tile frame.
+- Air: a docked port's outside side does not leak to space, and air and heat
+  cross between the two port tiles with the same flow rules as neighbours.
+- Power: a cable beside each port (its connector) joins the two networks,
+  which pool their supply. Consumers get power in grid, then (y, x), order.
+- Until the helm exists, **Dock** and **Undock** are player commands for the
+  grid the player is on (F8). The reason a Dock or Undock fails is shown to
+  the player.
+- Only docks at no quarter turn (ports facing opposite ways in their own
+  grids' frames) are allowed for now. The simulation handles any quarter
+  turn; drawing a child turned a quarter from its root, with the root
+  setting "up" for sprites, is not built yet.
 
 ### Collisions and damage
 
@@ -177,9 +201,10 @@ Each phase is one or more pull requests with the full gate green.
    before.
 2. **Transforms and a second grid.** The shuttle exists, floating free; it is
    drawn at any angle, and the camera turns with your grid.
-3. **Docking.** Port structure, `DockLink`, walking, crew and air across the
+3. **Docking (done).** Ports, `DockLink`, walking, crew and air across the
    link, power through the port, dock-tree orientation, Dock and Undock. The
-   demo shuttle starts docked.
+   demo shuttle starts docked. Left for later: seals and re-rooting, and
+   quarter-turned docks.
 4. **Helm and flight.** The Helm structure, piloting mode, the controls
    above, the helm menu, fixed-point motion and interpolated drawing.
 5. **Collisions** and the tile-damage framework.

@@ -9,9 +9,11 @@
 //! not depend on any `HashMap` iteration order.
 
 use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::hash::Hash;
 
-use crate::game::world::{TileKind, TileMap, TileState};
+use crate::game::grid::Grids;
+use crate::game::world::{Position, TileKind, TileMap, TileState};
 
 /// Maximum number of tiles that may be expanded before the search gives up.
 pub const MAX_SEARCH_NODES: usize = 20_000;
@@ -67,40 +69,139 @@ fn door_enter_cost(map: &TileMap, x: u16, y: u16) -> u32 {
     }
 }
 
-fn manhattan(a: (u16, u16), b: (u16, u16)) -> u32 {
-    (a.0.abs_diff(b.0) + a.1.abs_diff(b.1)).into()
-}
-
 /// A* open-set entry.
 ///
 /// Ordered so that the smallest `(f, h, y, x, counter)` comes first. Because
 /// `BinaryHeap` is a max-heap, `Ord` is inverted: `SearchNode` compares
-/// "greater" when it should be popped later.
-#[derive(Eq, PartialEq)]
-struct SearchNode {
+/// "greater" when it should be popped later. `x` and `y` are the node's
+/// coordinates in the search's common frame; the counter is unique, so the
+/// node itself never takes part in the order.
+struct SearchNode<N> {
     f: u32,
     h: u32,
-    y: u16,
-    x: u16,
+    y: i32,
+    x: i32,
     counter: u64,
+    node: N,
 }
 
-impl Ord for SearchNode {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .f
-            .cmp(&self.f)
-            .then(other.h.cmp(&self.h))
-            .then(other.y.cmp(&self.y))
-            .then(other.x.cmp(&self.x))
-            .then(other.counter.cmp(&self.counter))
+impl<N> SearchNode<N> {
+    fn key(&self) -> (u32, u32, i32, i32, u64) {
+        (self.f, self.h, self.y, self.x, self.counter)
     }
 }
 
-impl PartialOrd for SearchNode {
+impl<N> PartialEq for SearchNode<N> {
+    fn eq(&self, other: &Self) -> bool {
+        self.key() == other.key()
+    }
+}
+
+impl<N> Eq for SearchNode<N> {}
+
+impl<N> Ord for SearchNode<N> {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.key().cmp(&self.key())
+    }
+}
+
+impl<N> PartialOrd for SearchNode<N> {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
+}
+
+/// A* from `start` to `goal`.
+///
+/// - `coords` places a node in one common tile frame: it drives the
+///   Manhattan heuristic and the tie-break order.
+/// - `neighbours` lists the nodes one step away with their step cost, in a
+///   fixed order.
+///
+/// The path excludes `start` and includes `goal`. Gives up (returns `None`)
+/// after expanding `MAX_SEARCH_NODES` nodes. Hash maps are only looked up,
+/// never iterated, so the result is deterministic.
+fn astar<N: Copy + Eq + Hash>(
+    start: N,
+    goal: N,
+    coords: impl Fn(N) -> (i32, i32),
+    mut neighbours: impl FnMut(N, &mut Vec<(N, u32)>),
+) -> Option<Vec<N>> {
+    if start == goal {
+        return Some(vec![]);
+    }
+    let goal_at = coords(goal);
+    let h_of = |n: N| {
+        let (x, y) = coords(n);
+        x.abs_diff(goal_at.0) + y.abs_diff(goal_at.1)
+    };
+
+    let mut g_score: HashMap<N, u32> = HashMap::new();
+    let mut came_from: HashMap<N, N> = HashMap::new();
+    let mut closed: HashSet<N> = HashSet::new();
+    g_score.insert(start, 0);
+
+    let mut counter: u64 = 0;
+    let mut open: BinaryHeap<SearchNode<N>> = BinaryHeap::new();
+    let start_h = h_of(start);
+    let (sx, sy) = coords(start);
+    open.push(SearchNode {
+        f: start_h,
+        h: start_h,
+        y: sy,
+        x: sx,
+        counter,
+        node: start,
+    });
+    counter += 1;
+
+    let mut expanded: usize = 0;
+    let mut next: Vec<(N, u32)> = Vec::with_capacity(5);
+
+    while let Some(SearchNode { node: current, .. }) = open.pop() {
+        if !closed.insert(current) {
+            continue;
+        }
+        expanded += 1;
+        if expanded > MAX_SEARCH_NODES {
+            return None;
+        }
+        if current == goal {
+            let mut path = Vec::new();
+            let mut cur = goal;
+            while cur != start {
+                path.push(cur);
+                cur = came_from[&cur];
+            }
+            path.reverse();
+            return Some(path);
+        }
+
+        let current_g = g_score.get(&current).copied().unwrap_or(u32::MAX);
+        next.clear();
+        neighbours(current, &mut next);
+        for &(n, step_cost) in &next {
+            let tentative_g = current_g + step_cost;
+            if tentative_g >= g_score.get(&n).copied().unwrap_or(u32::MAX) {
+                continue;
+            }
+            g_score.insert(n, tentative_g);
+            came_from.insert(n, current);
+            let h = h_of(n);
+            let (x, y) = coords(n);
+            open.push(SearchNode {
+                f: tentative_g + h,
+                h,
+                y,
+                x,
+                counter,
+                node: n,
+            });
+            counter += 1;
+        }
+    }
+
+    None
 }
 
 /// Find a path from `start` to `goal` over the tile map using A* with
@@ -118,99 +219,63 @@ pub fn find_path(map: &TileMap, start: (u16, u16), goal: (u16, u16)) -> Option<V
     if !crew_can_enter(map, goal.0, goal.1) {
         return None;
     }
-
-    let width = map.width();
-    let height = map.height();
-    let size = usize::from(width) * usize::from(height);
-    let idx = |(x, y): (u16, u16)| usize::from(y) * usize::from(width) + usize::from(x);
-
-    let mut g_score: Vec<Option<u32>> = vec![None; size];
-    let mut came_from: Vec<Option<(u16, u16)>> = vec![None; size];
-    let mut closed: Vec<bool> = vec![false; size];
-    g_score[idx(start)] = Some(0);
-
-    let mut counter: u64 = 0;
-    // Ordered by (f, h, y, x, counter), smallest first.
-    let mut open: BinaryHeap<SearchNode> = BinaryHeap::new();
-    let start_h = manhattan(start, goal);
-    open.push(SearchNode {
-        f: start_h,
-        h: start_h,
-        y: start.1,
-        x: start.0,
-        counter,
-    });
-    counter += 1;
-
-    let mut expanded: usize = 0;
-
-    while let Some(SearchNode { y, x, .. }) = open.pop() {
-        let current = (x, y);
-        if closed[idx(current)] {
-            continue;
-        }
-        expanded += 1;
-        if expanded > MAX_SEARCH_NODES {
-            return None;
-        }
-        closed[idx(current)] = true;
-
-        if current == goal {
-            return Some(reconstruct_path(&came_from, width, start, goal));
-        }
-
-        let current_g = g_score[idx(current)].unwrap_or(u32::MAX);
-
-        for (dx, dy) in NEIGHBORS {
-            let nx = x as i32 + dx;
-            let ny = y as i32 + dy;
-            if nx < 0 || ny < 0 || nx >= width as i32 || ny >= height as i32 {
-                continue;
+    astar(
+        start,
+        goal,
+        |(x, y)| (i32::from(x), i32::from(y)),
+        |(x, y), out| {
+            for (dx, dy) in NEIGHBORS {
+                let (Ok(nx), Ok(ny)) = (
+                    u16::try_from(i32::from(x) + dx),
+                    u16::try_from(i32::from(y) + dy),
+                ) else {
+                    continue;
+                };
+                if crew_can_enter(map, nx, ny) {
+                    out.push(((nx, ny), 1 + door_enter_cost(map, nx, ny)));
+                }
             }
-            let nx = nx as u16;
-            let ny = ny as u16;
-            if !crew_can_enter(map, nx, ny) {
-                continue;
-            }
-
-            let step_cost = 1 + door_enter_cost(map, nx, ny);
-            let tentative_g = current_g + step_cost;
-            let n_idx = idx((nx, ny));
-            if tentative_g >= g_score[n_idx].unwrap_or(u32::MAX) {
-                continue;
-            }
-            g_score[n_idx] = Some(tentative_g);
-            came_from[n_idx] = Some(current);
-            let h = manhattan((nx, ny), goal);
-            open.push(SearchNode {
-                f: tentative_g + h,
-                h,
-                y: ny,
-                x: nx,
-                counter,
-            });
-            counter += 1;
-        }
-    }
-
-    None
+        },
+    )
 }
 
-fn reconstruct_path(
-    came_from: &[Option<(u16, u16)>],
-    width: u16,
-    start: (u16, u16),
-    goal: (u16, u16),
-) -> Vec<(u16, u16)> {
-    let idx = |(x, y): (u16, u16)| usize::from(y) * usize::from(width) + usize::from(x);
-    let mut path = Vec::new();
-    let mut cur = goal;
-    while cur != start {
-        path.push(cur);
-        cur = came_from[idx(cur)].expect("came_from entry for path reconstruction");
+/// Find a path between two positions, across dock links: grids docked
+/// together are walked as one. A docked port's outside neighbour is the
+/// port on the other grid.
+///
+/// The heuristic and tie-breaks use each tile's place in its dock tree's
+/// root frame, so on a single grid this gives exactly [`find_path`]'s path.
+/// A goal on a grid outside the start's dock tree returns `None`.
+pub fn find_path_across(grids: &Grids, start: Position, goal: Position) -> Option<Vec<Position>> {
+    if start == goal {
+        return Some(vec![]);
     }
-    path.reverse();
-    path
+    let docks = &grids.docks;
+    if docks.root(start.grid) != docks.root(goal.grid) {
+        return None;
+    }
+    let goal_map = &grids.get(goal.grid)?.tile_map;
+    if !crew_can_enter(goal_map, goal.x, goal.y) {
+        return None;
+    }
+    astar(
+        start,
+        goal,
+        |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y)),
+        |p, out| {
+            for (dx, dy) in NEIGHBORS {
+                let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
+                    continue;
+                };
+                let Some(map) = grids.get(n.grid).map(|g| &g.tile_map) else {
+                    continue;
+                };
+                if crew_can_enter(map, n.x, n.y) {
+                    out.push((n, 1 + door_enter_cost(map, n.x, n.y)));
+                }
+            }
+        },
+    )
 }
 
 #[cfg(test)]

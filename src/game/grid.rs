@@ -10,10 +10,11 @@
 //! on through [`crate::game::world::Position::grid`]; their tile coordinates
 //! are local to that grid.
 //!
-//! See `docs/design/grids.md` for the whole design. Today the game has one
-//! grid ([`GridId::PRIMARY`]) and every transform is the identity.
+//! See `docs/design/grids.md` for the whole design. Grids join by docking:
+//! see [`crate::game::dock`].
 
 use crate::game::atmosphere::Atmosphere;
+use crate::game::dock::Docks;
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
 use crate::game::trig::rotate;
@@ -143,6 +144,8 @@ impl Grid {
 #[derive(Default)]
 pub struct Grids {
     grids: Vec<Grid>,
+    /// Dock links between the grids.
+    pub docks: Docks,
 }
 
 impl Grids {
@@ -223,6 +226,23 @@ impl Grids {
     /// Every grid, mutably, in id order.
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Grid> {
         self.grids.iter_mut()
+    }
+
+    /// Two different grids, both mutably, in the order asked. `None` when
+    /// either is missing or they are the same grid.
+    pub fn pair_mut(&mut self, a: GridId, b: GridId) -> Option<(&mut Grid, &mut Grid)> {
+        if a == b {
+            return None;
+        }
+        let ia = self.grids.binary_search_by_key(&a, |g| g.id).ok()?;
+        let ib = self.grids.binary_search_by_key(&b, |g| g.id).ok()?;
+        if ia < ib {
+            let (lo, hi) = self.grids.split_at_mut(ib);
+            Some((&mut lo[ia], &mut hi[0]))
+        } else {
+            let (lo, hi) = self.grids.split_at_mut(ia);
+            Some((&mut hi[0], &mut lo[ib]))
+        }
     }
 
     /// Number of grids.

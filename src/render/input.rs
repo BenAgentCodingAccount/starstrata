@@ -64,6 +64,9 @@ pub enum StarstrataInput {
     ToggleLighting,
     /// Debug: move the player onto the next grid (F7, graphics mode only)
     DebugBoardNextGrid,
+    /// Dock the grid you are on, or undock it when docked (F8, graphics
+    /// mode only). Stands in for the helm menu until the helm exists.
+    ToggleDock,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
     SlotKey(u8),
 }
