@@ -93,11 +93,12 @@ starstrata/
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids`: stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
-│   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`
+│   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
 │   │   ├── dock.rs      # Dock links between grids
 │   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`
-│   │   ├── atmosphere.rs, power.rs, lighting.rs, construction.rs, items.rs
+│   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`LightSystem`, cached)
+│   │   ├── atmosphere.rs, power.rs, construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene.rs, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)

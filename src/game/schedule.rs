@@ -256,7 +256,7 @@ pub(crate) fn default_schedule() -> SystemSchedule {
     // Atmosphere runs after power, on a configurable interval (default every tick).
     schedule.register(
         "atmosphere",
-        Box::new(AtmosphereSystem),
+        Box::new(AtmosphereSystem::new()),
         SystemConfig {
             run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
             ..Default::default()

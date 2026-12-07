@@ -22,11 +22,12 @@ pub enum Structure {
     Helm,
     Stairs,
     Ladder,
+    CableRiser,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 12] = [
+    pub const ALL: [Structure; 13] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -39,6 +40,7 @@ impl Structure {
         Structure::Helm,
         Structure::Stairs,
         Structure::Ladder,
+        Structure::CableRiser,
     ];
 }
 
@@ -64,7 +66,7 @@ impl SiteAction {
     /// Stable `u8` encoding for saves.
     ///
     /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Cable`
-    /// are 0..7, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12).
+    /// are 0..7, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12, `CableRiser` 13).
     /// `Deconstruct` encodes as 8. Existing codes are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
@@ -80,6 +82,7 @@ impl SiteAction {
             SiteAction::Build(Structure::Helm) => 10,
             SiteAction::Build(Structure::Stairs) => 11,
             SiteAction::Build(Structure::Ladder) => 12,
+            SiteAction::Build(Structure::CableRiser) => 13,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -99,6 +102,7 @@ impl SiteAction {
             10 => Some(SiteAction::Build(Structure::Helm)),
             11 => Some(SiteAction::Build(Structure::Stairs)),
             12 => Some(SiteAction::Build(Structure::Ladder)),
+            13 => Some(SiteAction::Build(Structure::CableRiser)),
             _ => None,
         }
     }
@@ -128,6 +132,7 @@ fn build_allowed_on(structure: Structure) -> &'static [TileKind] {
         Structure::Helm => &[TileKind::Floor],
         Structure::Stairs => &[TileKind::Floor],
         Structure::Ladder => &[TileKind::Floor],
+        Structure::CableRiser => &[TileKind::Floor],
     }
 }
 
@@ -194,6 +199,11 @@ fn build_result(structure: Structure) -> BuildResult {
             subfloor: false,
             blocks: false,
         },
+        Structure::CableRiser => BuildResult {
+            kind: TileKind::CableRiser,
+            subfloor: false,
+            blocks: false,
+        },
     }
 }
 
@@ -210,6 +220,7 @@ fn deconstruct_allowed(top: TileKind) -> bool {
             | TileKind::Helm
             | TileKind::Stairs
             | TileKind::Ladder
+            | TileKind::CableRiser
             | TileKind::Floor
             | TileKind::Subfloor
     )
@@ -276,6 +287,7 @@ pub fn top_to_structure(top: TileKind) -> Option<Structure> {
         TileKind::Helm => Some(Structure::Helm),
         TileKind::Stairs => Some(Structure::Stairs),
         TileKind::Ladder => Some(Structure::Ladder),
+        TileKind::CableRiser => Some(Structure::CableRiser),
     }
 }
 
@@ -303,7 +315,8 @@ pub fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Unde
         | TileKind::Lamp
         | TileKind::Helm
         | TileKind::Stairs
-        | TileKind::Ladder => TileKind::Floor,
+        | TileKind::Ladder
+        | TileKind::CableRiser => TileKind::Floor,
         TileKind::Floor if has_subfloor => TileKind::Subfloor,
         TileKind::Floor | TileKind::Subfloor => underlay_tile(underlay),
         TileKind::Ground | TileKind::Space | TileKind::Open => top,
@@ -338,7 +351,8 @@ pub fn deconstruct(
         | TileKind::Lamp
         | TileKind::Helm
         | TileKind::Stairs
-        | TileKind::Ladder => {
+        | TileKind::Ladder
+        | TileKind::CableRiser => {
             let structure = top_to_structure(top).expect("mapped kind has structure");
             let refund = defs.structure_cost(structure).to_vec();
             let _ = tile_map.set_tile(x, y, TileKind::Floor);
@@ -458,6 +472,7 @@ mod tests {
                 SiteAction::Build(Structure::Helm),
                 SiteAction::Build(Structure::Stairs),
                 SiteAction::Build(Structure::Ladder),
+                SiteAction::Build(Structure::CableRiser),
                 SiteAction::Deconstruct,
             ]
         );
@@ -525,10 +540,10 @@ mod tests {
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=12u8 {
+        for byte in 0..=13u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
-        assert!(SiteAction::from_u8(13).is_none());
+        assert!(SiteAction::from_u8(14).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 

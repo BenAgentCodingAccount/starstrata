@@ -532,6 +532,9 @@ mod tests {
                 crate::game::construction::SiteAction::Build(
                     crate::game::construction::Structure::Ladder
                 ),
+                crate::game::construction::SiteAction::Build(
+                    crate::game::construction::Structure::CableRiser
+                ),
                 crate::game::construction::SiteAction::Deconstruct,
             ]
         );

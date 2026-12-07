@@ -408,6 +408,18 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
     }))
 }
 
+/// Every cable riser on `tile_map`, row-major.
+pub fn risers(tile_map: &TileMap) -> Vec<(u16, u16)> {
+    let width = usize::from(tile_map.width());
+    let (tiles, _) = tile_map.cells();
+    tiles
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| **kind == TileKind::CableRiser)
+        .map(|(i, _)| ((i % width) as u16, (i / width) as u16))
+        .collect()
+}
+
 /// A network of one grid in [`share_across`]: `(grid index, network index)`.
 pub type NetRef = (usize, usize);
 

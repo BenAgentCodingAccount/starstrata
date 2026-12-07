@@ -1,0 +1,443 @@
+//! Working out light levels: the sources, and how far their light spreads
+//! over one level or over all of a grid's levels at once.
+
+use super::{blocks_light, Light, LightMap};
+use crate::game::power::PowerStatus;
+use crate::game::world::{Position, TileKind, TileMap, TileState};
+
+/// The reactor decoration kind.
+pub const REACTOR_KIND: u16 = 1;
+
+/// One side of the grid: (dy, dx), in a fixed order.
+const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)]; // N, E, S, W
+
+/// The inputs for one level's light.
+pub struct LevelLight<'a> {
+    /// The level's tiles.
+    pub tile_map: &'a TileMap,
+    /// The level's power: which lamps and machines are powered.
+    pub power: &'a PowerStatus,
+    /// The decorations on this level (reactors give light).
+    pub decorations: &'a [(Position, u16)],
+    /// The player, when they stand on this level.
+    pub player: Option<Position>,
+    /// Where light passes between this level and the one above it, in
+    /// row-major order (`crate::game::vertical::openings`). Empty for the
+    /// top level.
+    pub up: &'a [(u16, u16)],
+}
+
+/// Compute the [`LightMap`] of a single level.
+///
+/// Sources:
+/// * Lamp tile — level 15, when powered;
+/// * Machine tile — level 6, when on and powered;
+/// * Reactor (decoration kind 1) — level 10, always;
+/// * Player — level 5, always.
+///
+/// Light drops by 1 per tile over the 4 side neighbours. A tile's light is
+/// the maximum over all sources. A blocking tile is lit but does not pass
+/// light on.
+pub fn compute_light_map(
+    tile_map: &TileMap,
+    power_status: &PowerStatus,
+    decorations: &[(Position, u16)],
+    player_pos: Option<Position>,
+) -> LightMap {
+    compute_levels_light(&[LevelLight {
+        tile_map,
+        power: power_status,
+        decorations,
+        player: player_pos,
+        up: &[],
+    }])
+    .pop()
+    .expect("one level in, one map out")
+}
+
+/// Compute the light of a grid's levels together, `levels` lowest first,
+/// one [`LightMap`] each.
+///
+/// The rules of [`compute_light_map`] hold on every level, and a tile in a
+/// level's `up` list is also a neighbour of the same tile on the level
+/// above: light crosses there with the usual drop of 1.
+///
+/// Every source spreads at once, brightest first (a bucket per level of
+/// light), so a tile is visited only while its light can still rise. That
+/// gives the same maximum over sources as one flood per source, at the cost
+/// of one pass over the lit tiles.
+pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
+    let mut values: Vec<Vec<u8>> = levels
+        .iter()
+        .map(|l| vec![0u8; usize::from(l.tile_map.width()) * usize::from(l.tile_map.height())])
+        .collect();
+    // `buckets[v]` holds tiles raised to light `v`, waiting to spread.
+    let mut buckets: Vec<Vec<(usize, u16, u16)>> =
+        vec![Vec::new(); usize::from(Light::MAX_LIGHT) + 1];
+    // Raise tile `(x, y)` of level `li` to `lvl` if that is brighter, and
+    // queue it to spread.
+    let raise = |values: &mut [Vec<u8>],
+                 buckets: &mut [Vec<(usize, u16, u16)>],
+                 li: usize,
+                 x: u16,
+                 y: u16,
+                 lvl: u8| {
+        let map = levels[li].tile_map;
+        if !map.in_bounds(x, y) || lvl == 0 {
+            return;
+        }
+        let idx = usize::from(y) * usize::from(map.width()) + usize::from(x);
+        if lvl > values[li][idx] {
+            values[li][idx] = lvl;
+            buckets[usize::from(lvl)].push((li, x, y));
+        }
+    };
+    for (li, level) in levels.iter().enumerate() {
+        for (x, y, lvl) in sources(level) {
+            raise(&mut values, &mut buckets, li, x, y, lvl);
+        }
+    }
+    for lvl in (1..=Light::MAX_LIGHT).rev() {
+        let batch = std::mem::take(&mut buckets[usize::from(lvl)]);
+        for (li, x, y) in batch {
+            let map = levels[li].tile_map;
+            let idx = usize::from(y) * usize::from(map.width()) + usize::from(x);
+            // Raised again since it was queued: that copy spreads instead.
+            if values[li][idx] != lvl || blocks_light(map, x, y) {
+                continue;
+            }
+            let next = lvl - 1;
+            for (dy, dx) in NEIGHBORS {
+                let (nx, ny) = (i32::from(x) + i32::from(dx), i32::from(y) + i32::from(dy));
+                if let (Ok(nx), Ok(ny)) = (u16::try_from(nx), u16::try_from(ny)) {
+                    raise(&mut values, &mut buckets, li, nx, ny, next);
+                }
+            }
+            if li + 1 < levels.len() && opens(levels[li].up, x, y) {
+                raise(&mut values, &mut buckets, li + 1, x, y, next);
+            }
+            if li > 0 && opens(levels[li - 1].up, x, y) {
+                raise(&mut values, &mut buckets, li - 1, x, y, next);
+            }
+        }
+    }
+    levels
+        .iter()
+        .zip(values)
+        .map(|(l, v)| LightMap::from_levels(l.tile_map.width(), l.tile_map.height(), v))
+        .collect()
+}
+
+/// Whether `(x, y)` is in a row-major list of openings.
+fn opens(up: &[(u16, u16)], x: u16, y: u16) -> bool {
+    up.binary_search_by_key(&(y, x), |&(ox, oy)| (oy, ox))
+        .is_ok()
+}
+
+/// Every light source on a level, as `(x, y, level)`. Lamps and machines
+/// come from the powered list: only powered ones shine.
+fn sources(level: &LevelLight) -> Vec<(u16, u16, u8)> {
+    let map = level.tile_map;
+    let mut sources: Vec<(u16, u16, u8)> = Vec::new();
+    for &(x, y) in &level.power.powered {
+        match map.tile(x, y) {
+            Some(TileKind::Lamp) => sources.push((x, y, Light::MAX_LIGHT)),
+            Some(TileKind::Machine) => {
+                // A machine with no state counts as on.
+                let on = !matches!(map.state(x, y), Some(TileState::Machine { on: false }));
+                if on {
+                    sources.push((x, y, 6));
+                }
+            }
+            _ => {}
+        }
+    }
+    for (pos, kind) in level.decorations {
+        if *kind == REACTOR_KIND {
+            sources.push((pos.x, pos.y, 10));
+        }
+    }
+    if let Some(pos) = level.player {
+        sources.push((pos.x, pos.y, 5));
+    }
+    sources
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn empty_map() -> TileMap {
+        TileMap::filled(40, 40, TileKind::Floor)
+    }
+
+    fn light_at(lm: &LightMap, x: u16, y: u16) -> u8 {
+        lm.light(x, y).level
+    }
+
+    #[test]
+    fn lone_source_falls_off_by_distance() {
+        let tile_map = empty_map();
+        let power_status = PowerStatus::new();
+        let decorations = Vec::new();
+        // A level-15 source at (20, 20), powered. There are no lamps/machines,
+        // so we simulate a source directly via the reactor path is not possible;
+        // instead test flood semantics through a reactor-like source is not
+        // exposed here. We test blocking and space instead in other tests.
+        let lm = compute_light_map(&tile_map, &power_status, &decorations, None);
+        assert!(lm.light(20, 20).is_dark());
+        assert!(lm.light(0, 0).is_dark());
+    }
+
+    #[test]
+    fn out_of_bounds_is_dark() {
+        let tile_map = empty_map();
+        let lm = compute_light_map(&tile_map, &PowerStatus::new(), &Vec::new(), None);
+        assert!(lm.light(40, 20).is_dark());
+        assert!(lm.light(20, 40).is_dark());
+        assert!(lm.light(999, 999).is_dark());
+    }
+
+    #[test]
+    fn wall_blocks_light_but_is_lit() {
+        let mut tile_map = empty_map();
+        // A full-width wall row at y = 21 is a real barrier: light cannot get
+        // around it. Source lamp at (20, 20), powered.
+        for x in 0..tile_map.width() {
+            let _ = tile_map.set_tile(x, 21, TileKind::Wall);
+        }
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        // Lamp tile itself is lit.
+        assert_eq!(light_at(&lm, 20, 20), 15);
+        // The wall tile is lit.
+        assert_eq!(light_at(&lm, 20, 21), 14);
+        // The far side of the wall row is dark.
+        assert!(lm.light(20, 22).is_dark());
+    }
+
+    #[test]
+    fn open_door_passes_light() {
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let _ = tile_map.set_tile(20, 21, TileKind::Door);
+        let _ = tile_map.set_state(20, 21, TileState::Door { open: true });
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        assert_eq!(light_at(&lm, 20, 20), 15);
+        assert_eq!(light_at(&lm, 20, 21), 14);
+        assert_eq!(light_at(&lm, 20, 22), 13);
+    }
+
+    #[test]
+    fn closed_door_blocks_light() {
+        let mut tile_map = empty_map();
+        // A full-width closed-door row at y = 21 is a real barrier.
+        for x in 0..tile_map.width() {
+            tile_map.set_tile(x, 21, TileKind::Door).unwrap();
+        }
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        assert_eq!(light_at(&lm, 20, 20), 15);
+        // The door tile is lit.
+        assert_eq!(light_at(&lm, 20, 21), 14);
+        // The far side of the door row is dark.
+        assert!(lm.light(20, 22).is_dark());
+    }
+
+    #[test]
+    fn space_does_not_block_light() {
+        let mut tile_map = empty_map();
+        // Strip of Space at x=21, y 20..22, with a lamp at (20,21) and floor
+        // beyond at (22,21).
+        let _ = tile_map.set_tile(20, 21, TileKind::Lamp);
+        for y in 20..=22 {
+            let _ = tile_map.set_tile(21, y, TileKind::Space);
+        }
+        let _ = tile_map.set_tile(22, 21, TileKind::Floor);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 21)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        // Space tiles are lit as the beam crosses them.
+        assert_eq!(light_at(&lm, 21, 21), 14);
+        // Floor beyond the space strip is lit.
+        assert_eq!(light_at(&lm, 22, 21), 13);
+    }
+
+    #[test]
+    fn unpowered_lamp_gives_no_light() {
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: Vec::new(),
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        assert!(lm.light(20, 20).is_dark());
+    }
+
+    #[test]
+    fn max_is_two_source_maximum() {
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(10, 20, TileKind::Lamp);
+        let _ = tile_map.set_tile(30, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(10, 20), (30, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        // Midpoint (20,20) is distance 10 from each: level 5 from both -> 5.
+        assert_eq!(light_at(&lm, 20, 20), 5);
+        // Closer to the left lamp.
+        assert_eq!(light_at(&lm, 12, 20), 13);
+        assert_eq!(light_at(&lm, 28, 20), 13);
+    }
+
+    #[test]
+    fn two_sources_take_max() {
+        // Two lamps 6 tiles apart on an open powered network.
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let _ = tile_map.set_tile(26, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20), (26, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        // Each lamp is at full brightness on its own tile.
+        assert_eq!(light_at(&lm, 20, 20), 15);
+        assert_eq!(light_at(&lm, 26, 20), 15);
+        // Tile 2 from lamp A (level 13) and 4 from lamp B (level 11): max is 13.
+        assert_eq!(light_at(&lm, 22, 20), 13);
+        // Midpoint: 3 from each, level 12 from both -> 12.
+        assert_eq!(light_at(&lm, 23, 20), 12);
+    }
+
+    #[test]
+    fn reactor_gives_level_10() {
+        let tile_map = empty_map();
+        let lm = compute_light_map(
+            &tile_map,
+            &PowerStatus::new(),
+            &[(Position::primary(20, 20), 1)],
+            None,
+        );
+        assert_eq!(light_at(&lm, 20, 20), 10);
+        assert_eq!(light_at(&lm, 21, 20), 9);
+    }
+
+    #[test]
+    fn player_gives_level_5_and_moves() {
+        let tile_map = empty_map();
+        let lm = compute_light_map(
+            &tile_map,
+            &PowerStatus::new(),
+            &Vec::new(),
+            Some(Position::primary(20, 20)),
+        );
+        assert_eq!(light_at(&lm, 20, 20), 5);
+        let lm2 = compute_light_map(
+            &tile_map,
+            &PowerStatus::new(),
+            &Vec::new(),
+            Some(Position::primary(25, 25)),
+        );
+        assert!(lm2.light(20, 20).is_dark());
+        assert_eq!(light_at(&lm2, 25, 25), 5);
+    }
+
+    #[test]
+    fn lone_source_falloff() {
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        assert_eq!(light_at(&lm, 20, 20), 15);
+        // Level at distance d is 15 - d.
+        for d in 0..=15u32 {
+            let x = (20 + d) as u16;
+            assert_eq!(
+                light_at(&lm, x, 20),
+                15u8 - d as u8,
+                "level at distance {d}"
+            );
+        }
+        // 0 from distance 15 on (i.e. distance 16+ is dark).
+        for d in 16..20u32 {
+            let x = (20 + d) as u16;
+            assert!(lm.light(x, 20).is_dark(), "level at distance {d}");
+        }
+    }
+
+    #[test]
+    fn machine_source_level_6() {
+        let mut tile_map = empty_map();
+        // A machine with no state counts as on.
+        let _ = tile_map.set_tile(20, 20, TileKind::Machine);
+        let power_status = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20)],
+        };
+        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        assert_eq!(light_at(&lm, 20, 20), 6);
+        // Switching it off removes its light.
+        let _ = tile_map.set_state(20, 20, TileState::Machine { on: false });
+        let lm2 = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        assert!(lm2.light(20, 20).is_dark());
+    }
+
+    #[test]
+    fn light_crosses_between_levels_only_through_openings() {
+        let mut lower = empty_map();
+        let _ = lower.set_tile(20, 20, TileKind::Lamp);
+        let upper = empty_map();
+        let power = PowerStatus {
+            networks: Vec::new(),
+            powered: vec![(20, 20)],
+        };
+        let none = PowerStatus::new();
+        // An opening two tiles east of the lamp.
+        let up = [(22u16, 20u16)];
+        let maps = compute_levels_light(&[
+            LevelLight {
+                tile_map: &lower,
+                power: &power,
+                decorations: &[],
+                player: None,
+                up: &up,
+            },
+            LevelLight {
+                tile_map: &upper,
+                power: &none,
+                decorations: &[],
+                player: None,
+                up: &[],
+            },
+        ]);
+        assert_eq!(light_at(&maps[0], 22, 20), 13);
+        // One more step up through the opening, then spreading on.
+        assert_eq!(light_at(&maps[1], 22, 20), 12);
+        assert_eq!(light_at(&maps[1], 23, 20), 11);
+        // Straight above the lamp is reached only by going round: 12 - 2.
+        assert_eq!(light_at(&maps[1], 20, 20), 10);
+        // The single-level map is unchanged by the second level.
+        let alone = compute_light_map(&lower, &power, &[], None);
+        assert_eq!(alone, maps[0]);
+    }
+}

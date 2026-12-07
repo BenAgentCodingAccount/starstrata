@@ -5,8 +5,8 @@ use super::*;
 /// Connection mask for a cable tile: which neighbours it connects to.
 ///
 /// Bits: **N = 1, E = 2, S = 4, W = 8**. A bit is set when that side's
-/// neighbour tile is in bounds and is `TileKind::Cable` or `TileKind::Machine`.
-/// Machines count, so a cable visibly runs into the machine it feeds.
+/// neighbour tile is in bounds and is a cable, machine, lamp or cable riser,
+/// so a cable visibly runs into what it feeds or carries power up and down.
 /// Diagonals never count. Out-of-bounds counts as not connected.
 ///
 /// Read only `snapshot.tiles` / `width` / `height`. Render-only: changes
@@ -24,7 +24,7 @@ pub fn cable_mask(snapshot: &RenderSnapshot, x: u32, y: u32) -> u8 {
                 snapshot
                     .tiles
                     .get((ny as usize) * (width as usize) + (nx as usize)),
-                Some(TileKind::Cable | TileKind::Machine | TileKind::Lamp)
+                Some(TileKind::Cable | TileKind::Machine | TileKind::Lamp | TileKind::CableRiser)
             )
     };
 

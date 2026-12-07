@@ -147,6 +147,7 @@ impl TilemapRenderer {
     ///   below is drawn through it
     /// - Stairs: Solid #8A8F98 (138, 143, 152, 255)
     /// - Ladder: Solid #6E7480 (110, 116, 128, 255)
+    /// - Cable riser: Solid #C9A227 (201, 162, 39, 255)
     pub fn new() -> Self {
         Self {
             styles: [
@@ -250,6 +251,12 @@ impl TilemapRenderer {
                     b: 128,
                     a: 255,
                 }), // Ladder #6E7480
+                TileStyle::Solid(Color {
+                    r: 201,
+                    g: 162,
+                    b: 39,
+                    a: 255,
+                }), // Cable riser #C9A227
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {
@@ -322,8 +329,9 @@ impl TilemapRenderer {
                     // lamp art is a later item), and so is `helm.png`.
                     // `open.png` too: an Open tile shows the level below
                     // and its ledge overlays, not a picture of its own.
-                    // The stairs and ladder art (z-levels) is optional
-                    // like the helm's: without it they draw their colour.
+                    // The stairs, ladder and riser art (z-levels) is
+                    // optional like the helm's: without it they draw their
+                    // colour.
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
@@ -337,6 +345,7 @@ impl TilemapRenderer {
                             | TileVisual::LadderUp
                             | TileVisual::LadderDown
                             | TileVisual::LadderBoth
+                            | TileVisual::CableRiser
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }

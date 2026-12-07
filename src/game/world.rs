@@ -52,11 +52,15 @@ pub enum TileKind {
     /// above or below. Its top end is a hatch that holds you up. Walkable
     /// and holds air. Built on Floor; deconstructs to Floor.
     Ladder,
+    /// Cable riser: carries power to a riser on the same tile of the level
+    /// above or below. Cables meet it like a machine. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    CableRiser,
 }
 
 impl TileKind {
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 15] = [
+    pub const ALL: [TileKind; 16] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -72,6 +76,7 @@ impl TileKind {
         TileKind::Open,
         TileKind::Stairs,
         TileKind::Ladder,
+        TileKind::CableRiser,
     ];
 }
 
@@ -399,6 +404,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         12 => Ok(TileKind::Open),
         13 => Ok(TileKind::Stairs),
         14 => Ok(TileKind::Ladder),
+        15 => Ok(TileKind::CableRiser),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -423,6 +429,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Open => 12,
         TileKind::Stairs => 13,
         TileKind::Ladder => 14,
+        TileKind::CableRiser => 15,
     }
 }
 
@@ -1130,13 +1137,14 @@ mod tests {
             TileKind::Open,
             TileKind::Stairs,
             TileKind::Ladder,
+            TileKind::CableRiser,
         ];
-        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
         for (i, kind) in kinds.iter().enumerate() {
             assert_eq!(tile_to_discriminant(*kind), expected[i]);
             assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
         }
-        assert!(discriminant_to_tile(15).is_err());
+        assert!(discriminant_to_tile(16).is_err());
         assert!(discriminant_to_tile(255).is_err());
     }
 

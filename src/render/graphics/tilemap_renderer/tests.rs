@@ -90,12 +90,12 @@ fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
     // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png`,
-    // `lamp.png`, `helm.png`, `open.png`, the stairs and the three ladder
-    // looks are optional, so a missing directory warns once per required
-    // visual (all of `ALL` except those eleven).
+    // `lamp.png`, `helm.png`, `open.png`, the stairs, the three ladder
+    // looks and the cable riser are optional, so a missing directory warns
+    // once per required visual (all of `ALL` except those twelve).
     assert_eq!(
         warnings.len(),
-        TileVisual::ALL.len() - 11,
+        TileVisual::ALL.len() - 12,
         "missing directory warns once per required visual"
     );
     // No sprite should be loaded; all tiles fall back to their color style.

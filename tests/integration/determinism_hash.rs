@@ -223,7 +223,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the demo station gains stairs on level 0 and a ladder on
 /// levels 0 and -1 (z-levels phase 3). The same digest, reading those two
 /// level-0 tiles as the Floor they were, matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 5994756800472359734;
+/// Updated again because air and light now cross between levels through
+/// holes (z-levels phase 4): the other levels' air and light change. A
+/// digest of level 0's tiles, air and power and of every entity matches main
+/// exactly.
+const DEMO_SCENE_HASH_1000: u64 = 10403338675484244333;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -302,7 +306,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the demo station gains stairs on level 0 and a ladder on
 /// levels 0 and -1 (z-levels phase 3). The same digest, reading those two
 /// level-0 tiles as the Floor they were, matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 5449157518623382891;
+/// Updated again because air and light now cross between levels through
+/// holes (z-levels phase 4): the other levels' air and light change. A
+/// digest of level 0's tiles, air and power and of every entity matches main
+/// exactly.
+const DEMO_CREW_HASH_3000: u64 = 12117519050709637064;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
