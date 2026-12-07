@@ -12,8 +12,9 @@ use crate::render::graphics::tilemap_renderer::TileVisual;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
 
-/// Bytes per quad instance: rect (4 f32), uv (4 f32), mul, tint, flags, pad.
-const INSTANCE_WORDS: usize = 12;
+/// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4.
+/// Attributes are packed tightly, in this order (see `quad.wgsl`).
+const INSTANCE_WORDS: usize = 15;
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
 const GLOBALS_BYTES: u64 = 48;
@@ -112,11 +113,13 @@ impl GpuCore {
         });
         let atlas_view = atlas_texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("atlas nearest"),
+            // Linear, with texture coordinates snapped in the shader: crisp
+            // pixel art that does not shimmer when a grid is turned.
+            label: Some("atlas smooth-nearest"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,
             address_mode_v: wgpu::AddressMode::ClampToEdge,
-            mag_filter: wgpu::FilterMode::Nearest,
-            min_filter: wgpu::FilterMode::Nearest,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
             ..Default::default()
         });
         let globals = device.create_buffer(&wgpu::BufferDescriptor {
@@ -187,6 +190,7 @@ impl GpuCore {
             2 => Unorm8x4,
             3 => Unorm8x4,
             4 => Uint32,
+            5 => Float32x4,
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("quad"),
@@ -502,7 +506,9 @@ pub fn pack_instances(quads: &[Quad], layout: &AtlasLayout) -> Vec<u32> {
             Space::World => 1,
             Space::Screen => 0,
         });
-        words.push(0);
+        for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
+            words.push(v.to_bits());
+        }
     }
     words
 }

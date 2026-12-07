@@ -17,6 +17,7 @@ pub mod rng;
 pub mod routine;
 pub mod state;
 pub mod test_room;
+pub mod trig;
 pub mod world;
 
 // Re-export core types for convenient imports.

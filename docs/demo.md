@@ -229,6 +229,11 @@ Lamps cast light that spreads through the station. In the demo:
 - Light is blocked by Wall, closed Door and sealed Airlock (those tiles are lit but block light beyond them), but **Space does not block light** — it shines through vacuum.
 - Press **F6** to toggle lighting off and on for debugging.
 
+### The shuttle
+A small shuttle floats east of the station, turned a little. It has its own air and its own reactor, which powers two lamps.
+- Press **F7** (debug) to move the player onto the next grid: from the station to the shuttle, and back again.
+- The view turns with the grid you are on: aboard the shuttle it is drawn upright and the station is turned.
+
 ### Watching a breach
 To see the atmosphere in action, make a breach in the hull and watch the room drain:
 - Deconstruct the hull wall at the west end of the corridor (tile (64, 90)), or open the airlock at the east end of the corridor (tile (116, 90)), then stand still.

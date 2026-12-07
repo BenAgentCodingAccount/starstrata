@@ -198,7 +198,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// map discriminants.
 /// Updated because the save format now holds a list of grids and entity
 /// positions name their grid (multi-grid refactor); the simulation is unchanged.
-const DEMO_SCENE_HASH_1000: u64 = 13233614668410731587;
+/// Updated because the demo scene now has a second grid, the shuttle, with its
+/// own reactor, air and light (grids phase 2).
+const DEMO_SCENE_HASH_1000: u64 = 626469849700833558;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -252,7 +254,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// map discriminants.
 /// Updated because the save format now holds a list of grids and entity
 /// positions name their grid (multi-grid refactor); the simulation is unchanged.
-const DEMO_CREW_HASH_3000: u64 = 17496478962584456637;
+/// Updated because the demo scene now has a second grid, the shuttle, with its
+/// own reactor, air and light (grids phase 2).
+const DEMO_CREW_HASH_3000: u64 = 7462132770403880168;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -303,7 +307,7 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     // Should be 1, 2, 3, ... with no gaps
     assert_eq!(
         ids.len(),
-        15,
+        16,
         "demo scene has 1 player + 4 crew + 9 items + 1 reactor"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -432,7 +436,10 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 4, "exactly 4 crew");
     assert_eq!(item_count, 9, "exactly 9 items");
-    assert_eq!(reactor_count, 1, "exactly 1 reactor");
+    assert_eq!(
+        reactor_count, 2,
+        "a reactor on the station and one on the shuttle"
+    );
 
     // Verify hash matches
     assert_eq!(
@@ -487,7 +494,7 @@ fn load_old_version_fails_with_version_error() {
 #[test]
 fn next_persist_id_after_load_no_clash() {
     let mut engine = GameEngine::new_demo_scene();
-    // Demo scene has 15 entities with IDs 1..15
+    // Demo scene has 16 entities with IDs 1..16
     let state_before = engine.sim_state();
     let max_id_before = state_before.next_persist_id;
 

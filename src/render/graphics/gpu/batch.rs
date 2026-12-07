@@ -14,13 +14,18 @@
 //! [`TilemapRenderer::tile_look`], and UI and text come from the shared
 //! [`Canvas`] layout code.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
+use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE};
+use crate::game::trig::{cos_q30, sin_q30, ONE_Q30};
 use crate::render::atmos_colors::{band_color, OVERLAY_ALPHA};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::frame::{draw_debug_text, RenderAssets};
 use crate::render::graphics::framebuffer::Color;
+pub use crate::render::graphics::tilemap_renderer::TilePass;
+use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
 use crate::render::graphics::tilemap_renderer::{
     unpowered_machines, SpriteSlot, TileSource, TileStyle, MACHINE_OFF_DIM, SITE_BAR_TICKS,
     SITE_BUILD_BAR, SITE_DECONSTRUCT_BAR, SITE_OUTLINE,
@@ -28,7 +33,7 @@ use crate::render::graphics::tilemap_renderer::{
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::{brightness, effective_level, MAX_LEVEL};
-use crate::render::snapshot::{RenderSnapshot, SpriteId};
+use crate::render::snapshot::{GridLayer, RenderSnapshot, SpriteId};
 
 /// Which coordinate space a quad's rectangle is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +61,60 @@ pub enum ImageKey {
     Glyph(u64),
 }
 
+/// Where a grid's tile space sits in the frame being drawn (the tile space
+/// of the grid the player is on): turned by an angle, then moved.
+///
+/// `apply` maps a point of the grid to the frame:
+/// `(cos * x - sin * y + dx, sin * x + cos * y + dy)`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pose {
+    /// Cosine of the angle.
+    pub cos: f32,
+    /// Sine of the angle (clockwise, y down).
+    pub sin: f32,
+    /// Move in x, in tiles.
+    pub dx: f32,
+    /// Move in y, in tiles.
+    pub dy: f32,
+}
+
+impl Pose {
+    /// No turn, no move.
+    pub const IDENTITY: Pose = Pose {
+        cos: 1.0,
+        sin: 0.0,
+        dx: 0.0,
+        dy: 0.0,
+    };
+
+    /// The pose of a fixed-point grid transform, for drawing. Exact quarter
+    /// turns stay exact.
+    pub fn from_transform(t: &GridTransform) -> Self {
+        let one = ONE_Q30 as f32;
+        let unit = TRANSFORM_UNITS_PER_TILE as f64;
+        Pose {
+            cos: cos_q30(t.angle) as f32 / one,
+            sin: sin_q30(t.angle) as f32 / one,
+            dx: (t.x as f64 / unit) as f32,
+            dy: (t.y as f64 / unit) as f32,
+        }
+    }
+
+    /// Map a point of the grid into the frame.
+    pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
+        (
+            self.cos * x - self.sin * y + self.dx,
+            self.sin * x + self.cos * y + self.dy,
+        )
+    }
+
+    /// Map a point of the frame into the grid (the inverse of [`Self::apply`]).
+    pub fn unapply(&self, x: f32, y: f32) -> (f32, f32) {
+        let (x, y) = (x - self.dx, y - self.dy);
+        (self.cos * x + self.sin * y, -self.sin * x + self.cos * y)
+    }
+}
+
 /// One textured quad.
 ///
 /// The shader computes `rgb = image.rgb * mul.rgb`, then blends in the tint
@@ -74,6 +133,8 @@ pub struct Quad {
     pub mul: [u8; 4],
     /// Tint colour RGB and tint strength (alpha).
     pub tint: [u8; 4],
+    /// For world quads: where the quad's grid sits in the frame.
+    pub pose: Pose,
 }
 
 impl Quad {
@@ -86,6 +147,7 @@ impl Quad {
             flip_x: false,
             mul: [color.r, color.g, color.b, color.a],
             tint: [0; 4],
+            pose: Pose::IDENTITY,
         }
     }
 
@@ -98,6 +160,7 @@ impl Quad {
             flip_x: false,
             mul: [255; 4],
             tint: [0; 4],
+            pose: Pose::IDENTITY,
         }
     }
 }
@@ -130,6 +193,16 @@ fn light_mul(level: u8) -> [u8; 4] {
 
 /// Build the quads for one frame.
 ///
+/// Layers, back to front:
+/// 1. the space background, fixed to the world;
+/// 2. lit Space tiles (light crossing from a lamp) of every grid;
+/// 3. each other grid's tiles, sites and entities, at its pose;
+/// 4. the snapshot grid's tiles, sites and entities (no transform);
+/// 5. UI and debug text.
+///
+/// Lit space comes before any solid tile so a grid next to a lit window
+/// is never hidden under it.
+///
 /// `known_glyph` says whether the atlas already holds a glyph; glyphs it
 /// does not are returned in [`FrameBatch::new_glyphs`] for upload.
 pub fn build_frame(
@@ -139,9 +212,29 @@ pub fn build_frame(
     known_glyph: &dyn Fn(u64) -> bool,
 ) -> Result<FrameBatch, GraphicsError> {
     let mut batch = FrameBatch::default();
-    push_tiles(assets, snapshot, camera, &mut batch.quads);
-    push_sites(assets, snapshot, camera, &mut batch.quads);
-    push_entities(assets, snapshot, camera, &mut batch.quads);
+    let quads = &mut batch.quads;
+    push_background(assets, snapshot, camera, quads);
+    let layers: Vec<(Pose, Cow<RenderSnapshot>)> = snapshot
+        .grids
+        .others
+        .iter()
+        .map(|l| (Pose::from_transform(&l.pose), layer_view(snapshot, l)))
+        .collect();
+    for (pose, layer) in &layers {
+        push_tiles(assets, layer, camera, *pose, TilePass::LitSpace, quads);
+    }
+    push_tiles(
+        assets,
+        snapshot,
+        camera,
+        Pose::IDENTITY,
+        TilePass::LitSpace,
+        quads,
+    );
+    for (pose, layer) in &layers {
+        push_grid(assets, layer, camera, *pose, quads);
+    }
+    push_grid(assets, snapshot, camera, Pose::IDENTITY, quads);
 
     if let Some(font) = &mut assets.font {
         let (width, height) = camera.viewport();
@@ -159,21 +252,104 @@ pub fn build_frame(
     Ok(batch)
 }
 
-/// Tiles in view, plus the overlay on unpowered machines without art.
-fn push_tiles(
+/// A layer's snapshot with the frame's presentation toggles (overlay mode
+/// and lighting), which the main loop sets on the top snapshot only.
+pub fn layer_view<'a>(top: &RenderSnapshot, layer: &'a GridLayer) -> Cow<'a, RenderSnapshot> {
+    let s = &layer.snapshot;
+    if s.atmos_overlay == top.atmos_overlay && s.lighting_enabled == top.lighting_enabled {
+        Cow::Borrowed(s)
+    } else {
+        let mut s = s.clone();
+        s.atmos_overlay = top.atmos_overlay;
+        s.lighting_enabled = top.lighting_enabled;
+        Cow::Owned(s)
+    }
+}
+
+/// A grid's solid tiles, construction sites and entities, at `pose`.
+pub fn push_grid(
+    assets: &RenderAssets,
+    snapshot: &RenderSnapshot,
+    camera: &Camera,
+    pose: Pose,
+    quads: &mut Vec<Quad>,
+) {
+    push_tiles(assets, snapshot, camera, pose, TilePass::Solid, quads);
+    push_sites(assets, snapshot, camera, pose, quads);
+    push_entities(assets, snapshot, camera, pose, quads);
+}
+
+/// Whole tiles of a grid at `pose` that can be on screen:
+/// `(x0, y0, x1, y1)`, end exclusive, not clamped to any map.
+pub fn visible_tiles(camera: &Camera, pose: Pose) -> (i32, i32, i32, i32) {
+    let (l, t, r, b) = camera.view_rect();
+    let corners = [(l, t), (r, t), (l, b), (r, b)].map(|(x, y)| pose.unapply(x, y));
+    let min_x = corners.iter().map(|c| c.0).fold(f32::MAX, f32::min);
+    let max_x = corners.iter().map(|c| c.0).fold(f32::MIN, f32::max);
+    let min_y = corners.iter().map(|c| c.1).fold(f32::MAX, f32::min);
+    let max_y = corners.iter().map(|c| c.1).fold(f32::MIN, f32::max);
+    (
+        min_x.floor() as i32 - 1,
+        min_y.floor() as i32 - 1,
+        max_x.ceil() as i32,
+        max_y.ceil() as i32,
+    )
+}
+
+/// The space background: the Space tile image repeated over the whole
+/// view, fixed to the world (it turns when the camera turns), at the light
+/// level of empty space. Without a Space sprite, one screen-filling quad of
+/// the Space colour.
+pub fn push_background(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     quads: &mut Vec<Quad>,
 ) {
+    let level = background_level(snapshot.lighting_enabled);
+    let space = TileVisual::Space;
+    if assets.tilemap.tile_sprite(space).is_none() {
+        let (w, h) = camera.viewport();
+        let color = assets.tilemap.space_color(level);
+        quads.push(Quad::solid(
+            Space::Screen,
+            [0.0, 0.0, w as f32, h as f32],
+            color,
+        ));
+        return;
+    }
+    let pose = Pose::from_transform(&snapshot.grids.world_pose);
+    let (x0, y0, x1, y1) = visible_tiles(camera, pose);
+    let image = ImageKey::Tile(space.index() as u8);
+    for ty in y0..y1 {
+        for tx in x0..x1 {
+            let (x, y) = (tx as f32, ty as f32);
+            let mut quad = Quad::image(Space::World, [x, y, x + 1.0, y + 1.0], image);
+            quad.mul = light_mul(level);
+            quad.pose = pose;
+            quads.push(quad);
+        }
+    }
+}
+
+/// Tiles in view for one pass, plus the overlay on unpowered machines
+/// without art.
+pub fn push_tiles(
+    assets: &RenderAssets,
+    snapshot: &RenderSnapshot,
+    camera: &Camera,
+    pose: Pose,
+    pass: TilePass,
+    quads: &mut Vec<Quad>,
+) {
     if snapshot.width == 0 || snapshot.height == 0 {
         return;
     }
-    let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
-    let start_tx = (view_left.floor() as i32 - 1).max(0) as u32;
-    let end_tx = (view_right.ceil().max(0.0) as u32).min(snapshot.width);
-    let start_ty = (view_top.floor() as i32 - 1).max(0) as u32;
-    let end_ty = (view_bottom.ceil().max(0.0) as u32).min(snapshot.height);
+    let (x0, y0, x1, y1) = visible_tiles(camera, pose);
+    let start_tx = x0.max(0) as u32;
+    let end_tx = (x1.max(0) as u32).min(snapshot.width);
+    let start_ty = y0.max(0) as u32;
+    let end_ty = (y1.max(0) as u32).min(snapshot.height);
 
     let unpowered = unpowered_machines(snapshot);
     let mode = snapshot.atmos_overlay;
@@ -184,8 +360,12 @@ fn push_tiles(
     for ty in start_ty..end_ty {
         for tx in start_tx..end_tx {
             let look = assets.tilemap.tile_look(snapshot, tx, ty, &unpowered);
+            if !pass.wants(snapshot, tx, ty, &look) {
+                continue;
+            }
             let (x, y) = (tx as f32, ty as f32);
             let rect = [x, y, x + 1.0, y + 1.0];
+            let first = quads.len();
             match look.source {
                 TileSource::Sprite(slot) => {
                     let image = match slot {
@@ -232,6 +412,9 @@ fn push_tiles(
             if look.dim {
                 quads.push(Quad::solid(Space::World, rect, MACHINE_OFF_DIM));
             }
+            for quad in &mut quads[first..] {
+                quad.pose = pose;
+            }
         }
     }
 }
@@ -241,8 +424,10 @@ fn push_sites(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
+    pose: Pose,
     quads: &mut Vec<Quad>,
 ) {
+    let first = quads.len();
     let px = 1.0 / camera.zoom();
     let tile_px = camera.zoom().round() as u32;
     let bar_h = if tile_px < 8 { 1.0 } else { 2.0 } * px;
@@ -283,16 +468,22 @@ fn push_sites(
             ));
         }
     }
+    for quad in &mut quads[first..] {
+        quad.pose = pose;
+    }
 }
 
 /// Entities, sorted by layer then row (lower on screen in front).
-/// Entities with no registered sprite draw a magenta tile.
+/// Entities with no registered sprite draw a magenta tile. They turn with
+/// their grid.
 fn push_entities(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
+    pose: Pose,
     quads: &mut Vec<Quad>,
 ) {
+    let first = quads.len();
     let mut drawn: Vec<_> = snapshot
         .entities
         .iter()
@@ -304,7 +495,9 @@ fn push_entities(
             .then_with(|| a.0.position.1.cmp(&b.0.position.1))
     });
 
-    let (view_left, view_top, view_right, view_bottom) = camera.view_rect();
+    let (x0, y0, x1, y1) = visible_tiles(camera, pose);
+    let (view_left, view_top, view_right, view_bottom) =
+        (x0 as f32, y0 as f32, x1 as f32 + 1.0, y1 as f32 + 1.0);
     for (entity, sprite, def) in drawn {
         // Foot point: bottom-centre of the entity's tile.
         let foot_x = entity.position.0 as f32 + 0.5;
@@ -316,10 +509,18 @@ fn push_entities(
         let left = foot_x - w * def.anchor.0;
         let top = foot_y - h * def.anchor.1;
         let rect = [left, top, left + w, top + h];
-        if rect[2] <= view_left || rect[0] >= view_right {
-            continue;
-        }
-        if rect[3] <= view_top || rect[1] >= view_bottom {
+        if pose == Pose::IDENTITY {
+            // Exact culling against the view; posed grids use the
+            // (slightly larger) visible tile range instead.
+            let (l, t, r, b) = camera.view_rect();
+            if rect[2] <= l || rect[0] >= r || rect[3] <= t || rect[1] >= b {
+                continue;
+            }
+        } else if rect[2] <= view_left
+            || rect[0] >= view_right
+            || rect[3] <= view_top
+            || rect[1] >= view_bottom
+        {
             continue;
         }
         let idx = entity.position.1 as usize * snapshot.width as usize + entity.position.0 as usize;
@@ -346,6 +547,9 @@ fn push_entities(
         let x = entity.position.0 as f32;
         let y = entity.position.1 as f32 + 0.5;
         quads.push(Quad::solid(Space::World, [x, y, x + 1.0, y + 1.0], magenta));
+    }
+    for quad in &mut quads[first..] {
+        quad.pose = pose;
     }
 }
 
@@ -463,12 +667,53 @@ mod tests {
         let tiles: HashSet<(i32, i32)> = batch
             .quads
             .iter()
-            .filter(|q| q.space == Space::World)
+            .filter(|q| q.space == Space::World && q.pose == Pose::IDENTITY)
             .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[3] - q.rect[1] == 1.0)
             .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
             .collect();
         assert_eq!(tiles.len(), 17 * 13);
         assert!(tiles.contains(&(81, 83)) && tiles.contains(&(97, 95)));
+    }
+
+    #[test]
+    fn other_grids_draw_at_their_pose_behind_the_player_grid() {
+        let mut assets = RenderAssets::new();
+        let snapshot = demo();
+        let layer = &snapshot.grids.others[0];
+        let pose = Pose::from_transform(&layer.pose);
+        assert!(pose.sin > 0.3 && pose.sin < 0.36, "about 20 degrees");
+        // Look at the shuttle's centre.
+        let (cx, cy) = pose.apply(6.0, 4.0);
+        let batch = build_frame(&mut assets, &snapshot, &camera(20.0, cx, cy), &no_glyphs).unwrap();
+        let first_posed = batch.quads.iter().position(|q| q.pose == pose);
+        let first_station_solid = batch
+            .quads
+            .iter()
+            .position(|q| q.pose == Pose::IDENTITY && q.space == Space::World);
+        let first_posed = first_posed.expect("shuttle quads in view");
+        // The shuttle's 12 x 8 tiles are all on screen, once each.
+        let shuttle: HashSet<(i32, i32)> = batch
+            .quads
+            .iter()
+            .filter(|q| q.pose == pose)
+            .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[1].fract() == 0.0)
+            .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
+            .collect();
+        assert_eq!(shuttle.len(), 12 * 8);
+        // Grids the player is not on draw first.
+        if let Some(station) = first_station_solid {
+            assert!(first_posed < station);
+        }
+    }
+
+    #[test]
+    fn layers_take_the_frames_presentation_toggles() {
+        let mut snapshot = demo();
+        snapshot.lighting_enabled = false;
+        snapshot.atmos_overlay = AtmosOverlayMode::Temperature;
+        let view = layer_view(&snapshot, &snapshot.grids.others[0]);
+        assert!(!view.lighting_enabled);
+        assert_eq!(view.atmos_overlay, AtmosOverlayMode::Temperature);
     }
 
     #[test]

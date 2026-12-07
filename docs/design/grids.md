@@ -52,6 +52,61 @@ and saves stay deterministic:
 Smooth movement on screen comes from the renderer blending between the last
 two tick transforms. The simulation never sees frame time.
 
+### Invariants
+
+These rules keep motion exact and docking safe. They came out of a design
+review; each names the phase that first needs it.
+
+**Transforms (phase 2).**
+- A transform is only ever position plus a scalar `u16` angle. No rotation
+  matrix is stored between ticks: a matrix rebuilt from rounded values
+  drifts and shears.
+- Sine and cosine come from one quarter-wave table in 2.30 fixed point,
+  built at compile time with integer maths, so every machine gets the same
+  bits. Products use `i128`.
+- Angle differences wrap: `to.wrapping_sub(from) as i16` is the short way
+  round, also for interpolation.
+
+**Dock tree (phase 3).**
+- Dock links form a strict rooted tree. A link that would close a cycle is
+  refused.
+- Each tick, child transforms are recomputed from the root down, from the
+  link's exact tile offset and quarter turn, never accumulated.
+- A second port that lines up between grids already in one tree becomes a
+  **seal**: it joins air, power and walking but carries no transform.
+- Partial undock removes a link. If a seal still joins the two parts, the
+  tree is re-rooted through it (a breadth-first walk) in the same tick, so a
+  part is never left without a transform.
+- Undocking needs both port doors sealed and both port tiles empty, and
+  happens in one step. It bumps a navigation epoch, which drops any crew path
+  that crossed a link.
+
+**Motion and collisions (phases 4 and 5).**
+- The renderer keeps the previous and current transform of every grid and
+  blends them with a factor from an integer nanosecond accumulator. Right
+  after a load the previous transform equals the current one, so the first
+  frame does not jump.
+- Collision tests use a fixed number of sub-steps per tick,
+  `min(8, ceil(largest corner move / 0.25 tile))`, not conservative
+  advancement, which stalls when a turning corner sits close to a wall.
+- When inertia arrives, an undocked part takes the velocity of the docked
+  whole at its own centre of mass (linear plus angular times offset), plus a
+  small push apart along the port's normal.
+
+**Drawing at an angle (phase 2).**
+- Rotated pixel art samples with a smooth-nearest filter (linear filtering
+  with texture coordinates snapped by `fwidth`), so edges do not shimmer.
+  The derivative and the texture sample sit outside any branch, as WGSL
+  requires.
+- Every atlas image has a 2-pixel border repeating its edge, so filtered
+  samples never reach a neighbouring image.
+- Quads draw back to front in submission order with no depth buffer.
+- Sprites rotate with their grid (the decision above). Only screen-space UI
+  and text stay upright.
+- The CPU renderer draws rotated grids with an inverse-mapped,
+  nearest-sample blitter in 16.16 fixed point. The terminal renderer draws
+  only the grid you are on, never rotated.
+
 ### Docking
 
 Docked grids stay separate grids. A `DockLink` joins one port tile on each
@@ -91,8 +146,12 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
 - Tiles and sprites are textured quads. World quads are placed by a camera
   matrix in the shader, so a grid's transform and the camera's rotation are
   one more matrix each.
-- Space becomes a world background layer, and each grid's empty tiles are
-  drawn transparent.
+- Space becomes a world background layer, fixed to the world so it turns
+  when the camera does. Unlit Space tiles of every grid are not drawn; lit
+  ones (light crossing from a lamp) are drawn over the background, before
+  any grid's solid tiles.
+- Every grid is drawn in the frame of the grid you are on: that grid needs
+  no transform, and each other grid gets its transform relative to it.
 - Camera: when docked, the root grid's angle; aboard an undocked ship, that
   ship's angle (your ship looks still and the station turns round it).
 

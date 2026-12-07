@@ -34,6 +34,9 @@ pub mod frame;
 pub mod gpu;
 
 #[cfg(feature = "graphics")]
+pub mod raster;
+
+#[cfg(feature = "graphics")]
 pub mod ui_draw;
 
 #[cfg(feature = "graphics")]
@@ -285,6 +288,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -395,6 +399,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -457,6 +462,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -491,6 +497,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -527,6 +534,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -565,6 +573,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -599,6 +608,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,
@@ -630,6 +640,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: Some(("Wall".to_string(), 12)),
@@ -661,6 +672,7 @@ mod tests {
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
             lighting_enabled: true,
+            grids: Default::default(),
             sites: vec![],
             site_menu: vec![],
             faced_site: None,

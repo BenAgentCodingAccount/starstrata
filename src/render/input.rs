@@ -62,6 +62,8 @@ pub enum StarstrataInput {
     CycleAtmosOverlay,
     /// Toggle lighting off → on → off (F6, graphics mode only)
     ToggleLighting,
+    /// Debug: move the player onto the next grid (F7, graphics mode only)
+    DebugBoardNextGrid,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
     SlotKey(u8),
 }

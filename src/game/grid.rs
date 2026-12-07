@@ -16,6 +16,7 @@
 use crate::game::atmosphere::Atmosphere;
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
+use crate::game::trig::rotate;
 use crate::game::world::TileMap;
 
 /// Identifies a grid. Ids are assigned in creation order and never reused.
@@ -67,6 +68,41 @@ impl GridTransform {
         y: 0,
         angle: 0,
     };
+
+    /// A transform at whole tile `(x, y)`, turned by `angle`.
+    pub const fn at_tile(x: i64, y: i64, angle: u16) -> Self {
+        GridTransform {
+            x: x * TRANSFORM_UNITS_PER_TILE,
+            y: y * TRANSFORM_UNITS_PER_TILE,
+            angle,
+        }
+    }
+
+    /// Map a point from this grid's tile space to the parent space (both in
+    /// 1/65536 tiles).
+    pub fn to_parent(&self, x: i64, y: i64) -> (i64, i64) {
+        let (rx, ry) = rotate(x, y, self.angle);
+        (self.x + rx, self.y + ry)
+    }
+
+    /// Map a point from the parent space to this grid's tile space (both in
+    /// 1/65536 tiles). The inverse of [`Self::to_parent`], up to rounding.
+    pub fn from_parent(&self, x: i64, y: i64) -> (i64, i64) {
+        rotate(x - self.x, y - self.y, self.angle.wrapping_neg())
+    }
+
+    /// This transform as seen from `frame`: where this grid sits, and how it
+    /// is turned, in the tile space of the grid whose transform is `frame`.
+    ///
+    /// Renderers draw every grid in the frame of the grid you are on.
+    pub fn relative_to(&self, frame: &GridTransform) -> GridTransform {
+        let (x, y) = frame.from_parent(self.x, self.y);
+        GridTransform {
+            x,
+            y,
+            angle: self.angle.wrapping_sub(frame.angle),
+        }
+    }
 }
 
 /// One station or ship.
@@ -236,6 +272,47 @@ mod tests {
         assert_eq!((grid.atmos.width(), grid.atmos.height()), (5, 2));
         // The light map covers the map: its last tile reads without panicking.
         assert_eq!(grid.light.light(4, 1).level, 0);
+    }
+
+    #[test]
+    fn to_parent_and_from_parent_invert_each_other() {
+        let t = GridTransform {
+            x: 120 << 16,
+            y: -(7 << 16) + 123,
+            angle: 0x1555,
+        };
+        for (x, y) in [(0, 0), (3 << 16, 5 << 16), (-(40 << 16), 17 << 16)] {
+            let (px, py) = t.to_parent(x, y);
+            let (bx, by) = t.from_parent(px, py);
+            assert!((bx - x).abs() <= 2 && (by - y).abs() <= 2, "({x}, {y})");
+        }
+    }
+
+    #[test]
+    fn a_quarter_turn_maps_tiles_exactly() {
+        // Turned a quarter clockwise: local +x points down (+y) in the parent.
+        let t = GridTransform::at_tile(10, 20, 0x4000);
+        assert_eq!(t.to_parent(1 << 16, 0), (10 << 16, 21 << 16));
+        assert_eq!(t.to_parent(0, 1 << 16), (9 << 16, 20 << 16));
+    }
+
+    #[test]
+    fn relative_to_a_frame_moves_into_its_tile_space() {
+        let station = GridTransform::at_tile(5, 5, 0);
+        let ship = GridTransform::at_tile(15, 5, 0x2000);
+        let rel = ship.relative_to(&station);
+        assert_eq!((rel.x, rel.y, rel.angle), (10 << 16, 0, 0x2000));
+        // Seen from the ship, the station is turned the other way.
+        let back = station.relative_to(&ship);
+        assert_eq!(back.angle, 0x2000u16.wrapping_neg());
+        // Any frame seen from itself is the identity.
+        let own = ship.relative_to(&ship);
+        assert_eq!((own.x, own.y, own.angle), (0, 0, 0));
+        // A point on the ship lands in the same place either way round.
+        let p = (2 << 16, 3 << 16);
+        let via_world = station.from_parent(ship.to_parent(p.0, p.1).0, ship.to_parent(p.0, p.1).1);
+        let direct = rel.to_parent(p.0, p.1);
+        assert!((via_world.0 - direct.0).abs() <= 2 && (via_world.1 - direct.1).abs() <= 2);
     }
 
     #[test]

@@ -1,8 +1,9 @@
 // Starstrata GPU renderer: one instanced, textured quad per draw item.
 //
-// World quads (flags bit 0) go through the camera: screen = view * (p - cam) + centre.
-// `view` is a 2x2 matrix (zoom today; zoom and rotation once grids rotate).
-// Screen quads are already in pixels.
+// World quads (flags bit 0) are first placed by their grid's pose (turn,
+// then move, into the frame of the grid the player is on), then go through
+// the camera: screen = view * (p - cam) + centre. Screen quads are already
+// in pixels.
 
 struct Globals {
     // view matrix, row-major: m00, m01, m10, m11
@@ -23,6 +24,8 @@ struct Instance {
     @location(2) mul: vec4<f32>,
     @location(3) tint: vec4<f32>,
     @location(4) flags: u32,
+    // cos, sin, move x, move y
+    @location(5) pose: vec4<f32>,
 };
 
 struct VertexOut {
@@ -38,11 +41,14 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
     let corner = vec2<f32>(f32(vi & 1u), f32((vi >> 1u) & 1u));
     var p = mix(inst.rect.xy, inst.rect.zw, corner);
     if ((inst.flags & 1u) == 1u) {
+        let r = inst.pose;
+        p = vec2<f32>(r.x * p.x - r.y * p.y + r.z, r.y * p.x + r.x * p.y + r.w);
         let d = p - g.cam.xy;
         p = vec2<f32>(g.view.x * d.x + g.view.y * d.y, g.view.z * d.x + g.view.w * d.y) + g.cam.zw;
-        // Unrotated: snap corners to whole pixels, as the CPU renderer
+        // Unturned: snap corners to whole pixels, as the CPU renderer
         // does, so pixel art stays crisp and neighbouring tiles share edges.
-        if (g.view.y == 0.0 && g.view.z == 0.0) {
+        let unturned = g.view.y == 0.0 && g.view.z == 0.0 && r.y == 0.0 && r.x == 1.0;
+        if (unturned) {
             p = floor(p + 0.5);
         }
     }
@@ -60,9 +66,24 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
     return select(hi, lo, c <= vec3<f32>(0.04045));
 }
 
+// Smooth-nearest texture coordinates: nearest-texel colour inside each
+// texel, with a one-screen-pixel linear blend across texel edges, so pixel
+// art stays sharp at any zoom and does not shimmer when turned. Needs a
+// linear sampler. `fwidth` must run in uniform control flow, so this is
+// called unconditionally, before any branch.
+fn smooth_nearest_uv(uv: vec2<f32>) -> vec2<f32> {
+    let size = vec2<f32>(textureDimensions(atlas));
+    let p = uv * size;
+    // A solid-colour quad has constant uv (zero derivative).
+    let fw = max(fwidth(p), vec2<f32>(1e-4));
+    let edge = floor(p + 0.5);
+    let f = clamp((p - edge) / fw, vec2<f32>(-0.5), vec2<f32>(0.5));
+    return (edge + f) / size;
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    let t = textureSample(atlas, atlas_sampler, in.uv);
+    let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv));
     var rgb = t.rgb * in.mul.rgb;
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
     let a = t.a * in.mul.a;

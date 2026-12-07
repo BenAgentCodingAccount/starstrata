@@ -140,6 +140,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         },
         PlayerCommand::CancelSite,
         PlayerCommand::Face { dx: 1, dy: 0 },
+        PlayerCommand::DebugBoardNextGrid,
     ] {
         eng.enqueue(cmd);
     }
@@ -273,6 +274,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (7, 0xe0178eeb4e619922),
     (8, 0xc04d8d03a87f49da),
     (9, 0xc5eb79b6aac2f4e6),
+    (10, 0x39d22de613528c47),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
