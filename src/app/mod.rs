@@ -17,8 +17,8 @@ pub(crate) mod window_size;
 #[cfg(feature = "graphics")]
 pub(crate) mod winit_input;
 
+use starstrata::assets::AssetRoot;
 use std::io;
-use std::path::Path;
 use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
@@ -26,13 +26,15 @@ use std::sync::Arc;
 pub(crate) static SHUTDOWN: std::sync::LazyLock<Arc<AtomicBool>> =
     std::sync::LazyLock::new(|| Arc::new(AtomicBool::new(false)));
 
-/// The definitions a new game starts with: the files in `assets/defs/`
-/// (stored in the save from then on). A missing folder falls back to the
-/// built-in copy; a file with a mistake stops the launch with the reason, so
-/// an edit never silently does nothing.
+/// The definitions a new game starts with: the files in `defs/` of the
+/// asset folder ([`AssetRoot`]: `./assets`, `../assets` or
+/// `STARSTRATA_ASSETS_DIR`), stored in the save from then on. No folder
+/// falls back to the built-in copy; a file with a mistake stops the launch
+/// with the reason, so an edit never silently does nothing.
 pub(crate) fn new_game_defs() -> io::Result<starstrata::game::Defs> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/defs");
-    if !dir.is_dir() {
+    let root = AssetRoot::from_env_or_default();
+    let dir = root.root().join("defs");
+    if root.is_embedded_only() || !dir.is_dir() {
         eprintln!(
             "Note: {} not found; using the built-in definitions",
             dir.display()

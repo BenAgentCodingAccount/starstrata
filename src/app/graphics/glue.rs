@@ -2,6 +2,7 @@
 //! renderer behind the backend, the camera, window-to-tile mapping and
 //! menu hit tests.
 
+use starstrata::assets::{embedded_bytes, AssetRoot};
 use starstrata::game::{Defs, GameEngine};
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::gpu::WgpuRenderer;
@@ -12,16 +13,30 @@ use starstrata::render::RenderBackend;
 
 use crate::app::winit_input::WinitInputHandler;
 
-/// Load the font and sprites from the repository's `assets/` folder; `defs`
-/// says which kinds are drawn per heading. A failure only warns: drawing
-/// goes on without the missing asset.
+/// Load the font and sprites from the asset folder ([`AssetRoot`]:
+/// `./assets`, `../assets` or `STARSTRATA_ASSETS_DIR`); `defs` says which
+/// kinds are drawn per heading. A failure only warns: drawing goes on
+/// without the missing asset. A missing font falls back to the copy built
+/// into the binary, so menus always have text.
 pub(super) fn load_graphics_assets(backend: &mut RenderBackend, defs: &Defs) {
     let Some(renderer) = graphics_renderer(backend) else {
         return;
     };
-    let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    for warning in renderer.assets_mut().load_from(&assets_root, defs) {
-        eprintln!("Warning: {warning}");
+    let root = AssetRoot::from_env_or_default();
+    if root.is_embedded_only() {
+        eprintln!(
+            "Warning: no assets folder found (looked for ./assets and ../assets;              set STARSTRATA_ASSETS_DIR to a relative path); drawing without sprites"
+        );
+    } else {
+        for warning in renderer.assets_mut().load_from(root.root(), defs) {
+            eprintln!("Warning: {warning}");
+        }
+    }
+    if renderer.assets().font.is_none() {
+        let font = embedded_bytes(std::path::Path::new("fonts/default.ttf"));
+        if let Some(Ok(())) = font.map(|bytes| renderer.assets_mut().load_font(&bytes)) {
+            eprintln!("Note: using the font built into the binary");
+        }
     }
 }
 

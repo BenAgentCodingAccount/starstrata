@@ -41,11 +41,10 @@ impl AssetRoot {
     /// If no usable disk root exists, `embedded_only` is set and loads fall
     /// back to embedded assets.
     pub fn from_env_or_default() -> Self {
-        let root = resolve_asset_root().unwrap_or_else(|| PathBuf::from("assets"));
-        let embedded_only = resolve_asset_root().is_none();
+        let resolved = resolve_asset_root();
         Self {
-            root,
-            embedded_only,
+            embedded_only: resolved.is_none(),
+            root: resolved.unwrap_or_else(|| PathBuf::from("assets")),
         }
     }
 
@@ -111,6 +110,12 @@ impl Default for AssetRoot {
     }
 }
 
+/// The compiled-in copy of `path` (relative to the asset root), if this
+/// build embeds one: a fallback for a file the disk root lacks.
+pub fn embedded_bytes(path: &Path) -> Option<Vec<u8>> {
+    load_embedded(path).ok()
+}
+
 #[cfg(feature = "embedded-assets")]
 fn load_embedded(path: &Path) -> Result<Vec<u8>, AssetError> {
     embedded::load(path).ok_or(AssetError::EmbeddedNotFound)
@@ -138,5 +143,14 @@ mod tests {
     #[test]
     fn default_constructs() {
         let _root = AssetRoot::from_env_or_default();
+    }
+
+    #[cfg(feature = "embedded-assets")]
+    #[test]
+    fn the_font_is_built_in() {
+        let font = embedded_bytes(Path::new("fonts/default.ttf")).expect("embedded font");
+        let on_disk = include_bytes!("../../assets/fonts/default.ttf");
+        assert_eq!(font, on_disk);
+        assert_eq!(embedded_bytes(Path::new("fonts/nope.ttf")), None);
     }
 }
