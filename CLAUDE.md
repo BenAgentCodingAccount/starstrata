@@ -77,12 +77,14 @@ starstrata/
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids`: stations and ships, transforms
 │   │   ├── dock.rs      # Dock links between grids
+│   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── atmosphere.rs, power.rs, lighting.rs, construction.rs, items.rs
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene.rs, test_room.rs   # Starting scenes
 │   ├── render/          # Viewports: terminal, snapshots, UI; `graphics/` behind the feature
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)
 ├── tests/               # Integration tests (determinism hashes, save format, rendering)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports
@@ -96,11 +98,12 @@ from `crate::game::schedule` and `crate::game::systems`.
 
 ## Coding Standards
 
-1. **Add new simulation components in `src/game/world.rs`**, or in the module that owns the feature (for example `src/game/construction.rs`).
-2. **Add new tick systems in `src/game/systems/`**, one file per area, and register them in `default_schedule()` in `src/game/schedule.rs`. Registration order is part of determinism: never reorder existing systems.
-3. **Never add graphics code directly into `src/game/`**. Renderers live in `src/render/`, and graphics code stays behind `#[cfg(feature = "graphics")]`.
-4. **Document component interactions** in inline comments and docstrings.
-5. **Write unit tests for all core simulation logic**, in a `#[cfg(test)] mod tests` in the system's own file. Shared test helpers are in `src/game/test_support.rs`.
+1. **Put stats of kinds of things in `assets/defs/*.ron`**, not in code: names, costs, stack sizes, power numbers and default uses are read from the game's `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
+2. **Add new simulation components in `src/game/world.rs`**, or in the module that owns the feature (for example `src/game/construction.rs`).
+3. **Add new tick systems in `src/game/systems/`**, one file per area, and register them in `default_schedule()` in `src/game/schedule.rs`. Registration order is part of determinism: never reorder existing systems.
+4. **Never add graphics code directly into `src/game/`**. Renderers live in `src/render/`, and graphics code stays behind `#[cfg(feature = "graphics")]`.
+5. **Document component interactions** in inline comments and docstrings.
+6. **Write unit tests for all core simulation logic**, in a `#[cfg(test)] mod tests` in the system's own file. Shared test helpers are in `src/game/test_support.rs`.
 
 ---
 

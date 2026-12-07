@@ -1,68 +1,22 @@
-//! Item kind definitions for the simulation.
+//! Item kinds: thin helpers over the built-in definitions
+//! ([`crate::game::defs::Defs::builtin`]).
 //!
-//! This module contains the static table of item kinds with their properties.
-//! No rendering or sprite data lives here — only pure simulation data.
+//! The item table lives in `assets/defs/items.ron`. A running game reads the
+//! definitions stored in its own save (the `Defs` resource), so simulation
+//! code uses that; these helpers read the built-in copy, for tests and for
+//! code with no world at hand.
 
-/// An item kind definition with its static properties.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ItemKind {
-    /// Numeric identifier matching `Item.item_type_id`.
-    pub id: u16,
-    /// Human-readable name for UI display.
-    pub name: &'static str,
-    /// Maximum stack size for this kind.
-    pub max_stack: u16,
+use crate::game::defs::{Defs, ItemDef};
+
+/// The built-in definition of item kind `id`, if any.
+pub fn item_kind(id: u16) -> Option<&'static ItemDef> {
+    Defs::builtin().item(id)
 }
 
-/// Static table of all item kinds in the game.
-///
-/// Sorted by `id` for binary search.
-pub const ITEM_KINDS: &[ItemKind] = &[
-    ItemKind {
-        id: 1,
-        name: "Wrench",
-        max_stack: 1,
-    },
-    ItemKind {
-        id: 2,
-        name: "Ration",
-        max_stack: 10,
-    },
-    ItemKind {
-        id: 3,
-        name: "Battery",
-        max_stack: 5,
-    },
-    ItemKind {
-        id: 4,
-        name: "Steel Sheet",
-        max_stack: 20,
-    },
-    ItemKind {
-        id: 5,
-        name: "Cable Coil",
-        max_stack: 20,
-    },
-    ItemKind {
-        id: 6,
-        name: "Machine Parts",
-        max_stack: 5,
-    },
-];
-
-/// Look up an item kind by its numeric ID.
-pub fn item_kind(id: u16) -> Option<&'static ItemKind> {
-    // Linear search is fine for small tables; binary search if it grows.
-    ITEM_KINDS.iter().find(|k| k.id == id)
-}
-
-/// Create an `Item` of a given kind with the specified count.
-///
-/// The `max_stack` is taken from the item kind table. If the kind is unknown,
-/// `max_stack` defaults to 1.
+/// `count` items of kind `id`, with the built-in `max_stack` (1 for an
+/// unknown kind).
 pub fn item_of_kind(id: u16, count: u16) -> crate::game::world::Item {
-    let max_stack = item_kind(id).map(|k| k.max_stack).unwrap_or(1);
-    crate::game::world::Item::new(id, count, max_stack)
+    Defs::builtin().new_item(id, count)
 }
 
 #[cfg(test)]

@@ -62,6 +62,32 @@ pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(
     None
 }
 
+/// Every power producer with its output (its definition's, or its own
+/// override), in the same fixed order as [`decorations`]. Decorations that
+/// put out nothing are left out.
+pub(crate) fn producers(world: &mut World) -> Vec<(Position, u32)> {
+    let mut query = world.query::<(
+        &Position,
+        &Decoration,
+        Option<&crate::game::defs::StatOverrides>,
+    )>();
+    let defs = world.resource::<crate::game::defs::Defs>();
+    let mut all: Vec<(Position, u16, u32)> = query
+        .iter(world)
+        .map(|(p, d, o)| {
+            let output = crate::game::defs::StatOverrides::u32_or(
+                o,
+                crate::game::defs::Stat::PowerOutput,
+                defs.power_output(d.kind),
+            );
+            (*p, d.kind, output)
+        })
+        .filter(|(_, _, output)| *output > 0)
+        .collect();
+    all.sort_by_key(|(p, kind, _)| (p.grid, p.y, p.x, *kind));
+    all.into_iter().map(|(p, _, output)| (p, output)).collect()
+}
+
 /// Every decoration (reactors and the like) with its position, in a fixed
 /// order (grid, y, x, kind): never the query's, which save and load change.
 pub(crate) fn decorations(world: &mut World) -> Vec<(Position, u16)> {

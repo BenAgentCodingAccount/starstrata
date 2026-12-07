@@ -18,7 +18,7 @@ use crate::game::dock::Docks;
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
 use crate::game::trig::{angle_delta, rotate};
-use crate::game::world::TileMap;
+use crate::game::world::{TileKind, TileMap};
 
 /// Identifies a grid. Ids are assigned in creation order and never reused.
 #[derive(
@@ -123,6 +123,15 @@ impl GridTransform {
     }
 }
 
+/// The stats of one tile that differ from its definition.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TileOverride {
+    /// The tile kind the overrides belong to.
+    pub kind: TileKind,
+    /// The overridden stats.
+    pub stats: crate::game::defs::StatOverrides,
+}
+
 /// How far a grid moves each tick: `x`, `y` in 1/65536 tiles in its
 /// parent's space, `angle` in binary-angle steps (clockwise). Flight sets
 /// it from the helm controls each tick; nothing keeps it between ticks yet
@@ -158,6 +167,10 @@ pub struct Grid {
     pub anchored: bool,
     /// How far the grid moved on the last tick; see [`GridVelocity`].
     pub velocity: GridVelocity,
+    /// Tiles whose stats differ from their definitions, by tile. An entry
+    /// applies only while the tile is still `kind`: rebuilt or removed, the
+    /// tile goes back to its definition.
+    pub tile_overrides: std::collections::BTreeMap<(u16, u16), TileOverride>,
     /// Where the grid was before the last tick, for drawing between ticks
     /// ([`Grid::drawn_transform`]). Presentation only: not saved or
     /// hashed, and the simulation never reads it.
@@ -170,6 +183,13 @@ impl Grid {
     /// where it is now).
     pub fn drawn_transform(&self, t: u32) -> GridTransform {
         self.previous_transform.lerp(&self.transform, t)
+    }
+
+    /// The overrides of tile `(x, y)` if it is still the kind they were
+    /// made for.
+    pub fn tile_override(&self, x: u16, y: u16) -> Option<&crate::game::defs::StatOverrides> {
+        let o = self.tile_overrides.get(&(x, y))?;
+        (self.tile_map.tile(x, y) == Some(o.kind)).then_some(&o.stats)
     }
 
     /// Whether the grid moved or turned on the last tick.
@@ -190,6 +210,7 @@ impl Grid {
             anchored,
             velocity: GridVelocity::default(),
             previous_transform: transform,
+            tile_overrides: std::collections::BTreeMap::new(),
         }
     }
 }

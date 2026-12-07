@@ -126,9 +126,17 @@ const MAX_QUEUED_INTENTS: usize = 1000;
 
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
+        Self::new_with_defs(tile_map, crate::game::defs::Defs::builtin().clone())
+    }
+
+    /// [`GameEngine::new`] with the given definitions instead of the
+    /// built-in ones (a new game reads them from `assets/defs/`).
+    pub fn new_with_defs(tile_map: TileMap, defs: crate::game::defs::Defs) -> Self {
         let schedule = default_schedule();
 
         let mut ecs = World::new();
+        // The stats of every kind of thing, for this game.
+        ecs.insert_resource(defs);
         // Insert the DesignatedPlayer resource (initially None)
         ecs.insert_resource(DesignatedPlayer(None));
         // Insert the NextPersistId resource starting at 1
@@ -197,6 +205,11 @@ impl GameEngine {
     /// positions so the 2D renderer's sprite drawing, camera pan/zoom, and
     /// view-rect culling can all be observed.
     pub fn new_demo_scene() -> Self {
+        Self::new_demo_scene_with_defs(crate::game::defs::Defs::builtin().clone())
+    }
+
+    /// [`GameEngine::new_demo_scene`] with the given definitions.
+    pub fn new_demo_scene_with_defs(defs: crate::game::defs::Defs) -> Self {
         let mut tile_map = TileMap::filled(
             TileMap::DEMO_ROOM_WIDTH,
             TileMap::DEMO_ROOM_HEIGHT,
@@ -213,7 +226,7 @@ impl GameEngine {
         }
         // Build the demo station layout (hull, rooms, corridor, etc.)
         crate::game::demo_scene::build_demo_station(&mut tile_map);
-        let mut engine = GameEngine::new(tile_map);
+        let mut engine = GameEngine::new_with_defs(tile_map, defs);
         // Replace default atmosphere with demo atmosphere (station starts full of air)
         let station = engine.grids.primary_mut();
         station.atmos = Atmosphere::new_demo(&station.tile_map);
@@ -328,6 +341,12 @@ impl GameEngine {
         self.player
             .and_then(|e| self.ecs.get::<Position>(e))
             .copied()
+    }
+
+    /// The game's definitions: the stats of every kind of thing, as this
+    /// game started with them (see [`crate::game::defs`]).
+    pub fn defs(&self) -> &crate::game::defs::Defs {
+        self.ecs.resource::<crate::game::defs::Defs>()
     }
 
     /// What the player's last command did ("Docked", "At the helm", ...),
@@ -544,9 +563,7 @@ impl GameEngine {
                     .get::<ItemContainer>(player)
                     .map(|c| c.inventory.space_for(item.item_type_id, item.max_stack))
                     .unwrap_or(0);
-                let name = crate::game::items::item_kind(item.item_type_id)
-                    .map(|k| k.name.to_string())
-                    .unwrap_or_else(|| "Unknown".to_string());
+                let name = self.defs().item_name(item.item_type_id).to_string();
                 rows.push(crate::render::snapshot::GroundItemRow {
                     id: persist_id.0,
                     name,

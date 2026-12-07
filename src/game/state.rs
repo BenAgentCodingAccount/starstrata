@@ -62,6 +62,9 @@ pub struct EntityRecord {
     /// The helm the player is flying from, if any, as `(grid, helm x,
     /// helm y, forward, strafe, turn)`. SAVE_VERSION 12+.
     pub piloting: Option<(u16, u16, u16, i8, i8, i8)>,
+    /// Stats this entity has that differ from its definition, if any.
+    /// SAVE_VERSION 13+.
+    pub overrides: Option<crate::game::defs::StatOverrides>,
 }
 
 /// Record of an item in the simulation state.
@@ -103,6 +106,8 @@ pub struct GridRecord {
     pub anchored: bool,
     /// `GridVelocity` as `(x, y, angle)`. SAVE_VERSION 12+.
     pub velocity: (i64, i64, i16),
+    /// Tiles whose stats differ from their definitions. SAVE_VERSION 13+.
+    pub tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
     /// Tile map width in tiles.
     pub map_width: u16,
     /// Tile map height in tiles.
@@ -137,6 +142,10 @@ pub struct GridRecord {
 /// won't be hashed or saved.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SimState {
+    /// The definitions this game started with (the stats of every kind of
+    /// thing): a save keeps them, so editing `assets/defs/` changes new
+    /// games only. SAVE_VERSION 13+.
+    pub defs: crate::game::defs::Defs,
     /// Current simulation tick count.
     pub tick_count: u64,
     /// Next PersistId to assign.
@@ -171,6 +180,7 @@ mod tests {
     #[test]
     fn sim_state_serialization_roundtrip() {
         let state = SimState {
+            defs: crate::game::defs::Defs::builtin().clone(),
             tick_count: 100,
             next_persist_id: 5,
             rng_state: 0,
@@ -180,6 +190,7 @@ mod tests {
                 transform: (0, 0, 0),
                 anchored: true,
                 velocity: (0, 0, 0),
+                tile_overrides: Default::default(),
                 map_width: 10,
                 map_height: 10,
                 tiles: vec![0; 100],
@@ -217,6 +228,7 @@ mod tests {
                     construction_progress: None,
                     working_on: None,
                     piloting: None,
+                    overrides: None,
                 },
                 EntityRecord {
                     id: 2,
@@ -238,6 +250,7 @@ mod tests {
                     construction_progress: None,
                     working_on: None,
                     piloting: None,
+                    overrides: None,
                 },
                 EntityRecord {
                     id: 3,
@@ -263,6 +276,7 @@ mod tests {
                     construction_progress: None,
                     working_on: None,
                     piloting: None,
+                    overrides: None,
                 },
             ],
             input_buffer: vec![(0, 1, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],

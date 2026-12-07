@@ -305,10 +305,11 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     ];
 
     for (x, y, kind_id, count) in item_positions {
-        let entity = spawn_with_id(
-            world,
-            (Position::primary(x, y), item_of_kind(kind_id, count)),
+        let item = world.get_resource::<crate::game::defs::Defs>().map_or_else(
+            || item_of_kind(kind_id, count),
+            |d| d.new_item(kind_id, count),
         );
+        let entity = spawn_with_id(world, (Position::primary(x, y), item));
         entities.push(entity);
     }
 

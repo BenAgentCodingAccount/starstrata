@@ -1,0 +1,22 @@
+// Tile kinds: one entry per kind.
+//
+//   kind:        which tile kind (fixed list in code)
+//   name:        shown in tooltips
+//   default_use: what left-clicking it does: Nothing (default), Toggle
+//                (open/close, seal/unseal, on/off), Pilot, Browse, PickUp
+//   power_draw:  power a powered tile uses per tick while on (default 0);
+//                only machines and lamps take power today
+[
+    (kind: Wall, name: "Wall"),
+    (kind: Floor, name: "Floor"),
+    (kind: Door, name: "Door", default_use: Toggle),
+    (kind: Airlock, name: "Airlock", default_use: Toggle),
+    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8),
+    (kind: Storage, name: "Storage", default_use: Browse),
+    (kind: Cable, name: "Cable"),
+    (kind: Ground, name: "Ground"),
+    (kind: Space, name: "Space"),
+    (kind: Subfloor, name: "Subfloor"),
+    (kind: Lamp, name: "Lamp", power_draw: 2),
+    (kind: Helm, name: "Helm", default_use: Pilot),
+]

@@ -4,7 +4,6 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
-use crate::game::items::item_kind;
 use crate::game::world::{TileKind, TileMap, Underlay};
 
 /// A buildable structure.
@@ -21,6 +20,22 @@ pub enum Structure {
     Cable,
     Lamp,
     Helm,
+}
+
+impl Structure {
+    /// Every structure, in declaration order.
+    pub const ALL: [Structure; 10] = [
+        Structure::Subfloor,
+        Structure::Floor,
+        Structure::Wall,
+        Structure::Door,
+        Structure::Airlock,
+        Structure::Machine,
+        Structure::Storage,
+        Structure::Cable,
+        Structure::Lamp,
+        Structure::Helm,
+    ];
 }
 
 /// The tile kind a finished build becomes, plus whether it sets the subfloor
@@ -88,51 +103,6 @@ pub struct ConstructionSite {
     pub action: SiteAction,
     /// Progress ticks toward the 20-tick completion threshold.
     pub progress: u16,
-}
-
-/// Cost of building a structure: list of `(item_type_id, count)`.
-pub fn structure_cost(structure: Structure) -> &'static [(u16, u16)] {
-    match structure {
-        Structure::Subfloor => &[(4, 1)],
-        Structure::Floor => &[(4, 1)],
-        Structure::Wall => &[(4, 1)],
-        Structure::Door => &[(4, 2)],
-        Structure::Airlock => &[(4, 2), (6, 1)],
-        Structure::Machine => &[(6, 1)],
-        Structure::Storage => &[(4, 2)],
-        Structure::Cable => &[(5, 1)],
-        Structure::Lamp => &[(4, 1), (5, 1)],
-        Structure::Helm => &[(4, 1), (6, 1)],
-    }
-}
-
-/// Human-readable name of a structure, for the build menu and site labels.
-pub fn structure_name(structure: Structure) -> &'static str {
-    match structure {
-        Structure::Subfloor => "Subfloor",
-        Structure::Floor => "Floor",
-        Structure::Wall => "Wall",
-        Structure::Door => "Door",
-        Structure::Airlock => "Airlock",
-        Structure::Machine => "Machine",
-        Structure::Storage => "Storage",
-        Structure::Cable => "Cable",
-        Structure::Lamp => "Lamp",
-        Structure::Helm => "Helm",
-    }
-}
-
-/// Format a build cost as a display string, e.g. `"2 Steel Sheet + 1 Machine Parts"`.
-pub fn cost_string(cost: &'static [(u16, u16)]) -> String {
-    cost.iter()
-        .map(|(item_type_id, count)| {
-            let name = item_kind(*item_type_id)
-                .map(|k| k.name)
-                .unwrap_or("Unknown");
-            format!("{} {}", count, name)
-        })
-        .collect::<Vec<_>>()
-        .join(" + ")
 }
 
 /// Tile kinds a build is allowed on top of.
@@ -246,20 +216,6 @@ pub fn apply_build(
 /// Ticks of work a construction site needs to finish (build or deconstruct).
 pub const SITE_WORK_TICKS: u16 = 20;
 
-/// Display name of a tile's top layer, e.g. "Wall" or "Floor".
-pub fn tile_name(kind: TileKind) -> &'static str {
-    match top_to_structure(kind) {
-        Some(structure) => structure_name(structure),
-        None => match kind {
-            TileKind::Floor => "Floor",
-            TileKind::Subfloor => "Subfloor",
-            TileKind::Ground => "Ground",
-            TileKind::Space => "Space",
-            _ => "Tile",
-        },
-    }
-}
-
 /// Convert a tile kind to the structure that builds it (for deconstruct costs).
 pub fn top_to_structure(top: TileKind) -> Option<Structure> {
     match top {
@@ -276,11 +232,11 @@ pub fn top_to_structure(top: TileKind) -> Option<Structure> {
 }
 
 /// The tile kind a deconstruct produces, and whether it blocks movement.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct DeconstructResult {
-    /// Refund cost (full cost of the structure being removed, or 1 Steel
-    /// Sheet for Floor/Subfloor).
-    pub refund: &'static [(u16, u16)],
+    /// Refund: the full cost of the structure removed (Floor and Subfloor
+    /// are structures too), from the definitions.
+    pub refund: Vec<(u16, u16)>,
     /// The tile kind the tile becomes.
     pub kind: TileKind,
 }
@@ -288,12 +244,17 @@ pub struct DeconstructResult {
 /// Apply a deconstruct to the tile, mutating it, and return the refund plus
 /// resulting kind. Ground and Space cannot be deconstructed (refund empty,
 /// kind unchanged).
-pub fn deconstruct(tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult {
+pub fn deconstruct(
+    defs: &crate::game::defs::Defs,
+    tile_map: &mut TileMap,
+    x: u16,
+    y: u16,
+) -> DeconstructResult {
     let top = match tile_map.tile(x, y) {
         Some(t) => t,
         None => {
             return DeconstructResult {
-                refund: &[],
+                refund: Vec::new(),
                 kind: TileKind::Floor,
             }
         }
@@ -307,7 +268,8 @@ pub fn deconstruct(tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult 
         | TileKind::Cable
         | TileKind::Lamp
         | TileKind::Helm => {
-            let refund = structure_cost(top_to_structure(top).expect("mapped kind has structure"));
+            let structure = top_to_structure(top).expect("mapped kind has structure");
+            let refund = defs.structure_cost(structure).to_vec();
             let _ = tile_map.set_tile(x, y, TileKind::Floor);
             DeconstructResult {
                 refund,
@@ -322,7 +284,7 @@ pub fn deconstruct(tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult 
             };
             let _ = tile_map.set_tile(x, y, kind);
             DeconstructResult {
-                refund: &[(4, 1)],
+                refund: defs.structure_cost(Structure::Floor).to_vec(),
                 kind,
             }
         }
@@ -331,12 +293,12 @@ pub fn deconstruct(tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult 
             let kind = underlay_tile(tile_map.underlay());
             let _ = tile_map.set_tile(x, y, kind);
             DeconstructResult {
-                refund: &[(4, 1)],
+                refund: defs.structure_cost(Structure::Subfloor).to_vec(),
                 kind,
             }
         }
         TileKind::Ground | TileKind::Space => DeconstructResult {
-            refund: &[],
+            refund: Vec::new(),
             kind: top,
         },
     }
@@ -383,6 +345,11 @@ pub fn site_options(tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The built-in cost of `structure`.
+    fn structure_cost(structure: Structure) -> &'static [(u16, u16)] {
+        crate::game::defs::Defs::builtin().structure_cost(structure)
+    }
     use crate::game::world::TileMap;
 
     #[test]
@@ -498,7 +465,7 @@ mod tests {
         apply_build(&mut map, 1, 1, Structure::Lamp).unwrap();
         assert_eq!(map.tile(1, 1), Some(TileKind::Lamp));
         // Deconstructing it yields Floor and refunds Steel Sheet + Cable Coil.
-        let result = deconstruct(&mut map, 1, 1);
+        let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1);
         assert_eq!(result.kind, TileKind::Floor);
         assert_eq!(result.refund, &[(4, 1), (5, 1)]);
         assert_eq!(map.tile(1, 1), Some(TileKind::Floor));

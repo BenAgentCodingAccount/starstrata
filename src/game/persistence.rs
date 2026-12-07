@@ -50,6 +50,7 @@ fn grid_record(grid: &Grid) -> crate::game::state::GridRecord {
         transform: (t.x, t.y, t.angle),
         anchored: grid.anchored,
         velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
+        tile_overrides: grid.tile_overrides.clone(),
         map_width: w,
         map_height: h,
         tiles,
@@ -101,6 +102,7 @@ fn grid_from_record(record: &crate::game::state::GridRecord) -> Grid {
         GridTransform { x, y, angle },
         record.anchored,
     );
+    grid.tile_overrides = record.tile_overrides.clone();
     let (vx, vy, vangle) = record.velocity;
     grid.velocity = crate::game::grid::GridVelocity {
         x: vx,
@@ -291,6 +293,10 @@ impl GameEngine {
                         .ecs
                         .get::<crate::game::world::Piloting>(entity)
                         .map(|p| (p.grid.0, p.helm.0, p.helm.1, p.forward, p.strafe, p.turn));
+                    let overrides = self
+                        .ecs
+                        .get::<crate::game::defs::StatOverrides>(entity)
+                        .cloned();
 
                     EntityRecord {
                         id: persist_id.0,
@@ -312,6 +318,7 @@ impl GameEngine {
                         construction_progress: construction_progress_record,
                         working_on: working_on_record,
                         piloting,
+                        overrides,
                     }
                 },
             )
@@ -339,6 +346,7 @@ impl GameEngine {
             .map(|p| p.0);
 
         SimState {
+            defs: self.defs().clone(),
             tick_count: self.tick_count,
             next_persist_id,
             rng_state,
@@ -395,6 +403,7 @@ impl GameEngine {
         let schedule = default_schedule();
 
         let mut ecs = World::new();
+        ecs.insert_resource(state.defs.clone());
         ecs.insert_resource(DesignatedPlayer(None));
         ecs.insert_resource(NextPersistId(state.next_persist_id));
         ecs.insert_resource(SimRng::new(state.rng_state));
@@ -450,6 +459,9 @@ impl GameEngine {
             }
 
             // Add Decoration
+            if let Some(overrides) = &entity_record.overrides {
+                ecs.entity_mut(entity).insert(overrides.clone());
+            }
             if let Some(kind) = entity_record.decoration {
                 ecs.entity_mut(entity).insert(Decoration { kind });
             }

@@ -631,7 +631,12 @@ fn main() -> io::Result<()> {
             (engine, options, renderer)
         }
         LauncherAction::NewGame(options, renderer) => {
-            (GameEngine::new_demo_scene(), options, renderer)
+            let defs = new_game_defs()?;
+            (
+                GameEngine::new_demo_scene_with_defs(defs),
+                options,
+                renderer,
+            )
         }
         _ => unreachable!("Save/Benchmark handled above"),
     };
@@ -823,6 +828,23 @@ fn graphics_renderer(backend: &mut RenderBackend) -> Option<&mut dyn GraphicsRen
     }
     any.downcast_mut::<SoftbufferRenderer>()
         .map(|r| r as &mut dyn GraphicsRenderer)
+}
+
+/// The definitions a new game starts with: the files in `assets/defs/`
+/// (stored in the save from then on). A missing folder falls back to the
+/// built-in copy; a file with a mistake stops the launch with the reason, so
+/// an edit never silently does nothing.
+fn new_game_defs() -> io::Result<starstrata::game::Defs> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/defs");
+    if !dir.is_dir() {
+        eprintln!(
+            "Note: {} not found; using the built-in definitions",
+            dir.display()
+        );
+        return Ok(starstrata::game::Defs::builtin().clone());
+    }
+    starstrata::game::Defs::load_dir(&dir)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("definitions: {e}")))
 }
 
 /// Graphics-mode game loop. Does NOT enter raw terminal mode (per P1-4:
