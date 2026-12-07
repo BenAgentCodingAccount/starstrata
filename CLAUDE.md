@@ -13,7 +13,7 @@ This rule outranks convenience in every change, feature or fix.
 3. **Refactor now if it will be needed later.** Before and during every change, check whether any part of the program's structure (files, modules, types, data flow, systems) should be restructured for long-term maintainability or speed. If the refactor will be needed eventually, do it now, even when it is expensive now. Weigh heavily in favour of refactoring.
 4. **Ask when unsure** whether a refactor is worth it.
 
-Oversized now, split them when you work in or next to them: `src/main.rs`, `src/render/graphics/tilemap_renderer.rs`, `src/render/ui.rs`, `src/render/snapshot.rs`, `src/render/graphics/sprite_renderer.rs`.
+Oversized now, split them when you work in or next to them: `src/render/graphics/tilemap_renderer.rs`, `src/render/ui.rs`, `src/render/snapshot.rs`, `src/render/graphics/sprite_renderer.rs`.
 
 ---
 
@@ -68,7 +68,9 @@ starstrata/
 ├── README.md            # Project overview
 ├── Cargo.toml           # Crate manifest; the `graphics` feature gates the renderer
 ├── src/
-│   ├── main.rs          # Binary: launcher, fixed-tick game loop, renderer choice
+│   ├── main.rs          # Binary entry: launch, build engine and renderer, hand off to a loop
+│   ├── app/             # Binary-only code: renderer choice, terminal loop, window loop
+│   │                    #   (`graphics/`, one file per step), window input (`winit_input/`)
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`

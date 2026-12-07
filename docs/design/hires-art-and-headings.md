@@ -21,8 +21,8 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 
 ## Order
 
-1. **Art prompt** (`docs/art/gemini-art-prompt.md`). Done first, so the art is made while the engine work happens.
-2. **Window and start zoom.** Size the window to about 85% of the monitor, and fit 25 tiles along the longer axis at startup. Split `main.rs` (the graphics loop, input handler and mouse glue) as part of this.
+1. **Art prompt** (`docs/art/gemini-art-prompt.md`, done). Done first, so the art is made while the engine work happens.
+2. **Window and start zoom** (done). Size the window to about 85% of the monitor, and fit 25 tiles along the longer axis at startup. `main.rs` was split into `src/app/` as part of this.
 3. **Texels per tile.**
    - Renderers size sprites in tiles, not pixels, so the source resolution no longer matters.
    - The sprite loader and GPU atlas accept 16 or 32 px art; 16 px art is upscaled at load.

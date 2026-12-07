@@ -1,0 +1,153 @@
+//! The terminal game loop: raw-mode input, fixed-rate ticks, text drawing.
+
+use std::io;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use starstrata::game::{GameEngine, MoveIntent};
+use starstrata::launcher::options::Options;
+use starstrata::render::{
+    build_snapshot, poll_input, GraphicsContext, RenderBackend, StarstrataInput, Viewport,
+};
+
+use super::SHUTDOWN;
+
+/// Terminal-mode game loop. Enters raw terminal mode via GraphicsContext RAII
+/// guard (owned for the lifetime of the loop).
+pub(crate) fn run_terminal_loop(
+    options: Options,
+    debug: bool,
+    mut backend: RenderBackend,
+    mut engine: GameEngine,
+) -> io::Result<()> {
+    // Enter raw terminal mode via GraphicsContext RAII guard.
+    // Renderer is constructed above (before raw mode) and owned by this loop.
+    let _graphics = GraphicsContext::new(Arc::clone(&SHUTDOWN))?;
+
+    engine.set_debug(debug);
+
+    // Create viewport from options.resolution (u16→u32 is lossless; viewport
+    // then clamps to 1..=u16::MAX).
+    let mut viewport = Viewport::new(options.resolution.0 as u32, options.resolution.1 as u32);
+
+    // Fixed timestep parameters
+    let tick_rate = options.tick_rate.max(1); // Prevent division by zero
+    let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
+    let mut last_tick = Instant::now();
+
+    // Main loop
+    loop {
+        // Check for shutdown signal
+        if SHUTDOWN.load(Ordering::SeqCst) {
+            break;
+        }
+
+        // Poll input (non-blocking, 0 timeout)
+        if let Some(input) = poll_input(0)? {
+            match input {
+                StarstrataInput::Up => engine.enqueue_move(MoveIntent::up()),
+                StarstrataInput::Down => engine.enqueue_move(MoveIntent::down()),
+                StarstrataInput::Left => engine.enqueue_move(MoveIntent::left()),
+                StarstrataInput::Right => engine.enqueue_move(MoveIntent::right()),
+                StarstrataInput::FaceUp
+                | StarstrataInput::FaceDown
+                | StarstrataInput::FaceLeft
+                | StarstrataInput::FaceRight => {
+                    if let Some((dx, dy)) = starstrata::render::input::face_direction(input) {
+                        engine.enqueue(starstrata::game::world::PlayerCommand::Face { dx, dy });
+                    }
+                }
+                StarstrataInput::Quit => break,
+                StarstrataInput::Skip => {} // No-op, just consume a tick
+                StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
+                StarstrataInput::PanUp
+                | StarstrataInput::PanDown
+                | StarstrataInput::PanLeft
+                | StarstrataInput::PanRight => {} // No camera pan in terminal mode
+                StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
+                StarstrataInput::Confirm => {}            // No menu in terminal mode yet
+                StarstrataInput::Build => {}              // No build menu in terminal mode
+                StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
+                StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
+                StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
+                StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
+                StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
+                StarstrataInput::MouseLeft { .. } | StarstrataInput::MouseRight { .. } => {} // No mouse in terminal mode
+                StarstrataInput::Interact => {
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
+                }
+                StarstrataInput::PickUp => {
+                    // Terminal mode: pick up the whole stack of the highest-id
+                    // item on the player's tile (keeps today's behavior).
+                    let snapshot = build_snapshot(&mut engine);
+                    let item = snapshot
+                        .ground_items
+                        .iter()
+                        .map(|row| row.id)
+                        .max()
+                        .unwrap_or(0);
+                    engine.enqueue(starstrata::game::world::PlayerCommand::PickUp {
+                        item,
+                        count: u16::MAX,
+                    })
+                }
+                StarstrataInput::Drop(slot) => {
+                    // Terminal mode: instant whole-stack drop.
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
+                        slot,
+                        count: u16::MAX,
+                    })
+                }
+                StarstrataInput::SlotKey(slot) => {
+                    // Terminal mode: instant whole-stack drop.
+                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
+                        slot,
+                        count: u16::MAX,
+                    })
+                }
+            }
+        }
+
+        // Fixed timestep: only tick when enough time has elapsed
+        let elapsed = last_tick.elapsed();
+        if elapsed >= tick_duration {
+            // Advance simulation
+            engine.tick();
+
+            last_tick = Instant::now();
+        } else {
+            // Sleep for the remainder of the tick duration in bounded increments,
+            // checking SHUTDOWN between chunks so signal-to-exit latency is
+            // bounded to ~50 ms instead of a full tick.
+            let mut remaining = tick_duration - elapsed;
+            while remaining > Duration::ZERO && !SHUTDOWN.load(Ordering::SeqCst) {
+                let step = remaining.min(Duration::from_millis(50));
+                thread::sleep(step);
+                remaining = remaining.saturating_sub(step);
+            }
+        }
+
+        // Check for terminal resize
+        if let Ok((w, h)) = crossterm::terminal::size() {
+            // crossterm::terminal::size() returns (u16, u16); convert to u32
+            // at the boundary before comparing against the viewport's u32 size.
+            let (w, h) = (w as u32, h as u32);
+            if w != viewport.width() || h != viewport.height() {
+                viewport.set_size(w, h);
+                if let Err(e) = backend.resize(w, h) {
+                    eprintln!("Warning: failed to resize backend: {}", e);
+                }
+            }
+        }
+
+        // Build render snapshot from engine (never stale),
+        // then draw via the owned backend.
+        let snapshot = build_snapshot(&mut engine);
+        backend.draw(&snapshot)?;
+    }
+
+    // `GraphicsContext` restores raw mode / alternate screen on drop.
+    Ok(())
+}

@@ -19,7 +19,8 @@ All 47 tests pass, `cargo clippy -- -D warnings` clean, `cargo fmt` clean.
 ## Key Files
 | File | Purpose |
 |------|---------|
-| `src/main.rs` | Entry point, game loop, signal handling, CLI dispatch |
+| `src/main.rs` | Entry point, signal handling, CLI dispatch |
+| `src/app/` | Renderer choice, terminal and window game loops, window input |
 | `src/game/engine.rs` | `GameEngine`, `SystemSchedule`, `TickSystem` trait, `MovementSystem` |
 | `src/game/world.rs` | `TileMap`, `TileKind`, `Position`, `MoveIntent` |
 | `src/game/test_room.rs` | `Player` component, test room setup |
