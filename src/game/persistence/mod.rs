@@ -20,7 +20,7 @@ use crate::game::schedule::{default_schedule, TickSystem};
 use crate::game::state::RoutineRecord;
 use crate::game::systems::PowerSystem;
 use crate::game::world::{
-    Decoration, MoveSpeed, OpenedDoor, Path, Routine, StepCooldown, WorkingOn,
+    Decoration, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown, WorkingOn,
 };
 
 mod commands;
@@ -157,10 +157,10 @@ impl GameEngine {
                     });
                     let facing_record = facing.copied();
                     let path_record =
-                        path.map(|p| p.0.iter().map(|s| (s.grid.0, s.x, s.y, s.z)).collect());
+                        path.map(|p| p.0.iter().copied().map(position_record).collect());
                     let move_speed_record = move_speed.map(|m| m.ticks_per_step);
                     let step_cooldown_record = step_cooldown.map(|s| s.0);
-                    let opened_door_record = opened_door.map(|o| o.0);
+                    let opened_door_record = opened_door.map(|o| o.0.map(position_record));
                     let crew_role_record = crew_role.map(|r| r.0 as u8);
                     let routine_record = routine.map(|r| RoutineRecord {
                         def_index: r.def_index,
@@ -175,7 +175,7 @@ impl GameEngine {
                     let decoration_record = decoration.map(|d| d.kind);
                     let construction_site_record = construction_site.map(|s| s.action.as_u8());
                     let construction_progress_record = construction_site.map(|s| s.progress);
-                    let working_on_record = working_on.map(|w| (w.0, w.1));
+                    let working_on_record = working_on.map(|w| position_record(w.0));
                     let piloting = self
                         .ecs
                         .get::<crate::game::world::Piloting>(entity)
@@ -343,8 +343,9 @@ impl GameEngine {
             }
 
             // Add WorkingOn
-            if let Some((x, y)) = entity_record.working_on {
-                ecs.entity_mut(entity).insert(WorkingOn(x, y));
+            if let Some(site) = entity_record.working_on {
+                ecs.entity_mut(entity)
+                    .insert(WorkingOn(position_from_record(site)));
             }
             if let Some((grid, z, hx, hy, forward, strafe, turn)) = entity_record.piloting {
                 ecs.entity_mut(entity).insert(crate::game::world::Piloting {
@@ -359,10 +360,7 @@ impl GameEngine {
 
             // Add Path
             if let Some(path) = &entity_record.path {
-                let steps = path
-                    .iter()
-                    .map(|&(g, x, y, z)| Position::new(GridId(g), x, y, z))
-                    .collect();
+                let steps = path.iter().copied().map(position_from_record).collect();
                 ecs.entity_mut(entity).insert(Path(steps));
             }
             // Add MoveSpeed
@@ -375,7 +373,8 @@ impl GameEngine {
             }
             // Add OpenedDoor
             if let Some(opened_door) = entity_record.opened_door {
-                ecs.entity_mut(entity).insert(OpenedDoor(opened_door));
+                ecs.entity_mut(entity)
+                    .insert(OpenedDoor(opened_door.map(position_from_record)));
             }
             // Add CrewRole
             if let Some(role) = entity_record.crew_role {
@@ -420,6 +419,16 @@ impl GameEngine {
         engine.rebuild_light_map();
         engine
     }
+}
+
+/// A position in the save: `(grid, x, y, z)`.
+fn position_record(p: Position) -> (u16, u16, u16, i16) {
+    (p.grid.0, p.x, p.y, p.z)
+}
+
+/// The position a save record holds ([`position_record`] backwards).
+fn position_from_record((g, x, y, z): (u16, u16, u16, i16)) -> Position {
+    Position::new(GridId(g), x, y, z)
 }
 
 #[cfg(test)]

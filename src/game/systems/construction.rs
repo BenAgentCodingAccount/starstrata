@@ -110,12 +110,7 @@ impl TickSystem for PlaceSiteSystem {
         );
 
         // Auto-start work: insert WorkingOn on the player, replacing any existing.
-        if let Some(mut player_mut) = world.get_mut::<WorkingOn>(player_entity) {
-            player_mut.0 = tx;
-            player_mut.1 = ty;
-        } else {
-            world.entity_mut(player_entity).insert(WorkingOn(tx, ty));
-        }
+        world.entity_mut(player_entity).insert(WorkingOn(here));
     }
 }
 
@@ -217,13 +212,18 @@ impl TickSystem for WorkSystem {
         let Some(working_on) = world.get::<WorkingOn>(player_entity).copied() else {
             return; // not working on anything
         };
-        let (wx, wy) = (working_on.0, working_on.1);
+        let site_pos = working_on.0;
+        let (wx, wy) = site_pos.xy();
 
-        // The player must still be facing the site to make progress.
-        if player_pos.faced(facing) != Some((wx, wy)) {
+        // The player must still face the site, from its own grid and level,
+        // to make progress (after a fall to another level it waits).
+        if player_pos
+            .faced(facing)
+            .map(|(x, y)| player_pos.with_xy(x, y))
+            != Some(site_pos)
+        {
             return;
         }
-        let site_pos = player_pos.with_xy(wx, wy);
         let Some(level) = grids
             .get_mut(site_pos.grid)
             .and_then(|g| g.level_mut(site_pos.z))
@@ -1538,8 +1538,7 @@ mod tests {
         engine.tick(); // placement fails, but existing work continues
                        // WorkingOn should still be at (5,6) (the Wall site).
         let working_on = engine.ecs.get::<WorkingOn>(player).expect("WorkingOn kept");
-        assert_eq!(working_on.0, 5);
-        assert_eq!(working_on.1, 6);
+        assert_eq!(working_on.0.xy(), (5, 6));
         // Progress should have continued (now 5).
         assert_eq!(site_progress(&mut engine, 5, 6), Some(5));
         // No new Machine site should exist.

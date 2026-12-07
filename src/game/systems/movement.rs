@@ -9,9 +9,7 @@ use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
 use crate::game::vertical;
-use crate::game::world::{
-    Heading, MoveIntent, PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
-};
+use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, TileMap, WorkingOn};
 
 /// Face system: processes `PlayerCommand::Face`, turning the player in place.
 ///
@@ -48,15 +46,16 @@ impl TickSystem for FaceSystem {
         ) {
             *facing = heading;
         }
-        // Stop work on a tile the player no longer faces.
+        // Stop work on a site the player no longer faces (on its level).
         let pos = world.get::<Position>(player_entity).copied();
         let working_on = world.get::<WorkingOn>(player_entity).copied();
-        if let (Some(pos), Some(work)) = (pos, working_on) {
+        if let (Some(pos), Some(WorkingOn(site))) = (pos, working_on) {
             let faced = (
                 i32::from(pos.x) + i32::from(dx),
                 i32::from(pos.y) + i32::from(dy),
             );
-            if faced != (i32::from(work.0), i32::from(work.1)) {
+            let same_level = (site.grid, site.z) == (pos.grid, pos.z);
+            if !same_level || faced != (i32::from(site.x), i32::from(site.y)) {
                 world.entity_mut(player_entity).remove::<WorkingOn>();
             }
         }
@@ -151,18 +150,19 @@ impl TickSystem for MovementSystem {
             return;
         }
 
-        // Uphill off stairs: up to the level above, or nowhere.
-        if let (Some(grid), Some(dir)) = (
-            grids.get(here.grid),
-            Heading::from_offset(command.dx as i8, command.dy as i8),
-        ) {
-            if vertical::climbs_stairs(grid, here, dir) {
-                let defs = world.resource::<Defs>();
-                if let Some(landing) = vertical::stairs_up(grid, defs, here) {
-                    world.entity_mut(player_entity).insert(landing);
-                }
-                return;
+        // Uphill off stairs: up to the level above, or nowhere. A closed
+        // door at the top opens instead, as a step into one does.
+        let dir = Heading::from_offset(command.dx as i8, command.dy as i8);
+        let up_stairs = grids
+            .get(here.grid)
+            .zip(dir)
+            .filter(|(grid, dir)| vertical::climbs_stairs(grid, here, *dir))
+            .map(|(grid, _)| vertical::stairs_up(grid, world.resource::<Defs>(), here));
+        if let Some(landing) = up_stairs {
+            if let Some(landing) = landing.filter(|&l| !grids.open_closed_door(l)) {
+                world.entity_mut(player_entity).insert(landing);
             }
+            return;
         }
 
         // Get the player's Position and apply movement.
@@ -211,13 +211,9 @@ impl MovementSystem {
         // Check if target is blocked
         let blocked = tile_map.is_blocked(tx, ty);
         if blocked {
-            // If it's a closed door, open it instead of moving
-            if let (Some(TileKind::Door), Some(TileState::Door { open: false })) =
-                (tile_map.tile(tx, ty), tile_map.state(tx, ty))
-            {
-                let _ = tile_map.set_state(tx, ty, TileState::Door { open: true });
-            }
-            // Airlock stays sealed, wall stays wall
+            // A closed door opens instead of being walked into; an airlock
+            // stays sealed, a wall stays wall.
+            tile_map.open_closed_door(tx, ty);
             return;
         }
 

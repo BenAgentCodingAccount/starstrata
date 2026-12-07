@@ -6,14 +6,15 @@
 //!   crew paths across levels.
 //! - Phase 4: air and light between levels, through the upper deck's hole.
 
+use bevy_ecs::entity::Entity;
 use starstrata::game::demo_levels::{LADDER, LOWER_DECK, STAIRWELL, UPPER_DECK_HOLE};
 use starstrata::game::engine::GameEngine;
 use starstrata::game::pathfinding::find_path_across;
 use starstrata::game::world::{
     Decoration, Heading, ItemContainer, MoveIntent, Path, PersistId, PlayerCommand, Position,
-    TileKind, Underlay,
+    TileKind, TileState, Underlay,
 };
-use starstrata::game::{GridId, SiteAction};
+use starstrata::game::{ConstructionSite, GridId, SiteAction};
 use starstrata::render::build_snapshot;
 
 /// The demo scene with the player moved to `(x, y)` on level `z`, facing
@@ -436,4 +437,152 @@ fn the_player_under_the_hole_lights_the_deck_above() {
     assert_eq!(light(&engine, hx, hy + 1, 0), 5);
     assert_eq!(light(&engine, hx, hy + 1, 1), 4);
     assert_eq!(light(&engine, hx, hy + 2, 1), 3);
+}
+
+// ---- Doors and work across levels ----
+
+/// The demo scene with a closed door on the stairs' landing, `(70, 83)` on
+/// level +1.
+fn demo_with_door_on_landing() -> (GameEngine, Position) {
+    let mut engine = GameEngine::new_demo_scene();
+    let (sx, sy) = STAIRWELL;
+    let door = Position::new(GridId::PRIMARY, sx, sy - 1, 1);
+    let level = engine.grids.get_mut(GridId::PRIMARY).unwrap();
+    let map = &mut level.level_mut(1).unwrap().tile_map;
+    map.set_tile(door.x, door.y, TileKind::Door).unwrap();
+    (engine, door)
+}
+
+fn door_open(engine: &GameEngine, door: Position) -> bool {
+    let map = &engine.grids.primary().level(door.z).unwrap().tile_map;
+    map.state(door.x, door.y) == Some(TileState::Door { open: true })
+}
+
+/// The demo's first crew member, sent from `start` along a path to `goal`.
+fn crew_walking(engine: &mut GameEngine, start: Position, goal: Position) -> Entity {
+    let crew = engine
+        .ecs
+        .query::<(Entity, &Path)>()
+        .iter(&engine.ecs)
+        .map(|(e, _)| e)
+        .next()
+        .expect("the demo has crew");
+    *engine.ecs.get_mut::<Position>(crew).unwrap() = start;
+    // Only this path moves them: no routine sends them elsewhere.
+    engine
+        .ecs
+        .entity_mut(crew)
+        .remove::<starstrata::game::world::Routine>();
+    let path = find_path_across(&engine.grids, engine.defs(), start, goal).unwrap();
+    engine.ecs.get_mut::<Path>(crew).unwrap().0 = path;
+    crew
+}
+
+#[test]
+fn walking_up_the_stairs_into_a_closed_door_opens_it_first() {
+    let (sx, sy) = STAIRWELL;
+    let (mut engine, door) = demo_with_door_on_landing();
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(GridId::PRIMARY, sx, sy, 0);
+    *engine.ecs.get_mut::<Heading>(player).unwrap() = Heading::N;
+    engine.enqueue_move(MoveIntent::up());
+    engine.tick();
+    assert_eq!(player_at(&engine).z, 0, "still on the stairs");
+    assert!(door_open(&engine, door), "the step opened the door");
+    engine.enqueue_move(MoveIntent::up());
+    engine.tick();
+    assert_eq!(player_at(&engine), door, "then walks through");
+}
+
+#[test]
+fn crew_open_a_closed_door_at_the_top_of_the_stairs_and_close_it_behind() {
+    let (sx, sy) = STAIRWELL;
+    let (mut engine, door) = demo_with_door_on_landing();
+    let goal = Position::new(GridId::PRIMARY, sx, sy - 2, 1);
+    let crew = crew_walking(
+        &mut engine,
+        Position::new(GridId::PRIMARY, sx, sy + 1, 0),
+        goal,
+    );
+    let mut through = false;
+    for _ in 0..200 {
+        engine.tick();
+        let at = *engine.ecs.get::<Position>(crew).unwrap();
+        if at == door {
+            assert!(door_open(&engine, door), "never inside a closed door");
+            through = true;
+        }
+        if at == goal && !door_open(&engine, door) {
+            break;
+        }
+    }
+    assert!(through, "the crew member went through the door");
+    assert_eq!(*engine.ecs.get::<Position>(crew).unwrap(), goal);
+    assert!(!door_open(&engine, door), "and closed it behind");
+}
+
+#[test]
+fn crew_close_a_door_left_on_the_level_above() {
+    let (sx, sy) = STAIRWELL;
+    let (mut engine, door) = demo_with_door_on_landing();
+    let below = (sx, sy - 1);
+    let state_below = |engine: &GameEngine| {
+        let map = &engine.grids.primary().level(0).unwrap().tile_map;
+        (map.tile(below.0, below.1), map.state(below.0, below.1))
+    };
+    let before = state_below(&engine);
+    // From above the landing down to the quarters: through the door, then
+    // straight down the stairs whose landing it is.
+    let goal = Position::new(GridId::PRIMARY, sx, sy + 1, 0);
+    let crew = crew_walking(
+        &mut engine,
+        Position::new(GridId::PRIMARY, sx, sy - 2, 1),
+        goal,
+    );
+    let path = engine.ecs.get::<Path>(crew).unwrap().0.clone();
+    assert_eq!(path[0], door, "through the door");
+    assert_eq!(path[1].z, 0, "then down the stairs");
+    for _ in 0..200 {
+        engine.tick();
+        if *engine.ecs.get::<Position>(crew).unwrap() == goal && !door_open(&engine, door) {
+            break;
+        }
+    }
+    assert_eq!(*engine.ecs.get::<Position>(crew).unwrap(), goal);
+    assert!(!door_open(&engine, door), "the door above is closed");
+    assert_eq!(state_below(&engine), before, "level 0 is untouched");
+}
+
+#[test]
+fn work_goes_on_only_from_the_sites_own_level() {
+    // Start taking up the upper deck's floor at (81, 84).
+    let mut engine = demo_with_player_at(80, 84, 1, Heading::E);
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Deconstruct,
+    });
+    engine.tick();
+    let progress = |engine: &mut GameEngine, z: i16| {
+        engine
+            .construction_sites_on(GridId::PRIMARY, z)
+            .into_iter()
+            .find(|s| (s.0, s.1) == (81, 84))
+            .map(|s| s.3)
+    };
+    let upper = progress(&mut engine, 1).expect("the site is placed");
+    // A site at the same tile one level down, and the player there.
+    engine.spawn_with_id((
+        Position::new(GridId::PRIMARY, 81, 84, 0),
+        ConstructionSite {
+            action: SiteAction::Deconstruct,
+            progress: 0,
+        },
+    ));
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(GridId::PRIMARY, 80, 84, 0);
+    for _ in 0..3 {
+        engine.tick();
+    }
+    assert_eq!(progress(&mut engine, 0), Some(0), "not the site below");
+    assert_eq!(progress(&mut engine, 1), Some(upper), "nor the one above");
+    assert!(engine.player_action().is_none());
 }
