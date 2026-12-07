@@ -21,6 +21,10 @@ use crate::game::world::{PlayerCommand, Position};
 /// A dock joins two networks when each port has a cable beside it (the
 /// port's connector): the joined network pools its supply. Nothing else
 /// crosses a dock.
+///
+/// A cable riser with a riser on the same tile of the level above joins
+/// the networks beside each of them the same way (`docs/design/z-levels.md`,
+/// *Air, light and power*).
 pub struct PowerSystem {
     /// One cache per level: each level's networks are found on their own.
     caches: std::collections::BTreeMap<(GridId, i16), PowerCache>,
@@ -34,6 +38,8 @@ struct PowerCache {
     draws: Vec<u32>,
     tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
     networks: crate::game::power::GridNetworks,
+    /// The level's cable risers, row-major.
+    risers: Vec<(u16, u16)>,
 }
 
 impl PowerSystem {
@@ -102,6 +108,7 @@ impl TickSystem for PowerSystem {
                             draws: draws.clone(),
                             tile_overrides: level.tile_overrides.clone(),
                             networks,
+                            risers: crate::game::power::risers(&level.tile_map),
                         },
                     );
                 }
@@ -110,7 +117,7 @@ impl TickSystem for PowerSystem {
         let nets: Vec<&crate::game::power::GridNetworks> =
             ids.iter().map(|id| &self.caches[id].networks).collect();
         let index = |id: GridId, z: i16| ids.iter().position(|g| *g == (id, z));
-        let joins: Vec<((usize, usize), (usize, usize))> = grids
+        let mut joins: Vec<((usize, usize), (usize, usize))> = grids
             .docks
             .links()
             .iter()
@@ -122,6 +129,23 @@ impl TickSystem for PowerSystem {
                 Some(((pg, pn), (cg, cn)))
             })
             .collect();
+        // Riser pairs: a riser and the riser right above it.
+        for (low, &(grid, z)) in ids.iter().enumerate() {
+            let Some(high) = z.checked_add(1).and_then(|up| index(grid, up)) else {
+                continue;
+            };
+            let above = &self.caches[&ids[high]].risers;
+            for &(x, y) in &self.caches[&(grid, z)].risers {
+                let paired = above
+                    .binary_search_by_key(&(y, x), |&(ax, ay)| (ay, ax))
+                    .is_ok();
+                if let (true, Some(a), Some(b)) =
+                    (paired, nets[low].touching(x, y), nets[high].touching(x, y))
+                {
+                    joins.push(((low, a), (high, b)));
+                }
+            }
+        }
         let statuses = crate::game::power::share_across(&nets, &joins);
         let mut statuses = statuses.into_iter();
         for grid in grids.iter_mut() {
@@ -269,5 +293,45 @@ mod tests {
             status.powered,
             vec![(95, 76), (96, 76), (103, 76), (107, 76)]
         );
+    }
+
+    /// The demo with a lamp on the lower deck at (97, 82), cabled east to
+    /// (99, 82), and a riser at (100, 82) on level −1. With `upper`, a
+    /// riser at (100, 82) on level 0 too, cabled east to engineering's
+    /// network at (103, 82).
+    fn lower_deck_lamp(upper: bool) -> GameEngine {
+        let mut engine = GameEngine::new_demo_scene();
+        let grid = engine.grids.primary_mut();
+        let lower = &mut grid.level_mut(-1).unwrap().tile_map;
+        lower.set_tile(97, 82, TileKind::Lamp).unwrap();
+        for x in 98..=99 {
+            lower.set_tile(x, 82, TileKind::Cable).unwrap();
+        }
+        lower.set_tile(100, 82, TileKind::CableRiser).unwrap();
+        if upper {
+            let base = &mut grid.level_mut(0).unwrap().tile_map;
+            base.set_tile(100, 82, TileKind::CableRiser).unwrap();
+            for x in 101..=102 {
+                base.set_tile(x, 82, TileKind::Cable).unwrap();
+            }
+        }
+        engine.tick();
+        engine
+    }
+
+    #[test]
+    fn a_riser_pair_carries_power_between_levels() {
+        let lit = |engine: &GameEngine| {
+            let lower = engine.grids.primary().level(-1).unwrap();
+            lower.power.powered.contains(&(97, 82))
+        };
+        assert!(!lit(&lower_deck_lamp(false)), "a lone riser joins nothing");
+        let engine = lower_deck_lamp(true);
+        assert!(lit(&engine), "the reactor on level 0 feeds the lamp below");
+        // Both levels report the joined network's totals.
+        let lower = &engine.grids.primary().level(-1).unwrap().power;
+        let base = &engine.grids.primary().level(0).unwrap().power;
+        assert_eq!(lower.networks[0].supply, 20);
+        assert!(base.networks.iter().any(|n| n.supply == 20));
     }
 }

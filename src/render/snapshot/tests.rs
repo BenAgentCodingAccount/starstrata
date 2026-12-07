@@ -197,6 +197,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Helm",
             "Stairs",
             "Ladder",
+            "Cable riser",
             "Deconstruct"
         ]
     );
@@ -297,6 +298,7 @@ fn snapshot_site_menu_rows_listed_on_reactor_tile() {
             "Helm",
             "Stairs",
             "Ladder",
+            "Cable riser",
             "Deconstruct"
         ]
     );

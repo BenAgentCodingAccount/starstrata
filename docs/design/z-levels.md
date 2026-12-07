@@ -1,7 +1,6 @@
 # Z-levels: grids several levels tall
 
-Status: phases 1 (levels in the model) and 2 (several levels) done;
-phases 3 to 5 to do. Each
+Status: phases 1 to 4 done; phase 5 (seeing below) to do. Each
 phase below is one pull request. Under Rule 0, every PR also splits the oversized files it
 touches.
 
@@ -240,9 +239,26 @@ Each phase is one PR with the full gate green.
      version stays 17. The pinned hashes are re-pinned after the digest
      check: level 0 and every entity match main, reading the two new tiles
      as the floor they were.
-4. **Air, light and power between levels.**
-   - Vertical air exchange and light through Open.
-   - Cable risers with their art.
+4. **Air, light and power between levels.** Done.
+   - `vertical::openings` lists the tiles of a level whose floor lets air
+     (or light) through to the level below, row-major.
+   - `AtmosphereSystem` steps each level, then exchanges air and heat at
+     every air opening, lowest pair of levels first, then across docks. The
+     openings are cached per level pair and found again only when the upper
+     level's tiles change.
+   - Light is found for all the levels of a grid at once
+     (`compute_levels_light`, `src/game/lighting/`): it spreads up and down
+     through light openings, losing one level per step as it does sideways.
+   - `TileKind::CableRiser` (discriminant 15), buildable on Floor (site code
+     13). A riser joins the cable network on its level to a riser directly
+     above it; the joined networks share power like docked ones. Drawn from
+     `cable_riser.png` (fallback `#C9A227`, terminal `R`); cables connect to
+     it.
+   - The demo places no riser: joining a lower-deck lamp would change how
+     engineering sheds power. Tests cover it instead.
+   - No save format change, so the save version stays 17. The pinned hashes
+     are re-pinned after the digest check: level 0 (tiles, air, power,
+     light) and every entity match main.
 5. **Seeing below.**
    - Lower-level layers in the snapshot, darkened drawing through Open (CPU
      and GPU, checked by the parity test).

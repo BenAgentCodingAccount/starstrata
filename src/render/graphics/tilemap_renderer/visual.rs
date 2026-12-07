@@ -36,11 +36,13 @@ pub enum TileVisual {
     LadderDown,
     /// A ladder's middle, through a hatch both ways.
     LadderBoth,
+    /// A cable riser.
+    CableRiser,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 20] = [
+    pub const ALL: [TileVisual; 21] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -61,6 +63,7 @@ impl TileVisual {
         TileVisual::LadderUp,
         TileVisual::LadderDown,
         TileVisual::LadderBoth,
+        TileVisual::CableRiser,
     ];
 
     /// The asset file name for this visual.
@@ -86,6 +89,7 @@ impl TileVisual {
             TileVisual::LadderUp => "ladder_up.png",
             TileVisual::LadderDown => "ladder_down.png",
             TileVisual::LadderBoth => "ladder_both.png",
+            TileVisual::CableRiser => "cable_riser.png",
         }
     }
 
@@ -110,6 +114,7 @@ impl TileVisual {
             TileVisual::LadderUp | TileVisual::LadderDown | TileVisual::LadderBoth => {
                 TileKind::Ladder
             }
+            TileVisual::CableRiser => TileKind::CableRiser,
         }
     }
 
@@ -136,6 +141,7 @@ impl TileVisual {
             TileVisual::LadderUp => 17,
             TileVisual::LadderDown => 18,
             TileVisual::LadderBoth => 19,
+            TileVisual::CableRiser => 20,
         }
     }
 }
@@ -164,6 +170,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Open, _) => TileVisual::Open,
         (TileKind::Stairs, _) => TileVisual::Stairs,
         (TileKind::Ladder, _) => TileVisual::LadderUp,
+        (TileKind::CableRiser, _) => TileVisual::CableRiser,
     }
 }
 

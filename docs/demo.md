@@ -132,6 +132,7 @@ The station has three levels (`docs/design/z-levels.md`): the lower deck under e
 | Open (a hole) | — | `#1A1C24` | `_` | No (you fall) |
 | Stairs | — | `#8A8F98` | `<` | No |
 | Ladder | — | `#6E7480` | `h` | No |
+| Cable riser | — | `#C9A227` | `R` | No |
 
 > **Door at (103, 93):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
 >

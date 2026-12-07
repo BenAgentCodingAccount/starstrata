@@ -46,6 +46,39 @@ pub fn passes(grid: &Grid, defs: &Defs, x: u16, y: u16, lower_z: i16, what: Thro
     }
 }
 
+/// Every tile `(x, y)`, row-major, where `what` passes between level
+/// `lower_z` and the level above ([`passes`] for each). Empty when there is
+/// no level above. One scan of the upper level, so callers cache it by that
+/// level's [`crate::game::world::TileMap::generation`].
+pub fn openings(grid: &Grid, defs: &Defs, lower_z: i16, what: Through) -> Vec<(u16, u16)> {
+    let Some(upper) = lower_z.checked_add(1).and_then(|z| grid.level(z)) else {
+        return Vec::new();
+    };
+    if grid.level(lower_z).is_none() {
+        return Vec::new();
+    }
+    // Which kinds let `what` through, looked up once.
+    let mut lets_through = [false; TileKind::ALL.len()];
+    for kind in TileKind::ALL {
+        let v = defs.tile(kind).vertical;
+        lets_through[kind as usize] = match what {
+            Through::Fall => v.fall,
+            Through::Air => v.air,
+            Through::Light => v.light,
+            Through::Sight => v.sight,
+        };
+    }
+    let map = &upper.tile_map;
+    let width = usize::from(map.width());
+    let (tiles, _) = map.cells();
+    tiles
+        .iter()
+        .enumerate()
+        .filter(|(_, kind)| lets_through[**kind as usize])
+        .map(|(i, _)| ((i % width) as u16, (i / width) as u16))
+        .collect()
+}
+
 /// Whether level `z` of `grid` has gravity. Always true for now; it becomes
 /// data per grid or per level when floating arrives.
 pub fn has_gravity(_grid: &Grid, _z: i16) -> bool {
@@ -253,6 +286,27 @@ mod tests {
         assert!(passes(grid, defs(), 2, 1, 0, Through::Air));
         // Nothing passes up out of the top level.
         assert!(!passes(grid, defs(), 1, 1, 1, Through::Air));
+    }
+
+    #[test]
+    fn openings_list_every_tile_that_lets_it_through() {
+        let mut grids = two_levels();
+        set(&mut grids, at(4, 1, 1), TileKind::Open);
+        set(&mut grids, at(2, 3, 1), TileKind::Ladder);
+        let grid = grids.primary();
+        assert_eq!(
+            openings(grid, defs(), 0, Through::Air),
+            vec![(4, 1), (2, 3)]
+        );
+        assert_eq!(openings(grid, defs(), 0, Through::Fall), vec![(4, 1)]);
+        assert!(
+            openings(grid, defs(), 1, Through::Air).is_empty(),
+            "no level above"
+        );
+        assert!(
+            openings(grid, defs(), -1, Through::Air).is_empty(),
+            "no level below"
+        );
     }
 
     #[test]

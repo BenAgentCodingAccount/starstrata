@@ -1,0 +1,309 @@
+//! [`LightSystem`]: keeps every level's light map current, recomputing a
+//! grid only when something its light depends on changes.
+
+use std::collections::{BTreeMap, VecDeque};
+
+use super::compute::{compute_levels_light, LevelLight, REACTOR_KIND};
+use super::LightMap;
+use crate::game::defs::Defs;
+use crate::game::engine::TickSystem;
+use crate::game::grid::{Grid, GridId, Grids};
+use crate::game::vertical::{openings, Through};
+use crate::game::world::Position;
+
+/// Light system: sets every level's `light` each tick.
+///
+/// A grid's levels are lit together, since light crosses between them. The
+/// result is cached per grid and recomputed only when a level's tiles,
+/// powered list, reactors or the player on it change.
+pub struct LightSystem {
+    caches: BTreeMap<GridId, LightCache>,
+    /// Number of times a grid's light has been (re)computed. For testing
+    /// the recompute-on-change behaviour.
+    recompute_count: usize,
+}
+
+/// The inputs and result of one grid's last light computation.
+struct LightCache {
+    inputs: Vec<LevelInputs>,
+    lights: Vec<LightMap>,
+}
+
+/// What one level's light depends on. The openings between levels follow
+/// from the tiles, so the generations cover them.
+#[derive(PartialEq, Eq)]
+struct LevelInputs {
+    generation: u64,
+    powered: Vec<(u16, u16)>,
+    reactors: Vec<(Position, u16)>,
+    player_pos: Option<Position>,
+}
+
+impl LightSystem {
+    pub fn new() -> Self {
+        Self {
+            caches: BTreeMap::new(),
+            recompute_count: 0,
+        }
+    }
+}
+
+impl Default for LightSystem {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Light every level of `grid`, lowest first.
+fn light_grid(
+    grid: &Grid,
+    defs: &Defs,
+    decorations: &[Vec<(Position, u16)>],
+    players: &[Option<Position>],
+) -> Vec<LightMap> {
+    let ups: Vec<Vec<(u16, u16)>> = grid
+        .levels
+        .zs()
+        .map(|z| openings(grid, defs, z, Through::Light))
+        .collect();
+    let inputs: Vec<LevelLight> = grid
+        .levels
+        .iter()
+        .enumerate()
+        .map(|(i, (_, level))| LevelLight {
+            tile_map: &level.tile_map,
+            power: &level.power,
+            decorations: &decorations[i],
+            player: players[i],
+            up: &ups[i],
+        })
+        .collect();
+    compute_levels_light(&inputs)
+}
+
+impl TickSystem for LightSystem {
+    fn run(
+        &mut self,
+        world: &mut bevy_ecs::world::World,
+        grids: &mut Grids,
+        _tick: u64,
+        _input_buffer: &mut VecDeque<crate::game::world::PlayerCommand>,
+    ) {
+        let all_decorations = crate::game::systems::decorations(world);
+        let player = world
+            .get_resource::<crate::game::engine::DesignatedPlayer>()
+            .and_then(|dp| dp.0)
+            .and_then(|e| world.get::<Position>(e).copied());
+        let defs: &Defs = match world.get_resource::<Defs>() {
+            Some(defs) => defs,
+            None => Defs::builtin(),
+        };
+
+        for grid in grids.iter_mut() {
+            let id = grid.id;
+            let decorations: Vec<Vec<(Position, u16)>> = grid
+                .levels
+                .zs()
+                .map(|z| {
+                    all_decorations
+                        .iter()
+                        .filter(|(p, _)| p.grid == id && p.z == z)
+                        .copied()
+                        .collect()
+                })
+                .collect();
+            // The player lights the level they stand on (and through it,
+            // the levels it opens onto).
+            let players: Vec<Option<Position>> = grid
+                .levels
+                .zs()
+                .map(|z| player.filter(|p| p.grid == id && p.z == z))
+                .collect();
+            let inputs: Vec<LevelInputs> = grid
+                .levels
+                .iter()
+                .enumerate()
+                .map(|(i, (_, level))| LevelInputs {
+                    generation: level.tile_map.generation(),
+                    powered: level.power.powered.clone(),
+                    reactors: decorations[i]
+                        .iter()
+                        .filter(|(_, kind)| *kind == REACTOR_KIND)
+                        .copied()
+                        .collect(),
+                    player_pos: players[i],
+                })
+                .collect();
+
+            let fresh = matches!(self.caches.get(&id), Some(c) if c.inputs == inputs);
+            if !fresh {
+                self.recompute_count += 1;
+                let lights = light_grid(grid, defs, &decorations, &players);
+                self.caches.insert(id, LightCache { inputs, lights });
+            }
+            let lights = &self.caches[&id].lights;
+            for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
+                level.light = light.clone();
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Light;
+    use super::*;
+    use crate::game::engine::DesignatedPlayer;
+    use crate::game::grid::GridTransform;
+    use crate::game::world::{Decoration, TileKind, TileMap};
+    use bevy_ecs::world::World;
+
+    fn empty_map() -> TileMap {
+        TileMap::filled(40, 40, TileKind::Floor)
+    }
+
+    fn light_at(lm: &LightMap, x: u16, y: u16) -> u8 {
+        lm.light(x, y).level
+    }
+
+    /// One grid over `tile_map` with `powered` as its powered list.
+    fn one_grid(tile_map: TileMap, powered: Vec<(u16, u16)>) -> Grids {
+        let mut grids = Grids::new();
+        let id = grids.spawn_grid(tile_map, GridTransform::IDENTITY, true);
+        grids
+            .get_mut(id)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .power
+            .powered = powered;
+        grids
+    }
+
+    #[test]
+    fn recompute_count_stable_when_nothing_changes() {
+        let mut tile_map = empty_map();
+        let _ = tile_map.set_tile(20, 20, TileKind::Lamp);
+        let mut grids = one_grid(tile_map, vec![(20, 20)]);
+        let mut world = World::new();
+        let mut sys = LightSystem::new();
+        sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
+        assert_eq!(sys.recompute_count, 1, "first run computes");
+        for _ in 0..10 {
+            sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
+        }
+        assert_eq!(
+            sys.recompute_count, 1,
+            "no recompute when nothing changes across 10 ticks"
+        );
+        assert_eq!(
+            light_at(&grids.primary().level(0).unwrap().light, 20, 20),
+            Light::MAX_LIGHT
+        );
+    }
+
+    #[test]
+    fn recompute_count_changes_on_tile_change() {
+        let mut grids = one_grid(empty_map(), Vec::new());
+        let mut world = World::new();
+        let mut sys = LightSystem::new();
+        sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
+        let after_first = sys.recompute_count;
+        // Changing a tile bumps the generation, forcing a recompute.
+        let _ = grids
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .tile_map
+            .set_subfloor(5, 5, true);
+        sys.run(&mut world, &mut grids, 1, &mut VecDeque::new());
+        assert_eq!(
+            sys.recompute_count,
+            after_first + 1,
+            "exactly one recompute after a tile change"
+        );
+    }
+
+    #[test]
+    fn recompute_count_changes_on_player_move() {
+        let mut grids = one_grid(empty_map(), Vec::new());
+        let mut world = World::new();
+        let player = world.spawn(Position::primary(20, 20)).id();
+        world.insert_resource(DesignatedPlayer(Some(player)));
+        let mut sys = LightSystem::new();
+        sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
+        let after_first = sys.recompute_count;
+        // Moving the player changes the light source position.
+        if let Some(mut p) = world.get_mut::<Position>(player) {
+            *p = Position::primary(25, 25);
+        }
+        sys.run(&mut world, &mut grids, 1, &mut VecDeque::new());
+        assert_eq!(
+            sys.recompute_count,
+            after_first + 1,
+            "exactly one recompute after the player moves"
+        );
+    }
+
+    #[test]
+    fn each_grid_is_lit_by_its_own_sources_only() {
+        let mut grids = one_grid(empty_map(), Vec::new());
+        let other = grids.spawn_grid(empty_map(), GridTransform::IDENTITY, false);
+        let mut world = World::new();
+        // The player and a reactor stand on the second grid.
+        let player = world.spawn(Position::new(other, 10, 10, 0)).id();
+        world.insert_resource(DesignatedPlayer(Some(player)));
+        world.spawn((
+            Position::new(other, 30, 30, 0),
+            Decoration { kind: REACTOR_KIND },
+        ));
+        let mut sys = LightSystem::new();
+        sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
+        assert_eq!(
+            light_at(&grids.get(other).unwrap().level(0).unwrap().light, 10, 10),
+            5
+        );
+        assert_eq!(
+            light_at(&grids.get(other).unwrap().level(0).unwrap().light, 30, 30),
+            10
+        );
+        assert_eq!(
+            light_at(&grids.primary().level(0).unwrap().light, 10, 10),
+            0
+        );
+        assert_eq!(
+            light_at(&grids.primary().level(0).unwrap().light, 30, 30),
+            0
+        );
+
+        // Moving the player recomputes only the grid they are on.
+        let before = sys.recompute_count;
+        world.get_mut::<Position>(player).unwrap().x = 11;
+        sys.run(&mut world, &mut grids, 1, &mut VecDeque::new());
+        assert_eq!(sys.recompute_count, before + 1);
+    }
+
+    #[test]
+    fn a_lamp_lights_the_level_above_through_the_demo_hole() {
+        use crate::game::demo_levels::UPPER_DECK_HOLE;
+        let mut engine = crate::game::engine::GameEngine::new_demo_scene();
+        let (hx, hy) = UPPER_DECK_HOLE.min;
+        // A powered lamp on level 0 right under the hole.
+        let base = engine.grids.primary_mut().level_mut(0).unwrap();
+        base.tile_map.set_tile(hx, hy, TileKind::Lamp).unwrap();
+        let mut sys = LightSystem::new();
+        engine
+            .grids
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .power
+            .powered = vec![(hx, hy)];
+        sys.run(&mut engine.ecs, &mut engine.grids, 0, &mut VecDeque::new());
+        let upper = &engine.grids.primary().level(1).unwrap().light;
+        assert_eq!(light_at(upper, hx, hy), Light::MAX_LIGHT - 1);
+        // A floor elsewhere on the deck lets nothing through: lit only by
+        // spreading across the deck from the hole.
+        assert_eq!(light_at(upper, hx, hy + 3), Light::MAX_LIGHT - 4);
+    }
+}

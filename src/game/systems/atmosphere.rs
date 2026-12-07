@@ -1,12 +1,14 @@
 //! The atmosphere tick system.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 
 use bevy_ecs::world::World;
 
 use crate::game::atmosphere::{atmosphere_step_covered, exchange_across};
-use crate::game::grid::Grids;
+use crate::game::defs::Defs;
+use crate::game::grid::{GridId, Grids};
 use crate::game::schedule::TickSystem;
+use crate::game::vertical::{openings, Through};
 use crate::game::world::PlayerCommand;
 
 /// Atmosphere system: runs the atmosphere simulation step.
@@ -14,7 +16,49 @@ use crate::game::world::PlayerCommand;
 /// Registered with `RunCondition::FixedInterval(ATMOS_TICK_INTERVAL)` so it
 /// runs every N ticks. The interval slows flow per game tick because the
 /// flow per step is fixed.
-pub struct AtmosphereSystem;
+///
+/// Each step, in a fixed order:
+/// 1. every level of every grid steps on its own, lowest first;
+/// 2. air and heat cross between levels, at every tile whose floor lets air
+///    through ([`openings`]), lowest pair of levels first, tiles row-major;
+/// 3. air and heat cross each dock, between the two port tiles.
+///
+/// Both crossings use [`exchange_across`]: the same rules as neighbours on
+/// one level.
+#[derive(Default)]
+pub struct AtmosphereSystem {
+    /// Where air crosses between each level and the one above it, by
+    /// `(grid, lower z)`, with the generation of the upper level it was
+    /// found from. Derived from the tiles, so never saved.
+    openings: BTreeMap<(GridId, i16), (u64, Vec<(u16, u16)>)>,
+}
+
+impl AtmosphereSystem {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The air openings above level `lower_z` of `grid`, found again only
+    /// when the level above has changed.
+    fn air_openings(
+        &mut self,
+        grid: &crate::game::grid::Grid,
+        defs: &Defs,
+        lower_z: i16,
+    ) -> &[(u16, u16)] {
+        let generation = grid
+            .level(lower_z + 1)
+            .map_or(0, |l| l.tile_map.generation());
+        let entry = self
+            .openings
+            .entry((grid.id, lower_z))
+            .or_insert_with(|| (generation, openings(grid, defs, lower_z, Through::Air)));
+        if entry.0 != generation {
+            *entry = (generation, openings(grid, defs, lower_z, Through::Air));
+        }
+        &entry.1
+    }
+}
 
 impl TickSystem for AtmosphereSystem {
     fn run(
@@ -24,9 +68,8 @@ impl TickSystem for AtmosphereSystem {
         _tick: u64,
         _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
-        let _ = world;
-        // Each level of each grid on its own, lowest first; a docked port's
-        // outside side doesn't leak.
+        // 1. Each level of each grid on its own, lowest first; a docked
+        // port's outside side doesn't leak.
         let docks = &grids.docks;
         let covered: Vec<Vec<_>> = grids
             .iter()
@@ -42,7 +85,32 @@ impl TickSystem for AtmosphereSystem {
                 atmosphere_step_covered(&mut level.atmos, &level.tile_map, covered);
             }
         }
-        // Then air and heat cross each dock, between the two port tiles.
+        // 2. Between levels.
+        let defs = world.resource::<Defs>();
+        for grid in grids.iter_mut() {
+            let (lowest, highest) = (grid.levels.lowest(), grid.levels.highest());
+            for lower_z in lowest..highest {
+                let tiles = self.air_openings(grid, defs, lower_z).to_vec();
+                if tiles.is_empty() {
+                    continue;
+                }
+                let (low, high) = grid
+                    .levels
+                    .pair_mut(lower_z)
+                    .expect("both levels are in range");
+                for tile in tiles {
+                    exchange_across(
+                        &mut low.atmos,
+                        &low.tile_map,
+                        tile,
+                        &mut high.atmos,
+                        &high.tile_map,
+                        tile,
+                    );
+                }
+            }
+        }
+        // 3. Then air and heat cross each dock, between the two port tiles.
         let links = grids.docks.links().to_vec();
         for link in links {
             if let Some((p, c)) = grids.pair_mut(link.parent.grid, link.child.grid) {
@@ -60,5 +128,40 @@ impl TickSystem for AtmosphereSystem {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::game::demo_levels::UPPER_DECK_HOLE;
+    use crate::game::test_support::*;
+
+    /// Pressure at `(x, y)` on level `z` of the demo station.
+    fn pressure(engine: &GameEngine, x: u16, y: u16, z: i16) -> u64 {
+        let level = engine.grids.primary().level(z).unwrap();
+        level.atmos.mix(x, y).pressure_pa()
+    }
+
+    #[test]
+    fn air_flows_down_through_a_hole_but_not_through_a_floor() {
+        let mut engine = GameEngine::new_demo_scene();
+        let (hx, hy) = UPPER_DECK_HOLE.min;
+        // Empty the upper deck's air around the hole and at a far corner.
+        for (x, y) in [(hx, hy), (68, 76)] {
+            let level = engine.grids.primary_mut().level_mut(1).unwrap();
+            level
+                .atmos
+                .set_mix(x, y, crate::game::atmosphere::GasMix::empty())
+                .unwrap();
+        }
+        let below = pressure(&engine, hx, hy, 0);
+        let far_below = pressure(&engine, 68, 76, 0);
+        engine.tick();
+        assert!(pressure(&engine, hx, hy, 1) > 0, "air came up the hole");
+        assert!(
+            pressure(&engine, hx, hy, 0) < below,
+            "and left the level below"
+        );
+        assert_eq!(pressure(&engine, 68, 76, 0), far_below, "floor holds");
     }
 }

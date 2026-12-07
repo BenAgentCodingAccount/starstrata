@@ -150,6 +150,17 @@ impl Levels {
         self.zs().zip(self.levels.iter_mut())
     }
 
+    /// The level at `lower_z` and the one above it, both mutably, when the
+    /// grid has both.
+    pub fn pair_mut(&mut self, lower_z: i16) -> Option<(&mut Level, &mut Level)> {
+        let i = self.index(lower_z)?;
+        if i + 1 >= self.levels.len() {
+            return None;
+        }
+        let (low, high) = self.levels.split_at_mut(i + 1);
+        Some((&mut low[i], &mut high[0]))
+    }
+
     /// The width and height every level shares.
     pub fn size(&self) -> (u16, u16) {
         let map = &self.levels[0].tile_map;

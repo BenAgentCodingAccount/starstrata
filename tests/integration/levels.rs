@@ -4,6 +4,7 @@
 //!   Those tests place the player or things on a level directly.
 //! - Phase 3: moving between levels: the stairs, the ladder, falling, and
 //!   crew paths across levels.
+//! - Phase 4: air and light between levels, through the upper deck's hole.
 
 use starstrata::game::demo_levels::{LADDER, LOWER_DECK, STAIRWELL, UPPER_DECK_HOLE};
 use starstrata::game::engine::GameEngine;
@@ -367,4 +368,72 @@ fn the_snapshot_draws_each_ladder_end_by_what_it_joins() {
         snapshot.ladder_look_at(u32::from(lx), u32::from(ly)),
         LadderLook::Up
     );
+}
+
+// ---- Phase 4: air and light between levels ----
+
+#[test]
+fn a_breach_below_drains_the_upper_deck_through_its_hole() {
+    let mut engine = GameEngine::new_demo_scene();
+    // Breach the crew quarters' west hull on level 0.
+    engine
+        .grids
+        .primary_mut()
+        .level_mut(0)
+        .unwrap()
+        .tile_map
+        .set_tile(64, 80, TileKind::Floor)
+        .unwrap();
+    // The upper deck at its hole, and at a corner far from it.
+    let (hx, hy) = UPPER_DECK_HOLE.min;
+    let upper = |engine: &GameEngine, x, y| {
+        let level = engine.grids.primary().level(1).unwrap();
+        level.atmos.mix(x, y).pressure_pa()
+    };
+    let lower_deck = |engine: &GameEngine| {
+        let level = engine.grids.primary().level(-1).unwrap();
+        level.atmos.mix(100, 80).pressure_pa()
+    };
+    let (upper_before, lower_before) = (upper(&engine, hx, hy), lower_deck(&engine));
+    for _ in 0..300 {
+        engine.tick();
+    }
+    // The quarters vent slowly (a big room), and the deck follows them
+    // through the hole, from the hole outward.
+    let (at_hole, corner) = (upper(&engine, hx, hy), upper(&engine, 86, 85));
+    assert!(at_hole < upper_before, "the deck vents down its hole");
+    assert!(
+        at_hole < corner,
+        "starting at the hole: {at_hole} < {corner}"
+    );
+    // The lower deck is under engineering, sealed off from the quarters.
+    assert_eq!(lower_deck(&engine), lower_before);
+}
+
+#[test]
+fn the_player_under_the_hole_lights_the_deck_above() {
+    let (hx, hy) = UPPER_DECK_HOLE.min;
+    let mut engine = demo_with_player_at(hx, hy + 5, 0, Heading::N);
+    engine.tick();
+    let light = |engine: &GameEngine, x, y, z| {
+        engine
+            .grids
+            .primary()
+            .level(z)
+            .unwrap()
+            .light
+            .light(x, y)
+            .level
+    };
+    // Four tiles from the hole's south row (hy + 1): too far to reach up.
+    assert_eq!(light(&engine, hx, hy + 1, 1), 0);
+    *engine
+        .ecs
+        .get_mut::<Position>(engine.player().unwrap())
+        .unwrap() = Position::new(GridId::PRIMARY, hx, hy + 1, 0);
+    engine.tick();
+    // Right under the hole: 5 on level 0, 4 just above, 3 one tile on.
+    assert_eq!(light(&engine, hx, hy + 1, 0), 5);
+    assert_eq!(light(&engine, hx, hy + 1, 1), 4);
+    assert_eq!(light(&engine, hx, hy + 2, 1), 3);
 }

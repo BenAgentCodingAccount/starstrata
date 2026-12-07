@@ -932,7 +932,8 @@ mod tests {
                         | TileKind::Helm
                         | TileKind::Open
                         | TileKind::Stairs
-                        | TileKind::Ladder => {}
+                        | TileKind::Ladder
+                        | TileKind::CableRiser => {}
                     }
                 }
             }
