@@ -1,0 +1,232 @@
+//! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`):
+//! every file is there at its exact size, alpha is 0 or 255 only, tiles are
+//! opaque, and cable and pipe pieces join up at the tile edges.
+
+#![cfg(feature = "graphics")]
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use image::RgbaImage;
+
+/// One tile, in pixels.
+const TILE: u32 = 32;
+
+/// Plain tiles (one image each).
+const TILES: &[&str] = &[
+    "wall",
+    "floor",
+    "subfloor",
+    "ground",
+    "space",
+    "door_closed",
+    "door_open",
+    "airlock_sealed",
+    "airlock_open",
+    "storage",
+    "cable",
+    "pipe",
+    "lamp",
+    "table",
+    "hydroponics",
+    "vent",
+    "window",
+    "site",
+];
+
+/// Tiles that may be transparent (overlays).
+const OVERLAY_TILES: &[&str] = &["site", "window"];
+
+/// Tiles drawn per heading (`_s`, `_n`, `_e`).
+const HEADING_TILES: &[&str] = &["helm", "machine", "machine_off", "locker", "bunk"];
+
+/// Characters, drawn per heading at 1×1.5 tiles.
+const CHARACTERS: &[&str] = &[
+    "player",
+    "crew",
+    "crew_engineer",
+    "crew_quartermaster",
+    "crew_medic",
+    "cyborg",
+    "cyborg_utility",
+    "cyborg_drone",
+];
+
+/// The drawn headings; west is the mirrored east.
+const HEADINGS: &[&str] = &["s", "n", "e"];
+
+/// Connection masks of cables and pipes, named by the edges they reach.
+const MASKS: &[&str] = &[
+    "none", "n", "e", "s", "w", "ns", "ew", "ne", "es", "sw", "nw", "nes", "esw", "nsw", "new",
+    "nesw",
+];
+
+/// Rows (or columns) a cable or pipe arm may fill where it meets an edge.
+const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
+
+/// The number of item pictures in `entities/items/`.
+const ITEM_COUNT: usize = 44;
+
+fn sprite_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
+}
+
+fn open(rel: &str) -> RgbaImage {
+    let path = sprite_dir().join(rel);
+    image::open(&path)
+        .unwrap_or_else(|e| panic!("{rel} must load: {e}"))
+        .to_rgba8()
+}
+
+/// Every expected file (relative path) with its size in pixels, except
+/// the items, which are checked by count.
+fn expected() -> Vec<(String, (u32, u32))> {
+    let mut files = Vec::new();
+    for t in TILES {
+        files.push((format!("tiles/{t}.png"), (TILE, TILE)));
+    }
+    for kind in ["cable", "pipe"] {
+        for m in MASKS {
+            files.push((format!("tiles/{kind}/{kind}_{m}.png"), (TILE, TILE)));
+        }
+    }
+    for t in HEADING_TILES {
+        for h in HEADINGS {
+            files.push((format!("tiles/{t}_{h}.png"), (TILE, TILE)));
+        }
+    }
+    for c in CHARACTERS {
+        for h in HEADINGS {
+            files.push((format!("entities/{c}_{h}.png"), (TILE, TILE * 3 / 2)));
+        }
+    }
+    files.push(("entities/reactor.png".into(), (2 * TILE, 2 * TILE)));
+    files.push(("entities/item.png".into(), (TILE, TILE)));
+    files
+}
+
+fn items() -> Vec<String> {
+    let dir = sprite_dir().join("entities/items");
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .expect("entities/items exists")
+        .map(|e| {
+            format!(
+                "entities/items/{}",
+                e.unwrap().file_name().to_string_lossy()
+            )
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+fn all_files(dir: &Path, rel: &str, out: &mut BTreeSet<String>) {
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let rel = if rel.is_empty() {
+            name
+        } else {
+            format!("{rel}/{name}")
+        };
+        if entry.file_type().unwrap().is_dir() {
+            all_files(&entry.path(), &rel, out);
+        } else {
+            out.insert(rel);
+        }
+    }
+}
+
+#[test]
+fn every_sprite_is_there_at_its_size_and_nothing_else() {
+    let mut want: BTreeSet<String> = BTreeSet::new();
+    for (rel, (w, h)) in expected() {
+        let img = open(&rel);
+        assert_eq!(img.dimensions(), (w, h), "{rel} size");
+        want.insert(rel);
+    }
+    let items = items();
+    assert_eq!(items.len(), ITEM_COUNT, "item pictures: {items:?}");
+    for rel in &items {
+        assert_eq!(open(rel).dimensions(), (TILE, TILE), "{rel} size");
+        want.insert(rel.clone());
+    }
+    let mut have = BTreeSet::new();
+    all_files(&sprite_dir(), "", &mut have);
+    let extra: Vec<_> = have.difference(&want).collect();
+    assert!(extra.is_empty(), "files not in the spec: {extra:?}");
+}
+
+#[test]
+fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
+    let mut files: Vec<String> = expected().into_iter().map(|(rel, _)| rel).collect();
+    files.extend(items());
+    for rel in files {
+        let img = open(&rel);
+        let partial = img.pixels().find(|p| p[3] != 0 && p[3] != 255);
+        assert!(partial.is_none(), "{rel} has partial alpha {partial:?}");
+        let has_clear = img.pixels().any(|p| p[3] == 0);
+        let overlay = OVERLAY_TILES
+            .iter()
+            .any(|t| rel == format!("tiles/{t}.png"));
+        if rel.starts_with("tiles/") && !overlay {
+            assert!(!has_clear, "tile {rel} must be fully opaque");
+        } else if rel.starts_with("entities/") {
+            assert!(has_clear, "{rel} needs a transparent background");
+        }
+    }
+}
+
+/// The pixels along one edge of `img`: `'n'`, `'e'`, `'s'` or `'w'`.
+fn edge(img: &RgbaImage, side: char) -> Vec<[u8; 4]> {
+    let (w, h) = img.dimensions();
+    let at = |x: u32, y: u32| img.get_pixel(x, y).0;
+    match side {
+        'n' => (0..w).map(|x| at(x, 0)).collect(),
+        's' => (0..w).map(|x| at(x, h - 1)).collect(),
+        'w' => (0..h).map(|y| at(0, y)).collect(),
+        _ => (0..h).map(|y| at(w - 1, y)).collect(),
+    }
+}
+
+/// The edges a mask reaches (`none` reaches none).
+fn reaches(mask: &str, side: char) -> bool {
+    mask != "none" && mask.contains(side)
+}
+
+#[test]
+fn cable_and_pipe_pieces_join_at_the_edges() {
+    for kind in ["cable", "pipe"] {
+        let piece = |m: &str| open(&format!("tiles/{kind}/{kind}_{m}.png"));
+        let bare = piece("none");
+        let mut arms = Vec::new();
+        for side in ['n', 'e', 's', 'w'] {
+            let floor_edge = edge(&bare, side);
+            let arm_edge = edge(&piece(&side.to_string()), side);
+            let band: Vec<u32> = (0..TILE)
+                .filter(|&i| arm_edge[i as usize] != floor_edge[i as usize])
+                .collect();
+            assert!(!band.is_empty(), "{kind} {side} arm must reach the edge");
+            assert!(
+                band.iter().all(|i| ARM_BAND.contains(i)),
+                "{kind} {side} arm {band:?} must stay in {ARM_BAND:?}"
+            );
+            for m in MASKS {
+                let e = edge(&piece(m), side);
+                if reaches(m, side) {
+                    assert_eq!(e, arm_edge, "{kind}_{m} {side} arm differs");
+                } else {
+                    assert_eq!(e, floor_edge, "{kind}_{m} touches {side} without an arm");
+                }
+            }
+            let arm: Vec<[u8; 4]> = band.iter().map(|&i| arm_edge[i as usize]).collect();
+            arms.push((band, arm));
+        }
+        // An arm meets its neighbour's opposite arm pixel for pixel.
+        assert_eq!(
+            arms[0], arms[2],
+            "{kind}: north and south arms must line up"
+        );
+        assert_eq!(arms[1], arms[3], "{kind}: east and west arms must line up");
+    }
+}

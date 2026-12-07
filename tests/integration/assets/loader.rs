@@ -183,8 +183,8 @@ fn test_embedded_loads_each_manifest_file() {
             "fonts/default.ttf",
             "sprites/tiles/wall.png",
             "sprites/tiles/floor.png",
-            "sprites/entities/player.png",
-            "sprites/entities/crew.png",
+            "sprites/entities/player_s.png",
+            "sprites/entities/crew_s.png",
             "sprites/entities/item.png",
         ] {
             let bytes = root

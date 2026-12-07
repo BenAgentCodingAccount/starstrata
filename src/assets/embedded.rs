@@ -27,12 +27,12 @@ const MANIFEST: &[(&str, &[u8])] = &[
         include_bytes!("../../assets/sprites/tiles/floor.png"),
     ),
     (
-        "sprites/entities/player.png",
-        include_bytes!("../../assets/sprites/entities/player.png"),
+        "sprites/entities/player_s.png",
+        include_bytes!("../../assets/sprites/entities/player_s.png"),
     ),
     (
-        "sprites/entities/crew.png",
-        include_bytes!("../../assets/sprites/entities/crew.png"),
+        "sprites/entities/crew_s.png",
+        include_bytes!("../../assets/sprites/entities/crew_s.png"),
     ),
     (
         "sprites/entities/item.png",

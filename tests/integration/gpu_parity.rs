@@ -7,6 +7,12 @@
 //! repeats different texel rows. A missing layer, a wrong colour or an
 //! offset shifts whole blocks and fails.
 //!
+//! Zooms below the art's 32 px per tile shrink it, and then each renderer
+//! drops different rows: thin 1 px lines vanish in one and not the other,
+//! which no block size absorbs. The lighting-off scenario therefore draws at
+//! exactly 32; the lit one still shrinks the art, but its dim light keeps the
+//! dropped lines within tolerance.
+//!
 //! Needs a GPU adapter. Without one (CI runners), each test prints a note
 //! and passes.
 
@@ -181,9 +187,10 @@ fn gpu_matches_cpu_lighting_off() {
     let mut assets = assets(true);
     let mut snapshot = scene();
     snapshot.lighting_enabled = false;
+    // 1:1 with the 32 px art (see the module note on shrinking).
     check(
         "lighting off",
-        compare(&mut gpu, &mut assets, &snapshot, &camera(24.0, 96.0, 80.0)),
+        compare(&mut gpu, &mut assets, &snapshot, &camera(32.0, 96.0, 80.0)),
     );
 }
 

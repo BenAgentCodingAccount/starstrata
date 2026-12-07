@@ -1,52 +1,63 @@
 # Sprite art spec (`docs/sprites.md`)
 
-This document lists every sprite file loaded by the game, its size, and how it
+This document lists the sprite files the game loads, its size, and how it
 is used. It is the reference for anyone replacing the art: keep the names and sizes,
 and drop replacement files into `assets/sprites/`.
 
 ## Where the art comes from
 
-The 18 files in `assets/sprites/` come from the Starstrata sprite pack (v1).
-`art/sprite_pack/PALETTE.txt` lists its 33 colors, and
-`art/sprite_pack/preview.png` shows every sprite at 4x, plus mock rooms that
-show how the tiles join. The pack also drew sprites the game doesn't use yet
-(more tiles, items, medic and cyborgs). Add those with the ticket that needs
-them.
+`assets/sprites/` holds sprite set v2: 135 files at 32 px per tile, made with
+`docs/art/gemini-art-prompt.md`. That prompt is the full spec (every file,
+size and style rule); `art/sprite_set_v2/` keeps the set's `PALETTE.txt` (50
+colours) and `preview.png`. `art/sprite_pack/` is the old 16 px set (v1) and
+its generator, kept for history; it writes only into its own folder.
 
-**Don't point `examples/gen_sprites.rs` at `assets/`.** It draws the old
-programmer placeholders. Its output differs from the pack for all 18 files, so
-writing into `assets/` would replace the real art. Use it only to make
+`tests/integration/assets/sprite_set.rs` checks the committed set against the
+spec: every file at its exact size and nothing extra, alpha 0 or 255 only,
+opaque tiles, and cable and pipe pieces that join pixel-exactly. Run it after
+any art change.
+
+Renderers size sprites in tiles (`SpriteDef::size_tiles`; tiles fill their
+tile), so the pixel size of the art never changes how big things are drawn.
+
+**Headings.** Characters and the helm, machine, locker and bunk tiles come as
+`<name>_s.png`, `_n` and `_e` (west is the mirrored `_e`). Until headings are
+drawn, the game loads `_s` wherever this table names `<name>.png`
+(`SpriteLoader::load_kind_sprite`).
+
+**Don't point `examples/gen_sprites.rs` at `assets/`.** It draws old
+programmer placeholders and would overwrite the real art. Use it only for
 throwaway test sprites in a temporary folder.
 
 ## Sprite files
 
 | Path | Pixel size | Size in tiles | Anchor | Mirrored when walking left? | Opaque? | Used for |
 |------|------------|---------------|--------|-----------------------------|---------|----------|
-| `sprites/tiles/wall.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Wall tiles (`TileVisual::Wall`) |
-| `sprites/tiles/floor.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Floor tiles (`TileVisual::Floor`) |
-| `sprites/tiles/door_closed.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Closed door tiles (`TileVisual::DoorClosed`) |
-| `sprites/tiles/door_open.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Open door tiles (`TileVisual::DoorOpen`) |
-| `sprites/tiles/airlock_sealed.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Sealed airlock tiles (`TileVisual::AirlockSealed`) |
-| `sprites/tiles/airlock_open.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
-| `sprites/tiles/machine.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
-| `sprites/tiles/machine_off.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
-| `sprites/tiles/storage.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
-| `sprites/tiles/cable.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
-| `sprites/tiles/ground.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) — optional |
-| `sprites/tiles/space.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) — optional |
-| `sprites/tiles/subfloor.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) — optional |
-| `sprites/tiles/helm.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — optional; falls back to `#50C8FF` when missing |
-| `sprites/tiles/lamp.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — optional; falls back to `#F1C40F` when missing |
-| `sprites/tiles/cable/cable_<nesw>.png` | 16×16 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
-| `sprites/entities/player.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
-| `sprites/entities/crew.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
-| `sprites/entities/crew_engineer.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`ENGINEER_SPRITE`) |
-| `sprites/entities/crew_quartermaster.png` | 16×24 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`QUARTERMASTER_SPRITE`) |
-| `sprites/entities/item.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`ITEM_SPRITE`) |
-| `sprites/entities/items/wrench.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`WRENCH_SPRITE`, type 1) |
-| `sprites/entities/items/ration.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`RATION_SPRITE`, type 2) |
-| `sprites/entities/items/battery.png` | 16×16 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`BATTERY_SPRITE`, type 3) |
-| `sprites/entities/reactor.png` | 32×32 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`REACTOR_SPRITE`) |
+| `sprites/tiles/wall.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Wall tiles (`TileVisual::Wall`) |
+| `sprites/tiles/floor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Floor tiles (`TileVisual::Floor`) |
+| `sprites/tiles/door_closed.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Closed door tiles (`TileVisual::DoorClosed`) |
+| `sprites/tiles/door_open.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Open door tiles (`TileVisual::DoorOpen`) |
+| `sprites/tiles/airlock_sealed.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Sealed airlock tiles (`TileVisual::AirlockSealed`) |
+| `sprites/tiles/airlock_open.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
+| `sprites/tiles/machine_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
+| `sprites/tiles/machine_off_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
+| `sprites/tiles/storage.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
+| `sprites/tiles/cable.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
+| `sprites/tiles/ground.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) — optional |
+| `sprites/tiles/space.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) — optional |
+| `sprites/tiles/subfloor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) — optional |
+| `sprites/tiles/helm_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — optional; falls back to `#50C8FF` when missing |
+| `sprites/tiles/lamp.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — optional; falls back to `#F1C40F` when missing |
+| `sprites/tiles/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
+| `sprites/entities/player_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
+| `sprites/entities/crew_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
+| `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`ENGINEER_SPRITE`) |
+| `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`QUARTERMASTER_SPRITE`) |
+| `sprites/entities/item.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`ITEM_SPRITE`) |
+| `sprites/entities/items/wrench.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`WRENCH_SPRITE`, type 1) |
+| `sprites/entities/items/ration.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`RATION_SPRITE`, type 2) |
+| `sprites/entities/items/battery.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`BATTERY_SPRITE`, type 3) |
+| `sprites/entities/reactor.png` | 64×64 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`REACTOR_SPRITE`) |
 
 - **Size in tiles** is the `SpriteDef::size_tiles`: how many tiles the sprite
   covers on screen.
@@ -91,9 +102,12 @@ throwaway test sprites in a temporary folder.
   | 14 | `cable_esw.png` | T (no N) |
   | 15 | `cable_nesw.png` | cross |
 
-  Alignment rule (all 16×16 and opaque):
-  - horizontal arms cover rows 6–10 and touch x = 0 and/or x = 15;
-  - vertical arms cover columns 6–10 and touch y = 0 and/or y = 15;
+  Alignment rule (all 32×32 and opaque):
+  - horizontal arms stay within rows 12–21 and touch x = 0 and/or x = 31;
+  - vertical arms stay within columns 12–21 and touch y = 0 and/or y = 31.
+
+  `tiles/pipe/pipe_<nesw>.png` follow the same masks and rule; pipes are
+  not in the game yet.
 
   This keeps cable runs that turn or branch seamlessly joined. The `cable/`
   folder is optional: when it is absent there are no warnings and cables fall
@@ -112,7 +126,7 @@ throwaway test sprites in a temporary folder.
 - Entity sprites are loaded by
   [`SpriteRenderer::register_default_sprites`](crate::render::graphics::sprite_renderer::SpriteRenderer::register_default_sprites)
   from `assets/sprites/`. A missing entity sprite falls back to the generic
-  sprite (`item.png` for ids 6–8, `crew.png` for ids 9–10) and prints a
+  sprite (`item.png` for ids 6–8, `crew_s.png` for ids 9–10) and prints a
   warning; no entity becomes invisible.
 - Item sprite IDs are chosen by [`item_sprite`](crate::game::engine::item_sprite):
   type 1 → wrench (6), type 2 → ration (7), type 3 → battery (8), anything else → item (4).
@@ -123,18 +137,19 @@ throwaway test sprites in a temporary folder.
 
 | Kind | Pixel size | Size in tiles |
 |------|------------|---------------|
-| Tiles | 16×16 | 1×1 |
-| Items | 16×16 | 1×1 |
-| Player, crew, role crew | 16×24 | 1×1.5 |
-| Reactor | 32×32 | 2×2 |
+| Tiles | 32×32 | 1×1 |
+| Items | 32×32 | 1×1 |
+| Characters (player, crew, cyborgs) | 32×48 | 1×1.5 |
+| Reactor | 64×64 | 2×2 |
 
 ## Replacing art
 
 1. Keep the file names and pixel sizes exactly as listed above.
-2. Draw pixel art at 16 px per tile.
+2. Draw pixel art at 32 px per tile; `docs/art/gemini-art-prompt.md` has the full rules.
 3. Entities (player, crew, items, reactor) should have a **transparent**
    background; tiles must be **opaque**.
 4. Player and crew sprites are mirrored horizontally when the entity walks
    left (the renderer handles this automatically).
-5. After replacing files, re-run `cargo run --example render_demo_png --features graphics -- <output.png>`
+5. Run the sprite-set test (`cargo test --features graphics --test integration sprite_set`).
+6. After replacing files, re-run `cargo run --example render_demo_png --features graphics -- <output.png>`
    to regenerate the CI demo screenshot and confirm the result looks right.

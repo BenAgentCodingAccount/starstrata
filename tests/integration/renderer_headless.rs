@@ -16,7 +16,7 @@ use starstrata::render::graphics::tilemap_renderer::TilemapRenderer;
 use starstrata::render::snapshot::{build_snapshot, RenderEntity};
 
 /// WALL color used by TilemapRenderer defaults.
-// Must match TilemapRenderer::new() defaults (src/render/graphics/tilemap_renderer.rs).
+// Must match TilemapRenderer::new() defaults (src/render/graphics/tilemap_renderer/).
 const WALL_COLOR: Color = Color {
     r: 40,
     g: 40,

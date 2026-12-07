@@ -5,3 +5,4 @@
 
 mod confinement;
 mod loader;
+mod sprite_set;

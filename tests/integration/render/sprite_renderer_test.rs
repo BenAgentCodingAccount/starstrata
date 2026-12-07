@@ -1,11 +1,11 @@
 //! SpriteRenderer public API integration tests.
 //!
-//! Moved from `src/render/graphics/sprite_renderer.rs` inline `#[cfg(test)]`
+//! Moved from `src/render/graphics/sprite_renderer/` inline `#[cfg(test)]`
 //! module. Uses only the public `SpriteRenderer`, `SpriteLoader`, `Camera`,
 //! `FrameBuffer`, and `RenderEntity` API.
 //!
 //! NOTE: `new_is_empty` accesses the private `sprites` field and remains
-//! inline in `src/render/graphics/sprite_renderer.rs`.
+//! inline in `src/render/graphics/sprite_renderer/`.
 
 use image::ImageBuffer;
 use starstrata::render::atmos_colors::AtmosOverlayMode;

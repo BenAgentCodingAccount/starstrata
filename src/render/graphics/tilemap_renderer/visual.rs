@@ -1,0 +1,115 @@
+//! Which picture a tile shows: [`TileVisual`] and its file name.
+
+use super::*;
+
+/// How a tile should appear: a tile kind plus, for doors and airlocks, their
+/// dynamic state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TileVisual {
+    Wall,
+    Floor,
+    DoorClosed,
+    DoorOpen,
+    AirlockSealed,
+    AirlockOpen,
+    Machine,
+    MachineOff,
+    Storage,
+    Cable,
+    /// Ground underneath the floor.
+    Ground,
+    /// Open space (the void outside a station).
+    Space,
+    /// A subfloor layer under a floor.
+    Subfloor,
+    /// Lamp: a powered light source.
+    Lamp,
+    /// Helm: the console a pilot flies the grid from.
+    Helm,
+}
+
+impl TileVisual {
+    /// Every visual, in a fixed order used to index per-visual sprite storage.
+    pub const ALL: [TileVisual; 15] = [
+        TileVisual::Wall,
+        TileVisual::Floor,
+        TileVisual::DoorClosed,
+        TileVisual::DoorOpen,
+        TileVisual::AirlockSealed,
+        TileVisual::AirlockOpen,
+        TileVisual::Machine,
+        TileVisual::MachineOff,
+        TileVisual::Storage,
+        TileVisual::Cable,
+        TileVisual::Ground,
+        TileVisual::Space,
+        TileVisual::Subfloor,
+        TileVisual::Lamp,
+        TileVisual::Helm,
+    ];
+
+    /// The asset file name for this visual.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            TileVisual::Wall => "wall.png",
+            TileVisual::Floor => "floor.png",
+            TileVisual::DoorClosed => "door_closed.png",
+            TileVisual::DoorOpen => "door_open.png",
+            TileVisual::AirlockSealed => "airlock_sealed.png",
+            TileVisual::AirlockOpen => "airlock_open.png",
+            TileVisual::Machine => "machine.png",
+            TileVisual::MachineOff => "machine_off.png",
+            TileVisual::Storage => "storage.png",
+            TileVisual::Cable => "cable.png",
+            TileVisual::Ground => "ground.png",
+            TileVisual::Space => "space.png",
+            TileVisual::Subfloor => "subfloor.png",
+            TileVisual::Lamp => "lamp.png",
+            TileVisual::Helm => "helm.png",
+        }
+    }
+
+    /// Index into a per-visual array, matching [`ALL`].
+    pub const fn index(self) -> usize {
+        match self {
+            TileVisual::Wall => 0,
+            TileVisual::Floor => 1,
+            TileVisual::DoorClosed => 2,
+            TileVisual::DoorOpen => 3,
+            TileVisual::AirlockSealed => 4,
+            TileVisual::AirlockOpen => 5,
+            TileVisual::Machine => 6,
+            TileVisual::MachineOff => 7,
+            TileVisual::Storage => 8,
+            TileVisual::Cable => 9,
+            TileVisual::Ground => 10,
+            TileVisual::Space => 11,
+            TileVisual::Subfloor => 12,
+            TileVisual::Lamp => 13,
+            TileVisual::Helm => 14,
+        }
+    }
+}
+
+/// Pick the visual for a tile kind and optional state.
+///
+/// A door with no state counts as closed; an airlock with no state counts as
+/// sealed — matching the previous style-selection rules.
+pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
+    match (kind, state) {
+        (TileKind::Door, Some(TileState::Door { open: true })) => TileVisual::DoorOpen,
+        (TileKind::Door, _) => TileVisual::DoorClosed,
+        (TileKind::Airlock, Some(TileState::Airlock { sealed: false })) => TileVisual::AirlockOpen,
+        (TileKind::Airlock, _) => TileVisual::AirlockSealed,
+        (TileKind::Wall, _) => TileVisual::Wall,
+        (TileKind::Floor, _) => TileVisual::Floor,
+        (TileKind::Machine, _) => TileVisual::Machine,
+        (TileKind::Storage, _) => TileVisual::Storage,
+        (TileKind::Cable, _) => TileVisual::Cable,
+        (TileKind::Ground, _) => TileVisual::Ground,
+        (TileKind::Space, _) => TileVisual::Space,
+        (TileKind::Subfloor, _) => TileVisual::Subfloor,
+        (TileKind::Lamp, _) => TileVisual::Lamp,
+        (TileKind::Helm, _) => TileVisual::Helm,
+    }
+}
