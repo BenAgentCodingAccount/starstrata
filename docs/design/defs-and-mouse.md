@@ -50,7 +50,7 @@ the definitions:
 ### Editing the files
 
 - Edit a file, then start a new game: existing saves keep their own copy.
-- `tests/save_format.rs` uses a fixed hand-built table, so editing the files
+- `tests/integration/save_format.rs` uses a fixed hand-built table, so editing the files
   never changes the save-format fingerprint.
 - Tests that check today's numbers (a ration stacks to 10, the demo's pinned
   hashes) read the built-in copy, so changing a number those tests rely on

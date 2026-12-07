@@ -7,7 +7,7 @@ use starstrata::render::graphics::ui_draw::draw_ui;
 use starstrata::render::ui::UiElement;
 
 fn make_font() -> FontRenderer {
-    let font_bytes = include_bytes!("../../assets/fonts/default.ttf");
+    let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
     FontRenderer::new(font_bytes).unwrap()
 }
 
