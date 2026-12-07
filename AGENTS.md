@@ -1,54 +1,120 @@
-# AI Agent Guidelines & Coding Instructions
+# Starstrata: rules for agents and developers
 
-This file defines the core rules, architectural principles, and workflow standards for any AI agent or developer working on the **Starstrata** codebase.
+Starstrata is a space simulation RPG in Rust, inspired by the deep simulation of *Dwarf Fortress*. `src/game/` is a pure, deterministic simulation on `bevy_ecs`; `src/render/` holds the viewports (terminal, 2D window), and the window renderer is behind the `graphics` feature.
 
----
+## Rule 0: maintainable, agent-editable, fast
 
-## 1. Core Architectural Rules
+This outranks convenience in every change, feature or fix.
 
-### Rule #1: Pure Simulation Decoupling (`src/game/`)
-- **Zero Graphics / Viewport Leakage**: the simulation in `src/game/` must never import rendering, windowing, UI, or TUI dependencies. Renderers live in `src/render/`, and graphics code stays behind the `graphics` feature.
-- **Pure Data & Functions**: Simulation logic operates exclusively on state data and produces deterministic outputs.
-- **Render Interfacing**: Viewports (terminal, 2D tilemap, 3D engines) consume read-only snapshots of the world state during or between tick updates.
+1. **Easy for agents to edit:** small files with one concern each, small functions that each do one thing. Split a large file whenever a split is possible.
+2. **Fast:** performance is a design goal, not a later pass.
+3. **Refactor now if it will be needed later.** Before and during every change, check whether the structure (files, modules, types, data flow, systems) should change for maintainability or speed. If a refactor will be needed eventually, do it now, even when it is expensive; weigh heavily in its favour.
+4. **Ask first** when unsure a refactor is worth it, or when it spans several systems or changes the design. Otherwise build feature by feature, system by system, as directed: no monolithic multi-system rewrites without approval.
 
-### Rule #2: Discrete Fixed-Interval Ticks
-- **No Frame Delta-Time in Core**: Do not pass rendering `dt` (delta-time) into simulation systems.
-- **Tick Determinism**: All environmental, physical, and entity state updates occur on discrete `Tick` steps (`tick_count`).
-- **Tick Buffering**: Player inputs are queued as `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...) and resolved during tick updates, at most one per tick.
-- **Fixed System Order**: `default_schedule()` in `src/game/schedule.rs` registers every system in a fixed order. The order is part of determinism; never reorder it.
+Oversized now, split it when you work in or next to it (counts as of 2026-12-07; drop a file from the list once it is split):
 
-### Rule #3: Entity Component System (ECS) Design
-- **Data-Driven**: Entities are pure IDs with attached data components (`Position`, `Facing`, `Path`, `Item`), defined in `src/game/world.rs`.
-- **System Isolation**: Systems implement `TickSystem` and perform single, well-defined state transformations during ticks (`MovementSystem`, `AtmosphereSystem`). Each lives in its own file under `src/game/systems/`, with its unit tests.
+- Too much code in one file: `src/game/world.rs` (886 lines of code), `src/game/dock.rs` (686), `src/render/graphics/gpu/batch/mod.rs` (669), `src/render/mouse.rs` (600).
+- Inline tests push it past 700 lines; move them to a sibling `tests.rs` (see Tests): `src/game/persistence/mod.rs` (994), `src/render/graphics/ui_draw.rs` (885), `src/game/engine.rs` (779), `src/render/graphics/mod.rs` (749), `src/game/power.rs` (743).
 
----
+## Simulation rules
 
-## 2. Development & Implementation Principles
+Code comments cite these as "AGENTS.md Rule #N".
 
-1. **Incremental Expansion**: Implement feature-by-feature and system-by-system at explicit direction. Never generate monolithic multi-system rewrites without prior design approval.
-2. **Test-Driven Verification**: Every core simulation system must include unit tests verifying tick determinism and edge cases (e.g., movement into blocking tiles, out-of-bounds queries).
-3. **No Hidden Assumptions**: Explicitly document assumptions regarding grid dimensions, component dependencies, and tick order execution.
+1. **The simulation knows nothing of rendering.** `src/game/` never imports graphics, windowing, UI or TUI crates and never names `crate::render`, tests included (`tests/integration/layering.rs` checks). It builds and runs headless; nothing in it needs the `graphics` feature, and the default build must compile without any graphics crate. Viewports read it through `src/game/view.rs` between or during ticks, read-only, and pick sprites themselves (`src/render/snapshot/entities.rs`). Don't assume one global state shared by viewports. Graphics code lives in `src/render/` behind `#[cfg(feature = "graphics")]`.
+2. **Discrete ticks only.** Every state change happens in a tick (`tick_count`); never pass a frame `dt` into the simulation. The same start state and inputs must give identical results.
+3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. The player gets one command per tick: a turn (`Face`) and the command after it count as one (`take_tick_commands` in `engine.rs`).
+4. **Fixed system order.** `default_schedule()` in `src/game/schedule.rs` registers every system in an order that is part of determinism: add new systems there, never reorder existing ones.
+5. **No iteration-order leaks.** `HashMap`/`HashSet` are for lookups only (iterating one in `src/game/` is a clippy error, `iter_over_hash_type`). `Query::iter` order changes across save and load: sort by `PersistId` (or position) before order can change a result, as the crew systems do.
+6. **ECS.** Entities are pure IDs with minimal, composable data components. Each system implements `TickSystem` and does one well-defined transformation.
 
----
+## Where things go
 
-## 3. Command Reference
+- **Stats of kinds of things** go in `assets/defs/*.ron`, never in code: names, costs, stack sizes, power numbers and default uses come from the `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
+- **Components** go in `src/game/world.rs` or in the module that owns the feature (for example `src/game/construction.rs`).
+- **Tick systems** go in `src/game/systems/`, one module per area, registered in `default_schedule()`. Import schedule and system types from `crate::game::schedule` and `crate::game::systems`; the re-exports in `crate::game::engine` are for old code.
+- **Document** in doc comments how components interact, and every assumption about grid dimensions, component dependencies and tick order.
 
-```bash
-# Build core simulation library and binaries
-cargo build
+## Tests
 
-# Run unit tests and simulation integration tests
-cargo test
+- **Unit tests for all core simulation logic,** covering determinism and edge cases (moving into blocking tiles, out-of-bounds queries). They go in a `#[cfg(test)] mod tests` beside the code: inline while short, and in a sibling `tests.rs` (the module becomes `name/mod.rs` + `name/tests.rs`, as `atmosphere/` is) once the tests would outweigh the code or push the file past a few hundred lines. Shared helpers: `src/game/test_support.rs`.
+- **Integration tests** are modules of `tests/integration/` (one binary; `main.rs` lists them), never new files directly under `tests/`.
+- **Save format:** if you change `SimState` or any save encoding, bump `SAVE_VERSION` in `src/launcher/save_system.rs` and append an entry to `SAVE_FORMAT_HISTORY` in `tests/integration/save_format.rs`.
+- **A test that is stale** because behaviour changed on purpose gets updated, and the commit message says so. Never delete, `#[ignore]` or `#[allow]` your way past a real failure.
 
-# Format code
-cargo fmt
+## Workflow
 
-# The full gate (the pre-push hook and CI run exactly this)
-cargo fmt --check
-cargo clippy --all-targets -- -D warnings
-cargo clippy --all-targets --features graphics -- -D warnings
-cargo test
-cargo test --features graphics
+1. **Before starting,** check the latest CI run on `main` (`gh run list --branch main --limit 1`). If it is red, report it on the issue tracker and stop.
+2. **Issues are for deferred work** (ideas, bugs, features for later). Work the maintainer asks for and that is done right away gets no issue.
+3. **One change, one branch, one PR.** Branch from the latest `main` as `agent/<short-slug>`, or `agent/<N>-<short-slug>` when there is an issue (`agent/79-text-baseline`). The PR into `main` says what changed; with an issue it says `Refs #<N>`, never `Closes`, `Fixes` or `Resolves`, and the maintainer closes the issue. Review fixes go on the same branch and PR.
+4. **Never push to `main`;** the pre-push hook refuses. `STARSTRATA_ALLOW_MAIN_PUSH=1` lets a maintainer push once; agents never set it.
+5. **Merge your own PR** (squash, delete the branch) once CI is green.
+6. **A blocked ticket waits** until every blocker is closed, which means its PR is merged; `needs-review` is not done.
+7. **Pushing runs the full gate.** The pre-push hook (enable it once per clone: `git config core.hooksPath .githooks`) runs the gate below, and CI runs it again on the PR. Don't run it by hand before pushing, which builds everything twice; while working, build and test only what the change touches (`cargo test --lib <module>`, one feature config). Never push past a failing gate.
+   ```bash
+   cargo fmt --check
+   cargo clippy --all-targets -- -D warnings
+   cargo clippy --all-targets --features graphics -- -D warnings
+   cargo test
+   cargo test --features graphics
+   ```
+8. **Keep builds few:** no extra `target` directories (worktrees, `--target-dir`).
+
+## Layout
+
+```
+starstrata/
+├── AGENTS.md            # These rules (CLAUDE.md imports this file)
+├── README.md            # Project overview
+├── THIRD_PARTY_NOTICES.md  # Licenses of dependencies and bundled fonts
+├── Cargo.toml           # Crate manifest; the `graphics` feature gates the renderer
+├── src/
+│   ├── main.rs          # Binary entry: launch, build engine and renderer, hand off to a loop
+│   ├── app/             # Binary-only code: renderer choice, terminal loop, window loop
+│   │                    #   (`graphics/`, one file per step), window input (`winit_input/`)
+│   ├── lib.rs
+│   ├── game/            # Pure simulation (no rendering deps, no dt)
+│   │   ├── mod.rs       # Re-exports and `spawn_with_id`
+│   │   ├── engine.rs    # `GameEngine`: constructors, `tick()`, read-only accessors
+│   │   ├── schedule.rs  # `TickSystem`, `SystemSchedule`, `default_schedule()` (fixed order)
+│   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
+│   │   │   ├── movement.rs      # FaceSystem, MovementSystem
+│   │   │   ├── crew/            # CrewPlanSystem, CrewMoveSystem
+│   │   │   ├── interact.rs      # InteractSystem
+│   │   │   ├── items/           # ItemSystem
+│   │   │   ├── construction/    # PlaceSiteSystem, CancelSiteSystem, WorkSystem
+│   │   │   ├── power.rs         # PowerSystem
+│   │   │   ├── atmosphere.rs    # AtmosphereSystem
+│   │   │   ├── dock.rs          # BoardSystem, DockSystem
+│   │   │   ├── flight.rs        # FlightSystem (helm controls, grid motion)
+│   │   │   └── fall.rs          # FallSystem (things on a hole drop a level; runs last)
+│   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`)
+│   │   ├── test_support.rs # Shared helpers for the unit tests
+│   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position` with its level `z`, `Path`, ...)
+│   │   ├── state.rs     # `SimState` save records
+│   │   ├── grid.rs      # `Grids`: stations and ships, transforms
+│   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
+│   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
+│   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
+│   │   ├── dock.rs      # Dock links between grids
+│   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`
+│   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`LightSystem`, cached)
+│   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
+│   │   ├── power.rs, construction.rs, items.rs
+│   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
+│   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
+│   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
+│   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
+│   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature
+│   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
+│   └── assets/          # Embedded and on-disk assets
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)
+├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
+├── examples/            # Benchmarks and render tools
+└── docs/                # Design docs; `docs/archive/` holds old reports
 ```
 
-See `CLAUDE.md` for the source layout and the branch and pull request rules.
+## Agent skills
+
+- **Issue tracker:** GitHub, `BenAgentCodingAccount/starstrata`. See `docs/agents/issue-tracker.md`.
+- **Triage labels:** five triage roles mapped to GitHub labels. See `docs/agents/triage-labels.md`.
+- **Domain docs:** single-context layout, a root `GLOSSARY.md` plus `docs/adr/`. See `docs/agents/domain.md`. Neither exists yet; `/domain-modeling` creates them when terms or decisions get resolved.

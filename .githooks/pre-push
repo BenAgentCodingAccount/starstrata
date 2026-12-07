@@ -4,7 +4,7 @@
 #
 # Enable once per clone:   git config core.hooksPath .githooks
 # Also refuses any push to main (see below).
-# See CLAUDE.md "Keeping main green". Do not bypass with --no-verify.
+# See AGENTS.md "Workflow". Do not bypass with --no-verify.
 
 set -u
 
@@ -17,8 +17,8 @@ while read -r _local_ref local_sha remote_ref _remote_sha; do
     [ "$remote_ref" = "refs/heads/main" ] && to_main=1
 done
 
-# Work reaches main only through a reviewed pull request (CLAUDE.md
-# "Keeping main green"). Maintainers can allow one direct push with
+# Work reaches main only through a pull request (AGENTS.md
+# "Workflow"). Maintainers can allow one direct push with
 # STARSTRATA_ALLOW_MAIN_PUSH=1. Agents must never set it.
 if [ "$to_main" -eq 1 ] && [ "${STARSTRATA_ALLOW_MAIN_PUSH:-0}" != "1" ]; then
     printf '[pre-push] PUSH REFUSED: pushing to main is not allowed.\n' >&2
@@ -48,7 +48,7 @@ run "test (graphics)" cargo test --features graphics
 
 if [ -n "$failed" ]; then
     printf '\n[pre-push] PUSH REFUSED. Failing checks:%b\n' "$failed" >&2
-    printf '[pre-push] Fix them and push again (see CLAUDE.md "Keeping main green").\n' >&2
+    printf '[pre-push] Fix them and push again (see AGENTS.md "Workflow").\n' >&2
     exit 1
 fi
 
