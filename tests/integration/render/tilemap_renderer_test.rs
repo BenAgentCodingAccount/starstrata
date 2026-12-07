@@ -1,6 +1,6 @@
 //! TilemapRenderer public API integration tests.
 //!
-//! Moved from `src/render/graphics/tilemap_renderer.rs` inline `#[cfg(test)]`
+//! Moved from `src/render/graphics/tilemap_renderer/` inline `#[cfg(test)]`
 //! module. Uses only the public `TilemapRenderer`, `FrameBuffer`, `Camera`,
 //! and `RenderSnapshot` API.
 

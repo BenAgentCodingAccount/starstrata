@@ -79,6 +79,25 @@ impl Sprite {
 pub struct SpriteLoader;
 
 impl SpriteLoader {
+    /// Load the sprite of a kind of thing: `path`, or, when that file is
+    /// missing, its default-heading image `<name>_s.png` beside it. Kinds
+    /// drawn per heading ship `_s`, `_n` and `_e` files instead of one
+    /// `<name>.png`; until headings are drawn, `_s` stands for the kind.
+    pub fn load_kind_sprite(path: &Path) -> Result<Sprite, GraphicsError> {
+        if path.is_file() {
+            return Self::load_sprite(path);
+        }
+        match (path.file_stem(), path.extension()) {
+            (Some(stem), Some(ext)) => {
+                let mut name = stem.to_os_string();
+                name.push("_s.");
+                name.push(ext);
+                Self::load_sprite(&path.with_file_name(name))
+            }
+            _ => Self::load_sprite(path),
+        }
+    }
+
     /// Load a PNG from `path` into an RGBA8 [`Sprite`].
     ///
     /// Delegates decoding and limit enforcement to
@@ -618,87 +637,5 @@ mod tests {
         // Ensures MAX_FRAMEBUFFER_DIMENSION / MAX_IMAGE_DIMENSION are used.
         const { assert!(MAX_FRAMEBUFFER_DIMENSION > 0) };
         const { assert!(MAX_IMAGE_DIMENSION > 0) };
-    }
-
-    #[test]
-    fn committed_sprites_have_expected_dimensions() {
-        let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
-        // Tile sprites and item are 16x16
-        let square_sprite_paths = [
-            assets_root.join("sprites/entities/item.png"),
-            assets_root.join("sprites/tiles/wall.png"),
-            assets_root.join("sprites/tiles/floor.png"),
-        ];
-        for path in square_sprite_paths {
-            let sprite = SpriteLoader::load_sprite(&path)
-                .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
-            assert_eq!(
-                sprite.width(),
-                16,
-                "sprite {} must be 16px wide",
-                path.display()
-            );
-            assert_eq!(
-                sprite.height(),
-                16,
-                "sprite {} must be 16px high",
-                path.display()
-            );
-        }
-        // Player and crew are 16x24 (tall)
-        let tall_sprite_paths = [
-            assets_root.join("sprites/entities/player.png"),
-            assets_root.join("sprites/entities/crew.png"),
-        ];
-        for path in tall_sprite_paths {
-            let sprite = SpriteLoader::load_sprite(&path)
-                .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
-            assert_eq!(
-                sprite.width(),
-                16,
-                "sprite {} must be 16px wide",
-                path.display()
-            );
-            assert_eq!(
-                sprite.height(),
-                24,
-                "sprite {} must be 24px high",
-                path.display()
-            );
-        }
-    }
-
-    #[test]
-    fn entity_sprites_have_transparency_and_opaque_pixels() {
-        let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
-        let entity_sprite_paths = [
-            assets_root.join("sprites/entities/player.png"),
-            assets_root.join("sprites/entities/crew.png"),
-            assets_root.join("sprites/entities/item.png"),
-        ];
-        for path in entity_sprite_paths {
-            let sprite = SpriteLoader::load_sprite(&path)
-                .unwrap_or_else(|e| panic!("failed to load {}: {}", path.display(), e));
-            let mut has_transparent = false;
-            let mut has_opaque = false;
-            for chunk in sprite.as_bytes().chunks(4) {
-                let alpha = chunk[3];
-                if alpha == 0 {
-                    has_transparent = true;
-                } else if alpha == 255 {
-                    has_opaque = true;
-                }
-            }
-            assert!(
-                has_transparent,
-                "sprite {} must have at least one fully transparent pixel",
-                path.display()
-            );
-            assert!(
-                has_opaque,
-                "sprite {} must have at least one fully opaque pixel",
-                path.display()
-            );
-        }
     }
 }

@@ -1,0 +1,50 @@
+#0C0C14  Near-black outline and deep void
+#1E1E2E  Deep slate shadow and space background
+#28283C  Dark slate plating and armour shadow
+#3A3A54  Mid slate hull and machine housing
+#474B66  Cool gunmetal slate
+#55557A  Light slate bevel and frame highlight
+#707298  Bright slate edge highlight
+#7A7466  Dark warm grime and floor seam
+#9C9686  Warm grey deck shadow
+#C4BEAD  Muted cream deck mid-dark
+#DCD7C8  Cream deck plating base
+#EFEBDF  Cream deck highlight
+#7A4212  Dark burnt orange shadow
+#B5651D  Industrial orange base
+#FFB43C  Bright amber-orange highlight
+#E8C9A0  Pale sand and peach highlight
+#7A2219  Dark crimson shadow
+#C0392B  Industrial red base
+#E04F3E  Bright red mid-highlight
+#F1948A  Pale red highlight
+#6E5A0C  Deep mustard shadow
+#A68A12  Dark hazard yellow
+#F1C40F  Hazard yellow and power cable
+#FCE373  Warm yellow light highlight
+#13344C  Deep navy jumpsuit shadow
+#1B4F72  Dark industrial blue
+#2E86C1  Machine and engineer blue
+#50C8FF  Lit console screen blue
+#8CE0FF  Bright screen and lamp highlight
+#332A04  Deep olive shadow
+#4E4006  Dark olive shelving
+#7D6608  Olive storage base
+#B0952A  Light olive highlight
+#1D9E8E  Mid-dark cyan glass and visor shadow
+#3EECD6  Cyan player accent and reactor glow
+#C8FFF6  Bright cyan core highlight
+#4A2E1C  Dark brown hair, wood, and rock shadow
+#7D5236  Mid brown rock and leather
+#B97A55  Tan ground, cardboard, and warm metal
+#D49A74  Warm skin tone and light wood
+#3B4052  Deep gunmetal steel
+#5C6378  Dark steel grey
+#828AA0  Mid steel pipe and metal
+#A8B0C4  Light brushed steel
+#D0D6E2  Cool off-white shadow
+#F2F4F8  Crisp off-white medic coat and paper
+#1E4F26  Deep foliage shadow
+#2F7A3A  Dark medic and leaf green
+#5CBF4E  Bright medic and plant green
+#8CE07E  Fresh plant highlight

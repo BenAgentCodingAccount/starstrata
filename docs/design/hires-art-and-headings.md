@@ -9,7 +9,7 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 | Window | Opens at about 85% of the monitor it opens on (today: a fixed 800×600). |
 | Start zoom | 12 tiles each way from the player along the window's **longer** axis (25 tiles across). |
 | Art resolution | **32 px per tile** (2× today's 16 px). Items keep their proportion of the tile; characters become 32×48 and the reactor 64×64. |
-| Stand-in art | Until the new art arrives, the old 16 px sprites are upscaled once **at load** with a pixel-art filter (Scale2x/EPX family), so there is no per-frame cost. A sprite that is already 32 px loads as it is. |
+| Stand-in art | Planned: upscale the 16 px art at load until the new art arrived. Not needed: the new set came first. |
 | New art | Commissioned with `docs/art/gemini-art-prompt.md` (135 files, explicit names and sizes). |
 | Headings | Four: N, E, S, W. **S is the default.** For a character, S faces the viewer. For an object, S means its front faces south. |
 | `oriented` (defs) | Per kind: the thing's behaviour depends on its heading. Default false; true for characters. |
@@ -23,10 +23,11 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 
 1. **Art prompt** (`docs/art/gemini-art-prompt.md`, done). Done first, so the art is made while the engine work happens.
 2. **Window and start zoom** (done). Size the window to about 85% of the monitor, and fit 25 tiles along the longer axis at startup. `main.rs` was split into `src/app/` as part of this.
-3. **Texels per tile.**
-   - Renderers size sprites in tiles, not pixels, so the source resolution no longer matters.
-   - The sprite loader and GPU atlas accept 16 or 32 px art; 16 px art is upscaled at load.
-   - Split `tilemap_renderer.rs`, `sprite_renderer.rs` and `sprite_loader.rs` along the way.
+3. **Texels per tile, and the new art** (done). The art arrived before this step, all native 32 px, so the stand-in upscaler was never built.
+   - The renderers already sized sprites in tiles (`SpriteDef::size_tiles`), and the atlas packs any size, so the 32 px art drops in.
+   - The delivered set replaces the 16 px files. Kinds drawn per heading load their `_s` image until step 5 (`SpriteLoader::load_kind_sprite`).
+   - `tests/integration/assets/sprite_set.rs` checks the set against the prompt's spec.
+   - `tilemap_renderer.rs` and `sprite_renderer.rs` are split into folders; the default sprites are a table.
 4. **Heading data model.**
    - A `Heading` type, unified with `Facing`.
    - `oriented`, `sprite_per_heading` and `mirror_west` in the defs files.
@@ -37,4 +38,4 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
    - Load `<name>_{s,n,e[,w]}.png`, mirror west, and draw characters and oriented tiles by heading.
    - A kind without heading art falls back to its single sprite.
    - Split `snapshot.rs` as it gains heading data.
-6. **New art drop-in.** Load the delivered set, then delete the 16 px files and the upscaler's stand-in path once every file is native 32 px. Update `docs/sprites.md` to the new spec.
+6. **New art drop-in** (done in step 3). Remaining: load the art that has no game use yet (pipes, cyborgs, the medic, more items) with the features that need it.
