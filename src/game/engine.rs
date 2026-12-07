@@ -55,8 +55,8 @@ pub struct NextPersistId(pub u64);
 /// command input buffer. Single-threaded; all state changes happen inside
 /// `tick`.
 pub struct GameEngine {
-    /// Every grid: tiles, atmosphere, light and power. Today only the primary
-    /// grid exists.
+    /// Every grid: tiles, atmosphere, light and power. The primary grid (the
+    /// station) always exists; the demo scene adds a shuttle.
     pub grids: Grids,
     /// `bevy_ecs` world holding entities/components (`Position`, ...).
     pub ecs: World,
@@ -152,8 +152,8 @@ impl GameEngine {
         engine
     }
 
-    /// Construct a demo engine with a 180x180 demo map containing a space station
-    /// layout that uses all 7 `TileKind`s, plus entities at specified positions.
+    /// Construct a demo engine: a 180x180 station map (with levels above and
+    /// below), a docked shuttle, and entities at specified positions.
     ///
     /// Unlike `new_with_test_room`, this spawns several entities at interesting
     /// positions so the 2D renderer's sprite drawing, camera pan/zoom, and

@@ -213,8 +213,9 @@ impl Default for SystemSchedule {
 pub(crate) fn default_schedule() -> SystemSchedule {
     let mut schedule = SystemSchedule::new();
     // Register systems in order: Face -> PlaceSite -> CancelSite -> Movement ->
-    // Interact -> Board -> Dock -> Work -> Power -> Atmosphere -> Light ->
-    // Item -> CrewPlan -> CrewMove -> Fall. The order is part of determinism.
+    // Interact -> Board -> Dock -> Flight -> Work -> Power -> Atmosphere ->
+    // Light -> Item -> CrewPlan -> CrewMove -> Fall. The order is part of
+    // determinism.
     schedule.register("face", Box::new(FaceSystem), SystemConfig::default());
     schedule.register(
         "place_site",
