@@ -2,6 +2,15 @@
 //!
 //! Pure simulation layer — no rendering, no input libraries, no delta time.
 //! See AGENTS.md Rule #1 and #2.
+//!
+//! Determinism: `HashMap` and `HashSet` are for lookups only. Their
+//! iteration order changes from run to run, so iterating one is a clippy
+//! error in this module tree (`iter_over_hash_type`). Iterate a `BTreeMap`,
+//! a `BTreeSet` or a sorted `Vec` instead. Likewise, `Query::iter` order is
+//! not stable across save and load: sort by `PersistId` (or position)
+//! before order can change the result.
+
+#![deny(clippy::iter_over_hash_type)]
 
 pub mod action;
 pub mod atmosphere;
