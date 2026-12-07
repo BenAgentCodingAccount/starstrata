@@ -60,7 +60,8 @@ pub struct GameEngine {
     pub grids: Grids,
     /// `bevy_ecs` world holding entities/components (`Position`, ...).
     pub ecs: World,
-    /// Buffered commands, resolved FIFO: exactly one consumed per tick.
+    /// Buffered commands, resolved FIFO: one per tick (a turn and the
+    /// command after it count as one; see [`take_tick_commands`]).
     pub(super) input_buffer: VecDeque<PlayerCommand>,
     /// Player entity whose `Position` movement intents mutate.
     pub(super) player: Option<Entity>,
@@ -485,13 +486,19 @@ impl GameEngine {
         for grid in self.grids.iter_mut() {
             grid.previous_transform = grid.transform;
         }
-        // Run all systems in order via schedule
+        // Run all systems in order via schedule, on this tick's commands
+        // only. A command no system took (a schedule without its system)
+        // goes back to the front of the queue, so none is lost.
+        let mut commands = take_tick_commands(&mut self.input_buffer);
         self.schedule.run_all(
             &mut self.ecs,
             &mut self.grids,
             self.tick_count,
-            &mut self.input_buffer,
+            &mut commands,
         );
+        while let Some(left) = commands.pop_back() {
+            self.input_buffer.push_front(left);
+        }
 
         self.tick_count += 1;
 
@@ -514,6 +521,28 @@ impl GameEngine {
     ) -> usize {
         self.schedule.register(name, system, config)
     }
+}
+
+/// The commands one tick resolves, taken off the front of `queue`: the next
+/// command, and when that is a turn (`Face`), the command after it too
+/// (unless it is another turn), so a turn and the move or action it sets up
+/// happen together.
+///
+/// Every other command waits for its own tick, whatever its kind. Each
+/// input system takes only its own kinds of command, so without this the
+/// schedule's order would decide how many a tick took: `[Move, PickUp]`
+/// in one tick but `[PickUp, Move]` in two.
+fn take_tick_commands(queue: &mut VecDeque<PlayerCommand>) -> VecDeque<PlayerCommand> {
+    let mut commands = VecDeque::new();
+    let Some(first) = queue.pop_front() else {
+        return commands;
+    };
+    let turn = matches!(first, PlayerCommand::Face { .. });
+    commands.push_back(first);
+    if turn && !matches!(queue.front(), None | Some(PlayerCommand::Face { .. })) {
+        commands.extend(queue.pop_front());
+    }
+    commands
 }
 
 #[cfg(test)]
@@ -541,6 +570,41 @@ mod tests {
         engine.tick();
         assert_eq!(engine.tick_count(), 3);
         assert_eq!(player_pos(&engine), Position::primary(7, 5));
+    }
+
+    #[test]
+    fn one_command_per_tick_whatever_the_order() {
+        // Move runs before PickUp in the schedule, so before the rule
+        // `[Move, PickUp]` finished in one tick and `[PickUp, Move]` in two.
+        let pick = PlayerCommand::PickUp { item: 0, count: 0 };
+        let walk = PlayerCommand::Move(MoveIntent::right());
+        for order in [[walk, pick], [pick, walk]] {
+            let mut engine = engine_with_test_room();
+            order.into_iter().for_each(|c| engine.enqueue(c));
+            engine.tick();
+            assert_eq!(
+                engine.queued_intents(),
+                1,
+                "{order:?}: one left after tick 1"
+            );
+            engine.tick();
+            assert_eq!(engine.queued_intents(), 0, "{order:?}: done after tick 2");
+        }
+    }
+
+    #[test]
+    fn a_turn_takes_the_next_command_with_it() {
+        let face = |dx| PlayerCommand::Face { dx, dy: 0 };
+        let walk = PlayerCommand::Move(MoveIntent::right());
+        let mut queue = VecDeque::from([face(1), walk, face(-1), face(1), walk]);
+        assert_eq!(take_tick_commands(&mut queue), [face(1), walk]);
+        assert_eq!(
+            take_tick_commands(&mut queue),
+            [face(-1)],
+            "two turns: one per tick"
+        );
+        assert_eq!(take_tick_commands(&mut queue), [face(1), walk]);
+        assert!(take_tick_commands(&mut queue).is_empty());
     }
 
     #[test]
