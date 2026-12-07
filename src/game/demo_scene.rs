@@ -685,6 +685,23 @@ mod tests {
         assert!(!map.is_blocked(at.x, at.y));
     }
 
+    /// A port taken down while docked takes the link with it: nobody can
+    /// step across from the floor left behind.
+    #[test]
+    fn deconstructing_a_docked_port_drops_the_link() {
+        let mut engine = GameEngine::new_demo_scene();
+        assert_eq!(engine.grids.docks.links().len(), 1);
+        let (px, py) = STATION_PORT;
+        engine
+            .tile_map_mut()
+            .set_tile(px, py, TileKind::Floor)
+            .unwrap();
+        engine.tick();
+        assert!(engine.grids.docks.links().is_empty());
+        let floor = Position::primary(px, py);
+        assert_eq!(engine.grids.docks.step_across(floor, (1, 0)), None);
+    }
+
     /// Put the player at the shuttle's helm and take it.
     fn take_the_helm(engine: &mut GameEngine) {
         let ship = crate::game::GridId(1);
