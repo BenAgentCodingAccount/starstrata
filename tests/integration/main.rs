@@ -11,6 +11,7 @@ mod demo_scene;
 mod determinism_hash;
 mod gpu_parity;
 mod gpu_shader;
+mod levels;
 mod render;
 mod renderer_headless;
 mod save_format;

@@ -92,8 +92,8 @@ fn feed_u8(hash: &mut u64, label: &[u8], value: u8) {
 ///     (every `Structure`, plus `Deconstruct`);
 ///   * one `command_code:` entry per saved `PlayerCommand`, read by enqueuing
 ///     each variant on a `GameEngine` and inspecting `sim_state().input_buffer`;
-///   * both `underlay:` meanings, read from `sim_state()` of engines whose map
-///     underlay is `Ground` and `Space`.
+///   * every `underlay:` meaning, read from `sim_state()` of engines whose
+///     map underlay is `Ground`, `Space` and `Open`.
 fn default_encodings() -> Vec<(&'static [u8], u8)> {
     let mut table: Vec<(&'static [u8], u8)> = Vec::new();
 
@@ -160,8 +160,8 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         table.push((b"command_code:", code));
     }
 
-    // Both `underlay` meanings, read from `sim_state().underlay`.
-    for underlay in [Underlay::Ground, Underlay::Space] {
+    // Every `underlay` meaning, read from `sim_state().underlay`.
+    for underlay in [Underlay::Ground, Underlay::Space, Underlay::Open] {
         let mut map = TileMap::filled(4, 4, TileKind::Floor);
         map.set_underlay(underlay);
         let mut eng = GameEngine::new(map);
@@ -229,6 +229,12 @@ fn sample_defs() -> starstrata::game::Defs {
                 oriented: true,
                 sprite_per_heading: true,
                 mirror_west: false,
+            },
+            vertical: starstrata::game::defs::Vertical {
+                fall: true,
+                air: true,
+                light: true,
+                sight: true,
             },
         }],
         decorations: vec![DecorationDef {
@@ -376,6 +382,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (14, 0xbf1964d3569ed10a),
     (15, 0xf86160f76ba3a245),
     (16, 0x2aec3481f5f3de1e),
+    (17, 0xf59ec5527216e77a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

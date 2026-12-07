@@ -26,11 +26,13 @@ pub enum TileVisual {
     Lamp,
     /// Helm: the console a pilot flies the grid from.
     Helm,
+    /// Open: a hole down to the level below.
+    Open,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 15] = [
+    pub const ALL: [TileVisual; 16] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -46,6 +48,7 @@ impl TileVisual {
         TileVisual::Subfloor,
         TileVisual::Lamp,
         TileVisual::Helm,
+        TileVisual::Open,
     ];
 
     /// The asset file name for this visual.
@@ -66,6 +69,7 @@ impl TileVisual {
             TileVisual::Subfloor => "subfloor.png",
             TileVisual::Lamp => "lamp.png",
             TileVisual::Helm => "helm.png",
+            TileVisual::Open => "open.png",
         }
     }
 
@@ -85,6 +89,7 @@ impl TileVisual {
             TileVisual::Subfloor => TileKind::Subfloor,
             TileVisual::Lamp => TileKind::Lamp,
             TileVisual::Helm => TileKind::Helm,
+            TileVisual::Open => TileKind::Open,
         }
     }
 
@@ -106,6 +111,7 @@ impl TileVisual {
             TileVisual::Subfloor => 12,
             TileVisual::Lamp => 13,
             TileVisual::Helm => 14,
+            TileVisual::Open => 15,
         }
     }
 }
@@ -130,5 +136,6 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Subfloor, _) => TileVisual::Subfloor,
         (TileKind::Lamp, _) => TileVisual::Lamp,
         (TileKind::Helm, _) => TileVisual::Helm,
+        (TileKind::Open, _) => TileVisual::Open,
     }
 }

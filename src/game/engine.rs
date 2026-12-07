@@ -131,8 +131,9 @@ impl GameEngine {
     }
 
     /// [`GameEngine::new`] with the given definitions instead of the
-    /// built-in ones (a new game reads them from `assets/defs/`).
-    pub fn new_with_defs(tile_map: TileMap, defs: crate::game::defs::Defs) -> Self {
+    /// built-in ones (a new game reads them from `assets/defs/`). `levels`
+    /// become the primary grid; a bare `TileMap` is one level.
+    pub fn new_with_defs(levels: impl Into<Levels>, defs: crate::game::defs::Defs) -> Self {
         let schedule = default_schedule();
 
         let mut ecs = World::new();
@@ -148,11 +149,7 @@ impl GameEngine {
         // and light are derived, and computed straight away so they are
         // correct before the first tick.
         let mut grids = Grids::new();
-        grids.spawn_grid(
-            Levels::single(Level::new(tile_map)),
-            GridTransform::IDENTITY,
-            true,
-        );
+        grids.spawn_grid(levels, GridTransform::IDENTITY, true);
 
         let mut engine = Self {
             grids,
@@ -229,10 +226,13 @@ impl GameEngine {
             let _ = tile_map.set_tile(0, y, TileKind::Wall);
             let _ = tile_map.set_tile(TileMap::DEMO_ROOM_WIDTH - 1, y, TileKind::Wall);
         }
-        // Build the demo station layout (hull, rooms, corridor, etc.)
+        // Build the demo station layout (hull, rooms, corridor, etc.), with
+        // its decks above and below.
         crate::game::demo_scene::build_demo_station(&mut tile_map);
-        let mut engine = GameEngine::new_with_defs(tile_map, defs);
-        // Replace default atmosphere with demo atmosphere (station starts full of air)
+        let levels = crate::game::demo_levels::demo_station_levels(tile_map);
+        let mut engine = GameEngine::new_with_defs(levels, defs);
+        // Replace default atmosphere with demo atmosphere (station starts full
+        // of air, on every level)
         let station = engine.grids.primary_mut();
         for (_, level) in station.levels.iter_mut() {
             level.atmos = Atmosphere::new_demo(&level.tile_map);
@@ -929,7 +929,8 @@ mod tests {
                         | TileKind::Space
                         | TileKind::Subfloor
                         | TileKind::Lamp
-                        | TileKind::Helm => {}
+                        | TileKind::Helm
+                        | TileKind::Open => {}
                     }
                 }
             }

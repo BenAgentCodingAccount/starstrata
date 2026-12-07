@@ -108,7 +108,7 @@ pub struct ConstructionSite {
 /// Tile kinds a build is allowed on top of.
 fn build_allowed_on(structure: Structure) -> &'static [TileKind] {
     match structure {
-        Structure::Subfloor => &[TileKind::Ground, TileKind::Space],
+        Structure::Subfloor => &[TileKind::Ground, TileKind::Space, TileKind::Open],
         Structure::Floor => &[TileKind::Subfloor, TileKind::Ground],
         Structure::Wall => &[TileKind::Floor],
         Structure::Door => &[TileKind::Floor],
@@ -245,7 +245,11 @@ pub fn top_to_structure(top: TileKind) -> Option<Structure> {
         TileKind::Machine => Some(Structure::Machine),
         TileKind::Storage => Some(Structure::Storage),
         TileKind::Cable => Some(Structure::Cable),
-        TileKind::Floor | TileKind::Subfloor | TileKind::Ground | TileKind::Space => None,
+        TileKind::Floor
+        | TileKind::Subfloor
+        | TileKind::Ground
+        | TileKind::Space
+        | TileKind::Open => None,
         TileKind::Lamp => Some(Structure::Lamp),
         TileKind::Helm => Some(Structure::Helm),
     }
@@ -261,9 +265,28 @@ pub struct DeconstructResult {
     pub kind: TileKind,
 }
 
+/// The tile kind deconstructing `top` leaves, given whether the tile has a
+/// subfloor and the level's underlay. Bare tiles (Ground, Space, Open) stay
+/// as they are.
+pub fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Underlay) -> TileKind {
+    match top {
+        TileKind::Wall
+        | TileKind::Door
+        | TileKind::Airlock
+        | TileKind::Machine
+        | TileKind::Storage
+        | TileKind::Cable
+        | TileKind::Lamp
+        | TileKind::Helm => TileKind::Floor,
+        TileKind::Floor if has_subfloor => TileKind::Subfloor,
+        TileKind::Floor | TileKind::Subfloor => underlay_tile(underlay),
+        TileKind::Ground | TileKind::Space | TileKind::Open => top,
+    }
+}
+
 /// Apply a deconstruct to the tile, mutating it, and return the refund plus
-/// resulting kind. Ground and Space cannot be deconstructed (refund empty,
-/// kind unchanged).
+/// resulting kind. Bare tiles (Ground, Space, Open) cannot be deconstructed
+/// (refund empty, kind unchanged).
 pub fn deconstruct(
     defs: &crate::game::defs::Defs,
     tile_map: &mut TileMap,
@@ -317,17 +340,19 @@ pub fn deconstruct(
                 kind,
             }
         }
-        TileKind::Ground | TileKind::Space => DeconstructResult {
+        TileKind::Ground | TileKind::Space | TileKind::Open => DeconstructResult {
             refund: Vec::new(),
             kind: top,
         },
     }
 }
 
-fn underlay_tile(underlay: Underlay) -> TileKind {
+/// The bare tile a level's underlay leaves when its floor is taken up.
+pub fn underlay_tile(underlay: Underlay) -> TileKind {
     match underlay {
         Underlay::Ground => TileKind::Ground,
         Underlay::Space => TileKind::Space,
+        Underlay::Open => TileKind::Open,
     }
 }
 
@@ -371,6 +396,33 @@ mod tests {
         crate::game::defs::Defs::builtin().structure_cost(structure)
     }
     use crate::game::world::TileMap;
+
+    #[test]
+    fn open_takes_a_subfloor_and_is_not_deconstructed() {
+        let mut map = TileMap::filled(3, 3, TileKind::Open);
+        map.set_underlay(Underlay::Open);
+        assert_eq!(
+            site_options(&map, 1, 1),
+            vec![SiteAction::Build(Structure::Subfloor)]
+        );
+        let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1);
+        assert_eq!(result.kind, TileKind::Open);
+        assert!(result.refund.is_empty());
+    }
+
+    #[test]
+    fn taking_up_a_floor_over_open_leaves_open() {
+        let defs = crate::game::defs::Defs::builtin();
+        let mut map = TileMap::filled(3, 3, TileKind::Floor);
+        map.set_underlay(Underlay::Open);
+        map.set_subfloor(1, 1, true).unwrap();
+        assert_eq!(deconstruct(defs, &mut map, 1, 1).kind, TileKind::Subfloor);
+        assert_eq!(deconstruct(defs, &mut map, 1, 1).kind, TileKind::Open);
+        assert_eq!(
+            deconstruct_result_kind(TileKind::Floor, false, Underlay::Open),
+            TileKind::Open
+        );
+    }
 
     #[test]
     fn site_options_floor() {

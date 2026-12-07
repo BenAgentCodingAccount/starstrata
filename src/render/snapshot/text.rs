@@ -75,6 +75,8 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Cable => '=',
                     TileKind::Lamp => 'L',
                     TileKind::Helm => 'H',
+                    // A hole down to the level below.
+                    TileKind::Open => '_',
                 };
                 if site_tiles.contains(&(x as u16, y as u16)) {
                     *cell = '%';

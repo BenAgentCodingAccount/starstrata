@@ -88,6 +88,28 @@ pub struct TileDef {
     /// Whether it has a heading, and what for. Default: none.
     #[serde(default)]
     pub heading: HeadingDef,
+    /// What its floor lets pass down to the level below. Default: nothing.
+    #[serde(default)]
+    pub vertical: Vertical,
+}
+
+/// What a tile's floor lets pass between it and the level below
+/// (`docs/design/z-levels.md`, *What passes between levels*). The default
+/// is a solid floor that lets nothing through.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Vertical {
+    /// People, crew and items fall through it.
+    #[serde(default)]
+    pub fall: bool,
+    /// Air flows through it.
+    #[serde(default)]
+    pub air: bool,
+    /// Light passes through it.
+    #[serde(default)]
+    pub light: bool,
+    /// You see the level below through it.
+    #[serde(default)]
+    pub sight: bool,
 }
 
 /// One decoration kind (placed objects that are not tiles).

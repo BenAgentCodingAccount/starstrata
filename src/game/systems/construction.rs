@@ -15,7 +15,7 @@ use crate::game::schedule::TickSystem;
 use crate::game::spawn_with_id;
 use crate::game::systems::nearest_walkable;
 use crate::game::world::{
-    Heading, Item, ItemContainer, PlayerCommand, Position, TileKind, TileMap, Underlay, WorkingOn,
+    Heading, Item, ItemContainer, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
 };
 
 /// `PlaceSite` system: places a construction site on the faced tile,
@@ -271,7 +271,11 @@ impl TickSystem for WorkSystem {
             SiteAction::Deconstruct => {
                 let top = tile_map.tile(wx, wy).unwrap_or(TileKind::Floor);
                 let has_subfloor = tile_map.has_subfloor(wx, wy);
-                let kind = deconstruct_result_kind(top, has_subfloor, tile_map.underlay());
+                let kind = crate::game::construction::deconstruct_result_kind(
+                    top,
+                    has_subfloor,
+                    tile_map.underlay(),
+                );
                 matches!(kind, TileKind::Space)
             }
         };
@@ -482,37 +486,6 @@ fn move_items_off_tile(world: &mut World, at: Position, tile_map: &TileMap) {
             pos.x = tx;
             pos.y = ty;
         }
-    }
-}
-
-/// The tile kind a deconstruct produces, given the current top kind,
-/// subfloor flag and map underlay.
-fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Underlay) -> TileKind {
-    match top {
-        TileKind::Wall
-        | TileKind::Door
-        | TileKind::Airlock
-        | TileKind::Machine
-        | TileKind::Storage
-        | TileKind::Cable
-        | TileKind::Lamp
-        | TileKind::Helm => TileKind::Floor,
-        TileKind::Floor => {
-            if has_subfloor {
-                TileKind::Subfloor
-            } else {
-                underlay_tile(underlay)
-            }
-        }
-        TileKind::Subfloor => underlay_tile(underlay),
-        TileKind::Ground | TileKind::Space => top,
-    }
-}
-
-fn underlay_tile(underlay: Underlay) -> TileKind {
-    match underlay {
-        Underlay::Ground => TileKind::Ground,
-        Underlay::Space => TileKind::Space,
     }
 }
 
@@ -779,7 +752,7 @@ mod tests {
     fn subfloor_deconstruct_gives_space_clears_flag() {
         // Map with underlay Space.
         let mut map = TileMap::filled(10, 10, TileKind::Floor);
-        map.set_underlay(Underlay::Space);
+        map.set_underlay(crate::game::world::Underlay::Space);
         let _ = map.set_subfloor(5, 6, true);
         let _ = map.set_tile(5, 6, TileKind::Subfloor);
         let mut engine = GameEngine::new(map);

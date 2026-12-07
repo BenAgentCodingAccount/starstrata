@@ -98,8 +98,8 @@ starstrata/
 │   │   ├── atmosphere.rs, power.rs, lighting.rs, construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
-│   │   └── demo_scene.rs, test_room.rs   # Starting scenes
-│   ├── render/          # Viewports: terminal, snapshots, UI, mouse (`mouse.rs`); `graphics/` behind the feature
+│   │   └── demo_scene.rs, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
+│   ├── render/          # Viewports: terminal, snapshots, UI, HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)
