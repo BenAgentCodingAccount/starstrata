@@ -39,7 +39,7 @@ Use this file whenever:
 
 ### 1. Pure Simulation Decoupling
 
-- **Never** import graphics, windowing, UI, or TUI libraries into `src/game/`. The simulation builds and runs headless; nothing in it may need the `graphics` feature.
+- **Never** import graphics, windowing, UI, or TUI libraries into `src/game/`, and never name `crate::render` there, tests included (`tests/integration/layering.rs` checks). The simulation builds and runs headless; nothing in it may need the `graphics` feature. Viewports read it through `src/game/view.rs` and pick sprites themselves (`src/render/snapshot/entities.rs`).
 - **Never** pass rendering `dt` (delta-time) into simulation systems.
 - Simulation operates exclusively on discrete `Tick` steps and data components.
 - Viewports consume read-only snapshots of the world state during or between ticks.
@@ -100,6 +100,7 @@ starstrata/
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`LightSystem`, cached)
 │   │   ├── atmosphere.rs, power.rs, construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
+│   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene.rs, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
 │   ├── render/          # Viewports: terminal, snapshots, UI, HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature

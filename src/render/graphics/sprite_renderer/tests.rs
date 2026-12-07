@@ -1,15 +1,15 @@
 //! Sprite renderer tests: registration, drawing, culling and lighting.
 
 use super::*;
-use crate::game::engine::{
-    BATTERY_SPRITE, ENGINEER_SPRITE, QUARTERMASTER_SPRITE, RATION_SPRITE, WRENCH_SPRITE,
-};
-use crate::game::{CREW_SPRITE, ITEM_SPRITE};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::FrameBuffer;
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
+use crate::render::snapshot::{
+    BATTERY_SPRITE, ENGINEER_SPRITE, QUARTERMASTER_SPRITE, RATION_SPRITE, WRENCH_SPRITE,
+};
+use crate::render::snapshot::{CREW_SPRITE, ITEM_SPRITE};
 
 #[test]
 fn new_is_empty() {

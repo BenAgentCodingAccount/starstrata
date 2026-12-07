@@ -69,7 +69,7 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
 #[test]
 fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
     let mut engine = GameEngine::new_demo_scene();
-    let entities = engine.render_entities();
+    let entities = starstrata::render::snapshot::render_entities(&mut engine);
 
     // 15 entities total: 1 player, 4 crew, 9 items, 1 reactor
     assert_eq!(entities.len(), 15);
@@ -77,7 +77,7 @@ fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
     // Count by sprite/layer
     let player_count = entities
         .iter()
-        .filter(|e| e.sprite == starstrata::game::engine::PLAYER_SPRITE && e.layer == 2)
+        .filter(|e| e.sprite == starstrata::render::snapshot::PLAYER_SPRITE && e.layer == 2)
         .count();
     let crew_count = entities
         .iter()
@@ -85,15 +85,15 @@ fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
             e.layer == 1
                 && matches!(
                     e.sprite,
-                    starstrata::game::engine::CREW_SPRITE
-                        | starstrata::game::engine::ENGINEER_SPRITE
-                        | starstrata::game::engine::QUARTERMASTER_SPRITE
+                    starstrata::render::snapshot::CREW_SPRITE
+                        | starstrata::render::snapshot::ENGINEER_SPRITE
+                        | starstrata::render::snapshot::QUARTERMASTER_SPRITE
                 )
         })
         .count();
     let reactor_count = entities
         .iter()
-        .filter(|e| e.sprite == starstrata::game::engine::REACTOR_SPRITE && e.layer == 1)
+        .filter(|e| e.sprite == starstrata::render::snapshot::REACTOR_SPRITE && e.layer == 1)
         .count();
     let item_count = entities.iter().filter(|e| e.layer == 0).count();
 

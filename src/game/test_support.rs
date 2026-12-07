@@ -11,7 +11,6 @@ pub(crate) use crate::game::world::{
     StepCooldown, TileKind, TileMap, TileState,
 };
 pub(crate) use crate::launcher::save_system::{load_game, save_game};
-pub(crate) use crate::render::{build_snapshot, ui, StarstrataInput};
 pub(crate) use tempfile::tempdir;
 
 pub(crate) fn engine_with_test_room() -> GameEngine {

@@ -1,0 +1,209 @@
+//! Read-only views of the world for viewports: what stands where, the
+//! items at the player's feet and the crew's plans. Plain data owned by
+//! the simulation; renderers decide how each is drawn (sprites, layers),
+//! so nothing here knows about drawing.
+
+use bevy_ecs::entity::Entity;
+
+use crate::game::engine::GameEngine;
+use crate::game::grid::GridId;
+use crate::game::routine::{CrewRole, Phase};
+use crate::game::world::{Heading, Item, ItemContainer, Path, PersistId, Position};
+
+/// What kind of thing stands on a tile, for drawing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThingKind {
+    /// The player.
+    Player,
+    /// A crew member, by role when they have one.
+    Crew(Option<CrewRole>),
+    /// A decoration (a placed object), by kind (1 is the reactor).
+    Decoration(u16),
+    /// A loose item stack, by item type.
+    Item(u16),
+}
+
+/// One thing on a level, in its grid's tile coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Thing {
+    /// What it is.
+    pub kind: ThingKind,
+    /// Tile column and row.
+    pub position: (u32, u32),
+    /// The way it faces (`Heading::S` for things that don't turn).
+    pub heading: Heading,
+}
+
+/// A single item stack on the ground, for the pick-up list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GroundItemRow {
+    /// The item entity's `PersistId`.
+    pub id: u64,
+    /// Item name (e.g., "Ration").
+    pub name: String,
+    /// Stack count on the tile.
+    pub count: u16,
+    /// How many of these fit in the inventory (`min(count, space_for)`).
+    pub fits: u16,
+}
+
+/// Debug info for a crew member, shown in the F3 overlay and F4 path view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrewDebug {
+    /// Crew entity's PersistId.
+    pub id: u64,
+    /// Crew role name.
+    pub role: &'static str,
+    /// Current phase: "home" or "work".
+    pub phase: &'static str,
+    /// Crew position in tile coordinates.
+    pub position: (u32, u32),
+    /// Remaining path steps (empty when idle).
+    pub path: Vec<(u32, u32)>,
+}
+
+/// Tile coordinates of a position, as views carry them.
+fn tile_of(pos: &Position) -> (u32, u32) {
+    (u32::from(pos.x), u32::from(pos.y))
+}
+
+impl GameEngine {
+    /// Every player, crew member, decoration and loose item on level `z`
+    /// of `grid`, in that order (players, crew, decorations, items), each
+    /// group in query order.
+    ///
+    /// This is how viewports see entities: they never query `engine.ecs`.
+    pub fn things_on(&mut self, grid: GridId, z: i16) -> Vec<Thing> {
+        let here = |pos: &Position| pos.grid == grid && pos.z == z;
+        let mut things = Vec::new();
+
+        let mut query = self.ecs.query::<(
+            Entity,
+            &Position,
+            &crate::game::test_room::Player,
+            Option<&Heading>,
+        )>();
+        for (_, pos, _, facing) in query.iter(&self.ecs).filter(|t| here(t.1)) {
+            things.push(Thing {
+                kind: ThingKind::Player,
+                position: tile_of(pos),
+                heading: facing.copied().unwrap_or_default(),
+            });
+        }
+
+        let mut query = self.ecs.query::<(
+            Entity,
+            &Position,
+            &crate::game::test_room::Crew,
+            Option<&Heading>,
+            Option<&crate::game::world::CrewRole>,
+        )>();
+        for (_, pos, _, facing, role) in query.iter(&self.ecs).filter(|t| here(t.1)) {
+            things.push(Thing {
+                kind: ThingKind::Crew(role.map(|r| r.0)),
+                position: tile_of(pos),
+                heading: facing.copied().unwrap_or_default(),
+            });
+        }
+
+        let mut query = self
+            .ecs
+            .query::<(Entity, &Position, &crate::game::world::Decoration)>();
+        for (_, pos, decoration) in query.iter(&self.ecs).filter(|t| here(t.1)) {
+            things.push(Thing {
+                kind: ThingKind::Decoration(decoration.kind),
+                position: tile_of(pos),
+                heading: Heading::S,
+            });
+        }
+
+        let mut query = self.ecs.query::<(Entity, &Position, &Item)>();
+        for (_, pos, item) in query.iter(&self.ecs).filter(|t| here(t.1)) {
+            things.push(Thing {
+                kind: ThingKind::Item(item.item_type_id),
+                position: tile_of(pos),
+                heading: Heading::S,
+            });
+        }
+        things
+    }
+
+    /// Items on the player's tile, sorted by ascending `PersistId`, with how
+    /// many of each fit in the player's inventory.
+    pub fn ground_items(&mut self) -> Vec<GroundItemRow> {
+        let Some(player) = self.player() else {
+            return Vec::new();
+        };
+        let Some(player_pos) = self.ecs.get::<Position>(player).copied() else {
+            return Vec::new();
+        };
+        let mut rows: Vec<GroundItemRow> = Vec::new();
+        let mut query = self.ecs.query::<(&PersistId, &Position, &Item)>();
+        for (persist_id, pos, item) in query.iter(&self.ecs) {
+            if *pos == player_pos {
+                let space = self
+                    .ecs
+                    .get::<ItemContainer>(player)
+                    .map(|c| c.inventory.space_for(item.item_type_id, item.max_stack))
+                    .unwrap_or(0);
+                let name = self.defs().item_name(item.item_type_id).to_string();
+                rows.push(GroundItemRow {
+                    id: persist_id.0,
+                    name,
+                    count: item.stack_count,
+                    fits: item.stack_count.min(space),
+                });
+            }
+        }
+        rows.sort_by_key(|row| row.id);
+        rows
+    }
+
+    /// Crew debug data for the F3 overlay and F4 path view: the crew on the
+    /// view level, sorted by PersistId.
+    pub fn crew_debug(&mut self) -> Vec<CrewDebug> {
+        let (grid, z) = (self.view_grid().id, self.view_z());
+        let mut crew: Vec<CrewDebug> = Vec::new();
+        let mut query = self.ecs.query::<(
+            &PersistId,
+            &Position,
+            &crate::game::test_room::Crew,
+            Option<&crate::game::world::CrewRole>,
+            Option<&crate::game::world::Routine>,
+            Option<&Path>,
+        )>();
+        for (persist_id, pos, _crew, role, routine, path) in query.iter(&self.ecs) {
+            if pos.grid != grid || pos.z != z {
+                continue;
+            }
+            let role_name = role
+                .map(|r| match r.0 {
+                    CrewRole::Engineer => "engineer",
+                    CrewRole::Quartermaster => "quartermaster",
+                })
+                .unwrap_or("crew");
+            let phase_name = routine
+                .map(|r| match r.phase {
+                    Phase::Home => "home",
+                    Phase::Work => "work",
+                })
+                .unwrap_or("idle");
+            crew.push(CrewDebug {
+                id: persist_id.0,
+                role: role_name,
+                phase: phase_name,
+                position: tile_of(pos),
+                path: path
+                    .map(|p| {
+                        p.0.iter()
+                            .filter(|s| s.grid == pos.grid && s.z == pos.z)
+                            .map(tile_of)
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+            });
+        }
+        crew.sort_by_key(|c| c.id);
+        crew
+    }
+}

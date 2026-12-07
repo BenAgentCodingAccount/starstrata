@@ -252,7 +252,7 @@ fn grid_layer_snapshot(
             deconstruct: matches!(action, SiteAction::Deconstruct),
         })
         .collect();
-    let entities = engine.render_entities_on(grid, z);
+    let entities = render_entities_on(engine, grid, z);
 
     let the_grid = engine.grids.get(grid).expect("the grid exists");
     let level = the_grid.level(z).expect("the level exists");
