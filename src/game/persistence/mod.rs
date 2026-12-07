@@ -267,6 +267,7 @@ impl GameEngine {
                     ),
                     PlayerCommand::LeaveHelm => (11, 0, 0),
                     PlayerCommand::UseTile { dx, dy } => (12, i16::from(*dx), i16::from(*dy)),
+                    PlayerCommand::Climb { up } => (13, i16::from(*up), 0),
                 })
                 .collect(),
         }
@@ -465,6 +466,7 @@ impl GameEngine {
                         dx: *p1 as i8,
                         dy: *p2 as i8,
                     },
+                    13 => PlayerCommand::Climb { up: *p1 != 0 },
                     _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
                 })
                 .collect(),

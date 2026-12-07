@@ -43,11 +43,20 @@ pub enum TileKind {
     /// space. Not blocking and holds air; what passes down through it is in
     /// its definition's `vertical` rules.
     Open,
+    /// Stairs: climb one level within the tile. Their heading is the uphill
+    /// direction: stepping off them that way lands on the level above (see
+    /// `crate::game::vertical`). Walkable and holds air. Built on Floor;
+    /// deconstructs to Floor.
+    Stairs,
+    /// Ladder: climbed up or down to a ladder on the same tile of the level
+    /// above or below. Its top end is a hatch that holds you up. Walkable
+    /// and holds air. Built on Floor; deconstructs to Floor.
+    Ladder,
 }
 
 impl TileKind {
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 13] = [
+    pub const ALL: [TileKind; 15] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -61,6 +70,8 @@ impl TileKind {
         TileKind::Lamp,
         TileKind::Helm,
         TileKind::Open,
+        TileKind::Stairs,
+        TileKind::Ladder,
     ];
 }
 
@@ -386,6 +397,8 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         10 => Ok(TileKind::Lamp),
         11 => Ok(TileKind::Helm),
         12 => Ok(TileKind::Open),
+        13 => Ok(TileKind::Stairs),
+        14 => Ok(TileKind::Ladder),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -408,6 +421,8 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Lamp => 10,
         TileKind::Helm => 11,
         TileKind::Open => 12,
+        TileKind::Stairs => 13,
+        TileKind::Ladder => 14,
     }
 }
 
@@ -580,6 +595,10 @@ pub enum PlayerCommand {
     Helm { forward: i8, strafe: i8, turn: i8 },
     /// Step away from the helm. Consumed by `FlightSystem`.
     LeaveHelm,
+    /// Climb the ladder the player stands on: up (`PageUp`) or down
+    /// (`PageDown`). Nothing when it joins no ladder that way. Consumed by
+    /// `MovementSystem`.
+    Climb { up: bool },
 }
 
 /// The player is at a helm, flying its grid.
@@ -1109,13 +1128,15 @@ mod tests {
             TileKind::Lamp,
             TileKind::Helm,
             TileKind::Open,
+            TileKind::Stairs,
+            TileKind::Ladder,
         ];
-        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
         for (i, kind) in kinds.iter().enumerate() {
             assert_eq!(tile_to_discriminant(*kind), expected[i]);
             assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
         }
-        assert!(discriminant_to_tile(13).is_err());
+        assert!(discriminant_to_tile(15).is_err());
         assert!(discriminant_to_tile(255).is_err());
     }
 

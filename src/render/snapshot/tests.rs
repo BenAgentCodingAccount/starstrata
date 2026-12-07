@@ -71,6 +71,7 @@ fn inventory_lines_empty() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -115,6 +116,7 @@ fn inventory_lines_with_items() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(
@@ -151,6 +153,7 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid, vec![vec![',', ' ', ':']]);
@@ -192,6 +195,8 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Cable",
             "Lamp",
             "Helm",
+            "Stairs",
+            "Ladder",
             "Deconstruct"
         ]
     );
@@ -290,6 +295,8 @@ fn snapshot_site_menu_rows_listed_on_reactor_tile() {
             "Cable",
             "Lamp",
             "Helm",
+            "Stairs",
+            "Ladder",
             "Deconstruct"
         ]
     );

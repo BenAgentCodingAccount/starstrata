@@ -299,6 +299,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         }
     }
 
@@ -412,6 +413,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -477,6 +479,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -514,6 +517,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -553,6 +557,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -594,6 +599,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -631,6 +637,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -665,6 +672,7 @@ mod tests {
             faced_site: Some(("Wall".to_string(), 12)),
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);
@@ -699,6 +707,7 @@ mod tests {
             faced_site: None,
             player_action: None,
             level: 0,
+            ladders: Default::default(),
         };
         let camera = Camera::new(800, 600);
         let text = debug_overlay_text(&snapshot, &camera);

@@ -54,6 +54,8 @@ pub(crate) fn map_key(
         KeyCode::F5 => I::CycleAtmosOverlay,
         KeyCode::F6 => I::ToggleLighting,
         KeyCode::F7 => I::DebugBoardNextGrid,
+        KeyCode::PageUp => I::ClimbUp,
+        KeyCode::PageDown => I::ClimbDown,
         KeyCode::Digit1 => I::SlotKey(0),
         KeyCode::Digit2 => I::SlotKey(1),
         KeyCode::Digit3 => I::SlotKey(2),

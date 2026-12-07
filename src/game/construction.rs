@@ -20,11 +20,13 @@ pub enum Structure {
     Cable,
     Lamp,
     Helm,
+    Stairs,
+    Ladder,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 10] = [
+    pub const ALL: [Structure; 12] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -35,6 +37,8 @@ impl Structure {
         Structure::Cable,
         Structure::Lamp,
         Structure::Helm,
+        Structure::Stairs,
+        Structure::Ladder,
     ];
 }
 
@@ -60,8 +64,8 @@ impl SiteAction {
     /// Stable `u8` encoding for saves.
     ///
     /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Cable`
-    /// are 0..7, `Lamp` is 9, `Helm` is 10). `Deconstruct` encodes as 8. Existing codes are
-    /// never renumbered.
+    /// are 0..7, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12).
+    /// `Deconstruct` encodes as 8. Existing codes are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
             SiteAction::Build(Structure::Subfloor) => 0,
@@ -74,6 +78,8 @@ impl SiteAction {
             SiteAction::Build(Structure::Cable) => 7,
             SiteAction::Build(Structure::Lamp) => 9,
             SiteAction::Build(Structure::Helm) => 10,
+            SiteAction::Build(Structure::Stairs) => 11,
+            SiteAction::Build(Structure::Ladder) => 12,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -91,6 +97,8 @@ impl SiteAction {
             8 => Some(SiteAction::Deconstruct),
             9 => Some(SiteAction::Build(Structure::Lamp)),
             10 => Some(SiteAction::Build(Structure::Helm)),
+            11 => Some(SiteAction::Build(Structure::Stairs)),
+            12 => Some(SiteAction::Build(Structure::Ladder)),
             _ => None,
         }
     }
@@ -118,6 +126,8 @@ fn build_allowed_on(structure: Structure) -> &'static [TileKind] {
         Structure::Cable => &[TileKind::Floor],
         Structure::Lamp => &[TileKind::Floor],
         Structure::Helm => &[TileKind::Floor],
+        Structure::Stairs => &[TileKind::Floor],
+        Structure::Ladder => &[TileKind::Floor],
     }
 }
 
@@ -174,6 +184,16 @@ fn build_result(structure: Structure) -> BuildResult {
             subfloor: false,
             blocks: false,
         },
+        Structure::Stairs => BuildResult {
+            kind: TileKind::Stairs,
+            subfloor: false,
+            blocks: false,
+        },
+        Structure::Ladder => BuildResult {
+            kind: TileKind::Ladder,
+            subfloor: false,
+            blocks: false,
+        },
     }
 }
 
@@ -188,6 +208,8 @@ fn deconstruct_allowed(top: TileKind) -> bool {
             | TileKind::Storage
             | TileKind::Cable
             | TileKind::Helm
+            | TileKind::Stairs
+            | TileKind::Ladder
             | TileKind::Floor
             | TileKind::Subfloor
     )
@@ -252,6 +274,8 @@ pub fn top_to_structure(top: TileKind) -> Option<Structure> {
         | TileKind::Open => None,
         TileKind::Lamp => Some(Structure::Lamp),
         TileKind::Helm => Some(Structure::Helm),
+        TileKind::Stairs => Some(Structure::Stairs),
+        TileKind::Ladder => Some(Structure::Ladder),
     }
 }
 
@@ -277,7 +301,9 @@ pub fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Unde
         | TileKind::Storage
         | TileKind::Cable
         | TileKind::Lamp
-        | TileKind::Helm => TileKind::Floor,
+        | TileKind::Helm
+        | TileKind::Stairs
+        | TileKind::Ladder => TileKind::Floor,
         TileKind::Floor if has_subfloor => TileKind::Subfloor,
         TileKind::Floor | TileKind::Subfloor => underlay_tile(underlay),
         TileKind::Ground | TileKind::Space | TileKind::Open => top,
@@ -310,7 +336,9 @@ pub fn deconstruct(
         | TileKind::Storage
         | TileKind::Cable
         | TileKind::Lamp
-        | TileKind::Helm => {
+        | TileKind::Helm
+        | TileKind::Stairs
+        | TileKind::Ladder => {
             let structure = top_to_structure(top).expect("mapped kind has structure");
             let refund = defs.structure_cost(structure).to_vec();
             let _ = tile_map.set_tile(x, y, TileKind::Floor);
@@ -365,18 +393,7 @@ pub fn site_options(tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
     };
 
     let mut options: Vec<SiteAction> = Vec::new();
-    for structure in [
-        Structure::Subfloor,
-        Structure::Floor,
-        Structure::Wall,
-        Structure::Door,
-        Structure::Airlock,
-        Structure::Machine,
-        Structure::Storage,
-        Structure::Cable,
-        Structure::Lamp,
-        Structure::Helm,
-    ] {
+    for structure in Structure::ALL {
         if build_allowed_on(structure).contains(&top) {
             options.push(SiteAction::Build(structure));
         }
@@ -439,6 +456,8 @@ mod tests {
                 SiteAction::Build(Structure::Cable),
                 SiteAction::Build(Structure::Lamp),
                 SiteAction::Build(Structure::Helm),
+                SiteAction::Build(Structure::Stairs),
+                SiteAction::Build(Structure::Ladder),
                 SiteAction::Deconstruct,
             ]
         );
@@ -506,10 +525,10 @@ mod tests {
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=10u8 {
+        for byte in 0..=12u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
-        assert!(SiteAction::from_u8(11).is_none());
+        assert!(SiteAction::from_u8(13).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 

@@ -29,4 +29,6 @@
     (kind: Lamp, name: "Lamp", power_draw: 2),
     (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true)),
     (kind: Open, name: "Open space", vertical: (fall: true, air: true, light: true, sight: true)),
+    (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true)),
+    (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true)),
 ]

@@ -87,19 +87,10 @@ fn deconstruct_refund<'d>(defs: &'d Defs, tile_map: &TileMap, x: u16, y: u16) ->
         return &[];
     };
     match top {
-        TileKind::Wall
-        | TileKind::Door
-        | TileKind::Airlock
-        | TileKind::Machine
-        | TileKind::Storage
-        | TileKind::Cable
-        | TileKind::Lamp
-        | TileKind::Helm => defs.structure_cost(
-            top_to_structure(top).expect("a deconstructable kind maps to a structure"),
-        ),
         TileKind::Floor => defs.structure_cost(crate::game::construction::Structure::Floor),
         TileKind::Subfloor => defs.structure_cost(crate::game::construction::Structure::Subfloor),
-        TileKind::Ground | TileKind::Space | TileKind::Open => &[],
+        // Every other built kind refunds its structure; bare tiles nothing.
+        other => top_to_structure(other).map_or(&[], |s| defs.structure_cost(s)),
     }
 }
 

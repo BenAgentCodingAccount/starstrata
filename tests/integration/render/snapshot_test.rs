@@ -54,6 +54,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid.len(), 3);
@@ -90,6 +91,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
@@ -119,6 +121,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 }

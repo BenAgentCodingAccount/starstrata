@@ -15,4 +15,6 @@
     (structure: Cable, name: "Cable", cost: [(5, 1)]),
     (structure: Lamp, name: "Lamp", cost: [(4, 1), (5, 1)]),
     (structure: Helm, name: "Helm", cost: [(4, 1), (6, 1)]),
+    (structure: Stairs, name: "Stairs", cost: [(4, 3)]),
+    (structure: Ladder, name: "Ladder", cost: [(4, 2)]),
 ]

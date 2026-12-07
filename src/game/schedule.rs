@@ -12,8 +12,8 @@ use crate::game::grid::Grids;
 use crate::game::lighting::LightSystem;
 use crate::game::systems::{
     AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockSystem,
-    FaceSystem, FlightSystem, InteractSystem, ItemSystem, MovementSystem, PlaceSiteSystem,
-    PowerSystem, WorkSystem,
+    FaceSystem, FallSystem, FlightSystem, InteractSystem, ItemSystem, MovementSystem,
+    PlaceSiteSystem, PowerSystem, WorkSystem,
 };
 use crate::game::world::PlayerCommand;
 
@@ -218,7 +218,7 @@ pub(crate) fn default_schedule() -> SystemSchedule {
     let mut schedule = SystemSchedule::new();
     // Register systems in order: Face -> PlaceSite -> CancelSite -> Movement ->
     // Interact -> Board -> Dock -> Work -> Power -> Atmosphere -> Light ->
-    // Item -> CrewPlan -> CrewMove. The order is part of determinism.
+    // Item -> CrewPlan -> CrewMove -> Fall. The order is part of determinism.
     schedule.register("face", Box::new(FaceSystem), SystemConfig::default());
     schedule.register(
         "place_site",
@@ -280,6 +280,8 @@ pub(crate) fn default_schedule() -> SystemSchedule {
         Box::new(CrewMoveSystem),
         SystemConfig::default(),
     );
+    // Falling runs last, so whatever ends the tick over a hole drops.
+    schedule.register("fall", Box::new(FallSystem), SystemConfig::default());
     schedule
 }
 

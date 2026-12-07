@@ -86,6 +86,9 @@ pub struct TileLook {
     pub crew: Vec<LookCrew>,
     /// Whether the player stands here.
     pub player: bool,
+    /// Whether the player, standing here, can climb a ladder up and down:
+    /// `(up, down)`. Both false anywhere the player doesn't stand.
+    pub climb: (bool, bool),
     /// A construction site's label ("Wall", "Deconstruct").
     pub site: Option<String>,
     /// Light level, 0 (dark) to 15.
@@ -225,6 +228,12 @@ impl GameEngine {
             .filter(|(p, _)| p.grid == grid_id && p.z == z)
             .collect();
         let defs = self.defs();
+        let climb = if player {
+            let can = |up| crate::game::vertical::climb(&self.grids, defs, at, up).is_some();
+            (can(true), can(false))
+        } else {
+            (false, false)
+        };
         let level = self.grids.get(grid_id)?.level(z)?;
         let tile_map = &level.tile_map;
         let tile = tile_map.tile(x, y)?;
@@ -250,6 +259,7 @@ impl GameEngine {
             items,
             crew,
             player,
+            climb,
             site,
             light: level.light.light(x, y).level,
             pressure_pa: has_air.then(|| mix.pressure_pa()),

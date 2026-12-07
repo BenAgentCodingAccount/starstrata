@@ -19,6 +19,17 @@ use crate::game::world::{
 /// movement/interact/item systems.
 pub struct CrewMoveSystem;
 
+/// The tile map of the level `at` is on. The caller has checked it exists.
+/// Looked up where it is used, so the grids stay free in between (for the
+/// vertical-move check).
+fn tile_map_at(grids: &mut Grids, at: Position) -> &mut crate::game::world::TileMap {
+    &mut grids
+        .get_mut(at.grid)
+        .and_then(|g| g.level_mut(at.z))
+        .expect("the crew member's level exists")
+        .tile_map
+}
+
 impl TickSystem for CrewMoveSystem {
     fn run(
         &mut self,
@@ -57,10 +68,9 @@ impl TickSystem for CrewMoveSystem {
                 continue;
             };
             let grid_id = here.grid;
-            let Some(level) = grids.get_mut(grid_id).and_then(|g| g.level_mut(here.z)) else {
+            if grids.get(grid_id).and_then(|g| g.level(here.z)).is_none() {
                 continue;
-            };
-            let tile_map = &mut level.tile_map;
+            }
             let crew_pos = Some(here.xy());
             let path = world.get::<Path>(entity).map(|p| p.0.clone());
             let move_speed = world
@@ -85,7 +95,11 @@ impl TickSystem for CrewMoveSystem {
                         .iter(world)
                         .any(|(_, p)| *p == here.with_xy(door.0, door.1));
                     if !entity_on_door {
-                        let _ = tile_map.set_state(door.0, door.1, TileState::Door { open: false });
+                        let _ = tile_map_at(grids, here).set_state(
+                            door.0,
+                            door.1,
+                            TileState::Door { open: false },
+                        );
                         if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
                             od.0 = None;
                         }
@@ -153,7 +167,30 @@ impl TickSystem for CrewMoveSystem {
                 }
                 continue;
             }
+
+            // A step to another level: only up or down stairs or a ladder
+            // from here (`vertical_moves`); anything else is a stale path.
+            if next.z != here.z {
+                let defs = world.resource::<crate::game::defs::Defs>();
+                let way = crate::game::vertical::vertical_moves(grids, defs, here)
+                    .into_iter()
+                    .any(|(to, _)| to == next);
+                let mut crew = world.entity_mut(entity);
+                if way {
+                    crew.insert(next);
+                    if let Some(mut p) = crew.get_mut::<Path>() {
+                        p.0.remove(0);
+                    }
+                } else if let Some(mut p) = crew.get_mut::<Path>() {
+                    p.0.clear();
+                }
+                if let Some(mut c) = crew.get_mut::<StepCooldown>() {
+                    c.0 = move_speed.saturating_sub(1);
+                }
+                continue;
+            }
             let next = next.xy();
+            let tile_map = tile_map_at(grids, here);
 
             // Set facing toward next.
             let crew_pos = here.xy();
@@ -364,9 +401,12 @@ impl TickSystem for CrewPlanSystem {
                     };
                     if let Some(target) = target {
                         let target = Position::primary(target.0, target.1);
-                        if let Some(path) =
-                            crate::game::pathfinding::find_path_across(grids, here, target)
-                        {
+                        if let Some(path) = crate::game::pathfinding::find_path_across(
+                            grids,
+                            world.resource::<crate::game::defs::Defs>(),
+                            here,
+                            target,
+                        ) {
                             if !path.is_empty() {
                                 if let Some(mut p) = world.get_mut::<Path>(entity) {
                                     p.0 = path;
@@ -396,9 +436,12 @@ impl TickSystem for CrewPlanSystem {
                     // Not at spot: path to it.
                     if crew_pos.is_some() {
                         let goal = Position::primary(spot.0, spot.1);
-                        if let Some(path) =
-                            crate::game::pathfinding::find_path_across(grids, here, goal)
-                        {
+                        if let Some(path) = crate::game::pathfinding::find_path_across(
+                            grids,
+                            world.resource::<crate::game::defs::Defs>(),
+                            here,
+                            goal,
+                        ) {
                             if !path.is_empty() {
                                 if let Some(mut p) = world.get_mut::<Path>(entity) {
                                     p.0 = path;

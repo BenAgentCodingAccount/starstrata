@@ -1,5 +1,5 @@
 //! The demo station's levels above and below its base level
-//! (`docs/design/z-levels.md`, phase 2).
+//! (`docs/design/z-levels.md`, phases 2 and 3).
 //!
 //! The station spans levels −1 to +1, all the size of the demo map:
 //!
@@ -11,10 +11,11 @@
 //!   one-tile stairwell ([`STAIRWELL`]). Its underlay is Open: taking up a
 //!   floor there leaves a hole.
 //!
-//! Outside the decks every level is Space. The ways between levels come in
-//! phase 3: stairs on level 0 at [`STAIRWELL`] climbing north to the upper
-//! deck, and a ladder at [`LADDER`] on levels 0 and −1.
+//! Outside the decks every level is Space. The ways between them: stairs on
+//! level 0 at [`STAIRWELL`] climbing north to the upper deck, and a ladder
+//! at [`LADDER`] on levels 0 and −1.
 
+use crate::game::heading::Heading;
 use crate::game::level::{Level, Levels};
 use crate::game::world::{TileKind, TileMap, Underlay};
 
@@ -52,20 +53,25 @@ pub const UPPER_DECK_HOLE: Rect = Rect {
     max: (78, 80),
 };
 
-/// The upper deck's stairwell: Open on level +1, over where the stairs up
-/// stand on level 0 (phase 3). Their uphill heading is north, so they land
-/// on the upper deck's floor at `(70, 83)`.
+/// The upper deck's stairwell: Open on level +1, over the stairs up on
+/// level 0. Their uphill heading is north, so they land on the upper deck's
+/// floor at `(70, 83)`.
 pub const STAIRWELL: (u16, u16) = (70, 84);
 
 /// Where the ladder between the lower deck and engineering stands, on
-/// levels −1 and 0 (phase 3).
+/// levels −1 and 0.
 pub const LADDER: (u16, u16) = (112, 84);
 
 /// The demo station's levels: `base` (level 0) with the lower deck below it
-/// and the upper deck above it.
-pub fn demo_station_levels(base: TileMap) -> Levels {
+/// and the upper deck above it, and the stairs and ladder between them.
+pub fn demo_station_levels(mut base: TileMap) -> Levels {
     let (w, h) = (base.width(), base.height());
-    let lower = lower_deck(w, h);
+    let (sx, sy) = STAIRWELL;
+    let _ = base.set_tile(sx, sy, TileKind::Stairs);
+    let _ = base.set_heading(sx, sy, Heading::N);
+    let _ = base.set_tile(LADDER.0, LADDER.1, TileKind::Ladder);
+    let mut lower = lower_deck(w, h);
+    let _ = lower.set_tile(LADDER.0, LADDER.1, TileKind::Ladder);
     let upper = upper_deck(w, h);
     Levels::from_levels(
         -1,
@@ -148,7 +154,7 @@ mod tests {
         assert_eq!(lower.tile(92, 80), Some(TileKind::Wall));
         assert_eq!(lower.tile(93, 80), Some(TileKind::Floor));
         assert_eq!(lower.tile(91, 80), Some(TileKind::Space));
-        assert_eq!(lower.tile(LADDER.0, LADDER.1), Some(TileKind::Floor));
+        assert_eq!(lower.tile(LADDER.0, LADDER.1), Some(TileKind::Ladder));
         let upper = &levels.get(1).unwrap().tile_map;
         assert_eq!(upper.tile(66, 80), Some(TileKind::Wall));
         assert_eq!(upper.tile(10, 10), Some(TileKind::Space));
@@ -174,5 +180,15 @@ mod tests {
             upper.tile(STAIRWELL.0, STAIRWELL.1 - 1),
             Some(TileKind::Floor)
         );
+    }
+
+    #[test]
+    fn stairs_and_a_ladder_join_the_levels() {
+        let levels = levels();
+        let base = &levels.get(0).unwrap().tile_map;
+        let (sx, sy) = STAIRWELL;
+        assert_eq!(base.tile(sx, sy), Some(TileKind::Stairs));
+        assert_eq!(base.heading(sx, sy), Heading::N);
+        assert_eq!(base.tile(LADDER.0, LADDER.1), Some(TileKind::Ladder));
     }
 }

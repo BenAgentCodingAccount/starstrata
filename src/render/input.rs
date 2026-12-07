@@ -64,6 +64,10 @@ pub enum StarstrataInput {
     ToggleLighting,
     /// Debug: move the player onto the next grid (F7, graphics mode only)
     DebugBoardNextGrid,
+    /// Climb up the ladder the player stands on (Page Up)
+    ClimbUp,
+    /// Climb down the ladder the player stands on (Page Down)
+    ClimbDown,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
     SlotKey(u8),
     /// Left mouse button pressed at window pixel `(x, y)` (graphics mode
@@ -161,6 +165,8 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('+') | KeyCode::Char('=') => Some(StarstrataInput::ZoomIn),
         KeyCode::Char('-') => Some(StarstrataInput::ZoomOut),
         KeyCode::Enter => Some(StarstrataInput::Confirm),
+        KeyCode::PageUp => Some(StarstrataInput::ClimbUp),
+        KeyCode::PageDown => Some(StarstrataInput::ClimbDown),
         KeyCode::Char('g') | KeyCode::Char('G') => Some(StarstrataInput::PickUp),
         KeyCode::Char('e') | KeyCode::Char('E') => Some(StarstrataInput::Interact),
         KeyCode::Char('b') | KeyCode::Char('B') => Some(StarstrataInput::Build),

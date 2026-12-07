@@ -172,7 +172,8 @@ impl TickSystem for ItemSystem {
             | PlayerCommand::Dock
             | PlayerCommand::Undock
             | PlayerCommand::Helm { .. }
-            | PlayerCommand::LeaveHelm => {}
+            | PlayerCommand::LeaveHelm
+            | PlayerCommand::Climb { .. } => {}
         }
     }
 }

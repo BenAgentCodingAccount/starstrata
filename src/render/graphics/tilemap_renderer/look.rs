@@ -113,6 +113,9 @@ impl TilemapRenderer {
         }
 
         let mut visual = tile_visual(kind, state);
+        if kind == TileKind::Ladder {
+            visual = ladder_visual(snapshot.ladder_look_at(tx, ty));
+        }
         if kind == TileKind::Machine && unpowered.contains(&(tx, ty)) {
             visual = TileVisual::MachineOff;
         }

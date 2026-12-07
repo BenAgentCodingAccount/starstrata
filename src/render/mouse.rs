@@ -224,6 +224,8 @@ pub enum MenuChoice {
     Site(PlayerCommand),
     /// Inspect the crew member with this id.
     Inspect(u64),
+    /// Climb the ladder the player stands on, up (`true`) or down.
+    Climb(bool),
     /// The detailed look window.
     Look,
 }
@@ -285,6 +287,12 @@ impl ContextMenu {
         } else if let Some(label) = use_label(look) {
             // In the dark you can still feel for a door or a switch.
             rows.push((label.to_string(), MenuChoice::Use));
+        }
+        let (up, down) = look.climb;
+        for (can, label, choice) in [(up, "Climb up", true), (down, "Climb down", false)] {
+            if can {
+                rows.push((label.to_string(), MenuChoice::Climb(choice)));
+            }
         }
         let mut builds = false;
         for row in site_rows {
@@ -379,6 +387,10 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
         },
         MenuChoice::Inspect(id) => ClickEffect::Look(LookScreen::inspect(look, *id)),
+        MenuChoice::Climb(up) => ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Climb { up: *up }],
+            message: None,
+        },
         MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),
     }
 }

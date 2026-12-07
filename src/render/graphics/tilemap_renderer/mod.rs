@@ -49,7 +49,7 @@ use crate::render::graphics_errors::GraphicsError;
 #[cfg(feature = "graphics")]
 use crate::render::lighting::{darken, effective_level, DarkenedCache, TintedCache, MAX_LEVEL};
 #[cfg(feature = "graphics")]
-use crate::render::snapshot::{RenderSnapshot, SiteView};
+use crate::render::snapshot::{LadderLook, RenderSnapshot, SiteView};
 
 /// Visual style for a tile kind.
 ///
@@ -145,6 +145,8 @@ impl TilemapRenderer {
     /// - Helm: Solid #50C8FF (80, 200, 255, 255)
     /// - Open: Solid #1A1C24 (26, 28, 36, 255), a dark hole until the level
     ///   below is drawn through it
+    /// - Stairs: Solid #8A8F98 (138, 143, 152, 255)
+    /// - Ladder: Solid #6E7480 (110, 116, 128, 255)
     pub fn new() -> Self {
         Self {
             styles: [
@@ -236,6 +238,18 @@ impl TilemapRenderer {
                     b: 36,
                     a: 255,
                 }), // Open #1A1C24
+                TileStyle::Solid(Color {
+                    r: 138,
+                    g: 143,
+                    b: 152,
+                    a: 255,
+                }), // Stairs #8A8F98
+                TileStyle::Solid(Color {
+                    r: 110,
+                    g: 116,
+                    b: 128,
+                    a: 255,
+                }), // Ladder #6E7480
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {
@@ -308,6 +322,8 @@ impl TilemapRenderer {
                     // lamp art is a later item), and so is `helm.png`.
                     // `open.png` too: an Open tile shows the level below
                     // and its ledge overlays, not a picture of its own.
+                    // The stairs and ladder art (z-levels) is optional
+                    // like the helm's: without it they draw their colour.
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
@@ -317,6 +333,10 @@ impl TilemapRenderer {
                             | TileVisual::Lamp
                             | TileVisual::Helm
                             | TileVisual::Open
+                            | TileVisual::Stairs
+                            | TileVisual::LadderUp
+                            | TileVisual::LadderDown
+                            | TileVisual::LadderBoth
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }

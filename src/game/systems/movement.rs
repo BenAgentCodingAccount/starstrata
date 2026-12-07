@@ -4,9 +4,11 @@ use std::collections::VecDeque;
 
 use bevy_ecs::world::World;
 
+use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
+use crate::game::vertical;
 use crate::game::world::{
     Heading, MoveIntent, PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
 };
@@ -61,12 +63,16 @@ impl TickSystem for FaceSystem {
     }
 }
 
-/// Movement system: processes `PlayerCommand::Move` intents.
+/// Movement system: processes `PlayerCommand::Move` and `Climb`.
 ///
-/// Target must be in bounds and not a blocking tile; otherwise the intent is
-/// silently dropped. If the target is a closed Door, it opens instead of moving.
-/// If the target is a sealed Airlock, nothing happens. In all cases, the
-/// player's `Heading` is updated to the move direction.
+/// A move's target must be in bounds and not a blocking tile; otherwise the
+/// intent is silently dropped. If the target is a closed Door, it opens
+/// instead of moving. If the target is a sealed Airlock, nothing happens. In
+/// all cases, the player's `Heading` is updated to the move direction.
+///
+/// A move uphill off stairs goes up them to the level above
+/// ([`vertical::stairs_up`]), or nowhere when they lead nowhere. A climb
+/// goes up or down the ladder the player stands on ([`vertical::climb`]).
 /// Pops exactly one command per tick from the input buffer.
 pub struct MovementSystem;
 
@@ -80,6 +86,10 @@ impl TickSystem for MovementSystem {
     ) {
         let command = match input_buffer.pop_front() {
             Some(PlayerCommand::Move(intent)) => intent,
+            Some(PlayerCommand::Climb { up }) => {
+                Self::climb(world, grids, up);
+                return;
+            }
             Some(other) => {
                 // Push back non-move commands for other systems
                 input_buffer.push_front(other);
@@ -141,6 +151,20 @@ impl TickSystem for MovementSystem {
             return;
         }
 
+        // Uphill off stairs: up to the level above, or nowhere.
+        if let (Some(grid), Some(dir)) = (
+            grids.get(here.grid),
+            Heading::from_offset(command.dx as i8, command.dy as i8),
+        ) {
+            if vertical::climbs_stairs(grid, here, dir) {
+                let defs = world.resource::<Defs>();
+                if let Some(landing) = vertical::stairs_up(grid, defs, here) {
+                    world.entity_mut(player_entity).insert(landing);
+                }
+                return;
+            }
+        }
+
         // Get the player's Position and apply movement.
         let Some(mut pos) = world.get_mut::<Position>(player_entity) else {
             return;
@@ -153,6 +177,25 @@ impl TickSystem for MovementSystem {
 }
 
 impl MovementSystem {
+    /// Climb the ladder the player stands on, up or down; nothing when it
+    /// joins no ladder that way. Like a move, it stops work and leaves a
+    /// helm.
+    fn climb(world: &mut World, grids: &Grids, up: bool) {
+        let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+            return;
+        };
+        let Some(here) = world.get::<Position>(player).copied() else {
+            return;
+        };
+        let Some(to) = vertical::climb(grids, world.resource::<Defs>(), here, up) else {
+            return;
+        };
+        world
+            .entity_mut(player)
+            .insert(to)
+            .remove::<(WorkingOn, crate::game::world::Piloting)>();
+    }
+
     fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
         let (x, y) = (pos.x, pos.y);
         let target = (

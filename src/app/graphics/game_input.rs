@@ -116,6 +116,8 @@ pub(super) fn handle_game_input(
         I::CycleAtmosOverlay => ui.view.atmos.cycle(),
         I::ToggleLighting => ui.view.lighting = !ui.view.lighting,
         I::DebugBoardNextGrid => engine.enqueue(PlayerCommand::DebugBoardNextGrid),
+        I::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
+        I::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
     }
     false
 }

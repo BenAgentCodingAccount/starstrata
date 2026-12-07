@@ -203,6 +203,34 @@ pub struct RenderSnapshot {
     /// The level of the grid this snapshot draws: the player's level, shown
     /// on the HUD.
     pub level: i16,
+    /// How each ladder on the level is drawn, by `(x, y)`: which ends it
+    /// joins (the levels above and below are not in the snapshot). A ladder
+    /// missing here is drawn as [`LadderLook::Up`].
+    pub ladders: std::collections::BTreeMap<(u32, u32), LadderLook>,
+}
+
+/// How a ladder is drawn, by the ladders it joins on the levels above and
+/// below (`docs/design/z-levels.md`, *Drawing*).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LadderLook {
+    /// The bottom end, or a ladder joining nothing: it rises to a hatch.
+    #[default]
+    Up,
+    /// The top end: a hatch with the ladder going down.
+    Down,
+    /// The middle: through a hatch, both ways.
+    Both,
+}
+
+impl LadderLook {
+    /// The look of a ladder joining a ladder above (`up`) and below (`down`).
+    pub const fn from_ends(up: bool, down: bool) -> Self {
+        match (up, down) {
+            (true, true) => LadderLook::Both,
+            (false, true) => LadderLook::Down,
+            _ => LadderLook::Up,
+        }
+    }
 }
 
 /// The grids other than the one a snapshot describes, and where the world
@@ -280,5 +308,11 @@ impl RenderSnapshot {
     pub fn heading_at(&self, x: u32, y: u32) -> Heading {
         let idx = y as usize * self.width as usize + x as usize;
         self.headings.get(idx).copied().unwrap_or_default()
+    }
+
+    /// How the ladder at `(x, y)` is drawn ([`LadderLook::Up`] when not
+    /// listed).
+    pub fn ladder_look_at(&self, x: u32, y: u32) -> LadderLook {
+        self.ladders.get(&(x, y)).copied().unwrap_or_default()
     }
 }

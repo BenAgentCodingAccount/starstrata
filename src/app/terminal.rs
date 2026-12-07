@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
+use starstrata::game::world::PlayerCommand;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::launcher::options::Options;
 use starstrata::render::{
@@ -74,6 +75,8 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
+                StarstrataInput::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
+                StarstrataInput::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
                 StarstrataInput::MouseLeft { .. } | StarstrataInput::MouseRight { .. } => {} // No mouse in terminal mode
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)

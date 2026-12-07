@@ -38,6 +38,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         faced_site: None,
         player_action: None,
         level: 0,
+        ladders: Default::default(),
     }
 }
 
