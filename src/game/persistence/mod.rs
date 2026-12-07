@@ -8,6 +8,8 @@ use std::collections::VecDeque;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+pub use commands::CommandRecord;
+use commands::{command_from_record, command_record};
 
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::{DesignatedPlayer, GameEngine, NextPersistId};
@@ -18,9 +20,10 @@ use crate::game::schedule::{default_schedule, TickSystem};
 use crate::game::state::RoutineRecord;
 use crate::game::systems::PowerSystem;
 use crate::game::world::{
-    Decoration, MoveSpeed, OpenedDoor, Path, PlayerCommand, Routine, StepCooldown, WorkingOn,
+    Decoration, MoveSpeed, OpenedDoor, Path, Routine, StepCooldown, WorkingOn,
 };
 
+mod commands;
 mod grids;
 
 use grids::{grid_from_record, grid_record};
@@ -242,34 +245,7 @@ impl GameEngine {
             grids,
             docks: self.grids.docks.links().to_vec(),
             entities,
-            input_buffer: self
-                .input_buffer
-                .iter()
-                .map(|c| match c {
-                    PlayerCommand::Move(m) => (0, m.dx, m.dy),
-                    PlayerCommand::Interact => (1, 0, 0),
-                    PlayerCommand::PickUp { item, count } => (2, *item as i16, *count as i16),
-                    PlayerCommand::Drop { slot, count } => (3, *slot as i16, *count as i16),
-                    PlayerCommand::PlaceSite { action } => (4, action.as_u8() as i16, 0),
-                    PlayerCommand::CancelSite => (5, 0, 0),
-                    PlayerCommand::Face { dx, dy } => (6, i16::from(*dx), i16::from(*dy)),
-                    PlayerCommand::DebugBoardNextGrid => (7, 0, 0),
-                    PlayerCommand::Dock => (8, 0, 0),
-                    PlayerCommand::Undock => (9, 0, 0),
-                    PlayerCommand::Helm {
-                        forward,
-                        strafe,
-                        turn,
-                    } => (
-                        10,
-                        (i16::from(*forward) + 1) * 3 + (i16::from(*strafe) + 1),
-                        i16::from(*turn),
-                    ),
-                    PlayerCommand::LeaveHelm => (11, 0, 0),
-                    PlayerCommand::UseTile { dx, dy } => (12, i16::from(*dx), i16::from(*dy)),
-                    PlayerCommand::Climb { up } => (13, i16::from(*up), 0),
-                })
-                .collect(),
+            input_buffer: self.input_buffer.iter().map(command_record).collect(),
         }
     }
 
@@ -279,9 +255,7 @@ impl GameEngine {
     /// entity components, designated player, NextPersistId, tiles, tile states,
     /// command queue, and tick count.
     pub fn from_sim_state(state: &crate::game::state::SimState) -> Self {
-        use crate::game::world::{
-            CrewRole, Item, ItemContainer, MoveIntent, PersistId, PlayerCommand, Position, Routine,
-        };
+        use crate::game::world::{CrewRole, Item, ItemContainer, PersistId, Position, Routine};
 
         let mut grids = Grids::new();
         for record in &state.grids {
@@ -300,8 +274,12 @@ impl GameEngine {
         let mut player_entity = None;
 
         for entity_record in &state.entities {
-            let (grid, x, y, z) = entity_record.position.unwrap_or((0, 0, 0, 0));
-            let entity = ecs.spawn(Position::new(GridId(grid), x, y, z)).id();
+            // An entity saved with no position (one held, not placed) gets
+            // none back: it is never put on a map.
+            let entity = match entity_record.position {
+                Some((grid, x, y, z)) => ecs.spawn(Position::new(GridId(grid), x, y, z)).id(),
+                None => ecs.spawn_empty().id(),
+            };
 
             // Add PersistId
             ecs.entity_mut(entity).insert(PersistId(entity_record.id));
@@ -431,45 +409,7 @@ impl GameEngine {
         let mut engine = Self {
             grids,
             ecs,
-            input_buffer: state
-                .input_buffer
-                .iter()
-                .map(|(cmd, p1, p2)| match cmd {
-                    0 => PlayerCommand::Move(MoveIntent::new(*p1, *p2)),
-                    1 => PlayerCommand::Interact,
-                    2 => PlayerCommand::PickUp {
-                        item: *p1 as u64,
-                        count: *p2 as u16,
-                    },
-                    3 => PlayerCommand::Drop {
-                        slot: *p1 as u8,
-                        count: *p2 as u16,
-                    },
-                    4 => PlayerCommand::PlaceSite {
-                        action: SiteAction::from_u8(*p1 as u8).expect("valid site action"),
-                    },
-                    5 => PlayerCommand::CancelSite,
-                    6 => PlayerCommand::Face {
-                        dx: *p1 as i8,
-                        dy: *p2 as i8,
-                    },
-                    7 => PlayerCommand::DebugBoardNextGrid,
-                    8 => PlayerCommand::Dock,
-                    9 => PlayerCommand::Undock,
-                    10 => PlayerCommand::Helm {
-                        forward: (*p1 / 3 - 1) as i8,
-                        strafe: (*p1 % 3 - 1) as i8,
-                        turn: *p2 as i8,
-                    },
-                    11 => PlayerCommand::LeaveHelm,
-                    12 => PlayerCommand::UseTile {
-                        dx: *p1 as i8,
-                        dy: *p2 as i8,
-                    },
-                    13 => PlayerCommand::Climb { up: *p1 != 0 },
-                    _ => PlayerCommand::Move(MoveIntent::new(0, 0)),
-                })
-                .collect(),
+            input_buffer: state.input_buffer.iter().map(command_from_record).collect(),
             player: player_entity,
             tick_count: state.tick_count,
             schedule,
@@ -486,6 +426,7 @@ impl GameEngine {
 mod tests {
     use super::*;
     use crate::game::test_support::*;
+    use crate::game::world::PlayerCommand;
 
     #[test]
     fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
@@ -929,9 +870,55 @@ mod tests {
         let mut restored = GameEngine::from_sim_state(&state2);
         // Decode back.
         let restored_state = restored.sim_state();
-        let cmds: Vec<(u8, i16, i16)> = restored_state.input_buffer;
+        let cmds: Vec<CommandRecord> = restored_state.input_buffer;
         assert_eq!(cmds.last(), Some(&(5, 0, 0)));
         assert_eq!(cmds[cmds.len() - 2], (4, 2, 0));
+    }
+
+    #[test]
+    fn a_queued_pick_up_keeps_an_item_id_past_i16_through_a_save() {
+        let mut engine = GameEngine::new_with_test_room();
+        let pick_up = PlayerCommand::PickUp {
+            item: 40_000,
+            count: 3,
+        };
+        engine.enqueue(pick_up);
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("pick_up.sav");
+        save_game(&mut engine, &path).expect("save");
+        let mut loaded = load_game(&path).expect("load");
+        assert_eq!(
+            loaded.sim_state().input_buffer,
+            engine.sim_state().input_buffer
+        );
+        assert_eq!(
+            loaded.sim_state().input_buffer.last(),
+            Some(&(2, 40_000, 3))
+        );
+    }
+
+    #[test]
+    fn an_entity_saved_without_a_position_loads_without_one() {
+        let mut engine = GameEngine::new_with_test_room();
+        let mut state = engine.sim_state();
+        let mut held = state.entities[0].clone();
+        held.id = state.next_persist_id;
+        held.player = false;
+        held.position = None;
+        state.next_persist_id += 1;
+        state.entities.push(held.clone());
+        let mut loaded = GameEngine::from_sim_state(&state);
+        let at = loaded
+            .ecs
+            .query::<(&PersistId, Option<&Position>)>()
+            .iter(&loaded.ecs)
+            .find(|(id, _)| id.0 == held.id)
+            .map(|(_, p)| p.copied())
+            .expect("the entity loads");
+        assert_eq!(at, None, "no position is made up");
+        let saved = loaded.sim_state();
+        let again = saved.entities.iter().find(|e| e.id == held.id).unwrap();
+        assert_eq!(again.position, None);
     }
 
     #[test]
