@@ -22,6 +22,7 @@ pub mod engine;
 pub mod grid;
 pub mod items;
 pub mod lighting;
+pub mod look;
 pub mod pathfinding;
 pub mod persistence;
 pub mod power;
@@ -46,6 +47,7 @@ pub use demo_scene::{
 pub use engine::{GameEngine, CREW_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE};
 pub use grid::{Grid, GridId, GridTransform, GridVelocity, Grids, TRANSFORM_UNITS_PER_TILE};
 pub use items::{item_kind, item_of_kind};
+pub use look::{LookCrew, LookDecoration, LookItem, LookNetwork, TileLook};
 pub use schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};

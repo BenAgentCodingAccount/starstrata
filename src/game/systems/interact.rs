@@ -6,6 +6,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::construction::ConstructionSite;
+use crate::game::defs::Use;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
@@ -14,13 +15,19 @@ use crate::game::world::{
     Facing, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
 };
 
-/// Interaction system: processes `PlayerCommand::Interact`.
+/// Interaction system: processes `PlayerCommand::Interact` (E: the tile
+/// straight ahead) and `PlayerCommand::UseTile` (a left click: any tile in
+/// reach, see [`Facing::reaches`]).
 ///
-/// Looks at the tile at player position + facing:
-/// - Door: toggles open/closed (cannot close if entity on tile)
-/// - Airlock: toggles sealed/unsealed (cannot seal if entity on tile)
-/// - Helm (on the player's own grid): takes it (`Piloting`)
-/// - Other: no effect
+/// Straight ahead, a construction site on the player's own grid is worked
+/// on. Otherwise the tile's `default_use` from the definitions decides:
+/// - `Toggle`: a door opens or closes (not onto an occupant), an airlock
+///   seals or unseals (not onto an occupant), a machine switches on or off;
+/// - `Pilot`: a helm on the player's own grid is taken (`Piloting`);
+/// - anything else: no effect here (browsing and picking up are the
+///   player's own screens and commands).
+///
+/// Straight ahead out of a docked port, the target is the port across.
 pub struct InteractSystem;
 
 impl TickSystem for InteractSystem {
@@ -31,8 +38,9 @@ impl TickSystem for InteractSystem {
         _tick: u64,
         input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
-        match input_buffer.pop_front() {
-            Some(PlayerCommand::Interact) => (),
+        let offset = match input_buffer.pop_front() {
+            Some(PlayerCommand::Interact) => None,
+            Some(PlayerCommand::UseTile { dx, dy }) => Some((dx, dy)),
             Some(other) => {
                 input_buffer.push_front(other);
                 return;
@@ -55,8 +63,27 @@ impl TickSystem for InteractSystem {
             return;
         };
 
-        // The faced tile; out of a docked port, the port across the dock.
-        let Some(target) = grids.docks.neighbour(player_pos, (facing.0, facing.1)) else {
+        // The target: the faced tile (out of a docked port, the port
+        // across the dock), or a clicked tile in reach on the player's grid.
+        let ahead = match offset {
+            None => true,
+            Some(o) => o == (facing.0, facing.1),
+        };
+        let target = if ahead {
+            grids.docks.neighbour(player_pos, (facing.0, facing.1))
+        } else {
+            let (dx, dy) = offset.unwrap_or_default();
+            if !facing.reaches(dx, dy) {
+                return;
+            }
+            let x = i32::from(player_pos.x) + i32::from(dx);
+            let y = i32::from(player_pos.y) + i32::from(dy);
+            match (u16::try_from(x), u16::try_from(y)) {
+                (Ok(x), Ok(y)) => Some(Position::new(player_pos.grid, x, y)),
+                _ => None,
+            }
+        };
+        let Some(target) = target else {
             return; // out of bounds
         };
         let (tx, ty) = target.xy();
@@ -73,7 +100,8 @@ impl TickSystem for InteractSystem {
         // If there's a construction site on the faced tile, work on it
         // instead of toggling a door or machine.
         // (Work happens on the player's own grid only.)
-        let site_on_tile = gid == player_pos.grid
+        let site_on_tile = ahead
+            && gid == player_pos.grid
             && world
                 .query::<(&Position, &ConstructionSite)>()
                 .iter(world)
@@ -83,12 +111,21 @@ impl TickSystem for InteractSystem {
             return;
         }
 
-        // A helm on the player's own grid: take it.
-        if tile_kind == TileKind::Helm && gid == player_pos.grid {
-            world
-                .entity_mut(player_entity)
-                .insert(Piloting::new(gid, (tx, ty)));
-            world.insert_resource(Notice("At the helm"));
+        // The rest follows the tile's default use.
+        let default_use = world
+            .get_resource::<crate::game::defs::Defs>()
+            .map_or(Use::Nothing, |d| d.tile(tile_kind).default_use);
+        if default_use == Use::Pilot {
+            // A helm on the player's own grid: take it.
+            if tile_kind == TileKind::Helm && gid == player_pos.grid {
+                world
+                    .entity_mut(player_entity)
+                    .insert(Piloting::new(gid, (tx, ty)));
+                world.insert_resource(Notice("At the helm"));
+            }
+            return;
+        }
+        if default_use != Use::Toggle {
             return;
         }
 
@@ -324,5 +361,77 @@ mod tests {
             .ecs
             .get::<crate::game::world::WorkingOn>(player)
             .is_none());
+    }
+
+    /// The demo scene with the player at `(x, y)` on the station, facing `f`.
+    fn player_at(x: u16, y: u16, f: Facing) -> GameEngine {
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().unwrap();
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert((Position::primary(x, y), f));
+        engine
+    }
+
+    #[test]
+    fn reach_is_own_tile_and_the_front_cone() {
+        let down = Facing::down();
+        for (dx, dy) in [(0, 0), (0, 1), (-1, 1), (1, 1)] {
+            assert!(down.reaches(dx, dy), "({dx},{dy}) in reach");
+        }
+        for (dx, dy) in [(1, 0), (-1, 0), (0, -1), (1, -1), (-1, -1), (0, 2), (2, 1)] {
+            assert!(!down.reaches(dx, dy), "({dx},{dy}) out of reach");
+        }
+        assert!(Facing::left().reaches(-1, -1));
+        assert!(!Facing::left().reaches(1, 0));
+    }
+
+    #[test]
+    fn click_opens_a_door_on_a_front_diagonal() {
+        // Door at (103, 93); player up and left of it, facing down.
+        let mut engine = player_at(102, 92, Facing::down());
+        engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 1 });
+        engine.tick();
+        assert_eq!(
+            engine.tile_map().state(103, 93),
+            Some(TileState::Door { open: true })
+        );
+    }
+
+    #[test]
+    fn click_out_of_reach_does_nothing() {
+        // The door is to the side (facing up): out of reach.
+        let mut engine = player_at(102, 93, Facing::up());
+        let before = engine.tile_map().state(103, 93);
+        engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 0 });
+        engine.tick();
+        assert_eq!(engine.tile_map().state(103, 93), before);
+    }
+
+    #[test]
+    fn click_straight_ahead_matches_e() {
+        let mut clicked = player_at(103, 92, Facing::down());
+        clicked.enqueue(PlayerCommand::UseTile { dx: 0, dy: 1 });
+        clicked.tick();
+        let mut pressed = player_at(103, 92, Facing::down());
+        pressed.enqueue(PlayerCommand::Interact);
+        pressed.tick();
+        assert_eq!(
+            clicked.tile_map().state(103, 93),
+            Some(TileState::Door { open: true })
+        );
+        assert_eq!(clicked.canonical_hash(), pressed.canonical_hash());
+    }
+
+    #[test]
+    fn click_on_a_tile_with_no_use_does_nothing() {
+        // Floor ahead in the test room: no state change, same as a plain tick.
+        let mut engine = engine_with_test_room();
+        engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 1 });
+        engine.tick();
+        let mut idle = engine_with_test_room();
+        idle.tick();
+        assert_eq!(engine.canonical_hash(), idle.canonical_hash());
     }
 }

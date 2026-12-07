@@ -17,6 +17,8 @@ pub enum Anchor {
     TopLeft,
     /// Center of the element is at (x, y).
     Center,
+    /// Bottom-right corner of the element is at (x, y).
+    BottomRight,
 }
 
 /// A single UI element to be drawn.
@@ -73,6 +75,13 @@ pub enum UiElement {
     /// Drawn as squares at tile centers, transformed by the camera.
     WorldDots {
         tiles: Vec<(u32, u32)>,
+        color: (u8, u8, u8, u8),
+    },
+    /// An outline around one tile of the view grid (the mouse hover),
+    /// transformed by the camera.
+    TileOutline {
+        x: u32,
+        y: u32,
         color: (u8, u8, u8, u8),
     },
 }

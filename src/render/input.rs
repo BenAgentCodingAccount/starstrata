@@ -66,6 +66,12 @@ pub enum StarstrataInput {
     DebugBoardNextGrid,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
     SlotKey(u8),
+    /// Left mouse button pressed at window pixel `(x, y)` (graphics mode
+    /// only): use, pick up, or look at the tile, or click a menu row.
+    MouseLeft { x: i32, y: i32 },
+    /// Right mouse button pressed at window pixel `(x, y)` (graphics mode
+    /// only): the tile's dropdown menu.
+    MouseRight { x: i32, y: i32 },
 }
 
 /// The `(dx, dy)` facing direction for a `Face*` input, or `None` for any

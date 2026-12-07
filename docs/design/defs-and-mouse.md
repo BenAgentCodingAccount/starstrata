@@ -5,7 +5,7 @@ the definitions:
 
 1. **Definitions file (done).** The stats of every kind of thing live in
    human-editable files, and single instances can differ from them.
-2. **Mouse controls (next).** Hover to look, left click to use, right click
+2. **Mouse controls (done).** Hover to look, left click to use, right click
    for a menu.
 
 ## Decisions
@@ -58,3 +58,39 @@ the definitions:
 - An admin mode that edits stats in a running game is later work: it would
   write `StatOverrides` (one instance) or the save's `Defs` (every instance
   of a kind).
+
+## As built: mouse controls (PR 2)
+
+- **Simulation.** `PlayerCommand::UseTile { dx, dy }` is a left click on a
+  tile in reach: `Facing::reaches` is the player's own tile, the faced tile
+  and the two front diagonals. `InteractSystem` takes it with `Interact`
+  (`E`, straight ahead only) and follows the tile's `default_use`: `Toggle`
+  toggles, `Pilot` takes the helm, anything else does nothing. Straight
+  ahead a click is exactly `E` (a construction site is worked on, a docked
+  port reaches across). `PickUp` now takes an item anywhere in reach, not
+  only on the player's tile. Saves are version 14 (command code 12).
+- **Looking.** `GameEngine::look_at(x, y)` (`src/game/look.rs`) is a
+  read-only `TileLook` of one view-grid tile: kind, name, use and state,
+  power draw and whether it is powered, the decoration, items, crew (role
+  and what they are doing), the player, a site, light, air, and the power
+  network it is on (found afresh for that one tile). The game loop keeps
+  the hovered tile's look until the cursor moves or the game ticks.
+- **Presentation.** `src/render/mouse.rs` decides everything from a
+  `TileLook` and is tested headless: `reach` (cone, or straight ahead for
+  building), `left_click`, `ContextMenu` and `apply_choice`, the tooltip
+  lines and `LookScreen` (detailed look and crew inspect). A left click
+  turns a near, unfaced player first and acts on the next click; a menu
+  choice turns and acts in one go, since it was explicit.
+- **Drawing.** `UiElement::TileOutline` outlines the hovered tile,
+  `Anchor::BottomRight` places the tooltip, and `ui_draw::menu_layout` lays
+  out a menu for both drawing and `menu_hit`, so a click lands on the row
+  drawn. Every keyboard menu takes clicks too.
+- **Window.** The winit handler tracks the cursor and the window size and
+  turns button presses into `StarstrataInput::MouseLeft` and `MouseRight`
+  (window pixels); the loop scales them to framebuffer pixels and the
+  camera turns them into a tile.
+- **Not yet.** Decorations' own `default_use` is shown but not acted on
+  (no decoration has one); `Browse` (storage) opens the detailed look until
+  containers have contents; detail does not yet fall off with distance; a
+  helm's pilot can look but not use.
+

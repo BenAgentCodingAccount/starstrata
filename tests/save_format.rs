@@ -152,6 +152,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
             turn: 0,
         },
         PlayerCommand::LeaveHelm,
+        PlayerCommand::UseTile { dx: 1, dy: 1 },
     ] {
         eng.enqueue(cmd);
     }
@@ -354,6 +355,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (11, 0x17612ecad25bdd5b),
     (12, 0xce0e560193f92108),
     (13, 0x553a0783cb7f3dff),
+    (14, 0xbf1964d3569ed10a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

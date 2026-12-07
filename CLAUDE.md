@@ -79,9 +79,10 @@ starstrata/
 │   │   ├── dock.rs      # Dock links between grids
 │   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── atmosphere.rs, power.rs, lighting.rs, construction.rs, items.rs
+│   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene.rs, test_room.rs   # Starting scenes
-│   ├── render/          # Viewports: terminal, snapshots, UI; `graphics/` behind the feature
+│   ├── render/          # Viewports: terminal, snapshots, UI, mouse (`mouse.rs`); `graphics/` behind the feature
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)

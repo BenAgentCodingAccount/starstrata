@@ -199,6 +199,10 @@ pub(crate) struct WinitInputHandler {
     // Every movement key (WASD and arrows) held down right now, menu open or
     // not: the helm controls read these.
     held_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
+    // The mouse cursor in window pixels, while it is over the window.
+    cursor: Option<(f64, f64)>,
+    // The window's inner size in pixels (cursor positions are in these).
+    window_size: (u32, u32),
 }
 
 #[cfg(feature = "graphics")]
@@ -208,11 +212,12 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
             let attributes = winit::window::Window::default_attributes()
                 .with_title("Starstrata")
                 .with_inner_size(winit::dpi::LogicalSize::new(800.0, 600.0));
-            self.window = Some(
-                event_loop
-                    .create_window(attributes)
-                    .expect("failed to create winit window"),
-            );
+            let window = event_loop
+                .create_window(attributes)
+                .expect("failed to create winit window");
+            let size = window.inner_size();
+            self.window_size = (size.width, size.height);
+            self.window = Some(window);
         }
     }
 
@@ -225,6 +230,31 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
         match event {
             winit::event::WindowEvent::Resized(size) => {
                 self.resize = Some((size.width, size.height));
+                self.window_size = (size.width, size.height);
+            }
+            winit::event::WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = Some((position.x, position.y));
+            }
+            winit::event::WindowEvent::CursorLeft { .. } => {
+                self.cursor = None;
+            }
+            winit::event::WindowEvent::MouseInput {
+                state: winit::event::ElementState::Pressed,
+                button,
+                ..
+            } => {
+                if let Some((x, y)) = self.cursor {
+                    let (x, y) = (x as i32, y as i32);
+                    match button {
+                        winit::event::MouseButton::Left => {
+                            self.inputs.push(StarstrataInput::MouseLeft { x, y })
+                        }
+                        winit::event::MouseButton::Right => {
+                            self.inputs.push(StarstrataInput::MouseRight { x, y })
+                        }
+                        _ => {}
+                    }
+                }
             }
             winit::event::WindowEvent::CloseRequested => {
                 self.close = true;
@@ -726,6 +756,7 @@ fn run_terminal_loop(
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
+                StarstrataInput::MouseLeft { .. } | StarstrataInput::MouseRight { .. } => {} // No mouse in terminal mode
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -830,6 +861,152 @@ fn graphics_renderer(backend: &mut RenderBackend) -> Option<&mut dyn GraphicsRen
         .map(|r| r as &mut dyn GraphicsRenderer)
 }
 
+/// Window pixel `(x, y)` as a framebuffer pixel.
+#[cfg(feature = "graphics")]
+fn window_to_fb(
+    handler: &WinitInputHandler,
+    backend: &RenderBackend,
+    x: i32,
+    y: i32,
+) -> (f32, f32) {
+    starstrata::render::mouse::window_to_framebuffer(
+        f64::from(x),
+        f64::from(y),
+        handler.window_size,
+        (backend.width(), backend.height()),
+    )
+}
+
+/// The view-grid tile under framebuffer pixel `(fx, fy)`, if any.
+#[cfg(feature = "graphics")]
+fn tile_under(backend: &mut RenderBackend, fx: f32, fy: f32) -> Option<(u16, u16)> {
+    let renderer = graphics_renderer(backend)?;
+    let (wx, wy) = renderer.camera_mut().screen_to_world(fx, fy);
+    let (tx, ty) = (wx.floor(), wy.floor());
+    let in_range = |v: f32| (0.0..=f32::from(u16::MAX)).contains(&v);
+    (in_range(tx) && in_range(ty)).then_some((tx as u16, ty as u16))
+}
+
+/// The player's tile and facing on the view grid, for click reach.
+#[cfg(feature = "graphics")]
+fn player_at(engine: &GameEngine) -> Option<starstrata::render::mouse::PlayerAt> {
+    let pos = engine.player_position()?;
+    Some(starstrata::render::mouse::PlayerAt {
+        x: pos.x,
+        y: pos.y,
+        facing: engine.player_facing()?,
+    })
+}
+
+/// A menu element moved, if needed, so all of it is on screen.
+#[cfg(feature = "graphics")]
+fn fit_on_screen(
+    backend: &mut RenderBackend,
+    element: starstrata::render::ui::UiElement,
+) -> starstrata::render::ui::UiElement {
+    use starstrata::render::graphics::ui_draw::element_menu_layout;
+    let (fb_w, fb_h) = (backend.width() as i32, backend.height() as i32);
+    let Some(renderer) = graphics_renderer(backend) else {
+        return element;
+    };
+    let Some(font) = renderer.assets_mut().font.as_ref() else {
+        return element;
+    };
+    let Some(layout) = element_menu_layout(font, &element) else {
+        return element;
+    };
+    let dx = (fb_w - (layout.panel_x + layout.panel_w as i32)).min(0);
+    let dy = (fb_h - (layout.panel_y + layout.panel_h as i32)).min(0);
+    match element {
+        starstrata::render::ui::UiElement::Menu {
+            anchor,
+            x,
+            y,
+            title,
+            rows,
+            dimmed,
+            selected,
+            size,
+        } => starstrata::render::ui::UiElement::Menu {
+            anchor,
+            x: (x + dx).max(0),
+            y: (y as i32 + dy).max(0) as u32,
+            title,
+            rows,
+            dimmed,
+            selected,
+            size,
+        },
+        other => other,
+    }
+}
+
+/// Where framebuffer pixel `(fx, fy)` lands on a menu element: `None`
+/// outside it, `Some(None)` on its title, `Some(Some(row))` on a row.
+#[cfg(feature = "graphics")]
+fn menu_hit(
+    backend: &mut RenderBackend,
+    element: &starstrata::render::ui::UiElement,
+    fx: f32,
+    fy: f32,
+) -> Option<Option<usize>> {
+    let renderer = graphics_renderer(backend)?;
+    let font = renderer.assets_mut().font.as_ref()?;
+    starstrata::render::graphics::ui_draw::menu_hit(font, element, fx as i32, fy as i32)
+}
+
+/// Screens a click can open, and the transient message.
+#[cfg(feature = "graphics")]
+struct ClickTargets<'a> {
+    build: &'a mut Option<starstrata::render::ui::BuildScreen>,
+    look: &'a mut Option<starstrata::render::mouse::LookScreen>,
+    message: &'a mut Option<(String, Instant)>,
+}
+
+/// Apply what a click on tile `(x, y)` decided.
+#[cfg(feature = "graphics")]
+fn apply_click(
+    effect: starstrata::render::mouse::ClickEffect,
+    engine: &mut GameEngine,
+    (x, y): (u16, u16),
+    targets: ClickTargets<'_>,
+) {
+    use starstrata::render::mouse::ClickEffect;
+    match effect {
+        ClickEffect::None => {}
+        ClickEffect::Enqueue { commands, message } => {
+            for command in commands {
+                engine.enqueue(command);
+            }
+            if let Some(text) = message {
+                *targets.message = Some((text.to_string(), Instant::now()));
+            }
+        }
+        ClickEffect::Look(screen) => *targets.look = Some(screen),
+        ClickEffect::Build { face } => {
+            let rows: Vec<_> = starstrata::render::snapshot::site_menu_at(engine, x, y)
+                .into_iter()
+                .filter(|row| {
+                    matches!(
+                        row.command,
+                        starstrata::game::world::PlayerCommand::PlaceSite {
+                            action: starstrata::game::SiteAction::Build(_)
+                        }
+                    )
+                })
+                .collect();
+            if rows.is_empty() {
+                *targets.message = Some(("Nothing to build here".to_string(), Instant::now()));
+                return;
+            }
+            if let Some((dx, dy)) = face {
+                engine.enqueue(starstrata::game::world::PlayerCommand::Face { dx, dy });
+            }
+            *targets.build = Some(starstrata::render::ui::BuildScreen::open(&rows));
+        }
+    }
+}
+
 /// The definitions a new game starts with: the files in `assets/defs/`
 /// (stored in the save from then on). A missing folder falls back to the
 /// built-in copy; a file with a mistake stops the launch with the reason, so
@@ -920,6 +1097,14 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut helm_sent: Option<(i8, i8, i8)> = None;
 
+    // The right-click menu and the detailed look window (presentation only).
+    let mut context: Option<starstrata::render::mouse::ContextMenu> = None;
+    let mut look_screen: Option<starstrata::render::mouse::LookScreen> = None;
+
+    // The hovered tile's look, kept until the cursor moves to another tile
+    // or the game ticks: `(tile, tick, look)`.
+    let mut hover: Option<((u16, u16), u64, starstrata::game::TileLook)> = None;
+
     // Transient message shown for 2 seconds (presentation only).
     #[cfg(feature = "graphics")]
     let mut message: Option<(String, Instant)> = None;
@@ -932,8 +1117,12 @@ fn run_graphics_loop(
         }
 
         // Update handler's menu_open state before pumping events
-        handler.menu_open =
-            inventory.is_some() || pickup.is_some() || build.is_some() || helm.is_some();
+        handler.menu_open = inventory.is_some()
+            || pickup.is_some()
+            || build.is_some()
+            || helm.is_some()
+            || context.is_some()
+            || look_screen.is_some();
 
         // Calculate time until next tick and pump winit events with that
         // timeout. This blocks until either an event arrives or the tick
@@ -959,7 +1148,12 @@ fn run_graphics_loop(
         for input in inputs {
             // Route input: if menu is open, send to menu; otherwise to game.
             let route = starstrata::render::ui::route_input(
-                inventory.is_some() || pickup.is_some() || build.is_some() || helm.is_some(),
+                inventory.is_some()
+                    || pickup.is_some()
+                    || build.is_some()
+                    || helm.is_some()
+                    || context.is_some()
+                    || look_screen.is_some(),
                 input,
             );
             // At a helm, WASD and the arrows fly the ship (read from the held
@@ -967,6 +1161,105 @@ fn run_graphics_loop(
             let piloting = engine.piloting().is_some();
             match route {
                 starstrata::render::ui::Route::Menu => {
+                    let mut input = input;
+                    let click = match input {
+                        StarstrataInput::MouseLeft { x, y }
+                        | StarstrataInput::MouseRight { x, y } => {
+                            Some(window_to_fb(handler, &backend, x, y))
+                        }
+                        _ => None,
+                    };
+                    // The right-click menu and the look window sit on top.
+                    if let Some(menu) = &mut context {
+                        use starstrata::render::mouse::MenuEffect;
+                        let effect = match click {
+                            Some((fx, fy)) => {
+                                let element = fit_on_screen(&mut backend, menu.element());
+                                match menu_hit(&mut backend, &element, fx, fy) {
+                                    None => MenuEffect::Close,
+                                    Some(row) => match row {
+                                        Some(_) => menu.click(row),
+                                        None => MenuEffect::None,
+                                    },
+                                }
+                            }
+                            None => menu.handle(input),
+                        };
+                        match effect {
+                            MenuEffect::None => {}
+                            MenuEffect::Close => context = None,
+                            MenuEffect::Choose(choice) => {
+                                let look = menu.look.clone();
+                                context = None;
+                                if let Some(player) = player_at(&engine) {
+                                    let effect = starstrata::render::mouse::apply_choice(
+                                        &choice, &look, player,
+                                    );
+                                    apply_click(
+                                        effect,
+                                        &mut engine,
+                                        (look.x, look.y),
+                                        ClickTargets {
+                                            build: &mut build,
+                                            look: &mut look_screen,
+                                            message: &mut message,
+                                        },
+                                    );
+                                }
+                            }
+                        }
+                        continue;
+                    }
+                    if let Some(screen) = &mut look_screen {
+                        if click.is_some()
+                            || screen.handle(input) == starstrata::render::mouse::MenuEffect::Close
+                        {
+                            look_screen = None;
+                        }
+                        continue;
+                    }
+                    // On a keyboard menu, a click on a row picks it (as
+                    // Enter would), a click outside closes it (as Esc).
+                    if let Some((fx, fy)) = click {
+                        let (win_w, win_h) = (backend.width(), backend.height());
+                        let snapshot = build_snapshot(&mut engine);
+                        let elements = if let Some(screen) = &pickup {
+                            screen.elements(&snapshot.ground_items, win_w, win_h)
+                        } else if let Some(screen) = &inventory {
+                            screen.elements(&snapshot.inventory, win_w, win_h)
+                        } else if let Some(screen) = &build {
+                            screen.elements(win_w, win_h)
+                        } else if let Some(screen) = &helm {
+                            screen.elements(win_w, win_h)
+                        } else {
+                            Vec::new()
+                        };
+                        // The topmost menu element (a prompt draws last).
+                        let hit = elements
+                            .iter()
+                            .rev()
+                            .find(|e| matches!(e, starstrata::render::ui::UiElement::Menu { .. }))
+                            .map(|e| menu_hit(&mut backend, e, fx, fy));
+                        let menu = if let Some(screen) = &mut pickup {
+                            screen.prompt.is_none().then_some(&mut screen.menu)
+                        } else if let Some(screen) = &mut inventory {
+                            screen.prompt.is_none().then_some(&mut screen.menu)
+                        } else if let Some(screen) = &mut build {
+                            Some(&mut screen.menu)
+                        } else {
+                            helm.as_mut().map(|screen| &mut screen.menu)
+                        };
+                        input = match hit {
+                            Some(None) | None => StarstrataInput::Quit,
+                            Some(Some(None)) => continue,
+                            Some(Some(Some(row))) => {
+                                if let Some(menu) = menu {
+                                    menu.selected = row;
+                                }
+                                StarstrataInput::Confirm
+                            }
+                        };
+                    }
                     if let Some(screen) = &mut pickup {
                         let snapshot = build_snapshot(&mut engine);
                         let rows = &snapshot.ground_items;
@@ -1056,6 +1349,52 @@ fn run_graphics_loop(
                         }
                         StarstrataInput::Interact => {
                             engine.enqueue(starstrata::game::world::PlayerCommand::Interact);
+                        }
+                        StarstrataInput::MouseLeft { x, y } => {
+                            let (fx, fy) = window_to_fb(handler, &backend, x, y);
+                            let tile = tile_under(&mut backend, fx, fy);
+                            let look = tile.and_then(|(tx, ty)| engine.look_at(tx, ty));
+                            if let (Some(look), Some(player)) = (look, player_at(&engine)) {
+                                // At a helm the hands are busy: a click only looks.
+                                let effect = if piloting {
+                                    starstrata::render::mouse::ClickEffect::Look(
+                                        starstrata::render::mouse::LookScreen::detailed(&look),
+                                    )
+                                } else {
+                                    starstrata::render::mouse::left_click(&look, player)
+                                };
+                                apply_click(
+                                    effect,
+                                    &mut engine,
+                                    (look.x, look.y),
+                                    ClickTargets {
+                                        build: &mut build,
+                                        look: &mut look_screen,
+                                        message: &mut message,
+                                    },
+                                );
+                            }
+                        }
+                        StarstrataInput::MouseRight { x, y } => {
+                            let (fx, fy) = window_to_fb(handler, &backend, x, y);
+                            if let Some((tx, ty)) = tile_under(&mut backend, fx, fy) {
+                                if let Some(look) = engine.look_at(tx, ty) {
+                                    let rows = if piloting {
+                                        Vec::new()
+                                    } else {
+                                        starstrata::render::snapshot::site_menu_at(
+                                            &mut engine,
+                                            tx,
+                                            ty,
+                                        )
+                                    };
+                                    context = Some(starstrata::render::mouse::ContextMenu::open(
+                                        &look,
+                                        (fx as i32, fy as i32),
+                                        &rows,
+                                    ));
+                                }
+                            }
                         }
                         StarstrataInput::FaceUp
                         | StarstrataInput::FaceDown
@@ -1217,8 +1556,12 @@ fn run_graphics_loop(
         // At a helm, the held keys are the helm controls. Send them when
         // they change; a menu open on top lets go of every control.
         if engine.piloting().is_some() {
-            let menu_open =
-                inventory.is_some() || pickup.is_some() || build.is_some() || helm.is_some();
+            let menu_open = inventory.is_some()
+                || pickup.is_some()
+                || build.is_some()
+                || helm.is_some()
+                || context.is_some()
+                || look_screen.is_some();
             let want = if menu_open {
                 (0, 0, 0)
             } else {
@@ -1245,7 +1588,12 @@ fn run_graphics_loop(
 
         // Process held movement keys for continuous movement.
         // Held keys are swallowed while a screen is open.
-        if inventory.is_none() && pickup.is_none() && helm.is_none() {
+        if inventory.is_none()
+            && pickup.is_none()
+            && helm.is_none()
+            && context.is_none()
+            && look_screen.is_none()
+        {
             let piloting = engine.piloting().is_some();
             // Use the helper to only enqueue when queue is empty (prevents backlog).
             let held_inputs = handler.take_held_movement();
@@ -1476,6 +1824,62 @@ fn run_graphics_loop(
             snapshot
                 .ui
                 .extend(screen.elements(backend.width(), backend.height()));
+        }
+
+        // The right-click menu and the look window.
+        if let Some(menu) = &context {
+            snapshot.ui.insert(
+                0,
+                starstrata::render::mouse::outline_element(menu.look.x, menu.look.y),
+            );
+            let element = fit_on_screen(&mut backend, menu.element());
+            snapshot.ui.push(element);
+        }
+        if let Some(screen) = &look_screen {
+            snapshot
+                .ui
+                .push(screen.element(backend.width(), backend.height()));
+        }
+
+        // Hover: outline the tile under the cursor and, with no screen open,
+        // describe it in the bottom-right corner.
+        let no_screen = inventory.is_none()
+            && pickup.is_none()
+            && build.is_none()
+            && helm.is_none()
+            && context.is_none()
+            && look_screen.is_none();
+        let hovered = handler.cursor.filter(|_| no_screen).and_then(|(x, y)| {
+            let (fx, fy) = window_to_fb(handler, &backend, x as i32, y as i32);
+            tile_under(&mut backend, fx, fy)
+        });
+        match hovered {
+            Some(tile) => {
+                let tick = engine.tick_count();
+                let fresh = matches!(&hover, Some((t, k, _)) if *t == tile && *k == tick);
+                if !fresh {
+                    hover = engine
+                        .look_at(tile.0, tile.1)
+                        .map(|look| (tile, tick, look));
+                }
+            }
+            None => hover = None,
+        }
+        if let Some((_, _, look)) = &hover {
+            snapshot.ui.insert(
+                0,
+                starstrata::render::mouse::outline_element(look.x, look.y),
+            );
+            let lines = starstrata::render::mouse::tooltip_lines(
+                look,
+                overlay_visible,
+                !snapshot.lighting_enabled,
+            );
+            snapshot.ui.push(starstrata::render::mouse::tooltip_element(
+                lines,
+                backend.width(),
+                backend.height(),
+            ));
         }
 
         // HUD progress bar for the player's timed action (e.g. building).

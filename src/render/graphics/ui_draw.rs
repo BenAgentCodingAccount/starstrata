@@ -127,6 +127,25 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                     fb.blend_rect(dx, dy, dot_size as u32, dot_size as u32, color);
                 }
             }
+            UiElement::TileOutline { x, y, color } => {
+                let color = Color::from(*color);
+                let (left, top) = camera.world_to_screen(*x as f32, *y as f32);
+                let (right, bottom) = camera.world_to_screen(*x as f32 + 1.0, *y as f32 + 1.0);
+                let (l, t) = (left.round() as i32, top.round() as i32);
+                let w = (right.round() as i32 - l).max(1) as u32;
+                let h = (bottom.round() as i32 - t).max(1) as u32;
+                let line = ((camera.zoom() / 16.0) as u32).clamp(1, 3);
+                fb.blend_rect(l, t, w, line, color);
+                fb.blend_rect(l, t + h as i32 - line as i32, w, line, color);
+                fb.blend_rect(l, t + line as i32, line, h.saturating_sub(2 * line), color);
+                fb.blend_rect(
+                    l + w as i32 - line as i32,
+                    t + line as i32,
+                    line,
+                    h.saturating_sub(2 * line),
+                    color,
+                );
+            }
         }
     }
     Ok(())
@@ -163,14 +182,7 @@ fn draw_text_block<C: Canvas + ?Sized>(
     let panel_h = total_height + 2 * style::PANEL_PADDING;
 
     // Calculate panel position based on anchor
-    let (panel_x, panel_y) = match anchor {
-        crate::render::ui::Anchor::TopLeft => (x, y as i32),
-        crate::render::ui::Anchor::Center => {
-            let px = x - panel_w as i32 / 2;
-            let py = y as i32 - panel_h as i32 / 2;
-            (px, py)
-        }
-    };
+    let (panel_x, panel_y) = place(anchor, x, y, panel_w, panel_h);
 
     // Draw background panel
     fb.blend_rect(panel_x, panel_y, panel_w, panel_h, style::PANEL_FILL);
@@ -185,6 +197,123 @@ fn draw_text_block<C: Canvas + ?Sized>(
     }
 
     Ok(())
+}
+
+/// The top-left corner of a `w` x `h` panel placed at `(x, y)` by `anchor`.
+fn place(anchor: crate::render::ui::Anchor, x: i32, y: u32, w: u32, h: u32) -> (i32, i32) {
+    match anchor {
+        crate::render::ui::Anchor::TopLeft => (x, y as i32),
+        crate::render::ui::Anchor::Center => (x - w as i32 / 2, y as i32 - h as i32 / 2),
+        crate::render::ui::Anchor::BottomRight => (x - w as i32, y as i32 - h as i32),
+    }
+}
+
+/// Where a menu's panel and rows are, as drawn: shared by drawing and by
+/// mouse hit-testing so a click lands on the row the player sees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MenuLayout {
+    /// Panel left edge.
+    pub panel_x: i32,
+    /// Panel top edge.
+    pub panel_y: i32,
+    /// Panel width.
+    pub panel_w: u32,
+    /// Panel height.
+    pub panel_h: u32,
+    /// Top of the first row.
+    pub rows_top: i32,
+    /// Height of one row, spacing included.
+    pub row_h: u32,
+}
+
+/// Lay out a menu as [`draw_menu`] draws it.
+pub fn menu_layout(
+    font: &FontRenderer,
+    anchor: crate::render::ui::Anchor,
+    x: i32,
+    y: u32,
+    title: &str,
+    rows: &[String],
+    size: f32,
+) -> MenuLayout {
+    let title_w = font.measure_text(title, size).0;
+    let title_h = font.line_height(size);
+    let max_row_w = rows
+        .iter()
+        .map(|row| font.measure_text(row, size).0)
+        .max()
+        .unwrap_or(0);
+    let content_w = max_row_w.max(title_w);
+    let panel_w = content_w + 2 * style::PANEL_PADDING;
+    let line_h = font.line_height(size);
+    let n_rows = rows.len();
+    let total_row_h = n_rows
+        .saturating_mul(line_h as usize)
+        .saturating_add(n_rows.saturating_sub(1) * style::LINE_SPACING as usize)
+        as u32;
+    let title_block = if title.is_empty() { 0 } else { title_h + 1 };
+    let panel_h = 2 * style::PANEL_PADDING + title_block + total_row_h;
+    let (panel_x, panel_y) = place(anchor, x, y, panel_w, panel_h);
+    MenuLayout {
+        panel_x,
+        panel_y,
+        panel_w,
+        panel_h,
+        rows_top: panel_y + style::PANEL_PADDING as i32 + title_block as i32,
+        row_h: line_h + style::LINE_SPACING,
+    }
+}
+
+/// The layout of a `UiElement::Menu`, or `None` for any other element.
+pub fn element_menu_layout(font: &FontRenderer, element: &UiElement) -> Option<MenuLayout> {
+    match element {
+        UiElement::Menu {
+            anchor,
+            x,
+            y,
+            title,
+            rows,
+            size,
+            ..
+        } => Some(menu_layout(
+            font,
+            *anchor,
+            *x,
+            *y,
+            title,
+            rows,
+            *size as f32 / 100.0,
+        )),
+        _ => None,
+    }
+}
+
+/// Where a click at framebuffer pixel `(px, py)` lands on a menu element:
+/// `None` outside its panel, `Some(None)` on the panel but no row (the
+/// title), `Some(Some(row))` on a row.
+pub fn menu_hit(
+    font: &FontRenderer,
+    element: &UiElement,
+    px: i32,
+    py: i32,
+) -> Option<Option<usize>> {
+    let layout = element_menu_layout(font, element)?;
+    let rows = match element {
+        UiElement::Menu { rows, .. } => rows.len(),
+        _ => 0,
+    };
+    let inside = px >= layout.panel_x
+        && px < layout.panel_x + layout.panel_w as i32
+        && py >= layout.panel_y
+        && py < layout.panel_y + layout.panel_h as i32;
+    if !inside {
+        return None;
+    }
+    if py < layout.rows_top || layout.row_h == 0 {
+        return Some(None);
+    }
+    let row = ((py - layout.rows_top) / layout.row_h as i32) as usize;
+    Some((row < rows).then_some(row))
 }
 
 /// Parameters for drawing a menu.
@@ -220,43 +349,16 @@ fn draw_menu<C: Canvas + ?Sized>(params: MenuDrawParams<'_, C>) -> Result<(), Gr
         return Ok(());
     }
 
-    // Measure title
-    let title_w = font.measure_text(title, size).0;
+    let MenuLayout {
+        panel_x,
+        panel_y,
+        panel_w,
+        panel_h,
+        ..
+    } = menu_layout(font, anchor, x, y, title, rows, size);
+    let content_w = panel_w - 2 * style::PANEL_PADDING;
     let title_h = font.line_height(size);
-
-    // Measure all rows
-    let mut max_row_w: u32 = 0;
-    for row in rows {
-        let w = font.measure_text(row, size).0;
-        max_row_w = max_row_w.max(w);
-    }
-
-    // Panel width: max of title and rows, plus padding
-    let content_w = max_row_w.max(title_w);
-    let panel_w = content_w + 2 * style::PANEL_PADDING;
-
-    // Panel height: title + divider + rows + padding
     let line_h = font.line_height(size);
-    let n_rows = rows.len();
-    let total_row_h = n_rows
-        .saturating_mul(line_h as usize)
-        .saturating_add(n_rows.saturating_sub(1) * style::LINE_SPACING as usize)
-        as u32;
-    let panel_h = if title.is_empty() {
-        2 * style::PANEL_PADDING + total_row_h
-    } else {
-        2 * style::PANEL_PADDING + title_h + 1 /* divider */ + total_row_h
-    };
-
-    // Calculate panel position based on anchor
-    let (panel_x, panel_y) = match anchor {
-        crate::render::ui::Anchor::TopLeft => (x, y as i32),
-        crate::render::ui::Anchor::Center => {
-            let px = x - panel_w as i32 / 2;
-            let py = y as i32 - panel_h as i32 / 2;
-            (px, py)
-        }
-    };
 
     // Draw background panel
     fb.blend_rect(panel_x, panel_y, panel_w, panel_h, style::PANEL_FILL);
@@ -710,5 +812,74 @@ mod tests {
             divider_y,
             &below[..below.len().min(5)]
         );
+    }
+
+    #[test]
+    fn menu_hit_finds_rows_title_and_outside() {
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let font = FontRenderer::new(font_bytes).unwrap();
+        let rows = vec!["Open".to_string(), "Detailed look".to_string()];
+        let menu = crate::render::ui::UiElement::Menu {
+            anchor: crate::render::ui::Anchor::TopLeft,
+            x: 20,
+            y: 20,
+            title: "Door (closed)".to_string(),
+            rows: rows.clone(),
+            dimmed: vec![false; 2],
+            selected: Some(0),
+            size: 1600,
+        };
+        let layout = element_menu_layout(&font, &menu).unwrap();
+        let mid_x = layout.panel_x + layout.panel_w as i32 / 2;
+        let row_y = |i: i32| layout.rows_top + i * layout.row_h as i32 + 1;
+        assert_eq!(menu_hit(&font, &menu, mid_x, row_y(0)), Some(Some(0)));
+        assert_eq!(menu_hit(&font, &menu, mid_x, row_y(1)), Some(Some(1)));
+        assert_eq!(
+            menu_hit(&font, &menu, mid_x, layout.panel_y + 2),
+            Some(None)
+        );
+        assert_eq!(menu_hit(&font, &menu, 5, 5), None);
+        // The draw fills exactly the laid-out panel.
+        let mut fb = FrameBuffer::new(300, 200).unwrap();
+        let blank = fb.pixel(0, 0);
+        let mut font = font;
+        draw_ui(&[menu], &Camera::new(300, 200), &mut font, &mut fb).unwrap();
+        assert_ne!(
+            fb.pixel(layout.panel_x as u32, layout.panel_y as u32),
+            blank
+        );
+        assert_eq!(
+            fb.pixel(
+                (layout.panel_x + layout.panel_w as i32) as u32,
+                layout.panel_y as u32
+            ),
+            blank
+        );
+    }
+
+    #[test]
+    fn tile_outline_draws_the_tile_edges_only() {
+        let mut fb = FrameBuffer::new(100, 100).unwrap();
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let mut font = FontRenderer::new(font_bytes).unwrap();
+        let mut camera = Camera::new(100, 100);
+        camera.set_zoom(16.0);
+        camera.set_position(5.5, 5.5);
+        let outline = crate::render::ui::UiElement::TileOutline {
+            x: 5,
+            y: 5,
+            color: (255, 0, 0, 255),
+        };
+        draw_ui(&[outline], &camera, &mut font, &mut fb).unwrap();
+        let (l, t) = camera.world_to_screen(5.0, 5.0);
+        let (l, t) = (l.round() as u32, t.round() as u32);
+        let red = Some(Color {
+            r: 255,
+            g: 0,
+            b: 0,
+            a: 255,
+        });
+        assert_eq!(fb.pixel(l, t), red, "corner drawn");
+        assert_ne!(fb.pixel(l + 8, t + 8), red, "middle left clear");
     }
 }
