@@ -83,8 +83,6 @@ struct RegisteredSystem {
     name: String,
     system: Box<dyn TickSystem>,
     config: SystemConfig,
-    /// Internal counter for FixedInterval.
-    interval_counter: u64,
 }
 
 /// System phase: sequential or parallel batch.
@@ -128,7 +126,6 @@ impl SystemSchedule {
             name,
             system,
             config,
-            interval_counter: 0,
         };
 
         // If config has a phase name and parallelizable, try to find or create parallel phase
@@ -190,18 +187,17 @@ impl SystemSchedule {
         }
     }
 
-    fn should_run(sys: &mut RegisteredSystem, _tick: u64) -> bool {
+    /// Whether a system runs on `tick` (the tick count before this tick).
+    ///
+    /// `FixedInterval(n)` runs on the n-th tick, the 2n-th and so on:
+    /// whenever `tick + 1` is a multiple of `n`. It is read from the tick
+    /// count alone, never from a counter of its own, so a loaded game keeps
+    /// the same rhythm as one that never stopped (the tick count is saved).
+    /// `n` of 0 runs every tick.
+    fn should_run(sys: &RegisteredSystem, tick: u64) -> bool {
         match sys.config.run_condition {
             RunCondition::EveryTick => true,
-            RunCondition::FixedInterval(n) => {
-                sys.interval_counter += 1;
-                if sys.interval_counter >= n {
-                    sys.interval_counter = 0;
-                    true
-                } else {
-                    false
-                }
-            }
+            RunCondition::FixedInterval(n) => (tick + 1).is_multiple_of(n.max(1)),
             RunCondition::EventDriven => false, // Reserved for future
         }
     }
@@ -289,6 +285,59 @@ pub(crate) fn default_schedule() -> SystemSchedule {
 mod tests {
     use super::*;
     use crate::game::test_support::*;
+
+    /// Records the ticks it runs on.
+    struct Recorder(std::sync::Arc<std::sync::Mutex<Vec<u64>>>);
+
+    impl TickSystem for Recorder {
+        fn run(
+            &mut self,
+            _world: &mut World,
+            _grids: &mut Grids,
+            tick: u64,
+            _input_buffer: &mut VecDeque<PlayerCommand>,
+        ) {
+            self.0.lock().unwrap().push(tick);
+        }
+    }
+
+    /// The ticks in `ticks` a `FixedInterval(n)` system runs on, in a
+    /// schedule made fresh at the first of them (as a load makes one).
+    fn interval_runs(n: u64, ticks: std::ops::Range<u64>) -> Vec<u64> {
+        let runs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut schedule = SystemSchedule::new();
+        schedule.register(
+            "recorder",
+            Box::new(Recorder(runs.clone())),
+            SystemConfig {
+                run_condition: RunCondition::FixedInterval(n),
+                parallelizable: false,
+                phase: None,
+            },
+        );
+        let (mut world, mut grids, mut input) = (World::new(), Grids::new(), VecDeque::new());
+        for tick in ticks {
+            schedule.run_all(&mut world, &mut grids, tick, &mut input);
+        }
+        let ticks = runs.lock().unwrap().clone();
+        ticks
+    }
+
+    #[test]
+    fn a_fixed_interval_runs_every_nth_tick() {
+        assert_eq!(interval_runs(3, 0..9), vec![2, 5, 8]);
+        assert_eq!(interval_runs(1, 0..3), vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn a_fixed_interval_keeps_its_rhythm_after_a_load() {
+        // A schedule made at tick 4, as after loading a save from tick 4,
+        // runs on the same ticks as one that never stopped.
+        let continuous = interval_runs(3, 0..12);
+        let reloaded = interval_runs(3, 4..12);
+        let after: Vec<u64> = continuous.into_iter().filter(|&t| t >= 4).collect();
+        assert_eq!(reloaded, after);
+    }
 
     #[test]
     fn dynamic_system_registration() {

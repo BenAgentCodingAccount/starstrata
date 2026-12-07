@@ -25,7 +25,8 @@ pub struct EntityRecord {
     /// Persistent entity identifier.
     pub id: u64,
     /// Entity position as `(grid, x, y, z)`, if it has a Position component.
-    /// SAVE_VERSION 16+: holds the level `z`.
+    /// SAVE_VERSION 16+: holds the level `z`. `None` loads as an entity
+    /// with no position: one is never made up.
     pub position: Option<(u16, u16, u16, i16)>,
     /// Whether this entity is the designated player.
     pub player: bool,
@@ -178,13 +179,11 @@ pub struct SimState {
     pub docks: Vec<crate::game::dock::DockLink>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
-    /// Queued player commands.
-    /// Each command is encoded as (cmd, p1, p2):
-    ///   Move:      (0, dx, dy)
-    ///   Interact:  (1, 0, 0)
-    ///   PickUp:    (2, item_id as i16, count)
-    ///   Drop:      (3, slot, count)
-    pub input_buffer: Vec<(u8, i16, i16)>,
+    /// Queued player commands, each as `(code, a, b)`: see
+    /// `persistence::commands` for the codes. The numbers are `i64`, so a
+    /// `PickUp`'s `u64` item id is kept whole. Saves are RON text, so saves
+    /// written with the older `i16` numbers read the same.
+    pub input_buffer: Vec<crate::game::persistence::CommandRecord>,
 }
 
 impl SimState {}
