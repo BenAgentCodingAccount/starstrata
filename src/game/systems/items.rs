@@ -1240,29 +1240,20 @@ mod tests {
 
     #[test]
     fn items_456_exist() {
+        let names: Vec<(u16, &str, u16)> = [4, 5, 6]
+            .iter()
+            .map(|id| {
+                let k = crate::game::items::item_kind(*id).unwrap();
+                (k.id, k.name.as_str(), k.max_stack)
+            })
+            .collect();
         assert_eq!(
-            *crate::game::items::item_kind(4).unwrap(),
-            crate::game::items::ItemKind {
-                id: 4,
-                name: "Steel Sheet",
-                max_stack: 20,
-            }
-        );
-        assert_eq!(
-            *crate::game::items::item_kind(5).unwrap(),
-            crate::game::items::ItemKind {
-                id: 5,
-                name: "Cable Coil",
-                max_stack: 20,
-            }
-        );
-        assert_eq!(
-            *crate::game::items::item_kind(6).unwrap(),
-            crate::game::items::ItemKind {
-                id: 6,
-                name: "Machine Parts",
-                max_stack: 5,
-            }
+            names,
+            vec![
+                (4, "Steel Sheet", 20),
+                (5, "Cable Coil", 20),
+                (6, "Machine Parts", 5)
+            ]
         );
     }
 

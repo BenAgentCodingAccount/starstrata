@@ -4,18 +4,19 @@ use std::collections::VecDeque;
 
 use bevy_ecs::world::World;
 
+use crate::game::defs::{Defs, Stat, StatOverrides};
 use crate::game::grid::{GridId, Grids};
 use crate::game::schedule::TickSystem;
-use crate::game::systems::decorations;
+use crate::game::systems::producers;
 use crate::game::world::{PlayerCommand, Position};
 
 /// Power system: sets every grid's `PowerStatus` each tick from its tiles
 /// and producers (decorations), sharing power across docks.
 ///
-/// Each grid's networks depend only on its tiles, their states and the
-/// producers' positions and kinds, so they are cached and found again only
-/// when one of those changes: the tile map's generation counter, or the
-/// producer list. Sharing power out is cheap and runs every tick.
+/// Each grid's networks depend only on its tiles, their states, the
+/// producers (position and output) and the draws (definitions and tile
+/// overrides), so they are cached and found again only when one of those
+/// changes. Sharing power out is cheap and runs every tick.
 ///
 /// A dock joins two networks when each port has a cable beside it (the
 /// port's connector): the joined network pools its supply. Nothing else
@@ -28,7 +29,10 @@ pub struct PowerSystem {
 /// The inputs and result of a grid's last network search.
 struct PowerCache {
     generation: u64,
-    decorations: Vec<(Position, u16)>,
+    producers: Vec<(Position, u32)>,
+    /// Each tile kind's definition draw, in `TileKind::ALL` order.
+    draws: Vec<u32>,
+    tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
     networks: crate::game::power::GridNetworks,
 }
 
@@ -54,10 +58,15 @@ impl TickSystem for PowerSystem {
         _tick: u64,
         _input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
-        let all_decorations = decorations(world);
+        let all_producers = producers(world);
+        let defs = world.resource::<Defs>();
+        let draws: Vec<u32> = crate::game::world::TileKind::ALL
+            .iter()
+            .map(|k| defs.tile(*k).power_draw)
+            .collect();
         let ids: Vec<GridId> = grids.iter().map(|g| g.id).collect();
         for grid in grids.iter() {
-            let decorations: Vec<(Position, u16)> = all_decorations
+            let producers: Vec<(Position, u32)> = all_producers
                 .iter()
                 .filter(|(p, _)| p.grid == grid.id)
                 .copied()
@@ -65,15 +74,27 @@ impl TickSystem for PowerSystem {
             let generation = grid.tile_map.generation();
             let fresh = matches!(
                 self.caches.get(&grid.id),
-                Some(c) if c.generation == generation && c.decorations == decorations
+                Some(c) if c.generation == generation
+                    && c.producers == producers
+                    && c.draws == draws
+                    && c.tile_overrides == grid.tile_overrides
             );
             if !fresh {
-                let networks = crate::game::power::grid_networks(&grid.tile_map, &decorations);
+                let networks =
+                    crate::game::power::grid_networks(&grid.tile_map, &producers, |x, y, kind| {
+                        StatOverrides::u32_or(
+                            grid.tile_override(x, y),
+                            Stat::PowerDraw,
+                            defs.tile(kind).power_draw,
+                        )
+                    });
                 self.caches.insert(
                     grid.id,
                     PowerCache {
                         generation,
-                        decorations,
+                        producers,
+                        draws: draws.clone(),
+                        tile_overrides: grid.tile_overrides.clone(),
                         networks,
                     },
                 );
@@ -104,6 +125,79 @@ impl TickSystem for PowerSystem {
 mod tests {
     use super::*;
     use crate::game::test_support::*;
+
+    /// A cable line at y = 5 (x 2..=6) with a reactor below (4, 6) and three
+    /// machines above it at x = 3, 4, 5. The reactor puts out 20 and each
+    /// machine draws 8, so two of the three are powered.
+    fn three_machines_one_reactor() -> (GameEngine, bevy_ecs::entity::Entity) {
+        let mut map = TileMap::filled(10, 10, TileKind::Floor);
+        for x in 2..=6 {
+            let _ = map.set_tile(x, 5, TileKind::Cable);
+        }
+        for x in 3..=5 {
+            let _ = map.set_tile(x, 4, TileKind::Machine);
+        }
+        let mut engine = GameEngine::new(map);
+        let reactor = engine.spawn_with_id((
+            Position::primary(4, 6),
+            crate::game::world::Decoration { kind: 1 },
+        ));
+        engine.tick();
+        assert_eq!(engine.power_status().networks[0].supply, 20);
+        assert_eq!(engine.power_status().powered.len(), 2);
+        (engine, reactor)
+    }
+
+    #[test]
+    fn a_reactor_override_changes_only_that_reactor() {
+        let (mut engine, reactor) = three_machines_one_reactor();
+        let mut o = StatOverrides::default();
+        o.set(Stat::PowerOutput, 24);
+        engine.ecs.entity_mut(reactor).insert(o);
+        engine.tick();
+        assert_eq!(engine.power_status().networks[0].supply, 24);
+        assert_eq!(engine.power_status().powered.len(), 3);
+        // The definition is untouched.
+        assert_eq!(engine.defs().power_output(1), 20);
+        // Saves keep the override.
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        loaded.tick();
+        engine.tick();
+        assert_eq!(loaded.power_status(), engine.power_status());
+        assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    }
+
+    #[test]
+    fn a_tile_override_changes_one_machine_until_it_is_rebuilt() {
+        let (mut engine, _) = three_machines_one_reactor();
+        let tile_override = crate::game::grid::TileOverride {
+            kind: TileKind::Machine,
+            stats: {
+                let mut o = StatOverrides::default();
+                o.set(Stat::PowerDraw, 4);
+                o
+            },
+        };
+        engine
+            .grids
+            .primary_mut()
+            .tile_overrides
+            .insert((3, 4), tile_override);
+        engine.tick();
+        // 4 + 8 + 8 = 20: all three fit now.
+        assert_eq!(engine.power_status().networks[0].demand, 20);
+        assert_eq!(engine.power_status().powered.len(), 3);
+        // Saves keep it.
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state());
+        loaded.tick();
+        assert_eq!(loaded.power_status(), engine.power_status());
+        // Rebuilt as a lamp, the tile no longer takes the override (it was
+        // made for a machine): the lamp draws its definition's 2.
+        let map = &mut engine.grids.primary_mut().tile_map;
+        let _ = map.set_tile(3, 4, TileKind::Lamp);
+        engine.tick();
+        assert_eq!(engine.power_status().networks[0].demand, 18);
+    }
 
     #[test]
     fn power_updates_when_a_reactor_appears_without_tile_changes() {

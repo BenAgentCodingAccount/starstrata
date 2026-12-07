@@ -202,10 +202,51 @@ fn save_format_fingerprint(state: &SimState) -> u64 {
     hash
 }
 
+/// A fixed definitions table with one entry per table and every field set.
+/// Built by hand, not read from `assets/defs/`, so editing the files never
+/// changes the fingerprint.
+fn sample_defs() -> starstrata::game::Defs {
+    use starstrata::game::defs::{DecorationDef, ItemDef, StructureDef, TileDef};
+    starstrata::game::Defs {
+        items: vec![ItemDef {
+            id: 1,
+            name: "Wrench".to_string(),
+            max_stack: 1,
+            default_use: starstrata::game::Use::PickUp,
+        }],
+        structures: vec![StructureDef {
+            structure: Structure::Wall,
+            name: "Wall".to_string(),
+            cost: vec![(1, 1)],
+        }],
+        tiles: vec![TileDef {
+            kind: TileKind::Wall,
+            name: "Wall".to_string(),
+            default_use: starstrata::game::Use::Toggle,
+            power_draw: 1,
+        }],
+        decorations: vec![DecorationDef {
+            kind: 1,
+            name: "Reactor".to_string(),
+            default_use: starstrata::game::Use::Nothing,
+            power_output: 20,
+        }],
+    }
+}
+
+/// One override of every `Stat`.
+fn sample_overrides() -> starstrata::game::StatOverrides {
+    let mut o = starstrata::game::StatOverrides::default();
+    o.set(starstrata::game::Stat::PowerOutput, 30);
+    o.set(starstrata::game::Stat::PowerDraw, 4);
+    o
+}
+
 /// Build a sample `SimState` by hand with every `Option` set to `Some` and
 /// every `Vec` holding at least one element, including all nested records.
 fn sample_state() -> SimState {
     SimState {
+        defs: sample_defs(),
         tick_count: 7,
         next_persist_id: 3,
         rng_state: 0xDEAD_BEEF,
@@ -215,6 +256,15 @@ fn sample_state() -> SimState {
             transform: (1, -2, 3),
             anchored: true,
             velocity: (4, -5, 6),
+            tile_overrides: [(
+                (1, 2),
+                starstrata::game::grid::TileOverride {
+                    kind: TileKind::Machine,
+                    stats: sample_overrides(),
+                },
+            )]
+            .into_iter()
+            .collect(),
             map_width: 4,
             map_height: 4,
             tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
@@ -279,6 +329,7 @@ fn sample_state() -> SimState {
             construction_progress: Some(5),
             working_on: Some((5, 6)),
             piloting: Some((1, 3, 1, 1, -1, 0)),
+            overrides: Some(sample_overrides()),
         }],
         input_buffer: vec![
             (0, 1, 0), // Move
@@ -302,6 +353,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (10, 0x39d22de613528c47),
     (11, 0x17612ecad25bdd5b),
     (12, 0xce0e560193f92108),
+    (13, 0x553a0783cb7f3dff),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

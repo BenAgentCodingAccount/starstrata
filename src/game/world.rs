@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Kind of tile occupying a grid cell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TileKind {
     /// Blocks movement (`is_blocked` returns true).
     Wall,
@@ -37,6 +37,24 @@ pub enum TileKind {
     /// Walkable and holds air, like Machine. Built on Floor; deconstructs to
     /// Floor.
     Helm,
+}
+
+impl TileKind {
+    /// Every tile kind, in declaration order.
+    pub const ALL: [TileKind; 12] = [
+        TileKind::Wall,
+        TileKind::Floor,
+        TileKind::Door,
+        TileKind::Airlock,
+        TileKind::Machine,
+        TileKind::Storage,
+        TileKind::Cable,
+        TileKind::Ground,
+        TileKind::Space,
+        TileKind::Subfloor,
+        TileKind::Lamp,
+        TileKind::Helm,
+    ];
 }
 
 /// What lies underneath every tile on a map-wide basis.

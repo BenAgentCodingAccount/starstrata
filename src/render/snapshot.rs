@@ -11,13 +11,10 @@
 use std::collections::HashSet;
 
 use crate::game::atmosphere::holds_air;
-use crate::game::construction::{
-    cost_string, site_options, structure_cost, structure_name, tile_name, top_to_structure,
-    SiteAction,
-};
+use crate::game::construction::{site_options, top_to_structure, SiteAction};
 use crate::game::power::NetworkPower;
 use crate::game::world::{Facing, PlayerCommand, TileKind, TileMap, TileState};
-use crate::game::{GameEngine, Grid, GridId, GridTransform, PlayerAction, PlayerActionKind};
+use crate::game::{Defs, GameEngine, Grid, GridId, GridTransform, PlayerAction, PlayerActionKind};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
 
@@ -58,13 +55,14 @@ pub struct PlayerActionView {
 
 impl PlayerActionView {
     /// The display view of a simulation [`PlayerAction`].
-    pub fn from_action(action: &PlayerAction) -> Self {
+    pub fn from_action(action: &PlayerAction, defs: &Defs) -> Self {
         let (label, deconstruct) = match action.kind {
-            PlayerActionKind::Build(structure) => {
-                (format!("Building {}", structure_name(structure)), false)
-            }
+            PlayerActionKind::Build(structure) => (
+                format!("Building {}", defs.structure_name(structure)),
+                false,
+            ),
             PlayerActionKind::Deconstruct(kind) => {
-                (format!("Deconstructing {}", tile_name(kind)), true)
+                (format!("Deconstructing {}", defs.tile_name(kind)), true)
             }
         };
         Self {
@@ -290,7 +288,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     let view_transform = engine.view_grid().drawn_transform(t);
     let player_action = engine
         .player_action()
-        .map(|action| PlayerActionView::from_action(&action));
+        .map(|action| PlayerActionView::from_action(&action, engine.defs()));
 
     let mut snapshot = grid_layer_snapshot(engine, view);
     let others: Vec<GridId> = engine
@@ -354,10 +352,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
                 .enumerate()
                 .filter_map(|(slot, item_opt)| {
                     item_opt.map(|item| {
-                        let name = crate::game::items::item_kind(item.item_type_id)
-                            .map(|k| k.name)
-                            .unwrap_or("Unknown")
-                            .to_string();
+                        let name = engine.defs().item_name(item.item_type_id).to_string();
                         InventoryRow {
                             slot: slot as u8,
                             name,
@@ -392,10 +387,11 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
                     .into_iter()
                     .map(|action| match action {
                         SiteAction::Build(structure) => {
-                            let cost = structure_cost(structure);
+                            let defs = engine.defs();
+                            let cost = defs.structure_cost(structure);
                             SiteMenuRow {
-                                label: structure_name(structure).to_string(),
-                                cost: cost_string(cost),
+                                label: defs.structure_name(structure).to_string(),
+                                cost: defs.cost_string(cost),
                                 affordable: inventory_affords(player_container, cost),
                                 command: PlayerCommand::PlaceSite {
                                     action: SiteAction::Build(structure),
@@ -403,10 +399,11 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
                             }
                         }
                         SiteAction::Deconstruct => {
-                            let cost = deconstruct_refund(tile_map, fx, fy);
+                            let defs = engine.defs();
+                            let cost = deconstruct_refund(defs, tile_map, fx, fy);
                             SiteMenuRow {
                                 label: "Deconstruct".to_string(),
-                                cost: cost_string(cost),
+                                cost: defs.cost_string(cost),
                                 affordable: true,
                                 command: PlayerCommand::PlaceSite {
                                     action: SiteAction::Deconstruct,
@@ -451,7 +448,7 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot 
         .map(|(x, y, action, progress)| SiteView {
             x,
             y,
-            label: site_label(&action),
+            label: site_label(engine.defs(), &action),
             progress,
             deconstruct: matches!(action, SiteAction::Deconstruct),
         })
@@ -519,7 +516,7 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId) -> RenderSnapshot 
 /// Whether the player's inventory can afford a build cost.
 fn inventory_affords(
     container: Option<&crate::game::world::ItemContainer>,
-    cost: &'static [(u16, u16)],
+    cost: &[(u16, u16)],
 ) -> bool {
     let Some(container) = container else {
         return false;
@@ -539,7 +536,7 @@ fn inventory_affords(
 
 /// The refund for deconstructing the tile at `(x, y)`, without mutating the
 /// map.
-fn deconstruct_refund(tile_map: &TileMap, x: u16, y: u16) -> &'static [(u16, u16)] {
+fn deconstruct_refund<'d>(defs: &'d Defs, tile_map: &TileMap, x: u16, y: u16) -> &'d [(u16, u16)] {
     let Some(top) = tile_map.tile(x, y) else {
         return &[];
     };
@@ -551,18 +548,19 @@ fn deconstruct_refund(tile_map: &TileMap, x: u16, y: u16) -> &'static [(u16, u16
         | TileKind::Storage
         | TileKind::Cable
         | TileKind::Lamp
-        | TileKind::Helm => structure_cost(
+        | TileKind::Helm => defs.structure_cost(
             top_to_structure(top).expect("a deconstructable kind maps to a structure"),
         ),
-        TileKind::Floor | TileKind::Subfloor => &[(4, 1)],
+        TileKind::Floor => defs.structure_cost(crate::game::construction::Structure::Floor),
+        TileKind::Subfloor => defs.structure_cost(crate::game::construction::Structure::Subfloor),
         TileKind::Ground | TileKind::Space => &[],
     }
 }
 
 /// The display label for a site action: the structure's name, or "Deconstruct".
-fn site_label(action: &SiteAction) -> String {
+fn site_label(defs: &Defs, action: &SiteAction) -> String {
     match action {
-        SiteAction::Build(structure) => structure_name(*structure).to_string(),
+        SiteAction::Build(structure) => defs.structure_name(*structure).to_string(),
         SiteAction::Deconstruct => "Deconstruct".to_string(),
     }
 }

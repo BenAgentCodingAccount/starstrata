@@ -1,0 +1,9 @@
+// Decorations: placed objects that are not tiles (the reactor).
+//
+//   kind:         number used in saves; never reuse one
+//   name:         shown in tooltips
+//   default_use:  what left-clicking it does (default Nothing)
+//   power_output: power it feeds into a cable beside it each tick (default 0)
+[
+    (kind: 1, name: "Reactor", power_output: 20),
+]

@@ -1,0 +1,18 @@
+// Buildable structures: one entry per structure.
+//
+//   structure: which structure (fixed list in code)
+//   name:      shown in the build menu and on sites
+//   cost:      [(item id, count), ...] taken when a site is placed and
+//              refunded when it is cancelled or deconstructed
+[
+    (structure: Subfloor, name: "Subfloor", cost: [(4, 1)]),
+    (structure: Floor, name: "Floor", cost: [(4, 1)]),
+    (structure: Wall, name: "Wall", cost: [(4, 1)]),
+    (structure: Door, name: "Door", cost: [(4, 2)]),
+    (structure: Airlock, name: "Airlock", cost: [(4, 2), (6, 1)]),
+    (structure: Machine, name: "Machine", cost: [(6, 1)]),
+    (structure: Storage, name: "Storage", cost: [(4, 2)]),
+    (structure: Cable, name: "Cable", cost: [(5, 1)]),
+    (structure: Lamp, name: "Lamp", cost: [(4, 1), (5, 1)]),
+    (structure: Helm, name: "Helm", cost: [(4, 1), (6, 1)]),
+]

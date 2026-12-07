@@ -6,8 +6,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::construction::{
-    apply_build, build_blocks, deconstruct, site_options, structure_cost, ConstructionSite,
-    SiteAction, SITE_WORK_TICKS,
+    apply_build, build_blocks, deconstruct, site_options, ConstructionSite, SiteAction,
+    SITE_WORK_TICKS,
 };
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::{GridId, Grids};
@@ -82,13 +82,13 @@ impl TickSystem for PlaceSiteSystem {
 
         match command {
             SiteAction::Build(structure) => {
-                let cost = structure_cost(structure);
+                let cost = defs(world).structure_cost(structure).to_vec();
                 // Player must afford the full cost.
-                if !inventory_affords(world, player_entity, cost) {
+                if !inventory_affords(world, player_entity, &cost) {
                     return;
                 }
                 // Remove the cost from the inventory.
-                for &(item_type_id, count) in cost {
+                for &(item_type_id, count) in &cost {
                     take_from_inventory(world, player_entity, item_type_id, count);
                 }
             }
@@ -178,8 +178,8 @@ impl TickSystem for CancelSiteSystem {
 
         // Refund the cost for a build site only.
         if let Some(SiteAction::Build(structure)) = site_action {
-            let cost = structure_cost(structure);
-            refund_items(world, player_entity, player_pos, cost);
+            let cost = defs(world).structure_cost(structure).to_vec();
+            refund_items(world, player_entity, player_pos, &cost);
         }
 
         // Remove the site.
@@ -313,7 +313,7 @@ fn finish_site(
             }
         }
         SiteAction::Deconstruct => {
-            let result = deconstruct(tile_map, wx, wy);
+            let result = deconstruct(defs(world), tile_map, wx, wy);
             // Items on a tile that becomes Wall or Space move to the nearest
             // walkable non-Space tile.
             if matches!(result.kind, TileKind::Wall | TileKind::Space) {
@@ -321,7 +321,7 @@ fn finish_site(
             }
             // Refund the cost: inventory first, overflow dropped on the
             // player's tile.
-            refund_items(world, player_entity, player_pos, result.refund);
+            refund_items(world, player_entity, player_pos, &result.refund);
         }
     }
 
@@ -362,7 +362,7 @@ fn entity_blocks_placement(world: &mut World, grid: GridId, x: u16, y: u16) -> b
 fn inventory_affords(
     world: &World,
     player_entity: bevy_ecs::entity::Entity,
-    cost: &'static [(u16, u16)],
+    cost: &[(u16, u16)],
 ) -> bool {
     let Some(container) = world.get::<ItemContainer>(player_entity) else {
         return false;
@@ -420,16 +420,13 @@ fn refund_items(
     world: &mut World,
     player_entity: bevy_ecs::entity::Entity,
     player_pos: Position,
-    cost: &'static [(u16, u16)],
+    cost: &[(u16, u16)],
 ) {
     for &(item_type_id, count) in cost {
         if count == 0 {
             continue;
         }
-        let max_stack = crate::game::items::item_kind(item_type_id)
-            .map(|k| k.max_stack)
-            .unwrap_or(1);
-        let item = Item::new(item_type_id, count, max_stack);
+        let item = defs(world).new_item(item_type_id, count);
         let leftover = {
             let mut container = world.get_mut::<ItemContainer>(player_entity).unwrap();
             container.inventory.add_item(item)
@@ -439,6 +436,11 @@ fn refund_items(
             drop_ground_items(world, player_pos, leftover);
         }
     }
+}
+
+/// The game's definitions (the `Defs` resource).
+fn defs(world: &World) -> &crate::game::defs::Defs {
+    world.resource::<crate::game::defs::Defs>()
 }
 
 /// Spawn `item` as a ground item entity at `at`.
@@ -1134,7 +1136,8 @@ mod tests {
 
     #[test]
     fn each_of_the_8_builds_finishes_with_the_right_tile_state_and_cost() {
-        use crate::game::construction::{structure_cost, SiteAction, Structure};
+        use crate::game::construction::{SiteAction, Structure};
+        let structure_cost = |s| crate::game::defs::Defs::builtin().structure_cost(s);
         // (structure, tile under the site, expected kind, expected state, expected subfloor)
         let cases = [
             (

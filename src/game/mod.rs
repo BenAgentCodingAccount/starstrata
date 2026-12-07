@@ -15,6 +15,7 @@
 pub mod action;
 pub mod atmosphere;
 pub mod construction;
+pub mod defs;
 pub mod demo_scene;
 pub mod dock;
 pub mod engine;
@@ -38,12 +39,13 @@ pub mod world;
 // Re-export core types for convenient imports.
 pub use action::{PlayerAction, PlayerActionKind};
 pub use construction::{ConstructionSite, SiteAction, Structure};
+pub use defs::{Defs, Stat, StatOverrides, Use};
 pub use demo_scene::{
     setup_demo_scene, DemoScene, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
 };
 pub use engine::{GameEngine, CREW_SPRITE, ITEM_SPRITE, PLAYER_SPRITE, REACTOR_SPRITE};
 pub use grid::{Grid, GridId, GridTransform, GridVelocity, Grids, TRANSFORM_UNITS_PER_TILE};
-pub use items::{item_kind, item_of_kind, ItemKind, ITEM_KINDS};
+pub use items::{item_kind, item_of_kind};
 pub use schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};

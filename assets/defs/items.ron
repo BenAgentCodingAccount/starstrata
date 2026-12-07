@@ -1,0 +1,15 @@
+// Item kinds. Read once when a new game starts and stored in its save:
+// editing this file changes new games only.
+//
+//   id:          number used in saves and costs; never reuse one
+//   name:        shown in menus and tooltips
+//   max_stack:   most of this item one inventory slot holds
+//   default_use: what left-clicking it does (default PickUp)
+[
+    (id: 1, name: "Wrench", max_stack: 1),
+    (id: 2, name: "Ration", max_stack: 10),
+    (id: 3, name: "Battery", max_stack: 5),
+    (id: 4, name: "Steel Sheet", max_stack: 20),
+    (id: 5, name: "Cable Coil", max_stack: 20),
+    (id: 6, name: "Machine Parts", max_stack: 5),
+]

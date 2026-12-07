@@ -206,7 +206,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the shuttle is redrawn nose up with a helm, and saves
 /// hold grid velocities and the player's helm (grids phase 4). Station crew
 /// end in the same places as before.
-const DEMO_SCENE_HASH_1000: u64 = 11227346573973047550;
+/// Updated because saves now hold the game's definitions and per-instance
+/// stat overrides (definitions file). Entities, power and light after 3000
+/// ticks match the previous version exactly.
+const DEMO_SCENE_HASH_1000: u64 = 1217443854040793396;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -268,7 +271,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the shuttle is redrawn nose up with a helm, and saves
 /// hold grid velocities and the player's helm (grids phase 4). Station crew
 /// end in the same places as before.
-const DEMO_CREW_HASH_3000: u64 = 1398085064699809392;
+/// Updated because saves now hold the game's definitions and per-instance
+/// stat overrides (definitions file). Entities, power and light after 3000
+/// ticks match the previous version exactly.
+const DEMO_CREW_HASH_3000: u64 = 3632087723668430802;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -471,6 +477,7 @@ fn load_old_version_fails_with_version_error() {
 
     // Create a fake v1 save
     let v1_state = SimState {
+        defs: starstrata::game::Defs::builtin().clone(),
         tick_count: 0,
         next_persist_id: 1,
         rng_state: 0,

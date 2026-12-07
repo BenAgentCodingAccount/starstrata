@@ -5,19 +5,9 @@
 
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
-/// Power output of a decoration (e.g., a reactor) by its kind.
-pub fn decoration_power_output(kind: u16) -> u32 {
-    match kind {
-        1 => 20, // reactor
-        _ => 0,
-    }
-}
-
-/// Power drawn by each machine that is on, per tick.
-pub const MACHINE_DRAW: u32 = 8;
-
-/// Power drawn by each lamp, per tick.
-pub const LAMP_DRAW: u32 = 2;
+// Power numbers (each machine's and lamp's draw, each reactor's output)
+// come from the game's definitions (`crate::game::defs`) and per-instance
+// overrides: the power system passes them in.
 
 /// One side of the grid: (dy, dx).
 const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
@@ -26,7 +16,7 @@ const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
 /// 4-side adjacency, plus the machines/producers touching them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetworkPower {
-    /// Sum of `decoration_power_output` over connected producers.
+    /// Sum of the power output of connected producers.
     pub supply: u32,
     /// `MACHINE_DRAW × (number of connected machines that are on)`.
     pub demand: u32,
@@ -57,7 +47,14 @@ impl PowerStatus {
 /// Find the power networks of one grid: cables flood-filled into networks,
 /// networks bridged by a consumer or producer touching more than one merged,
 /// and each network's producers and consumers.
-pub fn grid_networks(tile_map: &TileMap, decorations: &[(Position, u16)]) -> GridNetworks {
+///
+/// `producers` are the grid's power sources with their output; `draw_of`
+/// gives the draw of the machine or lamp at `(x, y)` of kind `kind`.
+pub fn grid_networks(
+    tile_map: &TileMap,
+    producers: &[(Position, u32)],
+    draw_of: impl Fn(u16, u16, TileKind) -> u32,
+) -> GridNetworks {
     let width = tile_map.width();
     let height = tile_map.height();
 
@@ -190,8 +187,9 @@ pub fn grid_networks(tile_map: &TileMap, decorations: &[(Position, u16)]) -> Gri
         consumers.push(Consumer {
             x: mx,
             y: my,
-            draw: MACHINE_DRAW,
+            draw: draw_of(mx, my, TileKind::Machine),
             on,
+            machine: true,
         });
         consumer_touched.push(touched);
     }
@@ -203,8 +201,9 @@ pub fn grid_networks(tile_map: &TileMap, decorations: &[(Position, u16)]) -> Gri
         consumers.push(Consumer {
             x: lx,
             y: ly,
-            draw: LAMP_DRAW,
+            draw: draw_of(lx, ly, TileKind::Lamp),
             on: true, // a lamp is always on
+            machine: false,
         });
         consumer_touched.push(touched);
     }
@@ -219,8 +218,8 @@ pub fn grid_networks(tile_map: &TileMap, decorations: &[(Position, u16)]) -> Gri
     }
 
     // Producers (reactors) positions
-    let mut producer_touched: Vec<Vec<usize>> = vec![Vec::new(); decorations.len()];
-    for (pi, (pos, _kind)) in decorations.iter().enumerate() {
+    let mut producer_touched: Vec<Vec<usize>> = vec![Vec::new(); producers.len()];
+    for (pi, (pos, _output)) in producers.iter().enumerate() {
         let mut touched: Vec<usize> = Vec::new();
         for (dy, dx) in NEIGHBORS {
             let nx = pos.x as i32 + dx as i32;
@@ -280,7 +279,7 @@ pub fn grid_networks(tile_map: &TileMap, decorations: &[(Position, u16)]) -> Gri
             .iter()
             .enumerate()
             .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
-            .map(|(pi, _)| decoration_power_output(decorations[pi].1))
+            .map(|(pi, _)| producers[pi].1)
             .sum();
 
         nets.push(Network {
@@ -305,6 +304,8 @@ pub struct Consumer {
     pub draw: u32,
     /// Whether it is on.
     pub on: bool,
+    /// A machine (counted in `powered_machines` when powered), not a lamp.
+    pub machine: bool,
 }
 
 /// One power network of a grid, before power is shared out: its cables,
@@ -356,7 +357,7 @@ fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<(usize, u16, u16)>) {
             demand += c.draw;
             if running + c.draw <= supply {
                 running += c.draw;
-                if c.draw == MACHINE_DRAW {
+                if c.machine {
                     powered_machines += 1;
                 }
                 powered.push((part, c.x, c.y));
@@ -393,8 +394,18 @@ pub fn status_of(networks: &GridNetworks) -> PowerStatus {
 /// A machine tile, or a producer's `Position` tile, is connected to a network
 /// when one of its 4 side neighbors is a cable of that network. A machine or
 /// producer touching more than one cable network bridges them into one.
+///
+/// Uses the built-in definitions and no overrides: for tests and tools. The
+/// power system uses the game's own definitions and overrides.
 pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)]) -> PowerStatus {
-    status_of(&grid_networks(tile_map, decorations))
+    let defs = crate::game::defs::Defs::builtin();
+    let producers: Vec<(Position, u32)> = decorations
+        .iter()
+        .map(|(p, kind)| (*p, defs.power_output(*kind)))
+        .collect();
+    status_of(&grid_networks(tile_map, &producers, |_, _, kind| {
+        defs.tile(kind).power_draw
+    }))
 }
 
 /// A network of one grid in [`share_across`]: `(grid index, network index)`.
@@ -640,20 +651,25 @@ mod tests {
     }
 
     #[test]
-    fn decoration_power_output_reactor() {
-        assert_eq!(decoration_power_output(1), 20);
-        assert_eq!(decoration_power_output(2), 0);
-        assert_eq!(decoration_power_output(0), 0);
-    }
-
-    #[test]
-    fn machine_draw_constant() {
-        assert_eq!(MACHINE_DRAW, 8);
-    }
-
-    #[test]
-    fn lamp_draw_constant() {
-        assert_eq!(LAMP_DRAW, 2);
+    fn draws_and_outputs_come_from_the_definitions() {
+        let mut map = TileMap::filled(8, 3, TileKind::Floor);
+        for x in 1..=5 {
+            let _ = map.set_tile(x, 1, TileKind::Cable);
+        }
+        let _ = map.set_tile(2, 0, TileKind::Machine);
+        let _ = map.set_tile(3, 0, TileKind::Lamp);
+        let producers = [(Position::primary(1, 0), 7)];
+        let status = status_of(&grid_networks(&map, &producers, |x, _, kind| match kind {
+            TileKind::Machine => 5,
+            _ => u32::from(x), // the lamp at x = 3 draws 3
+        }));
+        assert_eq!(status.networks[0].supply, 7);
+        assert_eq!(status.networks[0].demand, 8);
+        assert_eq!(status.networks[0].machines, 2);
+        assert_eq!(
+            status.networks[0].powered_machines, 1,
+            "lamps are not machines"
+        );
     }
 
     #[test]
