@@ -1,0 +1,31 @@
+// Crew routines: where a crew member sleeps (home) and works, by shift.
+// A crew member's routine is its index in this list (saved in games), so
+// append new routines; never reorder or remove one.
+//
+//   role: Engineer or Quartermaster
+//   home, work: (grid, z, x, y, room): the spot, on grid `grid` (0 is the
+//         station) and level `z`, and the room around it, an inclusive
+//         rectangle (min: (x, y), max: (x, y)) on the same level. Crew
+//         wander inside the room near the spot.
+[
+    (
+        role: Engineer,
+        home: (grid: 0, z: 0, x: 67, y: 74, room: (min: (65, 73), max: (89, 86))),
+        work: (grid: 0, z: 0, x: 95, y: 79, room: (min: (91, 73), max: (115, 86))),
+    ),
+    (
+        role: Engineer,
+        home: (grid: 0, z: 0, x: 71, y: 74, room: (min: (65, 73), max: (89, 86))),
+        work: (grid: 0, z: 0, x: 111, y: 79, room: (min: (91, 73), max: (115, 86))),
+    ),
+    (
+        role: Quartermaster,
+        home: (grid: 0, z: 0, x: 75, y: 74, room: (min: (65, 73), max: (89, 86))),
+        work: (grid: 0, z: 0, x: 72, y: 102, room: (min: (65, 94), max: (89, 107))),
+    ),
+    (
+        role: Quartermaster,
+        home: (grid: 0, z: 0, x: 79, y: 74, room: (min: (65, 73), max: (89, 86))),
+        work: (grid: 0, z: 0, x: 82, y: 102, room: (min: (65, 94), max: (89, 107))),
+    ),
+]

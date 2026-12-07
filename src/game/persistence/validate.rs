@@ -8,7 +8,6 @@ use std::fmt;
 
 use crate::game::construction::SiteAction;
 use crate::game::grid::{GridId, Grids};
-use crate::game::routine::DEMO_ROUTINES;
 use crate::game::state::{EntityRecord, SimState};
 
 /// Why a save can't be loaded.
@@ -53,7 +52,7 @@ pub(super) fn check_entities(state: &SimState, grids: &Grids) -> Result<(), Load
             }
         }
         if let Some(routine) = &record.routine {
-            if usize::from(routine.def_index) >= DEMO_ROUTINES.len() {
+            if state.defs.routine(routine.def_index).is_none() {
                 return Err(bad(format!(
                     "entity {id}: unknown routine {}",
                     routine.def_index

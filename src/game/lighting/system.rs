@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use super::compute::{compute_levels_light, LevelLight, REACTOR_KIND};
+use super::compute::{compute_levels_light, LevelLight};
 use super::LightMap;
 use crate::game::defs::Defs;
 use crate::game::engine::TickSystem;
@@ -15,7 +15,7 @@ use crate::game::world::Position;
 ///
 /// A grid's levels are lit together, since light crosses between them. The
 /// result is cached per grid and recomputed only when a level's tiles,
-/// powered list, reactors or the player on it change.
+/// powered list, light-giving decorations or the player on it change.
 pub struct LightSystem {
     caches: BTreeMap<GridId, LightCache>,
     /// Number of times a grid's light has been (re)computed. For testing
@@ -35,7 +35,8 @@ struct LightCache {
 struct LevelInputs {
     generation: u64,
     powered: Vec<(u16, u16)>,
-    reactors: Vec<(Position, u16)>,
+    /// Decorations that give off light.
+    shining: Vec<(Position, u16)>,
     player_pos: Option<Position>,
 }
 
@@ -71,6 +72,7 @@ fn light_grid(
         .iter()
         .enumerate()
         .map(|(i, (_, level))| LevelLight {
+            defs,
             tile_map: &level.tile_map,
             power: &level.power,
             decorations: &decorations[i],
@@ -126,9 +128,9 @@ impl TickSystem for LightSystem {
                 .map(|(i, (_, level))| LevelInputs {
                     generation: level.tile_map.generation(),
                     powered: level.power.powered.clone(),
-                    reactors: decorations[i]
+                    shining: decorations[i]
                         .iter()
-                        .filter(|(_, kind)| *kind == REACTOR_KIND)
+                        .filter(|(_, kind)| defs.decoration_light(*kind) > 0)
                         .copied()
                         .collect(),
                     player_pos: players[i],
@@ -253,10 +255,7 @@ mod tests {
         // The player and a reactor stand on the second grid.
         let player = world.spawn(Position::new(other, 10, 10, 0)).id();
         world.insert_resource(DesignatedPlayer(Some(player)));
-        world.spawn((
-            Position::new(other, 30, 30, 0),
-            Decoration { kind: REACTOR_KIND },
-        ));
+        world.spawn((Position::new(other, 30, 30, 0), Decoration { kind: 1 }));
         let mut sys = LightSystem::new();
         sys.run(&mut world, &mut grids, 0, &mut VecDeque::new());
         assert_eq!(

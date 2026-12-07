@@ -4,6 +4,7 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
+use crate::game::defs::Defs;
 use crate::game::world::{TileKind, TileMap, Underlay};
 
 /// A buildable structure.
@@ -46,16 +47,6 @@ impl Structure {
 
 /// The tile kind a finished build becomes, plus whether it sets the subfloor
 /// flag and whether it needs a dynamic `TileState`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct BuildResult {
-    kind: TileKind,
-    subfloor: bool,
-    /// For doors/airlocks: whether the tile blocks movement right after build.
-    /// Walls and Space always block; everything else never does.
-    blocks: bool,
-}
-
-/// A construction action that can be placed as a site on a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SiteAction {
     Build(Structure),
@@ -117,120 +108,27 @@ pub struct ConstructionSite {
     pub progress: u16,
 }
 
-/// Tile kinds a build is allowed on top of.
-fn build_allowed_on(structure: Structure) -> &'static [TileKind] {
-    match structure {
-        Structure::Subfloor => &[TileKind::Ground, TileKind::Space, TileKind::Open],
-        Structure::Floor => &[TileKind::Subfloor, TileKind::Ground],
-        Structure::Wall => &[TileKind::Floor],
-        Structure::Door => &[TileKind::Floor],
-        Structure::Airlock => &[TileKind::Floor],
-        Structure::Machine => &[TileKind::Floor],
-        Structure::Storage => &[TileKind::Floor],
-        Structure::Cable => &[TileKind::Floor],
-        Structure::Lamp => &[TileKind::Floor],
-        Structure::Helm => &[TileKind::Floor],
-        Structure::Stairs => &[TileKind::Floor],
-        Structure::Ladder => &[TileKind::Floor],
-        Structure::CableRiser => &[TileKind::Floor],
-    }
+/// Whether the finished tile of `structure` blocks movement: its kind in
+/// the state it starts in (a door closed, an airlock sealed).
+pub fn build_blocks(defs: &Defs, structure: Structure) -> bool {
+    let kind = defs.structure(structure).becomes;
+    crate::game::world::blocks_movement(kind, crate::game::world::initial_state(kind))
 }
 
-/// What a finished build does to the tile.
-fn build_result(structure: Structure) -> BuildResult {
-    match structure {
-        Structure::Subfloor => BuildResult {
-            kind: TileKind::Subfloor,
-            subfloor: true,
-            blocks: false,
-        },
-        Structure::Floor => BuildResult {
-            kind: TileKind::Floor,
-            subfloor: false, // flag unchanged
-            blocks: false,
-        },
-        Structure::Wall => BuildResult {
-            kind: TileKind::Wall,
-            subfloor: false,
-            blocks: true,
-        },
-        Structure::Door => BuildResult {
-            kind: TileKind::Door,
-            subfloor: false,
-            blocks: true, // closed
-        },
-        Structure::Airlock => BuildResult {
-            kind: TileKind::Airlock,
-            subfloor: false,
-            blocks: true, // sealed
-        },
-        Structure::Machine => BuildResult {
-            kind: TileKind::Machine,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::Storage => BuildResult {
-            kind: TileKind::Storage,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::Cable => BuildResult {
-            kind: TileKind::Cable,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::Lamp => BuildResult {
-            kind: TileKind::Lamp,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::Helm => BuildResult {
-            kind: TileKind::Helm,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::Stairs => BuildResult {
-            kind: TileKind::Stairs,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::Ladder => BuildResult {
-            kind: TileKind::Ladder,
-            subfloor: false,
-            blocks: false,
-        },
-        Structure::CableRiser => BuildResult {
-            kind: TileKind::CableRiser,
-            subfloor: false,
-            blocks: false,
-        },
-    }
-}
-
-/// Whether `top` kind may have a deconstruct site placed on it.
-fn deconstruct_allowed(top: TileKind) -> bool {
-    // Anything built can be taken down, and so can a floor or subfloor:
-    // derived from `top_to_structure`, so a new structure is never left out.
-    top_to_structure(top).is_some() || matches!(top, TileKind::Floor | TileKind::Subfloor)
-}
-
-/// Whether the finished tile of `structure` blocks movement.
-pub fn build_blocks(structure: Structure) -> bool {
-    build_result(structure).blocks
-}
-
-/// Apply a finished build to the tile: set kind, subfloor flag, and state.
+/// Apply a finished build to the tile: set the kind it `becomes` (and its
+/// state); a subfloor also sets the tile's subfloor flag.
 pub fn apply_build(
+    defs: &Defs,
     tile_map: &mut TileMap,
     x: u16,
     y: u16,
     structure: Structure,
 ) -> Result<(), &'static str> {
-    let result = build_result(structure);
-    if result.subfloor {
+    let kind = defs.structure(structure).becomes;
+    if kind == TileKind::Subfloor {
         tile_map.set_subfloor(x, y, true)?;
     }
-    tile_map.set_tile(x, y, result.kind)?;
+    tile_map.set_tile(x, y, kind)?;
     Ok(())
 }
 
@@ -257,26 +155,12 @@ pub fn face_built_tile(
 /// Ticks of work a construction site needs to finish (build or deconstruct).
 pub const SITE_WORK_TICKS: u16 = 20;
 
-/// Convert a tile kind to the structure that builds it (for deconstruct costs).
-pub fn top_to_structure(top: TileKind) -> Option<Structure> {
-    match top {
-        TileKind::Wall => Some(Structure::Wall),
-        TileKind::Door => Some(Structure::Door),
-        TileKind::Airlock => Some(Structure::Airlock),
-        TileKind::Machine => Some(Structure::Machine),
-        TileKind::Storage => Some(Structure::Storage),
-        TileKind::Cable => Some(Structure::Cable),
-        TileKind::Floor
-        | TileKind::Subfloor
-        | TileKind::Ground
-        | TileKind::Space
-        | TileKind::Open => None,
-        TileKind::Lamp => Some(Structure::Lamp),
-        TileKind::Helm => Some(Structure::Helm),
-        TileKind::Stairs => Some(Structure::Stairs),
-        TileKind::Ladder => Some(Structure::Ladder),
-        TileKind::CableRiser => Some(Structure::CableRiser),
-    }
+/// The refund for deconstructing a `top` tile: the full cost of the
+/// structure that built it (`becomes` in `structures.ron`; floors and
+/// subfloors too). Bare tiles (Ground, Space, Open) refund nothing.
+pub fn deconstruct_refund(defs: &Defs, top: TileKind) -> &[(u16, u16)] {
+    defs.structure_becoming(top)
+        .map_or(&[], |s| defs.structure_cost(s))
 }
 
 /// The tile kind a deconstruct produces, and whether it blocks movement.
@@ -292,34 +176,28 @@ pub struct DeconstructResult {
 /// The tile kind deconstructing `top` leaves, given whether the tile has a
 /// subfloor and the level's underlay. Bare tiles (Ground, Space, Open) stay
 /// as they are.
-pub fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Underlay) -> TileKind {
+///
+/// A tile is a stack: whatever is built sits on a floor, a floor on a
+/// subfloor (if the tile has one) or the bare underlay, a subfloor on the
+/// underlay. Taking the top off leaves the layer below.
+pub fn deconstruct_result_kind(
+    defs: &Defs,
+    top: TileKind,
+    has_subfloor: bool,
+    underlay: Underlay,
+) -> TileKind {
     match top {
-        TileKind::Wall
-        | TileKind::Door
-        | TileKind::Airlock
-        | TileKind::Machine
-        | TileKind::Storage
-        | TileKind::Cable
-        | TileKind::Lamp
-        | TileKind::Helm
-        | TileKind::Stairs
-        | TileKind::Ladder
-        | TileKind::CableRiser => TileKind::Floor,
+        _ if defs.structure_becoming(top).is_none() => top,
         TileKind::Floor if has_subfloor => TileKind::Subfloor,
         TileKind::Floor | TileKind::Subfloor => underlay_tile(underlay),
-        TileKind::Ground | TileKind::Space | TileKind::Open => top,
+        _ => TileKind::Floor,
     }
 }
 
 /// Apply a deconstruct to the tile, mutating it, and return the refund plus
 /// resulting kind. Bare tiles (Ground, Space, Open) cannot be deconstructed
 /// (refund empty, kind unchanged).
-pub fn deconstruct(
-    defs: &crate::game::defs::Defs,
-    tile_map: &mut TileMap,
-    x: u16,
-    y: u16,
-) -> DeconstructResult {
+pub fn deconstruct(defs: &Defs, tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult {
     let top = match tile_map.tile(x, y) {
         Some(t) => t,
         None => {
@@ -329,52 +207,13 @@ pub fn deconstruct(
             }
         }
     };
-    match top {
-        TileKind::Wall
-        | TileKind::Door
-        | TileKind::Airlock
-        | TileKind::Machine
-        | TileKind::Storage
-        | TileKind::Cable
-        | TileKind::Lamp
-        | TileKind::Helm
-        | TileKind::Stairs
-        | TileKind::Ladder
-        | TileKind::CableRiser => {
-            let structure = top_to_structure(top).expect("mapped kind has structure");
-            let refund = defs.structure_cost(structure).to_vec();
-            let _ = tile_map.set_tile(x, y, TileKind::Floor);
-            DeconstructResult {
-                refund,
-                kind: TileKind::Floor,
-            }
-        }
-        TileKind::Floor => {
-            let kind = if tile_map.has_subfloor(x, y) {
-                TileKind::Subfloor
-            } else {
-                underlay_tile(tile_map.underlay())
-            };
-            let _ = tile_map.set_tile(x, y, kind);
-            DeconstructResult {
-                refund: defs.structure_cost(Structure::Floor).to_vec(),
-                kind,
-            }
-        }
-        TileKind::Subfloor => {
-            let _ = tile_map.set_subfloor(x, y, false);
-            let kind = underlay_tile(tile_map.underlay());
-            let _ = tile_map.set_tile(x, y, kind);
-            DeconstructResult {
-                refund: defs.structure_cost(Structure::Subfloor).to_vec(),
-                kind,
-            }
-        }
-        TileKind::Ground | TileKind::Space | TileKind::Open => DeconstructResult {
-            refund: Vec::new(),
-            kind: top,
-        },
+    let kind = deconstruct_result_kind(defs, top, tile_map.has_subfloor(x, y), tile_map.underlay());
+    let refund = deconstruct_refund(defs, top).to_vec();
+    if top == TileKind::Subfloor {
+        let _ = tile_map.set_subfloor(x, y, false);
     }
+    let _ = tile_map.set_tile(x, y, kind);
+    DeconstructResult { refund, kind }
 }
 
 /// The bare tile a level's underlay leaves when its floor is taken up.
@@ -389,18 +228,20 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 /// List every action valid for the tile at `(x, y)`'s top kind, ignoring
 /// materials and occupants: the builds allowed on it in table order, then
 /// `Deconstruct` if allowed. Out of bounds returns an empty list.
-pub fn site_options(tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
+///
+/// A build is allowed on the kinds its `builds_on` lists; anything a
+/// structure built (floors and subfloors too) can be deconstructed.
+pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
     let Some(top) = tile_map.tile(x, y) else {
         return Vec::new();
     };
 
-    let mut options: Vec<SiteAction> = Vec::new();
-    for structure in Structure::ALL {
-        if build_allowed_on(structure).contains(&top) {
-            options.push(SiteAction::Build(structure));
-        }
-    }
-    if deconstruct_allowed(top) {
+    let mut options: Vec<SiteAction> = Structure::ALL
+        .into_iter()
+        .filter(|&s| defs.structure(s).builds_on.contains(&top))
+        .map(SiteAction::Build)
+        .collect();
+    if defs.structure_becoming(top).is_some() {
         options.push(SiteAction::Deconstruct);
     }
     options
@@ -421,7 +262,7 @@ mod tests {
         let mut map = TileMap::filled(3, 3, TileKind::Open);
         map.set_underlay(Underlay::Open);
         assert_eq!(
-            site_options(&map, 1, 1),
+            site_options(crate::game::defs::Defs::builtin(), &map, 1, 1),
             vec![SiteAction::Build(Structure::Subfloor)]
         );
         let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1);
@@ -438,7 +279,7 @@ mod tests {
         assert_eq!(deconstruct(defs, &mut map, 1, 1).kind, TileKind::Subfloor);
         assert_eq!(deconstruct(defs, &mut map, 1, 1).kind, TileKind::Open);
         assert_eq!(
-            deconstruct_result_kind(TileKind::Floor, false, Underlay::Open),
+            deconstruct_result_kind(defs, TileKind::Floor, false, Underlay::Open),
             TileKind::Open
         );
     }
@@ -446,7 +287,7 @@ mod tests {
     #[test]
     fn site_options_floor() {
         let map = TileMap::new(4, 4);
-        let opts = site_options(&map, 1, 1);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert_eq!(
             opts,
             vec![
@@ -470,7 +311,7 @@ mod tests {
     fn site_options_bare_space() {
         let mut map = TileMap::new(4, 4);
         let _ = map.set_tile(1, 1, TileKind::Space);
-        let opts = site_options(&map, 1, 1);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert_eq!(opts, vec![SiteAction::Build(Structure::Subfloor)]);
     }
 
@@ -478,7 +319,7 @@ mod tests {
     fn site_options_ground() {
         let mut map = TileMap::new(4, 4);
         let _ = map.set_tile(1, 1, TileKind::Ground);
-        let opts = site_options(&map, 1, 1);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert_eq!(
             opts,
             vec![
@@ -493,7 +334,7 @@ mod tests {
         let mut map = TileMap::new(4, 4);
         let _ = map.set_tile(1, 1, TileKind::Subfloor);
         let _ = map.set_subfloor(1, 1, true);
-        let opts = site_options(&map, 1, 1);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert_eq!(
             opts,
             vec![SiteAction::Build(Structure::Floor), SiteAction::Deconstruct]
@@ -504,14 +345,14 @@ mod tests {
     fn site_options_wall() {
         let mut map = TileMap::new(4, 4);
         let _ = map.set_tile(1, 1, TileKind::Wall);
-        let opts = site_options(&map, 1, 1);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert_eq!(opts, vec![SiteAction::Deconstruct]);
     }
 
     #[test]
     fn site_options_out_of_bounds_empty() {
         let map = TileMap::new(4, 4);
-        assert!(site_options(&map, 4, 4).is_empty());
+        assert!(site_options(crate::game::defs::Defs::builtin(), &map, 4, 4).is_empty());
     }
 
     #[test]
@@ -548,7 +389,7 @@ mod tests {
     #[test]
     fn lamp_site_option_on_floor() {
         let map = TileMap::new(4, 4);
-        let opts = site_options(&map, 1, 1);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert!(opts.contains(&SiteAction::Build(Structure::Lamp)));
     }
 
@@ -556,7 +397,14 @@ mod tests {
     fn lamp_build_and_deconstruct() {
         let mut map = TileMap::new(4, 4);
         // Build a Lamp on Floor at (1, 1).
-        apply_build(&mut map, 1, 1, Structure::Lamp).unwrap();
+        apply_build(
+            crate::game::defs::Defs::builtin(),
+            &mut map,
+            1,
+            1,
+            Structure::Lamp,
+        )
+        .unwrap();
         assert_eq!(map.tile(1, 1), Some(TileKind::Lamp));
         // Deconstructing it yields Floor and refunds Steel Sheet + Cable Coil.
         let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1);
@@ -569,11 +417,21 @@ mod tests {
     fn everything_built_can_be_taken_down() {
         for structure in Structure::ALL {
             let mut map = TileMap::new(3, 3);
-            let floor = build_allowed_on(structure)[0];
+            let floor = crate::game::defs::Defs::builtin()
+                .structure(structure)
+                .builds_on[0];
             map.set_tile(1, 1, floor).unwrap();
-            apply_build(&mut map, 1, 1, structure).unwrap();
+            apply_build(
+                crate::game::defs::Defs::builtin(),
+                &mut map,
+                1,
+                1,
+                structure,
+            )
+            .unwrap();
             assert!(
-                site_options(&map, 1, 1).contains(&SiteAction::Deconstruct),
+                site_options(crate::game::defs::Defs::builtin(), &map, 1, 1)
+                    .contains(&SiteAction::Deconstruct),
                 "{structure:?}"
             );
         }

@@ -190,7 +190,6 @@ impl GameEngine {
                         crew: is_crew,
                         item: item_record,
                         inventory,
-                        layer: 0,
                         facing: facing_record,
                         path: path_record,
                         move_speed: move_speed_record,

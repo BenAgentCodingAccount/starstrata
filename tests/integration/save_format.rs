@@ -208,6 +208,17 @@ fn save_format_fingerprint(state: &SimState) -> u64 {
 /// changes the fingerprint.
 fn sample_defs() -> starstrata::game::Defs {
     use starstrata::game::defs::{DecorationDef, ItemDef, StructureDef, TileDef};
+    use starstrata::game::routine::{CrewRole, RoomRect, RoutineDef, RoutineSpot};
+    let spot = RoutineSpot {
+        grid: 1,
+        z: -1,
+        x: 2,
+        y: 3,
+        room: RoomRect {
+            min: (1, 2),
+            max: (3, 4),
+        },
+    };
     starstrata::game::Defs {
         items: vec![ItemDef {
             id: 1,
@@ -219,6 +230,8 @@ fn sample_defs() -> starstrata::game::Defs {
             structure: Structure::Wall,
             name: "Wall".to_string(),
             cost: vec![(1, 1)],
+            builds_on: vec![TileKind::Floor],
+            becomes: TileKind::Wall,
         }],
         tiles: vec![TileDef {
             kind: TileKind::Wall,
@@ -236,6 +249,9 @@ fn sample_defs() -> starstrata::game::Defs {
                 light: true,
                 sight: true,
             },
+            light: 1,
+            blocks_light: true,
+            walkable: false,
         }],
         decorations: vec![DecorationDef {
             kind: 1,
@@ -247,6 +263,13 @@ fn sample_defs() -> starstrata::game::Defs {
                 sprite_per_heading: true,
                 mirror_west: false,
             },
+            light: 10,
+            blocks_building: true,
+        }],
+        routines: vec![RoutineDef {
+            role: CrewRole::Engineer,
+            home: spot,
+            work: spot,
         }],
     }
 }
@@ -335,7 +358,6 @@ fn sample_state() -> SimState {
                 }),
                 None,
             ]),
-            layer: 2,
             facing: Some(starstrata::game::heading::Heading::E),
             path: Some(vec![(0, 6, 5, -1)]),
             move_speed: Some(3),
@@ -384,6 +406,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (16, 0x2aec3481f5f3de1e),
     (17, 0xf59ec5527216e77a),
     (18, 0xb370dc7081776191),
+    (19, 0xcc21d3cd3cc42660),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

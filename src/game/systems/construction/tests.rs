@@ -7,7 +7,12 @@ use crate::game::test_support::*;
 fn site_options_floor_variety() {
     let engine = GameEngine::new_with_test_room();
     // Floor at (1,1) inside the room.
-    let opts = crate::game::construction::site_options(engine.tile_map(), 1, 1);
+    let opts = crate::game::construction::site_options(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        1,
+        1,
+    );
     assert_eq!(
         opts,
         vec![
@@ -56,7 +61,12 @@ fn site_options_bare_space_subfloor_only() {
         .tile_map_mut()
         .set_tile(1, 1, TileKind::Space)
         .expect("set space");
-    let opts = crate::game::construction::site_options(engine.tile_map(), 1, 1);
+    let opts = crate::game::construction::site_options(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        1,
+        1,
+    );
     assert_eq!(
         opts,
         vec![crate::game::construction::SiteAction::Build(

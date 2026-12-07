@@ -16,10 +16,11 @@
 mod compute;
 mod system;
 
-pub use compute::{compute_levels_light, compute_light_map, LevelLight, REACTOR_KIND};
+pub use compute::{compute_levels_light, compute_light_map, LevelLight, PLAYER_LIGHT};
 pub use system::LightSystem;
 
-use crate::game::world::{TileKind, TileMap, TileState};
+use crate::game::defs::Defs;
+use crate::game::world::{TileMap, TileState};
 
 /// A light level.
 ///
@@ -98,25 +99,18 @@ impl LightMap {
     }
 }
 
-/// Whether a tile blocks light.
-///
-/// True for Wall, a closed Door and a sealed Airlock.
-/// False for Space (light crosses a vacuum) and everything else.
+/// Whether a tile blocks light: its kind has `blocks_light` in `defs`
+/// (`tiles.ron`: a wall, a door, an airlock), and it is not open (an open
+/// door, an unsealed airlock lets light through).
 ///
 /// Out of bounds counts as blocking so a flood fill never leaves the map.
-pub fn blocks_light(tile_map: &TileMap, x: u16, y: u16) -> bool {
-    if !tile_map.in_bounds(x, y) {
+pub fn blocks_light(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> bool {
+    let Some(kind) = tile_map.tile(x, y) else {
         return true;
-    }
-    match tile_map.tile(x, y) {
-        Some(TileKind::Wall) => true,
-        Some(TileKind::Door) => {
-            matches!(tile_map.state(x, y), Some(TileState::Door { open: false }))
-        }
-        Some(TileKind::Airlock) => matches!(
-            tile_map.state(x, y),
-            Some(TileState::Airlock { sealed: true })
-        ),
-        _ => false,
-    }
+    };
+    let open = matches!(
+        tile_map.state(x, y),
+        Some(TileState::Door { open: true } | TileState::Airlock { sealed: false })
+    );
+    defs.tile(kind).blocks_light && !open
 }

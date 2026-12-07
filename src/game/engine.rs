@@ -183,7 +183,14 @@ impl GameEngine {
         // of air, on every level)
         let station = engine.grids.primary_mut();
         for (_, level) in station.levels.iter_mut() {
-            level.atmos = Atmosphere::new_demo(&level.tile_map);
+            use crate::game::demo_scene::{
+                STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
+            };
+            level.atmos = Atmosphere::new_filled_in(
+                &level.tile_map,
+                (STATION_MIN_X, STATION_MIN_Y),
+                (STATION_MAX_X, STATION_MAX_Y),
+            );
         }
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);

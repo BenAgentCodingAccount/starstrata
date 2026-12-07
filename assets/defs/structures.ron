@@ -4,18 +4,20 @@
 //   name:      shown in the build menu and on sites
 //   cost:      [(item id, count), ...] taken when a site is placed and
 //              refunded when it is cancelled or deconstructed
+//   builds_on: [tile kind, ...] it can be built on top of
+//   becomes:   the tile kind it turns into; no two structures share one
 [
-    (structure: Subfloor, name: "Subfloor", cost: [(4, 1)]),
-    (structure: Floor, name: "Floor", cost: [(4, 1)]),
-    (structure: Wall, name: "Wall", cost: [(4, 1)]),
-    (structure: Door, name: "Door", cost: [(4, 2)]),
-    (structure: Airlock, name: "Airlock", cost: [(4, 2), (6, 1)]),
-    (structure: Machine, name: "Machine", cost: [(6, 1)]),
-    (structure: Storage, name: "Storage", cost: [(4, 2)]),
-    (structure: Cable, name: "Cable", cost: [(5, 1)]),
-    (structure: Lamp, name: "Lamp", cost: [(4, 1), (5, 1)]),
-    (structure: Helm, name: "Helm", cost: [(4, 1), (6, 1)]),
-    (structure: Stairs, name: "Stairs", cost: [(4, 3)]),
-    (structure: Ladder, name: "Ladder", cost: [(4, 2)]),
-    (structure: CableRiser, name: "Cable riser", cost: [(4, 1), (5, 2)]),
+    (structure: Subfloor, name: "Subfloor", cost: [(4, 1)], builds_on: [Ground, Space, Open], becomes: Subfloor),
+    (structure: Floor, name: "Floor", cost: [(4, 1)], builds_on: [Subfloor, Ground], becomes: Floor),
+    (structure: Wall, name: "Wall", cost: [(4, 1)], builds_on: [Floor], becomes: Wall),
+    (structure: Door, name: "Door", cost: [(4, 2)], builds_on: [Floor], becomes: Door),
+    (structure: Airlock, name: "Airlock", cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: Airlock),
+    (structure: Machine, name: "Machine", cost: [(6, 1)], builds_on: [Floor], becomes: Machine),
+    (structure: Storage, name: "Storage", cost: [(4, 2)], builds_on: [Floor], becomes: Storage),
+    (structure: Cable, name: "Cable", cost: [(5, 1)], builds_on: [Floor], becomes: Cable),
+    (structure: Lamp, name: "Lamp", cost: [(4, 1), (5, 1)], builds_on: [Floor], becomes: Lamp),
+    (structure: Helm, name: "Helm", cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: Helm),
+    (structure: Stairs, name: "Stairs", cost: [(4, 3)], builds_on: [Floor], becomes: Stairs),
+    (structure: Ladder, name: "Ladder", cost: [(4, 2)], builds_on: [Floor], becomes: Ladder),
+    (structure: CableRiser, name: "Cable riser", cost: [(4, 1), (5, 2)], builds_on: [Floor], becomes: CableRiser),
 ]

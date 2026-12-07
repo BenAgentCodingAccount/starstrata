@@ -310,7 +310,13 @@ fn save_load_preserves_partial_stack_drop() {
 fn crew_round_trips_through_save_load() {
     let mut engine = GameEngine::new_demo_scene();
     spawn_crew_at(&mut engine, 102, 90);
-    let path = find_path(engine.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    let path = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (102, 90),
+        (103, 100),
+    )
+    .expect("path should exist");
     set_crew_path(&mut engine, 102, 90, path);
 
     // Run 10 ticks.
@@ -333,7 +339,13 @@ fn crew_round_trips_through_save_load() {
     // Compare with 30 uninterrupted ticks.
     let mut expected = GameEngine::new_demo_scene();
     spawn_crew_at(&mut expected, 102, 90);
-    let path = find_path(expected.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    let path = find_path(
+        crate::game::defs::Defs::builtin(),
+        expected.tile_map(),
+        (102, 90),
+        (103, 100),
+    )
+    .expect("path should exist");
     set_crew_path(&mut expected, 102, 90, path);
     for _ in 0..30 {
         expected.tick();

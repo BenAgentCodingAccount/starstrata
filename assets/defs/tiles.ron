@@ -12,23 +12,28 @@
 //                mirror_west: west is the mirrored _e (default true).
 //                Default: no heading. A kind with either flag faces away
 //                from whoever builds it (its south side toward them).
+//   light:        light it gives off while powered and not switched off,
+//                 0 to 15 (default 0)
+//   blocks_light: stops light spreading across the level; a door or
+//                 airlock only while closed (default false)
+//   walkable:     crew can stand on it; a sealed airlock never (default true)
 //   vertical:    (fall: bool, air: bool, light: bool, sight: bool): what
 //                the tile's floor lets pass down to the level below.
 //                Default: nothing (a solid floor).
 [
-    (kind: Wall, name: "Wall"),
+    (kind: Wall, name: "Wall", blocks_light: true, walkable: false),
     (kind: Floor, name: "Floor"),
-    (kind: Door, name: "Door", default_use: Toggle),
-    (kind: Airlock, name: "Airlock", default_use: Toggle),
-    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true)),
+    (kind: Door, name: "Door", default_use: Toggle, blocks_light: true),
+    (kind: Airlock, name: "Airlock", default_use: Toggle, blocks_light: true),
+    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6),
     (kind: Storage, name: "Storage", default_use: Browse),
     (kind: Cable, name: "Cable"),
     (kind: Ground, name: "Ground"),
-    (kind: Space, name: "Space"),
+    (kind: Space, name: "Space", walkable: false),
     (kind: Subfloor, name: "Subfloor"),
-    (kind: Lamp, name: "Lamp", power_draw: 2),
+    (kind: Lamp, name: "Lamp", power_draw: 2, light: 15),
     (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true)),
-    (kind: Open, name: "Open space", vertical: (fall: true, air: true, light: true, sight: true)),
+    (kind: Open, name: "Open space", walkable: false, vertical: (fall: true, air: true, light: true, sight: true)),
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true)),
     (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true)),
     (kind: CableRiser, name: "Cable riser"),

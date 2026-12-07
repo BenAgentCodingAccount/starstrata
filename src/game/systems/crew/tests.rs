@@ -176,7 +176,13 @@ fn crew_door_flow_through_closed_door() {
     spawn_crew_at(&mut engine, 102, 90);
 
     // Path from (102, 90) to (103, 100) goes through the closed Door at (103, 93).
-    let path = find_path(engine.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    let path = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (102, 90),
+        (103, 100),
+    )
+    .expect("path should exist");
     assert!(
         path.contains(&(103, 93)),
         "path must go through the closed Door at (103, 93)"
@@ -242,7 +248,13 @@ fn crew_door_player_blocks_close() {
 
     // Spawn a crew just west of the closed Door at (103, 93).
     spawn_crew_at(&mut engine, 102, 90);
-    let path = find_path(engine.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    let path = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (102, 90),
+        (103, 100),
+    )
+    .expect("path should exist");
     set_crew_path(&mut engine, 102, 90, path);
 
     // Move the player onto the door tile (103, 93).
@@ -320,7 +332,13 @@ fn crew_player_opened_door_stays_open() {
 
     // Spawn a crew west of the door with a path through it.
     spawn_crew_at(&mut engine, 102, 90);
-    let path = find_path(engine.tile_map(), (102, 90), (103, 100)).expect("path should exist");
+    let path = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (102, 90),
+        (103, 100),
+    )
+    .expect("path should exist");
     set_crew_path(&mut engine, 102, 90, path);
 
     // Crew walks through the player-opened door.
@@ -396,28 +414,37 @@ fn crew_can_enter_door_open_and_closed() {
     map.set_tile(2, 2, TileKind::Door).unwrap();
     // Closed door: crew can enter.
     assert!(
-        crew_can_enter(&map, 2, 2),
+        crew_can_enter(crate::game::defs::Defs::builtin(), &map, 2, 2),
         "closed door is passable for crew"
     );
     // Open door: crew can enter.
     map.set_state(2, 2, TileState::Door { open: true }).unwrap();
-    assert!(crew_can_enter(&map, 2, 2), "open door is passable for crew");
+    assert!(
+        crew_can_enter(crate::game::defs::Defs::builtin(), &map, 2, 2),
+        "open door is passable for crew"
+    );
     // Wall: cannot enter.
     map.set_tile(1, 2, TileKind::Wall).unwrap();
-    assert!(!crew_can_enter(&map, 1, 2), "wall is not passable");
+    assert!(
+        !crew_can_enter(crate::game::defs::Defs::builtin(), &map, 1, 2),
+        "wall is not passable"
+    );
     // Out of bounds: cannot enter.
-    assert!(!crew_can_enter(&map, 5, 2), "out of bounds is not passable");
+    assert!(
+        !crew_can_enter(crate::game::defs::Defs::builtin(), &map, 5, 2),
+        "out of bounds is not passable"
+    );
 }
 
 // ---- Crew routine acceptance tests (issue #87) ----
 
-/// Test that the routine table is valid: every home/work in DEMO_ROUTINES
+/// Test that the routine table is valid: every home/work in the routines of the defs
 /// passes crew_can_enter, and find_path from home to work is Some.
 #[test]
 fn crew_routine_validate_demo_routines() {
     let engine = GameEngine::new_demo_scene();
     assert!(
-        crate::game::routine::validate_demo_routines(engine.tile_map()),
+        crate::game::routine::validate_routines(&engine.grids, engine.defs()),
         "all demo routines must be valid"
     );
 }
@@ -476,7 +503,13 @@ fn crew_2_reaches_storage() {
         .expect("crew 2 at home");
 
     // Calculate path from home to work
-    let path = find_path(engine.tile_map(), (75, 74), (72, 102)).expect("path exists");
+    let path = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (75, 74),
+        (72, 102),
+    )
+    .expect("path exists");
     let path_len = path.len();
     // Time = path_len * 3 (ticks_per_step) + 30 (buffer)
     let ticks_to_arrive = path_len * 3 + 30;
@@ -529,8 +562,13 @@ fn crew_0_work_then_home_cycle() {
         .expect("crew 0 at home");
 
     // Path from home (67, 74) to work (95, 79)
-    let path_to_work =
-        find_path(engine.tile_map(), (67, 74), (95, 79)).expect("path to work exists");
+    let path_to_work = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (67, 74),
+        (95, 79),
+    )
+    .expect("path to work exists");
     let path_len_to_work = path_to_work.len();
     let ticks_to_work = path_len_to_work * 3 + 30;
 
@@ -579,8 +617,13 @@ fn crew_0_work_then_home_cycle() {
     );
 
     // Path from work (95, 79) to home (67, 74)
-    let path_to_home =
-        find_path(engine.tile_map(), (95, 79), (67, 74)).expect("path to home exists");
+    let path_to_home = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (95, 79),
+        (67, 74),
+    )
+    .expect("path to home exists");
     let path_len_to_home = path_to_home.len();
     let ticks_to_home = path_len_to_home * 3 + 30;
 
@@ -628,7 +671,13 @@ fn crew_0_passes_engineering_doorway() {
 
     // Track if crew passes through (103, 87)
     let mut passed_doorway = false;
-    let path_to_work = find_path(engine.tile_map(), (67, 74), (95, 79)).expect("path exists");
+    let path_to_work = find_path(
+        crate::game::defs::Defs::builtin(),
+        engine.tile_map(),
+        (67, 74),
+        (95, 79),
+    )
+    .expect("path exists");
 
     // Run until crew reaches work
     for _ in 0..path_to_work.len() * 3 + 30 {
@@ -676,8 +725,8 @@ fn crew_wandering_stays_in_room() {
             // Only check room containment when idle (Path is empty or None).
             // When Path is non-empty, crew are walking between rooms via the corridor.
             if path.is_none() || path.as_ref().unwrap().is_empty() {
-                let def = &crate::game::routine::DEMO_ROUTINES[routine.def_index as usize];
-                let room = crate::game::routine::routine_room(def, routine.phase);
+                let def = engine.defs().routine(routine.def_index).unwrap();
+                let room = crate::game::routine::routine_spot(def, routine.phase).room;
                 // Check crew is inside their phase's room
                 assert!(
                     pos.x >= room.min.0
@@ -787,4 +836,58 @@ fn crew_close_their_door_on_items_and_push_them_out() {
     let at = *engine.ecs.get::<Position>(item).unwrap();
     assert_ne!(at, door);
     assert!(!engine.tile_map().is_blocked(at.x, at.y));
+}
+
+/// A routine spot on another level (here: level 1, up the station's
+/// stairs) is walked to across levels, and the crew member counts as at
+/// the spot there: routines are no longer tied to the station's base level.
+#[test]
+fn a_routine_spot_on_another_level_is_reached() {
+    let mut engine = GameEngine::new_demo_scene();
+    let defs = engine.defs().clone();
+    let station = engine.grids.primary();
+    let base = &station.level(0).unwrap().tile_map;
+    let landing = (0..base.height())
+        .flat_map(|y| (0..base.width()).map(move |x| (x, y)))
+        .filter(|&(x, y)| base.tile(x, y) == Some(TileKind::Stairs))
+        .find_map(|(x, y)| {
+            crate::game::vertical::stairs_up(station, &defs, Position::new(station.id, x, y, 0))
+        })
+        .expect("the demo station has stairs up");
+    assert_eq!(landing.z, 1);
+
+    let (crew_entity, def_index, start) = engine
+        .ecs
+        .query::<(Entity, &Position, &Crew, &Routine)>()
+        .iter(&engine.ecs)
+        .map(|(e, p, _, r)| (e, r.def_index, *p))
+        .min_by_key(|(_, i, _)| *i)
+        .expect("demo crew");
+    let path = crate::game::pathfinding::find_path_across(&engine.grids, &defs, start, landing)
+        .expect("a way up");
+
+    {
+        let mut defs = engine.ecs.resource_mut::<crate::game::defs::Defs>();
+        let routine = &mut defs.routines[usize::from(def_index)];
+        routine.work = crate::game::routine::RoutineSpot {
+            grid: landing.grid.0,
+            z: landing.z,
+            x: landing.x,
+            y: landing.y,
+            room: crate::game::routine::RoomRect {
+                min: (landing.x.saturating_sub(2), landing.y.saturating_sub(2)),
+                max: (landing.x + 2, landing.y + 2),
+            },
+        };
+        routine.home = routine.work;
+    }
+    for _ in 0..path.len() * 3 + 30 {
+        engine.tick();
+    }
+    let at = *engine.ecs.get::<Position>(crew_entity).unwrap();
+    let dist = at.x.abs_diff(landing.x) + at.y.abs_diff(landing.y);
+    assert!(
+        at.z == 1 && dist <= crate::game::routine::WANDER_RADIUS,
+        "crew should be at its level-1 spot {landing:?}, is at {at:?}"
+    );
 }

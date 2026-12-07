@@ -2,7 +2,7 @@
 //! whether the player can afford it.
 
 use super::*;
-use crate::game::construction::{site_options, top_to_structure, SiteAction};
+use crate::game::construction::{site_options, SiteAction};
 use crate::game::world::TileMap;
 use crate::game::GameEngine;
 
@@ -30,7 +30,7 @@ pub fn site_menu_at(engine: &mut GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow>
         .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
     let tile_map = &engine.view_level().tile_map;
     let defs = engine.defs();
-    site_options(tile_map, x, y)
+    site_options(defs, tile_map, x, y)
         .into_iter()
         .map(|action| match action {
             SiteAction::Build(structure) => {
@@ -83,15 +83,9 @@ fn inventory_affords(
 /// The refund for deconstructing the tile at `(x, y)`, without mutating the
 /// map.
 fn deconstruct_refund<'d>(defs: &'d Defs, tile_map: &TileMap, x: u16, y: u16) -> &'d [(u16, u16)] {
-    let Some(top) = tile_map.tile(x, y) else {
-        return &[];
-    };
-    match top {
-        TileKind::Floor => defs.structure_cost(crate::game::construction::Structure::Floor),
-        TileKind::Subfloor => defs.structure_cost(crate::game::construction::Structure::Subfloor),
-        // Every other built kind refunds its structure; bare tiles nothing.
-        other => top_to_structure(other).map_or(&[], |s| defs.structure_cost(s)),
-    }
+    tile_map.tile(x, y).map_or(&[], |top| {
+        crate::game::construction::deconstruct_refund(defs, top)
+    })
 }
 
 /// The display label for a site action: the structure's name, or "Deconstruct".

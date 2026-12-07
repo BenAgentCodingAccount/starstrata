@@ -12,7 +12,7 @@ the definitions:
 
 | Topic | Decision |
 |---|---|
-| Where stats live | RON files in `assets/defs/`: `items.ron`, `structures.ron`, `tiles.ron`, `decorations.ron`. |
+| Where stats live | RON files in `assets/defs/`: `items.ron`, `structures.ron`, `tiles.ron`, `decorations.ron`, `routines.ron`. |
 | When they are read | Once, when a new game starts. The save stores the table, so editing the files changes **new games only**. |
 | Per-instance stats | Each instance stores only what differs from its definition (`StatOverrides`): an admin edit now, later an item that changes another item (a sharpening stone doubling a blade's damage). Nothing is copied per instance otherwise. |
 | Tiles | Tiles are compact arrays, not entities, so each grid keeps a sparse map of tile → overrides. An entry applies only while the tile is still the kind it was made for. |
