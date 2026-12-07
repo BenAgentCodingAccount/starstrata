@@ -37,9 +37,6 @@ pub struct EntityRecord {
     pub item: Option<ItemRecord>,
     /// Inventory contents if this entity has an inventory.
     pub inventory: Option<Vec<Option<ItemRecord>>>,
-    /// Unused: always saved as 0 and ignored on load. Drop it at the next
-    /// `SAVE_VERSION` bump.
-    pub layer: u8,
     /// Heading, if this entity has one (characters always do).
     /// SAVE_VERSION 15+: a `Heading`, was `(dx, dy)`.
     pub facing: Option<crate::game::heading::Heading>,
@@ -238,7 +235,6 @@ mod tests {
                     crew: false,
                     item: None,
                     inventory: None,
-                    layer: 2,
                     facing: Some(crate::game::heading::Heading::S),
                     path: None,
                     move_speed: None,
@@ -260,7 +256,6 @@ mod tests {
                     crew: true,
                     item: None,
                     inventory: None,
-                    layer: 1,
                     facing: None,
                     path: None,
                     move_speed: None,
@@ -286,7 +281,6 @@ mod tests {
                         max_stack: 10,
                     }),
                     inventory: None,
-                    layer: 0,
                     facing: None,
                     path: None,
                     move_speed: None,

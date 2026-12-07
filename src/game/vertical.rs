@@ -121,9 +121,9 @@ fn offset(at: Position, heading: Heading, dz: i16) -> Option<Position> {
 }
 
 /// Whether crew (and so a walking player) can stand on `at`.
-fn enterable(grid: &Grid, at: Position) -> bool {
+fn enterable(grid: &Grid, defs: &Defs, at: Position) -> bool {
     grid.level(at.z)
-        .is_some_and(|l| crew_can_enter(&l.tile_map, at.x, at.y))
+        .is_some_and(|l| crew_can_enter(defs, &l.tile_map, at.x, at.y))
 }
 
 /// The uphill heading of the stairs at `at`, if that tile is stairs.
@@ -147,7 +147,7 @@ pub fn stairs_up(grid: &Grid, defs: &Defs, from: Position) -> Option<Position> {
         return None;
     }
     let landing = offset(from, uphill, 1)?;
-    enterable(grid, landing).then_some(landing)
+    enterable(grid, defs, landing).then_some(landing)
 }
 
 /// Whether the ladder at `at` joins a ladder on the level above and on the
@@ -181,7 +181,7 @@ pub fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Positi
         };
         if stairs_uphill(grid, stairs) == Some(uphill)
             && stairs_up(grid, defs, stairs) == Some(from)
-            && enterable(grid, stairs)
+            && enterable(grid, defs, stairs)
         {
             moves.push((stairs, VerticalWay::Stairs));
         }
@@ -190,7 +190,7 @@ pub fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Positi
     for (joined, dz) in [(up, 1), (down, -1)] {
         if joined {
             let to = Position::new(from.grid, from.x, from.y, from.z + dz);
-            if enterable(grid, to) {
+            if enterable(grid, defs, to) {
                 moves.push((to, VerticalWay::Ladder));
             }
         }

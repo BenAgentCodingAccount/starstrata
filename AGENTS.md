@@ -29,7 +29,7 @@ Code comments cite these as "AGENTS.md Rule #N".
 
 ## Where things go
 
-- **Stats of kinds of things** go in `assets/defs/*.ron`, never in code: names, costs, stack sizes, power numbers and default uses come from the `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
+- **Stats and rules of kinds of things** go in `assets/defs/*.ron`, never in code: names, costs, stack sizes, power numbers, default uses, light, what blocks light or crew, what builds on what, crew routines. They come from the `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). Code keeps only the kinds themselves and rules about a tile's state (a door blocks while closed). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
 - **Components** go in `src/game/world.rs` or in the module that owns the feature (for example `src/game/construction.rs`).
 - **Tick systems** go in `src/game/systems/`, one module per area, registered in `default_schedule()`. Import schedule and system types from `crate::game::schedule` and `crate::game::systems`; the re-exports in `crate::game::engine` are for old code.
 - **Document** in doc comments how components interact, and every assumption about grid dimensions, component dependencies and tick order.
@@ -96,7 +96,7 @@ starstrata/
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
 │   │   ├── dock.rs      # Dock links between grids
-│   │   ├── defs.rs      # `Defs`: stats of every kind of thing, from assets/defs/*.ron; `StatOverrides`
+│   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`LightSystem`, cached)
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power.rs, construction.rs, items.rs
@@ -107,7 +107,7 @@ starstrata/
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
-├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations)
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, routines)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports

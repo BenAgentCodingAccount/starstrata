@@ -2,22 +2,25 @@
 //! over one level or over all of a grid's levels at once.
 
 use super::{blocks_light, Light, LightMap};
+use crate::game::defs::Defs;
 use crate::game::power::PowerStatus;
-use crate::game::world::{Position, TileKind, TileMap, TileState};
+use crate::game::world::{Position, TileMap, TileState};
 
-/// The reactor decoration kind.
-pub const REACTOR_KIND: u16 = 1;
+/// The light the player carries.
+pub const PLAYER_LIGHT: u8 = 5;
 
 /// One side of the grid: (dy, dx), in a fixed order.
 const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)]; // N, E, S, W
 
 /// The inputs for one level's light.
 pub struct LevelLight<'a> {
+    /// How much light each kind gives off, and what blocks it.
+    pub defs: &'a Defs,
     /// The level's tiles.
     pub tile_map: &'a TileMap,
     /// The level's power: which lamps and machines are powered.
     pub power: &'a PowerStatus,
-    /// The decorations on this level (reactors give light).
+    /// The decorations on this level (those with `light` give it off).
     pub decorations: &'a [(Position, u16)],
     /// The player, when they stand on this level.
     pub player: Option<Position>,
@@ -29,22 +32,23 @@ pub struct LevelLight<'a> {
 
 /// Compute the [`LightMap`] of a single level.
 ///
-/// Sources:
-/// * Lamp tile — level 15, when powered;
-/// * Machine tile — level 6, when on and powered;
-/// * Reactor (decoration kind 1) — level 10, always;
-/// * Player — level 5, always.
+/// Sources, at the `light` their kind has in `defs`:
+/// * a powered tile (a lamp, a machine), unless switched off;
+/// * a decoration (the reactor), always;
+/// * the player, [`PLAYER_LIGHT`], always.
 ///
 /// Light drops by 1 per tile over the 4 side neighbours. A tile's light is
-/// the maximum over all sources. A blocking tile is lit but does not pass
-/// light on.
+/// the maximum over all sources. A blocking tile ([`blocks_light`]) is lit
+/// but does not pass light on.
 pub fn compute_light_map(
+    defs: &Defs,
     tile_map: &TileMap,
     power_status: &PowerStatus,
     decorations: &[(Position, u16)],
     player_pos: Option<Position>,
 ) -> LightMap {
     compute_levels_light(&[LevelLight {
+        defs,
         tile_map,
         power: power_status,
         decorations,
@@ -103,7 +107,7 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
             let map = levels[li].tile_map;
             let idx = usize::from(y) * usize::from(map.width()) + usize::from(x);
             // Raised again since it was queued: that copy spreads instead.
-            if values[li][idx] != lvl || blocks_light(map, x, y) {
+            if values[li][idx] != lvl || blocks_light(levels[li].defs, map, x, y) {
                 continue;
             }
             let next = lvl - 1;
@@ -134,31 +138,28 @@ fn opens(up: &[(u16, u16)], x: u16, y: u16) -> bool {
         .is_ok()
 }
 
-/// Every light source on a level, as `(x, y, level)`. Lamps and machines
-/// come from the powered list: only powered ones shine.
+/// Every light source on a level, as `(x, y, level)`. Tiles come from the
+/// powered list: only powered ones shine, and not when switched off (a
+/// tile with no state counts as on).
 fn sources(level: &LevelLight) -> Vec<(u16, u16, u8)> {
-    let map = level.tile_map;
+    let (map, defs) = (level.tile_map, level.defs);
     let mut sources: Vec<(u16, u16, u8)> = Vec::new();
     for &(x, y) in &level.power.powered {
-        match map.tile(x, y) {
-            Some(TileKind::Lamp) => sources.push((x, y, Light::MAX_LIGHT)),
-            Some(TileKind::Machine) => {
-                // A machine with no state counts as on.
-                let on = !matches!(map.state(x, y), Some(TileState::Machine { on: false }));
-                if on {
-                    sources.push((x, y, 6));
-                }
-            }
-            _ => {}
+        let Some(kind) = map.tile(x, y) else { continue };
+        let off = matches!(map.state(x, y), Some(TileState::Machine { on: false }));
+        let light = defs.tile(kind).light;
+        if light > 0 && !off {
+            sources.push((x, y, light));
         }
     }
     for (pos, kind) in level.decorations {
-        if *kind == REACTOR_KIND {
-            sources.push((pos.x, pos.y, 10));
+        let light = defs.decoration_light(*kind);
+        if light > 0 {
+            sources.push((pos.x, pos.y, light));
         }
     }
     if let Some(pos) = level.player {
-        sources.push((pos.x, pos.y, 5));
+        sources.push((pos.x, pos.y, PLAYER_LIGHT));
     }
     sources
 }
@@ -166,6 +167,7 @@ fn sources(level: &LevelLight) -> Vec<(u16, u16, u8)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::world::TileKind;
 
     fn empty_map() -> TileMap {
         TileMap::filled(40, 40, TileKind::Floor)
@@ -184,7 +186,13 @@ mod tests {
         // so we simulate a source directly via the reactor path is not possible;
         // instead test flood semantics through a reactor-like source is not
         // exposed here. We test blocking and space instead in other tests.
-        let lm = compute_light_map(&tile_map, &power_status, &decorations, None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &decorations,
+            None,
+        );
         assert!(lm.light(20, 20).is_dark());
         assert!(lm.light(0, 0).is_dark());
     }
@@ -192,7 +200,13 @@ mod tests {
     #[test]
     fn out_of_bounds_is_dark() {
         let tile_map = empty_map();
-        let lm = compute_light_map(&tile_map, &PowerStatus::new(), &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &PowerStatus::new(),
+            &Vec::new(),
+            None,
+        );
         assert!(lm.light(40, 20).is_dark());
         assert!(lm.light(20, 40).is_dark());
         assert!(lm.light(999, 999).is_dark());
@@ -211,7 +225,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         // Lamp tile itself is lit.
         assert_eq!(light_at(&lm, 20, 20), 15);
         // The wall tile is lit.
@@ -230,7 +250,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         assert_eq!(light_at(&lm, 20, 20), 15);
         assert_eq!(light_at(&lm, 20, 21), 14);
         assert_eq!(light_at(&lm, 20, 22), 13);
@@ -248,7 +274,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         assert_eq!(light_at(&lm, 20, 20), 15);
         // The door tile is lit.
         assert_eq!(light_at(&lm, 20, 21), 14);
@@ -270,7 +302,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 21)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         // Space tiles are lit as the beam crosses them.
         assert_eq!(light_at(&lm, 21, 21), 14);
         // Floor beyond the space strip is lit.
@@ -285,7 +323,13 @@ mod tests {
             networks: Vec::new(),
             powered: Vec::new(),
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         assert!(lm.light(20, 20).is_dark());
     }
 
@@ -298,7 +342,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(10, 20), (30, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         // Midpoint (20,20) is distance 10 from each: level 5 from both -> 5.
         assert_eq!(light_at(&lm, 20, 20), 5);
         // Closer to the left lamp.
@@ -316,7 +366,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 20), (26, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         // Each lamp is at full brightness on its own tile.
         assert_eq!(light_at(&lm, 20, 20), 15);
         assert_eq!(light_at(&lm, 26, 20), 15);
@@ -330,6 +386,7 @@ mod tests {
     fn reactor_gives_level_10() {
         let tile_map = empty_map();
         let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
             &tile_map,
             &PowerStatus::new(),
             &[(Position::primary(20, 20), 1)],
@@ -343,6 +400,7 @@ mod tests {
     fn player_gives_level_5_and_moves() {
         let tile_map = empty_map();
         let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
             &tile_map,
             &PowerStatus::new(),
             &Vec::new(),
@@ -350,6 +408,7 @@ mod tests {
         );
         assert_eq!(light_at(&lm, 20, 20), 5);
         let lm2 = compute_light_map(
+            crate::game::defs::Defs::builtin(),
             &tile_map,
             &PowerStatus::new(),
             &Vec::new(),
@@ -367,7 +426,13 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         assert_eq!(light_at(&lm, 20, 20), 15);
         // Level at distance d is 15 - d.
         for d in 0..=15u32 {
@@ -394,11 +459,23 @@ mod tests {
             networks: Vec::new(),
             powered: vec![(20, 20)],
         };
-        let lm = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         assert_eq!(light_at(&lm, 20, 20), 6);
         // Switching it off removes its light.
         let _ = tile_map.set_state(20, 20, TileState::Machine { on: false });
-        let lm2 = compute_light_map(&tile_map, &power_status, &Vec::new(), None);
+        let lm2 = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &tile_map,
+            &power_status,
+            &Vec::new(),
+            None,
+        );
         assert!(lm2.light(20, 20).is_dark());
     }
 
@@ -416,6 +493,7 @@ mod tests {
         let up = [(22u16, 20u16)];
         let maps = compute_levels_light(&[
             LevelLight {
+                defs: crate::game::defs::Defs::builtin(),
                 tile_map: &lower,
                 power: &power,
                 decorations: &[],
@@ -423,6 +501,7 @@ mod tests {
                 up: &up,
             },
             LevelLight {
+                defs: crate::game::defs::Defs::builtin(),
                 tile_map: &upper,
                 power: &none,
                 decorations: &[],
@@ -437,7 +516,13 @@ mod tests {
         // Straight above the lamp is reached only by going round: 12 - 2.
         assert_eq!(light_at(&maps[1], 20, 20), 10);
         // The single-level map is unchanged by the second level.
-        let alone = compute_light_map(&lower, &power, &[], None);
+        let alone = compute_light_map(
+            crate::game::defs::Defs::builtin(),
+            &lower,
+            &power,
+            &[],
+            None,
+        );
         assert_eq!(alone, maps[0]);
     }
 }

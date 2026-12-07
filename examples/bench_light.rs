@@ -25,7 +25,13 @@ fn main() {
     let mut total = 0.0;
     for _ in 0..ITERS {
         let start = Instant::now();
-        let _ = compute_light_map(&station.tile_map, &station.power, &decorations, player_pos);
+        let _ = compute_light_map(
+            engine.defs(),
+            &station.tile_map,
+            &station.power,
+            &decorations,
+            player_pos,
+        );
         total += start.elapsed().as_secs_f64();
     }
 

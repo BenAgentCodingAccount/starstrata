@@ -140,16 +140,16 @@ impl Atmosphere {
         }
     }
 
-    /// Create an atmosphere for the demo station: every air-holding tile inside
-    /// the hull rectangle starts at STANDARD_AMOUNT of Air at 29315.
-    pub fn new_demo(tile_map: &TileMap) -> Self {
+    /// An atmosphere where every air-holding tile inside the inclusive
+    /// rectangle `min..=max` (a station's hull) starts at STANDARD_AMOUNT of
+    /// Air at 29315, and every other tile is empty.
+    pub fn new_filled_in(tile_map: &TileMap, min: (u16, u16), max: (u16, u16)) -> Self {
         let mut atmos = Self::new(tile_map.width(), tile_map.height());
         let width = tile_map.width() as usize;
         let height = tile_map.height() as usize;
 
-        // Demo station hull: x 64..116, y 72..108 (inclusive bounds from demo_scene/mod.rs)
-        for y in 72..=108 {
-            for x in 64..=116 {
+        for y in usize::from(min.1)..=usize::from(max.1) {
+            for x in usize::from(min.0)..=usize::from(max.0) {
                 if (x < width) && (y < height) && holds_air(tile_map, x as u16, y as u16) {
                     let idx = y * width + x;
                     atmos.amounts[0][idx] = STANDARD_AMOUNT;

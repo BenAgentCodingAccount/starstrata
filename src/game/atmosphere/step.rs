@@ -87,7 +87,7 @@ pub fn atmosphere_step_covered(
 
         // Energy tracking: use the carried-forward back_energy (exact, no recomputation).
         // back_energy already holds the exact energy from the previous step's end.
-        // It was initialized in Atmosphere::new / new_demo / from_parts.
+        // It was initialized in Atmosphere::new / new_filled_in / from_parts.
 
         // 2. Flow between neighbours that both hold air.
         // Row-major: for each tile, look at right and down neighbour.

@@ -3,7 +3,7 @@
 use super::*;
 use crate::game::TileState;
 use crate::game::{engine::NextPersistId, Item};
-use crate::game::{routine::validate_demo_routines, GameEngine, PlayerCommand};
+use crate::game::{routine::validate_routines, GameEngine, PlayerCommand};
 
 #[test]
 fn demo_scene_spawns_player_at_center() {
@@ -149,7 +149,7 @@ fn demo_no_entity_on_space_tile() {
 fn demo_validate_demo_routines_passes() {
     let engine = GameEngine::new_demo_scene();
     assert!(
-        validate_demo_routines(engine.tile_map()),
+        validate_routines(&engine.grids, engine.defs()),
         "demo routines must validate"
     );
 }

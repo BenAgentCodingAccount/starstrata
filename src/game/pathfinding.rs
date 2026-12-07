@@ -27,33 +27,16 @@ pub const DOOR_EXTRA_COST: u32 = 3;
 /// Four-directional neighbor deltas: up, right, down, left.
 const NEIGHBORS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
-/// Passability rule for crew.
-///
-/// - Wall: blocked.
-/// - Space: blocked (it is the void outside a station).
-/// - Open: blocked. There is no floor, and crew never choose to fall.
-/// - Sealed Airlock: blocked; an unsealed one is passable.
-/// - Out of bounds: blocked.
-/// - Door: passable whether open or closed (the extra cost for a closed door
-///   is applied by [`find_path`]).
-/// - Every other tile kind: passable (Floor, Ground, Subfloor, Machine,
-///   Storage, Cable).
-pub fn crew_can_enter(map: &TileMap, x: u16, y: u16) -> bool {
-    if !map.in_bounds(x, y) {
+/// Whether crew can stand on `(x, y)`: the tile kind is `walkable` in
+/// `defs` (`tiles.ron`), and it is not a sealed airlock. A door is walkable
+/// open or closed (crew open it; [`find_path`] adds the cost of a closed
+/// one). Out of bounds is never walkable.
+pub fn crew_can_enter(defs: &Defs, map: &TileMap, x: u16, y: u16) -> bool {
+    let Some(kind) = map.tile(x, y) else {
         return false;
-    }
-    match map.tile(x, y) {
-        Some(TileKind::Wall) => false,
-        Some(TileKind::Space) => false,
-        Some(TileKind::Open) => false,
-        Some(TileKind::Door) => true,
-        Some(TileKind::Airlock) => match map.state(x, y) {
-            Some(TileState::Airlock { sealed }) => !sealed,
-            _ => true,
-        },
-        Some(_) => true, // Floor, Ground, Subfloor, Machine, Storage, Cable
-        None => false,
-    }
+    };
+    defs.tile(kind).walkable
+        && !matches!(map.state(x, y), Some(TileState::Airlock { sealed: true }))
 }
 
 /// Extra cost for entering tile `(x, y)`: `DOOR_EXTRA_COST` for a closed
@@ -217,11 +200,16 @@ fn astar<N: Copy + Eq + Hash>(
 /// - `start == goal` returns `Some(vec![])`.
 /// - A goal tile that cannot be entered, a goal walled off, or more than
 ///   `MAX_SEARCH_NODES` tiles expanded returns `None`.
-pub fn find_path(map: &TileMap, start: (u16, u16), goal: (u16, u16)) -> Option<Vec<(u16, u16)>> {
+pub fn find_path(
+    defs: &Defs,
+    map: &TileMap,
+    start: (u16, u16),
+    goal: (u16, u16),
+) -> Option<Vec<(u16, u16)>> {
     if start == goal {
         return Some(vec![]);
     }
-    if !crew_can_enter(map, goal.0, goal.1) {
+    if !crew_can_enter(defs, map, goal.0, goal.1) {
         return None;
     }
     astar(
@@ -236,7 +224,7 @@ pub fn find_path(map: &TileMap, start: (u16, u16), goal: (u16, u16)) -> Option<V
                 ) else {
                     continue;
                 };
-                if crew_can_enter(map, nx, ny) {
+                if crew_can_enter(defs, map, nx, ny) {
                     out.push(((nx, ny), 1 + door_enter_cost(map, nx, ny)));
                 }
             }
@@ -271,7 +259,7 @@ pub fn find_path_across(
         return None;
     }
     let goal_map = &grids.get(goal.grid)?.level(goal.z)?.tile_map;
-    if !crew_can_enter(goal_map, goal.x, goal.y) {
+    if !crew_can_enter(defs, goal_map, goal.x, goal.y) {
         return None;
     }
     astar(
@@ -298,7 +286,7 @@ pub fn find_path_across(
                 else {
                     continue;
                 };
-                if crew_can_enter(map, n.x, n.y) {
+                if crew_can_enter(defs, map, n.x, n.y) {
                     out.push((n, 1 + door_enter_cost(map, n.x, n.y)));
                 }
             }
@@ -321,15 +309,22 @@ mod tests {
     fn crew_never_choose_to_step_onto_open() {
         let mut map = empty_10x10();
         map.set_tile(5, 5, TileKind::Open).unwrap();
-        assert!(!crew_can_enter(&map, 5, 5));
-        let path = find_path(&map, (4, 5), (6, 5)).expect("a way round");
+        assert!(!crew_can_enter(
+            crate::game::defs::Defs::builtin(),
+            &map,
+            5,
+            5
+        ));
+        let path = find_path(crate::game::defs::Defs::builtin(), &map, (4, 5), (6, 5))
+            .expect("a way round");
         assert!(!path.contains(&(5, 5)));
     }
 
     #[test]
     fn path_10x10_room_length_14() {
         let map = empty_10x10();
-        let path = find_path(&map, (1, 1), (8, 8)).expect("path should exist");
+        let path = find_path(crate::game::defs::Defs::builtin(), &map, (1, 1), (8, 8))
+            .expect("path should exist");
         assert_eq!(path.len(), 14, "Manhattan distance from (1,1) to (8,8)");
         assert_eq!(path.last(), Some(&(8, 8)), "path ends at goal");
         // Every step is a 4-neighbor
@@ -348,14 +343,20 @@ mod tests {
     #[test]
     fn start_equals_goal() {
         let map = empty_10x10();
-        assert_eq!(find_path(&map, (5, 5), (5, 5)), Some(vec![]));
+        assert_eq!(
+            find_path(crate::game::defs::Defs::builtin(), &map, (5, 5), (5, 5)),
+            Some(vec![])
+        );
     }
 
     #[test]
     fn goal_inside_wall_returns_none() {
         let mut map = empty_10x10();
         let _ = map.set_tile(5, 5, TileKind::Wall);
-        assert_eq!(find_path(&map, (1, 1), (5, 5)), None);
+        assert_eq!(
+            find_path(crate::game::defs::Defs::builtin(), &map, (1, 1), (5, 5)),
+            None
+        );
     }
 
     #[test]
@@ -365,7 +366,10 @@ mod tests {
         for (x, y) in [(4, 5), (6, 5), (5, 4), (5, 6)] {
             let _ = map.set_tile(x, y, TileKind::Wall);
         }
-        assert_eq!(find_path(&map, (1, 1), (5, 5)), None);
+        assert_eq!(
+            find_path(crate::game::defs::Defs::builtin(), &map, (1, 1), (5, 5)),
+            None
+        );
     }
 
     #[test]
@@ -373,7 +377,12 @@ mod tests {
         let map = empty_10x10();
         let mut paths = Vec::new();
         for _ in 0..100 {
-            paths.push(find_path(&map, (1, 1), (5, 5)));
+            paths.push(find_path(
+                crate::game::defs::Defs::builtin(),
+                &map,
+                (1, 1),
+                (5, 5),
+            ));
         }
         let first = &paths[0];
         for p in &paths {
@@ -407,7 +416,7 @@ mod tests {
             }
         }
         let start = std::time::Instant::now();
-        let result = find_path(&map, (0, 0), (92, 92));
+        let result = find_path(crate::game::defs::Defs::builtin(), &map, (0, 0), (92, 92));
         let elapsed = start.elapsed();
         assert!(result.is_none(), "walled-off target should be unreachable");
         assert!(
@@ -431,7 +440,8 @@ mod tests {
         let start = (0, 2);
         let goal = (3, 2);
 
-        let path_closed = find_path(&map, start, goal).expect("path should exist");
+        let path_closed = find_path(crate::game::defs::Defs::builtin(), &map, start, goal)
+            .expect("path should exist");
         assert_eq!(
             path_closed.len(),
             5,
@@ -443,7 +453,8 @@ mod tests {
         );
 
         let _ = map.set_state(2, 2, TileState::Door { open: true });
-        let path_open = find_path(&map, start, goal).expect("path should exist");
+        let path_open = find_path(crate::game::defs::Defs::builtin(), &map, start, goal)
+            .expect("path should exist");
         assert_eq!(
             path_open,
             vec![(1, 2), (2, 2), (3, 2)],
@@ -465,7 +476,13 @@ mod tests {
     fn demo_path_through_closed_door() {
         let map = demo_station_map();
         // SE room's only entrance is the closed Door at (103, 93).
-        let path = find_path(&map, (90, 90), (103, 100)).expect("path into SE room should exist");
+        let path = find_path(
+            crate::game::defs::Defs::builtin(),
+            &map,
+            (90, 90),
+            (103, 100),
+        )
+        .expect("path into SE room should exist");
         assert!(
             path.contains(&(103, 93)),
             "path must go through the closed Door at (103, 93)"
@@ -477,7 +494,15 @@ mod tests {
     fn demo_path_past_sealed_airlock_returns_none() {
         let map = demo_station_map();
         // (117, 90) is outside the hull past the sealed airlock at (116, 90).
-        assert_eq!(find_path(&map, (90, 90), (117, 90)), None);
+        assert_eq!(
+            find_path(
+                crate::game::defs::Defs::builtin(),
+                &map,
+                (90, 90),
+                (117, 90)
+            ),
+            None
+        );
     }
 
     #[test]
@@ -486,10 +511,19 @@ mod tests {
         let mut map = TileMap::filled(5, 1, TileKind::Floor);
         let _ = map.set_tile(2, 0, TileKind::Space);
         // No path across the Space gap.
-        assert_eq!(find_path(&map, (0, 0), (4, 0)), None);
+        assert_eq!(
+            find_path(crate::game::defs::Defs::builtin(), &map, (0, 0), (4, 0)),
+            None
+        );
         // But each side is reachable from its own side.
-        assert_eq!(find_path(&map, (0, 0), (1, 0)), Some(vec![(1, 0)]));
-        assert_eq!(find_path(&map, (3, 0), (4, 0)), Some(vec![(4, 0)]));
+        assert_eq!(
+            find_path(crate::game::defs::Defs::builtin(), &map, (0, 0), (1, 0)),
+            Some(vec![(1, 0)])
+        );
+        assert_eq!(
+            find_path(crate::game::defs::Defs::builtin(), &map, (3, 0), (4, 0)),
+            Some(vec![(4, 0)])
+        );
     }
 
     #[test]
@@ -498,7 +532,8 @@ mod tests {
         // to the opposite corner must go around the Space tile.
         let mut map = TileMap::filled(3, 3, TileKind::Floor);
         let _ = map.set_tile(1, 1, TileKind::Space);
-        let path = find_path(&map, (0, 0), (2, 2)).expect("path should exist around Space");
+        let path = find_path(crate::game::defs::Defs::builtin(), &map, (0, 0), (2, 2))
+            .expect("path should exist around Space");
         assert!(
             !path.contains(&(1, 1)),
             "path must not cross the Space tile"

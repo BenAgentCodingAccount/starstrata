@@ -24,6 +24,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::construction::Structure;
 use crate::game::heading::HeadingDef;
+use crate::game::lighting::Light;
+use crate::game::routine::RoutineDef;
 use crate::game::world::{Item, TileKind};
 
 /// What left-clicking a thing does by default.
@@ -44,6 +46,10 @@ pub enum Use {
 
 fn pick_up() -> Use {
     Use::PickUp
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// One item kind.
@@ -70,6 +76,11 @@ pub struct StructureDef {
     /// `(item id, count)` taken when a site is placed, refunded when it is
     /// cancelled or deconstructed.
     pub cost: Vec<(u16, u16)>,
+    /// Tile kinds it can be built on top of.
+    pub builds_on: Vec<TileKind>,
+    /// The tile kind it becomes when finished. Each structure becomes its
+    /// own kind, so deconstructing a tile finds the structure that built it.
+    pub becomes: TileKind,
 }
 
 /// One tile kind.
@@ -88,6 +99,18 @@ pub struct TileDef {
     /// Whether it has a heading, and what for. Default: none.
     #[serde(default)]
     pub heading: HeadingDef,
+    /// Light it gives off while powered and not switched off, up to
+    /// [`Light::MAX_LIGHT`]. Default 0.
+    #[serde(default)]
+    pub light: u8,
+    /// It stops light spreading across the level; a kind that opens (a
+    /// door, an airlock) only while closed. Default false.
+    #[serde(default)]
+    pub blocks_light: bool,
+    /// Crew can stand on it; a sealed airlock never, whatever this says.
+    /// Default true.
+    #[serde(default = "yes")]
+    pub walkable: bool,
     /// What its floor lets pass down to the level below. Default: nothing.
     #[serde(default)]
     pub vertical: Vertical,
@@ -128,6 +151,13 @@ pub struct DecorationDef {
     /// Whether it has a heading, and what for. Default: none.
     #[serde(default)]
     pub heading: HeadingDef,
+    /// Light it gives off, up to [`Light::MAX_LIGHT`]. Default 0.
+    #[serde(default)]
+    pub light: u8,
+    /// Nothing can be built on its tile while it stands there. Default
+    /// false.
+    #[serde(default)]
+    pub blocks_building: bool,
 }
 
 /// A stat one instance can override.
@@ -178,19 +208,25 @@ pub struct Defs {
     pub tiles: Vec<TileDef>,
     /// Decoration kinds, by `kind`.
     pub decorations: Vec<DecorationDef>,
+    /// Crew routines; a crew member's `Routine::def_index` indexes this.
+    pub routines: Vec<RoutineDef>,
 }
 
-/// The four files, as compiled in.
-const BUILTIN: [(&str, &str); 4] = [
-    ("items.ron", include_str!("../../assets/defs/items.ron")),
+/// The five files, as compiled in.
+const BUILTIN: [(&str, &str); 5] = [
+    ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
-        include_str!("../../assets/defs/structures.ron"),
+        include_str!("../../../assets/defs/structures.ron"),
     ),
-    ("tiles.ron", include_str!("../../assets/defs/tiles.ron")),
+    ("tiles.ron", include_str!("../../../assets/defs/tiles.ron")),
     (
         "decorations.ron",
-        include_str!("../../assets/defs/decorations.ron"),
+        include_str!("../../../assets/defs/decorations.ron"),
+    ),
+    (
+        "routines.ron",
+        include_str!("../../../assets/defs/routines.ron"),
     ),
 ];
 
@@ -203,15 +239,15 @@ impl Defs {
     pub fn builtin() -> &'static Defs {
         static BUILTIN_DEFS: OnceLock<Defs> = OnceLock::new();
         BUILTIN_DEFS.get_or_init(|| {
-            let [items, structures, tiles, decorations] = BUILTIN.map(|(_, text)| text);
-            Defs::parse(items, structures, tiles, decorations)
+            let [items, structures, tiles, decorations, routines] = BUILTIN.map(|(_, text)| text);
+            Defs::parse(items, structures, tiles, decorations, routines)
                 .expect("the built-in definition files are valid")
         })
     }
 
-    /// Read the four files from `dir` (`items.ron`, `structures.ron`,
-    /// `tiles.ron`, `decorations.ron`). The error names the file and what is
-    /// wrong.
+    /// Read the five files from `dir` (`items.ron`, `structures.ron`,
+    /// `tiles.ron`, `decorations.ron`, `routines.ron`). The error names the
+    /// file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         let read = |name: &str| {
             std::fs::read_to_string(dir.join(name))
@@ -222,15 +258,17 @@ impl Defs {
             &read("structures.ron")?,
             &read("tiles.ron")?,
             &read("decorations.ron")?,
+            &read("routines.ron")?,
         )
     }
 
-    /// Parse the four files' text and check the result.
+    /// Parse the five files' text and check the result.
     pub fn parse(
         items: &str,
         structures: &str,
         tiles: &str,
         decorations: &str,
+        routines: &str,
     ) -> Result<Defs, String> {
         fn one<T: serde::de::DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
             ron::from_str(text).map_err(|e| format!("{name}: {e}"))
@@ -240,14 +278,16 @@ impl Defs {
             structures: one("structures.ron", structures)?,
             tiles: one("tiles.ron", tiles)?,
             decorations: one("decorations.ron", decorations)?,
+            routines: one("routines.ron", routines)?,
         };
         defs.validate()?;
         Ok(defs)
     }
 
     /// Check the tables: ids are unique, every structure and tile kind has
-    /// exactly one entry, costs name known items, and stacks hold at least
-    /// one item.
+    /// exactly one entry, costs name known items, stacks hold at least one
+    /// item, each structure builds on something and becomes a kind no other
+    /// structure does, and no light is over [`Light::MAX_LIGHT`].
     pub fn validate(&self) -> Result<(), String> {
         let mut ids = std::collections::BTreeSet::new();
         for item in &self.items {
@@ -271,6 +311,16 @@ impl Defs {
             }
         }
         for def in &self.structures {
+            if def.builds_on.is_empty() {
+                return Err(format!("structures.ron: {} builds on nothing", def.name));
+            }
+            let same = self.structures.iter().filter(|d| d.becomes == def.becomes);
+            if same.count() != 1 {
+                return Err(format!(
+                    "structures.ron: more than one structure becomes {:?}",
+                    def.becomes
+                ));
+            }
             if let Some((id, _)) = def.cost.iter().find(|(id, _)| !ids.contains(id)) {
                 return Err(format!(
                     "structures.ron: {} costs item id {id}, which items.ron does not define",
@@ -286,12 +336,28 @@ impl Defs {
                 ));
             }
         }
+        if let Some(def) = self.tiles.iter().find(|d| d.light > Light::MAX_LIGHT) {
+            return Err(format!(
+                "tiles.ron: {} has light {}, over {}",
+                def.name,
+                def.light,
+                Light::MAX_LIGHT
+            ));
+        }
         let mut kinds = std::collections::BTreeSet::new();
         for def in &self.decorations {
             if !kinds.insert(def.kind) {
                 return Err(format!(
                     "decorations.ron: decoration kind {} is used twice",
                     def.kind
+                ));
+            }
+            if def.light > Light::MAX_LIGHT {
+                return Err(format!(
+                    "decorations.ron: {} has light {}, over {}",
+                    def.name,
+                    def.light,
+                    Light::MAX_LIGHT
                 ));
             }
         }
@@ -333,6 +399,15 @@ impl Defs {
         &self.structure(structure).name
     }
 
+    /// The structure that builds tile kind `kind`, if any (Floor, Ground,
+    /// Space and the like are not built).
+    pub fn structure_becoming(&self, kind: TileKind) -> Option<Structure> {
+        self.structures
+            .iter()
+            .find(|d| d.becomes == kind)
+            .map(|d| d.structure)
+    }
+
     /// The definition of tile kind `kind`.
     pub fn tile(&self, kind: TileKind) -> &TileDef {
         self.tiles
@@ -356,6 +431,22 @@ impl Defs {
         self.decoration(kind).map_or(0, |d| d.power_output)
     }
 
+    /// The light decoration kind `kind` gives off (0 if undefined).
+    pub fn decoration_light(&self, kind: u16) -> u8 {
+        self.decoration(kind).map_or(0, |d| d.light)
+    }
+
+    /// Whether decoration kind `kind` stops building on its tile (false if
+    /// undefined).
+    pub fn decoration_blocks_building(&self, kind: u16) -> bool {
+        self.decoration(kind).is_some_and(|d| d.blocks_building)
+    }
+
+    /// Crew routine `index` (a `Routine::def_index`), if defined.
+    pub fn routine(&self, index: u8) -> Option<&RoutineDef> {
+        self.routines.get(usize::from(index))
+    }
+
     /// Format a cost as `"2 Steel Sheet + 1 Machine Parts"`.
     pub fn cost_string(&self, cost: &[(u16, u16)]) -> String {
         cost.iter()
@@ -366,77 +457,4 @@ impl Defs {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn builtin_files_parse_and_hold_todays_numbers() {
-        let defs = Defs::builtin();
-        assert_eq!(defs.item_name(4), "Steel Sheet");
-        assert_eq!(defs.item(2).map(|d| d.max_stack), Some(10));
-        assert_eq!(defs.item(1).map(|d| d.default_use), Some(Use::PickUp));
-        assert_eq!(defs.structure_cost(Structure::Airlock), &[(4, 2), (6, 1)]);
-        assert_eq!(defs.structure_name(Structure::Helm), "Helm");
-        assert_eq!(defs.tile(TileKind::Machine).power_draw, 8);
-        assert_eq!(defs.tile(TileKind::Lamp).power_draw, 2);
-        assert_eq!(defs.tile(TileKind::Door).default_use, Use::Toggle);
-        assert_eq!(defs.tile(TileKind::Helm).default_use, Use::Pilot);
-        assert_eq!(defs.tile(TileKind::Wall).default_use, Use::Nothing);
-        assert_eq!(defs.power_output(1), 20);
-        assert_eq!(defs.power_output(99), 0);
-        assert_eq!(defs.item_name(99), "Unknown");
-    }
-
-    #[test]
-    fn the_files_on_disk_match_the_builtin_copy() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/defs");
-        assert_eq!(&Defs::load_dir(&dir).expect("files load"), Defs::builtin());
-    }
-
-    fn parse_with(items: &str, tiles: &str) -> Result<Defs, String> {
-        let [_, structures, builtin_tiles, decorations] = BUILTIN.map(|(_, t)| t);
-        let tiles = if tiles.is_empty() {
-            builtin_tiles
-        } else {
-            tiles
-        };
-        Defs::parse(items, structures, tiles, decorations)
-    }
-
-    #[test]
-    fn bad_files_say_what_is_wrong() {
-        let items = BUILTIN[0].1;
-        let twice = items.replace("(id: 2,", "(id: 1,");
-        assert!(parse_with(&twice, "")
-            .unwrap_err()
-            .contains("item id 1 is used twice"));
-        let no_sheets = items.replace("(id: 4, name: \"Steel Sheet\", max_stack: 20),", "");
-        assert!(parse_with(&no_sheets, "")
-            .unwrap_err()
-            .contains("costs item id 4"));
-        let no_helm = BUILTIN[2]
-            .1
-            .replace(
-                "(kind: Helm, name: \"Helm\", default_use: Pilot, heading: (sprite_per_heading: true)),",
-                "",
-            );
-        assert!(parse_with(items, &no_helm)
-            .unwrap_err()
-            .contains("Helm has 0 entries"));
-        assert!(parse_with("[(id: 1,", "")
-            .unwrap_err()
-            .starts_with("items.ron:"));
-    }
-
-    #[test]
-    fn overrides_win_over_definitions() {
-        let mut o = StatOverrides::default();
-        assert_eq!(StatOverrides::u32_or(Some(&o), Stat::PowerOutput, 20), 20);
-        assert_eq!(StatOverrides::u32_or(None, Stat::PowerOutput, 20), 20);
-        o.set(Stat::PowerOutput, 50);
-        assert_eq!(StatOverrides::u32_or(Some(&o), Stat::PowerOutput, 20), 50);
-        assert_eq!(StatOverrides::u32_or(Some(&o), Stat::PowerDraw, 8), 8);
-        o.set(Stat::PowerOutput, -3);
-        assert_eq!(StatOverrides::u32_or(Some(&o), Stat::PowerOutput, 20), 0);
-    }
-}
+mod tests;

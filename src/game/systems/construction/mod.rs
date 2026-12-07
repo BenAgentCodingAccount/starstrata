@@ -62,7 +62,7 @@ impl TickSystem for PlaceSiteSystem {
         };
 
         // Action must be valid for this tile.
-        if !site_options(&level.tile_map, tx, ty).contains(&command) {
+        if !site_options(defs(world), &level.tile_map, tx, ty).contains(&command) {
             return;
         }
 
@@ -267,16 +267,17 @@ impl TickSystem for WorkSystem {
         // progress == 20: finish unless the result blocks a tile the player
         // or a crew member stands on.
         let would_block = match action {
-            SiteAction::Build(structure) => build_blocks(structure),
+            SiteAction::Build(structure) => build_blocks(defs(world), structure),
             SiteAction::Deconstruct => {
                 let top = tile_map.tile(wx, wy).unwrap_or(TileKind::Floor);
                 let has_subfloor = tile_map.has_subfloor(wx, wy);
                 let kind = crate::game::construction::deconstruct_result_kind(
+                    defs(world),
                     top,
                     has_subfloor,
                     tile_map.underlay(),
                 );
-                matches!(kind, TileKind::Space)
+                crate::game::world::blocks_movement(kind, None)
             }
         };
 
@@ -318,7 +319,7 @@ fn finish_site(
 ) {
     match action {
         SiteAction::Build(structure) => {
-            let _ = apply_build(tile_map, wx, wy, structure);
+            let _ = apply_build(defs(world), tile_map, wx, wy, structure);
             let _ =
                 crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
         }
@@ -347,8 +348,8 @@ fn finish_site(
     }
 }
 
-/// True when a player, crew member, or decoration (reactor) stands on tile
-/// `at`.
+/// True when a player, a crew member, or a decoration whose kind
+/// `blocks_building` (the reactor) stands on tile `at`.
 fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
     let mut query = world.query::<(Entity, &Position)>();
     for (entity, pos) in query.iter(world) {
@@ -359,7 +360,7 @@ fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
                 || world.get::<crate::game::test_room::Crew>(entity).is_some()
                 || world
                     .get::<crate::game::world::Decoration>(entity)
-                    .is_some_and(|d| d.kind == 1))
+                    .is_some_and(|d| defs(world).decoration_blocks_building(d.kind)))
         {
             return true;
         }

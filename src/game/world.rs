@@ -324,22 +324,13 @@ impl TileMap {
         }
         self.tiles[idx] = kind;
 
-        // Initialize or clear state based on tile kind
-        match kind {
-            TileKind::Door => {
-                if self.states[idx].is_none() {
-                    self.states[idx] = Some(TileState::Door { open: false });
-                }
-            }
-            TileKind::Airlock => {
-                if self.states[idx].is_none() {
-                    self.states[idx] = Some(TileState::Airlock { sealed: true });
-                }
-            }
-            _ => {
-                self.states[idx] = None;
-            }
-        }
+        // A kind with a state keeps a state of its own sort it already has
+        // (a door stays open), else starts in its initial state; other
+        // kinds have none.
+        self.states[idx] = initial_state(kind).map(|start| match self.states[idx] {
+            Some(old) if std::mem::discriminant(&old) == std::mem::discriminant(&start) => old,
+            _ => start,
+        });
 
         self.generation += 1;
 
@@ -374,25 +365,11 @@ impl TileMap {
         &self.headings
     }
 
-    /// A tile blocks movement if it is out of bounds or a blocking tile kind.
-    /// Blocking kinds: Wall, Door (when closed), Airlock (when sealed), Space.
+    /// A tile blocks movement if it is out of bounds or [`blocks_movement`]
+    /// says its kind in its state does.
     pub fn is_blocked(&self, x: u16, y: u16) -> bool {
-        if !self.in_bounds(x, y) {
-            return true;
-        }
-        match self.tile(x, y) {
-            Some(TileKind::Wall) => true,
-            Some(TileKind::Space) => true,
-            Some(TileKind::Door) => self
-                .state(x, y)
-                .map(|s| s.blocks_movement())
-                .unwrap_or(true),
-            Some(TileKind::Airlock) => self
-                .state(x, y)
-                .map(|s| s.blocks_movement())
-                .unwrap_or(true),
-            _ => false,
-        }
+        self.tile(x, y)
+            .is_none_or(|kind| blocks_movement(kind, self.state(x, y)))
     }
 
     /// Convenience wrapper: a tile blocks movement if it is out of bounds or
@@ -400,6 +377,26 @@ impl TileMap {
     /// are sealed (conservative default).
     pub fn is_blocked_default(&self, x: u16, y: u16) -> bool {
         self.is_blocked(x, y)
+    }
+}
+
+/// The state a tile of `kind` starts in when set: a door closed, an airlock
+/// sealed. `None` for kinds without one.
+pub fn initial_state(kind: TileKind) -> Option<TileState> {
+    match kind {
+        TileKind::Door => Some(TileState::Door { open: false }),
+        TileKind::Airlock => Some(TileState::Airlock { sealed: true }),
+        _ => None,
+    }
+}
+
+/// Whether a tile of `kind` in `state` blocks movement: a wall and space
+/// always, a door or airlock while closed (or with no state), nothing else.
+pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
+    match kind {
+        TileKind::Wall | TileKind::Space => true,
+        TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
+        _ => false,
     }
 }
 

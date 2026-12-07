@@ -5,6 +5,8 @@
 //   default_use:  what left-clicking it does (default Nothing)
 //   power_output: power it feeds into a cable beside it each tick (default 0)
 //   heading:      as in tiles.ron (default: no heading)
+//   light:        light it gives off, 0 to 15 (default 0)
+//   blocks_building: nothing can be built on its tile (default false)
 [
-    (kind: 1, name: "Reactor", power_output: 20),
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, blocks_building: true),
 ]

@@ -140,7 +140,14 @@ impl TickSystem for CrewMoveSystem {
                 let enterable = grids
                     .get(next.grid)
                     .and_then(|g| g.level(next.z))
-                    .map(|l| crate::game::pathfinding::crew_can_enter(&l.tile_map, next.x, next.y))
+                    .map(|l| {
+                        crate::game::pathfinding::crew_can_enter(
+                            defs(world),
+                            &l.tile_map,
+                            next.x,
+                            next.y,
+                        )
+                    })
                     .unwrap_or(false);
                 match link_side {
                     Some((port, _)) if enterable => {
@@ -242,7 +249,7 @@ impl TickSystem for CrewMoveSystem {
             }
 
             // Not passable: clear path.
-            if !crate::game::pathfinding::crew_can_enter(tile_map, next.0, next.1) {
+            if !crate::game::pathfinding::crew_can_enter(defs(world), tile_map, next.0, next.1) {
                 cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                     c.0 = cooldown;
@@ -364,32 +371,31 @@ impl TickSystem for CrewPlanSystem {
                 continue;
             }
 
-            let routine_def = &crate::game::routine::DEMO_ROUTINES[routine.def_index as usize];
-            let spot = crate::game::routine::routine_spot(routine_def, routine.phase);
-            let room = crate::game::routine::routine_room(routine_def, routine.phase);
+            let Some(routine_def) = defs(world).routine(routine.def_index).copied() else {
+                continue;
+            };
+            let spot = crate::game::routine::routine_spot(&routine_def, routine.phase);
+            let room = spot.room;
             let Some(here) = world.get::<Position>(entity).copied() else {
                 continue;
             };
             let grids: &Grids = grids;
-            let Some(level) = grids.get(here.grid).and_then(|g| g.level(here.z)) else {
+            // The spot's level: the room and wandering are there.
+            let Some(level) = grids.get(GridId(spot.grid)).and_then(|g| g.level(spot.z)) else {
                 continue;
             };
             let tile_map = &level.tile_map;
             let crew_pos = Some(here.xy());
-            // Routine spots and rooms are on the station's base level.
-            let on_station = here.grid == GridId::PRIMARY && here.z == 0;
+            let on_spot_level = here.grid == GridId(spot.grid) && here.z == spot.z;
 
             // Check if at or near the spot (within WANDER_RADIUS inside the room).
             let at_spot = crew_pos.map(|(x, y)| {
-                on_station && {
-                    let dx = x as i32 - spot.0 as i32;
-                    let dy = y as i32 - spot.1 as i32;
+                on_spot_level && {
+                    let dx = x as i32 - spot.x as i32;
+                    let dy = y as i32 - spot.y as i32;
                     dx.abs() + dy.abs() == 0
                         || (dx.abs() + dy.abs() <= crate::game::routine::WANDER_RADIUS as i32
-                            && x >= room.min.0
-                            && x <= room.max.0
-                            && y >= room.min.1
-                            && y <= room.max.1)
+                            && room.contains(x, y))
                 }
             });
 
@@ -405,12 +411,18 @@ impl TickSystem for CrewPlanSystem {
                         continue;
                     }
                     // Pick a wander target using SimRng (borrowed briefly).
-                    let target = {
-                        let mut rng = world.get_resource_mut::<SimRng>().unwrap();
-                        crate::game::routine::pick_wander_target(&mut rng, room, tile_map, spot)
-                    };
+                    let target =
+                        world.resource_scope(|world, mut rng: bevy_ecs::world::Mut<SimRng>| {
+                            crate::game::routine::pick_wander_target(
+                                &mut rng,
+                                defs(world),
+                                room,
+                                tile_map,
+                                (spot.x, spot.y),
+                            )
+                        });
                     if let Some(target) = target {
-                        let target = Position::primary(target.0, target.1);
+                        let target = Position::new(GridId(spot.grid), target.0, target.1, spot.z);
                         if let Some(path) = crate::game::pathfinding::find_path_across(
                             grids,
                             world.resource::<crate::game::defs::Defs>(),
@@ -445,7 +457,7 @@ impl TickSystem for CrewPlanSystem {
                 Some(false) | None => {
                     // Not at spot: path to it.
                     if crew_pos.is_some() {
-                        let goal = Position::primary(spot.0, spot.1);
+                        let goal = spot.position();
                         if let Some(path) = crate::game::pathfinding::find_path_across(
                             grids,
                             world.resource::<crate::game::defs::Defs>(),
@@ -472,6 +484,11 @@ impl TickSystem for CrewPlanSystem {
             }
         }
     }
+}
+
+/// The game's definitions.
+fn defs(world: &World) -> &crate::game::defs::Defs {
+    world.resource::<crate::game::defs::Defs>()
 }
 
 /// Draw a range value from SimRng (brief mutable borrow).

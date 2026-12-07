@@ -328,7 +328,7 @@ fn atmosphere_early_exit_matches_full_steps() {
     map.set_tile(64, 90, TileKind::Floor).unwrap();
 
     // Create two identical atmospheres from the same initial state
-    let atmos_with = Atmosphere::new_demo(&map);
+    let atmos_with = Atmosphere::new_filled_in(&map, (64, 72), (116, 108));
     let mut atmos_without = atmos_with.clone();
 
     // Disable early exit on one
@@ -372,7 +372,7 @@ fn atmosphere_100_steps_on_demo_under_2_seconds() {
         .set_tile(64, 90, TileKind::Floor)
         .expect("breach tile (64, 90) in bounds");
 
-    let mut atmos = Atmosphere::new_demo(&tile_map);
+    let mut atmos = Atmosphere::new_filled_in(&tile_map, (64, 72), (116, 108));
     atmos.disable_early_exit();
 
     let start = Instant::now();
@@ -557,7 +557,7 @@ fn atmosphere_construction_wall() {
 fn atmosphere_demo_station() {
     let mut map = TileMap::filled(180, 180, TileKind::Floor);
     crate::game::demo_scene::build_demo_station(&mut map);
-    let atmos = Atmosphere::new_demo(&map);
+    let atmos = Atmosphere::new_filled_in(&map, (64, 72), (116, 108));
 
     // (100, 80) is inside the hull -> ~101.3 kPa
     let p = atmos.mix(100, 80).pressure_pa();
