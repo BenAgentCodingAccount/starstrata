@@ -13,7 +13,7 @@ use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
 use crate::game::spawn_with_id;
-use crate::game::systems::nearest_walkable;
+use crate::game::systems::push_items_off;
 use crate::game::world::{
     Heading, Item, ItemContainer, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
 };
@@ -321,27 +321,18 @@ fn finish_site(
             let _ = apply_build(tile_map, wx, wy, structure);
             let _ =
                 crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
-            // Items on a tile that finishes as Wall or Space move to the
-            // nearest walkable non-Space tile.
-            if matches!(
-                tile_map.tile(wx, wy),
-                Some(TileKind::Wall | TileKind::Space)
-            ) {
-                move_items_off_tile(world, player_pos.with_xy(wx, wy), tile_map);
-            }
         }
         SiteAction::Deconstruct => {
             let result = deconstruct(defs(world), tile_map, wx, wy);
-            // Items on a tile that becomes Wall or Space move to the nearest
-            // walkable non-Space tile.
-            if matches!(result.kind, TileKind::Wall | TileKind::Space) {
-                move_items_off_tile(world, player_pos.with_xy(wx, wy), tile_map);
-            }
             // Refund the cost: inventory first, overflow dropped on the
             // player's tile.
             refund_items(world, player_entity, player_pos, &result.refund);
         }
     }
+
+    // A tile that now blocks (a wall, a closed door, a sealed airlock, Space)
+    // pushes its items out.
+    push_items_off(world, player_pos.with_xy(wx, wy), tile_map);
 
     // Remove the site entity.
     let mut site_entity = None;
@@ -464,29 +455,6 @@ fn defs(world: &World) -> &crate::game::defs::Defs {
 /// Spawn `item` as a ground item entity at `at`.
 fn drop_ground_items(world: &mut World, at: Position, item: Item) {
     let _ = spawn_with_id(world, (at, item));
-}
-
-/// Move every ground item on tile `at` (whose level's map is `tile_map`) to
-/// the nearest walkable non-Space tile of that level, searching outward ring
-/// by ring with tie order (y, x).
-fn move_items_off_tile(world: &mut World, at: Position, tile_map: &TileMap) {
-    let target = nearest_walkable(tile_map, at.x, at.y);
-    let Some((tx, ty)) = target else {
-        return;
-    };
-    let mut to_move: Vec<bevy_ecs::entity::Entity> = Vec::new();
-    let mut query = world.query::<(Entity, &Position, &Item)>();
-    for (entity, pos, _item) in query.iter(world) {
-        if *pos == at {
-            to_move.push(entity);
-        }
-    }
-    for entity in to_move {
-        if let Some(mut pos) = world.get_mut::<Position>(entity) {
-            pos.x = tx;
-            pos.y = ty;
-        }
-    }
 }
 
 #[cfg(test)]
@@ -1609,5 +1577,32 @@ mod tests {
         let sites = engine.construction_sites();
         assert_eq!(sites.len(), 1, "the site is placed: {sites:?}");
         assert_eq!((sites[0].0, sites[0].1), (5, 6));
+    }
+
+    /// Items on a tile that finishes blocking (a closed door, a sealed
+    /// airlock, a wall) are pushed out; on one that does not (a machine)
+    /// they stay and share it.
+    #[test]
+    fn a_blocking_build_pushes_items_out_and_others_share_the_tile() {
+        for (structure, pushed) in [
+            (crate::game::construction::Structure::Door, true),
+            (crate::game::construction::Structure::Airlock, true),
+            (crate::game::construction::Structure::Wall, true),
+            (crate::game::construction::Structure::Machine, false),
+        ] {
+            let mut engine = GameEngine::new_with_test_room();
+            let player = engine.player().unwrap();
+            give(&mut engine, player, 4, 20);
+            give(&mut engine, player, 5, 20);
+            give(&mut engine, player, 6, 5);
+            let item = engine.spawn_with_id((
+                Position::primary(5, 6),
+                crate::game::items::item_of_kind(1, 3),
+            ));
+            place_and_work_site(&mut engine, player, 5, 6, SiteAction::Build(structure), 20);
+            let at = *engine.ecs.get::<Position>(item).unwrap();
+            assert_eq!(at != Position::primary(5, 6), pushed, "{structure:?}");
+            assert!(!engine.tile_map().is_blocked(at.x, at.y), "{structure:?}");
+        }
     }
 }

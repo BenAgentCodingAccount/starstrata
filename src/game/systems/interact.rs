@@ -2,7 +2,6 @@
 
 use std::collections::VecDeque;
 
-use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::construction::ConstructionSite;
@@ -10,7 +9,7 @@ use crate::game::defs::Use;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
-use crate::game::systems::Notice;
+use crate::game::systems::{person_at, push_items_off, Notice};
 use crate::game::world::{
     Heading, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
 };
@@ -138,24 +137,19 @@ impl TickSystem for InteractSystem {
             return;
         };
 
-        // Check if there's an entity on the target tile
-        let mut entity_on_tile = false;
-        let mut query = world.query::<(Entity, &Position)>();
-        for (_entity, pos) in query.iter(world) {
-            if *pos == target {
-                entity_on_tile = true;
-                break;
-            }
-        }
+        // Only a person in the way keeps a door open or an airlock
+        // unsealed; items are pushed out when it shuts.
+        let person_in_way = person_at(world, target);
 
         match tile_kind {
             TileKind::Door => {
                 if let TileState::Door { open } = state {
                     if open {
-                        // Try to close - fail if entity on tile
-                        if !entity_on_tile {
+                        // Try to close - fail if a person is in the way
+                        if !person_in_way {
                             state = TileState::Door { open: false };
                             let _ = tile_map.set_state(tx, ty, state);
+                            push_items_off(world, target, tile_map);
                         }
                     } else {
                         // Open the door
@@ -168,12 +162,13 @@ impl TickSystem for InteractSystem {
                 if let TileState::Airlock { sealed } = state {
                     // Toggle sealed state
                     let new_sealed = !sealed;
-                    // Cannot seal if entity on tile
-                    if new_sealed && entity_on_tile {
+                    // Cannot seal with a person in the way
+                    if new_sealed && person_in_way {
                         return;
                     }
                     state = TileState::Airlock { sealed: new_sealed };
                     let _ = tile_map.set_state(tx, ty, state);
+                    push_items_off(world, target, tile_map);
                 }
             }
             TileKind::Machine => {
@@ -433,5 +428,28 @@ mod tests {
         let mut idle = engine_with_test_room();
         idle.tick();
         assert_eq!(engine.canonical_hash(), idle.canonical_hash());
+    }
+
+    /// Items in a doorway do not keep the door open: closing it pushes them
+    /// to the nearest open tile. (A person still does; see
+    /// `interact_cannot_close_door_with_entity_on_it`.)
+    #[test]
+    fn closing_a_door_on_items_pushes_them_out() {
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().unwrap();
+        *engine.ecs.get_mut::<Position>(player).unwrap() = Position::primary(103, 92);
+        engine.enqueue_move(MoveIntent::down()); // opens the door at (103, 93)
+        engine.tick();
+        let door = Position::primary(103, 93);
+        let item = engine.spawn_with_id((door, crate::game::items::item_of_kind(1, 3)));
+        engine.enqueue(crate::game::world::PlayerCommand::Interact);
+        engine.tick();
+        assert_eq!(
+            engine.tile_map().state(103, 93),
+            Some(TileState::Door { open: false })
+        );
+        let at = *engine.ecs.get::<Position>(item).unwrap();
+        assert_ne!(at, door);
+        assert!(!engine.tile_map().is_blocked(at.x, at.y));
     }
 }

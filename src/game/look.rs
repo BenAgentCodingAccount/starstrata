@@ -321,7 +321,7 @@ fn network_at(
         producers
             .iter()
             .any(|(p, _)| (p.x, p.y) == (x, y))
-            .then(|| networks.touching(x, y))
+            .then(|| networks.touching(x, y).first().copied())
             .flatten()
     })?;
     let net = &networks.nets[index];

@@ -7,7 +7,7 @@ use bevy_ecs::world::World;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::schedule::TickSystem;
-use crate::game::systems::{nearest_walkable, Notice, TAKE_THE_HELM};
+use crate::game::systems::{nearest_walkable, person_at, push_items_off, Notice, TAKE_THE_HELM};
 use crate::game::world::{Path, Piloting, PlayerCommand, Position, TileMap, WorkingOn};
 
 /// Debug boarding: moves the player onto the next grid when a
@@ -89,10 +89,25 @@ impl TickSystem for DockSystem {
                         Err(why) => why,
                     }
                 } else {
-                    let occupied: std::collections::HashSet<Position> =
-                        world.query::<&Position>().iter(world).copied().collect();
-                    match crate::game::dock::undock(grids, ship, |p| occupied.contains(&p)) {
-                        Ok(_) => {
+                    // Only a person in a port stops it sealing; items there
+                    // are pushed out.
+                    let mut people = Vec::new();
+                    if let Some(link) = grids.docks.parent_link(ship).copied() {
+                        for side in [link.parent.position(), link.child.position()] {
+                            if person_at(world, side) {
+                                people.push(side);
+                            }
+                        }
+                    }
+                    match crate::game::dock::undock(grids, ship, |p| people.contains(&p)) {
+                        Ok(link) => {
+                            for side in [link.parent.position(), link.child.position()] {
+                                if let Some(level) =
+                                    grids.get(side.grid).and_then(|g| g.level(side.z))
+                                {
+                                    push_items_off(world, side, &level.tile_map);
+                                }
+                            }
                             drop_paths_across_docks(world);
                             "Undocked"
                         }

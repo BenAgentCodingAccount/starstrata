@@ -34,7 +34,7 @@ pub struct Notice(pub &'static str);
 /// The notice for a helm-menu command given away from the helm.
 pub const TAKE_THE_HELM: &str = "Take the helm first";
 
-use crate::game::world::{Decoration, Position, TileMap};
+use crate::game::world::{Decoration, Item, Position, TileMap};
 
 /// Nearest walkable (not blocked) tile to `(sx, sy)`, searching outward ring
 /// by ring with a fixed tie order of (y, x).
@@ -62,6 +62,40 @@ pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(
         }
     }
     None
+}
+
+/// Whether a person (the player or a crew member) stands at `at`. Only
+/// people keep a tile from turning blocking: a door stays open, an airlock
+/// unsealed, a port undocked while one stands in it. Items do not; they are
+/// pushed out ([`push_items_off`]).
+pub(crate) fn person_at(world: &mut World, at: Position) -> bool {
+    let mut query = world.query_filtered::<&Position, bevy_ecs::query::Or<(
+        bevy_ecs::query::With<crate::game::test_room::Player>,
+        bevy_ecs::query::With<crate::game::test_room::Crew>,
+    )>>();
+    query.iter(world).any(|p| *p == at)
+}
+
+/// Items never rest on a blocking tile. When `at` blocks (its level's map is
+/// `tile_map`, already changed): a closed door, a sealed airlock, a new wall,
+/// a tile taken down to Space; move every item on it to the nearest tile
+/// of that level that does not block, searching outward ring by ring with
+/// tie order (y, x). Several items, and items and non-blocking things like
+/// most machines, share a tile freely: this only acts on blocking tiles.
+pub(crate) fn push_items_off(world: &mut World, at: Position, tile_map: &TileMap) {
+    if !tile_map.is_blocked(at.x, at.y) {
+        return;
+    }
+    let Some((tx, ty)) = nearest_walkable(tile_map, at.x, at.y) else {
+        return;
+    };
+    let mut query = world.query_filtered::<&mut Position, bevy_ecs::query::With<Item>>();
+    for mut pos in query.iter_mut(world) {
+        if *pos == at {
+            pos.x = tx;
+            pos.y = ty;
+        }
+    }
 }
 
 /// Every power producer with its output (its definition's, or its own
