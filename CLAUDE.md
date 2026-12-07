@@ -76,7 +76,7 @@ starstrata/
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
 │   │   ├── engine.rs    # `GameEngine`: constructors, `tick()`, read-only accessors
 │   │   ├── schedule.rs  # `TickSystem`, `SystemSchedule`, `default_schedule()` (fixed order)
-│   │   ├── systems/     # Tick systems, one file per area, each with its unit tests
+│   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
 │   │   │   ├── movement.rs      # FaceSystem, MovementSystem
 │   │   │   ├── crew.rs          # CrewPlanSystem, CrewMoveSystem
 │   │   │   ├── interact.rs      # InteractSystem
@@ -103,7 +103,7 @@ starstrata/
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
-│   │   └── demo_scene.rs, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
+│   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse.rs`); `graphics/` behind the feature
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
 │   └── assets/          # Embedded and on-disk assets
@@ -126,7 +126,7 @@ from `crate::game::schedule` and `crate::game::systems`.
 3. **Add new tick systems in `src/game/systems/`**, one file per area, and register them in `default_schedule()` in `src/game/schedule.rs`. Registration order is part of determinism: never reorder existing systems.
 4. **Never add graphics code directly into `src/game/`**. Renderers live in `src/render/`, and graphics code stays behind `#[cfg(feature = "graphics")]`.
 5. **Document component interactions** in inline comments and docstrings.
-6. **Write unit tests for all core simulation logic**, in a `#[cfg(test)] mod tests` in the system's own file. Shared test helpers are in `src/game/test_support.rs`.
+6. **Write unit tests for all core simulation logic**, in a `#[cfg(test)] mod tests` beside the code: inline while it is short, and in a sibling `tests.rs` (the module becomes `name/mod.rs` + `name/tests.rs`, as `atmosphere/` is) once the tests would outweigh the code or push the file past a few hundred lines. Shared test helpers are in `src/game/test_support.rs`.
 
 ---
 

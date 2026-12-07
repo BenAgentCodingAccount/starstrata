@@ -147,7 +147,7 @@ impl Atmosphere {
         let width = tile_map.width() as usize;
         let height = tile_map.height() as usize;
 
-        // Demo station hull: x 64..116, y 72..108 (inclusive bounds from demo_scene.rs)
+        // Demo station hull: x 64..116, y 72..108 (inclusive bounds from demo_scene/mod.rs)
         for y in 72..=108 {
             for x in 64..=116 {
                 if (x < width) && (y < height) && holds_air(tile_map, x as u16, y as u16) {
