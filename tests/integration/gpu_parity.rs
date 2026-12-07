@@ -206,3 +206,31 @@ fn gpu_matches_cpu_colour_styles_without_sprites() {
         compare(&mut gpu, &mut assets, &snapshot, &camera(20.0, 90.5, 90.5)),
     );
 }
+
+#[test]
+fn gpu_matches_cpu_looking_down_the_hole() {
+    // From the upper deck: level 0 darkened through the hole, its ledges,
+    // and the deck's floor around it.
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let mut engine = GameEngine::new_demo_scene();
+    let (hx, hy) = starstrata::game::demo_levels::UPPER_DECK_HOLE.min;
+    let player = engine.player().unwrap();
+    *engine
+        .ecs
+        .get_mut::<starstrata::game::Position>(player)
+        .unwrap() =
+        starstrata::game::Position::new(starstrata::game::GridId::PRIMARY, hx - 1, hy, 1);
+    let mut snapshot = build_snapshot(&mut engine);
+    snapshot.lighting_enabled = false;
+    assert_eq!(snapshot.below.len(), 1, "level 0 shows through the hole");
+    check(
+        "looking down the hole",
+        compare(
+            &mut gpu,
+            &mut assets,
+            &snapshot,
+            &camera(32.0, f32::from(hx) + 0.5, f32::from(hy) + 0.5),
+        ),
+    );
+}

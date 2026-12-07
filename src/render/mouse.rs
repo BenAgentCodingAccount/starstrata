@@ -403,7 +403,7 @@ pub fn tooltip_lines(look: &TileLook, debug: bool, lit: bool) -> Vec<String> {
     let mut lines = if look.dark() && !lit {
         vec!["Too dark to see".to_string()]
     } else {
-        seen_lines(look)
+        seen_lines(look, lit)
     };
     if debug {
         lines.extend(debug_lines(look));
@@ -411,9 +411,33 @@ pub fn tooltip_lines(look: &TileLook, debug: bool, lit: bool) -> Vec<String> {
     lines
 }
 
-/// What the player sees on the tile: its name and state, power, a site,
-/// the decoration, crew and items.
-fn seen_lines(look: &TileLook) -> Vec<String> {
+/// What the player sees on the tile ([`tile_lines`]), then one line for
+/// each level seen through its floor: "Below: Floor, Engineer", "2 levels
+/// down: ...", or that it is too dark there (unless `lit`).
+fn seen_lines(look: &TileLook, lit: bool) -> Vec<String> {
+    let mut lines = tile_lines(look);
+    let mut below = look.below.as_deref();
+    let mut depth = 1;
+    while let Some(b) = below {
+        let at = match depth {
+            1 => "Below".to_string(),
+            n => format!("{n} levels down"),
+        };
+        let what = if b.dark() && !lit {
+            "too dark to see".to_string()
+        } else {
+            tile_lines(b).join(", ")
+        };
+        lines.push(format!("{at}: {what}"));
+        below = b.below.as_deref();
+        depth += 1;
+    }
+    lines
+}
+
+/// What the player sees on the tile itself: its name and state, power, a
+/// site, the decoration, crew and items.
+fn tile_lines(look: &TileLook) -> Vec<String> {
     let mut lines = vec![look.tile_label()];
     let switched_off = matches!(look.state, Some(TileState::Machine { on: false }));
     if look.power_draw > 0 && !switched_off {
@@ -491,7 +515,7 @@ impl LookScreen {
                 lines: vec!["Too dark to see".to_string()],
             };
         }
-        let mut lines = seen_lines(look);
+        let mut lines = seen_lines(look, false);
         let title = lines.remove(0);
         if let Some(label) = use_label(look) {
             lines.push(format!("Left click: {label}"));

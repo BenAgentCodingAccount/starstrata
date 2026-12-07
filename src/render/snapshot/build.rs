@@ -9,7 +9,7 @@ use super::*;
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::SiteAction;
 use crate::game::level::Level;
-use crate::game::vertical::ladder_ends;
+use crate::game::vertical::{ladder_ends, openings, Through};
 use crate::game::world::Heading;
 use crate::game::world::Position;
 use crate::game::world::TileMap;
@@ -48,7 +48,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
         .map(|action| PlayerActionView::from_action(&action, engine.defs()));
 
     let view_z = engine.view_z();
-    let mut snapshot = grid_layer_snapshot(engine, view, view_z);
+    let mut snapshot = grid_stack_snapshot(engine, view, view_z);
     // Other grids are seen at the viewer's world level.
     let world_level = i32::from(view_transform.level) + i32::from(view_z);
     let others: Vec<(GridId, i16)> = engine
@@ -70,7 +70,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
             .relative_to(&view_transform);
         layers.push(GridLayer {
             pose,
-            snapshot: grid_layer_snapshot(engine, id, z),
+            snapshot: grid_stack_snapshot(engine, id, z),
         });
     }
     snapshot.grids = GridLayers {
@@ -158,13 +158,92 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     snapshot
 }
 
+/// Level `z` of a grid with the levels seen below it through its holes
+/// ([`RenderSnapshot::below`]).
+fn grid_stack_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
+    let see_depth = {
+        let the_grid = engine.grids.get(grid).expect("the grid exists");
+        see_depths(the_grid, engine.defs(), z)
+    };
+    let deepest = see_depth.iter().copied().max().unwrap_or(0);
+    let mut top = grid_layer_snapshot(engine, grid, z, None);
+    let width = top.width as usize;
+    for depth in 1..=deepest {
+        let shown = Shown {
+            see_depth: &see_depth,
+            depth,
+        };
+        let mut layer = grid_layer_snapshot(engine, grid, z - i16::from(depth), Some(shown));
+        layer.depth = depth;
+        layer.sites.clear();
+        layer.entities.retain(|e| {
+            let idx = e.position.1 as usize * width + e.position.0 as usize;
+            see_depth.get(idx).is_some_and(|&d| d >= depth)
+        });
+        layer.see_depth = see_depth.clone();
+        top.below.push(layer);
+    }
+    top.see_depth = see_depth;
+    top
+}
+
+/// How many levels down one sees at each tile of level `z` of `grid`,
+/// row-major: through each floor that lets sight through
+/// ([`Through::Sight`]), down to [`SEE_BELOW_LEVELS`] levels or the
+/// grid's lowest level. Empty when nothing is seen below.
+pub fn see_depths(grid: &crate::game::Grid, defs: &Defs, z: i16) -> Vec<u8> {
+    let mut depth: Vec<u8> = Vec::new();
+    for d in 0..SEE_BELOW_LEVELS {
+        let lower = z - 1 - i16::from(d);
+        if !grid.levels.contains(lower) {
+            break;
+        }
+        let width = usize::from(grid.levels.size().0);
+        let mut deeper = false;
+        for (x, y) in openings(grid, defs, lower, Through::Sight) {
+            let idx = usize::from(y) * width + usize::from(x);
+            if depth.is_empty() {
+                let (w, h) = grid.levels.size();
+                depth = vec![0; usize::from(w) * usize::from(h)];
+            }
+            if depth[idx] == d {
+                depth[idx] = d + 1;
+                deeper = true;
+            }
+        }
+        if !deeper {
+            break;
+        }
+    }
+    depth
+}
+
+/// Which tiles of a level below are seen: those whose `see_depth` reaches
+/// `depth`.
+#[derive(Clone, Copy)]
+struct Shown<'a> {
+    see_depth: &'a [u8],
+    depth: u8,
+}
+
 /// A snapshot of level `z` of a grid, in the grid's tile coordinates:
 /// tiles, tile states, air, light, power, entities and construction sites.
 /// Player, menu and UI fields are left empty.
-fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
+///
+/// For a level seen below another, `shown` says which tiles show: the
+/// others keep their kind (cable and ledge masks read neighbours) but no
+/// state, air, light or ladder look, which saves most of the work.
+fn grid_layer_snapshot(
+    engine: &mut GameEngine,
+    grid: GridId,
+    z: i16,
+    shown: Option<Shown>,
+) -> RenderSnapshot {
+    // A level seen below shows no sites.
     let sites: Vec<SiteView> = engine
         .construction_sites_on(grid, z)
         .into_iter()
+        .filter(|_| shown.is_none())
         .map(|(x, y, action, progress)| SiteView {
             x,
             y,
@@ -182,35 +261,36 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderS
     let height = tile_map.height_u32();
     let cells = width as usize * height as usize;
 
-    let mut tiles = Vec::with_capacity(cells);
-    let mut tile_states = Vec::with_capacity(cells);
-    let mut pressure_pa = Vec::with_capacity(cells);
-    let mut temperature_ck = Vec::with_capacity(cells);
-    let mut light = Vec::with_capacity(cells);
+    let (kinds, states) = tile_map.cells();
+    let tiles = kinds.to_vec();
+    let mut tile_states = vec![None; cells];
+    let mut pressure_pa = vec![0; cells];
+    let mut temperature_ck = vec![0; cells];
+    let mut light = vec![0; cells];
     let mut ladders = std::collections::BTreeMap::new();
-    for y in 0..tile_map.height() {
-        for x in 0..tile_map.width() {
-            let kind = tile_map.tile(x, y).expect("in-bounds tile");
-            tiles.push(kind);
-            if kind == TileKind::Ladder {
-                let (up, down) = ladder_ends(the_grid, Position::new(grid, x, y, z));
-                let look = LadderLook::from_ends(up, down);
-                if look != LadderLook::default() {
-                    ladders.insert((u32::from(x), u32::from(y)), look);
-                }
+    let map_width = usize::from(tile_map.width());
+    for (idx, &kind) in kinds.iter().enumerate() {
+        if let Some(shown) = shown {
+            if shown.see_depth.get(idx).is_none_or(|&d| d < shown.depth) {
+                continue;
             }
-            tile_states.push(tile_map.state(x, y));
-            // Atmosphere readout: 0 for tiles that hold no air.
-            if holds_air(tile_map, x, y) {
-                let mix = level.atmos.mix(x, y);
-                pressure_pa.push(mix.pressure_pa() as u32);
-                temperature_ck.push(mix.temperature);
-            } else {
-                pressure_pa.push(0);
-                temperature_ck.push(0);
-            }
-            light.push(level.light.light(x, y).level);
         }
+        let (x, y) = ((idx % map_width) as u16, (idx / map_width) as u16);
+        if kind == TileKind::Ladder {
+            let (up, down) = ladder_ends(the_grid, Position::new(grid, x, y, z));
+            let look = LadderLook::from_ends(up, down);
+            if look != LadderLook::default() {
+                ladders.insert((u32::from(x), u32::from(y)), look);
+            }
+        }
+        tile_states[idx] = states[idx];
+        // Atmosphere readout: 0 for tiles that hold no air.
+        if holds_air(tile_map, x, y) {
+            let mix = level.atmos.mix(x, y);
+            pressure_pa[idx] = mix.pressure_pa() as u32;
+            temperature_ck[idx] = mix.temperature;
+        }
+        light[idx] = level.light.light(x, y).level;
     }
 
     let headings = drawn_headings(engine.defs(), tile_map);
@@ -245,6 +325,9 @@ fn grid_layer_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderS
         grids: GridLayers::default(),
         level: 0,
         ladders,
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     }
 }
 
@@ -255,14 +338,16 @@ fn power_view(level: &Level) -> PowerView {
     let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
 
     let tile_map = &level.tile_map;
-    let mut unpowered_machines = Vec::new();
-    for y in 0..tile_map.height() {
-        for x in 0..tile_map.width() {
-            if tile_map.tile(x, y) == Some(TileKind::Machine) && !powered.contains(&(x, y)) {
-                unpowered_machines.push((x, y));
-            }
-        }
-    }
+    let width = usize::from(tile_map.width());
+    let mut unpowered_machines: Vec<(u16, u16)> = tile_map
+        .cells()
+        .0
+        .iter()
+        .enumerate()
+        .filter(|&(_, &kind)| kind == TileKind::Machine)
+        .map(|(idx, _)| ((idx % width) as u16, (idx / width) as u16))
+        .filter(|at| !powered.contains(at))
+        .collect();
     unpowered_machines.sort();
 
     PowerView {

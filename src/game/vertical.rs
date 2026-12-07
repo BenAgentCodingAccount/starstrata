@@ -27,6 +27,10 @@ pub enum Through {
     Sight,
 }
 
+/// How many levels below their own the player sees through holes, and the
+/// look window describes (`docs/design/z-levels.md`, *Drawing*).
+pub const SEE_BELOW_LEVELS: u8 = 3;
+
 /// Whether `what` passes between `(x, y)` on level `lower_z` and the same
 /// tile on the level above. It reads the floor of the upper tile: its kind's
 /// `vertical` rules in the definitions. With no level above, nothing passes.

@@ -14,7 +14,7 @@ mod site_menu;
 mod tests;
 mod text;
 
-pub use build::{build_snapshot, build_snapshot_blended, tick_blend};
+pub use build::{build_snapshot, build_snapshot_blended, see_depths, tick_blend};
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
 
@@ -207,7 +207,30 @@ pub struct RenderSnapshot {
     /// joins (the levels above and below are not in the snapshot). A ladder
     /// missing here is drawn as [`LadderLook::Up`].
     pub ladders: std::collections::BTreeMap<(u32, u32), LadderLook>,
+    /// The levels below this one that show through its holes, nearest
+    /// first, at most [`SEE_BELOW_LEVELS`] (`docs/design/z-levels.md`,
+    /// *Drawing*). Each is a layer of the same grid in the same tile
+    /// coordinates, with this layer's `see_depth` and its own `depth`. Only
+    /// the entities that can be seen are kept, and no sites. Empty in the
+    /// layers themselves.
+    pub below: Vec<RenderSnapshot>,
+    /// How many levels below the drawn level this layer is: 0 for the
+    /// drawn level. Each level down is drawn [`DEPTH_DIM`] light levels
+    /// darker.
+    pub depth: u8,
+    /// How many levels down the view sees at each tile, row-major, same
+    /// layout as `tiles`, shared by every layer of the stack: 0 where the
+    /// drawn level's floor stops sight. Empty means 0 everywhere. A layer
+    /// draws a tile only where this is at least its `depth`
+    /// ([`Self::drawn_at`]); where it is greater, the tile shows the layer
+    /// below ([`Self::sees_below`]).
+    pub see_depth: Vec<u8>,
 }
+
+pub use crate::game::vertical::SEE_BELOW_LEVELS;
+
+/// How many light levels darker each level below the drawn one is drawn.
+pub const DEPTH_DIM: u8 = 4;
 
 /// How a ladder is drawn, by the ladders it joins on the levels above and
 /// below (`docs/design/z-levels.md`, *Drawing*).
@@ -308,6 +331,23 @@ impl RenderSnapshot {
     pub fn heading_at(&self, x: u32, y: u32) -> Heading {
         let idx = y as usize * self.width as usize + x as usize;
         self.headings.get(idx).copied().unwrap_or_default()
+    }
+
+    /// How many levels down the view sees at row-major index `idx` (see
+    /// [`Self::see_depth`]).
+    pub fn see_depth_at(&self, idx: usize) -> u8 {
+        self.see_depth.get(idx).copied().unwrap_or(0)
+    }
+
+    /// Whether this layer draws the tile at row-major index `idx`: no
+    /// floor above it in the stack hides it.
+    pub fn drawn_at(&self, idx: usize) -> bool {
+        self.see_depth_at(idx) >= self.depth
+    }
+
+    /// Whether the tile at row-major index `idx` shows the layer below it.
+    pub fn sees_below(&self, idx: usize) -> bool {
+        self.see_depth_at(idx) > self.depth
     }
 
     /// How the ladder at `(x, y)` is drawn ([`LadderLook::Up`] when not

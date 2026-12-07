@@ -11,6 +11,12 @@ impl TilemapRenderer {
         self.set_tile_images(visual, HeadingImages::single(sprite));
     }
 
+    /// Use `sprite` as the open-space ledge for side mask `mask` (1-15),
+    /// with its darkened and tinted copies.
+    pub fn set_ledge_sprite(&mut self, mask: u8, sprite: Sprite) {
+        self.ledges.set(mask, sprite);
+    }
+
     /// Use `images` for a tile visual (replacing any loaded ones), with
     /// their darkened and tinted copies.
     pub fn set_tile_images(&mut self, visual: TileVisual, images: HeadingImages) {
@@ -48,9 +54,22 @@ impl TilemapRenderer {
 
     /// The loaded cable variant sprite for a connection mask (0-15), if any.
     pub fn cable_sprite(&self, mask: u8) -> Option<&Sprite> {
-        self.cable_sprites
-            .get(mask as usize)
-            .and_then(|s| s.as_ref())
+        self.cables.get(mask)
+    }
+
+    /// The loaded open-space ledge image for a side mask (1-15), if any.
+    pub fn ledge_sprite(&self, mask: u8) -> Option<&Sprite> {
+        self.ledges.get(mask)
+    }
+
+    /// The cable variants (by connection mask) or the ledges (by side
+    /// mask).
+    pub(super) fn mask_set(&self, slot: SpriteSlot) -> Option<(&MaskSprites, u8)> {
+        match slot {
+            SpriteSlot::Cable(mask) => Some((&self.cables, mask)),
+            SpriteSlot::Ledge(mask) => Some((&self.ledges, mask)),
+            SpriteSlot::Tile(..) => None,
+        }
     }
 
     /// The Space fallback colour (no `space.png`) at light `level`: the
@@ -85,11 +104,9 @@ impl TilemapRenderer {
         let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
         let state = snapshot.tile_states.get(idx).and_then(|s| *s);
 
-        // Light level; lighting off (F6) draws every tile at level 15.
-        let level = effective_level(
-            snapshot.lighting_enabled,
-            snapshot.light.get(idx).copied().unwrap_or(MAX_LEVEL),
-        );
+        // Light level; lighting off (F6) draws every tile at level 15, and
+        // levels below the drawn one darker.
+        let level = drawn_level(snapshot, idx);
         let band = tile_overlay_band(
             snapshot.atmos_overlay,
             kind,
@@ -99,9 +116,27 @@ impl TilemapRenderer {
         );
         let level = if band.is_some() { MAX_LEVEL } else { level };
 
+        // An open tile over a level that is drawn shows that level: only
+        // its ledges are drawn, or nothing.
+        if kind == TileKind::Open && snapshot.sees_below(idx) {
+            let mask = ledge_mask(snapshot, tx, ty);
+            let source = if self.ledges.get(mask).is_some() {
+                TileSource::Sprite(SpriteSlot::Ledge(mask))
+            } else {
+                TileSource::Nothing
+            };
+            return TileLook {
+                source,
+                level,
+                band,
+                dim: false,
+                flip_x: false,
+            };
+        }
+
         if kind == TileKind::Cable {
             let mask = cable_mask(snapshot, tx, ty);
-            if self.cable_sprites[mask as usize].is_some() {
+            if self.cables.get(mask).is_some() {
                 return TileLook {
                     source: TileSource::Sprite(SpriteSlot::Cable(mask)),
                     level,
@@ -180,8 +215,14 @@ pub enum TilePass {
 impl TilePass {
     /// Whether tile `(tx, ty)`, which looks like `look`, is drawn in this
     /// pass.
+    ///
+    /// No pass draws a tile hidden under a floor of the level above
+    /// ([`RenderSnapshot::drawn_at`]) or one that draws nothing.
     pub fn wants(self, snapshot: &RenderSnapshot, tx: u32, ty: u32, look: &TileLook) -> bool {
         let idx = ty as usize * snapshot.width as usize + tx as usize;
+        if !snapshot.drawn_at(idx) || look.source == TileSource::Nothing {
+            return false;
+        }
         let is_space = snapshot.tiles.get(idx) == Some(&TileKind::Space);
         match self {
             TilePass::Solid => !is_space,
@@ -212,6 +253,8 @@ pub enum SpriteSlot {
     Tile(TileVisual, Heading),
     /// The cable variant sprite for a connection mask.
     Cable(u8),
+    /// The open-space ledge overlay for a side mask.
+    Ledge(u8),
 }
 
 /// What a tile is drawn from.
@@ -221,6 +264,8 @@ pub enum TileSource {
     Sprite(SpriteSlot),
     /// A colour style (no sprite is loaded for it).
     Style(TileStyle),
+    /// Nothing: an open tile showing the level below, with no ledges.
+    Nothing,
 }
 
 /// How one tile looks: see [`TilemapRenderer::tile_look`].

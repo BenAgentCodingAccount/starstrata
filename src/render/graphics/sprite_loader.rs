@@ -411,9 +411,11 @@ pub fn draw_sprite_scaled_clipped(
 /// The sprite's top-left maps to the unclipped origin `(x, y)`, so tiles partly
 /// off-screen sample the correct part of the sprite. The destination rectangle
 /// is clipped to the framebuffer once, before the loops; tiles entirely outside
-/// the buffer are a no-op. Tiles are fully opaque, so pixels are copied straight
-/// into the framebuffer row buffer with no alpha blending and no per-pixel
-/// bounds checks.
+/// the buffer are a no-op. Opaque pixels (most tiles are opaque throughout)
+/// are copied straight into the framebuffer row buffer with no per-pixel
+/// bounds checks; fully transparent ones are skipped, so overlays such as
+/// open-space ledges leave the tile under them; any other alpha blends over
+/// what is there, as on the GPU.
 ///
 /// Source column/row for each destination column/row are computed once per tile
 /// (integer math `src = off * sprite_dim / dim`), so the inner loop does only
@@ -486,8 +488,20 @@ pub fn draw_sprite_to_rect(
             // Absolute destination column = draw_left + i.
             let base = (draw_left_usize + i as usize) * 4;
 
-            // Opaque tile: copy one RGBA8 pixel straight into the row buffer.
-            row_slice[base..base + 4].copy_from_slice(&pixels[src_base..src_base + 4]);
+            let src = &pixels[src_base..src_base + 4];
+            match src[3] {
+                // Opaque: copy one RGBA8 pixel straight into the row buffer.
+                255 => row_slice[base..base + 4].copy_from_slice(src),
+                0 => {}
+                a => {
+                    let a = u32::from(a);
+                    for c in 0..3 {
+                        let d = &mut row_slice[base + c];
+                        *d =
+                            ((u32::from(src[c]) * a + u32::from(*d) * (255 - a) + 127) / 255) as u8;
+                    }
+                }
+            }
         }
     }
 

@@ -76,6 +76,9 @@ fn sprite_centered_on_tile_center() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -151,6 +154,9 @@ fn sprite_matches_tilemap_renderer_alignment() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -219,6 +225,9 @@ fn player_at_room_center_aligned() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -283,6 +292,9 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -372,6 +384,9 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -450,6 +465,9 @@ fn sprite_non_square_16x8_fits_one_tile() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -548,6 +566,9 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -615,6 +636,9 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
     fb
@@ -711,6 +735,9 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -785,6 +812,9 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     // Actually place entity at tile (-1, 0) by setting position to (0, 0) with camera at (-0.5, 0.5)
@@ -828,6 +858,9 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -880,6 +913,9 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     // Camera at (-0.5, 0.5) so tile (-1, 0) center = (-1.5, 0.5) world
@@ -923,6 +959,9 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     // This is getting complex. Let's simplify: just test that drawing with
@@ -998,6 +1037,9 @@ fn draw_order_y_sort_within_layer() {
         player_action: None,
         level: 0,
         ladders: Default::default(),
+        below: Vec::new(),
+        depth: 0,
+        see_depth: Vec::new(),
     };
 
     // Just verify the draw completed without panic

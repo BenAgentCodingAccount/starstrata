@@ -6,6 +6,7 @@
 use crate::game::defs::{Stat, StatOverrides, Use};
 use crate::game::engine::GameEngine;
 use crate::game::grid::GridId;
+use crate::game::vertical::{passes, Through, SEE_BELOW_LEVELS};
 use crate::game::world::{Item, PersistId, Position, TileKind, TileState};
 
 /// An item stack on a looked-at tile.
@@ -100,6 +101,10 @@ pub struct TileLook {
     /// The power network the tile is part of or touches (cables, machines,
     /// lamps and producers).
     pub network: Option<LookNetwork>,
+    /// What is seen through the tile's floor on the level below, when the
+    /// floor lets sight through (an open tile, a ladder), down to
+    /// [`SEE_BELOW_LEVELS`] levels.
+    pub below: Option<Box<TileLook>>,
 }
 
 impl TileLook {
@@ -137,8 +142,14 @@ impl GameEngine {
     /// What the player can see of tile `(x, y)` on the view grid
     /// ([`GameEngine::view_grid`]), or `None` off the map.
     pub fn look_at(&mut self, x: u16, y: u16) -> Option<TileLook> {
-        let grid_id = self.view_grid().id;
         let z = self.view_z();
+        self.look_at_level(x, y, z, SEE_BELOW_LEVELS)
+    }
+
+    /// [`Self::look_at`] on level `z` of the view grid, looking through
+    /// its floor at most `deeper` more levels.
+    fn look_at_level(&mut self, x: u16, y: u16, z: i16, deeper: u8) -> Option<TileLook> {
+        let grid_id = self.view_grid().id;
         let at = Position::new(grid_id, x, y, z);
         let here = |p: &Position| *p == at;
 
@@ -243,6 +254,20 @@ impl GameEngine {
         let has_air = crate::game::atmosphere::holds_air(tile_map, x, y);
         let mix = level.atmos.mix(x, y);
         let network = network_at(level, &producers, defs, x, y);
+        let state = tile_map.state(x, y);
+        let powered = level.power.powered.binary_search(&(x, y)).is_ok();
+        let light = level.light.light(x, y).level;
+        let sees_down = deeper > 0
+            && self.grids.get(grid_id).is_some_and(|g| {
+                g.levels.contains(z - 1) && passes(g, defs, x, y, z - 1, Through::Sight)
+            });
+        let tile_name = def.name.clone();
+        let tile_use = def.default_use;
+        let below = if sees_down {
+            self.look_at_level(x, y, z - 1, deeper - 1).map(Box::new)
+        } else {
+            None
+        };
 
         Some(TileLook {
             grid: grid_id,
@@ -250,21 +275,22 @@ impl GameEngine {
             x,
             y,
             tile,
-            tile_name: def.name.clone(),
-            tile_use: def.default_use,
-            state: tile_map.state(x, y),
+            tile_name,
+            tile_use,
+            state,
             power_draw,
-            powered: level.power.powered.binary_search(&(x, y)).is_ok(),
+            powered,
             decoration,
             items,
             crew,
             player,
             climb,
             site,
-            light: level.light.light(x, y).level,
+            light,
             pressure_pa: has_air.then(|| mix.pressure_pa()),
             temperature_ck: has_air.then_some(mix.temperature),
             network,
+            below,
         })
     }
 }
@@ -353,6 +379,23 @@ mod tests {
         assert!(look.power_draw > 0);
         assert_eq!(look.tile_label(), "Machine (on)");
         assert!(look.network.is_some());
+    }
+
+    #[test]
+    fn looking_into_the_hole_names_what_is_below() {
+        let mut engine = GameEngine::new_demo_scene();
+        let (hx, hy) = crate::game::demo_levels::UPPER_DECK_HOLE.min;
+        let player = engine.player().unwrap();
+        *engine.ecs.get_mut::<Position>(player).unwrap() =
+            Position::new(GridId::PRIMARY, hx - 1, hy, 1);
+        let look = engine.look_at(hx, hy).expect("on the map");
+        assert_eq!(look.tile, TileKind::Open);
+        let below = look.below.expect("the hole shows level 0");
+        assert_eq!((below.z, below.x, below.y), (0, hx, hy));
+        assert_ne!(below.tile, TileKind::Open);
+        assert!(below.below.is_none(), "level 0's floor stops the view");
+        let floor = engine.look_at(hx - 1, hy).expect("on the map");
+        assert!(floor.below.is_none(), "a floor hides the level below");
     }
 
     #[test]

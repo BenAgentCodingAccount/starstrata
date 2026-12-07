@@ -1,6 +1,6 @@
 # Z-levels: grids several levels tall
 
-Status: phases 1 to 4 done; phase 5 (seeing below) to do. Each
+Status: done (phases 1 to 5). Each
 phase below is one pull request. Under Rule 0, every PR also splits the oversized files it
 touches.
 
@@ -259,11 +259,24 @@ Each phase is one PR with the full gate green.
    - No save format change, so the save version stays 17. The pinned hashes
      are re-pinned after the digest check: level 0 (tiles, air, power,
      light) and every entity match main.
-5. **Seeing below.**
-   - Lower-level layers in the snapshot, darkened drawing through Open (CPU
-     and GPU, checked by the parity test).
-   - Other grids by world level.
-   - Mouse look on Open tiles.
+5. **Seeing below.** Done.
+   - The snapshot carries the levels seen through holes
+     (`RenderSnapshot::below`, nearest first, at most `SEE_BELOW_LEVELS` =
+     3) and how far down each tile sees (`see_depth`, from
+     `passes(.., Sight)`), with each layer's `depth`.
+   - A level below keeps only the entities seen through the holes and no
+     sites; its tiles hidden under a floor skip their air, light and state.
+   - Frames draw each grid's stack, deepest first. A layer draws a tile only
+     where nothing above hides it, an open tile over a drawn level draws
+     only its ledges (`open_edge_<mask>`, by the sides that meet a deck),
+     and each level down is drawn `DEPTH_DIM` (4) light levels darker.
+     Tiles and entities share `drawn_level`. CPU and GPU match (a parity
+     scenario from the upper deck); the CPU now blends sprite pixels that
+     are not opaque, as the GPU does.
+   - Other grids are drawn with their own levels below, the same way.
+   - Cable variants and ledges share one mask-image set (`MaskSprites`).
+   - The look window and tooltip name what is below an open tile (or a
+     ladder): "Below: Floor, Engineer", then "2 levels down: ...".
 
 New art: open-space ledges, stairs `_s/_n/_e`, ramps (for later), ladders and the
 cable riser, commissioned with `docs/art/z-levels-art-prompt.md` so it arrives

@@ -324,6 +324,10 @@ impl GpuCore {
                 let key = ImageKey::Cable(mask);
                 uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
             }
+            if let Some(s) = assets.tilemap.ledge_sprite(mask) {
+                let key = ImageKey::Ledge(mask);
+                uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+            }
         }
         let mut ids: Vec<_> = assets.sprites.sprite_ids().collect();
         ids.sort_unstable();

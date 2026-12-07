@@ -1,0 +1,296 @@
+//! Unit tests for the frame quads.
+
+use super::*;
+use crate::game::GameEngine;
+use crate::render::atmos_colors::AtmosOverlayMode;
+use crate::render::graphics::heading_images::HeadingImages;
+use crate::render::graphics::sprite_loader::Sprite;
+use crate::render::graphics::sprite_renderer::SpriteDef;
+use crate::render::graphics::tilemap_renderer::TileVisual;
+use crate::render::snapshot::build_snapshot;
+use crate::render::ui::UiElement;
+
+fn demo() -> RenderSnapshot {
+    let mut engine = GameEngine::new_demo_scene();
+    build_snapshot(&mut engine)
+}
+
+fn camera(zoom: f32, x: f32, y: f32) -> Camera {
+    let mut camera = Camera::new(320, 240);
+    camera.set_zoom(zoom);
+    camera.set_position(x, y);
+    camera
+}
+
+fn no_glyphs(_: u64) -> bool {
+    false
+}
+
+/// The demo seen from the upper deck beside its hole, lighting off.
+fn from_the_upper_deck() -> (RenderSnapshot, (u16, u16)) {
+    let mut engine = GameEngine::new_demo_scene();
+    let (hx, hy) = crate::game::demo_levels::UPPER_DECK_HOLE.min;
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<crate::game::Position>(player).unwrap() =
+        crate::game::Position::new(crate::game::GridId::PRIMARY, hx - 1, hy, 1);
+    let mut snapshot = build_snapshot(&mut engine);
+    snapshot.lighting_enabled = false;
+    (snapshot, (hx, hy))
+}
+
+/// The whole-tile world quads drawn at tile `(x, y)`, back to front.
+fn quads_at(batch: &FrameBatch, x: u16, y: u16) -> Vec<Quad> {
+    let (x, y) = (f32::from(x), f32::from(y));
+    batch
+        .quads
+        .iter()
+        .filter(|q| q.space == Space::World && q.rect == [x, y, x + 1.0, y + 1.0])
+        .copied()
+        .collect()
+}
+
+#[test]
+fn the_level_below_shows_through_the_hole_darkened() {
+    let mut assets = RenderAssets::new();
+    let (snapshot, (hx, hy)) = from_the_upper_deck();
+    let view = camera(20.0, f32::from(hx), f32::from(hy));
+    let batch = build_frame(&mut assets, &snapshot, &view, &no_glyphs).unwrap();
+    // The hole: level 0's tile, drawn DEPTH_DIM levels darker, and no
+    // Open fill over it (no ledge art is loaded).
+    let stack = stack_views(&snapshot, &snapshot);
+    let below = &stack[0];
+    let look = assets
+        .tilemap
+        .tile_look(below, u32::from(hx), u32::from(hy), &HashSet::new());
+    assert_eq!(look.level, 15 - crate::render::snapshot::DEPTH_DIM);
+    let TileSource::Style(style) = look.source else {
+        panic!("colour styles only");
+    };
+    let quads = quads_at(&batch, hx, hy);
+    assert_eq!(quads.len(), 1, "one quad: the floor below");
+    let c = crate::render::lighting::darken(style.base(), look.level);
+    assert_eq!(quads[0].mul, [c.r, c.g, c.b, c.a]);
+    // Beside the hole the upper deck's floor hides level 0.
+    assert_eq!(quads_at(&batch, hx - 1, hy).len(), 1);
+}
+
+#[test]
+fn ledges_draw_on_the_hole_where_it_meets_the_deck() {
+    let mut assets = RenderAssets::new();
+    let sprite = Sprite::new_test(4, 4, 9, 9, 9, 255);
+    for mask in 1..16 {
+        assets.tilemap.set_ledge_sprite(mask, sprite.clone());
+    }
+    let (snapshot, (hx, hy)) = from_the_upper_deck();
+    let view = camera(20.0, f32::from(hx), f32::from(hy));
+    let batch = build_frame(&mut assets, &snapshot, &view, &no_glyphs).unwrap();
+    // The hole's top-left tile has deck to its north and west.
+    let mask = crate::render::graphics::tilemap_renderer::ledge_mask(
+        &snapshot,
+        u32::from(hx),
+        u32::from(hy),
+    );
+    assert_eq!(mask, 1 | 8);
+    let images: Vec<ImageKey> = quads_at(&batch, hx, hy).iter().map(|q| q.image).collect();
+    assert_eq!(images, vec![ImageKey::White, ImageKey::Ledge(mask)]);
+}
+
+#[test]
+fn every_visible_tile_gets_one_world_quad() {
+    let mut assets = RenderAssets::new();
+    let mut snapshot = demo();
+    snapshot.entities.clear();
+    // 320x240 at zoom 20 shows 16x12 tiles; culling keeps one extra
+    // tile on the left and top edges.
+    let batch = build_frame(
+        &mut assets,
+        &snapshot,
+        &camera(20.0, 90.0, 90.0),
+        &no_glyphs,
+    )
+    .unwrap();
+    // Distinct whole-tile rectangles (plating lines are thin, and an
+    // unpowered machine's dark overlay repeats its tile's rectangle).
+    let tiles: HashSet<(i32, i32)> = batch
+        .quads
+        .iter()
+        .filter(|q| q.space == Space::World && q.pose == Pose::IDENTITY)
+        .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[3] - q.rect[1] == 1.0)
+        .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
+        .collect();
+    assert_eq!(tiles.len(), 17 * 13);
+    assert!(tiles.contains(&(81, 83)) && tiles.contains(&(97, 95)));
+}
+
+#[test]
+fn other_grids_draw_at_their_pose_behind_the_player_grid() {
+    let mut assets = RenderAssets::new();
+    let mut snapshot = demo();
+    // The demo shuttle starts docked (unturned): float it free, turned
+    // about 20 degrees, beside the station.
+    snapshot.grids.others[0].pose = crate::game::grid::GridTransform::at_tile(124, 79, 0x0E39);
+    let layer = &snapshot.grids.others[0];
+    let pose = Pose::from_transform(&layer.pose);
+    assert!(pose.sin > 0.3 && pose.sin < 0.36, "about 20 degrees");
+    // Look at the shuttle's centre.
+    let (cx, cy) = pose.apply(6.0, 4.0);
+    let batch = build_frame(&mut assets, &snapshot, &camera(20.0, cx, cy), &no_glyphs).unwrap();
+    let first_posed = batch.quads.iter().position(|q| q.pose == pose);
+    let first_station_solid = batch
+        .quads
+        .iter()
+        .position(|q| q.pose == Pose::IDENTITY && q.space == Space::World);
+    let first_posed = first_posed.expect("shuttle quads in view");
+    // The shuttle's 12 x 8 tiles are all on screen, once each.
+    let shuttle: HashSet<(i32, i32)> = batch
+        .quads
+        .iter()
+        .filter(|q| q.pose == pose)
+        .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[1].fract() == 0.0)
+        .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
+        .collect();
+    assert_eq!(shuttle.len(), 12 * 8);
+    // Grids the player is not on draw first.
+    if let Some(station) = first_station_solid {
+        assert!(first_posed < station);
+    }
+}
+
+#[test]
+fn layers_take_the_frames_presentation_toggles() {
+    let mut snapshot = demo();
+    snapshot.lighting_enabled = false;
+    snapshot.atmos_overlay = AtmosOverlayMode::Temperature;
+    let stack = stack_views(&snapshot, &snapshot.grids.others[0].snapshot);
+    let view = stack.last().unwrap();
+    assert!(!view.lighting_enabled);
+    assert_eq!(view.atmos_overlay, AtmosOverlayMode::Temperature);
+}
+
+#[test]
+fn sprite_tile_is_darkened_by_its_light_level() {
+    let mut assets = RenderAssets::new();
+    assets.tilemap.set_tile_sprite(
+        TileVisual::Floor,
+        Sprite::new_test(4, 4, 200, 200, 200, 255),
+    );
+    let mut snapshot = demo();
+    snapshot.entities.clear();
+    let idx = 90 * snapshot.width as usize + 90;
+    snapshot.light[idx] = 0;
+    let batch = build_frame(
+        &mut assets,
+        &snapshot,
+        &camera(20.0, 90.5, 90.5),
+        &no_glyphs,
+    )
+    .unwrap();
+    let quad = batch
+        .quads
+        .iter()
+        .find(|q| q.rect[0] == 90.0 && q.rect[1] == 90.0)
+        .expect("quad for tile (90, 90)");
+    assert_eq!(
+        quad.image,
+        ImageKey::Tile(TileVisual::Floor.index() as u8, Heading::S)
+    );
+    let m = brightness(0);
+    assert_eq!(quad.mul, [m, m, m, 255]);
+    assert_eq!(quad.tint[3], 0, "not tinted");
+}
+
+#[test]
+fn overlay_tints_sprite_tiles_unlit() {
+    let mut assets = RenderAssets::new();
+    assets.tilemap.set_tile_sprite(
+        TileVisual::Floor,
+        Sprite::new_test(4, 4, 200, 200, 200, 255),
+    );
+    let mut snapshot = demo();
+    snapshot.atmos_overlay = AtmosOverlayMode::Pressure;
+    let batch = build_frame(
+        &mut assets,
+        &snapshot,
+        &camera(20.0, 90.5, 90.5),
+        &no_glyphs,
+    )
+    .unwrap();
+    let quad = batch
+        .quads
+        .iter()
+        .find(|q| q.rect[0] == 90.0 && q.rect[1] == 90.0)
+        .unwrap();
+    assert_eq!(quad.mul, [255; 4], "tinted tiles are drawn unlit");
+    assert_eq!(quad.tint[3], OVERLAY_ALPHA);
+}
+
+#[test]
+fn entities_draw_after_tiles_and_west_mirrors_east() {
+    let mut assets = RenderAssets::new();
+    let mut snapshot = demo();
+    let sprite = snapshot.entities[0].sprite;
+    let white = Sprite::new_test(16, 16, 255, 255, 255, 255);
+    assets.sprites.register_images(
+        sprite,
+        HeadingImages::new(white.clone(), None, Some(white), None),
+        SpriteDef::default(),
+    );
+    snapshot.entities.truncate(1);
+    snapshot.entities[0].heading = Heading::W;
+    let (ex, ey) = snapshot.entities[0].position;
+    let cam = camera(20.0, ex as f32 + 0.5, ey as f32 + 0.5);
+    let batch = build_frame(&mut assets, &snapshot, &cam, &no_glyphs).unwrap();
+    let last = batch.quads.last().unwrap();
+    assert_eq!(last.image, ImageKey::Entity(sprite, Heading::E));
+    assert!(last.flip_x, "west draws the east image mirrored");
+    // A 1x1 sprite stands on its tile: it covers exactly that tile.
+    assert_eq!(
+        last.rect,
+        [ex as f32, ey as f32, ex as f32 + 1.0, ey as f32 + 1.0]
+    );
+}
+
+#[test]
+fn unregistered_entity_draws_a_magenta_tile() {
+    let mut assets = RenderAssets::new();
+    let mut snapshot = demo();
+    snapshot.entities.truncate(1);
+    let (ex, ey) = snapshot.entities[0].position;
+    let cam = camera(20.0, ex as f32, ey as f32);
+    let batch = build_frame(&mut assets, &snapshot, &cam, &no_glyphs).unwrap();
+    let last = batch.quads.last().unwrap();
+    assert_eq!(last.image, ImageKey::White);
+    assert_eq!(last.mul, [255, 0, 255, 255]);
+}
+
+#[test]
+fn ui_text_becomes_screen_glyph_quads_and_new_glyphs_are_collected_once() {
+    let font = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/fonts/default.ttf"),
+    )
+    .unwrap();
+    let mut assets = RenderAssets::new();
+    assets.load_font(&font).unwrap();
+    let mut snapshot = demo();
+    snapshot.ui.push(UiElement::Text {
+        x: 5,
+        y: 5,
+        size: 1600,
+        color: (255, 255, 255, 255),
+        text: "aaa".to_string(),
+    });
+    let cam = camera(20.0, 90.0, 90.0);
+    let batch = build_frame(&mut assets, &snapshot, &cam, &no_glyphs).unwrap();
+    let glyphs: Vec<_> = batch
+        .quads
+        .iter()
+        .filter(|q| matches!(q.image, ImageKey::Glyph(_)))
+        .collect();
+    assert_eq!(glyphs.len(), 3);
+    assert!(glyphs.iter().all(|q| q.space == Space::Screen));
+    assert_eq!(batch.new_glyphs.len(), 1, "one bitmap for three 'a's");
+
+    // Glyphs the atlas already holds are not sent again.
+    let batch = build_frame(&mut assets, &snapshot, &cam, &|_| true).unwrap();
+    assert!(batch.new_glyphs.is_empty());
+}
