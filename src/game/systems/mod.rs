@@ -5,6 +5,7 @@ mod atmosphere;
 mod construction;
 mod crew;
 mod dock;
+mod flight;
 mod interact;
 mod items;
 mod movement;
@@ -13,13 +14,23 @@ mod power;
 pub use atmosphere::AtmosphereSystem;
 pub use construction::{CancelSiteSystem, PlaceSiteSystem, WorkSystem};
 pub use crew::{CrewMoveSystem, CrewPlanSystem};
-pub use dock::{BoardSystem, DockNotice, DockSystem};
+pub use dock::{BoardSystem, DockSystem};
+pub use flight::FlightSystem;
 pub use interact::InteractSystem;
 pub use items::ItemSystem;
 pub use movement::{FaceSystem, MovementSystem};
 pub use power::PowerSystem;
 
 use bevy_ecs::world::World;
+
+/// A short message for the player about what their last command did ("Docked",
+/// "At the helm", ...): a presentation resource, not saved or hashed. Taken
+/// by [`crate::game::GameEngine::take_notice`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::system::Resource)]
+pub struct Notice(pub &'static str);
+
+/// The notice for a helm-menu command given away from the helm.
+pub const TAKE_THE_HELM: &str = "Take the helm first";
 
 use crate::game::world::{Decoration, Position, TileMap};
 

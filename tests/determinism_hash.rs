@@ -203,7 +203,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the shuttle now starts docked to the station (with a
 /// cable at its port), and saves hold dock links and grid-aware crew paths
 /// (grids phase 3). Station crew end in the same places as before.
-const DEMO_SCENE_HASH_1000: u64 = 10935740318033446837;
+/// Updated because the shuttle is redrawn nose up with a helm, and saves
+/// hold grid velocities and the player's helm (grids phase 4). Station crew
+/// end in the same places as before.
+const DEMO_SCENE_HASH_1000: u64 = 11227346573973047550;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -262,7 +265,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the shuttle now starts docked to the station (with a
 /// cable at its port), and saves hold dock links and grid-aware crew paths
 /// (grids phase 3). Station crew end in the same places as before.
-const DEMO_CREW_HASH_3000: u64 = 14727442254527240329;
+/// Updated because the shuttle is redrawn nose up with a helm, and saves
+/// hold grid velocities and the player's helm (grids phase 4). Station crew
+/// end in the same places as before.
+const DEMO_CREW_HASH_3000: u64 = 1398085064699809392;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

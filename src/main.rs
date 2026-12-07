@@ -196,6 +196,9 @@ pub(crate) struct WinitInputHandler {
     last_pressed_zoom_key: Option<winit::keyboard::KeyCode>,
     // Whether the inventory menu is currently open (for key handling)
     menu_open: bool,
+    // Every movement key (WASD and arrows) held down right now, menu open or
+    // not: the helm controls read these.
+    held_keys: std::collections::HashSet<winit::keyboard::KeyCode>,
 }
 
 #[cfg(feature = "graphics")]
@@ -235,6 +238,7 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
             winit::event::WindowEvent::Focused(false) => {
                 // Window lost focus - clear all pressed keys to prevent stuck movement
                 self.pressed_movement_keys.clear();
+                self.held_keys.clear();
             }
             _ => {}
         }
@@ -322,7 +326,6 @@ fn map_key(
             KeyCode::F5 => Some(StarstrataInput::CycleAtmosOverlay),
             KeyCode::F6 => Some(StarstrataInput::ToggleLighting),
             KeyCode::F7 => Some(StarstrataInput::DebugBoardNextGrid),
-            KeyCode::F8 => Some(StarstrataInput::ToggleDock),
             KeyCode::Digit1 => Some(StarstrataInput::SlotKey(0)),
             KeyCode::Digit2 => Some(StarstrataInput::SlotKey(1)),
             KeyCode::Digit3 => Some(StarstrataInput::SlotKey(2)),
@@ -380,6 +383,19 @@ impl WinitInputHandler {
             }
         }
         inputs
+    }
+
+    /// Which helm keys are held right now.
+    fn helm_keys(&self) -> starstrata::render::ui::HelmKeys {
+        let held = |code| self.held_keys.contains(&code);
+        starstrata::render::ui::HelmKeys {
+            forward: held(KeyCode::KeyW),
+            back: held(KeyCode::KeyS),
+            left: held(KeyCode::KeyA),
+            right: held(KeyCode::KeyD),
+            turn_left: held(KeyCode::ArrowLeft),
+            turn_right: held(KeyCode::ArrowRight),
+        }
     }
 
     /// Returns zoom input for the most recently pressed zoom key that's still held.
@@ -468,6 +484,19 @@ impl WinitInputHandler {
                     }
                 }
                 _ => unreachable!(),
+            }
+        }
+
+        if let winit::keyboard::PhysicalKey::Code(code) = physical_key {
+            if is_movement_key {
+                match state {
+                    winit::event::ElementState::Pressed => {
+                        self.held_keys.insert(code);
+                    }
+                    winit::event::ElementState::Released => {
+                        self.held_keys.remove(&code);
+                    }
+                }
             }
         }
 
@@ -692,7 +721,6 @@ fn run_terminal_loop(
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
-                StarstrataInput::ToggleDock => {}      // Graphics mode only
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)
                 }
@@ -814,6 +842,8 @@ fn run_graphics_loop(
     const PAN_STEP: f32 = 1.0;
     // Multiplicative zoom factor per step (zoom *= 1.1 for in, /= 1.1 for out).
     const ZOOM_FACTOR: f32 = 1.1;
+    // Longest wait between frames while a grid moves (about 60 frames/s).
+    const FRAME_INTERVAL: Duration = Duration::from_millis(16);
 
     // Load graphics assets (font + sprites) into the renderer.
     if let Some(renderer) = graphics_renderer(&mut backend) {
@@ -860,6 +890,14 @@ fn run_graphics_loop(
     #[cfg(feature = "graphics")]
     let mut build: Option<starstrata::render::ui::BuildScreen> = None;
 
+    // Helm menu (presentation only, not part of simulation).
+    #[cfg(feature = "graphics")]
+    let mut helm: Option<starstrata::render::ui::HelmScreen> = None;
+
+    // The helm controls last sent to the engine, while piloting.
+    #[cfg(feature = "graphics")]
+    let mut helm_sent: Option<(i8, i8, i8)> = None;
+
     // Transient message shown for 2 seconds (presentation only).
     #[cfg(feature = "graphics")]
     let mut message: Option<(String, Instant)> = None;
@@ -872,13 +910,19 @@ fn run_graphics_loop(
         }
 
         // Update handler's menu_open state before pumping events
-        handler.menu_open = inventory.is_some() || pickup.is_some() || build.is_some();
+        handler.menu_open =
+            inventory.is_some() || pickup.is_some() || build.is_some() || helm.is_some();
 
         // Calculate time until next tick and pump winit events with that
         // timeout. This blocks until either an event arrives or the tick
         // is due, avoiding a busy spin.
+        // While a grid is moving, wake at least every 16 ms so frames
+        // between ticks can draw it gliding.
         let elapsed = last_tick.elapsed();
-        let remaining = tick_duration.saturating_sub(elapsed);
+        let mut remaining = tick_duration.saturating_sub(elapsed);
+        if engine.grids.iter().any(|g| g.moving()) {
+            remaining = remaining.min(FRAME_INTERVAL);
+        }
         let status = event_loop.pump_app_events(Some(remaining), handler);
         if matches!(status, winit::platform::pump_events::PumpStatus::Exit(_)) {
             break;
@@ -893,9 +937,12 @@ fn run_graphics_loop(
         for input in inputs {
             // Route input: if menu is open, send to menu; otherwise to game.
             let route = starstrata::render::ui::route_input(
-                inventory.is_some() || pickup.is_some() || build.is_some(),
+                inventory.is_some() || pickup.is_some() || build.is_some() || helm.is_some(),
                 input,
             );
+            // At a helm, WASD and the arrows fly the ship (read from the held
+            // keys below): they neither walk nor turn the player.
+            let piloting = engine.piloting().is_some();
             match route {
                 starstrata::render::ui::Route::Menu => {
                     if let Some(screen) = &mut pickup {
@@ -957,6 +1004,20 @@ fn run_graphics_loop(
                                 message = Some((text, Instant::now()));
                             }
                         }
+                    } else if let Some(screen) = &mut helm {
+                        match screen.handle(input) {
+                            starstrata::render::ui::BuildEffect::None => {}
+                            starstrata::render::ui::BuildEffect::Close => {
+                                helm = None;
+                            }
+                            starstrata::render::ui::BuildEffect::Enqueue(cmd) => {
+                                engine.enqueue(cmd);
+                                helm = None;
+                            }
+                            starstrata::render::ui::BuildEffect::Message(text) => {
+                                message = Some((text, Instant::now()));
+                            }
+                        }
                     }
                 }
                 starstrata::render::ui::Route::Game => {
@@ -964,9 +1025,25 @@ fn run_graphics_loop(
                         StarstrataInput::Quit => {
                             quit = true;
                         }
+                        StarstrataInput::Interact if piloting => {
+                            // At a helm, E opens the helm menu.
+                            helm = Some(starstrata::render::ui::HelmScreen::open(
+                                engine.piloted_grid_docked(),
+                                engine.dock_check(),
+                            ));
+                        }
                         StarstrataInput::Interact => {
                             engine.enqueue(starstrata::game::world::PlayerCommand::Interact);
                         }
+                        StarstrataInput::FaceUp
+                        | StarstrataInput::FaceDown
+                        | StarstrataInput::FaceLeft
+                        | StarstrataInput::FaceRight
+                        | StarstrataInput::Up
+                        | StarstrataInput::Down
+                        | StarstrataInput::Left
+                        | StarstrataInput::Right
+                            if piloting => {}
                         StarstrataInput::ZoomIn => {
                             if let Some(sr) = graphics_renderer(&mut backend) {
                                 let cam = sr.camera_mut();
@@ -1096,17 +1173,6 @@ fn run_graphics_loop(
                         StarstrataInput::ToggleLighting => {
                             lighting_enabled = !lighting_enabled;
                         }
-                        StarstrataInput::ToggleDock => {
-                            use starstrata::game::world::PlayerCommand;
-                            let docked = engine
-                                .player_position()
-                                .is_some_and(|p| engine.grids.docks.parent_link(p.grid).is_some());
-                            engine.enqueue(if docked {
-                                PlayerCommand::Undock
-                            } else {
-                                PlayerCommand::Dock
-                            });
-                        }
                         StarstrataInput::DebugBoardNextGrid => {
                             engine.enqueue(
                                 starstrata::game::world::PlayerCommand::DebugBoardNextGrid,
@@ -1126,13 +1192,48 @@ fn run_graphics_loop(
             }
         }
 
+        // At a helm, the held keys are the helm controls. Send them when
+        // they change; a menu open on top lets go of every control.
+        if engine.piloting().is_some() {
+            let menu_open =
+                inventory.is_some() || pickup.is_some() || build.is_some() || helm.is_some();
+            let want = if menu_open {
+                (0, 0, 0)
+            } else {
+                starstrata::render::ui::helm_controls(
+                    &handler.helm_keys(),
+                    handler.modifiers.shift_key(),
+                )
+            };
+            let current =
+                helm_sent.or_else(|| engine.piloting().map(|p| (p.forward, p.strafe, p.turn)));
+            if current != Some(want) {
+                let (forward, strafe, turn) = want;
+                engine.enqueue(starstrata::game::world::PlayerCommand::Helm {
+                    forward,
+                    strafe,
+                    turn,
+                });
+                helm_sent = Some(want);
+            }
+        } else {
+            helm_sent = None;
+            helm = None;
+        }
+
         // Process held movement keys for continuous movement.
         // Held keys are swallowed while a screen is open.
-        if inventory.is_none() && pickup.is_none() {
+        if inventory.is_none() && pickup.is_none() && helm.is_none() {
+            let piloting = engine.piloting().is_some();
             // Use the helper to only enqueue when queue is empty (prevents backlog).
             let held_inputs = handler.take_held_movement();
             for input in held_inputs {
                 match input {
+                    StarstrataInput::Up
+                    | StarstrataInput::Down
+                    | StarstrataInput::Left
+                    | StarstrataInput::Right
+                        if piloting => {}
                     StarstrataInput::Up
                     | StarstrataInput::Down
                     | StarstrataInput::Left
@@ -1226,7 +1327,7 @@ fn run_graphics_loop(
         if elapsed >= tick_duration {
             // Advance simulation
             engine.tick();
-            if let Some(notice) = engine.take_dock_notice() {
+            if let Some(notice) = engine.take_notice() {
                 message = Some((notice.to_string(), Instant::now()));
             }
 
@@ -1257,8 +1358,13 @@ fn run_graphics_loop(
             }
         }
 
-        // Draw one frame from the current engine state.
-        let mut snapshot = build_snapshot(&mut engine);
+        // Draw one frame from the current engine state, with moving grids
+        // posed part of the way through the tick in progress.
+        let blend = starstrata::render::snapshot::tick_blend(
+            last_tick.elapsed().as_nanos(),
+            tick_duration.as_nanos(),
+        );
+        let mut snapshot = starstrata::render::build_snapshot_blended(&mut engine, blend);
         snapshot.atmos_overlay = atmos_overlay;
         snapshot.lighting_enabled = lighting_enabled;
 
@@ -1341,6 +1447,13 @@ fn run_graphics_loop(
             for element in screen.elements(win_w, win_h) {
                 snapshot.ui.push(element);
             }
+        }
+
+        // Add the helm menu to UI if open
+        if let Some(screen) = &helm {
+            snapshot
+                .ui
+                .extend(screen.elements(backend.width(), backend.height()));
         }
 
         // HUD progress bar for the player's timed action (e.g. building).

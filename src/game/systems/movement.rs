@@ -86,11 +86,14 @@ impl TickSystem for MovementSystem {
             None => return,
         };
 
-        // Any move command interrupts work on a site; progress is kept.
+        // Any move command interrupts work on a site (progress is kept) and
+        // steps away from a helm.
         let designated_player = world.get_resource::<DesignatedPlayer>();
         if let Some(designated_player) = designated_player {
             if let Some(player_entity) = designated_player.0 {
-                let _ = world.entity_mut(player_entity).remove::<WorkingOn>();
+                let mut player = world.entity_mut(player_entity);
+                let _ = player.remove::<WorkingOn>();
+                let _ = player.remove::<crate::game::world::Piloting>();
             }
         }
 

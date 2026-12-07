@@ -479,7 +479,8 @@ fn deconstruct_result_kind(top: TileKind, has_subfloor: bool, underlay: Underlay
         | TileKind::Machine
         | TileKind::Storage
         | TileKind::Cable
-        | TileKind::Lamp => TileKind::Floor,
+        | TileKind::Lamp
+        | TileKind::Helm => TileKind::Floor,
         TileKind::Floor => {
             if has_subfloor {
                 TileKind::Subfloor
@@ -532,6 +533,9 @@ mod tests {
                 ),
                 crate::game::construction::SiteAction::Build(
                     crate::game::construction::Structure::Lamp
+                ),
+                crate::game::construction::SiteAction::Build(
+                    crate::game::construction::Structure::Helm
                 ),
                 crate::game::construction::SiteAction::Deconstruct,
             ]

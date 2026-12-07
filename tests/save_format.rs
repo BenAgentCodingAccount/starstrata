@@ -108,6 +108,8 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         TileKind::Ground,
         TileKind::Space,
         TileKind::Subfloor,
+        TileKind::Lamp,
+        TileKind::Helm,
     ] {
         table.push((b"tile_discriminant:", tile_to_discriminant(kind)));
     }
@@ -122,6 +124,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         Structure::Storage,
         Structure::Cable,
         Structure::Lamp,
+        Structure::Helm,
     ] {
         table.push((b"site_action:", SiteAction::Build(structure).as_u8()));
     }
@@ -143,6 +146,12 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         PlayerCommand::DebugBoardNextGrid,
         PlayerCommand::Dock,
         PlayerCommand::Undock,
+        PlayerCommand::Helm {
+            forward: 1,
+            strafe: -1,
+            turn: 0,
+        },
+        PlayerCommand::LeaveHelm,
     ] {
         eng.enqueue(cmd);
     }
@@ -205,6 +214,7 @@ fn sample_state() -> SimState {
             id: 0,
             transform: (1, -2, 3),
             anchored: true,
+            velocity: (4, -5, 6),
             map_width: 4,
             map_height: 4,
             tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
@@ -268,6 +278,7 @@ fn sample_state() -> SimState {
             construction_site: Some(0),
             construction_progress: Some(5),
             working_on: Some((5, 6)),
+            piloting: Some((1, 3, 1, 1, -1, 0)),
         }],
         input_buffer: vec![
             (0, 1, 0), // Move
@@ -290,6 +301,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (9, 0xc5eb79b6aac2f4e6),
     (10, 0x39d22de613528c47),
     (11, 0x17612ecad25bdd5b),
+    (12, 0xce0e560193f92108),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

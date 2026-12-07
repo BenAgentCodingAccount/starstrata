@@ -20,6 +20,7 @@ pub enum Structure {
     Storage,
     Cable,
     Lamp,
+    Helm,
 }
 
 /// The tile kind a finished build becomes, plus whether it sets the subfloor
@@ -44,7 +45,7 @@ impl SiteAction {
     /// Stable `u8` encoding for saves.
     ///
     /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Cable`
-    /// are 0..7, `Lamp` is 9). `Deconstruct` encodes as 8. Existing codes are
+    /// are 0..7, `Lamp` is 9, `Helm` is 10). `Deconstruct` encodes as 8. Existing codes are
     /// never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
@@ -57,6 +58,7 @@ impl SiteAction {
             SiteAction::Build(Structure::Storage) => 6,
             SiteAction::Build(Structure::Cable) => 7,
             SiteAction::Build(Structure::Lamp) => 9,
+            SiteAction::Build(Structure::Helm) => 10,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -73,6 +75,7 @@ impl SiteAction {
             7 => Some(SiteAction::Build(Structure::Cable)),
             8 => Some(SiteAction::Deconstruct),
             9 => Some(SiteAction::Build(Structure::Lamp)),
+            10 => Some(SiteAction::Build(Structure::Helm)),
             _ => None,
         }
     }
@@ -99,6 +102,7 @@ pub fn structure_cost(structure: Structure) -> &'static [(u16, u16)] {
         Structure::Storage => &[(4, 2)],
         Structure::Cable => &[(5, 1)],
         Structure::Lamp => &[(4, 1), (5, 1)],
+        Structure::Helm => &[(4, 1), (6, 1)],
     }
 }
 
@@ -114,6 +118,7 @@ pub fn structure_name(structure: Structure) -> &'static str {
         Structure::Storage => "Storage",
         Structure::Cable => "Cable",
         Structure::Lamp => "Lamp",
+        Structure::Helm => "Helm",
     }
 }
 
@@ -142,6 +147,7 @@ fn build_allowed_on(structure: Structure) -> &'static [TileKind] {
         Structure::Storage => &[TileKind::Floor],
         Structure::Cable => &[TileKind::Floor],
         Structure::Lamp => &[TileKind::Floor],
+        Structure::Helm => &[TileKind::Floor],
     }
 }
 
@@ -193,6 +199,11 @@ fn build_result(structure: Structure) -> BuildResult {
             subfloor: false,
             blocks: false,
         },
+        Structure::Helm => BuildResult {
+            kind: TileKind::Helm,
+            subfloor: false,
+            blocks: false,
+        },
     }
 }
 
@@ -206,6 +217,7 @@ fn deconstruct_allowed(top: TileKind) -> bool {
             | TileKind::Machine
             | TileKind::Storage
             | TileKind::Cable
+            | TileKind::Helm
             | TileKind::Floor
             | TileKind::Subfloor
     )
@@ -259,6 +271,7 @@ pub fn top_to_structure(top: TileKind) -> Option<Structure> {
         TileKind::Cable => Some(Structure::Cable),
         TileKind::Floor | TileKind::Subfloor | TileKind::Ground | TileKind::Space => None,
         TileKind::Lamp => Some(Structure::Lamp),
+        TileKind::Helm => Some(Structure::Helm),
     }
 }
 
@@ -292,7 +305,8 @@ pub fn deconstruct(tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult 
         | TileKind::Machine
         | TileKind::Storage
         | TileKind::Cable
-        | TileKind::Lamp => {
+        | TileKind::Lamp
+        | TileKind::Helm => {
             let refund = structure_cost(top_to_structure(top).expect("mapped kind has structure"));
             let _ = tile_map.set_tile(x, y, TileKind::Floor);
             DeconstructResult {
@@ -354,6 +368,7 @@ pub fn site_options(tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
         Structure::Storage,
         Structure::Cable,
         Structure::Lamp,
+        Structure::Helm,
     ] {
         if build_allowed_on(structure).contains(&top) {
             options.push(SiteAction::Build(structure));
@@ -384,6 +399,7 @@ mod tests {
                 SiteAction::Build(Structure::Storage),
                 SiteAction::Build(Structure::Cable),
                 SiteAction::Build(Structure::Lamp),
+                SiteAction::Build(Structure::Helm),
                 SiteAction::Deconstruct,
             ]
         );
@@ -451,11 +467,16 @@ mod tests {
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=9u8 {
+        for byte in 0..=10u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
-        assert!(SiteAction::from_u8(10).is_none());
+        assert!(SiteAction::from_u8(11).is_none());
         assert!(SiteAction::from_u8(255).is_none());
+    }
+
+    #[test]
+    fn helm_structure_cost() {
+        assert_eq!(structure_cost(Structure::Helm), &[(4, 1), (6, 1)]);
     }
 
     #[test]

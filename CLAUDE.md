@@ -69,7 +69,8 @@ starstrata/
 │   │   │   ├── construction.rs  # PlaceSiteSystem, CancelSiteSystem, WorkSystem
 │   │   │   ├── power.rs         # PowerSystem
 │   │   │   ├── atmosphere.rs    # AtmosphereSystem
-│   │   │   └── dock.rs          # BoardSystem, DockSystem
+│   │   │   ├── dock.rs          # BoardSystem, DockSystem
+│   │   │   └── flight.rs        # FlightSystem (helm controls, grid motion)
 │   │   ├── persistence.rs  # `sim_state()`, `from_sim_state()`, `canonical_hash()`
 │   │   ├── test_support.rs # Shared helpers for the unit tests
 │   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position`, `Path`, ...)

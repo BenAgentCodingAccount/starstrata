@@ -30,9 +30,9 @@ use crate::game::rng::SimRng;
 use crate::game::schedule::default_schedule;
 pub use crate::game::schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
 pub use crate::game::systems::{
-    AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockNotice,
-    DockSystem, FaceSystem, InteractSystem, ItemSystem, MovementSystem, PlaceSiteSystem,
-    PowerSystem, WorkSystem,
+    AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockSystem,
+    FaceSystem, InteractSystem, ItemSystem, MovementSystem, Notice, PlaceSiteSystem, PowerSystem,
+    WorkSystem,
 };
 use crate::game::world::{
     Decoration, Facing, Item, ItemContainer, MoveIntent, Path, PlayerCommand, Position, TileKind,
@@ -330,12 +330,36 @@ impl GameEngine {
             .copied()
     }
 
-    /// Player facing direction for read-only consumption by renderers.
-    /// What the last Dock or Undock command did, if not read yet.
-    pub fn take_dock_notice(&mut self) -> Option<&'static str> {
-        self.ecs.remove_resource::<DockNotice>().map(|n| n.0)
+    /// What the player's last command did ("Docked", "At the helm", ...),
+    /// if not read yet.
+    pub fn take_notice(&mut self) -> Option<&'static str> {
+        self.ecs.remove_resource::<Notice>().map(|n| n.0)
     }
 
+    /// The helm the player is flying from, if any.
+    pub fn piloting(&self) -> Option<crate::game::world::Piloting> {
+        self.player
+            .and_then(|e| self.ecs.get::<crate::game::world::Piloting>(e))
+            .copied()
+    }
+
+    /// Whether the grid the player is piloting could dock now: `Ok` names
+    /// nothing, `Err` says why not. For the helm menu, which asks once when
+    /// it opens.
+    pub fn dock_check(&self) -> Result<(), &'static str> {
+        let Some(piloting) = self.piloting() else {
+            return Err(crate::game::systems::TAKE_THE_HELM);
+        };
+        crate::game::dock::find_dock(&self.grids, piloting.grid).map(|_| ())
+    }
+
+    /// Whether the grid the player is piloting is docked to another.
+    pub fn piloted_grid_docked(&self) -> bool {
+        self.piloting()
+            .is_some_and(|p| self.grids.docks.parent_link(p.grid).is_some())
+    }
+
+    /// Player facing direction for read-only consumption by renderers.
     pub fn player_facing(&self) -> Option<Facing> {
         self.player.and_then(|e| self.ecs.get::<Facing>(e)).copied()
     }
@@ -613,6 +637,10 @@ impl GameEngine {
     /// per tick; a blocked move or failed interact drops the command and leaves
     /// state unchanged (except for Facing updates on moves).
     pub fn tick(&mut self) {
+        // Remember where every grid was, for drawing between ticks.
+        for grid in self.grids.iter_mut() {
+            grid.previous_transform = grid.transform;
+        }
         // Run all systems in order via schedule
         self.schedule.run_all(
             &mut self.ecs,
@@ -818,7 +846,8 @@ mod tests {
                         TileKind::Ground
                         | TileKind::Space
                         | TileKind::Subfloor
-                        | TileKind::Lamp => {}
+                        | TileKind::Lamp
+                        | TileKind::Helm => {}
                     }
                 }
             }

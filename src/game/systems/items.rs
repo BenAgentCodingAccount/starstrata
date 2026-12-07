@@ -154,7 +154,9 @@ impl TickSystem for ItemSystem {
             | PlayerCommand::Face { .. }
             | PlayerCommand::DebugBoardNextGrid
             | PlayerCommand::Dock
-            | PlayerCommand::Undock => {}
+            | PlayerCommand::Undock
+            | PlayerCommand::Helm { .. }
+            | PlayerCommand::LeaveHelm => {}
         }
     }
 }

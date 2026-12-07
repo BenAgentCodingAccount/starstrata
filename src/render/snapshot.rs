@@ -268,8 +268,26 @@ pub struct CrewDebug {
 /// grid's own tile coordinates; every other grid comes in
 /// [`RenderSnapshot::grids`] with its pose in those coordinates.
 pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
+    build_snapshot_blended(engine, 65536)
+}
+
+/// How far through a tick a frame is drawn, `elapsed` of `tick` nanoseconds
+/// in, as a blend fraction for [`build_snapshot_blended`]: 0 at the start,
+/// 65536 at or past the end. Integer maths only.
+pub fn tick_blend(elapsed: u128, tick: u128) -> u32 {
+    (elapsed.saturating_mul(65536) / tick.max(1)).min(65536) as u32
+}
+
+/// [`build_snapshot`] a fraction `t` of the way through the current tick
+/// (0 to 65536): every grid is posed where it is drawn between its place
+/// before the last tick and its place now ([`Grid::drawn_transform`]), so
+/// moving grids glide between ticks. Only poses are blended; tiles and
+/// entities are as of the last tick.
+///
+/// [`Grid::drawn_transform`]: crate::game::Grid::drawn_transform
+pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot {
     let view = engine.view_grid().id;
-    let view_transform = engine.view_grid().transform;
+    let view_transform = engine.view_grid().drawn_transform(t);
     let player_action = engine
         .player_action()
         .map(|action| PlayerActionView::from_action(&action));
@@ -287,7 +305,7 @@ pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
             .grids
             .get(id)
             .expect("listed grid exists")
-            .transform
+            .drawn_transform(t)
             .relative_to(&view_transform);
         layers.push(GridLayer {
             pose,
@@ -532,7 +550,8 @@ fn deconstruct_refund(tile_map: &TileMap, x: u16, y: u16) -> &'static [(u16, u16
         | TileKind::Machine
         | TileKind::Storage
         | TileKind::Cable
-        | TileKind::Lamp => structure_cost(
+        | TileKind::Lamp
+        | TileKind::Helm => structure_cost(
             top_to_structure(top).expect("a deconstructable kind maps to a structure"),
         ),
         TileKind::Floor | TileKind::Subfloor => &[(4, 1)],
@@ -641,6 +660,7 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Storage => 'S',
                     TileKind::Cable => '=',
                     TileKind::Lamp => 'L',
+                    TileKind::Helm => 'H',
                 };
                 if site_tiles.contains(&(x as u16, y as u16)) {
                     *cell = '%';
@@ -699,6 +719,43 @@ mod tests {
     use super::*;
     use crate::game::construction::Structure;
     use crate::game::Position;
+
+    #[test]
+    fn tick_blend_is_the_fraction_of_the_tick_gone() {
+        assert_eq!(tick_blend(0, 100), 0);
+        assert_eq!(tick_blend(25, 100), 16384);
+        assert_eq!(tick_blend(100, 100), 65536);
+        assert_eq!(tick_blend(500, 100), 65536);
+        assert_eq!(tick_blend(5, 0), 65536, "a zero tick never divides by zero");
+    }
+
+    #[test]
+    fn a_flying_ship_is_drawn_between_its_last_two_places() {
+        let mut engine = GameEngine::new_demo_scene();
+        let ship = GridId(1);
+        engine.tick();
+        let before = engine.grids.get(ship).unwrap().transform;
+        // Move the ship by hand, as a tick of flight would.
+        engine.grids.get_mut(ship).unwrap().previous_transform = before;
+        engine.grids.get_mut(ship).unwrap().transform.x += 2 * 65536;
+        // The player is on the station: the ship's layer glides.
+        let pose_at = |engine: &mut GameEngine, t| {
+            build_snapshot_blended(engine, t)
+                .grids
+                .others
+                .iter()
+                .find(|l| l.snapshot.width == crate::game::demo_scene::SHUTTLE_WIDTH as u32)
+                .expect("ship layer")
+                .pose
+        };
+        assert_eq!(pose_at(&mut engine, 0).x, before.x);
+        assert_eq!(pose_at(&mut engine, 32768).x, before.x + 65536);
+        assert_eq!(pose_at(&mut engine, 65536).x, before.x + 2 * 65536);
+        assert_eq!(
+            build_snapshot(&mut engine).grids.others[0].pose,
+            pose_at(&mut engine, 65536)
+        );
+    }
 
     #[test]
     fn inventory_lines_empty() {
@@ -842,6 +899,7 @@ mod tests {
                 "Storage",
                 "Cable",
                 "Lamp",
+                "Helm",
                 "Deconstruct"
             ]
         );
@@ -939,6 +997,7 @@ mod tests {
                 "Storage",
                 "Cable",
                 "Lamp",
+                "Helm",
                 "Deconstruct"
             ]
         );
