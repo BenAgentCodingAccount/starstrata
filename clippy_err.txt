@@ -1,2 +1,0 @@
-    Checking starstrata v0.1.0 (C:\devel\starstrata)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s

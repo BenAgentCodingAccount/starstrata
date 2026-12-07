@@ -1,0 +1,339 @@
+//! Player facing and movement systems.
+
+use std::collections::VecDeque;
+
+use bevy_ecs::world::World;
+
+use crate::game::engine::DesignatedPlayer;
+use crate::game::grid::Grids;
+use crate::game::schedule::TickSystem;
+use crate::game::world::{
+    Facing, MoveIntent, PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
+};
+
+/// Face system: processes `PlayerCommand::Face`, turning the player in place.
+///
+/// Runs first each tick, so a turn followed by a move or an action in the
+/// queue both happen in the same tick. A direction that isn't one of the four
+/// unit directions is ignored. Turning away from the tile the player is
+/// working on stops the work (`WorkingOn` is removed; the site keeps its
+/// progress), the same as moving. Turning to the direction already faced
+/// changes nothing.
+pub struct FaceSystem;
+
+impl TickSystem for FaceSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        _grids: &mut Grids,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let (dx, dy) = match input_buffer.front() {
+            Some(PlayerCommand::Face { dx, dy }) => (*dx, *dy),
+            _ => return,
+        };
+        input_buffer.pop_front();
+        if !matches!((dx, dy), (0, 1) | (0, -1) | (1, 0) | (-1, 0)) {
+            return;
+        }
+        let Some(player_entity) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+            return;
+        };
+        if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
+            facing.0 = dx;
+            facing.1 = dy;
+        }
+        // Stop work on a tile the player no longer faces.
+        let pos = world.get::<Position>(player_entity).copied();
+        let working_on = world.get::<WorkingOn>(player_entity).copied();
+        if let (Some(pos), Some(work)) = (pos, working_on) {
+            let faced = (
+                i32::from(pos.x) + i32::from(dx),
+                i32::from(pos.y) + i32::from(dy),
+            );
+            if faced != (i32::from(work.0), i32::from(work.1)) {
+                world.entity_mut(player_entity).remove::<WorkingOn>();
+            }
+        }
+    }
+}
+
+/// Movement system: processes `PlayerCommand::Move` intents.
+///
+/// Target must be in bounds and not a blocking tile; otherwise the intent is
+/// silently dropped. If the target is a closed Door, it opens instead of moving.
+/// If the target is a sealed Airlock, nothing happens. In all cases, the
+/// player's `Facing` is updated to the move direction.
+/// Pops exactly one command per tick from the input buffer.
+pub struct MovementSystem;
+
+impl TickSystem for MovementSystem {
+    fn run(
+        &mut self,
+        world: &mut World,
+        grids: &mut Grids,
+        _tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        let command = match input_buffer.pop_front() {
+            Some(PlayerCommand::Move(intent)) => intent,
+            Some(other) => {
+                // Push back non-move commands for other systems
+                input_buffer.push_front(other);
+                return;
+            }
+            None => return,
+        };
+
+        // Any move command interrupts work on a site; progress is kept.
+        let designated_player = world.get_resource::<DesignatedPlayer>();
+        if let Some(designated_player) = designated_player {
+            if let Some(player_entity) = designated_player.0 {
+                let _ = world.entity_mut(player_entity).remove::<WorkingOn>();
+            }
+        }
+
+        let designated_player = world.get_resource::<DesignatedPlayer>();
+        let Some(designated_player) = designated_player else {
+            return;
+        };
+        let Some(player_entity) = designated_player.0 else {
+            return;
+        };
+
+        // Update facing to move direction (even if blocked)
+        if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
+            facing.0 = command.dx as i8;
+            facing.1 = command.dy as i8;
+        }
+
+        // Stepping out of a docked port crosses to the port on the other
+        // grid, when that one is open.
+        let Some(here) = world.get::<Position>(player_entity).copied() else {
+            return;
+        };
+        if let Some((there, dir)) = grids
+            .docks
+            .step_across(here, (command.dx as i8, command.dy as i8))
+        {
+            let open = grids
+                .get(there.grid)
+                .map(|g| !g.tile_map.is_blocked(there.x, there.y))
+                .unwrap_or(false);
+            if open {
+                world.entity_mut(player_entity).insert(there);
+                if let Some(mut facing) = world.get_mut::<Facing>(player_entity) {
+                    *facing = Facing(dir.0, dir.1);
+                }
+            }
+            return;
+        }
+
+        // Get the player's Position and apply movement.
+        let Some(mut pos) = world.get_mut::<Position>(player_entity) else {
+            return;
+        };
+        let Some(grid) = grids.get_mut(pos.grid) else {
+            return;
+        };
+        Self::apply_movement(&mut grid.tile_map, &mut pos, command);
+    }
+}
+
+impl MovementSystem {
+    fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
+        let (x, y) = (pos.x, pos.y);
+        let target = (
+            i32::from(x) + i32::from(intent.dx),
+            i32::from(y) + i32::from(intent.dy),
+        );
+        let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
+        let (tx, ty) = match (tx, ty) {
+            (Some(tx), Some(ty)) => (tx, ty),
+            _ => return, // out of bounds
+        };
+
+        // Check if target is blocked
+        let blocked = tile_map.is_blocked(tx, ty);
+        if blocked {
+            // If it's a closed door, open it instead of moving
+            if let (Some(TileKind::Door), Some(TileState::Door { open: false })) =
+                (tile_map.tile(tx, ty), tile_map.state(tx, ty))
+            {
+                let _ = tile_map.set_state(tx, ty, TileState::Door { open: true });
+            }
+            // Airlock stays sealed, wall stays wall
+            return;
+        }
+
+        // Valid move - update position (on the same grid)
+        pos.x = tx;
+        pos.y = ty;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::test_support::*;
+
+    #[test]
+    fn player_moves_right_when_floor_ahead() {
+        let mut engine = engine_with_test_room();
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+        assert_eq!(engine.player_position(), Some(Position::primary(6, 5)));
+        assert_eq!(engine.tick_count(), 1);
+    }
+
+    #[test]
+    fn move_into_wall_is_dropped() {
+        let mut engine = engine_with_test_room();
+        for _ in 0..4 {
+            engine.enqueue_move(MoveIntent::left());
+            engine.tick();
+        }
+        assert_eq!(engine.player_position(), Some(Position::primary(1, 5)));
+        engine.enqueue_move(MoveIntent::left());
+        engine.tick();
+        assert_eq!(engine.player_position(), Some(Position::primary(1, 5)));
+        assert_eq!(engine.tick_count(), 5);
+    }
+
+    #[test]
+    fn out_of_bounds_intent_is_dropped() {
+        let mut engine = engine_with_test_room();
+        for _ in 0..6 {
+            engine.enqueue_move(MoveIntent::left());
+            engine.tick();
+        }
+        assert_eq!(engine.player_position(), Some(Position::primary(1, 5)));
+        assert_eq!(engine.tick_count(), 6);
+    }
+
+    #[test]
+    fn door_opens_when_moved_into() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        // Move player to (103, 92) - just north of the Door at (103, 93)
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.x = 103;
+                pos.y = 92;
+            }
+        }
+
+        // First move down into the closed Door at (103, 93) - should open it
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+
+        // Player should still be at (103, 92) because door was closed
+        assert_eq!(engine.player_position(), Some(Position::primary(103, 92)));
+        // Door should now be open
+        assert!(!engine.tile_map().is_blocked(103, 93));
+        assert_eq!(
+            engine.tile_map().state(103, 93),
+            Some(crate::game::world::TileState::Door { open: true })
+        );
+
+        // Second move down should enter the doorway
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+        assert_eq!(engine.player_position(), Some(Position::primary(103, 93)));
+    }
+
+    #[test]
+    fn blocked_move_updates_facing() {
+        let mut engine = engine_with_test_room();
+
+        // Player starts at (5,5), facing down by default
+        // Try to move left into wall at x=0 - blocked but facing should update
+        for _ in 0..5 {
+            engine.enqueue_move(MoveIntent::left());
+            engine.tick();
+        }
+
+        // Player at x=1, facing should be left (-1, 0)
+        if let Some(player) = engine.player() {
+            let facing = engine.ecs.get::<Facing>(player).copied();
+            assert_eq!(facing, Some(Facing(-1, 0)));
+        }
+    }
+
+    #[test]
+    fn demo_scene_door_at_103_93_blocks_player() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.x = 103;
+                pos.y = 92;
+            }
+        }
+
+        engine.enqueue_move(MoveIntent::down());
+        engine.tick();
+
+        assert_eq!(engine.player_position(), Some(Position::primary(103, 92)));
+    }
+
+    #[test]
+    fn demo_scene_airlock_at_116_90_blocks_player() {
+        let mut engine = GameEngine::new_demo_scene();
+
+        if let Some(player) = engine.player() {
+            if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
+                pos.x = 115;
+                pos.y = 90;
+            }
+        }
+
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+
+        assert_eq!(engine.player_position(), Some(Position::primary(115, 90)));
+    }
+
+    #[test]
+    fn face_turns_in_place_without_moving() {
+        let mut engine = GameEngine::new_with_test_room();
+        let start = engine.player_position().unwrap();
+        engine.enqueue(PlayerCommand::Face { dx: -1, dy: 0 });
+        engine.tick();
+        assert_eq!(
+            engine.player_position(),
+            Some(start),
+            "turning doesn't move"
+        );
+        assert_eq!(engine.player_facing(), Some(Facing::left()));
+    }
+
+    #[test]
+    fn face_ignores_a_non_unit_direction() {
+        let mut engine = GameEngine::new_with_test_room();
+        let before = engine.player_facing();
+        engine.enqueue(PlayerCommand::Face { dx: 1, dy: 1 });
+        engine.enqueue(PlayerCommand::Face { dx: 0, dy: 0 });
+        engine.tick();
+        engine.tick();
+        assert_eq!(engine.player_facing(), before);
+        assert_eq!(engine.queued_intents(), 0, "bad turns are still consumed");
+    }
+
+    #[test]
+    fn face_does_not_use_up_the_tick() {
+        // A turn followed by a move both happen in one tick.
+        let mut engine = GameEngine::new_with_test_room();
+        let start = engine.player_position().unwrap();
+        engine.enqueue(PlayerCommand::Face { dx: -1, dy: 0 });
+        engine.enqueue_move(MoveIntent::right());
+        engine.tick();
+        assert_eq!(
+            engine.player_position(),
+            Some(Position::primary(start.x + 1, start.y))
+        );
+        assert_eq!(engine.player_facing(), Some(Facing::right()));
+        assert_eq!(engine.queued_intents(), 0);
+    }
+}

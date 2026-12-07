@@ -1,0 +1,347 @@
+//! The tick schedule: the `TickSystem` trait, per-system run conditions and
+//! the fixed system order every engine runs (`default_schedule`).
+//!
+//! Registration order is part of determinism: changing it changes results.
+
+use std::collections::VecDeque;
+
+use bevy_ecs::world::World;
+
+use crate::game::atmosphere::ATMOS_TICK_INTERVAL;
+use crate::game::grid::Grids;
+use crate::game::lighting::LightSystem;
+use crate::game::systems::{
+    AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockSystem,
+    FaceSystem, InteractSystem, ItemSystem, MovementSystem, PlaceSiteSystem, PowerSystem,
+    WorkSystem,
+};
+use crate::game::world::PlayerCommand;
+
+/// Condition under which a system runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum RunCondition {
+    /// Run every tick (default).
+    #[default]
+    EveryTick,
+    /// Run every N ticks.
+    FixedInterval(u64),
+    /// Run only when explicitly triggered (reserved for future).
+    EventDriven,
+}
+
+/// Configuration for a registered system.
+#[derive(Debug, Clone)]
+pub struct SystemConfig {
+    /// When the system should run.
+    pub run_condition: RunCondition,
+    /// If true, system may be executed in parallel with other
+    /// `parallelizable=true` systems in the same phase.
+    /// Phase 1: always false (single-threaded).
+    pub parallelizable: bool,
+    /// Optional phase name for grouping parallel systems.
+    /// Systems with the same phase name and `parallelizable=true`
+    /// may be batched together in the future.
+    pub phase: Option<String>,
+}
+
+impl Default for SystemConfig {
+    fn default() -> Self {
+        Self {
+            run_condition: RunCondition::EveryTick,
+            parallelizable: false,
+            phase: None,
+        }
+    }
+}
+
+/// A trait for tick systems to implement, allowing registration in a fixed order.
+/// Systems receive mutable access to the ECS world and the tile map, and the
+/// current tick count for deterministic behavior.
+pub trait TickSystem: Send + Sync {
+    /// Run the system for one tick.
+    ///
+    /// # Arguments
+    /// * `world` - Mutable ECS world with components.
+    /// * `grids` - Every grid (station or ship): tiles and per-grid state.
+    ///   A system that works on tiles loops over the grids, or uses the grid
+    ///   of the entity it acts for.
+    /// * `tick` - Current tick count (for `RunCondition::FixedInterval`).
+    /// * `input_buffer` - Mutable reference to the input command queue.
+    ///   Systems that consume input should pop from this.
+    fn run(
+        &mut self,
+        world: &mut World,
+        grids: &mut Grids,
+        tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    );
+}
+
+/// Internal registry entry for a registered system.
+struct RegisteredSystem {
+    #[allow(dead_code)]
+    name: String,
+    system: Box<dyn TickSystem>,
+    config: SystemConfig,
+    /// Internal counter for FixedInterval.
+    interval_counter: u64,
+}
+
+/// System phase: sequential or parallel batch.
+enum SystemPhase {
+    /// Systems run sequentially in order.
+    Sequential(Vec<RegisteredSystem>),
+    /// Systems run in parallel (future); for now run sequentially but flagged.
+    Parallel(Vec<RegisteredSystem>),
+}
+
+/// Fixed-order system schedule with dynamic registration and per-system config.
+/// Systems are executed in registration order within each phase.
+/// Phase 1: all systems sequential; parallel execution reserved for Phase 2+.
+pub struct SystemSchedule {
+    phases: Vec<SystemPhase>,
+}
+
+impl SystemSchedule {
+    /// Create a new empty schedule.
+    pub fn new() -> Self {
+        Self { phases: vec![] }
+    }
+
+    /// Register a system with the given name and config.
+    ///
+    /// Systems are appended to the last phase (or a new sequential phase if none).
+    /// Returns the index of the registered system.
+    pub fn register(
+        &mut self,
+        name: impl Into<String>,
+        system: Box<dyn TickSystem>,
+        config: SystemConfig,
+    ) -> usize {
+        let name = name.into();
+
+        // Extract config fields before moving config into RegisteredSystem
+        let is_parallelizable = config.parallelizable;
+        let phase_name = config.phase.clone();
+
+        let registered = RegisteredSystem {
+            name,
+            system,
+            config,
+            interval_counter: 0,
+        };
+
+        // If config has a phase name and parallelizable, try to find or create parallel phase
+        if is_parallelizable {
+            if let Some(phase_name) = &phase_name {
+                // Find existing parallel phase with same name
+                for phase in &mut self.phases {
+                    if let SystemPhase::Parallel(v) = phase {
+                        let found = v.first().and_then(|r| r.config.phase.as_deref());
+                        let target: Option<&str> = Some(phase_name.as_str());
+                        if found == target {
+                            v.push(registered);
+                            return v.len() - 1;
+                        }
+                    }
+                }
+                // Create new parallel phase
+                self.phases.push(SystemPhase::Parallel(vec![registered]));
+                return 0;
+            }
+        }
+
+        // Default: append to last sequential phase or create new
+        if let Some(SystemPhase::Sequential(v)) = self.phases.last_mut() {
+            v.push(registered);
+            v.len() - 1
+        } else {
+            self.phases.push(SystemPhase::Sequential(vec![registered]));
+            0
+        }
+    }
+
+    /// Execute all systems in order, respecting run conditions.
+    pub fn run_all(
+        &mut self,
+        world: &mut World,
+        grids: &mut Grids,
+        tick: u64,
+        input_buffer: &mut VecDeque<PlayerCommand>,
+    ) {
+        for phase in &mut self.phases {
+            match phase {
+                SystemPhase::Sequential(systems) => {
+                    for sys in systems {
+                        if Self::should_run(sys, tick) {
+                            sys.system.run(world, grids, tick, input_buffer);
+                        }
+                    }
+                }
+                SystemPhase::Parallel(systems) => {
+                    // Phase 1: run sequentially but flagged for future parallelism
+                    for sys in systems {
+                        if Self::should_run(sys, tick) {
+                            sys.system.run(world, grids, tick, input_buffer);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fn should_run(sys: &mut RegisteredSystem, _tick: u64) -> bool {
+        match sys.config.run_condition {
+            RunCondition::EveryTick => true,
+            RunCondition::FixedInterval(n) => {
+                sys.interval_counter += 1;
+                if sys.interval_counter >= n {
+                    sys.interval_counter = 0;
+                    true
+                } else {
+                    false
+                }
+            }
+            RunCondition::EventDriven => false, // Reserved for future
+        }
+    }
+}
+
+impl Default for SystemSchedule {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The fixed-order system schedule every engine runs.
+pub(crate) fn default_schedule() -> SystemSchedule {
+    let mut schedule = SystemSchedule::new();
+    // Register systems in order: Face -> PlaceSite -> CancelSite -> Movement ->
+    // Interact -> Board -> Dock -> Work -> Power -> Atmosphere -> Light ->
+    // Item -> CrewPlan -> CrewMove. The order is part of determinism.
+    schedule.register("face", Box::new(FaceSystem), SystemConfig::default());
+    schedule.register(
+        "place_site",
+        Box::new(PlaceSiteSystem),
+        SystemConfig::default(),
+    );
+    schedule.register(
+        "cancel_site",
+        Box::new(CancelSiteSystem),
+        SystemConfig::default(),
+    );
+    schedule.register(
+        "movement",
+        Box::new(MovementSystem),
+        SystemConfig::default(),
+    );
+    schedule.register(
+        "interact",
+        Box::new(InteractSystem),
+        SystemConfig::default(),
+    );
+    // Debug boarding (F7) runs right after movement, before work.
+    schedule.register("board", Box::new(BoardSystem), SystemConfig::default());
+    // Dock and Undock, then every docked grid's transform from its root.
+    schedule.register("dock", Box::new(DockSystem), SystemConfig::default());
+    schedule.register("work", Box::new(WorkSystem), SystemConfig::default());
+    schedule.register(
+        "power",
+        Box::new(PowerSystem::new()),
+        SystemConfig::default(),
+    );
+    // Atmosphere runs after power, on a configurable interval (default every tick).
+    schedule.register(
+        "atmosphere",
+        Box::new(AtmosphereSystem),
+        SystemConfig {
+            run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
+            ..Default::default()
+        },
+    );
+    // Lighting runs after power and atmosphere. It caches the derived
+    // light map and recomputes only when its inputs change.
+    schedule.register(
+        "light",
+        Box::new(LightSystem::new()),
+        SystemConfig::default(),
+    );
+    schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
+    schedule.register(
+        "crew_plan",
+        Box::new(CrewPlanSystem),
+        SystemConfig::default(),
+    );
+    schedule.register(
+        "crew_move",
+        Box::new(CrewMoveSystem),
+        SystemConfig::default(),
+    );
+    schedule
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::test_support::*;
+
+    #[test]
+    fn dynamic_system_registration() {
+        let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
+
+        struct CustomSystem;
+        impl TickSystem for CustomSystem {
+            fn run(
+                &mut self,
+                _world: &mut World,
+                _grids: &mut Grids,
+                _tick: u64,
+                _input_buffer: &mut VecDeque<PlayerCommand>,
+            ) {
+            }
+        }
+        let idx = engine.register_system(
+            "custom_test",
+            Box::new(CustomSystem),
+            SystemConfig::default(),
+        );
+
+        assert!(idx >= 4);
+
+        engine.tick();
+        assert_eq!(engine.tick_count(), 1);
+    }
+
+    #[test]
+    fn fixed_interval_run_condition() {
+        let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
+        let player = setup_test_room(&mut engine.ecs);
+        engine.set_player(player);
+
+        struct CounterSystem;
+        impl TickSystem for CounterSystem {
+            fn run(
+                &mut self,
+                _world: &mut World,
+                _grids: &mut Grids,
+                _tick: u64,
+                _input_buffer: &mut VecDeque<PlayerCommand>,
+            ) {
+            }
+        }
+        engine.register_system(
+            "counter",
+            Box::new(CounterSystem),
+            SystemConfig {
+                run_condition: RunCondition::FixedInterval(3),
+                parallelizable: false,
+                phase: None,
+            },
+        );
+
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert_eq!(engine.tick_count(), 5);
+    }
+}

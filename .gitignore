@@ -5,3 +5,4 @@ saves/
 test_output*.txt
 # Vendored fontdue patch (see [patch.crates-io] in Cargo.toml) needs its manifests.
 !patched-fontdue/**/*.toml
+*_err.txt
