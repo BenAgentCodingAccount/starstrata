@@ -306,6 +306,8 @@ impl TilemapRenderer {
                     // missing file falls back to the color style with no
                     // warning. `lamp.png` is optional as well (the darkened
                     // lamp art is a later item), and so is `helm.png`.
+                    // `open.png` too: an Open tile shows the level below
+                    // and its ledge overlays, not a picture of its own.
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
@@ -314,6 +316,7 @@ impl TilemapRenderer {
                             | TileVisual::Subfloor
                             | TileVisual::Lamp
                             | TileVisual::Helm
+                            | TileVisual::Open
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }
