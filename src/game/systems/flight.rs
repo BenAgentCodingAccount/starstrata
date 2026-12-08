@@ -1,13 +1,11 @@
 //! Flight: the helm controls and moving grids through space.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::{GridId, GridVelocity, Grids};
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids_and_commands;
 use crate::game::systems::Notice;
 use crate::game::trig::rotate;
 use crate::game::world::{Piloting, PlayerCommand, Position, TileKind};
@@ -34,16 +32,8 @@ pub const TURN_RATE: i16 = 546;
 ///   transform is rebuilt from its tree's root.
 ///
 /// Grids do not collide yet: a flown grid passes through anything.
-pub struct FlightSystem;
-
-impl TickSystem for FlightSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn flight_system(world: &mut World) {
+    with_grids_and_commands(world, |world, grids, input_buffer| {
         let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
         match input_buffer.front().copied() {
             Some(PlayerCommand::Helm {
@@ -123,7 +113,7 @@ impl TickSystem for FlightSystem {
             grid.transform.angle = grid.transform.angle.wrapping_add(v.angle as u16);
         }
         crate::game::dock::update_transforms(grids);
-    }
+    });
 }
 
 /// Whether `grid` can move under its own helm: it is not docked to a
@@ -186,7 +176,7 @@ mod tests {
     }
 
     fn ship_transform(engine: &GameEngine) -> GridTransform {
-        engine.grids.get(SHIP).unwrap().transform
+        engine.grids().get(SHIP).unwrap().transform
     }
 
     #[test]
@@ -200,7 +190,7 @@ mod tests {
         engine.tick();
         assert_eq!(ship_transform(&engine).y - start.y, -2 * FLIGHT_SPEED);
         assert_eq!(
-            engine.grids.get(SHIP).unwrap().velocity,
+            engine.grids().get(SHIP).unwrap().velocity,
             GridVelocity {
                 x: 0,
                 y: -FLIGHT_SPEED,
@@ -280,7 +270,7 @@ mod tests {
         helm(&mut engine, 1, 0, 0);
         let (hx, hy) = SHUTTLE_HELM;
         let _ = engine
-            .grids
+            .grids_mut()
             .get_mut(SHIP)
             .unwrap()
             .level_mut(0)

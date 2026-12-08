@@ -226,7 +226,7 @@ data cables through ports.
 - **Commands.** `PlayerCommand::Helm { forward, strafe, turn }` (each -1, 0
   or 1) sets the controls, which hold until the next one;
   `PlayerCommand::LeaveHelm` steps away. Dock and Undock need a pilot.
-- **Motion.** `FlightSystem` (registered after `dock`) sets each grid's
+- **Motion.** `flight_system` (registered after `dock`) sets each grid's
   `GridVelocity` every tick: the local thrust `(strafe, -forward)` times
   `FLIGHT_SPEED` (0.2 tiles per tick) turned by the grid's angle, and
   `turn` times `TURN_RATE` (546 binary-angle steps, about 3 degrees). Only

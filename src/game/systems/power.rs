@@ -1,15 +1,14 @@
 //! The power tick system and its per-level network cache.
 
-use std::collections::VecDeque;
-
+use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
 use crate::game::defs::{Defs, Stat, StatOverrides};
 use crate::game::grid::{GridId, Grids};
 use crate::game::power::{join_all, NetRef};
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids;
 use crate::game::systems::producers;
-use crate::game::world::{PlayerCommand, Position};
+use crate::game::world::Position;
 
 /// Power system: sets every level's `PowerStatus` each tick from its tiles
 /// and producers (decorations), sharing power across docks.
@@ -26,7 +25,7 @@ use crate::game::world::{PlayerCommand, Position};
 /// A cable riser with a riser on the same tile of the level above joins
 /// the networks beside each of them the same way (`docs/design/z-levels.md`,
 /// *Air, light and power*).
-pub struct PowerSystem {
+pub struct PowerState {
     /// One cache per level: each level's networks are found on their own.
     caches: std::collections::BTreeMap<(GridId, i16), PowerCache>,
 }
@@ -43,7 +42,7 @@ struct PowerCache {
     risers: Vec<(u16, u16)>,
 }
 
-impl PowerSystem {
+impl PowerState {
     pub fn new() -> Self {
         Self {
             caches: std::collections::BTreeMap::new(),
@@ -51,20 +50,15 @@ impl PowerSystem {
     }
 }
 
-impl Default for PowerSystem {
+impl Default for PowerState {
     fn default() -> Self {
         Self::new()
     }
 }
 
-impl TickSystem for PowerSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        _input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+impl PowerState {
+    /// One tick's update, keeping the caches for the next.
+    pub(crate) fn run(&mut self, world: &mut World, grids: &mut Grids) {
         let all_producers = producers(world);
         let defs = world.resource::<Defs>();
         let draws: Vec<u32> = crate::game::world::TileKind::ALL
@@ -158,6 +152,12 @@ impl TickSystem for PowerSystem {
     }
 }
 
+/// The power system: `PowerState::run` each tick, its caches kept
+/// between ticks.
+pub fn power_system(world: &mut World, mut state: Local<PowerState>) {
+    with_grids(world, |world, grids| state.run(world, grids));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -216,7 +216,7 @@ mod tests {
             },
         };
         engine
-            .grids
+            .grids_mut()
             .primary_mut()
             .level_mut(0)
             .unwrap()
@@ -232,7 +232,12 @@ mod tests {
         assert_eq!(loaded.power_status(), engine.power_status());
         // Rebuilt as a lamp, the tile no longer takes the override (it was
         // made for a machine): the lamp draws its definition's 2.
-        let map = &mut engine.grids.primary_mut().level_mut(0).unwrap().tile_map;
+        let map = &mut engine
+            .grids_mut()
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .tile_map;
         let _ = map.set_tile(3, 4, TileKind::Lamp);
         engine.tick();
         assert_eq!(engine.power_status().networks[0].demand, 18);
@@ -301,7 +306,7 @@ mod tests {
     /// network at (103, 82).
     fn lower_deck_lamp(upper: bool) -> GameEngine {
         let mut engine = GameEngine::new_demo_scene();
-        let grid = engine.grids.primary_mut();
+        let grid = engine.grids_mut().primary_mut();
         let lower = &mut grid.level_mut(-1).unwrap().tile_map;
         lower.set_tile(97, 82, TileKind::Lamp).unwrap();
         for x in 98..=99 {
@@ -322,15 +327,15 @@ mod tests {
     #[test]
     fn a_riser_pair_carries_power_between_levels() {
         let lit = |engine: &GameEngine| {
-            let lower = engine.grids.primary().level(-1).unwrap();
+            let lower = engine.grids().primary().level(-1).unwrap();
             lower.power.powered.contains(&(97, 82))
         };
         assert!(!lit(&lower_deck_lamp(false)), "a lone riser joins nothing");
         let engine = lower_deck_lamp(true);
         assert!(lit(&engine), "the reactor on level 0 feeds the lamp below");
         // Both levels report the joined network's totals.
-        let lower = &engine.grids.primary().level(-1).unwrap().power;
-        let base = &engine.grids.primary().level(0).unwrap().power;
+        let lower = &engine.grids().primary().level(-1).unwrap().power;
+        let base = &engine.grids().primary().level(0).unwrap().power;
         assert_eq!(lower.networks[0].supply, 20);
         assert!(base.networks.iter().any(|n| n.supply == 20));
     }
@@ -339,11 +344,16 @@ mod tests {
     fn a_riser_joins_every_network_beside_it() {
         // A second lamp below, on its own cable north of the riser.
         let mut engine = lower_deck_lamp(true);
-        let lower = &mut engine.grids.primary_mut().level_mut(-1).unwrap().tile_map;
+        let lower = &mut engine
+            .grids_mut()
+            .primary_mut()
+            .level_mut(-1)
+            .unwrap()
+            .tile_map;
         lower.set_tile(100, 80, TileKind::Lamp).unwrap();
         lower.set_tile(100, 81, TileKind::Cable).unwrap();
         engine.tick();
-        let lower = &engine.grids.primary().level(-1).unwrap().power;
+        let lower = &engine.grids().primary().level(-1).unwrap().power;
         assert_eq!(lower.networks.len(), 2, "two networks below");
         assert!(lower.powered.contains(&(97, 82)), "the west lamp");
         assert!(lower.powered.contains(&(100, 80)), "and the north lamp");

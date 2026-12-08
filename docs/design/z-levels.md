@@ -115,7 +115,7 @@ fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Position, 
   - The player climbs with the right-click menu on their own tile, or with
     keys (`PageUp`/`PageDown`) while standing on a ladder.
 - **Falling** is not a move anyone chooses. A new tick system,
-  `FallSystem`, is added at the **end** of the schedule (existing systems
+  `fall_system`, is added at the **end** of the schedule (existing systems
   are never reordered).
   - It moves every person, crew member and loose item that stands on Open,
     unsupported, with gravity, to the tile below.
@@ -226,7 +226,7 @@ Each phase is one PR with the full gate green.
      or a landing). `PlayerCommand::Climb { up }` (save code 13) climbs a
      ladder, from `Page Up`/`Page Down` or the right-click menu's "Climb
      up"/"Climb down" on the player's own tile.
-   - `FallSystem` runs last each tick: the player, crew and loose items on
+   - `fall_system` runs last each tick: the player, crew and loose items on
      a tile whose floor lets a fall through drop one level, onto anything
      that doesn't block.
    - `find_path_across` takes the definitions and adds `vertical_moves` as
@@ -242,7 +242,7 @@ Each phase is one PR with the full gate green.
 4. **Air, light and power between levels.** Done.
    - `vertical::openings` lists the tiles of a level whose floor lets air
      (or light) through to the level below, row-major.
-   - `AtmosphereSystem` steps each level, then exchanges air and heat at
+   - `atmosphere_system` steps each level, then exchanges air and heat at
      every air opening, lowest pair of levels first, then across docks. The
      openings are cached per level pair and found again only when the upper
      level's tiles change.

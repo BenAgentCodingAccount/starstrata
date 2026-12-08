@@ -20,10 +20,10 @@ fn a_flying_ship_is_drawn_between_its_last_two_places() {
     let mut engine = GameEngine::new_demo_scene();
     let ship = GridId(1);
     engine.tick();
-    let before = engine.grids.get(ship).unwrap().transform;
+    let before = engine.grids().get(ship).unwrap().transform;
     // Move the ship by hand, as a tick of flight would.
-    engine.grids.get_mut(ship).unwrap().previous_transform = before;
-    engine.grids.get_mut(ship).unwrap().transform.x += 2 * 65536;
+    engine.grids_mut().get_mut(ship).unwrap().previous_transform = before;
+    engine.grids_mut().get_mut(ship).unwrap().transform.x += 2 * 65536;
     // The player is on the station: the ship's layer glides.
     let pose_at = |engine: &mut GameEngine, t| {
         build_snapshot_blended(engine, t)

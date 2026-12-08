@@ -170,7 +170,7 @@ pub(crate) fn site_progress(engine: &mut GameEngine, x: u16, y: u16) -> Option<u
 
 /// A second, empty grid beside the test room's, as a ship would be.
 pub(crate) fn add_second_grid(engine: &mut GameEngine) -> GridId {
-    engine.grids.spawn_grid(
+    engine.grids_mut().spawn_grid(
         TileMap::filled(8, 8, TileKind::Floor),
         GridTransform {
             x: 3 << 16,

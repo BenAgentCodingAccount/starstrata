@@ -25,13 +25,13 @@ Code comments cite these as "AGENTS.md Rule #N".
 3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. The player gets one command per tick: a turn (`Face`) and the command after it count as one (`take_tick_commands` in `engine.rs`).
 4. **Fixed system order.** `default_schedule()` in `src/game/schedule.rs` registers every system in an order that is part of determinism: add new systems there, never reorder existing ones.
 5. **No iteration-order leaks.** `HashMap`/`HashSet` are for lookups only (iterating one in `src/game/` is a clippy error, `iter_over_hash_type`). `Query::iter` order changes across save and load: sort by `PersistId` (or position) before order can change a result, as the crew systems do.
-6. **ECS.** Entities are pure IDs with minimal, composable data components. Each system implements `TickSystem` and does one well-defined transformation.
+6. **ECS.** Entities are pure IDs with minimal, composable data components. Each tick system is a `bevy_ecs` system (`pub fn name_system(world: &mut World)`, reaching the `Grids` resource through `with_grids`; state kept between ticks goes in a `Local`) and does one well-defined transformation.
 
 ## Where things go
 
 - **Stats and rules of kinds of things** go in `assets/defs/*.ron`, never in code: names, costs, stack sizes, power numbers, default uses, light, what blocks light or crew, what builds on what, crew routines. They come from the `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). Code keeps only the kinds themselves and rules about a tile's state (a door blocks while closed). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
 - **Components** go in `src/game/world.rs` or in the module that owns the feature (for example `src/game/construction.rs`).
-- **Tick systems** go in `src/game/systems/`, one module per area, registered in `default_schedule()`. Import schedule and system types from `crate::game::schedule` and `crate::game::systems`; the re-exports in `crate::game::engine` are for old code.
+- **Tick systems** go in `src/game/systems/`, one module per area, chained into `default_schedule()`. Import them from `crate::game::systems`, and the schedule's resources and helpers from `crate::game::schedule`.
 - **Document** in doc comments how components interact, and every assumption about grid dimensions, component dependencies and tick order.
 
 ## Tests
@@ -75,23 +75,23 @@ starstrata/
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
 │   │   ├── engine.rs    # `GameEngine`: constructors, `tick()`, read-only accessors
-│   │   ├── schedule.rs  # `TickSystem`, `SystemSchedule`, `default_schedule()` (fixed order)
+│   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `TickCommands`, `with_grids`
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
-│   │   │   ├── movement.rs      # FaceSystem, MovementSystem
-│   │   │   ├── crew/            # CrewPlanSystem, CrewMoveSystem
-│   │   │   ├── interact.rs      # InteractSystem
-│   │   │   ├── items/           # ItemSystem
-│   │   │   ├── construction/    # PlaceSiteSystem, CancelSiteSystem, WorkSystem
-│   │   │   ├── power.rs         # PowerSystem
-│   │   │   ├── atmosphere.rs    # AtmosphereSystem
-│   │   │   ├── dock.rs          # BoardSystem, DockSystem
-│   │   │   ├── flight.rs        # FlightSystem (helm controls, grid motion)
-│   │   │   └── fall.rs          # FallSystem (things on a hole drop a level; runs last)
+│   │   │   ├── movement.rs      # face_system, movement_system
+│   │   │   ├── crew/            # crew_plan_system, crew_move_system
+│   │   │   ├── interact.rs      # interact_system
+│   │   │   ├── items/           # item_system
+│   │   │   ├── construction/    # place_site_system, cancel_site_system, work_system
+│   │   │   ├── power.rs         # power_system
+│   │   │   ├── atmosphere.rs    # atmosphere_system
+│   │   │   ├── dock.rs          # board_system, dock_system
+│   │   │   ├── flight.rs        # flight_system (helm controls, grid motion)
+│   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
 │   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position` with its level `z`, `Path`, ...)
 │   │   ├── state.rs     # `SimState` save records
-│   │   ├── grid.rs      # `Grids`: stations and ships, transforms
+│   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`

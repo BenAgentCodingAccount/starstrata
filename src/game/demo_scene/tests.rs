@@ -128,7 +128,7 @@ fn demo_no_entity_on_space_tile() {
     for entity in &state.entities {
         if let Some((grid, x, y, z)) = entity.position {
             let tm = &engine
-                .grids
+                .grids()
                 .get(crate::game::GridId(grid))
                 .and_then(|g| g.level(z))
                 .expect("entity level exists")
@@ -149,7 +149,7 @@ fn demo_no_entity_on_space_tile() {
 fn demo_validate_demo_routines_passes() {
     let engine = GameEngine::new_demo_scene();
     assert!(
-        validate_routines(&engine.grids, engine.defs()),
+        validate_routines(engine.grids(), engine.defs()),
         "demo routines must validate"
     );
 }
@@ -158,8 +158,8 @@ fn demo_validate_demo_routines_passes() {
 fn demo_shuttle_starts_docked_with_air_and_power() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    assert_eq!(engine.grids.len(), 2);
-    let ship = engine.grids.get(crate::game::GridId(1)).expect("shuttle");
+    assert_eq!(engine.grids().len(), 2);
+    let ship = engine.grids().get(crate::game::GridId(1)).expect("shuttle");
     assert!(!ship.anchored);
     assert_eq!(ship.transform, SHUTTLE_TRANSFORM);
     assert_eq!(
@@ -170,7 +170,7 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
         ship.level(0).unwrap().tile_map.tile(3, 1),
         Some(TileKind::Helm)
     );
-    let link = engine.grids.docks.parent_link(ship.id).expect("docked");
+    let link = engine.grids().docks.parent_link(ship.id).expect("docked");
     assert_eq!(link.parent.grid, crate::game::GridId::PRIMARY);
     assert_eq!(
         (link.parent.tile, link.child.tile),
@@ -227,7 +227,7 @@ fn the_player_walks_through_the_dock_both_ways() {
     // Heading out of the station port, E works the ship's port across.
     step(&mut engine, PlayerCommand::Interact);
     let ship_port = engine
-        .grids
+        .grids()
         .get(ship)
         .unwrap()
         .level(0)
@@ -264,7 +264,7 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
         (ship, SHUTTLE_PORT),
     ] {
         let map = &mut engine
-            .grids
+            .grids_mut()
             .get_mut(g)
             .unwrap()
             .level_mut(0)
@@ -275,7 +275,7 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
     // Empty the ship's cabin: station air flows in through the ports.
     let empty = crate::game::atmosphere::GasMix::empty();
     {
-        let s = engine.grids.get_mut(ship).unwrap();
+        let s = engine.grids_mut().get_mut(ship).unwrap();
         for y in 0..SHUTTLE_HEIGHT {
             for x in 0..SHUTTLE_WIDTH {
                 let _ = s.level_mut(0).unwrap().atmos.set_mix(x, y, empty);
@@ -284,7 +284,7 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
     }
     let total = |engine: &GameEngine| -> u64 {
         engine
-            .grids
+            .grids()
             .iter()
             .map(|g| {
                 let mut sum = 0;
@@ -302,7 +302,7 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
         engine.tick();
     }
     let cabin = engine
-        .grids
+        .grids()
         .get(ship)
         .unwrap()
         .level(0)
@@ -322,7 +322,7 @@ fn a_cable_at_each_port_joins_the_power_networks() {
     // A lamp on the station by its port, wired only to the port.
     {
         let map = &mut engine
-            .grids
+            .grids_mut()
             .get_mut(station)
             .unwrap()
             .level_mut(0)
@@ -332,7 +332,7 @@ fn a_cable_at_each_port_joins_the_power_networks() {
         let _ = map.set_tile(115, 89, TileKind::Lamp);
     }
     engine.tick();
-    let station_power = &engine.grids.get(station).unwrap().level(0).unwrap().power;
+    let station_power = &engine.grids().get(station).unwrap().level(0).unwrap().power;
     assert!(
         station_power.powered.contains(&(115, 89)),
         "fed by the shuttle's reactor"
@@ -341,7 +341,7 @@ fn a_cable_at_each_port_joins_the_power_networks() {
     take_the_helm(&mut engine);
     step(&mut engine, PlayerCommand::Undock);
     assert_eq!(engine.take_notice(), Some("Undocked"));
-    let station_power = &engine.grids.get(station).unwrap().level(0).unwrap().power;
+    let station_power = &engine.grids().get(station).unwrap().level(0).unwrap().power;
     assert!(!station_power.powered.contains(&(115, 89)));
 }
 
@@ -359,7 +359,7 @@ fn undocking_pushes_items_out_of_the_port() {
     assert_eq!(engine.take_notice(), Some("Undocked"));
     let at = *engine.ecs.get::<Position>(item).unwrap();
     assert_ne!(at, port, "pushed out of the sealed port");
-    let map = &engine.grids.get(ship).unwrap().level(0).unwrap().tile_map;
+    let map = &engine.grids().get(ship).unwrap().level(0).unwrap().tile_map;
     assert!(!map.is_blocked(at.x, at.y));
 }
 
@@ -368,16 +368,16 @@ fn undocking_pushes_items_out_of_the_port() {
 #[test]
 fn deconstructing_a_docked_port_drops_the_link() {
     let mut engine = GameEngine::new_demo_scene();
-    assert_eq!(engine.grids.docks.links().len(), 1);
+    assert_eq!(engine.grids().docks.links().len(), 1);
     let (px, py) = STATION_PORT;
     engine
         .tile_map_mut()
         .set_tile(px, py, TileKind::Floor)
         .unwrap();
     engine.tick();
-    assert!(engine.grids.docks.links().is_empty());
+    assert!(engine.grids().docks.links().is_empty());
     let floor = Position::primary(px, py);
-    assert_eq!(engine.grids.docks.step_across(floor, (1, 0)), None);
+    assert_eq!(engine.grids().docks.step_across(floor, (1, 0)), None);
 }
 
 /// Put the player at the shuttle's helm and take it.
@@ -397,7 +397,7 @@ fn undock_and_dock_again_from_the_helm() {
     place_player(&mut engine, Position::new(ship, 5, 4, 0), Heading::E);
     step(&mut engine, PlayerCommand::Undock);
     assert_eq!(engine.take_notice(), Some("Take the helm first"));
-    assert!(engine.grids.docks.parent_link(ship).is_some());
+    assert!(engine.grids().docks.parent_link(ship).is_some());
     take_the_helm(&mut engine);
     assert!(engine.piloted_grid_docked());
     // Someone in the port keeps it from undocking.
@@ -420,12 +420,12 @@ fn undock_and_dock_again_from_the_helm() {
         .insert(Position::new(ship, 5, 8, 0));
     step(&mut engine, PlayerCommand::Undock);
     assert_eq!(engine.take_notice(), Some("Undocked"));
-    assert!(engine.grids.docks.links().is_empty());
+    assert!(engine.grids().docks.links().is_empty());
     // The shuttle has not moved, so it is still in range.
     assert_eq!(engine.dock_check(), Ok(()));
     step(&mut engine, PlayerCommand::Dock);
     assert_eq!(engine.take_notice(), Some("Docked"));
-    assert!(engine.grids.docks.parent_link(ship).is_some());
+    assert!(engine.grids().docks.parent_link(ship).is_some());
     // Fly away and the station port is out of range.
     step(&mut engine, PlayerCommand::Undock);
     step(
@@ -464,7 +464,7 @@ fn undock_and_dock_again_from_the_helm() {
     );
     step(&mut engine, PlayerCommand::Dock);
     assert_eq!(engine.take_notice(), Some("Docked"));
-    let shuttle = engine.grids.get(ship).unwrap();
+    let shuttle = engine.grids().get(ship).unwrap();
     assert_eq!(shuttle.transform, SHUTTLE_TRANSFORM);
 }
 
@@ -477,7 +477,7 @@ fn crew_on_the_shuttle_walk_home_across_the_dock() {
         (ship, SHUTTLE_PORT),
     ] {
         let map = &mut engine
-            .grids
+            .grids_mut()
             .get_mut(g)
             .unwrap()
             .level_mut(0)
@@ -511,7 +511,7 @@ fn saves_keep_the_dock() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
     let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
-    assert_eq!(loaded.grids.docks.links(), engine.grids.docks.links());
+    assert_eq!(loaded.grids().docks.links(), engine.grids().docks.links());
     loaded.tick();
     engine.tick();
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());

@@ -8,7 +8,7 @@
 //!
 //! - this file: [`Light`], [`LightMap`] and what blocks light;
 //! - `compute.rs`: the sources and how their light spreads;
-//! - `system.rs`: [`LightSystem`], which recomputes a grid when its inputs
+//! - `system.rs`: [`LightState`], which recomputes a grid when its inputs
 //!   change.
 //!
 //! See AGENTS.md Rule #1 and Rule #2.
@@ -17,7 +17,7 @@ mod compute;
 mod system;
 
 pub use compute::{compute_levels_light, compute_light_map, LevelLight, PLAYER_LIGHT};
-pub use system::LightSystem;
+pub use system::{light_system, LightState};
 
 use crate::game::defs::Defs;
 use crate::game::world::{TileMap, TileState};

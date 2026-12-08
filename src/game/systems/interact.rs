@@ -1,14 +1,11 @@
 //! The interact system: doors, airlocks and machines.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::world::World;
 
 use crate::game::construction::ConstructionSite;
 use crate::game::defs::Use;
 use crate::game::engine::DesignatedPlayer;
-use crate::game::grid::Grids;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids_and_commands;
 use crate::game::systems::{person_at, push_items_off, Notice};
 use crate::game::world::{
     Heading, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
@@ -27,16 +24,8 @@ use crate::game::world::{
 ///   player's own screens and commands).
 ///
 /// Straight ahead out of a docked port, the target is the port across.
-pub struct InteractSystem;
-
-impl TickSystem for InteractSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn interact_system(world: &mut World) {
+    with_grids_and_commands(world, |world, grids, input_buffer| {
         let offset = match input_buffer.pop_front() {
             Some(PlayerCommand::Interact) => None,
             Some(PlayerCommand::UseTile { dx, dy }) => Some((dx, dy)),
@@ -180,7 +169,7 @@ impl TickSystem for InteractSystem {
             }
             _ => {}
         }
-    }
+    });
 }
 
 #[cfg(test)]

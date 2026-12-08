@@ -1,53 +1,20 @@
 //! Crew systems: routine planning and path following.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids;
 use crate::game::systems::{person_at, push_items_off};
-use crate::game::world::{
-    Heading, MoveSpeed, OpenedDoor, Path, PlayerCommand, Position, Routine, StepCooldown,
-};
+use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown};
 
 /// Crew movement system: crew follow their `Path` one step every
 /// `MoveSpeed::ticks_per_step` ticks, opening closed doors in their way and
 /// closing doors they opened once they're past. Runs after the player's
 /// movement/interact/item systems.
-pub struct CrewMoveSystem;
-
-/// The tile map of the level `at` is on. The caller has checked it exists.
-/// Looked up where it is used, so the grids stay free in between (for the
-/// vertical-move check).
-fn tile_map_at(grids: &mut Grids, at: Position) -> &mut crate::game::world::TileMap {
-    &mut grids
-        .get_mut(at.grid)
-        .and_then(|g| g.level_mut(at.z))
-        .expect("the crew member's level exists")
-        .tile_map
-}
-
-/// Record `door` as the door this crew member opened and must close,
-/// unless it already has one to close.
-fn remember_door(world: &mut World, entity: Entity, door: Position) {
-    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
-        if od.0.is_none() {
-            od.0 = Some(door);
-        }
-    }
-}
-
-impl TickSystem for CrewMoveSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        _input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn crew_move_system(world: &mut World) {
+    with_grids(world, |world, grids| {
         // Collect crew in ascending PersistId order; never rely on query order.
         let mut crew: Vec<(u64, Entity)> = Vec::new();
         let mut query = world.query::<(Entity, &crate::game::world::PersistId)>();
@@ -287,11 +254,32 @@ impl TickSystem for CrewMoveSystem {
                 c.0 = cooldown;
             }
         }
+    });
+}
+
+/// The tile map of the level `at` is on. The caller has checked it exists.
+/// Looked up where it is used, so the grids stay free in between (for the
+/// vertical-move check).
+fn tile_map_at(grids: &mut Grids, at: Position) -> &mut crate::game::world::TileMap {
+    &mut grids
+        .get_mut(at.grid)
+        .and_then(|g| g.level_mut(at.z))
+        .expect("the crew member's level exists")
+        .tile_map
+}
+
+/// Record `door` as the door this crew member opened and must close,
+/// unless it already has one to close.
+fn remember_door(world: &mut World, entity: Entity, door: Position) {
+    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+        if od.0.is_none() {
+            od.0 = Some(door);
+        }
     }
 }
 
 /// Crew planning system: gives crew members paths to follow based on their
-/// shift routine. Runs before CrewMoveSystem so crew always have a current
+/// shift routine. Runs before crew_move_system so crew always have a current
 /// path to execute.
 ///
 /// Each tick, for each crew member with a Routine:
@@ -304,16 +292,8 @@ impl TickSystem for CrewMoveSystem {
 ///      If None, set replan_ticks_left = REPLAN_DELAY_TICKS.
 ///    - At or near spot: decrement idle_ticks_left. When 0, pick a wander
 ///      target with SimRng, path to it, reset idle_ticks_left.
-pub struct CrewPlanSystem;
-
-impl TickSystem for CrewPlanSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        _input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn crew_plan_system(world: &mut World) {
+    with_grids(world, |world, grids| {
         // Collect crew in ascending PersistId order.
         let mut crew: Vec<(u64, Entity)> = Vec::new();
         let mut query = world.query::<(Entity, &crate::game::world::PersistId)>();
@@ -483,7 +463,7 @@ impl TickSystem for CrewPlanSystem {
                 }
             }
         }
-    }
+    });
 }
 
 /// The game's definitions.

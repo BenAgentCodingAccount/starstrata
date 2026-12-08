@@ -6,12 +6,9 @@
 //! most one queued `PlayerCommand`. No delta time, no rendering.
 //!
 //! Where the rest lives:
-//! - `crate::game::schedule`: `TickSystem`, `SystemSchedule`, `default_schedule()`.
+//! - `crate::game::schedule`: `default_schedule()` and the per-tick resources.
 //! - `crate::game::systems`: the tick systems, one file per area.
 //! - `crate::game::persistence`: `sim_state()`, `from_sim_state()`, `canonical_hash()`.
-//!
-//! The schedule and system types are re-exported here so older
-//! `crate::game::engine::...` paths keep working.
 
 use std::collections::VecDeque;
 
@@ -28,13 +25,8 @@ use crate::game::level::{Level, Levels};
 use crate::game::lighting::LightMap;
 use crate::game::power::PowerStatus;
 use crate::game::rng::SimRng;
-use crate::game::schedule::default_schedule;
-pub use crate::game::schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
-pub use crate::game::systems::{
-    AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockSystem,
-    FaceSystem, InteractSystem, ItemSystem, MovementSystem, Notice, PlaceSiteSystem, PowerSystem,
-    WorkSystem,
-};
+use crate::game::schedule::{default_schedule, CoreSystems, TickCommands, TickCount};
+use crate::game::systems::Notice;
 use crate::game::world::{
     Decoration, Heading, MoveIntent, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
 };
@@ -50,21 +42,18 @@ pub struct DesignatedPlayer(pub Option<Entity>);
 #[derive(Resource, Default, Debug)]
 pub struct NextPersistId(pub u64);
 
-/// Wraps a `bevy_ecs` world plus the grids (stations and ships) and the
-/// command input buffer. Single-threaded; all state changes happen inside
-/// `tick`.
+/// Wraps a `bevy_ecs` world, the command input buffer and the tick
+/// schedule. Single-threaded; all state changes happen inside `tick`.
 pub struct GameEngine {
-    /// Every grid: tiles, atmosphere, light and power. The primary grid (the
-    /// station) always exists; the demo scene adds a shuttle.
-    pub grids: Grids,
-    /// `bevy_ecs` world holding entities/components (`Position`, ...).
+    /// `bevy_ecs` world holding entities/components (`Position`, ...) and
+    /// the resources: every grid ([`Grids`], see [`GameEngine::grids`]),
+    /// the [`TickCount`], the defs and the RNG.
     pub ecs: World,
     /// Buffered commands, resolved FIFO: one per tick (a turn and the
     /// command after it count as one; see [`take_tick_commands`]).
     pub(super) input_buffer: VecDeque<PlayerCommand>,
-    pub(super) tick_count: u64,
-    /// Fixed-order system schedule.
-    pub(super) schedule: SystemSchedule,
+    /// The fixed-order tick schedule (`default_schedule`).
+    pub(super) schedule: bevy_ecs::schedule::Schedule,
     /// Debug flag for optional logging.
     pub(super) debug: bool,
 }
@@ -99,12 +88,13 @@ impl GameEngine {
         // correct before the first tick.
         let mut grids = Grids::new();
         grids.spawn_grid(levels, GridTransform::IDENTITY, true);
+        ecs.insert_resource(grids);
+        ecs.insert_resource(TickCount(0));
+        ecs.insert_resource(TickCommands::default());
 
         let mut engine = Self {
-            grids,
             ecs,
             input_buffer: VecDeque::new(),
-            tick_count: 0,
             schedule,
             debug: false,
         };
@@ -181,7 +171,7 @@ impl GameEngine {
         let mut engine = GameEngine::new_with_defs(levels, defs);
         // Replace default atmosphere with demo atmosphere (station starts full
         // of air, on every level)
-        let station = engine.grids.primary_mut();
+        let station = engine.grids_mut().primary_mut();
         for (_, level) in station.levels.iter_mut() {
             use crate::game::demo_scene::{
                 STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y,
@@ -195,18 +185,21 @@ impl GameEngine {
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
         // The demo shuttle: a second grid, docked to the station's airlock.
-        let shuttle = engine.grids.spawn_grid(
+        let shuttle = engine.grids_mut().spawn_grid(
             Levels::single(Level::new(crate::game::demo_scene::build_demo_shuttle())),
             crate::game::demo_scene::SHUTTLE_TRANSFORM,
             false,
         );
-        let ship = engine.grids.get_mut(shuttle).expect("shuttle just spawned");
+        let ship = engine
+            .grids_mut()
+            .get_mut(shuttle)
+            .expect("shuttle just spawned");
         for (_, level) in ship.levels.iter_mut() {
             level.atmos = Atmosphere::new_filled(&level.tile_map);
         }
         let (rx, ry) = crate::game::demo_scene::SHUTTLE_REACTOR;
         let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry, 0), Decoration { kind: 1 }));
-        crate::game::dock::dock(&mut engine.grids, shuttle)
+        crate::game::dock::dock(engine.grids_mut(), shuttle)
             .expect("the demo shuttle starts docked");
         engine.rebuild_power_status();
         engine.rebuild_light_map();
@@ -217,7 +210,7 @@ impl GameEngine {
     ///
     /// Panics if the primary grid has no level 0.
     pub fn base_level(&self) -> &Level {
-        self.grids
+        self.grids()
             .primary()
             .level(0)
             .expect("the primary grid has a level 0")
@@ -225,7 +218,7 @@ impl GameEngine {
 
     /// The primary grid's base level, mutably (scene setup and tests).
     pub fn base_level_mut(&mut self) -> &mut Level {
-        self.grids
+        self.grids_mut()
             .primary_mut()
             .level_mut(0)
             .expect("the primary grid has a level 0")
@@ -301,15 +294,26 @@ impl GameEngine {
     }
 
     pub fn tick_count(&self) -> u64 {
-        self.tick_count
+        self.ecs.resource::<TickCount>().0
+    }
+
+    /// Every grid: tiles, atmosphere, light and power. The primary grid (the
+    /// station) always exists; the demo scene adds a shuttle.
+    pub fn grids(&self) -> &Grids {
+        self.ecs.resource::<Grids>()
+    }
+
+    /// [`GameEngine::grids`], to change.
+    pub fn grids_mut(&mut self) -> &mut Grids {
+        self.ecs.resource_mut::<Grids>().into_inner()
     }
 
     /// The grid the player is on, or the primary grid when there is no
     /// player. Renderers draw this grid.
     pub fn view_grid(&self) -> &Grid {
         self.player_position()
-            .and_then(|p| self.grids.get(p.grid))
-            .unwrap_or_else(|| self.grids.primary())
+            .and_then(|p| self.grids().get(p.grid))
+            .unwrap_or_else(|| self.grids().primary())
     }
 
     /// The level of the view grid the player is on: the one renderers draw.
@@ -386,13 +390,13 @@ impl GameEngine {
         let Some(piloting) = self.piloting() else {
             return Err(crate::game::systems::TAKE_THE_HELM);
         };
-        crate::game::dock::find_dock(&self.grids, piloting.grid).map(|_| ())
+        crate::game::dock::find_dock(self.grids(), piloting.grid).map(|_| ())
     }
 
     /// Whether the grid the player is piloting is docked to another.
     pub fn piloted_grid_docked(&self) -> bool {
         self.piloting()
-            .is_some_and(|p| self.grids.docks.parent_link(p.grid).is_some())
+            .is_some_and(|p| self.grids().docks.parent_link(p.grid).is_some())
     }
 
     /// Player facing direction for read-only consumption by renderers.
@@ -427,7 +431,7 @@ impl GameEngine {
         let kind = match action {
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
             SiteAction::Deconstruct => PlayerActionKind::Deconstruct(
-                self.grids
+                self.grids()
                     .get(site.grid)?
                     .level(site.z)?
                     .tile_map
@@ -494,43 +498,42 @@ impl GameEngine {
     /// state unchanged (except for Heading updates on moves).
     pub fn tick(&mut self) {
         // Remember where every grid was, for drawing between ticks.
-        for grid in self.grids.iter_mut() {
+        for grid in self.grids_mut().iter_mut() {
             grid.previous_transform = grid.transform;
         }
         // Run all systems in order via schedule, on this tick's commands
         // only. A command no system took (a schedule without its system)
         // goes back to the front of the queue, so none is lost.
-        let mut commands = take_tick_commands(&mut self.input_buffer);
-        self.schedule.run_all(
-            &mut self.ecs,
-            &mut self.grids,
-            self.tick_count,
-            &mut commands,
-        );
-        while let Some(left) = commands.pop_back() {
-            self.input_buffer.push_front(left);
+        let commands = take_tick_commands(&mut self.input_buffer);
+        self.ecs.insert_resource(TickCommands(commands));
+        self.schedule.run(&mut self.ecs);
+        let mut left = std::mem::take(&mut self.ecs.resource_mut::<TickCommands>().0);
+        while let Some(command) = left.pop_back() {
+            self.input_buffer.push_front(command);
         }
 
-        self.tick_count += 1;
+        self.ecs.resource_mut::<TickCount>().0 += 1;
 
         if self.debug {
             if let Some(pos) = self.player_position() {
                 println!(
                     "[debug] tick={} player=({}, {})",
-                    self.tick_count, pos.x, pos.y
+                    self.tick_count(),
+                    pos.x,
+                    pos.y
                 );
             }
         }
     }
 
-    /// Register a system to run after the default schedule's systems.
-    pub fn register_system(
+    /// Add a system (or a chain of them) to run after the default
+    /// schedule's systems, each tick.
+    pub fn add_system<M>(
         &mut self,
-        name: impl Into<String>,
-        system: Box<dyn TickSystem>,
-        config: SystemConfig,
-    ) -> usize {
-        self.schedule.register(name, system, config)
+        systems: impl bevy_ecs::schedule::IntoSystemConfigs<M>,
+    ) -> &mut Self {
+        self.schedule.add_systems(systems.after(CoreSystems));
+        self
     }
 }
 
