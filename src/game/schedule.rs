@@ -25,8 +25,6 @@ pub enum RunCondition {
     EveryTick,
     /// Run every N ticks.
     FixedInterval(u64),
-    /// Run only when explicitly triggered (reserved for future).
-    EventDriven,
 }
 
 /// Configuration for a registered system.
@@ -34,22 +32,12 @@ pub enum RunCondition {
 pub struct SystemConfig {
     /// When the system should run.
     pub run_condition: RunCondition,
-    /// If true, system may be executed in parallel with other
-    /// `parallelizable=true` systems in the same phase.
-    /// Phase 1: always false (single-threaded).
-    pub parallelizable: bool,
-    /// Optional phase name for grouping parallel systems.
-    /// Systems with the same phase name and `parallelizable=true`
-    /// may be batched together in the future.
-    pub phase: Option<String>,
 }
 
 impl Default for SystemConfig {
     fn default() -> Self {
         Self {
             run_condition: RunCondition::EveryTick,
-            parallelizable: false,
-            phase: None,
         }
     }
 }
@@ -79,84 +67,44 @@ pub trait TickSystem: Send + Sync {
 
 /// Internal registry entry for a registered system.
 struct RegisteredSystem {
-    #[allow(dead_code)]
+    #[cfg_attr(not(test), allow(dead_code))]
     name: String,
     system: Box<dyn TickSystem>,
     config: SystemConfig,
 }
 
-/// System phase: sequential or parallel batch.
-enum SystemPhase {
-    /// Systems run sequentially in order.
-    Sequential(Vec<RegisteredSystem>),
-    /// Systems run in parallel (future); for now run sequentially but flagged.
-    Parallel(Vec<RegisteredSystem>),
-}
-
-impl SystemPhase {
-    fn systems(&self) -> &[RegisteredSystem] {
-        match self {
-            SystemPhase::Sequential(v) | SystemPhase::Parallel(v) => v,
-        }
-    }
-}
-
 /// Fixed-order system schedule with dynamic registration and per-system config.
-/// Systems are executed in registration order within each phase.
-/// Phase 1: all systems sequential; parallel execution reserved for Phase 2+.
+/// Systems run one after another in registration order, on one thread.
 pub struct SystemSchedule {
-    phases: Vec<SystemPhase>,
+    systems: Vec<RegisteredSystem>,
 }
 
 impl SystemSchedule {
     /// Create a new empty schedule.
     pub fn new() -> Self {
-        Self { phases: vec![] }
+        Self { systems: vec![] }
     }
 
-    /// Register a system with the given name and config.
-    ///
-    /// Systems run in registration order. A system joins the last phase when
-    /// it is of the same kind (sequential, or parallel with the same phase
-    /// name), else starts a new phase: never an earlier phase, which would
-    /// run it ahead of systems registered before it. Returns the system's
-    /// index in the whole schedule.
+    /// Register a system with the given name and config, to run after every
+    /// system registered before it. Returns its index in the schedule.
     pub fn register(
         &mut self,
         name: impl Into<String>,
         system: Box<dyn TickSystem>,
         config: SystemConfig,
     ) -> usize {
-        let index = self.phases.iter().map(|p| p.systems().len()).sum();
-        let parallel = config
-            .parallelizable
-            .then(|| config.phase.clone())
-            .flatten();
-        let registered = RegisteredSystem {
+        self.systems.push(RegisteredSystem {
             name: name.into(),
             system,
             config,
-        };
-        match (self.phases.last_mut(), parallel) {
-            (Some(SystemPhase::Sequential(v)), None) => v.push(registered),
-            (Some(SystemPhase::Parallel(v)), Some(phase))
-                if v.first().and_then(|r| r.config.phase.as_deref()) == Some(phase.as_str()) =>
-            {
-                v.push(registered)
-            }
-            (_, None) => self.phases.push(SystemPhase::Sequential(vec![registered])),
-            (_, Some(_)) => self.phases.push(SystemPhase::Parallel(vec![registered])),
-        }
-        index
+        });
+        self.systems.len() - 1
     }
 
     /// Every system's name, in run order.
     #[cfg(test)]
     fn names(&self) -> impl Iterator<Item = &str> {
-        self.phases
-            .iter()
-            .flat_map(|p| p.systems())
-            .map(|s| s.name.as_str())
+        self.systems.iter().map(|s| s.name.as_str())
     }
 
     /// Execute all systems in order, respecting run conditions.
@@ -167,23 +115,9 @@ impl SystemSchedule {
         tick: u64,
         input_buffer: &mut VecDeque<PlayerCommand>,
     ) {
-        for phase in &mut self.phases {
-            match phase {
-                SystemPhase::Sequential(systems) => {
-                    for sys in systems {
-                        if Self::should_run(sys, tick) {
-                            sys.system.run(world, grids, tick, input_buffer);
-                        }
-                    }
-                }
-                SystemPhase::Parallel(systems) => {
-                    // Phase 1: run sequentially but flagged for future parallelism
-                    for sys in systems {
-                        if Self::should_run(sys, tick) {
-                            sys.system.run(world, grids, tick, input_buffer);
-                        }
-                    }
-                }
+        for sys in &mut self.systems {
+            if Self::should_run(sys, tick) {
+                sys.system.run(world, grids, tick, input_buffer);
             }
         }
     }
@@ -199,7 +133,6 @@ impl SystemSchedule {
         match sys.config.run_condition {
             RunCondition::EveryTick => true,
             RunCondition::FixedInterval(n) => (tick + 1).is_multiple_of(n.max(1)),
-            RunCondition::EventDriven => false, // Reserved for future
         }
     }
 }
@@ -257,7 +190,6 @@ pub(crate) fn default_schedule() -> SystemSchedule {
         Box::new(AtmosphereSystem::new()),
         SystemConfig {
             run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
-            ..Default::default()
         },
     );
     // Lighting runs after power and atmosphere. It caches the derived
@@ -313,8 +245,6 @@ mod tests {
             Box::new(Recorder(runs.clone())),
             SystemConfig {
                 run_condition: RunCondition::FixedInterval(n),
-                parallelizable: false,
-                phase: None,
             },
         );
         let (mut world, mut grids, mut input) = (World::new(), Grids::new(), VecDeque::new());
@@ -326,29 +256,18 @@ mod tests {
     }
 
     #[test]
-    fn a_parallel_system_never_runs_ahead_of_earlier_ones() {
-        let parallel = || SystemConfig {
-            parallelizable: true,
-            phase: Some("p".into()),
-            ..SystemConfig::default()
-        };
+    fn systems_run_in_registration_order() {
         let mut schedule = SystemSchedule::new();
         let runs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut add =
-            |name: &str, config| schedule.register(name, Box::new(Recorder(runs.clone())), config);
-        let indices = [
-            add("a", SystemConfig::default()),
-            add("b", parallel()),
-            add("c", parallel()),
-            add("d", SystemConfig::default()),
-            add("e", parallel()),
-        ];
-        assert_eq!(indices, [0, 1, 2, 3, 4], "indices count the whole schedule");
-        assert_eq!(
-            schedule.names().collect::<Vec<_>>(),
-            ["a", "b", "c", "d", "e"],
-            "e joins no earlier phase"
-        );
+        let indices: Vec<usize> = ["a", "b", "c"]
+            .iter()
+            .map(|name| {
+                let recorder = Box::new(Recorder(runs.clone()));
+                schedule.register(*name, recorder, SystemConfig::default())
+            })
+            .collect();
+        assert_eq!(indices, [0, 1, 2]);
+        assert_eq!(schedule.names().collect::<Vec<_>>(), ["a", "b", "c"]);
     }
 
     #[test]
@@ -416,8 +335,6 @@ mod tests {
             Box::new(CounterSystem),
             SystemConfig {
                 run_condition: RunCondition::FixedInterval(3),
-                parallelizable: false,
-                phase: None,
             },
         );
 

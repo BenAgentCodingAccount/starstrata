@@ -523,7 +523,7 @@ impl GameEngine {
         }
     }
 
-    /// Register a new system dynamically (for Phase 2+).
+    /// Register a system to run after the default schedule's systems.
     pub fn register_system(
         &mut self,
         name: impl Into<String>,
