@@ -126,7 +126,7 @@ fn demo_no_entity_on_space_tile() {
     let mut engine = GameEngine::new_demo_scene();
     let state = engine.sim_state();
     for entity in &state.entities {
-        if let Some((grid, x, y, z)) = entity.position {
+        if let Some((grid, x, y, z)) = entity.position() {
             let tm = &engine
                 .grids()
                 .get(crate::game::GridId(grid))

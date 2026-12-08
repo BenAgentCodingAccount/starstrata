@@ -1,8 +1,11 @@
 //! Unit tests for saving and loading the simulation.
 
 use super::*;
+use crate::game::construction::SiteAction;
+use crate::game::state::ComponentRecord;
 use crate::game::test_support::*;
 use crate::game::world::PlayerCommand;
+use crate::game::world::{PersistId, Position};
 
 #[test]
 fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
@@ -495,8 +498,8 @@ fn an_entity_saved_without_a_position_loads_without_one() {
     let mut state = engine.sim_state();
     let mut held = state.entities[0].clone();
     held.id = state.next_persist_id;
-    held.player = false;
-    held.position = None;
+    held.components
+        .retain(|c| !matches!(c, ComponentRecord::Position(_)));
     state.next_persist_id += 1;
     state.entities.push(held.clone());
     let mut loaded = GameEngine::from_sim_state(&state).unwrap();
@@ -510,7 +513,7 @@ fn an_entity_saved_without_a_position_loads_without_one() {
     assert_eq!(at, None, "no position is made up");
     let saved = loaded.sim_state();
     let again = saved.entities.iter().find(|e| e.id == held.id).unwrap();
-    assert_eq!(again.position, None);
+    assert_eq!(again.position(), None);
 }
 
 #[test]
@@ -611,7 +614,7 @@ fn the_designated_player_survives_a_save_even_without_the_marker_at_first() {
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 13] = [
+    let cases: [(&str, Break); 19] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -620,25 +623,63 @@ fn a_malformed_save_is_refused_not_a_panic() {
         }),
         ("an unknown tile", |s| s.grids[0].levels[0].tiles[0] = 255),
         ("two entities, one id", |s| {
-            s.entities.push(s.entities[0].clone())
+            let first = s.entities[0].clone();
+            s.entities.insert(1, first)
         }),
         ("an id not below next_persist_id", |s| {
             s.next_persist_id = s.entities.iter().map(|e| e.id).max().unwrap()
         }),
+        ("entities out of id order", |s| s.entities.swap(0, 1)),
         ("an entity off the map", |s| {
+            let at = s.entities[0].position().unwrap();
+            set(
+                &mut s.entities[0],
+                ComponentRecord::Position((at.0, u16::MAX, at.2, at.3)),
+            );
+        }),
+        ("a path step off the map", |s| {
+            set(
+                &mut s.entities[0],
+                ComponentRecord::Path(vec![(0, 0, 0, i16::MAX)]),
+            );
+        }),
+        ("an unknown site action", |s| {
+            set(
+                &mut s.entities[0],
+                ComponentRecord::ConstructionSite(u8::MAX, 0),
+            );
+        }),
+        ("an unknown routine", |s| {
             let e = s
                 .entities
                 .iter_mut()
-                .find(|e| e.position.is_some())
+                .find(|e| routine(e).is_some())
                 .unwrap();
-            e.position.as_mut().unwrap().1 = u16::MAX;
+            let mut r = routine(e).unwrap();
+            r.def_index = u8::MAX;
+            set(e, ComponentRecord::Routine(r));
         }),
-        ("an unknown site action", |s| {
-            s.entities[0].construction_site = Some(u8::MAX)
+        ("an unknown routine phase", |s| {
+            let e = s
+                .entities
+                .iter_mut()
+                .find(|e| routine(e).is_some())
+                .unwrap();
+            let mut r = routine(e).unwrap();
+            r.phase = 7;
+            set(e, ComponentRecord::Routine(r));
         }),
-        ("an unknown routine", |s| {
-            let e = s.entities.iter_mut().find(|e| e.routine.is_some()).unwrap();
-            e.routine.as_mut().unwrap().def_index = u8::MAX;
+        ("an unknown crew role", |s| {
+            set(&mut s.entities[0], ComponentRecord::CrewRole(u8::MAX));
+        }),
+        ("components out of order", |s| {
+            let e = &mut s.entities[0];
+            set(e, ComponentRecord::Crew);
+            e.components.swap(0, 1);
+        }),
+        ("a component twice", |s| {
+            let e = &mut s.entities[0];
+            e.components.insert(0, e.components[0].clone());
         }),
         ("a player that isn't saved", |s| s.player = Some(u64::MAX)),
         ("a dock to a missing grid", |s| {
@@ -676,4 +717,121 @@ fn a_dock_whose_port_is_gone_is_dropped_on_load() {
 
     let loaded = GameEngine::from_sim_state(&state).expect("loads");
     assert!(loaded.grids().docks.links().is_empty());
+}
+
+/// Give `entity` `record`, replacing one of its kind, in kind order.
+fn set(entity: &mut crate::game::state::EntityRecord, record: ComponentRecord) {
+    entity.components.retain(|c| c.kind() != record.kind());
+    let at = entity
+        .components
+        .partition_point(|c| c.kind() < record.kind());
+    entity.components.insert(at, record);
+}
+
+/// The entity's saved routine, if it has one.
+fn routine(entity: &crate::game::state::EntityRecord) -> Option<crate::game::state::RoutineRecord> {
+    entity.components.iter().find_map(|c| match c {
+        ComponentRecord::Routine(r) => Some(r.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn every_saved_component_round_trips_in_codec_order() {
+    use crate::game::state::{EntityRecord, ItemRecord, RoutineRecord};
+    let mut engine = GameEngine::new_demo_scene();
+    let mut state = engine.sim_state();
+    let at = state.entities[0]
+        .position()
+        .expect("the first entity is placed");
+    let item = ItemRecord {
+        item_type_id: 1,
+        stack_count: 2,
+        max_stack: 10,
+    };
+    let every = vec![
+        ComponentRecord::Position(at),
+        ComponentRecord::Crew,
+        ComponentRecord::Item(item.clone()),
+        ComponentRecord::Inventory(vec![None, Some(item)]),
+        ComponentRecord::Heading(crate::game::heading::Heading::E),
+        ComponentRecord::Path(vec![at, at]),
+        ComponentRecord::MoveSpeed(3),
+        ComponentRecord::StepCooldown(2),
+        ComponentRecord::OpenedDoor(Some(at)),
+        ComponentRecord::CrewRole(1),
+        ComponentRecord::Routine(RoutineRecord {
+            def_index: 0,
+            phase: 1,
+            phase_ticks_left: 9,
+            idle_ticks_left: 8,
+            replan_ticks_left: 7,
+        }),
+        ComponentRecord::Decoration(1),
+        ComponentRecord::ConstructionSite(SiteAction::Deconstruct.as_u8(), 4),
+        ComponentRecord::WorkingOn(at),
+        ComponentRecord::Piloting(at.0, at.3, at.1, at.2, 1, -1, 0),
+        ComponentRecord::StatOverrides(crate::game::defs::StatOverrides::default()),
+    ];
+    let kinds: Vec<usize> = every.iter().map(ComponentRecord::kind).collect();
+    assert_eq!(
+        kinds,
+        (0..ComponentRecord::KINDS).collect::<Vec<_>>(),
+        "one of each, in order"
+    );
+    let id = state.next_persist_id;
+    state.next_persist_id += 1;
+    state.entities.push(EntityRecord {
+        id,
+        components: every.clone(),
+    });
+    let mut loaded = GameEngine::from_sim_state(&state).expect("loads");
+    let saved = loaded.sim_state();
+    let again = saved.entities.iter().find(|e| e.id == id).expect("saved");
+    assert_eq!(
+        again.components, every,
+        "each codec writes back what it read"
+    );
+    assert_eq!(saved, state, "the whole save round-trips");
+}
+
+#[test]
+fn every_component_of_a_saved_entity_has_a_codec() {
+    // The demo after a while: crew walking routines, the player working a
+    // site and at the helm.
+    let mut engine = GameEngine::new_demo_scene();
+    for _ in 0..300 {
+        engine.tick();
+    }
+    let saved: Vec<&str> = components::CODECS.iter().map(|c| (c.type_name)()).collect();
+    // Saved apart from the component list: the id itself, and the player
+    // marker (`SimState::player`).
+    let elsewhere = [
+        std::any::type_name::<PersistId>(),
+        std::any::type_name::<crate::game::test_room::Player>(),
+    ];
+    let entities: Vec<bevy_ecs::entity::Entity> = engine
+        .ecs
+        .query_filtered::<bevy_ecs::entity::Entity, bevy_ecs::query::With<PersistId>>()
+        .iter(&engine.ecs)
+        .collect();
+    assert!(!entities.is_empty());
+    for entity in entities {
+        for info in engine.ecs.inspect_entity(entity) {
+            let name = info.name();
+            assert!(
+                saved.contains(&name) || elsewhere.contains(&name),
+                "{name} is on a saved entity but no codec saves it"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_unknown_component_is_refused() {
+    let mut engine = GameEngine::new_with_test_room();
+    let text = ron::ser::to_string(&engine.sim_state()).unwrap();
+    let broken = text.replacen("Heading(", "Mystery(", 1);
+    assert_ne!(broken, text, "the save has a heading to rename");
+    assert!(ron::de::from_str::<crate::game::state::SimState>(&broken).is_err());
 }
