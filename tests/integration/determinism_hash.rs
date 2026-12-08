@@ -227,7 +227,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// holes (z-levels phase 4): the other levels' air and light change. A
 /// digest of level 0's tiles, air and power and of every entity matches main
 /// exactly.
-const DEMO_SCENE_HASH_1000: u64 = 15115117185096952948;
+/// Updated because SAVE_VERSION 20 saves each entity as a list of component
+/// records: the hash is of the save text. A dump of every entity's
+/// components and of the rest of the state matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 3554308745517464134;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -310,7 +313,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// holes (z-levels phase 4): the other levels' air and light change. A
 /// digest of level 0's tiles, air and power and of every entity matches main
 /// exactly.
-const DEMO_CREW_HASH_3000: u64 = 12820078536111843031;
+/// Updated because SAVE_VERSION 20 saves each entity as a list of component
+/// records: the hash is of the save text. A dump of every entity's
+/// components and of the rest of the state matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 7210238601103805757;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -478,14 +484,15 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
 
     // Verify entity counts
     let state = loaded.sim_state();
-    let player_count = state.entities.iter().filter(|e| e.player).count();
-    let crew_count = state.entities.iter().filter(|e| e.crew).count();
-    let item_count = state.entities.iter().filter(|e| e.item.is_some()).count();
-    let reactor_count = state
-        .entities
-        .iter()
-        .filter(|e| e.decoration.is_some())
-        .count();
+    use starstrata::game::ComponentRecord;
+    let having = |is: fn(&ComponentRecord) -> bool| {
+        let with = |e: &&starstrata::game::EntityRecord| e.components.iter().any(is);
+        state.entities.iter().filter(with).count()
+    };
+    let player_count = usize::from(state.player.is_some());
+    let crew_count = having(|c| matches!(c, ComponentRecord::Crew));
+    let item_count = having(|c| matches!(c, ComponentRecord::Item(_)));
+    let reactor_count = having(|c| matches!(c, ComponentRecord::Decoration(_)));
 
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 4, "exactly 4 crew");

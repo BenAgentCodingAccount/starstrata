@@ -15,7 +15,7 @@
 
 use starstrata::game::construction::{SiteAction, Structure};
 use starstrata::game::engine::GameEngine;
-use starstrata::game::state::{SimState, TileStateRecord};
+use starstrata::game::state::{ComponentRecord, SimState, TileStateRecord};
 use starstrata::game::world::{tile_to_discriminant, PlayerCommand, TileKind, TileMap, Underlay};
 use starstrata::launcher::save_system::SAVE_VERSION;
 
@@ -129,6 +129,17 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         table.push((b"site_action:", SiteAction::Build(structure).as_u8()));
     }
     table.push((b"site_action:", SiteAction::Deconstruct.as_u8()));
+
+    // Every saved component's name and place in an entity's list: a RON
+    // value keeps neither (`ron::Value` drops enum variant names).
+    let components = sample_components();
+    assert_eq!(components.len(), ComponentRecord::KINDS, "one of each kind");
+    for record in &components {
+        let text = ron::ser::to_string(record).expect("ron serialize");
+        let name = text.split('(').next().unwrap_or_default();
+        let label = format!("component {name}:").into_bytes().leak();
+        table.push((label, record.kind() as u8));
+    }
 
     // One of each saved `PlayerCommand` command code, read by enqueuing each
     // variant on a `GameEngine` and inspecting `sim_state().input_buffer`.
@@ -342,41 +353,7 @@ fn sample_state() -> SimState {
         )],
         entities: vec![starstrata::game::state::EntityRecord {
             id: 1,
-            position: Some((0, 5, 5, -1)),
-            player: true,
-            crew: false,
-            item: Some(starstrata::game::state::ItemRecord {
-                item_type_id: 1,
-                stack_count: 2,
-                max_stack: 10,
-            }),
-            inventory: Some(vec![
-                Some(starstrata::game::state::ItemRecord {
-                    item_type_id: 2,
-                    stack_count: 1,
-                    max_stack: 5,
-                }),
-                None,
-            ]),
-            facing: Some(starstrata::game::heading::Heading::E),
-            path: Some(vec![(0, 6, 5, -1)]),
-            move_speed: Some(3),
-            step_cooldown: Some(0),
-            opened_door: Some(Some((0, 7, 5, -1))),
-            crew_role: Some(0),
-            routine: Some(starstrata::game::state::RoutineRecord {
-                def_index: 0,
-                phase: 0,
-                phase_ticks_left: 5,
-                idle_ticks_left: 2,
-                replan_ticks_left: 1,
-            }),
-            decoration: Some(1),
-            construction_site: Some(0),
-            construction_progress: Some(5),
-            working_on: Some((0, 5, 6, 0)),
-            piloting: Some((1, 2, 3, 1, 1, -1, 0)),
-            overrides: Some(sample_overrides()),
+            components: sample_components(),
         }],
         input_buffer: vec![
             (0, 1, 0), // Move
@@ -385,6 +362,47 @@ fn sample_state() -> SimState {
             (3, 0, 5), // Drop
         ],
     }
+}
+
+/// One record of every saved component kind, in kind order: the sample
+/// entity has them all, so each payload's shape is in the fingerprint.
+fn sample_components() -> Vec<ComponentRecord> {
+    use starstrata::game::state::{ItemRecord, RoutineRecord};
+    vec![
+        ComponentRecord::Position((0, 5, 5, -1)),
+        ComponentRecord::Crew,
+        ComponentRecord::Item(ItemRecord {
+            item_type_id: 1,
+            stack_count: 2,
+            max_stack: 10,
+        }),
+        ComponentRecord::Inventory(vec![
+            Some(ItemRecord {
+                item_type_id: 2,
+                stack_count: 1,
+                max_stack: 5,
+            }),
+            None,
+        ]),
+        ComponentRecord::Heading(starstrata::game::heading::Heading::E),
+        ComponentRecord::Path(vec![(0, 6, 5, -1)]),
+        ComponentRecord::MoveSpeed(3),
+        ComponentRecord::StepCooldown(0),
+        ComponentRecord::OpenedDoor(Some((0, 7, 5, -1))),
+        ComponentRecord::CrewRole(0),
+        ComponentRecord::Routine(RoutineRecord {
+            def_index: 0,
+            phase: 0,
+            phase_ticks_left: 5,
+            idle_ticks_left: 2,
+            replan_ticks_left: 1,
+        }),
+        ComponentRecord::Decoration(1),
+        ComponentRecord::ConstructionSite(0, 5),
+        ComponentRecord::WorkingOn((0, 5, 6, 0)),
+        ComponentRecord::Piloting(1, 2, 3, 1, 1, -1, 0),
+        ComponentRecord::StatOverrides(sample_overrides()),
+    ]
 }
 
 /// One entry per save format: (SAVE_VERSION, fingerprint).
@@ -407,6 +425,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (17, 0xf59ec5527216e77a),
     (18, 0xb370dc7081776191),
     (19, 0xcc21d3cd3cc42660),
+    // 20: entities save a list of component records, one codec each.
+    (20, 0x2b0c2ccd6278b5e1),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

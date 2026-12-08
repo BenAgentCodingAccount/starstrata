@@ -87,7 +87,7 @@ starstrata/
 │   │   │   ├── dock.rs          # board_system, dock_system
 │   │   │   ├── flight.rs        # flight_system (helm controls, grid motion)
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
-│   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`)
+│   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
 │   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position` with its level `z`, `Path`, ...)
 │   │   ├── state.rs     # `SimState` save records

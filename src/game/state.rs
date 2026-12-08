@@ -19,57 +19,75 @@ pub struct TileStateRecord {
     pub value: bool,
 }
 
-/// Record of an entity in the simulation state.
+/// A place in a save: `(grid, x, y, z)`.
+pub type PlaceRecord = (u16, u16, u16, i16);
+
+/// Record of an entity in the simulation state: its id and the components
+/// a save keeps. SAVE_VERSION 20+: a list of [`ComponentRecord`]s, was one
+/// field per component.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct EntityRecord {
     /// Persistent entity identifier.
     pub id: u64,
-    /// Entity position as `(grid, x, y, z)`, if it has a Position component.
-    /// SAVE_VERSION 16+: holds the level `z`. `None` loads as an entity
-    /// with no position: one is never made up.
-    pub position: Option<(u16, u16, u16, i16)>,
-    /// Whether this entity has the `Player` marker. Loading designates
-    /// `SimState::player` instead, which names the same entity.
-    pub player: bool,
-    /// Whether this entity is a crew member.
-    pub crew: bool,
-    /// Item data if this entity is an item.
-    pub item: Option<ItemRecord>,
-    /// Inventory contents if this entity has an inventory.
-    pub inventory: Option<Vec<Option<ItemRecord>>>,
-    /// Heading, if this entity has one (characters always do).
-    /// SAVE_VERSION 15+: a `Heading`, was `(dx, dy)`.
-    pub facing: Option<crate::game::heading::Heading>,
-    /// Remaining path steps, each `(grid, x, y, z)`, if this entity is a
-    /// crew member with a path. SAVE_VERSION 16+: holds the level `z`.
-    pub path: Option<Vec<(u16, u16, u16, i16)>>,
-    /// Ticks per step if this entity is a crew member.
-    pub move_speed: Option<u16>,
-    /// Ticks until the crew member's next step is allowed.
-    pub step_cooldown: Option<u16>,
-    /// Door this crew member opened and must close, if any, as `(grid, x,
-    /// y, z)`. SAVE_VERSION 18+: holds the grid and level.
-    pub opened_door: Option<Option<(u16, u16, u16, i16)>>,
-    /// Crew role, if this entity is a crew member.
-    pub crew_role: Option<u8>,
-    /// Crew routine state, if this entity is a crew member with a routine.
-    pub routine: Option<RoutineRecord>,
-    /// Decoration kind if this entity is a decoration (e.g., reactor).
-    pub decoration: Option<u16>,
-    /// Construction site action (as `u8` encoding) if this entity is a site.
-    pub construction_site: Option<u8>,
-    /// Construction site progress ticks if this entity is a site.
-    pub construction_progress: Option<u16>,
-    /// Site the player is working on, if any, as `(grid, x, y, z)`.
-    /// SAVE_VERSION 18+: holds the grid and level.
-    pub working_on: Option<(u16, u16, u16, i16)>,
-    /// The helm the player is flying from, if any, as `(grid, helm z,
-    /// helm x, helm y, forward, strafe, turn)`. SAVE_VERSION 12+; the helm's
-    /// level since 16.
-    pub piloting: Option<(u16, i16, u16, u16, i8, i8, i8)>,
-    /// Stats this entity has that differ from its definition, if any.
-    /// SAVE_VERSION 13+.
-    pub overrides: Option<crate::game::defs::StatOverrides>,
+    /// Every saved component the entity has, in [`ComponentRecord`]
+    /// declaration order, each at most once. The `Player` marker is not
+    /// among them: loading gives it to the entity `SimState::player` names.
+    pub components: Vec<ComponentRecord>,
+}
+
+impl EntityRecord {
+    /// The entity's saved position, if it has one.
+    pub fn position(&self) -> Option<PlaceRecord> {
+        self.components.iter().find_map(|c| match c {
+            ComponentRecord::Position(at) => Some(*at),
+            _ => None,
+        })
+    }
+}
+
+/// One saved component of an entity. The variants' order is the order an
+/// entity's components are written in (and must be read back in); each is
+/// written and read by one codec in `persistence::components`.
+///
+/// A save naming a component this list does not have, or a payload that
+/// does not fit, fails to load.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ComponentRecord {
+    /// `Position`. An entity with none (one held, not placed) loads with
+    /// none: one is never made up.
+    Position(PlaceRecord),
+    /// The `Crew` marker.
+    Crew,
+    /// `Item`: a loose item.
+    Item(ItemRecord),
+    /// `ItemContainer`: every slot, empty ones included.
+    Inventory(Vec<Option<ItemRecord>>),
+    /// `Heading` (characters always have one).
+    Heading(crate::game::heading::Heading),
+    /// `Path`: remaining steps.
+    Path(Vec<PlaceRecord>),
+    /// `MoveSpeed`: ticks per step.
+    MoveSpeed(u16),
+    /// `StepCooldown`: ticks until the next step is allowed.
+    StepCooldown(u16),
+    /// `OpenedDoor`: the door this crew member opened and must close.
+    OpenedDoor(Option<PlaceRecord>),
+    /// `CrewRole`: 0 = engineer, 1 = quartermaster.
+    CrewRole(u8),
+    /// `Routine`: a crew member's routine state.
+    Routine(RoutineRecord),
+    /// `Decoration`: its kind.
+    Decoration(u16),
+    /// `ConstructionSite` as `(action, progress)`; the action is
+    /// `SiteAction::as_u8`.
+    ConstructionSite(u8, u16),
+    /// `WorkingOn`: the site the player works on.
+    WorkingOn(PlaceRecord),
+    /// `Piloting` as `(grid, helm z, helm x, helm y, forward, strafe,
+    /// turn)`.
+    Piloting(u16, i16, u16, u16, i8, i8, i8),
+    /// `StatOverrides`: stats that differ from the entity's definition.
+    StatOverrides(crate::game::defs::StatOverrides),
 }
 
 /// Record of an item in the simulation state.
@@ -230,70 +248,28 @@ mod tests {
             entities: vec![
                 EntityRecord {
                     id: 1,
-                    position: Some((0, 5, 5, 0)),
-                    player: true,
-                    crew: false,
-                    item: None,
-                    inventory: None,
-                    facing: Some(crate::game::heading::Heading::S),
-                    path: None,
-                    move_speed: None,
-                    step_cooldown: None,
-                    opened_door: None,
-                    crew_role: None,
-                    routine: None,
-                    decoration: None,
-                    construction_site: None,
-                    construction_progress: None,
-                    working_on: None,
-                    piloting: None,
-                    overrides: None,
+                    components: vec![
+                        ComponentRecord::Position((0, 5, 5, 0)),
+                        ComponentRecord::Heading(crate::game::heading::Heading::S),
+                    ],
                 },
                 EntityRecord {
                     id: 2,
-                    position: Some((0, 6, 5, 0)),
-                    player: false,
-                    crew: true,
-                    item: None,
-                    inventory: None,
-                    facing: None,
-                    path: None,
-                    move_speed: None,
-                    step_cooldown: None,
-                    opened_door: None,
-                    crew_role: None,
-                    routine: None,
-                    decoration: None,
-                    construction_site: None,
-                    construction_progress: None,
-                    working_on: None,
-                    piloting: None,
-                    overrides: None,
+                    components: vec![
+                        ComponentRecord::Position((0, 6, 5, 0)),
+                        ComponentRecord::Crew,
+                    ],
                 },
                 EntityRecord {
                     id: 3,
-                    position: Some((0, 7, 5, 0)),
-                    player: false,
-                    crew: false,
-                    item: Some(ItemRecord {
-                        item_type_id: 1,
-                        stack_count: 5,
-                        max_stack: 10,
-                    }),
-                    inventory: None,
-                    facing: None,
-                    path: None,
-                    move_speed: None,
-                    step_cooldown: None,
-                    opened_door: None,
-                    crew_role: None,
-                    routine: None,
-                    decoration: None,
-                    construction_site: None,
-                    construction_progress: None,
-                    working_on: None,
-                    piloting: None,
-                    overrides: None,
+                    components: vec![
+                        ComponentRecord::Position((0, 7, 5, 0)),
+                        ComponentRecord::Item(ItemRecord {
+                            item_type_id: 1,
+                            stack_count: 5,
+                            max_stack: 10,
+                        }),
+                    ],
                 },
             ],
             input_buffer: vec![(0, 1, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],

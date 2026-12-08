@@ -54,7 +54,7 @@ pub use grid::{Grid, GridId, GridTransform, GridVelocity, Grids, TRANSFORM_UNITS
 pub use items::{item_kind, item_of_kind};
 pub use look::{LookCrew, LookDecoration, LookItem, LookNetwork, TileLook};
 pub use schedule::{TickCommands, TickCount};
-pub use state::{EntityRecord, ItemRecord, SimState};
+pub use state::{ComponentRecord, EntityRecord, ItemRecord, PlaceRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{
     discriminant_to_tile, Decoration, Heading, Item, ItemContainer, MoveIntent, PersistId,
