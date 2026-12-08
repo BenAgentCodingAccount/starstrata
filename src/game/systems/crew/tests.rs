@@ -322,7 +322,7 @@ fn crew_player_opened_door_stays_open() {
         .entity_mut(player)
         .insert(Position::primary(102, 93));
     engine.ecs.entity_mut(player).insert(Heading::E);
-    engine.enqueue(PlayerCommand::Interact);
+    engine.enqueue(crate::game::world::PlayerCommand::Interact);
     engine.tick();
     assert_eq!(
         engine.tile_map().state(103, 93),
@@ -444,7 +444,7 @@ fn crew_can_enter_door_open_and_closed() {
 fn crew_routine_validate_demo_routines() {
     let engine = GameEngine::new_demo_scene();
     assert!(
-        crate::game::routine::validate_routines(&engine.grids, engine.defs()),
+        crate::game::routine::validate_routines(engine.grids(), engine.defs()),
         "all demo routines must be valid"
     );
 }
@@ -845,7 +845,7 @@ fn crew_close_their_door_on_items_and_push_them_out() {
 fn a_routine_spot_on_another_level_is_reached() {
     let mut engine = GameEngine::new_demo_scene();
     let defs = engine.defs().clone();
-    let station = engine.grids.primary();
+    let station = engine.grids().primary();
     let base = &station.level(0).unwrap().tile_map;
     let landing = (0..base.height())
         .flat_map(|y| (0..base.width()).map(move |x| (x, y)))
@@ -863,7 +863,7 @@ fn a_routine_spot_on_another_level_is_reached() {
         .map(|(e, p, _, r)| (e, r.def_index, *p))
         .min_by_key(|(_, i, _)| *i)
         .expect("demo crew");
-    let path = crate::game::pathfinding::find_path_across(&engine.grids, &defs, start, landing)
+    let path = crate::game::pathfinding::find_path_across(engine.grids(), &defs, start, landing)
         .expect("a way up");
 
     {

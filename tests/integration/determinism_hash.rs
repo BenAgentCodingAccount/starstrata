@@ -582,7 +582,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
     // Give a few corridor tiles different amounts AND temperatures
     // (non-standard, so E / n has a remainder) through the engine's resource.
     {
-        let atmos = &mut engine.grids.primary_mut().level_mut(0).unwrap().atmos;
+        let atmos = &mut engine.grids_mut().primary_mut().level_mut(0).unwrap().atmos;
         atmos
             .set_mix(
                 70,
@@ -667,7 +667,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
     let mut engine = GameEngine::new_demo_scene();
 
     {
-        let atmos = &mut engine.grids.primary_mut().level_mut(0).unwrap().atmos;
+        let atmos = &mut engine.grids_mut().primary_mut().level_mut(0).unwrap().atmos;
         atmos
             .set_mix(
                 70,

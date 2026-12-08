@@ -583,7 +583,7 @@ pub enum PlayerCommand {
     Interact,
     /// Use the tile at player position + `(dx, dy)`, a left click: in reach
     /// only (see [`Heading::reaches`]), else nothing. Straight ahead it is
-    /// `Interact`. Consumed by `InteractSystem`; an item pick-up in reach is
+    /// `Interact`. Consumed by `interact_system`; an item pick-up in reach is
     /// `PickUp` instead.
     UseTile { dx: i8, dy: i8 },
     /// Pick up `count` items of the entity with `PersistId` `item` from the
@@ -593,38 +593,38 @@ pub enum PlayerCommand {
     /// `count >= stack_count` drops the whole stack; `count == 0` does nothing.
     Drop { slot: u8, count: u16 },
     /// Place a construction site for `action` on the tile at player position
-    /// + facing. Consumed by `PlaceSiteSystem`.
+    /// + facing. Consumed by `place_site_system`.
     PlaceSite {
         action: crate::game::construction::SiteAction,
     },
     /// Cancel the construction site on the faced tile. Consumed by
-    /// `CancelSiteSystem`.
+    /// `cancel_site_system`.
     CancelSite,
     /// Turn the player in place to face `(dx, dy)`, one of the four unit
-    /// directions, without moving. Consumed by `FaceSystem`, which runs first
+    /// directions, without moving. Consumed by `face_system`, which runs first
     /// each tick, so a turn doesn't use up the tick's move or action.
     Face { dx: i8, dy: i8 },
     /// Debug: move the player onto the next grid (in id order, wrapping),
     /// at the walkable tile nearest its centre, without walking across a
-    /// dock. Consumed by `BoardSystem`.
+    /// dock. Consumed by `board_system`.
     DebugBoardNextGrid,
     /// Dock the grid the player is piloting to a free port in range on
     /// another grid, which becomes its parent: the helm menu's Dock.
-    /// Consumed by `DockSystem`.
+    /// Consumed by `dock_system`.
     Dock,
     /// Undock the grid the player is piloting from its parent: the helm
-    /// menu's Undock. Consumed by `DockSystem`.
+    /// menu's Undock. Consumed by `dock_system`.
     Undock,
     /// Set the helm controls of the grid the player is piloting, each -1, 0
     /// or 1: `forward` (+1 thrusts towards the nose, local -y), `strafe` (+1
     /// slides right, local +x) and `turn` (+1 turns clockwise). They hold
-    /// until the next `Helm`. Consumed by `FlightSystem`.
+    /// until the next `Helm`. Consumed by `flight_system`.
     Helm { forward: i8, strafe: i8, turn: i8 },
-    /// Step away from the helm. Consumed by `FlightSystem`.
+    /// Step away from the helm. Consumed by `flight_system`.
     LeaveHelm,
     /// Climb the ladder the player stands on: up (`PageUp`) or down
     /// (`PageDown`). Nothing when it joins no ladder that way. Consumed by
-    /// `MovementSystem`.
+    /// `movement_system`.
     Climb { up: bool },
 }
 
@@ -632,7 +632,7 @@ pub enum PlayerCommand {
 ///
 /// Added by `Interact` on a faced helm on the player's own grid; removed
 /// by `LeaveHelm`, by any `Move`, by boarding another grid, and by
-/// `FlightSystem` when the helm tile is no longer a helm. The controls
+/// `flight_system` when the helm tile is no longer a helm. The controls
 /// hold from one `PlayerCommand::Helm` to the next.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,

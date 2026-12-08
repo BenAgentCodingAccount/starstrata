@@ -219,7 +219,7 @@ impl Grid {
 }
 
 /// Every grid in the game, in id order.
-#[derive(Default)]
+#[derive(Default, bevy_ecs::system::Resource)]
 pub struct Grids {
     grids: Vec<Grid>,
     /// Dock links between the grids.

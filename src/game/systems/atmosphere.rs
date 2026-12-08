@@ -1,19 +1,19 @@
 //! The atmosphere tick system.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 
+use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
 use crate::game::atmosphere::{atmosphere_step_covered, exchange_across};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids;
 use crate::game::vertical::{openings, Through};
-use crate::game::world::PlayerCommand;
 
 /// Atmosphere system: runs the atmosphere simulation step.
 ///
-/// Registered with `RunCondition::FixedInterval(ATMOS_TICK_INTERVAL)` so it
+/// Scheduled with `every_nth_tick(ATMOS_TICK_INTERVAL)` so it
 /// runs every N ticks. The interval slows flow per game tick because the
 /// flow per step is fixed.
 ///
@@ -30,14 +30,14 @@ use crate::game::world::PlayerCommand;
 type Openings = (u64, Vec<(u16, u16)>);
 
 #[derive(Default)]
-pub struct AtmosphereSystem {
+pub struct AtmosphereState {
     /// Where air crosses between each level and the one above it, by
     /// `(grid, lower z)`, with the generation of the upper level it was
     /// found from. Derived from the tiles, so never saved.
     openings: BTreeMap<(GridId, i16), Openings>,
 }
 
-impl AtmosphereSystem {
+impl AtmosphereState {
     pub fn new() -> Self {
         Self::default()
     }
@@ -64,14 +64,9 @@ impl AtmosphereSystem {
     }
 }
 
-impl TickSystem for AtmosphereSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        _input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+impl AtmosphereState {
+    /// One tick's update, keeping the caches for the next.
+    pub(crate) fn run(&mut self, world: &mut World, grids: &mut Grids) {
         // 1. Each level of each grid on its own, lowest first; a docked
         // port's outside side doesn't leak.
         let docks = &grids.docks;
@@ -135,6 +130,12 @@ impl TickSystem for AtmosphereSystem {
     }
 }
 
+/// The atmosphere system: `AtmosphereState::run` on its ticks, the air
+/// openings it found kept between them.
+pub fn atmosphere_system(world: &mut World, mut state: Local<AtmosphereState>) {
+    with_grids(world, |world, grids| state.run(world, grids));
+}
+
 #[cfg(test)]
 mod tests {
     use crate::game::demo_levels::UPPER_DECK_HOLE;
@@ -142,7 +143,7 @@ mod tests {
 
     /// Pressure at `(x, y)` on level `z` of the demo station.
     fn pressure(engine: &GameEngine, x: u16, y: u16, z: i16) -> u64 {
-        let level = engine.grids.primary().level(z).unwrap();
+        let level = engine.grids().primary().level(z).unwrap();
         level.atmos.mix(x, y).pressure_pa()
     }
 
@@ -152,7 +153,7 @@ mod tests {
         let (hx, hy) = UPPER_DECK_HOLE.min;
         // Empty the upper deck's air around the hole and at a far corner.
         for (x, y) in [(hx, hy), (68, 76)] {
-            let level = engine.grids.primary_mut().level_mut(1).unwrap();
+            let level = engine.grids_mut().primary_mut().level_mut(1).unwrap();
             level
                 .atmos
                 .set_mix(x, y, crate::game::atmosphere::GasMix::empty())

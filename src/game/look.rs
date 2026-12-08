@@ -240,12 +240,12 @@ impl GameEngine {
             .collect();
         let defs = self.defs();
         let climb = if player {
-            let can = |up| crate::game::vertical::climb(&self.grids, defs, at, up).is_some();
+            let can = |up| crate::game::vertical::climb(self.grids(), defs, at, up).is_some();
             (can(true), can(false))
         } else {
             (false, false)
         };
-        let level = self.grids.get(grid_id)?.level(z)?;
+        let level = self.grids().get(grid_id)?.level(z)?;
         let tile_map = &level.tile_map;
         let tile = tile_map.tile(x, y)?;
         let def = defs.tile(tile);
@@ -258,7 +258,7 @@ impl GameEngine {
         let powered = level.power.powered.binary_search(&(x, y)).is_ok();
         let light = level.light.light(x, y).level;
         let sees_down = deeper > 0
-            && self.grids.get(grid_id).is_some_and(|g| {
+            && self.grids().get(grid_id).is_some_and(|g| {
                 g.levels.contains(z - 1) && passes(g, defs, x, y, z - 1, Through::Sight)
             });
         let tile_name = def.name.clone();
@@ -353,7 +353,7 @@ mod tests {
         assert_eq!(look.items[0].name, "Wrench");
         assert_eq!(look.items[0].default_use, Use::PickUp);
 
-        let reactor = engine.grids.primary().id;
+        let reactor = engine.grids().primary().id;
         let pos = {
             let mut q = engine
                 .ecs

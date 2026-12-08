@@ -12,16 +12,16 @@ mod items;
 mod movement;
 mod power;
 
-pub use atmosphere::AtmosphereSystem;
-pub use construction::{CancelSiteSystem, PlaceSiteSystem, WorkSystem};
-pub use crew::{CrewMoveSystem, CrewPlanSystem};
-pub use dock::{BoardSystem, DockSystem};
-pub use fall::FallSystem;
-pub use flight::FlightSystem;
-pub use interact::InteractSystem;
-pub use items::ItemSystem;
-pub use movement::{FaceSystem, MovementSystem};
-pub use power::PowerSystem;
+pub use atmosphere::{atmosphere_system, AtmosphereState};
+pub use construction::{cancel_site_system, place_site_system, work_system};
+pub use crew::{crew_move_system, crew_plan_system};
+pub use dock::{board_system, dock_system};
+pub use fall::fall_system;
+pub use flight::flight_system;
+pub use interact::interact_system;
+pub use items::item_system;
+pub use movement::{face_system, movement_system};
+pub use power::{power_system, PowerState};
 
 use bevy_ecs::world::World;
 

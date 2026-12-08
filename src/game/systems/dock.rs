@@ -1,27 +1,16 @@
 //! Grid systems: debug boarding, docking and undocking.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::world::World;
 
 use crate::game::engine::DesignatedPlayer;
-use crate::game::grid::Grids;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids_and_commands;
 use crate::game::systems::{nearest_walkable, person_at, push_items_off, Notice, TAKE_THE_HELM};
 use crate::game::world::{Path, Piloting, PlayerCommand, Position, TileMap, WorkingOn};
 
 /// Debug boarding: moves the player onto the next grid when a
 /// `DebugBoardNextGrid` command is at the front of the queue.
-pub struct BoardSystem;
-
-impl TickSystem for BoardSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn board_system(world: &mut World) {
+    with_grids_and_commands(world, |world, grids, input_buffer| {
         if input_buffer.front() != Some(&PlayerCommand::DebugBoardNextGrid) {
             return;
         }
@@ -51,7 +40,7 @@ impl TickSystem for BoardSystem {
         let _ = entity.remove::<WorkingOn>();
         let _ = entity.remove::<Path>();
         let _ = entity.remove::<Piloting>();
-    }
+    });
 }
 
 /// Dock system: runs `PlayerCommand::Dock` and `PlayerCommand::Undock` for
@@ -65,16 +54,8 @@ impl TickSystem for BoardSystem {
 ///
 /// First, every tick, a link whose port is gone (deconstructed, say) is
 /// dropped the same way ([`crate::game::dock::drop_broken_links`]).
-pub struct DockSystem;
-
-impl TickSystem for DockSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn dock_system(world: &mut World) {
+    with_grids_and_commands(world, |world, grids, input_buffer| {
         if !crate::game::dock::drop_broken_links(grids).is_empty() {
             drop_paths_across_docks(world);
         }
@@ -124,7 +105,7 @@ impl TickSystem for DockSystem {
             }
         }
         crate::game::dock::update_transforms(grids);
-    }
+    });
 }
 
 /// Clear every path that steps from one grid to another.

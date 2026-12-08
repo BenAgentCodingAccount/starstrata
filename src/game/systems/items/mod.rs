@@ -1,13 +1,10 @@
 //! The item system: pick up and drop.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::engine::{DesignatedPlayer, NextPersistId};
-use crate::game::grid::Grids;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids_and_commands;
 use crate::game::world::{Heading, Item, ItemContainer, PlayerCommand, Position};
 
 /// Item system: processes `PlayerCommand::PickUp` and `PlayerCommand::Drop`.
@@ -22,16 +19,8 @@ use crate::game::world::{Heading, Item, ItemContainer, PlayerCommand, Position};
 ///
 /// Drop(slot): If slot has item, empties slot and spawns whole stack as new
 ///             item entity at player position with new PersistId.
-pub struct ItemSystem;
-
-impl TickSystem for ItemSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        _grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn item_system(world: &mut World) {
+    with_grids_and_commands(world, |world, _grids, input_buffer| {
         let command = match input_buffer.pop_front() {
             Some(cmd @ PlayerCommand::PickUp { .. }) => cmd,
             Some(cmd @ PlayerCommand::Drop { .. }) => cmd,
@@ -175,7 +164,7 @@ impl TickSystem for ItemSystem {
             | PlayerCommand::LeaveHelm
             | PlayerCommand::Climb { .. } => {}
         }
-    }
+    });
 }
 
 #[cfg(test)]

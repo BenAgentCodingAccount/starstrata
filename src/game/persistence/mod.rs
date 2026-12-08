@@ -3,8 +3,6 @@
 //! grid and level save records (`grids`). Derived state (power, light) is rebuilt after a
 //! load, never saved.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::world::World;
 pub use commands::CommandRecord;
 use commands::{command_from_record, command_record};
@@ -12,11 +10,11 @@ use commands::{command_from_record, command_record};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::{DesignatedPlayer, GameEngine, NextPersistId};
 use crate::game::grid::{GridId, Grids};
-use crate::game::lighting::LightSystem;
+use crate::game::lighting::LightState;
 use crate::game::rng::SimRng;
-use crate::game::schedule::{default_schedule, TickSystem};
+use crate::game::schedule::{default_schedule, with_grids, TickCommands, TickCount};
 use crate::game::state::RoutineRecord;
-use crate::game::systems::PowerSystem;
+use crate::game::systems::PowerState;
 use crate::game::world::{
     Decoration, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown, WorkingOn,
 };
@@ -33,14 +31,18 @@ impl GameEngine {
     /// Rebuild every level's `PowerStatus` from its tiles and decorations.
     pub(super) fn rebuild_power_status(&mut self) {
         // The same rules as every tick, docks included.
-        PowerSystem::new().run(&mut self.ecs, &mut self.grids, 0, &mut VecDeque::new());
+        with_grids(&mut self.ecs, |world, grids| {
+            PowerState::new().run(world, grids)
+        });
     }
 
     /// Recompute every level's derived `LightMap` from its tiles, power,
     /// reactors and (on the player's level) the player's position, by the
     /// same rules as every tick.
     pub(super) fn rebuild_light_map(&mut self) {
-        LightSystem::new().run(&mut self.ecs, &mut self.grids, 0, &mut VecDeque::new());
+        with_grids(&mut self.ecs, |world, grids| {
+            LightState::new().run(world, grids)
+        });
     }
 
     /// Canonical deterministic 64-bit hash of the engine's simulation-relevant
@@ -212,7 +214,7 @@ impl GameEngine {
         entity_records.sort_by_key(|e| e.id);
         let entities = entity_records;
 
-        let grids = self.grids.iter().map(grid_record).collect();
+        let grids = self.grids().iter().map(grid_record).collect();
 
         let next_persist_id = self
             .ecs
@@ -231,12 +233,12 @@ impl GameEngine {
 
         SimState {
             defs: self.defs().clone(),
-            tick_count: self.tick_count,
+            tick_count: self.tick_count(),
             next_persist_id,
             rng_state,
             player: player_id,
             grids,
-            docks: self.grids.docks.links().to_vec(),
+            docks: self.grids().docks.links().to_vec(),
             entities,
             input_buffer: self.input_buffer.iter().map(command_record).collect(),
         }
@@ -420,16 +422,17 @@ impl GameEngine {
         }
 
         ecs.insert_resource(DesignatedPlayer(player_entity));
+        ecs.insert_resource(grids);
+        ecs.insert_resource(TickCount(state.tick_count));
+        ecs.insert_resource(TickCommands::default());
 
         let mut engine = Self {
-            grids,
             ecs,
             input_buffer: state
                 .input_buffer
                 .iter()
                 .filter_map(command_from_record)
                 .collect(),
-            tick_count: state.tick_count,
             schedule,
             debug: false,
         };

@@ -63,7 +63,7 @@ the definitions:
 
 - **Simulation.** `PlayerCommand::UseTile { dx, dy }` is a left click on a
   tile in reach: `Heading::reaches` is the player's own tile, the faced tile
-  and the two front diagonals. `InteractSystem` takes it with `Interact`
+  and the two front diagonals. `interact_system` takes it with `Interact`
   (`E`, straight ahead only) and follows the tile's `default_use`: `Toggle`
   toggles, `Pilot` takes the helm, anything else does nothing. Straight
   ahead a click is exactly `E` (a construction site is worked on, a docked

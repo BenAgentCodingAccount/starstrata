@@ -1,7 +1,5 @@
 //! Construction systems: placing, cancelling and working sites.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
@@ -10,8 +8,7 @@ use crate::game::construction::{
     SITE_WORK_TICKS,
 };
 use crate::game::engine::DesignatedPlayer;
-use crate::game::grid::Grids;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::{with_grids, with_grids_and_commands};
 use crate::game::spawn_with_id;
 use crate::game::systems::push_items_off;
 use crate::game::world::{
@@ -20,16 +17,8 @@ use crate::game::world::{
 
 /// `PlaceSite` system: places a construction site on the faced tile,
 /// removing the build cost from the player's inventory.
-pub struct PlaceSiteSystem;
-
-impl TickSystem for PlaceSiteSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn place_site_system(world: &mut World) {
+    with_grids_and_commands(world, |world, grids, input_buffer| {
         let command = match input_buffer.pop_front() {
             Some(PlayerCommand::PlaceSite { action }) => action,
             Some(other) => {
@@ -111,21 +100,13 @@ impl TickSystem for PlaceSiteSystem {
 
         // Auto-start work: insert WorkingOn on the player, replacing any existing.
         world.entity_mut(player_entity).insert(WorkingOn(here));
-    }
+    });
 }
 
 /// `CancelSite` system: removes the site on the faced tile, refunding the
 /// cost for a build site (overflow dropped on the player's tile).
-pub struct CancelSiteSystem;
-
-impl TickSystem for CancelSiteSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        _grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn cancel_site_system(world: &mut World) {
+    with_grids_and_commands(world, |world, _grids, input_buffer| {
         match input_buffer.pop_front() {
             Some(PlayerCommand::CancelSite) => {}
             Some(other) => {
@@ -179,23 +160,15 @@ impl TickSystem for CancelSiteSystem {
 
         // Remove the site.
         world.entity_mut(site_entity).despawn();
-    }
+    });
 }
 
-/// `WorkSystem`: each tick the player works on a faced site, raising progress
+/// `work_system`: each tick the player works on a faced site, raising progress
 /// by 1. At 20 the site finishes (unless the result blocks a tile the player
 /// or a crew member still stands on). A `Move` (handled by
-/// `MovementSystem`) removes `WorkingOn` and keeps progress.
-pub struct WorkSystem;
-
-impl TickSystem for WorkSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        _input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+/// `movement_system`) removes `WorkingOn` and keeps progress.
+pub fn work_system(world: &mut World) {
+    with_grids(world, |world, grids| {
         let designated_player = world.get_resource::<DesignatedPlayer>();
         let Some(designated_player) = designated_player else {
             return;
@@ -302,7 +275,7 @@ impl TickSystem for WorkSystem {
             action,
         );
         let _ = world.entity_mut(player_entity).remove::<WorkingOn>();
-    }
+    });
 }
 
 /// Finish a site at progress 20: apply the tile change (a built thing with

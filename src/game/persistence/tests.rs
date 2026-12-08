@@ -145,8 +145,13 @@ fn save_load_roundtrip_keeps_levels_below_zero() {
         .expect("two levels of one size");
     let mut transform = GridTransform::at_tile(20, 0, 0);
     transform.level = -3;
-    let id = engine.grids.spawn_grid(levels, transform, true);
-    let deep = engine.grids.get_mut(id).unwrap().level_mut(-1).unwrap();
+    let id = engine.grids_mut().spawn_grid(levels, transform, true);
+    let deep = engine
+        .grids_mut()
+        .get_mut(id)
+        .unwrap()
+        .level_mut(-1)
+        .unwrap();
     deep.tile_map.set_tile(2, 1, TileKind::Wall).unwrap();
     let item = engine.defs().new_item(1, 2);
     engine.spawn_with_id((Position::new(id, 1, 1, -1), item));
@@ -154,7 +159,7 @@ fn save_load_roundtrip_keeps_levels_below_zero() {
     let state = engine.sim_state();
     let mut loaded = GameEngine::from_sim_state(&state).unwrap();
     assert_eq!(loaded.sim_state(), state);
-    let grid = loaded.grids.get(id).unwrap();
+    let grid = loaded.grids().get(id).unwrap();
     assert_eq!((grid.levels.lowest(), grid.levels.highest()), (-1, 0));
     assert_eq!(grid.transform.level, -3);
     assert_eq!(
@@ -524,7 +529,7 @@ fn save_load_keeps_every_grid() {
     let mut engine = GameEngine::new_with_test_room();
     let ship = add_second_grid(&mut engine);
     let _ = engine
-        .grids
+        .grids_mut()
         .get_mut(ship)
         .unwrap()
         .level_mut(0)
@@ -538,14 +543,14 @@ fn save_load_keeps_every_grid() {
     engine.tick();
 
     let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
-    assert_eq!(loaded.grids.len(), 2);
+    assert_eq!(loaded.grids().len(), 2);
     let (a, b) = (
-        engine.grids.get(ship).unwrap(),
-        loaded.grids.get(ship).unwrap(),
+        engine.grids().get(ship).unwrap(),
+        loaded.grids().get(ship).unwrap(),
     );
     assert_eq!(b.transform, a.transform);
     assert!(!b.anchored);
-    assert!(loaded.grids.primary().anchored);
+    assert!(loaded.grids().primary().anchored);
     assert_eq!(
         b.level(0).unwrap().tile_map.tile(2, 3),
         Some(TileKind::Wall)
@@ -670,5 +675,5 @@ fn a_dock_whose_port_is_gone_is_dropped_on_load() {
     level.tiles[at] = crate::game::world::tile_to_discriminant(crate::game::world::TileKind::Wall);
 
     let loaded = GameEngine::from_sim_state(&state).expect("loads");
-    assert!(loaded.grids.docks.links().is_empty());
+    assert!(loaded.grids().docks.links().is_empty());
 }

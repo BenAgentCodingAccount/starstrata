@@ -53,7 +53,7 @@ pub use engine::GameEngine;
 pub use grid::{Grid, GridId, GridTransform, GridVelocity, Grids, TRANSFORM_UNITS_PER_TILE};
 pub use items::{item_kind, item_of_kind};
 pub use look::{LookCrew, LookDecoration, LookItem, LookNetwork, TileLook};
-pub use schedule::{RunCondition, SystemConfig, SystemSchedule, TickSystem};
+pub use schedule::{TickCommands, TickCount};
 pub use state::{EntityRecord, ItemRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{

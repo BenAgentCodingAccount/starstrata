@@ -1,13 +1,11 @@
 //! Player facing and movement systems.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids_and_commands;
 use crate::game::vertical;
 use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, TileMap, WorkingOn};
 
@@ -19,16 +17,8 @@ use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, TileMap, 
 /// working on stops the work (`WorkingOn` is removed; the site keeps its
 /// progress), the same as moving. Turning to the direction already faced
 /// changes nothing.
-pub struct FaceSystem;
-
-impl TickSystem for FaceSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        _grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn face_system(world: &mut World) {
+    with_grids_and_commands(world, |world, _grids, input_buffer| {
         let (dx, dy) = match input_buffer.front() {
             Some(PlayerCommand::Face { dx, dy }) => (*dx, *dy),
             _ => return,
@@ -59,7 +49,7 @@ impl TickSystem for FaceSystem {
                 world.entity_mut(player_entity).remove::<WorkingOn>();
             }
         }
-    }
+    });
 }
 
 /// Movement system: processes `PlayerCommand::Move` and `Climb`.
@@ -73,20 +63,12 @@ impl TickSystem for FaceSystem {
 /// ([`vertical::stairs_up`]), or nowhere when they lead nowhere. A climb
 /// goes up or down the ladder the player stands on ([`vertical::climb`]).
 /// Pops exactly one command per tick from the input buffer.
-pub struct MovementSystem;
-
-impl TickSystem for MovementSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn movement_system(world: &mut World) {
+    with_grids_and_commands(world, |world, grids, input_buffer| {
         let command = match input_buffer.pop_front() {
             Some(PlayerCommand::Move(intent)) => intent,
             Some(PlayerCommand::Climb { up }) => {
-                Self::climb(world, grids, up);
+                climb(world, grids, up);
                 return;
             }
             Some(other) => {
@@ -165,55 +147,53 @@ impl TickSystem for MovementSystem {
         let Some(level) = grids.get_mut(pos.grid).and_then(|g| g.level_mut(pos.z)) else {
             return;
         };
-        Self::apply_movement(&mut level.tile_map, &mut pos, command);
-    }
+        apply_movement(&mut level.tile_map, &mut pos, command);
+    });
 }
 
-impl MovementSystem {
-    /// Climb the ladder the player stands on, up or down; nothing when it
-    /// joins no ladder that way. Like a move, it stops work and leaves a
-    /// helm.
-    fn climb(world: &mut World, grids: &Grids, up: bool) {
-        let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
-            return;
-        };
-        let Some(here) = world.get::<Position>(player).copied() else {
-            return;
-        };
-        let Some(to) = vertical::climb(grids, world.resource::<Defs>(), here, up) else {
-            return;
-        };
-        world
-            .entity_mut(player)
-            .insert(to)
-            .remove::<(WorkingOn, crate::game::world::Piloting)>();
+/// Climb the ladder the player stands on, up or down; nothing when it
+/// joins no ladder that way. Like a move, it stops work and leaves a
+/// helm.
+fn climb(world: &mut World, grids: &Grids, up: bool) {
+    let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+        return;
+    };
+    let Some(here) = world.get::<Position>(player).copied() else {
+        return;
+    };
+    let Some(to) = vertical::climb(grids, world.resource::<Defs>(), here, up) else {
+        return;
+    };
+    world
+        .entity_mut(player)
+        .insert(to)
+        .remove::<(WorkingOn, crate::game::world::Piloting)>();
+}
+
+fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
+    let (x, y) = (pos.x, pos.y);
+    let target = (
+        i32::from(x) + i32::from(intent.dx()),
+        i32::from(y) + i32::from(intent.dy()),
+    );
+    let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
+    let (tx, ty) = match (tx, ty) {
+        (Some(tx), Some(ty)) => (tx, ty),
+        _ => return, // out of bounds
+    };
+
+    // Check if target is blocked
+    let blocked = tile_map.is_blocked(tx, ty);
+    if blocked {
+        // A closed door opens instead of being walked into; an airlock
+        // stays sealed, a wall stays wall.
+        tile_map.open_closed_door(tx, ty);
+        return;
     }
 
-    fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
-        let (x, y) = (pos.x, pos.y);
-        let target = (
-            i32::from(x) + i32::from(intent.dx()),
-            i32::from(y) + i32::from(intent.dy()),
-        );
-        let (tx, ty) = (u16::try_from(target.0).ok(), u16::try_from(target.1).ok());
-        let (tx, ty) = match (tx, ty) {
-            (Some(tx), Some(ty)) => (tx, ty),
-            _ => return, // out of bounds
-        };
-
-        // Check if target is blocked
-        let blocked = tile_map.is_blocked(tx, ty);
-        if blocked {
-            // A closed door opens instead of being walked into; an airlock
-            // stays sealed, a wall stays wall.
-            tile_map.open_closed_door(tx, ty);
-            return;
-        }
-
-        // Valid move - update position (on the same grid)
-        pos.x = tx;
-        pos.y = ty;
-    }
+    // Valid move - update position (on the same grid)
+    pos.x = tx;
+    pos.y = ty;
 }
 
 #[cfg(test)]

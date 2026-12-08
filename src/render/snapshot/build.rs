@@ -52,7 +52,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     // Other grids are seen at the viewer's world level.
     let world_level = i32::from(view_transform.level) + i32::from(view_z);
     let others: Vec<(GridId, i16)> = engine
-        .grids
+        .grids_mut()
         .iter()
         .filter(|g| g.id != view)
         .filter_map(|g| {
@@ -63,7 +63,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     let mut layers = Vec::with_capacity(others.len());
     for (id, z) in others {
         let pose = engine
-            .grids
+            .grids()
             .get(id)
             .expect("listed grid exists")
             .drawn_transform(t)
@@ -158,7 +158,7 @@ pub fn inventory_rows(engine: &GameEngine) -> Vec<InventoryRow> {
 
 fn grid_stack_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
     let see_depth = {
-        let the_grid = engine.grids.get(grid).expect("the grid exists");
+        let the_grid = engine.grids().get(grid).expect("the grid exists");
         see_depths(the_grid, engine.defs(), z)
     };
     let deepest = see_depth.iter().copied().max().unwrap_or(0);
@@ -250,7 +250,7 @@ fn grid_layer_snapshot(
         .collect();
     let entities = render_entities_on(engine, grid, z);
 
-    let the_grid = engine.grids.get(grid).expect("the grid exists");
+    let the_grid = engine.grids().get(grid).expect("the grid exists");
     let level = the_grid.level(z).expect("the level exists");
     let tile_map = &level.tile_map;
     let width = tile_map.width_u32();

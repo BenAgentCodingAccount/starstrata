@@ -29,7 +29,7 @@ fn demo_with_player_at(x: u16, y: u16, z: i16, facing: Heading) -> GameEngine {
 
 fn tile(engine: &GameEngine, x: u16, y: u16, z: i16) -> Option<TileKind> {
     engine
-        .grids
+        .grids()
         .primary()
         .level(z)
         .and_then(|l| l.tile_map.tile(x, y))
@@ -38,7 +38,7 @@ fn tile(engine: &GameEngine, x: u16, y: u16, z: i16) -> Option<TileKind> {
 #[test]
 fn the_demo_station_has_three_levels() {
     let engine = GameEngine::new_demo_scene();
-    let levels = &engine.grids.primary().levels;
+    let levels = &engine.grids().primary().levels;
     assert_eq!((levels.lowest(), levels.highest()), (-1, 1));
     let upper = &levels.get(1).unwrap().tile_map;
     assert_eq!(upper.underlay(), Underlay::Open);
@@ -121,13 +121,13 @@ fn air_escapes_only_from_the_breached_level() {
     let mut engine = GameEngine::new_demo_scene();
     // Breach the lower deck's west wall into space.
     let wall = (LOWER_DECK.min.0, 80);
-    let lower = engine.grids.primary_mut().level_mut(-1).unwrap();
+    let lower = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
     lower
         .tile_map
         .set_tile(wall.0, wall.1, TileKind::Floor)
         .unwrap();
     let pressure = |engine: &GameEngine, z: i16| {
-        let level = engine.grids.primary().level(z).unwrap();
+        let level = engine.grids().primary().level(z).unwrap();
         level.atmos.mix(wall.0 + 1, wall.1).pressure_pa()
     };
     let level0_before = pressure(&engine, 0);
@@ -147,7 +147,7 @@ fn power_and_light_stay_on_their_level() {
     let mut engine = GameEngine::new_demo_scene();
     // A reactor, a cable and a lamp on the lower deck.
     {
-        let lower = engine.grids.primary_mut().level_mut(-1).unwrap();
+        let lower = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
         lower.tile_map.set_tile(96, 82, TileKind::Cable).unwrap();
         lower.tile_map.set_tile(97, 82, TileKind::Lamp).unwrap();
     }
@@ -156,7 +156,7 @@ fn power_and_light_stay_on_their_level() {
         Decoration { kind: 1 },
     ));
     let level0_powered = engine
-        .grids
+        .grids()
         .primary()
         .level(0)
         .unwrap()
@@ -164,13 +164,13 @@ fn power_and_light_stay_on_their_level() {
         .powered
         .clone();
     engine.tick();
-    let lower = engine.grids.primary().level(-1).unwrap();
+    let lower = engine.grids().primary().level(-1).unwrap();
     assert!(
         lower.power.powered.contains(&(97, 82)),
         "the lamp is powered"
     );
     assert!(lower.light.light(97, 82).level > 0, "and lights the deck");
-    let base = engine.grids.primary().level(0).unwrap();
+    let base = engine.grids().primary().level(0).unwrap();
     assert_eq!(base.power.powered, level0_powered);
 }
 
@@ -179,7 +179,7 @@ fn crew_paths_stay_on_their_level_and_never_cross_open() {
     let engine = GameEngine::new_demo_scene();
     let on = |x, y, z| Position::new(GridId::PRIMARY, x, y, z);
     let path = find_path_across(
-        &engine.grids,
+        engine.grids(),
         engine.defs(),
         on(93, 80, -1),
         on(LADDER.0, LADDER.1, -1),
@@ -189,7 +189,7 @@ fn crew_paths_stay_on_their_level_and_never_cross_open() {
     // Across the upper deck, around the hole.
     let hole = UPPER_DECK_HOLE;
     let (y, from, to) = (hole.min.1, hole.min.0 - 1, hole.max.0 + 1);
-    let path = find_path_across(&engine.grids, engine.defs(), on(from, y, 1), on(to, y, 1))
+    let path = find_path_across(engine.grids(), engine.defs(), on(from, y, 1), on(to, y, 1))
         .expect("there is a way round the hole");
     for step in &path {
         assert_eq!(step.z, 1);
@@ -297,7 +297,7 @@ fn crew_paths_use_the_ladder_and_the_stairs() {
     let (lx, ly) = LADDER;
     // From the lower deck up into engineering: by the ladder.
     let path = find_path_across(
-        &engine.grids,
+        engine.grids(),
         engine.defs(),
         on(93, 80, -1),
         on(lx - 3, ly, 0),
@@ -308,7 +308,7 @@ fn crew_paths_use_the_ladder_and_the_stairs() {
     // From the crew quarters up to the upper deck: by the stairs.
     let (sx, sy) = STAIRWELL;
     let path = find_path_across(
-        &engine.grids,
+        engine.grids(),
         engine.defs(),
         on(sx, sy + 2, 0),
         on(80, 76, 1),
@@ -340,7 +340,7 @@ fn a_crew_member_walks_a_path_up_the_ladder() {
     let start = Position::new(GridId::PRIMARY, lx - 2, ly, -1);
     let goal = Position::new(GridId::PRIMARY, lx, ly - 2, 0);
     *engine.ecs.get_mut::<Position>(crew).unwrap() = start;
-    let path = find_path_across(&engine.grids, engine.defs(), start, goal).unwrap();
+    let path = find_path_across(engine.grids(), engine.defs(), start, goal).unwrap();
     engine.ecs.get_mut::<Path>(crew).unwrap().0 = path;
     let mut reached = false;
     for _ in 0..200 {
@@ -378,7 +378,7 @@ fn a_breach_below_drains_the_upper_deck_through_its_hole() {
     let mut engine = GameEngine::new_demo_scene();
     // Breach the crew quarters' west hull on level 0.
     engine
-        .grids
+        .grids_mut()
         .primary_mut()
         .level_mut(0)
         .unwrap()
@@ -388,11 +388,11 @@ fn a_breach_below_drains_the_upper_deck_through_its_hole() {
     // The upper deck at its hole, and at a corner far from it.
     let (hx, hy) = UPPER_DECK_HOLE.min;
     let upper = |engine: &GameEngine, x, y| {
-        let level = engine.grids.primary().level(1).unwrap();
+        let level = engine.grids().primary().level(1).unwrap();
         level.atmos.mix(x, y).pressure_pa()
     };
     let lower_deck = |engine: &GameEngine| {
-        let level = engine.grids.primary().level(-1).unwrap();
+        let level = engine.grids().primary().level(-1).unwrap();
         level.atmos.mix(100, 80).pressure_pa()
     };
     let (upper_before, lower_before) = (upper(&engine, hx, hy), lower_deck(&engine));
@@ -418,7 +418,7 @@ fn the_player_under_the_hole_lights_the_deck_above() {
     engine.tick();
     let light = |engine: &GameEngine, x, y, z| {
         engine
-            .grids
+            .grids()
             .primary()
             .level(z)
             .unwrap()
@@ -447,14 +447,14 @@ fn demo_with_door_on_landing() -> (GameEngine, Position) {
     let mut engine = GameEngine::new_demo_scene();
     let (sx, sy) = STAIRWELL;
     let door = Position::new(GridId::PRIMARY, sx, sy - 1, 1);
-    let level = engine.grids.get_mut(GridId::PRIMARY).unwrap();
+    let level = engine.grids_mut().get_mut(GridId::PRIMARY).unwrap();
     let map = &mut level.level_mut(1).unwrap().tile_map;
     map.set_tile(door.x, door.y, TileKind::Door).unwrap();
     (engine, door)
 }
 
 fn door_open(engine: &GameEngine, door: Position) -> bool {
-    let map = &engine.grids.primary().level(door.z).unwrap().tile_map;
+    let map = &engine.grids().primary().level(door.z).unwrap().tile_map;
     map.state(door.x, door.y) == Some(TileState::Door { open: true })
 }
 
@@ -473,7 +473,7 @@ fn crew_walking(engine: &mut GameEngine, start: Position, goal: Position) -> Ent
         .ecs
         .entity_mut(crew)
         .remove::<starstrata::game::world::Routine>();
-    let path = find_path_across(&engine.grids, engine.defs(), start, goal).unwrap();
+    let path = find_path_across(engine.grids(), engine.defs(), start, goal).unwrap();
     engine.ecs.get_mut::<Path>(crew).unwrap().0 = path;
     crew
 }
@@ -527,7 +527,7 @@ fn crew_close_a_door_left_on_the_level_above() {
     let (mut engine, door) = demo_with_door_on_landing();
     let below = (sx, sy - 1);
     let state_below = |engine: &GameEngine| {
-        let map = &engine.grids.primary().level(0).unwrap().tile_map;
+        let map = &engine.grids().primary().level(0).unwrap().tile_map;
         (map.tile(below.0, below.1), map.state(below.0, below.1))
     };
     let before = state_below(&engine);

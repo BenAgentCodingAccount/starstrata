@@ -1078,7 +1078,7 @@ fn move_pauses_auto_work_and_e_resumes() {
     engine.enqueue(PlayerCommand::PlaceSite {
         action: SiteAction::Build(Structure::Wall),
     });
-    engine.tick(); // placement tick: progress 1 (WorkSystem runs after PlaceSiteSystem)
+    engine.tick(); // placement tick: progress 1 (work_system runs after place_site_system)
                    // Work 4 more ticks (total 5 working ticks: 1 auto + 4 explicit).
     for _ in 0..4 {
         engine.tick();
@@ -1102,7 +1102,7 @@ fn move_pauses_auto_work_and_e_resumes() {
         .insert(crate::game::world::Heading::S);
     // Resume working with E (Interact).
     engine.enqueue(PlayerCommand::Interact);
-    engine.tick(); // progress 6 (Interact re-inserts WorkingOn, WorkSystem increments)
+    engine.tick(); // progress 6 (Interact re-inserts WorkingOn, work_system increments)
                    // Work 14 more ticks (total working ticks = 5 + 1 + 14 = 20).
     for _ in 0..14 {
         engine.tick();

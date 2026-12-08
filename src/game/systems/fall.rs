@@ -1,7 +1,5 @@
-//! FallSystem: people, crew and loose items standing on a hole fall to the
+//! fall_system: people, crew and loose items standing on a hole fall to the
 //! level below (`docs/design/z-levels.md`, *Ways between levels*).
-
-use std::collections::VecDeque;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{Or, With};
@@ -9,11 +7,10 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
-use crate::game::grid::Grids;
-use crate::game::schedule::TickSystem;
+use crate::game::schedule::with_grids;
 use crate::game::test_room::Crew;
 use crate::game::vertical::fall_target;
-use crate::game::world::{Item, Path, PlayerCommand, Position, WorkingOn};
+use crate::game::world::{Item, Path, Position, WorkingOn};
 
 /// Moves every player, crew member and loose item whose floor lets a fall
 /// through ([`fall_target`]) one level down. One level per tick, so a deep
@@ -24,16 +21,8 @@ use crate::game::world::{Item, Path, PlayerCommand, Position, WorkingOn};
 /// A fall stops the player's work on a site and clears a crew member's
 /// path: both were on the level left behind. Each thing falls on its own,
 /// so the order they are visited in never changes the result.
-pub struct FallSystem;
-
-impl TickSystem for FallSystem {
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        _tick: u64,
-        _input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
+pub fn fall_system(world: &mut World) {
+    with_grids(world, |world, grids| {
         let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
         let mut query = world.query_filtered::<(Entity, &Position), Or<(With<Item>, With<Crew>)>>();
         let defs = world.resource::<Defs>();
@@ -56,13 +45,12 @@ impl TickSystem for FallSystem {
                 path.0.clear();
             }
         }
-    }
+    });
 }
 
 #[cfg(test)]
 mod tests {
     use crate::game::demo_levels::UPPER_DECK_HOLE;
-    use crate::game::schedule::TickSystem;
     use crate::game::test_support::*;
     use crate::game::world::TileKind;
 
@@ -93,9 +81,7 @@ mod tests {
         engine.ecs.entity_mut(player).insert(piloting);
         // Run the fall alone: in a full tick, flight would drop this
         // helmless pilot first.
-        let mut input = std::collections::VecDeque::new();
-        let (ecs, grids) = (&mut engine.ecs, &mut engine.grids);
-        super::FallSystem.run(ecs, grids, 0, &mut input);
+        super::fall_system(&mut engine.ecs);
         assert_eq!(player_pos(&engine).z, 0);
         assert_eq!(engine.piloting(), None);
     }
@@ -105,7 +91,7 @@ mod tests {
         let (mut engine, at) = player_over_the_hole();
         // Below the hole, level 0 is a hole too, over Space on level −1.
         engine
-            .grids
+            .grids_mut()
             .primary_mut()
             .level_mut(0)
             .unwrap()

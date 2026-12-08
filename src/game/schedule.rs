@@ -1,217 +1,110 @@
-//! The tick schedule: the `TickSystem` trait, per-system run conditions and
-//! the fixed system order every engine runs (`default_schedule`).
+//! The tick schedule: a `bevy_ecs` [`Schedule`] of every tick system in a
+//! fixed order (`default_schedule`), and the resources systems share within
+//! a tick (the grids, this tick's commands, the tick count).
 //!
-//! Registration order is part of determinism: changing it changes results.
+//! Every system is chained after the one before it and the schedule runs on
+//! one thread, so the order is exactly the registration order. That order is
+//! part of determinism: changing it changes results (AGENTS.md Rule #4).
 
 use std::collections::VecDeque;
 
-use bevy_ecs::world::World;
+use bevy_ecs::prelude::*;
+use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel};
 
 use crate::game::atmosphere::ATMOS_TICK_INTERVAL;
 use crate::game::grid::Grids;
-use crate::game::lighting::LightSystem;
+use crate::game::lighting::light_system;
 use crate::game::systems::{
-    AtmosphereSystem, BoardSystem, CancelSiteSystem, CrewMoveSystem, CrewPlanSystem, DockSystem,
-    FaceSystem, FallSystem, FlightSystem, InteractSystem, ItemSystem, MovementSystem,
-    PlaceSiteSystem, PowerSystem, WorkSystem,
+    atmosphere_system, board_system, cancel_site_system, crew_move_system, crew_plan_system,
+    dock_system, face_system, fall_system, flight_system, interact_system, item_system,
+    movement_system, place_site_system, power_system, work_system,
 };
 use crate::game::world::PlayerCommand;
 
-/// Condition under which a system runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum RunCondition {
-    /// Run every tick (default).
-    #[default]
-    EveryTick,
-    /// Run every N ticks.
-    FixedInterval(u64),
+/// The label of the tick schedule.
+#[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Tick;
+
+/// The default systems, chained in their fixed order. Systems added later
+/// ([`crate::game::GameEngine::add_system`]) run after all of them.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct CoreSystems;
+
+/// The number of ticks run so far: during a tick, the ticks before it.
+/// The one record of the tick count (saved in `SimState::tick_count`).
+#[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TickCount(pub u64);
+
+/// The commands this tick resolves, front first. Each input system takes
+/// only its own kinds off the front; whatever no system took goes back to
+/// the engine's queue after the tick.
+#[derive(Resource, Debug, Default)]
+pub struct TickCommands(pub VecDeque<PlayerCommand>);
+
+/// Run `body` with the grids taken out of `world` for its length: the usual
+/// shape of a tick system, which needs both.
+pub fn with_grids<R>(world: &mut World, body: impl FnOnce(&mut World, &mut Grids) -> R) -> R {
+    world.resource_scope(|world, mut grids: Mut<Grids>| body(world, &mut grids))
 }
 
-/// Configuration for a registered system.
-#[derive(Debug, Clone)]
-pub struct SystemConfig {
-    /// When the system should run.
-    pub run_condition: RunCondition,
+/// [`with_grids`], also with this tick's commands, for the systems that take
+/// player input.
+pub fn with_grids_and_commands<R>(
+    world: &mut World,
+    body: impl FnOnce(&mut World, &mut Grids, &mut VecDeque<PlayerCommand>) -> R,
+) -> R {
+    world.resource_scope(|world, mut commands: Mut<TickCommands>| {
+        with_grids(world, |world, grids| body(world, grids, &mut commands.0))
+    })
 }
 
-impl Default for SystemConfig {
-    fn default() -> Self {
-        Self {
-            run_condition: RunCondition::EveryTick,
-        }
-    }
+/// A run condition: true on the n-th tick, the 2n-th and so on, whenever
+/// `tick + 1` is a multiple of `n` (`n` of 0 runs every tick).
+///
+/// It reads the saved tick count alone, never a counter of its own, so a
+/// loaded game keeps the same rhythm as one that never stopped.
+pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
+    move |tick: Res<TickCount>| (tick.0 + 1).is_multiple_of(n.max(1))
 }
 
-/// A trait for tick systems to implement, allowing registration in a fixed order.
-/// Systems receive mutable access to the ECS world and the tile map, and the
-/// current tick count for deterministic behavior.
-pub trait TickSystem: Send + Sync {
-    /// Run the system for one tick.
-    ///
-    /// # Arguments
-    /// * `world` - Mutable ECS world with components.
-    /// * `grids` - Every grid (station or ship): tiles and per-grid state.
-    ///   A system that works on tiles loops over the grids, or uses the grid
-    ///   of the entity it acts for.
-    /// * `tick` - Current tick count (for `RunCondition::FixedInterval`).
-    /// * `input_buffer` - Mutable reference to the input command queue.
-    ///   Systems that consume input should pop from this.
-    fn run(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
+/// The fixed-order schedule every engine runs:
+/// face → place_site → cancel_site → movement → interact → board → dock →
+/// flight → work → power → atmosphere → light → item → crew_plan →
+/// crew_move → fall.
+pub(crate) fn default_schedule() -> Schedule {
+    let mut schedule = Schedule::new(Tick);
+    // One thread: the chain fixes the order, and no system runs beside another.
+    schedule.set_executor_kind(ExecutorKind::SingleThreaded);
+    schedule.add_systems(
+        (
+            face_system,
+            place_site_system,
+            cancel_site_system,
+            movement_system,
+            interact_system,
+            // Debug boarding (F7) runs right after movement, before work.
+            board_system,
+            // Dock and Undock, then every docked grid's transform from its root.
+            dock_system,
+            // Helm controls and flight: moves flown grids, then rebuilds
+            // docked transforms again.
+            flight_system,
+            work_system,
+            power_system,
+            // Atmosphere runs after power, on a configurable interval.
+            atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL)),
+            // Lighting runs after power and atmosphere. It caches the
+            // derived light map and recomputes only when its inputs change.
+            light_system,
+            item_system,
+            crew_plan_system,
+            crew_move_system,
+            // Falling runs last, so whatever ends the tick over a hole drops.
+            fall_system,
+        )
+            .chain()
+            .in_set(CoreSystems),
     );
-}
-
-/// Internal registry entry for a registered system.
-struct RegisteredSystem {
-    #[cfg_attr(not(test), allow(dead_code))]
-    name: String,
-    system: Box<dyn TickSystem>,
-    config: SystemConfig,
-}
-
-/// Fixed-order system schedule with dynamic registration and per-system config.
-/// Systems run one after another in registration order, on one thread.
-pub struct SystemSchedule {
-    systems: Vec<RegisteredSystem>,
-}
-
-impl SystemSchedule {
-    /// Create a new empty schedule.
-    pub fn new() -> Self {
-        Self { systems: vec![] }
-    }
-
-    /// Register a system with the given name and config, to run after every
-    /// system registered before it. Returns its index in the schedule.
-    pub fn register(
-        &mut self,
-        name: impl Into<String>,
-        system: Box<dyn TickSystem>,
-        config: SystemConfig,
-    ) -> usize {
-        self.systems.push(RegisteredSystem {
-            name: name.into(),
-            system,
-            config,
-        });
-        self.systems.len() - 1
-    }
-
-    /// Every system's name, in run order.
-    #[cfg(test)]
-    fn names(&self) -> impl Iterator<Item = &str> {
-        self.systems.iter().map(|s| s.name.as_str())
-    }
-
-    /// Execute all systems in order, respecting run conditions.
-    pub fn run_all(
-        &mut self,
-        world: &mut World,
-        grids: &mut Grids,
-        tick: u64,
-        input_buffer: &mut VecDeque<PlayerCommand>,
-    ) {
-        for sys in &mut self.systems {
-            if Self::should_run(sys, tick) {
-                sys.system.run(world, grids, tick, input_buffer);
-            }
-        }
-    }
-
-    /// Whether a system runs on `tick` (the tick count before this tick).
-    ///
-    /// `FixedInterval(n)` runs on the n-th tick, the 2n-th and so on:
-    /// whenever `tick + 1` is a multiple of `n`. It is read from the tick
-    /// count alone, never from a counter of its own, so a loaded game keeps
-    /// the same rhythm as one that never stopped (the tick count is saved).
-    /// `n` of 0 runs every tick.
-    fn should_run(sys: &RegisteredSystem, tick: u64) -> bool {
-        match sys.config.run_condition {
-            RunCondition::EveryTick => true,
-            RunCondition::FixedInterval(n) => (tick + 1).is_multiple_of(n.max(1)),
-        }
-    }
-}
-
-impl Default for SystemSchedule {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-/// The fixed-order system schedule every engine runs.
-pub(crate) fn default_schedule() -> SystemSchedule {
-    let mut schedule = SystemSchedule::new();
-    // Register systems in order: Face -> PlaceSite -> CancelSite -> Movement ->
-    // Interact -> Board -> Dock -> Flight -> Work -> Power -> Atmosphere ->
-    // Light -> Item -> CrewPlan -> CrewMove -> Fall. The order is part of
-    // determinism.
-    schedule.register("face", Box::new(FaceSystem), SystemConfig::default());
-    schedule.register(
-        "place_site",
-        Box::new(PlaceSiteSystem),
-        SystemConfig::default(),
-    );
-    schedule.register(
-        "cancel_site",
-        Box::new(CancelSiteSystem),
-        SystemConfig::default(),
-    );
-    schedule.register(
-        "movement",
-        Box::new(MovementSystem),
-        SystemConfig::default(),
-    );
-    schedule.register(
-        "interact",
-        Box::new(InteractSystem),
-        SystemConfig::default(),
-    );
-    // Debug boarding (F7) runs right after movement, before work.
-    schedule.register("board", Box::new(BoardSystem), SystemConfig::default());
-    // Dock and Undock, then every docked grid's transform from its root.
-    schedule.register("dock", Box::new(DockSystem), SystemConfig::default());
-    // Helm controls and flight: moves flown grids, then rebuilds docked
-    // transforms again.
-    schedule.register("flight", Box::new(FlightSystem), SystemConfig::default());
-    schedule.register("work", Box::new(WorkSystem), SystemConfig::default());
-    schedule.register(
-        "power",
-        Box::new(PowerSystem::new()),
-        SystemConfig::default(),
-    );
-    // Atmosphere runs after power, on a configurable interval (default every tick).
-    schedule.register(
-        "atmosphere",
-        Box::new(AtmosphereSystem::new()),
-        SystemConfig {
-            run_condition: RunCondition::FixedInterval(ATMOS_TICK_INTERVAL),
-        },
-    );
-    // Lighting runs after power and atmosphere. It caches the derived
-    // light map and recomputes only when its inputs change.
-    schedule.register(
-        "light",
-        Box::new(LightSystem::new()),
-        SystemConfig::default(),
-    );
-    schedule.register("item", Box::new(ItemSystem), SystemConfig::default());
-    schedule.register(
-        "crew_plan",
-        Box::new(CrewPlanSystem),
-        SystemConfig::default(),
-    );
-    schedule.register(
-        "crew_move",
-        Box::new(CrewMoveSystem),
-        SystemConfig::default(),
-    );
-    // Falling runs last, so whatever ends the tick over a hole drops.
-    schedule.register("fall", Box::new(FallSystem), SystemConfig::default());
     schedule
 }
 
@@ -220,60 +113,46 @@ mod tests {
     use super::*;
     use crate::game::test_support::*;
 
-    /// Records the ticks it runs on.
-    struct Recorder(std::sync::Arc<std::sync::Mutex<Vec<u64>>>);
+    /// The ticks recorded by the test systems, in run order.
+    #[derive(Resource, Default)]
+    struct Runs(Vec<(&'static str, u64)>);
 
-    impl TickSystem for Recorder {
-        fn run(
-            &mut self,
-            _world: &mut World,
-            _grids: &mut Grids,
-            tick: u64,
-            _input_buffer: &mut VecDeque<PlayerCommand>,
-        ) {
-            self.0.lock().unwrap().push(tick);
-        }
+    fn record(name: &'static str) -> impl FnMut(ResMut<Runs>, Res<TickCount>) {
+        move |mut runs: ResMut<Runs>, tick: Res<TickCount>| runs.0.push((name, tick.0))
     }
 
-    /// The ticks in `ticks` a `FixedInterval(n)` system runs on, in a
+    /// The ticks in `ticks` a system on `every_nth_tick(n)` runs on, in a
     /// schedule made fresh at the first of them (as a load makes one).
     fn interval_runs(n: u64, ticks: std::ops::Range<u64>) -> Vec<u64> {
-        let runs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let mut schedule = SystemSchedule::new();
-        schedule.register(
-            "recorder",
-            Box::new(Recorder(runs.clone())),
-            SystemConfig {
-                run_condition: RunCondition::FixedInterval(n),
-            },
-        );
-        let (mut world, mut grids, mut input) = (World::new(), Grids::new(), VecDeque::new());
+        let mut schedule = Schedule::new(Tick);
+        schedule.add_systems(record("r").run_if(every_nth_tick(n)));
+        let mut world = World::new();
+        world.init_resource::<Runs>();
         for tick in ticks {
-            schedule.run_all(&mut world, &mut grids, tick, &mut input);
+            world.insert_resource(TickCount(tick));
+            schedule.run(&mut world);
         }
-        let ticks = runs.lock().unwrap().clone();
-        ticks
+        world.resource::<Runs>().0.iter().map(|&(_, t)| t).collect()
     }
 
     #[test]
-    fn systems_run_in_registration_order() {
-        let mut schedule = SystemSchedule::new();
-        let runs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-        let indices: Vec<usize> = ["a", "b", "c"]
-            .iter()
-            .map(|name| {
-                let recorder = Box::new(Recorder(runs.clone()));
-                schedule.register(*name, recorder, SystemConfig::default())
-            })
-            .collect();
-        assert_eq!(indices, [0, 1, 2]);
-        assert_eq!(schedule.names().collect::<Vec<_>>(), ["a", "b", "c"]);
+    fn chained_systems_run_in_order() {
+        let mut schedule = Schedule::new(Tick);
+        schedule.set_executor_kind(ExecutorKind::SingleThreaded);
+        schedule.add_systems((record("a"), record("b"), record("c")).chain());
+        let mut world = World::new();
+        world.init_resource::<Runs>();
+        world.insert_resource(TickCount(0));
+        schedule.run(&mut world);
+        let names: Vec<&str> = world.resource::<Runs>().0.iter().map(|r| r.0).collect();
+        assert_eq!(names, ["a", "b", "c"]);
     }
 
     #[test]
     fn a_fixed_interval_runs_every_nth_tick() {
         assert_eq!(interval_runs(3, 0..9), vec![2, 5, 8]);
         assert_eq!(interval_runs(1, 0..3), vec![0, 1, 2]);
+        assert_eq!(interval_runs(0, 0..2), vec![0, 1]);
     }
 
     #[test]
@@ -287,60 +166,16 @@ mod tests {
     }
 
     #[test]
-    fn dynamic_system_registration() {
+    fn an_added_system_runs_after_the_core_systems() {
         let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
-
-        struct CustomSystem;
-        impl TickSystem for CustomSystem {
-            fn run(
-                &mut self,
-                _world: &mut World,
-                _grids: &mut Grids,
-                _tick: u64,
-                _input_buffer: &mut VecDeque<PlayerCommand>,
-            ) {
-            }
-        }
-        let idx = engine.register_system(
-            "custom_test",
-            Box::new(CustomSystem),
-            SystemConfig::default(),
-        );
-
-        assert!(idx >= 4);
-
+        engine.ecs.init_resource::<Runs>();
+        engine.add_system(record("added"));
         engine.tick();
-        assert_eq!(engine.tick_count(), 1);
-    }
-
-    #[test]
-    fn fixed_interval_run_condition() {
-        let mut engine = GameEngine::new(TileMap::filled(10, 10, TileKind::Floor));
-        let player = setup_test_room(&mut engine.ecs);
-        engine.set_player(player);
-
-        struct CounterSystem;
-        impl TickSystem for CounterSystem {
-            fn run(
-                &mut self,
-                _world: &mut World,
-                _grids: &mut Grids,
-                _tick: u64,
-                _input_buffer: &mut VecDeque<PlayerCommand>,
-            ) {
-            }
-        }
-        engine.register_system(
-            "counter",
-            Box::new(CounterSystem),
-            SystemConfig {
-                run_condition: RunCondition::FixedInterval(3),
-            },
+        engine.tick();
+        assert_eq!(
+            engine.ecs.resource::<Runs>().0,
+            [("added", 0), ("added", 1)]
         );
-
-        for _ in 0..5 {
-            engine.tick();
-        }
-        assert_eq!(engine.tick_count(), 5);
+        assert_eq!(engine.tick_count(), 2);
     }
 }
