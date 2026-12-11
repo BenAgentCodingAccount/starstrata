@@ -108,6 +108,11 @@ impl GameEngine {
         self.debug = debug;
     }
 
+    /// Whether debug mode is on.
+    pub fn debug(&self) -> bool {
+        self.debug
+    }
+
     /// Construct a test engine with a 10x10 enclosed room and a player at the center.
     pub fn new_with_test_room() -> Self {
         let mut tile_map = TileMap::filled(

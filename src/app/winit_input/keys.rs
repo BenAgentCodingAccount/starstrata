@@ -97,6 +97,10 @@ fn release(
 impl WinitInputHandler {
     /// Handle a keyboard event.
     pub(crate) fn on_key(&mut self, event: &winit::event::KeyEvent) {
+        if self.text_entry && event.state == ElementState::Pressed {
+            self.on_text_key(event.physical_key, event.text.as_deref());
+            return;
+        }
         self.on_key_inner(
             event.physical_key,
             event.state,

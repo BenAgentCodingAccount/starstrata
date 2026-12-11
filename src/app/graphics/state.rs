@@ -95,6 +95,8 @@ pub(super) struct UiState {
     pub options_path: std::path::PathBuf,
     /// The start zoom setting: tiles each way from the player.
     pub start_tiles: u32,
+    /// The name last saved or loaded: the save page starts with it.
+    pub save_name: String,
 }
 
 impl UiState {

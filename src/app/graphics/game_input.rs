@@ -79,7 +79,8 @@ pub(super) fn handle_game_input(
         I::PanDown => pan(backend, 0.0, PAN_STEP),
         I::PanLeft => pan(backend, -PAN_STEP, 0.0),
         I::PanRight => pan(backend, PAN_STEP, 0.0),
-        I::Skip | I::Confirm => {}
+        // Typing only means something in a text field.
+        I::Skip | I::Confirm | I::TextChar(_) | I::TextBackspace => {}
         I::Build => {
             let site_menu = faced_site_menu(engine);
             if site_menu.is_empty() {

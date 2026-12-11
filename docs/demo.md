@@ -315,6 +315,7 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] `=` / `-` zooms in/out.
 - [ ] `Space` / `.` waits a tick.
 - [ ] `Esc` quits the terminal game; in the window it closes the open screen, else opens the escape menu, which pauses the game. Exit there asks first; `Alt+F4` and the close button quit at once. `Q` does nothing.
+- [ ] Escape menu → Save: type a name (letters, digits, space, `-`, `_`), Enter saves to `saves/<name>.ssave`; a taken name asks before overwriting. Load lists every save, newest first, and asks before replacing the game. Exit → Save and quit saves, then quits.
 - [ ] `F3` toggles debug overlay (graphics only).
 - [ ] Pressing a number key (`1`–`0`) outside the menu opens the inventory on that item (graphics); in terminal mode it drops the whole stack instantly.
 - [ ] Dropping a stack larger than 1 opens a quantity prompt (Left/Right adjust, digits type, Enter confirms, Esc backs out).
