@@ -2,7 +2,7 @@
 //!
 //! Serializes a [`GameEngine`] to RON, compresses with zstd, and writes to a
 //! `.ssave` file under `saves/`. Supports autosave, quicksave, and manual save
-//! slots. Lives in the launcher layer and depends only on pure simulation
+//! slots; the escape menu's saves are named (`named_saves.rs`). Lives in the launcher layer and depends only on pure simulation
 //! types plus `zstd`/`ron`/`serde` — no rendering dependencies.
 
 use std::fs;
@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 pub const SAVE_VERSION: u32 = 20;
 
 /// Directory (relative to CWD) holding all save files.
-const SAVES_DIR: &str = "saves";
+pub(super) const SAVES_DIR: &str = "saves";
 
 /// Serializable snapshot of a [`GameEngine`] using the canonical SimState.
 ///
@@ -53,9 +53,12 @@ pub fn manual_save_path(slot: u32) -> PathBuf {
     PathBuf::from(SAVES_DIR).join(format!("manual_{slot}.ssave"))
 }
 
-/// Ensure the `saves/` directory exists, creating it if missing.
-fn ensure_saves_dir() -> io::Result<()> {
-    fs::create_dir_all(SAVES_DIR)
+/// Ensure the directory `path` goes in exists, creating it if missing.
+fn ensure_parent_dir(path: &Path) -> io::Result<()> {
+    match path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => fs::create_dir_all(dir),
+        _ => Ok(()),
+    }
 }
 
 /// Validate that `path` is safe to use as a save file path.
@@ -82,7 +85,7 @@ fn validate_save_path(path: &Path) -> io::Result<()> {
 /// Serialize `engine` to RON via `SimState`, compress with zstd, and write to `path`.
 pub fn save_game(engine: &GameEngine, path: &Path) -> io::Result<()> {
     validate_save_path(path)?;
-    ensure_saves_dir()?;
+    ensure_parent_dir(path)?;
 
     let sim_state = engine.sim_state();
     let save_data = SaveData {

@@ -3,6 +3,7 @@
 
 mod bindings;
 mod keys;
+mod text;
 
 pub(crate) use bindings::help_lines;
 #[cfg(test)]
@@ -38,6 +39,8 @@ pub(crate) struct WinitInputHandler {
     pub(crate) cursor: Option<(f64, f64)>,
     /// The cursor moved since the game last looked (for menu hover).
     pub(crate) cursor_moved: bool,
+    /// A text field is open: key presses type into it (`text.rs`).
+    pub(crate) text_entry: bool,
     /// The window's inner size in pixels (cursor positions are in these).
     pub(crate) window_size: (u32, u32),
 }

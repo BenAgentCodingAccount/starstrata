@@ -1,8 +1,18 @@
+use super::pages::*;
 use super::*;
 use StarstrataInput as I;
 
 fn menu() -> EscapeMenu {
-    EscapeMenu::open(12, vec!["Moving".into(), "  W A S D  Walk".into()])
+    menu_with(&[], "")
+}
+
+fn menu_with(saves: &[&str], name: &str) -> EscapeMenu {
+    EscapeMenu::open(
+        12,
+        vec!["Moving".into(), "  W A S D  Walk".into()],
+        saves.iter().map(|s| s.to_string()).collect(),
+        name.to_string(),
+    )
 }
 
 /// Select `row` and press Enter.
@@ -18,25 +28,27 @@ fn rows(menu: &EscapeMenu) -> Vec<String> {
     rows
 }
 
+fn dimmed(menu: &EscapeMenu) -> Vec<bool> {
+    let UiElement::Menu { dimmed, .. } = menu.element(800, 600) else {
+        panic!("a menu");
+    };
+    dimmed
+}
+
+fn type_text(menu: &mut EscapeMenu, text: &str) {
+    for c in text.chars() {
+        menu.handle(I::TextChar(c));
+    }
+}
+
 #[test]
 fn opens_on_resume_and_esc_or_resume_closes_it() {
     let mut m = menu();
     assert_eq!(m.page, EscapePage::Main);
     assert_eq!(rows(&m), MAIN_ROWS.map(String::from).to_vec());
+    assert_eq!(dimmed(&m), vec![false; 6]);
     assert_eq!(m.handle(I::Confirm), EscapeEffect::Resume);
     assert_eq!(menu().handle(I::Back), EscapeEffect::Resume);
-}
-
-#[test]
-fn save_and_load_are_dimmed_and_do_nothing_yet() {
-    let mut m = menu();
-    assert_eq!(pick(&mut m, 1), EscapeEffect::None);
-    assert_eq!(pick(&mut m, 2), EscapeEffect::None);
-    assert_eq!(m.page, EscapePage::Main);
-    let UiElement::Menu { dimmed, .. } = m.element(800, 600) else {
-        panic!("a menu");
-    };
-    assert_eq!(dimmed, vec![false, true, true, false, false, false]);
 }
 
 #[test]
@@ -80,11 +92,6 @@ fn exit_asks_first_starting_on_cancel() {
     assert_eq!(m.handle(I::Confirm), EscapeEffect::None);
     assert_eq!(m.page, EscapePage::Main);
     pick(&mut m, ROW_EXIT);
-    assert_eq!(
-        pick(&mut m, 0),
-        EscapeEffect::None,
-        "Save and quit is dimmed"
-    );
     assert_eq!(pick(&mut m, ROW_QUIT), EscapeEffect::Quit);
 }
 
@@ -95,6 +102,116 @@ fn esc_on_the_exit_question_goes_back_not_out() {
     assert_eq!(m.handle(I::Back), EscapeEffect::None);
     assert_eq!(m.page, EscapePage::Main);
     assert_eq!(m.menu.selected, ROW_EXIT);
+}
+
+#[test]
+fn save_types_a_name_and_saves_it() {
+    let mut m = menu();
+    pick(&mut m, ROW_SAVE);
+    assert_eq!(m.page, EscapePage::SaveName);
+    assert!(m.wants_text());
+    assert_eq!(dimmed(&m), vec![false, true, false], "no name, no Save");
+    type_text(&mut m, " My base!x");
+    m.handle(I::TextBackspace);
+    assert_eq!(m.name, "My base", "no leading space or '!'");
+    assert_eq!(rows(&m)[0], "Name: My base_");
+    assert_eq!(dimmed(&m), vec![false, false, false]);
+    // Typed letters never move the selection or act.
+    assert_eq!(m.menu.selected, 1);
+    assert_eq!(
+        m.handle(I::Confirm),
+        EscapeEffect::Save {
+            name: "My base".into(),
+            then_quit: false
+        }
+    );
+}
+
+#[test]
+fn a_trailing_space_is_trimmed_and_names_stop_at_the_limit() {
+    let mut m = menu();
+    pick(&mut m, ROW_SAVE);
+    type_text(&mut m, &"x".repeat(40));
+    assert_eq!(m.name.len(), 32);
+    m.name = "base ".into();
+    assert_eq!(
+        pick(&mut m, 0),
+        EscapeEffect::Save {
+            name: "base".into(),
+            then_quit: false
+        },
+        "Enter on the field saves too"
+    );
+}
+
+#[test]
+fn a_taken_name_asks_before_overwriting() {
+    let mut m = menu_with(&["base"], "base");
+    pick(&mut m, ROW_SAVE);
+    assert_eq!(m.handle(I::Confirm), EscapeEffect::None);
+    assert_eq!(m.page, EscapePage::ConfirmOverwrite);
+    assert_eq!(rows(&m), vec!["Overwrite", "Cancel"]);
+    assert_eq!(m.menu.selected, 1, "starts on Cancel");
+    assert_eq!(m.handle(I::Confirm), EscapeEffect::None);
+    assert_eq!(m.page, EscapePage::SaveName, "Cancel goes back to the name");
+    m.handle(I::Confirm);
+    assert_eq!(
+        pick(&mut m, 0),
+        EscapeEffect::Save {
+            name: "base".into(),
+            then_quit: false
+        }
+    );
+}
+
+#[test]
+fn save_and_quit_saves_then_quits_and_esc_goes_back_to_the_question() {
+    let mut m = menu_with(&[], "run");
+    pick(&mut m, ROW_EXIT);
+    pick(&mut m, ROW_SAVE_AND_QUIT);
+    assert_eq!(m.page, EscapePage::SaveName);
+    assert_eq!(m.handle(I::Back), EscapeEffect::None);
+    assert_eq!(m.page, EscapePage::ConfirmExit);
+    pick(&mut m, ROW_SAVE_AND_QUIT);
+    assert_eq!(
+        m.handle(I::Confirm),
+        EscapeEffect::Save {
+            name: "run".into(),
+            then_quit: true
+        }
+    );
+}
+
+#[test]
+fn load_lists_the_saves_and_asks_first() {
+    let mut m = menu_with(&["newest", "older"], "");
+    pick(&mut m, ROW_LOAD);
+    assert_eq!(m.page, EscapePage::LoadList);
+    assert!(!m.wants_text());
+    assert_eq!(rows(&m), vec!["newest", "older", "Back"]);
+    assert_eq!(pick(&mut m, 1), EscapeEffect::None);
+    assert_eq!(m.page, EscapePage::ConfirmLoad);
+    assert_eq!(m.menu.selected, 1, "starts on Cancel");
+    let UiElement::Menu { title, .. } = m.element(800, 600) else {
+        panic!("a menu");
+    };
+    assert_eq!(title, "Load \"older\"? Unsaved progress will be lost");
+    assert_eq!(m.handle(I::Back), EscapeEffect::None);
+    assert_eq!((m.page, m.menu.selected), (EscapePage::LoadList, 1));
+    pick(&mut m, 1);
+    assert_eq!(pick(&mut m, 0), EscapeEffect::Load("older".into()));
+}
+
+#[test]
+fn with_no_saves_the_load_page_says_so() {
+    let mut m = menu();
+    pick(&mut m, ROW_LOAD);
+    assert_eq!(rows(&m), vec!["No saves yet", "Back"]);
+    assert_eq!(dimmed(&m), vec![true, false]);
+    assert_eq!(pick(&mut m, 0), EscapeEffect::None);
+    assert_eq!(pick(&mut m, 1), EscapeEffect::None);
+    assert_eq!(m.page, EscapePage::Main);
+    assert_eq!(m.menu.selected, ROW_LOAD);
 }
 
 #[test]

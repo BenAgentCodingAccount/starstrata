@@ -98,6 +98,12 @@ impl GraphicsApp {
         }
         close_empty_pickup(&mut self.engine, &mut self.handler, &mut self.ui);
         self.handler.menu_open = self.ui.screens.any_open();
+        self.handler.text_entry = self
+            .ui
+            .screens
+            .escape
+            .as_ref()
+            .is_some_and(|m| m.wants_text());
         UpdateResult::Running { ticked }
     }
 

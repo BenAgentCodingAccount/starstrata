@@ -77,6 +77,11 @@ pub enum StarstrataInput {
     /// Right mouse button pressed at window pixel `(x, y)` (graphics mode
     /// only): the tile's dropdown menu.
     MouseRight { x: i32, y: i32 },
+    /// A character typed into a text field (graphics mode only, while one
+    /// is open: keys then type instead of acting).
+    TextChar(char),
+    /// Delete the text field's last character (Backspace).
+    TextBackspace,
 }
 
 /// The `(dx, dy)` facing direction for a `Face*` input, or `None` for any

@@ -6,6 +6,7 @@
 //! loop and renderer.
 
 pub mod cli;
+pub mod named_saves;
 pub mod options;
 pub mod save_system;
 

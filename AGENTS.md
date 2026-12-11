@@ -106,7 +106,7 @@ starstrata/
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
-│   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`)
+│   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, routines)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)

@@ -69,7 +69,8 @@ pub(crate) fn run_terminal_loop(
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
-                StarstrataInput::Build => {}              // No build menu in terminal mode
+                StarstrataInput::TextChar(_) | StarstrataInput::TextBackspace => {} // No text fields
+                StarstrataInput::Build => {} // No build menu in terminal mode
                 StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
