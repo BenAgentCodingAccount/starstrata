@@ -34,8 +34,13 @@ pub struct Level {
     pub power: PowerStatus,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
-    /// tile goes back to its definition.
-    pub tile_overrides: BTreeMap<(u16, u16), TileOverride>,
+    /// tile goes back to its definition. Changed only through the methods
+    /// below, which count each change in `overrides_generation`.
+    tile_overrides: BTreeMap<(u16, u16), TileOverride>,
+    /// Bumped by every change to `tile_overrides`, so caches of what they
+    /// feed (power) compare one number instead of the map. Derived, never
+    /// saved: a loaded level starts a fresh count, and fresh caches.
+    overrides_generation: u64,
 }
 
 impl Level {
@@ -49,7 +54,39 @@ impl Level {
             light: LightMap::new(w, h),
             power: PowerStatus::new(),
             tile_overrides: BTreeMap::new(),
+            overrides_generation: 0,
         }
+    }
+
+    /// Every tile override, by tile.
+    pub fn tile_overrides(&self) -> &BTreeMap<(u16, u16), TileOverride> {
+        &self.tile_overrides
+    }
+
+    /// A count that changes whenever the tile overrides do.
+    pub fn overrides_generation(&self) -> u64 {
+        self.overrides_generation
+    }
+
+    /// Give tile `(x, y)` stats that differ from its definition, replacing
+    /// any override it had (which is returned).
+    pub fn set_tile_override(
+        &mut self,
+        x: u16,
+        y: u16,
+        tile_override: TileOverride,
+    ) -> Option<TileOverride> {
+        self.overrides_generation += 1;
+        self.tile_overrides.insert((x, y), tile_override)
+    }
+
+    /// Take tile `(x, y)`'s override away, if it has one.
+    pub fn remove_tile_override(&mut self, x: u16, y: u16) -> Option<TileOverride> {
+        let removed = self.tile_overrides.remove(&(x, y));
+        if removed.is_some() {
+            self.overrides_generation += 1;
+        }
+        removed
     }
 
     /// The overrides of tile `(x, y)` if it is still the kind they were
@@ -235,8 +272,9 @@ mod tests {
     #[test]
     fn an_override_applies_only_to_its_kind() {
         let mut l = level(TileKind::Floor);
-        l.tile_overrides.insert(
-            (1, 1),
+        l.set_tile_override(
+            1,
+            1,
             TileOverride {
                 kind: TileKind::Wall,
                 stats: StatOverrides::default(),
@@ -245,5 +283,26 @@ mod tests {
         assert!(l.tile_override(1, 1).is_none());
         l.tile_map.set_tile(1, 1, TileKind::Wall).unwrap();
         assert!(l.tile_override(1, 1).is_some());
+    }
+
+    #[test]
+    fn every_override_change_moves_the_generation() {
+        let mut l = level(TileKind::Floor);
+        let o = TileOverride {
+            kind: TileKind::Floor,
+            stats: StatOverrides::default(),
+        };
+        let start = l.overrides_generation();
+        assert!(l.remove_tile_override(1, 1).is_none());
+        assert_eq!(l.overrides_generation(), start, "nothing removed");
+        l.set_tile_override(1, 1, o.clone());
+        let set = l.overrides_generation();
+        assert_ne!(set, start);
+        assert_eq!(l.set_tile_override(1, 1, o.clone()), Some(o));
+        assert_ne!(l.overrides_generation(), set, "replaced");
+        let replaced = l.overrides_generation();
+        assert!(l.remove_tile_override(1, 1).is_some());
+        assert_ne!(l.overrides_generation(), replaced);
+        assert!(l.tile_overrides().is_empty());
     }
 }

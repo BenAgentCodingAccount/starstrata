@@ -45,7 +45,7 @@ fn level_record(level: &Level) -> LevelRecord {
         }
     }
     LevelRecord {
-        tile_overrides: level.tile_overrides.clone(),
+        tile_overrides: level.tile_overrides().clone(),
         tile_headings: map.headings().clone(),
         map_width: w,
         map_height: h,
@@ -141,7 +141,9 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
         let _ = tile_map.set_heading(x, y, heading);
     }
     let mut level = Level::new(tile_map);
-    level.tile_overrides = record.tile_overrides.clone();
+    for (&(x, y), tile_override) in &record.tile_overrides {
+        level.set_tile_override(x, y, tile_override.clone());
+    }
     // Restore the air when the saved arrays fit the map; otherwise leave it
     // empty.
     if record.atmos_amounts.len() == GAS_COUNT
