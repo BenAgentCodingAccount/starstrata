@@ -22,7 +22,7 @@ use crate::game::{GameEngine, GridId};
 /// [`GameEngine::view_z`]) in that grid's own tile coordinates; every other
 /// grid with a level at the same world level comes in
 /// [`RenderSnapshot::grids`] with its pose in those coordinates.
-pub fn build_snapshot(engine: &mut GameEngine) -> RenderSnapshot {
+pub fn build_snapshot(engine: &GameEngine) -> RenderSnapshot {
     build_snapshot_blended(engine, 65536)
 }
 
@@ -40,7 +40,7 @@ pub fn tick_blend(elapsed: u128, tick: u128) -> u32 {
 /// entities are as of the last tick.
 ///
 /// [`Grid::drawn_transform`]: crate::game::Grid::drawn_transform
-pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot {
+pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
     let view = engine.view_grid().id;
     let view_transform = engine.view_grid().drawn_transform(t);
     let player_action = engine
@@ -52,7 +52,7 @@ pub fn build_snapshot_blended(engine: &mut GameEngine, t: u32) -> RenderSnapshot
     // Other grids are seen at the viewer's world level.
     let world_level = i32::from(view_transform.level) + i32::from(view_z);
     let others: Vec<(GridId, i16)> = engine
-        .grids_mut()
+        .grids()
         .iter()
         .filter(|g| g.id != view)
         .filter_map(|g| {
@@ -125,7 +125,7 @@ pub fn faced_tile(engine: &GameEngine) -> Option<(u16, u16)> {
 
 /// The build menu for the tile the player faces (empty when they face none).
 /// A key press needs only this, not a whole [`build_snapshot`].
-pub fn faced_site_menu(engine: &mut GameEngine) -> Vec<SiteMenuRow> {
+pub fn faced_site_menu(engine: &GameEngine) -> Vec<SiteMenuRow> {
     match faced_tile(engine) {
         Some((fx, fy)) => site_menu_at(engine, fx, fy),
         None => Vec::new(),
@@ -156,7 +156,7 @@ pub fn inventory_rows(engine: &GameEngine) -> Vec<InventoryRow> {
         .collect()
 }
 
-fn grid_stack_snapshot(engine: &mut GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
+fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
     let see_depth = {
         let the_grid = engine.grids().get(grid).expect("the grid exists");
         see_depths(the_grid, engine.defs(), z)
@@ -230,7 +230,7 @@ struct Shown<'a> {
 /// others keep their kind (cable and ledge masks read neighbours) but no
 /// state, air, light or ladder look, which saves most of the work.
 fn grid_layer_snapshot(
-    engine: &mut GameEngine,
+    engine: &GameEngine,
     grid: GridId,
     z: i16,
     shown: Option<Shown>,

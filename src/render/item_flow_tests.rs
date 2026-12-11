@@ -32,7 +32,7 @@ fn pickup_last_stack_empties_ground_and_screen_no_longer_needed() {
     });
     engine.tick();
 
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert!(
         snapshot.ground_items.is_empty(),
         "ground should be empty after taking the last stack"
@@ -79,7 +79,7 @@ fn pickup_last_stack_failed_keeps_screen_needed() {
     });
     engine.tick();
 
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert!(
         !snapshot.ground_items.is_empty(),
         "stack should remain on the ground"
@@ -129,7 +129,7 @@ fn inventory_menu_headless_flow_test() {
     // Open an inventory screen and confirm (drop) via InventoryScreen, the
     // function `main.rs` calls while the screen is open. The Wrench has count 1,
     // so Confirm drops the whole stack with no prompt.
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let rows = &snapshot.inventory;
     assert!(!rows.is_empty());
     let mut screen = ui::InventoryScreen::open(rows, None);
@@ -198,7 +198,7 @@ fn inventory_screen_flow_splits_stack() {
 
     // 2. Drive the inventory screen: Confirm opens the prompt (value 5),
     //    Left twice (value 3), Confirm drops 3.
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let rows = &snapshot.inventory;
     assert!(!rows.is_empty());
     let mut screen = ui::InventoryScreen::open(rows, None);
@@ -266,7 +266,7 @@ fn terminal_pick_up_picks_highest_id_whole_stack() {
     engine.spawn_with_id((player_pos, crate::game::item_of_kind(1, 1)));
 
     // Mirror the terminal loop: build the snapshot, take the highest id.
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let highest_id = snapshot
         .ground_items
         .iter()
@@ -314,7 +314,7 @@ fn pickup_flow_take_part_of_stack_through_screen() {
     engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
     engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 3)));
 
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let rows = &snapshot.ground_items;
     assert_eq!(rows.len(), 2);
     assert!(rows[0].id < rows[1].id, "ascending id");
@@ -354,7 +354,7 @@ fn pickup_flow_take_part_of_stack_through_screen() {
     assert_eq!(ration_count, 2, "inventory should have Ration x2");
 
     // Ground: first stack now x3, second still x3.
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let rows = &snapshot.ground_items;
     assert_eq!(rows.len(), 2);
     assert!(rows.iter().any(|r| r.count == 3));

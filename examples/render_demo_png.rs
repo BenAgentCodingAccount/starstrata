@@ -66,7 +66,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Build snapshot
-    let mut snapshot = build_snapshot(&mut engine);
+    let mut snapshot = build_snapshot(&engine);
     snapshot.atmos_overlay = overlay.unwrap_or_default();
 
     // Place a demonstration construction site in front of the player (the

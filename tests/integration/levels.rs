@@ -203,8 +203,8 @@ fn crew_paths_stay_on_their_level_and_never_cross_open() {
 
 #[test]
 fn the_view_follows_the_players_level() {
-    let mut engine = demo_with_player_at(80, 84, 1, Heading::S);
-    let snapshot = build_snapshot(&mut engine);
+    let engine = demo_with_player_at(80, 84, 1, Heading::S);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.level, 1);
     let (hx, hy) = UPPER_DECK_HOLE.min;
     let idx = usize::from(hy) * snapshot.width as usize + usize::from(hx);
@@ -357,14 +357,14 @@ fn a_crew_member_walks_a_path_up_the_ladder() {
 fn the_snapshot_draws_each_ladder_end_by_what_it_joins() {
     use starstrata::render::LadderLook;
     let (lx, ly) = LADDER;
-    let mut engine = demo_with_player_at(lx, ly, 0, Heading::S);
-    let snapshot = build_snapshot(&mut engine);
+    let engine = demo_with_player_at(lx, ly, 0, Heading::S);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(
         snapshot.ladder_look_at(u32::from(lx), u32::from(ly)),
         LadderLook::Down
     );
-    let mut engine = demo_with_player_at(lx, ly, -1, Heading::S);
-    let snapshot = build_snapshot(&mut engine);
+    let engine = demo_with_player_at(lx, ly, -1, Heading::S);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(
         snapshot.ladder_look_at(u32::from(lx), u32::from(ly)),
         LadderLook::Up

@@ -80,7 +80,7 @@ fn validate_save_path(path: &Path) -> io::Result<()> {
 }
 
 /// Serialize `engine` to RON via `SimState`, compress with zstd, and write to `path`.
-pub fn save_game(engine: &mut GameEngine, path: &Path) -> io::Result<()> {
+pub fn save_game(engine: &GameEngine, path: &Path) -> io::Result<()> {
     validate_save_path(path)?;
     ensure_saves_dir()?;
 
@@ -197,7 +197,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("test.ssave");
 
-        save_game(&mut engine, &path).expect("save should succeed");
+        save_game(&engine, &path).expect("save should succeed");
 
         let loaded = load_game(&path).expect("load should succeed");
         assert_eq!(loaded.tick_count(), engine.tick_count());

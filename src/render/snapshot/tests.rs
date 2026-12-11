@@ -38,7 +38,7 @@ fn a_flying_ship_is_drawn_between_its_last_two_places() {
     assert_eq!(pose_at(&mut engine, 32768).x, before.x + 65536);
     assert_eq!(pose_at(&mut engine, 65536).x, before.x + 2 * 65536);
     assert_eq!(
-        build_snapshot(&mut engine).grids.others[0].pose,
+        build_snapshot(&engine).grids.others[0].pose,
         pose_at(&mut engine, 65536)
     );
 }
@@ -189,9 +189,9 @@ fn row_by_label<'a>(menu: &'a [SiteMenuRow], label: &str) -> &'a SiteMenuRow {
 
 #[test]
 fn snapshot_site_menu_floor_labels_and_costs() {
-    let mut engine = test_room_engine();
+    let engine = test_room_engine();
     assert!(faced_tile_is_floor(&engine));
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
     assert_eq!(
         labels,
@@ -244,10 +244,10 @@ fn snapshot_site_menu_affordable_after_pickup() {
     let mut engine = test_room_engine();
     // Give the player Steel Sheets, then Machine Parts.
     give_player_item(&mut engine, 4, 20);
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert!(!row_by_label(&snapshot.site_menu, "Machine").affordable);
     give_player_item(&mut engine, 6, 1);
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert!(row_by_label(&snapshot.site_menu, "Machine").affordable);
     assert!(row_by_label(&snapshot.site_menu, "Wall").affordable);
 }
@@ -260,7 +260,7 @@ fn snapshot_site_menu_cancel_row_when_site_present() {
         action: SiteAction::Build(Structure::Wall),
     });
     engine.tick();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.site_menu.len(), 1);
     assert_eq!(snapshot.site_menu[0].label, "Cancel Wall");
     assert_eq!(snapshot.site_menu[0].cost, "");
@@ -278,7 +278,7 @@ fn snapshot_site_menu_only_subfloor_on_bare_space() {
         .tile_map_mut()
         .set_tile(5, 6, TileKind::Space)
         .expect("space tile in bounds");
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
     assert_eq!(labels, vec!["Subfloor"]);
 }
@@ -291,7 +291,7 @@ fn snapshot_site_menu_rows_listed_on_reactor_tile() {
         Position::primary(5, 6),
         crate::game::world::Decoration { kind: 1 },
     ));
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     // Rows are still listed even though the simulation will ignore placement.
     let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
     assert_eq!(
@@ -321,7 +321,7 @@ fn snapshot_sites_and_faced_site() {
         action: SiteAction::Build(Structure::Wall),
     });
     engine.tick();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.sites.len(), 1);
     let site = &snapshot.sites[0];
     assert_eq!(site.x, 5);
@@ -344,7 +344,7 @@ fn snapshot_deconstruct_site_flag_and_label() {
         action: SiteAction::Deconstruct,
     });
     engine.tick();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.sites.len(), 1);
     let site = &snapshot.sites[0];
     assert_eq!(site.label, "Deconstruct");
@@ -361,7 +361,7 @@ fn snapshot_terminal_percent_on_site_tile() {
         action: SiteAction::Build(Structure::Wall),
     });
     engine.tick();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let grid = snapshot_to_grid(&snapshot);
     // Player '@' at (5, 5), site '%' at (5, 6).
     assert_eq!(grid[5][5], '@');
@@ -387,7 +387,7 @@ fn give_player_item(engine: &mut GameEngine, item_type_id: u16, count: u16) {
 #[test]
 fn headings_are_listed_only_for_kinds_drawn_per_heading() {
     let mut engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert!(
         snapshot.headings.is_empty(),
         "nothing turned: no list, every tile reads south"
@@ -401,7 +401,7 @@ fn headings_are_listed_only_for_kinds_drawn_per_heading() {
     map.set_tile(6, 3, TileKind::Storage).unwrap();
     map.set_heading(6, 3, Heading::N).unwrap();
 
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(
         snapshot.headings.len(),
         snapshot.tiles.len(),
@@ -424,8 +424,8 @@ fn on_the_upper_deck() -> (GameEngine, (u16, u16)) {
 
 #[test]
 fn the_level_below_is_carried_where_the_hole_shows_it() {
-    let (mut engine, (hx, hy)) = on_the_upper_deck();
-    let snapshot = build_snapshot(&mut engine);
+    let (engine, (hx, hy)) = on_the_upper_deck();
+    let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.level, 1);
     assert_eq!(snapshot.depth, 0);
     assert_eq!(snapshot.below.len(), 1, "level 0's floor stops the view");
@@ -446,7 +446,7 @@ fn only_the_things_seen_through_the_hole_are_carried_below() {
     let item = engine.defs().new_item(1, 1);
     engine.spawn_with_id((Position::new(GridId::PRIMARY, hx, hy, 0), item));
     engine.spawn_with_id((Position::new(GridId::PRIMARY, hx - 3, hy, 0), item));
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let seen: Vec<(u32, u32)> = snapshot.below[0]
         .entities
         .iter()
@@ -458,8 +458,8 @@ fn only_the_things_seen_through_the_hole_are_carried_below() {
 
 #[test]
 fn a_ladder_shows_the_level_below_it() {
-    let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&engine);
     let (lx, ly) = crate::game::demo_levels::LADDER;
     let idx = ly as usize * snapshot.width as usize + lx as usize;
     assert_eq!(snapshot.see_depth_at(idx), 1);
@@ -479,9 +479,9 @@ fn input_helpers_match_the_snapshot() {
         .expect("player carries a container")
         .inventory
         .add_item(crate::game::world::Item::new(1, 3, 10));
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     assert_eq!(faced_tile(&engine), Some((5, 6)));
-    assert_eq!(faced_site_menu(&mut engine), snapshot.site_menu);
+    assert_eq!(faced_site_menu(&engine), snapshot.site_menu);
     assert!(!snapshot.inventory.is_empty());
     assert_eq!(inventory_rows(&engine), snapshot.inventory);
     assert_eq!(engine.ground_items(), snapshot.ground_items);

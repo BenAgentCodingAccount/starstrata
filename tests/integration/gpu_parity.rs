@@ -58,8 +58,8 @@ fn assets(with_sprites: bool) -> RenderAssets {
 }
 
 fn scene() -> RenderSnapshot {
-    let mut engine = GameEngine::new_demo_scene();
-    let mut snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let mut snapshot = build_snapshot(&engine);
     snapshot.sites.push(SiteView {
         x: 90,
         y: 91,
@@ -221,7 +221,7 @@ fn gpu_matches_cpu_looking_down_the_hole() {
         .get_mut::<starstrata::game::Position>(player)
         .unwrap() =
         starstrata::game::Position::new(starstrata::game::GridId::PRIMARY, hx - 1, hy, 1);
-    let mut snapshot = build_snapshot(&mut engine);
+    let mut snapshot = build_snapshot(&engine);
     snapshot.lighting_enabled = false;
     assert_eq!(snapshot.below.len(), 1, "level 0 shows through the hole");
     check(

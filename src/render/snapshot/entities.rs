@@ -82,7 +82,7 @@ pub fn thing_sprite(kind: ThingKind) -> Option<(u32, u8)> {
 /// Entities on level `z` of `grid`, as render data in that grid's tile
 /// coordinates, sorted by layer (stable: in [`GameEngine::things_on`]
 /// order within a layer).
-pub fn render_entities_on(engine: &mut GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
+pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
     let mut entities: Vec<RenderEntity> = engine
         .things_on(grid, z)
         .into_iter()
@@ -108,7 +108,7 @@ pub fn render_entities_on(engine: &mut GameEngine, grid: GridId, z: i16) -> Vec<
 
 /// Entities on the view level ([`GameEngine::view_grid`] at
 /// [`GameEngine::view_z`]).
-pub fn render_entities(engine: &mut GameEngine) -> Vec<RenderEntity> {
+pub fn render_entities(engine: &GameEngine) -> Vec<RenderEntity> {
     let (grid, z) = (engine.view_grid().id, engine.view_z());
     render_entities_on(engine, grid, z)
 }
@@ -120,8 +120,8 @@ mod tests {
 
     #[test]
     fn demo_scene_entities_stand_on_non_blocked_tiles() {
-        let mut engine = GameEngine::new_demo_scene();
-        let entities = render_entities(&mut engine);
+        let engine = GameEngine::new_demo_scene();
+        let entities = render_entities(&engine);
 
         for entity in &entities {
             let (x, y) = entity.position;
@@ -165,7 +165,7 @@ mod tests {
             ),
         );
 
-        let entities = render_entities(&mut engine);
+        let entities = render_entities(&engine);
         let mut crew: Vec<_> = entities
             .iter()
             .filter(|e| e.sprite == CREW_SPRITE)
@@ -202,7 +202,7 @@ mod tests {
             .copied()
             .expect("player position");
         engine.spawn_with_id((pos, crate::game::Item::new(3, 1, 5)));
-        let sprites: Vec<u32> = render_entities(&mut engine)
+        let sprites: Vec<u32> = render_entities(&engine)
             .iter()
             .filter(|e| e.layer == 0)
             .map(|e| e.sprite)
@@ -223,7 +223,7 @@ mod tests {
             .copied()
             .expect("player position");
         engine.spawn_with_id((pos, crate::game::Item::new(99, 1, 1)));
-        let sprites: Vec<u32> = render_entities(&mut engine)
+        let sprites: Vec<u32> = render_entities(&engine)
             .iter()
             .filter(|e| e.layer == 0)
             .map(|e| e.sprite)
@@ -248,7 +248,7 @@ mod tests {
             crate::game::test_room::Crew,
             crate::game::world::CrewRole(crate::game::routine::CrewRole::Engineer),
         ));
-        let sprites: Vec<u32> = render_entities(&mut engine)
+        let sprites: Vec<u32> = render_entities(&engine)
             .iter()
             .filter(|e| e.layer == 1)
             .map(|e| e.sprite)
@@ -269,7 +269,7 @@ mod tests {
             .copied()
             .expect("player position");
         engine.spawn_with_id((pos, crate::game::test_room::Crew));
-        let sprites: Vec<u32> = render_entities(&mut engine)
+        let sprites: Vec<u32> = render_entities(&engine)
             .iter()
             .filter(|e| e.layer == 1)
             .map(|e| e.sprite)

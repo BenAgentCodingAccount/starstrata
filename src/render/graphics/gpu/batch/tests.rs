@@ -11,8 +11,8 @@ use crate::render::snapshot::build_snapshot;
 use crate::render::ui::UiElement;
 
 fn demo() -> RenderSnapshot {
-    let mut engine = GameEngine::new_demo_scene();
-    build_snapshot(&mut engine)
+    let engine = GameEngine::new_demo_scene();
+    build_snapshot(&engine)
 }
 
 fn camera(zoom: f32, x: f32, y: f32) -> Camera {
@@ -33,7 +33,7 @@ fn from_the_upper_deck() -> (RenderSnapshot, (u16, u16)) {
     let player = engine.player().unwrap();
     *engine.ecs.get_mut::<crate::game::Position>(player).unwrap() =
         crate::game::Position::new(crate::game::GridId::PRIMARY, hx - 1, hy, 1);
-    let mut snapshot = build_snapshot(&mut engine);
+    let mut snapshot = build_snapshot(&engine);
     snapshot.lighting_enabled = false;
     (snapshot, (hx, hy))
 }

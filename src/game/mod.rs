@@ -29,6 +29,7 @@ pub mod look;
 pub mod pathfinding;
 pub mod persistence;
 pub mod power;
+pub mod read;
 pub mod rng;
 pub mod routine;
 pub mod schedule;

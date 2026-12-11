@@ -141,25 +141,24 @@ impl TileLook {
 impl GameEngine {
     /// What the player can see of tile `(x, y)` on the view grid
     /// ([`GameEngine::view_grid`]), or `None` off the map.
-    pub fn look_at(&mut self, x: u16, y: u16) -> Option<TileLook> {
+    pub fn look_at(&self, x: u16, y: u16) -> Option<TileLook> {
         let z = self.view_z();
         self.look_at_level(x, y, z, SEE_BELOW_LEVELS)
     }
 
     /// [`Self::look_at`] on level `z` of the view grid, looking through
     /// its floor at most `deeper` more levels.
-    fn look_at_level(&mut self, x: u16, y: u16, z: i16, deeper: u8) -> Option<TileLook> {
+    fn look_at_level(&self, x: u16, y: u16, z: i16, deeper: u8) -> Option<TileLook> {
         let grid_id = self.view_grid().id;
         let at = Position::new(grid_id, x, y, z);
         let here = |p: &Position| *p == at;
 
         let mut items: Vec<LookItem> = {
-            let mut query = self.ecs.query::<(&PersistId, &Position, &Item)>();
             let defs = self.defs();
-            query
-                .iter(&self.ecs)
-                .filter(|(_, p, _)| here(p))
-                .map(|(id, _, item)| {
+            crate::game::read::with::<Item>(&self.ecs)
+                .filter(|(entity, _)| entity.get::<Position>().is_some_and(here))
+                .filter_map(|(entity, item)| Some((entity.get::<PersistId>()?, item)))
+                .map(|(id, item)| {
                     let def = defs.item(item.item_type_id);
                     LookItem {
                         id: id.0,
@@ -195,31 +194,27 @@ impl GameEngine {
         crew.sort_by_key(|c| c.id);
 
         let decoration = {
-            let mut query = self.ecs.query::<(
-                &Position,
-                &crate::game::world::Decoration,
-                Option<&StatOverrides>,
-            )>();
             let defs = self.defs();
-            let mut found: Vec<(u16, LookDecoration)> = query
-                .iter(&self.ecs)
-                .filter(|(p, _, _)| here(p))
-                .map(|(_, d, o)| {
-                    let def = defs.decoration(d.kind);
-                    (
-                        d.kind,
-                        LookDecoration {
-                            name: def.map_or("Object", |d| d.name.as_str()).to_string(),
-                            default_use: def.map_or(Use::Nothing, |d| d.default_use),
-                            power_output: StatOverrides::u32_or(
-                                o,
-                                Stat::PowerOutput,
-                                defs.power_output(d.kind),
-                            ),
-                        },
-                    )
-                })
-                .collect();
+            let mut found: Vec<(u16, LookDecoration)> =
+                crate::game::read::with::<crate::game::world::Decoration>(&self.ecs)
+                    .filter(|(entity, _)| entity.get::<Position>().is_some_and(here))
+                    .map(|(entity, d)| {
+                        let o = entity.get::<StatOverrides>();
+                        let def = defs.decoration(d.kind);
+                        (
+                            d.kind,
+                            LookDecoration {
+                                name: def.map_or("Object", |d| d.name.as_str()).to_string(),
+                                default_use: def.map_or(Use::Nothing, |d| d.default_use),
+                                power_output: StatOverrides::u32_or(
+                                    o,
+                                    Stat::PowerOutput,
+                                    defs.power_output(d.kind),
+                                ),
+                            },
+                        )
+                    })
+                    .collect();
             found.sort_by_key(|(kind, _)| *kind);
             found.into_iter().next().map(|(_, d)| d)
         };
@@ -234,7 +229,7 @@ impl GameEngine {
                 crate::game::SiteAction::Deconstruct => "Deconstruct".to_string(),
             });
 
-        let producers: Vec<(Position, u32)> = crate::game::systems::producers(&mut self.ecs)
+        let producers: Vec<(Position, u32)> = crate::game::systems::producers(&self.ecs)
             .into_iter()
             .filter(|(p, _)| p.grid == grid_id && p.z == z)
             .collect();
@@ -338,7 +333,7 @@ mod tests {
 
     #[test]
     fn look_at_a_door_names_its_state() {
-        let mut engine = GameEngine::new_demo_scene();
+        let engine = GameEngine::new_demo_scene();
         let look = engine.look_at(103, 93).expect("on the map");
         assert_eq!(look.tile, TileKind::Door);
         assert_eq!(look.tile_use, Use::Toggle);
@@ -400,13 +395,13 @@ mod tests {
 
     #[test]
     fn look_off_the_map_is_none() {
-        let mut engine = GameEngine::new_demo_scene();
+        let engine = GameEngine::new_demo_scene();
         assert!(engine.look_at(u16::MAX, u16::MAX).is_none());
     }
 
     #[test]
     fn looking_changes_nothing() {
-        let mut engine = GameEngine::new_demo_scene();
+        let engine = GameEngine::new_demo_scene();
         let before = engine.canonical_hash();
         let _ = engine.look_at(70, 90);
         assert_eq!(engine.canonical_hash(), before);

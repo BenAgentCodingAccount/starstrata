@@ -49,7 +49,7 @@ impl GameEngine {
     /// entities, tiles, tile states, input buffer, and tick count.
     ///
     /// Requires mutable access for ECS query creation (does not mutate state).
-    pub fn canonical_hash(&mut self) -> u64 {
+    pub fn canonical_hash(&self) -> u64 {
         const FNV_OFFSET: u64 = 14695981039346656037;
         const FNV_PRIME: u64 = 1099511628211;
 
@@ -74,26 +74,19 @@ impl GameEngine {
     /// Returns the canonical simulation state for hashing and saving.
     ///
     /// This includes all entities with PersistId, sorted by id ascending.
-    pub fn sim_state(&mut self) -> crate::game::state::SimState {
+    pub fn sim_state(&self) -> crate::game::state::SimState {
         use crate::game::state::{EntityRecord, SimState};
         use crate::game::world::PersistId;
 
         // Every entity with a PersistId, by id ascending, with each saved
         // component its codec writes.
-        let mut ids: Vec<(u64, bevy_ecs::entity::Entity)> = self
-            .ecs
-            .query::<(bevy_ecs::entity::Entity, &PersistId)>()
-            .iter(&self.ecs)
-            .map(|(entity, id)| (id.0, entity))
-            .collect();
-        ids.sort_unstable_by_key(|&(id, _)| id);
-        let entities = ids
-            .into_iter()
-            .map(|(id, entity)| EntityRecord {
-                id,
-                components: components::save_components(&self.ecs.entity(entity)),
+        let mut entities: Vec<EntityRecord> = crate::game::read::with::<PersistId>(&self.ecs)
+            .map(|(entity, id)| EntityRecord {
+                id: id.0,
+                components: components::save_components(&entity),
             })
             .collect();
+        entities.sort_unstable_by_key(|e| e.id);
 
         let grids = self.grids().iter().map(grid_record).collect();
 

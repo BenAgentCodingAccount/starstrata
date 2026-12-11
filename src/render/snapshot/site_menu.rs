@@ -10,7 +10,7 @@ use crate::game::GameEngine;
 /// a site there, otherwise what can be built there and "Deconstruct". The
 /// rows' commands act on the faced tile, so the player must face `(x, y)`
 /// before one is enqueued.
-pub fn site_menu_at(engine: &mut GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
+pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
     let view = engine.view_grid().id;
     let z = engine.view_z();
     let site_here = engine
