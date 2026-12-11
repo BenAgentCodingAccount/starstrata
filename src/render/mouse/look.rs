@@ -45,8 +45,12 @@ fn seen_lines(look: &TileLook, lit: bool) -> Vec<String> {
 }
 
 /// What the player sees on the tile itself: its name and state, power, a
-/// site, the decoration, crew and items.
+/// site, the decoration, crew and items; only "Roof" for a room seen
+/// through Space.
 fn tile_lines(look: &TileLook) -> Vec<String> {
+    if look.roof {
+        return vec!["Roof".to_string()];
+    }
     let mut lines = vec![look.tile_label()];
     let switched_off = matches!(look.state, Some(TileState::Machine { on: false }));
     if look.power_draw > 0 && !switched_off {

@@ -218,6 +218,11 @@ pub struct RenderSnapshot {
     /// ([`Self::drawn_at`]); where it is greater, the tile shows the layer
     /// below ([`Self::sees_below`]).
     pub see_depth: Vec<u8>,
+    /// Where the view down ends at a roof, row-major, shared by every
+    /// layer like `see_depth`: the tile at that depth is a room seen
+    /// through Space, drawn as its roof ([`Self::roof_at`]). Empty means
+    /// no roofs.
+    pub roofs: Vec<bool>,
 }
 
 pub use crate::game::vertical::SEE_BELOW_LEVELS;
@@ -321,6 +326,12 @@ impl RenderSnapshot {
     /// floor above it in the stack hides it.
     pub fn drawn_at(&self, idx: usize) -> bool {
         self.see_depth_at(idx) >= self.depth
+    }
+
+    /// Whether this layer draws the tile at row-major index `idx` as a
+    /// roof: the view stops at a roof on this layer.
+    pub fn roof_at(&self, idx: usize) -> bool {
+        self.roofs.get(idx) == Some(&true) && self.see_depth_at(idx) == self.depth
     }
 
     /// Whether the tile at row-major index `idx` shows the layer below it.

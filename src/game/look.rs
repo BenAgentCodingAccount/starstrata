@@ -6,7 +6,8 @@
 use crate::game::defs::{Stat, StatOverrides, Use};
 use crate::game::engine::GameEngine;
 use crate::game::grid::GridId;
-use crate::game::vertical::{passes, Through, SEE_BELOW_LEVELS};
+use crate::game::sight::{SightDown, SightEnd};
+use crate::game::vertical::SEE_BELOW_LEVELS;
 use crate::game::world::{Item, PersistId, Position, TileKind, TileState};
 
 /// An item stack on a looked-at tile.
@@ -103,9 +104,12 @@ pub struct TileLook {
     /// lamps and producers).
     pub network: Option<LookNetwork>,
     /// What is seen through the tile's floor on the level below, when the
-    /// floor lets sight through (an open tile, a ladder), down to
-    /// [`SEE_BELOW_LEVELS`] levels.
+    /// floor lets sight through (an open tile, a ladder, Space), down to
+    /// [`SEE_BELOW_LEVELS`] levels ([`crate::game::sight`]).
     pub below: Option<Box<TileLook>>,
+    /// The tile is a room seen from above through Space: only its roof
+    /// shows, so the decoration, items, crew, player and site are left out.
+    pub roof: bool,
 }
 
 impl TileLook {
@@ -144,12 +148,14 @@ impl GameEngine {
     /// ([`GameEngine::view_grid`]), or `None` off the map.
     pub fn look_at(&self, x: u16, y: u16) -> Option<TileLook> {
         let z = self.view_z();
-        self.look_at_level(x, y, z, SEE_BELOW_LEVELS)
+        let grid = self.grids().get(self.view_grid().id)?;
+        let end = SightDown::new(grid, self.defs()).from(x, y, z, SEE_BELOW_LEVELS);
+        self.look_at_level(x, y, z, end)
     }
 
-    /// [`Self::look_at`] on level `z` of the view grid, looking through
-    /// its floor at most `deeper` more levels.
-    fn look_at_level(&self, x: u16, y: u16, z: i16, deeper: u8) -> Option<TileLook> {
+    /// [`Self::look_at`] on level `z` of the view grid, where the view down
+    /// through its floor stops `end.depth` levels further down.
+    fn look_at_level(&self, x: u16, y: u16, z: i16, end: SightEnd) -> Option<TileLook> {
         let grid_id = self.view_grid().id;
         let at = Position::new(grid_id, x, y, z);
         let here = |p: &Position| *p == at;
@@ -249,17 +255,26 @@ impl GameEngine {
         let state = tile_map.state(x, y);
         let powered = level.power.powered.binary_search(&(x, y)).is_ok();
         let light = level.light.light(x, y).level;
-        let sees_down = deeper > 0
-            && self.grids().get(grid_id).is_some_and(|g| {
-                g.levels.contains(z - 1) && passes(g, defs, x, y, z - 1, Through::Sight)
-            });
         let tile_name = def.name.clone();
         let tile_use = def.default_use;
-        let below = if sees_down {
-            self.look_at_level(x, y, z - 1, deeper - 1).map(Box::new)
+        let below = if end.depth > 0 {
+            let rest = SightEnd {
+                depth: end.depth - 1,
+                ..end
+            };
+            self.look_at_level(x, y, z - 1, rest).map(Box::new)
         } else {
             None
         };
+        // A roof hides what is on the tile.
+        let roof = end.depth == 0 && end.roof;
+        if roof {
+            items.clear();
+            crew.clear();
+        }
+        let decoration = decoration.filter(|_| !roof);
+        let player = player && !roof;
+        let site = site.filter(|_| !roof);
 
         Some(TileLook {
             grid: grid_id,
@@ -283,6 +298,7 @@ impl GameEngine {
             temperature_ck: has_air.then_some(mix.temperature),
             network,
             below,
+            roof,
         })
     }
 }
@@ -364,6 +380,25 @@ mod tests {
         assert!(below.below.is_none(), "level 0's floor stops the view");
         let floor = engine.look_at(hx - 1, hy).expect("on the map");
         assert!(floor.below.is_none(), "a floor hides the level below");
+    }
+
+    #[test]
+    fn looking_through_space_at_a_room_names_only_its_roof() {
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().unwrap();
+        let (dx, dy) = crate::game::demo_levels::UPPER_DECK.min;
+        *engine.ecs.get_mut::<Position>(player).unwrap() =
+            Position::new(GridId::PRIMARY, dx + 2, dy + 2, 1);
+        // Engineering's machine, under Space on level +1.
+        let look = engine.look_at(95, 76).expect("on the map");
+        assert_eq!(look.tile, TileKind::Space);
+        let below = look.below.expect("Space shows level 0");
+        assert!(below.roof, "engineering is walled in");
+        assert_eq!(below.tile, TileKind::Machine);
+        assert!(below.crew.is_empty() && below.items.is_empty());
+        assert!(below.below.is_none(), "the roof stops the view");
+        let space = engine.look_at(2, 2).expect("on the map");
+        assert!(space.below.is_none(), "space over space is just space");
     }
 
     #[test]

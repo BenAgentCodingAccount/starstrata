@@ -42,6 +42,7 @@ fn make_snapshot(
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 
@@ -159,6 +160,7 @@ fn debug_overlay_text_crew_lines() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -228,6 +230,7 @@ fn debug_overlay_text_power_line() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -269,6 +272,7 @@ fn debug_overlay_text_power_no_machines() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -312,6 +316,7 @@ fn debug_overlay_text_air_line() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -357,6 +362,7 @@ fn debug_overlay_text_air_line_vacuum_and_sealed() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -398,6 +404,7 @@ fn debug_overlay_text_air_line_no_player() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -436,6 +443,7 @@ fn debug_overlay_text_f3_site_line() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
@@ -474,6 +482,7 @@ fn debug_overlay_text_f3_no_site_line_when_no_faced_site() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);

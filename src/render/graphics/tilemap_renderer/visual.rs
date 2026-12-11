@@ -38,11 +38,15 @@ pub enum TileVisual {
     LadderBoth,
     /// A cable riser.
     CableRiser,
+    /// The roof of a room seen from above through Space. No tile kind of
+    /// its own: it hides the room's tiles (`docs/design/z-levels.md`,
+    /// *Drawing*).
+    Roof,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 21] = [
+    pub const ALL: [TileVisual; 22] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -64,6 +68,7 @@ impl TileVisual {
         TileVisual::LadderDown,
         TileVisual::LadderBoth,
         TileVisual::CableRiser,
+        TileVisual::Roof,
     ];
 
     /// The asset file name for this visual.
@@ -90,13 +95,14 @@ impl TileVisual {
             TileVisual::LadderDown => "ladder_down.png",
             TileVisual::LadderBoth => "ladder_both.png",
             TileVisual::CableRiser => "cable_riser.png",
+            TileVisual::Roof => "roof.png",
         }
     }
 
     /// The tile kind this visual draws, whose definition says how it uses
-    /// headings.
-    pub const fn kind(self) -> TileKind {
-        match self {
+    /// headings. A roof draws no kind (and has no heading).
+    pub const fn kind(self) -> Option<TileKind> {
+        Some(match self {
             TileVisual::Wall => TileKind::Wall,
             TileVisual::Floor => TileKind::Floor,
             TileVisual::DoorClosed | TileVisual::DoorOpen => TileKind::Door,
@@ -115,7 +121,8 @@ impl TileVisual {
                 TileKind::Ladder
             }
             TileVisual::CableRiser => TileKind::CableRiser,
-        }
+            TileVisual::Roof => return None,
+        })
     }
 
     /// Index into a per-visual array, matching [`ALL`].
@@ -142,6 +149,7 @@ impl TileVisual {
             TileVisual::LadderDown => 18,
             TileVisual::LadderBoth => 19,
             TileVisual::CableRiser => 20,
+            TileVisual::Roof => 21,
         }
     }
 }

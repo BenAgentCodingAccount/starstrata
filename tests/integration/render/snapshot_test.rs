@@ -57,6 +57,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     };
     let grid = snapshot_to_grid(&snapshot);
@@ -97,6 +98,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
@@ -130,6 +132,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     };
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());

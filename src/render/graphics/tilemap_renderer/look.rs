@@ -116,6 +116,36 @@ impl TilemapRenderer {
         );
         let level = if band.is_some() { MAX_LEVEL } else { level };
 
+        // A room seen from above through Space shows only its roof.
+        if snapshot.roof_at(idx) {
+            let source = match &self.tile_sprites[TileVisual::Roof.index()] {
+                Some(images) => TileSource::Sprite(SpriteSlot::Tile(
+                    TileVisual::Roof,
+                    images.pick(Heading::default()).image,
+                )),
+                None => TileSource::Style(self.roof_style),
+            };
+            return TileLook {
+                source,
+                level: drawn_level(snapshot, idx),
+                band: None,
+                dim: false,
+                flip_x: false,
+            };
+        }
+
+        // Space over a level that is drawn shows that level, and draws
+        // nothing of its own.
+        if kind == TileKind::Space && snapshot.sees_below(idx) {
+            return TileLook {
+                source: TileSource::Nothing,
+                level,
+                band,
+                dim: false,
+                flip_x: false,
+            };
+        }
+
         // An open tile over a level that is drawn shows that level: only
         // its ledges are drawn, or nothing.
         if kind == TileKind::Open && snapshot.sees_below(idx) {

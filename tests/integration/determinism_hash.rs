@@ -233,7 +233,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the hash is now FNV-1a over the raw fields of the save
 /// state, streamed, not over its RON text. The old text hash of the same
 /// run still gives the previous pin exactly.
-const DEMO_SCENE_HASH_1000: u64 = 1721435559689878465;
+/// Updated because saves hold the definitions, and tile definitions gain
+/// `room` and Space lets sight through (SAVE_VERSION 21; seeing through
+/// Space and roofs). A digest of entities and grids after 1000 and 3000
+/// ticks matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 4752523393019818673;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -322,7 +326,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the hash is now FNV-1a over the raw fields of the save
 /// state, streamed, not over its RON text. The old text hash of the same
 /// run still gives the previous pin exactly.
-const DEMO_CREW_HASH_3000: u64 = 9723065384327792139;
+/// Updated because saves hold the definitions, and tile definitions gain
+/// `room` and Space lets sight through (SAVE_VERSION 21; seeing through
+/// Space and roofs). A digest of entities and grids after 1000 and 3000
+/// ticks matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 5691876059923126843;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -9,7 +9,8 @@ use super::*;
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::SiteAction;
 use crate::game::level::Level;
-use crate::game::vertical::{ladder_ends, openings, Through};
+use crate::game::sight::SightDown;
+use crate::game::vertical::ladder_ends;
 use crate::game::world::Heading;
 use crate::game::world::Position;
 use crate::game::world::TileMap;
@@ -157,7 +158,7 @@ pub fn inventory_rows(engine: &GameEngine) -> Vec<InventoryRow> {
 }
 
 fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
-    let see_depth = {
+    let (see_depth, roofs) = {
         let the_grid = engine.grids().get(grid).expect("the grid exists");
         see_depths(the_grid, engine.defs(), z)
     };
@@ -172,46 +173,40 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
         let mut layer = grid_layer_snapshot(engine, grid, z - i16::from(depth), Some(shown));
         layer.depth = depth;
         layer.sites.clear();
+        // Seen where the view reaches this layer, but not under a roof.
         layer.entities.retain(|e| {
             let idx = e.position.1 as usize * width + e.position.0 as usize;
-            see_depth.get(idx).is_some_and(|&d| d >= depth)
+            let roof = roofs.get(idx) == Some(&true);
+            see_depth
+                .get(idx)
+                .is_some_and(|&d| d > depth || (d == depth && !roof))
         });
         layer.see_depth = see_depth.clone();
+        layer.roofs = roofs.clone();
         top.below.push(layer);
     }
     top.see_depth = see_depth;
+    top.roofs = roofs;
     top
 }
 
-/// How many levels down one sees at each tile of level `z` of `grid`,
-/// row-major: through each floor that lets sight through
-/// ([`Through::Sight`]), down to [`SEE_BELOW_LEVELS`] levels or the
-/// grid's lowest level. Empty when nothing is seen below.
-pub fn see_depths(grid: &crate::game::Grid, defs: &Defs, z: i16) -> Vec<u8> {
-    let mut depth: Vec<u8> = Vec::new();
-    for d in 0..SEE_BELOW_LEVELS {
-        let lower = z - 1 - i16::from(d);
-        if !grid.levels.contains(lower) {
-            break;
-        }
-        let width = usize::from(grid.levels.size().0);
-        let mut deeper = false;
-        for (x, y) in openings(grid, defs, lower, Through::Sight) {
-            let idx = usize::from(y) * width + usize::from(x);
-            if depth.is_empty() {
-                let (w, h) = grid.levels.size();
-                depth = vec![0; usize::from(w) * usize::from(h)];
-            }
-            if depth[idx] == d {
-                depth[idx] = d + 1;
-                deeper = true;
-            }
-        }
-        if !deeper {
-            break;
-        }
+/// How far down the view sees at each tile of level `z` of `grid`, and
+/// where it ends at a roof: row-major `(see_depth, roofs)`, by the shared
+/// rule in [`crate::game::sight`] (through Open, ladders and Space, down
+/// to [`SEE_BELOW_LEVELS`] levels; a room seen through Space shows its
+/// roof). Both are empty when nothing is seen below.
+pub fn see_depths(grid: &crate::game::Grid, defs: &Defs, z: i16) -> (Vec<u8>, Vec<bool>) {
+    if !grid.levels.contains(z - 1) {
+        return (Vec::new(), Vec::new());
     }
-    depth
+    let (depth, mut roofs) = SightDown::new(grid, defs).all(z, SEE_BELOW_LEVELS);
+    if depth.iter().all(|&d| d == 0) {
+        return (Vec::new(), Vec::new());
+    }
+    if !roofs.contains(&true) {
+        roofs.clear();
+    }
+    (depth, roofs)
 }
 
 /// Which tiles of a level below are seen: those whose `see_depth` reaches
@@ -324,6 +319,7 @@ fn grid_layer_snapshot(
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 

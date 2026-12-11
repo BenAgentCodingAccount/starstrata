@@ -117,6 +117,8 @@ pub struct TilemapRenderer {
     door_open_style: TileStyle,
     /// Style for unsealed airlocks.
     airlock_unsealed_style: TileStyle,
+    /// Style for a room's roof seen from above, without `roof.png`.
+    roof_style: TileStyle,
     /// Optional images per [`TileVisual`], indexed by [`TileVisual::index`],
     /// one per heading for kinds drawn per heading. When a visual has
     /// images they are drawn instead of the color style.
@@ -280,6 +282,12 @@ impl TilemapRenderer {
                 b: 138,
                 a: 255,
             }), // Airlock (unsealed) #F1948A
+            roof_style: TileStyle::Solid(Color {
+                r: 74,
+                g: 80,
+                b: 92,
+                a: 255,
+            }), // Roof #4A505C
             tile_sprites: std::array::from_fn(|_| None),
             cables: MaskSprites::new(),
             ledges: MaskSprites::new(),
@@ -323,7 +331,10 @@ impl TilemapRenderer {
         let mut warnings = Vec::new();
         for visual in TileVisual::ALL {
             let path = tiles_dir.join(visual.file_name());
-            let heading = defs.tile(visual.kind()).heading;
+            let heading = visual
+                .kind()
+                .map(|kind| defs.tile(kind).heading)
+                .unwrap_or_default();
             match HeadingImages::load(&path, heading) {
                 Ok(images) => {
                     self.tile_sprites[visual.index()] = Some(images);
@@ -339,7 +350,7 @@ impl TilemapRenderer {
                     // and its ledge overlays, not a picture of its own.
                     // The stairs, ladder and riser art (z-levels) is
                     // optional like the helm's: without it they draw their
-                    // colour.
+                    // colour. So does `roof.png`.
                     if !matches!(
                         visual,
                         TileVisual::MachineOff
@@ -354,6 +365,7 @@ impl TilemapRenderer {
                             | TileVisual::LadderDown
                             | TileVisual::LadderBoth
                             | TileVisual::CableRiser
+                            | TileVisual::Roof
                     ) {
                         warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                     }

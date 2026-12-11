@@ -112,6 +112,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     };
 
@@ -166,6 +167,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     };
 
@@ -252,6 +254,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     };
 
