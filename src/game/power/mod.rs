@@ -5,6 +5,10 @@
 
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
+mod tiles;
+
+pub use tiles::TileNetworks;
+
 // Power numbers (each machine's and lamp's draw, each reactor's output)
 // come from the game's definitions (`crate::game::defs`) and per-instance
 // overrides: the power system passes them in.
@@ -33,6 +37,10 @@ pub struct PowerStatus {
     pub networks: Vec<NetworkPower>,
     /// Machine tiles that have power this tick.
     pub powered: Vec<(u16, u16)>,
+    /// The network of each tile that has one, numbered as in `networks`.
+    /// Found with the networks and shared with the power system's cache,
+    /// so ticks that change no network only clone a pointer.
+    pub tiles: std::sync::Arc<TileNetworks>,
 }
 
 impl PowerStatus {
@@ -40,6 +48,7 @@ impl PowerStatus {
         Self {
             networks: Vec::new(),
             powered: Vec::new(),
+            tiles: Default::default(),
         }
     }
 }

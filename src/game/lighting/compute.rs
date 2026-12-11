@@ -224,6 +224,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -249,6 +250,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -273,6 +275,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -301,6 +304,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 21)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -322,6 +326,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: Vec::new(),
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -341,6 +346,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(10, 20), (30, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -365,6 +371,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20), (26, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -425,6 +432,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -458,6 +466,7 @@ mod tests {
         let power_status = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20)],
+            ..Default::default()
         };
         let lm = compute_light_map(
             crate::game::defs::Defs::builtin(),
@@ -487,6 +496,7 @@ mod tests {
         let power = PowerStatus {
             networks: Vec::new(),
             powered: vec![(20, 20)],
+            ..Default::default()
         };
         let none = PowerStatus::new();
         // An opening two tiles east of the lamp.

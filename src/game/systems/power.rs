@@ -39,6 +39,8 @@ struct PowerCache {
     /// The level's `overrides_generation` they were found with.
     overrides_generation: u64,
     networks: crate::game::power::GridNetworks,
+    /// Each tile's network.
+    tiles: std::sync::Arc<crate::game::power::TileNetworks>,
     /// The level's cable risers, row-major.
     risers: Vec<(u16, u16)>,
 }
@@ -96,11 +98,15 @@ impl PowerState {
                             )
                         },
                     );
+                    let tiles = std::sync::Arc::new(crate::game::power::TileNetworks::new(
+                        &networks, &producers,
+                    ));
                     self.caches.insert(
                         (grid.id, z),
                         PowerCache {
                             generation,
                             producers,
+                            tiles,
                             draws: draws.clone(),
                             overrides_generation: level.overrides_generation(),
                             networks,
@@ -144,8 +150,9 @@ impl PowerState {
         let statuses = crate::game::power::share_across(&nets, &joins);
         let mut statuses = statuses.into_iter();
         for grid in grids.iter_mut() {
-            for (_, level) in grid.levels.iter_mut() {
-                if let Some(status) = statuses.next() {
+            for (z, level) in grid.levels.iter_mut() {
+                if let Some(mut status) = statuses.next() {
+                    status.tiles = self.caches[&(grid.id, z)].tiles.clone();
                     level.power = status;
                 }
             }
