@@ -43,7 +43,8 @@ pub fn command_record(command: &PlayerCommand) -> CommandRecord {
 
 /// The command a save record holds ([`command_record`] backwards). `None`
 /// for an unknown code, or numbers out of their field's range (a move that
-/// is not one step in one of the four directions): the loader drops it.
+/// is not one step in one of the four directions): the loader refuses the
+/// save.
 pub fn command_from_record(&(code, a, b): &CommandRecord) -> Option<PlayerCommand> {
     let i8s = || Some((i8::try_from(a).ok()?, i8::try_from(b).ok()?));
     match code {

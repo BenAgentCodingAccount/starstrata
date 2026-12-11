@@ -17,6 +17,15 @@ fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
     grid.map_height = 300;
     grid.tiles = vec![1; 300 * 300];
     grid.subfloor = vec![false; 300 * 300];
+    // A whole new map: air to fit it, and none of the old map's states.
+    for gas in &mut grid.atmos_amounts {
+        *gas = vec![0; 300 * 300];
+    }
+    grid.atmos_temperatures = vec![0; 300 * 300];
+    grid.atmos_energy = vec![0; 300 * 300];
+    grid.tile_states.clear();
+    grid.tile_headings.clear();
+    grid.tile_overrides.clear();
     grid.underlay = 1;
     let last = 300 * 300 - 1;
     grid.tiles[last] = 8; // Space at (299, 299)
@@ -610,11 +619,20 @@ fn the_designated_player_survives_a_save_even_without_the_marker_at_first() {
     assert_eq!(markers, 1, "only the player has the marker");
 }
 
+/// The first level of the save that holds tile states.
+fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::LevelRecord {
+    s.grids
+        .iter_mut()
+        .flat_map(|g| g.levels.iter_mut())
+        .find(|l| !l.tile_states.is_empty())
+        .expect("a level with tile states")
+}
+
 #[test]
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 19] = [
+    let cases: [(&str, Break); 27] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -686,6 +704,42 @@ fn a_malformed_save_is_refused_not_a_panic() {
             s.docks[0].child.grid = GridId(999)
         }),
         ("a grid docked twice", |s| s.docks.push(s.docks[0])),
+        ("an unknown underlay", |s| s.grids[0].levels[0].underlay = 9),
+        ("an unknown tile state", |s| {
+            stated(s).tile_states[0].kind = 9
+        }),
+        ("a tile state off the map", |s| {
+            stated(s).tile_states[0].x = u16::MAX
+        }),
+        ("a door state on a wall", |s| {
+            let level = &mut stated(s);
+            level.tile_states[0].kind = 0;
+            let ts = &level.tile_states[0];
+            let at = ts.y as usize * level.map_width as usize + ts.x as usize;
+            level.tiles[at] =
+                crate::game::world::tile_to_discriminant(crate::game::world::TileKind::Wall);
+        }),
+        ("a heading off the map", |s| {
+            s.grids[0].levels[0]
+                .tile_headings
+                .insert((u16::MAX, 0), crate::game::Heading::N);
+        }),
+        ("an override off the map", |s| {
+            let level = &mut s.grids[0].levels[0];
+            level.tile_overrides.insert(
+                (u16::MAX, 0),
+                crate::game::grid::TileOverride {
+                    kind: crate::game::world::TileKind::Floor,
+                    stats: Default::default(),
+                },
+            );
+        }),
+        ("air arrays that don't fit", |s| {
+            s.grids[0].levels[0].atmos_energy.pop();
+        }),
+        ("an unknown queued command", |s| {
+            s.input_buffer.push((99, 0, 0))
+        }),
     ];
     let engine = GameEngine::new_demo_scene();
     let good = engine.sim_state();
@@ -714,6 +768,10 @@ fn a_dock_whose_port_is_gone_is_dropped_on_load() {
     let level = &mut grid.levels[(port.z - grid.lowest) as usize];
     let at = port.tile.1 as usize * level.map_width as usize + port.tile.0 as usize;
     level.tiles[at] = crate::game::world::tile_to_discriminant(crate::game::world::TileKind::Wall);
+    // Deconstructing the airlock took its state with it.
+    level
+        .tile_states
+        .retain(|ts| (ts.x, ts.y) != (port.tile.0, port.tile.1));
 
     let loaded = GameEngine::from_sim_state(&state).expect("loads");
     assert!(loaded.grids().docks.links().is_empty());

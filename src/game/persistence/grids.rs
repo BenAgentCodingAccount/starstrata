@@ -119,45 +119,67 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     }
     // Level-wide underlay (0 = Ground, 1 = Space, 2 = Open).
     tile_map.set_underlay(match record.underlay {
+        0 => Underlay::Ground,
         1 => Underlay::Space,
         2 => Underlay::Open,
-        _ => Underlay::Ground,
+        other => return Err(bad(format!("unknown underlay {other}"))),
     });
+    let on_map = |x: u16, y: u16, what: &str| {
+        if x < w && y < h {
+            Ok(())
+        } else {
+            Err(bad(format!(
+                "{what} at ({x}, {y}) is off the {w}x{h} level"
+            )))
+        }
+    };
     for (idx, &flag) in record.subfloor.iter().enumerate() {
         let x = (idx % w as usize) as u16;
         let y = (idx / w as usize) as u16;
         let _ = tile_map.set_subfloor(x, y, flag);
     }
     for ts in &record.tile_states {
-        let state = match ts.kind {
-            0 => TileState::Door { open: ts.value },
-            1 => TileState::Airlock { sealed: !ts.value },
-            2 => TileState::Machine { on: ts.value },
-            _ => continue,
+        on_map(ts.x, ts.y, "a tile state")?;
+        let tile = tile_map.tile(ts.x, ts.y);
+        // A door's or an airlock's state belongs on a door or an airlock;
+        // a machine's on whatever tile can be switched (defs decide).
+        let state = match (ts.kind, tile) {
+            (0, Some(TileKind::Door)) => TileState::Door { open: ts.value },
+            (1, Some(TileKind::Airlock)) => TileState::Airlock { sealed: !ts.value },
+            (2, _) => TileState::Machine { on: ts.value },
+            (0 | 1, _) => {
+                return Err(bad(format!(
+                    "a door or airlock state on a {tile:?} at ({}, {})",
+                    ts.x, ts.y
+                )))
+            }
+            (other, _) => return Err(bad(format!("unknown tile state {other}"))),
         };
         let _ = tile_map.set_state(ts.x, ts.y, state);
     }
     for (&(x, y), &heading) in &record.tile_headings {
+        on_map(x, y, "a tile heading")?;
         let _ = tile_map.set_heading(x, y, heading);
     }
     let mut level = Level::new(tile_map);
     for (&(x, y), tile_override) in &record.tile_overrides {
+        on_map(x, y, "a tile override")?;
         level.set_tile_override(x, y, tile_override.clone());
     }
-    // Restore the air when the saved arrays fit the map; otherwise leave it
-    // empty.
-    if record.atmos_amounts.len() == GAS_COUNT
-        && record.atmos_amounts.iter().all(|a| a.len() == cells)
-        && record.atmos_temperatures.len() == cells
-        && record.atmos_energy.len() == cells
+    // The air: one value per tile in every array (a level always has air).
+    if record.atmos_amounts.len() != GAS_COUNT
+        || record.atmos_amounts.iter().any(|a| a.len() != cells)
+        || record.atmos_temperatures.len() != cells
+        || record.atmos_energy.len() != cells
     {
-        level.atmos = Atmosphere::from_parts(
-            w,
-            h,
-            record.atmos_amounts.clone(),
-            record.atmos_temperatures.clone(),
-            record.atmos_energy.clone(),
-        );
+        return Err(bad(format!("a {w}x{h} level's air arrays don't fit it")));
     }
+    level.atmos = Atmosphere::from_parts(
+        w,
+        h,
+        record.atmos_amounts.clone(),
+        record.atmos_temperatures.clone(),
+        record.atmos_energy.clone(),
+    );
     Ok(level)
 }
