@@ -79,13 +79,15 @@ fn main() -> io::Result<()> {
         ResolvedRenderer::Graphics {
             backend,
             event_loop,
-            mut handler,
+            handler,
+            window,
         } => app::graphics::run_graphics_loop(
             options,
             options.debug,
             backend,
             *event_loop,
-            &mut handler,
+            handler,
+            window,
             engine,
         ),
     }

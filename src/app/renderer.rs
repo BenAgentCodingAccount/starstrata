@@ -26,6 +26,9 @@ pub(crate) enum ResolvedRenderer {
         // (clippy::large_enum_variant; the variant was >= 336 bytes).
         event_loop: Box<winit::event_loop::EventLoop<()>>,
         handler: Box<WinitInputHandler>,
+        /// The window, also held by the renderer; the game asks it for
+        /// redraws.
+        window: std::sync::Arc<winit::window::Window>,
     },
 }
 
@@ -72,7 +75,10 @@ fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
         .map_err(|e| io::Error::other(format!("failed to create winit event loop: {e}")))?;
 
     let mut handler = WinitInputHandler::default();
-    // Pump once to trigger `resumed()`, which creates the window.
+    // Pump once to trigger `resumed()`, which creates the window, so a
+    // window or renderer that fails can still fall back to the terminal.
+    // The game then hands the same event loop to `run_app`, which goes on
+    // from here (winit allows pumping before running).
     let _status = event_loop.pump_app_events(Some(Duration::ZERO), &mut handler);
 
     let window = handler
@@ -84,6 +90,7 @@ fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
     let (width, height, _, _) = Camera::fit_framebuffer(inner.width.max(1), inner.height.max(1));
     let zoom = Camera::start_zoom(width, height);
     let window = Arc::new(window);
+    let shared = Arc::clone(&window);
 
     // The GPU renderer is the default; the CPU one is used when asked for
     // (`--software-render`) or when no GPU starts.
@@ -120,6 +127,7 @@ fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
         backend: RenderBackend::new(renderer),
         event_loop: Box::new(event_loop),
         handler: Box::new(handler),
+        window: shared,
     })
 }
 
