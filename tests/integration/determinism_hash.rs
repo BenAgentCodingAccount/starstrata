@@ -230,7 +230,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because SAVE_VERSION 20 saves each entity as a list of component
 /// records: the hash is of the save text. A dump of every entity's
 /// components and of the rest of the state matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 3554308745517464134;
+/// Updated because the hash is now FNV-1a over the raw fields of the save
+/// state, streamed, not over its RON text. The old text hash of the same
+/// run still gives the previous pin exactly.
+const DEMO_SCENE_HASH_1000: u64 = 1721435559689878465;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -316,7 +319,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because SAVE_VERSION 20 saves each entity as a list of component
 /// records: the hash is of the save text. A dump of every entity's
 /// components and of the rest of the state matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 7210238601103805757;
+/// Updated because the hash is now FNV-1a over the raw fields of the save
+/// state, streamed, not over its RON text. The old text hash of the same
+/// run still gives the previous pin exactly.
+const DEMO_CREW_HASH_3000: u64 = 9723065384327792139;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
