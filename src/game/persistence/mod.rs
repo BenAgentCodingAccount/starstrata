@@ -166,14 +166,18 @@ impl GameEngine {
         ecs.insert_resource(grids);
         ecs.insert_resource(TickCount(state.tick_count));
         ecs.insert_resource(TickCommands::default());
+        let input_buffer = state
+            .input_buffer
+            .iter()
+            .map(|record| {
+                command_from_record(record)
+                    .ok_or_else(|| validate::bad(format!("unknown queued command {record:?}")))
+            })
+            .collect::<Result<_, _>>()?;
 
         let mut engine = Self {
             ecs,
-            input_buffer: state
-                .input_buffer
-                .iter()
-                .filter_map(command_from_record)
-                .collect(),
+            input_buffer,
             schedule,
             debug: false,
         };
