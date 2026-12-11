@@ -97,6 +97,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         dimmed: vec![false, true, false],
         selected: Some(0),
         size: 1600,
+        closable: false,
     });
     snapshot.debug_text = "tick 0\npos 90,90".to_string();
 

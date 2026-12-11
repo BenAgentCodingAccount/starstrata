@@ -149,6 +149,7 @@ fn draw_menu_highlights_selected_row() {
         dimmed: vec![false; rows.len()],
         selected: Some(1),
         size: 1600, // 16.0 * 100
+        closable: false,
     };
 
     draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb).unwrap();
@@ -178,6 +179,7 @@ fn draw_centered_inventory_menu_text_visible() {
         dimmed: vec![false; rows.len()],
         selected: Some(0),
         size: 1800, // 18.0 * 100
+        closable: false,
     };
 
     draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb).unwrap();
@@ -292,6 +294,7 @@ fn menu_title_above_divider() {
         dimmed: vec![false; rows.len()],
         selected: None,
         size: 1800, // 18.0 * 100
+        closable: false,
     };
 
     draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
@@ -372,6 +375,7 @@ fn menu_title_only_has_no_ink_below_divider() {
         dimmed: vec![],
         selected: None,
         size: 1800,
+        closable: false,
     };
     draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
 
@@ -415,17 +419,19 @@ fn menu_hit_finds_rows_title_and_outside() {
         dimmed: vec![false; 2],
         selected: Some(0),
         size: 1600,
+        closable: false,
     };
     let layout = element_menu_layout(&font, &menu).unwrap();
     let mid_x = layout.panel_x + layout.panel_w as i32 / 2;
     let row_y = |i: i32| layout.rows_top + i * layout.row_h as i32 + 1;
-    assert_eq!(menu_hit(&font, &menu, mid_x, row_y(0)), Some(Some(0)));
-    assert_eq!(menu_hit(&font, &menu, mid_x, row_y(1)), Some(Some(1)));
+    assert_eq!(menu_hit(&font, &menu, mid_x, row_y(0)), MenuHit::Row(0));
+    assert_eq!(menu_hit(&font, &menu, mid_x, row_y(1)), MenuHit::Row(1));
     assert_eq!(
         menu_hit(&font, &menu, mid_x, layout.panel_y + 2),
-        Some(None)
+        MenuHit::Panel
     );
-    assert_eq!(menu_hit(&font, &menu, 5, 5), None);
+    assert_eq!(menu_hit(&font, &menu, 5, 5), MenuHit::Outside);
+    assert!(layout.close.is_none(), "no close button unless closable");
     // The draw fills exactly the laid-out panel.
     let mut fb = FrameBuffer::new(300, 200).unwrap();
     let blank = fb.pixel(0, 0);
@@ -468,4 +474,42 @@ fn tile_outline_draws_the_tile_edges_only() {
     });
     assert_eq!(fb.pixel(l, t), red, "corner drawn");
     assert_ne!(fb.pixel(l + 8, t + 8), red, "middle left clear");
+}
+
+#[test]
+fn a_closable_menu_has_a_close_button_at_its_title_right() {
+    let font_bytes = include_bytes!("../../../../assets/fonts/default.ttf");
+    let font = FontRenderer::new(font_bytes).unwrap();
+    let menu = |closable| crate::render::ui::UiElement::Menu {
+        anchor: crate::render::ui::Anchor::TopLeft,
+        x: 20,
+        y: 20,
+        title: "Inventory".to_string(),
+        rows: vec!["Wrench".to_string()],
+        dimmed: vec![false],
+        selected: Some(0),
+        size: 1600,
+        closable,
+    };
+    let plain = element_menu_layout(&font, &menu(false)).unwrap();
+    let with = element_menu_layout(&font, &menu(true)).unwrap();
+    assert!(with.panel_w > plain.panel_w, "room is made for the button");
+    let (cx, cy, cw, ch) = with.close.expect("a close button");
+    assert_eq!(
+        cx + cw as i32,
+        with.panel_x + with.panel_w as i32,
+        "at the right edge"
+    );
+    assert!(cy + (ch as i32) <= with.rows_top, "in the title bar");
+    let centre = (cx + cw as i32 / 2, cy + ch as i32 / 2);
+    assert_eq!(
+        menu_hit(&font, &menu(true), centre.0, centre.1),
+        MenuHit::Close
+    );
+    // The same corner of a plain menu is just its title bar.
+    let corner = (plain.panel_x + plain.panel_w as i32 - 2, centre.1);
+    assert_eq!(
+        menu_hit(&font, &menu(false), corner.0, corner.1),
+        MenuHit::Panel
+    );
 }

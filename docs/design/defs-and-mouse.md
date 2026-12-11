@@ -22,6 +22,7 @@ the definitions:
 | Right click | A dropdown at the cursor: use, Build (sub-menu), Deconstruct, Pick up, Inspect (crew: passive, never disturbs them; Talk comes later), Climb, and **Detailed look** on every tile and object. On a dark tile only what can be felt for is offered: use (a door or a switch), Climb, and Detailed look; no Pick up, Inspect, Build or other site rows. |
 | Hover | Outlines the tile and shows a tooltip in the bottom right: name and state ("Door (open)"), powered or not, items on the tile, crew name and role. With F3 on it adds air, temperature, light, power network, coordinates and grid. Dark tiles show "Too dark to see". Looking works at any range for now; later, detail falls off with distance. |
 | Detailed look | A larger window for any tile or object. For now about the tooltip's information; game systems add what can be observed passively. |
+| Menus | Every open menu follows the mouse: hovering a row selects it, a click picks it, the scroll wheel moves the selection, and a click outside closes it. Screens (inventory, pick-up, build, helm, detailed look) have a close **x** at the right of their title. The quantity prompt's rows are buttons: `- 1`, the value, `+ 1`, `All`, `OK` (Enter presses the selected one, which starts on OK). |
 
 ## As built: definitions (PR 1)
 

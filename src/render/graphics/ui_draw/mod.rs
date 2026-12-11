@@ -100,9 +100,11 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                 dimmed,
                 selected,
                 size,
+                closable,
             } => {
                 let size_f32 = *size as f32 / 100.0;
                 draw_menu(MenuDrawParams {
+                    closable: *closable,
                     anchor: *anchor,
                     x: *x,
                     y: *y,
@@ -224,19 +226,56 @@ pub struct MenuLayout {
     pub rows_top: i32,
     /// Height of one row, spacing included.
     pub row_h: u32,
+    /// The close button's box `(x, y, w, h)`, when the menu has one.
+    pub close: Option<(i32, i32, u32, u32)>,
+}
+
+/// The close button's label.
+const CLOSE_LABEL: &str = "x";
+
+/// Where a pointer at a framebuffer pixel lands on a menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuHit {
+    /// Off the menu's panel.
+    Outside,
+    /// On the panel but on no row (the title, padding or below the rows).
+    Panel,
+    /// On the close button.
+    Close,
+    /// On row `n`.
+    Row(usize),
+}
+
+/// What a menu's layout depends on: where it is anchored and what it says.
+#[derive(Debug, Clone, Copy)]
+pub struct MenuShape<'a> {
+    pub anchor: crate::render::ui::Anchor,
+    pub x: i32,
+    pub y: u32,
+    pub title: &'a str,
+    pub rows: &'a [String],
+    pub size: f32,
+    pub closable: bool,
 }
 
 /// Lay out a menu as [`draw_menu`] draws it.
-pub fn menu_layout(
-    font: &FontRenderer,
-    anchor: crate::render::ui::Anchor,
-    x: i32,
-    y: u32,
-    title: &str,
-    rows: &[String],
-    size: f32,
-) -> MenuLayout {
-    let title_w = font.measure_text(title, size).0;
+pub fn menu_layout(font: &FontRenderer, shape: MenuShape<'_>) -> MenuLayout {
+    let MenuShape {
+        anchor,
+        x,
+        y,
+        title,
+        rows,
+        size,
+        closable,
+    } = shape;
+    // A close button sits at the title's right, a gap away.
+    let close_w = if closable {
+        font.measure_text(CLOSE_LABEL, size).0 + 2 * style::PANEL_PADDING
+    } else {
+        0
+    };
+    let title_w = font.measure_text(title, size).0 + close_w;
     let title_h = font.line_height(size);
     let max_row_w = rows
         .iter()
@@ -254,6 +293,15 @@ pub fn menu_layout(
     let title_block = if title.is_empty() { 0 } else { title_h + 1 };
     let panel_h = 2 * style::PANEL_PADDING + title_block + total_row_h;
     let (panel_x, panel_y) = place(anchor, x, y, panel_w, panel_h);
+    // The button's box: the panel's top-right corner down to the divider.
+    let close = closable.then(|| {
+        (
+            panel_x + panel_w as i32 - close_w as i32,
+            panel_y,
+            close_w,
+            style::PANEL_PADDING + title_block,
+        )
+    });
     MenuLayout {
         panel_x,
         panel_y,
@@ -261,6 +309,7 @@ pub fn menu_layout(
         panel_h,
         rows_top: panel_y + style::PANEL_PADDING as i32 + title_block as i32,
         row_h: line_h + style::LINE_SPACING,
+        close,
     }
 }
 
@@ -274,30 +323,30 @@ pub fn element_menu_layout(font: &FontRenderer, element: &UiElement) -> Option<M
             title,
             rows,
             size,
+            closable,
             ..
         } => Some(menu_layout(
             font,
-            *anchor,
-            *x,
-            *y,
-            title,
-            rows,
-            *size as f32 / 100.0,
+            MenuShape {
+                anchor: *anchor,
+                x: *x,
+                y: *y,
+                title,
+                rows,
+                size: *size as f32 / 100.0,
+                closable: *closable,
+            },
         )),
         _ => None,
     }
 }
 
-/// Where a click at framebuffer pixel `(px, py)` lands on a menu element:
-/// `None` outside its panel, `Some(None)` on the panel but no row (the
-/// title), `Some(Some(row))` on a row.
-pub fn menu_hit(
-    font: &FontRenderer,
-    element: &UiElement,
-    px: i32,
-    py: i32,
-) -> Option<Option<usize>> {
-    let layout = element_menu_layout(font, element)?;
+/// Where a pointer at framebuffer pixel `(px, py)` lands on a menu
+/// element ([`MenuHit::Outside`] for any other element).
+pub fn menu_hit(font: &FontRenderer, element: &UiElement, px: i32, py: i32) -> MenuHit {
+    let Some(layout) = element_menu_layout(font, element) else {
+        return MenuHit::Outside;
+    };
     let rows = match element {
         UiElement::Menu { rows, .. } => rows.len(),
         _ => 0,
@@ -307,13 +356,22 @@ pub fn menu_hit(
         && py >= layout.panel_y
         && py < layout.panel_y + layout.panel_h as i32;
     if !inside {
-        return None;
+        return MenuHit::Outside;
+    }
+    if let Some((cx, cy, cw, ch)) = layout.close {
+        if px >= cx && px < cx + cw as i32 && py >= cy && py < cy + ch as i32 {
+            return MenuHit::Close;
+        }
     }
     if py < layout.rows_top || layout.row_h == 0 {
-        return Some(None);
+        return MenuHit::Panel;
     }
     let row = ((py - layout.rows_top) / layout.row_h as i32) as usize;
-    Some((row < rows).then_some(row))
+    if row < rows {
+        MenuHit::Row(row)
+    } else {
+        MenuHit::Panel
+    }
 }
 
 /// Parameters for drawing a menu.
@@ -327,6 +385,7 @@ struct MenuDrawParams<'a, C: Canvas + ?Sized> {
     dimmed: &'a [bool],
     selected: Option<usize>,
     size: f32,
+    closable: bool,
     font: &'a mut FontRenderer,
     fb: &'a mut C,
 }
@@ -342,6 +401,7 @@ fn draw_menu<C: Canvas + ?Sized>(params: MenuDrawParams<'_, C>) -> Result<(), Gr
         dimmed,
         selected,
         size,
+        closable,
         font,
         fb,
     } = params;
@@ -354,8 +414,20 @@ fn draw_menu<C: Canvas + ?Sized>(params: MenuDrawParams<'_, C>) -> Result<(), Gr
         panel_y,
         panel_w,
         panel_h,
+        close,
         ..
-    } = menu_layout(font, anchor, x, y, title, rows, size);
+    } = menu_layout(
+        font,
+        MenuShape {
+            anchor,
+            x,
+            y,
+            title,
+            rows,
+            size,
+            closable,
+        },
+    );
     let content_w = panel_w - 2 * style::PANEL_PADDING;
     let title_h = font.line_height(size);
     let line_h = font.line_height(size);
@@ -369,6 +441,10 @@ fn draw_menu<C: Canvas + ?Sized>(params: MenuDrawParams<'_, C>) -> Result<(), Gr
     if !title.is_empty() {
         let text_x = panel_x + style::PANEL_PADDING as i32;
         font.rasterize_text(title, text_x, current_y, size, style::TEXT_COLOR, fb)?;
+        if let Some((cx, _, _, _)) = close {
+            let label_x = cx + style::PANEL_PADDING as i32;
+            font.rasterize_text(CLOSE_LABEL, label_x, current_y, size, style::TEXT_COLOR, fb)?;
+        }
 
         // Draw divider line under title
         let divider_y = current_y + title_h as i32;

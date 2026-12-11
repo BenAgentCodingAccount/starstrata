@@ -108,16 +108,7 @@ impl InventoryScreen {
             win_h,
         )];
         if let Some((_, prompt)) = &self.prompt {
-            elements.push(UiElement::Menu {
-                anchor: Anchor::Center,
-                x: (win_w / 2) as i32,
-                y: win_h / 2,
-                title: format!("{} (Left/Right, 0-9, Enter, Esc)", prompt.label),
-                rows: vec![format!("< {} / {} >", prompt.value, prompt.max)],
-                dimmed: vec![false],
-                selected: Some(0),
-                size: 1800,
-            });
+            elements.push(prompt.element(win_w, win_h));
         }
         elements
     }
@@ -168,6 +159,7 @@ pub fn inventory_menu_element(
         dimmed: vec![false; row_count],
         selected,
         size: 1800, // 18.0 * 100
+        closable: true,
     }
 }
 

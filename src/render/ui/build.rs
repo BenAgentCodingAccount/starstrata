@@ -104,6 +104,7 @@ impl BuildScreen {
             dimmed,
             selected,
             size: 1800,
+            closable: true,
         }]
     }
 }
