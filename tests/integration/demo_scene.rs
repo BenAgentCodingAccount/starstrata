@@ -68,8 +68,8 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
 
 #[test]
 fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
-    let mut engine = GameEngine::new_demo_scene();
-    let entities = starstrata::render::snapshot::render_entities(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let entities = starstrata::render::snapshot::render_entities(&engine);
 
     // 15 entities total: 1 player, 4 crew, 9 items, 1 reactor
     assert_eq!(entities.len(), 15);
@@ -113,8 +113,8 @@ fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
 
 #[test]
 fn demo_scene_snapshot_to_grid_has_correct_characters() {
-    let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&engine);
     let grid = snapshot_to_grid(&snapshot);
 
     // Count characters: 'c' for crew, '!' for items, '@' for player, 'R' for reactor
@@ -134,7 +134,7 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
 fn demo_power_snapshot_unpowered_machines() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
 
     // Reactor supplies 20; three machines draw 8 each and two lamps draw 2 each
     // (demand 28), so the last machine in (x, y) order is shed.
@@ -169,7 +169,7 @@ fn demo_power_switch_off_machine() {
         Some(TileState::Machine { on: false })
     );
 
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     // The off machine is unpowered; the other two stay powered (supply 20,
     // demand now 16).
     assert_eq!(snapshot.power.unpowered_machines, vec![(95, 76)]);
@@ -179,7 +179,7 @@ fn demo_power_switch_off_machine() {
 fn demo_power_grid_glyphs() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    let snapshot = build_snapshot(&mut engine);
+    let snapshot = build_snapshot(&engine);
     let grid = snapshot_to_grid(&snapshot);
 
     // Machine (111, 76) is shed, (95, 76) and (103, 76) are powered.

@@ -37,9 +37,9 @@ fn main() -> io::Result<()> {
 
     // --save: create engine, save immediately, exit. No renderer needed.
     if let LauncherAction::Save(slot) = action {
-        let mut engine = GameEngine::new_with_test_room();
+        let engine = GameEngine::new_with_test_room();
         let path = autosave_path(slot);
-        save_game(&mut engine, &path)?;
+        save_game(&engine, &path)?;
         println!("Saved game to {}", path.display());
         return Ok(());
     }

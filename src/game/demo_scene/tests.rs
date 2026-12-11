@@ -123,7 +123,7 @@ fn demo_hull_tiles_have_subfloor() {
 
 #[test]
 fn demo_no_entity_on_space_tile() {
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     let state = engine.sim_state();
     for entity in &state.entities {
         if let Some((grid, x, y, z)) = entity.position() {

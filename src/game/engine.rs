@@ -413,7 +413,7 @@ impl GameEngine {
     /// player has `WorkingOn` for a tile they face that holds a site. The
     /// progress is the site's, out of [`SITE_WORK_TICKS`]. A site waiting at
     /// full progress for its tile to clear still reports, at 100%.
-    pub fn player_action(&mut self) -> Option<crate::game::PlayerAction> {
+    pub fn player_action(&self) -> Option<crate::game::PlayerAction> {
         use crate::game::{PlayerAction, PlayerActionKind};
         let player = self.player()?;
         let work = *self.ecs.get::<WorkingOn>(player)?;
@@ -448,25 +448,26 @@ impl GameEngine {
     /// Construction sites on the level renderers draw ([`Self::view_level`]):
     /// `(tile_x, tile_y, action, progress)`. Read-only consumption by
     /// renderers.
-    pub fn construction_sites(&mut self) -> Vec<(u16, u16, SiteAction, u16)> {
+    pub fn construction_sites(&self) -> Vec<(u16, u16, SiteAction, u16)> {
         let (grid, z) = (self.view_grid().id, self.view_z());
         self.construction_sites_on(grid, z)
     }
 
     /// Construction sites on level `z` of `grid`: `(tile_x, tile_y, action,
     /// progress)`.
-    pub fn construction_sites_on(
-        &mut self,
-        grid: GridId,
-        z: i16,
-    ) -> Vec<(u16, u16, SiteAction, u16)> {
-        let mut sites: Vec<(u16, u16, SiteAction, u16)> = Vec::new();
-        let mut query = self.ecs.query::<(&Position, &ConstructionSite)>();
-        for (pos, site) in query.iter(&self.ecs) {
-            if pos.grid == grid && pos.z == z {
-                sites.push((pos.x, pos.y, site.action, site.progress));
-            }
-        }
+    pub fn construction_sites_on(&self, grid: GridId, z: i16) -> Vec<(u16, u16, SiteAction, u16)> {
+        let mut sites: Vec<(u16, u16, SiteAction, u16)> =
+            crate::game::read::with::<ConstructionSite>(&self.ecs)
+                .filter_map(|(entity, site)| {
+                    let pos = entity.get::<Position>()?;
+                    (pos.grid == grid && pos.z == z).then_some((
+                        pos.x,
+                        pos.y,
+                        site.action,
+                        site.progress,
+                    ))
+                })
+                .collect();
         sites.sort_by_key(|(x, y, _, _)| (*y, *x));
         sites
     }

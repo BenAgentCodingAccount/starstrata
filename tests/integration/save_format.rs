@@ -175,7 +175,7 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
     for underlay in [Underlay::Ground, Underlay::Space, Underlay::Open] {
         let mut map = TileMap::filled(4, 4, TileKind::Floor);
         map.set_underlay(underlay);
-        let mut eng = GameEngine::new(map);
+        let eng = GameEngine::new(map);
         table.push((b"underlay:", eng.sim_state().grids[0].levels[0].underlay));
     }
 

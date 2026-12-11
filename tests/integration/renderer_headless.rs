@@ -51,8 +51,8 @@ fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
 
 #[test]
 fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
-    let mut engine = GameEngine::new_with_test_room();
-    let mut snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_with_test_room();
+    let mut snapshot = build_snapshot(&engine);
     // This test checks base tile/sprite colors, so disable lighting.
     snapshot.lighting_enabled = false;
 
@@ -102,8 +102,8 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
 
 #[test]
 fn renderer_headless_culling_skips_out_of_view_entities() {
-    let mut engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_with_test_room();
+    let snapshot = build_snapshot(&engine);
 
     let mut fb = FrameBuffer::new(80, 60).unwrap();
     // Camera positioned far away so nothing is in view.
@@ -138,10 +138,10 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
 
 #[test]
 fn renderer_headless_deterministic_same_snapshot_same_pixels() {
-    let mut engine_a = GameEngine::new_with_test_room();
-    let mut engine_b = GameEngine::new_with_test_room();
-    let snapshot_a = build_snapshot(&mut engine_a);
-    let snapshot_b = build_snapshot(&mut engine_b);
+    let engine_a = GameEngine::new_with_test_room();
+    let engine_b = GameEngine::new_with_test_room();
+    let snapshot_a = build_snapshot(&engine_a);
+    let snapshot_b = build_snapshot(&engine_b);
 
     let mut fb_a = FrameBuffer::new(80, 60).unwrap();
     let mut fb_b = FrameBuffer::new(80, 60).unwrap();

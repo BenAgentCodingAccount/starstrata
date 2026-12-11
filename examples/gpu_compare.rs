@@ -33,8 +33,8 @@ fn bench() -> Result<(), Box<dyn std::error::Error>> {
     const BW: u32 = 1920;
     const BH: u32 = 1080;
     const FRAMES: u32 = 60;
-    let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&engine);
     let mut camera = Camera::new(BW, BH);
     camera.set_zoom(Camera::fit_zoom(BW, BH, 180, 180, 1.0));
     camera.set_position(90.0, 90.0);
@@ -76,8 +76,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("target/gpu_compare"));
     std::fs::create_dir_all(&out_dir)?;
 
-    let mut engine = GameEngine::new_demo_scene();
-    let mut snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let mut snapshot = build_snapshot(&engine);
     if overlay {
         snapshot.atmos_overlay = AtmosOverlayMode::Pressure;
     }

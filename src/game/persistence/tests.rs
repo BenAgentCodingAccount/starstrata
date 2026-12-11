@@ -10,7 +10,7 @@ use crate::game::world::{PersistId, Position};
 #[test]
 fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
     // 300 x 300 = 90000 tiles: indexes past u16::MAX must not wrap.
-    let mut engine = GameEngine::new_with_test_room();
+    let engine = GameEngine::new_with_test_room();
     let mut state = engine.sim_state();
     let grid = &mut state.grids[0].levels[0];
     grid.map_width = 300;
@@ -57,8 +57,8 @@ fn save_load_keeps_machine_state_and_power_status() {
 
     let dir = tempdir().unwrap();
     let path = dir.path().join("test_power.ssave");
-    save_game(&mut engine, &path).expect("save should succeed");
-    let mut loaded = load_game(&path).expect("load should succeed");
+    save_game(&engine, &path).expect("save should succeed");
+    let loaded = load_game(&path).expect("load should succeed");
 
     // Machine state intact after load.
     assert_eq!(
@@ -310,7 +310,7 @@ fn save_load_preserves_partial_stack_drop() {
     engine.tick();
 
     let state_before = engine.sim_state();
-    let mut loaded = GameEngine::from_sim_state(&state_before).unwrap();
+    let loaded = GameEngine::from_sim_state(&state_before).unwrap();
     assert_eq!(engine.sim_state(), loaded.sim_state());
 }
 
@@ -335,7 +335,7 @@ fn crew_round_trips_through_save_load() {
 
     // Save and load.
     let path = std::env::temp_dir().join("crew_save_test.ssave");
-    crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+    crate::launcher::save_system::save_game(&engine, &path).expect("save");
     let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
     let _ = std::fs::remove_file(&path);
 
@@ -385,7 +385,7 @@ fn crew_save_load_roundtrip_3000_ticks() {
 
     // Save and load
     let path = std::env::temp_dir().join("crew_routine_3000_test.ssave");
-    crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+    crate::launcher::save_system::save_game(&engine, &path).expect("save");
     let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
     let _ = std::fs::remove_file(&path);
 
@@ -436,7 +436,7 @@ fn save_load_mid_site_matches_no_save() {
     }
 
     let path = std::env::temp_dir().join("mid_site_test.ssave");
-    crate::launcher::save_system::save_game(&mut engine, &path).expect("save");
+    crate::launcher::save_system::save_game(&engine, &path).expect("save");
     let mut loaded = crate::launcher::save_system::load_game(&path).expect("load");
     let _ = std::fs::remove_file(&path);
 
@@ -454,7 +454,7 @@ fn save_load_mid_site_matches_no_save() {
 
 #[test]
 fn input_buffer_round_trip_placesite_and_cancelsite() {
-    let mut engine = GameEngine::new_with_test_room();
+    let engine = GameEngine::new_with_test_room();
     // Encode PlaceSite (cmd 4) for Wall (action 2) and CancelSite (cmd 5).
     let state = engine.sim_state();
     let mut input = state.input_buffer.clone();
@@ -462,7 +462,7 @@ fn input_buffer_round_trip_placesite_and_cancelsite() {
     input.push((5, 0, 0)); // CancelSite
     let mut state2 = state;
     state2.input_buffer = input;
-    let mut restored = GameEngine::from_sim_state(&state2).unwrap();
+    let restored = GameEngine::from_sim_state(&state2).unwrap();
     // Decode back.
     let restored_state = restored.sim_state();
     let cmds: Vec<CommandRecord> = restored_state.input_buffer;
@@ -480,8 +480,8 @@ fn a_queued_pick_up_keeps_an_item_id_past_i16_through_a_save() {
     engine.enqueue(pick_up);
     let dir = tempdir().unwrap();
     let path = dir.path().join("pick_up.sav");
-    save_game(&mut engine, &path).expect("save");
-    let mut loaded = load_game(&path).expect("load");
+    save_game(&engine, &path).expect("save");
+    let loaded = load_game(&path).expect("load");
     assert_eq!(
         loaded.sim_state().input_buffer,
         engine.sim_state().input_buffer
@@ -494,7 +494,7 @@ fn a_queued_pick_up_keeps_an_item_id_past_i16_through_a_save() {
 
 #[test]
 fn an_entity_saved_without_a_position_loads_without_one() {
-    let mut engine = GameEngine::new_with_test_room();
+    let engine = GameEngine::new_with_test_room();
     let mut state = engine.sim_state();
     let mut held = state.entities[0].clone();
     held.id = state.next_persist_id;
@@ -687,7 +687,7 @@ fn a_malformed_save_is_refused_not_a_panic() {
         }),
         ("a grid docked twice", |s| s.docks.push(s.docks[0])),
     ];
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     let good = engine.sim_state();
     assert!(GameEngine::from_sim_state(&good).is_ok());
     for (what, break_it) in cases {
@@ -703,7 +703,7 @@ fn a_malformed_save_is_refused_not_a_panic() {
 #[test]
 fn a_dock_whose_port_is_gone_is_dropped_on_load() {
     // A save made in the tick a docked airlock was deconstructed.
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     let mut state = engine.sim_state();
     let port = state.docks[0].parent;
     let grid = state
@@ -739,7 +739,7 @@ fn routine(entity: &crate::game::state::EntityRecord) -> Option<crate::game::sta
 #[test]
 fn every_saved_component_round_trips_in_codec_order() {
     use crate::game::state::{EntityRecord, ItemRecord, RoutineRecord};
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     let mut state = engine.sim_state();
     let at = state.entities[0]
         .position()
@@ -785,7 +785,7 @@ fn every_saved_component_round_trips_in_codec_order() {
         id,
         components: every.clone(),
     });
-    let mut loaded = GameEngine::from_sim_state(&state).expect("loads");
+    let loaded = GameEngine::from_sim_state(&state).expect("loads");
     let saved = loaded.sim_state();
     let again = saved.entities.iter().find(|e| e.id == id).expect("saved");
     assert_eq!(
@@ -829,7 +829,7 @@ fn every_component_of_a_saved_entity_has_a_codec() {
 
 #[test]
 fn an_unknown_component_is_refused() {
-    let mut engine = GameEngine::new_with_test_room();
+    let engine = GameEngine::new_with_test_room();
     let text = ron::ser::to_string(&engine.sim_state()).unwrap();
     let broken = text.replacen("Heading(", "Mystery(", 1);
     assert_ne!(broken, text, "the save has a heading to rename");

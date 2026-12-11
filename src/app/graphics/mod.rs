@@ -49,7 +49,7 @@ pub(crate) fn run_graphics_loop(
         // Wait for input until the next tick is due (no busy spin); while a
         // grid moves, wake every frame so it glides between ticks.
         let mut wait = tick_duration.saturating_sub(last_tick.elapsed());
-        if engine.grids_mut().iter().any(|g| g.moving()) {
+        if engine.grids().iter().any(|g| g.moving()) {
             wait = wait.min(frame::FRAME_INTERVAL);
         }
         if let PumpStatus::Exit(_) = event_loop.pump_app_events(Some(wait), handler) {

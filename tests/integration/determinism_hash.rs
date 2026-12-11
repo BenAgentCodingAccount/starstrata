@@ -77,7 +77,7 @@ fn determinism_hash_differs_with_different_inputs() {
 #[test]
 fn determinism_hash_self_deterministic() {
     // One engine, two calls with no mutation -> equal hashes.
-    let mut engine = GameEngine::new_with_test_room();
+    let engine = GameEngine::new_with_test_room();
     let h1 = engine.canonical_hash();
     let h2 = engine.canonical_hash();
     assert_eq!(h1, h2);
@@ -98,7 +98,7 @@ fn determinism_hash_empty_input_buffer() {
 #[test]
 fn determinism_hash_tick_count_sensitivity() {
     // Fresh engine (tick 0) vs engine after 1 tick -> different hashes.
-    let mut a = GameEngine::new_with_test_room();
+    let a = GameEngine::new_with_test_room();
     let mut b = GameEngine::new_with_test_room();
     b.tick();
     assert_ne!(a.canonical_hash(), b.canonical_hash());
@@ -340,7 +340,7 @@ fn determinism_hash_demo_scene_3000_ticks_crew() {
 /// Test that every entity from new_with_test_room() has distinct PersistId from 1 up with no gaps.
 #[test]
 fn persist_ids_test_room_sequential_no_gaps() {
-    let mut engine = GameEngine::new_with_test_room();
+    let engine = GameEngine::new_with_test_room();
     let state = engine.sim_state();
     let mut ids: Vec<u64> = state.entities.iter().map(|e| e.id).collect();
     ids.sort();
@@ -360,7 +360,7 @@ fn persist_ids_test_room_sequential_no_gaps() {
 /// Test that every entity from new_demo_scene() has distinct PersistId from 1 up with no gaps.
 #[test]
 fn persist_ids_demo_scene_sequential_no_gaps() {
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     let state = engine.sim_state();
     let mut ids: Vec<u64> = state.entities.iter().map(|e| e.id).collect();
     ids.sort();
@@ -473,14 +473,14 @@ fn moving_crew_changes_hash() {
 /// at the same positions, with an equal hash.
 #[test]
 fn save_load_demo_scene_preserves_entities_and_hash() {
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     let hash_before = engine.canonical_hash();
 
     let dir = tempdir().unwrap();
     let path = dir.path().join("test_demo.ssave");
 
-    save_game(&mut engine, &path).expect("save should succeed");
-    let mut loaded = load_game(&path).expect("load should succeed");
+    save_game(&engine, &path).expect("save should succeed");
+    let loaded = load_game(&path).expect("load should succeed");
 
     // Verify entity counts
     let state = loaded.sim_state();
@@ -556,7 +556,7 @@ fn load_old_version_fails_with_version_error() {
 /// After a load, the next spawned entity gets a fresh ID that doesn't clash with any loaded one.
 #[test]
 fn next_persist_id_after_load_no_clash() {
-    let mut engine = GameEngine::new_demo_scene();
+    let engine = GameEngine::new_demo_scene();
     // Demo scene has 16 entities with IDs 1..16
     let state_before = engine.sim_state();
     let max_id_before = state_before.next_persist_id;
@@ -564,8 +564,8 @@ fn next_persist_id_after_load_no_clash() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("test_next_id.ssave");
 
-    save_game(&mut engine, &path).expect("save should succeed");
-    let mut loaded = load_game(&path).expect("load should succeed");
+    save_game(&engine, &path).expect("save should succeed");
+    let loaded = load_game(&path).expect("load should succeed");
 
     // Verify next_persist_id is correct (should be max_id_before)
     let state_after_load = loaded.sim_state();

@@ -104,22 +104,16 @@ pub(crate) fn push_items_off(world: &mut World, at: Position, tile_map: &TileMap
 /// Every power producer with its output (its definition's, or its own
 /// override), in the same fixed order as [`decorations`]. Decorations that
 /// put out nothing are left out.
-pub(crate) fn producers(world: &mut World) -> Vec<(Position, u32)> {
-    let mut query = world.query::<(
-        &Position,
-        &Decoration,
-        Option<&crate::game::defs::StatOverrides>,
-    )>();
+pub(crate) fn producers(world: &World) -> Vec<(Position, u32)> {
     let defs = world.resource::<crate::game::defs::Defs>();
-    let mut all: Vec<(Position, u16, u32)> = query
-        .iter(world)
-        .map(|(p, d, o)| {
+    let mut all: Vec<(Position, u16, u32)> = crate::game::read::with::<Decoration>(world)
+        .filter_map(|(entity, d)| {
             let output = crate::game::defs::StatOverrides::u32_or(
-                o,
+                entity.get(),
                 crate::game::defs::Stat::PowerOutput,
                 defs.power_output(d.kind),
             );
-            (*p, d.kind, output)
+            Some((*entity.get::<Position>()?, d.kind, output))
         })
         .filter(|(_, _, output)| *output > 0)
         .collect();
@@ -130,11 +124,9 @@ pub(crate) fn producers(world: &mut World) -> Vec<(Position, u32)> {
 /// Every decoration (reactors and the like) with its position, in a fixed
 /// order (grid, z, y, x, kind): never the query's, which save and load
 /// change.
-pub(crate) fn decorations(world: &mut World) -> Vec<(Position, u16)> {
-    let mut all: Vec<(Position, u16)> = world
-        .query::<(&Position, &Decoration)>()
-        .iter(world)
-        .map(|(p, d)| (*p, d.kind))
+pub(crate) fn decorations(world: &World) -> Vec<(Position, u16)> {
+    let mut all: Vec<(Position, u16)> = crate::game::read::with::<Decoration>(world)
+        .filter_map(|(entity, d)| Some((*entity.get::<Position>()?, d.kind)))
         .collect();
     all.sort_by_key(|(p, kind)| (p.grid, p.z, p.y, p.x, *kind));
     all
@@ -152,7 +144,7 @@ mod tests {
         for z in [1, 0, -1] {
             world.spawn((Position::new(GridId(0), 4, 4, z), Decoration { kind: 1 }));
         }
-        let levels: Vec<i16> = decorations(&mut world).iter().map(|(p, _)| p.z).collect();
+        let levels: Vec<i16> = decorations(&world).iter().map(|(p, _)| p.z).collect();
         assert_eq!(levels, [-1, 0, 1]);
     }
 

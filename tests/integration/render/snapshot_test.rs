@@ -10,15 +10,15 @@ use starstrata::render::snapshot::{build_snapshot, snapshot_to_grid, AtmosView, 
 
 #[test]
 fn snapshot_determinism() {
-    let a = build_snapshot(&mut GameEngine::new_with_test_room());
-    let b = build_snapshot(&mut GameEngine::new_with_test_room());
+    let a = build_snapshot(&GameEngine::new_with_test_room());
+    let b = build_snapshot(&GameEngine::new_with_test_room());
     assert_eq!(a, b);
 }
 
 #[test]
 fn snapshot_to_grid_places_player_at_position() {
-    let mut engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_with_test_room();
+    let snapshot = build_snapshot(&engine);
     let grid = snapshot_to_grid(&snapshot);
 
     let pos = engine.player_position().expect("player position");
@@ -137,8 +137,8 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
 
 #[test]
 fn build_snapshot_reflects_engine_state() {
-    let mut engine = GameEngine::new_with_test_room();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_with_test_room();
+    let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.width, u32::from(TileMap::TEST_ROOM_WIDTH));
     assert_eq!(snapshot.height, u32::from(TileMap::TEST_ROOM_HEIGHT));
     assert_eq!(snapshot.tick_count, engine.tick_count());
@@ -156,8 +156,8 @@ fn build_snapshot_reflects_engine_state() {
 // outside.
 #[test]
 fn snapshot_atmos_readout_demo() {
-    let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&engine);
     let width = engine.tile_map().width() as usize;
 
     // (100, 80) is inside the hull: ~101.3 kPa, 20 °C.
@@ -180,8 +180,8 @@ fn snapshot_atmos_readout_demo() {
 #[test]
 fn build_snapshot_crew_debug_populated() {
     // The demo scene has 4 crew members with roles and paths
-    let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&engine);
 
     // Demo scene has exactly 4 crew
     assert_eq!(snapshot.crew.len(), 4, "Demo scene should have 4 crew");

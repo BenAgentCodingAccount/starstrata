@@ -37,8 +37,8 @@ fn run_bench() {
     const ITERATIONS: u32 = 20;
 
     // Build the demo scene (no ticks).
-    let mut engine = GameEngine::new_demo_scene();
-    let snapshot = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snapshot = build_snapshot(&engine);
 
     // 1920x1080 framebuffer, camera at zoom 32 centered on the station.
     let mut fb = FrameBuffer::new(1920, 1080).expect("framebuffer");

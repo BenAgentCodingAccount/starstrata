@@ -928,8 +928,8 @@ fn space_tile_draws_loaded_sprite() {
 fn demo_render_space_and_floor_pixels() {
     use crate::game::demo_scene::{STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y};
 
-    let mut engine = GameEngine::new_demo_scene();
-    let mut snapshot = crate::render::snapshot::build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let mut snapshot = crate::render::snapshot::build_snapshot(&engine);
     // This test checks the base fallback colours, so disable lighting
     // (every tile draws at level 15 / full brightness).
     snapshot.lighting_enabled = false;
@@ -1164,8 +1164,8 @@ fn cable_mask_left_edge_w_bit_clear() {
 
 #[test]
 fn cable_mask_on_demo_snapshot() {
-    let mut engine = GameEngine::new_demo_scene();
-    let snap = build_snapshot(&mut engine);
+    let engine = GameEngine::new_demo_scene();
+    let snap = build_snapshot(&engine);
     assert_eq!(cable_mask(&snap, 103, 80), 5);
     assert_eq!(cable_mask(&snap, 103, 77), 15);
     assert_eq!(cable_mask(&snap, 95, 77), 3);

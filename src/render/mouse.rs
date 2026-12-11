@@ -628,14 +628,14 @@ mod tests {
     }
 
     /// Demo scene, player north of the door at (103, 93) at `(x, y)`.
-    fn door_look(engine: &mut GameEngine) -> TileLook {
+    fn door_look(engine: &GameEngine) -> TileLook {
         engine.look_at(103, 93).expect("door")
     }
 
     #[test]
     fn left_click_door_in_reach_uses_it() {
-        let mut engine = GameEngine::new_demo_scene();
-        let look = door_look(&mut engine);
+        let engine = GameEngine::new_demo_scene();
+        let look = door_look(&engine);
         let effect = left_click(&look, at(102, 92, Heading::S));
         assert_eq!(
             effect,
@@ -648,8 +648,8 @@ mod tests {
 
     #[test]
     fn left_click_near_unfaced_door_only_turns() {
-        let mut engine = GameEngine::new_demo_scene();
-        let look = door_look(&mut engine);
+        let engine = GameEngine::new_demo_scene();
+        let look = door_look(&engine);
         let effect = left_click(&look, at(102, 93, Heading::N));
         assert_eq!(
             effect,
@@ -662,8 +662,8 @@ mod tests {
 
     #[test]
     fn left_click_far_door_turns_and_says_too_far() {
-        let mut engine = GameEngine::new_demo_scene();
-        let look = door_look(&mut engine);
+        let engine = GameEngine::new_demo_scene();
+        let look = door_look(&engine);
         let effect = left_click(&look, at(103, 80, Heading::W));
         assert_eq!(
             effect,
@@ -676,7 +676,7 @@ mod tests {
 
     #[test]
     fn left_click_item_picks_up_and_wall_opens_a_look() {
-        let mut engine = GameEngine::new_demo_scene();
+        let engine = GameEngine::new_demo_scene();
         let wrench = engine.look_at(70, 90).expect("wrench tile");
         match left_click(&wrench, at(70, 89, Heading::S)) {
             ClickEffect::Enqueue { commands, .. } => {
@@ -693,9 +693,9 @@ mod tests {
 
     #[test]
     fn context_menu_rows_for_a_door() {
-        let mut engine = GameEngine::new_demo_scene();
-        let look = door_look(&mut engine);
-        let rows = crate::render::snapshot::site_menu_at(&mut engine, 103, 93);
+        let engine = GameEngine::new_demo_scene();
+        let look = door_look(&engine);
+        let rows = crate::render::snapshot::site_menu_at(&engine, 103, 93);
         let menu = ContextMenu::open(&look, (5, 5), &rows);
         let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
         assert_eq!(labels.first(), Some(&"Open"));
@@ -706,7 +706,7 @@ mod tests {
     #[test]
     fn menu_use_turns_and_acts_in_one_go() {
         let mut engine = GameEngine::new_demo_scene();
-        let look = door_look(&mut engine);
+        let look = door_look(&engine);
         let effect = apply_choice(&MenuChoice::Use, &look, at(102, 93, Heading::N));
         assert_eq!(
             effect,
@@ -738,8 +738,8 @@ mod tests {
 
     #[test]
     fn tooltip_names_state_and_hides_in_the_dark() {
-        let mut engine = GameEngine::new_demo_scene();
-        let mut look = door_look(&mut engine);
+        let engine = GameEngine::new_demo_scene();
+        let mut look = door_look(&engine);
         look.light = 10;
         assert_eq!(tooltip_lines(&look, false, false)[0], "Door (closed)");
         look.light = 0;

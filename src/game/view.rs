@@ -3,10 +3,11 @@
 //! the simulation; renderers decide how each is drawn (sprites, layers),
 //! so nothing here knows about drawing.
 
-use bevy_ecs::entity::Entity;
+use bevy_ecs::world::EntityRef;
 
 use crate::game::engine::GameEngine;
 use crate::game::grid::GridId;
+use crate::game::read::with;
 use crate::game::routine::{CrewRole, Phase};
 use crate::game::world::{Heading, Item, ItemContainer, Path, PersistId, Position};
 
@@ -73,64 +74,63 @@ impl GameEngine {
     /// group in query order.
     ///
     /// This is how viewports see entities: they never query `engine.ecs`.
-    pub fn things_on(&mut self, grid: GridId, z: i16) -> Vec<Thing> {
+    pub fn things_on(&self, grid: GridId, z: i16) -> Vec<Thing> {
         let here = |pos: &Position| pos.grid == grid && pos.z == z;
         let mut things = Vec::new();
 
-        let mut query = self.ecs.query::<(
-            Entity,
-            &Position,
-            &crate::game::test_room::Player,
-            Option<&Heading>,
-        )>();
-        for (_, pos, _, facing) in query.iter(&self.ecs).filter(|t| here(t.1)) {
-            things.push(Thing {
-                kind: ThingKind::Player,
-                position: tile_of(pos),
-                heading: facing.copied().unwrap_or_default(),
-            });
+        // Each kind's entities that stand here, with where and how they face.
+        let on_here = |entity: &EntityRef| {
+            let pos = entity.get::<Position>().filter(|p| here(p))?;
+            let heading = entity.get::<Heading>().copied().unwrap_or_default();
+            Some((tile_of(pos), heading))
+        };
+        for (entity, _) in with::<crate::game::test_room::Player>(&self.ecs) {
+            if let Some((position, heading)) = on_here(&entity) {
+                let kind = ThingKind::Player;
+                things.push(Thing {
+                    kind,
+                    position,
+                    heading,
+                });
+            }
         }
-
-        let mut query = self.ecs.query::<(
-            Entity,
-            &Position,
-            &crate::game::test_room::Crew,
-            Option<&Heading>,
-            Option<&crate::game::world::CrewRole>,
-        )>();
-        for (_, pos, _, facing, role) in query.iter(&self.ecs).filter(|t| here(t.1)) {
-            things.push(Thing {
-                kind: ThingKind::Crew(role.map(|r| r.0)),
-                position: tile_of(pos),
-                heading: facing.copied().unwrap_or_default(),
-            });
+        for (entity, _) in with::<crate::game::test_room::Crew>(&self.ecs) {
+            if let Some((position, heading)) = on_here(&entity) {
+                let role = entity.get::<crate::game::world::CrewRole>();
+                let kind = ThingKind::Crew(role.map(|r| r.0));
+                things.push(Thing {
+                    kind,
+                    position,
+                    heading,
+                });
+            }
         }
-
-        let mut query = self
-            .ecs
-            .query::<(Entity, &Position, &crate::game::world::Decoration)>();
-        for (_, pos, decoration) in query.iter(&self.ecs).filter(|t| here(t.1)) {
-            things.push(Thing {
-                kind: ThingKind::Decoration(decoration.kind),
-                position: tile_of(pos),
-                heading: Heading::S,
-            });
+        for (entity, decoration) in with::<crate::game::world::Decoration>(&self.ecs) {
+            if let Some((position, _)) = on_here(&entity) {
+                let kind = ThingKind::Decoration(decoration.kind);
+                things.push(Thing {
+                    kind,
+                    position,
+                    heading: Heading::S,
+                });
+            }
         }
-
-        let mut query = self.ecs.query::<(Entity, &Position, &Item)>();
-        for (_, pos, item) in query.iter(&self.ecs).filter(|t| here(t.1)) {
-            things.push(Thing {
-                kind: ThingKind::Item(item.item_type_id),
-                position: tile_of(pos),
-                heading: Heading::S,
-            });
+        for (entity, item) in with::<Item>(&self.ecs) {
+            if let Some((position, _)) = on_here(&entity) {
+                let kind = ThingKind::Item(item.item_type_id);
+                things.push(Thing {
+                    kind,
+                    position,
+                    heading: Heading::S,
+                });
+            }
         }
         things
     }
 
     /// Items on the player's tile, sorted by ascending `PersistId`, with how
     /// many of each fit in the player's inventory.
-    pub fn ground_items(&mut self) -> Vec<GroundItemRow> {
+    pub fn ground_items(&self) -> Vec<GroundItemRow> {
         let Some(player) = self.player() else {
             return Vec::new();
         };
@@ -138,8 +138,12 @@ impl GameEngine {
             return Vec::new();
         };
         let mut rows: Vec<GroundItemRow> = Vec::new();
-        let mut query = self.ecs.query::<(&PersistId, &Position, &Item)>();
-        for (persist_id, pos, item) in query.iter(&self.ecs) {
+        for (entity, item) in with::<Item>(&self.ecs) {
+            let (Some(persist_id), Some(pos)) =
+                (entity.get::<PersistId>(), entity.get::<Position>())
+            else {
+                continue;
+            };
             if *pos == player_pos {
                 let space = self
                     .ecs
@@ -161,21 +165,21 @@ impl GameEngine {
 
     /// Crew debug data for the F3 overlay and F4 path view: the crew on the
     /// view level, sorted by PersistId.
-    pub fn crew_debug(&mut self) -> Vec<CrewDebug> {
+    pub fn crew_debug(&self) -> Vec<CrewDebug> {
         let (grid, z) = (self.view_grid().id, self.view_z());
         let mut crew: Vec<CrewDebug> = Vec::new();
-        let mut query = self.ecs.query::<(
-            &PersistId,
-            &Position,
-            &crate::game::test_room::Crew,
-            Option<&crate::game::world::CrewRole>,
-            Option<&crate::game::world::Routine>,
-            Option<&Path>,
-        )>();
-        for (persist_id, pos, _crew, role, routine, path) in query.iter(&self.ecs) {
+        for (entity, _) in with::<crate::game::test_room::Crew>(&self.ecs) {
+            let (Some(persist_id), Some(pos)) =
+                (entity.get::<PersistId>(), entity.get::<Position>())
+            else {
+                continue;
+            };
             if pos.grid != grid || pos.z != z {
                 continue;
             }
+            let role = entity.get::<crate::game::world::CrewRole>();
+            let routine = entity.get::<crate::game::world::Routine>();
+            let path = entity.get::<Path>();
             let role_name = role
                 .map(|r| match r.0 {
                     CrewRole::Engineer => "engineer",

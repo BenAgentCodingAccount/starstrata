@@ -392,8 +392,8 @@ mod tests {
         use crate::render::graphics::tilemap_renderer::TilemapRenderer;
         use crate::render::snapshot::build_snapshot;
 
-        let mut engine = GameEngine::new_demo_scene();
-        let snapshot = build_snapshot(&mut engine);
+        let engine = GameEngine::new_demo_scene();
+        let snapshot = build_snapshot(&engine);
 
         let mut fb = FrameBuffer::new(800, 600).unwrap();
         let mut camera = Camera::new(800, 600);
