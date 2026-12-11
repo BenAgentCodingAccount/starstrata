@@ -291,7 +291,8 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 ///      phase's room): run find_path. If Some(p) and non-empty, set Path.
 ///      If None, set replan_ticks_left = REPLAN_DELAY_TICKS.
 ///    - At or near spot: decrement idle_ticks_left. When 0, pick a wander
-///      target with SimRng, path to it, reset idle_ticks_left.
+///      target with SimRng, path to it if it can, and reset
+///      idle_ticks_left either way.
 pub fn crew_plan_system(world: &mut World) {
     with_grids(world, |world, grids| {
         // Collect crew in ascending PersistId order.
@@ -414,21 +415,17 @@ pub fn crew_plan_system(world: &mut World) {
                                     p.0 = path;
                                 }
                             }
-                            routine.idle_ticks_left = rng_range(
-                                world,
-                                crate::game::routine::WANDER_MIN_TICKS,
-                                crate::game::routine::WANDER_MAX_TICKS,
-                            );
                         }
-                    } else {
-                        // Wander target rejected (outside room or not enterable): still reset idle_ticks_left
-                        // so we don't retry every tick and burn RNG.
-                        routine.idle_ticks_left = rng_range(
-                            world,
-                            crate::game::routine::WANDER_MIN_TICKS,
-                            crate::game::routine::WANDER_MAX_TICKS,
-                        );
                     }
+                    // Wait before the next wander whatever came of this one:
+                    // walked, rejected (outside the room or not enterable)
+                    // or unreachable. Otherwise a failed try is retried
+                    // every tick, drawing from the RNG and searching again.
+                    routine.idle_ticks_left = rng_range(
+                        world,
+                        crate::game::routine::WANDER_MIN_TICKS,
+                        crate::game::routine::WANDER_MAX_TICKS,
+                    );
                     // Write back routine.
                     if let Some(mut r) = world.get_mut::<Routine>(entity) {
                         *r = routine.clone();

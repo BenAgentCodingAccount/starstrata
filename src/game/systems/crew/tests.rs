@@ -891,3 +891,83 @@ fn a_routine_spot_on_another_level_is_reached() {
         "crew should be at its level-1 spot {landing:?}, is at {at:?}"
     );
 }
+
+/// A wander target that can't be reached (here: the crew member is walled
+/// into a one-tile cell, and most targets within the wander radius are
+/// floor beyond the walls) still starts the next idle wait. Before, the
+/// failed search left `idle_ticks_left` at 0, so every tick drew a new
+/// target from `SimRng` and ran A* again.
+#[test]
+fn an_unreachable_wander_target_waits_before_the_next_try() {
+    let mut engine = GameEngine::new_demo_scene();
+    let mut crew: Vec<(Entity, u8, Position)> = engine
+        .ecs
+        .query::<(Entity, &Position, &Crew, &Routine)>()
+        .iter(&engine.ecs)
+        .map(|(e, p, _, r)| (e, r.def_index, *p))
+        .collect();
+    crew.sort_by_key(|c| c.1);
+    let (entity, def_index, spot) = crew[0];
+    // Only this crew member draws from the RNG.
+    for &(other, ..) in &crew[1..] {
+        engine.ecs.despawn(other);
+    }
+    {
+        let mut defs = engine.ecs.resource_mut::<crate::game::defs::Defs>();
+        let routine = &mut defs.routines[usize::from(def_index)];
+        routine.home = crate::game::routine::RoutineSpot {
+            grid: spot.grid.0,
+            z: spot.z,
+            x: spot.x,
+            y: spot.y,
+            room: crate::game::routine::RoomRect {
+                min: (spot.x - 2, spot.y - 2),
+                max: (spot.x + 2, spot.y + 2),
+            },
+        };
+        routine.work = routine.home;
+    }
+    // Walls round the spot; floor beyond them, inside the wander room.
+    let map = &mut engine.base_level_mut().tile_map;
+    for dy in -2i32..=2 {
+        for dx in -2i32..=2 {
+            let (x, y) = ((spot.x as i32 + dx) as u16, (spot.y as i32 + dy) as u16);
+            let ring = dx.abs().max(dy.abs()) == 1;
+            let kind = if ring {
+                TileKind::Wall
+            } else {
+                TileKind::Floor
+            };
+            map.set_tile(x, y, kind).unwrap();
+        }
+    }
+    engine.ecs.entity_mut(entity).insert((
+        spot,
+        Path(vec![]),
+        Routine {
+            def_index,
+            phase: crate::game::routine::Phase::Home,
+            phase_ticks_left: 100_000,
+            idle_ticks_left: 0,
+            replan_ticks_left: 0,
+        },
+    ));
+
+    let rng = |engine: &GameEngine| engine.ecs.resource::<SimRng>().state();
+    let ticks = 400;
+    let mut draws = 0;
+    for _ in 0..ticks {
+        let before = rng(&engine);
+        engine.tick();
+        if rng(&engine) != before {
+            draws += 1;
+        }
+    }
+    assert_eq!(*engine.ecs.get::<Position>(entity).unwrap(), spot);
+    // One try per idle wait at most (waits are at least WANDER_MIN_TICKS).
+    let most = ticks / crate::game::routine::WANDER_MIN_TICKS as usize + 1;
+    assert!(
+        draws <= most,
+        "{draws} ticks drew from the RNG, at most {most} should"
+    );
+}
