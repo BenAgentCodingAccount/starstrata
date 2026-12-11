@@ -311,25 +311,38 @@ impl FrameBuffer {
         &mut self.pixels[row_offset..row_offset + stride]
     }
 
-    /// Returns the pixels as `u32` values in `0x00RRGGBB` format, suitable for
-    /// `softbuffer::Buffer`.
-    ///
-    /// Each `u32` packs one pixel as `0x00RRGGBB` (alpha is dropped, matching
-    /// softbuffer's pixel format). Panics if the buffer length is not a
-    /// multiple of 4 (should not happen given RGBA8 storage).
-    pub fn as_softbuffer_pixels(&self) -> Vec<u32> {
-        self.pixels
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|c| (c[0] as u32) << 16 | (c[1] as u32) << 8 | (c[2] as u32))
-            .collect()
+    /// Write the pixels into `dst` as `u32` values in `0x00RRGGBB` format,
+    /// softbuffer's pixel format (alpha is dropped), with no buffer in
+    /// between. Returns `false`, writing nothing, when `dst` does not hold
+    /// exactly one value per pixel.
+    pub fn write_softbuffer_pixels(&self, dst: &mut [u32]) -> bool {
+        let src = self.pixels.as_chunks::<4>().0;
+        if dst.len() != src.len() {
+            return false;
+        }
+        for (d, c) in dst.iter_mut().zip(src) {
+            *d = (c[0] as u32) << 16 | (c[1] as u32) << 8 | (c[2] as u32);
+        }
+        true
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn softbuffer_pixels_pack_rgb_and_need_an_exact_fit() {
+        let mut fb = FrameBuffer::new(2, 1).unwrap();
+        fb.fill_rect(1, 0, 1, 1, Color::from((0x12, 0x34, 0x56, 0xFF)))
+            .unwrap();
+        let mut dst = [7u32; 2];
+        assert!(fb.write_softbuffer_pixels(&mut dst));
+        assert_eq!(dst[1], 0x0012_3456, "alpha dropped");
+        let mut short = [7u32; 1];
+        assert!(!fb.write_softbuffer_pixels(&mut short));
+        assert_eq!(short, [7], "nothing written");
+    }
 
     fn fill_all(fb: &mut FrameBuffer, color: Color) {
         fb.fill_rect(0, 0, fb.width(), fb.height(), color).unwrap();
