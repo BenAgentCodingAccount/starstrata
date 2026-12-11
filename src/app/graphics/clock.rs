@@ -51,8 +51,18 @@ impl TickClock {
 
     /// How far into the next tick the owed time is, as a blend for
     /// drawing (0 to 65536, see `tick_blend`).
+    #[cfg(test)]
     pub(super) fn blend(&self) -> u32 {
-        starstrata::render::snapshot::tick_blend(self.owed.as_nanos(), self.tick.as_nanos())
+        self.blend_after(Duration::ZERO)
+    }
+
+    /// [`Self::blend`], counting `since` real time not yet added (a frame
+    /// drawn a little after the last tick check).
+    pub(super) fn blend_after(&self, since: Duration) -> u32 {
+        starstrata::render::snapshot::tick_blend(
+            (self.owed + since).as_nanos(),
+            self.tick.as_nanos(),
+        )
     }
 }
 

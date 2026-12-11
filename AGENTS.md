@@ -68,8 +68,8 @@ starstrata/
 ├── Cargo.toml           # Crate manifest; the `graphics` feature gates the renderer
 ├── src/
 │   ├── main.rs          # Binary entry: launch, build engine and renderer, hand off to a loop
-│   ├── app/             # Binary-only code: renderer choice, terminal loop, window loop
-│   │                    #   (`graphics/`, one file per step), window input (`winit_input/`)
+│   ├── app/             # Binary-only code: renderer choice, terminal loop, the window game
+│   │                    #   (`graphics/`: a winit app run by `run_app`, one file per step), window input (`winit_input/`)
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
