@@ -15,7 +15,7 @@ zstd = "0.13"
 signal-hook = "0.3"
 winit = { version = "=0.30.5", optional = true }
 softbuffer = { version = "=0.4.8", optional = true }
-fontdue = { version = "=0.6.1", optional = true }
+fontdue = { version = "=0.9.5", optional = true }
 image = { version = "=0.25.10", optional = true }
 wgpu = { version = "31", optional = true }
 pollster = { version = "1.0.3", optional = true }
@@ -29,9 +29,6 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
-
-[patch.crates-io]
-fontdue = { path = "patched-fontdue/fontdue-0.6.1" }
 
 [features]
 default = ["embedded-assets"]
