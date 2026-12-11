@@ -15,6 +15,8 @@ use crate::render::snapshot::RenderSnapshot;
 /// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4.
 /// Attributes are packed tightly, in this order (see `quad.wgsl`).
 const INSTANCE_WORDS: usize = 15;
+/// Bytes per quad instance.
+const INSTANCE_BYTES: usize = INSTANCE_WORDS * 4;
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
 const GLOBALS_BYTES: u64 = 48;
@@ -61,6 +63,9 @@ pub struct GpuCore {
     globals: wgpu::Buffer,
     instances: wgpu::Buffer,
     instance_capacity: usize,
+    /// The instance bytes of the last frame, kept so each frame packs into
+    /// the same allocation.
+    instance_bytes: Vec<u8>,
     layout: AtlasLayout,
     /// Whether the target encodes sRGB on write (colours are decoded first).
     srgb_target: bool,
@@ -248,6 +253,7 @@ impl GpuCore {
             globals,
             instances,
             instance_capacity,
+            instance_bytes: Vec::new(),
             layout: AtlasLayout::new(),
             srgb_target: format.has_srgb_suffix(),
             atlas_dirty: true,
@@ -402,15 +408,15 @@ impl GpuCore {
             self.write_upload(up);
         }
 
-        let words = pack_instances(&batch.quads, &self.layout);
-        let count = words.len() / INSTANCE_WORDS;
+        pack_instances(&batch.quads, &self.layout, &mut self.instance_bytes);
+        let count = self.instance_bytes.len() / INSTANCE_BYTES;
         if count > self.instance_capacity {
             self.instance_capacity = count.next_power_of_two();
             self.instances = Self::instance_buffer(&self.device, self.instance_capacity);
         }
         if count > 0 {
             self.queue
-                .write_buffer(&self.instances, 0, &words_to_bytes(&words));
+                .write_buffer(&self.instances, 0, &self.instance_bytes);
         }
         self.queue
             .write_buffer(&self.globals, 0, &globals_bytes(camera, self.srgb_target));
@@ -468,7 +474,7 @@ fn clear_color(srgb_target: bool) -> wgpu::Color {
 }
 
 /// The uniform block for `camera` (see `Globals` in `quad.wgsl`).
-fn globals_bytes(camera: &Camera, srgb_target: bool) -> Vec<u8> {
+fn globals_bytes(camera: &Camera, srgb_target: bool) -> [u8; 48] {
     let (w, h) = camera.viewport();
     let (cx, cy) = camera.position();
     let z = camera.zoom();
@@ -486,13 +492,20 @@ fn globals_bytes(camera: &Camera, srgb_target: bool) -> Vec<u8> {
         if srgb_target { 1.0 } else { 0.0 },
         0.0,
     ];
-    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+    let mut bytes = [0u8; 48];
+    for (out, v) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(values) {
+        *out = v.to_le_bytes();
+    }
+    bytes
 }
 
-/// Pack quads into instance words, skipping any whose image is missing
-/// from the atlas.
-pub fn pack_instances(quads: &[Quad], layout: &AtlasLayout) -> Vec<u32> {
-    let mut words = Vec::with_capacity(quads.len() * INSTANCE_WORDS);
+/// Pack quads into `out` as instance bytes (little-endian words, see
+/// `quad.wgsl`), replacing what it held and keeping its allocation.
+/// Quads whose image is missing from the atlas are skipped.
+fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec<u8>) {
+    out.clear();
+    out.reserve(quads.len() * INSTANCE_BYTES);
+    let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
     for q in quads {
         let Some(mut uv) = layout.uv(q.image) else {
             continue;
@@ -506,21 +519,58 @@ pub fn pack_instances(quads: &[Quad], layout: &AtlasLayout) -> Vec<u32> {
             uv.swap(0, 2);
         }
         for v in q.rect.iter().chain(uv.iter()) {
-            words.push(v.to_bits());
+            word(v.to_bits());
         }
-        words.push(u32::from_le_bytes(q.mul));
-        words.push(u32::from_le_bytes(q.tint));
-        words.push(match q.space {
+        word(u32::from_le_bytes(q.mul));
+        word(u32::from_le_bytes(q.tint));
+        word(match q.space {
             Space::World => 1,
             Space::Screen => 0,
         });
         for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
-            words.push(v.to_bits());
+            word(v.to_bits());
         }
     }
-    words
 }
 
-fn words_to_bytes(words: &[u32]) -> Vec<u8> {
-    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instances_pack_into_one_reused_buffer() {
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4]);
+        let mut quad = Quad::image(Space::World, [1.0, 2.0, 3.0, 4.0], ImageKey::SiteOverlay);
+        quad.mul = [1, 2, 3, 4];
+        let missing = Quad::image(Space::World, [0.0; 4], ImageKey::Glyph(7));
+        let mut out = Vec::new();
+        pack_instances(&[quad, missing, quad], &layout, &mut out);
+        assert_eq!(
+            out.len(),
+            2 * INSTANCE_BYTES,
+            "the missing image is skipped"
+        );
+        let word = |i: usize| u32::from_le_bytes(out[i * 4..i * 4 + 4].try_into().unwrap());
+        assert_eq!(f32::from_bits(word(0)), 1.0);
+        assert_eq!(f32::from_bits(word(3)), 4.0);
+        assert_eq!(word(8), u32::from_le_bytes([1, 2, 3, 4]), "mul");
+        assert_eq!(word(10), 1, "world space");
+        assert_eq!(f32::from_bits(word(11)), 1.0, "unturned pose");
+        // Packing again reuses the allocation.
+        let at = out.as_ptr();
+        pack_instances(&[quad], &layout, &mut out);
+        assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
+    }
+
+    #[test]
+    fn globals_are_twelve_little_endian_floats() {
+        let mut camera = Camera::new(320, 240);
+        camera.set_zoom(20.0);
+        camera.set_position(5.0, 6.0);
+        let bytes = globals_bytes(&camera, true);
+        let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
+        assert_eq!([f(0), f(3), f(4), f(5)], [20.0, 20.0, 5.0, 6.0]);
+        assert_eq!([f(8), f(9), f(10)], [320.0, 240.0, 1.0]);
+    }
 }

@@ -460,12 +460,18 @@ pub type NetRef = (usize, usize);
 /// lists its own networks in order, a joined one with the whole group's
 /// totals.
 pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<PowerStatus> {
-    // Union-find over every (grid, network).
+    // Union-find over every (grid, network), numbered grid by grid: grid
+    // `g`'s networks start at `starts[g]`.
     let mut ids: Vec<(usize, usize)> = Vec::new();
+    let mut starts: Vec<usize> = Vec::with_capacity(grids.len());
     for (g, nets) in grids.iter().enumerate() {
+        starts.push(ids.len());
         ids.extend((0..nets.nets.len()).map(|n| (g, n)));
     }
-    let index = |key: (usize, usize)| ids.iter().position(|&k| k == key);
+    let index = |(g, n): (usize, usize)| {
+        let nets = grids.get(g)?;
+        (n < nets.nets.len()).then(|| starts[g] + n)
+    };
     let mut parent: Vec<usize> = (0..ids.len()).collect();
     fn find(parent: &mut [usize], mut x: usize) -> usize {
         while parent[x] != x {
@@ -483,31 +489,36 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<
         }
     }
 
+    // Each group's members, in index order, by root (one pass).
+    let roots: Vec<usize> = (0..ids.len()).map(|i| find(&mut parent, i)).collect();
+    let mut members: Vec<Vec<usize>> = vec![Vec::new(); ids.len()];
+    for (i, &root) in roots.iter().enumerate() {
+        members[root].push(i);
+    }
+
     let mut out: Vec<PowerStatus> = grids.iter().map(|_| PowerStatus::new()).collect();
-    // Allocate each group once; remember its totals for every member.
-    let mut group_totals: std::collections::BTreeMap<usize, NetworkPower> =
-        std::collections::BTreeMap::new();
-    for i in 0..ids.len() {
-        let root = find(&mut parent, i);
-        if group_totals.contains_key(&root) {
+    // Allocate each group once, in order of its first member; remember its
+    // totals for every member.
+    let mut group_totals: Vec<Option<NetworkPower>> = vec![None; ids.len()];
+    for &root in &roots {
+        if group_totals[root].is_some() {
             continue;
         }
-        let members: Vec<usize> = (0..ids.len())
-            .filter(|&j| find(&mut parent, j) == root)
-            .collect();
-        let parts: Vec<&Network> = members
+        let group = &members[root];
+        let parts: Vec<&Network> = group
             .iter()
             .map(|&j| &grids[ids[j].0].nets[ids[j].1])
             .collect();
         let (totals, powered) = allocate(&parts);
         for (part, x, y) in powered {
-            out[ids[members[part]].0].powered.push((x, y));
+            out[ids[group[part]].0].powered.push((x, y));
         }
-        group_totals.insert(root, totals);
+        group_totals[root] = Some(totals);
     }
-    for (i, &(g, _)) in ids.iter().enumerate() {
-        let root = find(&mut parent, i);
-        out[g].networks.push(group_totals[&root].clone());
+    for (&(g, _), &root) in ids.iter().zip(&roots) {
+        if let Some(totals) = &group_totals[root] {
+            out[g].networks.push(totals.clone());
+        }
     }
     for status in &mut out {
         status.powered.sort();
