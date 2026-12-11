@@ -144,6 +144,19 @@ fn power_crosses_a_dock_at_every_quarter_turn() {
 }
 
 #[test]
+fn a_look_at_the_ships_lamp_shows_the_pooled_supply() {
+    let (mut engine, ship) = docked(1);
+    engine.tick();
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(ship, 1, 1, 0);
+    let look = engine.look_at(LAMP.0, LAMP.1).expect("on the ship");
+    let net = look.network.expect("the lamp is on a network");
+    // The ship has no reactor: the supply is the station's, across the dock.
+    assert_eq!(net.supply, engine.defs().power_output(1));
+    assert!(net.demand > 0, "the lamp draws");
+}
+
+#[test]
 fn air_crosses_an_open_dock_at_every_quarter_turn() {
     for turn in 0..4 {
         let (mut engine, ship) = docked(turn);

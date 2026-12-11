@@ -47,11 +47,12 @@ pub struct LookDecoration {
 /// A power network as seen from a looked-at tile (for the F3 extras).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LookNetwork {
-    /// The network's number on its grid (in order of its first cable).
+    /// The network's number on its level (in order of its first cable).
     pub index: usize,
-    /// What its producers put out.
+    /// What its producers put out, with every network joined to it across
+    /// docks and risers.
     pub supply: u32,
-    /// What its switched-on consumers ask for.
+    /// What its switched-on consumers ask for, likewise pooled.
     pub demand: u32,
 }
 
@@ -229,10 +230,6 @@ impl GameEngine {
                 crate::game::SiteAction::Deconstruct => "Deconstruct".to_string(),
             });
 
-        let producers: Vec<(Position, u32)> = crate::game::systems::producers(&self.ecs)
-            .into_iter()
-            .filter(|(p, _)| p.grid == grid_id && p.z == z)
-            .collect();
         let defs = self.defs();
         let climb = if player {
             let can = |up| crate::game::vertical::climb(self.grids(), defs, at, up).is_some();
@@ -248,7 +245,7 @@ impl GameEngine {
             StatOverrides::u32_or(level.tile_override(x, y), Stat::PowerDraw, def.power_draw);
         let has_air = crate::game::atmosphere::holds_air(tile_map, x, y);
         let mix = level.atmos.mix(x, y);
-        let network = network_at(level, &producers, defs, x, y);
+        let network = network_at(level, x, y);
         let state = tile_map.state(x, y);
         let powered = level.power.powered.binary_search(&(x, y)).is_ok();
         let light = level.light.light(x, y).level;
@@ -290,40 +287,16 @@ impl GameEngine {
     }
 }
 
-/// The power network a tile is part of or touches. Found afresh from the
-/// level (one search, only for the tile being looked at).
-fn network_at(
-    level: &crate::game::level::Level,
-    producers: &[(Position, u32)],
-    defs: &crate::game::defs::Defs,
-    x: u16,
-    y: u16,
-) -> Option<LookNetwork> {
-    let networks = crate::game::power::grid_networks(&level.tile_map, producers, |cx, cy, kind| {
-        StatOverrides::u32_or(
-            level.tile_override(cx, cy),
-            Stat::PowerDraw,
-            defs.tile(kind).power_draw,
-        )
-    });
-    let index = networks.nets.iter().position(|n| {
-        n.cables
-            .binary_search_by_key(&(y, x), |&(cx, cy)| (cy, cx))
-            .is_ok()
-            || n.consumers.iter().any(|c| (c.x, c.y) == (x, y))
-    });
-    let index = index.or_else(|| {
-        producers
-            .iter()
-            .any(|(p, _)| (p.x, p.y) == (x, y))
-            .then(|| networks.touching(x, y).first().copied())
-            .flatten()
-    })?;
-    let net = &networks.nets[index];
+/// The power network a tile is part of (a cable or a consumer on it, or a
+/// producer beside it), with its totals: pooled across docks and risers,
+/// as last tick's power system shared them out.
+fn network_at(level: &crate::game::level::Level, x: u16, y: u16) -> Option<LookNetwork> {
+    let index = level.power.tiles.network_of(x, y)?;
+    let net = level.power.networks.get(index)?;
     Some(LookNetwork {
         index,
         supply: net.supply,
-        demand: net.consumers.iter().filter(|c| c.on).map(|c| c.draw).sum(),
+        demand: net.demand,
     })
 }
 
