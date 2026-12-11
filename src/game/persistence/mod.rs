@@ -8,7 +8,7 @@ pub use commands::CommandRecord;
 use commands::{command_from_record, command_record};
 
 use crate::game::engine::{DesignatedPlayer, GameEngine, NextPersistId};
-use crate::game::grid::{GridId, Grids};
+use crate::game::grid::Grids;
 use crate::game::lighting::LightState;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{default_schedule, with_grids, TickCommands, TickCount};
@@ -133,10 +133,9 @@ impl GameEngine {
 
         let mut grids = Grids::new();
         for record in &state.grids {
-            if grids.get(GridId(record.id)).is_some() {
-                return Err(validate::bad(format!("two grids with id {}", record.id)));
-            }
-            grids.insert(grid_from_record(record)?);
+            grids
+                .insert(grid_from_record(record)?)
+                .map_err(|e| validate::bad(format!("{e} {}", record.id)))?;
         }
         if grids.is_empty() {
             return Err(validate::bad("the save has no grids"));
