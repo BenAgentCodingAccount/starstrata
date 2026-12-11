@@ -8,7 +8,8 @@
 //! through a `softbuffer::Surface`/`softbuffer::Buffer`.
 //!
 //! The `softbuffer::Context` and `softbuffer::Surface` are created once
-//! in `new()` and reused across frames. The surface is resized in `resize()`.
+//! in `new()` and reused across frames. The surface is resized in `resize()`
+//! only when the size changes, never per frame.
 
 use std::io;
 use std::path::Path;
@@ -129,30 +130,18 @@ impl SoftbufferRenderer {
     }
 
     /// Copy the current framebuffer into a `softbuffer::Buffer` and present it
-    /// to the window surface.
+    /// to the window surface. The surface is already `width` x `height`:
+    /// `new()` and `resize()` size it, so a frame never resizes it.
     pub fn present(&mut self) -> Result<(), GraphicsError> {
-        let width = std::num::NonZeroU32::new(self.width)
-            .ok_or(GraphicsError::SizeZero { dimension: "width" })?;
-        let height = std::num::NonZeroU32::new(self.height).ok_or(GraphicsError::SizeZero {
-            dimension: "height",
-        })?;
-        self.surface
-            .resize(width, height)
-            .map_err(|source| GraphicsError::BufferCreation { source })?;
-
         let mut buffer = self
             .surface
             .buffer_mut()
             .map_err(|source| GraphicsError::BufferCreation { source })?;
 
-        let src = self.framebuffer.as_softbuffer_pixels();
-        if buffer.len() != src.len() {
+        if !self.framebuffer.write_softbuffer_pixels(&mut buffer) {
             return Err(GraphicsError::InvalidFormat {
                 format: "softbuffer buffer size does not match framebuffer",
             });
-        }
-        for (dst, &pixel) in buffer.iter_mut().zip(src.iter()) {
-            *dst = pixel;
         }
 
         buffer
@@ -181,8 +170,12 @@ impl SoftbufferRenderer {
     ///
     /// Revalidates dimensions before reallocating. Leaves existing state
     /// unchanged if validation fails. The softbuffer surface is resized
-    /// in this method.
+    /// in this method, and only here after `new()`: the same size again
+    /// changes nothing.
     pub fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError> {
+        if (width, height) == (self.width, self.height) {
+            return Ok(());
+        }
         if width == 0 {
             return Err(GraphicsError::SizeZero { dimension: "width" });
         }
