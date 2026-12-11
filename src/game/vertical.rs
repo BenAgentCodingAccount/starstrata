@@ -198,6 +198,23 @@ pub fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Positi
     moves
 }
 
+/// Where a step from `from` toward `heading` goes down stairs: the stairs
+/// one tile that way and one level down, when `from` is their landing (one
+/// of [`vertical_moves`]). The step is downhill: `heading` is the stairs'
+/// uphill heading turned round.
+pub fn stairs_down(
+    grids: &Grids,
+    defs: &Defs,
+    from: Position,
+    heading: Heading,
+) -> Option<Position> {
+    let below = offset(from, heading, -1)?;
+    vertical_moves(grids, defs, from)
+        .into_iter()
+        .any(|(to, way)| way == VerticalWay::Stairs && to == below)
+        .then_some(below)
+}
+
 /// Where climbing the ladder at `from` up (`up`) or down leads, if it joins
 /// a ladder that way.
 pub fn climb(grids: &Grids, defs: &Defs, from: Position, up: bool) -> Option<Position> {
