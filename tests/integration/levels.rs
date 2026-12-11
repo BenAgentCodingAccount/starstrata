@@ -233,7 +233,7 @@ fn the_player_walks_up_the_stairs_and_drops_back_down_the_stairwell() {
         Position::new(GridId::PRIMARY, sx, sy - 1, 1),
         "up on the landing"
     );
-    // Back south onto the open stairwell: the player falls onto the stairs.
+    // Back south from the landing: straight down onto the stairs.
     engine.enqueue_move(MoveIntent::down());
     engine.tick();
     assert_eq!(

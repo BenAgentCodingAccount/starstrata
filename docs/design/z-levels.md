@@ -107,8 +107,11 @@ fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Position, 
 - **Stairs** at `(x, y, z)` with uphill heading `d`: a move in direction `d`
   goes to `(x + dx, y + dy, z + 1)`. It needs the tile above the stairs
   `(x, y, z + 1)` to be open (headroom) and the landing to be enterable.
-  - Going down, you walk from the landing onto the open tile above the
-    stairs, then fall onto the stairs. No special case is needed.
+  - Going down, a move downhill from the landing (direction `-d`) goes
+    straight onto the stairs (`vertical::stairs_down`, one of the
+    `vertical_moves`), where there is gravity. Without gravity, nobody walks
+    down: the move goes on over the open tile above the stairs, and the
+    player floats there (once gravity is data; see *Built to grow*).
 - **Ladder** at `(x, y, z)`: Climb up reaches `(x, y, z + 1)` when that tile
   is also a ladder, and Climb down works the same way. A ladder's upper end
   is an opening that holds you, so you don't fall down it.

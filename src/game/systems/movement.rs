@@ -60,7 +60,9 @@ pub fn face_system(world: &mut World) {
 /// all cases, the player's `Heading` is updated to the move direction.
 ///
 /// A move uphill off stairs goes up them to the level above
-/// ([`vertical::stairs_up`]), or nowhere when they lead nowhere. A climb
+/// ([`vertical::stairs_up`]), or nowhere when they lead nowhere. A move
+/// downhill from stairs' landing goes down onto them
+/// ([`vertical::stairs_down`]) where there is gravity. A climb
 /// goes up or down the ladder the player stands on ([`vertical::climb`]).
 /// Pops exactly one command per tick from the input buffer.
 pub fn movement_system(world: &mut World) {
@@ -137,6 +139,19 @@ pub fn movement_system(world: &mut World) {
             if let Some(landing) = landing.filter(|&l| !grids.open_closed_door(l)) {
                 world.entity_mut(player_entity).insert(landing);
             }
+            return;
+        }
+
+        // Downhill off a stairs' landing, with gravity: straight down onto
+        // the stairs ([`vertical::stairs_down`]), not by a fall through the
+        // open tile above them. Without gravity there is no walking down:
+        // the step goes on over the open tile, where the player floats.
+        let down_stairs = grids
+            .get(here.grid)
+            .filter(|grid| vertical::has_gravity(grid, here.z))
+            .and_then(|_| vertical::stairs_down(grids, world.resource::<Defs>(), here, dir));
+        if let Some(stairs) = down_stairs {
+            world.entity_mut(player_entity).insert(stairs);
             return;
         }
 
@@ -358,5 +373,34 @@ mod tests {
         );
         assert_eq!(engine.player_facing(), Some(Heading::E));
         assert_eq!(engine.queued_intents(), 0);
+    }
+
+    /// Walking down the demo's stairs is a move of its own: run alone (no
+    /// fall system after it), the step from the landing lands on the
+    /// stairs, never on the open stairwell above them.
+    #[test]
+    fn walking_down_from_the_landing_steps_onto_the_stairs() {
+        let (sx, sy) = crate::game::demo_levels::STAIRWELL;
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().unwrap();
+        let landing = Position::new(crate::game::GridId::PRIMARY, sx, sy - 1, 1);
+        *engine.ecs.get_mut::<Position>(player).unwrap() = landing;
+        let stairs = Position::new(crate::game::GridId::PRIMARY, sx, sy, 0);
+        assert_eq!(
+            vertical::stairs_down(engine.grids(), engine.defs(), landing, Heading::S),
+            Some(stairs)
+        );
+        assert_eq!(
+            vertical::stairs_down(engine.grids(), engine.defs(), landing, Heading::E),
+            None,
+            "only downhill"
+        );
+        engine
+            .ecs
+            .resource_mut::<crate::game::schedule::TickCommands>()
+            .0
+            .push_back(PlayerCommand::Move(MoveIntent::down()));
+        movement_system(&mut engine.ecs);
+        assert_eq!(engine.player_position(), Some(stairs));
     }
 }
