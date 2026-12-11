@@ -68,6 +68,35 @@ fn airlock_allows_when_unsealed() {
 }
 
 #[test]
+fn set_tile_to_the_same_kind_keeps_its_state() {
+    // A switched-off machine, an open door and an unsealed airlock: none is
+    // reset by setting the tile to its own kind again.
+    for (kind, changed) in [
+        (TileKind::Machine, TileState::Machine { on: false }),
+        (TileKind::Door, TileState::Door { open: true }),
+        (TileKind::Airlock, TileState::Airlock { sealed: false }),
+    ] {
+        let mut map = TileMap::filled(4, 3, TileKind::Floor);
+        map.set_tile(2, 1, kind).unwrap();
+        map.set_state(2, 1, changed).unwrap();
+        map.set_tile(2, 1, kind).unwrap();
+        assert_eq!(map.state(2, 1), Some(changed), "{kind:?}");
+    }
+}
+
+#[test]
+fn set_tile_to_another_kind_starts_its_state_afresh() {
+    let mut map = TileMap::filled(4, 3, TileKind::Floor);
+    map.set_tile(2, 1, TileKind::Door).unwrap();
+    map.set_state(2, 1, TileState::Door { open: true }).unwrap();
+    map.set_tile(2, 1, TileKind::Airlock).unwrap();
+    assert_eq!(map.state(2, 1), Some(TileState::Airlock { sealed: true }));
+    // A new machine has no state: it counts as on.
+    map.set_tile(2, 1, TileKind::Machine).unwrap();
+    assert_eq!(map.state(2, 1), None);
+}
+
+#[test]
 fn set_tile_door_initializes_state() {
     let mut map = TileMap::filled(4, 3, TileKind::Floor);
     map.set_tile(2, 1, TileKind::Door).unwrap();

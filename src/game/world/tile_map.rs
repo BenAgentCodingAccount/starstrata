@@ -318,18 +318,14 @@ impl TileMap {
             return Err("set_tile out of bounds");
         }
         let idx = self.index(x, y);
+        // The same kind again keeps its heading and its state (a door stays
+        // open, a machine stays switched off). A new kind starts afresh:
+        // the default heading and its initial state, if it has one.
         if self.tiles[idx] != kind {
             self.headings.remove(&(x, y));
+            self.tiles[idx] = kind;
+            self.states[idx] = initial_state(kind);
         }
-        self.tiles[idx] = kind;
-
-        // A kind with a state keeps a state of its own sort it already has
-        // (a door stays open), else starts in its initial state; other
-        // kinds have none.
-        self.states[idx] = initial_state(kind).map(|start| match self.states[idx] {
-            Some(old) if std::mem::discriminant(&old) == std::mem::discriminant(&start) => old,
-            _ => start,
-        });
 
         self.generation += 1;
 
