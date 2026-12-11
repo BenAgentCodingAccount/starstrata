@@ -66,7 +66,7 @@ impl BuildScreen {
                     BuildEffect::None
                 }
             }
-            StarstrataInput::Quit => BuildEffect::Close,
+            StarstrataInput::Back => BuildEffect::Close,
             StarstrataInput::Up | StarstrataInput::Down => {
                 self.menu.handle(input);
                 BuildEffect::None
@@ -183,7 +183,7 @@ mod tests {
     #[test]
     fn build_screen_escape_closes() {
         let mut screen = BuildScreen::open(&[wall_row()]);
-        assert_eq!(screen.handle(StarstrataInput::Quit), BuildEffect::Close);
+        assert_eq!(screen.handle(StarstrataInput::Back), BuildEffect::Close);
     }
 
     #[test]

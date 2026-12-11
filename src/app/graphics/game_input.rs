@@ -20,20 +20,20 @@ pub(super) const PAN_STEP: f32 = 1.0;
 /// Zoom factor per `=`/`-` press.
 const ZOOM_FACTOR: f32 = 1.1;
 
-/// Act on `input` in the game. Returns `true` to quit.
+/// Act on `input` in the game (Esc opens the escape menu).
 pub(super) fn handle_game_input(
     input: StarstrataInput,
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
-    handler: &WinitInputHandler,
+    handler: &mut WinitInputHandler,
     ui: &mut UiState,
-) -> bool {
+) {
     use StarstrataInput as I;
     // At a helm, WASD and the arrows fly the ship (read from the held keys
     // each frame): they neither walk nor turn the player.
     let piloting = engine.piloting().is_some();
     match input {
-        I::Quit => return true,
+        I::Back => super::escape_input::open(handler, ui),
         I::Interact if piloting => {
             ui.screens.helm = Some(HelmScreen::open(
                 engine.piloted_grid_docked(),
@@ -115,7 +115,6 @@ pub(super) fn handle_game_input(
         I::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
         I::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
     }
-    false
 }
 
 /// A left click at framebuffer pixel `fb`: act on the tile under it. At a

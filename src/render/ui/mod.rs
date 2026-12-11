@@ -11,6 +11,7 @@
 
 mod action_bar;
 mod build;
+mod escape;
 mod helm;
 mod inventory;
 mod menu;
@@ -19,6 +20,7 @@ mod prompt;
 
 pub use action_bar::*;
 pub use build::*;
+pub use escape::*;
 pub use helm::*;
 pub use inventory::*;
 pub use menu::*;
@@ -133,14 +135,14 @@ mod tests {
     #[test]
     fn route_input_menu_open_routes_to_menu() {
         assert_eq!(route_input(true, StarstrataInput::Up), Route::Menu);
-        assert_eq!(route_input(true, StarstrataInput::Quit), Route::Menu);
+        assert_eq!(route_input(true, StarstrataInput::Back), Route::Menu);
         assert_eq!(route_input(true, StarstrataInput::Confirm), Route::Menu);
     }
 
     #[test]
     fn route_input_menu_closed_routes_to_game() {
         assert_eq!(route_input(false, StarstrataInput::Up), Route::Game);
-        assert_eq!(route_input(false, StarstrataInput::Quit), Route::Game);
+        assert_eq!(route_input(false, StarstrataInput::Back), Route::Game);
         assert_eq!(route_input(false, StarstrataInput::Confirm), Route::Game);
     }
 }

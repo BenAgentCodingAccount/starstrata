@@ -12,7 +12,8 @@ use super::glue::{fit_on_screen, menu_hit, window_to_fb};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
-/// The topmost open menu as drawn, if any: the right-click menu, else the
+/// The topmost open menu as drawn, if any: the escape menu (it opens
+/// alone), else the right-click menu, else the
 /// look window, else the keyboard screen's last element (an open quantity
 /// prompt draws over its screen).
 pub(super) fn top_menu(
@@ -22,7 +23,9 @@ pub(super) fn top_menu(
 ) -> Option<UiElement> {
     let (w, h) = (backend.width(), backend.height());
     let screens = &ui.screens;
-    let element = if let Some(menu) = &screens.context {
+    let element = if let Some(menu) = &screens.escape {
+        menu.element(w, h)
+    } else if let Some(menu) = &screens.context {
         menu.element()
     } else if let Some(screen) = &screens.look {
         screen.element(w, h)
@@ -44,6 +47,9 @@ pub(super) fn top_menu(
 /// [`top_menu`]); `None` for the look window, which has no selection.
 pub(super) fn top_selection(ui: &mut UiState) -> Option<&mut usize> {
     let screens = &mut ui.screens;
+    if let Some(menu) = &mut screens.escape {
+        return Some(&mut menu.menu.selected);
+    }
     if let Some(menu) = &mut screens.context {
         return Some(&mut menu.menu.selected);
     }
@@ -97,7 +103,7 @@ pub(super) fn click_as_key(
     ui: &mut UiState,
 ) -> Option<StarstrataInput> {
     match hit_top_menu(fx, fy, engine, backend, ui) {
-        MenuHit::Outside | MenuHit::Close => Some(StarstrataInput::Quit),
+        MenuHit::Outside | MenuHit::Close => Some(StarstrataInput::Back),
         MenuHit::Panel => None,
         MenuHit::Row(row) => {
             if let Some(selected) = top_selection(ui) {

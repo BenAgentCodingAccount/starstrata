@@ -64,7 +64,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | Zoom in | `=` / `+` | `=` |
 | Zoom out | `-` | `-` |
 | Wait / skip turn | `Space` / `.` | `Space` / `.` |
-| Quit | `Q` / `Esc` | `Q` / `Esc` |
+| Close the open screen, else the escape menu (pauses: Resume, Save, Load, Help, Settings, Exit) | — | `Esc` |
+| Quit | `Esc` / `Ctrl+C` | Escape menu → Exit, `Alt+F4`, or the window's close button |
 | Toggle debug overlay (F3) | — | `F3` |
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
@@ -313,7 +314,7 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] Shift + WASD or Shift + arrows pans the camera (graphics only).
 - [ ] `=` / `-` zooms in/out.
 - [ ] `Space` / `.` waits a tick.
-- [ ] `Q` / `Esc` quits.
+- [ ] `Esc` quits the terminal game; in the window it closes the open screen, else opens the escape menu, which pauses the game. Exit there asks first; `Alt+F4` and the close button quit at once. `Q` does nothing.
 - [ ] `F3` toggles debug overlay (graphics only).
 - [ ] Pressing a number key (`1`–`0`) outside the menu opens the inventory on that item (graphics); in terminal mode it drops the whole stack instantly.
 - [ ] Dropping a stack larger than 1 opens a quantity prompt (Left/Right adjust, digits type, Enter confirms, Esc backs out).

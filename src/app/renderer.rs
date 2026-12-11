@@ -88,7 +88,7 @@ fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
 
     let inner = window.inner_size();
     let (width, height, _, _) = Camera::fit_framebuffer(inner.width.max(1), inner.height.max(1));
-    let zoom = Camera::start_zoom(width, height);
+    let zoom = Camera::start_zoom(width, height, options.start_tiles_each_way);
     let window = Arc::new(window);
     let shared = Arc::clone(&window);
 

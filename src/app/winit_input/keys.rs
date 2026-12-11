@@ -9,6 +9,7 @@ use starstrata::render::StarstrataInput;
 use winit::event::ElementState;
 use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 
+use super::bindings::bound;
 use super::WinitInputHandler;
 
 /// `pan` with Shift, `plain` without.
@@ -20,54 +21,23 @@ fn shifted(shift: bool, pan: StarstrataInput, plain: StarstrataInput) -> Starstr
     }
 }
 
-/// Map a physical key and modifiers to an input.
+/// Map a physical key and modifiers to an input (the table is in
+/// `bindings.rs`).
 /// Takes plain arguments so tests need no winit `KeyEvent`.
 pub(crate) fn map_key(
     physical_key: PhysicalKey,
     modifiers: ModifiersState,
 ) -> Option<StarstrataInput> {
-    use StarstrataInput as I;
-    let shift = modifiers.shift_key();
     let PhysicalKey::Code(code) = physical_key else {
         return None;
     };
-    Some(match code {
-        KeyCode::KeyW => shifted(shift, I::PanUp, I::Up),
-        KeyCode::ArrowUp => shifted(shift, I::PanUp, I::FaceUp),
-        KeyCode::KeyS => shifted(shift, I::PanDown, I::Down),
-        KeyCode::ArrowDown => shifted(shift, I::PanDown, I::FaceDown),
-        KeyCode::KeyA => shifted(shift, I::PanLeft, I::Left),
-        KeyCode::ArrowLeft => shifted(shift, I::PanLeft, I::FaceLeft),
-        KeyCode::KeyD => shifted(shift, I::PanRight, I::Right),
-        KeyCode::ArrowRight => shifted(shift, I::PanRight, I::FaceRight),
-        KeyCode::KeyQ | KeyCode::Escape => I::Quit,
-        KeyCode::Space | KeyCode::Period => I::Skip,
-        KeyCode::Equal => I::ZoomIn,
-        KeyCode::Minus => I::ZoomOut,
-        KeyCode::Enter => I::Confirm,
-        KeyCode::F3 => I::ToggleDebugOverlay,
-        KeyCode::KeyG => I::PickUp,
-        KeyCode::KeyE => I::Interact,
-        KeyCode::KeyB => I::Build,
-        KeyCode::KeyI => I::ToggleInventory,
-        KeyCode::F4 => I::TogglePathDebug,
-        KeyCode::F5 => I::CycleAtmosOverlay,
-        KeyCode::F6 => I::ToggleLighting,
-        KeyCode::F7 => I::DebugBoardNextGrid,
-        KeyCode::PageUp => I::ClimbUp,
-        KeyCode::PageDown => I::ClimbDown,
-        KeyCode::Digit1 => I::SlotKey(0),
-        KeyCode::Digit2 => I::SlotKey(1),
-        KeyCode::Digit3 => I::SlotKey(2),
-        KeyCode::Digit4 => I::SlotKey(3),
-        KeyCode::Digit5 => I::SlotKey(4),
-        KeyCode::Digit6 => I::SlotKey(5),
-        KeyCode::Digit7 => I::SlotKey(6),
-        KeyCode::Digit8 => I::SlotKey(7),
-        KeyCode::Digit9 => I::SlotKey(8),
-        KeyCode::Digit0 => I::SlotKey(9),
-        _ => return None,
-    })
+    // Shift turns a walk or turn key into a pan.
+    if modifiers.shift_key() {
+        if let Some(pan) = movement_input(code, true) {
+            return Some(pan);
+        }
+    }
+    bound(code)
 }
 
 fn is_movement_key(code: KeyCode) -> bool {

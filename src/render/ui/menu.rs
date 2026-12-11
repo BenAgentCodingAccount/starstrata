@@ -23,13 +23,13 @@ impl MenuState {
     /// - With `len == 0`, the selection stays at 0 and `Confirm` returns `None`
     ///   (there is no row to activate).
     /// - With `len > 0`, `Confirm` returns `Activate(selected)`.
-    /// - `Quit` (Esc/Q) returns `Close`.
+    /// - `Back` (Esc) returns `Close`.
     /// - Every other input returns `None` and is **consumed**.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuAction {
         if self.len == 0 {
             match input {
                 StarstrataInput::Confirm => MenuAction::None,
-                StarstrataInput::Quit => MenuAction::Close,
+                StarstrataInput::Back => MenuAction::Close,
                 _ => MenuAction::None,
             }
         } else {
@@ -47,7 +47,7 @@ impl MenuState {
                     MenuAction::None
                 }
                 StarstrataInput::Confirm => MenuAction::Activate(self.selected),
-                StarstrataInput::Quit => MenuAction::Close,
+                StarstrataInput::Back => MenuAction::Close,
                 _ => MenuAction::None,
             }
         }
@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn menu_state_quit_returns_close() {
         let mut state = MenuState::new(3);
-        let action = state.handle(StarstrataInput::Quit);
+        let action = state.handle(StarstrataInput::Back);
         assert_eq!(action, MenuAction::Close);
     }
 
@@ -127,7 +127,7 @@ mod tests {
         // Should not panic: Confirm with no rows returns None.
         let action = state.handle(StarstrataInput::Confirm);
         assert_eq!(action, MenuAction::None);
-        let action = state.handle(StarstrataInput::Quit);
+        let action = state.handle(StarstrataInput::Back);
         assert_eq!(action, MenuAction::Close);
         let action = state.handle(StarstrataInput::Up);
         assert_eq!(action, MenuAction::None);

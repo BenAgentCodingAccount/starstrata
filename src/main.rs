@@ -28,7 +28,7 @@ fn main() -> io::Result<()> {
     flag::register(SIGTERM, Arc::clone(&SHUTDOWN))?;
     // NOTE (Windows): SIGTERM delivery is unreliable on Windows; no console Ctrl
     // handler is installed here. This is a documented residual accepted risk.
-    // Window-close and the `q` key are alternate shutdown paths. Future mitigation:
+    // Window-close and the Esc key are alternate shutdown paths. Future mitigation:
     // SetConsoleCtrlHandler. See issue #2 / #3.
 
     // Resolve launch action via the launcher (CLI parse + options + save/load
@@ -50,21 +50,15 @@ fn main() -> io::Result<()> {
     }
 
     // Build engine: load from --load path, or start a new game.
-    let (mut engine, options, renderer) = match action {
-        LauncherAction::Load(path, options, renderer) => {
-            let engine = load_game(Path::new(&path))?;
-            (engine, options, renderer)
-        }
-        LauncherAction::NewGame(options, renderer) => {
+    let (mut engine, launch) = match action {
+        LauncherAction::Load(path, launch) => (load_game(Path::new(&path))?, launch),
+        LauncherAction::NewGame(launch) => {
             let defs = app::new_game_defs()?;
-            (
-                GameEngine::new_demo_scene_with_defs(defs),
-                options,
-                renderer,
-            )
+            (GameEngine::new_demo_scene_with_defs(defs), launch)
         }
         _ => unreachable!("Save/Benchmark handled above"),
     };
+    let (options, renderer) = (launch.options, launch.renderer);
     engine.set_debug(options.debug);
 
     // Resolve renderer (explicit CLI > options > Auto) before raw mode.
@@ -83,7 +77,7 @@ fn main() -> io::Result<()> {
             window,
         } => app::graphics::run_graphics_loop(
             options,
-            options.debug,
+            launch.options_path,
             backend,
             *event_loop,
             handler,

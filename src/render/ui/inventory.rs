@@ -61,7 +61,7 @@ impl InventoryScreen {
 
         // Prompt closed.
         match input {
-            StarstrataInput::ToggleInventory | StarstrataInput::Quit => ScreenEffect::Close,
+            StarstrataInput::ToggleInventory | StarstrataInput::Back => ScreenEffect::Close,
             StarstrataInput::Confirm => {
                 if rows.is_empty() {
                     ScreenEffect::None
@@ -333,9 +333,9 @@ mod tests {
         let mut screen = InventoryScreen::open(&rows, None);
         screen.handle(StarstrataInput::Confirm, &rows); // open prompt
         assert_eq!(
-            screen.handle(StarstrataInput::Quit, &rows),
+            screen.handle(StarstrataInput::Back, &rows),
             ScreenEffect::None,
-            "Quit closes prompt only"
+            "Back closes prompt only"
         );
         assert!(screen.prompt.is_none());
         assert_eq!(
@@ -350,7 +350,7 @@ mod tests {
         let rows = ration_rows();
         let mut screen = InventoryScreen::open(&rows, None);
         assert_eq!(
-            screen.handle(StarstrataInput::Quit, &rows),
+            screen.handle(StarstrataInput::Back, &rows),
             ScreenEffect::Close
         );
     }

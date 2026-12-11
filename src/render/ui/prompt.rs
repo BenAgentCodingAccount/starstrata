@@ -149,7 +149,7 @@ impl QuantityPrompt {
                 PromptEffect::None
             }
             StarstrataInput::Confirm => self.press(PromptButton::ALL[self.selected.min(n - 1)]),
-            StarstrataInput::Quit => PromptEffect::Cancel,
+            StarstrataInput::Back => PromptEffect::Cancel,
             _ => PromptEffect::None,
         }
     }
@@ -214,7 +214,7 @@ mod tests {
     #[test]
     fn quantity_prompt_quit_returns_cancel() {
         let mut prompt = QuantityPrompt::new("Drop how many Ration?", 5);
-        assert_eq!(prompt.handle(StarstrataInput::Quit), PromptEffect::Cancel);
+        assert_eq!(prompt.handle(StarstrataInput::Back), PromptEffect::Cancel);
     }
 
     #[test]

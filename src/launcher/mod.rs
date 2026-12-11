@@ -22,13 +22,20 @@ use options::Options;
 pub enum LauncherAction {
     /// Save the game to autosave slot `SLOT` and exit.
     Save(u32),
-    /// Load the game from `PATH` with these options, then proceed to the
-    /// game loop.
-    Load(PathBuf, Options, RendererChoice),
+    /// Load the game from `PATH`, then proceed to the game loop.
+    Load(PathBuf, Launch),
     /// Performance-test mode placeholder; exit after printing.
     Benchmark,
-    /// Start a new game with these options.
-    NewGame(Options, RendererChoice),
+    /// Start a new game.
+    NewGame(Launch),
+}
+
+/// How a game runs: its options, the file they came from (where settings
+/// changed in game are written) and the renderer.
+pub struct Launch {
+    pub options: Options,
+    pub options_path: PathBuf,
+    pub renderer: RendererChoice,
 }
 
 /// Launcher entry point: parse args, load options, resolve the launch action.
@@ -43,10 +50,13 @@ pub fn run() -> Result<LauncherAction, String> {
         println!("[debug] verbose output enabled");
     }
 
-    let options = if let Some(path) = &cli.options {
-        Options::load_from(Path::new(path)).map_err(|e| format!("loading options: {e}"))?
+    let (options, options_path) = if let Some(path) = &cli.options {
+        let options =
+            Options::load_from(Path::new(path)).map_err(|e| format!("loading options: {e}"))?;
+        (options, PathBuf::from(path))
     } else {
-        Options::load_default_file().map_err(|e| format!("loading options: {e}"))?
+        let options = Options::load_default_file().map_err(|e| format!("loading options: {e}"))?;
+        (options, PathBuf::from(options::OPTIONS_FILE_NAME))
     };
     let options = Options {
         debug: options.debug || cli.debug,
@@ -72,15 +82,22 @@ pub fn run() -> Result<LauncherAction, String> {
             );
             println!("  debug     : {}", options.debug);
             let renderer = cli.renderer.unwrap_or(options.renderer);
-            Ok(LauncherAction::NewGame(options, renderer))
+            Ok(LauncherAction::NewGame(Launch {
+                options,
+                options_path,
+                renderer,
+            }))
         }
         Action::Save => Ok(LauncherAction::Save(
             cli.save.expect("--save requires a slot"),
         )),
         Action::Load => Ok(LauncherAction::Load(
             cli.load.expect("--load requires a path").into(),
-            options,
-            cli.renderer.unwrap_or(options.renderer),
+            Launch {
+                options,
+                options_path,
+                renderer: cli.renderer.unwrap_or(options.renderer),
+            },
         )),
     }
 }

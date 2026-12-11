@@ -1,7 +1,10 @@
 //! The winit window and its input: window creation, window events, and the
 //! keys held down right now. Key-to-input mapping lives in `keys.rs`.
 
+mod bindings;
 mod keys;
+
+pub(crate) use bindings::help_lines;
 #[cfg(test)]
 mod tests;
 

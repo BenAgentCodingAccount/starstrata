@@ -26,8 +26,9 @@ pub enum StarstrataInput {
     FaceLeft,
     /// Turn to face right without moving (Right arrow)
     FaceRight,
-    /// Quit the game (Q or Escape)
-    Quit,
+    /// Back out (Escape): close the open screen, cancel a prompt, or, with
+    /// nothing open, open the escape menu (the terminal quits).
+    Back,
     /// Skip turn / wait (Space or Period)
     Skip,
     /// Zoom in (increase camera zoom factor)
@@ -95,8 +96,9 @@ pub fn face_direction(input: StarstrataInput) -> Option<(i8, i8)> {
 /// WASD moves (and turns to face the move); the arrow keys turn in place.
 /// With Shift, either set pans the camera.
 ///
-/// This is a pure function for testability. It ignores key modifiers
-/// except for Ctrl+C which is handled by the terminal.
+/// This is a pure function for testability. Modifiers matter only for
+/// Shift (pan) and Ctrl+C, which backs out like Esc: raw mode delivers it
+/// as a key rather than a signal. Q is not bound (an unbound key waits).
 pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
     // Only process key press events, not release or repeat
     if key.kind != event::KeyEventKind::Press {
@@ -104,6 +106,11 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
     }
 
     match key.code {
+        KeyCode::Char('c') | KeyCode::Char('C')
+            if key.modifiers.contains(KeyModifiers::CONTROL) =>
+        {
+            Some(StarstrataInput::Back)
+        }
         KeyCode::Char('w') | KeyCode::Char('W') => {
             if key.modifiers.contains(KeyModifiers::SHIFT) {
                 Some(StarstrataInput::PanUp)
@@ -160,7 +167,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
                 Some(StarstrataInput::FaceRight)
             }
         }
-        KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc => Some(StarstrataInput::Quit),
+        KeyCode::Esc => Some(StarstrataInput::Back),
         KeyCode::Char(' ') | KeyCode::Char('.') => Some(StarstrataInput::Skip),
         KeyCode::Char('+') | KeyCode::Char('=') => Some(StarstrataInput::ZoomIn),
         KeyCode::Char('-') => Some(StarstrataInput::ZoomOut),
@@ -210,7 +217,7 @@ pub fn poll_input(timeout_ms: u64) -> io::Result<Option<StarstrataInput>> {
 /// - No input held (`held == None`)
 /// - Pan inputs (`PanUp`, `PanDown`, `PanLeft`, `PanRight`) - camera pan
 ///   is handled separately and not rate-limited by the queue
-/// - Non-movement inputs (`Quit`, `Skip`, `ZoomIn`, `ZoomOut`, `ToggleDebugOverlay`)
+/// - Non-movement inputs (`Back`, `Skip`, `ZoomIn`, `ZoomOut`, `ToggleDebugOverlay`)
 ///
 /// This ensures:
 /// - While a movement key is held, at most one intent is queued per tick
@@ -390,18 +397,18 @@ mod tests {
     }
 
     #[test]
-    fn test_map_key_quit() {
+    fn test_map_key_back() {
         assert_eq!(
             map_key(make_key_event(KeyCode::Char('q'))),
-            Some(StarstrataInput::Quit)
+            Some(StarstrataInput::Skip),
+            "Q no longer quits: like any unbound key, it waits"
         );
-        assert_eq!(
-            map_key(make_key_event(KeyCode::Char('Q'))),
-            Some(StarstrataInput::Quit)
-        );
+        let mut ctrl_c = make_key_event(KeyCode::Char('c'));
+        ctrl_c.modifiers = KeyModifiers::CONTROL;
+        assert_eq!(map_key(ctrl_c), Some(StarstrataInput::Back));
         assert_eq!(
             map_key(make_key_event(KeyCode::Esc)),
-            Some(StarstrataInput::Quit)
+            Some(StarstrataInput::Back)
         );
     }
 
@@ -544,8 +551,8 @@ mod tests {
 
     #[test]
     fn test_held_move_to_enqueue_other_inputs() {
-        // Other inputs (Quit, Skip, ZoomIn, ZoomOut, ToggleDebugOverlay) -> None
-        let result = held_move_to_enqueue(0, Some(StarstrataInput::Quit));
+        // Other inputs (Back, Skip, ZoomIn, ZoomOut, ToggleDebugOverlay) -> None
+        let result = held_move_to_enqueue(0, Some(StarstrataInput::Back));
         assert_eq!(result, None);
 
         let result = held_move_to_enqueue(0, Some(StarstrataInput::Skip));
