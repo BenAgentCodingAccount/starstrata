@@ -1,0 +1,115 @@
+//! Player commands (`PlayerCommand`) and the one-tile step a move makes
+//! (`MoveIntent`).
+
+use serde::{Deserialize, Serialize};
+
+use crate::game::heading::Heading;
+
+/// Player commands queued for execution on subsequent ticks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PlayerCommand {
+    /// Move the player by (dx, dy).
+    Move(MoveIntent),
+    /// Interact with the tile at player position + facing.
+    Interact,
+    /// Use the tile at player position + `(dx, dy)`, a left click: in reach
+    /// only (see [`Heading::reaches`]), else nothing. Straight ahead it is
+    /// `Interact`. Consumed by `interact_system`; an item pick-up in reach is
+    /// `PickUp` instead.
+    UseTile { dx: i8, dy: i8 },
+    /// Pick up `count` items of the entity with `PersistId` `item` from the
+    /// player's tile. `count == 0` or a missing/wrong id does nothing.
+    PickUp { item: u64, count: u16 },
+    /// Drop `count` items from the given inventory slot.
+    /// `count >= stack_count` drops the whole stack; `count == 0` does nothing.
+    Drop { slot: u8, count: u16 },
+    /// Place a construction site for `action` on the tile at player position
+    /// + facing. Consumed by `place_site_system`.
+    PlaceSite {
+        action: crate::game::construction::SiteAction,
+    },
+    /// Cancel the construction site on the faced tile. Consumed by
+    /// `cancel_site_system`.
+    CancelSite,
+    /// Turn the player in place to face `(dx, dy)`, one of the four unit
+    /// directions, without moving. Consumed by `face_system`, which runs first
+    /// each tick, so a turn doesn't use up the tick's move or action.
+    Face { dx: i8, dy: i8 },
+    /// Debug: move the player onto the next grid (in id order, wrapping),
+    /// at the walkable tile nearest its centre, without walking across a
+    /// dock. Consumed by `board_system`.
+    DebugBoardNextGrid,
+    /// Dock the grid the player is piloting to a free port in range on
+    /// another grid, which becomes its parent: the helm menu's Dock.
+    /// Consumed by `dock_system`.
+    Dock,
+    /// Undock the grid the player is piloting from its parent: the helm
+    /// menu's Undock. Consumed by `dock_system`.
+    Undock,
+    /// Set the helm controls of the grid the player is piloting, each -1, 0
+    /// or 1: `forward` (+1 thrusts towards the nose, local -y), `strafe` (+1
+    /// slides right, local +x) and `turn` (+1 turns clockwise). They hold
+    /// until the next `Helm`. Consumed by `flight_system`.
+    Helm { forward: i8, strafe: i8, turn: i8 },
+    /// Step away from the helm. Consumed by `flight_system`.
+    LeaveHelm,
+    /// Climb the ladder the player stands on: up (`PageUp`) or down
+    /// (`PageDown`). Nothing when it joins no ladder that way. Consumed by
+    /// `movement_system`.
+    Climb { up: bool },
+}
+
+/// Queued request to move the player one tile, resolved on the next tick.
+/// Buffered in `GameEngine`'s input buffer; one intent consumed per tick.
+///
+/// It holds a [`Heading`], so it is always exactly one step in one of the
+/// four directions: a move that skips tiles (through a wall) or goes
+/// diagonally can't be made.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoveIntent(Heading);
+
+impl MoveIntent {
+    /// A step toward `heading`.
+    pub const fn toward(heading: Heading) -> Self {
+        Self(heading)
+    }
+
+    /// A step by `(dx, dy)`, when that is one of the four unit steps.
+    pub const fn new(dx: i8, dy: i8) -> Option<Self> {
+        match Heading::from_offset(dx, dy) {
+            Some(heading) => Some(Self(heading)),
+            None => None,
+        }
+    }
+
+    pub const fn up() -> Self {
+        Self(Heading::N)
+    }
+
+    pub const fn down() -> Self {
+        Self(Heading::S)
+    }
+
+    pub const fn left() -> Self {
+        Self(Heading::W)
+    }
+
+    pub const fn right() -> Self {
+        Self(Heading::E)
+    }
+
+    /// The direction of the step.
+    pub const fn heading(self) -> Heading {
+        self.0
+    }
+
+    /// The step's x change: -1, 0 or 1.
+    pub const fn dx(self) -> i8 {
+        self.0.dx()
+    }
+
+    /// The step's y change: -1, 0 or 1.
+    pub const fn dy(self) -> i8 {
+        self.0.dy()
+    }
+}

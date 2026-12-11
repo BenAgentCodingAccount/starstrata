@@ -1,6 +1,6 @@
 //! Integration tests for the demo scene that require rendering crate imports.
 //!
-//! These tests are kept separate from `src/game/engine.rs` to avoid importing
+//! These tests are kept separate from `src/game/engine/` to avoid importing
 //! `crate::render` in the pure simulation `game/` module (AGENTS.md Rule #1).
 
 use starstrata::game::engine::GameEngine;

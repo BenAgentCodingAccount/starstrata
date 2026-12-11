@@ -1,0 +1,449 @@
+//! Tiles: `TileKind`, `TileState`, `Underlay`, the `TileMap` of one level,
+//! and the save encoding of tile kinds.
+
+use serde::{Deserialize, Serialize};
+
+use crate::game::heading::Heading;
+
+/// Kind of tile occupying a grid cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TileKind {
+    /// Blocks movement (`is_blocked` returns true).
+    Wall,
+    /// Walkable.
+    Floor,
+    /// Door: blocks movement when closed, walkable when open. State stored in
+    /// `TileState` (open/closed).
+    Door,
+    /// Airlock: blocks movement when sealed, walkable when open. State stored
+    /// in `TileState` (sealed/open).
+    Airlock,
+    /// Machine: generic machinery slot. Not inherently blocking.
+    Machine,
+    /// Storage: item container. Not inherently blocking.
+    Storage,
+    /// Cable: power grid connection. Not blocking.
+    Cable,
+    /// Ground: the natural surface under a floor. Walkable.
+    Ground,
+    /// Space: the void outside a station. Blocks movement.
+    Space,
+    /// Subfloor: a structural layer under a floor. Walkable.
+    Subfloor,
+    /// Lamp: a powered light source. Walkable and holds air, like Machine.
+    /// Built on Floor; deconstructs to Floor.
+    Lamp,
+    /// Helm: the console a pilot stands at to fly the grid it is on.
+    /// Walkable and holds air, like Machine. Built on Floor; deconstructs to
+    /// Floor.
+    Helm,
+    /// Open: no floor, so the level below shows through. The bare tile of
+    /// any level above a grid's lowest, the way Space is the bare tile in
+    /// space. Not blocking and holds air; what passes down through it is in
+    /// its definition's `vertical` rules.
+    Open,
+    /// Stairs: climb one level within the tile. Their heading is the uphill
+    /// direction: stepping off them that way lands on the level above (see
+    /// `crate::game::vertical`). Walkable and holds air. Built on Floor;
+    /// deconstructs to Floor.
+    Stairs,
+    /// Ladder: climbed up or down to a ladder on the same tile of the level
+    /// above or below. Its top end is a hatch that holds you up. Walkable
+    /// and holds air. Built on Floor; deconstructs to Floor.
+    Ladder,
+    /// Cable riser: carries power to a riser on the same tile of the level
+    /// above or below. Cables meet it like a machine. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    CableRiser,
+}
+
+impl TileKind {
+    /// Every tile kind, in declaration order.
+    pub const ALL: [TileKind; 16] = [
+        TileKind::Wall,
+        TileKind::Floor,
+        TileKind::Door,
+        TileKind::Airlock,
+        TileKind::Machine,
+        TileKind::Storage,
+        TileKind::Cable,
+        TileKind::Ground,
+        TileKind::Space,
+        TileKind::Subfloor,
+        TileKind::Lamp,
+        TileKind::Helm,
+        TileKind::Open,
+        TileKind::Stairs,
+        TileKind::Ladder,
+        TileKind::CableRiser,
+    ];
+}
+
+/// What lies underneath every tile on a map-wide basis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Underlay {
+    /// Solid ground underneath the floor.
+    #[default]
+    Ground,
+    /// Open space underneath the floor (e.g. a station in orbit).
+    Space,
+    /// The level below, seen through: the underlay of a level above a
+    /// grid's lowest. Taking up its floor leaves an Open tile.
+    Open,
+}
+
+/// Per-tile dynamic state for doors, airlocks, and machines.
+///
+/// Only doors, airlocks, and machines have state; other tile kinds ignore it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TileState {
+    /// Door state: `true` = open (walkable), `false` = closed (blocking).
+    Door { open: bool },
+    /// Airlock state: `true` = sealed (blocking), `false` = open (walkable).
+    Airlock { sealed: bool },
+    /// Machine state: `true` = on (can receive power), `false` = off.
+    ///
+    /// A `Machine` tile with no `TileState` counts as on.
+    Machine { on: bool },
+}
+
+impl TileState {
+    /// Returns the tile kind this state belongs to.
+    pub fn kind(&self) -> TileKind {
+        match self {
+            TileState::Door { .. } => TileKind::Door,
+            TileState::Airlock { .. } => TileKind::Airlock,
+            TileState::Machine { .. } => TileKind::Machine,
+        }
+    }
+
+    /// Returns true if this state blocks movement.
+    pub fn blocks_movement(&self) -> bool {
+        match self {
+            TileState::Door { open } => !open,
+            TileState::Airlock { sealed } => *sealed,
+            TileState::Machine { .. } => false,
+        }
+    }
+}
+
+/// Fixed-size, row-major tile grid. Width/height fixed at construction.
+pub struct TileMap {
+    width: u16,
+    height: u16,
+    tiles: Vec<TileKind>,
+    /// Dynamic state for doors and airlocks, keyed by (y * width + x).
+    states: Vec<Option<TileState>>,
+    /// What lies underneath every tile on this map: Ground or Space.
+    underlay: Underlay,
+    /// One bool per tile (row-major, `width * height` long): whether a
+    /// subfloor lies under that tile.
+    subfloor: Vec<bool>,
+    /// Headings of the tiles that are not at the default (south), keyed by
+    /// `(x, y)`. Sparse: most tiles have no heading and store nothing.
+    headings: std::collections::BTreeMap<(u16, u16), Heading>,
+    /// Incremented whenever a tile or its state changes, so consumers (e.g.
+    /// the power system) can avoid rescanning an unchanged grid.
+    generation: u64,
+}
+
+impl TileMap {
+    /// Fixed dimensions for Phase 1 test rooms: 10x10.
+    pub const TEST_ROOM_WIDTH: u16 = 10;
+    pub const TEST_ROOM_HEIGHT: u16 = 10;
+
+    /// Demo scene room dimensions: 180x180 for showcasing more entities and camera movement.
+    pub const DEMO_ROOM_WIDTH: u16 = 180;
+    pub const DEMO_ROOM_HEIGHT: u16 = 180;
+
+    /// Build a map of the given size, every cell initialized to `fill`.
+    ///
+    /// Defaults to underlay `Ground` and no subfloor anywhere.
+    ///
+    /// Assumption: `width * height` fits in `usize` (guaranteed for `u16`
+    /// dimensions on all supported targets).
+    pub fn filled(width: u16, height: u16, fill: TileKind) -> Self {
+        let size = usize::from(width) * usize::from(height);
+        Self {
+            width,
+            height,
+            tiles: vec![fill; size],
+            states: vec![None; size],
+            underlay: Underlay::Ground,
+            subfloor: vec![false; size],
+            headings: std::collections::BTreeMap::new(),
+            generation: 0,
+        }
+    }
+
+    /// Build a floor-filled map of the given size.
+    ///
+    /// Defaults to underlay `Ground` and no subfloor anywhere.
+    pub fn new(width: u16, height: u16) -> Self {
+        Self::filled(width, height, TileKind::Floor)
+    }
+
+    pub fn width(&self) -> u16 {
+        self.width
+    }
+
+    /// Returns the width as `u32` for use at the render/viewport boundary,
+    /// where dimensions are `u32`.
+    pub fn width_u32(&self) -> u32 {
+        u32::from(self.width)
+    }
+
+    pub fn height(&self) -> u16 {
+        self.height
+    }
+
+    /// Generation counter: incremented whenever a tile or its state changes.
+    /// Consumers can use this to avoid rescanning an unchanged grid.
+    pub fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// What lies underneath every tile on this map: `Ground` or `Space`.
+    pub fn underlay(&self) -> Underlay {
+        self.underlay
+    }
+
+    /// Sets the map-wide underlay.
+    pub fn set_underlay(&mut self, underlay: Underlay) {
+        self.underlay = underlay;
+    }
+
+    /// Returns whether a subfloor lies under tile `(x, y)`.
+    ///
+    /// Out-of-bounds reads return `false`.
+    pub fn has_subfloor(&self, x: u16, y: u16) -> bool {
+        if self.in_bounds(x, y) {
+            self.subfloor[self.index(x, y)]
+        } else {
+            false
+        }
+    }
+
+    /// Sets the subfloor flag for tile `(x, y)`.
+    ///
+    /// Returns `Err` out of bounds, like [`TileMap::set_tile`]. Changing the
+    /// flag bumps [`generation`].
+    pub fn set_subfloor(&mut self, x: u16, y: u16, value: bool) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_subfloor out of bounds");
+        }
+        let idx = self.index(x, y);
+        self.subfloor[idx] = value;
+        self.generation += 1;
+        Ok(())
+    }
+
+    /// Returns the height as `u32` for use at the render/viewport boundary,
+    /// where dimensions are `u32`.
+    pub fn height_u32(&self) -> u32 {
+        u32::from(self.height)
+    }
+
+    /// True when `(x, y)` lies inside the grid.
+    pub fn in_bounds(&self, x: u16, y: u16) -> bool {
+        x < self.width && y < self.height
+    }
+
+    fn index(&self, x: u16, y: u16) -> usize {
+        // Row-major layout: y * width + x.
+        usize::from(y) * usize::from(self.width) + usize::from(x)
+    }
+
+    pub fn tile(&self, x: u16, y: u16) -> Option<TileKind> {
+        if self.in_bounds(x, y) {
+            Some(self.tiles[self.index(x, y)])
+        } else {
+            None
+        }
+    }
+
+    /// Get the dynamic state for a tile, if any.
+    pub fn state(&self, x: u16, y: u16) -> Option<TileState> {
+        if self.in_bounds(x, y) {
+            self.states[self.index(x, y)]
+        } else {
+            None
+        }
+    }
+
+    /// Row-major tiles slice and per-cell state slice (same length), for
+    /// full-grid scans where bounds are already known.
+    pub(crate) fn cells(&self) -> (&[TileKind], &[Option<TileState>]) {
+        (&self.tiles, &self.states)
+    }
+
+    /// Open the door at (x, y) if it is a closed door. Returns `true` when
+    /// it opened one: a step into a closed door opens it instead of moving.
+    pub fn open_closed_door(&mut self, x: u16, y: u16) -> bool {
+        let closed = matches!(
+            (self.tile(x, y), self.state(x, y)),
+            (Some(TileKind::Door), Some(TileState::Door { open: false }))
+        );
+        closed && self.set_state(x, y, TileState::Door { open: true }).is_ok()
+    }
+
+    /// Close the door at (x, y) if it is a door; any other tile is left as
+    /// it is. Returns `true` when it closed one.
+    pub fn close_door(&mut self, x: u16, y: u16) -> bool {
+        self.tile(x, y) == Some(TileKind::Door)
+            && self
+                .set_state(x, y, TileState::Door { open: false })
+                .is_ok()
+    }
+
+    /// Set the dynamic state for a tile.
+    pub fn set_state(&mut self, x: u16, y: u16, state: TileState) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_state out of bounds");
+        }
+        let idx = self.index(x, y);
+        self.states[idx] = Some(state);
+        self.generation += 1;
+        Ok(())
+    }
+
+    /// Set the tile at (x, y) to `kind`. Returns `Err` if out of bounds.
+    ///
+    /// Setting a Door or Airlock initializes its state if not already present.
+    /// Setting any other kind removes the state. Changing the kind resets
+    /// the tile's heading to the default: the heading belonged to the old
+    /// thing.
+    pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_tile out of bounds");
+        }
+        let idx = self.index(x, y);
+        if self.tiles[idx] != kind {
+            self.headings.remove(&(x, y));
+        }
+        self.tiles[idx] = kind;
+
+        // A kind with a state keeps a state of its own sort it already has
+        // (a door stays open), else starts in its initial state; other
+        // kinds have none.
+        self.states[idx] = initial_state(kind).map(|start| match self.states[idx] {
+            Some(old) if std::mem::discriminant(&old) == std::mem::discriminant(&start) => old,
+            _ => start,
+        });
+
+        self.generation += 1;
+
+        Ok(())
+    }
+
+    /// The heading of the tile at `(x, y)`: the default (south) unless one
+    /// was set.
+    pub fn heading(&self, x: u16, y: u16) -> Heading {
+        self.headings.get(&(x, y)).copied().unwrap_or_default()
+    }
+
+    /// Set the heading of the tile at `(x, y)`. The default (south) is
+    /// stored as nothing. Returns `Err` if out of bounds.
+    pub fn set_heading(&mut self, x: u16, y: u16, heading: Heading) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_heading out of bounds");
+        }
+        let changed = if heading == Heading::default() {
+            self.headings.remove(&(x, y)).is_some()
+        } else {
+            self.headings.insert((x, y), heading) != Some(heading)
+        };
+        if changed {
+            self.generation += 1;
+        }
+        Ok(())
+    }
+
+    /// Every tile not at the default heading, by `(x, y)`.
+    pub fn headings(&self) -> &std::collections::BTreeMap<(u16, u16), Heading> {
+        &self.headings
+    }
+
+    /// A tile blocks movement if it is out of bounds or [`blocks_movement`]
+    /// says its kind in its state does.
+    pub fn is_blocked(&self, x: u16, y: u16) -> bool {
+        self.tile(x, y)
+            .is_none_or(|kind| blocks_movement(kind, self.state(x, y)))
+    }
+
+    /// Convenience wrapper: a tile blocks movement if it is out of bounds or
+    /// a blocking tile kind, assuming all doors are closed and all airlocks
+    /// are sealed (conservative default).
+    pub fn is_blocked_default(&self, x: u16, y: u16) -> bool {
+        self.is_blocked(x, y)
+    }
+}
+
+/// The state a tile of `kind` starts in when set: a door closed, an airlock
+/// sealed. `None` for kinds without one.
+pub fn initial_state(kind: TileKind) -> Option<TileState> {
+    match kind {
+        TileKind::Door => Some(TileState::Door { open: false }),
+        TileKind::Airlock => Some(TileState::Airlock { sealed: true }),
+        _ => None,
+    }
+}
+
+/// Whether a tile of `kind` in `state` blocks movement: a wall and space
+/// always, a door or airlock while closed (or with no state), nothing else.
+pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
+    match kind {
+        TileKind::Wall | TileKind::Space => true,
+        TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
+        _ => false,
+    }
+}
+
+/// Convert a discriminant byte back to a `TileKind`.
+///
+/// Used for save/load and hashing to convert tile discriminants to `TileKind`.
+pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
+    match byte {
+        0 => Ok(TileKind::Wall),
+        1 => Ok(TileKind::Floor),
+        2 => Ok(TileKind::Door),
+        3 => Ok(TileKind::Airlock),
+        4 => Ok(TileKind::Machine),
+        5 => Ok(TileKind::Storage),
+        6 => Ok(TileKind::Cable),
+        7 => Ok(TileKind::Ground),
+        8 => Ok(TileKind::Space),
+        9 => Ok(TileKind::Subfloor),
+        10 => Ok(TileKind::Lamp),
+        11 => Ok(TileKind::Helm),
+        12 => Ok(TileKind::Open),
+        13 => Ok(TileKind::Stairs),
+        14 => Ok(TileKind::Ladder),
+        15 => Ok(TileKind::CableRiser),
+        _ => Err("invalid tile discriminant"),
+    }
+}
+
+/// Convert a `TileKind` to its on-disk discriminant.
+///
+/// Used for save/load and hashing to convert `TileKind` to a discriminant.
+pub fn tile_to_discriminant(kind: TileKind) -> u8 {
+    match kind {
+        TileKind::Wall => 0,
+        TileKind::Floor => 1,
+        TileKind::Door => 2,
+        TileKind::Airlock => 3,
+        TileKind::Machine => 4,
+        TileKind::Storage => 5,
+        TileKind::Cable => 6,
+        TileKind::Ground => 7,
+        TileKind::Space => 8,
+        TileKind::Subfloor => 9,
+        TileKind::Lamp => 10,
+        TileKind::Helm => 11,
+        TileKind::Open => 12,
+        TileKind::Stairs => 13,
+        TileKind::Ladder => 14,
+        TileKind::CableRiser => 15,
+    }
+}
