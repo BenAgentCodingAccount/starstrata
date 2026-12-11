@@ -10,7 +10,7 @@
 //! - One instance can differ from its definition through [`StatOverrides`]
 //!   (an admin edit, or later an item that changes another item's stats).
 //!   Entities carry them as a component; tiles carry them per grid
-//!   ([`crate::game::Grid::tile_overrides`]). Reading a stat takes the
+//!   ([`crate::game::level::Level::tile_overrides`]). Reading a stat takes the
 //!   override if there is one, otherwise the definition.
 //!
 //! The tables are a few dozen entries, kept in memory; a lookup is a short

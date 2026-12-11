@@ -36,7 +36,8 @@ struct PowerCache {
     producers: Vec<(Position, u32)>,
     /// Each tile kind's definition draw, in `TileKind::ALL` order.
     draws: Vec<u32>,
-    tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
+    /// The level's `overrides_generation` they were found with.
+    overrides_generation: u64,
     networks: crate::game::power::GridNetworks,
     /// The level's cable risers, row-major.
     risers: Vec<(u16, u16)>,
@@ -81,7 +82,7 @@ impl PowerState {
                     Some(c) if c.generation == generation
                         && c.producers == producers
                         && c.draws == draws
-                        && c.tile_overrides == level.tile_overrides
+                        && c.overrides_generation == level.overrides_generation()
                 );
                 if !fresh {
                     let networks = crate::game::power::grid_networks(
@@ -101,7 +102,7 @@ impl PowerState {
                             generation,
                             producers,
                             draws: draws.clone(),
-                            tile_overrides: level.tile_overrides.clone(),
+                            overrides_generation: level.overrides_generation(),
                             networks,
                             risers: crate::game::power::risers(&level.tile_map),
                         },
@@ -220,8 +221,7 @@ mod tests {
             .primary_mut()
             .level_mut(0)
             .unwrap()
-            .tile_overrides
-            .insert((3, 4), tile_override);
+            .set_tile_override(3, 4, tile_override);
         engine.tick();
         // 4 + 8 + 8 = 20: all three fit now.
         assert_eq!(engine.power_status().networks[0].demand, 20);
