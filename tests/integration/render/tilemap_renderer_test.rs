@@ -41,6 +41,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         ladders: Default::default(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
         below: Vec::new(),
     }
 }

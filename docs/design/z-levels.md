@@ -1,6 +1,6 @@
 # Z-levels: grids several levels tall
 
-Status: done (phases 1 to 5). Each
+Status: done (phases 1 to 6). Each
 phase below is one pull request. Under Rule 0, every PR also splits the oversized files it
 touches.
 
@@ -34,7 +34,7 @@ level 0, or that levels are only above it.
 | Air | Flows through Open tiles between levels. |
 | Light | Passes through Open tiles between levels. |
 | Power | Each level has its own cable networks and `PowerStatus`, joined at **cable risers**: a riser tile joins the network on its level to a riser directly above it. This works like tgstation's multi-z cable hub. |
-| Viewing | You see your own level. Through Open tiles you see the level below, darkened, down a few levels. Levels above are hidden: the camera is under the ceiling. |
+| Viewing | You see your own level. Through Open tiles, ladders and Space you see the level below, darkened, down a few levels. Seen through Space, a room shows its roof. Levels above are hidden: the camera is under the ceiling. |
 | Out of scope | Adding or removing levels on a built grid, ramps, elevators, float up, gravity, projectiles, and changing a ship's world level. Every one of them must be possible later without a refactor (see *Built to grow*). |
 
 ## Model
@@ -281,6 +281,28 @@ Each phase is one PR with the full gate green.
    - The look window and tooltip name what is below an open tile (or a
      ladder): "Below: Floor, Engineer", then "2 levels down: ...".
 
-New art: open-space ledges, stairs `_s/_n/_e`, ramps (for later), ladders and the
+6. **Seeing through Space, and roofs.** Done. Rendering only: air,
+   light and falling are unchanged.
+   - Space lets sight through (`vertical: (sight: true)` in
+     `assets/defs/tiles.ron`), so from an upper level you see the station
+     below instead of a field of space.
+   - Tile definitions gain `room`: `Inside` (default), `Bound` (Wall, Door,
+     Airlock, open or shut) or `Outside` (Space, Ground). A **room** is the
+     tiles that the outside (Outside tiles and the map's edge) cannot reach
+     without crossing a Bound (`sight::inside_rooms`).
+   - One rule, `sight::SightDown`, says where the view down from a tile
+     stops; the snapshot (`see_depths`) and the look window both use it.
+     Through Space, a tile inside a room shows its **roof**: the roof hides
+     its things and stops the view. Through a hole (Open, a ladder) there is
+     no ceiling, so the room's contents show. Space seen through Space is
+     just space: the view stops at the top of the column.
+   - The snapshot carries `roofs` beside `see_depth`; a roof draws from the
+     optional `roof.png` (fallback `#4A505C`), its walls draw as usual, and
+     the tooltip says "Below: Roof".
+   - Saves keep their definitions, so the save version is 21. The pinned
+     hashes are re-pinned after the digest check: entities and grids after
+     1000 and 3000 ticks match main.
+
+New art: open-space ledges, a roof, stairs `_s/_n/_e`, ramps (for later), ladders and the
 cable riser, commissioned with `docs/art/z-levels-art-prompt.md` so it arrives
 before phases 3 to 5. Until then, stand-ins can be drawn in code.

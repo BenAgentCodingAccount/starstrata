@@ -263,6 +263,7 @@ fn sample_defs() -> starstrata::game::Defs {
             light: 1,
             blocks_light: true,
             walkable: false,
+            room: starstrata::game::defs::RoomPart::Bound,
         }],
         decorations: vec![DecorationDef {
             kind: 1,
@@ -427,6 +428,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (19, 0xcc21d3cd3cc42660),
     // 20: entities save a list of component records, one codec each.
     (20, 0x2b0c2ccd6278b5e1),
+    // 21: tile definitions gain `room` (rooms and roofs seen from above).
+    (21, 0x34e89804ec5f5815),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -175,3 +175,20 @@ fn window_pixels_scale_to_the_framebuffer() {
         (200.0, 150.0)
     );
 }
+
+#[test]
+fn tooltip_through_space_names_a_room_below_only_as_its_roof() {
+    use crate::game::world::Position;
+    use crate::game::GridId;
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    let (dx, dy) = crate::game::demo_levels::UPPER_DECK.min;
+    *engine.ecs.get_mut::<Position>(player).unwrap() =
+        Position::new(GridId::PRIMARY, dx + 2, dy + 2, 1);
+    // Engineering's machine on level 0, under Space on level +1.
+    let look = engine.look_at(95, 76).expect("on the map");
+    assert_eq!(
+        tooltip_lines(&look, false, true),
+        vec!["Space", "Below: Roof"]
+    );
+}

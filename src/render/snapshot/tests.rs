@@ -75,6 +75,7 @@ fn inventory_lines_empty() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -123,6 +124,7 @@ fn inventory_lines_with_items() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(
@@ -163,6 +165,7 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid, vec![vec![',', ' ', ':']]);
@@ -485,4 +488,28 @@ fn input_helpers_match_the_snapshot() {
     assert!(!snapshot.inventory.is_empty());
     assert_eq!(inventory_rows(&engine), snapshot.inventory);
     assert_eq!(engine.ground_items(), snapshot.ground_items);
+}
+
+#[test]
+fn through_space_a_room_below_shows_its_roof_and_hides_its_things() {
+    let (mut engine, _) = on_the_upper_deck();
+    // Engineering's machine on level 0, under Space on level +1.
+    let item = engine.defs().new_item(1, 1);
+    engine.spawn_with_id((Position::new(GridId::PRIMARY, 95, 76, 0), item));
+    let snapshot = build_snapshot(&engine);
+    let idx = |x: u16, y: u16| y as usize * snapshot.width as usize + x as usize;
+    assert_eq!(snapshot.see_depth_at(idx(95, 76)), 1);
+    assert!(snapshot.sees_below(idx(95, 76)));
+    assert!(
+        !snapshot.roof_at(idx(95, 76)),
+        "the roof is on the layer below"
+    );
+    let below = &snapshot.below[0];
+    assert!(below.roof_at(idx(95, 76)));
+    assert!(
+        below.entities.iter().all(|e| e.position != (95, 76)),
+        "the roof hides what is under it"
+    );
+    // Space over space stays plain space.
+    assert_eq!(snapshot.see_depth_at(idx(2, 2)), 0);
 }

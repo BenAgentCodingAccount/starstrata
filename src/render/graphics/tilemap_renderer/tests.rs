@@ -91,11 +91,11 @@ fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
     // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png`,
     // `lamp.png`, `helm.png`, `open.png`, the stairs, the three ladder
-    // looks and the cable riser are optional, so a missing directory warns
-    // once per required visual (all of `ALL` except those twelve).
+    // looks, the cable riser and the roof are optional, so a missing
+    // directory warns once per required visual (all of `ALL` but those 13).
     assert_eq!(
         warnings.len(),
-        TileVisual::ALL.len() - 12,
+        TileVisual::ALL.len() - 13,
         "missing directory warns once per required visual"
     );
     // No sprite should be loaded; all tiles fall back to their color style.
@@ -147,6 +147,7 @@ fn floor_snapshot() -> RenderSnapshot {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 
@@ -181,6 +182,7 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 
@@ -495,6 +497,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -539,6 +542,7 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 
@@ -699,6 +703,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 
@@ -829,6 +834,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
             below: Vec::new(),
             depth: 0,
             see_depth: Vec::new(),
+            roofs: Vec::new(),
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -909,6 +915,7 @@ fn space_tile_draws_loaded_sprite() {
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1019,6 +1026,7 @@ fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new(),
+        roofs: Vec::new(),
     }
 }
 
@@ -1527,4 +1535,26 @@ fn kinds_drawn_per_heading_load_their_heading_images() {
     }
     // A kind not drawn per heading keeps its single image.
     assert!(renderer.tile_image(TileVisual::Wall, Heading::N).is_none());
+}
+
+#[test]
+fn space_over_a_room_draws_nothing_and_the_room_below_draws_its_roof() {
+    use crate::game::world::Position;
+    use crate::game::{GameEngine, GridId};
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    let (dx, dy) = crate::game::demo_levels::UPPER_DECK.min;
+    *engine.ecs.get_mut::<Position>(player).unwrap() =
+        Position::new(GridId::PRIMARY, dx + 2, dy + 2, 1);
+    let snapshot = crate::render::snapshot::build_snapshot(&engine);
+    let renderer = TilemapRenderer::new();
+    let none = HashSet::new();
+    // Engineering's machine on level 0, under Space on level +1.
+    let top = renderer.tile_look(&snapshot, 95, 76, &none);
+    assert_eq!(top.source, TileSource::Nothing);
+    let roof = renderer.tile_look(&snapshot.below[0], 95, 76, &none);
+    assert_eq!(roof.source, TileSource::Style(renderer.roof_style));
+    // Plain space, seeing nothing below, still draws as space.
+    let space = renderer.tile_look(&snapshot, 2, 2, &none);
+    assert_ne!(space.source, TileSource::Nothing);
 }

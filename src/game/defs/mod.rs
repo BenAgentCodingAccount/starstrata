@@ -114,6 +114,24 @@ pub struct TileDef {
     /// What its floor lets pass down to the level below. Default: nothing.
     #[serde(default)]
     pub vertical: Vertical,
+    /// Its part in a room, for telling rooms from the outside
+    /// ([`crate::game::sight`]). Default: [`RoomPart::Inside`].
+    #[serde(default)]
+    pub room: RoomPart,
+}
+
+/// A tile kind's part in a room (`docs/design/z-levels.md`, *Drawing*):
+/// a room is the tiles that the outside cannot reach without crossing a
+/// bound. Seen from above through Space, a room shows its roof.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RoomPart {
+    /// Part of a room when bounds shut it in, else part of the outside.
+    #[default]
+    Inside,
+    /// Shuts a room in (a wall, a door or an airlock, open or not).
+    Bound,
+    /// Always the outside (Space, Ground).
+    Outside,
 }
 
 /// What a tile's floor lets pass between it and the level below
