@@ -1,0 +1,192 @@
+//! The right-click menu: its rows for a looked-at tile ([`ContextMenu`])
+//! and what choosing one does ([`apply_choice`]).
+
+use super::*;
+use crate::render::input::StarstrataInput;
+use crate::render::ui::{Anchor, MenuAction, MenuState, UiElement};
+
+/// One choice in the right-click menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuChoice {
+    /// The tile's default use.
+    Use,
+    /// Pick up the stack with this id.
+    PickUp(u64),
+    /// Open the build menu for the tile.
+    Build,
+    /// Deconstruct the tile, or cancel its site (the command to enqueue).
+    Site(PlayerCommand),
+    /// Inspect the crew member with this id.
+    Inspect(u64),
+    /// Climb the ladder the player stands on, up (`true`) or down.
+    Climb(bool),
+    /// The detailed look window.
+    Look,
+}
+
+/// The right-click menu: a dropdown at the cursor for one tile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContextMenu {
+    /// The tile it is for.
+    pub look: TileLook,
+    /// Where it was opened, in framebuffer pixels (its top-left corner).
+    pub at: (i32, i32),
+    /// The rows: label and choice.
+    pub rows: Vec<(String, MenuChoice)>,
+    /// Keyboard selection.
+    pub menu: MenuState,
+}
+
+/// Result of an input to an open [`ContextMenu`] or [`LookScreen`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuEffect {
+    /// Nothing.
+    None,
+    /// Close it.
+    Close,
+    /// A row was chosen (the menu closes).
+    Choose(MenuChoice),
+}
+
+impl ContextMenu {
+    /// Open the menu for `look` at framebuffer pixel `at`. `site_rows` are
+    /// the build menu's rows for the tile (from
+    /// [`crate::render::snapshot::site_menu_at`]): its Deconstruct and
+    /// Cancel rows get rows of their own, the rest sit under Build.
+    pub fn open(
+        look: &TileLook,
+        at: (i32, i32),
+        site_rows: &[crate::render::snapshot::SiteMenuRow],
+    ) -> Self {
+        let mut rows: Vec<(String, MenuChoice)> = Vec::new();
+        let dark = look.dark();
+        if !dark {
+            if let Some(label) = use_label(look) {
+                rows.push((label.to_string(), MenuChoice::Use));
+            }
+            for item in look.items.iter().rev() {
+                let label = if item.count > 1 {
+                    format!("Pick up {} x{}", item.name, item.count)
+                } else {
+                    format!("Pick up {}", item.name)
+                };
+                rows.push((label, MenuChoice::PickUp(item.id)));
+            }
+            for crew in &look.crew {
+                rows.push((
+                    format!("Inspect {}", crew.role),
+                    MenuChoice::Inspect(crew.id),
+                ));
+            }
+        } else if let Some(label) = use_label(look) {
+            // In the dark you can still feel for a door or a switch.
+            rows.push((label.to_string(), MenuChoice::Use));
+        }
+        let (up, down) = look.climb;
+        for (can, label, choice) in [(up, "Climb up", true), (down, "Climb down", false)] {
+            if can {
+                rows.push((label.to_string(), MenuChoice::Climb(choice)));
+            }
+        }
+        // Climbing is felt for, like a switch, so it stays in the dark;
+        // building and sites need to see the tile.
+        let mut builds = false;
+        for row in site_rows.iter().filter(|_| !dark) {
+            match row.command {
+                PlayerCommand::PlaceSite {
+                    action: crate::game::SiteAction::Build(_),
+                } => builds = true,
+                command => rows.push((row.label.clone(), MenuChoice::Site(command))),
+            }
+        }
+        if builds {
+            rows.push(("Build...".to_string(), MenuChoice::Build));
+        }
+        rows.push(("Detailed look".to_string(), MenuChoice::Look));
+        Self {
+            look: look.clone(),
+            at,
+            menu: MenuState::new(rows.len()),
+            rows,
+        }
+    }
+
+    /// A key: arrows move, Enter chooses, Esc closes.
+    pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
+        match self.menu.handle(input) {
+            MenuAction::Activate(i) => self.choose(i),
+            MenuAction::Close => MenuEffect::Close,
+            MenuAction::None => MenuEffect::None,
+        }
+    }
+
+    /// A click on row `row` (`None`: outside the menu, which closes it).
+    pub fn click(&mut self, row: Option<usize>) -> MenuEffect {
+        match row {
+            Some(i) => self.choose(i),
+            None => MenuEffect::Close,
+        }
+    }
+
+    fn choose(&self, i: usize) -> MenuEffect {
+        self.rows
+            .get(i)
+            .map_or(MenuEffect::None, |(_, c)| MenuEffect::Choose(c.clone()))
+    }
+
+    /// The menu's element: a dropdown with its top-left at `at` (the game
+    /// loop moves it to stay on screen).
+    pub fn element(&self) -> UiElement {
+        UiElement::Menu {
+            anchor: Anchor::TopLeft,
+            x: self.at.0,
+            y: self.at.1.max(0) as u32,
+            title: self.look.tile_label(),
+            rows: self.rows.iter().map(|(l, _)| l.clone()).collect(),
+            dimmed: vec![false; self.rows.len()],
+            selected: Some(self.menu.selected),
+            size: 1600,
+        }
+    }
+}
+
+/// The effect of a menu choice for the player at `player`, on the menu's
+/// tile. Unlike a left click, a near tile the player doesn't face turns
+/// them and acts in one go: the choice was explicit.
+pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> ClickEffect {
+    let (x, y) = (look.x, look.y);
+    match choice {
+        MenuChoice::Use => act(player, x, y, Span::Cone, use_tile(player, x, y), true),
+        MenuChoice::PickUp(id) => act(
+            player,
+            x,
+            y,
+            Span::Cone,
+            PlayerCommand::PickUp {
+                item: *id,
+                count: u16::MAX,
+            },
+            true,
+        ),
+        MenuChoice::Site(command) => act(player, x, y, Span::Ahead, *command, true),
+        MenuChoice::Build => match reach(player, x, y, Span::Ahead) {
+            Reach::InReach => ClickEffect::Build { face: None },
+            Reach::Turn(dx, dy) => ClickEffect::Build {
+                face: Some((dx, dy)),
+            },
+            Reach::TooFar(dir) => ClickEffect::Enqueue {
+                commands: dir
+                    .map(|(dx, dy)| PlayerCommand::Face { dx, dy })
+                    .into_iter()
+                    .collect(),
+                message: Some(TOO_FAR),
+            },
+        },
+        MenuChoice::Inspect(id) => ClickEffect::Look(LookScreen::inspect(look, *id)),
+        MenuChoice::Climb(up) => ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Climb { up: *up }],
+            message: None,
+        },
+        MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),
+    }
+}

@@ -1,0 +1,198 @@
+//! What the player sees of a tile: the hover tooltip, the detailed look
+//! window ([`LookScreen`]) and the hover outline.
+
+use super::*;
+use crate::render::ui::{Anchor, UiElement};
+
+/// The hover tooltip's lines for `look`. A dark tile shows only "Too dark
+/// to see" (unless `lit`, lighting off, makes everything visible). With
+/// `debug` (F3) the air, temperature, light, power network, coordinates
+/// and grid follow, dark or not.
+pub fn tooltip_lines(look: &TileLook, debug: bool, lit: bool) -> Vec<String> {
+    let mut lines = if look.dark() && !lit {
+        vec!["Too dark to see".to_string()]
+    } else {
+        seen_lines(look, lit)
+    };
+    if debug {
+        lines.extend(debug_lines(look));
+    }
+    lines
+}
+
+/// What the player sees on the tile ([`tile_lines`]), then one line for
+/// each level seen through its floor: "Below: Floor, Engineer", "2 levels
+/// down: ...", or that it is too dark there (unless `lit`).
+fn seen_lines(look: &TileLook, lit: bool) -> Vec<String> {
+    let mut lines = tile_lines(look);
+    let mut below = look.below.as_deref();
+    let mut depth = 1;
+    while let Some(b) = below {
+        let at = match depth {
+            1 => "Below".to_string(),
+            n => format!("{n} levels down"),
+        };
+        let what = if b.dark() && !lit {
+            "too dark to see".to_string()
+        } else {
+            tile_lines(b).join(", ")
+        };
+        lines.push(format!("{at}: {what}"));
+        below = b.below.as_deref();
+        depth += 1;
+    }
+    lines
+}
+
+/// What the player sees on the tile itself: its name and state, power, a
+/// site, the decoration, crew and items.
+fn tile_lines(look: &TileLook) -> Vec<String> {
+    let mut lines = vec![look.tile_label()];
+    let switched_off = matches!(look.state, Some(TileState::Machine { on: false }));
+    if look.power_draw > 0 && !switched_off {
+        lines.push(if look.powered { "Powered" } else { "No power" }.to_string());
+    }
+    if let Some(site) = &look.site {
+        lines.push(format!("Construction: {site}"));
+    }
+    if let Some(deco) = &look.decoration {
+        lines.push(deco.name.clone());
+    }
+    if look.player {
+        lines.push("You".to_string());
+    }
+    for crew in &look.crew {
+        lines.push(crew.role.to_string());
+    }
+    for item in &look.items {
+        lines.push(if item.count > 1 {
+            format!("{} x{}", item.name, item.count)
+        } else {
+            item.name.clone()
+        });
+    }
+    lines
+}
+
+/// The F3 extras.
+fn debug_lines(look: &TileLook) -> Vec<String> {
+    let mut lines = Vec::new();
+    match (look.pressure_pa, look.temperature_ck) {
+        (Some(pa), Some(ck)) => lines.push(format!(
+            "Air {:.1} kPa, {:.1} K",
+            pa as f64 / 1000.0,
+            f64::from(ck) / 100.0
+        )),
+        _ => lines.push("No air".to_string()),
+    }
+    lines.push(format!("Light {}/15", look.light));
+    if let Some(net) = look.network {
+        lines.push(format!(
+            "Power network {}: supply {}, demand {}",
+            net.index + 1,
+            net.supply,
+            net.demand
+        ));
+    }
+    if look.power_draw > 0 {
+        lines.push(format!("Draw {}", look.power_draw));
+    }
+    lines.push(format!(
+        "Tile ({}, {}) on grid {}",
+        look.x, look.y, look.grid.0
+    ));
+    lines
+}
+
+/// The detailed look (or crew inspect) window: a larger panel in the middle
+/// of the screen. Esc, Enter or a click closes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookScreen {
+    /// The window's title.
+    pub title: String,
+    /// Its lines.
+    pub lines: Vec<String>,
+}
+
+impl LookScreen {
+    /// The detailed look at a tile: what the tooltip says, plus what a left
+    /// click does there.
+    pub fn detailed(look: &TileLook) -> Self {
+        if look.dark() {
+            return Self {
+                title: "Detailed look".to_string(),
+                lines: vec!["Too dark to see".to_string()],
+            };
+        }
+        let mut lines = seen_lines(look, false);
+        let title = lines.remove(0);
+        if let Some(label) = use_label(look) {
+            lines.push(format!("Left click: {label}"));
+        }
+        if lines.is_empty() {
+            lines.push("Nothing else to see".to_string());
+        }
+        Self { title, lines }
+    }
+
+    /// Inspect the crew member `id` on the tile: passive, they are not
+    /// disturbed. ("Talk" comes later.)
+    pub fn inspect(look: &TileLook, id: u64) -> Self {
+        match look.crew.iter().find(|c| c.id == id) {
+            Some(crew) if !look.dark() => Self {
+                title: crew.role.to_string(),
+                lines: vec![
+                    format!("Role: {}", crew.role),
+                    format!("Now: {}", crew.doing),
+                ],
+            },
+            Some(_) => Self {
+                title: "Inspect".to_string(),
+                lines: vec!["Too dark to see".to_string()],
+            },
+            None => Self::detailed(look),
+        }
+    }
+
+    /// A key: Esc or Enter closes.
+    pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
+        match input {
+            StarstrataInput::Quit | StarstrataInput::Confirm => MenuEffect::Close,
+            _ => MenuEffect::None,
+        }
+    }
+
+    /// The window's element.
+    pub fn element(&self, win_w: u32, win_h: u32) -> UiElement {
+        UiElement::Menu {
+            anchor: Anchor::Center,
+            x: (win_w / 2) as i32,
+            y: win_h / 2,
+            title: format!("{} (Esc: close)", self.title),
+            rows: self.lines.clone(),
+            dimmed: vec![false; self.lines.len()],
+            selected: None,
+            size: 1800,
+        }
+    }
+}
+
+/// The tooltip element: a text block in the bottom-right corner.
+pub fn tooltip_element(lines: Vec<String>, win_w: u32, win_h: u32) -> UiElement {
+    UiElement::TextBlock {
+        anchor: Anchor::BottomRight,
+        x: win_w.saturating_sub(10) as i32,
+        y: win_h.saturating_sub(10),
+        lines,
+        size: 1600,
+    }
+}
+
+/// The hover outline element for view-grid tile `(x, y)`.
+pub fn outline_element(x: u16, y: u16) -> UiElement {
+    UiElement::TileOutline {
+        x: u32::from(x),
+        y: u32::from(y),
+        color: (255, 230, 120, 230),
+    }
+}

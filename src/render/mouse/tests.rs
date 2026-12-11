@@ -1,0 +1,177 @@
+//! Unit tests for the mouse controls.
+
+use super::*;
+use crate::game::GameEngine;
+
+fn at(x: u16, y: u16, facing: Heading) -> PlayerAt {
+    PlayerAt { x, y, facing }
+}
+
+#[test]
+fn reach_cone_turn_and_far() {
+    let p = at(10, 10, Heading::S);
+    assert_eq!(reach(p, 10, 10, Span::Cone), Reach::InReach);
+    assert_eq!(reach(p, 11, 11, Span::Cone), Reach::InReach);
+    assert_eq!(reach(p, 11, 10, Span::Cone), Reach::Turn(1, 0));
+    assert_eq!(reach(p, 10, 9, Span::Cone), Reach::Turn(0, -1));
+    // Behind-left diagonal: turning left brings it into the cone.
+    assert_eq!(reach(p, 9, 9, Span::Cone), Reach::Turn(-1, 0));
+    assert_eq!(reach(p, 10, 14, Span::Cone), Reach::TooFar(None));
+    assert_eq!(reach(p, 15, 11, Span::Cone), Reach::TooFar(Some((1, 0))));
+}
+
+#[test]
+fn reach_ahead_only_for_building() {
+    let p = at(10, 10, Heading::S);
+    assert_eq!(reach(p, 10, 11, Span::Ahead), Reach::InReach);
+    assert_eq!(reach(p, 9, 10, Span::Ahead), Reach::Turn(-1, 0));
+    assert!(matches!(reach(p, 11, 11, Span::Ahead), Reach::TooFar(_)));
+    assert!(matches!(reach(p, 10, 10, Span::Ahead), Reach::TooFar(_)));
+}
+
+/// Demo scene, player north of the door at (103, 93) at `(x, y)`.
+fn door_look(engine: &GameEngine) -> TileLook {
+    engine.look_at(103, 93).expect("door")
+}
+
+#[test]
+fn left_click_door_in_reach_uses_it() {
+    let engine = GameEngine::new_demo_scene();
+    let look = door_look(&engine);
+    let effect = left_click(&look, at(102, 92, Heading::S));
+    assert_eq!(
+        effect,
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::UseTile { dx: 1, dy: 1 }],
+            message: None
+        }
+    );
+}
+
+#[test]
+fn left_click_near_unfaced_door_only_turns() {
+    let engine = GameEngine::new_demo_scene();
+    let look = door_look(&engine);
+    let effect = left_click(&look, at(102, 93, Heading::N));
+    assert_eq!(
+        effect,
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Face { dx: 1, dy: 0 }],
+            message: None
+        }
+    );
+}
+
+#[test]
+fn left_click_far_door_turns_and_says_too_far() {
+    let engine = GameEngine::new_demo_scene();
+    let look = door_look(&engine);
+    let effect = left_click(&look, at(103, 80, Heading::W));
+    assert_eq!(
+        effect,
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Face { dx: 0, dy: 1 }],
+            message: Some(TOO_FAR)
+        }
+    );
+}
+
+#[test]
+fn left_click_item_picks_up_and_wall_opens_a_look() {
+    let engine = GameEngine::new_demo_scene();
+    let wrench = engine.look_at(70, 90).expect("wrench tile");
+    match left_click(&wrench, at(70, 89, Heading::S)) {
+        ClickEffect::Enqueue { commands, .. } => {
+            assert!(matches!(commands[..], [PlayerCommand::PickUp { .. }]))
+        }
+        other => panic!("expected a pick-up, got {other:?}"),
+    }
+    let wall = engine.look_at(64, 72).expect("the station's corner wall");
+    assert!(matches!(
+        left_click(&wall, at(1, 1, Heading::S)),
+        ClickEffect::Look(_)
+    ));
+}
+
+#[test]
+fn context_menu_rows_for_a_door() {
+    let engine = GameEngine::new_demo_scene();
+    let mut look = door_look(&engine);
+    // The demo's door is in an unlit room; seen in the light, it offers
+    // its sites too.
+    look.light = 15;
+    let rows = crate::render::snapshot::site_menu_at(&engine, 103, 93);
+    let menu = ContextMenu::open(&look, (5, 5), &rows);
+    let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
+    assert_eq!(labels.first(), Some(&"Open"));
+    assert!(labels.contains(&"Deconstruct"));
+    assert_eq!(labels.last(), Some(&"Detailed look"));
+}
+
+#[test]
+fn in_the_dark_the_menu_drops_sites_and_building_but_not_climbing() {
+    let engine = GameEngine::new_demo_scene();
+    let mut look = door_look(&engine);
+    look.light = 0;
+    look.climb = (true, false);
+    let rows = crate::render::snapshot::site_menu_at(&engine, 103, 93);
+    assert!(!rows.is_empty(), "the door has site rows in the light");
+    let menu = ContextMenu::open(&look, (5, 5), &rows);
+    let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
+    // Feel for the door, feel for the ladder, look: no sites, no Build.
+    assert_eq!(labels, vec!["Open", "Climb up", "Detailed look"]);
+}
+
+#[test]
+fn menu_use_turns_and_acts_in_one_go() {
+    let mut engine = GameEngine::new_demo_scene();
+    let look = door_look(&engine);
+    let effect = apply_choice(&MenuChoice::Use, &look, at(102, 93, Heading::N));
+    assert_eq!(
+        effect,
+        ClickEffect::Enqueue {
+            commands: vec![
+                PlayerCommand::Face { dx: 1, dy: 0 },
+                PlayerCommand::UseTile { dx: 1, dy: 0 }
+            ],
+            message: None
+        }
+    );
+    // Enqueued together, they open the door in one tick.
+    let player = engine.player().unwrap();
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert((crate::game::Position::primary(102, 93), Heading::N));
+    if let ClickEffect::Enqueue { commands, .. } = effect {
+        for c in commands {
+            engine.enqueue(c);
+        }
+    }
+    engine.tick();
+    assert_eq!(
+        engine.tile_map().state(103, 93),
+        Some(TileState::Door { open: true })
+    );
+}
+
+#[test]
+fn tooltip_names_state_and_hides_in_the_dark() {
+    let engine = GameEngine::new_demo_scene();
+    let mut look = door_look(&engine);
+    look.light = 10;
+    assert_eq!(tooltip_lines(&look, false, false)[0], "Door (closed)");
+    look.light = 0;
+    assert_eq!(tooltip_lines(&look, false, false), vec!["Too dark to see"]);
+    assert_eq!(tooltip_lines(&look, false, true)[0], "Door (closed)");
+    let debug = tooltip_lines(&look, true, false);
+    assert!(debug.iter().any(|l| l.starts_with("Tile (103, 93)")));
+}
+
+#[test]
+fn window_pixels_scale_to_the_framebuffer() {
+    assert_eq!(
+        window_to_framebuffer(400.0, 300.0, (1600, 1200), (800, 600)),
+        (200.0, 150.0)
+    );
+}
