@@ -398,7 +398,9 @@ fn take_from_inventory(
 }
 
 /// Add `cost` items to the player's inventory; drop any overflow as ground
-/// items on the player's tile.
+/// items on the player's tile, in stacks of at most each item's
+/// `max_stack` (a count past it is split, never cut). A player with no
+/// inventory gets everything on its tile.
 fn refund_items(
     world: &mut World,
     player_entity: bevy_ecs::entity::Entity,
@@ -406,17 +408,21 @@ fn refund_items(
     cost: &[(u16, u16)],
 ) {
     for &(item_type_id, count) in cost {
-        if count == 0 {
-            continue;
-        }
-        let item = defs(world).new_item(item_type_id, count);
-        let leftover = {
-            let mut container = world.get_mut::<ItemContainer>(player_entity).unwrap();
-            container.inventory.add_item(item)
-        };
-        if let Some(leftover) = leftover {
-            // Drop what doesn't fit as ground items on the player's tile.
-            drop_ground_items(world, player_pos, leftover);
+        let max_stack = defs(world)
+            .item(item_type_id)
+            .map_or(1, |d| d.max_stack)
+            .max(1);
+        let mut left = count;
+        while left > 0 {
+            let item = defs(world).new_item(item_type_id, left.min(max_stack));
+            left -= item.stack_count;
+            let overflow = match world.get_mut::<ItemContainer>(player_entity) {
+                Some(mut container) => container.inventory.add_item(item),
+                None => Some(item),
+            };
+            if let Some(overflow) = overflow {
+                drop_ground_items(world, player_pos, overflow);
+            }
         }
     }
 }
