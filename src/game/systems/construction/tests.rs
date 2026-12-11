@@ -1156,3 +1156,58 @@ fn a_blocking_build_pushes_items_out_and_others_share_the_tile() {
         assert!(!engine.tile_map().is_blocked(at.x, at.y), "{structure:?}");
     }
 }
+
+/// The stacks of `item_type_id` lying on `at`, smallest first.
+fn ground_stacks(engine: &mut GameEngine, at: Position, item_type_id: u16) -> Vec<u16> {
+    let mut stacks: Vec<u16> = engine
+        .ecs
+        .query::<(&Position, &Item)>()
+        .iter(&engine.ecs)
+        .filter(|(p, i)| **p == at && i.item_type_id == item_type_id)
+        .map(|(_, i)| i.stack_count)
+        .collect();
+    stacks.sort();
+    stacks
+}
+
+#[test]
+fn a_refund_past_max_stack_is_split_into_stacks() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let pos = engine.player_position().unwrap();
+    // 45 Steel Sheets (max_stack 20) into an empty inventory: 20, 20, 5.
+    let container = engine.ecs.get_mut::<ItemContainer>(player).unwrap();
+    container.into_inner().inventory = crate::game::world::Inventory::new(10);
+    refund_items(&mut engine.ecs, player, pos, &[(4, 45)]);
+    let mut held: Vec<u16> = engine
+        .ecs
+        .get::<ItemContainer>(player)
+        .unwrap()
+        .inventory
+        .slots
+        .iter()
+        .flatten()
+        .filter(|i| i.item_type_id == 4)
+        .map(|i| i.stack_count)
+        .collect();
+    held.sort();
+    assert_eq!(held, vec![5, 20, 20]);
+    // With no room at all, the ground gets the same three stacks.
+    let mut container = engine.ecs.get_mut::<ItemContainer>(player).unwrap();
+    for slot in container.inventory.slots.iter_mut() {
+        *slot = Some(Item::new(1, 1, 1));
+    }
+    refund_items(&mut engine.ecs, player, pos, &[(4, 45)]);
+    assert_eq!(ground_stacks(&mut engine, pos, 4), vec![5, 20, 20]);
+}
+
+#[test]
+fn a_refund_to_a_player_without_an_inventory_lands_on_its_tile() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let pos = engine.player_position().unwrap();
+    engine.ecs.entity_mut(player).remove::<ItemContainer>();
+    refund_items(&mut engine.ecs, player, pos, &[(4, 2), (6, 1)]);
+    assert_eq!(ground_stacks(&mut engine, pos, 4), vec![2]);
+    assert_eq!(ground_stacks(&mut engine, pos, 6), vec![1]);
+}
