@@ -39,7 +39,6 @@ Optional crates, built only with the `graphics` feature (the window renderer).
 | `softbuffer` | 0.4.8 | MIT OR Apache-2.0 | Softbuffer Contributors |
 | `fontdue` | 0.6.1 (patched, see below) | MIT | Joe C (mooman219) |
 | `image` | 0.25.10 | MIT OR Apache-2.0 | The image-rs Developers |
-| `raw-window-handle` | 0.5.2 | MIT OR Apache-2.0 OR Zlib | Osspial |
 | `wgpu` | 31.0.1 | MIT OR Apache-2.0 | The gfx-rs developers |
 | `pollster` | 1.0.3 | MIT OR Apache-2.0 | Joshua Barretto |
 
