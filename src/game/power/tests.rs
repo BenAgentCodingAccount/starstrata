@@ -232,3 +232,57 @@ fn join_all_pairs_every_network_on_both_sides() {
     assert!(join_all((0, &[]), (1, &[3])).is_empty());
     assert!(join_all((0, &[1, 2]), (1, &[])).is_empty());
 }
+
+/// A network with one cable at `(x, 0)`, `supply`, and lamps at `(x, 1)`
+/// drawing `draws`.
+fn net(x: u16, supply: u32, draws: &[u32]) -> Network {
+    Network {
+        cables: vec![(x, 0)],
+        supply,
+        consumers: draws
+            .iter()
+            .enumerate()
+            .map(|(i, &draw)| Consumer {
+                x: x + i as u16,
+                y: 1,
+                draw,
+                on: true,
+                machine: false,
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn share_across_pools_joined_networks_along_a_chain_of_grids() {
+    // Grid 0: an unjoined network, then one joined to grid 1's, which is
+    // joined to grid 2's. Only grid 2 has supply.
+    let g0 = GridNetworks {
+        nets: vec![net(0, 7, &[3]), net(5, 0, &[4])],
+    };
+    let g1 = GridNetworks {
+        nets: vec![net(0, 0, &[4])],
+    };
+    let g2 = GridNetworks {
+        nets: vec![net(0, 10, &[])],
+    };
+    let joins = [
+        ((0, 1), (1, 0)),
+        ((1, 0), (2, 0)),
+        // A network that does not exist joins nothing.
+        ((1, 5), (2, 0)),
+        ((7, 0), (0, 0)),
+    ];
+    let out = share_across(&[&g0, &g1, &g2], &joins);
+    assert_eq!(out.len(), 3);
+    assert_eq!(out[0].networks[0].supply, 7, "the unjoined network");
+    assert_eq!(out[0].networks[0].demand, 3);
+    let pooled = &out[0].networks[1];
+    assert_eq!((pooled.supply, pooled.demand), (10, 8));
+    assert_eq!(&out[1].networks[0], pooled);
+    assert_eq!(&out[2].networks[0], pooled);
+    // 10 covers both lamps: grid 0's at (5, 1) and grid 1's at (0, 1).
+    assert_eq!(out[0].powered, vec![(0, 1), (5, 1)]);
+    assert_eq!(out[1].powered, vec![(0, 1)]);
+    assert!(out[2].powered.is_empty());
+}
