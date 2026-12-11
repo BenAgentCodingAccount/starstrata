@@ -17,6 +17,7 @@ use crate::game::systems::PowerState;
 mod commands;
 mod components;
 mod grids;
+mod hash;
 mod validate;
 
 pub use validate::LoadError;
@@ -42,33 +43,11 @@ impl GameEngine {
     }
 
     /// Canonical deterministic 64-bit hash of the engine's simulation-relevant
-    /// state.
-    ///
-    /// Computes FNV-1a hash of the RON serialization of `sim_state()`.
-    /// This ensures the hash covers all canonical simulation state including
-    /// entities, tiles, tile states, input buffer, and tick count.
-    ///
-    /// Requires mutable access for ECS query creation (does not mutate state).
+    /// state: FNV-1a over the raw fields of `sim_state()` (entities, tiles,
+    /// tile states, input buffer, tick count and the rest), streamed with no
+    /// text in between ([`hash::hash_of`]). Covers exactly what a save keeps.
     pub fn canonical_hash(&self) -> u64 {
-        const FNV_OFFSET: u64 = 14695981039346656037;
-        const FNV_PRIME: u64 = 1099511628211;
-
-        let mut hash: u64 = FNV_OFFSET;
-
-        let feed = |hash: &mut u64, bytes: &[u8]| {
-            for &b in bytes {
-                *hash ^= b as u64;
-                *hash = hash.wrapping_mul(FNV_PRIME);
-            }
-        };
-
-        let sim_state = self.sim_state();
-        let ron_bytes = ron::ser::to_string(&sim_state)
-            .expect("SimState serialization failed")
-            .into_bytes();
-        feed(&mut hash, &ron_bytes);
-
-        hash
+        hash::hash_of(&self.sim_state())
     }
 
     /// Returns the canonical simulation state for hashing and saving.
