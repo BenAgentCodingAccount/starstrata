@@ -100,6 +100,9 @@ fn every_visible_tile_gets_one_world_quad() {
     let mut assets = RenderAssets::new();
     let mut snapshot = demo();
     snapshot.entities.clear();
+    for layer in &mut snapshot.grids.others {
+        layer.snapshot.entities.clear();
+    }
     // 320x240 at zoom 20 shows 16x12 tiles; culling keeps one extra
     // tile on the left and top edges.
     let batch = build_frame(
@@ -153,6 +156,63 @@ fn other_grids_draw_at_their_pose_behind_the_player_grid() {
     // Grids the player is not on draw first.
     if let Some(station) = first_station_solid {
         assert!(first_posed < station);
+    }
+}
+
+#[test]
+fn a_pose_rounds_to_whole_quarter_turns() {
+    use crate::game::grid::GridTransform;
+    for (angle, turns) in [
+        (0, 0),
+        (0x4000, 1),
+        (0x8000, 2),
+        (0xC000, 3),
+        (0x0E39, 0),
+        (0xF000, 0),
+    ] {
+        let pose = Pose::from_transform(&GridTransform::at_tile(0, 0, angle));
+        assert_eq!(pose.quarter_turns(), turns, "angle {angle:#x}");
+    }
+}
+
+#[test]
+fn sprites_on_a_quarter_turned_grid_stand_upright() {
+    let mut assets = RenderAssets::new();
+    let mut snapshot = demo();
+    snapshot.entities.clear();
+    // The shuttle docked a quarter turn clockwise from the station.
+    let layer = &mut snapshot.grids.others[0];
+    layer.pose = crate::game::grid::GridTransform::at_tile(124, 79, 0x4000);
+    layer.snapshot.entities.truncate(1);
+    let entity = &mut layer.snapshot.entities[0];
+    entity.heading = Heading::E;
+    let (sprite, (ex, ey)) = (entity.sprite, entity.position);
+    let white = Sprite::new_test(16, 16, 255, 255, 255, 255);
+    assets.sprites.register_images(
+        sprite,
+        HeadingImages::new(
+            white.clone(),
+            Some(white.clone()),
+            Some(white.clone()),
+            Some(white),
+        ),
+        SpriteDef::default(),
+    );
+    let pose = Pose::from_transform(&layer.pose);
+    let (fx, fy) = pose.apply(ex as f32 + 0.5, ey as f32 + 1.0);
+    let batch = build_frame(&mut assets, &snapshot, &camera(20.0, fx, fy), &no_glyphs).unwrap();
+    let quad = batch
+        .quads
+        .iter()
+        .find(|q| matches!(q.image, ImageKey::Entity(s, _) if s == sprite))
+        .expect("the entity is drawn");
+    // Facing east on a grid turned a quarter clockwise, it faces south in
+    // the frame; its quad is not turned, and stands on the turned foot.
+    assert_eq!(quad.image, ImageKey::Entity(sprite, Heading::S));
+    assert_eq!(quad.pose, Pose::IDENTITY);
+    let expected = [fx - 0.5, fy - 1.0, fx + 0.5, fy];
+    for (got, want) in quad.rect.iter().zip(expected) {
+        assert!((got - want).abs() < 1e-4, "{:?} vs {expected:?}", quad.rect);
     }
 }
 

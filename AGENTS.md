@@ -13,7 +13,7 @@ This outranks convenience in every change, feature or fix.
 
 Oversized now, split it when you work in or next to it (counts as of 2026-12-10; drop a file from the list once it is split):
 
-- Too much code in one file: `src/game/dock.rs` (686 lines of code), `src/render/graphics/gpu/batch/mod.rs` (669), `src/render/mouse.rs` (600).
+- Too much code in one file: `src/render/mouse.rs` (600 lines of code).
 
 ## Simulation rules
 
@@ -94,7 +94,7 @@ starstrata/
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
-│   │   ├── dock.rs      # Dock links between grids
+│   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`)
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
