@@ -173,6 +173,7 @@ impl LookScreen {
             dimmed: vec![false; self.lines.len()],
             selected: None,
             size: 1800,
+            closable: true,
         }
     }
 }

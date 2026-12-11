@@ -7,6 +7,7 @@ use starstrata::game::{Defs, GameEngine};
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::gpu::WgpuRenderer;
 use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
+use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::graphics::GraphicsRenderer;
 use starstrata::render::ui::UiElement;
 use starstrata::render::RenderBackend;
@@ -149,6 +150,7 @@ pub(super) fn fit_on_screen(backend: &mut RenderBackend, element: UiElement) -> 
             dimmed,
             selected,
             size,
+            closable,
         } => UiElement::Menu {
             anchor,
             x: (x + dx).max(0),
@@ -158,20 +160,22 @@ pub(super) fn fit_on_screen(backend: &mut RenderBackend, element: UiElement) -> 
             dimmed,
             selected,
             size,
+            closable,
         },
         other => other,
     }
 }
 
-/// Where framebuffer pixel `(fx, fy)` lands on a menu element: `None`
-/// outside it, `Some(None)` on its title, `Some(Some(row))` on a row.
+/// Where framebuffer pixel `(fx, fy)` lands on a menu element
+/// ([`MenuHit::Outside`] when no font is loaded to lay it out).
 pub(super) fn menu_hit(
     backend: &mut RenderBackend,
     element: &UiElement,
     fx: f32,
     fy: f32,
-) -> Option<Option<usize>> {
-    let renderer = graphics_renderer(backend)?;
-    let font = renderer.assets().font.as_ref()?;
+) -> MenuHit {
+    let Some(font) = graphics_renderer(backend).and_then(|r| r.assets().font.as_ref()) else {
+        return MenuHit::Outside;
+    };
     starstrata::render::graphics::ui_draw::menu_hit(font, element, fx as i32, fy as i32)
 }

@@ -83,6 +83,7 @@ fn scene() -> RenderSnapshot {
         dimmed: vec![false, true],
         selected: Some(1),
         size: 1600,
+        closable: false,
     });
     snapshot.ui.push(UiElement::Panel {
         x: 300,

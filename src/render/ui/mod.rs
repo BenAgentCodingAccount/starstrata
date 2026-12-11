@@ -15,6 +15,7 @@ mod helm;
 mod inventory;
 mod menu;
 mod pickup;
+mod prompt;
 
 pub use action_bar::*;
 pub use build::*;
@@ -22,6 +23,7 @@ pub use helm::*;
 pub use inventory::*;
 pub use menu::*;
 pub use pickup::*;
+pub use prompt::*;
 
 use crate::render::input::StarstrataInput;
 
@@ -85,6 +87,8 @@ pub enum UiElement {
         dimmed: Vec<bool>,
         selected: Option<usize>,
         size: u32, // Stored as integer pixels * 100 for exact comparison
+        /// Whether the title bar has a close button (an "x" at its right).
+        closable: bool,
     },
     /// World-space dots for the F4 path debug view.
     ///

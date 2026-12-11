@@ -8,6 +8,7 @@ mod game_input;
 mod glue;
 mod held;
 mod menu_input;
+mod menu_mouse;
 mod state;
 mod window_app;
 

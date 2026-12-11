@@ -4,11 +4,14 @@
 use starstrata::game::GameEngine;
 use starstrata::render::mouse::MenuEffect;
 use starstrata::render::snapshot::inventory_rows;
-use starstrata::render::ui::{BuildEffect, PickUpEffect, ScreenEffect, UiElement};
+use starstrata::render::ui::{BuildEffect, PickUpEffect, ScreenEffect};
 use starstrata::render::{RenderBackend, StarstrataInput};
+
+use starstrata::render::graphics::ui_draw::MenuHit;
 
 use super::click::apply_click;
 use super::glue::{fit_on_screen, menu_hit, player_at, window_to_fb};
+use super::menu_mouse::click_as_key;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -38,7 +41,7 @@ pub(super) fn handle_menu_input(
         return;
     }
     let input = match click {
-        Some((fx, fy)) => match click_on_keyboard_menu(fx, fy, engine, backend, ui) {
+        Some((fx, fy)) => match click_as_key(fx, fy, engine, backend, ui) {
             Some(input) => input,
             None => return,
         },
@@ -63,9 +66,9 @@ fn context_menu_input(
         Some((fx, fy)) => {
             let element = fit_on_screen(backend, menu.element());
             match menu_hit(backend, &element, fx, fy) {
-                None => MenuEffect::Close,
-                Some(None) => MenuEffect::None,
-                Some(row) => menu.click(row),
+                MenuHit::Outside | MenuHit::Close => MenuEffect::Close,
+                MenuHit::Panel => MenuEffect::None,
+                MenuHit::Row(row) => menu.click(Some(row)),
             }
         }
         None => menu.handle(input),
@@ -80,56 +83,6 @@ fn context_menu_input(
                 let effect = starstrata::render::mouse::apply_choice(&choice, &look, player);
                 apply_click(effect, engine, (look.x, look.y), ui);
             }
-        }
-    }
-}
-
-/// A click on a keyboard menu, as the key it stands for: on a row it
-/// selects the row and confirms (Enter), outside the menu it closes it
-/// (Esc). `None` when the click does nothing (on the title).
-fn click_on_keyboard_menu(
-    fx: f32,
-    fy: f32,
-    engine: &mut GameEngine,
-    backend: &mut RenderBackend,
-    ui: &mut UiState,
-) -> Option<StarstrataInput> {
-    let (win_w, win_h) = (backend.width(), backend.height());
-    let screens = &mut ui.screens;
-    let elements = if let Some(screen) = &screens.pickup {
-        screen.elements(&engine.ground_items(), win_w, win_h)
-    } else if let Some(screen) = &screens.inventory {
-        screen.elements(&inventory_rows(engine), win_w, win_h)
-    } else if let Some(screen) = &screens.build {
-        screen.elements(win_w, win_h)
-    } else if let Some(screen) = &screens.helm {
-        screen.elements(win_w, win_h)
-    } else {
-        Vec::new()
-    };
-    // The topmost menu element (a prompt draws last).
-    let hit = elements
-        .iter()
-        .rev()
-        .find(|e| matches!(e, UiElement::Menu { .. }))
-        .map(|e| menu_hit(backend, e, fx, fy));
-    let menu = if let Some(screen) = &mut screens.pickup {
-        screen.prompt.is_none().then_some(&mut screen.menu)
-    } else if let Some(screen) = &mut screens.inventory {
-        screen.prompt.is_none().then_some(&mut screen.menu)
-    } else if let Some(screen) = &mut screens.build {
-        Some(&mut screen.menu)
-    } else {
-        screens.helm.as_mut().map(|screen| &mut screen.menu)
-    };
-    match hit {
-        Some(None) | None => Some(StarstrataInput::Quit),
-        Some(Some(None)) => None,
-        Some(Some(Some(row))) => {
-            if let Some(menu) = menu {
-                menu.selected = row;
-            }
-            Some(StarstrataInput::Confirm)
         }
     }
 }

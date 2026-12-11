@@ -33,6 +33,8 @@ pub(crate) struct WinitInputHandler {
     pub(crate) held_keys: HashSet<KeyCode>,
     /// The mouse cursor in window pixels, while it is over the window.
     pub(crate) cursor: Option<(f64, f64)>,
+    /// The cursor moved since the game last looked (for menu hover).
+    pub(crate) cursor_moved: bool,
     /// The window's inner size in pixels (cursor positions are in these).
     pub(crate) window_size: (u32, u32),
 }
@@ -67,7 +69,9 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
             }
             WindowEvent::CursorMoved { position, .. } => {
                 self.cursor = Some((position.x, position.y));
+                self.cursor_moved = true;
             }
+            WindowEvent::MouseWheel { delta, .. } => self.on_wheel(delta),
             WindowEvent::CursorLeft { .. } => self.cursor = None,
             WindowEvent::MouseInput {
                 state: winit::event::ElementState::Pressed,
@@ -88,6 +92,28 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
 }
 
 impl WinitInputHandler {
+    /// The scroll wheel moves an open menu's selection, one row per notch
+    /// (up is up). With no menu open it does nothing yet.
+    fn on_wheel(&mut self, delta: winit::event::MouseScrollDelta) {
+        use winit::event::MouseScrollDelta;
+        if !self.menu_open {
+            return;
+        }
+        let up = match delta {
+            MouseScrollDelta::LineDelta(_, y) => y > 0.0,
+            MouseScrollDelta::PixelDelta(p) => p.y > 0.0,
+        };
+        let down = match delta {
+            MouseScrollDelta::LineDelta(_, y) => y < 0.0,
+            MouseScrollDelta::PixelDelta(p) => p.y < 0.0,
+        };
+        if up {
+            self.inputs.push(StarstrataInput::Up);
+        } else if down {
+            self.inputs.push(StarstrataInput::Down);
+        }
+    }
+
     /// A mouse button went down at the cursor.
     fn on_mouse_press(&mut self, button: winit::event::MouseButton) {
         let Some((x, y)) = self.cursor else {

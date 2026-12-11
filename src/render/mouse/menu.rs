@@ -146,6 +146,7 @@ impl ContextMenu {
             dimmed: vec![false; self.rows.len()],
             selected: Some(self.menu.selected),
             size: 1600,
+            closable: false,
         }
     }
 }

@@ -27,7 +27,7 @@ use winit::window::{Window, WindowId};
 
 use super::clock::TickClock;
 use super::state::UiState;
-use super::{apply_resize, close_empty_pickup, frame, glue, held, route_inputs};
+use super::{apply_resize, close_empty_pickup, frame, glue, held, menu_mouse, route_inputs};
 use crate::app::winit_input::WinitInputHandler;
 use crate::app::SHUTDOWN;
 
@@ -70,6 +70,12 @@ impl GraphicsApp {
         if quit || self.handler.close {
             return UpdateResult::Quit;
         }
+        menu_mouse::hover(
+            &self.engine,
+            &mut self.backend,
+            &mut self.handler,
+            &mut self.ui,
+        );
         apply_resize(&mut self.backend, &mut self.handler, &mut self.viewport);
 
         // Fixed timestep: every whole tick of real time owed runs a tick (a

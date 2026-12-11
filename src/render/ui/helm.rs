@@ -95,6 +95,7 @@ impl HelmScreen {
             dimmed: self.rows.iter().map(|r| r.command.is_err()).collect(),
             selected: Some(self.menu.selected),
             size: 1800,
+            closable: true,
         }]
     }
 }
