@@ -1,0 +1,228 @@
+//! Mouse controls: what hovering, left clicking and right clicking a tile
+//! do. See `docs/design/defs-and-mouse.md`.
+//!
+//! Pure presentation logic over [`TileLook`] (no window or font), so it is
+//! tested in the default build. The graphics loop in `main` turns the
+//! cursor into a tile, asks the engine to look at it and applies what
+//! these functions decide.
+//!
+//! Reach: the player's own tile and the three in front (straight ahead and
+//! the two front diagonals) are in reach of a click. Building and
+//! deconstructing need the tile straight ahead, as with **B**.
+
+use crate::game::defs::Use;
+use crate::game::look::TileLook;
+use crate::game::world::{Heading, PlayerCommand, TileState};
+use crate::render::input::StarstrataInput;
+
+/// The message shown when a clicked tile is out of reach.
+pub const TOO_FAR: &str = "Too far";
+
+/// Where the player stands and faces, for reach.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlayerAt {
+    /// Tile column on the view grid.
+    pub x: u16,
+    /// Tile row on the view grid.
+    pub y: u16,
+    /// Heading.
+    pub facing: Heading,
+}
+
+/// Whether a tile is in reach, and if not, which way to turn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// In reach now.
+    InReach,
+    /// Near, but the player must turn `(dx, dy)` first.
+    Turn(i8, i8),
+    /// Out of reach; `(dx, dy)` is the nearest of the four directions
+    /// towards it, or `None` when the player already faces that way.
+    TooFar(Option<(i8, i8)>),
+}
+
+/// How far a click reaches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Span {
+    /// Own tile and the front cone (use, pick up).
+    Cone,
+    /// Only the tile straight ahead (build, deconstruct, cancel a site).
+    Ahead,
+}
+
+/// The nearest of the four directions towards offset `(dx, dy)`: the longer
+/// axis, horizontal on a tie. `None` for `(0, 0)`.
+pub fn toward(dx: i32, dy: i32) -> Option<(i8, i8)> {
+    if (dx, dy) == (0, 0) {
+        None
+    } else if dx.abs() >= dy.abs() {
+        Some((dx.signum() as i8, 0))
+    } else {
+        Some((0, dy.signum() as i8))
+    }
+}
+
+/// Whether tile `(x, y)` is in reach of a player at `p`.
+pub fn reach(p: PlayerAt, x: u16, y: u16, span: Span) -> Reach {
+    let dx = i32::from(x) - i32::from(p.x);
+    let dy = i32::from(y) - i32::from(p.y);
+    let facing = p.facing.offset();
+    let turn_to = |dir: Option<(i8, i8)>| dir.filter(|d| *d != facing);
+    let near = dx.abs() <= 1 && dy.abs() <= 1;
+    match span {
+        Span::Cone if near => {
+            if p.facing.reaches(dx as i8, dy as i8) {
+                Reach::InReach
+            } else {
+                // Heading along either axis of the offset brings it into
+                // the cone; prefer the horizontal one.
+                let (tx, ty) = toward(dx, dy).expect("not the own tile");
+                Reach::Turn(tx, ty)
+            }
+        }
+        Span::Ahead if near && (dx == 0) != (dy == 0) => {
+            let dir = (dx as i8, dy as i8);
+            if dir == facing {
+                Reach::InReach
+            } else {
+                Reach::Turn(dir.0, dir.1)
+            }
+        }
+        _ => Reach::TooFar(turn_to(toward(dx, dy))),
+    }
+}
+
+/// What a click asks the game loop to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ClickEffect {
+    /// Nothing.
+    None,
+    /// Enqueue these commands in order, and show `message` if any.
+    Enqueue {
+        commands: Vec<PlayerCommand>,
+        message: Option<&'static str>,
+    },
+    /// Open a look window (detailed look or crew inspect).
+    Look(LookScreen),
+    /// Turn (if `face`) and open the build menu for the tile.
+    Build { face: Option<(i8, i8)> },
+}
+
+/// The effect of acting on tile `(x, y)` with `command`: in reach it is
+/// enqueued; near, the player turns first (and, when `then_act`, acts in
+/// the same go); far, the player turns towards it and is told "Too far".
+fn act(
+    p: PlayerAt,
+    x: u16,
+    y: u16,
+    span: Span,
+    command: PlayerCommand,
+    then_act: bool,
+) -> ClickEffect {
+    match reach(p, x, y, span) {
+        Reach::InReach => ClickEffect::Enqueue {
+            commands: vec![command],
+            message: None,
+        },
+        Reach::Turn(dx, dy) => {
+            let mut commands = vec![PlayerCommand::Face { dx, dy }];
+            if then_act {
+                commands.push(command);
+            }
+            ClickEffect::Enqueue {
+                commands,
+                message: None,
+            }
+        }
+        Reach::TooFar(dir) => ClickEffect::Enqueue {
+            commands: dir
+                .map(|(dx, dy)| PlayerCommand::Face { dx, dy })
+                .into_iter()
+                .collect(),
+            message: Some(TOO_FAR),
+        },
+    }
+}
+
+/// The `UseTile` command for tile `(x, y)` from the player at `p`.
+fn use_tile(p: PlayerAt, x: u16, y: u16) -> PlayerCommand {
+    let dx = (i32::from(x) - i32::from(p.x)).clamp(-1, 1) as i8;
+    let dy = (i32::from(y) - i32::from(p.y)).clamp(-1, 1) as i8;
+    PlayerCommand::UseTile { dx, dy }
+}
+
+/// The item a click picks up: the newest stack whose default use is
+/// `PickUp` (as **G** takes the newest), whole.
+fn pick_up_target(look: &TileLook) -> Option<PlayerCommand> {
+    look.items
+        .iter()
+        .rev()
+        .find(|i| i.default_use == Use::PickUp)
+        .map(|i| PlayerCommand::PickUp {
+            item: i.id,
+            count: u16::MAX,
+        })
+}
+
+/// Whether the tile's own default use is something a click does.
+fn usable(look: &TileLook) -> bool {
+    matches!(look.tile_use, Use::Toggle | Use::Pilot)
+}
+
+/// A left click on the tile `look` describes.
+///
+/// - Crew there: inspect the first (passive: never disturbs them).
+/// - An item to pick up: pick up its whole stack.
+/// - A tile that toggles or is piloted: use it.
+/// - Anything else: the detailed look window.
+///
+/// Using or picking up needs reach: a near tile the player doesn't face
+/// only turns them (click again to act); a far one turns them towards it
+/// and says "Too far". Looking works at any range.
+pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
+    if let Some(crew) = look.crew.first() {
+        return ClickEffect::Look(LookScreen::inspect(look, crew.id));
+    }
+    if let Some(command) = pick_up_target(look) {
+        return act(player, look.x, look.y, Span::Cone, command, false);
+    }
+    if usable(look) {
+        let command = use_tile(player, look.x, look.y);
+        return act(player, look.x, look.y, Span::Cone, command, false);
+    }
+    ClickEffect::Look(LookScreen::detailed(look))
+}
+
+/// The tile's use as a menu row: "Open", "Seal", "Switch off", "Take the
+/// helm".
+pub fn use_label(look: &TileLook) -> Option<&'static str> {
+    match look.tile_use {
+        Use::Toggle => Some(match look.state {
+            Some(TileState::Door { open: true }) => "Close",
+            Some(TileState::Door { open: false }) => "Open",
+            Some(TileState::Airlock { sealed: true }) => "Unseal",
+            Some(TileState::Airlock { sealed: false }) => "Seal",
+            Some(TileState::Machine { on: false }) => "Switch on",
+            Some(TileState::Machine { on: true }) | None => "Switch off",
+        }),
+        Use::Pilot => Some("Take the helm"),
+        Use::Nothing | Use::Browse | Use::PickUp => None,
+    }
+}
+
+/// A window pixel `(wx, wy)` as a framebuffer pixel, for a `win`-sized
+/// window drawn from an `fb`-sized framebuffer (stretched to fill it).
+pub fn window_to_framebuffer(wx: f64, wy: f64, win: (u32, u32), fb: (u32, u32)) -> (f32, f32) {
+    let sx = f64::from(fb.0) / f64::from(win.0.max(1));
+    let sy = f64::from(fb.1) / f64::from(win.1.max(1));
+    ((wx * sx) as f32, (wy * sy) as f32)
+}
+
+mod look;
+mod menu;
+
+pub use look::*;
+pub use menu::*;
+
+#[cfg(test)]
+mod tests;

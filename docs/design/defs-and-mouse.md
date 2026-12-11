@@ -19,7 +19,7 @@ the definitions:
 | Performance | The tables are a few dozen entries held in memory; a lookup is a short scan with no allocation. Power caches its networks and rebuilds only when tiles, producers, draws or overrides change. |
 | Left click | Uses the thing's **default use**, set per kind in the files: `Toggle` (doors, airlocks, machines), `Pilot` (helm), `Browse` (storage), `PickUp` (items, overridable per item kind), `Nothing` (walls, a statue). |
 | Left click range | Only the player's own tile and the three tiles in front (straight ahead and the two front diagonals: a wide cone). A near tile you don't face turns you first; a far tile turns you and says "Too far". **E** stays straight ahead only. |
-| Right click | A dropdown at the cursor: use, Build (sub-menu), Deconstruct, Pick up, Inspect (crew: passive, never disturbs them; Talk comes later), and **Detailed look** on every tile and object. |
+| Right click | A dropdown at the cursor: use, Build (sub-menu), Deconstruct, Pick up, Inspect (crew: passive, never disturbs them; Talk comes later), Climb, and **Detailed look** on every tile and object. On a dark tile only what can be felt for is offered: use (a door or a switch), Climb, and Detailed look; no Pick up, Inspect, Build or other site rows. |
 | Hover | Outlines the tile and shows a tooltip in the bottom right: name and state ("Door (open)"), powered or not, items on the tile, crew name and role. With F3 on it adds air, temperature, light, power network, coordinates and grid. Dark tiles show "Too dark to see". Looking works at any range for now; later, detail falls off with distance. |
 | Detailed look | A larger window for any tile or object. For now about the tooltip's information; game systems add what can be observed passively. |
 
