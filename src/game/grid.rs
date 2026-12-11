@@ -249,14 +249,16 @@ impl Grids {
 
     /// Add a grid that already has an id (loading a save). Keeps id order.
     ///
-    /// Panics if the id is taken: a save with two grids of one id is corrupt
-    /// and is rejected before this is called.
-    pub fn insert(&mut self, grid: Grid) {
-        let at = match self.grids.binary_search_by_key(&grid.id, |g| g.id) {
-            Ok(_) => panic!("grid {:?} already exists", grid.id),
-            Err(at) => at,
-        };
-        self.grids.insert(at, grid);
+    /// Refuses a grid whose id is taken (a corrupt save), leaving the grids
+    /// as they were.
+    pub fn insert(&mut self, grid: Grid) -> Result<(), &'static str> {
+        match self.grids.binary_search_by_key(&grid.id, |g| g.id) {
+            Ok(_) => Err("duplicate grid id"),
+            Err(at) => {
+                self.grids.insert(at, grid);
+                Ok(())
+            }
+        }
     }
 
     /// The id the next spawned grid gets.
@@ -462,17 +464,37 @@ mod tests {
     fn insert_keeps_id_order() {
         let mut grids = Grids::new();
         for id in [4, 1, 9] {
-            grids.insert(Grid::new(
-                GridId(id),
-                TileMap::filled(1, 1, TileKind::Floor),
-                GridTransform::IDENTITY,
-                true,
-            ));
+            grids
+                .insert(Grid::new(
+                    GridId(id),
+                    TileMap::filled(1, 1, TileKind::Floor),
+                    GridTransform::IDENTITY,
+                    true,
+                ))
+                .unwrap();
         }
         assert_eq!(
             grids.iter().map(|g| g.id.0).collect::<Vec<_>>(),
             vec![1, 4, 9]
         );
         assert_eq!(grids.next_id(), GridId(10));
+    }
+
+    #[test]
+    fn insert_refuses_a_taken_id() {
+        let grid = |w| {
+            Grid::new(
+                GridId(3),
+                TileMap::filled(w, 1, TileKind::Floor),
+                GridTransform::IDENTITY,
+                true,
+            )
+        };
+        let mut grids = Grids::new();
+        grids.insert(grid(1)).unwrap();
+        assert_eq!(grids.insert(grid(2)), Err("duplicate grid id"));
+        assert_eq!(grids.len(), 1);
+        let kept = grids.get(GridId(3)).unwrap().level(0).unwrap();
+        assert_eq!(kept.tile_map.width(), 1, "the first grid is kept");
     }
 }
