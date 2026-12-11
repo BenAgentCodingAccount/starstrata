@@ -2,6 +2,7 @@
 //! rate, and draw a frame. Each step lives in its own module.
 
 mod click;
+mod clock;
 mod frame;
 mod game_input;
 mod glue;
@@ -21,6 +22,7 @@ use winit::platform::pump_events::{EventLoopExtPumpEvents, PumpStatus};
 
 use super::winit_input::WinitInputHandler;
 use super::SHUTDOWN;
+use clock::TickClock;
 use state::UiState;
 
 /// Run the game in the window until it closes or the player quits. Raw
@@ -41,14 +43,15 @@ pub(crate) fn run_graphics_loop(
     let mut viewport = Viewport::new(options.resolution.0 as u32, options.resolution.1 as u32);
     let tick_rate = options.tick_rate.max(1);
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
-    let mut last_tick = Instant::now();
+    let mut clock = TickClock::new(tick_duration);
+    let mut last_frame = Instant::now();
     let mut ui = UiState::default();
 
     while !SHUTDOWN.load(Ordering::SeqCst) {
         handler.menu_open = ui.screens.any_open();
         // Wait for input until the next tick is due (no busy spin); while a
         // grid moves, wake every frame so it glides between ticks.
-        let mut wait = tick_duration.saturating_sub(last_tick.elapsed());
+        let mut wait = clock.until_next(last_frame.elapsed());
         if engine.grids().iter().any(|g| g.moving()) {
             wait = wait.min(frame::FRAME_INTERVAL);
         }
@@ -63,20 +66,21 @@ pub(crate) fn run_graphics_loop(
         }
         apply_resize(&mut backend, handler, &mut viewport);
 
-        if last_tick.elapsed() >= tick_duration {
+        // Fixed timestep: every whole tick of real time owed runs a tick
+        // (a few at most after a stall), and what is left over carries on.
+        let now = Instant::now();
+        clock.add(now - last_frame);
+        last_frame = now;
+        while clock.take_tick() {
             engine.tick();
             if let Some(notice) = engine.take_notice() {
                 ui.say(notice.to_string());
             }
             glue::follow_player(&mut backend, &engine);
-            last_tick = Instant::now();
         }
         close_empty_pickup(&mut engine, handler, &mut ui);
 
-        let blend = starstrata::render::snapshot::tick_blend(
-            last_tick.elapsed().as_nanos(),
-            tick_duration.as_nanos(),
-        );
+        let blend = clock.blend();
         let snapshot = frame::compose_frame(&mut engine, &mut backend, handler, &mut ui, blend);
         backend.draw(&snapshot)?;
     }
