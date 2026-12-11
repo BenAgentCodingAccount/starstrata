@@ -11,10 +11,9 @@ This outranks convenience in every change, feature or fix.
 3. **Refactor now if it will be needed later.** Before and during every change, check whether the structure (files, modules, types, data flow, systems) should change for maintainability or speed. If a refactor will be needed eventually, do it now, even when it is expensive; weigh heavily in its favour.
 4. **Ask first** when unsure a refactor is worth it, or when it spans several systems or changes the design. Otherwise build feature by feature, system by system, as directed: no monolithic multi-system rewrites without approval.
 
-Oversized now, split it when you work in or next to it (counts as of 2026-12-07; drop a file from the list once it is split):
+Oversized now, split it when you work in or next to it (counts as of 2026-12-10; drop a file from the list once it is split):
 
-- Too much code in one file: `src/game/world.rs` (886 lines of code), `src/game/dock.rs` (686), `src/render/graphics/gpu/batch/mod.rs` (669), `src/render/mouse.rs` (600).
-- Inline tests push it past 700 lines; move them to a sibling `tests.rs` (see Tests): `src/render/graphics/ui_draw.rs` (885), `src/game/engine.rs` (779), `src/render/graphics/mod.rs` (749), `src/game/power.rs` (743).
+- Too much code in one file: `src/game/dock.rs` (686 lines of code), `src/render/graphics/gpu/batch/mod.rs` (669), `src/render/mouse.rs` (600).
 
 ## Simulation rules
 
@@ -22,7 +21,7 @@ Code comments cite these as "AGENTS.md Rule #N".
 
 1. **The simulation knows nothing of rendering.** `src/game/` never imports graphics, windowing, UI or TUI crates and never names `crate::render`, tests included (`tests/integration/layering.rs` checks). It builds and runs headless; nothing in it needs the `graphics` feature, and the default build must compile without any graphics crate. Viewports read it through `src/game/view.rs` between or during ticks, read-only, and pick sprites themselves (`src/render/snapshot/entities.rs`). Don't assume one global state shared by viewports. Graphics code lives in `src/render/` behind `#[cfg(feature = "graphics")]`.
 2. **Discrete ticks only.** Every state change happens in a tick (`tick_count`); never pass a frame `dt` into the simulation. The same start state and inputs must give identical results.
-3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. The player gets one command per tick: a turn (`Face`) and the command after it count as one (`take_tick_commands` in `engine.rs`).
+3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. The player gets one command per tick: a turn (`Face`) and the command after it count as one (`take_tick_commands` in `engine/mod.rs`).
 4. **Fixed system order.** `default_schedule()` in `src/game/schedule.rs` registers every system in an order that is part of determinism: add new systems there, never reorder existing ones.
 5. **No iteration-order leaks.** `HashMap`/`HashSet` are for lookups only (iterating one in `src/game/` is a clippy error, `iter_over_hash_type`). `Query::iter` order changes across save and load: sort by `PersistId` (or position) before order can change a result, as the crew systems do.
 6. **ECS.** Entities are pure IDs with minimal, composable data components. Each tick system is a `bevy_ecs` system (`pub fn name_system(world: &mut World)`, reaching the `Grids` resource through `with_grids`; state kept between ticks goes in a `Local`) and does one well-defined transformation.
@@ -30,7 +29,7 @@ Code comments cite these as "AGENTS.md Rule #N".
 ## Where things go
 
 - **Stats and rules of kinds of things** go in `assets/defs/*.ron`, never in code: names, costs, stack sizes, power numbers, default uses, light, what blocks light or crew, what builds on what, crew routines. They come from the `Defs` resource (`engine.defs()`, or `world.resource::<Defs>()` in a system). Code keeps only the kinds themselves and rules about a tile's state (a door blocks while closed). One instance that differs from its kind gets a `StatOverrides`. See `docs/design/defs-and-mouse.md`.
-- **Components** go in `src/game/world.rs` or in the module that owns the feature (for example `src/game/construction.rs`).
+- **Components** go in `src/game/world/components.rs` or in the module that owns the feature (for example `src/game/construction.rs`).
 - **Tick systems** go in `src/game/systems/`, one module per area, chained into `default_schedule()`. Import them from `crate::game::systems`, and the schedule's resources and helpers from `crate::game::schedule`.
 - **Document** in doc comments how components interact, and every assumption about grid dimensions, component dependencies and tick order.
 
@@ -74,7 +73,7 @@ starstrata/
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
-│   │   ├── engine.rs    # `GameEngine`: constructors, `tick()`, read-only accessors
+│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); `tests.rs`
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `TickCommands`, `with_grids`
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
 │   │   │   ├── movement.rs      # face_system, movement_system
@@ -89,7 +88,7 @@ starstrata/
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
-│   │   ├── world.rs     # Tiles, `TileMap` and the ECS components (`Position` with its level `z`, `Path`, ...)
+│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
@@ -99,7 +98,7 @@ starstrata/
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
-│   │   ├── power.rs, construction.rs, items.rs
+│   │   ├── power/, construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
 │   │   ├── read.rs      # `read::with::<C>(&world)`: read entities through `&World` (read-only accessors take `&self`)

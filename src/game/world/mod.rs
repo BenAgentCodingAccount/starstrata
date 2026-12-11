@@ -1,0 +1,20 @@
+//! Tile map, grid geometry, and core spatial components, by concern:
+//! `tile_map` (tiles and levels' maps), `components` (entity components),
+//! `commands` (player commands and moves). Everything is re-exported here,
+//! so `crate::game::world::X` paths keep working.
+//!
+//! Pure simulation data: no rendering, no external input libraries, no delta
+//! time (AGENTS.md Rule #1 and #2). Coordinates are row-major `u16` pairs.
+
+pub use crate::game::heading::Heading;
+
+mod commands;
+mod components;
+mod tile_map;
+
+pub use commands::*;
+pub use components::*;
+pub use tile_map::*;
+
+#[cfg(test)]
+mod tests;
