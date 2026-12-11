@@ -131,6 +131,9 @@ fn push_screens(snapshot: &mut RenderSnapshot, backend: &mut RenderBackend, ui: 
     if let Some(screen) = &screens.look {
         snapshot.ui.push(screen.element(w, h));
     }
+    if let Some(menu) = &screens.escape {
+        snapshot.ui.push(menu.element(w, h));
+    }
 }
 
 /// Refresh the hovered tile's look when the cursor moved to another tile or

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::mouse::{ContextMenu, LookScreen};
-use starstrata::render::ui::{BuildScreen, HelmScreen, InventoryScreen, PickUpScreen};
+use starstrata::render::ui::{BuildScreen, EscapeMenu, HelmScreen, InventoryScreen, PickUpScreen};
 
 /// How long a transient message stays on screen.
 const MESSAGE_TIME: Duration = Duration::from_secs(2);
@@ -23,6 +23,8 @@ pub(super) struct Screens {
     pub context: Option<ContextMenu>,
     /// The detailed look window.
     pub look: Option<LookScreen>,
+    /// The escape menu (pauses the game); opens only with nothing else open.
+    pub escape: Option<EscapeMenu>,
 }
 
 impl Screens {
@@ -34,6 +36,7 @@ impl Screens {
             || self.helm.is_some()
             || self.context.is_some()
             || self.look.is_some()
+            || self.escape.is_some()
     }
 
     /// Whether held WASD (walk or pan) is swallowed. The build screen is not
@@ -44,11 +47,12 @@ impl Screens {
             || self.helm.is_some()
             || self.context.is_some()
             || self.look.is_some()
+            || self.escape.is_some()
     }
 
     /// Whether held `=`/`-` (zoom) is swallowed.
     pub fn blocks_held_zoom(&self) -> bool {
-        self.inventory.is_some() || self.pickup.is_some()
+        self.inventory.is_some() || self.pickup.is_some() || self.escape.is_some()
     }
 }
 
@@ -87,6 +91,10 @@ pub(super) struct UiState {
     pub hover: Option<((u16, u16), u64, starstrata::game::TileLook)>,
     /// A transient message and when it was set.
     pub message: Option<(String, Instant)>,
+    /// The options file, where settings changed in game are written.
+    pub options_path: std::path::PathBuf,
+    /// The start zoom setting: tiles each way from the player.
+    pub start_tiles: u32,
 }
 
 impl UiState {

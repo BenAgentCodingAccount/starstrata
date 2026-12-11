@@ -112,7 +112,7 @@ impl PickUpScreen {
 
         // Prompt closed.
         match input {
-            StarstrataInput::PickUp | StarstrataInput::Quit => PickUpEffect::Close,
+            StarstrataInput::PickUp | StarstrataInput::Back => PickUpEffect::Close,
             StarstrataInput::Confirm => {
                 let row = &rows[self.menu.selected];
                 if row.fits == 0 {
@@ -321,9 +321,9 @@ mod tests {
         let mut screen = PickUpScreen::open(&rows);
         screen.handle(StarstrataInput::Confirm, &rows); // open prompt
         assert_eq!(
-            screen.handle(StarstrataInput::Quit, &rows),
+            screen.handle(StarstrataInput::Back, &rows),
             PickUpEffect::None,
-            "Quit closes prompt only"
+            "Back closes prompt only"
         );
         assert!(screen.prompt.is_none());
         // The inventory (ground-item) menu stays open.
@@ -335,9 +335,9 @@ mod tests {
         let rows = vec![ration_ground_row(7, 5, 3)];
         let mut screen = PickUpScreen::open(&rows);
         assert_eq!(
-            screen.handle(StarstrataInput::Quit, &rows),
+            screen.handle(StarstrataInput::Back, &rows),
             PickUpEffect::Close,
-            "Quit closes the screen"
+            "Back closes the screen"
         );
     }
 

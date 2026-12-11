@@ -49,6 +49,15 @@ pub struct Options {
     /// renderer is the default; the CPU one is also used when no GPU starts.
     #[serde(default)]
     pub software_render: bool,
+    /// Tiles shown each way from the player, along the window's longer
+    /// axis, when a game starts (the start zoom; set in the escape menu's
+    /// Settings).
+    #[serde(default = "default_start_tiles_each_way")]
+    pub start_tiles_each_way: u32,
+}
+
+fn default_start_tiles_each_way() -> u32 {
+    12
 }
 
 fn default_tick_rate() -> u32 {
@@ -72,6 +81,7 @@ impl Default for Options {
             renderer: default_renderer(),
             tile_size_px: default_tile_size_px(),
             software_render: false,
+            start_tiles_each_way: default_start_tiles_each_way(),
         }
     }
 }
@@ -134,6 +144,17 @@ impl Options {
         Ok(options)
     }
 
+    /// Set the start zoom in the options file at `path`, keeping its other
+    /// options as written there (not as overridden on the command line).
+    /// A missing file is created with the defaults.
+    pub fn save_start_tiles(path: &Path, tiles: u32) -> std::io::Result<()> {
+        let options = Options {
+            start_tiles_each_way: tiles,
+            ..Options::load_or_create(path)?
+        };
+        options.save(path)
+    }
+
     /// Serialize options to `path` as TOML.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
         validate_options_path(path)?;
@@ -169,6 +190,7 @@ mod tests {
             renderer: RendererChoice::Terminal,
             tile_size_px: 64,
             software_render: true,
+            start_tiles_each_way: 20,
         };
         options.save(&path).unwrap();
 
@@ -207,10 +229,25 @@ mod tests {
             renderer: RendererChoice::Auto,
             tile_size_px: 128,
             software_render: false,
+            start_tiles_each_way: 12,
         };
         options.save(&path).unwrap();
         let loaded = Options::load_or_create(&path).unwrap();
         assert_eq!(loaded.tile_size_px, 128);
+    }
+
+    #[test]
+    fn save_start_tiles_keeps_the_files_other_options() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("starstrata.toml");
+        std::fs::write(&path, "tick_rate = 30\n").unwrap();
+        Options::save_start_tiles(&path, 8).unwrap();
+        let loaded = Options::load_from(&path).unwrap();
+        assert_eq!(loaded.start_tiles_each_way, 8);
+        assert_eq!(loaded.tick_rate, 30);
+        // An old file without the setting gets the default.
+        std::fs::write(&path, "tick_rate = 30\n").unwrap();
+        assert_eq!(Options::load_from(&path).unwrap().start_tiles_each_way, 12);
     }
 
     #[test]

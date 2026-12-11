@@ -69,7 +69,7 @@ impl HelmScreen {
                 Ok(command) => BuildEffect::Enqueue(command),
                 Err(why) => BuildEffect::Message(why.to_string()),
             },
-            StarstrataInput::Quit | StarstrataInput::Interact => BuildEffect::Close,
+            StarstrataInput::Back | StarstrataInput::Interact => BuildEffect::Close,
             StarstrataInput::Up | StarstrataInput::Down => {
                 self.menu.handle(input);
                 BuildEffect::None
@@ -152,7 +152,7 @@ mod tests {
             screen.handle(StarstrataInput::Confirm),
             BuildEffect::Enqueue(PlayerCommand::LeaveHelm)
         );
-        assert_eq!(screen.handle(StarstrataInput::Quit), BuildEffect::Close);
+        assert_eq!(screen.handle(StarstrataInput::Back), BuildEffect::Close);
     }
 
     #[test]

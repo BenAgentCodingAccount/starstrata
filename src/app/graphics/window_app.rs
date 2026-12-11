@@ -80,8 +80,12 @@ impl GraphicsApp {
 
         // Fixed timestep: every whole tick of real time owed runs a tick (a
         // few at most after a stall), and what is left over carries on.
+        // The escape menu pauses the game: time while it is open is not
+        // owed, so closing it doesn't run a burst of ticks.
         let now = Instant::now();
-        self.clock.add(now - self.last_update);
+        if self.ui.screens.escape.is_none() {
+            self.clock.add(now - self.last_update);
+        }
         self.last_update = now;
         let mut ticked = false;
         while self.clock.take_tick() {

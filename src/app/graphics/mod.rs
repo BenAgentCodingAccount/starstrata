@@ -3,6 +3,7 @@
 
 mod click;
 mod clock;
+mod escape_input;
 mod frame;
 mod game_input;
 mod glue;
@@ -30,7 +31,7 @@ use window_app::GraphicsApp;
 /// terminal mode is never entered here.
 pub(crate) fn run_graphics_loop(
     options: Options,
-    debug: bool,
+    options_path: std::path::PathBuf,
     mut backend: RenderBackend,
     event_loop: winit::event_loop::EventLoop<()>,
     handler: Box<WinitInputHandler>,
@@ -38,7 +39,7 @@ pub(crate) fn run_graphics_loop(
     mut engine: GameEngine,
 ) -> io::Result<()> {
     glue::load_graphics_assets(&mut backend, engine.defs());
-    engine.set_debug(debug);
+    engine.set_debug(options.debug);
     // The camera starts on the player, not on the world origin.
     glue::follow_player(&mut backend, &engine);
 
@@ -49,7 +50,11 @@ pub(crate) fn run_graphics_loop(
         backend,
         handler,
         window,
-        ui: UiState::default(),
+        ui: UiState {
+            options_path,
+            start_tiles: options.start_tiles_each_way,
+            ..UiState::default()
+        },
         viewport: Viewport::new(options.resolution.0 as u32, options.resolution.1 as u32),
         tick_duration,
         clock: TickClock::new(tick_duration),
@@ -75,9 +80,11 @@ fn route_inputs(
     let mut quit = false;
     for input in std::mem::take(&mut handler.inputs) {
         match route_input(ui.screens.any_open(), input) {
-            Route::Menu => menu_input::handle_menu_input(input, engine, backend, handler, ui),
+            Route::Menu => {
+                quit |= menu_input::handle_menu_input(input, engine, backend, handler, ui);
+            }
             Route::Game => {
-                quit |= game_input::handle_game_input(input, engine, backend, handler, ui);
+                game_input::handle_game_input(input, engine, backend, handler, ui);
             }
         }
     }

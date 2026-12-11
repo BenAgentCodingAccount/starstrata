@@ -157,7 +157,7 @@ impl LookScreen {
     /// A key: Esc or Enter closes.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
         match input {
-            StarstrataInput::Quit | StarstrataInput::Confirm => MenuEffect::Close,
+            StarstrataInput::Back | StarstrataInput::Confirm => MenuEffect::Close,
             _ => MenuEffect::None,
         }
     }

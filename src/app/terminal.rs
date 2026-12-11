@@ -60,7 +60,7 @@ pub(crate) fn run_terminal_loop(
                         engine.enqueue(starstrata::game::world::PlayerCommand::Face { dx, dy });
                     }
                 }
-                StarstrataInput::Quit => break,
+                StarstrataInput::Back => break,
                 StarstrataInput::Skip => {} // No-op, just consume a tick
                 StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
                 StarstrataInput::PanUp

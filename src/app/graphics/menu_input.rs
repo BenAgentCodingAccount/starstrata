@@ -15,39 +15,45 @@ use super::menu_mouse::click_as_key;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
-/// Send `input` to the topmost open screen.
+/// Send `input` to the topmost open screen. Returns `true` to quit (Exit
+/// in the escape menu).
 pub(super) fn handle_menu_input(
     input: StarstrataInput,
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
     handler: &mut WinitInputHandler,
     ui: &mut UiState,
-) {
+) -> bool {
     let click = match input {
         StarstrataInput::MouseLeft { x, y } | StarstrataInput::MouseRight { x, y } => {
             Some(window_to_fb(handler, backend, x, y))
         }
         _ => None,
     };
-    // The right-click menu and the look window sit on top.
+    // The escape menu opens alone; the right-click menu and the look
+    // window sit on top of the rest.
+    if ui.screens.escape.is_some() {
+        return super::escape_input::handle(input, click, engine, backend, ui);
+    }
     if ui.screens.context.is_some() {
         context_menu_input(input, click, engine, backend, ui);
-        return;
+        return false;
     }
     if let Some(screen) = &mut ui.screens.look {
         if click.is_some() || screen.handle(input) == MenuEffect::Close {
             ui.screens.look = None;
         }
-        return;
+        return false;
     }
     let input = match click {
         Some((fx, fy)) => match click_as_key(fx, fy, engine, backend, ui) {
             Some(input) => input,
-            None => return,
+            None => return false,
         },
         None => input,
     };
     keyboard_menu_input(input, engine, handler, ui);
+    false
 }
 
 /// Input to the right-click menu: a click on a row picks it, a click

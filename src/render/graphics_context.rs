@@ -6,7 +6,7 @@
 //! `GraphicsContext` is a single RAII guard that owns every terminal and
 //! graphics resource acquired during startup. Resources are constructed in
 //! a fixed order and dropped in true reverse order, so a clean shutdown
-//! (Ctrl-C, `q`, or normal exit) always restores the terminal.
+//! (Ctrl-C, Esc, or normal exit) always restores the terminal.
 //!
 //! Phase P0-1: `Window` and `Buffer` are `Box<dyn std::any::Any>` stubs
 //! (real `winit::window::Window` / `softbuffer::Buffer` construction lands
