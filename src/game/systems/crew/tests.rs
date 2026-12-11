@@ -971,3 +971,77 @@ fn an_unreachable_wander_target_waits_before_the_next_try() {
         "{draws} ticks drew from the RNG, at most {most} should"
     );
 }
+
+/// A crew member who crosses a dock while someone stands in the door it
+/// opened behind it still closes that door once the doorway is clear: the
+/// door is remembered on its own grid, not forgotten at the dock.
+#[test]
+fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
+    use crate::game::demo_scene::{SHUTTLE_PORT, STATION_PORT};
+    let mut engine = GameEngine::new_demo_scene();
+    let station = crate::game::GridId::PRIMARY;
+    let ship = crate::game::GridId(1);
+    // Open both ports; a door just inside the station's port, open.
+    let door = Position::new(station, STATION_PORT.0 - 1, STATION_PORT.1, 0);
+    for (g, (x, y)) in [(station, STATION_PORT), (ship, SHUTTLE_PORT)] {
+        let map = &mut engine
+            .grids_mut()
+            .get_mut(g)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .tile_map;
+        map.set_state(x, y, TileState::Airlock { sealed: false })
+            .unwrap();
+    }
+    {
+        let map = &mut engine.base_level_mut().tile_map;
+        map.set_tile(door.x, door.y, TileKind::Door).unwrap();
+        map.set_state(door.x, door.y, TileState::Door { open: true })
+            .unwrap();
+    }
+    // The crew member is on the station port, about to cross, having
+    // opened the door; the player stands in the doorway.
+    let crew = engine
+        .ecs
+        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
+        .iter(&engine.ecs)
+        .next()
+        .unwrap();
+    let port = Position::new(station, STATION_PORT.0, STATION_PORT.1, 0);
+    let across = Position::new(ship, SHUTTLE_PORT.0, SHUTTLE_PORT.1, 0);
+    let mut c = engine.ecs.entity_mut(crew);
+    c.remove::<Routine>();
+    c.insert((
+        port,
+        Path(vec![across]),
+        OpenedDoor(Some(door)),
+        StepCooldown(0),
+    ));
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() = door;
+
+    let door_open = |engine: &GameEngine| {
+        engine.base_level().tile_map.state(door.x, door.y) == Some(TileState::Door { open: true })
+    };
+    for _ in 0..10 {
+        engine.tick();
+        if engine.ecs.get::<Position>(crew).unwrap().grid == ship {
+            break;
+        }
+    }
+    assert_eq!(
+        engine.ecs.get::<Position>(crew).unwrap().grid,
+        ship,
+        "crossed"
+    );
+    assert!(door_open(&engine), "held open by the player");
+    // The player steps out of the doorway: the crew member closes it.
+    *engine.ecs.get_mut::<Position>(player).unwrap() =
+        Position::new(station, door.x - 1, door.y, 0);
+    for _ in 0..10 {
+        engine.tick();
+    }
+    assert!(!door_open(&engine), "closed once the doorway is clear");
+    assert_eq!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0, None);
+}

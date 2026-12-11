@@ -132,11 +132,10 @@ pub fn crew_move_system(world: &mut World) {
                         if let Some(mut p) = world.get_mut::<Path>(entity) {
                             p.0 = new_path;
                         }
-                        // A door it opened stays open: it is on the grid
-                        // left behind.
-                        if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
-                            od.0 = None;
-                        }
+                        // A door it opened is still remembered: step 2
+                        // closes it on its own grid once nobody is in it
+                        // (a person in the doorway may have kept it open
+                        // until now).
                     }
                     _ => {
                         if let Some(mut p) = world.get_mut::<Path>(entity) {
