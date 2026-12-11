@@ -15,9 +15,12 @@ use crate::game::world::Position;
 
 /// Light system: sets every level's `light` each tick.
 ///
-/// A grid's levels are lit together, since light crosses between them. The
-/// result is cached per grid and recomputed only when a level's tiles,
-/// powered list, light-giving decorations or the player on it change.
+/// A grid's levels are lit together, since light crosses between them. A
+/// grid is recomputed only when a level's tiles, powered list, light-giving
+/// decorations or the player on it change, and only then are its levels'
+/// light maps written. Between recomputes each level keeps the map last
+/// written: nothing else writes `Level::light` (a loaded game starts a
+/// fresh `LightState`, which recomputes every grid).
 pub struct LightState {
     caches: BTreeMap<GridId, LightCache>,
     /// Number of times a grid's light has been (re)computed. For testing
@@ -25,10 +28,10 @@ pub struct LightState {
     recompute_count: usize,
 }
 
-/// The inputs and result of one grid's last light computation.
+/// The inputs of one grid's last light computation. Its result lives in
+/// the grid's levels.
 struct LightCache {
     inputs: Vec<LevelInputs>,
-    lights: Vec<LightMap>,
 }
 
 /// What one level's light depends on. The openings between levels follow
@@ -138,11 +141,10 @@ impl LightState {
             if !fresh {
                 self.recompute_count += 1;
                 let lights = light_grid(grid, defs, &decorations, &players);
-                self.caches.insert(id, LightCache { inputs, lights });
-            }
-            let lights = &self.caches[&id].lights;
-            for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
-                level.light = light.clone();
+                for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
+                    level.light = light;
+                }
+                self.caches.insert(id, LightCache { inputs });
             }
         }
     }
@@ -307,5 +309,35 @@ mod tests {
         // A floor elsewhere on the deck lets nothing through: lit only by
         // spreading across the deck from the hole.
         assert_eq!(light_at(upper, hx, hy + 3), Light::MAX_LIGHT - 4);
+    }
+
+    #[test]
+    fn a_grid_added_later_is_lit_and_keeps_its_light_between_recomputes() {
+        let mut engine = crate::game::engine::GameEngine::new_demo_scene();
+        engine.tick();
+        // A new ship with a reactor (which gives light) on it.
+        let ship =
+            engine
+                .grids_mut()
+                .spawn_grid(empty_map(), GridTransform::at_tile(400, 400, 0), false);
+        engine.spawn_with_id((Position::new(ship, 10, 10, 0), Decoration { kind: 1 }));
+        engine.tick();
+        let lit = engine
+            .grids()
+            .get(ship)
+            .unwrap()
+            .level(0)
+            .unwrap()
+            .light
+            .clone();
+        assert!(light_at(&lit, 10, 10) > 0, "the new grid is lit");
+        // Nothing on it changes: its light is left as it was.
+        for _ in 0..3 {
+            engine.tick();
+        }
+        assert_eq!(
+            engine.grids().get(ship).unwrap().level(0).unwrap().light,
+            lit
+        );
     }
 }
