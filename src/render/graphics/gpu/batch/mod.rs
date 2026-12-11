@@ -17,9 +17,7 @@
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
-use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE};
 use crate::game::heading::Heading;
-use crate::game::trig::{cos_q30, sin_q30, ONE_Q30};
 use crate::render::atmos_colors::{band_color, OVERLAY_ALPHA};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::canvas::Canvas;
@@ -33,7 +31,7 @@ use crate::render::graphics::tilemap_renderer::{
 };
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
-use crate::render::lighting::{brightness, drawn_level};
+use crate::render::lighting::brightness;
 use crate::render::snapshot::{GridLayer, RenderSnapshot, SpriteId};
 
 /// Which coordinate space a quad's rectangle is in.
@@ -64,60 +62,6 @@ pub enum ImageKey {
     SiteOverlay,
     /// A glyph coverage bitmap, by glyph key (character and size).
     Glyph(u64),
-}
-
-/// Where a grid's tile space sits in the frame being drawn (the tile space
-/// of the grid the player is on): turned by an angle, then moved.
-///
-/// `apply` maps a point of the grid to the frame:
-/// `(cos * x - sin * y + dx, sin * x + cos * y + dy)`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Pose {
-    /// Cosine of the angle.
-    pub cos: f32,
-    /// Sine of the angle (clockwise, y down).
-    pub sin: f32,
-    /// Move in x, in tiles.
-    pub dx: f32,
-    /// Move in y, in tiles.
-    pub dy: f32,
-}
-
-impl Pose {
-    /// No turn, no move.
-    pub const IDENTITY: Pose = Pose {
-        cos: 1.0,
-        sin: 0.0,
-        dx: 0.0,
-        dy: 0.0,
-    };
-
-    /// The pose of a fixed-point grid transform, for drawing. Exact quarter
-    /// turns stay exact.
-    pub fn from_transform(t: &GridTransform) -> Self {
-        let one = ONE_Q30 as f32;
-        let unit = TRANSFORM_UNITS_PER_TILE as f64;
-        Pose {
-            cos: cos_q30(t.angle) as f32 / one,
-            sin: sin_q30(t.angle) as f32 / one,
-            dx: (t.x as f64 / unit) as f32,
-            dy: (t.y as f64 / unit) as f32,
-        }
-    }
-
-    /// Map a point of the grid into the frame.
-    pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
-        (
-            self.cos * x - self.sin * y + self.dx,
-            self.sin * x + self.cos * y + self.dy,
-        )
-    }
-
-    /// Map a point of the frame into the grid (the inverse of [`Self::apply`]).
-    pub fn unapply(&self, x: f32, y: f32) -> (f32, f32) {
-        let (x, y) = (x - self.dx, y - self.dy);
-        (self.cos * x + self.sin * y, -self.sin * x + self.cos * y)
-    }
 }
 
 /// One textured quad.
@@ -191,7 +135,7 @@ pub struct FrameBatch {
 }
 
 /// Grey multiplier for a light level (level 15 is white: unchanged).
-fn light_mul(level: u8) -> [u8; 4] {
+pub(super) fn light_mul(level: u8) -> [u8; 4] {
     let m = brightness(level);
     [m, m, m, 255]
 }
@@ -513,89 +457,6 @@ fn push_sites(
     }
 }
 
-/// Entities, sorted by layer then row (lower on screen in front).
-/// Entities with no registered sprite draw a magenta tile. They turn with
-/// their grid.
-fn push_entities(
-    assets: &RenderAssets,
-    snapshot: &RenderSnapshot,
-    camera: &Camera,
-    pose: Pose,
-    quads: &mut Vec<Quad>,
-) {
-    let first = quads.len();
-    let mut drawn: Vec<_> = snapshot
-        .entities
-        .iter()
-        .filter_map(|e| {
-            assets.sprites.images(e.sprite).map(|(images, d)| {
-                let (sprite, _) = images.sprite_for(e.heading);
-                (e, sprite, d, images.pick(e.heading))
-            })
-        })
-        .collect();
-    drawn.sort_by(|a, b| {
-        a.0.layer
-            .cmp(&b.0.layer)
-            .then_with(|| a.0.position.1.cmp(&b.0.position.1))
-    });
-
-    let (x0, y0, x1, y1) = visible_tiles(camera, pose);
-    let (view_left, view_top, view_right, view_bottom) =
-        (x0 as f32, y0 as f32, x1 as f32 + 1.0, y1 as f32 + 1.0);
-    for (entity, sprite, def, pick) in drawn {
-        // Foot point: bottom-centre of the entity's tile.
-        let foot_x = entity.position.0 as f32 + 0.5;
-        let foot_y = entity.position.1 as f32 + 1.0;
-        // Uniform scale that fits the sprite in its size in tiles.
-        let (sw, sh) = (sprite.width() as f32, sprite.height() as f32);
-        let scale = (def.size_tiles.0 / sw).min(def.size_tiles.1 / sh);
-        let (w, h) = (sw * scale, sh * scale);
-        let left = foot_x - w * def.anchor.0;
-        let top = foot_y - h * def.anchor.1;
-        let rect = [left, top, left + w, top + h];
-        if pose == Pose::IDENTITY {
-            // Exact culling against the view; posed grids use the
-            // (slightly larger) visible tile range instead.
-            let (l, t, r, b) = camera.view_rect();
-            if rect[2] <= l || rect[0] >= r || rect[3] <= t || rect[1] >= b {
-                continue;
-            }
-        } else if rect[2] <= view_left
-            || rect[0] >= view_right
-            || rect[3] <= view_top
-            || rect[1] >= view_bottom
-        {
-            continue;
-        }
-        let idx = entity.position.1 as usize * snapshot.width as usize + entity.position.0 as usize;
-        let level = drawn_level(snapshot, idx);
-        let image = ImageKey::Entity(entity.sprite, pick.image);
-        let mut quad = Quad::image(Space::World, rect, image);
-        quad.flip_x = pick.flip_x;
-        quad.mul = light_mul(level);
-        quads.push(quad);
-    }
-
-    let magenta = Color {
-        r: 255,
-        g: 0,
-        b: 255,
-        a: 255,
-    };
-    for entity in &snapshot.entities {
-        if assets.sprites.sprite(entity.sprite).is_some() {
-            continue;
-        }
-        let x = entity.position.0 as f32;
-        let y = entity.position.1 as f32 + 0.5;
-        quads.push(Quad::solid(Space::World, [x, y, x + 1.0, y + 1.0], magenta));
-    }
-    for quad in &mut quads[first..] {
-        quad.pose = pose;
-    }
-}
-
 /// [`Canvas`] that records screen-space quads instead of pixels.
 struct QuadCanvas<'a> {
     batch: &'a mut FrameBatch,
@@ -664,6 +525,12 @@ impl Canvas for QuadCanvas<'_> {
 pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
     batch.quads.iter().map(|q| q.image).collect()
 }
+
+mod entities;
+mod pose;
+
+use entities::push_entities;
+pub use pose::Pose;
 
 #[cfg(test)]
 mod tests;

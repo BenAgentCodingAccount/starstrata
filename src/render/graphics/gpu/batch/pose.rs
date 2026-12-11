@@ -1,0 +1,65 @@
+//! [`Pose`]: where a grid's tile space sits in the frame being drawn.
+
+use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE};
+use crate::game::trig::{cos_q30, sin_q30, ONE_Q30};
+
+/// Where a grid's tile space sits in the frame being drawn (the tile space
+/// of the grid the player is on): turned by an angle, then moved.
+///
+/// `apply` maps a point of the grid to the frame:
+/// `(cos * x - sin * y + dx, sin * x + cos * y + dy)`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Pose {
+    /// Cosine of the angle.
+    pub cos: f32,
+    /// Sine of the angle (clockwise, y down).
+    pub sin: f32,
+    /// Move in x, in tiles.
+    pub dx: f32,
+    /// Move in y, in tiles.
+    pub dy: f32,
+}
+
+impl Pose {
+    /// No turn, no move.
+    pub const IDENTITY: Pose = Pose {
+        cos: 1.0,
+        sin: 0.0,
+        dx: 0.0,
+        dy: 0.0,
+    };
+
+    /// The pose of a fixed-point grid transform, for drawing. Exact quarter
+    /// turns stay exact.
+    pub fn from_transform(t: &GridTransform) -> Self {
+        let one = ONE_Q30 as f32;
+        let unit = TRANSFORM_UNITS_PER_TILE as f64;
+        Pose {
+            cos: cos_q30(t.angle) as f32 / one,
+            sin: sin_q30(t.angle) as f32 / one,
+            dx: (t.x as f64 / unit) as f32,
+            dy: (t.y as f64 / unit) as f32,
+        }
+    }
+
+    /// Map a point of the grid into the frame.
+    pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
+        (
+            self.cos * x - self.sin * y + self.dx,
+            self.sin * x + self.cos * y + self.dy,
+        )
+    }
+
+    /// Map a point of the frame into the grid (the inverse of [`Self::apply`]).
+    pub fn unapply(&self, x: f32, y: f32) -> (f32, f32) {
+        let (x, y) = (x - self.dx, y - self.dy);
+        (self.cos * x + self.sin * y, -self.sin * x + self.cos * y)
+    }
+
+    /// The pose's turn rounded to whole quarter turns clockwise (0 to 3):
+    /// the turn of the grid's "up" as seen in the frame.
+    pub fn quarter_turns(&self) -> u8 {
+        let quarters = self.sin.atan2(self.cos) / std::f32::consts::FRAC_PI_2;
+        quarters.round().rem_euclid(4.0) as u8 % 4
+    }
+}

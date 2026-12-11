@@ -149,10 +149,12 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
 - **Dock** and **Undock** come from the helm menu and act on the grid the
   player is piloting; given away from a helm they are refused ("Take the
   helm first"). The reason a Dock or Undock fails is shown to the player.
-- Only docks at no quarter turn (ports facing opposite ways in their own
-  grids' frames) are allowed for now. The simulation handles any quarter
-  turn; drawing a child turned a quarter from its root, with the root
-  setting "up" for sprites, is not built yet.
+- A dock may be at any quarter turn: the child's port may face any way in
+  its own frame. Grids are drawn turned as the view grid (the player's)
+  sees them; entity sprites on a turned grid stand upright in the frame,
+  their foot point moving with the grid and their heading turned by the
+  grid's quarter turns (`render/graphics/gpu/batch/entities.rs`). Tile
+  images turn with their grid.
 
 ### Collisions and damage
 
