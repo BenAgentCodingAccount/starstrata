@@ -37,12 +37,10 @@ Optional crates, built only with the `graphics` feature (the window renderer).
 |-------|---------|---------|------------------|
 | `winit` | 0.30.5 | Apache-2.0 | The winit contributors |
 | `softbuffer` | 0.4.8 | MIT OR Apache-2.0 | Softbuffer Contributors |
-| `fontdue` | 0.6.1 (patched, see below) | MIT | Joe C (mooman219) |
+| `fontdue` | 0.9.5 | MIT OR Apache-2.0 OR Zlib | Joe C (mooman219) |
 | `image` | 0.25.10 | MIT OR Apache-2.0 | The image-rs Developers |
 | `wgpu` | 31.0.1 | MIT OR Apache-2.0 | The gfx-rs developers |
 | `pollster` | 1.0.3 | MIT OR Apache-2.0 | Joshua Barretto |
-
-> **fontdue**: built from the vendored copy in `patched-fontdue/fontdue-0.6.1` (`[patch.crates-io]` in `Cargo.toml`), with one fix: a zero glyph id no longer panics in `NonZeroU16::new_unchecked`. Version 0.6.1 is MIT only (later versions are dual-licensed). Its license text is `patched-fontdue/fontdue-0.6.1/LICENSE`; the bundled third-party licenses are in `patched-fontdue/fontdue-0.6.1/licenses/`.
 
 ---
 
