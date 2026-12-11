@@ -19,7 +19,7 @@
 //!
 //! Pure simulation: no rendering, no frame time.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use crate::game::grid::{Grid, GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::trig::{angle_delta, QUARTER_TURN};
@@ -405,6 +405,7 @@ pub fn update_transforms(grids: &mut Grids) {
 }
 
 mod find;
+mod overlap;
 
 pub use find::{dock, drop_broken_links, find_dock, undock};
 

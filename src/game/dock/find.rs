@@ -2,36 +2,15 @@
 //! ([`find_dock`]), docking, undocking, and dropping links whose ports
 //! are gone.
 
+use super::overlap::overlaps;
 use super::*;
 
 /// How a dock candidate ranks: distance squared, then parent grid, parent
 /// port and ship port, so the choice is deterministic.
 pub(super) type DockRank = (i128, GridId, i16, (u16, u16), i16, (u16, u16));
 
-/// The non-Space tiles of every level of every grid in `tree`, as `(x, y,
-/// level)` in the root's tile space and levels.
-fn solid_root_tiles(grids: &Grids, tree: &[GridId]) -> HashSet<(i32, i32, i32)> {
-    let mut out = HashSet::new();
-    for &id in tree {
-        let Some(grid) = grids.get(id) else { continue };
-        for (z, level) in grid.levels.iter() {
-            let map = &level.tile_map;
-            let root_z = grids.docks.to_root_level(id, z);
-            for y in 0..map.height() {
-                for x in 0..map.width() {
-                    if map.tile(x, y) != Some(TileKind::Space) {
-                        let (rx, ry) = grids.docks.to_root_tile(id, i32::from(x), i32::from(y));
-                        out.insert((rx, ry, root_z));
-                    }
-                }
-            }
-        }
-    }
-    out
-}
-
 /// Every port on every level of `grid`, lowest level first.
-fn grid_ports(grid: &Grid) -> Vec<PortRef> {
+pub(super) fn grid_ports(grid: &Grid) -> Vec<PortRef> {
     grid.levels
         .iter()
         .flat_map(|(z, level)| {
@@ -152,42 +131,6 @@ pub(super) fn first_that_docks(
         }
     }
     Err(first_refusal.unwrap_or("No free port in range"))
-}
-
-/// Whether snapping the ship's tree (`ship_tree`) into place by `link`
-/// would overlap the parent's tree: a non-Space tile of one on a non-Space
-/// tile of the other, on the same level.
-fn overlaps(grids: &Grids, ship_tree: &BTreeSet<GridId>, link: &DockLink) -> bool {
-    let parent_tree = grids.docks.tree(link.parent.grid);
-    let occupied = solid_root_tiles(grids, &parent_tree);
-    for &id in ship_tree {
-        let Some(g) = grids.get(id) else { continue };
-        for (z, level) in g.levels.iter() {
-            let map = &level.tile_map;
-            // Ship-tree level -> ship root -> parent grid -> parent root.
-            let ship_root_z = grids.docks.to_root_level(id, z);
-            let parent_z = ship_root_z + i32::from(link.level);
-            let Ok(parent_z) = i16::try_from(parent_z) else {
-                return true;
-            };
-            let pz = grids.docks.to_root_level(link.parent.grid, parent_z);
-            for y in 0..map.height() {
-                for x in 0..map.width() {
-                    if map.tile(x, y) == Some(TileKind::Space) {
-                        continue;
-                    }
-                    // Ship-tree tile -> ship root -> parent grid -> parent root.
-                    let (sx, sy) = grids.docks.to_root_tile(id, i32::from(x), i32::from(y));
-                    let (px, py) = link.child_to_parent(sx, sy);
-                    let (rx, ry) = grids.docks.to_root_tile(link.parent.grid, px, py);
-                    if occupied.contains(&(rx, ry, pz)) {
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    false
 }
 
 /// Drop every link whose port on either side is no longer that port: an
