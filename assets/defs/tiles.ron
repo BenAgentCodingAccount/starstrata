@@ -23,7 +23,8 @@
 //   room:        its part in a room: Inside (default), Bound (shuts a room
 //                in: walls, doors, airlocks) or Outside (Space, Ground).
 //                A room is what the outside cannot reach without crossing
-//                a Bound; seen from above through Space it shows a roof.
+//                a Bound. Seen from above through Space, a room and the
+//                bounds beside it show a ceiling, and no light crosses it.
 [
     (kind: Wall, name: "Wall", blocks_light: true, walkable: false, room: Bound),
     (kind: Floor, name: "Floor"),
@@ -33,7 +34,7 @@
     (kind: Storage, name: "Storage", default_use: Browse),
     (kind: Cable, name: "Cable"),
     (kind: Ground, name: "Ground", room: Outside),
-    (kind: Space, name: "Space", walkable: false, vertical: (sight: true), room: Outside),
+    (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside),
     (kind: Subfloor, name: "Subfloor"),
     (kind: Lamp, name: "Lamp", power_draw: 2, light: 15),
     (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true)),

@@ -1,6 +1,6 @@
 # Z-levels: grids several levels tall
 
-Status: done (phases 1 to 6). Each
+Status: done (phases 1 to 7). Each
 phase below is one pull request. Under Rule 0, every PR also splits the oversized files it
 touches.
 
@@ -32,7 +32,7 @@ level 0, or that levels are only above it.
 | Ways between levels, later | **Ramps**: like stairs, but wheeled things can use them too; other differences may come later. **Elevators**, and a **float up** move where there is no gravity and the space above is clear. The code takes a new way as one new case in one place (see *Ways between levels*). |
 | Falling | It happens where there is gravity. There is no gravity system yet, so everywhere has gravity for now, behind one function (`has_gravity`). There is no damage yet, because there is no health system. |
 | Air | Flows through Open tiles between levels. |
-| Light | Passes through Open tiles between levels. |
+| Light | Passes through Open tiles between levels, and through Space except over a sealed room's roof. |
 | Power | Each level has its own cable networks and `PowerStatus`, joined at **cable risers**: a riser tile joins the network on its level to a riser directly above it. This works like tgstation's multi-z cable hub. |
 | Viewing | You see your own level. Through Open tiles, ladders and Space you see the level below, darkened, down a few levels. Seen through Space, a room shows its roof. Levels above are hidden: the camera is under the ceiling. |
 | Out of scope | Adding or removing levels on a built grid, ramps, elevators, float up, gravity, projectiles, and changing a ship's world level. Every one of them must be possible later without a refactor (see *Built to grow*). |
@@ -302,6 +302,25 @@ Each phase is one PR with the full gate green.
    - Saves keep their definitions, so the save version is 21. The pinned
      hashes are re-pinned after the digest check: entities and grids after
      1000 and 3000 ticks match main.
+
+7. **Sealed roofs.** Done.
+   - A roof covers a room's walls, doors and airlocks too
+     (`sight::roofed_tiles`: inside a room, or a bound beside one,
+     diagonals included). A sealed station seen from above is one plain
+     ceiling. A wall with no room beside it still draws as a wall. Only
+     gaps unseal a room: doors count as walls, open or shut.
+   - **Light (simulation):** Space lets light through (`vertical: (light:
+     true, sight: true)`), except where it lies over a roofed tile
+     (`vertical::openings`). Light from an unsealed room or from a lamp out
+     in space rises through Space to the levels above, and light from above
+     falls into open areas. A sealed room's light never leaves it. The
+     light system caches the openings until a level's tiles change.
+   - **Roof light (drawing):** a roof is drawn at the light of the tile
+     above it, so only light on the viewer's side lights it (lamps on the
+     upper level, through windows but not walls, and light rising from
+     open areas below).
+   - No save format change. The pinned hashes are re-pinned after the
+     digest check: entities and grids after 1000 and 3000 ticks match main.
 
 New art: open-space ledges, a roof, stairs `_s/_n/_e`, ramps (for later), ladders and the
 cable riser, commissioned with `docs/art/z-levels-art-prompt.md` so it arrives
