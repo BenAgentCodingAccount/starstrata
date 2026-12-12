@@ -181,6 +181,14 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
                 .get(idx)
                 .is_some_and(|&d| d > depth || (d == depth && !roof))
         });
+        light_roofs_from_above(
+            engine,
+            grid,
+            z - i16::from(depth),
+            &mut layer,
+            &see_depth,
+            &roofs,
+        );
         layer.see_depth = see_depth.clone();
         layer.roofs = roofs.clone();
         top.below.push(layer);
@@ -188,6 +196,32 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
     top.see_depth = see_depth;
     top.roofs = roofs;
     top
+}
+
+/// Give each roof drawn on `layer` (level `z`, `depth` levels down) the
+/// light of the tile above it, on level `z + 1`: a ceiling is lit from
+/// above, never by the room under it.
+fn light_roofs_from_above(
+    engine: &GameEngine,
+    grid: GridId,
+    z: i16,
+    layer: &mut RenderSnapshot,
+    see_depth: &[u8],
+    roofs: &[bool],
+) {
+    let Some(above) = engine.grids().get(grid).and_then(|g| g.level(z + 1)) else {
+        return;
+    };
+    let width = layer.width as usize;
+    for (idx, _) in roofs.iter().enumerate().filter(|(_, roof)| **roof) {
+        if see_depth.get(idx) != Some(&layer.depth) {
+            continue;
+        }
+        let (x, y) = ((idx % width) as u16, (idx / width) as u16);
+        if let Some(level) = layer.light.get_mut(idx) {
+            *level = above.light.light(x, y).level;
+        }
+    }
 }
 
 /// How far down the view sees at each tile of level `z` of `grid`, and

@@ -513,3 +513,18 @@ fn through_space_a_room_below_shows_its_roof_and_hides_its_things() {
     // Space over space stays plain space.
     assert_eq!(snapshot.see_depth_at(idx(2, 2)), 0);
 }
+
+#[test]
+fn a_roof_is_lit_from_above_not_by_the_room_under_it() {
+    let (mut engine, _) = on_the_upper_deck();
+    engine.tick();
+    let snapshot = build_snapshot(&engine);
+    let idx = 76 * snapshot.width as usize + 95;
+    let below = &snapshot.below[0];
+    assert!(below.roof_at(idx), "engineering's machine, under its roof");
+    let grid = engine.grids().primary();
+    let above = grid.level(1).unwrap().light.light(95, 76).level;
+    let room = grid.level(0).unwrap().light.light(95, 76).level;
+    assert!(room > above, "engineering is lit inside");
+    assert_eq!(below.light[idx], above);
+}

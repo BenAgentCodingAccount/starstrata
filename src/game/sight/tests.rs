@@ -88,7 +88,12 @@ fn through_space_a_room_shows_its_roof_and_open_ground_shows_itself() {
     let mut view = SightDown::new(grids.primary(), defs());
     assert_eq!(view.from(4, 4, 1, SEE_BELOW_LEVELS), end(1, true));
     assert_eq!(view.from(9, 9, 1, SEE_BELOW_LEVELS), end(1, false));
-    assert_eq!(view.from(2, 4, 1, SEE_BELOW_LEVELS), end(1, false), "wall");
+    assert_eq!(
+        view.from(2, 4, 1, SEE_BELOW_LEVELS),
+        end(1, true),
+        "its wall"
+    );
+    assert_eq!(view.from(2, 2, 1, SEE_BELOW_LEVELS), end(1, true), "corner");
 }
 
 #[test]
@@ -114,4 +119,82 @@ fn a_floor_stops_the_view_and_the_lowest_level_sees_nothing() {
     assert_eq!(view.from(9, 9, 1, SEE_BELOW_LEVELS), end(0, false));
     assert_eq!(view.from(4, 4, 0, SEE_BELOW_LEVELS), end(0, false));
     assert_eq!(view.from(9, 9, 0, 0), end(0, false), "no limit left");
+}
+
+#[test]
+fn a_room_and_the_bounds_beside_it_are_roofed_but_a_lone_wall_is_not() {
+    let mut grids = station();
+    set(&mut grids, 9, 2, 0, TileKind::Wall);
+    let map = &grids.primary().level(0).unwrap().tile_map;
+    let roofed = roofed_tiles(map, &parts());
+    let at = |x: usize, y: usize| roofed[y * 12 + x];
+    assert!(at(4, 4), "inside");
+    assert!(at(2, 4) && at(2, 2) && at(6, 6), "walls and corners");
+    assert!(!at(9, 2), "a wall alone in space");
+    assert!(!at(9, 9) && !at(0, 0), "outside");
+}
+
+#[test]
+fn light_crosses_space_except_over_a_roof() {
+    use crate::game::vertical::{openings, Through};
+    let grids = station();
+    let light = openings(grids.primary(), defs(), 0, Through::Light);
+    assert!(light.contains(&(9, 9)), "over open ground");
+    assert!(light.contains(&(0, 0)), "over space");
+    assert!(!light.contains(&(4, 4)), "over a room");
+    assert!(!light.contains(&(2, 4)), "over its wall");
+    assert!(
+        openings(grids.primary(), defs(), 0, Through::Air).is_empty(),
+        "air never crosses space"
+    );
+}
+
+#[test]
+fn a_lit_room_under_a_roof_stays_dark_above_but_open_ground_lights_up() {
+    use crate::game::grid::GridId;
+    use crate::game::lighting::{compute_levels_light, LevelLight};
+    use crate::game::power::PowerStatus;
+    use crate::game::vertical::{openings, Through};
+    use crate::game::world::Position;
+    let grids = station();
+    let grid = grids.primary();
+    let none = PowerStatus::new();
+    // A reactor (light 10) in the room and one on the open floor.
+    let reactor = 1;
+    let below = [
+        (Position::new(GridId::PRIMARY, 4, 4, 0), reactor),
+        (Position::new(GridId::PRIMARY, 9, 9, 0), reactor),
+    ];
+    let up = openings(grid, defs(), 0, Through::Light);
+    let level = |z: i16| &grid.level(z).unwrap().tile_map;
+    let maps = compute_levels_light(&[
+        LevelLight {
+            defs: defs(),
+            tile_map: level(0),
+            power: &none,
+            decorations: &below,
+            player: None,
+            up: &up,
+        },
+        LevelLight {
+            defs: defs(),
+            tile_map: level(1),
+            power: &none,
+            decorations: &[],
+            player: None,
+            up: &[],
+        },
+    ]);
+    let upper = &maps[1];
+    assert_eq!(
+        upper.light(9, 9).level,
+        9,
+        "straight up from the open floor"
+    );
+    assert_eq!(
+        upper.light(4, 4).level,
+        0,
+        "the roof keeps the room's light in"
+    );
+    assert!(maps[0].light(4, 4).level > 0, "the room itself is lit");
 }

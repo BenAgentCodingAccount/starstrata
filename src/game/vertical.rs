@@ -12,6 +12,7 @@ use crate::game::defs::Defs;
 use crate::game::grid::{Grid, Grids};
 use crate::game::heading::Heading;
 use crate::game::pathfinding::crew_can_enter;
+use crate::game::sight::{roofed_tiles, room_parts};
 use crate::game::world::{Position, TileKind};
 
 /// Something that may pass down through a floor.
@@ -51,9 +52,12 @@ pub fn passes(grid: &Grid, defs: &Defs, x: u16, y: u16, lower_z: i16, what: Thro
 }
 
 /// Every tile `(x, y)`, row-major, where `what` passes between level
-/// `lower_z` and the level above ([`passes`] for each). Empty when there is
-/// no level above. One scan of the upper level, so callers cache it by that
-/// level's [`crate::game::world::TileMap::generation`].
+/// `lower_z` and the level above ([`passes`] for each), except where Space
+/// lies over a roofed tile ([`crate::game::sight::roofed_tiles`]): a sealed
+/// room's roof is a ceiling, so light from inside never leaks up through
+/// it, nor light from above down into it. Empty when there is no level
+/// above. Scans both levels, so callers cache it by their
+/// [`crate::game::world::TileMap::generation`]s.
 pub fn openings(grid: &Grid, defs: &Defs, lower_z: i16, what: Through) -> Vec<(u16, u16)> {
     let Some(upper) = lower_z.checked_add(1).and_then(|z| grid.level(z)) else {
         return Vec::new();
@@ -75,10 +79,21 @@ pub fn openings(grid: &Grid, defs: &Defs, lower_z: i16, what: Through) -> Vec<(u
     let map = &upper.tile_map;
     let width = usize::from(map.width());
     let (tiles, _) = map.cells();
+    // Under Space, a roofed tile is shut off. Found only when Space lets
+    // `what` through at all.
+    let roofed = match grid.level(lower_z) {
+        Some(lower) if lets_through[TileKind::Space as usize] => {
+            roofed_tiles(&lower.tile_map, &room_parts(defs))
+        }
+        _ => Vec::new(),
+    };
     tiles
         .iter()
         .enumerate()
-        .filter(|(_, kind)| lets_through[**kind as usize])
+        .filter(|(i, kind)| {
+            lets_through[**kind as usize]
+                && !(**kind == TileKind::Space && roofed.get(*i) == Some(&true))
+        })
         .map(|(i, _)| ((i % width) as u16, (i / width) as u16))
         .collect()
 }

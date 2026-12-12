@@ -32,6 +32,10 @@ pub struct LightState {
 /// the grid's levels.
 struct LightCache {
     inputs: Vec<LevelInputs>,
+    /// Each level's light openings to the level above, lowest first. They
+    /// follow from the tiles alone, so they are found again only when a
+    /// level's generation changes.
+    ups: Vec<Vec<(u16, u16)>>,
 }
 
 /// What one level's light depends on. The openings between levels follow
@@ -60,18 +64,23 @@ impl Default for LightState {
     }
 }
 
-/// Light every level of `grid`, lowest first.
+/// Each level's light openings to the level above, lowest first.
+fn light_openings(grid: &Grid, defs: &Defs) -> Vec<Vec<(u16, u16)>> {
+    grid.levels
+        .zs()
+        .map(|z| openings(grid, defs, z, Through::Light))
+        .collect()
+}
+
+/// Light every level of `grid`, lowest first, through `ups`
+/// ([`light_openings`]).
 fn light_grid(
     grid: &Grid,
     defs: &Defs,
     decorations: &[Vec<(Position, u16)>],
     players: &[Option<Position>],
+    ups: &[Vec<(u16, u16)>],
 ) -> Vec<LightMap> {
-    let ups: Vec<Vec<(u16, u16)>> = grid
-        .levels
-        .zs()
-        .map(|z| openings(grid, defs, z, Through::Light))
-        .collect();
     let inputs: Vec<LevelLight> = grid
         .levels
         .iter()
@@ -137,15 +146,28 @@ impl LightState {
                 })
                 .collect();
 
-            let fresh = matches!(self.caches.get(&id), Some(c) if c.inputs == inputs);
-            if !fresh {
-                self.recompute_count += 1;
-                let lights = light_grid(grid, defs, &decorations, &players);
-                for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
-                    level.light = light;
-                }
-                self.caches.insert(id, LightCache { inputs });
+            if self.caches.get(&id).is_some_and(|c| c.inputs == inputs) {
+                continue;
             }
+            self.recompute_count += 1;
+            // Openings follow from the tiles: reuse them while no level's
+            // tiles changed.
+            let same_tiles = |c: &LightCache| {
+                c.inputs.len() == inputs.len()
+                    && c.inputs
+                        .iter()
+                        .zip(&inputs)
+                        .all(|(a, b)| a.generation == b.generation)
+            };
+            let ups = match self.caches.remove(&id) {
+                Some(c) if same_tiles(&c) => c.ups,
+                _ => light_openings(grid, defs),
+            };
+            let lights = light_grid(grid, defs, &decorations, &players, &ups);
+            for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
+                level.light = light;
+            }
+            self.caches.insert(id, LightCache { inputs, ups });
         }
     }
 }

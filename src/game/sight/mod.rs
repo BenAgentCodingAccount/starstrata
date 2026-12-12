@@ -4,9 +4,12 @@
 //!
 //! - A tile whose floor lets sight through (Open, a ladder, Space) shows
 //!   the level below, down to [`SEE_BELOW_LEVELS`] levels.
-//! - Seen through Space, a tile inside a room ([`inside_rooms`]) shows its
-//!   roof, which hides what is on it and stops the view there. Through a
-//!   hole (Open, a ladder) there is no ceiling, so the tile itself shows.
+//! - Seen through Space, a roofed tile ([`roofed_tiles`]: inside a room,
+//!   or a wall, door or airlock bordering one) shows the ceiling, which
+//!   hides what is on it and stops the view there. Light does not cross it
+//!   either ([`crate::game::vertical::openings`]), so a sealed station seen
+//!   from above is one dark ceiling, lit only from above. Through a hole
+//!   (Open, a ladder) there is no ceiling, so the tile itself shows.
 //! - Space seen through Space is just space: the view stops at the top of
 //!   a column of Space, so open space is not drawn darker than it is.
 
@@ -75,6 +78,37 @@ pub fn inside_rooms(map: &TileMap, part: &[RoomPart]) -> Vec<bool> {
     state.into_iter().map(|s| s == OPEN).collect()
 }
 
+/// Which tiles of `map` are under a roof, row-major: those inside a room
+/// ([`inside_rooms`]), and every bound (wall, door, airlock) beside one,
+/// diagonals included, so a sealed station's hull and corners are roofed
+/// too. A bound with no room beside it (a wall out in space) is not.
+pub fn roofed_tiles(map: &TileMap, part: &[RoomPart]) -> Vec<bool> {
+    let inside = inside_rooms(map, part);
+    let (w, h) = (usize::from(map.width()), usize::from(map.height()));
+    let (tiles, _) = map.cells();
+    let mut roofed = inside.clone();
+    for (i, kind) in tiles.iter().enumerate() {
+        if part[*kind as usize] != RoomPart::Bound {
+            continue;
+        }
+        let (x, y) = (i % w, i / w);
+        let ys = y.saturating_sub(1)..=(y + 1).min(h - 1);
+        roofed[i] = ys
+            .into_iter()
+            .any(|ny| (x.saturating_sub(1)..=(x + 1).min(w - 1)).any(|nx| inside[ny * w + nx]));
+    }
+    roofed
+}
+
+/// Each tile kind's part in a room, by `kind as usize`.
+pub fn room_parts(defs: &Defs) -> [RoomPart; TileKind::ALL.len()] {
+    let mut part = [RoomPart::Inside; TileKind::ALL.len()];
+    for kind in TileKind::ALL {
+        part[kind as usize] = defs.tile(kind).room;
+    }
+    part
+}
+
 /// Where looking down from a tile stops.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct SightEnd {
@@ -96,7 +130,7 @@ pub struct SightDown<'a> {
     sight: [bool; TileKind::ALL.len()],
     /// Each tile kind's part in a room, by `kind as usize`.
     part: [RoomPart; TileKind::ALL.len()],
-    /// The rooms of each level a view has reached ([`inside_rooms`]).
+    /// The roofed tiles of each level a view has reached ([`roofed_tiles`]).
     rooms: BTreeMap<i16, Vec<bool>>,
 }
 
@@ -108,12 +142,10 @@ impl<'a> SightDown<'a> {
     /// A view down through `grid`, with each kind's rules from `defs`.
     pub fn new(grid: &'a Grid, defs: &Defs) -> Self {
         let mut sight = [false; TileKind::ALL.len()];
-        let mut part = [RoomPart::Inside; TileKind::ALL.len()];
         for kind in TileKind::ALL {
-            let def = defs.tile(kind);
-            sight[kind as usize] = def.vertical.sight;
-            part[kind as usize] = def.room;
+            sight[kind as usize] = defs.tile(kind).vertical.sight;
         }
+        let part = room_parts(defs);
         Self {
             grid,
             width: usize::from(grid.levels.size().0),
@@ -131,8 +163,8 @@ impl<'a> SightDown<'a> {
             .collect()
     }
 
-    /// Whether tile `idx` of level `z` is inside a room.
-    fn inside(&mut self, idx: usize, z: i16) -> bool {
+    /// Whether tile `idx` of level `z` is under a roof.
+    fn roofed(&mut self, idx: usize, z: i16) -> bool {
         let Some(level) = self.grid.level(z) else {
             return false;
         };
@@ -140,7 +172,7 @@ impl<'a> SightDown<'a> {
         let rooms = self
             .rooms
             .entry(z)
-            .or_insert_with(|| inside_rooms(&level.tile_map, part));
+            .or_insert_with(|| roofed_tiles(&level.tile_map, part));
         rooms.get(idx).copied().unwrap_or(false)
     }
 
@@ -186,8 +218,8 @@ impl<'a> SightDown<'a> {
         while depth + 1 < levels && self.sight[kinds[depth] as usize] {
             depth += 1;
             if kinds[depth - 1] == TileKind::Space
-                && self.part[kinds[depth] as usize] == RoomPart::Inside
-                && self.inside(idx, z - depth as i16)
+                && self.part[kinds[depth] as usize] != RoomPart::Outside
+                && self.roofed(idx, z - depth as i16)
             {
                 return SightEnd {
                     depth: depth as u8,
