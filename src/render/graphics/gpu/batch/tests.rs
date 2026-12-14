@@ -411,7 +411,7 @@ fn all_grids_layers_draw_together_deepest_first() {
     let (snapshot, _) = from_the_upper_deck();
     let others = other_stacks(&snapshot);
     let own = stack_views(&snapshot, &snapshot);
-    let layers = layers_back_to_front(&others, &own, Pose::IDENTITY);
+    let layers = layers_back_to_front(&others, &own, Uprights::all(Pose::IDENTITY));
     let order: Vec<(u8, bool)> = layers.iter().map(|l| (l.layer.depth, l.own)).collect();
     assert!(
         order.windows(2).all(|w| w[0].0 >= w[1].0),
@@ -431,6 +431,7 @@ fn all_grids_layers_draw_together_deepest_first() {
 fn aboard_turned(up: u16) -> (RenderSnapshot, Camera) {
     let mut snapshot = demo();
     snapshot.grids.sprite_up = up;
+    snapshot.grids.tile_up = up;
     let mut camera = camera(20.0, 90.5, 90.5);
     camera.set_turn(snapshot.grids.view_turn());
     (snapshot, camera)
@@ -508,5 +509,87 @@ fn the_reactor_draws_over_its_own_tiles_whichever_way_its_grid_turns() {
             .expect("the reactor is drawn");
         // Its 2 x 2: its own tile, the one right of it, and the two above.
         assert_near(frame_rect(quad), [x, y - 1.0, x + 2.0, y + 1.0]);
+    }
+}
+
+#[test]
+fn a_swinging_grid_fades_its_old_tiles_out_over_its_new_ones() {
+    // Half way through swinging upside down (`render::reorient`): the
+    // helm's new picture, upright to the tree, and over it the old one,
+    // upright to the grid, half faded.
+    let mut assets = RenderAssets::new();
+    let image = |v: u8| Sprite::new_test(4, 4, v, v, v, 255);
+    assets.tilemap.set_tile_images(
+        TileVisual::Helm,
+        HeadingImages::new(image(10), Some(image(20)), Some(image(30)), None),
+    );
+    let (mut snapshot, _) = aboard_turned(0x8000);
+    snapshot.grids.sprite_up = 0x4000;
+    snapshot.grids.tile_fade = Some(crate::render::snapshot::TileFade {
+        from_up: 0,
+        alpha: 128,
+    });
+    let mut camera = camera(20.0, 90.5, 90.5);
+    camera.set_turn(snapshot.grids.view_turn());
+    snapshot.lighting_enabled = false;
+    let idx = 90 * snapshot.width as usize + 90;
+    snapshot.tiles[idx] = crate::game::world::TileKind::Helm;
+    snapshot.headings[idx] = Heading::N;
+    let batch = build_frame(&mut assets, &snapshot, &camera, &no_glyphs).unwrap();
+    let helms: Vec<&Quad> = batch
+        .quads
+        .iter()
+        .filter(|q| matches!(q.image, ImageKey::Tile(v, _) if v == TileVisual::Helm.index() as u8))
+        .collect();
+    assert_eq!(helms.len(), 2, "new and old");
+    assert_eq!(
+        helms[0].image,
+        ImageKey::Tile(TileVisual::Helm.index() as u8, Heading::S)
+    );
+    assert!((helms[0].pose.cos + 1.0).abs() < 1e-6, "new: half round");
+    assert_eq!(helms[0].mul[3], 255);
+    assert_eq!(
+        helms[1].image,
+        ImageKey::Tile(TileVisual::Helm.index() as u8, Heading::N)
+    );
+    assert!(helms[1].pose.is_unturned(), "old: as the grid stands");
+    assert_eq!(helms[1].mul[3], 128, "half faded");
+    for helm in helms {
+        assert_near(frame_rect(helm), [90.0, 90.0, 91.0, 91.0]);
+    }
+}
+
+#[test]
+fn a_swinging_sprite_pivots_about_the_middle_of_its_tiles() {
+    let (snapshot, _) = aboard_turned(0);
+    for footprint in [(1u8, 1u8), (2, 2)] {
+        let mut entity = snapshot.entities[0].clone();
+        entity.position = (5, 5);
+        entity.footprint = footprint;
+        let n = f32::from(footprint.0);
+        let middle = (5.0 + n / 2.0, 6.0 - n / 2.0);
+        let distance =
+            |(x, y): (f32, f32)| ((x - middle.0).powi(2) + (y - middle.1).powi(2)).sqrt();
+        let settled = distance(entities::foot_point(
+            &entity,
+            Pose::IDENTITY,
+            Pose::IDENTITY,
+        ));
+        let mut last = entities::foot_point(&entity, Pose::IDENTITY, Pose::IDENTITY);
+        // Through a half turn, a step at a time: always as far from the
+        // middle, and never a jump.
+        for step in 1..=64u16 {
+            let foot = entities::foot_point(&entity, Pose::IDENTITY, Pose::turn(step * 0x200));
+            assert!(
+                (distance(foot) - settled).abs() < 1e-4,
+                "{footprint:?} step {step}"
+            );
+            let moved = ((foot.0 - last.0).powi(2) + (foot.1 - last.1).powi(2)).sqrt();
+            assert!(moved < 0.1, "{footprint:?} step {step} jumped {moved}");
+            last = foot;
+        }
+        // Half round, on the top of its tiles as the grid has them.
+        let top = 5.0 + 1.0 - n;
+        assert!((last.1 - top).abs() < 1e-4, "{footprint:?}: {last:?}");
     }
 }

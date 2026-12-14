@@ -26,7 +26,7 @@ pub use text::{inventory_lines, snapshot_to_grid};
 
 use crate::game::power::NetworkPower;
 use crate::game::world::{Heading, PlayerCommand, TileKind, TileState};
-use crate::game::{Defs, GridTransform, PlayerAction, PlayerActionKind};
+use crate::game::{Defs, GridId, GridTransform, PlayerAction, PlayerActionKind};
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::ui::UiElement;
 
@@ -280,9 +280,25 @@ pub struct GridLayers {
     pub others: Vec<GridLayer>,
     /// Which way is "up" for the sprites on this grid, as a binary angle in
     /// its own frame: the angle of the root of its dock tree, relative to
-    /// this grid (0 unless it is docked to a turned root). See
-    /// [`GridLayer::sprite_up`].
+    /// this grid (0 unless it is docked to a turned root), eased while the
+    /// grid swings to a new up. See [`GridLayer::sprite_up`].
     pub sprite_up: u16,
+    /// This grid's id.
+    pub id: GridId,
+    /// Which way this grid's tiles stand up; see [`GridLayer::tile_up`].
+    pub tile_up: u16,
+    /// While this grid reorients; see [`GridLayer::tile_fade`].
+    pub tile_fade: Option<TileFade>,
+}
+
+/// A grid's tiles as they stood before its "up" changed, fading out over
+/// the new ones while it reorients (`render::reorient`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TileFade {
+    /// The up the tiles stood along before (binary angle, in the frame).
+    pub from_up: u16,
+    /// How strongly they still show, 255 at the start of the swing.
+    pub alpha: u8,
 }
 
 impl GridLayers {
@@ -307,8 +323,18 @@ pub struct GridLayer {
     /// the snapshot grid's frame: the angle of the root of its dock tree.
     /// A free-flying ship's sprites turn with the ship; a ship docked a
     /// quarter turn round keeps its sprites upright to the station it is
-    /// docked to.
+    /// docked to. While the grid reorients after a dock or undock, the
+    /// window eases this from the old up to the new (`render::reorient`).
     pub sprite_up: u16,
+    /// The grid's id.
+    pub id: GridId,
+    /// Which way its tiles stand up in the frame: the tree's up, as
+    /// `sprite_up` is once any swing is over (tiles keep to whole quarter
+    /// turns from their grid, so they are never eased).
+    pub tile_up: u16,
+    /// While the grid reorients: its tiles as they stood before, drawn over
+    /// the new ones and fading out.
+    pub tile_fade: Option<TileFade>,
 }
 
 /// Atmosphere readout for a renderer, row-major, same layout as `tiles`.

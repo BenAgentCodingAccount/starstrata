@@ -106,6 +106,7 @@ fn load(name: &str, engine: &mut GameEngine, backend: &mut RenderBackend, ui: &m
     ui.screens = Screens::default();
     ui.hover = None;
     ui.helm_sent = None;
+    ui.reorient.clear();
     ui.save_name = name.to_string();
     ui.say(format!("Loaded \"{name}\""));
 }

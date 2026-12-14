@@ -190,6 +190,27 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
     the facing-down image once the nose points down the screen.
   - A free-flying ship's tiles and sprites turn with it as one rigid piece
     at any angle, seen from anywhere.
+  - **Reorienting** (`render::reorient`, presentation only). A dock or an
+    undock changes a grid's up by quarter turns in one tick. The window
+    swings it there over `REORIENT_TIME` instead of jumping: 0.4 s,
+    smoothstep-eased, and a half turn goes clockwise.
+    - Sprites pivot about the middle of the tiles they cover (`foot_point`
+      is a fixed offset from it, turned by the eased up). Each shows the
+      image for the nearest quarter turn, so a half turn passes through the
+      side view.
+    - Tiles and sites keep to whole quarter turns (`GridLayer::tile_up`).
+      The new picture is drawn, with the old one over it fading out
+      (`TileFade`, `push_layer_tiles`).
+    - Aboard, the screen follows the player's grid's eased up, so the view
+      swings round the player, who stays upright.
+    - What starts a swing:
+      - Only a change to a grid's up against its own frame. Flying, turning
+        and crossing a port start none.
+      - A grid seen for the first time, or again after leaving the view,
+        starts settled.
+      - Loading a game forgets every swing.
+      - An undock during a dock's swing turns back from wherever the swing
+        had got to.
   - The CPU renderer draws the player's grid with its fast tile and sprite
     renderers only when nothing turns it; otherwise through the quad path.
   - Not yet: a multi-tile object that isn't square would need sideways art

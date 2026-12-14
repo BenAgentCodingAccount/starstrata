@@ -103,21 +103,26 @@ pub fn push_entities(
 /// (its footprint, right of and up from its tile) as seen along `up`, half
 /// a tile in from their left. For a one-tile entity that is the bottom
 /// centre of its tile along `up`; unturned, `(x + 0.5, y + 1)`.
+///
+/// The foot is a fixed offset from the footprint's middle, turned by `up`,
+/// so as `up` swings (`render::reorient`) a sprite pivots about the middle
+/// of its tiles and lands on their new bottom. The footprint's sides along
+/// `up` are those of the nearest quarter turn.
 pub fn foot_point(entity: &RenderEntity, pose: Pose, up: Pose) -> (f32, f32) {
     let (x, y) = (entity.position.0 as f32, entity.position.1 as f32);
     let (w, h) = (
         f32::from(entity.footprint.0.max(1)),
         f32::from(entity.footprint.1.max(1)),
     );
-    let (top, bottom) = (y + 1.0 - h, y + 1.0);
-    // The footprint's corners along `up`.
-    let corners = [(x, top), (x + w, top), (x, bottom), (x + w, bottom)].map(|(cx, cy)| {
-        let (fx, fy) = pose.apply(cx, cy);
-        up.unapply(fx, fy)
-    });
-    let left = corners.iter().map(|c| c.0).fold(f32::MAX, f32::min);
-    let low = corners.iter().map(|c| c.1).fold(f32::MIN, f32::max);
-    up.apply(left + 0.5, low)
+    let (cx, cy) = pose.apply(x + w / 2.0, y + 1.0 - h / 2.0);
+    // Its width and height as seen along `up`.
+    let (w, h) = match pose.turns_to(up) % 2 {
+        0 => (w, h),
+        _ => (h, w),
+    };
+    let (ox, oy) = up.apply(0.5 - w / 2.0, h / 2.0);
+    let (zx, zy) = up.apply(0.0, 0.0);
+    (cx + ox - zx, cy + oy - zy)
 }
 
 /// `up`'s turn, moved to the foot point `(x, y)`.

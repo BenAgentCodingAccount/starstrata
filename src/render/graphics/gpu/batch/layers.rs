@@ -1,0 +1,193 @@
+//! The layers of every grid, back to front, and how each grid's images
+//! stand: [`Uprights`], with the fading tiles of a grid that is swinging to
+//! a new up (`render::reorient`).
+
+use std::borrow::Cow;
+
+use super::{push_entities, push_sites, push_tiles, Pose, Quad, TilePass};
+use crate::render::graphics::camera::Camera;
+use crate::render::graphics::frame::RenderAssets;
+use crate::render::snapshot::{GridLayer, GridLayers, RenderSnapshot, TileFade};
+
+/// Which way a grid's images stand up in the frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Uprights {
+    /// Its sprites' up ([`GridLayer::sprite_up`]; eased while it swings).
+    pub sprites: Pose,
+    /// Its tiles' and sites' up ([`GridLayer::tile_up`]).
+    pub tiles: Pose,
+    /// While it swings: the up its tiles stood along before, and how
+    /// strongly that picture still shows over the new one (255 = fully).
+    pub fade: Option<(Pose, u8)>,
+}
+
+impl Uprights {
+    /// Everything standing along `up`, nothing fading.
+    pub fn all(up: Pose) -> Self {
+        Uprights {
+            sprites: up,
+            tiles: up,
+            fade: None,
+        }
+    }
+
+    fn of(sprite_up: u16, tile_up: u16, fade: Option<TileFade>) -> Self {
+        Uprights {
+            sprites: Pose::turn(sprite_up),
+            tiles: Pose::turn(tile_up),
+            fade: fade.map(|f| (Pose::turn(f.from_up), f.alpha)),
+        }
+    }
+
+    /// The snapshot grid's.
+    pub fn own(grids: &GridLayers) -> Self {
+        Self::of(grids.sprite_up, grids.tile_up, grids.tile_fade)
+    }
+
+    /// Another grid's.
+    pub fn layer(layer: &GridLayer) -> Self {
+        Self::of(layer.sprite_up, layer.tile_up, layer.tile_fade)
+    }
+
+    /// Whether nothing is turned or fading (the CPU renderer's fast path).
+    pub fn is_unturned(&self) -> bool {
+        self.sprites.is_unturned() && self.tiles.is_unturned() && self.fade.is_none()
+    }
+}
+
+/// A layer's snapshot with the frame's presentation toggles (overlay mode
+/// and lighting), which the main loop sets on the top snapshot only.
+fn with_toggles<'a>(top: &RenderSnapshot, s: &'a RenderSnapshot) -> Cow<'a, RenderSnapshot> {
+    if s.atmos_overlay == top.atmos_overlay && s.lighting_enabled == top.lighting_enabled {
+        Cow::Borrowed(s)
+    } else {
+        let mut s = s.clone();
+        s.atmos_overlay = top.atmos_overlay;
+        s.lighting_enabled = top.lighting_enabled;
+        Cow::Owned(s)
+    }
+}
+
+/// The layers a grid is drawn as, back to front: the levels seen below it
+/// ([`RenderSnapshot::below`]), deepest first, then the grid's own level,
+/// each with the frame's presentation toggles from `top`.
+pub fn stack_views<'a>(
+    top: &RenderSnapshot,
+    grid: &'a RenderSnapshot,
+) -> Vec<Cow<'a, RenderSnapshot>> {
+    grid.below
+        .iter()
+        .rev()
+        .chain(std::iter::once(grid))
+        .map(|s| with_toggles(top, s))
+        .collect()
+}
+
+/// One layer of one grid to draw, and where.
+pub struct DrawLayer<'a> {
+    /// Where the grid sits in the snapshot grid's frame.
+    pub pose: Pose,
+    /// The layer.
+    pub layer: &'a RenderSnapshot,
+    /// Which way its images stand up in the frame: along the root of its
+    /// grid's dock tree ([`GridLayer::sprite_up`]).
+    pub up: Uprights,
+    /// Whether it is the snapshot grid's own (drawn unturned).
+    pub own: bool,
+}
+
+/// Another grid, ready to draw: where it sits, which way its sprites stand
+/// up, and its layers ([`stack_views`]).
+pub struct OtherStack<'a> {
+    /// Where the grid sits in the snapshot grid's frame.
+    pub pose: Pose,
+    /// Which way its images stand up in the frame.
+    pub up: Uprights,
+    /// Its layers, back to front.
+    pub stack: Vec<Cow<'a, RenderSnapshot>>,
+}
+
+/// Every layer of every grid, back to front: by depth below the viewer's
+/// level, deepest first, and at each depth the other grids in id order,
+/// then the snapshot grid. Drawing all grids' layers together by depth
+/// keeps a deck from covering a ship flying above it, and a ship below
+/// from covering the decks above it.
+pub fn layers_back_to_front<'a>(
+    others: &'a [OtherStack<'a>],
+    own: &'a [Cow<'a, RenderSnapshot>],
+    own_up: Uprights,
+) -> Vec<DrawLayer<'a>> {
+    let mut out: Vec<DrawLayer<'a>> = others
+        .iter()
+        .flat_map(|o| {
+            o.stack.iter().map(move |layer| DrawLayer {
+                pose: o.pose,
+                up: o.up,
+                layer,
+                own: false,
+            })
+        })
+        .chain(own.iter().map(|layer| DrawLayer {
+            pose: Pose::IDENTITY,
+            up: own_up,
+            layer,
+            own: true,
+        }))
+        .collect();
+    // Stable: equal depths keep grid order.
+    out.sort_by_key(|l| std::cmp::Reverse(l.layer.depth));
+    out
+}
+
+/// Every other grid's pose, sprite "up" and [`stack_views`], in id order.
+pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
+    top.grids
+        .others
+        .iter()
+        .map(|l: &GridLayer| OtherStack {
+            pose: Pose::from_transform(&l.pose),
+            up: Uprights::layer(l),
+            stack: stack_views(top, &l.snapshot),
+        })
+        .collect()
+}
+
+/// One drawn layer's solid tiles, construction sites and entities.
+pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
+    push_layer_tiles(assets, l, camera, TilePass::Solid, quads);
+    let first = quads.len();
+    push_sites(assets, l.layer, camera, l.pose, l.up.tiles, quads);
+    if let Some((from, alpha)) = l.up.fade {
+        // Sites are drawn once, in whichever picture shows more.
+        if alpha > 127 {
+            quads.truncate(first);
+            push_sites(assets, l.layer, camera, l.pose, from, quads);
+        }
+    }
+    push_entities(assets, l.layer, camera, l.pose, l.up.sprites, quads);
+}
+
+/// One pass of a drawn layer's tiles, standing along its tiles' up; while
+/// its grid swings to a new up, the tiles as they stood before go over
+/// them, fading out.
+pub fn push_layer_tiles(
+    assets: &RenderAssets,
+    l: &DrawLayer,
+    camera: &Camera,
+    pass: TilePass,
+    quads: &mut Vec<Quad>,
+) {
+    push_tiles(assets, l.layer, camera, l.pose, l.up.tiles, pass, quads);
+    if let Some((from, alpha)) = l.up.fade {
+        let first = quads.len();
+        push_tiles(assets, l.layer, camera, l.pose, from, pass, quads);
+        fade(&mut quads[first..], alpha);
+    }
+}
+
+/// Scale the quads' opacity by `alpha` (255 = unchanged).
+pub fn fade(quads: &mut [Quad], alpha: u8) {
+    for quad in quads {
+        quad.mul[3] = (u16::from(quad.mul[3]) * u16::from(alpha) / 255) as u8;
+    }
+}

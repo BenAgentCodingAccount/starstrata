@@ -29,6 +29,8 @@ mod item_flow_tests;
 #[cfg(feature = "graphics")]
 pub mod lighting;
 pub mod mouse;
+#[cfg(feature = "graphics")]
+pub mod reorient;
 pub mod snapshot;
 pub mod terminal;
 pub mod ui;

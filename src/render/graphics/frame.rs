@@ -16,8 +16,8 @@
 use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
-    layers_back_to_front, other_stacks, push_background, push_grid, push_tiles, stack_views, Pose,
-    TilePass,
+    layers_back_to_front, other_stacks, push_background, push_grid, push_layer_tiles, stack_views,
+    TilePass, Uprights,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -149,12 +149,12 @@ pub fn draw_frame_cpu(
 
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
-    let own_up = Pose::turn(snapshot.grids.sprite_up);
+    let own_up = Uprights::own(&snapshot.grids);
     let layers = layers_back_to_front(&others, &own, own_up);
     // The tile and sprite renderers draw the player's grid only when
-    // nothing turns it: aboard a grid docked a quarter turn round, the view
-    // turns and its images stand along the tree's up, so it goes through
-    // the quads like every other grid.
+    // nothing turns it: aboard a grid docked a quarter turn round, or one
+    // swinging to a new up, the view turns and its images stand along the
+    // tree's up, so it goes through the quads like every other grid.
     let fast_own = !camera.is_turned() && own_up.is_unturned();
     let mut quads = Vec::new();
     push_background(assets, snapshot, camera, &mut quads);
@@ -166,15 +166,7 @@ pub fn draw_frame_cpu(
                 .tilemap
                 .draw_pass(l.layer, camera, fb, TilePass::LitSpace)?;
         } else {
-            push_tiles(
-                assets,
-                l.layer,
-                camera,
-                l.pose,
-                l.up,
-                TilePass::LitSpace,
-                &mut quads,
-            );
+            push_layer_tiles(assets, l, camera, TilePass::LitSpace, &mut quads);
         }
     }
     for l in &layers {
@@ -187,7 +179,7 @@ pub fn draw_frame_cpu(
             draw_site_overlays(&l.layer.sites, camera, fb, assets.site_overlay.as_ref())?;
             assets.sprites.draw(l.layer, camera, fb)?;
         } else {
-            push_grid(assets, l.layer, camera, l.pose, l.up, &mut quads);
+            push_grid(assets, l, camera, &mut quads);
         }
     }
     draw_quads(assets, &quads, camera, fb);

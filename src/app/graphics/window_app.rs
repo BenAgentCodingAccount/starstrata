@@ -157,13 +157,14 @@ impl ApplicationHandler for GraphicsApp {
             event_loop.exit();
             return;
         };
-        let gliding = self.engine.grids().iter().any(|g| g.moving());
+        // A grid glides between ticks, or swings to a new up.
+        let gliding = self.engine.grids().iter().any(|g| g.moving()) || self.ui.reorient.swinging();
         if self.stale || ticked || gliding {
             self.window.request_redraw();
             self.stale = false;
         }
         // Sleep until the next tick is due, or the next frame while a grid
-        // glides between ticks; input wakes it sooner.
+        // glides or swings; input wakes it sooner.
         let mut wait = self.clock.until_next(Duration::ZERO);
         if gliding {
             wait = wait.min(frame::FRAME_INTERVAL);
