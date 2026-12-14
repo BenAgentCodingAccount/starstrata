@@ -267,8 +267,10 @@ fn save_format_fingerprint(state: &SimState) -> u64 {
 /// changes the fingerprint.
 fn sample_defs() -> starstrata::game::Defs {
     use starstrata::game::defs::{
-        CharacterDef, DecorationDef, ItemDef, StructureDef, TileDef, Who,
+        CharacterDef, DecorationDef, EncumbranceDef, HeadingLayers, ItemDef, Layer, LayersDef,
+        OutfitDef, OutfitItem, SlotDef, SlotFit, StorageDef, StructureDef, TileDef, Who,
     };
+    use starstrata::game::equipment::EquipSlot;
     use starstrata::game::routine::{CrewRole, RoomRect, RoutineDef, RoutineSpot};
     let spot = RoutineSpot {
         grid: 1,
@@ -285,8 +287,20 @@ fn sample_defs() -> starstrata::game::Defs {
             id: 1,
             name: "Wrench".to_string(),
             max_stack: 1,
+            mass_g: 300,
+            volume_ml: 200,
             default_use: starstrata::game::Use::PickUp,
+            slots: vec![EquipSlot::Belt],
+            storage: Some(StorageDef {
+                capacity_ml: 4000,
+                max_item_ml: 1000,
+                allows: vec!["tool".to_string()],
+            }),
+            tags: vec!["tool".to_string()],
+            suit_storage_allows: vec!["tank".to_string()],
             sprite: "entities/items/wrench".to_string(),
+            worn_sprite: "entities/worn/wrench".to_string(),
+            held_sprite: "entities/held/wrench".to_string(),
         }],
         structures: vec![StructureDef {
             structure: Structure::Wall,
@@ -349,6 +363,37 @@ fn sample_defs() -> starstrata::game::Defs {
                 mirror_west: false,
             },
             sprite: "entities/crew_engineer".to_string(),
+        }],
+        slots: vec![SlotDef {
+            slot: EquipSlot::Belt,
+            name: "Belt".to_string(),
+            max_volume_ml: 2000,
+            fit: SlotFit::Listed,
+            allows: vec!["tool".to_string()],
+            requires: Some(EquipSlot::Jumpsuit),
+            drawn: true,
+        }],
+        layers: LayersDef {
+            base: vec![Layer::Body, Layer::Hair, Layer::Slot(EquipSlot::Back)],
+            headings: vec![HeadingLayers {
+                heading: starstrata::game::heading::Heading::N,
+                raise: vec![(Layer::Slot(EquipSlot::Back), Layer::Hair)],
+                swap_hands: true,
+            }],
+        },
+        encumbrance: EncumbranceDef {
+            soft_g: 20000,
+            hard_g: 50000,
+            tiers: vec![(20000, 1)],
+        },
+        outfits: vec![OutfitDef {
+            who: Who::Crew,
+            role: Some(CrewRole::Engineer),
+            worn: vec![OutfitItem {
+                slot: EquipSlot::Back,
+                item: 1,
+                contents: vec![(1, 2)],
+            }],
         }],
     }
 }
@@ -503,6 +548,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // and `PlayerCommand` under their own names), not as codes; the
     // fingerprint holds the text of every variant.
     (26, 0xb5085da384b64cf6),
+    // 27: definitions gain item mass, volume, slots, storage, tags and
+    // worn/held sprites, and the slots, layers, encumbrance and outfits
+    // tables (inventory and equipment, PR 1).
+    (27, 0xc54205fcd9b7f79e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -1,0 +1,49 @@
+// What the player and crew start wearing and carrying. Read once when a
+// new game starts and stored in its save: editing this file changes new
+// games only.
+//
+//   who:  Player or Crew
+//   role: for crew, the role it is for: Some(Engineer), ...; None
+//         (default) is crew with no role, and any role with no entry
+//   worn: one entry per slot:
+//         slot:     the slot (as in slots.ron); its required slot must be
+//                   worn too, and the item must fit it
+//         item:     the item id (items.ron)
+//         contents: [(item id, count)] inside it, in order; they must fit
+//                   its storage (default: nothing)
+[
+    (who: Player, worn: [
+        (slot: Jumpsuit, item: 7),
+        (slot: Back, item: 18),
+        (slot: Belt, item: 17),
+        (slot: Id, item: 16),
+        (slot: Shoes, item: 14),
+        (slot: Ears, item: 11),
+    ]),
+    (who: Crew, worn: [
+        (slot: Jumpsuit, item: 7),
+        (slot: Id, item: 16),
+        (slot: Shoes, item: 14),
+        (slot: Ears, item: 11),
+        (slot: LeftPocket, item: 2),
+    ]),
+    (who: Crew, role: Some(Engineer), worn: [
+        (slot: Jumpsuit, item: 25),
+        (slot: Back, item: 18, contents: [(5, 10), (19, 1)]),
+        (slot: Belt, item: 17, contents: [(1, 1), (24, 1), (23, 1)]),
+        (slot: Id, item: 16),
+        (slot: Gloves, item: 9),
+        (slot: Glasses, item: 10),
+        (slot: Ears, item: 11),
+        (slot: Head, item: 13),
+        (slot: Shoes, item: 14),
+    ]),
+    (who: Crew, role: Some(Quartermaster), worn: [
+        (slot: Jumpsuit, item: 26),
+        (slot: Back, item: 18, contents: [(19, 1), (2, 2)]),
+        (slot: Id, item: 16),
+        (slot: Ears, item: 11),
+        (slot: Neck, item: 15),
+        (slot: Shoes, item: 14),
+    ]),
+]

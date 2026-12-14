@@ -1,0 +1,13 @@
+// How carried mass (hands, worn and everything inside) slows a character.
+// Read once when a new game starts and stored in its save: editing this
+// file changes new games only.
+//
+//   soft_g: up to this mass, in grams, nothing slows down
+//   hard_g: a pickup, equip or store that would carry more is refused
+//   tiers:  [(from mass_g, extra ticks per step)], rising, from soft_g up;
+//           the highest tier reached counts
+(
+    soft_g: 20000,
+    hard_g: 50000,
+    tiers: [(20000, 1), (30000, 2), (40000, 4)],
+)

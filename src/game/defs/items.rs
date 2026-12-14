@@ -1,0 +1,141 @@
+//! Item definitions (`items.ron`): what each kind of item is, weighs and
+//! holds, and where it can be worn (`docs/design/inventory-equipment.md`).
+
+use serde::{Deserialize, Serialize};
+
+use super::{Defs, Use};
+use crate::game::equipment::EquipSlot;
+use crate::game::world::Item;
+
+fn pick_up() -> Use {
+    Use::PickUp
+}
+
+/// One item kind.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ItemDef {
+    /// Number used in saves and costs (`Item::item_type_id`).
+    pub id: u16,
+    /// Shown in menus and tooltips.
+    pub name: String,
+    /// Most of this item one inventory slot holds.
+    pub max_stack: u16,
+    /// Mass of one, in grams. Required and above 0.
+    pub mass_g: u32,
+    /// Volume of one, in millilitres. Required and above 0.
+    pub volume_ml: u32,
+    /// What left-clicking it does.
+    #[serde(default = "pick_up")]
+    pub default_use: Use,
+    /// The worn slots it can go in (hands are implied; pockets and suit
+    /// storage go by volume and tags, `slots.ron`). Default: none.
+    #[serde(default)]
+    pub slots: Vec<EquipSlot>,
+    /// What it holds, if it is a container. Default: nothing.
+    #[serde(default)]
+    pub storage: Option<StorageDef>,
+    /// Kinds it belongs to (`tool`, `card`, `restraint`), matched by
+    /// storage `allows` lists and slot rules. Default: none.
+    #[serde(default)]
+    pub tags: Vec<String>,
+    /// For outer suits: the tags an item needs one of to go in suit
+    /// storage while this is worn. Default: none.
+    #[serde(default)]
+    pub suit_storage_allows: Vec<String>,
+    /// Its picture: a path under `assets/sprites/` without the extension
+    /// (`"entities/items/wrench"`; none draws the generic item). Only viewports read it. Default: none.
+    #[serde(default)]
+    pub sprite: String,
+    /// Its picture on a body, without the `_s/_n/_e` heading suffix.
+    /// Only viewports read it. Default: none.
+    #[serde(default)]
+    pub worn_sprite: String,
+    /// Its picture in a hand. Only viewports read it. Default: none.
+    #[serde(default)]
+    pub held_sprite: String,
+}
+
+/// What a container item holds. An item fits when its volume is at most
+/// `max_item_ml`, the contents' total stays at most `capacity_ml`, and,
+/// when `allows` is not empty, it has one of those tags.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StorageDef {
+    /// Total volume of the contents, in millilitres.
+    pub capacity_ml: u32,
+    /// Volume of the largest single item it takes, in millilitres.
+    pub max_item_ml: u32,
+    /// Tags an item needs one of to go in; empty takes anything.
+    #[serde(default)]
+    pub allows: Vec<String>,
+}
+
+impl ItemDef {
+    /// Whether it has `tag`.
+    pub fn has_tag(&self, tag: &str) -> bool {
+        self.tags.iter().any(|t| t == tag)
+    }
+
+    /// Whether it has any of `tags` (true when `tags` is empty).
+    pub fn has_any_tag(&self, tags: &[String]) -> bool {
+        tags.is_empty() || tags.iter().any(|t| self.has_tag(t))
+    }
+}
+
+impl StorageDef {
+    /// Whether one `item` may go in, by size and tags (not by what is
+    /// already inside).
+    pub fn admits(&self, item: &ItemDef) -> bool {
+        item.volume_ml <= self.max_item_ml && item.has_any_tag(&self.allows)
+    }
+}
+
+/// Name of an unknown thing.
+pub(super) const UNKNOWN: &str = "Unknown";
+
+impl Defs {
+    /// The item kind `id`, if defined.
+    pub fn item(&self, id: u16) -> Option<&ItemDef> {
+        self.items.iter().find(|d| d.id == id)
+    }
+
+    /// The name of item kind `id` ("Unknown" if undefined).
+    pub fn item_name(&self, id: u16) -> &str {
+        self.item(id).map_or(UNKNOWN, |d| d.name.as_str())
+    }
+
+    /// `count` items of kind `id`, with the kind's `max_stack` (1 if the
+    /// kind is undefined).
+    pub fn new_item(&self, id: u16, count: u16) -> Item {
+        let max_stack = self.item(id).map_or(1, |d| d.max_stack);
+        Item::new(id, count, max_stack)
+    }
+
+    /// Check `items.ron`: ids are unique, stacks hold at least one item,
+    /// every item has a mass and a volume, and storage holds something.
+    pub(super) fn validate_items(&self) -> Result<(), String> {
+        let mut ids = std::collections::BTreeSet::new();
+        for item in &self.items {
+            if !ids.insert(item.id) {
+                return Err(format!("items.ron: item id {} is used twice", item.id));
+            }
+            if item.max_stack == 0 {
+                return Err(format!("items.ron: {} has max_stack 0", item.name));
+            }
+            if item.mass_g == 0 || item.volume_ml == 0 {
+                return Err(format!(
+                    "items.ron: {} needs a mass_g and a volume_ml above 0",
+                    item.name
+                ));
+            }
+            if let Some(s) = &item.storage {
+                if s.capacity_ml == 0 || s.max_item_ml == 0 || s.max_item_ml > s.capacity_ml {
+                    return Err(format!(
+                        "items.ron: {} has storage that holds nothing or a max_item_ml over its capacity_ml",
+                        item.name
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}

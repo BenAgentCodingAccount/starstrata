@@ -262,7 +262,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// 26). Only the encoding changed: a dump of every entity, grid, level
 /// (tiles, air, headings, overrides) and tile state after 10, 1000 and 3000
 /// ticks matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 12996500437463992857;
+/// Updated because the saved definitions gain item mass, volume, slots,
+/// storage and tags and the slots, layers, encumbrance and outfits tables
+/// (SAVE_VERSION 27). Only the saved defs changed: with `defs` left out of
+/// the state, the 1000-tick and 3000-tick hashes equal main's exactly.
+const DEMO_SCENE_HASH_1000: u64 = 10992617171690949700;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -380,7 +384,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// 26). Only the encoding changed: a dump of every entity, grid, level
 /// (tiles, air, headings, overrides) and tile state after 10, 1000 and 3000
 /// ticks matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 13858914984871857371;
+/// Updated because the saved definitions gain item mass, volume, slots,
+/// storage and tags and the slots, layers, encumbrance and outfits tables
+/// (SAVE_VERSION 27). Only the saved defs changed: with `defs` left out of
+/// the state, the 1000-tick and 3000-tick hashes equal main's exactly.
+const DEMO_CREW_HASH_3000: u64 = 14714685152256631730;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

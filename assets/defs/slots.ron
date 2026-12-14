@@ -1,0 +1,41 @@
+// Equipment slots: one entry per slot (the slot kinds are fixed in code,
+// EquipSlot). Names and rules from /tg/station. Read once when a new game
+// starts and stored in its save: editing this file changes new games only.
+//
+//   slot:          which slot: LeftHand, RightHand, Back, Belt, Id,
+//                  Jumpsuit, OuterSuit, SuitStorage, Gloves, Glasses, Ears,
+//                  Mask, Head, Shoes, Neck, LeftPocket, RightPocket,
+//                  Handcuffs, Legcuffs
+//   name:          shown on the paperdoll and in menus
+//   max_volume_ml: volume of the largest item it takes, in millilitres
+//   fit:           which items it takes (default Listed):
+//                  Listed: items whose slots in items.ron list it
+//                  Any: any item up to max_volume_ml
+//                  SuitStorage: items with a tag the worn outer suit's
+//                  suit_storage_allows lists
+//   allows:        tags an item needs one of to go in (default: any)
+//   requires:      the slot that must be worn for this one to hold
+//                  anything: Some(Jumpsuit), ... (default: None)
+//   drawn:         what is in it shows on the body, so layers.ron places
+//                  it (default true)
+[
+    (slot: LeftHand, name: "Left hand", max_volume_ml: 30000, fit: Any),
+    (slot: RightHand, name: "Right hand", max_volume_ml: 30000, fit: Any),
+    (slot: Back, name: "Back", max_volume_ml: 30000),
+    (slot: Belt, name: "Belt", max_volume_ml: 2000, requires: Some(Jumpsuit)),
+    (slot: Id, name: "ID", max_volume_ml: 50, requires: Some(Jumpsuit)),
+    (slot: Jumpsuit, name: "Jumpsuit", max_volume_ml: 3000),
+    (slot: OuterSuit, name: "Suit", max_volume_ml: 10000),
+    (slot: SuitStorage, name: "Suit storage", max_volume_ml: 5000, fit: SuitStorage, requires: Some(OuterSuit)),
+    (slot: Gloves, name: "Gloves", max_volume_ml: 500),
+    (slot: Glasses, name: "Glasses", max_volume_ml: 300),
+    (slot: Ears, name: "Ears", max_volume_ml: 300),
+    (slot: Mask, name: "Mask", max_volume_ml: 1500),
+    (slot: Head, name: "Head", max_volume_ml: 4000),
+    (slot: Shoes, name: "Shoes", max_volume_ml: 3000),
+    (slot: Neck, name: "Neck", max_volume_ml: 1000),
+    (slot: LeftPocket, name: "Left pocket", max_volume_ml: 1000, fit: Any, requires: Some(Jumpsuit), drawn: false),
+    (slot: RightPocket, name: "Right pocket", max_volume_ml: 1000, fit: Any, requires: Some(Jumpsuit), drawn: false),
+    (slot: Handcuffs, name: "Handcuffs", max_volume_ml: 500, allows: ["restraint"]),
+    (slot: Legcuffs, name: "Legcuffs", max_volume_ml: 1000, allows: ["legcuff"]),
+]

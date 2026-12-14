@@ -26,11 +26,21 @@ use crate::game::construction::Structure;
 use crate::game::heading::HeadingDef;
 use crate::game::lighting::Light;
 use crate::game::routine::RoutineDef;
-use crate::game::world::{Item, TileKind};
+use crate::game::world::TileKind;
 
 mod characters;
+mod encumbrance;
+mod items;
+mod layers;
+mod outfits;
+mod slots;
 
 pub use characters::{CharacterDef, Who};
+pub use encumbrance::EncumbranceDef;
+pub use items::{ItemDef, StorageDef};
+pub use layers::{HeadingLayers, Layer, LayersDef};
+pub use outfits::{OutfitDef, OutfitItem};
+pub use slots::{SlotDef, SlotFit};
 
 /// What left-clicking a thing does by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -48,30 +58,8 @@ pub enum Use {
     PickUp,
 }
 
-fn pick_up() -> Use {
-    Use::PickUp
-}
-
 fn yes() -> bool {
     true
-}
-
-/// One item kind.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ItemDef {
-    /// Number used in saves and costs (`Item::item_type_id`).
-    pub id: u16,
-    /// Shown in menus and tooltips.
-    pub name: String,
-    /// Most of this item one inventory slot holds.
-    pub max_stack: u16,
-    /// What left-clicking it does.
-    #[serde(default = "pick_up")]
-    pub default_use: Use,
-    /// Its picture: a path under `assets/sprites/` without the extension
-    /// (`"entities/items/wrench"`; none draws the generic item). Only viewports read it. Default: none.
-    #[serde(default)]
-    pub sprite: String,
 }
 
 /// One buildable structure.
@@ -269,10 +257,18 @@ pub struct Defs {
     pub routines: Vec<RoutineDef>,
     /// The player and crew (by role): how they are drawn.
     pub characters: Vec<CharacterDef>,
+    /// Equipment slots, one per `EquipSlot`.
+    pub slots: Vec<SlotDef>,
+    /// How a character's sprite layers stack.
+    pub layers: LayersDef,
+    /// How carried mass slows a character, and the most it carries.
+    pub encumbrance: EncumbranceDef,
+    /// What the player and crew (by role) start wearing and carrying.
+    pub outfits: Vec<OutfitDef>,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 6] = [
+const BUILTIN: [(&str, &str); 10] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -291,10 +287,20 @@ const BUILTIN: [(&str, &str); 6] = [
         "characters.ron",
         include_str!("../../../assets/defs/characters.ron"),
     ),
+    ("slots.ron", include_str!("../../../assets/defs/slots.ron")),
+    (
+        "layers.ron",
+        include_str!("../../../assets/defs/layers.ron"),
+    ),
+    (
+        "encumbrance.ron",
+        include_str!("../../../assets/defs/encumbrance.ron"),
+    ),
+    (
+        "outfits.ron",
+        include_str!("../../../assets/defs/outfits.ron"),
+    ),
 ];
-
-/// Name of an unknown thing.
-const UNKNOWN: &str = "Unknown";
 
 impl Defs {
     /// The definitions compiled into the game (the files as they were at
@@ -314,7 +320,8 @@ impl Defs {
     }
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
-    /// `tiles.ron`, `decorations.ron`, `routines.ron`, `characters.ron`).
+    /// `tiles.ron`, `decorations.ron`, `routines.ron`, `characters.ron`,
+    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -339,25 +346,23 @@ impl Defs {
             decorations: one("decorations.ron", &text)?,
             routines: one("routines.ron", &text)?,
             characters: one("characters.ron", &text)?,
+            slots: one("slots.ron", &text)?,
+            layers: one("layers.ron", &text)?,
+            encumbrance: one("encumbrance.ron", &text)?,
+            outfits: one("outfits.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
     }
 
-    /// Check the tables: ids are unique, every structure and tile kind has
-    /// exactly one entry, costs name known items, stacks hold at least one
-    /// item, each structure builds on something and becomes a kind no other
-    /// structure does, and no light is over [`Light::MAX_LIGHT`].
+    /// Check the tables: ids are unique, every structure, tile kind and
+    /// slot has exactly one entry, costs name known items, each structure
+    /// builds on something and becomes a kind no other structure does, no
+    /// light is over [`Light::MAX_LIGHT`], and the item, slot, layer,
+    /// encumbrance and outfit rules hold (see each `validate_*`).
     pub fn validate(&self) -> Result<(), String> {
-        let mut ids = std::collections::BTreeSet::new();
-        for item in &self.items {
-            if !ids.insert(item.id) {
-                return Err(format!("items.ron: item id {} is used twice", item.id));
-            }
-            if item.max_stack == 0 {
-                return Err(format!("items.ron: {} has max_stack 0", item.name));
-            }
-        }
+        self.validate_items()?;
+        let ids: std::collections::BTreeSet<u16> = self.items.iter().map(|d| d.id).collect();
         for structure in Structure::ALL {
             let n = self
                 .structures
@@ -421,24 +426,11 @@ impl Defs {
                 ));
             }
         }
-        self.validate_characters()
-    }
-
-    /// The item kind `id`, if defined.
-    pub fn item(&self, id: u16) -> Option<&ItemDef> {
-        self.items.iter().find(|d| d.id == id)
-    }
-
-    /// The name of item kind `id` ("Unknown" if undefined).
-    pub fn item_name(&self, id: u16) -> &str {
-        self.item(id).map_or(UNKNOWN, |d| d.name.as_str())
-    }
-
-    /// `count` items of kind `id`, with the kind's `max_stack` (1 if the
-    /// kind is undefined).
-    pub fn new_item(&self, id: u16, count: u16) -> Item {
-        let max_stack = self.item(id).map_or(1, |d| d.max_stack);
-        Item::new(id, count, max_stack)
+        self.validate_characters()?;
+        self.validate_slots()?;
+        self.validate_layers()?;
+        self.validate_encumbrance()?;
+        self.validate_outfits()
     }
 
     /// The definition of `structure`.
@@ -516,5 +508,7 @@ impl Defs {
     }
 }
 
+#[cfg(test)]
+mod gear_tests;
 #[cfg(test)]
 mod tests;
