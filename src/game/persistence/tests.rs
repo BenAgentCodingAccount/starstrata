@@ -265,7 +265,7 @@ fn save_load_preserves_inventory_and_dropped_items() {
 
     // Drop the Wrench
     engine.enqueue(crate::game::world::PlayerCommand::Drop {
-        slot: 0,
+        item: wrench_id,
         count: u16::MAX,
     });
     engine.tick();
@@ -274,13 +274,13 @@ fn save_load_preserves_inventory_and_dropped_items() {
     let state = engine.sim_state();
     let mut loaded = GameEngine::from_sim_state(&state).unwrap();
 
-    // Verify inventory is empty (we dropped it)
-    let inv_empty = loaded
-        .player()
-        .and_then(|p| loaded.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
-    assert!(inv_empty, "Inventory should be empty after load");
+    // The wrench is no longer carried (we dropped it).
+    let player = loaded.player().unwrap();
+    assert_eq!(
+        crate::game::equipment::carried::count_kind(&loaded.ecs, player, 1),
+        0,
+        "the wrench is not carried after load"
+    );
 
     // Verify Wrench is on the tile
     let wrench_on_tile = loaded
@@ -314,8 +314,11 @@ fn save_load_preserves_partial_stack_drop() {
     });
     engine.tick();
 
-    // Drop 2 of 5: slot keeps x3, ground gets x2.
-    engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 2 });
+    // Drop 2 of 5: the hand keeps x3, the ground gets a new x2.
+    engine.enqueue(crate::game::world::PlayerCommand::Drop {
+        item: ration_id,
+        count: 2,
+    });
     engine.tick();
 
     let state_before = engine.sim_state();
@@ -423,14 +426,7 @@ fn crew_save_load_roundtrip_3000_ticks() {
 fn save_load_mid_site_matches_no_save() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
-    let sheet = crate::game::items::item_of_kind(4, 1);
-    let _ = engine
-        .ecs
-        .entity_mut(player)
-        .get_mut::<crate::game::world::ItemContainer>()
-        .unwrap()
-        .inventory
-        .add_item(sheet);
+    give(&mut engine, player, 4, 1);
     engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
         action: crate::game::construction::SiteAction::Build(
             crate::game::construction::Structure::Wall,
@@ -505,8 +501,13 @@ fn an_entity_saved_without_a_position_loads_without_one() {
     let mut state = engine.sim_state();
     let mut held = state.entities[0].clone();
     held.id = state.next_persist_id;
-    held.components
-        .retain(|c| !matches!(c, ComponentRecord::Position(_)));
+    // Its equipment would carry the player's items a second time.
+    held.components.retain(|c| {
+        !matches!(
+            c,
+            ComponentRecord::Position(_) | ComponentRecord::Equipment(_)
+        )
+    });
     state.next_persist_id += 1;
     state.entities.push(held.clone());
     let mut loaded = GameEngine::from_sim_state(&state).unwrap();
@@ -695,15 +696,13 @@ fn a_malformed_save_is_refused_not_a_panic() {
                 }),
             );
         }),
-        ("an inventory item with a stack size of 0", |s| {
-            set(
-                &mut s.entities[0],
-                ComponentRecord::Inventory(vec![Some(crate::game::state::ItemRecord {
-                    item_type_id: 1,
-                    stack_count: 1,
-                    max_stack: 0,
-                })]),
-            );
+        ("contents naming no entity", |s| {
+            let e = s
+                .entities
+                .iter_mut()
+                .find(|e| contents(e).is_some())
+                .unwrap();
+            set(e, ComponentRecord::Contents(vec![u64::MAX]));
         }),
         ("an unknown crew role", |s| {
             set(&mut s.entities[0], ComponentRecord::CrewRole(u8::MAX));
@@ -821,6 +820,14 @@ fn routine(entity: &crate::game::state::EntityRecord) -> Option<crate::game::sta
     })
 }
 
+/// The entity's saved contents, if it has any.
+fn contents(entity: &crate::game::state::EntityRecord) -> Option<Vec<u64>> {
+    entity.components.iter().find_map(|c| match c {
+        ComponentRecord::Contents(ids) => Some(ids.clone()),
+        _ => None,
+    })
+}
+
 #[test]
 fn every_saved_component_round_trips_in_codec_order() {
     use crate::game::state::{EntityRecord, ItemRecord, RoutineRecord};
@@ -838,7 +845,6 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Position(at),
         ComponentRecord::Crew,
         ComponentRecord::Item(item.clone()),
-        ComponentRecord::Inventory(vec![None, Some(item)]),
         ComponentRecord::Heading(crate::game::heading::Heading::E),
         ComponentRecord::Path(vec![at, at]),
         ComponentRecord::MoveSpeed(3),
@@ -858,11 +864,22 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Piloting(at.0, at.3, at.1, at.2, 1, -1, 0),
         ComponentRecord::StatOverrides(crate::game::defs::StatOverrides::default()),
     ];
+    let _ = item;
+    // `Contents` and `Equipment` name other entities and can't sit on one
+    // entity with the rest (an item with equipment is refused); the demo's
+    // outfits round-trip them in the whole-save check below.
     let kinds: Vec<usize> = every.iter().map(ComponentRecord::kind).collect();
+    let named = [ComponentRecord::Contents(Vec::new()).kind(), 16];
     assert_eq!(
         kinds,
-        (0..ComponentRecord::KINDS).collect::<Vec<_>>(),
+        (0..ComponentRecord::KINDS)
+            .filter(|k| !named.contains(k))
+            .collect::<Vec<_>>(),
         "one of each, in order"
+    );
+    assert!(
+        state.entities.iter().any(|e| contents(e).is_some()),
+        "the demo saves contents"
     );
     let id = state.next_persist_id;
     state.next_persist_id += 1;
@@ -933,24 +950,37 @@ fn an_overfull_saved_stack_loads_at_its_size() {
         stack_count: 9,
         max_stack: 5,
     };
-    let id = state.entities[0].id;
-    set(&mut state.entities[0], ComponentRecord::Item(over.clone()));
-    set(
-        &mut state.entities[0],
-        ComponentRecord::Inventory(vec![Some(over), None]),
-    );
-    let mut loaded = GameEngine::from_sim_state(&state).expect("loads");
-    let entity = loaded
-        .ecs
-        .query::<(bevy_ecs::entity::Entity, &crate::game::world::PersistId)>()
-        .iter(&loaded.ecs)
-        .find(|(_, p)| p.0 == id)
-        .map(|(e, _)| e)
-        .expect("the entity is loaded");
-    assert_eq!(loaded.ecs.get::<Item>(entity).unwrap().stack_count, 5);
-    let held = loaded
-        .ecs
-        .get::<crate::game::world::ItemContainer>(entity)
+    // A ground item and a carried one.
+    let item_of = |e: &crate::game::state::EntityRecord| {
+        e.components
+            .iter()
+            .any(|c| matches!(c, ComponentRecord::Item(_)))
+    };
+    let ground = state
+        .entities
+        .iter()
+        .position(|e| item_of(e) && e.position().is_some())
         .unwrap();
-    assert_eq!(held.inventory.slots[0].as_ref().unwrap().stack_count, 5);
+    let carried = state
+        .entities
+        .iter()
+        .position(|e| item_of(e) && e.position().is_none())
+        .unwrap();
+    let ids = [state.entities[ground].id, state.entities[carried].id];
+    set(
+        &mut state.entities[ground],
+        ComponentRecord::Item(over.clone()),
+    );
+    set(&mut state.entities[carried], ComponentRecord::Item(over));
+    let mut loaded = GameEngine::from_sim_state(&state).expect("loads");
+    for id in ids {
+        let entity = loaded
+            .ecs
+            .query::<(bevy_ecs::entity::Entity, &crate::game::world::PersistId)>()
+            .iter(&loaded.ecs)
+            .find(|(_, p)| p.0 == id)
+            .map(|(e, _)| e)
+            .expect("the entity is loaded");
+        assert_eq!(loaded.ecs.get::<Item>(entity).unwrap().stack_count, 5);
+    }
 }

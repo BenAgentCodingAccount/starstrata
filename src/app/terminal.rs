@@ -96,19 +96,11 @@ pub(crate) fn run_terminal_loop(
                         count: u16::MAX,
                     })
                 }
-                StarstrataInput::Drop(slot) => {
-                    // Terminal mode: instant whole-stack drop.
-                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
-                        slot,
-                        count: u16::MAX,
-                    })
-                }
-                StarstrataInput::SlotKey(slot) => {
-                    // Terminal mode: instant whole-stack drop.
-                    engine.enqueue(starstrata::game::world::PlayerCommand::Drop {
-                        slot,
-                        count: u16::MAX,
-                    })
+                StarstrataInput::Drop(row) | StarstrataInput::SlotKey(row) => {
+                    // Terminal mode: instant whole-stack drop of that row.
+                    if let Some(command) = starstrata::render::snapshot::drop_row(&engine, row) {
+                        engine.enqueue(command);
+                    }
                 }
             }
         }

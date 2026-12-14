@@ -7,11 +7,13 @@
 //! test room (`test_room.rs`) is unchanged and still used by tests and `--save`.
 
 use super::test_room::{Crew, Player};
+use crate::game::defs::Who;
+use crate::game::equipment::outfit::dress;
 use crate::game::grid::GridTransform;
 use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
 use crate::game::world::{
-    CrewRole, Decoration, Heading, ItemContainer, MoveSpeed, OpenedDoor, Path, Position, Routine,
-    StepCooldown, TileKind, TileMap, Underlay,
+    CrewRole, Decoration, Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown,
+    TileKind, TileMap, Underlay,
 };
 use crate::game::{item_of_kind, spawn_with_id};
 use bevy_ecs::entity::Entity;
@@ -235,14 +237,8 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     // Player at the center of the corridor (90, 90) - unchanged from issue
     let player_pos = Position::primary(width / 2, height / 2);
-    let player = spawn_with_id(
-        world,
-        (
-            player_pos,
-            Player,
-            ItemContainer::new(10), // 10-slot inventory
-        ),
-    );
+    let player = spawn_with_id(world, (player_pos, Player));
+    dress(world, player, Who::Player, None);
     entities.push(player);
 
     // Crew: spawn at home bunks with roles and routines per #87.
@@ -278,6 +274,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
                 },
             ),
         );
+        dress(world, entity, Who::Crew, Some(*role));
         entities.push(entity);
     }
 

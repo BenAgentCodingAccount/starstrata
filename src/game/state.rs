@@ -56,15 +56,16 @@ impl EntityRecord {
 /// does not fit, fails to load.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum ComponentRecord {
-    /// `Position`. An entity with none (one held, not placed) loads with
-    /// none: one is never made up.
+    /// `Position`. An entity with none (a carried item) loads with none:
+    /// one is never made up.
     Position(PlaceRecord),
     /// The `Crew` marker.
     Crew,
     /// `Item`: a loose item.
     Item(ItemRecord),
-    /// `ItemContainer`: every slot, empty ones included.
-    Inventory(Vec<Option<ItemRecord>>),
+    /// `Contents`: the `PersistId`s of the items inside a container, in
+    /// stored order. SAVE_VERSION 28+ (was `Inventory`, a list of slots).
+    Contents(Vec<u64>),
     /// `Heading` (characters always have one).
     Heading(crate::game::heading::Heading),
     /// `Path`: remaining steps.
@@ -92,6 +93,18 @@ pub enum ComponentRecord {
     Piloting(u16, i16, u16, u16, i8, i8, i8),
     /// `StatOverrides`: stats that differ from the entity's definition.
     StatOverrides(crate::game::defs::StatOverrides),
+    /// `Equipment`: the active hand and each filled slot's item by
+    /// `PersistId`, in slot order. SAVE_VERSION 28+.
+    Equipment(EquipmentRecord),
+}
+
+/// Record of a character's `Equipment`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EquipmentRecord {
+    /// The active hand.
+    pub active: crate::game::equipment::Hand,
+    /// Each filled slot with its item's `PersistId`, in slot order.
+    pub worn: Vec<(crate::game::equipment::EquipSlot, u64)>,
 }
 
 /// Record of an item in the simulation state.
@@ -281,7 +294,7 @@ mod tests {
                 PlayerCommand::Move(MoveIntent::right()),
                 PlayerCommand::Interact,
                 PlayerCommand::PickUp { item: 0, count: 0 },
-                PlayerCommand::Drop { slot: 0, count: 0 },
+                PlayerCommand::Drop { item: 0, count: 0 },
             ],
         };
 

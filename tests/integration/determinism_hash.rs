@@ -266,7 +266,14 @@ fn determinism_hash_rng_state_sensitivity() {
 /// storage and tags and the slots, layers, encumbrance and outfits tables
 /// (SAVE_VERSION 27). Only the saved defs changed: with `defs` left out of
 /// the state, the 1000-tick and 3000-tick hashes equal main's exactly.
-const DEMO_SCENE_HASH_1000: u64 = 10992617171690949700;
+/// Updated because the player and crew start in outfits: worn items and
+/// their contents are carried entities (`Equipment`, `Contents`,
+/// SAVE_VERSION 28), so new games have more entities and the ground items'
+/// ids moved up. Behaviour is unchanged: with every outfit stripped after
+/// the scene is built, every character and item stands on the same tile
+/// at every 500th of 3000 ticks (with moves the first 1000) and the RNG
+/// ends in the same state.
+const DEMO_SCENE_HASH_1000: u64 = 14477782338207545715;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -388,7 +395,14 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// storage and tags and the slots, layers, encumbrance and outfits tables
 /// (SAVE_VERSION 27). Only the saved defs changed: with `defs` left out of
 /// the state, the 1000-tick and 3000-tick hashes equal main's exactly.
-const DEMO_CREW_HASH_3000: u64 = 14714685152256631730;
+/// Updated because the player and crew start in outfits: worn items and
+/// their contents are carried entities (`Equipment`, `Contents`,
+/// SAVE_VERSION 28), so new games have more entities and the ground items'
+/// ids moved up. Behaviour is unchanged: with every outfit stripped after
+/// the scene is built, every character and item stands on the same tile
+/// at every 500th of 3000 ticks (with moves the first 1000) and the RNG
+/// ends in the same state.
+const DEMO_CREW_HASH_3000: u64 = 6327743290760332193;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -417,7 +431,12 @@ fn persist_ids_test_room_sequential_no_gaps() {
     let mut ids: Vec<u64> = state.entities.iter().map(|e| e.id).collect();
     ids.sort();
     // Should be 1, 2, 3, ... with no gaps
-    assert_eq!(ids.len(), 1, "test room has only player");
+    let player = engine.player().unwrap();
+    assert_eq!(
+        ids.len(),
+        1 + engine.carried_list(player).len(),
+        "test room has only the player and their outfit"
+    );
     for (i, id) in ids.iter().enumerate() {
         assert_eq!(
             *id,
@@ -437,10 +456,16 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     let mut ids: Vec<u64> = state.entities.iter().map(|e| e.id).collect();
     ids.sort();
     // Should be 1, 2, 3, ... with no gaps
+    let carried = state
+        .entities
+        .iter()
+        .filter(|e| e.position().is_none())
+        .count();
+    assert!(carried > 0, "the player and crew wear outfits");
     assert_eq!(
         ids.len(),
-        17,
-        "demo scene has 1 player + 4 crew + 9 items + 1 reactor"
+        17 + carried,
+        "demo scene has 1 player + 4 crew + 9 items + 3 reactors, and their outfits"
     );
     for (i, id) in ids.iter().enumerate() {
         assert_eq!(
@@ -459,15 +484,12 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
 fn spawn_order_independence_same_ids() {
     use bevy_ecs::world::World;
     use starstrata::game::engine::NextPersistId;
-    use starstrata::game::{item_of_kind, spawn_with_id, Crew, ItemContainer, Player, Position};
+    use starstrata::game::{item_of_kind, spawn_with_id, Crew, Player, Position};
 
     // Order 1: Player, Crew, Item
     let mut world1 = World::new();
     world1.insert_resource(NextPersistId(1));
-    let player1 = spawn_with_id(
-        &mut world1,
-        (Position::primary(5, 5), Player, ItemContainer::new(10)),
-    );
+    let player1 = spawn_with_id(&mut world1, (Position::primary(5, 5), Player));
     let crew1 = spawn_with_id(&mut world1, (Position::primary(6, 5), Crew));
     let item1 = spawn_with_id(&mut world1, (Position::primary(7, 5), item_of_kind(1, 1)));
 
@@ -476,10 +498,7 @@ fn spawn_order_independence_same_ids() {
     world2.insert_resource(NextPersistId(1));
     let item2 = spawn_with_id(&mut world2, (Position::primary(7, 5), item_of_kind(1, 1)));
     let crew2 = spawn_with_id(&mut world2, (Position::primary(6, 5), Crew));
-    let player2 = spawn_with_id(
-        &mut world2,
-        (Position::primary(5, 5), Player, ItemContainer::new(10)),
-    );
+    let player2 = spawn_with_id(&mut world2, (Position::primary(5, 5), Player));
 
     // Verify same IDs assigned
     assert_eq!(
@@ -563,12 +582,21 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     };
     let player_count = usize::from(state.player.is_some());
     let crew_count = having(|c| matches!(c, ComponentRecord::Crew));
-    let item_count = having(|c| matches!(c, ComponentRecord::Item(_)));
+    let item_count = state
+        .entities
+        .iter()
+        .filter(|e| e.position().is_some())
+        .filter(|e| {
+            e.components
+                .iter()
+                .any(|c| matches!(c, ComponentRecord::Item(_)))
+        })
+        .count();
     let reactor_count = having(|c| matches!(c, ComponentRecord::Decoration(_)));
 
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 4, "exactly 4 crew");
-    assert_eq!(item_count, 9, "exactly 9 items");
+    assert_eq!(item_count, 9, "exactly 9 items on the ground");
     assert_eq!(
         reactor_count, 3,
         "a reactor on the station, the shuttle and the outpost"

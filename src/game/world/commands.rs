@@ -17,12 +17,24 @@ pub enum PlayerCommand {
     /// `Interact`. Consumed by `interact_system`; an item pick-up in reach is
     /// `PickUp` instead.
     UseTile { dx: i8, dy: i8 },
-    /// Pick up `count` items of the entity with `PersistId` `item` from the
-    /// player's tile. `count == 0` or a missing/wrong id does nothing.
+    /// Pick up `count` items of the ground item with `PersistId` `item` in
+    /// reach: into the active hand, the other hand, then worn storage
+    /// (`equipment::rules::pick_up`). `count == 0` or a missing/wrong id
+    /// does nothing.
     PickUp { item: u64, count: u16 },
-    /// Drop `count` items from the given inventory slot.
-    /// `count >= stack_count` drops the whole stack; `count == 0` does nothing.
-    Drop { slot: u8, count: u16 },
+    /// Drop `count` of the carried item with `PersistId` `item` at the
+    /// player's feet. `count >= stack_count` drops the whole stack (a
+    /// container with what is inside); `count == 0` does nothing.
+    Drop { item: u64, count: u16 },
+    /// Move `count` of the carried item with `PersistId` `item` to `to`: a
+    /// hand, a worn slot or a carried container (equip, unequip, store).
+    MoveItem {
+        item: u64,
+        count: u16,
+        to: crate::game::equipment::ItemPlace,
+    },
+    /// Make the other hand the active one.
+    SwapHands,
     /// Place a construction site for `action` on the tile at player position
     /// + facing. Consumed by `place_site_system`.
     PlaceSite {

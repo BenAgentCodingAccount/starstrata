@@ -14,6 +14,7 @@ use crate::game::rng::SimRng;
 use crate::game::schedule::{default_schedule, with_grids, TickCommands, TickCount};
 use crate::game::systems::PowerState;
 
+mod carried;
 mod commands;
 mod components;
 mod grids;
@@ -62,7 +63,7 @@ impl GameEngine {
         let mut entities: Vec<EntityRecord> = crate::game::read::with::<PersistId>(&self.ecs)
             .map(|(entity, id)| EntityRecord {
                 id: id.0,
-                components: components::save_components(&entity),
+                components: components::save_components(&self.ecs, &entity),
             })
             .collect();
         entities.sort_unstable_by_key(|e| e.id);
@@ -133,6 +134,7 @@ impl GameEngine {
         }
         crate::game::dock::drop_broken_links(&mut grids);
         validate::check_entities(state)?;
+        carried::check_carried(state)?;
 
         let schedule = default_schedule();
 
@@ -143,12 +145,20 @@ impl GameEngine {
 
         let mut player_entity = None;
 
+        // Every entity first, so a record can name any other (`Contents`,
+        // `Equipment`).
+        let ids: std::collections::BTreeMap<u64, bevy_ecs::entity::Entity> = state
+            .entities
+            .iter()
+            .map(|record| (record.id, ecs.spawn(PersistId(record.id)).id()))
+            .collect();
         let ctx = components::LoadContext {
             grids: &grids,
             defs: &state.defs,
+            ids: &ids,
         };
         for record in &state.entities {
-            let mut entity = ecs.spawn(PersistId(record.id));
+            let mut entity = ecs.entity_mut(ids[&record.id]);
             for component in &record.components {
                 component
                     .insert(&mut entity, &ctx)

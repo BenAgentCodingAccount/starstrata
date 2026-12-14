@@ -49,6 +49,17 @@ tg is AGPL (code) and CC BY-SA (art). We copy slot names and rules only and writ
 
 All of these resolve in the item system through the shared rule functions.
 
+## Equipment core (PR 2)
+
+- `src/game/equipment/`: `Equipment` (one `Option<Entity>` per slot, hands included, and the active `Hand`; tg's default active hand is the left) and `Contents` (a container's items in stored order) in `components.rs`; reading in carried order and mass in `carried.rs`; the rules in `rules.rs` (`can_move`, `move_item`, `equip`, `unequip`, `store`, `take_out`, `pick_up`, `pickup_room`, `drop_item`, `swap_hands`), returning a `Refusal`; costs and refunds by kind in `stock.rs`; outfits in `outfit.rs`.
+- One source of truth: a carried item has no `Position` and exactly one slot or `Contents` names it; there is no back-reference. Loading refuses a save that breaks this (`persistence/carried.rs`). A `Contents` is never empty.
+- Sizes: a slot's `max_volume_ml` and a container's `max_item_ml` are compared with one item's volume; a container's `capacity_ml` with each stack's volume times its count. A container's own volume does not grow with what it holds.
+- Stacks: moving part of one splits off a new item with a new `PersistId`; a whole stack keeps its entity and id. A stack going into a slot holding the same kind, or into a container, tops up stacks of that kind first (a container's in stored order).
+- Quick-store (a pick-up with both hands busy) uses worn containers only, in carried order (slot order, depth-first); pockets and containers held in a hand are not used.
+- Emptying a worn slot drops, at the wearer's feet, whatever was in a slot that `requires` it, recursively; containers keep their contents.
+- Building costs come from everything carried in carried order; refunds are picked up into the hands and worn storage, the rest stays on the ground.
+- The inventory screen lists everything carried, indented by depth; its number keys and Enter drop a row's whole stack (rebuilt in PR 4).
+
 ## PR plan (sequential, each merged with CI green before the next)
 
 1. **item-stats-defs:** the design doc; the new `ItemDef` fields and every item's stats; about 20 new items; `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron` with loading and validation tests. No behaviour change, but `SAVE_VERSION` is bumped because the defs are saved.

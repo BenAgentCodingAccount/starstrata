@@ -98,10 +98,11 @@ pub(super) fn handle_game_input(
             PickUpStart::Open(screen) => ui.screens.push(screen),
         },
         // Outside the menu, a drop is the whole stack at once.
-        I::Drop(slot) => engine.enqueue(PlayerCommand::Drop {
-            slot,
-            count: u16::MAX,
-        }),
+        I::Drop(row) => {
+            if let Some(command) = starstrata::render::snapshot::drop_row(engine, row) {
+                engine.enqueue(command);
+            }
+        }
         // A slot key opens the inventory on that item's row; it drops nothing.
         I::SlotKey(slot) => {
             ui.screens

@@ -4,7 +4,7 @@
 //! SAVE_VERSION 26+: each one is the [`PlayerCommand`] itself, saved by serde
 //! under its variant and field names (was a code and two numbers). serde
 //! already refuses an unknown variant and a number outside its field's type
-//! (a `Face` or `UseTile` offset past `i8`, a `Drop` slot past `u8`). A
+//! (a `Face` or `UseTile` offset past `i8`, an unknown `EquipSlot`). A
 //! `Move` can't be off the grid of unit steps: [`MoveIntent`] saves its
 //! [`Heading`], not a `(dx, dy)`, so its derived `Deserialize` only ever
 //! makes one of the four steps [`MoveIntent::new`] allows.
@@ -70,9 +70,27 @@ mod tests {
                 count: u16::MAX,
             },
             PlayerCommand::Drop {
-                slot: 9,
+                item: 9,
                 count: u16::MAX,
             },
+            PlayerCommand::MoveItem {
+                item: 12,
+                count: 3,
+                to: crate::game::equipment::ItemPlace::Slot(
+                    crate::game::equipment::EquipSlot::Back,
+                ),
+            },
+            PlayerCommand::MoveItem {
+                item: 12,
+                count: 1,
+                to: crate::game::equipment::ItemPlace::Hand(crate::game::equipment::Hand::Right),
+            },
+            PlayerCommand::MoveItem {
+                item: 12,
+                count: 1,
+                to: crate::game::equipment::ItemPlace::Container(40),
+            },
+            PlayerCommand::SwapHands,
             PlayerCommand::PlaceSite {
                 action: SiteAction::Build(Structure::Wall),
             },
@@ -112,7 +130,15 @@ mod tests {
             ("Teleport", "unknown command"),
             ("Move((1, 1))", "a move is a heading, never an offset"),
             ("Move((NE))", "no diagonal heading"),
-            ("Drop(slot: 300, count: 1)", "slot past u8"),
+            (
+                "Drop(slot: 3, count: 1)",
+                "a drop names an item, not a slot",
+            ),
+            ("Drop(item: -1, count: 1)", "item id below u64"),
+            (
+                "MoveItem(item: 1, count: 1, to: Slot(Tail))",
+                "unknown slot",
+            ),
             ("Face(dx: 200, dy: 0)", "face past i8"),
             ("UseTile(dx: 0, dy: -129)", "use past i8"),
             ("PickUp(item: -1, count: 1)", "item id below u64"),

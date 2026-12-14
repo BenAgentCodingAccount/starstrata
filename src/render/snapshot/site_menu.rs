@@ -24,9 +24,7 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
             command: PlayerCommand::CancelSite,
         }];
     }
-    let player_container = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
+    let player = engine.player();
     let tile_map = &engine.view_level().tile_map;
     let defs = engine.defs();
     let here = crate::game::world::Position::new(view, x, y, z);
@@ -38,7 +36,9 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                 SiteMenuRow {
                     label: defs.structure_name(structure).to_string(),
                     cost: defs.cost_string(cost),
-                    affordable: inventory_affords(player_container, cost),
+                    affordable: player.is_some_and(|p| {
+                        crate::game::equipment::stock::affords(&engine.ecs, p, cost)
+                    }),
                     command: PlayerCommand::PlaceSite {
                         action: SiteAction::Build(structure),
                     },
@@ -57,27 +57,6 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
             }
         })
         .collect()
-}
-
-/// Whether the player's inventory can afford a build cost.
-fn inventory_affords(
-    container: Option<&crate::game::world::ItemContainer>,
-    cost: &[(u16, u16)],
-) -> bool {
-    let Some(container) = container else {
-        return false;
-    };
-    cost.iter().all(|&(item_type_id, count)| {
-        let owned: u16 = container
-            .inventory
-            .slots
-            .iter()
-            .filter_map(|s| s.as_ref())
-            .filter(|i| i.item_type_id == item_type_id)
-            .map(|i| i.stack_count)
-            .sum();
-        owned >= count
-    })
 }
 
 /// The display label for a site action: the structure's name, or "Deconstruct".

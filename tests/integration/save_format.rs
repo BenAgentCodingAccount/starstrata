@@ -170,7 +170,15 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Interact,
         PlayerCommand::UseTile { dx: 1, dy: 1 },
         PlayerCommand::PickUp { item: 7, count: 2 },
-        PlayerCommand::Drop { slot: 0, count: 3 },
+        PlayerCommand::Drop { item: 4, count: 3 },
+        PlayerCommand::MoveItem {
+            item: 4,
+            count: 1,
+            to: starstrata::game::equipment::ItemPlace::Slot(
+                starstrata::game::equipment::EquipSlot::Back,
+            ),
+        },
+        PlayerCommand::SwapHands,
         PlayerCommand::PlaceSite {
             action: SiteAction::Build(Structure::Wall),
         },
@@ -483,14 +491,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             stack_count: 2,
             max_stack: 10,
         }),
-        ComponentRecord::Inventory(vec![
-            Some(ItemRecord {
-                item_type_id: 2,
-                stack_count: 1,
-                max_stack: 5,
-            }),
-            None,
-        ]),
+        ComponentRecord::Contents(vec![2, 3]),
         ComponentRecord::Heading(starstrata::game::heading::Heading::E),
         ComponentRecord::Path(vec![(0, 6, 5, -1)]),
         ComponentRecord::MoveSpeed(3),
@@ -509,6 +510,10 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::WorkingOn((0, 5, 6, 0)),
         ComponentRecord::Piloting(1, 2, 3, 1, 1, -1, 0),
         ComponentRecord::StatOverrides(sample_overrides()),
+        ComponentRecord::Equipment(starstrata::game::state::EquipmentRecord {
+            active: starstrata::game::equipment::Hand::Right,
+            worn: vec![(starstrata::game::equipment::EquipSlot::Back, 2)],
+        }),
     ]
 }
 
@@ -552,6 +557,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // worn/held sprites, and the slots, layers, encumbrance and outfits
     // tables (inventory and equipment, PR 1).
     (27, 0xc54205fcd9b7f79e),
+    // 28: carried items are entities: `Contents` (was `Inventory`) and
+    // `Equipment` components; `Drop` names an item, and the `MoveItem` and
+    // `SwapHands` commands (inventory and equipment, PR 2).
+    (28, 0x78546970651b8add),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

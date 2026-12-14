@@ -1,704 +1,232 @@
-//! Unit tests for item systems.
+//! Unit tests for the item system: the player's item commands resolved
+//! through the equipment rules. The rules themselves are tested in
+//! `crate::game::equipment::tests`.
 
 use super::*;
+use crate::game::equipment::{EquipSlot, Equipment, Hand, ItemPlace};
 use crate::game::test_support::*;
 
-// --- Item system tests (acceptance criteria for #72) ---
-
-#[test]
-fn pickup_wrench_at_70_90_in_demo() {
-    let mut engine = GameEngine::new_demo_scene();
-
-    // Move player to Wrench at (70, 90)
-    if let Some(player) = engine.player() {
-        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 70;
-            pos.y = 90;
-        }
-    }
-
-    // PickUp the Wrench (whole stack, by id)
-    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: wrench_id,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Wrench entity should be gone
-    let wrench_count = engine
-        .ecs
-        .query::<(Entity, &Position, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .filter(|(_, pos, item)| pos.x == 70 && pos.y == 90 && item.item_type_id == 1)
-        .count();
-    assert_eq!(
-        wrench_count, 0,
-        "Wrench entity should be despawned after pickup"
-    );
-
-    // Player inventory should have Wrench x1
-    let inventory_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().filter(|s| s.is_some()).count())
-        .unwrap_or(0);
-    assert_eq!(
-        inventory_count, 1,
-        "Player should have 1 inventory slot filled"
-    );
-
-    let wrench_in_inv = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
-        })
-        .map(|s| s.as_ref().unwrap().stack_count)
-        .unwrap_or(0);
-    assert_eq!(wrench_in_inv, 1, "Player should have Wrench x1");
+/// The `PersistId` of `entity`.
+fn pid(engine: &GameEngine, entity: Entity) -> u64 {
+    engine.ecs.get::<PersistId>(entity).unwrap().0
 }
 
-#[test]
-fn pickup_stacks_rations() {
-    let mut engine = GameEngine::new_demo_scene();
-
-    // Move to first Ration at (70, 104) - Ration x3
-    if let Some(player) = engine.player() {
-        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 70;
-            pos.y = 104;
-        }
-    }
-    let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration at 70,104");
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: ration_id,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Move to second Ration at (75, 104) - Ration x2
-    if let Some(player) = engine.player() {
-        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 75;
-            pos.y = 104;
-        }
-    }
-    let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration at 75,104");
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: ration_id,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Should have single slot with Ration x5
-    let ration_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                .map(|s| s.as_ref().unwrap().stack_count)
-        })
-        .unwrap_or(0);
-    assert_eq!(ration_count, 5, "Rations should stack to x5");
-}
-
-#[test]
-fn drop_and_pickup_wrench() {
-    let mut engine = GameEngine::new_demo_scene();
-
-    // Move player to Wrench at (70, 90) and pick it up
-    if let Some(player) = engine.player() {
-        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 70;
-            pos.y = 90;
-        }
-    }
-    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: wrench_id,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Verify Wrench in inventory
-    let has_wrench = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .any(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
-        })
-        .unwrap_or(false);
-    assert!(has_wrench);
-
-    // Record the PersistId of the Wrench in inventory (not directly accessible, but we can check entity count)
-    let _item_count_before_drop = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .count();
-
-    // Drop the Wrench (slot 0)
-    engine.enqueue(crate::game::world::PlayerCommand::Drop {
-        slot: 0,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Wrench entity should be back on the tile
-    let wrench_on_tile = engine
-        .ecs
-        .query::<(Entity, &Position, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .any(|(_, pos, item)| pos.x == 70 && pos.y == 90 && item.item_type_id == 1);
-    assert!(wrench_on_tile, "Wrench should be on tile after drop");
-
-    // Inventory should be empty
-    let inventory_empty = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
-    assert!(inventory_empty, "Inventory should be empty after drop");
-
-    // Pick it up again (it respawned with a new PersistId)
-    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: wrench_id,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Wrench should be back in inventory
-    let wrench_back = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .any(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
-        })
-        .unwrap_or(false);
-    assert!(
-        wrench_back,
-        "Wrench should be back in inventory after pickup"
-    );
-}
-
-#[test]
-fn pickup_prefers_higher_persist_id() {
-    let mut engine = GameEngine::new_demo_scene();
-
-    // Spawn two items on same tile with different PersistIds
+/// The item in `slot` of the player, if any.
+fn in_slot(engine: &GameEngine, slot: EquipSlot) -> Option<Item> {
     let player = engine.player().unwrap();
-    let player_pos = engine.ecs.get::<Position>(player).copied().unwrap();
+    let item = engine.ecs.get::<Equipment>(player)?.get(slot)?;
+    engine.ecs.get::<Item>(item).copied()
+}
 
-    // Spawn first item (Wrench) - will get lower PersistId
-    let item1 = engine.spawn_with_id((
-        Position::primary(player_pos.x, player_pos.y),
-        crate::game::item_of_kind(1, 1),
-    ));
-
-    // Spawn second item (Wrench) - will get higher PersistId
-    let item2 = engine.spawn_with_id((
-        Position::primary(player_pos.x, player_pos.y),
-        crate::game::item_of_kind(1, 1),
-    ));
-
-    // Get their PersistIds
-    let pid1 = engine
+/// Stacks of `kind` on the ground at `at`.
+fn ground(engine: &mut GameEngine, at: Position, kind: u16) -> Vec<u16> {
+    let mut v: Vec<u16> = engine
         .ecs
-        .get::<crate::game::world::PersistId>(item1)
-        .unwrap()
-        .0;
-    let pid2 = engine
-        .ecs
-        .get::<crate::game::world::PersistId>(item2)
-        .unwrap()
-        .0;
-    assert!(pid2 > pid1, "Second item should have higher PersistId");
-
-    // PickUp should take the one with higher PersistId (item2)
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: pid2,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // Only one Wrench should remain on tile (the lower PersistId one)
-    let remaining_on_tile = engine
-        .ecs
-        .query::<(Entity, &Position, &crate::game::world::Item)>()
+        .query::<(&Position, &Item)>()
         .iter(&engine.ecs)
-        .filter(|(_, pos, item)| {
-            pos.x == player_pos.x && pos.y == player_pos.y && item.item_type_id == 1
-        })
-        .count();
-    assert_eq!(
-        remaining_on_tile, 1,
-        "Lower PersistId item should remain on tile"
-    );
+        .filter(|(p, i)| **p == at && i.item_type_id == kind)
+        .map(|(_, i)| i.stack_count)
+        .collect();
+    v.sort();
+    v
+}
 
-    // Inventory should have 1 Wrench
-    let inv_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().filter(|s| s.is_some()).count())
-        .unwrap_or(0);
-    assert_eq!(inv_count, 1);
+/// Stacks of `kind` on the ground at the player's feet.
+fn ground_here(engine: &mut GameEngine, kind: u16) -> Vec<u16> {
+    let at = player_pos(engine);
+    ground(engine, at, kind)
+}
+
+/// A test room with `count` of `kind` on the player's tile; its id.
+fn room_with(kind: u16, count: u16) -> (GameEngine, u64) {
+    let mut engine = engine_with_test_room();
+    let at = player_pos(&engine);
+    let item = engine.spawn_with_id((at, crate::game::item_of_kind(kind, count)));
+    let id = pid(&engine, item);
+    (engine, id)
 }
 
 #[test]
-fn pickup_full_inventory_no_space_does_nothing() {
+fn pickup_wrench_in_demo_goes_to_the_active_hand() {
     let mut engine = GameEngine::new_demo_scene();
-
-    // Fill player's 10-slot inventory with unique items
-    if let Some(player) = engine.player() {
-        if let Some(mut inv) = engine
-            .ecs
-            .get_mut::<crate::game::world::ItemContainer>(player)
-        {
-            for (i, slot) in inv.inventory.slots.iter_mut().enumerate().take(10) {
-                *slot = Some(crate::game::item_of_kind(100 + i as u16, 1));
-            }
-        }
-    }
-
-    // Move to Wrench at (70, 90)
-    if let Some(player) = engine.player() {
-        if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 70;
-            pos.y = 90;
-        }
-    }
-
-    // Try to PickUp - should fail because inventory is full
-    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: wrench_id,
+    let player = engine.player().unwrap();
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(Position::primary(70, 90));
+    let wrench = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+    engine.enqueue(PlayerCommand::PickUp {
+        item: wrench,
         count: u16::MAX,
     });
     engine.tick();
-
-    // Wrench should still be on tile
-    let wrench_on_tile = engine
-        .ecs
-        .query::<(Entity, &Position, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .any(|(_, pos, item)| pos.x == 70 && pos.y == 90 && item.item_type_id == 1);
-    assert!(
-        wrench_on_tile,
-        "Wrench should remain on tile when inventory full"
-    );
-
-    // Inventory should still be full (10 items)
-    let inv_filled = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().filter(|s| s.is_some()).count())
-        .unwrap_or(0);
-    assert_eq!(inv_filled, 10);
+    assert!(ground(&mut engine, Position::primary(70, 90), 1).is_empty());
+    let held = in_slot(&engine, Hand::Left.slot()).expect("in the left hand");
+    assert_eq!((held.item_type_id, held.stack_count), (1, 1));
 }
 
 #[test]
-fn pickup_empty_tile_does_nothing() {
-    let mut engine = engine_with_test_room();
-
-    // Player starts at (5,5) with empty tile
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp { item: 0, count: 1 });
+fn pickup_onto_a_held_stack_merges() {
+    let (mut engine, id) = room_with(2, 3);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 3 });
     engine.tick();
-
-    // Inventory should still be empty
-    let inv_empty = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
-    assert!(inv_empty);
-}
-
-#[test]
-fn drop_empty_slot_does_nothing() {
-    let mut engine = engine_with_test_room();
-
-    // Try to drop from empty slot 0
-    engine.enqueue(crate::game::world::PlayerCommand::Drop {
-        slot: 0,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // No items should be spawned
-    let item_count = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .count();
-    assert_eq!(item_count, 0);
-}
-
-#[test]
-fn drop_out_of_range_slot_does_nothing() {
-    let mut engine = engine_with_test_room();
-
-    // Try to drop from out-of-range slot 15 (capacity is 10)
-    engine.enqueue(crate::game::world::PlayerCommand::Drop {
-        slot: 15,
-        count: u16::MAX,
-    });
-    engine.tick();
-
-    // No items should be spawned
-    let item_count = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .count();
-    assert_eq!(item_count, 0);
-}
-
-#[test]
-fn item_system_drop_split_stack_cases() {
-    // Acceptance criteria: with Ration x5 in slot 0,
-    // - count 2 leaves x3 in the slot and a ground item with 2;
-    // - count 5 and count 99 both empty the slot and drop 5;
-    // - count 0 changes nothing.
-    fn ration_x5_in_slot_0(engine: &mut GameEngine) {
-        let player = engine.player().expect("player");
-        let player_pos = engine
-            .ecs
-            .get::<Position>(player)
-            .copied()
-            .expect("player position");
-        engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-        let ration_id = ground_item_id_at_player(engine, 2).expect("ration on tile");
-        engine.enqueue(PlayerCommand::PickUp {
-            item: ration_id,
-            count: u16::MAX,
-        });
-        engine.tick();
-    }
-
-    fn ration_in_slot(engine: &GameEngine) -> u16 {
-        engine
-            .player()
-            .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-            .and_then(|c| {
-                c.inventory
-                    .slots
-                    .iter()
-                    .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                    .map(|s| s.as_ref().unwrap().stack_count)
-            })
-            .unwrap_or(0)
-    }
-
-    fn ration_on_ground(engine: &mut GameEngine, count: u16) -> u32 {
-        engine
-            .ecs
-            .query::<(Entity, &Position, &crate::game::world::Item)>()
-            .iter(&engine.ecs)
-            .filter(|(_, _, item)| item.item_type_id == 2 && item.stack_count == count)
-            .count() as u32
-    }
-
-    // count 2 -> slot keeps x3, ground gets x2
-    {
-        let mut engine = GameEngine::new_with_test_room();
-        ration_x5_in_slot_0(&mut engine);
-        assert_eq!(ration_in_slot(&engine), 5);
-        engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 2 });
-        engine.tick();
-        assert_eq!(ration_in_slot(&engine), 3, "slot should keep x3");
-        assert_eq!(
-            ration_on_ground(&mut engine, 2),
-            1,
-            "ground should have one x2 stack"
-        );
-    }
-
-    // count 5 -> slot empty, ground gets x5
-    {
-        let mut engine = GameEngine::new_with_test_room();
-        ration_x5_in_slot_0(&mut engine);
-        engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 5 });
-        engine.tick();
-        assert_eq!(ration_in_slot(&engine), 0, "slot should be empty");
-        assert_eq!(
-            ration_on_ground(&mut engine, 5),
-            1,
-            "ground should have one x5 stack"
-        );
-    }
-
-    // count 99 (more than the stack) -> slot empty, ground gets x5
-    {
-        let mut engine = GameEngine::new_with_test_room();
-        ration_x5_in_slot_0(&mut engine);
-        engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 99 });
-        engine.tick();
-        assert_eq!(ration_in_slot(&engine), 0, "slot should be empty");
-        assert_eq!(
-            ration_on_ground(&mut engine, 5),
-            1,
-            "ground should have one x5 stack"
-        );
-    }
-
-    // count 0 -> nothing changes (inventory and ground untouched)
-    {
-        let mut engine = GameEngine::new_with_test_room();
-        ration_x5_in_slot_0(&mut engine);
-        engine.enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 0 });
-        engine.tick();
-        assert_eq!(ration_in_slot(&engine), 5, "slot still x5");
-        assert_eq!(ration_on_ground(&mut engine, 5), 0, "nothing dropped");
-    }
-}
-
-#[test]
-fn pickup_takes_requested_count_from_stack() {
-    // Acceptance criteria: Ration x5 on the player's tile.
-    // PickUp { count: 2 } leaves Ration x3 in the slot... (ground) and +2 in inventory.
-    let mut engine = GameEngine::new_with_test_room();
-    let player = engine.player().expect("player");
-    let player_pos = engine
-        .ecs
-        .get::<Position>(player)
-        .copied()
-        .expect("player position");
-    engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-    let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
-
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: ration_id,
+    let at = player_pos(&engine);
+    engine.spawn_with_id((at, crate::game::item_of_kind(2, 2)));
+    let second = ground_item_id_at_player(&mut engine, 2).unwrap();
+    engine.enqueue(PlayerCommand::PickUp {
+        item: second,
         count: 2,
     });
     engine.tick();
-
-    let ration_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                .map(|s| s.as_ref().unwrap().stack_count)
-        })
-        .unwrap_or(0);
-    assert_eq!(ration_count, 2, "inventory should have Ration x2");
-
-    let rations_on_ground = engine
-        .ecs
-        .query::<(Entity, &Position, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .filter(|(_, pos, item)| {
-            pos.x == player_pos.x && pos.y == player_pos.y && item.item_type_id == 2
-        })
-        .map(|(_, _, item)| item.stack_count)
-        .collect::<Vec<_>>();
     assert_eq!(
-        rations_on_ground,
-        vec![3],
-        "ground should have one Ration x3 stack"
+        in_slot(&engine, EquipSlot::LeftHand).unwrap().stack_count,
+        5
     );
+    assert!(in_slot(&engine, EquipSlot::RightHand).is_none());
 }
 
 #[test]
-fn pickup_limited_by_inventory_space() {
-    // Acceptance criteria: with space for only 3, count 5 takes 3 and
-    // the ground keeps 2.
-    let mut engine = GameEngine::new_with_test_room();
-    let player = engine.player().expect("player");
-    let player_pos = engine
-        .ecs
-        .get::<Position>(player)
-        .copied()
-        .expect("player position");
-    // Ground: Ration x5.
-    engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-    let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
-    // Inventory: Ration x7 in slot 0 (3 space left), rest full of wrenches.
-    if let Some(mut inv) = engine
-        .player()
-        .and_then(|p| engine.ecs.get_mut::<crate::game::world::ItemContainer>(p))
-    {
-        inv.inventory.slots[0] = Some(crate::game::Item::new(2, 7, 10));
-        for i in 1..inv.inventory.capacity {
-            inv.inventory.slots[i] = Some(crate::game::Item::new(1, 1, 1));
-        }
-    }
-
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: ration_id,
-        count: 5,
-    });
+fn drop_and_pick_up_keep_the_persist_id() {
+    let (mut engine, id) = room_with(1, 1);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 1 });
     engine.tick();
-
-    let ration_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                .map(|s| s.as_ref().unwrap().stack_count)
-        })
-        .unwrap_or(0);
-    // Slot 0 had x7, took 3 → x10.
-    assert_eq!(ration_count, 10, "slot should be topped up to x10");
-
-    let rations_on_ground = engine
-        .ecs
-        .query::<(Entity, &Position, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .filter(|(_, pos, item)| {
-            pos.x == player_pos.x && pos.y == player_pos.y && item.item_type_id == 2
-        })
-        .map(|(_, _, item)| item.stack_count)
-        .collect::<Vec<_>>();
-    assert_eq!(rations_on_ground, vec![2], "ground should keep Ration x2");
+    assert!(ground_here(&mut engine, 1).is_empty());
+    engine.enqueue(PlayerCommand::Drop { item: id, count: 1 });
+    engine.tick();
+    assert_eq!(ground_here(&mut engine, 1), vec![1]);
+    assert_eq!(ground_item_id_at_player(&mut engine, 1), Some(id));
 }
 
 #[test]
-fn pickup_wrong_id_does_nothing() {
-    let mut engine = GameEngine::new_with_test_room();
-    let player = engine.player().expect("player");
-    let player_pos = engine
-        .ecs
-        .get::<Position>(player)
-        .copied()
-        .expect("player position");
-    engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
+fn drop_part_of_a_stack_splits_it() {
+    let (mut engine, id) = room_with(2, 5);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 5 });
+    engine.tick();
+    engine.enqueue(PlayerCommand::Drop { item: id, count: 2 });
+    engine.tick();
+    assert_eq!(
+        in_slot(&engine, EquipSlot::LeftHand).unwrap().stack_count,
+        3
+    );
+    assert_eq!(ground_here(&mut engine, 2), vec![2]);
+    let dropped = ground_item_id_at_player(&mut engine, 2).unwrap();
+    assert_ne!(dropped, id, "the dropped part is a new item");
+}
 
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
+#[test]
+fn drop_of_an_unknown_id_or_zero_does_nothing() {
+    let (mut engine, id) = room_with(2, 5);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 5 });
+    engine.tick();
+    engine.enqueue(PlayerCommand::Drop {
         item: 9999,
-        count: 2,
+        count: 1,
     });
+    engine.enqueue(PlayerCommand::Drop { item: id, count: 0 });
     engine.tick();
-
-    // Nothing changed: no inventory, nothing on ground moved.
-    let inv_empty = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
-    assert!(inv_empty, "inventory should be empty");
-    let item_count = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .count();
-    assert_eq!(item_count, 1, "ground item should still exist");
+    engine.tick();
+    assert_eq!(
+        in_slot(&engine, EquipSlot::LeftHand).unwrap().stack_count,
+        5
+    );
+    assert!(ground_here(&mut engine, 2).is_empty());
 }
 
 #[test]
-fn pickup_item_on_other_tile_does_nothing() {
-    let mut engine = GameEngine::new_with_test_room();
-    // Item on a different tile.
-    engine.spawn_with_id((Position::primary(7, 7), crate::game::item_of_kind(2, 5)));
-    let other_id = engine
-        .ecs
-        .query::<(
-            &crate::game::world::PersistId,
-            &Position,
-            &crate::game::world::Item,
-        )>()
-        .iter(&engine.ecs)
-        .find_map(|(pid, pos, item)| {
-            (pos.x == 7 && pos.y == 7 && item.item_type_id == 2).then_some(pid.0)
-        })
-        .expect("other tile item");
-
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: other_id,
-        count: 2,
-    });
+fn pickup_takes_the_requested_count() {
+    let (mut engine, id) = room_with(2, 5);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 2 });
     engine.tick();
-
-    let inv_empty = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
-    assert!(inv_empty, "inventory should be empty");
-    let item_count = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .count();
-    assert_eq!(item_count, 1, "item on other tile untouched");
+    assert_eq!(
+        in_slot(&engine, EquipSlot::LeftHand).unwrap().stack_count,
+        2
+    );
+    assert_eq!(ground_here(&mut engine, 2), vec![3]);
 }
 
 #[test]
-fn pickup_count_zero_does_nothing() {
-    let mut engine = GameEngine::new_with_test_room();
-    let player = engine.player().expect("player");
-    let player_pos = engine
-        .ecs
-        .get::<Position>(player)
-        .copied()
-        .expect("player position");
-    engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-    let ration_id = ground_item_id_at_player(&mut engine, 2).expect("ration on tile");
+fn pickup_with_no_room_does_nothing() {
+    let (mut engine, id) = room_with(4, 5);
+    let player = engine.player().unwrap();
+    fill_hands(&mut engine, player);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 5 });
+    engine.tick();
+    assert_eq!(ground_here(&mut engine, 4), vec![5]);
+}
 
-    engine.enqueue(crate::game::world::PlayerCommand::PickUp {
-        item: ration_id,
-        count: 0,
+#[test]
+fn pickup_with_full_hands_quick_stores_in_the_backpack() {
+    let (mut engine, id) = room_with(4, 5);
+    let player = engine.player().unwrap();
+    give(&mut engine, player, 1, 2); // a wrench in each hand
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 5 });
+    engine.tick();
+    assert!(ground_here(&mut engine, 4).is_empty());
+    let pack = engine
+        .ecs
+        .get::<Equipment>(player)
+        .unwrap()
+        .get(EquipSlot::Back)
+        .unwrap();
+    let inside = crate::game::equipment::carried::contents(&engine.ecs, pack);
+    assert_eq!(engine.ecs.get::<Item>(inside[0]).unwrap().stack_count, 5);
+}
+
+#[test]
+fn pickup_of_a_wrong_id_far_item_or_zero_does_nothing() {
+    let (mut engine, id) = room_with(2, 5);
+    let far = engine.spawn_with_id((Position::primary(8, 8), crate::game::item_of_kind(2, 1)));
+    let far = pid(&engine, far);
+    for command in [
+        PlayerCommand::PickUp {
+            item: 9999,
+            count: 1,
+        },
+        PlayerCommand::PickUp {
+            item: far,
+            count: 1,
+        },
+        PlayerCommand::PickUp { item: id, count: 0 },
+    ] {
+        engine.enqueue(command);
+        engine.tick();
+    }
+    assert!(in_slot(&engine, EquipSlot::LeftHand).is_none());
+    assert_eq!(ground_here(&mut engine, 2), vec![5]);
+}
+
+#[test]
+fn move_item_and_swap_hands_resolve_for_the_player() {
+    let (mut engine, id) = room_with(1, 1);
+    engine.enqueue(PlayerCommand::PickUp { item: id, count: 1 });
+    engine.tick();
+    engine.enqueue(PlayerCommand::MoveItem {
+        item: id,
+        count: 1,
+        to: ItemPlace::Hand(Hand::Right),
     });
     engine.tick();
-
-    let inv_empty = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
-    assert!(inv_empty, "inventory should be empty");
-    let item_count = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Item)>()
-        .iter(&engine.ecs)
-        .count();
-    assert_eq!(item_count, 1, "ground item should still exist");
+    assert!(in_slot(&engine, EquipSlot::LeftHand).is_none());
+    assert!(in_slot(&engine, EquipSlot::RightHand).is_some());
+    engine.enqueue(PlayerCommand::SwapHands);
+    engine.tick();
+    let player = engine.player().unwrap();
+    assert_eq!(engine.active_hand(player), Some(Hand::Right));
 }
 
 #[test]
 fn ground_items_two_on_tile_one_elsewhere() {
-    let mut engine = GameEngine::new_with_test_room();
-    let player = engine.player().expect("player");
-    let player_pos = engine
-        .ecs
-        .get::<Position>(player)
-        .copied()
-        .expect("player position");
-    // Two stacks on the player's tile, one elsewhere.
-    engine.spawn_with_id((player_pos, crate::game::item_of_kind(2, 5)));
-    engine.spawn_with_id((player_pos, crate::game::item_of_kind(1, 1)));
+    let mut engine = engine_with_test_room();
+    let at = player_pos(&engine);
+    engine.spawn_with_id((at, crate::game::item_of_kind(2, 5)));
+    engine.spawn_with_id((at, crate::game::item_of_kind(1, 1)));
     engine.spawn_with_id((Position::primary(7, 7), crate::game::item_of_kind(2, 3)));
-
     let rows = engine.ground_items();
     assert_eq!(rows.len(), 2, "only items on the player's tile");
-    // Ascending id.
     assert!(rows[0].id < rows[1].id);
-    // Names and counts.
-    assert_eq!(rows[0].name, "Ration");
-    assert_eq!(rows[0].count, 5);
-    assert_eq!(rows[0].fits, 5); // empty inventory, space for all
-    assert_eq!(rows[1].name, "Wrench");
-    assert_eq!(rows[1].count, 1);
-    assert_eq!(rows[1].fits, 1);
+    assert_eq!((rows[0].name.as_str(), rows[0].count), ("Ration", 5));
+    assert_eq!(rows[0].fits, 5, "a hand takes the stack");
+    assert_eq!((rows[1].name.as_str(), rows[1].fits), ("Wrench", 1));
 }
 
 #[test]
@@ -723,33 +251,13 @@ fn items_456_exist() {
 #[test]
 fn demo_has_three_new_stacks() {
     let mut engine = GameEngine::new_demo_scene();
-    let stacks: Vec<(u16, u16)> = engine
-        .ecs
-        .query::<(&Position, &Item)>()
-        .iter(&engine.ecs)
-        .filter(|(pos, _)| pos.x == 70 && pos.y == 106)
-        .map(|(_, i)| (i.item_type_id, i.stack_count))
-        .collect();
-    assert!(stacks.contains(&(4, 20)));
-    let stacks: Vec<(u16, u16)> = engine
-        .ecs
-        .query::<(&Position, &Item)>()
-        .iter(&engine.ecs)
-        .filter(|(pos, _)| pos.x == 75 && pos.y == 106)
-        .map(|(_, i)| (i.item_type_id, i.stack_count))
-        .collect();
-    assert!(stacks.contains(&(5, 10)));
-    let stacks: Vec<(u16, u16)> = engine
-        .ecs
-        .query::<(&Position, &Item)>()
-        .iter(&engine.ecs)
-        .filter(|(pos, _)| pos.x == 80 && pos.y == 106)
-        .map(|(_, i)| (i.item_type_id, i.stack_count))
-        .collect();
-    assert!(stacks.contains(&(6, 3)));
+    assert_eq!(ground(&mut engine, Position::primary(70, 106), 4), vec![20]);
+    assert_eq!(ground(&mut engine, Position::primary(75, 106), 5), vec![10]);
+    assert_eq!(ground(&mut engine, Position::primary(80, 106), 6), vec![3]);
 }
 
-/// Wrench at (70, 90): the player stands at `(x, y)` facing `f`.
+/// Wrench at (70, 90): the player stands at `(x, y)` facing `f`; whether
+/// a pick-up takes it off the ground.
 fn wrench_pickup_from(x: u16, y: u16, f: crate::game::heading::Heading) -> bool {
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
@@ -769,9 +277,9 @@ fn wrench_pickup_from(x: u16, y: u16, f: crate::game::heading::Heading) -> bool 
     engine.tick();
     !engine
         .ecs
-        .query::<&crate::game::world::PersistId>()
+        .query::<(&PersistId, &Position)>()
         .iter(&engine.ecs)
-        .any(|p| p.0 == wrench_id)
+        .any(|(p, _)| p.0 == wrench_id)
 }
 
 #[test]

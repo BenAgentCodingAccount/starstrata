@@ -7,12 +7,11 @@ use crate::game::construction::{
     apply_build, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK_TICKS,
 };
 use crate::game::engine::DesignatedPlayer;
+use crate::game::equipment::stock;
 use crate::game::schedule::{with_grids, with_grids_and_commands};
 use crate::game::spawn_with_id;
 use crate::game::systems::push_items_off;
-use crate::game::world::{
-    Heading, Item, ItemContainer, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
-};
+use crate::game::world::{Heading, PlayerCommand, Position, TileKind, TileMap, WorkingOn};
 
 /// `PlaceSite` system: places a construction site on the faced tile,
 /// removing the build cost from the player's inventory.
@@ -383,66 +382,30 @@ fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
     false
 }
 
-/// True when the player's inventory holds at least `cost`.
+/// True when the player carries at least `cost` (hands, worn and nested).
 fn inventory_affords(
     world: &World,
     player_entity: bevy_ecs::entity::Entity,
     cost: &[(u16, u16)],
 ) -> bool {
-    let Some(container) = world.get::<ItemContainer>(player_entity) else {
-        return false;
-    };
-    let inventory = &container.inventory;
-    for &(item_type_id, count) in cost {
-        let owned = inventory
-            .slots
-            .iter()
-            .filter_map(|s| s.as_ref())
-            .filter(|i| i.item_type_id == item_type_id)
-            .map(|i| i.stack_count)
-            .sum::<u16>();
-        if owned < count {
-            return false;
-        }
-    }
-    true
+    stock::affords(world, player_entity, cost)
 }
 
-/// Remove exactly `count` of `item_type_id` from the player's inventory.
-/// Assumes the inventory affords it.
+/// Remove exactly `count` of `item_type_id` from what the player carries,
+/// in carried order. Assumes they afford it.
 fn take_from_inventory(
     world: &mut World,
     player_entity: bevy_ecs::entity::Entity,
     item_type_id: u16,
     count: u16,
 ) {
-    let mut remaining = count;
-    {
-        let mut container = world.get_mut::<ItemContainer>(player_entity).unwrap();
-        let inventory = &mut container.inventory;
-        for slot in inventory.slots.iter_mut() {
-            if remaining == 0 {
-                break;
-            }
-            if let Some(item) = slot {
-                if item.item_type_id == item_type_id {
-                    let take = remaining.min(item.stack_count);
-                    item.stack_count -= take;
-                    remaining -= take;
-                    if item.stack_count == 0 {
-                        *slot = None;
-                    }
-                }
-            }
-        }
-    }
-    debug_assert_eq!(remaining, 0, "inventory was checked to afford the cost");
+    let taken = stock::take_kind(world, player_entity, item_type_id, count);
+    debug_assert!(taken.is_ok(), "the player was checked to afford the cost");
 }
 
-/// Add `cost` items to the player's inventory; drop any overflow as ground
-/// items on the player's tile, in stacks of at most each item's
-/// `max_stack` (a count past it is split, never cut). A player with no
-/// inventory gets everything on its tile.
+/// Give `cost` items to the player: into the hands and worn storage
+/// (`stock::give`), anything that does not fit on the ground at the
+/// player's tile, in stacks of at most each item's `max_stack`.
 fn refund_items(
     world: &mut World,
     player_entity: bevy_ecs::entity::Entity,
@@ -450,33 +413,13 @@ fn refund_items(
     cost: &[(u16, u16)],
 ) {
     for &(item_type_id, count) in cost {
-        let max_stack = defs(world)
-            .item(item_type_id)
-            .map_or(1, |d| d.max_stack)
-            .max(1);
-        let mut left = count;
-        while left > 0 {
-            let item = defs(world).new_item(item_type_id, left.min(max_stack));
-            left -= item.stack_count;
-            let overflow = match world.get_mut::<ItemContainer>(player_entity) {
-                Some(mut container) => container.inventory.add_item(item),
-                None => Some(item),
-            };
-            if let Some(overflow) = overflow {
-                drop_ground_items(world, player_pos, overflow);
-            }
-        }
+        stock::give(world, player_entity, player_pos, item_type_id, count);
     }
 }
 
 /// The game's definitions (the `Defs` resource).
 fn defs(world: &World) -> &crate::game::defs::Defs {
     world.resource::<crate::game::defs::Defs>()
-}
-
-/// Spawn `item` as a ground item entity at `at`.
-fn drop_ground_items(world: &mut World, at: Position, item: Item) {
-    let _ = spawn_with_id(world, (at, item));
 }
 
 #[cfg(test)]

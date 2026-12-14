@@ -1,5 +1,5 @@
 //! The ECS components of entities: where they are (`Position`), who they
-//! are (`PersistId`), what they carry (`Item`, `Inventory`) and what they
+//! are (`PersistId`), what they are (`Item`) and what they
 //! are doing (`Path`, `Routine`, `Piloting`, ...).
 
 use serde::{Deserialize, Serialize};
@@ -167,7 +167,9 @@ impl Piloting {
     }
 }
 
-/// An item that can exist in the world or in an inventory.
+/// An item stack: on the ground (with a `Position`) or carried (without
+/// one, named by an `Equipment` slot or a `Contents` list; see
+/// [`crate::game::equipment`]).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
 )]
@@ -200,121 +202,6 @@ impl Item {
     }
 }
 
-/// An inventory component that an entity can carry, with a fixed number of slots.
-#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
-pub struct Inventory {
-    /// Number of inventory slots.
-    pub capacity: usize,
-    /// Items currently in the inventory, one per occupied slot.
-    pub slots: Vec<Option<Item>>,
-}
-
-impl Inventory {
-    pub fn new(capacity: usize) -> Self {
-        Self {
-            capacity,
-            slots: vec![None; capacity],
-        }
-    }
-
-    /// Returns the number of empty slots.
-    pub fn empty_slot_count(&self) -> usize {
-        self.slots.iter().filter(|s| s.is_none()).count()
-    }
-
-    /// Returns the first empty slot index, if any.
-    pub fn first_empty_slot(&self) -> Option<usize> {
-        self.slots.iter().position(|s| s.is_none())
-    }
-
-    /// Returns the first slot containing the given item type, if any.
-    pub fn find_item(&self, item_type_id: u16) -> Option<usize> {
-        self.slots.iter().position(|s| {
-            s.as_ref()
-                .is_some_and(|item| item.item_type_id == item_type_id)
-        })
-    }
-
-    /// Adds an item to the inventory, stacking with existing items of the same
-    /// type first, then placing any remainder in an empty slot.
-    ///
-    /// Returns `None` if the entire item was stored, or `Some(leftover)`
-    /// containing the items that couldn't fit.
-    pub fn add_item(&mut self, item: Item) -> Option<Item> {
-        let mut remaining = item.stack_count;
-        let item_type = item.item_type_id;
-        let max_stack = item.max_stack;
-
-        // 1. Top up existing stacks of the same item_type_id, in slot order
-        for slot in self.slots.iter_mut() {
-            if remaining == 0 {
-                break;
-            }
-            if let Some(existing) = slot {
-                if existing.item_type_id == item_type && existing.stack_count < existing.max_stack {
-                    let space = existing.space_remaining();
-                    let add_amount = space.min(remaining);
-                    existing.stack_count += add_amount;
-                    remaining -= add_amount;
-                }
-            }
-        }
-
-        // 2. Put any remainder into the first empty slot
-        if remaining > 0 {
-            if let Some(slot_idx) = self.first_empty_slot() {
-                let add_amount = remaining.min(max_stack);
-                self.slots[slot_idx] = Some(Item::new(item_type, add_amount, max_stack));
-                remaining -= add_amount;
-            }
-        }
-
-        // 3. Return whatever is still left
-        if remaining > 0 {
-            Some(Item::new(item_type, remaining, max_stack))
-        } else {
-            None
-        }
-    }
-
-    /// Removes all items of the given type from the inventory, returning them.
-    pub fn remove_items(&mut self, item_type_id: u16) -> Vec<Item> {
-        let mut removed = Vec::new();
-        for slot in self.slots.iter_mut() {
-            if let Some(item) = slot.take() {
-                if item.item_type_id == item_type_id {
-                    removed.push(item);
-                } else {
-                    *slot = Some(item);
-                }
-            }
-        }
-        removed
-    }
-
-    /// Returns the total free room for `item_type_id` (`max_stack` cap):
-    /// free space in existing stacks of that type, plus `max_stack` for each
-    /// empty slot. Saturates at `u16::MAX`.
-    pub fn space_for(&self, item_type_id: u16, max_stack: u16) -> u16 {
-        let mut space: u32 = 0;
-        for slot in &self.slots {
-            match slot {
-                Some(item) if item.item_type_id == item_type_id => {
-                    space += item.space_remaining() as u32;
-                }
-                None => {
-                    space += max_stack as u32;
-                }
-                _ => {}
-            }
-            if space >= u16::MAX as u32 {
-                return u16::MAX;
-            }
-        }
-        space as u16
-    }
-}
-
 /// A decoration entity (e.g., reactor) that has a visual representation
 /// but no gameplay mechanics beyond rendering.
 #[derive(
@@ -323,19 +210,4 @@ impl Inventory {
 pub struct Decoration {
     /// Decoration kind identifier (1 = reactor).
     pub kind: u16,
-}
-
-/// An inventory container component for world-placed containers like crates.
-#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
-pub struct ItemContainer {
-    /// The inventory component for this container.
-    pub inventory: Inventory,
-}
-
-impl ItemContainer {
-    pub fn new(capacity: usize) -> Self {
-        Self {
-            inventory: Inventory::new(capacity),
-        }
-    }
 }

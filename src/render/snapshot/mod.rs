@@ -17,7 +17,7 @@ mod text;
 
 pub use crate::game::view::{CrewDebug, GroundItemRow};
 pub use build::{
-    build_snapshot, build_snapshot_blended, faced_site_menu, faced_tile, inventory_rows,
+    build_snapshot, build_snapshot_blended, drop_row, faced_site_menu, faced_tile, inventory_rows,
     see_depths, tick_blend,
 };
 pub use entities::*;
@@ -129,15 +129,28 @@ pub struct SiteMenuRow {
     pub command: PlayerCommand,
 }
 
-/// An inventory row for display.
+/// An inventory row for display: one carried item, in carried order
+/// (hands, worn slots, then what is inside each, indented by `depth`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InventoryRow {
-    /// Slot number (0-based).
+    /// Row number (0-based) in carried order: number keys pick it.
     pub slot: u8,
+    /// The item's `PersistId` (what `Drop` takes).
+    pub id: u64,
     /// Item name (e.g., "Ration").
     pub name: String,
     /// Item count.
     pub count: u16,
+    /// Containers it is inside (0 for one in a hand or worn).
+    pub depth: u8,
+}
+
+impl InventoryRow {
+    /// The row's text: `[1] Ration x5`, indented two spaces per `depth`.
+    pub fn label(&self) -> String {
+        let indent = "  ".repeat(usize::from(self.depth));
+        format!("{indent}[{}] {} x{}", self.slot + 1, self.name, self.count)
+    }
 }
 
 /// Read-only snapshot of everything a renderer needs to draw one frame.
@@ -180,7 +193,7 @@ pub struct RenderSnapshot {
     /// reads as the default, `Heading::S`, and so does a missing entry: an
     /// empty list means every tile is drawn at the default heading.
     pub headings: Vec<Heading>,
-    /// Player inventory rows for display (only occupied slots).
+    /// Player inventory rows for display: everything carried, in order.
     pub inventory: Vec<InventoryRow>,
     /// Item stacks on the player's tile, sorted by ascending id.
     pub ground_items: Vec<GroundItemRow>,

@@ -11,8 +11,8 @@ use starstrata::game::demo_levels::{LADDER, LOWER_DECK, STAIRWELL, UPPER_DECK_HO
 use starstrata::game::engine::GameEngine;
 use starstrata::game::pathfinding::find_path_across;
 use starstrata::game::world::{
-    Decoration, Heading, ItemContainer, MoveIntent, Path, PersistId, PlayerCommand, Position,
-    TileKind, TileState, Underlay,
+    Decoration, Heading, MoveIntent, Path, PersistId, PlayerCommand, Position, TileKind, TileState,
+    Underlay,
 };
 use starstrata::game::{ConstructionSite, GridId, SiteAction};
 use starstrata::render::build_snapshot;
@@ -69,18 +69,13 @@ fn taking_up_a_floor_on_the_upper_deck_leaves_a_hole() {
     assert_eq!(tile(&engine, 81, 84, 1), Some(TileKind::Open));
     // The level below is untouched.
     assert_eq!(tile(&engine, 81, 84, 0), below);
-    // The refund landed in the player's inventory.
+    // The refund landed in the player's hands.
     let player = engine.player().unwrap();
-    let held = engine
-        .ecs
-        .get::<ItemContainer>(player)
-        .unwrap()
-        .inventory
-        .slots
-        .iter()
-        .flatten()
-        .count();
-    assert!(held > 0);
+    let held = engine.carried_list(player).len();
+    let outfit = starstrata::game::Defs::builtin()
+        .outfit(starstrata::game::defs::Who::Player, None)
+        .map_or(0, |o| o.worn.len());
+    assert!(held > outfit, "something was refunded into the hands");
 }
 
 #[test]
@@ -97,9 +92,9 @@ fn items_are_picked_up_only_on_the_players_level() {
     let on_floor = |engine: &mut GameEngine, id: u64| {
         engine
             .ecs
-            .query::<&PersistId>()
+            .query::<(&PersistId, &Position)>()
             .iter(&engine.ecs)
-            .any(|p| p.0 == id)
+            .any(|(p, _)| p.0 == id)
     };
     // The item on level 0, at the same (x, y), is out of reach.
     engine.enqueue(PlayerCommand::PickUp {

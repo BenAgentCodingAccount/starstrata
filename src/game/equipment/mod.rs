@@ -1,10 +1,36 @@
-//! Equipment: what a character holds and wears (`docs/design/inventory-equipment.md`).
+//! Equipment: what a character holds and wears, and what is inside it
+//! (`docs/design/inventory-equipment.md`).
 //!
-//! For now only the slot kinds ([`EquipSlot`]); every rule about a slot
-//! (its name, how big an item it takes, what it needs worn first, how it
-//! is drawn) lives in `assets/defs/slots.ron` and `layers.ron`, read into
-//! [`crate::game::defs::Defs`].
+//! - [`EquipSlot`]: the slot kinds; every rule about a slot (its name, how
+//!   big an item it takes, what it needs worn first, how it is drawn) lives
+//!   in `assets/defs/slots.ron` and `layers.ron`, read into
+//!   [`crate::game::defs::Defs`].
+//! - [`Equipment`], [`Contents`], [`Hand`]: the components, with the
+//!   invariants that keep one source of truth for where an item is
+//!   (`components.rs`).
+//! - [`carried`]: reading a character's items in carried order, and their
+//!   mass.
+//! - [`rules`]: equip, store, take out, pick up, drop and swap hands, for
+//!   any character, returning a [`Refusal`] when they can't.
+//! - [`stock`]: building costs and refunds by item kind.
+//! - [`outfit`]: dressing a new character from `outfits.ron`.
 
+pub mod carried;
+mod components;
+mod fit;
+mod moves;
+pub mod outfit;
+mod place;
+mod refusal;
+pub mod rules;
 mod slot;
+pub mod stock;
 
+pub use carried::{carried, carried_mass_g, Carried};
+pub use components::{Contents, Equipment, Hand};
+pub use place::{ItemPlace, Location};
+pub use refusal::Refusal;
 pub use slot::EquipSlot;
+
+#[cfg(test)]
+mod tests;

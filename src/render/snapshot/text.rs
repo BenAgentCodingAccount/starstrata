@@ -113,7 +113,7 @@ pub fn inventory_lines(snapshot: &RenderSnapshot) -> Vec<String> {
         lines.push("  (empty)".to_string());
     } else {
         for row in &snapshot.inventory {
-            lines.push(format!("  [{}] {} x{}", row.slot + 1, row.name, row.count));
+            lines.push(format!("  {}", row.label()));
         }
     }
 

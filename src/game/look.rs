@@ -32,6 +32,9 @@ pub struct LookCrew {
     pub role: &'static str,
     /// What they are doing, e.g. "at work" or "heading home".
     pub doing: &'static str,
+    /// What they hold and wear, one line per filled slot in slot order:
+    /// `(slot name, item name)`, e.g. `("Head", "Hard Hat")`.
+    pub gear: Vec<(String, String)>,
 }
 
 /// A decoration (a placed object that is not a tile) on a looked-at tile.
@@ -303,7 +306,17 @@ impl GameEngine {
                         (Some(Phase::Work), true) => "heading to work",
                         (None, _) => "idle",
                     };
-                    Some(LookCrew { id, role, doing })
+                    let gear = self
+                        .equipment_of(entity.id())
+                        .into_iter()
+                        .map(|v| (v.slot_name, v.item.name))
+                        .collect();
+                    Some(LookCrew {
+                        id,
+                        role,
+                        doing,
+                        gear,
+                    })
                 })
                 .collect();
         crew.sort_by_key(|c| c.id);

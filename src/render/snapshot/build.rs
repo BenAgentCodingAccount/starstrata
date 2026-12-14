@@ -152,28 +152,37 @@ pub fn faced_site_menu(engine: &GameEngine) -> Vec<SiteMenuRow> {
     }
 }
 
-/// The player's inventory, one row per filled slot. The inventory screen
-/// needs only this, not a whole [`build_snapshot`].
+/// The player's inventory: everything they carry, in carried order, one
+/// row per item. The inventory screen needs only this, not a whole
+/// [`build_snapshot`].
 pub fn inventory_rows(engine: &GameEngine) -> Vec<InventoryRow> {
-    let Some(container) = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-    else {
+    let Some(player) = engine.player() else {
         return Vec::new();
     };
-    container
-        .inventory
-        .slots
-        .iter()
+    engine
+        .carried_list(player)
+        .into_iter()
         .enumerate()
-        .filter_map(|(slot, item)| {
-            item.map(|item| InventoryRow {
-                slot: slot as u8,
-                name: engine.defs().item_name(item.item_type_id).to_string(),
-                count: item.stack_count,
-            })
+        .map(|(row, item)| InventoryRow {
+            slot: u8::try_from(row).unwrap_or(u8::MAX),
+            id: item.id,
+            name: item.name,
+            count: item.count,
+            depth: item.depth,
         })
         .collect()
+}
+
+/// The command that drops the whole stack on inventory row `row` (a
+/// number key outside the menu), if there is such a row.
+pub fn drop_row(engine: &GameEngine, row: u8) -> Option<PlayerCommand> {
+    inventory_rows(engine)
+        .into_iter()
+        .find(|r| r.slot == row)
+        .map(|r| PlayerCommand::Drop {
+            item: r.id,
+            count: u16::MAX,
+        })
 }
 
 /// Level `z` of a grid with the levels seen below it through its holes

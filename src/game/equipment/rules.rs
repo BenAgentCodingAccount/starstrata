@@ -1,0 +1,244 @@
+//! The equipment rules: pure functions on `(world, who, ...)` that move
+//! carried items. They work on any entity with [`Equipment`] (the player,
+//! crew), and the player's commands resolve through them (the item
+//! system). Each either does the whole change or returns a [`Refusal`]
+//! and changes nothing.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::carried::{find, find_by_id};
+use super::fit::room;
+use super::moves::{drop_dependents, lay_down, lift, put, Source};
+use super::place::Target;
+use super::{EquipSlot, Equipment, Hand, ItemPlace, Location, Refusal};
+use crate::game::defs::Defs;
+use crate::game::world::{Item, Position};
+
+/// The slot or container `to` names for `who`: a container must be one
+/// they carry.
+fn resolve(world: &World, who: Entity, to: ItemPlace) -> Result<Target, Refusal> {
+    match to {
+        ItemPlace::Hand(hand) => Ok(Target::Slot(hand.slot())),
+        ItemPlace::Slot(slot) => Ok(Target::Slot(slot)),
+        ItemPlace::Container(id) => find_by_id(world, who, id)
+            .map(|c| Target::Container(c.item))
+            .ok_or(Refusal::NoSuchItem),
+    }
+}
+
+/// Where `who` stands: their feet, where dropped things go.
+fn feet(world: &World, who: Entity) -> Option<Position> {
+    world.get::<Position>(who).copied()
+}
+
+/// Whether emptying `slot` of `who` would drop something that depends on
+/// it.
+fn has_dependents(world: &World, who: Entity, slot: EquipSlot) -> bool {
+    let (Some(equipment), defs) = (world.get::<Equipment>(who), world.resource::<Defs>()) else {
+        return false;
+    };
+    EquipSlot::ALL
+        .into_iter()
+        .any(|s| defs.slot(s).requires == Some(slot) && equipment.get(s).is_some())
+}
+
+/// How many of the carried `item`'s stack `who` could move to `to` (at
+/// least 1), or why not. Changes nothing.
+pub fn can_move(world: &World, who: Entity, item: Entity, to: ItemPlace) -> Result<u16, Refusal> {
+    world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
+    find(world, who, item).ok_or(Refusal::NoSuchItem)?;
+    room(world, who, item, resolve(world, who, to)?)
+}
+
+/// Move up to `count` of the carried `item`'s stack to `to`: equip,
+/// unequip into a hand, store in a container or take out of one. Part of a
+/// stack splits off as a new item; onto a stack of the same kind it
+/// merges. Emptying a worn slot drops what depended on it at `who`'s feet
+/// (the jumpsuit's ID, belt and pockets). Returns how many moved.
+pub fn move_item(
+    world: &mut World,
+    who: Entity,
+    item: Entity,
+    count: u16,
+    to: ItemPlace,
+) -> Result<u16, Refusal> {
+    if count == 0 {
+        return Err(Refusal::ZeroCount);
+    }
+    let room = can_move(world, who, item, to)?;
+    let target = resolve(world, who, to)?;
+    let at = find(world, who, item).ok_or(Refusal::NoSuchItem)?.at;
+    let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
+    let take = count.min(stack).min(room);
+    let vacates = match at {
+        Location::Worn(slot) if take == stack => Some(slot),
+        _ => None,
+    };
+    let dependents_at = match vacates {
+        Some(slot) if has_dependents(world, who, slot) => {
+            Some((slot, feet(world, who).ok_or(Refusal::NoPlace)?))
+        }
+        _ => None,
+    };
+    let part = lift(world, who, item, Source::Carried(at), take);
+    put(world, who, part, target);
+    if let Some((slot, feet)) = dependents_at {
+        drop_dependents(world, who, slot, feet);
+    }
+    Ok(take)
+}
+
+/// Wear the carried `item` in `slot` (or hold it, for a hand).
+pub fn equip(
+    world: &mut World,
+    who: Entity,
+    item: Entity,
+    slot: EquipSlot,
+) -> Result<u16, Refusal> {
+    move_item(world, who, item, u16::MAX, ItemPlace::Slot(slot))
+}
+
+/// Take what is in `slot` into a hand: the active one, else the other.
+pub fn unequip(world: &mut World, who: Entity, slot: EquipSlot) -> Result<u16, Refusal> {
+    let item = world
+        .get::<Equipment>(who)
+        .ok_or(Refusal::NoEquipment)?
+        .get(slot)
+        .ok_or(Refusal::NoSuchItem)?;
+    take_out(world, who, item)
+}
+
+/// Put the carried `item` into the carried `container`.
+pub fn store(world: &mut World, who: Entity, item: Entity, container: u64) -> Result<u16, Refusal> {
+    move_item(world, who, item, u16::MAX, ItemPlace::Container(container))
+}
+
+/// Take the carried `item` into a hand: the active one, else the other.
+pub fn take_out(world: &mut World, who: Entity, item: Entity) -> Result<u16, Refusal> {
+    let active = world
+        .get::<Equipment>(who)
+        .ok_or(Refusal::NoEquipment)?
+        .active;
+    move_item(world, who, item, u16::MAX, ItemPlace::Hand(active))
+        .or_else(|_| move_item(world, who, item, u16::MAX, ItemPlace::Hand(active.other())))
+}
+
+/// Make `who`'s other hand the active one.
+pub fn swap_hands(world: &mut World, who: Entity) -> Result<Hand, Refusal> {
+    let mut equipment = world
+        .get_mut::<Equipment>(who)
+        .ok_or(Refusal::NoEquipment)?;
+    equipment.active = equipment.active.other();
+    Ok(equipment.active)
+}
+
+/// Drop up to `count` of the carried `item`'s stack at `who`'s feet. A
+/// whole stack keeps its entity (and `PersistId`) and a container keeps
+/// its contents; part of a stack splits off as a new item. Returns the
+/// dropped entity.
+pub fn drop_item(
+    world: &mut World,
+    who: Entity,
+    item: Entity,
+    count: u16,
+) -> Result<Entity, Refusal> {
+    if count == 0 {
+        return Err(Refusal::ZeroCount);
+    }
+    world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
+    let at = find(world, who, item).ok_or(Refusal::NoSuchItem)?.at;
+    let feet = feet(world, who).ok_or(Refusal::NoPlace)?;
+    let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
+    let take = count.min(stack);
+    let part = lift(world, who, item, Source::Carried(at), take);
+    lay_down(world, part, feet);
+    if let Location::Worn(slot) = at {
+        if take == stack {
+            drop_dependents(world, who, slot, feet);
+        }
+    }
+    Ok(part)
+}
+
+/// Where a pick-up goes, in order: the active hand, the other hand, then
+/// every worn container, slot by slot and depth-first (tg's quick-store).
+/// Containers held in a hand are not worn storage.
+fn pickup_targets(world: &World, who: Entity) -> Vec<Target> {
+    let Some(equipment) = world.get::<Equipment>(who) else {
+        return Vec::new();
+    };
+    let hands = [equipment.active, equipment.active.other()];
+    let mut targets: Vec<Target> = hands.iter().map(|h| Target::Slot(h.slot())).collect();
+    let defs = world.resource::<Defs>();
+    let is_container = |e: Entity| {
+        world
+            .get::<Item>(e)
+            .and_then(|i| defs.item(i.item_type_id))
+            .is_some_and(|d| d.storage.is_some())
+    };
+    let worn = super::carried::carried(world, who)
+        .into_iter()
+        .filter(|c| is_container(c.item) && !matches!(c.at, Location::Worn(s) if s.is_hand()));
+    let mut in_hand: Vec<Entity> = hands
+        .iter()
+        .filter_map(|h| equipment.get(h.slot()))
+        .collect();
+    for c in worn {
+        // Skip containers inside a held one.
+        if let Location::In(parent) = c.at {
+            if in_hand.contains(&parent) {
+                in_hand.push(c.item);
+                continue;
+            }
+        }
+        targets.push(Target::Container(c.item));
+    }
+    targets
+}
+
+/// How many of the ground `item`'s stack a pick-up by `who` would take.
+pub fn pickup_room(world: &World, who: Entity, item: Entity) -> u16 {
+    let Some(stack) = world.get::<Item>(item).map(|i| i.stack_count) else {
+        return 0;
+    };
+    let total: u32 = pickup_targets(world, who)
+        .into_iter()
+        .filter_map(|t| room(world, who, item, t).ok())
+        .map(u32::from)
+        .sum();
+    u16::try_from(total).unwrap_or(u16::MAX).min(stack)
+}
+
+/// Pick up to `count` of the ground `item`'s stack: into the active hand,
+/// the other hand, then quick-store into worn containers, filling each in
+/// turn. A whole stack keeps its entity (and `PersistId`); reach is the
+/// caller's to check. Returns how many were taken.
+pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Result<u16, Refusal> {
+    if count == 0 {
+        return Err(Refusal::ZeroCount);
+    }
+    world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
+    if world.get::<Position>(item).is_none() || world.get::<Item>(item).is_none() {
+        return Err(Refusal::NoSuchItem);
+    }
+    let mut taken = 0u16;
+    for target in pickup_targets(world, who) {
+        let left = count - taken;
+        if left == 0 || world.get::<Position>(item).is_none() {
+            break;
+        }
+        let Ok(room) = room(world, who, item, target) else {
+            continue;
+        };
+        let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
+        let take = left.min(stack).min(room);
+        let part = lift(world, who, item, Source::Ground, take);
+        put(world, who, part, target);
+        taken += take;
+    }
+    if taken == 0 {
+        return Err(Refusal::NoRoom);
+    }
+    Ok(taken)
+}
