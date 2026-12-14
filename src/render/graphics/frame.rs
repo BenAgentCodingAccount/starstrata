@@ -16,7 +16,8 @@
 use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
-    other_stacks, push_background, push_grid, push_tiles, stack_views, TilePass,
+    layers_back_to_front, other_stacks, push_background, push_grid, push_tiles, stack_views,
+    TilePass,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -126,12 +127,13 @@ impl RenderAssets {
 /// ([`crate::render::graphics::gpu::batch::build_frame`]):
 /// 1. the space background, fixed to the world;
 /// 2. lit Space tiles of every grid;
-/// 3. each other grid's tiles, sites and entities, at its pose;
-/// 4. the snapshot grid's tiles, sites and entities;
-/// 5. UI and debug text.
+/// 3. every grid's tiles, sites and entities, other grids at their pose;
+/// 4. UI and debug text.
 ///
 /// Each grid is drawn as its stack: the levels seen through its holes,
-/// deepest first, then its own level. The snapshot grid (the one the
+/// then its own level. All grids' layers are drawn together by depth,
+/// deepest first, other grids before the snapshot grid at each depth
+/// ([`layers_back_to_front`]). The snapshot grid (the one the
 /// player is on) is never turned, so the tile and sprite renderers draw it. The background and other grids go
 /// through the quad rasterizer ([`crate::render::graphics::raster`]).
 pub fn draw_frame_cpu(
@@ -145,35 +147,41 @@ pub fn draw_frame_cpu(
 
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
+    let layers = layers_back_to_front(&others, &own);
     let mut quads = Vec::new();
     push_background(assets, snapshot, camera, &mut quads);
-    for (pose, stack) in &others {
-        for layer in stack {
-            push_tiles(assets, layer, camera, *pose, TilePass::LitSpace, &mut quads);
+    for l in &layers {
+        if l.own {
+            draw_quads(assets, &quads, camera, fb);
+            quads.clear();
+            assets
+                .tilemap
+                .draw_pass(l.layer, camera, fb, TilePass::LitSpace)?;
+        } else {
+            push_tiles(
+                assets,
+                l.layer,
+                camera,
+                l.pose,
+                TilePass::LitSpace,
+                &mut quads,
+            );
+        }
+    }
+    for l in &layers {
+        if l.own {
+            draw_quads(assets, &quads, camera, fb);
+            quads.clear();
+            assets
+                .tilemap
+                .draw_pass(l.layer, camera, fb, TilePass::Solid)?;
+            draw_site_overlays(&l.layer.sites, camera, fb, assets.site_overlay.as_ref())?;
+            assets.sprites.draw(l.layer, camera, fb)?;
+        } else {
+            push_grid(assets, l.layer, camera, l.pose, &mut quads);
         }
     }
     draw_quads(assets, &quads, camera, fb);
-    for layer in &own {
-        assets
-            .tilemap
-            .draw_pass(layer, camera, fb, TilePass::LitSpace)?;
-    }
-
-    quads.clear();
-    for (pose, stack) in &others {
-        for layer in stack {
-            push_grid(assets, layer, camera, *pose, &mut quads);
-        }
-    }
-    draw_quads(assets, &quads, camera, fb);
-
-    for layer in &own {
-        assets
-            .tilemap
-            .draw_pass(layer, camera, fb, TilePass::Solid)?;
-        draw_site_overlays(&layer.sites, camera, fb, assets.site_overlay.as_ref())?;
-        assets.sprites.draw(layer, camera, fb)?;
-    }
 
     if let Some(font) = &mut assets.font {
         if !snapshot.ui.is_empty() {

@@ -158,8 +158,11 @@ fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Position, 
   skips its Open tiles, so the lower layer shows through. Lower layers are
   darkened by their depth.
 - Entities on lower levels are drawn in their layer, darkened.
-- Other grids are drawn at the viewer's world level, with their own lower
-  levels in the same way.
+- Other grids are drawn from the viewer's world level, with their own
+  lower levels in the same way. A grid wholly below the viewer (a ship
+  flying under the upper deck) is seen through the empty space above it,
+  down to `SEE_BELOW_LEVELS`; grids wholly above are hidden. All grids'
+  layers are drawn together by depth, deepest first (phase 8).
 - The HUD shows the player's level. The mouse look window describes an Open
   tile as open and names what is below.
 - The terminal renderer draws the player's level only, with a glyph for Open.
@@ -321,6 +324,22 @@ Each phase is one PR with the full gate green.
      open areas below).
    - No save format change. The pinned hashes are re-pinned after the
      digest check: entities and grids after 1000 and 3000 ticks match main.
+
+8. **Other grids seen below.** Done. Rendering only.
+   - `SightDown` may start above a grid's highest level: the levels it
+     lacks are empty space, so its top level is seen as through Space, and
+     a sealed ship below shows one ceiling (the same roof rule, colour and
+     `roof.png` as a station), lit by nothing above it.
+   - The snapshot takes every other grid with a level at the viewer's world
+     level or up to 3 below it. A grid wholly below gets an empty Space top
+     layer, with its own levels in `below` at their depth from the viewer.
+   - Drawing order: every grid's layers in one list, deepest first, and at
+     each depth the other grids in id order, then the viewer's grid
+     (`layers_back_to_front`, shared by the GPU and CPU frames). Before,
+     each grid drew its whole stack in turn, so a station's lower-deck roof
+     could cover a ship flying above it.
+   - Mouse look over another grid is still not done (it reads only the
+     viewer's grid).
 
 New art: open-space ledges, a roof, stairs `_s/_n/_e`, ramps (for later), ladders and the
 cable riser, commissioned with `docs/art/z-levels-art-prompt.md` so it arrives

@@ -12,6 +12,9 @@
 //!   (Open, a ladder) there is no ceiling, so the tile itself shows.
 //! - Space seen through Space is just space: the view stops at the top of
 //!   a column of Space, so open space is not drawn darker than it is.
+//! - A view may start above a grid's highest level: another grid seen from
+//!   a higher one. The levels it lacks up there are empty space, so its top
+//!   level is seen as through Space (a sealed room shows its roof).
 
 use std::collections::BTreeMap;
 
@@ -135,8 +138,9 @@ pub struct SightDown<'a> {
 }
 
 /// The tiles of the levels a view passes, row-major: entry `d` is level
-/// `z - d`, down to the grid's lowest level.
-type Column<'a> = Vec<&'a [TileKind]>;
+/// `z - d`, down to the grid's lowest level. `None` is a level above the
+/// grid's highest: empty space.
+type Column<'a> = Vec<Option<&'a [TileKind]>>;
 
 impl<'a> SightDown<'a> {
     /// A view down through `grid`, with each kind's rules from `defs`.
@@ -155,11 +159,18 @@ impl<'a> SightDown<'a> {
         }
     }
 
-    /// The tiles of level `z` and the `limit` levels below it.
+    /// The tiles of level `z` and the `limit` levels below it, down to the
+    /// grid's lowest level.
     fn column(&self, z: i16, limit: u8) -> Column<'a> {
         let grid = self.grid;
-        (0..=i16::from(limit))
-            .map_while(|d| grid.level(z - d).map(|l| l.tile_map.cells().0))
+        let lowest = i32::from(grid.levels.lowest());
+        (0..=i32::from(limit))
+            .map(|d| i32::from(z) - d)
+            .take_while(|&lz| lz >= lowest)
+            .map(|lz| {
+                let lz = i16::try_from(lz).ok()?;
+                grid.level(lz).map(|l| l.tile_map.cells().0)
+            })
             .collect()
     }
 
@@ -195,7 +206,12 @@ impl<'a> SightDown<'a> {
     pub fn all(&mut self, z: i16, limit: u8) -> (Vec<u8>, Vec<bool>) {
         let limit = limit.min(SEE_BELOW_LEVELS);
         let column = self.column(z, limit);
-        let cells = column.first().map_or(0, |tiles| tiles.len());
+        let (w, h) = self.grid.levels.size();
+        let cells = if column.is_empty() {
+            0
+        } else {
+            usize::from(w) * usize::from(h)
+        };
         let mut depths = vec![0u8; cells];
         let mut roofs = vec![false; cells];
         for idx in 0..cells {
@@ -212,7 +228,7 @@ impl<'a> SightDown<'a> {
         let levels = column.len().min(usize::from(limit) + 1);
         let mut kinds = [TileKind::Space; SEE_BELOW_LEVELS as usize + 1];
         for (d, tiles) in column.iter().take(levels).enumerate() {
-            kinds[d] = tiles[idx];
+            kinds[d] = tiles.map_or(TileKind::Space, |t| t[idx]);
         }
         let mut depth = 0usize;
         while depth + 1 < levels && self.sight[kinds[depth] as usize] {
