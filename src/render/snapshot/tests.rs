@@ -171,6 +171,27 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
     assert_eq!(grid, vec![vec![',', ' ', ':']]);
 }
 
+#[test]
+fn a_hole_onto_space_is_drawn_as_space_and_one_onto_a_deck_as_open() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (lx, ly) = crate::game::demo_levels::LOWER_DECK.min;
+    let over_deck = (lx + 3, ly + 3);
+    let over_space = (10, 10);
+    let map = &mut engine
+        .grids_mut()
+        .primary_mut()
+        .level_mut(0)
+        .unwrap()
+        .tile_map;
+    for (x, y) in [over_deck, over_space] {
+        map.set_tile(x, y, TileKind::Open).unwrap();
+    }
+    let snapshot = build_snapshot(&engine);
+    let at = |(x, y): (u16, u16)| snapshot.tiles[y as usize * snapshot.width as usize + x as usize];
+    assert_eq!(at(over_space), TileKind::Space);
+    assert_eq!(at(over_deck), TileKind::Open);
+}
+
 // --- Construction snapshot tests ---
 
 fn test_room_engine() -> GameEngine {

@@ -69,7 +69,8 @@ pub struct TileLook {
     pub x: u16,
     /// Tile row.
     pub y: u16,
-    /// The tile's kind.
+    /// The tile's kind as it is shown ([`crate::game::sight::shown_as`]):
+    /// a hole onto Space is Space here, though it is Open underneath.
     pub tile: TileKind,
     /// The tile kind's name.
     pub tile_name: String,
@@ -217,7 +218,8 @@ impl GameEngine {
         };
         let level = self.grids().get(grid_id)?.level(z)?;
         let tile_map = &level.tile_map;
-        let tile = tile_map.tile(x, y)?;
+        // Named and described as it is shown: a hole onto Space as Space.
+        let tile = crate::game::sight::shown_kind(self.grids().get(grid_id)?, x, y, z)?;
         let def = defs.tile(tile);
         let power_draw =
             StatOverrides::u32_or(level.tile_override(x, y), Stat::PowerDraw, def.power_draw);
@@ -442,6 +444,26 @@ mod tests {
         let below = look.below.expect("the hole shows level -1");
         assert_eq!(below.z, -1);
         assert_eq!(ids(&below), vec![lower], "level -1 shows only its crew");
+    }
+
+    #[test]
+    fn a_hole_onto_space_is_named_space_and_shows_nothing_below() {
+        let mut engine = GameEngine::new_demo_scene();
+        let (x, y) = (10, 10); // Space on level -1, outside the lower deck.
+        let player = engine.player().unwrap();
+        *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(GridId::PRIMARY, x, y, 0);
+        engine
+            .grids_mut()
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .tile_map
+            .set_tile(x, y, TileKind::Open)
+            .unwrap();
+        let look = engine.look_at(x, y).expect("on the map");
+        assert_eq!(look.tile, TileKind::Space);
+        assert_eq!(look.tile_name, "Space");
+        assert!(look.below.is_none(), "nothing but space below");
     }
 
     #[test]

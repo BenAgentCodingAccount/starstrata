@@ -88,9 +88,9 @@ pub enum Underlay {
     /// Open space underneath the floor (e.g. a station in orbit).
     Space,
     /// The level below, seen through: the underlay of a level above a
-    /// grid's lowest. Taking up a tile's floor and subfloor leaves Open
-    /// over the level beneath whatever the underlay says, and Space where
-    /// the tile beneath is Space (`crate::game::construction::bare_tile`).
+    /// grid's lowest. Taking up a tile's floor and subfloor on any level
+    /// with a level beneath leaves Open, whatever the underlay says
+    /// (`crate::game::construction::bare_tile`).
     Open,
 }
 

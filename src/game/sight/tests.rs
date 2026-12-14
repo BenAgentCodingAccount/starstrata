@@ -217,3 +217,39 @@ fn from_above_the_grid_its_top_is_seen_as_through_space() {
     assert_eq!(depths.len(), 144);
     assert!(roofs[4 * 12 + 4]);
 }
+
+#[test]
+fn a_hole_onto_space_shows_as_space_and_the_view_stops_on_it() {
+    let mut grids = station();
+    set(&mut grids, 10, 10, 1, TileKind::Open); // over Space on level 0
+    set(&mut grids, 9, 9, 1, TileKind::Open); // over the floor out in the open
+    let grid = grids.primary();
+    assert_eq!(shown_kind(grid, 10, 10, 1), Some(TileKind::Space));
+    assert_eq!(shown_kind(grid, 9, 9, 1), Some(TileKind::Open));
+    assert_eq!(shown_kind(grid, 10, 10, 0), Some(TileKind::Space));
+    let mut sight = SightDown::new(grid, defs());
+    assert_eq!(
+        sight.from(10, 10, 1, 3),
+        end(0, false),
+        "space, drawn as itself"
+    );
+    assert_eq!(
+        sight.from(9, 9, 1, 3),
+        end(1, false),
+        "the floor below shows"
+    );
+}
+
+#[test]
+fn shown_as_changes_only_open_over_space() {
+    for kind in TileKind::ALL {
+        for below in [None, Some(TileKind::Floor), Some(TileKind::Space)] {
+            let want = if kind == TileKind::Open && below == Some(TileKind::Space) {
+                TileKind::Space
+            } else {
+                kind
+            };
+            assert_eq!(shown_as(kind, below), want, "{kind:?} over {below:?}");
+        }
+    }
+}
