@@ -10,24 +10,29 @@ use crate::render::lighting::drawn_level;
 use crate::render::snapshot::RenderSnapshot;
 
 /// Entities of a grid at `pose`, sorted by layer then by how low their foot
-/// is in the frame (lower in front). Entities with no registered sprite
+/// is along their "up" (lower in front). Entities with no registered sprite
 /// draw a magenta tile.
 ///
-/// Sprites are drawn standing up in the frame whatever the grid's turn:
-/// the foot point (bottom centre of the entity's tile) moves with the
-/// grid, the sprite is not turned, and the heading that picks its image is
-/// turned by the grid's quarter turns, so a crew member walking "east" on
-/// a ship docked a quarter turn round shows its south-facing image. The
-/// quads carry no pose: their rectangles are already in the frame.
+/// Each sprite stands on its foot point (bottom centre of its tile), which
+/// moves with the grid, and is turned by `up`: the angle of the root of the
+/// grid's dock tree in the frame ([`crate::render::snapshot::GridLayer::sprite_up`]).
+/// So a free-flying ship's crew turn with the ship at any angle, and a ship
+/// docked a quarter turn round keeps its crew upright to its root. The
+/// heading that picks the image is turned by the quarter turns between the
+/// grid and its up, so a crew member walking "east" on a ship docked a
+/// quarter turn round shows its south-facing image.
 pub fn push_entities(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     pose: Pose,
+    up: Pose,
     quads: &mut Vec<Quad>,
 ) {
-    let turns = pose.quarter_turns();
+    let turns = (pose.quarter_turns() + 4 - up.quarter_turns()) % 4;
     let foot = |position: (u32, u32)| pose.apply(position.0 as f32 + 0.5, position.1 as f32 + 1.0);
+    // How low a foot is along "up": lower draws in front.
+    let low = |(x, y): (f32, f32)| up.unapply(x, y).1;
     let mut drawn: Vec<_> = snapshot
         .entities
         .iter()
@@ -42,7 +47,7 @@ pub fn push_entities(
     drawn.sort_by(|a, b| {
         a.0.layer
             .cmp(&b.0.layer)
-            .then_with(|| a.1 .1.total_cmp(&b.1 .1))
+            .then_with(|| low(a.1).total_cmp(&low(b.1)))
             .then_with(|| a.0.position.cmp(&b.0.position))
     });
 
@@ -52,18 +57,22 @@ pub fn push_entities(
         let (sw, sh) = (sprite.width() as f32, sprite.height() as f32);
         let scale = (def.size_tiles.0 / sw).min(def.size_tiles.1 / sh);
         let (w, h) = (sw * scale, sh * scale);
-        let left = foot_x - w * def.anchor.0;
-        let top = foot_y - h * def.anchor.1;
-        let rect = [left, top, left + w, top + h];
-        if rect[2] <= l || rect[0] >= r || rect[3] <= t || rect[1] >= b {
+        // Off screen whatever its turn: the foot is further than its size.
+        let reach = w.max(h);
+        if foot_x + reach <= l || foot_x - reach >= r || foot_y + reach <= t || foot_y - reach >= b
+        {
             continue;
         }
+        // The sprite around its foot, turned by `up` about it.
+        let left = -w * def.anchor.0;
+        let top = -h * def.anchor.1;
         let idx = entity.position.1 as usize * snapshot.width as usize + entity.position.0 as usize;
         let level = drawn_level(snapshot, idx);
         let image = ImageKey::Entity(entity.sprite, pick.image);
-        let mut quad = Quad::image(Space::World, rect, image);
+        let mut quad = Quad::image(Space::World, [left, top, left + w, top + h], image);
         quad.flip_x = pick.flip_x;
         quad.mul = light_mul(level);
+        quad.pose = at_foot(up, foot_x, foot_y);
         quads.push(quad);
     }
 
@@ -79,7 +88,13 @@ pub fn push_entities(
         }
         // A tile-sized square standing on the foot point.
         let (x, y) = foot(entity.position);
-        let rect = [x - 0.5, y - 0.5, x + 0.5, y + 0.5];
-        quads.push(Quad::solid(Space::World, rect, magenta));
+        let mut quad = Quad::solid(Space::World, [-0.5, -1.0, 0.5, 0.0], magenta);
+        quad.pose = at_foot(up, x, y);
+        quads.push(quad);
     }
+}
+
+/// `up`'s turn, moved to the foot point `(x, y)`.
+fn at_foot(up: Pose, x: f32, y: f32) -> Pose {
+    Pose { dx: x, dy: y, ..up }
 }

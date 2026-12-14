@@ -42,6 +42,19 @@ impl Pose {
         }
     }
 
+    /// A turn by binary angle `angle` (clockwise), with no move.
+    pub fn turn(angle: u16) -> Self {
+        Pose::from_transform(&GridTransform {
+            angle,
+            ..GridTransform::IDENTITY
+        })
+    }
+
+    /// Whether the pose turns nothing (moves aside).
+    pub fn is_unturned(&self) -> bool {
+        self.sin == 0.0 && self.cos == 1.0
+    }
+
     /// Map a point of the grid into the frame.
     pub fn apply(&self, x: f32, y: f32) -> (f32, f32) {
         (

@@ -7,7 +7,7 @@ use crate::render::graphics::heading_images::HeadingImages;
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics::sprite_renderer::SpriteDef;
 use crate::render::graphics::tilemap_renderer::TileVisual;
-use crate::render::snapshot::build_snapshot;
+use crate::render::snapshot::{build_snapshot, SpriteId};
 use crate::render::ui::UiElement;
 
 fn demo() -> RenderSnapshot {
@@ -175,14 +175,34 @@ fn a_pose_rounds_to_whole_quarter_turns() {
     }
 }
 
-#[test]
-fn sprites_on_a_quarter_turned_grid_stand_upright() {
+/// Where a quad's rectangle lands in the frame, through its pose: the
+/// bounding box of its four corners.
+fn frame_rect(quad: &Quad) -> [f32; 4] {
+    let [l, t, r, b] = quad.rect;
+    let corners = [(l, t), (r, t), (l, b), (r, b)].map(|(x, y)| quad.pose.apply(x, y));
+    let xs = corners.map(|c| c.0);
+    let ys = corners.map(|c| c.1);
+    let min = |v: [f32; 4]| v.into_iter().fold(f32::MAX, f32::min);
+    let max = |v: [f32; 4]| v.into_iter().fold(f32::MIN, f32::max);
+    [min(xs), min(ys), max(xs), max(ys)]
+}
+
+fn assert_near(got: [f32; 4], want: [f32; 4]) {
+    for (g, w) in got.iter().zip(want) {
+        assert!((g - w).abs() < 1e-4, "{got:?} vs {want:?}");
+    }
+}
+
+/// The demo with the shuttle posed at `pose` and its sprites standing up
+/// along `up`, one east-facing entity on it with a white image at every
+/// heading. Returns the frame's quad for that entity and its foot point.
+fn shuttle_sprite(pose: u16, up: u16) -> (Quad, SpriteId, (f32, f32)) {
     let mut assets = RenderAssets::new();
     let mut snapshot = demo();
     snapshot.entities.clear();
-    // The shuttle docked a quarter turn clockwise from the station.
     let layer = &mut snapshot.grids.others[0];
-    layer.pose = crate::game::grid::GridTransform::at_tile(124, 79, 0x4000);
+    layer.pose = crate::game::grid::GridTransform::at_tile(124, 79, pose);
+    layer.sprite_up = up;
     layer.snapshot.entities.truncate(1);
     let entity = &mut layer.snapshot.entities[0];
     entity.heading = Heading::E;
@@ -198,22 +218,37 @@ fn sprites_on_a_quarter_turned_grid_stand_upright() {
         ),
         SpriteDef::default(),
     );
-    let pose = Pose::from_transform(&layer.pose);
-    let (fx, fy) = pose.apply(ex as f32 + 0.5, ey as f32 + 1.0);
+    let (fx, fy) = Pose::from_transform(&layer.pose).apply(ex as f32 + 0.5, ey as f32 + 1.0);
     let batch = build_frame(&mut assets, &snapshot, &camera(20.0, fx, fy), &no_glyphs).unwrap();
-    let quad = batch
+    let quad = *batch
         .quads
         .iter()
         .find(|q| matches!(q.image, ImageKey::Entity(s, _) if s == sprite))
         .expect("the entity is drawn");
+    (quad, sprite, (fx, fy))
+}
+
+#[test]
+fn sprites_on_a_grid_docked_a_quarter_turn_stand_upright_to_its_root() {
+    // Docked a quarter turn clockwise to the station: up is the station's.
+    let (quad, sprite, (fx, fy)) = shuttle_sprite(0x4000, 0);
     // Facing east on a grid turned a quarter clockwise, it faces south in
     // the frame; its quad is not turned, and stands on the turned foot.
     assert_eq!(quad.image, ImageKey::Entity(sprite, Heading::S));
-    assert_eq!(quad.pose, Pose::IDENTITY);
-    let expected = [fx - 0.5, fy - 1.0, fx + 0.5, fy];
-    for (got, want) in quad.rect.iter().zip(expected) {
-        assert!((got - want).abs() < 1e-4, "{:?} vs {expected:?}", quad.rect);
-    }
+    assert!(quad.pose.is_unturned());
+    assert_near(frame_rect(&quad), [fx - 0.5, fy - 1.0, fx + 0.5, fy]);
+}
+
+#[test]
+fn sprites_on_a_free_ship_turn_with_it() {
+    // Flying free, turned a quarter clockwise: its sprites turn with it, so
+    // an east-facing one keeps its east image and lies along the ship.
+    let (quad, sprite, (fx, fy)) = shuttle_sprite(0x4000, 0x4000);
+    assert_eq!(quad.image, ImageKey::Entity(sprite, Heading::E));
+    assert!((quad.pose.sin - 1.0).abs() < 1e-6, "turned a quarter");
+    // Its "up" points along the frame's +x: the sprite reaches right of
+    // its foot, one tile, and spans half a tile either side.
+    assert_near(frame_rect(&quad), [fx, fy - 0.5, fx + 1.0, fy + 0.5]);
 }
 
 #[test]
@@ -304,9 +339,10 @@ fn entities_draw_after_tiles_and_west_mirrors_east() {
     assert_eq!(last.image, ImageKey::Entity(sprite, Heading::E));
     assert!(last.flip_x, "west draws the east image mirrored");
     // A 1x1 sprite stands on its tile: it covers exactly that tile.
-    assert_eq!(
-        last.rect,
-        [ex as f32, ey as f32, ex as f32 + 1.0, ey as f32 + 1.0]
+    assert!(last.pose.is_unturned());
+    assert_near(
+        frame_rect(last),
+        [ex as f32, ey as f32, ex as f32 + 1.0, ey as f32 + 1.0],
     );
 }
 
@@ -362,7 +398,7 @@ fn all_grids_layers_draw_together_deepest_first() {
     let (snapshot, _) = from_the_upper_deck();
     let others = other_stacks(&snapshot);
     let own = stack_views(&snapshot, &snapshot);
-    let layers = layers_back_to_front(&others, &own);
+    let layers = layers_back_to_front(&others, &own, Pose::IDENTITY);
     let order: Vec<(u8, bool)> = layers.iter().map(|l| (l.layer.depth, l.own)).collect();
     assert!(
         order.windows(2).all(|w| w[0].0 >= w[1].0),

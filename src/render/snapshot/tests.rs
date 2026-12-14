@@ -584,3 +584,38 @@ fn a_ship_three_levels_down_is_seen_and_four_is_not() {
         "on the viewer's level, as before"
     );
 }
+
+#[test]
+fn sprites_stand_up_along_their_dock_root() {
+    let mut engine = GameEngine::new_demo_scene();
+    let ship = GridId(1);
+    // Docked: the shuttle's sprites stand up along the station.
+    let snapshot = build_snapshot(&engine);
+    assert_eq!(snapshot.grids.others[0].sprite_up, 0);
+    // Undocked and turned: they turn with the shuttle.
+    crate::game::dock::undock(engine.grids_mut(), ship, |_| false).unwrap();
+    let turned = engine
+        .grids()
+        .get(ship)
+        .unwrap()
+        .transform
+        .angle
+        .wrapping_add(0x1234);
+    engine.grids_mut().get_mut(ship).unwrap().transform.angle = turned;
+    engine
+        .grids_mut()
+        .get_mut(ship)
+        .unwrap()
+        .previous_transform
+        .angle = turned;
+    let snapshot = build_snapshot(&engine);
+    assert_eq!(snapshot.grids.others[0].sprite_up, turned);
+    assert_eq!(snapshot.grids.sprite_up, 0, "the viewer's own station");
+    // Seen from aboard the turned shuttle, the station's sprites stand up
+    // along the station: turned back by the shuttle's angle.
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(ship, 4, 6, 0);
+    let snapshot = build_snapshot(&engine);
+    assert_eq!(snapshot.grids.sprite_up, 0, "the shuttle is its own root");
+    assert_eq!(snapshot.grids.others[0].sprite_up, turned.wrapping_neg());
+}
