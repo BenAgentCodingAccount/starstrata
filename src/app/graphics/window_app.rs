@@ -27,7 +27,7 @@ use winit::window::{Window, WindowId};
 
 use super::clock::TickClock;
 use super::state::UiState;
-use super::{apply_resize, close_empty_pickup, frame, glue, held, menu_mouse, route_inputs};
+use super::{apply_resize, frame, glue, held, menu_mouse, route_inputs};
 use crate::app::winit_input::WinitInputHandler;
 use crate::app::SHUTDOWN;
 
@@ -83,7 +83,7 @@ impl GraphicsApp {
         // The escape menu pauses the game: time while it is open is not
         // owed, so closing it doesn't run a burst of ticks.
         let now = Instant::now();
-        if self.ui.screens.escape.is_none() {
+        if !self.ui.screens.pauses_game() {
             self.clock.add(now - self.last_update);
         }
         self.last_update = now;
@@ -96,14 +96,11 @@ impl GraphicsApp {
             glue::follow_player(&mut self.backend, &self.engine);
             ticked = true;
         }
-        close_empty_pickup(&mut self.engine, &mut self.handler, &mut self.ui);
+        // Screens that no longer apply close (no items left to pick up:
+        // a failed pick-up, a full inventory, leaves them; off the helm).
+        self.ui.screens.close_stale(&self.engine, &mut self.handler);
         self.handler.menu_open = self.ui.screens.any_open();
-        self.handler.text_entry = self
-            .ui
-            .screens
-            .escape
-            .as_ref()
-            .is_some_and(|m| m.wants_text());
+        self.handler.text_entry = self.ui.screens.wants_text();
         UpdateResult::Running { ticked }
     }
 

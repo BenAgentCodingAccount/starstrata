@@ -10,6 +10,7 @@ mod glue;
 mod held;
 mod menu_input;
 mod menu_mouse;
+mod screens;
 mod state;
 mod window_app;
 
@@ -108,17 +109,5 @@ fn apply_resize(
     let (fb_w, fb_h, _, _) = Camera::fit_framebuffer(w, h);
     if let Err(e) = backend.resize(fb_w, fb_h) {
         eprintln!("Warning: failed to resize backend: {e}");
-    }
-}
-
-/// Close the pick-up screen once no items are left under the player. A
-/// failed pick-up (a full inventory) leaves the items, so it stays open.
-fn close_empty_pickup(engine: &mut GameEngine, handler: &mut WinitInputHandler, ui: &mut UiState) {
-    if ui.screens.pickup.is_none() {
-        return;
-    }
-    if !starstrata::render::ui::pick_up_screen_still_needed(&engine.ground_items()) {
-        handler.release_held_movement();
-        ui.screens.pickup = None;
     }
 }

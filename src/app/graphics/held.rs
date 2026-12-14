@@ -35,8 +35,8 @@ pub(super) fn apply_held_keys(
 /// forget the helm state and close its menu.
 fn send_helm_controls(engine: &mut GameEngine, handler: &WinitInputHandler, ui: &mut UiState) {
     let Some(engine_controls) = engine.piloting().map(|p| (p.forward, p.strafe, p.turn)) else {
+        // The helm screen closes itself (`Screen::stale`).
         ui.helm_sent = None;
-        ui.screens.helm = None;
         return;
     };
     let want = if ui.screens.any_open() {
