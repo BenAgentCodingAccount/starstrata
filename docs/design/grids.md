@@ -152,10 +152,16 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
   helm first"). The reason a Dock or Undock fails is shown to the player.
 - A dock may be at any quarter turn: the child's port may face any way in
   its own frame. Grids are drawn turned as the view grid (the player's)
-  sees them; entity sprites on a turned grid stand upright in the frame,
-  their foot point moving with the grid and their heading turned by the
-  grid's quarter turns (`render/graphics/gpu/batch/entities.rs`). Tile
-  images turn with their grid.
+  sees them, and tile images turn with their grid.
+- **Sprites stand up along the root of their dock tree**
+  (`GridLayer::sprite_up`, `render/graphics/gpu/batch/entities.rs`): each
+  sprite quad is turned by the root's angle about its foot point, which
+  moves with its own grid. A free-flying ship's crew and reactor turn with
+  the ship at any angle, seen from anywhere; a ship docked a quarter turn
+  round keeps its sprites upright to the station, their heading image
+  turned by the dock's quarter turns. Aboard such a ship your own grid's
+  sprites stand along the station too (the CPU renderer then draws them
+  through the quad path).
 
 ### Collisions and damage
 

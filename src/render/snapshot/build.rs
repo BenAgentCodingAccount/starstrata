@@ -65,6 +65,15 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
             seen.then_some((g.id, z))
         })
         .collect();
+    // Sprites stand up along the root of their grid's dock tree.
+    let sprite_up = |id: GridId| {
+        let root = engine.grids().docks.root(id);
+        engine.grids().get(root).map_or(0, |r| {
+            r.drawn_transform(t)
+                .angle
+                .wrapping_sub(view_transform.angle)
+        })
+    };
     let mut layers = Vec::with_capacity(others.len());
     for (id, z) in others {
         let pose = engine
@@ -76,11 +85,13 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
         layers.push(GridLayer {
             pose,
             snapshot: grid_stack_snapshot(engine, id, z),
+            sprite_up: sprite_up(id),
         });
     }
     snapshot.grids = GridLayers {
         world_pose: GridTransform::IDENTITY.relative_to(&view_transform),
         others: layers,
+        sprite_up: sprite_up(view),
     };
 
     let player_position = engine

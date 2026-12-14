@@ -16,8 +16,8 @@
 use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
-    layers_back_to_front, other_stacks, push_background, push_grid, push_tiles, stack_views,
-    TilePass,
+    layers_back_to_front, other_stacks, push_background, push_entities, push_grid, push_tiles,
+    stack_views, Pose, TilePass,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -147,7 +147,8 @@ pub fn draw_frame_cpu(
 
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
-    let layers = layers_back_to_front(&others, &own);
+    let own_up = Pose::turn(snapshot.grids.sprite_up);
+    let layers = layers_back_to_front(&others, &own, own_up);
     let mut quads = Vec::new();
     push_background(assets, snapshot, camera, &mut quads);
     for l in &layers {
@@ -176,9 +177,17 @@ pub fn draw_frame_cpu(
                 .tilemap
                 .draw_pass(l.layer, camera, fb, TilePass::Solid)?;
             draw_site_overlays(&l.layer.sites, camera, fb, assets.site_overlay.as_ref())?;
-            assets.sprites.draw(l.layer, camera, fb)?;
+            if l.up.is_unturned() {
+                assets.sprites.draw(l.layer, camera, fb)?;
+            } else {
+                // Aboard a grid docked to a turned root, its sprites stand
+                // up along the root, so they go through the quad path.
+                let mut sprites = Vec::new();
+                push_entities(assets, l.layer, camera, Pose::IDENTITY, l.up, &mut sprites);
+                draw_quads(assets, &sprites, camera, fb);
+            }
         } else {
-            push_grid(assets, l.layer, camera, l.pose, &mut quads);
+            push_grid(assets, l.layer, camera, l.pose, l.up, &mut quads);
         }
     }
     draw_quads(assets, &quads, camera, fb);

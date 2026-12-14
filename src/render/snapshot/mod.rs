@@ -266,6 +266,11 @@ pub struct GridLayers {
     pub world_pose: GridTransform,
     /// Every other grid, in id order.
     pub others: Vec<GridLayer>,
+    /// Which way is "up" for the sprites on this grid, as a binary angle in
+    /// its own frame: the angle of the root of its dock tree, relative to
+    /// this grid (0 unless it is docked to a turned root). See
+    /// [`GridLayer::sprite_up`].
+    pub sprite_up: u16,
 }
 
 /// One other grid: its own drawing data and where it sits.
@@ -277,6 +282,12 @@ pub struct GridLayer {
     /// The layer's tiles, light, air, entities and sites, in its own tile
     /// coordinates. Player, menu and UI fields are empty.
     pub snapshot: RenderSnapshot,
+    /// Which way is "up" for the sprites on this grid, as a binary angle in
+    /// the snapshot grid's frame: the angle of the root of its dock tree.
+    /// A free-flying ship's sprites turn with the ship; a ship docked a
+    /// quarter turn round keeps its sprites upright to the station it is
+    /// docked to.
+    pub sprite_up: u16,
 }
 
 /// Atmosphere readout for a renderer, row-major, same layout as `tiles`.

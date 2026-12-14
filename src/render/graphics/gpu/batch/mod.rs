@@ -169,12 +169,13 @@ pub fn build_frame(
     push_background(assets, snapshot, camera, quads);
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
-    let layers = layers_back_to_front(&others, &own);
+    let own_up = Pose::turn(snapshot.grids.sprite_up);
+    let layers = layers_back_to_front(&others, &own, own_up);
     for l in &layers {
         push_tiles(assets, l.layer, camera, l.pose, TilePass::LitSpace, quads);
     }
     for l in &layers {
-        push_grid(assets, l.layer, camera, l.pose, quads);
+        push_grid(assets, l.layer, camera, l.pose, l.up, quads);
     }
 
     if let Some(font) = &mut assets.font {
@@ -227,8 +228,22 @@ pub struct DrawLayer<'a> {
     pub pose: Pose,
     /// The layer.
     pub layer: &'a RenderSnapshot,
+    /// Which way its sprites stand up in the frame (a turn only): the
+    /// root of its grid's dock tree ([`GridLayer::sprite_up`]).
+    pub up: Pose,
     /// Whether it is the snapshot grid's own (drawn unturned).
     pub own: bool,
+}
+
+/// Another grid, ready to draw: where it sits, which way its sprites stand
+/// up, and its layers ([`stack_views`]).
+pub struct OtherStack<'a> {
+    /// Where the grid sits in the snapshot grid's frame.
+    pub pose: Pose,
+    /// Which way its sprites stand up in the frame.
+    pub up: Pose,
+    /// Its layers, back to front.
+    pub stack: Vec<Cow<'a, RenderSnapshot>>,
 }
 
 /// Every layer of every grid, back to front: by depth below the viewer's
@@ -237,20 +252,23 @@ pub struct DrawLayer<'a> {
 /// keeps a deck from covering a ship flying above it, and a ship below
 /// from covering the decks above it.
 pub fn layers_back_to_front<'a>(
-    others: &'a [(Pose, Vec<Cow<'a, RenderSnapshot>>)],
+    others: &'a [OtherStack<'a>],
     own: &'a [Cow<'a, RenderSnapshot>],
+    own_up: Pose,
 ) -> Vec<DrawLayer<'a>> {
     let mut out: Vec<DrawLayer<'a>> = others
         .iter()
-        .flat_map(|(pose, stack)| {
-            stack.iter().map(move |layer| DrawLayer {
-                pose: *pose,
+        .flat_map(|o| {
+            o.stack.iter().map(move |layer| DrawLayer {
+                pose: o.pose,
+                up: o.up,
                 layer,
                 own: false,
             })
         })
         .chain(own.iter().map(|layer| DrawLayer {
             pose: Pose::IDENTITY,
+            up: own_up,
             layer,
             own: true,
         }))
@@ -260,26 +278,32 @@ pub fn layers_back_to_front<'a>(
     out
 }
 
-/// Every other grid's pose and [`stack_views`], in id order.
-pub fn other_stacks(top: &RenderSnapshot) -> Vec<(Pose, Vec<Cow<'_, RenderSnapshot>>)> {
+/// Every other grid's pose, sprite "up" and [`stack_views`], in id order.
+pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
     top.grids
         .others
         .iter()
-        .map(|l: &GridLayer| (Pose::from_transform(&l.pose), stack_views(top, &l.snapshot)))
+        .map(|l: &GridLayer| OtherStack {
+            pose: Pose::from_transform(&l.pose),
+            up: Pose::turn(l.sprite_up),
+            stack: stack_views(top, &l.snapshot),
+        })
         .collect()
 }
 
-/// A grid's solid tiles, construction sites and entities, at `pose`.
+/// A grid's solid tiles, construction sites and entities, at `pose`, its
+/// sprites standing up along `up`.
 pub fn push_grid(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     pose: Pose,
+    up: Pose,
     quads: &mut Vec<Quad>,
 ) {
     push_tiles(assets, snapshot, camera, pose, TilePass::Solid, quads);
     push_sites(assets, snapshot, camera, pose, quads);
-    push_entities(assets, snapshot, camera, pose, quads);
+    push_entities(assets, snapshot, camera, pose, up, quads);
 }
 
 /// Whole tiles of a grid at `pose` that can be on screen:
@@ -553,7 +577,7 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
 mod entities;
 mod pose;
 
-use entities::push_entities;
+pub use entities::push_entities;
 pub use pose::Pose;
 
 #[cfg(test)]
