@@ -206,6 +206,22 @@ impl GameEngine {
         let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry, 0), Decoration { kind: 1 }));
         crate::game::dock::dock(engine.grids_mut(), shuttle)
             .expect("the demo shuttle starts docked");
+        // The demo outpost: a second station out east, for the shuttle to
+        // fly to.
+        let outpost = engine.grids_mut().spawn_grid(
+            crate::game::demo_scene::outpost_levels(),
+            crate::game::demo_scene::OUTPOST_TRANSFORM,
+            true,
+        );
+        let station = engine
+            .grids_mut()
+            .get_mut(outpost)
+            .expect("outpost just spawned");
+        for (_, level) in station.levels.iter_mut() {
+            level.atmos = Atmosphere::new_filled(&level.tile_map);
+        }
+        let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
+        let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine

@@ -296,3 +296,25 @@ moving with sub-steps) and `src/game/systems/damage.rs`.
   velocity it really moved with), and the dock overlap check
   (`dock/overlap.rs`, still any non-Space tile) reading `collides` too.
 - Save version 22: tile definitions gain `collides`.
+
+### A second station (demo outpost)
+
+`src/game/demo_scene/outpost/`. A ship can dock with any grid's free port,
+not just the station's: `find_dock` already considers every grid outside
+the ship's tree, closest port pair first, so a second station needed no
+dock change.
+
+- **The outpost** is an anchored grid of its own (`GridId(2)` in the demo),
+  14 x 11, at tile (156, 85), about 40 tiles east of the station's hull.
+  Levels −1 and 0, each one sealed room. Level 0 has two ports, west and
+  east, a lamp, a reactor and cable. A ladder joins the levels, and a cable
+  riser carries the reactor's power to the lamp below.
+- **Docking there:** at the east port the shuttle docks unturned, as at the
+  station. At the west port it docks turned half round. Flying straight
+  east from the station, the shuttle stops against the outpost's west hull.
+- **Crew** path anywhere connected, as before; nobody lives on the outpost
+  yet. Power and air cross a dock as at the station.
+- **F7** (board the next grid) cycles station, shuttle, outpost.
+- No save format change: grids were already a list. The pinned demo hashes
+  are re-pinned after the digest check: the station, the shuttle and their
+  entities match main.

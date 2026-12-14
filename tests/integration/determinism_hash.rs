@@ -243,7 +243,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because tile definitions gain `collides` (SAVE_VERSION 22; ship
 /// collisions). A digest of entities and grids after 1000 and 3000 ticks
 /// matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 14748885528057178512;
+/// Updated because the demo scene gains a third grid, the outpost (levels
+/// −1 and 0, with its own reactor). A digest of the station, the shuttle
+/// and their entities after 1000 and 3000 ticks matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 11364340913087360352;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -342,7 +345,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because tile definitions gain `collides` (SAVE_VERSION 22; ship
 /// collisions). A digest of entities and grids after 1000 and 3000 ticks
 /// matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 11346605076617631926;
+/// Updated because the demo scene gains a third grid, the outpost (levels
+/// −1 and 0, with its own reactor). A digest of the station, the shuttle
+/// and their entities after 1000 and 3000 ticks matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 1516073448178233454;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -393,7 +399,7 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     // Should be 1, 2, 3, ... with no gaps
     assert_eq!(
         ids.len(),
-        16,
+        17,
         "demo scene has 1 player + 4 crew + 9 items + 1 reactor"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -524,8 +530,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     assert_eq!(crew_count, 4, "exactly 4 crew");
     assert_eq!(item_count, 9, "exactly 9 items");
     assert_eq!(
-        reactor_count, 2,
-        "a reactor on the station and one on the shuttle"
+        reactor_count, 3,
+        "a reactor on the station, the shuttle and the outpost"
     );
 
     // Verify hash matches

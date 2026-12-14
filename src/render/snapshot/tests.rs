@@ -535,7 +535,11 @@ fn a_ship_below_is_seen_from_the_upper_deck_under_its_roof() {
     let (mut engine, _) = on_the_upper_deck();
     engine.tick();
     let snapshot = build_snapshot(&engine);
-    assert_eq!(snapshot.grids.others.len(), 1, "the shuttle is drawn");
+    assert_eq!(
+        snapshot.grids.others.len(),
+        2,
+        "the shuttle and the outpost are drawn"
+    );
     let ship = &snapshot.grids.others[0].snapshot;
     assert!(
         ship.tiles.iter().all(|k| *k == TileKind::Space),
@@ -562,7 +566,9 @@ fn a_ship_three_levels_down_is_seen_and_four_is_not() {
         snapshot
             .grids
             .others
-            .first()
+            .iter()
+            // The shuttle, told from the outpost by its width.
+            .find(|o| o.snapshot.width == u32::from(crate::game::demo_scene::SHUTTLE_WIDTH))
             .map(|o| o.snapshot.below.len())
     };
     assert_eq!(
