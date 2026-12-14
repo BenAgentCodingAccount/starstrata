@@ -1,0 +1,50 @@
+//! The wait between an encumbered player's steps
+//! (`docs/design/inventory-equipment.md`, "Encumbrance (PR 3)").
+//!
+//! A move or climb that changes where the player stands while they carry
+//! more than the soft limit sets their [`StepCooldown`] to the extra ticks
+//! per step (`encumbrance.ron`), as a crew member's step does. Each later
+//! tick takes one off; while it is above 0 `movement_system` resolves no
+//! move, and the queued move or climb stays at the front of the queue, so
+//! held or queued input is never lost. So a step with `n` extra ticks is
+//! followed by `n` ticks of waiting before the next.
+//!
+//! Turns (`Face`) are not steps: they still apply at once (`face_system`
+//! runs before `movement_system`). Blocked moves, a door opened by walking
+//! into it and other commands cost no wait.
+//!
+//! The player has a `StepCooldown` only while waiting (it is removed on
+//! reaching 0), so an unencumbered game's state is unchanged. It is saved
+//! like the crew's, so a game saved mid-wait goes on the same after a load.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use crate::game::equipment::load::extra_step_ticks;
+use crate::game::world::{Position, StepCooldown};
+
+/// Whether `player` is waiting out a step this tick; if so, one tick of
+/// the wait passes (the cooldown is removed once it reaches 0).
+pub(super) fn waiting(world: &mut World, player: Entity) -> bool {
+    let Some(left) = world.get::<StepCooldown>(player).map(|c| c.0) else {
+        return false;
+    };
+    if left <= 1 {
+        world.entity_mut(player).remove::<StepCooldown>();
+    } else if let Some(mut c) = world.get_mut::<StepCooldown>(player) {
+        c.0 = left - 1;
+    }
+    left > 0
+}
+
+/// After this tick's move: when `player` no longer stands at `before`,
+/// start the wait for what they carry (none when unencumbered).
+pub(super) fn after_move(world: &mut World, player: Entity, before: Position) {
+    if world.get::<Position>(player) == Some(&before) {
+        return;
+    }
+    let extra = extra_step_ticks(world, player);
+    if extra > 0 {
+        world.entity_mut(player).insert(StepCooldown(extra));
+    }
+}

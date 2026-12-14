@@ -60,6 +60,16 @@ All of these resolve in the item system through the shared rule functions.
 - Building costs come from everything carried in carried order; refunds are picked up into the hands and worn storage, the rest stays on the ground.
 - The inventory screen lists everything carried, indented by depth; its number keys and Enter drop a row's whole stack (rebuilt in PR 4).
 
+## Encumbrance (PR 3)
+
+- Carried mass is summed on demand (`equipment::carried_mass_g`), never cached, so it can't go stale. `src/game/equipment/load.rs`: `extra_step_ticks(world, who)`, `free_mass_g`, `mass_room(world, who, item)`.
+- Exactly the soft limit is no slowdown; one gram more takes the first tier.
+- Crew: each step (and each door opened or closed, which costs a step) takes `MoveSpeed::ticks_per_step` plus the extra ticks, read fresh at every step.
+- Player: a move or climb that changes where the player stands while encumbered sets their `StepCooldown` (the crew's component, already saved) to the extra ticks; it falls by one each tick and is removed at 0. While it is above 0, `movement_system` resolves no move: a queued (or held) `Move` or `Climb` stays at the front of the queue and goes ahead on the first tick after the wait, so input is never dropped. A step with `n` extra ticks is followed by `n` ticks of waiting. Turns (`Face`) still apply at once (a `Face` + `Move` pair turns now and moves after the wait); blocked moves and walking into a door cost no wait. Commands queued after the waiting move wait behind it (FIFO). No save-format change: the player has a `StepCooldown` only while waiting, and an unencumbered game's state and hashes are unchanged.
+- Hard limit: only a pick-up from the ground adds mass (moves between one's own slots and containers don't change the total). A pick-up takes the most of a stack that keeps the total at or under `hard_g`, as volume-limited pick-ups do; an item with something inside it goes whole or not at all. With room for none it is refused with `Refusal::TooHeavy` (or `NoRoom` when there is no space either). `pickup_room` includes the mass limit. Refunds (`stock::give`) go through the pick-up, so what would be too heavy stays on the ground.
+- Outfits are dressed directly and are not checked against the limits; the built-in ones start everyone below the soft limit (tested).
+- Read-only view: `GameEngine::load_of(who) -> LoadView { mass_g, soft_g, hard_g, extra_step_ticks, step_wait }` (`src/game/view/load.rs`) for PR 4's carried-mass bar. No HUD readout yet.
+
 ## PR plan (sequential, each merged with CI green before the next)
 
 1. **item-stats-defs:** the design doc; the new `ItemDef` fields and every item's stats; about 20 new items; `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron` with loading and validation tests. No behaviour change, but `SAVE_VERSION` is bumped because the defs are saved.

@@ -9,6 +9,7 @@ use bevy_ecs::world::World;
 
 use super::carried::{find, find_by_id};
 use super::fit::room;
+use super::load::mass_room;
 use super::moves::{drop_dependents, lay_down, lift, put, Source};
 use super::place::Target;
 use super::{EquipSlot, Equipment, Hand, ItemPlace, Location, Refusal};
@@ -197,8 +198,16 @@ fn pickup_targets(world: &World, who: Entity) -> Vec<Target> {
     targets
 }
 
-/// How many of the ground `item`'s stack a pick-up by `who` would take.
+/// How many of the ground `item`'s stack a pick-up by `who` would take:
+/// what the hands and worn storage have room for, and no more than keeps
+/// them under the hard mass limit ([`mass_room`]).
 pub fn pickup_room(world: &World, who: Entity, item: Entity) -> u16 {
+    space_room(world, who, item).min(mass_room(world, who, item))
+}
+
+/// How many of the ground `item`'s stack the hands and worn storage of
+/// `who` have room for, whatever it weighs.
+fn space_room(world: &World, who: Entity, item: Entity) -> u16 {
     let Some(stack) = world.get::<Item>(item).map(|i| i.stack_count) else {
         return 0;
     };
@@ -213,7 +222,9 @@ pub fn pickup_room(world: &World, who: Entity, item: Entity) -> u16 {
 /// Pick up to `count` of the ground `item`'s stack: into the active hand,
 /// the other hand, then quick-store into worn containers, filling each in
 /// turn. A whole stack keeps its entity (and `PersistId`); reach is the
-/// caller's to check. Returns how many were taken.
+/// caller's to check. It never takes the carried mass past the hard limit:
+/// of a stack it takes the most that fit under it, and with room for none
+/// it is refused as [`Refusal::TooHeavy`]. Returns how many were taken.
 pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Result<u16, Refusal> {
     if count == 0 {
         return Err(Refusal::ZeroCount);
@@ -222,6 +233,16 @@ pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Resu
     if world.get::<Position>(item).is_none() || world.get::<Item>(item).is_none() {
         return Err(Refusal::NoSuchItem);
     }
+    let mass_room = mass_room(world, who, item);
+    if mass_room == 0 {
+        let fits_otherwise = space_room(world, who, item) > 0;
+        return Err(if fits_otherwise {
+            Refusal::TooHeavy
+        } else {
+            Refusal::NoRoom
+        });
+    }
+    let count = count.min(mass_room);
     let mut taken = 0u16;
     for target in pickup_targets(world, who) {
         let left = count - taken;

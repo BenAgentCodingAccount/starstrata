@@ -57,7 +57,8 @@ pub fn take_kind(world: &mut World, who: Entity, kind: u16, count: u16) -> Resul
 
 /// Give `who` `count` new items of `kind`, in stacks of at most the kind's
 /// `max_stack`: each goes on the ground at `at` and is picked up into the
-/// hands or worn storage; what does not fit stays there.
+/// hands or worn storage; what does not fit, or would carry them past the
+/// hard mass limit, stays there.
 pub fn give(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
     let mut left = count;
     while left > 0 {

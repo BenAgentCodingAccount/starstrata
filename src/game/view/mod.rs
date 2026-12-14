@@ -12,7 +12,9 @@ use crate::game::routine::{CrewRole, Phase};
 use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
 mod equipment;
+mod load;
 pub use equipment::{CarriedRow, SlotView};
+pub use load::LoadView;
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

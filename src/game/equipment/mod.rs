@@ -10,6 +10,8 @@
 //!   (`components.rs`).
 //! - [`carried`]: reading a character's items in carried order, and their
 //!   mass.
+//! - [`load`]: encumbrance: the extra ticks per step for carried mass,
+//!   and how much more fits under the hard limit.
 //! - [`rules`]: equip, store, take out, pick up, drop and swap hands, for
 //!   any character, returning a [`Refusal`] when they can't.
 //! - [`stock`]: building costs and refunds by item kind.
@@ -18,6 +20,7 @@
 pub mod carried;
 mod components;
 mod fit;
+pub mod load;
 mod moves;
 pub mod outfit;
 mod place;

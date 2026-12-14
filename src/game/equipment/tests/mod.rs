@@ -17,6 +17,7 @@ use crate::game::world::{Item, PersistId, Position};
 
 mod carry;
 mod containers;
+mod load;
 mod persist;
 mod slots;
 mod stacks;

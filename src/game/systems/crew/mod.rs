@@ -3,6 +3,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::equipment::load::extra_step_ticks;
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
@@ -10,7 +11,8 @@ use crate::game::systems::{person_at, push_items_off};
 use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown};
 
 /// Crew movement system: crew follow their `Path` one step every
-/// `MoveSpeed::ticks_per_step` ticks, opening closed doors in their way and
+/// `MoveSpeed::ticks_per_step` ticks (plus the extra ticks for what they
+/// carry, [`extra_step_ticks`]), opening closed doors in their way and
 /// closing doors they opened once they're past. Runs after the player's
 /// movement/interact/item systems.
 pub fn crew_move_system(world: &mut World) {
@@ -52,10 +54,13 @@ pub fn crew_move_system(world: &mut World) {
                 continue;
             }
             let path = world.get::<Path>(entity).map(|p| p.0.clone());
+            // Carried mass above the soft limit slows every step
+            // (`encumbrance.ron`); mass is read fresh each step.
             let move_speed = world
                 .get::<MoveSpeed>(entity)
                 .map(|m| m.ticks_per_step)
-                .unwrap_or(0);
+                .unwrap_or(0)
+                .saturating_add(extra_step_ticks(world, entity));
 
             // 2. Close behind: each door in OpenedDoor, in the order it was
             // opened, closes when the crew member is not on it, its next
@@ -472,5 +477,7 @@ fn rng_range(world: &mut World, lo: u32, hi_inclusive: u32) -> u32 {
         .range(lo, hi_inclusive)
 }
 
+#[cfg(test)]
+mod load_tests;
 #[cfg(test)]
 mod tests;
