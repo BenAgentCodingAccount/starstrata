@@ -86,12 +86,18 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
             pose,
             snapshot: grid_stack_snapshot(engine, id, z),
             sprite_up: sprite_up(id),
+            id,
+            tile_up: sprite_up(id),
+            tile_fade: None,
         });
     }
     snapshot.grids = GridLayers {
         world_pose: GridTransform::IDENTITY.relative_to(&view_transform),
         others: layers,
         sprite_up: sprite_up(view),
+        id: view,
+        tile_up: sprite_up(view),
+        tile_fade: None,
     };
 
     let player_position = engine

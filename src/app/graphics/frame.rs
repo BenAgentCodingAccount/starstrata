@@ -27,7 +27,9 @@ pub(super) fn compose_frame(
     blend: u32,
 ) -> RenderSnapshot {
     let mut snapshot = starstrata::render::build_snapshot_blended(engine, blend);
-    // The screen's up is the player's dock tree's up.
+    // A grid whose tree's up just changed swings to it.
+    ui.reorient.apply(&mut snapshot, std::time::Instant::now());
+    // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
     }

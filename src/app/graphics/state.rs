@@ -97,6 +97,8 @@ pub(super) struct UiState {
     pub start_tiles: u32,
     /// The name last saved or loaded: the save page starts with it.
     pub save_name: String,
+    /// Grids swinging to a new up after a dock or an undock.
+    pub reorient: starstrata::render::reorient::Reorient,
 }
 
 impl UiState {

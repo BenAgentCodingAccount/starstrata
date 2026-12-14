@@ -14,7 +14,6 @@
 //! [`TilemapRenderer::tile_look`], and UI and text come from the shared
 //! [`Canvas`] layout code.
 
-use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use crate::game::heading::Heading;
@@ -32,7 +31,7 @@ use crate::render::graphics::tilemap_renderer::{
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::brightness;
-use crate::render::snapshot::{GridLayer, RenderSnapshot, SpriteId};
+use crate::render::snapshot::{RenderSnapshot, SpriteId};
 
 /// Which coordinate space a quad's rectangle is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -169,21 +168,12 @@ pub fn build_frame(
     push_background(assets, snapshot, camera, quads);
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
-    let own_up = Pose::turn(snapshot.grids.sprite_up);
-    let layers = layers_back_to_front(&others, &own, own_up);
+    let layers = layers_back_to_front(&others, &own, Uprights::own(&snapshot.grids));
     for l in &layers {
-        push_tiles(
-            assets,
-            l.layer,
-            camera,
-            l.pose,
-            l.up,
-            TilePass::LitSpace,
-            quads,
-        );
+        push_layer_tiles(assets, l, camera, TilePass::LitSpace, quads);
     }
     for l in &layers {
-        push_grid(assets, l.layer, camera, l.pose, l.up, quads);
+        push_grid(assets, l, camera, quads);
     }
 
     if let Some(font) = &mut assets.font {
@@ -200,118 +190,6 @@ pub fn build_frame(
         draw_debug_text(&snapshot.debug_text, font, &mut canvas)?;
     }
     Ok(batch)
-}
-
-/// A layer's snapshot with the frame's presentation toggles (overlay mode
-/// and lighting), which the main loop sets on the top snapshot only.
-fn with_toggles<'a>(top: &RenderSnapshot, s: &'a RenderSnapshot) -> Cow<'a, RenderSnapshot> {
-    if s.atmos_overlay == top.atmos_overlay && s.lighting_enabled == top.lighting_enabled {
-        Cow::Borrowed(s)
-    } else {
-        let mut s = s.clone();
-        s.atmos_overlay = top.atmos_overlay;
-        s.lighting_enabled = top.lighting_enabled;
-        Cow::Owned(s)
-    }
-}
-
-/// The layers a grid is drawn as, back to front: the levels seen below it
-/// ([`RenderSnapshot::below`]), deepest first, then the grid's own level,
-/// each with the frame's presentation toggles from `top`.
-pub fn stack_views<'a>(
-    top: &RenderSnapshot,
-    grid: &'a RenderSnapshot,
-) -> Vec<Cow<'a, RenderSnapshot>> {
-    grid.below
-        .iter()
-        .rev()
-        .chain(std::iter::once(grid))
-        .map(|s| with_toggles(top, s))
-        .collect()
-}
-
-/// One layer of one grid to draw, and where.
-pub struct DrawLayer<'a> {
-    /// Where the grid sits in the snapshot grid's frame.
-    pub pose: Pose,
-    /// The layer.
-    pub layer: &'a RenderSnapshot,
-    /// Which way its sprites stand up in the frame (a turn only): the
-    /// root of its grid's dock tree ([`GridLayer::sprite_up`]).
-    pub up: Pose,
-    /// Whether it is the snapshot grid's own (drawn unturned).
-    pub own: bool,
-}
-
-/// Another grid, ready to draw: where it sits, which way its sprites stand
-/// up, and its layers ([`stack_views`]).
-pub struct OtherStack<'a> {
-    /// Where the grid sits in the snapshot grid's frame.
-    pub pose: Pose,
-    /// Which way its sprites stand up in the frame.
-    pub up: Pose,
-    /// Its layers, back to front.
-    pub stack: Vec<Cow<'a, RenderSnapshot>>,
-}
-
-/// Every layer of every grid, back to front: by depth below the viewer's
-/// level, deepest first, and at each depth the other grids in id order,
-/// then the snapshot grid. Drawing all grids' layers together by depth
-/// keeps a deck from covering a ship flying above it, and a ship below
-/// from covering the decks above it.
-pub fn layers_back_to_front<'a>(
-    others: &'a [OtherStack<'a>],
-    own: &'a [Cow<'a, RenderSnapshot>],
-    own_up: Pose,
-) -> Vec<DrawLayer<'a>> {
-    let mut out: Vec<DrawLayer<'a>> = others
-        .iter()
-        .flat_map(|o| {
-            o.stack.iter().map(move |layer| DrawLayer {
-                pose: o.pose,
-                up: o.up,
-                layer,
-                own: false,
-            })
-        })
-        .chain(own.iter().map(|layer| DrawLayer {
-            pose: Pose::IDENTITY,
-            up: own_up,
-            layer,
-            own: true,
-        }))
-        .collect();
-    // Stable: equal depths keep grid order.
-    out.sort_by_key(|l| std::cmp::Reverse(l.layer.depth));
-    out
-}
-
-/// Every other grid's pose, sprite "up" and [`stack_views`], in id order.
-pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
-    top.grids
-        .others
-        .iter()
-        .map(|l: &GridLayer| OtherStack {
-            pose: Pose::from_transform(&l.pose),
-            up: Pose::turn(l.sprite_up),
-            stack: stack_views(top, &l.snapshot),
-        })
-        .collect()
-}
-
-/// A grid's solid tiles, construction sites and entities, at `pose`, its
-/// images (tiles, sites and sprites) standing up along `up`.
-pub fn push_grid(
-    assets: &RenderAssets,
-    snapshot: &RenderSnapshot,
-    camera: &Camera,
-    pose: Pose,
-    up: Pose,
-    quads: &mut Vec<Quad>,
-) {
-    push_tiles(assets, snapshot, camera, pose, up, TilePass::Solid, quads);
-    push_sites(assets, snapshot, camera, pose, up, quads);
-    push_entities(assets, snapshot, camera, pose, up, quads);
 }
 
 /// Whole tiles of a grid at `pose` that can be on screen:
@@ -481,7 +359,7 @@ pub fn push_tiles(
 /// Construction sites: the site overlay (or an outline) and a progress bar,
 /// standing up along `up` like the tiles (the bar along the bottom as the
 /// player sees it).
-fn push_sites(
+pub(super) fn push_sites(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
@@ -610,9 +488,14 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
 }
 
 mod entities;
+mod layers;
 mod pose;
 
 pub use entities::push_entities;
+pub use layers::{
+    fade, layers_back_to_front, other_stacks, push_grid, push_layer_tiles, stack_views, DrawLayer,
+    OtherStack, Uprights,
+};
 pub use pose::Pose;
 
 #[cfg(test)]
