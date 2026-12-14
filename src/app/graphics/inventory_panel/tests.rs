@@ -24,9 +24,11 @@ impl World {
         let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
         // A window-sized framebuffer, not the terminal's 80 x 24.
         backend.resize(1280, 720).unwrap();
-        let mut handler = WinitInputHandler::default();
         // Window pixels are framebuffer pixels.
-        handler.window_size = (backend.width(), backend.height());
+        let handler = WinitInputHandler {
+            window_size: (backend.width(), backend.height()),
+            ..Default::default()
+        };
         Self {
             engine: GameEngine::new_demo_scene(),
             backend,
