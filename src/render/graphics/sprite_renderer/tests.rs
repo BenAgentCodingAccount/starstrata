@@ -8,7 +8,7 @@ use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::FrameBuffer;
 use crate::render::graphics::sprite_loader::Sprite;
-use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
+use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot, SpriteLayers};
 use crate::render::sprite_registry::{SpriteRegistry, GENERIC_ITEM};
 
 /// The sprite the built-in defs draw `kind` with.
@@ -67,6 +67,7 @@ fn sprite_centered_on_tile_center() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -148,6 +149,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -222,6 +224,7 @@ fn player_at_room_center_aligned() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -292,6 +295,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -387,6 +391,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -471,6 +476,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -575,6 +581,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -648,6 +655,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -754,6 +762,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -834,6 +843,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -883,6 +893,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -941,6 +952,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -990,6 +1002,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
             tint: (0, 0, 0, 0),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -1063,6 +1076,7 @@ fn draw_order_y_sort_within_layer() {
                 tint: (0, 0, 0, 0),
                 heading: Heading::S,
                 footprint: (1, 1),
+                layers: SpriteLayers::NONE,
             },
             RenderEntity {
                 sprite: 2,
@@ -1072,6 +1086,7 @@ fn draw_order_y_sort_within_layer() {
                 tint: (0, 0, 0, 0),
                 heading: Heading::S,
                 footprint: (1, 1),
+                layers: SpriteLayers::NONE,
             },
         ],
         ui: Vec::new(),

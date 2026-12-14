@@ -14,7 +14,7 @@ use starstrata::render::graphics::framebuffer::{Color, FrameBuffer};
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
 use starstrata::render::graphics::tilemap_renderer::TilemapRenderer;
-use starstrata::render::snapshot::{build_snapshot, RenderEntity};
+use starstrata::render::snapshot::{build_snapshot, RenderEntity, SpriteLayers};
 
 /// WALL color used by TilemapRenderer defaults.
 // Must match TilemapRenderer::new() defaults (src/render/graphics/tilemap_renderer/).
@@ -88,6 +88,7 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
         tint: (255, 255, 255, 255),
         heading: Heading::S,
         footprint: (1, 1),
+        layers: SpriteLayers::NONE,
     }];
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)
@@ -133,6 +134,7 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
         tint: (255, 255, 255, 255),
         heading: Heading::S,
         footprint: (1, 1),
+        layers: SpriteLayers::NONE,
     }];
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)

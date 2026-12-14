@@ -7,6 +7,7 @@
 use crate::game::grid::GridId;
 use crate::game::view::{Thing, ThingKind};
 use crate::game::{Defs, GameEngine};
+use crate::render::snapshot::{LayerOrders, SpriteLayers};
 use crate::render::sprite_registry::SpriteRegistry;
 use crate::render::RenderEntity;
 
@@ -36,9 +37,11 @@ pub fn thing_glyph(defs: &Defs, kind: ThingKind) -> char {
 
 /// Entities on level `z` of `grid`, as render data in that grid's tile
 /// coordinates, sorted by layer (stable: in [`GameEngine::things_on`]
-/// order within a layer).
+/// order within a layer). The player and crew carry their sprite layers
+/// (body and gear, [`SpriteLayers`]).
 pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
     let sprites = SpriteRegistry::new(engine.defs());
+    let orders = LayerOrders::new(engine.defs());
     let mut entities: Vec<RenderEntity> = engine
         .things_on(grid, z)
         .into_iter()
@@ -47,6 +50,7 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
                  kind,
                  position,
                  heading,
+                 gear,
              }| {
                 sprites.id(kind).map(|sprite| RenderEntity {
                     sprite,
@@ -58,6 +62,12 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
                     footprint: match kind {
                         ThingKind::Decoration(k) => crate::game::objects::size(engine.defs(), k),
                         _ => (1, 1),
+                    },
+                    layers: match kind {
+                        ThingKind::Player | ThingKind::Crew(_) => {
+                            orders.layers(&sprites, sprite, heading, &gear)
+                        }
+                        _ => SpriteLayers::NONE,
                     },
                 })
             },

@@ -1,0 +1,169 @@
+//! The sprites of gear on a character: each item kind's worn picture
+//! (`worn_sprite` in items.ron) and its held picture, one per hand
+//! (`held_sprite` plus [`HELD_SUFFIX`]). Their ids follow the decorations':
+//! every item's worn id, then every item's left and right held ids, so
+//! the same `Defs` give the same ids with nothing stored.
+//!
+//! Gear is drawn over the body in the order of `layers.ron`
+//! (`crate::render::snapshot::SpriteLayers`), sized and anchored as a
+//! character, and per heading like one: `<key>_s.png`, `_n` and `_e`, west
+//! the east image mirrored. A picture whose file is missing is not drawn
+//! (its layer is skipped); loading warns about it once.
+
+use super::{SpriteEntry, SpriteRegistry, SpriteShape};
+use crate::game::equipment::{EquipSlot, Hand};
+use crate::game::heading::HeadingDef;
+use crate::render::snapshot::SpriteId;
+
+/// What a held picture's key gets before its heading suffix, by hand: a
+/// `held_sprite: "entities/held/wrench"` loads
+/// `entities/held/wrench_l_{s,n,e}.png` for the left hand and
+/// `entities/held/wrench_r_{s,n,e}.png` for the right.
+pub const HELD_SUFFIX: [&str; 2] = ["_l", "_r"];
+
+/// Gear is drawn per heading, west mirrored, as characters are.
+const GEAR_HEADING: HeadingDef = HeadingDef {
+    oriented: true,
+    sprite_per_heading: true,
+    mirror_west: true,
+};
+
+/// [`HELD_SUFFIX`]'s index for `hand`.
+const fn hand_index(hand: Hand) -> usize {
+    match hand {
+        Hand::Left => 0,
+        Hand::Right => 1,
+    }
+}
+
+impl<'a> SpriteRegistry<'a> {
+    fn first_worn(&self) -> SpriteId {
+        self.first_decoration() + self.defs.decorations.len() as SpriteId
+    }
+
+    fn first_held(&self) -> SpriteId {
+        self.first_worn() + self.defs.items.len() as SpriteId
+    }
+
+    /// The sprite item kind `kind` is drawn with in `slot` on a character:
+    /// in a hand its held picture for that hand, elsewhere its worn one.
+    /// `None` when the kind names no such picture (or is unknown). A short
+    /// scan of the item table, with no allocation.
+    pub fn gear(&self, kind: u16, slot: EquipSlot) -> Option<SpriteId> {
+        let i = self.defs.items.iter().position(|d| d.id == kind)?;
+        let def = &self.defs.items[i];
+        let i = i as SpriteId;
+        match slot {
+            EquipSlot::LeftHand | EquipSlot::RightHand => {
+                let hand = if slot == EquipSlot::LeftHand {
+                    Hand::Left
+                } else {
+                    Hand::Right
+                };
+                (!def.held_sprite.is_empty())
+                    .then(|| self.first_held() + 2 * i + hand_index(hand) as SpriteId)
+            }
+            _ => (!def.worn_sprite.is_empty()).then(|| self.first_worn() + i),
+        }
+    }
+
+    /// Push every item's worn and held entries, in id order (empty keys
+    /// are dropped by the caller).
+    pub(super) fn push_gear_entries(&self, out: &mut Vec<SpriteEntry<'a>>) {
+        let defs = self.defs;
+        let gear = |id, key, suffix| SpriteEntry {
+            id,
+            key,
+            suffix,
+            shape: SpriteShape::Character,
+            heading: GEAR_HEADING,
+            fallback: None,
+        };
+        for (i, d) in defs.items.iter().enumerate() {
+            out.push(gear(self.first_worn() + i as SpriteId, &d.worn_sprite, ""));
+        }
+        for (i, d) in defs.items.iter().enumerate() {
+            for (h, suffix) in HELD_SUFFIX.into_iter().enumerate() {
+                let id = self.first_held() + (2 * i + h) as SpriteId;
+                out.push(gear(id, &d.held_sprite, suffix));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::view::ThingKind;
+    use crate::game::Defs;
+
+    /// The built-in defs with a worn picture on the hard hat (13) and a
+    /// held one on the wrench (1).
+    fn defs() -> Defs {
+        let mut defs = Defs::builtin().clone();
+        for d in &mut defs.items {
+            match d.id {
+                13 => d.worn_sprite = "entities/worn/hard_hat".into(),
+                1 => d.held_sprite = "entities/held/wrench".into(),
+                _ => {}
+            }
+        }
+        defs
+    }
+
+    #[test]
+    fn the_builtin_items_have_no_gear_pictures_yet() {
+        let reg = SpriteRegistry::new(Defs::builtin());
+        for d in &Defs::builtin().items {
+            for slot in EquipSlot::ALL {
+                assert_eq!(reg.gear(d.id, slot), None, "{} {slot:?}", d.name);
+            }
+        }
+    }
+
+    #[test]
+    fn worn_and_held_ids_match_their_entries() {
+        let defs = defs();
+        let reg = SpriteRegistry::new(&defs);
+        let entries = reg.entries();
+        let file = |id: Option<SpriteId>| {
+            let e = entries.iter().find(|e| Some(e.id) == id).expect("entry");
+            assert_eq!(e.shape, SpriteShape::Character);
+            assert!(e.heading.sprite_per_heading && e.heading.mirror_west);
+            format!("{}{}", e.key, e.suffix)
+        };
+        assert_eq!(
+            file(reg.gear(13, EquipSlot::Head)),
+            "entities/worn/hard_hat"
+        );
+        assert_eq!(
+            file(reg.gear(1, EquipSlot::LeftHand)),
+            "entities/held/wrench_l"
+        );
+        assert_eq!(
+            file(reg.gear(1, EquipSlot::RightHand)),
+            "entities/held/wrench_r"
+        );
+        // No worn picture for the wrench, no held one for the hat.
+        assert_eq!(reg.gear(1, EquipSlot::Belt), None);
+        assert_eq!(reg.gear(13, EquipSlot::LeftHand), None);
+        assert_eq!(reg.gear(99, EquipSlot::Head), None);
+    }
+
+    #[test]
+    fn gear_ids_come_after_every_other_sprite() {
+        let defs = defs();
+        let reg = SpriteRegistry::new(&defs);
+        let last_decoration = defs
+            .decorations
+            .iter()
+            .filter_map(|d| reg.id(ThingKind::Decoration(d.kind)))
+            .max()
+            .expect("a decoration with a picture");
+        let hat = reg.gear(13, EquipSlot::Head).expect("worn");
+        assert!(hat > last_decoration);
+        let left = reg.gear(1, EquipSlot::LeftHand).expect("held");
+        assert!(left > hat);
+        assert_eq!(reg.gear(1, EquipSlot::RightHand), Some(left + 1));
+    }
+}

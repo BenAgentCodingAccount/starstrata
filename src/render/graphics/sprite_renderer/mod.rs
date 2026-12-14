@@ -21,7 +21,7 @@ use crate::render::graphics::heading_images::{slot, HeadingImages};
 use crate::render::graphics::sprite_loader::{draw_sprite_scaled_clipped, Sprite};
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::{drawn_level, DarkenedCache};
-use crate::render::snapshot::{RenderSnapshot, SpriteId};
+use crate::render::snapshot::{RenderEntity, RenderSnapshot, SpriteId};
 
 /// Definition for how a sprite should be drawn relative to its entity tile.
 ///
@@ -147,7 +147,10 @@ impl SpriteRenderer {
     ///
     /// Entities are drawn in ascending layer order, with a stable sort by
     /// `(layer, position.1)` so that within a layer, entities lower on screen
-    /// (higher y) are drawn later, in front.
+    /// (higher y) are drawn later, in front. A character draws its sprite
+    /// layers ([`RenderEntity::sprites`]: body and gear) bottom to top at
+    /// its position; a layer whose sprite is not registered is skipped, so
+    /// with no gear art only the body draws.
     ///
     /// Unregistered sprite ids are drawn as a solid magenta (#FF00FF) square,
     /// one tile in size, instead of being skipped.
@@ -162,25 +165,20 @@ impl SpriteRenderer {
         let max_x = fb.width().saturating_sub(1);
         let max_y = fb.height().saturating_sub(1);
 
-        // Collect entities with registered sprites, sort by (layer, position.1)
-        // so within a layer, entities lower on screen (higher y) are drawn later.
-        let mut entities_with_sprites: Vec<_> = snapshot
+        // Entities whose own sprite is registered, sorted by (layer,
+        // position.1) so within a layer, entities lower on screen (higher
+        // y) are drawn later.
+        let mut entities_with_sprites: Vec<&RenderEntity> = snapshot
             .entities
             .iter()
-            .filter_map(|entity| {
-                self.sprites.get(&entity.sprite).map(|rs| {
-                    let pick = rs.images.pick(entity.heading);
-                    let (sprite, _) = rs.images.sprite_for(entity.heading);
-                    (entity, sprite, &rs.def, pick)
-                })
-            })
+            .filter(|entity| self.sprites.contains_key(&entity.sprite))
             .collect();
 
         // Stable sort by (layer, position.1) — lower layers first, then lower y first
         entities_with_sprites.sort_by(|a, b| {
-            a.0.layer
-                .cmp(&b.0.layer)
-                .then_with(|| a.0.position.1.cmp(&b.0.position.1))
+            a.layer
+                .cmp(&b.layer)
+                .then_with(|| a.position.1.cmp(&b.position.1))
         });
 
         // Magenta color for unregistered sprites
@@ -191,68 +189,12 @@ impl SpriteRenderer {
             a: 255,
         };
 
-        for (entity, sprite, def, pick) in entities_with_sprites {
-            // The foot point is the bottom-centre of the entity's tile: every
-            // sprite stands on the bottom edge of the tile it is on.
-            let foot_x = entity.position.0 as f32 + 0.5;
-            let foot_y = entity.position.1 as f32 + 1.0;
-
-            // Compute sprite's screen rect for culling.
-            let (size_w, size_h) = def.size_tiles;
-            let (anchor_x, anchor_y) = def.anchor;
-            let sprite_w = sprite.width() as f32;
-            let sprite_h = sprite.height() as f32;
-
-            // Target size in screen pixels: size_tiles * zoom
-            let target_w = size_w * camera.zoom();
-            let target_h = size_h * camera.zoom();
-
-            // Uniform scale to fit target size
-            let scale_x = target_w / sprite_w;
-            let scale_y = target_h / sprite_h;
-            let scale = scale_x.min(scale_y);
-
-            // Scaled sprite dimensions
-            let scaled_w = (sprite_w * scale).round();
-            let scaled_h = (sprite_h * scale).round();
-
-            // Foot point in screen space
-            let (foot_sx, foot_sy) = camera.world_to_screen(foot_x, foot_y);
-
-            // Anchor point in scaled sprite coordinates
-            let anchor_px = scaled_w * anchor_x;
-            let anchor_py = scaled_h * anchor_y;
-
-            // Top-left corner of sprite in screen space
-            let screen_x_f = foot_sx - anchor_px;
-            let screen_y_f = foot_sy - anchor_py;
-
-            // Cull: check if sprite's screen rect overlaps framebuffer
-            let left = screen_x_f;
-            let top = screen_y_f;
-            let right = screen_x_f + scaled_w;
-            let bottom = screen_y_f + scaled_h;
-            if !camera.screen_rect_visible(left, top, right, bottom) {
-                continue;
+        for entity in entities_with_sprites {
+            for &id in entity.sprites() {
+                if let Some(rs) = self.sprites.get(&id) {
+                    self.draw_one(snapshot, camera, fb, entity, id, rs)?;
+                }
             }
-
-            // Clamp to framebuffer bounds for drawing
-            let screen_x = screen_x_f.round() as i32;
-            let screen_y = screen_y_f.round() as i32;
-
-            // Light level for the entity's tile; lighting off (F6) means level 15.
-            let entity_idx = (entity.position.1 as usize) * (snapshot.width as usize)
-                + (entity.position.0 as usize);
-            let level = drawn_level(snapshot, entity_idx);
-            // Draw the darkened copy when available; otherwise the original
-            // sprite, so the alpha-blended path is unchanged.
-            let draw_sprite = self
-                .entity_cache
-                .get(cache_slot(entity.sprite, pick.image), level)
-                .unwrap_or(sprite);
-
-            // Draw sprite with clipping
-            draw_sprite_scaled_clipped(draw_sprite, screen_x, screen_y, scale, fb, pick.flip_x)?;
         }
 
         // Draw magenta fallback for entities with unregistered sprites
@@ -286,11 +228,92 @@ impl SpriteRenderer {
     }
 }
 
+impl SpriteRenderer {
+    /// Draw sprite `id` (registered as `rs`) at `entity`'s position, facing
+    /// its heading, unless it is off screen.
+    fn draw_one(
+        &self,
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+        fb: &mut FrameBuffer,
+        entity: &RenderEntity,
+        id: SpriteId,
+        rs: &RegisteredSprite,
+    ) -> Result<(), GraphicsError> {
+        let pick = rs.images.pick(entity.heading);
+        let (sprite, _) = rs.images.sprite_for(entity.heading);
+        let def = &rs.def;
+        // The foot point is the bottom-centre of the entity's tile: every
+        // sprite stands on the bottom edge of the tile it is on.
+        let foot_x = entity.position.0 as f32 + 0.5;
+        let foot_y = entity.position.1 as f32 + 1.0;
+
+        // Compute sprite's screen rect for culling.
+        let (size_w, size_h) = def.size_tiles;
+        let (anchor_x, anchor_y) = def.anchor;
+        let sprite_w = sprite.width() as f32;
+        let sprite_h = sprite.height() as f32;
+
+        // Target size in screen pixels: size_tiles * zoom
+        let target_w = size_w * camera.zoom();
+        let target_h = size_h * camera.zoom();
+
+        // Uniform scale to fit target size
+        let scale_x = target_w / sprite_w;
+        let scale_y = target_h / sprite_h;
+        let scale = scale_x.min(scale_y);
+
+        // Scaled sprite dimensions
+        let scaled_w = (sprite_w * scale).round();
+        let scaled_h = (sprite_h * scale).round();
+
+        // Foot point in screen space
+        let (foot_sx, foot_sy) = camera.world_to_screen(foot_x, foot_y);
+
+        // Anchor point in scaled sprite coordinates
+        let anchor_px = scaled_w * anchor_x;
+        let anchor_py = scaled_h * anchor_y;
+
+        // Top-left corner of sprite in screen space
+        let screen_x_f = foot_sx - anchor_px;
+        let screen_y_f = foot_sy - anchor_py;
+
+        // Cull: check if sprite's screen rect overlaps framebuffer
+        let left = screen_x_f;
+        let top = screen_y_f;
+        let right = screen_x_f + scaled_w;
+        let bottom = screen_y_f + scaled_h;
+        if !camera.screen_rect_visible(left, top, right, bottom) {
+            return Ok(());
+        }
+
+        // Clamp to framebuffer bounds for drawing
+        let screen_x = screen_x_f.round() as i32;
+        let screen_y = screen_y_f.round() as i32;
+
+        // Light level for the entity's tile; lighting off (F6) means level 15.
+        let entity_idx =
+            (entity.position.1 as usize) * (snapshot.width as usize) + (entity.position.0 as usize);
+        let level = drawn_level(snapshot, entity_idx);
+        // Draw the darkened copy when available; otherwise the original
+        // sprite, so the alpha-blended path is unchanged.
+        let draw_sprite = self
+            .entity_cache
+            .get(cache_slot(id, pick.image), level)
+            .unwrap_or(sprite);
+
+        // Draw sprite with clipping
+        draw_sprite_scaled_clipped(draw_sprite, screen_x, screen_y, scale, fb, pick.flip_x)
+    }
+}
+
 impl Default for SpriteRenderer {
     fn default() -> Self {
         Self::new()
     }
 }
 
+#[cfg(test)]
+mod layer_tests;
 #[cfg(test)]
 mod tests;

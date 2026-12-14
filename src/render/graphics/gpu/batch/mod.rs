@@ -499,4 +499,6 @@ pub use layers::{
 pub use pose::Pose;
 
 #[cfg(test)]
+mod layer_tests;
+#[cfg(test)]
 mod tests;

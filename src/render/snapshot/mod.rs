@@ -10,6 +10,7 @@
 
 mod build;
 mod entities;
+mod layers;
 mod site_menu;
 #[cfg(test)]
 mod tests;
@@ -21,6 +22,7 @@ pub use build::{
     see_depths, tick_blend,
 };
 pub use entities::*;
+pub use layers::{LayerOrders, SpriteLayers, MAX_LAYERS};
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
 
@@ -54,6 +56,23 @@ pub struct RenderEntity {
     /// multi-tile object such as the reactor). Its sprite is drawn over
     /// them, wherever its grid's turn puts them.
     pub footprint: (u8, u8),
+    /// For a character, its sprites bottom to top (the body among them):
+    /// [`SpriteLayers`]. Empty for anything drawn as its one `sprite`.
+    pub layers: SpriteLayers,
+}
+
+impl RenderEntity {
+    /// The sprites to draw, bottom to top, all at its position: its
+    /// layers, or just its `sprite` when it has none. A sprite the
+    /// renderer has no image for is skipped (only a missing `sprite`
+    /// draws the magenta stand-in).
+    pub fn sprites(&self) -> &[SpriteId] {
+        if self.layers.is_empty() {
+            std::slice::from_ref(&self.sprite)
+        } else {
+            self.layers.as_slice()
+        }
+    }
 }
 
 /// The player's timed action for display: a label such as "Building Wall",

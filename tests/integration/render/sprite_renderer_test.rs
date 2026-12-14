@@ -15,7 +15,9 @@ use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::heading_images::HeadingImages;
 use starstrata::render::graphics::sprite_loader::SpriteLoader;
 use starstrata::render::graphics::sprite_renderer::SpriteRenderer;
-use starstrata::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
+use starstrata::render::snapshot::{
+    AtmosView, PowerView, RenderEntity, RenderSnapshot, SpriteLayers,
+};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 fn make_test_sprite() -> starstrata::render::graphics::sprite_loader::Sprite {
@@ -94,6 +96,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
             tint: (255, 255, 255, 255),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -151,6 +154,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
             tint: (255, 255, 255, 255),
             heading: Heading::S,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -240,6 +244,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
             tint: (255, 255, 255, 255),
             heading: Heading::E,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -290,6 +295,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
             tint: (255, 255, 255, 255),
             heading: Heading::W,
             footprint: (1, 1),
+            layers: SpriteLayers::NONE,
         }],
         ..snapshot
     };

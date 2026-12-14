@@ -20,9 +20,19 @@
 //                go in suit storage while it is worn (default: none)
 //   sprite:      its picture under assets/sprites/, without the extension
 //                (default: none, drawn as the generic item)
-//   worn_sprite: its picture on a body, without the _s/_n/_e heading
-//                suffix (default: none)
-//   held_sprite: its picture in a hand (default: none)
+//   worn_sprite: its picture on a body, a path under assets/sprites/
+//                without the _s/_n/_e heading suffix or the extension:
+//                "entities/worn/hard_hat" loads
+//                entities/worn/hard_hat_s.png, _n.png and _e.png (west is
+//                east mirrored). Drawn in a worn slot, sized and anchored
+//                as a character (default: none)
+//   held_sprite: its picture in a hand, the same way plus the hand:
+//                "entities/held/wrench" loads entities/held/wrench_l_s.png,
+//                _l_n.png, _l_e.png for the left hand and wrench_r_s.png,
+//                _r_n.png, _r_e.png for the right (default: none)
+//                Gear stacks in layers.ron's order. A picture whose file
+//                is missing is not drawn (one warning when sprites load).
+//                See docs/design/inventory-equipment.md, "Sprite layers".
 [
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
     (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration"),

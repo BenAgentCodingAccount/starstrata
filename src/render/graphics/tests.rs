@@ -5,7 +5,7 @@ use crate::game::heading::Heading;
 use crate::game::power::NetworkPower;
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::camera::Camera;
-use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
+use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot, SpriteLayers};
 
 fn make_snapshot(
     tick_count: u64,
@@ -55,6 +55,7 @@ fn make_entity(x: u32, y: u32) -> RenderEntity {
         tint: (255, 255, 255, 255),
         heading: Heading::S,
         footprint: (1, 1),
+        layers: SpriteLayers::NONE,
     }
 }
 

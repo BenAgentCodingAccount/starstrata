@@ -12,8 +12,10 @@ use crate::game::routine::{CrewRole, Phase};
 use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
 mod equipment;
+mod gear;
 mod load;
 pub use equipment::{CarriedRow, SlotView, StorageUse};
+pub use gear::Gear;
 pub use load::LoadView;
 
 /// What kind of thing stands on a tile, for drawing.
@@ -38,6 +40,9 @@ pub struct Thing {
     pub position: (u32, u32),
     /// The way it faces (`Heading::S` for things that don't turn).
     pub heading: Heading,
+    /// What it holds and wears, for anything with `Equipment` (the player
+    /// and crew); [`Gear::NONE`] otherwise.
+    pub gear: Gear,
 }
 
 /// A single item stack on the ground, for the pick-up list.
@@ -90,6 +95,11 @@ impl GameEngine {
             let heading = entity.get::<Heading>().copied().unwrap_or_default();
             Some((tile_of(pos), heading))
         };
+        let gear = |entity: &EntityRef| {
+            entity
+                .get::<crate::game::equipment::Equipment>()
+                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e))
+        };
         for (entity, _) in with::<crate::game::test_room::Player>(&self.ecs) {
             if let Some((position, heading)) = on_here(&entity) {
                 let kind = ThingKind::Player;
@@ -97,6 +107,7 @@ impl GameEngine {
                     kind,
                     position,
                     heading,
+                    gear: gear(&entity),
                 });
             }
         }
@@ -108,6 +119,7 @@ impl GameEngine {
                     kind,
                     position,
                     heading,
+                    gear: gear(&entity),
                 });
             }
         }
@@ -118,6 +130,7 @@ impl GameEngine {
                     kind,
                     position,
                     heading: Heading::S,
+                    gear: Gear::NONE,
                 });
             }
         }
@@ -128,6 +141,7 @@ impl GameEngine {
                     kind,
                     position,
                     heading: Heading::S,
+                    gear: Gear::NONE,
                 });
             }
         }
