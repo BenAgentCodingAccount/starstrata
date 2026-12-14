@@ -41,9 +41,28 @@ pub struct Level {
     /// feed (power) compare one number instead of the map. Derived, never
     /// saved: a loaded level starts a fresh count, and fresh caches.
     overrides_generation: u64,
+    /// The tiles objects block walking on ([`crate::game::objects`]):
+    /// derived from the objects, rebuilt every tick, never saved.
+    blocked_by_objects: std::collections::BTreeSet<(u16, u16)>,
 }
 
 impl Level {
+    /// Whether an object (a reactor) blocks walking on `(x, y)`.
+    pub fn blocked_by_object(&self, x: u16, y: u16) -> bool {
+        self.blocked_by_objects.contains(&(x, y))
+    }
+
+    /// Whether walking onto `(x, y)` is blocked: by its tile (out of bounds,
+    /// a wall, a closed door) or by an object on it.
+    pub fn is_blocked(&self, x: u16, y: u16) -> bool {
+        self.tile_map.is_blocked(x, y) || self.blocked_by_object(x, y)
+    }
+
+    /// Replace the tiles objects block walking on.
+    pub fn set_blocked_by_objects(&mut self, tiles: impl IntoIterator<Item = (u16, u16)>) {
+        self.blocked_by_objects = tiles.into_iter().collect();
+    }
+
     /// A level over `tile_map` with empty air, light and power and no
     /// overrides.
     pub fn new(tile_map: TileMap) -> Self {
@@ -55,6 +74,7 @@ impl Level {
             power: PowerStatus::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
+            blocked_by_objects: std::collections::BTreeSet::new(),
         }
     }
 

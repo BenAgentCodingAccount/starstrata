@@ -95,3 +95,36 @@ the definitions:
   containers have contents; detail does not yet fall off with distance; a
   helm's pilot can look but not use.
 
+
+## As built: object footprints
+
+- **Rule.** An object (a decoration: the reactor) covers every tile of its
+  footprint, and each one behaves as if the object stood there. A
+  decoration's `size: (w, h)` in `decorations.ron` reaches `w` tiles right
+  of the tile it stands on and `h` tiles up, the way its sprite is drawn.
+  The reactor is `(2, 2)`. Later, a kind may mark single tiles of its
+  footprint as special (a console used from one tile only), and footprints
+  will turn with a heading.
+- **Code.** `src/game/objects/` holds the one primitive the rules below
+  share: `footprint`, `covers` and `object_at` (which object covers a tile;
+  the lowest anchor wins should two overlap). `objects_system` runs first
+  each tick and rebuilds each level's tiles blocked by objects
+  (`Level::blocked_by_object`, derived and never saved).
+- **On every footprint tile:**
+  - *Look.* `look_at` shows the object (the tooltip, look window and menus
+    read it).
+  - *Walking.* A kind with `walkable: false` blocks the player
+    (`Level::is_blocked`) and crew (`crew_can_stand`, used by every path
+    search and step).
+  - *Building.* The site menu and `place_site_system` offer only
+    Deconstruct (`site_options_at`).
+  - *Deconstruct.* A Deconstruct site on any tile takes the normal work
+    time, then removes the object and refunds its `cost` (the reactor: 5
+    steel sheets and 3 machine parts). The tile under it stays. Its power
+    and light stop at once.
+  - *Power.* A cable beside any footprint tile takes its output
+    (`power::Producer` carries the size).
+  - *Light.* Every footprint tile gives off its light.
+- **Saves.** Version 23: `DecorationDef` gains `size`, `walkable` and
+  `cost`. The demo's pinned hashes moved; no crew spot lies on a reactor's
+  footprint, and crew walk round them.

@@ -110,6 +110,15 @@ impl LightState {
             None => Defs::builtin(),
         };
 
+        // Every tile of an object's footprint gives off its light.
+        let all_decorations: Vec<(Position, u16)> = all_decorations
+            .into_iter()
+            .flat_map(|(p, kind)| {
+                crate::game::objects::footprint(defs, kind, p)
+                    .into_iter()
+                    .map(move |t| (t, kind))
+            })
+            .collect();
         for grid in grids.iter_mut() {
             let id = grid.id;
             let decorations: Vec<Vec<(Position, u16)>> = grid

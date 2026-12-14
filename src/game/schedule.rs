@@ -68,7 +68,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 }
 
 /// The fixed-order schedule every engine runs:
-/// face → place_site → cancel_site → movement → interact → board → dock →
+/// objects → face → place_site → cancel_site → movement → interact → board → dock →
 /// flight → tile_damage → work → power → atmosphere → light → item → crew_plan →
 /// crew_move → fall.
 pub(crate) fn default_schedule() -> Schedule {
@@ -77,6 +77,8 @@ pub(crate) fn default_schedule() -> Schedule {
     schedule.set_executor_kind(ExecutorKind::SingleThreaded);
     schedule.add_systems(
         (
+            // The tiles objects cover, as of the start of the tick.
+            crate::game::objects::objects_system,
             face_system,
             place_site_system,
             cancel_site_system,

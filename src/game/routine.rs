@@ -7,9 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
-use crate::game::pathfinding::{crew_can_enter, find_path_across};
+use crate::game::level::Level;
+use crate::game::pathfinding::{crew_can_stand, find_path_across};
 use crate::game::rng::SimRng;
-use crate::game::world::{Position, TileMap};
+use crate::game::world::Position;
 
 /// Role of a crew member.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,7 +113,7 @@ pub fn validate_routines(grids: &Grids, defs: &Defs) -> bool {
             grids
                 .get(GridId(spot.grid))
                 .and_then(|g| g.level(spot.z))
-                .is_some_and(|l| crew_can_enter(defs, &l.tile_map, spot.x, spot.y))
+                .is_some_and(|l| crew_can_stand(defs, l, spot.x, spot.y))
         };
         enterable(def.home)
             && enterable(def.work)
@@ -123,13 +124,13 @@ pub fn validate_routines(grids: &Grids, defs: &Defs) -> bool {
 /// Pick a wander target near the current spot using [`SimRng`].
 ///
 /// Draws `dx` and `dy` in `-WANDER_RADIUS..=WANDER_RADIUS` (x first, then y).
-/// The target must be inside the phase's room rect and pass `crew_can_enter`;
+/// The target must be inside the phase's room rect and pass `crew_can_stand`;
 /// otherwise returns `None` (no retry loop, so RNG use is fixed).
 pub fn pick_wander_target(
     rng: &mut SimRng,
     defs: &Defs,
     room: RoomRect,
-    map: &TileMap,
+    level: &Level,
     center: (u16, u16),
 ) -> Option<(u16, u16)> {
     let dx = rng.range(0, 2 * WANDER_RADIUS as u32) as i32 - WANDER_RADIUS as i32;
@@ -144,7 +145,7 @@ pub fn pick_wander_target(
     let target_y = target_y as u16;
 
     // Must be inside the phase's room and passable by crew.
-    if !room.contains(target_x, target_y) || !crew_can_enter(defs, map, target_x, target_y) {
+    if !room.contains(target_x, target_y) || !crew_can_stand(defs, level, target_x, target_y) {
         return None;
     }
 

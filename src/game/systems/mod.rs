@@ -104,9 +104,9 @@ pub(crate) fn push_items_off(world: &mut World, at: Position, tile_map: &TileMap
 }
 
 /// Every power producer with its output (its definition's, or its own
-/// override), in the same fixed order as [`decorations`]. Decorations that
-/// put out nothing are left out.
-pub(crate) fn producers(world: &World) -> Vec<(Position, u32)> {
+/// override) and footprint, in the same fixed order as [`decorations`].
+/// Decorations that put out nothing are left out.
+pub(crate) fn producers(world: &World) -> Vec<crate::game::power::Producer> {
     let defs = world.resource::<crate::game::defs::Defs>();
     let mut all: Vec<(Position, u16, u32)> = crate::game::read::with::<Decoration>(world)
         .filter_map(|(entity, d)| {
@@ -120,7 +120,13 @@ pub(crate) fn producers(world: &World) -> Vec<(Position, u32)> {
         .filter(|(_, _, output)| *output > 0)
         .collect();
     all.sort_by_key(|(p, kind, output)| (p.grid, p.z, p.y, p.x, *kind, *output));
-    all.into_iter().map(|(p, _, output)| (p, output)).collect()
+    all.into_iter()
+        .map(|(at, kind, output)| crate::game::power::Producer {
+            at,
+            size: crate::game::objects::size(defs, kind),
+            output,
+        })
+        .collect()
 }
 
 /// Every decoration (reactors and the like) with its position, in a fixed

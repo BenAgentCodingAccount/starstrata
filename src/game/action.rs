@@ -21,6 +21,9 @@ pub enum PlayerActionKind {
     Build(Structure),
     /// Deconstructing the top layer of a tile, currently of this kind.
     Deconstruct(TileKind),
+    /// Deconstructing the object (decoration) of this kind covering the
+    /// site's tile.
+    DeconstructObject(u16),
 }
 
 /// A timed action in progress: `progress` of `total` ticks done.
