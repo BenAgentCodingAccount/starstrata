@@ -197,10 +197,16 @@ pub fn work_system(world: &mut World) {
         {
             return;
         }
-        let Some(level) = grids
-            .get_mut(site_pos.grid)
-            .and_then(|g| g.level_mut(site_pos.z))
-        else {
+        let Some(grid) = grids.get_mut(site_pos.grid) else {
+            return;
+        };
+        // The same tile on the level beneath, if any: what a hole opens onto.
+        let below = site_pos
+            .z
+            .checked_sub(1)
+            .and_then(|z| grid.level(z))
+            .and_then(|l| l.tile_map.tile(wx, wy));
+        let Some(level) = grid.level_mut(site_pos.z) else {
             return;
         };
         let tile_map = &mut level.tile_map;
@@ -251,7 +257,7 @@ pub fn work_system(world: &mut World) {
                     defs(world),
                     top,
                     has_subfloor,
-                    tile_map.underlay(),
+                    crate::game::construction::bare_tile(tile_map.underlay(), below),
                 );
                 crate::game::world::blocks_movement(kind, None)
             }
@@ -278,8 +284,8 @@ pub fn work_system(world: &mut World) {
                 tile_map,
                 player_entity,
                 (player_pos, facing),
-                wx,
-                wy,
+                (wx, wy),
+                below,
                 action,
             ),
         }
@@ -290,13 +296,16 @@ pub fn work_system(world: &mut World) {
 /// Finish a site at progress 20: apply the tile change (a built thing with
 /// a heading faces away from the builder), move items off a tile that
 /// becomes Wall or Space, refund a deconstruct, then remove the site.
+/// `below` is the same tile on the level beneath, if any: a deconstruct
+/// that takes the last floor off leaves Open over it
+/// ([`crate::game::construction::bare_tile`]).
 fn finish_site(
     world: &mut World,
     tile_map: &mut TileMap,
     player_entity: bevy_ecs::entity::Entity,
     (player_pos, facing): (Position, Heading),
-    wx: u16,
-    wy: u16,
+    (wx, wy): (u16, u16),
+    below: Option<TileKind>,
     action: SiteAction,
 ) {
     match action {
@@ -306,7 +315,7 @@ fn finish_site(
                 crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
         }
         SiteAction::Deconstruct => {
-            let result = deconstruct(defs(world), tile_map, wx, wy);
+            let result = deconstruct(defs(world), tile_map, wx, wy, below);
             // Refund the cost: inventory first, overflow dropped on the
             // player's tile.
             refund_items(world, player_entity, player_pos, &result.refund);

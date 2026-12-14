@@ -315,6 +315,89 @@ fn subfloor_deconstruct_gives_space_clears_flag() {
     assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
 }
 
+/// Level −1 all `below` under level 0, a 10×10 Floor whose tile `(5, 6)`
+/// is bare Subfloor, with the test room's player facing it. Level 0's
+/// underlay is Space, as the demo station's base level is: it was the
+/// lowest level before level −1 went under it.
+fn engine_over_a_lower_level(below: TileKind) -> (GameEngine, Entity) {
+    use crate::game::level::{Level, Levels};
+    let lower = TileMap::filled(10, 10, below);
+    let mut base = TileMap::filled(10, 10, TileKind::Floor);
+    base.set_underlay(crate::game::world::Underlay::Space);
+    let _ = base.set_subfloor(5, 6, true);
+    let _ = base.set_tile(5, 6, TileKind::Subfloor);
+    let levels =
+        Levels::from_levels(-1, vec![Level::new(lower), Level::new(base)]).expect("same size");
+    let mut engine = GameEngine::new_with_defs(levels, crate::game::defs::Defs::builtin().clone());
+    let player = setup_test_room(&mut engine.ecs);
+    engine.set_player(player);
+    (engine, player)
+}
+
+#[test]
+fn subfloor_deconstruct_over_a_lower_level_gives_open() {
+    let (mut engine, player) = engine_over_a_lower_level(TileKind::Floor);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Open),
+        "a hole over the level below is Open, not Space"
+    );
+    assert!(!engine.tile_map().has_subfloor(5, 6), "flag cleared");
+}
+
+#[test]
+fn subfloor_deconstruct_over_space_on_the_level_below_gives_space() {
+    let (mut engine, player) = engine_over_a_lower_level(TileKind::Space);
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        crate::game::construction::SiteAction::Deconstruct,
+        20,
+    );
+    assert_eq!(
+        engine.tile_map().tile(5, 6),
+        Some(TileKind::Space),
+        "a hole over nothing is Space"
+    );
+}
+
+#[test]
+fn items_fall_through_the_new_hole_and_a_subfloor_closes_it() {
+    use crate::game::construction::{SiteAction, Structure};
+    let (mut engine, player) = engine_over_a_lower_level(TileKind::Floor);
+    let at = Position::primary(5, 6);
+    engine.spawn_with_id((at, crate::game::items::item_of_kind(1, 1)));
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Open));
+    assert_eq!(ground_stacks(&mut engine, at, 1), Vec::<u16>::new());
+    assert_eq!(
+        ground_stacks(&mut engine, Position { z: -1, ..at }, 1),
+        vec![1],
+        "the wrench fell to the level below"
+    );
+    // The refunded Steel Sheet rebuilds the subfloor over the hole.
+    place_and_work_site(
+        &mut engine,
+        player,
+        5,
+        6,
+        SiteAction::Build(Structure::Subfloor),
+        20,
+    );
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Subfloor));
+    assert!(engine.tile_map().has_subfloor(5, 6));
+}
+
 #[test]
 fn cancel_site_removes_site_no_refund_for_deconstruct() {
     let mut engine = GameEngine::new_with_test_room();

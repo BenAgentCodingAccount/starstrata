@@ -67,6 +67,14 @@ level 0, or that levels are only above it.
   - the lowest level is over Ground or Space, as today;
   - levels above it are over Open;
   - a level below 0 can be over Ground (a basement) or over Space.
+
+  Taking up a tile's floor and subfloor leaves the bare tile, decided per
+  tile by what is beneath it rather than by the underlay alone
+  (`construction::bare_tile`): Open where the level beneath has anything
+  but Space at that tile, Space where it is Space (a hole over nothing),
+  and the level's own underlay only when there is no level beneath. So the
+  demo station's level 0, whose underlay is Space, leaves Open over the
+  lower deck.
 - Tile definitions in `assets/defs/tiles.ron` gain a `vertical: (...)` field
   saying what the tile's floor lets through:
   - Open lets everything through;
