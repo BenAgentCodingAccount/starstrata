@@ -264,6 +264,7 @@ fn sample_defs() -> starstrata::game::Defs {
             blocks_light: true,
             walkable: false,
             room: starstrata::game::defs::RoomPart::Bound,
+            collides: true,
         }],
         decorations: vec![DecorationDef {
             kind: 1,
@@ -430,6 +431,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (20, 0x2b0c2ccd6278b5e1),
     // 21: tile definitions gain `room` (rooms and roofs seen from above).
     (21, 0x34e89804ec5f5815),
+    // 22: tile definitions gain `collides` (ships stop against other grids).
+    (22, 0x9bc5129f52dd09eb),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

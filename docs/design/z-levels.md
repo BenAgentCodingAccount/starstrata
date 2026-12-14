@@ -23,7 +23,7 @@ level 0, or that levels are only above it.
 | Model | A grid holds a stack of **levels**, all sharing the grid's transform. `Position` gains a `z`. Moving between levels never changes grid. |
 | Negative levels | Supported from the start. A grid's levels are any contiguous range of `z`, for example −2 to +1. Level 0 is the grid's base level, not its lowest. |
 | Footprint | Every level of a grid has the same width and height, so the tile above `(x, y, z)` is always `(x, y, z + 1)`. Growing a grid later grows all of its levels together. |
-| World levels | Levels exist in space. A grid sits at a **world level**, so its level `z` is at world level `grid level + z`. Ports dock only to ports at the same world level. Grids collide only where their world level ranges overlap (collisions are not built yet). Flight stays flat. |
+| World levels | Levels exist in space. A grid sits at a **world level**, so its level `z` is at world level `grid level + z`. Ports dock only to ports at the same world level. Grids collide only where their world level ranges overlap. Flight stays flat. |
 | Changing world level | Later, not in this project. A ship with the right engine will shift its whole stack up or down by **whole levels**, in discrete jumps, not smoothly like flight. The world level lives in the grid's transform, so a jump is one field change. |
 | Open space | A new tile kind, **Open**: no floor, so the level below shows through. It is a bare tile on any level above the lowest, the way Space is a bare tile in space. |
 | What passes a hole | One rule decides what passes between `(x, y, z)` and `(x, y, z ± 1)`. It asks what is passing (falling, air, light, sight; projectiles later) and looks at the floor between the two tiles. The floor between them belongs to the upper tile. |
@@ -147,8 +147,8 @@ fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Position, 
 - A port docks only to a port at the same world level. `DockLink` records the
   level difference between the grids as well as the tile offset.
 - Walking, crew and air across a port happen on the port's level.
-- Collisions (grids phase 5, not built) must compare world level ranges
-  before tiles. The plan for that phase gets this rule.
+- Collisions (grids phase 5) compare levels only on one world level
+  (`src/game/collision/`).
 
 ### Drawing
 

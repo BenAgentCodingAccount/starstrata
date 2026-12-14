@@ -118,6 +118,11 @@ pub struct TileDef {
     /// ([`crate::game::sight`]). Default: [`RoomPart::Inside`].
     #[serde(default)]
     pub room: RoomPart,
+    /// A ship's tile on it, or it on a ship's tile, is a collision
+    /// ([`crate::game::collision`]). Default true; false for Space and
+    /// Open (nothing there to hit).
+    #[serde(default = "yes")]
+    pub collides: bool,
 }
 
 /// A tile kind's part in a room (`docs/design/z-levels.md`, *Drawing*):

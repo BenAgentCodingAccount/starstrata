@@ -1,7 +1,8 @@
 # Grids: stations, ships and docking
 
-Status: agreed design, being built in phases. Phases 0 to 3 (the GPU
-renderer, the multi-grid refactor, transforms and docking) are done.
+Status: agreed design, being built in phases. Phases 0 to 5 (the GPU
+renderer, the multi-grid refactor, transforms, docking, flight and
+collisions) are done.
 
 ## Goal
 
@@ -210,7 +211,8 @@ Each phase is one or more pull requests with the full gate green.
 4. **Helm and flight (done).** The Helm structure, piloting mode, the
    controls above, the helm menu, fixed-point motion and interpolated
    drawing. See *Flight as built* below.
-5. **Collisions** and the tile-damage framework.
+5. **Collisions (done)** and the tile-damage framework. See *Collisions as
+   built* below.
 
 Later: inertia, EVA, player-built ships, grid splitting, light through ports,
 data cables through ports.
@@ -235,8 +237,8 @@ data cables through ports.
   a grid with no parent and nothing anchored in its dock tree moves. The
   velocity is added to the transform, then docked transforms are rebuilt.
   No inertia: the velocity is the controls, each tick, but it is saved so
-  inertia needs no format change. Grids pass through each other until
-  phase 5.
+  inertia needs no format change. Since phase 5 a move stops at contact
+  (see *Collisions as built*).
 - **Controls.** At a helm the graphics loop reads the held keys (W/S, A/D,
   left/right arrows; Shift pans instead) and sends a `Helm` command when
   they change; an open menu sends all zeros. WASD and the arrows don't walk
@@ -250,3 +252,47 @@ data cables through ports.
   gone (`tick_blend`), and the graphics loop wakes at least every 16 ms
   while a grid moves.
 - Save version 12: grid velocity and the player's helm.
+
+### Collisions as built (phase 5)
+
+`src/game/collision/` (`geometry.rs`: the square overlap test; `motion.rs`:
+moving with sub-steps) and `src/game/systems/damage.rs`.
+
+- **What collides.** A tile kind's `collides` def (`assets/defs/tiles.ron`),
+  true by default, false for Space and Open. Tiles are whole squares turned
+  with their grid. Two tiles that only touch along an edge or at a corner do
+  not collide: a ship just undocked sits touching the station and is not
+  stuck. `CONTACT_SLACK` (8/65536 of a tile) absorbs the rounding of turned
+  transforms.
+- **Where.** Only levels on one world level meet, and grids of one dock tree
+  never collide with each other (they move as one). Ships collide with
+  stations and with ships.
+- **The test.** For each colliding tile of the moving tree, its centre is
+  mapped into the other grid's frame and checked against the few tiles near
+  it with the separating axis test, in 2.30 fixed point and `i128`. A
+  bounding-box test skips grids that are far apart. A pose's **overlap
+  depth** is the sum, over every pair of colliding tiles, of the pair's
+  least overlap along the four edge directions.
+- **Moving.** `flight_system` sets each root's velocity from its pilot, then
+  `collision::fly` moves the dock trees one at a time by root id, each
+  against where the others already are this tick. A move takes
+  `min(8, ceil(largest corner move / 0.25 tile))` sub-steps of the root's
+  transform (thrust and turn together, by `GridTransform::lerp`). A step is
+  blocked when it would overlap deeper than the step before; the gap before
+  it is then halved 8 times, so the ship stops within a few thousandths of
+  a tile of contact. The velocity becomes the move really made.
+- **Already overlapping.** Since a step is blocked only when the overlap
+  grows, a ship that somehow overlaps (an old save) can back out but not
+  push further in. Nothing is pushed automatically.
+- **Impacts.** Each contact gives a `TileImpact { at: (grid, z, tile),
+  strength }` for both tiles, with `strength` the closing speed of the two
+  trees in 1/65536 tiles per tick (turning not counted yet). They go into
+  the `TileImpacts` resource, which `tile_damage_system` (right after
+  flight) drains through `apply_impact`, a hook that does nothing yet:
+  walls are indestructible. Impacts never outlive their tick, so they are
+  never saved. A pilot whose tree is stopped gets the notice "Collision".
+- **Later:** a durability def per tile kind and damage scaled by strength,
+  turning speed in the strength, inertia (a stopped ship keeps only the
+  velocity it really moved with), and the dock overlap check
+  (`dock/overlap.rs`, still any non-Space tile) reading `collides` too.
+- Save version 22: tile definitions gain `collides`.

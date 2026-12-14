@@ -381,27 +381,36 @@ pub fn compose(parent: &GridTransform, relative: &GridTransform) -> GridTransfor
 pub fn update_transforms(grids: &mut Grids) {
     let ids: Vec<GridId> = grids.iter().map(|g| g.id).collect();
     for id in ids {
-        // The chain of links from this grid up to its root.
-        let mut chain = Vec::new();
-        let mut g = id;
-        while let Some(l) = grids.docks.parent_link(g) {
-            chain.push(l.relative_transform());
-            g = l.parent.grid;
-            if chain.len() > grids.docks.links().len() {
-                break;
-            }
-        }
-        if chain.is_empty() {
+        let root = grids.docks.root(id);
+        if root == id {
             continue;
         }
-        let Some(root) = grids.get(g).map(|r| r.transform) else {
+        let Some(root_transform) = grids.get(root).map(|r| r.transform) else {
             continue;
         };
-        let world = chain.iter().rev().fold(root, |t, rel| compose(&t, rel));
+        let world = pose_under_root(grids, id, &root_transform);
         if let Some(grid) = grids.get_mut(id) {
             grid.transform = world;
         }
     }
+}
+
+/// Where grid `id` sits when the root of its dock tree sits at `root`:
+/// `root` composed down the links to `id` (exact, never accumulated). A
+/// grid with no parent sits at `root` itself. Collisions use it to pose a
+/// whole tree at a trial transform of its root.
+pub fn pose_under_root(grids: &Grids, id: GridId, root: &GridTransform) -> GridTransform {
+    // The chain of links from this grid up to its root.
+    let mut chain = Vec::new();
+    let mut g = id;
+    while let Some(l) = grids.docks.parent_link(g) {
+        chain.push(l.relative_transform());
+        g = l.parent.grid;
+        if chain.len() > grids.docks.links().len() {
+            break;
+        }
+    }
+    chain.iter().rev().fold(*root, |t, rel| compose(&t, rel))
 }
 
 mod find;

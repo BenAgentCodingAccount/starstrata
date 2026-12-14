@@ -14,6 +14,7 @@
 
 pub mod action;
 pub mod atmosphere;
+pub mod collision;
 pub mod construction;
 pub mod defs;
 pub mod demo_levels;
