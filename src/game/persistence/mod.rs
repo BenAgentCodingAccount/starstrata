@@ -4,8 +4,8 @@
 //! load, never saved.
 
 use bevy_ecs::world::World;
+use commands::check_command;
 pub use commands::CommandRecord;
-use commands::{command_from_record, command_record};
 
 use crate::game::engine::{DesignatedPlayer, GameEngine, NextPersistId};
 use crate::game::grid::Grids;
@@ -93,7 +93,7 @@ impl GameEngine {
             grids,
             docks: self.grids().docks.links().to_vec(),
             entities,
-            input_buffer: self.input_buffer.iter().map(command_record).collect(),
+            input_buffer: self.input_buffer.iter().copied().collect(),
         }
     }
 
@@ -169,10 +169,7 @@ impl GameEngine {
         let input_buffer = state
             .input_buffer
             .iter()
-            .map(|record| {
-                command_from_record(record)
-                    .ok_or_else(|| validate::bad(format!("unknown queued command {record:?}")))
-            })
+            .map(check_command)
             .collect::<Result<_, _>>()?;
 
         let mut engine = Self {

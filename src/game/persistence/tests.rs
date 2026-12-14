@@ -4,8 +4,8 @@ use super::*;
 use crate::game::construction::SiteAction;
 use crate::game::state::ComponentRecord;
 use crate::game::test_support::*;
-use crate::game::world::PlayerCommand;
 use crate::game::world::{PersistId, Position};
+use crate::game::world::{PlayerCommand, TileState};
 
 #[test]
 fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
@@ -464,19 +464,20 @@ fn save_load_mid_site_matches_no_save() {
 #[test]
 fn input_buffer_round_trip_placesite_and_cancelsite() {
     let engine = GameEngine::new_with_test_room();
-    // Encode PlaceSite (cmd 4) for Wall (action 2) and CancelSite (cmd 5).
+    let place = PlayerCommand::PlaceSite {
+        action: SiteAction::Build(crate::game::construction::Structure::Wall),
+    };
     let state = engine.sim_state();
     let mut input = state.input_buffer.clone();
-    input.push((4, 2, 0)); // PlaceSite Build(Wall)
-    input.push((5, 0, 0)); // CancelSite
+    input.push(place);
+    input.push(PlayerCommand::CancelSite);
     let mut state2 = state;
     state2.input_buffer = input;
     let restored = GameEngine::from_sim_state(&state2).unwrap();
-    // Decode back.
-    let restored_state = restored.sim_state();
-    let cmds: Vec<CommandRecord> = restored_state.input_buffer;
-    assert_eq!(cmds.last(), Some(&(5, 0, 0)));
-    assert_eq!(cmds[cmds.len() - 2], (4, 2, 0));
+    // Read back.
+    let cmds: Vec<CommandRecord> = restored.sim_state().input_buffer;
+    assert_eq!(cmds.last(), Some(&PlayerCommand::CancelSite));
+    assert_eq!(cmds[cmds.len() - 2], place);
 }
 
 #[test]
@@ -495,10 +496,7 @@ fn a_queued_pick_up_keeps_an_item_id_past_i16_through_a_save() {
         loaded.sim_state().input_buffer,
         engine.sim_state().input_buffer
     );
-    assert_eq!(
-        loaded.sim_state().input_buffer.last(),
-        Some(&(2, 40_000, 3))
-    );
+    assert_eq!(loaded.sim_state().input_buffer.last(), Some(&pick_up));
 }
 
 #[test]
@@ -725,15 +723,20 @@ fn a_malformed_save_is_refused_not_a_panic() {
         }),
         ("a grid docked twice", |s| s.docks.push(s.docks[0])),
         ("an unknown underlay", |s| s.grids[0].levels[0].underlay = 9),
-        ("an unknown tile state", |s| {
-            stated(s).tile_states[0].kind = 9
+        ("an airlock state on a door", |s| {
+            let level = &mut stated(s);
+            level.tile_states[0].state = TileState::Airlock { sealed: true };
+            let ts = &level.tile_states[0];
+            let at = ts.y as usize * level.map_width as usize + ts.x as usize;
+            level.tiles[at] =
+                crate::game::world::tile_to_discriminant(crate::game::world::TileKind::Door);
         }),
         ("a tile state off the map", |s| {
             stated(s).tile_states[0].x = u16::MAX
         }),
         ("a door state on a wall", |s| {
             let level = &mut stated(s);
-            level.tile_states[0].kind = 0;
+            level.tile_states[0].state = TileState::Door { open: false };
             let ts = &level.tile_states[0];
             let at = ts.y as usize * level.map_width as usize + ts.x as usize;
             level.tiles[at] =
@@ -757,8 +760,12 @@ fn a_malformed_save_is_refused_not_a_panic() {
         ("air arrays that don't fit", |s| {
             s.grids[0].levels[0].atmos_energy.pop();
         }),
-        ("an unknown queued command", |s| {
-            s.input_buffer.push((99, 0, 0))
+        ("a queued helm control past 1", |s| {
+            s.input_buffer.push(PlayerCommand::Helm {
+                forward: 2,
+                strafe: 0,
+                turn: 0,
+            })
         }),
     ];
     let engine = GameEngine::new_demo_scene();

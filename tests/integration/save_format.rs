@@ -8,15 +8,18 @@
 //!   * `structure_fingerprint`: the *shape* of `SimState` (field names and
 //!     value kinds, never values), read from the serialized `ron::Value`.
 //!   * `encodings_fingerprint`: the structural encodings the struct shape
-//!     cannot show (tile discriminants, `SiteAction` codes, `PlayerCommand`
-//!     command codes, and the `underlay` u8), each read from the code itself.
+//!     cannot show (tile discriminants, `SiteAction` codes, the RON text of
+//!     every `PlayerCommand` and `TileState` variant, and the `underlay` u8),
+//!     each read from the code itself.
 //!
 //! A change to either part changes the total fingerprint.
 
 use starstrata::game::construction::{SiteAction, Structure};
 use starstrata::game::engine::GameEngine;
 use starstrata::game::state::{ComponentRecord, SimState, TileStateRecord};
-use starstrata::game::world::{tile_to_discriminant, PlayerCommand, TileKind, TileMap, Underlay};
+use starstrata::game::world::{
+    tile_to_discriminant, PlayerCommand, TileKind, TileMap, TileState, Underlay,
+};
 use starstrata::launcher::save_system::SAVE_VERSION;
 
 /// FNV-1a 64-bit parameters (same style as `GameEngine::canonical_hash`).
@@ -90,8 +93,8 @@ fn feed_u8(hash: &mut u64, label: &[u8], value: u8) {
 ///   * one `tile_discriminant:` entry per `TileKind`, via `tile_to_discriminant`;
 ///   * one `site_action:` entry per `SiteAction`, via `SiteAction::as_u8`
 ///     (every `Structure`, plus `Deconstruct`);
-///   * one `command_code:` entry per saved `PlayerCommand`, read by enqueuing
-///     each variant on a `GameEngine` and inspecting `sim_state().input_buffer`;
+///   * the RON text of one example of every `PlayerCommand` and every
+///     `TileState` variant, as a save writes them (variant and field names);
 ///   * every `underlay:` meaning, read from `sim_state()` of engines whose
 ///     map underlay is `Ground`, `Space` and `Open`.
 fn default_encodings() -> Vec<(&'static [u8], u8)> {
@@ -141,12 +144,31 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         table.push((label, record.kind() as u8));
     }
 
-    // One of each saved `PlayerCommand` command code, read by enqueuing each
-    // variant on a `GameEngine` and inspecting `sim_state().input_buffer`.
-    let mut eng = GameEngine::new_with_test_room();
-    for cmd in [
+    // Every saved command and tile state as the save writes it: renaming a
+    // variant or a field changes its text. `ron::Value` drops variant
+    // names, so the structure fingerprint can't see them.
+    push_ron_texts(&mut table, "command", &sample_commands());
+    push_ron_texts(&mut table, "tile_state", &sample_tile_states());
+
+    // Every `underlay` meaning, read from `sim_state().underlay`.
+    for underlay in [Underlay::Ground, Underlay::Space, Underlay::Open] {
+        let mut map = TileMap::filled(4, 4, TileKind::Floor);
+        map.set_underlay(underlay);
+        let eng = GameEngine::new(map);
+        table.push((b"underlay:", eng.sim_state().grids[0].levels[0].underlay));
+    }
+
+    table
+}
+
+/// One example of every `PlayerCommand` variant, in declaration order.
+/// `every_variant_has_an_example` checks the list against the variants
+/// serde knows, so a new variant fails until it is added here.
+fn sample_commands() -> Vec<PlayerCommand> {
+    vec![
         PlayerCommand::Move(starstrata::game::MoveIntent::right()),
         PlayerCommand::Interact,
+        PlayerCommand::UseTile { dx: 1, dy: 1 },
         PlayerCommand::PickUp { item: 7, count: 2 },
         PlayerCommand::Drop { slot: 0, count: 3 },
         PlayerCommand::PlaceSite {
@@ -163,23 +185,49 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
             turn: 0,
         },
         PlayerCommand::LeaveHelm,
-        PlayerCommand::UseTile { dx: 1, dy: 1 },
-    ] {
-        eng.enqueue(cmd);
-    }
-    for &(code, _, _) in &eng.sim_state().input_buffer {
-        table.push((b"command_code:", code));
-    }
+        PlayerCommand::Climb { up: true },
+    ]
+}
 
-    // Every `underlay` meaning, read from `sim_state().underlay`.
-    for underlay in [Underlay::Ground, Underlay::Space, Underlay::Open] {
-        let mut map = TileMap::filled(4, 4, TileKind::Floor);
-        map.set_underlay(underlay);
-        let eng = GameEngine::new(map);
-        table.push((b"underlay:", eng.sim_state().grids[0].levels[0].underlay));
-    }
+/// One example of every `TileState` variant, in declaration order (checked
+/// like [`sample_commands`]).
+fn sample_tile_states() -> Vec<TileState> {
+    vec![
+        TileState::Door { open: true },
+        TileState::Airlock { sealed: true },
+        TileState::Machine { on: true },
+    ]
+}
 
-    table
+/// Push the RON text of each value as a label, with its place in the list.
+fn push_ron_texts<T: serde::Serialize>(
+    table: &mut Vec<(&'static [u8], u8)>,
+    what: &str,
+    values: &[T],
+) {
+    for (i, value) in values.iter().enumerate() {
+        let text = ron::ser::to_string(value).expect("ron serialize");
+        let label = format!("{what} {text}:").into_bytes().leak();
+        table.push((label, i as u8));
+    }
+}
+
+/// The variant name a value's RON text starts with: `Helm(...)` is `Helm`.
+fn variant_name<T: serde::Serialize>(value: &T) -> String {
+    let text = ron::ser::to_string(value).expect("ron serialize");
+    text.split('(').next().unwrap_or_default().to_string()
+}
+
+/// Every variant name `T`'s derived `Deserialize` accepts, in declaration
+/// order, read from the error a made-up variant gets.
+fn serde_variants<T: serde::de::DeserializeOwned + std::fmt::Debug>() -> Vec<String> {
+    match ron::de::from_str::<T>("NoSuchVariantEver").map(|_| ()) {
+        Err(ron::error::SpannedError {
+            code: ron::Error::NoSuchEnumVariant { expected, .. },
+            ..
+        }) => expected.iter().map(|s| s.to_string()).collect(),
+        other => panic!("expected an unknown-variant error, got {other:?}"),
+    }
 }
 
 /// Fingerprint of an encoding table: each `(label, u8)` entry hashed with its
@@ -352,8 +400,7 @@ fn sample_state() -> SimState {
                 tile_states: vec![TileStateRecord {
                     x: 0,
                     y: 0,
-                    kind: 0,
-                    value: true,
+                    state: TileState::Door { open: true },
                 }],
             }],
         }],
@@ -375,12 +422,7 @@ fn sample_state() -> SimState {
             id: 1,
             components: sample_components(),
         }],
-        input_buffer: vec![
-            (0, 1, 0), // Move
-            (1, 0, 0), // Interact
-            (2, 1, 3), // PickUp
-            (3, 0, 5), // Drop
-        ],
+        input_buffer: sample_commands(),
     }
 }
 
@@ -457,6 +499,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 25: definitions hold sprite keys (`sprite` on items, tiles and
     // decorations) and the characters table.
     (25, 0x8366916dcd8dfdbe),
+    // 26: tile states and queued commands are saved by serde (`TileState`
+    // and `PlayerCommand` under their own names), not as codes; the
+    // fingerprint holds the text of every variant.
+    (26, 0xb5085da384b64cf6),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
@@ -509,6 +555,28 @@ fn check_save_format_history(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every `PlayerCommand` and `TileState` variant has an example in the
+    /// fingerprint, so renaming or adding one changes it.
+    #[test]
+    fn every_variant_has_an_example() {
+        assert_eq!(
+            sample_commands()
+                .iter()
+                .map(variant_name)
+                .collect::<Vec<_>>(),
+            serde_variants::<PlayerCommand>(),
+            "sample_commands needs one example of each PlayerCommand, in order"
+        );
+        assert_eq!(
+            sample_tile_states()
+                .iter()
+                .map(variant_name)
+                .collect::<Vec<_>>(),
+            serde_variants::<TileState>(),
+            "sample_tile_states needs one example of each TileState, in order"
+        );
+    }
 
     /// The pinned fingerprint must match the current code and SAVE_VERSION.
     #[test]
@@ -592,21 +660,29 @@ mod tests {
         );
     }
 
-    /// A different command code changes the encoding fingerprint.
+    /// Renaming a command's variant or field, or a tile state's, changes
+    /// the encoding fingerprint.
     #[test]
-    fn fingerprint_changes_with_command_code() {
-        let mut table = default_encodings();
-        if let Some(entry) = table
-            .iter_mut()
-            .find(|(label, value)| *label == b"command_code:" && *value == 0)
-        {
-            entry.1 = 4; // Move(0) -> PlaceSite(4)
+    fn fingerprint_changes_with_a_renamed_variant_or_field() {
+        for (from, to) in [
+            ("command Helm(", "command Pilot("),
+            ("forward:", "thrust:"),
+            ("tile_state Door(", "tile_state Hatch("),
+            ("sealed:", "shut:"),
+        ] {
+            let mut table = default_encodings();
+            let entry = table
+                .iter_mut()
+                .find(|(label, _)| String::from_utf8_lossy(label).contains(from))
+                .unwrap_or_else(|| panic!("an entry holds {from}"));
+            let renamed = String::from_utf8_lossy(entry.0).replace(from, to);
+            entry.0 = renamed.into_bytes().leak();
+            assert_ne!(
+                encodings_fingerprint(&table),
+                encodings_fingerprint(&default_encodings()),
+                "renaming {from} to {to} must change the fingerprint"
+            );
         }
-        assert_ne!(
-            encodings_fingerprint(&table),
-            encodings_fingerprint(&default_encodings()),
-            "a different command code must change the fingerprint"
-        );
     }
 
     /// Repeating the version with a new fingerprint fails the history check.

@@ -257,7 +257,12 @@ fn determinism_hash_rng_state_sensitivity() {
 /// items, tiles and decorations, and `characters.ron`; SAVE_VERSION 25).
 /// Only the saved defs changed: with the keys left out of the encoding the
 /// 3000-tick hash equals the old pin.
-const DEMO_SCENE_HASH_1000: u64 = 3564337694826603575;
+/// Updated because tile states and queued commands are saved by serde
+/// (`TileState` and `PlayerCommand` under their own names, SAVE_VERSION
+/// 26). Only the encoding changed: a dump of every entity, grid, level
+/// (tiles, air, headings, overrides) and tile state after 10, 1000 and 3000
+/// ticks matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 12996500437463992857;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -370,7 +375,12 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// items, tiles and decorations, and `characters.ron`; SAVE_VERSION 25).
 /// Only the saved defs changed: with the keys left out of the encoding the
 /// 3000-tick hash equals the old pin.
-const DEMO_CREW_HASH_3000: u64 = 5159800101112387965;
+/// Updated because tile states and queued commands are saved by serde
+/// (`TileState` and `PlayerCommand` under their own names, SAVE_VERSION
+/// 26). Only the encoding changed: a dump of every entity, grid, level
+/// (tiles, air, headings, overrides) and tile state after 10, 1000 and 3000
+/// ticks matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 13858914984871857371;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
