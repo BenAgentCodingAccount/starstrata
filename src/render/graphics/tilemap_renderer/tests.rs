@@ -53,19 +53,22 @@ fn tile_visual_covers_all_nine_visuals() {
     assert_eq!(tile_visual(TileKind::Storage, None), TileVisual::Storage);
     assert_eq!(tile_visual(TileKind::Cable, None), TileVisual::Cable);
 
-    // Every visual has a distinct file name and a valid index.
+    // Every visual has a valid index, and every one with a picture a
+    // distinct sprite key (Open has none: it shows the level below).
     let mut names = std::collections::HashSet::new();
     for (i, visual) in TileVisual::ALL.iter().enumerate() {
         assert_eq!(visual.index(), i, "index must match position in ALL");
-        assert!(!visual.file_name().is_empty());
-        assert!(names.insert(visual.file_name()));
+        match visual.sprite_key(Defs::builtin()) {
+            Some(key) => assert!(names.insert(key)),
+            None => assert_eq!(*visual, TileVisual::Open),
+        }
     }
-    assert_eq!(names.len(), TileVisual::ALL.len());
+    assert_eq!(names.len(), TileVisual::ALL.len() - 1);
 }
 
 #[test]
 fn load_tile_sprites_real_assets_no_warnings() {
-    let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/sprites/tiles");
+    let assets_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(&assets_root, Defs::builtin());
     assert!(
@@ -89,8 +92,7 @@ fn load_tile_sprites_real_assets_no_warnings() {
     ] {
         assert!(
             renderer.tile_sprites[visual.index()].is_some(),
-            "{} sprite should be loaded",
-            visual.file_name()
+            "{visual:?} sprite should be loaded"
         );
     }
 }
@@ -100,21 +102,18 @@ fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
-    // `machine_off.png`, `ground.png`, `space.png`, `subfloor.png`,
-    // `lamp.png`, `helm.png`, `open.png`, the stairs, the three ladder
-    // looks, the cable riser and the roof are optional, so a missing
-    // directory warns once per required visual (all of `ALL` but those 13).
+    // The unpowered machine and the roof are optional and Open names no
+    // picture, so a missing directory warns once per other visual.
     assert_eq!(
         warnings.len(),
-        TileVisual::ALL.len() - 13,
+        TileVisual::ALL.len() - 3,
         "missing directory warns once per required visual"
     );
     // No sprite should be loaded; all tiles fall back to their color style.
     for visual in TileVisual::ALL {
         assert!(
             renderer.tile_sprites[visual.index()].is_none(),
-            "{} sprite should remain empty",
-            visual.file_name()
+            "{visual:?} sprite should remain empty"
         );
     }
 }
@@ -363,8 +362,7 @@ fn overlay_real_floor_sprite_is_tinted_original() {
     let mut renderer = TilemapRenderer::new();
     let tiles_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("assets")
-        .join("sprites")
-        .join("tiles");
+        .join("sprites");
     renderer.load_tile_sprites(&tiles_dir, Defs::builtin());
     let original = renderer
         .tile_sprite(TileVisual::Floor)
@@ -782,24 +780,7 @@ fn unpowered_machine_darkened_without_machine_off_sprite() {
 #[test]
 fn load_tile_sprites_no_machine_off_no_warnings() {
     let dir = tempdir().unwrap();
-    for name in [
-        "wall.png",
-        "floor.png",
-        "door_closed.png",
-        "door_open.png",
-        "airlock_sealed.png",
-        "airlock_open.png",
-        "machine.png",
-        "storage.png",
-        "cable.png",
-    ] {
-        let path = dir.path().join(name);
-        let pixels: Vec<u8> = std::iter::repeat([10u8, 20, 30, 255])
-            .flatten()
-            .take(16 * 16 * 4)
-            .collect();
-        save_buffer(path, &pixels, 16, 16, image::ColorType::Rgba8).unwrap();
-    }
+    write_required_tile_sprites(dir.path());
     // No machine_off.png is written: it is optional, so no warning.
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
@@ -965,7 +946,7 @@ fn demo_render_space_and_floor_pixels() {
     // Load real assets so floor tiles draw floor.png; space tiles have no
     // sprite and draw their fallback color #0B0D14.
     let assets_root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
-    let _ = renderer.load_tile_sprites(&assets_root.join("sprites/tiles"), Defs::builtin());
+    let _ = renderer.load_tile_sprites(&assets_root.join("sprites"), Defs::builtin());
     // This test checks the Space fallback colour, so it must not depend on
     // whether `space.png` is in the assets: drop any loaded Space sprite.
     renderer.tile_sprites[TileVisual::Space.index()] = None;
@@ -1041,17 +1022,23 @@ fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
     }
 }
 
-const CABLE_BASE_NAMES: [&str; 9] = [
-    "wall.png",
-    "floor.png",
-    "door_closed.png",
-    "door_open.png",
-    "airlock_sealed.png",
-    "airlock_open.png",
-    "machine.png",
-    "storage.png",
-    "cable.png",
-];
+/// Write a test image for every tile visual that must have one (each
+/// non-optional visual with a sprite key), under `sprite_dir`.
+fn write_required_tile_sprites(sprite_dir: &std::path::Path) {
+    for visual in TileVisual::ALL {
+        if visual.optional() {
+            continue;
+        }
+        if let Some(key) = visual.sprite_key(Defs::builtin()) {
+            let path = sprite_dir.join(format!("{key}.png"));
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            write_test_sprite(
+                path.parent().unwrap(),
+                path.file_name().unwrap().to_str().unwrap(),
+            );
+        }
+    }
+}
 
 fn write_test_sprite(dir: &std::path::Path, name: &str) {
     let path = dir.join(name);
@@ -1248,9 +1235,7 @@ fn cable_draws_blue_cable_png_when_no_variants_loaded() {
 #[test]
 fn load_tile_sprites_without_cable_folder_no_extra_warnings() {
     let dir = tempdir().unwrap();
-    for name in CABLE_BASE_NAMES {
-        write_test_sprite(dir.path(), name);
-    }
+    write_required_tile_sprites(dir.path());
     // No cable/ subfolder: no extra warnings.
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
@@ -1263,10 +1248,8 @@ fn load_tile_sprites_without_cable_folder_no_extra_warnings() {
 #[test]
 fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
     let dir = tempdir().unwrap();
-    for name in CABLE_BASE_NAMES {
-        write_test_sprite(dir.path(), name);
-    }
-    let cable_dir = dir.path().join("cable");
+    write_required_tile_sprites(dir.path());
+    let cable_dir = dir.path().join("tiles/cable");
     std::fs::create_dir_all(&cable_dir).unwrap();
     write_test_sprite(&cable_dir, "cable_ew.png");
     let mut renderer = TilemapRenderer::new();
@@ -1525,7 +1508,7 @@ fn tile_look_names_the_heading_image_and_the_mirror() {
 
 #[test]
 fn kinds_drawn_per_heading_load_their_heading_images() {
-    let tiles = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites/tiles");
+    let tiles = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
     let mut renderer = TilemapRenderer::new();
     renderer.load_tile_sprites(&tiles, Defs::builtin());
     for visual in [

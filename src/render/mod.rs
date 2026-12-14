@@ -32,6 +32,7 @@ pub mod mouse;
 #[cfg(feature = "graphics")]
 pub mod reorient;
 pub mod snapshot;
+pub mod sprite_registry;
 pub mod terminal;
 pub mod ui;
 pub mod viewport;

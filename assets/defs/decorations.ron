@@ -14,6 +14,8 @@
 //   walkable:     the player and crew can walk through it (default true)
 //   cost:         [(item id, count), ...] refunded when deconstructed
 //                 (default nothing)
+//   sprite:       its picture under assets/sprites/, without the extension
+//                 (default: none, not drawn)
 [
-    (kind: 1, name: "Reactor", power_output: 20, light: 10, blocks_building: true, size: (2, 2), walkable: false, cost: [(4, 5), (6, 3)]),
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, blocks_building: true, size: (2, 2), walkable: false, cost: [(4, 5), (6, 3)], sprite: "entities/reactor"),
 ]

@@ -32,6 +32,22 @@ tile), so the pixel size of the art never changes how big things are drawn.
   definition has `sprite_per_heading`, and characters. A kind with a single
   `<name>.png` draws it at every heading, unmirrored.
 
+**Which file a kind draws.** The defs name each kind's picture with a
+`sprite` key: a path under `assets/sprites/` without the extension
+(`sprite: "entities/items/wrench"` in `items.ron`, `"entities/reactor"` in
+`decorations.ron`, `"tiles/door"` in `tiles.ron`, and the player and crew
+roles in `characters.ron`). Adding a kind with new art means a new def
+entry and its file, no code. A tile with states adds one to its key
+(`_closed`/`_open` for doors, `_sealed`/`_open` for airlocks, `_off` for an
+unpowered machine, `_up`/`_down`/`_both` for ladders), and a kind drawn per
+heading adds `_s`, `_n`, `_e` after that. An item with no key, or whose
+file is missing, draws `entities/item.png`; a crew role whose file is
+missing draws plain crew. The roof (`tiles/roof`), the open-space ledges
+(`tiles/open_edge/`) and the generic item are fixed in code; cable variants
+live in the folder named by the cable's key (`tiles/cable/`).
+`src/render/sprite_registry.rs` turns the keys into sprite ids, and
+`tests/integration/assets/sprite_keys.rs` checks every key names a file.
+
 **Don't point `examples/gen_sprites.rs` at `assets/`.** It draws old
 programmer placeholders and would overwrite the real art. Use it only for
 throwaway test sprites in a temporary folder.
@@ -50,26 +66,26 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/machine_off_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
 | `sprites/tiles/storage.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
 | `sprites/tiles/cable.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
-| `sprites/tiles/ground.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) — optional |
-| `sprites/tiles/space.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) — optional |
-| `sprites/tiles/subfloor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) — optional |
-| `sprites/tiles/helm_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — optional; falls back to `#50C8FF` when missing |
-| `sprites/tiles/lamp.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — optional; falls back to `#F1C40F` when missing |
+| `sprites/tiles/ground.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) |
+| `sprites/tiles/space.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) |
+| `sprites/tiles/subfloor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) |
+| `sprites/tiles/helm_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — falls back to `#50C8FF` (with a warning) when missing |
+| `sprites/tiles/lamp.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
 | `sprites/tiles/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
-| `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — optional; falls back to `#8A8F98` |
-| `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — optional; falls back to `#6E7480` |
+| `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — falls back to `#8A8F98` (with a warning) when missing |
+| `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — falls back to `#6E7480` (with a warning) when missing |
 | `sprites/tiles/open_edge/open_edge_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
-| `sprites/tiles/cable_riser.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — optional; falls back to `#C9A227` |
+| `sprites/tiles/cable_riser.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable riser (`TileVisual::CableRiser`) — falls back to `#C9A227` (with a warning) when missing |
 | `sprites/tiles/ramp_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ramps. Not drawn yet: ramps come later |
-| `sprites/entities/player_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`PLAYER_SPRITE`) |
-| `sprites/entities/crew_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`CREW_SPRITE`) |
-| `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`ENGINEER_SPRITE`) |
-| `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`QUARTERMASTER_SPRITE`) |
-| `sprites/entities/item.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`ITEM_SPRITE`) |
-| `sprites/entities/items/wrench.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`WRENCH_SPRITE`, type 1) |
-| `sprites/entities/items/ration.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`RATION_SPRITE`, type 2) |
-| `sprites/entities/items/battery.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`BATTERY_SPRITE`, type 3) |
-| `sprites/entities/reactor.png` | 64×64 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`REACTOR_SPRITE`) |
+| `sprites/entities/player_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | The player (`characters.ron`, `Player`) |
+| `sprites/entities/crew_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
+| `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |
+| `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`characters.ron`, role `Quartermaster`) |
+| `sprites/entities/item.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`GENERIC_ITEM_KEY`), for an item with no picture of its own |
+| `sprites/entities/items/wrench.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
+| `sprites/entities/items/ration.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |
+| `sprites/entities/items/battery.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`items.ron`, id 3) |
+| `sprites/entities/reactor.png` | 64×64 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`decorations.ron`, kind 1) |
 
 - **Size in tiles** is the `SpriteDef::size_tiles`: how many tiles the sprite
   covers on screen.
@@ -83,9 +99,10 @@ throwaway test sprites in a temporary folder.
   (Tile sprites are drawn by the tilemap renderer and always fill their tile.)
 - Tile sprites are loaded by
   [`TilemapRenderer::load_tile_sprites`](crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites)
-  from `assets/sprites/tiles/`. A missing required tile sprite leaves that
-  visual on its color style and prints a warning; it never panics or makes a
-  tile invisible. `machine_off.png` is **optional**: when it is missing, an
+  at their `tiles.ron` keys. A missing tile sprite leaves that visual on
+  its color style and prints a warning; it never panics or makes a tile
+  invisible. A kind with no key draws its colour with no warning.
+  `machine_off.png` is **optional**: when it is missing, an
   unpowered machine is drawn as the normal machine look darkened instead, and
   no warning is printed.
 - Cable variant sprites live in `assets/sprites/tiles/cable/`, one file per

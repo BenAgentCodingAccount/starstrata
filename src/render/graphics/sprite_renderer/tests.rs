@@ -1,15 +1,22 @@
 //! Sprite renderer tests: registration, drawing, culling and lighting.
 
 use super::*;
+use crate::game::routine::CrewRole;
+use crate::game::view::ThingKind;
+use crate::game::Defs;
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::framebuffer::FrameBuffer;
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::snapshot::{AtmosView, PowerView, RenderEntity, RenderSnapshot};
-use crate::render::snapshot::{
-    BATTERY_SPRITE, ENGINEER_SPRITE, QUARTERMASTER_SPRITE, RATION_SPRITE, WRENCH_SPRITE,
-};
-use crate::render::snapshot::{CREW_SPRITE, ITEM_SPRITE};
+use crate::render::sprite_registry::{SpriteRegistry, GENERIC_ITEM};
+
+/// The sprite the built-in defs draw `kind` with.
+fn sprite_of(kind: ThingKind) -> SpriteId {
+    SpriteRegistry::new(Defs::builtin())
+        .id(kind)
+        .expect("has a sprite")
+}
 
 #[test]
 fn new_is_empty() {
@@ -33,7 +40,7 @@ fn sprite_centered_on_tile_center() {
     let sprite = Sprite::new_test(1, 1, 255, 255, 255, 255);
 
     let mut renderer = SpriteRenderer::new();
-    renderer.register_sprite(2, sprite); // PLAYER_SPRITE = 2
+    renderer.register_sprite(2, sprite);
 
     // Camera at world origin (0, 0), viewport 800x600, zoom = 32 (tile_size_px)
     let mut camera = Camera::new(800, 600);
@@ -54,6 +61,7 @@ fn sprite_centered_on_tile_center() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 2,
+            glyph: '?',
             position: (0, 0), // tile coordinate
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -134,6 +142,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 2,
+            glyph: '?',
             position: (10, 10),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -207,6 +216,7 @@ fn player_at_room_center_aligned() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 2,
+            glyph: '?',
             position: (10, 10), // player at room center
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -276,6 +286,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -370,6 +381,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -453,6 +465,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -556,6 +569,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -628,6 +642,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -679,8 +694,12 @@ fn real_player_and_crew_feet_on_tile_bottom_row() {
     let sprite_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("assets")
         .join("sprites");
-    renderer.register_default_sprites(&sprite_dir);
-    for (id, name) in [(2, "player"), (3, "crew")] {
+    renderer.register_def_sprites(&sprite_dir, Defs::builtin());
+    let (player, crew) = (
+        sprite_of(ThingKind::Player),
+        sprite_of(ThingKind::Crew(None)),
+    );
+    for (id, name) in [(player, "player"), (crew, "crew")] {
         let fb = draw_one_entity_at_origin(&renderer, id);
         let (_, lowest) = drawn_rows(&fb);
         assert_eq!(lowest, 57, "{name} feet on the tile's bottom row");
@@ -729,6 +748,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -808,6 +828,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0), // tile (-1, 0) would be off-screen left
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -856,6 +877,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0), // tile (0,0)
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -913,6 +935,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0), // we'll pretend this is tile (-1, 0) by adjusting camera
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -961,6 +984,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0), // entity at tile (0,0) but camera sees it as (-1,0)
             layer: 0,
             tint: (0, 0, 0, 0),
@@ -1033,6 +1057,7 @@ fn draw_order_y_sort_within_layer() {
         entities: vec![
             RenderEntity {
                 sprite: 1,
+                glyph: '?',
                 position: (5, 5), // y=5, red
                 layer: 1,
                 tint: (0, 0, 0, 0),
@@ -1041,6 +1066,7 @@ fn draw_order_y_sort_within_layer() {
             },
             RenderEntity {
                 sprite: 2,
+                glyph: '?',
                 position: (5, 6), // y=6, green (lower on screen)
                 layer: 1,
                 tint: (0, 0, 0, 0),
@@ -1110,12 +1136,13 @@ fn draw_order_y_sort_within_layer() {
 }
 
 #[test]
-fn register_default_sprites_nonexistent_folder_returns_warnings() {
+fn register_def_sprites_nonexistent_folder_returns_warnings() {
     let mut renderer = SpriteRenderer::new();
     let nonexistent = std::path::Path::new("/this/path/does/not/exist");
-    let warnings = renderer.register_default_sprites(nonexistent);
-    // Should return one warning per sprite (ids 2-10).
-    assert_eq!(warnings.len(), 9);
+    let warnings = renderer.register_def_sprites(nonexistent, Defs::builtin());
+    // One warning per sprite the defs name.
+    let named = SpriteRegistry::new(Defs::builtin()).entries().len();
+    assert_eq!(warnings.len(), named);
     for warning in &warnings {
         assert!(warning.contains("Failed to load"));
     }
@@ -1123,32 +1150,31 @@ fn register_default_sprites_nonexistent_folder_returns_warnings() {
 }
 
 #[test]
-fn register_default_sprites_real_folder_registers_all() {
+fn register_def_sprites_real_folder_registers_all() {
     let mut renderer = SpriteRenderer::new();
     let assets_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets");
     let sprite_dir = assets_root.join("sprites");
-    let warnings = renderer.register_default_sprites(&sprite_dir);
+    let warnings = renderer.register_def_sprites(&sprite_dir, Defs::builtin());
     // Should have no warnings with real assets
     assert!(warnings.is_empty(), "warnings: {:?}", warnings);
-    // Should have all 9 sprites registered (ids 2-10).
-    for id in ITEM_SPRITE..=QUARTERMASTER_SPRITE {
+    for entry in SpriteRegistry::new(Defs::builtin()).entries() {
         assert!(
-            renderer.sprites.contains_key(&id),
-            "sprite id {id} should be registered"
+            renderer.sprites.contains_key(&entry.id),
+            "{} should be registered",
+            entry.key
         );
     }
 }
 
 #[test]
-fn register_default_sprites_missing_item_and_crew_falls_back() {
-    // A temp dir with only item.png and crew_s.png (crew's default heading): ids 6-10 still get
-    // registered via fallback to item.png / crew.png, and the 5 missing
-    // dedicated files each produce a warning.
+fn register_def_sprites_missing_item_and_crew_falls_back() {
+    // A temp dir with only item.png and crew_s.png (crew's default
+    // heading), the player and the reactor: every item and both crew roles
+    // still get registered via fallback to item.png / crew.png, and each
+    // missing dedicated file produces a warning.
     let tmp = std::env::temp_dir().join("sprite_fallback_test");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("entities/items")).unwrap();
-    // Copy the base sprites (item and crew) plus player and reactor so the
-    // only missing files are the 5 dedicated per-type/per-role ones.
     let assets_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
     for file in [
         "entities/item.png",
@@ -1160,52 +1186,43 @@ fn register_default_sprites_missing_item_and_crew_falls_back() {
     }
 
     let mut renderer = SpriteRenderer::new();
-    let warnings = renderer.register_default_sprites(&tmp);
-    // The 5 dedicated files are missing → 5 warnings.
+    let warnings = renderer.register_def_sprites(&tmp, Defs::builtin());
+    let items: Vec<SpriteId> = Defs::builtin()
+        .items
+        .iter()
+        .map(|d| sprite_of(ThingKind::Item(d.id)))
+        .collect();
+    let roles: Vec<SpriteId> = [CrewRole::Engineer, CrewRole::Quartermaster]
+        .map(|r| sprite_of(ThingKind::Crew(Some(r))))
+        .to_vec();
     assert_eq!(
         warnings.len(),
-        5,
-        "expected 5 missing-file warnings, got {warnings:?}"
+        items.len() + roles.len(),
+        "one warning per missing dedicated file, got {warnings:?}"
     );
-    // IDs 6-10 are registered via fallback.
-    for id in [
-        WRENCH_SPRITE,
-        RATION_SPRITE,
-        BATTERY_SPRITE,
-        ENGINEER_SPRITE,
-        QUARTERMASTER_SPRITE,
-    ] {
-        assert!(
-            renderer.sprites.contains_key(&id),
-            "sprite id {id} should be registered via fallback"
-        );
-    }
-    // The fallbacks use the generic sprites: item.png for 6-8, crew.png for 9-10.
-    let item_sprite = renderer
-        .sprites
-        .get(&ITEM_SPRITE)
-        .unwrap()
-        .images
-        .south()
-        .clone();
-    let crew_sprite = renderer
-        .sprites
-        .get(&CREW_SPRITE)
-        .unwrap()
-        .images
-        .south()
-        .clone();
-    for id in [WRENCH_SPRITE, RATION_SPRITE, BATTERY_SPRITE] {
+    let south = |id: SpriteId| {
+        renderer
+            .sprites
+            .get(&id)
+            .unwrap_or_else(|| panic!("sprite id {id} should be registered via fallback"))
+            .images
+            .south()
+            .as_bytes()
+            .to_vec()
+    };
+    let item_sprite = south(GENERIC_ITEM);
+    let crew_sprite = south(sprite_of(ThingKind::Crew(None)));
+    for id in items {
         assert_eq!(
-            renderer.sprites.get(&id).unwrap().images.south().as_bytes(),
-            item_sprite.as_bytes(),
+            south(id),
+            item_sprite,
             "id {id} should fall back to item.png"
         );
     }
-    for id in [ENGINEER_SPRITE, QUARTERMASTER_SPRITE] {
+    for id in roles {
         assert_eq!(
-            renderer.sprites.get(&id).unwrap().images.south().as_bytes(),
-            crew_sprite.as_bytes(),
+            south(id),
+            crew_sprite,
             "id {id} should fall back to crew.png"
         );
     }

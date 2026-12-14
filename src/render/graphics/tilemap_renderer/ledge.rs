@@ -33,8 +33,11 @@ pub fn ledge_mask(snapshot: &RenderSnapshot, x: u32, y: u32) -> u8 {
         .fold(0, |mask, (bit, _, _)| mask | bit)
 }
 
+/// The folder of the ledge overlays, under `assets/sprites/`.
+pub const LEDGE_DIR: &str = "tiles/open_edge";
+
 /// File name of the ledge image for a side mask (1-15), in
-/// `tiles/open_edge/`: mask 10 (E+W) is `open_edge_ew.png`.
+/// [`LEDGE_DIR`]: mask 10 (E+W) is `open_edge_ew.png`.
 pub fn ledge_file_name(mask: u8) -> String {
     format!("open_edge_{}.png", mask_letters(mask))
 }

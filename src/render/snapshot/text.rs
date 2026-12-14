@@ -18,13 +18,8 @@ use super::*;
 /// - `TileKind::Cable` → `'='`
 ///
 /// - `'@'` is placed at the player position (clamped into bounds).
-/// - Entities are drawn as characters based on sprite ID:
-///   - Sprite 0 → `'#'` (Wall)
-///   - Sprite 1 → `'.'` (Floor)
-///   - Sprite 2 → `'@'` (Player)
-///   - Sprite 3 → `'c'` (Crew)
-///   - Sprite 4 → `'!'` (Item)
-///   - Other → `'?'` (Unknown)
+/// - Entities are drawn as their glyph ([`RenderEntity::glyph`]: `'@'`,
+///   `'c'`, `'!'`, or an object's initial).
 /// - Zero width or height returns `vec![]`.
 pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
     if snapshot.width == 0 || snapshot.height == 0 {
@@ -95,19 +90,11 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
         grid[cy][cx] = '@';
     }
 
-    // Draw entities as characters based on sprite ID
+    // Draw entities as their glyphs
     for entity in &snapshot.entities {
         let cx = entity.position.0.min(width as u32 - 1) as usize;
         let cy = entity.position.1.min(height as u32 - 1) as usize;
-        let ch = match entity.sprite {
-            0 => '#',                            // Wall
-            1 => '.',                            // Floor
-            2 => '@',                            // Player
-            3 | 9 | 10 => 'c',                   // Crew (generic, engineer, quartermaster)
-            4 | 6 | 7 | 8 | 11 | 12 | 13 => '!', // Item (generic, wrench, ration, battery, steel sheet, cable coil, machine parts)
-            5 => 'R',                            // Reactor
-            _ => '?',                            // Unknown
-        };
+        let ch = entity.glyph;
         grid[cy][cx] = ch;
     }
 

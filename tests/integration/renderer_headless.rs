@@ -82,6 +82,7 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
     let mut snapshot_with_entity = snapshot;
     snapshot_with_entity.entities = vec![RenderEntity {
         sprite: 1,
+        glyph: '?',
         position: (5, 5), // player at center of 10x10 room
         layer: 0,
         tint: (255, 255, 255, 255),
@@ -126,6 +127,7 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
     let mut snapshot_with_entity = snapshot;
     snapshot_with_entity.entities = vec![RenderEntity {
         sprite: 1,
+        glyph: '?',
         position: (5, 5),
         layer: 0,
         tint: (255, 255, 255, 255),

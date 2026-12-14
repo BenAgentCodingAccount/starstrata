@@ -40,6 +40,8 @@ pub type SpriteId = u32;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderEntity {
     pub sprite: SpriteId,
+    /// What the terminal view shows for it (`@`, `c`, `!`, `R`).
+    pub glyph: char,
     pub position: (u32, u32),
     pub layer: u8,
     pub tint: Color,
