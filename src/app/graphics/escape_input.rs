@@ -1,18 +1,19 @@
 //! The escape menu in the window: opening it (Esc with nothing else open),
-//! its input, and acting on what it returns: settings, saving and loading.
-//! While it is open the game is paused (`window_app.rs` runs no ticks).
+//! its input as a [`Screen`], and acting on what it returns: settings,
+//! saving and loading. While it is open the game is paused
+//! ([`Screen::pauses_game`]: `window_app.rs` runs no ticks).
 
 use starstrata::game::GameEngine;
 use starstrata::launcher::named_saves::{list_saves, named_save_path, saves_dir};
 use starstrata::launcher::options::Options;
 use starstrata::launcher::save_system::{load_game, save_game};
 use starstrata::render::graphics::camera::Camera;
-use starstrata::render::ui::{EscapeEffect, EscapeMenu};
+use starstrata::render::ui::{EscapeEffect, EscapeMenu, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::{follow_player, load_graphics_assets, zoom_with};
-use super::menu_mouse::click_as_key;
-use super::state::{Screens, UiState};
+use super::screens::{as_key, Cx, Outcome, Screen};
+use super::state::UiState;
 use crate::app::winit_input::{help_lines, WinitInputHandler};
 
 /// Open the escape menu (pausing the game): its controls page built from
@@ -23,7 +24,7 @@ pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
         ui.say(format!("Could not list saves: {e}"));
         Vec::new()
     });
-    ui.screens.escape = Some(EscapeMenu::open(
+    ui.screens.push(EscapeMenu::open(
         ui.start_tiles,
         help_lines(),
         saves,
@@ -31,34 +32,48 @@ pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
     ));
 }
 
-/// Send `input` (a click at framebuffer `click`, if one) to the open
-/// escape menu. Returns `true` to quit.
-pub(super) fn handle(
-    input: StarstrataInput,
-    click: Option<(f32, f32)>,
-    engine: &mut GameEngine,
-    backend: &mut RenderBackend,
-    ui: &mut UiState,
-) -> bool {
-    let input = match click {
-        Some((fx, fy)) => match click_as_key(fx, fy, engine, backend, ui) {
-            Some(input) => input,
-            None => return false,
-        },
-        None => input,
-    };
-    let Some(menu) = &mut ui.screens.escape else {
-        return false;
-    };
-    match menu.handle(input) {
-        EscapeEffect::None => {}
-        EscapeEffect::Resume => ui.screens.escape = None,
-        EscapeEffect::Quit => return true,
-        EscapeEffect::StartTiles(tiles) => set_start_tiles(tiles, backend, ui),
-        EscapeEffect::Save { name, then_quit } => return save(&name, then_quit, engine, ui),
-        EscapeEffect::Load(name) => load(&name, engine, backend, ui),
+impl Screen for EscapeMenu {
+    fn elements(&self, _engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
+        vec![self.element(backend.width(), backend.height())]
     }
-    false
+
+    fn selected(&mut self) -> Option<&mut usize> {
+        Some(&mut self.menu.selected)
+    }
+
+    fn handle(
+        &mut self,
+        input: StarstrataInput,
+        click: Option<(f32, f32)>,
+        cx: &mut Cx,
+    ) -> Outcome {
+        let Some(input) = as_key(self, input, click, cx) else {
+            return Outcome::Stay;
+        };
+        match EscapeMenu::handle(self, input) {
+            EscapeEffect::None => Outcome::Stay,
+            EscapeEffect::Resume => Outcome::Close,
+            EscapeEffect::Quit => Outcome::Quit,
+            EscapeEffect::StartTiles(tiles) => {
+                set_start_tiles(tiles, cx.backend, cx.ui);
+                Outcome::Stay
+            }
+            EscapeEffect::Save { name, then_quit } => save(&name, then_quit, cx.engine, cx.ui),
+            EscapeEffect::Load(name) => load(&name, cx.engine, cx.backend, cx.ui),
+        }
+    }
+
+    fn blocks_held_zoom(&self) -> bool {
+        true
+    }
+
+    fn pauses_game(&self) -> bool {
+        true
+    }
+
+    fn wants_text(&self) -> bool {
+        EscapeMenu::wants_text(self)
+    }
 }
 
 /// Keep the start zoom in the options file and show it now.
@@ -72,18 +87,21 @@ fn set_start_tiles(tiles: u32, backend: &mut RenderBackend, ui: &mut UiState) {
 }
 
 /// Save the game as `name` and resume, or quit when `then_quit`. A failed
-/// save says why and stays on the save page. Returns `true` to quit.
-fn save(name: &str, then_quit: bool, engine: &GameEngine, ui: &mut UiState) -> bool {
+/// save says why and stays on the save page.
+fn save(name: &str, then_quit: bool, engine: &GameEngine, ui: &mut UiState) -> Outcome {
     match save_game(engine, &named_save_path(&saves_dir(), name)) {
         Ok(()) => {
             ui.save_name = name.to_string();
-            ui.screens.escape = None;
             ui.say(format!("Saved \"{name}\""));
-            then_quit
+            if then_quit {
+                Outcome::Quit
+            } else {
+                Outcome::Close
+            }
         }
         Err(e) => {
             ui.say(format!("Could not save: {e}"));
-            false
+            Outcome::Stay
         }
     }
 }
@@ -91,22 +109,28 @@ fn save(name: &str, then_quit: bool, engine: &GameEngine, ui: &mut UiState) -> b
 /// Load the save named `name` in place of the game being played, and
 /// resume it with every screen closed. A failed load says why and leaves
 /// the game as it was.
-fn load(name: &str, engine: &mut GameEngine, backend: &mut RenderBackend, ui: &mut UiState) {
+fn load(
+    name: &str,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) -> Outcome {
     let mut loaded = match load_game(&named_save_path(&saves_dir(), name)) {
         Ok(loaded) => loaded,
         Err(e) => {
             ui.say(format!("Could not load \"{name}\": {e}"));
-            return;
+            return Outcome::Stay;
         }
     };
     loaded.set_debug(engine.debug());
     *engine = loaded;
     load_graphics_assets(backend, engine.defs());
     follow_player(backend, engine);
-    ui.screens = Screens::default();
+    ui.screens.clear();
     ui.hover = None;
     ui.helm_sent = None;
     ui.reorient.clear();
     ui.save_name = name.to_string();
     ui.say(format!("Loaded \"{name}\""));
+    Outcome::Close
 }

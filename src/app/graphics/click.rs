@@ -23,7 +23,7 @@ pub(super) fn apply_click(
                 ui.say(text);
             }
         }
-        ClickEffect::Look(screen) => ui.screens.look = Some(screen),
+        ClickEffect::Look(screen) => ui.screens.push(screen),
         ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
     }
 }
@@ -53,5 +53,6 @@ fn open_build_at(
     if let Some((dx, dy)) = face {
         engine.enqueue(PlayerCommand::Face { dx, dy });
     }
-    ui.screens.build = Some(starstrata::render::ui::BuildScreen::open(&rows));
+    ui.screens
+        .push(starstrata::render::ui::BuildScreen::open(&rows));
 }

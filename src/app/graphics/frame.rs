@@ -10,7 +10,7 @@ use starstrata::render::snapshot::RenderSnapshot;
 use starstrata::render::ui::{Anchor, UiElement};
 use starstrata::render::RenderBackend;
 
-use super::glue::{camera, fit_on_screen, tile_at_cursor};
+use super::glue::{camera, tile_at_cursor};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -43,7 +43,7 @@ pub(super) fn compose_frame(
     if ui.view.debug_overlay {
         push_debug_overlay(&mut snapshot, backend);
     }
-    push_screens(&mut snapshot, backend, ui);
+    push_screens(&mut snapshot, engine, backend, ui);
     update_hover(engine, backend, handler, ui);
     push_hover(&mut snapshot, backend, ui);
     if let Some(action) = &snapshot.player_action {
@@ -112,33 +112,17 @@ fn push_debug_overlay(snapshot: &mut RenderSnapshot, backend: &mut RenderBackend
 }
 
 /// Every open screen, in drawing order.
-fn push_screens(snapshot: &mut RenderSnapshot, backend: &mut RenderBackend, ui: &UiState) {
-    let (w, h) = (backend.width(), backend.height());
-    let screens = &ui.screens;
-    if let Some(screen) = &screens.inventory {
-        let elements = screen.elements(&snapshot.inventory, w, h);
-        snapshot.ui.extend(elements);
-    }
-    if let Some(screen) = &screens.pickup {
-        let elements = screen.elements(&snapshot.ground_items, w, h);
-        snapshot.ui.extend(elements);
-    }
-    if let Some(screen) = &screens.build {
-        snapshot.ui.extend(screen.elements(w, h));
-    }
-    if let Some(screen) = &screens.helm {
-        snapshot.ui.extend(screen.elements(w, h));
-    }
-    if let Some(menu) = &screens.context {
-        let outline = starstrata::render::mouse::outline_element(menu.look.x, menu.look.y);
-        snapshot.ui.insert(0, outline);
-        snapshot.ui.push(fit_on_screen(backend, menu.element()));
-    }
-    if let Some(screen) = &screens.look {
-        snapshot.ui.push(screen.element(w, h));
-    }
-    if let Some(menu) = &screens.escape {
-        snapshot.ui.push(menu.element(w, h));
+fn push_screens(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    ui: &UiState,
+) {
+    for screen in ui.screens.iter() {
+        if let Some(under) = screen.underlay() {
+            snapshot.ui.insert(0, under);
+        }
+        snapshot.ui.extend(screen.elements(engine, backend));
     }
 }
 

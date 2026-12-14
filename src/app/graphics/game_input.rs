@@ -35,7 +35,7 @@ pub(super) fn handle_game_input(
     match input {
         I::Back => super::escape_input::open(handler, ui),
         I::Interact if piloting => {
-            ui.screens.helm = Some(HelmScreen::open(
+            ui.screens.push(HelmScreen::open(
                 engine.piloted_grid_docked(),
                 engine.dock_check(),
             ));
@@ -88,14 +88,14 @@ pub(super) fn handle_game_input(
             if site_menu.is_empty() {
                 ui.say("Nothing to build here");
             } else {
-                ui.screens.build = Some(BuildScreen::open(&site_menu));
+                ui.screens.push(BuildScreen::open(&site_menu));
             }
         }
         I::PickUp => match pick_up_pressed(&engine.ground_items()) {
             PickUpStart::Nothing => {}
             PickUpStart::Enqueue(cmd) => engine.enqueue(cmd),
             PickUpStart::Message(text) => ui.say(text),
-            PickUpStart::Open(screen) => ui.screens.pickup = Some(screen),
+            PickUpStart::Open(screen) => ui.screens.push(screen),
         },
         // Outside the menu, a drop is the whole stack at once.
         I::Drop(slot) => engine.enqueue(PlayerCommand::Drop {
@@ -104,11 +104,13 @@ pub(super) fn handle_game_input(
         }),
         // A slot key opens the inventory on that item's row; it drops nothing.
         I::SlotKey(slot) => {
-            ui.screens.inventory = Some(InventoryScreen::open(&inventory_rows(engine), Some(slot)));
+            ui.screens
+                .push(InventoryScreen::open(&inventory_rows(engine), Some(slot)));
         }
         // With the inventory open, `I` is routed to the menu and closes it.
         I::ToggleInventory => {
-            ui.screens.inventory = Some(InventoryScreen::open(&inventory_rows(engine), None));
+            ui.screens
+                .push(InventoryScreen::open(&inventory_rows(engine), None));
         }
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
         I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,
@@ -162,5 +164,6 @@ fn right_click(
     } else {
         starstrata::render::snapshot::site_menu_at(engine, tx, ty)
     };
-    ui.screens.context = Some(ContextMenu::open(&look, (fx as i32, fy as i32), &rows));
+    ui.screens
+        .push(ContextMenu::open(&look, (fx as i32, fy as i32), &rows));
 }
