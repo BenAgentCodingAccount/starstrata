@@ -85,6 +85,7 @@ starstrata/
 │   │   │   ├── atmosphere.rs    # atmosphere_system
 │   │   │   ├── dock.rs          # board_system, dock_system
 │   │   │   ├── flight.rs        # flight_system (helm controls, grid motion)
+│   │   │   ├── damage.rs        # tile_damage_system (collision impacts; a no-op hook for now)
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
@@ -95,6 +96,7 @@ starstrata/
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── sight/       # Seeing down through floors: `SightDown` (where the view stops, roofs), `inside_rooms` (rooms vs the outside), `roofed_tiles` (what a sealed roof covers)
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
+│   │   ├── collision/   # Grids colliding: what collides and overlap depth (`mod.rs`), the square test (`geometry.rs`), moving with sub-steps (`motion.rs`)
 │   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`); the overlap check (`overlap.rs`)
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)

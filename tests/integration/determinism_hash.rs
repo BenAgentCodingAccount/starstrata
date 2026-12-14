@@ -240,7 +240,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because Space lets light through in the definitions saves hold
 /// (light crosses open Space but never a sealed room's roof). A digest of
 /// entities and grids after 1000 and 3000 ticks matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 8658802643597856778;
+/// Updated because tile definitions gain `collides` (SAVE_VERSION 22; ship
+/// collisions). A digest of entities and grids after 1000 and 3000 ticks
+/// matches main exactly.
+const DEMO_SCENE_HASH_1000: u64 = 14748885528057178512;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -336,7 +339,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because Space lets light through in the definitions saves hold
 /// (light crosses open Space but never a sealed room's roof). A digest of
 /// entities and grids after 1000 and 3000 ticks matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 10580483078388663564;
+/// Updated because tile definitions gain `collides` (SAVE_VERSION 22; ship
+/// collisions). A digest of entities and grids after 1000 and 3000 ticks
+/// matches main exactly.
+const DEMO_CREW_HASH_3000: u64 = 11346605076617631926;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

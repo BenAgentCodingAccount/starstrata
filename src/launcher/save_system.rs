@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 21;
+pub const SAVE_VERSION: u32 = 22;
 
 /// Directory (relative to CWD) holding all save files.
 pub(super) const SAVES_DIR: &str = "saves";

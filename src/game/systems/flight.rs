@@ -3,6 +3,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::collision::TileImpacts;
+use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::{GridId, GridVelocity, Grids};
 use crate::game::schedule::with_grids_and_commands;
@@ -28,10 +30,12 @@ pub const TURN_RATE: i16 = 546;
 ///   the turn rate. A grid with no pilot, a grid docked to a parent, and a
 ///   grid whose dock tree holds an anchored grid get a zero velocity.
 ///   There is no inertia yet: the velocity is the controls, each tick.
-/// - The velocity is added to the transform, then every docked grid's
-///   transform is rebuilt from its tree's root.
-///
-/// Grids do not collide yet: a flown grid passes through anything.
+/// - Each grid with a velocity moves by it, stopping at contact with any
+///   other grid ([`crate::game::collision::fly`]); its velocity becomes the
+///   move it really made. Each hit adds two [`TileImpacts`] (one per tile)
+///   for the tile-damage system, and a stopped pilot gets a "Collision"
+///   notice. Then every docked grid's transform is rebuilt from its tree's
+///   root.
 pub fn flight_system(world: &mut World) {
     with_grids_and_commands(world, |world, grids, input_buffer| {
         let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
@@ -103,15 +107,19 @@ pub fn flight_system(world: &mut World) {
             grid.velocity.y += vy;
             grid.velocity.angle = grid.velocity.angle.wrapping_add(turn);
         }
-        for grid in grids.iter_mut() {
-            let v = grid.velocity;
-            if v == GridVelocity::default() {
-                continue;
-            }
-            grid.transform.x += v.x;
-            grid.transform.y += v.y;
-            grid.transform.angle = grid.transform.angle.wrapping_add(v.angle as u16);
+        // Move, stopping at contact; the velocity becomes the move made.
+        let collides = crate::game::collision::collides_by_kind(world.resource::<Defs>());
+        let (impacts, stopped) = crate::game::collision::fly(grids, &collides);
+        let flown = player
+            .and_then(|p| world.get::<Piloting>(p))
+            .map(|p| grids.docks.root(p.grid));
+        if stopped.iter().any(|s| Some(s.root) == flown) {
+            world.insert_resource(Notice("Collision"));
         }
+        world
+            .get_resource_or_insert_with(TileImpacts::default)
+            .0
+            .extend(impacts);
         crate::game::dock::update_transforms(grids);
     });
 }
@@ -211,17 +219,47 @@ mod tests {
         helm(&mut engine, 0, 1, 0);
         let t = ship_transform(&engine);
         assert_eq!((t.x - start.x, t.y), (FLIGHT_SPEED, start.y));
-        // Turn a quarter turn clockwise: the nose points right.
-        helm(&mut engine, 0, 0, 1);
-        while ship_transform(&engine).angle < crate::game::trig::QUARTER_TURN {
+        // Clear of the station (a grid turns about its corner, so its
+        // length swings west), then turn a quarter turn clockwise: the
+        // nose points right.
+        for _ in 0..80 {
             engine.tick();
         }
+        helm(&mut engine, 0, 0, 1);
+        for _ in 0..100 {
+            if ship_transform(&engine).angle >= crate::game::trig::QUARTER_TURN {
+                break;
+            }
+            engine.tick();
+        }
+        assert!(ship_transform(&engine).angle >= crate::game::trig::QUARTER_TURN);
         helm(&mut engine, 0, 0, 0);
         let turned = ship_transform(&engine);
         helm(&mut engine, 1, 0, 0);
         let t = ship_transform(&engine);
         assert!(t.x > turned.x, "thrust follows the nose round");
         assert!((t.y - turned.y).abs() < FLIGHT_SPEED / 4);
+    }
+
+    #[test]
+    fn flying_into_the_station_stops_at_its_hull() {
+        // Just undocked, the shuttle's port faces the station's: strafing
+        // left (west) runs straight into it.
+        let mut engine = at_the_helm();
+        let start = ship_transform(&engine);
+        helm(&mut engine, 0, -1, 0);
+        assert_eq!(engine.take_notice(), Some("Collision"));
+        assert_eq!(ship_transform(&engine), start, "touching already");
+        assert_eq!(
+            engine.grids().get(SHIP).unwrap().velocity,
+            GridVelocity::default()
+        );
+        let impacts = engine.ecs.resource::<crate::game::collision::TileImpacts>();
+        assert!(impacts.0.is_empty(), "the damage system drained them");
+        // Backing off is fine.
+        helm(&mut engine, 0, 1, 0);
+        assert_eq!(ship_transform(&engine).x, start.x + FLIGHT_SPEED);
+        assert_eq!(engine.take_notice(), None);
     }
 
     #[test]

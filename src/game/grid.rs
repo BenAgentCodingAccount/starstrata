@@ -115,8 +115,9 @@ impl GridTransform {
 
     /// The transform a fraction `t` of the way from `self` to `to`, where
     /// `t` runs from 0 (`self`) to 65536 (`to`). The angle takes the short
-    /// way round. The world level is a jump, not a slide: it is `to`'s. For
-    /// drawing between ticks only: the simulation never reads it.
+    /// way round. The world level is a jump, not a slide: it is `to`'s.
+    /// Integer maths only, so the simulation may use it too: drawing blends
+    /// between ticks with it, and collisions sub-step a move with it.
     pub fn lerp(&self, to: &GridTransform, t: u32) -> GridTransform {
         let t = i128::from(t.min(65536));
         let step = |a: i64, b: i64| -> i64 {

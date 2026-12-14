@@ -17,7 +17,7 @@ use crate::game::lighting::light_system;
 use crate::game::systems::{
     atmosphere_system, board_system, cancel_site_system, crew_move_system, crew_plan_system,
     dock_system, face_system, fall_system, flight_system, interact_system, item_system,
-    movement_system, place_site_system, power_system, work_system,
+    movement_system, place_site_system, power_system, tile_damage_system, work_system,
 };
 use crate::game::world::PlayerCommand;
 
@@ -69,7 +69,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 
 /// The fixed-order schedule every engine runs:
 /// face → place_site → cancel_site → movement → interact → board → dock →
-/// flight → work → power → atmosphere → light → item → crew_plan →
+/// flight → tile_damage → work → power → atmosphere → light → item → crew_plan →
 /// crew_move → fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -89,6 +89,8 @@ pub(crate) fn default_schedule() -> Schedule {
             // Helm controls and flight: moves flown grids, then rebuilds
             // docked transforms again.
             flight_system,
+            // What this tick's collisions did to the tiles they hit.
+            tile_damage_system,
             work_system,
             power_system,
             // Atmosphere runs after power, on a configurable interval.

@@ -25,6 +25,8 @@
 //                A room is what the outside cannot reach without crossing
 //                a Bound. Seen from above through Space, a room and the
 //                bounds beside it show a ceiling, and no light crosses it.
+//   collides:    a ship's tile hitting it, or it hitting another grid's
+//                tile, is a collision (default true; Space and Open false)
 [
     (kind: Wall, name: "Wall", blocks_light: true, walkable: false, room: Bound),
     (kind: Floor, name: "Floor"),
@@ -34,11 +36,11 @@
     (kind: Storage, name: "Storage", default_use: Browse),
     (kind: Cable, name: "Cable"),
     (kind: Ground, name: "Ground", room: Outside),
-    (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside),
+    (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside, collides: false),
     (kind: Subfloor, name: "Subfloor"),
     (kind: Lamp, name: "Lamp", power_draw: 2, light: 15),
     (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true)),
-    (kind: Open, name: "Open space", walkable: false, vertical: (fall: true, air: true, light: true, sight: true)),
+    (kind: Open, name: "Open space", walkable: false, vertical: (fall: true, air: true, light: true, sight: true), collides: false),
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true)),
     (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true)),
     (kind: CableRiser, name: "Cable riser"),
