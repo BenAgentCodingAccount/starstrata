@@ -8,8 +8,10 @@
 //! - **Level 0:** the station from [`crate::game::demo_scene`].
 //! - **Level +1, the upper deck:** one sealed room over the crew quarters,
 //!   with a 3×2 hole ([`UPPER_DECK_HOLE`]) down to the quarters and a
-//!   one-tile stairwell ([`STAIRWELL`]). Its underlay is Open: taking up a
-//!   floor there leaves a hole.
+//!   one-tile stairwell ([`STAIRWELL`]). Its underlay is Open. On level 0
+//!   and +1, taking up a floor and subfloor leaves a hole (Open) where the
+//!   level beneath has something, and Space where it is Space
+//!   ([`crate::game::construction::bare_tile`]).
 //!
 //! Outside the decks every level is Space. The ways between them: stairs on
 //! level 0 at [`STAIRWELL`] climbing north to the upper deck, and a ladder

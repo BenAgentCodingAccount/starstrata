@@ -174,30 +174,56 @@ pub struct DeconstructResult {
 }
 
 /// The tile kind deconstructing `top` leaves, given whether the tile has a
-/// subfloor and the level's underlay. Bare tiles (Ground, Space, Open) stay
-/// as they are.
+/// subfloor and the bare tile under it ([`bare_tile`]). Bare tiles (Ground,
+/// Space, Open) stay as they are.
 ///
 /// A tile is a stack: whatever is built sits on a floor, a floor on a
-/// subfloor (if the tile has one) or the bare underlay, a subfloor on the
-/// underlay. Taking the top off leaves the layer below.
+/// subfloor (if the tile has one) or the bare tile, a subfloor on the bare
+/// tile. Taking the top off leaves the layer below.
 pub fn deconstruct_result_kind(
     defs: &Defs,
     top: TileKind,
     has_subfloor: bool,
-    underlay: Underlay,
+    bare: TileKind,
 ) -> TileKind {
     match top {
         _ if defs.structure_becoming(top).is_none() => top,
         TileKind::Floor if has_subfloor => TileKind::Subfloor,
-        TileKind::Floor | TileKind::Subfloor => underlay_tile(underlay),
+        TileKind::Floor | TileKind::Subfloor => bare,
         _ => TileKind::Floor,
     }
 }
 
+/// The bare tile left where a tile's floor and subfloor are both gone,
+/// given the level's underlay and `below`, the same tile on the level
+/// beneath (`None` when there is no level beneath).
+///
+/// With a level beneath, the hole is Open (seen and fallen through) unless
+/// the tile below is Space: a hole over nothing is just Space. With no
+/// level beneath, the level's own underlay decides, and an Open underlay
+/// with nothing under it is Space too.
+pub fn bare_tile(underlay: Underlay, below: Option<TileKind>) -> TileKind {
+    match below {
+        Some(TileKind::Space) => TileKind::Space,
+        Some(_) => TileKind::Open,
+        None => match underlay_tile(underlay) {
+            TileKind::Open => TileKind::Space,
+            kind => kind,
+        },
+    }
+}
+
 /// Apply a deconstruct to the tile, mutating it, and return the refund plus
-/// resulting kind. Bare tiles (Ground, Space, Open) cannot be deconstructed
-/// (refund empty, kind unchanged).
-pub fn deconstruct(defs: &Defs, tile_map: &mut TileMap, x: u16, y: u16) -> DeconstructResult {
+/// resulting kind. `below` is the same tile on the level beneath, if there
+/// is one ([`bare_tile`]). Bare tiles (Ground, Space, Open) cannot be
+/// deconstructed (refund empty, kind unchanged).
+pub fn deconstruct(
+    defs: &Defs,
+    tile_map: &mut TileMap,
+    x: u16,
+    y: u16,
+    below: Option<TileKind>,
+) -> DeconstructResult {
     let top = match tile_map.tile(x, y) {
         Some(t) => t,
         None => {
@@ -207,7 +233,8 @@ pub fn deconstruct(defs: &Defs, tile_map: &mut TileMap, x: u16, y: u16) -> Decon
             }
         }
     };
-    let kind = deconstruct_result_kind(defs, top, tile_map.has_subfloor(x, y), tile_map.underlay());
+    let bare = bare_tile(tile_map.underlay(), below);
+    let kind = deconstruct_result_kind(defs, top, tile_map.has_subfloor(x, y), bare);
     let refund = deconstruct_refund(defs, top).to_vec();
     if top == TileKind::Subfloor {
         let _ = tile_map.set_subfloor(x, y, false);
@@ -265,7 +292,7 @@ mod tests {
             site_options(crate::game::defs::Defs::builtin(), &map, 1, 1),
             vec![SiteAction::Build(Structure::Subfloor)]
         );
-        let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1);
+        let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1, None);
         assert_eq!(result.kind, TileKind::Open);
         assert!(result.refund.is_empty());
     }
@@ -276,12 +303,35 @@ mod tests {
         let mut map = TileMap::filled(3, 3, TileKind::Floor);
         map.set_underlay(Underlay::Open);
         map.set_subfloor(1, 1, true).unwrap();
-        assert_eq!(deconstruct(defs, &mut map, 1, 1).kind, TileKind::Subfloor);
-        assert_eq!(deconstruct(defs, &mut map, 1, 1).kind, TileKind::Open);
+        let below = Some(TileKind::Floor);
         assert_eq!(
-            deconstruct_result_kind(defs, TileKind::Floor, false, Underlay::Open),
+            deconstruct(defs, &mut map, 1, 1, below).kind,
+            TileKind::Subfloor
+        );
+        assert_eq!(
+            deconstruct(defs, &mut map, 1, 1, below).kind,
             TileKind::Open
         );
+        assert_eq!(
+            deconstruct_result_kind(defs, TileKind::Floor, false, TileKind::Open),
+            TileKind::Open
+        );
+    }
+
+    #[test]
+    fn a_hole_is_open_over_a_level_and_space_over_space_or_nothing() {
+        for underlay in [Underlay::Ground, Underlay::Space, Underlay::Open] {
+            // Anything but Space below: Open, whatever the underlay says.
+            for below in [TileKind::Floor, TileKind::Wall, TileKind::Open] {
+                assert_eq!(bare_tile(underlay, Some(below)), TileKind::Open);
+            }
+            // Space below: a hole over nothing is Space.
+            assert_eq!(bare_tile(underlay, Some(TileKind::Space)), TileKind::Space);
+        }
+        // No level below: the underlay, and never Open over nothing.
+        assert_eq!(bare_tile(Underlay::Ground, None), TileKind::Ground);
+        assert_eq!(bare_tile(Underlay::Space, None), TileKind::Space);
+        assert_eq!(bare_tile(Underlay::Open, None), TileKind::Space);
     }
 
     #[test]
@@ -407,7 +457,7 @@ mod tests {
         .unwrap();
         assert_eq!(map.tile(1, 1), Some(TileKind::Lamp));
         // Deconstructing it yields Floor and refunds Steel Sheet + Cable Coil.
-        let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1);
+        let result = deconstruct(crate::game::defs::Defs::builtin(), &mut map, 1, 1, None);
         assert_eq!(result.kind, TileKind::Floor);
         assert_eq!(result.refund, &[(4, 1), (5, 1)]);
         assert_eq!(map.tile(1, 1), Some(TileKind::Floor));
