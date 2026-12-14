@@ -205,7 +205,11 @@ fn from_above_the_grid_its_top_is_seen_as_through_space() {
     let grids = station();
     let mut view = SightDown::new(grids.primary(), defs());
     assert_eq!(view.from(4, 4, 3, 3), end(3, true), "the room's roof");
-    assert_eq!(view.from(9, 9, 3, 3), end(3, false), "the floor out in the open");
+    assert_eq!(
+        view.from(9, 9, 3, 3),
+        end(3, false),
+        "the floor out in the open"
+    );
     assert_eq!(view.from(0, 0, 3, 3), end(0, false), "space is just space");
     // Too far above: nothing of the grid is reached.
     assert_eq!(view.from(4, 4, 5, 3), end(0, false));

@@ -537,7 +537,10 @@ fn a_ship_below_is_seen_from_the_upper_deck_under_its_roof() {
     let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.grids.others.len(), 1, "the shuttle is drawn");
     let ship = &snapshot.grids.others[0].snapshot;
-    assert!(ship.tiles.iter().all(|k| *k == TileKind::Space), "empty space on top");
+    assert!(
+        ship.tiles.iter().all(|k| *k == TileKind::Space),
+        "empty space on top"
+    );
     assert!(ship.entities.is_empty());
     assert_eq!(ship.below.len(), 1);
     let deck = &ship.below[0];
@@ -556,10 +559,22 @@ fn a_ship_three_levels_down_is_seen_and_four_is_not() {
     let at = |engine: &mut GameEngine, level: i16| {
         engine.grids_mut().get_mut(ship).unwrap().transform.level = level;
         let snapshot = build_snapshot(engine);
-        snapshot.grids.others.first().map(|o| o.snapshot.below.len())
+        snapshot
+            .grids
+            .others
+            .first()
+            .map(|o| o.snapshot.below.len())
     };
-    assert_eq!(at(&mut engine, -2), Some(1), "three levels below the viewer");
+    assert_eq!(
+        at(&mut engine, -2),
+        Some(1),
+        "three levels below the viewer"
+    );
     assert_eq!(at(&mut engine, -3), None, "four is past SEE_BELOW_LEVELS");
     assert_eq!(at(&mut engine, 2), None, "above the viewer is hidden");
-    assert_eq!(at(&mut engine, 1), Some(0), "on the viewer's level, as before");
+    assert_eq!(
+        at(&mut engine, 1),
+        Some(0),
+        "on the viewer's level, as before"
+    );
 }
