@@ -3,7 +3,8 @@
 //! `assets/sprites/` without the extension).
 //!
 //! A [`SpriteId`] is a kind's place in the defs: [`GENERIC_ITEM`] first,
-//! then the characters, the items and the decorations in file order. The
+//! then the characters, the items and the decorations in file order, then
+//! each item's worn and held pictures ([`gear`]). The
 //! snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
@@ -13,6 +14,9 @@ use crate::game::defs::{Defs, Who};
 use crate::game::heading::HeadingDef;
 use crate::game::view::ThingKind;
 use crate::render::snapshot::SpriteId;
+
+mod gear;
+pub use gear::HELD_SUFFIX;
 
 /// The sprite of an item whose def names none, or whose picture is
 /// missing.
@@ -41,6 +45,9 @@ pub struct SpriteEntry<'a> {
     pub id: SpriteId,
     /// Its picture under `assets/sprites/`, without the extension.
     pub key: &'a str,
+    /// Added to `key` to name its file: `""` but for held pictures, one
+    /// per hand ([`HELD_SUFFIX`]).
+    pub suffix: &'static str,
     /// How big it is drawn.
     pub shape: SpriteShape,
     /// Whether it has images per heading.
@@ -48,6 +55,14 @@ pub struct SpriteEntry<'a> {
     /// The sprite drawn instead when its picture is missing. It comes
     /// earlier in [`SpriteRegistry::entries`].
     pub fallback: Option<SpriteId>,
+}
+
+impl SpriteEntry<'_> {
+    /// Its file under `assets/sprites/`: key, suffix and `.png` (per
+    /// heading, `_s`, `_n` or `_e` goes before the `.png`).
+    pub fn file(&self) -> String {
+        format!("{}{}.png", self.key, self.suffix)
+    }
 }
 
 /// The sprites of one set of [`Defs`].
@@ -117,6 +132,7 @@ impl<'a> SpriteRegistry<'a> {
         let mut out = vec![SpriteEntry {
             id: GENERIC_ITEM,
             key: GENERIC_ITEM_KEY,
+            suffix: "",
             shape: SpriteShape::OneTile,
             heading: HeadingDef::default(),
             fallback: None,
@@ -130,6 +146,7 @@ impl<'a> SpriteRegistry<'a> {
             out.push(SpriteEntry {
                 id: 1 + i as SpriteId,
                 key: &d.sprite,
+                suffix: "",
                 shape: SpriteShape::Character,
                 heading: d.heading,
                 fallback,
@@ -139,6 +156,7 @@ impl<'a> SpriteRegistry<'a> {
             out.push(SpriteEntry {
                 id: self.first_item() + i as SpriteId,
                 key: &d.sprite,
+                suffix: "",
                 shape: SpriteShape::OneTile,
                 heading: HeadingDef::default(),
                 fallback: Some(GENERIC_ITEM),
@@ -148,11 +166,13 @@ impl<'a> SpriteRegistry<'a> {
             out.push(SpriteEntry {
                 id: self.first_decoration() + i as SpriteId,
                 key: &d.sprite,
+                suffix: "",
                 shape: SpriteShape::Footprint(d.size.0, d.size.1),
                 heading: d.heading,
                 fallback: None,
             });
         }
+        self.push_gear_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

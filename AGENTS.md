@@ -106,11 +106,12 @@ starstrata/
 │   │   ├── construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
-│   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`) (no sprites)
+│   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`) (no sprites)
 │   │   ├── read.rs      # `read::with::<C>(&world)`: read entities through `&World` (read-only accessors take `&self`)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1; demo_scene/outpost: the second station)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
+│   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order)
 │   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets

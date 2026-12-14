@@ -47,7 +47,7 @@ impl SpriteRenderer {
         let mut warnings = Vec::new();
         for entry in SpriteRegistry::new(defs).entries() {
             let def = sprite_def(entry.shape);
-            let path = sprite_dir.join(format!("{}.png", entry.key));
+            let path = sprite_dir.join(entry.file());
             if let Ok(images) = HeadingImages::load(&path, entry.heading) {
                 self.register_images(entry.id, images, def);
                 continue;

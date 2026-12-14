@@ -6,13 +6,19 @@ use super::{light_mul, ImageKey, Pose, Quad, Space};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::Color;
+use crate::render::graphics::heading_images::Pick;
+use crate::render::graphics::sprite_loader::Sprite;
+use crate::render::graphics::sprite_renderer::SpriteDef;
 use crate::render::lighting::drawn_level;
 use crate::render::snapshot::RenderEntity;
-use crate::render::snapshot::RenderSnapshot;
+use crate::render::snapshot::{RenderSnapshot, SpriteId};
 
 /// Entities of a grid at `pose`, sorted by layer then by how low their foot
 /// is along their "up" (lower in front). Entities with no registered sprite
 /// draw a magenta tile.
+/// A character draws its sprite layers (body and gear,
+/// [`RenderEntity::sprites`]) bottom to top on the same foot; a layer with
+/// no images is skipped.
 ///
 /// Each sprite stands on its foot point, which moves with the grid, and is
 /// turned by `up`: the angle of the root of the grid's dock tree in the
@@ -38,16 +44,12 @@ pub fn push_entities(
     let foot = |e: &RenderEntity| foot_point(e, pose, up);
     // How low a foot is along "up": lower draws in front.
     let low = |(x, y): (f32, f32)| up.unapply(x, y).1;
+    // Entities whose own sprite is registered; each draws its layers.
     let mut drawn: Vec<_> = snapshot
         .entities
         .iter()
-        .filter_map(|e| {
-            assets.sprites.images(e.sprite).map(|(images, d)| {
-                let heading = e.heading.turned(turns);
-                let (sprite, _) = images.sprite_for(heading);
-                (e, foot(e), sprite, d, images.pick(heading))
-            })
-        })
+        .filter(|e| assets.sprites.images(e.sprite).is_some())
+        .map(|e| (e, foot(e)))
         .collect();
     drawn.sort_by(|a, b| {
         a.0.layer
@@ -56,29 +58,25 @@ pub fn push_entities(
             .then_with(|| a.0.position.cmp(&b.0.position))
     });
 
-    let (l, t, r, b) = camera.view_rect();
-    for (entity, (foot_x, foot_y), sprite, def, pick) in drawn {
-        // Uniform scale that fits the sprite in its size in tiles.
-        let (sw, sh) = (sprite.width() as f32, sprite.height() as f32);
-        let scale = (def.size_tiles.0 / sw).min(def.size_tiles.1 / sh);
-        let (w, h) = (sw * scale, sh * scale);
-        // Off screen whatever its turn: the foot is further than its size.
-        let reach = w.max(h);
-        if foot_x + reach <= l || foot_x - reach >= r || foot_y + reach <= t || foot_y - reach >= b
-        {
-            continue;
+    let view = camera.view_rect();
+    for (entity, foot) in drawn {
+        let heading = entity.heading.turned(turns);
+        // Body and gear, bottom to top; a layer with no images is skipped.
+        for &id in entity.sprites() {
+            if let Some((images, def)) = assets.sprites.images(id) {
+                let (sprite, _) = images.sprite_for(heading);
+                let pick = images.pick(heading);
+                let at = Placed {
+                    snapshot,
+                    view,
+                    up,
+                    foot,
+                };
+                if let Some(quad) = at.quad(entity, id, sprite, def, pick) {
+                    quads.push(quad);
+                }
+            }
         }
-        // The sprite around its foot, turned by `up` about it.
-        let left = -w * def.anchor.0;
-        let top = -h * def.anchor.1;
-        let idx = entity.position.1 as usize * snapshot.width as usize + entity.position.0 as usize;
-        let level = drawn_level(snapshot, idx);
-        let image = ImageKey::Entity(entity.sprite, pick.image);
-        let mut quad = Quad::image(Space::World, [left, top, left + w, top + h], image);
-        quad.flip_x = pick.flip_x;
-        quad.mul = light_mul(level);
-        quad.pose = at_foot(up, foot_x, foot_y);
-        quads.push(quad);
     }
 
     let magenta = Color {
@@ -96,6 +94,54 @@ pub fn push_entities(
         let mut quad = Quad::solid(Space::World, [-0.5, -1.0, 0.5, 0.0], magenta);
         quad.pose = at_foot(up, x, y);
         quads.push(quad);
+    }
+}
+
+/// Where an entity's sprites go this frame.
+struct Placed<'a> {
+    snapshot: &'a RenderSnapshot,
+    /// The camera's view rect `(l, t, r, b)`.
+    view: (f32, f32, f32, f32),
+    up: Pose,
+    /// The entity's foot point ([`foot_point`]).
+    foot: (f32, f32),
+}
+
+impl Placed<'_> {
+    /// The quad of sprite `id` (its image `sprite` for the pick `pick`,
+    /// drawn as `def`) on `entity`, or `None` when it is off screen.
+    fn quad(
+        &self,
+        entity: &RenderEntity,
+        id: SpriteId,
+        sprite: &Sprite,
+        def: SpriteDef,
+        pick: Pick,
+    ) -> Option<Quad> {
+        let (l, t, r, b) = self.view;
+        let (foot_x, foot_y) = self.foot;
+        // Uniform scale that fits the sprite in its size in tiles.
+        let (sw, sh) = (sprite.width() as f32, sprite.height() as f32);
+        let scale = (def.size_tiles.0 / sw).min(def.size_tiles.1 / sh);
+        let (w, h) = (sw * scale, sh * scale);
+        // Off screen whatever its turn: the foot is further than its size.
+        let reach = w.max(h);
+        if foot_x + reach <= l || foot_x - reach >= r || foot_y + reach <= t || foot_y - reach >= b
+        {
+            return None;
+        }
+        // The sprite around its foot, turned by `up` about it.
+        let left = -w * def.anchor.0;
+        let top = -h * def.anchor.1;
+        let snapshot = self.snapshot;
+        let idx = entity.position.1 as usize * snapshot.width as usize + entity.position.0 as usize;
+        let level = drawn_level(snapshot, idx);
+        let image = ImageKey::Entity(id, pick.image);
+        let mut quad = Quad::image(Space::World, [left, top, left + w, top + h], image);
+        quad.flip_x = pick.flip_x;
+        quad.mul = light_mul(level);
+        quad.pose = at_foot(self.up, foot_x, foot_y);
+        Some(quad)
     }
 }
 
