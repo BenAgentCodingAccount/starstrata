@@ -98,6 +98,10 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
                     layer,
                     tint: (0, 0, 0, 0),
                     heading,
+                    footprint: match kind {
+                        ThingKind::Decoration(k) => crate::game::objects::size(engine.defs(), k),
+                        _ => (1, 1),
+                    },
                 })
             },
         )

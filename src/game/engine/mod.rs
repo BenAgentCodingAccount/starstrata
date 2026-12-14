@@ -420,6 +420,19 @@ impl GameEngine {
             .is_some_and(|p| self.grids().docks.parent_link(p.grid).is_some())
     }
 
+    /// A direction in the frame of the player's dock tree (its root's
+    /// "up", which the window keeps at the top of the screen) as a direction
+    /// on the grid the player stands on. Keys are screen directions, so the
+    /// window turns each move and face through this: "up" then moves the
+    /// same way on every grid of a docked tree, across ports too. Unchanged
+    /// on a root grid or with no player.
+    pub fn tree_to_player_grid(&self, tree: Heading) -> Heading {
+        match self.player_position() {
+            Some(p) => tree.turned((4 - self.grids().docks.turns_to_root(p.grid)) % 4),
+            None => tree,
+        }
+    }
+
     /// Player facing direction for read-only consumption by renderers.
     pub fn player_facing(&self) -> Option<Heading> {
         self.player()
@@ -502,6 +515,24 @@ impl GameEngine {
     /// dropped to prevent unbounded memory growth.
     pub fn enqueue_move(&mut self, intent: MoveIntent) {
         self.enqueue(PlayerCommand::Move(intent));
+    }
+
+    /// Queue a step written in the player's dock-tree frame (a screen
+    /// direction in the window): turned onto the player's grid by
+    /// [`Self::tree_to_player_grid`] as it is queued.
+    pub fn enqueue_tree_move(&mut self, intent: MoveIntent) {
+        let local = self.tree_to_player_grid(intent.heading());
+        self.enqueue_move(MoveIntent::toward(local));
+    }
+
+    /// Queue a turn to face `(dx, dy)`, written in the player's dock-tree
+    /// frame like [`Self::enqueue_tree_move`].
+    pub fn enqueue_tree_face(&mut self, dx: i8, dy: i8) {
+        let (dx, dy) = match Heading::from_offset(dx, dy) {
+            Some(h) => self.tree_to_player_grid(h).offset(),
+            None => (dx, dy),
+        };
+        self.enqueue(PlayerCommand::Face { dx, dy });
     }
 
     /// Queue any player command.

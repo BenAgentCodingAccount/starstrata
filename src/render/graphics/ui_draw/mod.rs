@@ -131,8 +131,12 @@ pub fn draw_ui<C: Canvas + ?Sized>(
             }
             UiElement::TileOutline { x, y, color } => {
                 let color = Color::from(*color);
-                let (left, top) = camera.world_to_screen(*x as f32, *y as f32);
-                let (right, bottom) = camera.world_to_screen(*x as f32 + 1.0, *y as f32 + 1.0);
+                // Opposite corners: with the view turned a quarter turn
+                // they may land in any order.
+                let (ax, ay) = camera.world_to_screen(*x as f32, *y as f32);
+                let (bx, by) = camera.world_to_screen(*x as f32 + 1.0, *y as f32 + 1.0);
+                let (left, right) = (ax.min(bx), ax.max(bx));
+                let (top, bottom) = (ay.min(by), ay.max(by));
                 let (l, t) = (left.round() as i32, top.round() as i32);
                 let w = (right.round() as i32 - l).max(1) as u32;
                 let h = (bottom.round() as i32 - t).max(1) as u32;

@@ -86,6 +86,7 @@ fn renderer_headless_full_pipeline_draws_tiles_and_entities() {
         layer: 0,
         tint: (255, 255, 255, 255),
         heading: Heading::S,
+        footprint: (1, 1),
     }];
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)
@@ -129,6 +130,7 @@ fn renderer_headless_culling_skips_out_of_view_entities() {
         layer: 0,
         tint: (255, 255, 255, 255),
         heading: Heading::S,
+        footprint: (1, 1),
     }];
     sprite_renderer
         .draw(&snapshot_with_entity, &cam, &mut fb)

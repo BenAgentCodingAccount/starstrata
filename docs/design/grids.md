@@ -24,8 +24,8 @@ move.
 | Rotation | Free rotation. |
 | EVA | Not yet. The only way between grids is a docked connection. |
 | Collisions | A moving ship that would overlap another grid stops. Each hit is reported to a tile-damage framework. No damage effects yet: walls are indestructible. |
-| Camera | Turns with the grid you are on. |
-| Sprites | Rotate with their grid. When grids are docked, the **parent grid** sets "up" for everything on all of them. |
+| Camera | Turns with the grid you are on; on a docked grid, keeps the root's up at the top of the screen. |
+| Sprites | Rotate with their grid. When grids are docked, the **root grid** sets "up" for everything on all of them: sprites, tile images and the screen. |
 | Docking | Done with a **Dock** command from the helm menu when the ship's docking port is close to a free port on another grid. The ship snaps into exact tile alignment. |
 | Parent grid | The grid that was **not** being flown when the dock happened. Docked chains form a tree, and its root sets the orientation. |
 | While docked | Walking, crew pathfinding and air behave as if the grids were one. Power, and later data cables and other subfloor systems, cross only through the docking port. |
@@ -151,17 +151,49 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
   player is piloting; given away from a helm they are refused ("Take the
   helm first"). The reason a Dock or Undock fails is shown to the player.
 - A dock may be at any quarter turn: the child's port may face any way in
-  its own frame. Grids are drawn turned as the view grid (the player's)
-  sees them, and tile images turn with their grid.
-- **Sprites stand up along the root of their dock tree**
-  (`GridLayer::sprite_up`, `render/graphics/gpu/batch/entities.rs`): each
-  sprite quad is turned by the root's angle about its foot point, which
-  moves with its own grid. A free-flying ship's crew and reactor turn with
-  the ship at any angle, seen from anywhere; a ship docked a quarter turn
-  round keeps its sprites upright to the station, their heading image
-  turned by the dock's quarter turns. Aboard such a ship your own grid's
-  sprites stand along the station too (the CPU renderer then draws them
-  through the quad path).
+  its own frame.
+- **One up per dock tree.** Every grid docked together shares one "up":
+  the root's (the grid docked to; at a station, the station). A free grid
+  is its own root and keeps its own up. Physically nothing changes when a
+  dock is made or broken: no position, facing, tile, machine heading or
+  item moves. Only the drawing and the keys follow the new up.
+  - **The screen's up is the player's tree's up.** Snapshots stay in the
+    player's grid's tile coordinates; aboard a grid docked a quarter turn
+    round, the camera turns by `GridLayers::view_turn` (`Camera::set_turn`;
+    the GPU's view matrix, the CPU's inverse mapping and mouse picking all
+    go through it). Crossing a port never turns the screen. A free ship's
+    view still turns with the ship.
+  - **Keys are screen directions.** The window turns each step and face
+    into the player's grid with `GameEngine::enqueue_tree_move` /
+    `enqueue_tree_face` (`Docks::turns_to_root`), so "up" goes the same way
+    on every grid of the tree, across ports too. Mouse clicks hit what is
+    under the cursor. The terminal view draws only the player's grid, in
+    its own frame, and keeps its keys in that frame. Flight keys stay
+    relative to the ship.
+  - **Every image stands upright along its tree's up**
+    (`GridLayer::sprite_up`). Tiles of a grid docked a quarter turn round
+    are drawn turned about their centres to the root's up, with the image
+    for their heading and their cable and ledge connections turned the
+    same quarter turns (`push_tiles`, `tile_look_turned`, `turn_mask`).
+    For example, a helm facing the ship's nose, docked upside down, shows
+    its facing-down image upright. The tiles stay squares in place, so the
+    grid still lines up. Sites turn the same way, with their bar along the
+    bottom as the player sees it.
+  - **Sprites stand on their own tiles.** Each sprite is turned by the
+    root's angle about its foot point (`foot_point` in
+    `render/graphics/gpu/batch/entities.rs`): the bottom of the tiles it
+    covers as seen along the up, half a tile in from their left. A crew
+    member stands on its tile on a ship docked upside down, and the
+    reactor's sprite covers its 2 x 2 whichever way its grid is turned. The
+    heading image is turned by the quarter turns between the grid and its
+    root: facing is physical, so a player who faced the ship's nose shows
+    the facing-down image once the nose points down the screen.
+  - A free-flying ship's tiles and sprites turn with it as one rigid piece
+    at any angle, seen from anywhere.
+  - The CPU renderer draws the player's grid with its fast tile and sprite
+    renderers only when nothing turns it; otherwise through the quad path.
+  - Not yet: a multi-tile object that isn't square would need sideways art
+    at a quarter turn (none exists; the reactor is 2 x 2).
 
 ### Collisions and damage
 

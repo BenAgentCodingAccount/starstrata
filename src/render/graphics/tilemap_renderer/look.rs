@@ -100,6 +100,21 @@ impl TilemapRenderer {
         ty: u32,
         unpowered: &HashSet<(u32, u32)>,
     ) -> TileLook {
+        self.tile_look_turned(snapshot, tx, ty, unpowered, 0)
+    }
+
+    /// [`Self::tile_look`] for a tile drawn `turns` quarter turns
+    /// (clockwise) from its grid's own frame: its heading and its cable and
+    /// ledge connections turned that way, so the image shows the way the
+    /// tile really faces once drawn upright along its dock tree's up.
+    pub fn tile_look_turned(
+        &self,
+        snapshot: &RenderSnapshot,
+        tx: u32,
+        ty: u32,
+        unpowered: &HashSet<(u32, u32)>,
+        turns: u8,
+    ) -> TileLook {
         let idx = (ty as usize) * (snapshot.width as usize) + (tx as usize);
         let kind = snapshot.tiles.get(idx).copied().unwrap_or(TileKind::Floor);
         let state = snapshot.tile_states.get(idx).and_then(|s| *s);
@@ -149,7 +164,7 @@ impl TilemapRenderer {
         // An open tile over a level that is drawn shows that level: only
         // its ledges are drawn, or nothing.
         if kind == TileKind::Open && snapshot.sees_below(idx) {
-            let mask = ledge_mask(snapshot, tx, ty);
+            let mask = turn_mask(ledge_mask(snapshot, tx, ty), turns);
             let source = if self.ledges.get(mask).is_some() {
                 TileSource::Sprite(SpriteSlot::Ledge(mask))
             } else {
@@ -165,7 +180,7 @@ impl TilemapRenderer {
         }
 
         if kind == TileKind::Cable {
-            let mask = cable_mask(snapshot, tx, ty);
+            let mask = turn_mask(cable_mask(snapshot, tx, ty), turns);
             if self.cables.get(mask).is_some() {
                 return TileLook {
                     source: TileSource::Sprite(SpriteSlot::Cable(mask)),
@@ -192,7 +207,7 @@ impl TilemapRenderer {
 
         let mut flip_x = false;
         let source = if let Some(images) = &self.tile_sprites[base_visual.index()] {
-            let pick = images.pick(snapshot.heading_at(tx, ty));
+            let pick = images.pick(snapshot.heading_at(tx, ty).turned(turns));
             flip_x = pick.flip_x;
             TileSource::Sprite(SpriteSlot::Tile(base_visual, pick.image))
         } else if dim {

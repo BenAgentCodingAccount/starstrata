@@ -249,6 +249,25 @@ impl Docks {
             .map(|i| &self.links[i])
     }
 
+    /// Quarter turns (clockwise) from `grid`'s frame to its dock tree's
+    /// root's: a direction `d` on `grid` points `d.turned(turns)` in the
+    /// root's frame, the tree's "up". 0 for a root.
+    pub fn turns_to_root(&self, grid: GridId) -> u8 {
+        let mut turns = 0u8;
+        let mut g = grid;
+        // A tree is acyclic, so this ends within `links.len()` steps.
+        for _ in 0..=self.links.len() {
+            match self.parent_link(g) {
+                Some(l) => {
+                    turns = (turns + l.turn) % 4;
+                    g = l.parent.grid;
+                }
+                None => break,
+            }
+        }
+        turns
+    }
+
     /// The root of the dock tree `grid` belongs to (itself when undocked).
     pub fn root(&self, grid: GridId) -> GridId {
         let mut g = grid;

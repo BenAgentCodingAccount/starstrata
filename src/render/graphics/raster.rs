@@ -113,7 +113,7 @@ fn draw_quad(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut Fra
     if r <= l || b <= t {
         return;
     }
-    let unturned = quad.space == Space::Screen || quad.pose.sin == 0.0 && quad.pose.cos == 1.0;
+    let unturned = quad.space == Space::Screen || unturned_on_screen(&quad.pose, camera);
     if unturned {
         draw_unturned(quad, sprite, camera, fb);
     } else {
@@ -202,6 +202,17 @@ fn draw_turned(quad: &Quad, sprite: Option<&Sprite>, camera: &Camera, fb: &mut F
             v += dv_dx;
         }
     }
+}
+
+/// Whether a world quad at `pose` lands unturned on screen: the camera's
+/// turn and the pose's undo each other (exactly, as quarter turns do), or
+/// neither turns. Such quads take the whole-pixel path, as the GPU snaps
+/// them.
+pub fn unturned_on_screen(pose: &Pose, camera: &Camera) -> bool {
+    let (c, s) = camera.turn();
+    let cos = c * pose.cos - s * pose.sin;
+    let sin = s * pose.cos + c * pose.sin;
+    sin.abs() < 1e-6 && (cos - 1.0).abs() < 1e-6
 }
 
 /// Whether `pose` turns its grid (anything but a whole-pixel move needs

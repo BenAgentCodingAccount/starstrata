@@ -478,11 +478,12 @@ fn globals_bytes(camera: &Camera, srgb_target: bool) -> [u8; 48] {
     let (w, h) = camera.viewport();
     let (cx, cy) = camera.position();
     let z = camera.zoom();
+    let (c, s) = camera.turn();
     let values: [f32; 12] = [
-        z,
-        0.0,
-        0.0,
-        z,
+        z * c,
+        -z * s,
+        z * s,
+        z * c,
         cx,
         cy,
         w as f32 / 2.0,

@@ -9,6 +9,17 @@ use std::path::PathBuf;
 use tempfile::tempdir;
 
 #[test]
+fn turn_mask_moves_each_side_clockwise() {
+    // N = 1, E = 2, S = 4, W = 8.
+    assert_eq!(turn_mask(1, 1), 2, "north turns east");
+    assert_eq!(turn_mask(5, 1), 10, "north-south turns east-west");
+    assert_eq!(turn_mask(9, 2), 6, "north-west turns south-east");
+    assert_eq!(turn_mask(8, 3), 4, "west turns south");
+    assert_eq!(turn_mask(15, 1), 15);
+    assert_eq!(turn_mask(3, 4), 3, "a whole turn");
+}
+
+#[test]
 fn tile_visual_covers_all_nine_visuals() {
     assert_eq!(tile_visual(TileKind::Wall, None), TileVisual::Wall);
     assert_eq!(tile_visual(TileKind::Floor, None), TileVisual::Floor);

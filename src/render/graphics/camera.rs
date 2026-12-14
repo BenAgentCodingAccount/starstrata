@@ -16,6 +16,11 @@
 /// - `screen_x = (world_x - camera_x) * zoom + viewport_width / 2`
 /// - `screen_y = (world_y - camera_y) * zoom + viewport_height / 2`
 ///
+/// with the offset from the camera first turned by the camera's **turn**
+/// (clockwise, y down; none by default). The turn keeps the "up" of the
+/// player's dock tree at the top of the screen when the player stands on a
+/// grid docked a quarter turn round (see `docs/design/grids.md`).
+///
 /// `screen_to_world` is the inverse transform.
 #[derive(Debug)]
 #[cfg(feature = "graphics")]
@@ -25,6 +30,9 @@ pub struct Camera {
     zoom: f32,
     viewport_width: u32,
     viewport_height: u32,
+    /// Cosine and sine of the turn (clockwise, y down).
+    cos: f32,
+    sin: f32,
 }
 
 #[cfg(feature = "graphics")]
@@ -37,7 +45,40 @@ impl Camera {
             zoom: 1.0,
             viewport_width,
             viewport_height,
+            cos: 1.0,
+            sin: 0.0,
         }
+    }
+
+    /// Turn the view by binary angle `angle` (65536 a whole turn,
+    /// clockwise on screen) about the camera position. Quarter turns are
+    /// exact.
+    pub fn set_turn(&mut self, angle: u16) {
+        use crate::game::trig::{cos_q30, sin_q30, ONE_Q30};
+        let one = ONE_Q30 as f32;
+        self.cos = cos_q30(angle) as f32 / one;
+        self.sin = sin_q30(angle) as f32 / one;
+    }
+
+    /// The turn's cosine and sine (`(1, 0)` unturned).
+    pub fn turn(&self) -> (f32, f32) {
+        (self.cos, self.sin)
+    }
+
+    /// Whether the view is turned at all.
+    pub fn is_turned(&self) -> bool {
+        !(self.sin == 0.0 && self.cos == 1.0)
+    }
+
+    /// Move the camera by `(dx, dy)` screen-aligned tiles: "up" is always
+    /// the top of the screen, however the view is turned.
+    pub fn pan_screen(&mut self, dx: f32, dy: f32) {
+        let (wx, wy) = (
+            self.cos * dx + self.sin * dy,
+            -self.sin * dx + self.cos * dy,
+        );
+        self.x += wx;
+        self.y += wy;
     }
 
     /// Set the camera position in world coordinates.
@@ -77,24 +118,31 @@ impl Camera {
 
     /// Convert world coordinates to screen coordinates.
     pub fn world_to_screen(&self, world_x: f32, world_y: f32) -> (f32, f32) {
-        let screen_x = (world_x - self.x) * self.zoom + (self.viewport_width as f32) / 2.0;
-        let screen_y = (world_y - self.y) * self.zoom + (self.viewport_height as f32) / 2.0;
+        let (dx, dy) = (world_x - self.x, world_y - self.y);
+        let (tx, ty) = (self.cos * dx - self.sin * dy, self.sin * dx + self.cos * dy);
+        let screen_x = tx * self.zoom + (self.viewport_width as f32) / 2.0;
+        let screen_y = ty * self.zoom + (self.viewport_height as f32) / 2.0;
         (screen_x, screen_y)
     }
 
     /// Convert screen coordinates to world coordinates (inverse of
     /// [`world_to_screen`](Camera::world_to_screen)).
     pub fn screen_to_world(&self, screen_x: f32, screen_y: f32) -> (f32, f32) {
-        let world_x = (screen_x - (self.viewport_width as f32) / 2.0) / self.zoom + self.x;
-        let world_y = (screen_y - (self.viewport_height as f32) / 2.0) / self.zoom + self.y;
+        let tx = (screen_x - (self.viewport_width as f32) / 2.0) / self.zoom;
+        let ty = (screen_y - (self.viewport_height as f32) / 2.0) / self.zoom;
+        let world_x = self.cos * tx + self.sin * ty + self.x;
+        let world_y = -self.sin * tx + self.cos * ty + self.y;
         (world_x, world_y)
     }
 
     /// Returns the axis-aligned rectangle of world coordinates currently
-    /// visible in the viewport, as `(left, top, right, bottom)`.
+    /// visible in the viewport, as `(left, top, right, bottom)`: with a
+    /// turn, the smallest one holding the turned viewport.
     pub fn view_rect(&self) -> (f32, f32, f32, f32) {
-        let half_w = (self.viewport_width as f32) / 2.0 / self.zoom;
-        let half_h = (self.viewport_height as f32) / 2.0 / self.zoom;
+        let w = (self.viewport_width as f32) / 2.0 / self.zoom;
+        let h = (self.viewport_height as f32) / 2.0 / self.zoom;
+        let (c, s) = (self.cos.abs(), self.sin.abs());
+        let (half_w, half_h) = (c * w + s * h, s * w + c * h);
         (
             self.x - half_w,
             self.y - half_h,
@@ -220,6 +268,29 @@ mod tests {
         cam.set_zoom(Camera::start_zoom(1600, 900, 12));
         let (left, _, right, _) = cam.view_rect();
         assert_eq!(right - left, 25.0);
+    }
+
+    #[test]
+    fn a_turned_view_maps_both_ways_and_pans_along_the_screen() {
+        let mut cam = Camera::new(400, 200);
+        cam.set_zoom(10.0);
+        cam.set_position(5.0, 5.0);
+        cam.set_turn(0x8000); // half a turn
+        assert!(cam.is_turned());
+        // A point right of the camera shows left of the screen centre.
+        let (sx, sy) = cam.world_to_screen(6.0, 5.0);
+        assert!((sx - 190.0).abs() < 1e-4 && (sy - 100.0).abs() < 1e-4);
+        let (wx, wy) = cam.screen_to_world(sx, sy);
+        assert!((wx - 6.0).abs() < 1e-4 && (wy - 5.0).abs() < 1e-4);
+        // Panning "up" the screen moves the camera down the world.
+        cam.pan_screen(0.0, -1.0);
+        assert_eq!(cam.position(), (5.0, 6.0));
+        // A quarter turn swaps the visible rectangle's sides.
+        cam.set_turn(0x4000);
+        let (l, t, r, b) = cam.view_rect();
+        assert!((r - l - 20.0).abs() < 1e-4 && (b - t - 40.0).abs() < 1e-4);
+        cam.set_turn(0);
+        assert!(!cam.is_turned());
     }
 
     #[test]

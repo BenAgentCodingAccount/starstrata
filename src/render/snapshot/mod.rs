@@ -47,6 +47,11 @@ pub struct RenderEntity {
     /// `HeadingImages::pick`). `Heading::S`, the default, for entities
     /// without one.
     pub heading: Heading,
+    /// The tiles it covers, `(w, h)`: right of and up from `position`, as
+    /// [`crate::game::objects`] has it (`(1, 1)` for anything but a
+    /// multi-tile object such as the reactor). Its sprite is drawn over
+    /// them, wherever its grid's turn puts them.
+    pub footprint: (u8, u8),
 }
 
 /// The player's timed action for display: a label such as "Building Wall",
@@ -262,8 +267,11 @@ impl LadderLook {
 /// sits, all in the tile coordinates of the snapshot's own grid (the grid
 /// the player is on).
 ///
-/// Drawing everything in that frame is what makes the camera turn with the
-/// player's grid: it never needs a transform, and everything else does.
+/// Drawing everything in that frame is what makes the camera turn with a
+/// free-flying ship the player is on. On a grid docked a quarter turn round,
+/// the camera is turned back by [`Self::view_turn`] so the dock tree's
+/// "up" stays at the top of the screen: every grid of a docked tree shares
+/// one up (see `docs/design/grids.md`).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct GridLayers {
     /// The world (the space background) as seen from this grid.
@@ -275,6 +283,15 @@ pub struct GridLayers {
     /// this grid (0 unless it is docked to a turned root). See
     /// [`GridLayer::sprite_up`].
     pub sprite_up: u16,
+}
+
+impl GridLayers {
+    /// The camera's turn (binary angle, clockwise on screen) that puts the
+    /// player's dock tree's "up" at the top of the screen: 0 on a root
+    /// grid, a quarter-turn multiple on a docked one.
+    pub fn view_turn(&self) -> u16 {
+        self.sprite_up.wrapping_neg()
+    }
 }
 
 /// One other grid: its own drawing data and where it sits.

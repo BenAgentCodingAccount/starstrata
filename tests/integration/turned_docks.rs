@@ -229,3 +229,80 @@ fn paths_and_the_player_cross_a_dock_at_every_quarter_turn() {
         );
     }
 }
+
+/// The tile `p` is on, in its dock tree's root tiles.
+fn in_root(engine: &GameEngine, p: Position) -> (i32, i32) {
+    engine
+        .grids()
+        .docks
+        .to_root_tile(p.grid, i32::from(p.x), i32::from(p.y))
+}
+
+#[test]
+fn screen_keys_keep_their_way_across_a_turned_dock() {
+    for turn in 0..4 {
+        let (mut engine, ship) = docked(turn);
+        unseal(&mut engine, GridId::PRIMARY, STATION_PORT);
+        unseal(&mut engine, ship, ship_port(turn).0);
+        // "Right" on screen is the station's east, the tree's: three steps
+        // take the player out of the station port, onto the ship's port
+        // and on into the ship, every one further east, however the ship
+        // is turned (it never turns them back through the port).
+        let mut east = in_root(&engine, engine.player_position().unwrap()).0;
+        for step in 0..3 {
+            engine.enqueue_tree_move(MoveIntent::right());
+            engine.tick();
+            let x = in_root(&engine, engine.player_position().unwrap()).0;
+            assert_eq!(x, east + 1, "turn {turn}, step {step}: one tile east");
+            east = x;
+        }
+        let (ix, iy) = inside(turn);
+        assert_eq!(
+            engine.player_position(),
+            Some(Position::new(ship, ix, iy, 0)),
+            "turn {turn}: inside the ship"
+        );
+    }
+}
+
+#[test]
+fn tree_directions_turn_onto_the_players_grid() {
+    for turn in 0..4u8 {
+        let (mut engine, ship) = docked(turn);
+        let player = engine.player().unwrap();
+        let (ix, iy) = inside(turn);
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert(Position::new(ship, ix, iy, 0));
+        for tree in [Heading::N, Heading::E, Heading::S, Heading::W] {
+            let local = engine.tree_to_player_grid(tree);
+            // The ship's `local` points `tree` on the station.
+            assert_eq!(local.turned(turn), tree, "turn {turn}, {tree:?}");
+        }
+    }
+}
+
+#[test]
+fn aboard_a_turned_ship_the_screen_keeps_the_station_up() {
+    for turn in 0..4u16 {
+        let (mut engine, ship) = docked(turn as u8);
+        let player = engine.player().unwrap();
+        let (ix, iy) = inside(turn as u8);
+        engine
+            .ecs
+            .entity_mut(player)
+            .insert(Position::new(ship, ix, iy, 0));
+        let snapshot = starstrata::render::build_snapshot(&engine);
+        let view_turn = snapshot.grids.view_turn();
+        assert_eq!(view_turn, turn * 0x4000, "turn {turn}");
+        // The station, drawn in the ship's frame, lands unturned on screen
+        // once the view turns.
+        let station = &snapshot.grids.others[0];
+        assert_eq!(
+            station.pose.angle.wrapping_add(view_turn),
+            0,
+            "turn {turn}: the station is upright"
+        );
+    }
+}

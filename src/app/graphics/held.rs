@@ -69,7 +69,7 @@ fn held_movement(
             I::Up | I::Down | I::Left | I::Right if piloting => {}
             I::Up | I::Down | I::Left | I::Right => {
                 if let Some(intent) = held_move_to_enqueue(engine.queued_intents(), Some(input)) {
-                    engine.enqueue_move(intent);
+                    engine.enqueue_tree_move(intent);
                 }
             }
             I::PanUp => pan(backend, 0.0, -PAN_STEP),

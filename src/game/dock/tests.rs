@@ -209,6 +209,27 @@ fn undock_seals_both_ports_and_keeps_the_ship_where_it_is() {
 }
 
 #[test]
+fn turns_to_root_add_up_down_the_tree() {
+    let mut docks = Docks::new();
+    let port = |g: u16, x: u16, n: (i8, i8)| PortRef {
+        grid: GridId(g),
+        tile: (x, 0),
+        normal: n,
+        z: 0,
+    };
+    // Grid 1 docked upside down to 0; grid 2 a quarter turn round to 1.
+    let half = DockLink::new(port(0, 5, (0, -1)), port(1, 2, (0, -1)));
+    let quarter = DockLink::new(port(1, 7, (0, -1)), port(2, 1, (1, 0)));
+    assert_eq!((half.turn, quarter.turn), (2, 1));
+    docks.add(half).unwrap();
+    docks.add(quarter).unwrap();
+    assert_eq!(docks.turns_to_root(GridId(0)), 0, "the root");
+    assert_eq!(docks.turns_to_root(GridId(1)), 2);
+    assert_eq!(docks.turns_to_root(GridId(2)), 3);
+    assert_eq!(docks.turns_to_root(GridId(9)), 0, "a free grid");
+}
+
+#[test]
 fn links_form_a_tree_and_children_follow_the_root() {
     let mut docks = Docks::new();
     let port = |g: u16, x: u16, n: (i8, i8)| PortRef {
