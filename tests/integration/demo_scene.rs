@@ -77,23 +77,15 @@ fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
     // Count by sprite/layer
     let player_count = entities
         .iter()
-        .filter(|e| e.sprite == starstrata::render::snapshot::PLAYER_SPRITE && e.layer == 2)
+        .filter(|e| e.glyph == '@' && e.layer == 2)
         .count();
     let crew_count = entities
         .iter()
-        .filter(|e| {
-            e.layer == 1
-                && matches!(
-                    e.sprite,
-                    starstrata::render::snapshot::CREW_SPRITE
-                        | starstrata::render::snapshot::ENGINEER_SPRITE
-                        | starstrata::render::snapshot::QUARTERMASTER_SPRITE
-                )
-        })
+        .filter(|e| e.layer == 1 && e.glyph == 'c')
         .count();
     let reactor_count = entities
         .iter()
-        .filter(|e| e.sprite == starstrata::render::snapshot::REACTOR_SPRITE && e.layer == 1)
+        .filter(|e| e.glyph == 'R' && e.layer == 1)
         .count();
     let item_count = entities.iter().filter(|e| e.layer == 0).count();
 

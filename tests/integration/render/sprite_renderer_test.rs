@@ -88,6 +88,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
@@ -144,6 +145,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 999,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
@@ -232,6 +234,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         debug_text: String::new(),
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),
@@ -281,6 +284,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
     let snapshot_flipped = RenderSnapshot {
         entities: vec![RenderEntity {
             sprite: 1,
+            glyph: '?',
             position: (0, 0),
             layer: 0,
             tint: (255, 255, 255, 255),

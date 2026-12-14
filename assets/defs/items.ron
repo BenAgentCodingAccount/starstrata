@@ -5,11 +5,13 @@
 //   name:        shown in menus and tooltips
 //   max_stack:   most of this item one inventory slot holds
 //   default_use: what left-clicking it does (default PickUp)
+//   sprite:      its picture under assets/sprites/, without the extension
+//                (default: none, drawn as the generic item)
 [
-    (id: 1, name: "Wrench", max_stack: 1),
-    (id: 2, name: "Ration", max_stack: 10),
-    (id: 3, name: "Battery", max_stack: 5),
-    (id: 4, name: "Steel Sheet", max_stack: 20),
-    (id: 5, name: "Cable Coil", max_stack: 20),
-    (id: 6, name: "Machine Parts", max_stack: 5),
+    (id: 1, name: "Wrench", max_stack: 1, sprite: "entities/items/wrench"),
+    (id: 2, name: "Ration", max_stack: 10, sprite: "entities/items/ration"),
+    (id: 3, name: "Battery", max_stack: 5, sprite: "entities/items/battery"),
+    (id: 4, name: "Steel Sheet", max_stack: 20, sprite: "entities/items/steel_sheet"),
+    (id: 5, name: "Cable Coil", max_stack: 20, sprite: "entities/items/cable_coil"),
+    (id: 6, name: "Machine Parts", max_stack: 5, sprite: "entities/items/machine_parts"),
 ]

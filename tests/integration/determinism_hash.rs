@@ -253,7 +253,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// a list, SAVE_VERSION 24). Only the encoding changed: in this run no fall
 /// is stopped by an object and no crew member holds two doors, so the old
 /// and new door rules act the same.
-const DEMO_SCENE_HASH_1000: u64 = 9538834079432354968;
+/// Updated because the saved definitions hold sprite keys (`sprite` on
+/// items, tiles and decorations, and `characters.ron`; SAVE_VERSION 25).
+/// Only the saved defs changed: with the keys left out of the encoding the
+/// 3000-tick hash equals the old pin.
+const DEMO_SCENE_HASH_1000: u64 = 3564337694826603575;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -362,7 +366,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// a list, SAVE_VERSION 24). Only the encoding changed: in this run no fall
 /// is stopped by an object and no crew member holds two doors, so the old
 /// and new door rules act the same.
-const DEMO_CREW_HASH_3000: u64 = 15460241786293697054;
+/// Updated because the saved definitions hold sprite keys (`sprite` on
+/// items, tiles and decorations, and `characters.ron`; SAVE_VERSION 25).
+/// Only the saved defs changed: with the keys left out of the encoding the
+/// 3000-tick hash equals the old pin.
+const DEMO_CREW_HASH_3000: u64 = 5159800101112387965;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

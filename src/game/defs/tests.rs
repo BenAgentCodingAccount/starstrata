@@ -26,14 +26,17 @@ fn the_files_on_disk_match_the_builtin_copy() {
     assert_eq!(&Defs::load_dir(&dir).expect("files load"), Defs::builtin());
 }
 
+/// Parse the built-in files with `items` in place of `items.ron`, and
+/// `tiles` (unless empty) in place of `tiles.ron`.
 fn parse_with(items: &str, tiles: &str) -> Result<Defs, String> {
-    let [_, structures, builtin_tiles, decorations, routines] = BUILTIN.map(|(_, t)| t);
-    let tiles = if tiles.is_empty() {
-        builtin_tiles
-    } else {
-        tiles
-    };
-    Defs::parse(items, structures, tiles, decorations, routines)
+    Defs::parse(|name| {
+        Ok(match name {
+            "items.ron" => items,
+            "tiles.ron" if !tiles.is_empty() => tiles,
+            _ => BUILTIN.iter().find(|(file, _)| *file == name).unwrap().1,
+        }
+        .to_string())
+    })
 }
 
 #[test]
@@ -43,12 +46,15 @@ fn bad_files_say_what_is_wrong() {
     assert!(parse_with(&twice, "")
         .unwrap_err()
         .contains("item id 1 is used twice"));
-    let no_sheets = items.replace("(id: 4, name: \"Steel Sheet\", max_stack: 20),", "");
+    let no_sheets = items.replace(
+        "(id: 4, name: \"Steel Sheet\", max_stack: 20, sprite: \"entities/items/steel_sheet\"),",
+        "",
+    );
     assert!(parse_with(&no_sheets, "")
         .unwrap_err()
         .contains("costs item id 4"));
     let no_helm = BUILTIN[2].1.replace(
-        "(kind: Helm, name: \"Helm\", default_use: Pilot, heading: (sprite_per_heading: true)),",
+        "(kind: Helm, name: \"Helm\", default_use: Pilot, heading: (sprite_per_heading: true), sprite: \"tiles/helm\"),",
         "",
     );
     assert!(parse_with(items, &no_helm)

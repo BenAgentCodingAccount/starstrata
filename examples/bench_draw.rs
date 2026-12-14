@@ -80,7 +80,7 @@ fn run_bench() {
     // Time how long the darkened sprite cache takes to build.
     let cache_start = Instant::now();
     let tile_warnings = renderer.load_tile_sprites(
-        &assets_root.join("sprites/tiles"),
+        &assets_root.join("sprites"),
         starstrata::game::Defs::builtin(),
     );
     for w in &tile_warnings {

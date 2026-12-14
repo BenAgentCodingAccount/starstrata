@@ -101,11 +101,9 @@ impl RenderAssets {
             );
         }
         let sprite_dir = assets_root.join("sprites");
-        warnings.extend(self.sprites.register_default_sprites(&sprite_dir));
-        warnings.extend(
-            self.tilemap
-                .load_tile_sprites(&sprite_dir.join("tiles"), defs),
-        );
+        self.sprites = SpriteRenderer::new();
+        warnings.extend(self.sprites.register_def_sprites(&sprite_dir, defs));
+        warnings.extend(self.tilemap.load_tile_sprites(&sprite_dir, defs));
         self.load_site_overlay(&sprite_dir.join("tiles/site.png"));
         warnings
     }

@@ -105,12 +105,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let sprite_dir = assets_root.join("sprites");
     let mut sprite_renderer = SpriteRenderer::new();
 
-    let warnings = sprite_renderer.register_default_sprites(&sprite_dir);
+    let warnings = sprite_renderer.register_def_sprites(&sprite_dir, Defs::builtin());
     for warning in warnings {
         eprintln!("Warning: {}", warning);
     }
 
-    let tile_warnings = tilemap.load_tile_sprites(&sprite_dir.join("tiles"), Defs::builtin());
+    let tile_warnings = tilemap.load_tile_sprites(&sprite_dir, Defs::builtin());
     for warning in tile_warnings {
         eprintln!("Warning: {}", warning);
     }

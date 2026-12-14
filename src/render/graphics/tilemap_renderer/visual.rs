@@ -1,6 +1,10 @@
 //! Which picture a tile shows: [`TileVisual`] and its file name.
 
 use super::*;
+use crate::game::Defs;
+
+/// The picture of a room's roof seen from above.
+pub const ROOF_KEY: &str = "tiles/roof";
 
 /// How a tile should appear: a tile kind plus, for doors and airlocks, their
 /// dynamic state.
@@ -71,32 +75,38 @@ impl TileVisual {
         TileVisual::Roof,
     ];
 
-    /// The asset file name for this visual.
-    pub fn file_name(self) -> &'static str {
+    /// What this visual adds to its tile kind's sprite key: the state of
+    /// a door, an airlock, a machine or a ladder; nothing for the rest.
+    pub const fn suffix(self) -> &'static str {
         match self {
-            TileVisual::Wall => "wall.png",
-            TileVisual::Floor => "floor.png",
-            TileVisual::DoorClosed => "door_closed.png",
-            TileVisual::DoorOpen => "door_open.png",
-            TileVisual::AirlockSealed => "airlock_sealed.png",
-            TileVisual::AirlockOpen => "airlock_open.png",
-            TileVisual::Machine => "machine.png",
-            TileVisual::MachineOff => "machine_off.png",
-            TileVisual::Storage => "storage.png",
-            TileVisual::Cable => "cable.png",
-            TileVisual::Ground => "ground.png",
-            TileVisual::Space => "space.png",
-            TileVisual::Subfloor => "subfloor.png",
-            TileVisual::Lamp => "lamp.png",
-            TileVisual::Helm => "helm.png",
-            TileVisual::Open => "open.png",
-            TileVisual::Stairs => "stairs.png",
-            TileVisual::LadderUp => "ladder_up.png",
-            TileVisual::LadderDown => "ladder_down.png",
-            TileVisual::LadderBoth => "ladder_both.png",
-            TileVisual::CableRiser => "cable_riser.png",
-            TileVisual::Roof => "roof.png",
+            TileVisual::DoorClosed => "_closed",
+            TileVisual::DoorOpen | TileVisual::AirlockOpen => "_open",
+            TileVisual::AirlockSealed => "_sealed",
+            TileVisual::MachineOff => "_off",
+            TileVisual::LadderUp => "_up",
+            TileVisual::LadderDown => "_down",
+            TileVisual::LadderBoth => "_both",
+            _ => "",
         }
+    }
+
+    /// Its picture under `assets/sprites/`, without the extension or a
+    /// heading suffix: its kind's sprite key (`tiles.ron`) plus
+    /// [`TileVisual::suffix`], or `None` when the kind names no picture.
+    /// The roof, which is no tile kind, is always `tiles/roof`.
+    pub fn sprite_key(self, defs: &Defs) -> Option<String> {
+        let Some(kind) = self.kind() else {
+            return Some(ROOF_KEY.to_string());
+        };
+        let base = &defs.tile(kind).sprite;
+        (!base.is_empty()).then(|| format!("{base}{}", self.suffix()))
+    }
+
+    /// Whether a missing picture is expected (no warning): the unpowered
+    /// machine and the roof are drawn from other art when theirs is
+    /// missing.
+    pub const fn optional(self) -> bool {
+        matches!(self, TileVisual::MachineOff | TileVisual::Roof)
     }
 
     /// The tile kind this visual draws, whose definition says how it uses

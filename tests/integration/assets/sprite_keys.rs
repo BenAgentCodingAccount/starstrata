@@ -1,0 +1,85 @@
+//! Every `sprite` key in `assets/defs/*.ron` names a PNG under
+//! `assets/sprites/`: the key plus `.png`, or plus `_s.png` for a kind
+//! drawn per heading. Tiles are checked as the renderer loads them: each
+//! state's key (`tiles/door_open`), skipping the optional ones.
+
+use std::path::{Path, PathBuf};
+
+use starstrata::game::Defs;
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")
+}
+
+/// The defs as the files on disk have them.
+fn defs() -> Defs {
+    Defs::load_dir(&root().join("defs")).expect("defs load")
+}
+
+/// Whether `key` names a picture: `<key>.png` or `<key>_s.png`.
+fn resolves(key: &str) -> bool {
+    let sprites = root().join("sprites");
+    ["", "_s"]
+        .iter()
+        .any(|suffix| sprites.join(format!("{key}{suffix}.png")).is_file())
+}
+
+/// Every non-empty key of items, decorations, characters and tiles.
+fn def_keys(defs: &Defs) -> Vec<(String, &str)> {
+    let mut keys = Vec::new();
+    keys.extend(
+        defs.items
+            .iter()
+            .map(|d| (d.name.clone(), d.sprite.as_str())),
+    );
+    keys.extend(
+        defs.decorations
+            .iter()
+            .map(|d| (d.name.clone(), d.sprite.as_str())),
+    );
+    keys.extend(
+        defs.characters
+            .iter()
+            .map(|d| (format!("{:?} {:?}", d.who, d.role), d.sprite.as_str())),
+    );
+    keys.extend(
+        defs.tiles
+            .iter()
+            .map(|d| (d.name.clone(), d.sprite.as_str())),
+    );
+    keys.retain(|(_, key)| !key.is_empty());
+    keys
+}
+
+#[test]
+fn every_entity_sprite_key_resolves_to_a_png() {
+    let defs = defs();
+    let keys = def_keys(&defs);
+    assert!(keys.len() > 10, "the defs name sprites: {keys:?}");
+    let missing: Vec<_> = keys
+        .iter()
+        // A tile's key is a base its states add to; tiles are checked below.
+        .filter(|(_, key)| !key.starts_with("tiles/") && !resolves(key))
+        .collect();
+    assert!(missing.is_empty(), "sprite keys with no PNG: {missing:?}");
+    assert!(resolves(
+        starstrata::render::sprite_registry::GENERIC_ITEM_KEY
+    ));
+}
+
+#[cfg(feature = "graphics")]
+#[test]
+fn every_tile_sprite_key_resolves_to_a_png() {
+    use starstrata::render::graphics::tilemap_renderer::TileVisual;
+    let defs = defs();
+    let missing: Vec<_> = TileVisual::ALL
+        .into_iter()
+        .filter(|v| !v.optional())
+        .filter_map(|v| v.sprite_key(&defs).map(|key| (v, key)))
+        .filter(|(_, key)| !resolves(key))
+        .collect();
+    assert!(
+        missing.is_empty(),
+        "tile sprite keys with no PNG: {missing:?}"
+    );
+}

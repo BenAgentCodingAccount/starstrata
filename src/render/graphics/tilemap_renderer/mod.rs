@@ -122,7 +122,7 @@ pub struct TilemapRenderer {
     /// Optional images per [`TileVisual`], indexed by [`TileVisual::index`],
     /// one per heading for kinds drawn per heading. When a visual has
     /// images they are drawn instead of the color style.
-    tile_sprites: [Option<HeadingImages>; TileVisual::ALL.len()],
+    tile_sprites: Vec<Option<HeadingImages>>,
     /// Optional per-variant cable sprite, by connection mask (see
     /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
     /// etc. When a variant is not loaded the renderer falls back to `cable.png`
@@ -288,7 +288,7 @@ impl TilemapRenderer {
                 b: 92,
                 a: 255,
             }), // Roof #4A505C
-            tile_sprites: std::array::from_fn(|_| None),
+            tile_sprites: vec![None; TileVisual::ALL.len()],
             cables: MaskSprites::new(),
             ledges: MaskSprites::new(),
             tile_cache: DarkenedCache::new(),
@@ -311,77 +311,60 @@ impl TilemapRenderer {
         self.airlock_unsealed_style = style;
     }
 
-    /// Loads the images of every [`TileVisual`] from `tiles_dir`, keyed by
-    /// [`TileVisual::file_name`]. A kind drawn per heading (its definition
-    /// in `defs`) also loads its `_n`, `_e` and maybe `_w` images (see
-    /// [`HeadingImages::load`]).
+    /// Loads the images of every [`TileVisual`] from `sprite_dir` (the
+    /// `assets/sprites/` folder), each at its [`TileVisual::sprite_key`]
+    /// (its tile kind's `sprite` in `defs` plus a state suffix). A kind
+    /// drawn per heading (its definition in `defs`) loads `_s`, `_n`, `_e`
+    /// and maybe `_w` images instead (see [`HeadingImages::load`]).
     ///
-    /// A missing or unreadable file adds a warning and leaves that visual on
-    /// its current color style. Never panics.
+    /// A missing or unreadable file adds a warning (unless the visual is
+    /// [`TileVisual::optional`]) and leaves that visual on its color style.
+    /// A kind with no sprite key draws its color with no warning. Never
+    /// panics.
     ///
-    /// Also loads the cable variant sprites from `tiles_dir/cable/`, one per
-    /// connection mask (see [`cable_variant_file_name`]), indexed by mask into
-    /// [`cable_sprites`].
+    /// Also loads the cable variant sprites from the folder named by the
+    /// cable's key (`tiles/cable/`), one per connection mask (see
+    /// [`cable_variant_file_name`]), and the open-space ledges from
+    /// `tiles/open_edge/`.
     ///
-    /// - If the `cable/` folder does not exist: no warnings (the art may not
-    ///   be there yet).
-    /// - If the folder exists: one warning per missing variant file, so a
-    ///   misnamed file gets noticed.
-    pub fn load_tile_sprites(&mut self, tiles_dir: &std::path::Path, defs: &Defs) -> Vec<String> {
+    /// - If a folder does not exist: no warnings (the art may not be there
+    ///   yet).
+    /// - If it exists: one warning per missing variant file, so a misnamed
+    ///   file gets noticed.
+    pub fn load_tile_sprites(&mut self, sprite_dir: &std::path::Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
+        self.tile_sprites = vec![None; TileVisual::ALL.len()];
         for visual in TileVisual::ALL {
-            let path = tiles_dir.join(visual.file_name());
+            let Some(key) = visual.sprite_key(defs) else {
+                continue;
+            };
+            let path = sprite_dir.join(format!("{key}.png"));
             let heading = visual
                 .kind()
                 .map(|kind| defs.tile(kind).heading)
                 .unwrap_or_default();
             match HeadingImages::load(&path, heading) {
-                Ok(images) => {
-                    self.tile_sprites[visual.index()] = Some(images);
-                }
+                Ok(images) => self.tile_sprites[visual.index()] = Some(images),
+                Err(_) if visual.optional() => {}
                 Err(_) => {
-                    // `machine_off.png` is optional, and the three under-floor
-                    // tile sprites (`ground.png`, `space.png`, `subfloor.png`)
-                    // are optional too: the art is drawn separately and a
-                    // missing file falls back to the color style with no
-                    // warning. `lamp.png` is optional as well (the darkened
-                    // lamp art is a later item), and so is `helm.png`.
-                    // `open.png` too: an Open tile shows the level below
-                    // and its ledge overlays, not a picture of its own.
-                    // The stairs, ladder and riser art (z-levels) is
-                    // optional like the helm's: without it they draw their
-                    // colour. So does `roof.png`.
-                    if !matches!(
-                        visual,
-                        TileVisual::MachineOff
-                            | TileVisual::Ground
-                            | TileVisual::Space
-                            | TileVisual::Subfloor
-                            | TileVisual::Lamp
-                            | TileVisual::Helm
-                            | TileVisual::Open
-                            | TileVisual::Stairs
-                            | TileVisual::LadderUp
-                            | TileVisual::LadderDown
-                            | TileVisual::LadderBoth
-                            | TileVisual::CableRiser
-                            | TileVisual::Roof
-                    ) {
-                        warnings.push(format!("Failed to load tile sprite: {}", path.display()));
-                    }
+                    warnings.push(format!("Failed to load tile sprite: {}", path.display()));
                 }
             }
         }
         // Cable variant sprites, one per connection mask, and the open-space
         // ledges, one per side mask but 0. Both folders are optional: when
         // one is absent there are no warnings.
-        warnings.extend(
-            self.cables
-                .load(&tiles_dir.join("cable"), 0..16, cable_variant_file_name),
-        );
+        let cable = &defs.tile(TileKind::Cable).sprite;
+        if !cable.is_empty() {
+            warnings.extend(self.cables.load(
+                &sprite_dir.join(cable),
+                0..16,
+                cable_variant_file_name,
+            ));
+        }
         warnings.extend(
             self.ledges
-                .load(&tiles_dir.join("open_edge"), 1..16, ledge_file_name),
+                .load(&sprite_dir.join(LEDGE_DIR), 1..16, ledge_file_name),
         );
 
         // Build the pre-darkened caches once the sprites are loaded, so

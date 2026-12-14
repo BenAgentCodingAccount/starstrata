@@ -1,81 +1,36 @@
 //! How the simulation's things are drawn as entities: the sprite of each
-//! [`ThingKind`] and its layer. The simulation lists what stands where
-//! ([`GameEngine::things_on`]); only the renderer knows sprites.
+//! [`ThingKind`] (from the sprite keys in the defs, through
+//! [`SpriteRegistry`]), its layer and its terminal glyph. The simulation
+//! lists what stands where ([`GameEngine::things_on`]); only the renderer
+//! knows sprites.
 
 use crate::game::grid::GridId;
-use crate::game::routine::CrewRole;
 use crate::game::view::{Thing, ThingKind};
-use crate::game::GameEngine;
+use crate::game::{Defs, GameEngine};
+use crate::render::sprite_registry::SpriteRegistry;
 use crate::render::RenderEntity;
 
-/// Sprite IDs for entity types, matching the registration order in
-/// `SpriteRenderer::register_default_sprites` (player=2, crew=3, item=4,
-/// reactor=5, wrench=6, ration=7, battery=8, engineer=9, quartermaster=10).
-///
-/// Tiles are not drawn as entity sprites: they have tile visuals of their
-/// own (`TileVisual`).
-pub const PLAYER_SPRITE: u32 = 2;
-
-pub const CREW_SPRITE: u32 = 3;
-
-pub const ITEM_SPRITE: u32 = 4;
-
-pub const REACTOR_SPRITE: u32 = 5;
-
-pub const WRENCH_SPRITE: u32 = 6;
-
-pub const RATION_SPRITE: u32 = 7;
-
-pub const BATTERY_SPRITE: u32 = 8;
-
-pub const ENGINEER_SPRITE: u32 = 9;
-
-pub const QUARTERMASTER_SPRITE: u32 = 10;
-
-/// Sprite IDs for the construction materials added in #121, following the
-/// existing item sprite ids (wrench=6, ration=7, battery=8).
-pub const STEEL_SHEET_SPRITE: u32 = 11;
-
-pub const CABLE_COIL_SPRITE: u32 = 12;
-
-pub const MACHINE_PARTS_SPRITE: u32 = 13;
-
-/// Returns the sprite ID for an item of the given type.
-/// Wrench (1), ration (2) and battery (3) get dedicated sprites, and so do
-/// the construction materials (4 to 6); anything else falls back to the
-/// generic `ITEM_SPRITE`.
-pub fn item_sprite(item_type_id: u16) -> u32 {
-    match item_type_id {
-        1 => WRENCH_SPRITE,
-        2 => RATION_SPRITE,
-        3 => BATTERY_SPRITE,
-        4 => STEEL_SHEET_SPRITE,
-        5 => CABLE_COIL_SPRITE,
-        6 => MACHINE_PARTS_SPRITE,
-        _ => ITEM_SPRITE,
+/// The layer a thing is drawn on: items 0, crew and objects 1, the
+/// player 2 (on top).
+pub fn thing_layer(kind: ThingKind) -> u8 {
+    match kind {
+        ThingKind::Item(_) => 0,
+        ThingKind::Crew(_) | ThingKind::Decoration(_) => 1,
+        ThingKind::Player => 2,
     }
 }
 
-/// The decoration kind drawn as the reactor.
-const REACTOR_KIND: u16 = 1;
-
-/// The sprite and layer a thing is drawn with, or `None` for a thing with
-/// no sprite (a decoration other than the reactor). Layers: items 0, crew
-/// and the reactor 1, the player 2 (on top).
-pub fn thing_sprite(kind: ThingKind) -> Option<(u32, u8)> {
+/// The terminal glyph of a thing: `@` the player, `c` crew, `!` items, and
+/// an object the first letter of its name (`R` the reactor; `?` unknown).
+pub fn thing_glyph(defs: &Defs, kind: ThingKind) -> char {
     match kind {
-        ThingKind::Player => Some((PLAYER_SPRITE, 2)),
-        ThingKind::Crew(role) => Some((
-            match role {
-                Some(CrewRole::Engineer) => ENGINEER_SPRITE,
-                Some(CrewRole::Quartermaster) => QUARTERMASTER_SPRITE,
-                None => CREW_SPRITE,
-            },
-            1,
-        )),
-        ThingKind::Decoration(REACTOR_KIND) => Some((REACTOR_SPRITE, 1)),
-        ThingKind::Decoration(_) => None,
-        ThingKind::Item(item_type_id) => Some((item_sprite(item_type_id), 0)),
+        ThingKind::Player => '@',
+        ThingKind::Crew(_) => 'c',
+        ThingKind::Item(_) => '!',
+        ThingKind::Decoration(k) => defs
+            .decoration(k)
+            .and_then(|d| d.name.chars().next())
+            .map_or('?', |c| c.to_ascii_uppercase()),
     }
 }
 
@@ -83,6 +38,7 @@ pub fn thing_sprite(kind: ThingKind) -> Option<(u32, u8)> {
 /// coordinates, sorted by layer (stable: in [`GameEngine::things_on`]
 /// order within a layer).
 pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
+    let sprites = SpriteRegistry::new(engine.defs());
     let mut entities: Vec<RenderEntity> = engine
         .things_on(grid, z)
         .into_iter()
@@ -92,10 +48,11 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
                  position,
                  heading,
              }| {
-                thing_sprite(kind).map(|(sprite, layer)| RenderEntity {
+                sprites.id(kind).map(|sprite| RenderEntity {
                     sprite,
+                    glyph: thing_glyph(engine.defs(), kind),
                     position,
-                    layer,
+                    layer: thing_layer(kind),
                     tint: (0, 0, 0, 0),
                     heading,
                     footprint: match kind {
@@ -120,6 +77,16 @@ pub fn render_entities(engine: &GameEngine) -> Vec<RenderEntity> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::routine::CrewRole;
+    use crate::render::sprite_registry::GENERIC_ITEM;
+    use crate::render::SpriteId;
+
+    /// The sprite the built-in defs draw `kind` with.
+    fn sprite_of(kind: ThingKind) -> SpriteId {
+        SpriteRegistry::new(Defs::builtin())
+            .id(kind)
+            .expect("has a sprite")
+    }
     use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, StepCooldown};
 
     #[test]
@@ -172,7 +139,7 @@ mod tests {
         let entities = render_entities(&engine);
         let mut crew: Vec<_> = entities
             .iter()
-            .filter(|e| e.sprite == CREW_SPRITE)
+            .filter(|e| e.sprite == sprite_of(ThingKind::Crew(None)))
             .collect();
         assert_eq!(
             crew.len(),
@@ -187,17 +154,21 @@ mod tests {
     }
 
     #[test]
-    fn item_sprite_maps_item_types() {
-        assert_eq!(item_sprite(1), WRENCH_SPRITE);
-        assert_eq!(item_sprite(2), RATION_SPRITE);
-        assert_eq!(item_sprite(3), BATTERY_SPRITE);
-        assert_eq!(item_sprite(99), ITEM_SPRITE);
-        assert_eq!(item_sprite(0), ITEM_SPRITE);
+    fn layers_and_glyphs_by_kind() {
+        let defs = Defs::builtin();
+        assert_eq!(thing_layer(ThingKind::Item(1)), 0);
+        assert_eq!(thing_layer(ThingKind::Crew(None)), 1);
+        assert_eq!(thing_layer(ThingKind::Player), 2);
+        assert_eq!(thing_glyph(defs, ThingKind::Player), '@');
+        assert_eq!(thing_glyph(defs, ThingKind::Crew(None)), 'c');
+        assert_eq!(thing_glyph(defs, ThingKind::Item(7)), '!');
+        assert_eq!(thing_glyph(defs, ThingKind::Decoration(1)), 'R');
+        assert_eq!(thing_glyph(defs, ThingKind::Decoration(99)), '?');
     }
 
     #[test]
     fn render_entities_uses_item_sprite_by_type() {
-        // Item type 3 (Battery) renders as BATTERY_SPRITE.
+        // Item type 3 (Battery) renders as the battery sprite.
         let mut engine = GameEngine::new_with_test_room();
         let player = engine.player().expect("player");
         let pos = engine
@@ -212,8 +183,8 @@ mod tests {
             .map(|e| e.sprite)
             .collect();
         assert!(
-            sprites.contains(&BATTERY_SPRITE),
-            "battery renders as BATTERY_SPRITE"
+            sprites.contains(&sprite_of(ThingKind::Item(3))),
+            "battery renders as the battery sprite"
         );
     }
 
@@ -233,8 +204,8 @@ mod tests {
             .map(|e| e.sprite)
             .collect();
         assert!(
-            sprites.contains(&ITEM_SPRITE),
-            "unknown item renders as ITEM_SPRITE"
+            sprites.contains(&GENERIC_ITEM),
+            "unknown item renders as the generic item"
         );
     }
 
@@ -250,7 +221,7 @@ mod tests {
         engine.spawn_with_id((
             pos,
             crate::game::test_room::Crew,
-            crate::game::world::CrewRole(crate::game::routine::CrewRole::Engineer),
+            crate::game::world::CrewRole(CrewRole::Engineer),
         ));
         let sprites: Vec<u32> = render_entities(&engine)
             .iter()
@@ -258,8 +229,8 @@ mod tests {
             .map(|e| e.sprite)
             .collect();
         assert!(
-            sprites.contains(&ENGINEER_SPRITE),
-            "engineer crew renders as ENGINEER_SPRITE"
+            sprites.contains(&sprite_of(ThingKind::Crew(Some(CrewRole::Engineer)))),
+            "engineer crew renders as the engineer sprite"
         );
     }
 
@@ -279,8 +250,8 @@ mod tests {
             .map(|e| e.sprite)
             .collect();
         assert!(
-            sprites.contains(&CREW_SPRITE),
-            "role-less crew renders as CREW_SPRITE"
+            sprites.contains(&sprite_of(ThingKind::Crew(None))),
+            "role-less crew renders as the crew sprite"
         );
     }
 }

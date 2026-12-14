@@ -218,7 +218,9 @@ fn save_format_fingerprint(state: &SimState) -> u64 {
 /// Built by hand, not read from `assets/defs/`, so editing the files never
 /// changes the fingerprint.
 fn sample_defs() -> starstrata::game::Defs {
-    use starstrata::game::defs::{DecorationDef, ItemDef, StructureDef, TileDef};
+    use starstrata::game::defs::{
+        CharacterDef, DecorationDef, ItemDef, StructureDef, TileDef, Who,
+    };
     use starstrata::game::routine::{CrewRole, RoomRect, RoutineDef, RoutineSpot};
     let spot = RoutineSpot {
         grid: 1,
@@ -236,6 +238,7 @@ fn sample_defs() -> starstrata::game::Defs {
             name: "Wrench".to_string(),
             max_stack: 1,
             default_use: starstrata::game::Use::PickUp,
+            sprite: "entities/items/wrench".to_string(),
         }],
         structures: vec![StructureDef {
             structure: Structure::Wall,
@@ -265,6 +268,7 @@ fn sample_defs() -> starstrata::game::Defs {
             walkable: false,
             room: starstrata::game::defs::RoomPart::Bound,
             collides: true,
+            sprite: "tiles/wall".to_string(),
         }],
         decorations: vec![DecorationDef {
             kind: 1,
@@ -281,11 +285,22 @@ fn sample_defs() -> starstrata::game::Defs {
             size: (2, 2),
             walkable: false,
             cost: vec![(4, 5), (6, 3)],
+            sprite: "entities/reactor".to_string(),
         }],
         routines: vec![RoutineDef {
             role: CrewRole::Engineer,
             home: spot,
             work: spot,
+        }],
+        characters: vec![CharacterDef {
+            who: Who::Crew,
+            role: Some(CrewRole::Engineer),
+            heading: starstrata::game::heading::HeadingDef {
+                oriented: true,
+                sprite_per_heading: true,
+                mirror_west: false,
+            },
+            sprite: "entities/crew_engineer".to_string(),
         }],
     }
 }
@@ -439,6 +454,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (23, 0xf289ee5f7fde1301),
     // 24: `OpenedDoor` saves a list of doors (crew remember every door they open).
     (24, 0x351eca6717942479),
+    // 25: definitions hold sprite keys (`sprite` on items, tiles and
+    // decorations) and the characters table.
+    (25, 0x8366916dcd8dfdbe),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

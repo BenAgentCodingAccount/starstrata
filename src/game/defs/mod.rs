@@ -28,6 +28,10 @@ use crate::game::lighting::Light;
 use crate::game::routine::RoutineDef;
 use crate::game::world::{Item, TileKind};
 
+mod characters;
+
+pub use characters::{CharacterDef, Who};
+
 /// What left-clicking a thing does by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Use {
@@ -64,6 +68,10 @@ pub struct ItemDef {
     /// What left-clicking it does.
     #[serde(default = "pick_up")]
     pub default_use: Use,
+    /// Its picture: a path under `assets/sprites/` without the extension
+    /// (`"entities/items/wrench"`; none draws the generic item). Only viewports read it. Default: none.
+    #[serde(default)]
+    pub sprite: String,
 }
 
 /// One buildable structure.
@@ -123,6 +131,12 @@ pub struct TileDef {
     /// Open (nothing there to hit).
     #[serde(default = "yes")]
     pub collides: bool,
+    /// Its picture: a path under `assets/sprites/` without the extension
+    /// (`"tiles/door"`). A viewport adds a state suffix (`_open`) and a
+    /// heading suffix (`_s`) where the tile has them. Default: none (the
+    /// tile draws its colour).
+    #[serde(default)]
+    pub sprite: String,
 }
 
 /// A tile kind's part in a room (`docs/design/z-levels.md`, *Drawing*):
@@ -193,6 +207,10 @@ pub struct DecorationDef {
     /// nothing.
     #[serde(default)]
     pub cost: Vec<(u16, u16)>,
+    /// Its picture: a path under `assets/sprites/` without the extension
+    /// (`"entities/reactor"`; none is not drawn). Only viewports read it. Default: none.
+    #[serde(default)]
+    pub sprite: String,
 }
 
 fn one_tile() -> (u8, u8) {
@@ -249,10 +267,12 @@ pub struct Defs {
     pub decorations: Vec<DecorationDef>,
     /// Crew routines; a crew member's `Routine::def_index` indexes this.
     pub routines: Vec<RoutineDef>,
+    /// The player and crew (by role): how they are drawn.
+    pub characters: Vec<CharacterDef>,
 }
 
-/// The five files, as compiled in.
-const BUILTIN: [(&str, &str); 5] = [
+/// The files, as compiled in.
+const BUILTIN: [(&str, &str); 6] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -267,6 +287,10 @@ const BUILTIN: [(&str, &str); 5] = [
         "routines.ron",
         include_str!("../../../assets/defs/routines.ron"),
     ),
+    (
+        "characters.ron",
+        include_str!("../../../assets/defs/characters.ron"),
+    ),
 ];
 
 /// Name of an unknown thing.
@@ -278,46 +302,43 @@ impl Defs {
     pub fn builtin() -> &'static Defs {
         static BUILTIN_DEFS: OnceLock<Defs> = OnceLock::new();
         BUILTIN_DEFS.get_or_init(|| {
-            let [items, structures, tiles, decorations, routines] = BUILTIN.map(|(_, text)| text);
-            Defs::parse(items, structures, tiles, decorations, routines)
-                .expect("the built-in definition files are valid")
+            Defs::parse(|name| {
+                BUILTIN
+                    .iter()
+                    .find(|(file, _)| *file == name)
+                    .map(|(_, text)| text.to_string())
+                    .ok_or_else(|| format!("{name}: not built in"))
+            })
+            .expect("the built-in definition files are valid")
         })
     }
 
-    /// Read the five files from `dir` (`items.ron`, `structures.ron`,
-    /// `tiles.ron`, `decorations.ron`, `routines.ron`). The error names the
-    /// file and what is wrong.
+    /// Read the files from `dir` (`items.ron`, `structures.ron`,
+    /// `tiles.ron`, `decorations.ron`, `routines.ron`, `characters.ron`).
+    /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
-        let read = |name: &str| {
+        Defs::parse(|name| {
             std::fs::read_to_string(dir.join(name))
                 .map_err(|e| format!("{}: {e}", dir.join(name).display()))
-        };
-        Defs::parse(
-            &read("items.ron")?,
-            &read("structures.ron")?,
-            &read("tiles.ron")?,
-            &read("decorations.ron")?,
-            &read("routines.ron")?,
-        )
+        })
     }
 
-    /// Parse the five files' text and check the result.
-    pub fn parse(
-        items: &str,
-        structures: &str,
-        tiles: &str,
-        decorations: &str,
-        routines: &str,
-    ) -> Result<Defs, String> {
-        fn one<T: serde::de::DeserializeOwned>(name: &str, text: &str) -> Result<T, String> {
-            ron::from_str(text).map_err(|e| format!("{name}: {e}"))
+    /// Parse every file, reading each one's text by file name with `text`,
+    /// and check the result.
+    pub fn parse(text: impl Fn(&str) -> Result<String, String>) -> Result<Defs, String> {
+        fn one<T: serde::de::DeserializeOwned>(
+            name: &str,
+            text: &impl Fn(&str) -> Result<String, String>,
+        ) -> Result<T, String> {
+            ron::from_str(&text(name)?).map_err(|e| format!("{name}: {e}"))
         }
         let defs = Defs {
-            items: one("items.ron", items)?,
-            structures: one("structures.ron", structures)?,
-            tiles: one("tiles.ron", tiles)?,
-            decorations: one("decorations.ron", decorations)?,
-            routines: one("routines.ron", routines)?,
+            items: one("items.ron", &text)?,
+            structures: one("structures.ron", &text)?,
+            tiles: one("tiles.ron", &text)?,
+            decorations: one("decorations.ron", &text)?,
+            routines: one("routines.ron", &text)?,
+            characters: one("characters.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -400,7 +421,7 @@ impl Defs {
                 ));
             }
         }
-        Ok(())
+        self.validate_characters()
     }
 
     /// The item kind `id`, if defined.
