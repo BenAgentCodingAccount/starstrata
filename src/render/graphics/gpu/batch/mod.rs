@@ -150,7 +150,8 @@ pub(super) fn light_mul(level: u8) -> [u8; 4] {
 /// 5. UI and debug text.
 ///
 /// Each grid is drawn as its stack ([`stack_views`]): the levels seen
-/// through its holes, deepest first, then its own level.
+/// through its holes, then its own level. All grids' layers are drawn
+/// together by depth, deepest first ([`layers_back_to_front`]).
 ///
 /// Lit space comes before any solid tile so a grid next to a lit window
 /// is never hidden under it.
@@ -168,28 +169,12 @@ pub fn build_frame(
     push_background(assets, snapshot, camera, quads);
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
-    for (pose, stack) in &others {
-        for layer in stack {
-            push_tiles(assets, layer, camera, *pose, TilePass::LitSpace, quads);
-        }
+    let layers = layers_back_to_front(&others, &own);
+    for l in &layers {
+        push_tiles(assets, l.layer, camera, l.pose, TilePass::LitSpace, quads);
     }
-    for layer in &own {
-        push_tiles(
-            assets,
-            layer,
-            camera,
-            Pose::IDENTITY,
-            TilePass::LitSpace,
-            quads,
-        );
-    }
-    for (pose, stack) in &others {
-        for layer in stack {
-            push_grid(assets, layer, camera, *pose, quads);
-        }
-    }
-    for layer in &own {
-        push_grid(assets, layer, camera, Pose::IDENTITY, quads);
+    for l in &layers {
+        push_grid(assets, l.layer, camera, l.pose, quads);
     }
 
     if let Some(font) = &mut assets.font {
@@ -234,6 +219,45 @@ pub fn stack_views<'a>(
         .chain(std::iter::once(grid))
         .map(|s| with_toggles(top, s))
         .collect()
+}
+
+/// One layer of one grid to draw, and where.
+pub struct DrawLayer<'a> {
+    /// Where the grid sits in the snapshot grid's frame.
+    pub pose: Pose,
+    /// The layer.
+    pub layer: &'a RenderSnapshot,
+    /// Whether it is the snapshot grid's own (drawn unturned).
+    pub own: bool,
+}
+
+/// Every layer of every grid, back to front: by depth below the viewer's
+/// level, deepest first, and at each depth the other grids in id order,
+/// then the snapshot grid. Drawing all grids' layers together by depth
+/// keeps a deck from covering a ship flying above it, and a ship below
+/// from covering the decks above it.
+pub fn layers_back_to_front<'a>(
+    others: &'a [(Pose, Vec<Cow<'a, RenderSnapshot>>)],
+    own: &'a [Cow<'a, RenderSnapshot>],
+) -> Vec<DrawLayer<'a>> {
+    let mut out: Vec<DrawLayer<'a>> = others
+        .iter()
+        .flat_map(|(pose, stack)| {
+            stack.iter().map(move |layer| DrawLayer {
+                pose: *pose,
+                layer,
+                own: false,
+            })
+        })
+        .chain(own.iter().map(|layer| DrawLayer {
+            pose: Pose::IDENTITY,
+            layer,
+            own: true,
+        }))
+        .collect();
+    // Stable: equal depths keep grid order.
+    out.sort_by_key(|l| std::cmp::Reverse(l.layer.depth));
+    out
 }
 
 /// Every other grid's pose and [`stack_views`], in id order.

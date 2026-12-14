@@ -198,3 +198,22 @@ fn a_lit_room_under_a_roof_stays_dark_above_but_open_ground_lights_up() {
     );
     assert!(maps[0].light(4, 4).level > 0, "the room itself is lit");
 }
+
+#[test]
+fn from_above_the_grid_its_top_is_seen_as_through_space() {
+    // Another grid seen from two levels above its highest (level 1).
+    let grids = station();
+    let mut view = SightDown::new(grids.primary(), defs());
+    assert_eq!(view.from(4, 4, 3, 3), end(3, true), "the room's roof");
+    assert_eq!(
+        view.from(9, 9, 3, 3),
+        end(3, false),
+        "the floor out in the open"
+    );
+    assert_eq!(view.from(0, 0, 3, 3), end(0, false), "space is just space");
+    // Too far above: nothing of the grid is reached.
+    assert_eq!(view.from(4, 4, 5, 3), end(0, false));
+    let (depths, roofs) = view.all(3, 3);
+    assert_eq!(depths.len(), 144);
+    assert!(roofs[4 * 12 + 4]);
+}

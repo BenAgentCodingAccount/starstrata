@@ -50,7 +50,9 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
 
     let view_z = engine.view_z();
     let mut snapshot = grid_stack_snapshot(engine, view, view_z);
-    // Other grids are seen at the viewer's world level.
+    // Other grids are seen from the viewer's world level: their level
+    // there, or, for a grid wholly below it, through the empty space above
+    // it, down to SEE_BELOW_LEVELS. Grids wholly above are hidden.
     let world_level = i32::from(view_transform.level) + i32::from(view_z);
     let others: Vec<(GridId, i16)> = engine
         .grids()
@@ -58,7 +60,9 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
         .filter(|g| g.id != view)
         .filter_map(|g| {
             let z = i16::try_from(world_level - i32::from(g.transform.level)).ok()?;
-            g.levels.contains(z).then_some((g.id, z))
+            let below = i32::from(z) - i32::from(g.levels.highest());
+            let seen = z >= g.levels.lowest() && below <= i32::from(SEE_BELOW_LEVELS);
+            seen.then_some((g.id, z))
         })
         .collect();
     let mut layers = Vec::with_capacity(others.len());
@@ -110,8 +114,6 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
     snapshot
 }
 
-/// Level `z` of a grid with the levels seen below it through its holes
-/// ([`RenderSnapshot::below`]).
 /// The tile the player faces on the view level: their tile plus their
 /// facing, `None` off the map or with no player.
 pub fn faced_tile(engine: &GameEngine) -> Option<(u16, u16)> {
@@ -157,15 +159,32 @@ pub fn inventory_rows(engine: &GameEngine) -> Vec<InventoryRow> {
         .collect()
 }
 
+/// Level `z` of a grid with the levels seen below it through its holes
+/// ([`RenderSnapshot::below`]). `z` may be above the grid's highest level
+/// (a grid seen below the viewer's): the top layer is then empty space and
+/// only the grid's own levels come in `below`, each at its depth from `z`.
 fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
-    let (see_depth, roofs) = {
-        let the_grid = engine.grids().get(grid).expect("the grid exists");
-        see_depths(the_grid, engine.defs(), z)
-    };
+    let the_grid = engine.grids().get(grid).expect("the grid exists");
+    let (see_depth, roofs) = see_depths(the_grid, engine.defs(), z);
     let deepest = see_depth.iter().copied().max().unwrap_or(0);
-    let mut top = grid_layer_snapshot(engine, grid, z, None);
+    let mut top = if the_grid.levels.contains(z) {
+        grid_layer_snapshot(engine, grid, z, None)
+    } else {
+        space_layer(grid_layer_snapshot(
+            engine,
+            grid,
+            the_grid.levels.highest(),
+            Some(Shown {
+                see_depth: &[],
+                depth: 1,
+            }),
+        ))
+    };
     let width = top.width as usize;
     for depth in 1..=deepest {
+        if !the_grid.levels.contains(z - i16::from(depth)) {
+            continue; // Empty space above the grid.
+        }
         let shown = Shown {
             see_depth: &see_depth,
             depth,
@@ -198,6 +217,21 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
     top
 }
 
+/// A layer of empty space the size of `layer` (built with nothing shown,
+/// so it is cheap): every tile Space, unlit, with nothing on it. It tops a
+/// grid seen below the viewer's level.
+fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
+    layer.tiles.fill(TileKind::Space);
+    layer.tile_states.fill(None);
+    layer.light.fill(0);
+    layer.entities.clear();
+    layer.sites.clear();
+    layer.ladders.clear();
+    layer.headings = Default::default();
+    layer.power = PowerView::default();
+    layer
+}
+
 /// Give each roof drawn on `layer` (level `z`, `depth` levels down) the
 /// light of the tile above it, on level `z + 1`: a ceiling is lit from
 /// above, never by the room under it.
@@ -209,9 +243,8 @@ fn light_roofs_from_above(
     see_depth: &[u8],
     roofs: &[bool],
 ) {
-    let Some(above) = engine.grids().get(grid).and_then(|g| g.level(z + 1)) else {
-        return;
-    };
+    // Above a grid's highest level is empty space, which nothing lights.
+    let above = engine.grids().get(grid).and_then(|g| g.level(z + 1));
     let width = layer.width as usize;
     for (idx, _) in roofs.iter().enumerate().filter(|(_, roof)| **roof) {
         if see_depth.get(idx) != Some(&layer.depth) {
@@ -219,7 +252,7 @@ fn light_roofs_from_above(
         }
         let (x, y) = ((idx % width) as u16, (idx / width) as u16);
         if let Some(level) = layer.light.get_mut(idx) {
-            *level = above.light.light(x, y).level;
+            *level = above.map_or(0, |a| a.light.light(x, y).level);
         }
     }
 }
@@ -230,7 +263,7 @@ fn light_roofs_from_above(
 /// to [`SEE_BELOW_LEVELS`] levels; a room seen through Space shows its
 /// roof). Both are empty when nothing is seen below.
 pub fn see_depths(grid: &crate::game::Grid, defs: &Defs, z: i16) -> (Vec<u8>, Vec<bool>) {
-    if !grid.levels.contains(z - 1) {
+    if z <= grid.levels.lowest() {
         return (Vec::new(), Vec::new());
     }
     let (depth, mut roofs) = SightDown::new(grid, defs).all(z, SEE_BELOW_LEVELS);

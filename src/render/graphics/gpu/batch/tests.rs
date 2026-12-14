@@ -354,3 +354,21 @@ fn ui_text_becomes_screen_glyph_quads_and_new_glyphs_are_collected_once() {
     let batch = build_frame(&mut assets, &snapshot, &cam, &|_| true).unwrap();
     assert!(batch.new_glyphs.is_empty());
 }
+
+#[test]
+fn all_grids_layers_draw_together_deepest_first() {
+    // From the upper deck: the station's level 0 and the shuttle's level 0
+    // are both one level down, so both come before the upper deck itself.
+    let (snapshot, _) = from_the_upper_deck();
+    let others = other_stacks(&snapshot);
+    let own = stack_views(&snapshot, &snapshot);
+    let layers = layers_back_to_front(&others, &own);
+    let order: Vec<(u8, bool)> = layers.iter().map(|l| (l.layer.depth, l.own)).collect();
+    assert!(
+        order.windows(2).all(|w| w[0].0 >= w[1].0),
+        "deepest first: {order:?}"
+    );
+    let depth_one: Vec<bool> = order.iter().filter(|o| o.0 == 1).map(|o| o.1).collect();
+    assert_eq!(depth_one, [false, true], "the shuttle, then the station");
+    assert_eq!(order.last(), Some(&(0, true)), "the upper deck last");
+}

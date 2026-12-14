@@ -528,3 +528,53 @@ fn a_roof_is_lit_from_above_not_by_the_room_under_it() {
     assert!(room > above, "engineering is lit inside");
     assert_eq!(below.light[idx], above);
 }
+
+#[test]
+fn a_ship_below_is_seen_from_the_upper_deck_under_its_roof() {
+    // The shuttle has no level +1: from the upper deck it is one level down.
+    let (mut engine, _) = on_the_upper_deck();
+    engine.tick();
+    let snapshot = build_snapshot(&engine);
+    assert_eq!(snapshot.grids.others.len(), 1, "the shuttle is drawn");
+    let ship = &snapshot.grids.others[0].snapshot;
+    assert!(
+        ship.tiles.iter().all(|k| *k == TileKind::Space),
+        "empty space on top"
+    );
+    assert!(ship.entities.is_empty());
+    assert_eq!(ship.below.len(), 1);
+    let deck = &ship.below[0];
+    assert_eq!(deck.depth, 1);
+    let (hx, hy) = crate::game::demo_scene::SHUTTLE_HELM;
+    let idx = usize::from(hy) * ship.width as usize + usize::from(hx);
+    assert!(deck.roof_at(idx), "a sealed ship shows its ceiling");
+    assert_eq!(deck.light[idx], 0, "nothing above it lights the ceiling");
+}
+
+#[test]
+fn a_ship_three_levels_down_is_seen_and_four_is_not() {
+    let (mut engine, _) = on_the_upper_deck();
+    let ship = GridId(1);
+    crate::game::dock::undock(engine.grids_mut(), ship, |_| false).unwrap();
+    let at = |engine: &mut GameEngine, level: i16| {
+        engine.grids_mut().get_mut(ship).unwrap().transform.level = level;
+        let snapshot = build_snapshot(engine);
+        snapshot
+            .grids
+            .others
+            .first()
+            .map(|o| o.snapshot.below.len())
+    };
+    assert_eq!(
+        at(&mut engine, -2),
+        Some(1),
+        "three levels below the viewer"
+    );
+    assert_eq!(at(&mut engine, -3), None, "four is past SEE_BELOW_LEVELS");
+    assert_eq!(at(&mut engine, 2), None, "above the viewer is hidden");
+    assert_eq!(
+        at(&mut engine, 1),
+        Some(0),
+        "on the viewer's level, as before"
+    );
+}
