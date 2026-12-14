@@ -6,6 +6,39 @@ use crate::game::test_support::*;
 use crate::game::world::PlayerCommand;
 use crate::render::{build_snapshot, ui, StarstrataInput};
 
+/// Send key `input` to the inventory `screen` over `engine`'s player.
+fn inventory_key(
+    engine: &GameEngine,
+    screen: &mut ui::InventoryScreen,
+    input: StarstrataInput,
+) -> ui::InvEffect {
+    let view = ui::InventoryView::of_player(engine, &screen.open).expect("a player");
+    let cx = ui::InvCx {
+        view: &view,
+        rules: &ui::EngineRules(engine),
+        win: (1280, 720),
+    };
+    screen.handle(ui::InvInput::Key(input), &cx)
+}
+
+/// Open the item menu on the cursor's item (M) and pick the row `label`
+/// with the arrows and Enter.
+fn inventory_menu_pick(
+    engine: &GameEngine,
+    screen: &mut ui::InventoryScreen,
+    label: &str,
+) -> ui::InvEffect {
+    inventory_key(engine, screen, StarstrataInput::ItemMenu);
+    let Some(ui::Popup::Menu(menu)) = &screen.popup else {
+        panic!("M opens the item menu");
+    };
+    let row = menu.labels().iter().position(|l| *l == label).expect(label);
+    for _ in 0..row {
+        inventory_key(engine, screen, StarstrataInput::Down);
+    }
+    inventory_key(engine, screen, StarstrataInput::Confirm)
+}
+
 #[test]
 fn pickup_last_stack_empties_ground_and_screen_no_longer_needed() {
     let mut engine = engine_with_test_room();
@@ -110,15 +143,11 @@ fn inventory_menu_headless_flow_test() {
     let has_wrench = held(&engine, engine.player().unwrap(), 1) == 1;
     assert!(has_wrench);
 
-    // Open an inventory screen and confirm (drop) via InventoryScreen, the
-    // function `main.rs` calls while the screen is open. The Wrench has count 1,
-    // so Confirm drops the whole stack with no prompt.
-    let snapshot = build_snapshot(&engine);
-    let rows = &snapshot.inventory;
-    assert!(!rows.is_empty());
-    let mut screen = ui::InventoryScreen::open(rows, None);
-    match screen.handle(StarstrataInput::Confirm, rows) {
-        ui::ScreenEffect::Enqueue(cmd) => {
+    // Open the inventory screen (its cursor starts on the left hand, which
+    // holds the Wrench) and pick Drop in its item menu.
+    let mut screen = ui::InventoryScreen::new();
+    match inventory_menu_pick(&engine, &mut screen, "Drop") {
+        ui::InvEffect::Enqueue(cmd) => {
             engine.enqueue(cmd);
             engine.tick();
         }
@@ -142,8 +171,8 @@ fn inventory_menu_headless_flow_test() {
 fn inventory_screen_flow_splits_stack() {
     // Acceptance criteria flow test (default build):
     // 1. Walk onto a Ration x5, PickUp, tick.
-    // 2. Drive InventoryScreen (Confirm, Left, Left, Confirm), enqueue the
-    //    effect, tick.
+    // 2. Drive the inventory screen (item menu: Drop some, Left, Left,
+    //    Confirm), enqueue the effect, tick.
     // 3. Inventory now has Ration x2, and the tile has 3 rations.
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().expect("player");
@@ -166,21 +195,18 @@ fn inventory_screen_flow_splits_stack() {
     let ration_count = held(&engine, engine.player().unwrap(), 2);
     assert_eq!(ration_count, 5, "player should have Ration x5");
 
-    // 2. Drive the inventory screen: Confirm opens the prompt (value 5),
-    //    Left twice (value 3), Confirm drops 3.
-    let snapshot = build_snapshot(&engine);
-    let rows = &snapshot.inventory;
-    assert!(!rows.is_empty());
-    let mut screen = ui::InventoryScreen::open(rows, None);
+    // 2. Drive the inventory screen: Drop some... opens the prompt (value
+    //    5), Left twice (value 3), Confirm drops 3.
+    let mut screen = ui::InventoryScreen::new();
     assert_eq!(
-        screen.handle(StarstrataInput::Confirm, rows),
-        ui::ScreenEffect::None,
-        "confirm opens prompt"
+        inventory_menu_pick(&engine, &mut screen, "Drop some..."),
+        ui::InvEffect::None,
+        "the menu opens the prompt"
     );
-    screen.handle(StarstrataInput::Left, rows);
-    screen.handle(StarstrataInput::Left, rows);
-    match screen.handle(StarstrataInput::Confirm, rows) {
-        ui::ScreenEffect::Enqueue(cmd) => {
+    inventory_key(&engine, &mut screen, StarstrataInput::Left);
+    inventory_key(&engine, &mut screen, StarstrataInput::Left);
+    match inventory_key(&engine, &mut screen, StarstrataInput::Confirm) {
+        ui::InvEffect::Enqueue(cmd) => {
             engine.enqueue(cmd);
             engine.tick();
         }

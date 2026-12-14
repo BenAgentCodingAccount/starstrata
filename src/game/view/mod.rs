@@ -13,7 +13,7 @@ use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
 mod equipment;
 mod load;
-pub use equipment::{CarriedRow, SlotView};
+pub use equipment::{CarriedRow, SlotView, StorageUse};
 pub use load::LoadView;
 
 /// What kind of thing stands on a tile, for drawing.

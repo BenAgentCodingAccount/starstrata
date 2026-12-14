@@ -1,11 +1,10 @@
-//! The keyboard menus as screens: pick-up, inventory, build and helm. A
+//! The keyboard menus as screens: pick-up, build and helm. A
 //! click on one is the key it stands for ([`super::as_key`]).
 
 use starstrata::game::GameEngine;
-use starstrata::render::snapshot::inventory_rows;
 use starstrata::render::ui::{
-    build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, HelmScreen, InventoryScreen,
-    PickUpEffect, PickUpScreen, ScreenEffect, UiElement,
+    build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, HelmScreen, PickUpEffect,
+    PickUpScreen, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -58,51 +57,6 @@ impl Screen for PickUpScreen {
     /// open until none are left under the player.
     fn stale(&self, engine: &GameEngine) -> bool {
         !pick_up_screen_still_needed(&engine.ground_items())
-    }
-}
-
-impl Screen for InventoryScreen {
-    fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
-        InventoryScreen::elements(
-            self,
-            &inventory_rows(engine),
-            backend.width(),
-            backend.height(),
-        )
-    }
-
-    fn selected(&mut self) -> Option<&mut usize> {
-        Some(match &mut self.prompt {
-            Some((_, prompt)) => &mut prompt.selected,
-            None => &mut self.menu.selected,
-        })
-    }
-
-    fn handle(
-        &mut self,
-        input: StarstrataInput,
-        click: Option<(f32, f32)>,
-        cx: &mut Cx,
-    ) -> Outcome {
-        let Some(input) = as_key(self, input, click, cx) else {
-            return Outcome::Stay;
-        };
-        match InventoryScreen::handle(self, input, &inventory_rows(cx.engine)) {
-            ScreenEffect::None => {}
-            ScreenEffect::Close => return Outcome::Close,
-            // The screen stays open after a drop; its selection is clamped
-            // to the shrunk inventory on the next input.
-            ScreenEffect::Enqueue(cmd) => cx.engine.enqueue(cmd),
-        }
-        Outcome::Stay
-    }
-
-    fn blocks_held_zoom(&self) -> bool {
-        true
-    }
-
-    fn releases_held_on_close(&self) -> bool {
-        true
     }
 }
 

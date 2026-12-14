@@ -4,7 +4,7 @@
 use starstrata::game::world::PlayerCommand;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::render::mouse::{ClickEffect, ContextMenu, LookScreen};
-use starstrata::render::snapshot::{faced_site_menu, inventory_rows};
+use starstrata::render::snapshot::faced_site_menu;
 use starstrata::render::ui::{
     pick_up_pressed, BuildScreen, HelmScreen, InventoryScreen, PickUpStart,
 };
@@ -12,6 +12,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
 use super::glue::{pan, player_at, tile_under, window_to_fb, zoom_with};
+use super::screens::open_at_row;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -103,16 +104,14 @@ pub(super) fn handle_game_input(
                 engine.enqueue(command);
             }
         }
-        // A slot key opens the inventory on that item's row; it drops nothing.
-        I::SlotKey(slot) => {
-            ui.screens
-                .push(InventoryScreen::open(&inventory_rows(engine), Some(slot)));
-        }
-        // With the inventory open, `I` is routed to the menu and closes it.
-        I::ToggleInventory => {
-            ui.screens
-                .push(InventoryScreen::open(&inventory_rows(engine), None));
-        }
+        // A number key opens the inventory on that row of its first pane;
+        // it drops nothing.
+        I::SlotKey(row) => ui.screens.push(open_at_row(engine, row)),
+        // With the inventory open, `I` is routed to it and closes it.
+        I::ToggleInventory => ui.screens.push(InventoryScreen::new()),
+        I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
+        // The item menu is the inventory's.
+        I::ItemMenu => {}
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
         I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,
         I::CycleAtmosOverlay => ui.view.atmos.cycle(),

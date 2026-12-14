@@ -6,7 +6,9 @@
 use bevy_ecs::entity::Entity;
 
 use crate::game::engine::GameEngine;
-use crate::game::equipment::{carried, EquipSlot, Equipment, Location};
+use crate::game::equipment::carried::{find_by_id, item_mass_g, used_ml};
+use crate::game::equipment::rules::can_move;
+use crate::game::equipment::{carried, EquipSlot, Equipment, ItemPlace, Location, Refusal};
 use crate::game::world::{Item, PersistId};
 
 /// One item as a viewport sees it.
@@ -27,6 +29,21 @@ pub struct CarriedRow {
     pub inside: Option<u64>,
     /// Containers it is inside (0 in a slot).
     pub depth: u8,
+    /// Mass of the stack and everything inside it, in grams.
+    pub mass_g: u64,
+    /// Volume of the stack (per-unit volume times count), in millilitres.
+    pub volume_ml: u64,
+    /// How full it is, when it is a container.
+    pub storage: Option<StorageUse>,
+}
+
+/// How full a container is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StorageUse {
+    /// Volume of what is inside, in millilitres.
+    pub used_ml: u64,
+    /// Most it holds, in millilitres.
+    pub capacity_ml: u32,
 }
 
 /// One filled slot of a character.
@@ -45,6 +62,7 @@ impl GameEngine {
     fn carried_row(&self, item: Entity, at: Location, depth: u8) -> Option<CarriedRow> {
         let it = self.ecs.get::<Item>(item)?;
         let id_of = |e: Entity| self.ecs.get::<PersistId>(e).map(|p| p.0);
+        let def = self.defs().item(it.item_type_id);
         Some(CarriedRow {
             id: id_of(item)?,
             kind: it.item_type_id,
@@ -59,6 +77,12 @@ impl GameEngine {
                 Location::In(container) => id_of(container),
             },
             depth,
+            mass_g: item_mass_g(&self.ecs, item),
+            volume_ml: u64::from(def.map_or(0, |d| d.volume_ml)) * u64::from(it.stack_count),
+            storage: def.and_then(|d| d.storage.as_ref()).map(|s| StorageUse {
+                used_ml: used_ml(&self.ecs, item),
+                capacity_ml: s.capacity_ml,
+            }),
         })
     }
 
@@ -102,6 +126,14 @@ impl GameEngine {
             .into_iter()
             .filter(|r| r.inside == Some(container))
             .collect()
+    }
+
+    /// How many of the carried item with `PersistId` `item` `who` could
+    /// move to `to` now (at least 1), or why not: the rules' own answer
+    /// ([`can_move`]), read-only, so a UI can say why before it asks.
+    pub fn can_move_item(&self, who: Entity, item: u64, to: ItemPlace) -> Result<u16, Refusal> {
+        let found = find_by_id(&self.ecs, who, item).ok_or(Refusal::NoSuchItem)?;
+        can_move(&self.ecs, who, found.item, to)
     }
 
     /// Mass of everything `who` carries, in grams.
