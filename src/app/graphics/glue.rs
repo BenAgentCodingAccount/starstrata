@@ -59,11 +59,11 @@ pub(super) fn camera(backend: &mut RenderBackend) -> Option<&mut Camera> {
     graphics_renderer(backend).map(|r| r.camera_mut())
 }
 
-/// Move the camera by `(dx, dy)` tiles.
+/// Move the camera by `(dx, dy)` tiles along the screen (up is the top
+/// of the screen however the view is turned).
 pub(super) fn pan(backend: &mut RenderBackend, dx: f32, dy: f32) {
     if let Some(cam) = camera(backend) {
-        let (x, y) = cam.position();
-        cam.set_position(x + dx, y + dy);
+        cam.pan_screen(dx, dy);
     }
 }
 

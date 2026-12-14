@@ -235,3 +235,71 @@ fn gpu_matches_cpu_looking_down_the_hole() {
         ),
     );
 }
+
+/// The demo with the shuttle docked to the outpost's west port upside down
+/// (half a turn), the player aboard by its helm, facing its nose.
+fn aboard_the_shuttle_docked_upside_down() -> GameEngine {
+    use starstrata::game::dock::{compose, dock, ports, undock, DockLink, PortRef};
+    use starstrata::game::{GridId, Position};
+    let mut engine = GameEngine::new_demo_scene();
+    let (shuttle, outpost) = (GridId(1), GridId(2));
+    undock(engine.grids_mut(), shuttle, |_| false).expect("the demo shuttle starts docked");
+    let port = |engine: &GameEngine, g: GridId| {
+        ports(&engine.grids().get(g).unwrap().level(0).unwrap().tile_map)
+    };
+    let (ot, on) = *port(&engine, outpost)
+        .iter()
+        .find(|(_, n)| *n == (-1, 0))
+        .expect("the outpost's west port");
+    let (st, sn) = *port(&engine, shuttle)
+        .iter()
+        .find(|(_, n)| *n == (-1, 0))
+        .expect("the shuttle's west port");
+    let link = DockLink::new(
+        PortRef {
+            grid: outpost,
+            tile: ot,
+            normal: on,
+            z: 0,
+        },
+        PortRef {
+            grid: shuttle,
+            tile: st,
+            normal: sn,
+            z: 0,
+        },
+    );
+    assert_eq!(link.turn, 2, "upside down");
+    let at = compose(
+        &engine.grids().get(outpost).unwrap().transform,
+        &link.relative_transform(),
+    );
+    let ship = engine.grids_mut().get_mut(shuttle).unwrap();
+    ship.transform = at;
+    ship.previous_transform = at;
+    dock(engine.grids_mut(), shuttle).expect("the ports are face to face");
+    let player = engine.player().unwrap();
+    engine.ecs.entity_mut(player).insert((
+        Position::new(shuttle, 3, 2, 0),
+        starstrata::game::world::Heading::N,
+    ));
+    engine
+}
+
+#[test]
+fn gpu_matches_cpu_aboard_a_ship_docked_upside_down() {
+    // The view turns half round to keep the outpost's up at the top, and
+    // the shuttle's tiles stand upright along it.
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let engine = aboard_the_shuttle_docked_upside_down();
+    let mut snapshot = build_snapshot(&engine);
+    snapshot.lighting_enabled = false;
+    assert_eq!(snapshot.grids.view_turn(), 0x8000);
+    let mut camera = camera(32.0, 3.5, 2.5);
+    camera.set_turn(snapshot.grids.view_turn());
+    check(
+        "aboard a ship docked upside down",
+        compare(&mut gpu, &mut assets, &snapshot, &camera),
+    );
+}

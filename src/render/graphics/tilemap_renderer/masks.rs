@@ -18,6 +18,14 @@ pub fn mask_letters(mask: u8) -> String {
         .collect()
 }
 
+/// Side mask `mask` turned `turns` quarter turns clockwise: each side moves
+/// on round N, E, S, W (a north-south cable turned once runs east-west).
+pub fn turn_mask(mask: u8, turns: u8) -> u8 {
+    let k = turns % 4;
+    let m = mask & 15;
+    ((m << k) | (m >> ((4 - k) % 4))) & 15
+}
+
 /// Up to 16 images by side mask, each with its copies for every light
 /// level and overlay band, built once when the image is set.
 #[derive(Debug, Default)]

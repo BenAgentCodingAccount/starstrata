@@ -172,7 +172,15 @@ pub fn build_frame(
     let own_up = Pose::turn(snapshot.grids.sprite_up);
     let layers = layers_back_to_front(&others, &own, own_up);
     for l in &layers {
-        push_tiles(assets, l.layer, camera, l.pose, TilePass::LitSpace, quads);
+        push_tiles(
+            assets,
+            l.layer,
+            camera,
+            l.pose,
+            l.up,
+            TilePass::LitSpace,
+            quads,
+        );
     }
     for l in &layers {
         push_grid(assets, l.layer, camera, l.pose, l.up, quads);
@@ -292,7 +300,7 @@ pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
 }
 
 /// A grid's solid tiles, construction sites and entities, at `pose`, its
-/// sprites standing up along `up`.
+/// images (tiles, sites and sprites) standing up along `up`.
 pub fn push_grid(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
@@ -301,8 +309,8 @@ pub fn push_grid(
     up: Pose,
     quads: &mut Vec<Quad>,
 ) {
-    push_tiles(assets, snapshot, camera, pose, TilePass::Solid, quads);
-    push_sites(assets, snapshot, camera, pose, quads);
+    push_tiles(assets, snapshot, camera, pose, up, TilePass::Solid, quads);
+    push_sites(assets, snapshot, camera, pose, up, quads);
     push_entities(assets, snapshot, camera, pose, up, quads);
 }
 
@@ -361,11 +369,21 @@ pub fn push_background(
 
 /// Tiles in view for one pass, plus the overlay on unpowered machines
 /// without art.
+///
+/// Each tile's image stands up along `up`, its dock tree's up (see
+/// [`GridLayer::sprite_up`]). On a grid docked a quarter turn round, a tile
+/// is drawn turned about its centre to `up`, with the image for its heading
+/// (and cable or ledge connections) turned the same quarter turns: a helm
+/// facing the ship's nose, on a ship docked upside down, shows its
+/// facing-down image the right way up. Tiles stay squares in place, so the
+/// grid still lines up. On a root grid, or a free-flying one, `up` is the
+/// grid's own turn and tiles turn with it.
 pub fn push_tiles(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     pose: Pose,
+    up: Pose,
     pass: TilePass,
     quads: &mut Vec<Quad>,
 ) {
@@ -383,10 +401,18 @@ pub fn push_tiles(
     let px = 1.0 / camera.zoom();
     // Plating lines need a tile at least 6 px across.
     let plating_lines = camera.zoom().round() >= 6.0;
+    let turns = pose.turns_to(up);
+    // Where one tile's quads go: turned to `up` about its centre.
+    let tile_pose = |x: f32, y: f32| match turns {
+        0 => pose,
+        _ => pose.upright_about(up, x + 0.5, y + 0.5),
+    };
 
     for ty in start_ty..end_ty {
         for tx in start_tx..end_tx {
-            let look = assets.tilemap.tile_look(snapshot, tx, ty, &unpowered);
+            let look = assets
+                .tilemap
+                .tile_look_turned(snapshot, tx, ty, &unpowered, turns);
             if !pass.wants(snapshot, tx, ty, &look) {
                 continue;
             }
@@ -444,26 +470,31 @@ pub fn push_tiles(
             if look.dim {
                 quads.push(Quad::solid(Space::World, rect, MACHINE_OFF_DIM));
             }
+            let tp = tile_pose(x, y);
             for quad in &mut quads[first..] {
-                quad.pose = pose;
+                quad.pose = tp;
             }
         }
     }
 }
 
-/// Construction sites: the site overlay (or an outline) and a progress bar.
+/// Construction sites: the site overlay (or an outline) and a progress bar,
+/// standing up along `up` like the tiles (the bar along the bottom as the
+/// player sees it).
 fn push_sites(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     pose: Pose,
+    up: Pose,
     quads: &mut Vec<Quad>,
 ) {
-    let first = quads.len();
+    let turns = pose.turns_to(up);
     let px = 1.0 / camera.zoom();
     let tile_px = camera.zoom().round() as u32;
     let bar_h = if tile_px < 8 { 1.0 } else { 2.0 } * px;
     for site in &snapshot.sites {
+        let first = quads.len();
         let (x, y) = (site.x as f32, site.y as f32);
         match &assets.site_overlay {
             Some(sprite) => {
@@ -499,9 +530,13 @@ fn push_sites(
                 color,
             ));
         }
-    }
-    for quad in &mut quads[first..] {
-        quad.pose = pose;
+        let site_pose = match turns {
+            0 => pose,
+            _ => pose.upright_about(up, x + 0.5, y + 0.5),
+        };
+        for quad in &mut quads[first..] {
+            quad.pose = site_pose;
+        }
     }
 }
 

@@ -1,21 +1,26 @@
 //! Entity sprites of a grid, as quads. Both renderers use these for every
-//! grid but the one the player is on (the CPU one draws that grid with its
-//! sprite renderer, which never turns).
+//! grid but the one the player is on while nothing turns it (the CPU one
+//! then draws that grid with its sprite renderer, which never turns).
 
 use super::{light_mul, ImageKey, Pose, Quad, Space};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::lighting::drawn_level;
+use crate::render::snapshot::RenderEntity;
 use crate::render::snapshot::RenderSnapshot;
 
 /// Entities of a grid at `pose`, sorted by layer then by how low their foot
 /// is along their "up" (lower in front). Entities with no registered sprite
 /// draw a magenta tile.
 ///
-/// Each sprite stands on its foot point (bottom centre of its tile), which
-/// moves with the grid, and is turned by `up`: the angle of the root of the
-/// grid's dock tree in the frame ([`crate::render::snapshot::GridLayer::sprite_up`]).
+/// Each sprite stands on its foot point, which moves with the grid, and is
+/// turned by `up`: the angle of the root of the grid's dock tree in the
+/// frame ([`crate::render::snapshot::GridLayer::sprite_up`]). The foot is
+/// the bottom of the tiles the entity covers as seen along `up`, half a
+/// tile in from their left ([`foot_point`]), so a sprite always stands on
+/// its own tiles: on a ship docked upside down too, and a reactor's sprite
+/// over its 2 x 2 wherever the turn puts it.
 /// So a free-flying ship's crew turn with the ship at any angle, and a ship
 /// docked a quarter turn round keeps its crew upright to its root. The
 /// heading that picks the image is turned by the quarter turns between the
@@ -30,7 +35,7 @@ pub fn push_entities(
     quads: &mut Vec<Quad>,
 ) {
     let turns = (pose.quarter_turns() + 4 - up.quarter_turns()) % 4;
-    let foot = |position: (u32, u32)| pose.apply(position.0 as f32 + 0.5, position.1 as f32 + 1.0);
+    let foot = |e: &RenderEntity| foot_point(e, pose, up);
     // How low a foot is along "up": lower draws in front.
     let low = |(x, y): (f32, f32)| up.unapply(x, y).1;
     let mut drawn: Vec<_> = snapshot
@@ -40,7 +45,7 @@ pub fn push_entities(
             assets.sprites.images(e.sprite).map(|(images, d)| {
                 let heading = e.heading.turned(turns);
                 let (sprite, _) = images.sprite_for(heading);
-                (e, foot(e.position), sprite, d, images.pick(heading))
+                (e, foot(e), sprite, d, images.pick(heading))
             })
         })
         .collect();
@@ -87,11 +92,32 @@ pub fn push_entities(
             continue;
         }
         // A tile-sized square standing on the foot point.
-        let (x, y) = foot(entity.position);
+        let (x, y) = foot(entity);
         let mut quad = Quad::solid(Space::World, [-0.5, -1.0, 0.5, 0.0], magenta);
         quad.pose = at_foot(up, x, y);
         quads.push(quad);
     }
+}
+
+/// Where `entity` stands, in the frame: the bottom of the tiles it covers
+/// (its footprint, right of and up from its tile) as seen along `up`, half
+/// a tile in from their left. For a one-tile entity that is the bottom
+/// centre of its tile along `up`; unturned, `(x + 0.5, y + 1)`.
+pub fn foot_point(entity: &RenderEntity, pose: Pose, up: Pose) -> (f32, f32) {
+    let (x, y) = (entity.position.0 as f32, entity.position.1 as f32);
+    let (w, h) = (
+        f32::from(entity.footprint.0.max(1)),
+        f32::from(entity.footprint.1.max(1)),
+    );
+    let (top, bottom) = (y + 1.0 - h, y + 1.0);
+    // The footprint's corners along `up`.
+    let corners = [(x, top), (x + w, top), (x, bottom), (x + w, bottom)].map(|(cx, cy)| {
+        let (fx, fy) = pose.apply(cx, cy);
+        up.unapply(fx, fy)
+    });
+    let left = corners.iter().map(|c| c.0).fold(f32::MAX, f32::min);
+    let low = corners.iter().map(|c| c.1).fold(f32::MIN, f32::max);
+    up.apply(left + 0.5, low)
 }
 
 /// `up`'s turn, moved to the foot point `(x, y)`.

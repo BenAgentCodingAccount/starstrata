@@ -66,13 +66,15 @@ pub(super) fn handle_game_input(
             if piloting => {}
         I::FaceUp | I::FaceDown | I::FaceLeft | I::FaceRight => {
             if let Some((dx, dy)) = starstrata::render::input::face_direction(input) {
-                engine.enqueue(PlayerCommand::Face { dx, dy });
+                // Keys are screen directions: the screen's up is the dock
+                // tree's up.
+                engine.enqueue_tree_face(dx, dy);
             }
         }
-        I::Up => engine.enqueue_move(MoveIntent::up()),
-        I::Down => engine.enqueue_move(MoveIntent::down()),
-        I::Left => engine.enqueue_move(MoveIntent::left()),
-        I::Right => engine.enqueue_move(MoveIntent::right()),
+        I::Up => engine.enqueue_tree_move(MoveIntent::up()),
+        I::Down => engine.enqueue_tree_move(MoveIntent::down()),
+        I::Left => engine.enqueue_tree_move(MoveIntent::left()),
+        I::Right => engine.enqueue_tree_move(MoveIntent::right()),
         I::ZoomIn => zoom_with(backend, |z| z * ZOOM_FACTOR),
         I::ZoomOut => zoom_with(backend, |z| z / ZOOM_FACTOR),
         I::PanUp => pan(backend, 0.0, -PAN_STEP),

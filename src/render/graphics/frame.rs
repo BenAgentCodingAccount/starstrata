@@ -16,8 +16,8 @@
 use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
-    layers_back_to_front, other_stacks, push_background, push_entities, push_grid, push_tiles,
-    stack_views, Pose, TilePass,
+    layers_back_to_front, other_stacks, push_background, push_grid, push_tiles, stack_views, Pose,
+    TilePass,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -134,8 +134,10 @@ impl RenderAssets {
 /// then its own level. All grids' layers are drawn together by depth,
 /// deepest first, other grids before the snapshot grid at each depth
 /// ([`layers_back_to_front`]). The snapshot grid (the one the
-/// player is on) is never turned, so the tile and sprite renderers draw it. The background and other grids go
-/// through the quad rasterizer ([`crate::render::graphics::raster`]).
+/// player is on) is drawn by the tile and sprite renderers while nothing
+/// turns it (the usual case); the background, other grids, and the
+/// player's grid when docked a quarter turn round go through the quad
+/// rasterizer ([`crate::render::graphics::raster`]).
 pub fn draw_frame_cpu(
     assets: &mut RenderAssets,
     snapshot: &RenderSnapshot,
@@ -149,10 +151,15 @@ pub fn draw_frame_cpu(
     let own = stack_views(snapshot, snapshot);
     let own_up = Pose::turn(snapshot.grids.sprite_up);
     let layers = layers_back_to_front(&others, &own, own_up);
+    // The tile and sprite renderers draw the player's grid only when
+    // nothing turns it: aboard a grid docked a quarter turn round, the view
+    // turns and its images stand along the tree's up, so it goes through
+    // the quads like every other grid.
+    let fast_own = !camera.is_turned() && own_up.is_unturned();
     let mut quads = Vec::new();
     push_background(assets, snapshot, camera, &mut quads);
     for l in &layers {
-        if l.own {
+        if l.own && fast_own {
             draw_quads(assets, &quads, camera, fb);
             quads.clear();
             assets
@@ -164,28 +171,21 @@ pub fn draw_frame_cpu(
                 l.layer,
                 camera,
                 l.pose,
+                l.up,
                 TilePass::LitSpace,
                 &mut quads,
             );
         }
     }
     for l in &layers {
-        if l.own {
+        if l.own && fast_own {
             draw_quads(assets, &quads, camera, fb);
             quads.clear();
             assets
                 .tilemap
                 .draw_pass(l.layer, camera, fb, TilePass::Solid)?;
             draw_site_overlays(&l.layer.sites, camera, fb, assets.site_overlay.as_ref())?;
-            if l.up.is_unturned() {
-                assets.sprites.draw(l.layer, camera, fb)?;
-            } else {
-                // Aboard a grid docked to a turned root, its sprites stand
-                // up along the root, so they go through the quad path.
-                let mut sprites = Vec::new();
-                push_entities(assets, l.layer, camera, Pose::IDENTITY, l.up, &mut sprites);
-                draw_quads(assets, &sprites, camera, fb);
-            }
+            assets.sprites.draw(l.layer, camera, fb)?;
         } else {
             push_grid(assets, l.layer, camera, l.pose, l.up, &mut quads);
         }

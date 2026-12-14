@@ -69,6 +69,27 @@ impl Pose {
         (self.cos * x + self.sin * y, -self.sin * x + self.cos * y)
     }
 
+    /// This pose, but turned to `up`'s angle about grid point `(cx, cy)`,
+    /// which stays where this pose puts it. A tile of a grid docked a
+    /// quarter turn round is drawn this way about its centre, so its image
+    /// stands upright along its dock tree's up.
+    pub fn upright_about(&self, up: Pose, cx: f32, cy: f32) -> Pose {
+        let (ax, ay) = self.apply(cx, cy);
+        let (rx, ry) = (up.cos * cx - up.sin * cy, up.sin * cx + up.cos * cy);
+        Pose {
+            cos: up.cos,
+            sin: up.sin,
+            dx: ax - rx,
+            dy: ay - ry,
+        }
+    }
+
+    /// Quarter turns (clockwise, 0 to 3) from a grid at this pose to `up`:
+    /// a direction `d` on the grid points `d.turned(turns)` along `up`.
+    pub fn turns_to(&self, up: Pose) -> u8 {
+        (self.quarter_turns() + 4 - up.quarter_turns()) % 4
+    }
+
     /// The pose's turn rounded to whole quarter turns clockwise (0 to 3):
     /// the turn of the grid's "up" as seen in the frame.
     pub fn quarter_turns(&self) -> u8 {

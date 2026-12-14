@@ -53,6 +53,7 @@ fn make_entity(x: u32, y: u32) -> RenderEntity {
         layer: 0,
         tint: (255, 255, 255, 255),
         heading: Heading::S,
+        footprint: (1, 1),
     }
 }
 

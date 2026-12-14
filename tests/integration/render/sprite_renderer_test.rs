@@ -92,6 +92,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
             layer: 0,
             tint: (255, 255, 255, 255),
             heading: Heading::S,
+            footprint: (1, 1),
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -147,6 +148,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
             layer: 0,
             tint: (255, 255, 255, 255),
             heading: Heading::S,
+            footprint: (1, 1),
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -234,6 +236,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
             layer: 0,
             tint: (255, 255, 255, 255),
             heading: Heading::E,
+            footprint: (1, 1),
         }],
         ui: Vec::new(),
         tile_states: vec![],
@@ -282,6 +285,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
             layer: 0,
             tint: (255, 255, 255, 255),
             heading: Heading::W,
+            footprint: (1, 1),
         }],
         ..snapshot
     };

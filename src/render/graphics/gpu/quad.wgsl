@@ -45,9 +45,15 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
         p = vec2<f32>(r.x * p.x - r.y * p.y + r.z, r.y * p.x + r.x * p.y + r.w);
         let d = p - g.cam.xy;
         p = vec2<f32>(g.view.x * d.x + g.view.y * d.y, g.view.z * d.x + g.view.w * d.y) + g.cam.zw;
-        // Unturned: snap corners to whole pixels, as the CPU renderer
-        // does, so pixel art stays crisp and neighbouring tiles share edges.
-        let unturned = g.view.y == 0.0 && g.view.z == 0.0 && r.y == 0.0 && r.x == 1.0;
+        // Unturned on screen (the camera's turn and the quad's undo each
+        // other, or neither turns): snap corners to whole pixels, as the
+        // CPU renderer does, so pixel art stays crisp and neighbouring
+        // tiles share edges.
+        let m01 = g.view.y * r.x - g.view.x * r.y;
+        let m10 = g.view.z * r.x + g.view.w * r.y;
+        let m00 = g.view.x * r.x + g.view.y * r.y;
+        let zoom = length(g.view.xz);
+        let unturned = abs(m01) < 1e-6 * zoom && abs(m10) < 1e-6 * zoom && m00 > 0.0;
         if (unturned) {
             p = floor(p + 0.5);
         }

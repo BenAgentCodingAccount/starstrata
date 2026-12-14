@@ -195,8 +195,9 @@ fn assert_near(got: [f32; 4], want: [f32; 4]) {
 
 /// The demo with the shuttle posed at `pose` and its sprites standing up
 /// along `up`, one east-facing entity on it with a white image at every
-/// heading. Returns the frame's quad for that entity and its foot point.
-fn shuttle_sprite(pose: u16, up: u16) -> (Quad, SpriteId, (f32, f32)) {
+/// heading. Returns the frame's quad for that entity, the point its tile's
+/// own bottom centre lands on, and its tile's rectangle in the frame.
+fn shuttle_sprite(pose: u16, up: u16) -> (Quad, SpriteId, (f32, f32), [f32; 4]) {
     let mut assets = RenderAssets::new();
     let mut snapshot = demo();
     snapshot.entities.clear();
@@ -206,6 +207,7 @@ fn shuttle_sprite(pose: u16, up: u16) -> (Quad, SpriteId, (f32, f32)) {
     layer.snapshot.entities.truncate(1);
     let entity = &mut layer.snapshot.entities[0];
     entity.heading = Heading::E;
+    entity.footprint = (1, 1);
     let (sprite, (ex, ey)) = (entity.sprite, entity.position);
     let white = Sprite::new_test(16, 16, 255, 255, 255, 255);
     assets.sprites.register_images(
@@ -218,24 +220,35 @@ fn shuttle_sprite(pose: u16, up: u16) -> (Quad, SpriteId, (f32, f32)) {
         ),
         SpriteDef::default(),
     );
-    let (fx, fy) = Pose::from_transform(&layer.pose).apply(ex as f32 + 0.5, ey as f32 + 1.0);
+    let layer_pose = Pose::from_transform(&layer.pose);
+    let (fx, fy) = layer_pose.apply(ex as f32 + 0.5, ey as f32 + 1.0);
+    let mut tile = Quad::solid(
+        Space::World,
+        [ex as f32, ey as f32, ex as f32 + 1.0, ey as f32 + 1.0],
+        MACHINE_OFF_DIM,
+    );
+    tile.pose = layer_pose;
+    let tile = frame_rect(&tile);
     let batch = build_frame(&mut assets, &snapshot, &camera(20.0, fx, fy), &no_glyphs).unwrap();
     let quad = *batch
         .quads
         .iter()
         .find(|q| matches!(q.image, ImageKey::Entity(s, _) if s == sprite))
         .expect("the entity is drawn");
-    (quad, sprite, (fx, fy))
+    (quad, sprite, (fx, fy), tile)
 }
 
 #[test]
 fn sprites_on_a_grid_docked_a_quarter_turn_stand_upright_to_its_root() {
     // Docked a quarter turn clockwise to the station: up is the station's.
-    let (quad, sprite, (fx, fy)) = shuttle_sprite(0x4000, 0);
+    let (quad, sprite, _, [l, _, _, b]) = shuttle_sprite(0x4000, 0);
     // Facing east on a grid turned a quarter clockwise, it faces south in
-    // the frame; its quad is not turned, and stands on the turned foot.
+    // the frame; its quad is not turned, and stands on the bottom centre of
+    // its tile as the frame sees it (not the tile's own turned bottom).
+    // Updated on purpose: it used to stand on the tile's side.
     assert_eq!(quad.image, ImageKey::Entity(sprite, Heading::S));
     assert!(quad.pose.is_unturned());
+    let (fx, fy) = (l + 0.5, b);
     assert_near(frame_rect(&quad), [fx - 0.5, fy - 1.0, fx + 0.5, fy]);
 }
 
@@ -243,7 +256,7 @@ fn sprites_on_a_grid_docked_a_quarter_turn_stand_upright_to_its_root() {
 fn sprites_on_a_free_ship_turn_with_it() {
     // Flying free, turned a quarter clockwise: its sprites turn with it, so
     // an east-facing one keeps its east image and lies along the ship.
-    let (quad, sprite, (fx, fy)) = shuttle_sprite(0x4000, 0x4000);
+    let (quad, sprite, (fx, fy), _) = shuttle_sprite(0x4000, 0x4000);
     assert_eq!(quad.image, ImageKey::Entity(sprite, Heading::E));
     assert!((quad.pose.sin - 1.0).abs() < 1e-6, "turned a quarter");
     // Its "up" points along the frame's +x: the sprite reaches right of
@@ -411,4 +424,89 @@ fn all_grids_layers_draw_together_deepest_first() {
         "the shuttle, the outpost, then the station"
     );
     assert_eq!(order.last(), Some(&(0, true)), "the upper deck last");
+}
+
+/// The demo seen from aboard a grid whose dock tree's up is turned `up`
+/// from it (as if docked that way round), the camera turned to match.
+fn aboard_turned(up: u16) -> (RenderSnapshot, Camera) {
+    let mut snapshot = demo();
+    snapshot.grids.sprite_up = up;
+    let mut camera = camera(20.0, 90.5, 90.5);
+    camera.set_turn(snapshot.grids.view_turn());
+    (snapshot, camera)
+}
+
+#[test]
+fn tiles_of_a_grid_docked_upside_down_stand_upright_facing_the_way_they_face() {
+    let mut assets = RenderAssets::new();
+    let image = |v: u8| Sprite::new_test(4, 4, v, v, v, 255);
+    assets.tilemap.set_tile_images(
+        TileVisual::Helm,
+        HeadingImages::new(image(10), Some(image(20)), Some(image(30)), None),
+    );
+    let (mut snapshot, camera) = aboard_turned(0x8000);
+    let idx = 90 * snapshot.width as usize + 90;
+    snapshot.tiles[idx] = crate::game::world::TileKind::Helm;
+    snapshot.headings[idx] = Heading::N;
+    let batch = build_frame(&mut assets, &snapshot, &camera, &no_glyphs).unwrap();
+    let helm = batch
+        .quads
+        .iter()
+        .find(|q| matches!(q.image, ImageKey::Tile(v, _) if v == TileVisual::Helm.index() as u8))
+        .expect("the helm is drawn");
+    // Facing the grid's north, which points down the screen once the view
+    // turns to the tree's up: its south image, turned half round about its
+    // centre (so upright on screen), on its own tile.
+    assert_eq!(
+        helm.image,
+        ImageKey::Tile(TileVisual::Helm.index() as u8, Heading::S)
+    );
+    assert!((helm.pose.cos + 1.0).abs() < 1e-6, "turned half round");
+    assert_near(frame_rect(helm), [90.0, 90.0, 91.0, 91.0]);
+    assert!(crate::render::graphics::raster::unturned_on_screen(
+        &helm.pose, &camera
+    ));
+    // Every tile of the grid lands upright on screen.
+    assert!(batch
+        .quads
+        .iter()
+        .filter(|q| q.space == Space::World && matches!(q.image, ImageKey::Tile(..)))
+        .all(|q| crate::render::graphics::raster::unturned_on_screen(&q.pose, &camera)));
+}
+
+#[test]
+fn the_reactor_draws_over_its_own_tiles_whichever_way_its_grid_turns() {
+    for up in [0, 0x4000, 0x8000, 0xC000] {
+        let mut assets = RenderAssets::new();
+        let (snapshot, _) = aboard_turned(up);
+        let reactor = snapshot
+            .entities
+            .iter()
+            .find(|e| e.footprint == (2, 2))
+            .expect("the station's reactor");
+        let (x, y) = (reactor.position.0 as f32, reactor.position.1 as f32);
+        assets.sprites.register_images(
+            reactor.sprite,
+            HeadingImages::single(Sprite::new_test(32, 32, 255, 255, 255, 255)),
+            SpriteDef {
+                size_tiles: (2.0, 2.0),
+                anchor: (0.25, 1.0),
+            },
+        );
+        let camera = {
+            let mut c = Camera::new(320, 240);
+            c.set_zoom(20.0);
+            c.set_position(x + 1.0, y);
+            c.set_turn(snapshot.grids.view_turn());
+            c
+        };
+        let batch = build_frame(&mut assets, &snapshot, &camera, &no_glyphs).unwrap();
+        let quad = batch
+            .quads
+            .iter()
+            .find(|q| matches!(q.image, ImageKey::Entity(s, _) if s == reactor.sprite))
+            .expect("the reactor is drawn");
+        // Its 2 x 2: its own tile, the one right of it, and the two above.
+        assert_near(frame_rect(quad), [x, y - 1.0, x + 2.0, y + 1.0]);
+    }
 }
