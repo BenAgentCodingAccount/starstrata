@@ -100,14 +100,7 @@ fn place_site_build_wall_finishes_after_20_work_ticks() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
     // Give the player a Steel Sheet (kind 4, count 1).
-    let sheet = crate::game::items::item_of_kind(4, 1);
-    let _ = engine
-        .ecs
-        .entity_mut(player)
-        .get_mut::<crate::game::world::ItemContainer>()
-        .unwrap()
-        .inventory
-        .add_item(sheet);
+    give(&mut engine, player, 4, 1);
     // Face down, place Wall site at (5, 6) (player is at (5,5)).
     engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
         action: crate::game::construction::SiteAction::Build(
@@ -124,14 +117,7 @@ fn place_site_build_wall_finishes_after_20_work_ticks() {
         "site placed at (5,6)"
     );
     // Inventory should now be empty.
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    assert!(
-        container.inventory.slots.iter().all(|s| s.is_none()),
-        "cost removed"
-    );
+    assert_eq!(held(&engine, player, 4), 0, "cost removed");
     // Start working: E on faced site.
     engine.enqueue(crate::game::world::PlayerCommand::Interact);
     engine.tick();
@@ -185,18 +171,7 @@ fn deconstruct_wall_gives_floor_keeps_subfloor_and_refunds_sheet() {
         "subfloor flag still set"
     );
     // +1 Steel Sheet in inventory.
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    let sheets: u16 = container
-        .inventory
-        .slots
-        .iter()
-        .filter_map(|s| s.as_ref())
-        .filter(|i| i.item_type_id == 4)
-        .map(|i| i.stack_count)
-        .sum();
+    let sheets = held(&engine, player, 4);
     assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
     // Site gone.
     assert!(
@@ -227,18 +202,7 @@ fn floor_deconstruct_gives_subfloor_when_flag_set() {
         Some(TileKind::Subfloor),
         "floor deconstructs to subfloor when flag set"
     );
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    let sheets: u16 = container
-        .inventory
-        .slots
-        .iter()
-        .filter_map(|s| s.as_ref())
-        .filter(|i| i.item_type_id == 4)
-        .map(|i| i.stack_count)
-        .sum();
+    let sheets = held(&engine, player, 4);
     assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
 }
 
@@ -261,18 +225,7 @@ fn floor_deconstruct_gives_ground_on_ground_underlay() {
         "floor deconstructs to ground underlay"
     );
     assert!(!engine.tile_map().has_subfloor(5, 6));
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    let sheets: u16 = container
-        .inventory
-        .slots
-        .iter()
-        .filter_map(|s| s.as_ref())
-        .filter(|i| i.item_type_id == 4)
-        .map(|i| i.stack_count)
-        .sum();
+    let sheets = held(&engine, player, 4);
     assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
 }
 
@@ -300,18 +253,7 @@ fn subfloor_deconstruct_gives_space_clears_flag() {
         "subfloor deconstructs to space underlay"
     );
     assert!(!engine.tile_map().has_subfloor(5, 6), "flag cleared");
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    let sheets: u16 = container
-        .inventory
-        .slots
-        .iter()
-        .filter_map(|s| s.as_ref())
-        .filter(|i| i.item_type_id == 4)
-        .map(|i| i.stack_count)
-        .sum();
+    let sheets = held(&engine, player, 4);
     assert_eq!(sheets, 1, "refunded 1 Steel Sheet");
 }
 
@@ -442,12 +384,9 @@ fn cancel_site_removes_site_no_refund_for_deconstruct() {
         "deconstruct site removed"
     );
     // No refund: inventory still empty.
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    assert!(
-        container.inventory.slots.iter().all(|s| s.is_none()),
+    assert_eq!(
+        held(&engine, player, 4),
+        0,
         "deconstruct cancel refunds nothing"
     );
 }
@@ -457,14 +396,7 @@ fn cancel_site_refunds_build_cost() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
     // Give the player a Steel Sheet.
-    let sheet = crate::game::items::item_of_kind(4, 1);
-    let _ = engine
-        .ecs
-        .entity_mut(player)
-        .get_mut::<crate::game::world::ItemContainer>()
-        .unwrap()
-        .inventory
-        .add_item(sheet);
+    give(&mut engine, player, 4, 1);
     engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
         action: crate::game::construction::SiteAction::Build(
             crate::game::construction::Structure::Wall,
@@ -482,18 +414,7 @@ fn cancel_site_refunds_build_cost() {
             .all(|(p, _)| !(p.x == 5 && p.y == 6)),
         "build site removed"
     );
-    let container = engine
-        .ecs
-        .get::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    let sheets: u16 = container
-        .inventory
-        .slots
-        .iter()
-        .filter_map(|s| s.as_ref())
-        .filter(|i| i.item_type_id == 4)
-        .map(|i| i.stack_count)
-        .sum();
+    let sheets = held(&engine, player, 4);
     assert_eq!(sheets, 1, "build cost refunded");
 }
 
@@ -501,14 +422,8 @@ fn cancel_site_refunds_build_cost() {
 fn full_inventory_refund_drops_overflow_on_player_tile() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
-    // Fill all 10 inventory slots with Wrenches (max_stack 1 each).
-    let mut container = engine
-        .ecs
-        .get_mut::<crate::game::world::ItemContainer>(player)
-        .unwrap();
-    for slot in container.inventory.slots.iter_mut() {
-        *slot = Some(crate::game::world::Item::new(1, 1, 1));
-    }
+    // Hands full and no worn storage: no room for anything.
+    fill_hands(&mut engine, player);
     // Deconstruct a Wall that refunds 1 Steel Sheet: inventory full → dropped on player tile.
     let _ = engine.tile_map_mut().set_tile(5, 6, TileKind::Wall);
     let pos = engine.player_position().unwrap();
@@ -535,14 +450,7 @@ fn wall_site_waits_at_20_while_crew_on_tile_then_finishes() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
     // Player at (5,5) facing down; Wall site at (5,6) (empty).
-    let sheet = crate::game::items::item_of_kind(4, 1);
-    let _ = engine
-        .ecs
-        .entity_mut(player)
-        .get_mut::<crate::game::world::ItemContainer>()
-        .unwrap()
-        .inventory
-        .add_item(sheet);
+    give(&mut engine, player, 4, 1);
     engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
         action: crate::game::construction::SiteAction::Build(
             crate::game::construction::Structure::Wall,
@@ -655,14 +563,7 @@ fn move_interrupts_work_keeps_progress() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
     // Player at (5,5) facing down; Wall site at (5,6).
-    let sheet = crate::game::items::item_of_kind(4, 1);
-    let _ = engine
-        .ecs
-        .entity_mut(player)
-        .get_mut::<crate::game::world::ItemContainer>()
-        .unwrap()
-        .inventory
-        .add_item(sheet);
+    give(&mut engine, player, 4, 1);
     engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
         action: crate::game::construction::SiteAction::Build(
             crate::game::construction::Structure::Wall,
@@ -713,14 +614,7 @@ fn ground_items_move_off_tile_that_becomes_wall() {
     // Drop a Wrench on (5,6), then build a Wall there.
     let wrench = crate::game::items::item_of_kind(1, 1);
     engine.spawn_with_id((Position::primary(5, 6), wrench));
-    let sheet = crate::game::items::item_of_kind(4, 1);
-    let _ = engine
-        .ecs
-        .entity_mut(player)
-        .get_mut::<crate::game::world::ItemContainer>()
-        .unwrap()
-        .inventory
-        .add_item(sheet);
+    give(&mut engine, player, 4, 1);
     engine.enqueue(crate::game::world::PlayerCommand::PlaceSite {
         action: crate::game::construction::SiteAction::Build(
             crate::game::construction::Structure::Wall,
@@ -1272,38 +1166,38 @@ fn a_refund_past_max_stack_is_split_into_stacks() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
     let pos = engine.player_position().unwrap();
-    // 45 Steel Sheets (max_stack 20) into an empty inventory: 20, 20, 5.
-    let container = engine.ecs.get_mut::<ItemContainer>(player).unwrap();
-    container.into_inner().inventory = crate::game::world::Inventory::new(10);
+    // 45 Steel Sheets (max_stack 20) to a stripped player: 20 and 20 in
+    // the hands, 5 left on the ground.
+    strip(&mut engine, player);
     refund_items(&mut engine.ecs, player, pos, &[(4, 45)]);
-    let mut held: Vec<u16> = engine
-        .ecs
-        .get::<ItemContainer>(player)
-        .unwrap()
-        .inventory
-        .slots
+    let mut in_hands: Vec<u16> = crate::game::equipment::carried(&engine.ecs, player)
         .iter()
-        .flatten()
-        .filter(|i| i.item_type_id == 4)
+        .filter_map(|c| engine.ecs.get::<Item>(c.item))
         .map(|i| i.stack_count)
         .collect();
-    held.sort();
-    assert_eq!(held, vec![5, 20, 20]);
-    // With no room at all, the ground gets the same three stacks.
-    let mut container = engine.ecs.get_mut::<ItemContainer>(player).unwrap();
-    for slot in container.inventory.slots.iter_mut() {
-        *slot = Some(Item::new(1, 1, 1));
-    }
+    in_hands.sort();
+    assert_eq!(in_hands, vec![20, 20]);
+    assert_eq!(ground_stacks(&mut engine, pos, 4), vec![5]);
+    // With no room at all, the ground gets three stacks more.
+    fill_hands(&mut engine, player);
+    let before = ground_stacks(&mut engine, pos, 4);
     refund_items(&mut engine.ecs, player, pos, &[(4, 45)]);
-    assert_eq!(ground_stacks(&mut engine, pos, 4), vec![5, 20, 20]);
+    let after = ground_stacks(&mut engine, pos, 4);
+    assert_eq!((before.len(), after.len()), (1, 4));
+    let mut new: Vec<u16> = after;
+    new.remove(new.iter().position(|&n| n == 5).unwrap());
+    assert_eq!(new, vec![5, 20, 20]);
 }
 
 #[test]
-fn a_refund_to_a_player_without_an_inventory_lands_on_its_tile() {
+fn a_refund_to_a_player_without_equipment_lands_on_its_tile() {
     let mut engine = GameEngine::new_with_test_room();
     let player = engine.player().unwrap();
     let pos = engine.player_position().unwrap();
-    engine.ecs.entity_mut(player).remove::<ItemContainer>();
+    engine
+        .ecs
+        .entity_mut(player)
+        .remove::<crate::game::equipment::Equipment>();
     refund_items(&mut engine.ecs, player, pos, &[(4, 2), (6, 1)]);
     assert_eq!(ground_stacks(&mut engine, pos, 4), vec![2]);
     assert_eq!(ground_stacks(&mut engine, pos, 6), vec![1]);

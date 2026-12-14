@@ -7,8 +7,9 @@ use super::*;
 pub struct InventoryScreen {
     /// The inventory menu and its selection.
     pub menu: MenuState,
-    /// An open quantity prompt, if any, together with the slot being split.
-    pub prompt: Option<(u8, QuantityPrompt)>,
+    /// An open quantity prompt, if any, together with the `PersistId` of
+    /// the item being split.
+    pub prompt: Option<(u64, QuantityPrompt)>,
 }
 
 impl InventoryScreen {
@@ -43,17 +44,17 @@ impl InventoryScreen {
         }
 
         // Prompt open: input goes to the prompt.
-        if let Some((slot, mut prompt)) = self.prompt.take() {
+        if let Some((item, mut prompt)) = self.prompt.take() {
             match prompt.handle(input) {
                 PromptEffect::Confirm(value) => {
                     return ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop {
-                        slot,
+                        item,
                         count: value,
                     });
                 }
                 PromptEffect::Cancel => return ScreenEffect::None,
                 PromptEffect::None => {
-                    self.prompt = Some((slot, prompt));
+                    self.prompt = Some((item, prompt));
                     return ScreenEffect::None;
                 }
             }
@@ -69,12 +70,12 @@ impl InventoryScreen {
                     let row = &rows[self.menu.selected];
                     if row.count == 1 {
                         ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop {
-                            slot: row.slot,
+                            item: row.id,
                             count: 1,
                         })
                     } else {
                         let label = format!("Drop how many {}?", row.name);
-                        self.prompt = Some((row.slot, QuantityPrompt::new(label, row.count)));
+                        self.prompt = Some((row.id, QuantityPrompt::new(label, row.count)));
                         ScreenEffect::None
                     }
                 }
@@ -117,15 +118,14 @@ impl InventoryScreen {
 /// Format inventory rows for display in a menu.
 ///
 /// Takes a slice of `InventoryRow` and returns a vector of formatted strings
-/// like `"[1] Ration x5"`. Slot numbers are 1-based in the output.
+/// like `"[1] Ration x5"`, indented two spaces per depth inside a
+/// container. Row numbers are 1-based in the output.
 /// Returns `["(empty)"]` if the input is empty.
 pub fn inventory_menu_rows(rows: &[crate::render::snapshot::InventoryRow]) -> Vec<String> {
     if rows.is_empty() {
         vec!["(empty)".to_string()]
     } else {
-        rows.iter()
-            .map(|row| format!("[{}] {} x{}", row.slot + 1, row.name, row.count))
-            .collect()
+        rows.iter().map(|row| row.label()).collect()
     }
 }
 
@@ -173,17 +173,33 @@ mod tests {
         let rows = vec![
             InventoryRow {
                 slot: 0,
+                id: 0,
                 name: "Wrench".to_string(),
                 count: 1,
+                depth: 0,
             },
             InventoryRow {
                 slot: 3,
+                id: 3,
                 name: "Ration".to_string(),
                 count: 5,
+                depth: 0,
             },
         ];
         let result = inventory_menu_rows(&rows);
         assert_eq!(result, vec!["[1] Wrench x1", "[4] Ration x5"]);
+    }
+
+    #[test]
+    fn inventory_menu_rows_indent_by_depth() {
+        let rows = vec![InventoryRow {
+            slot: 4,
+            id: 9,
+            name: "Ration".to_string(),
+            count: 2,
+            depth: 2,
+        }];
+        assert_eq!(inventory_menu_rows(&rows), vec!["    [5] Ration x2"]);
     }
 
     #[test]
@@ -198,13 +214,17 @@ mod tests {
         let rows = vec![
             crate::render::snapshot::InventoryRow {
                 slot: 0,
+                id: 0,
                 name: "Wrench".to_string(),
                 count: 1,
+                depth: 0,
             },
             crate::render::snapshot::InventoryRow {
                 slot: 3,
+                id: 3,
                 name: "Ration".to_string(),
                 count: 5,
+                depth: 0,
             },
         ];
         let elem = inventory_menu_element(&rows, 0, 800, 600);
@@ -261,8 +281,10 @@ mod tests {
     fn ration_rows() -> Vec<crate::render::snapshot::InventoryRow> {
         vec![crate::render::snapshot::InventoryRow {
             slot: 0,
+            id: 0,
             name: "Ration".to_string(),
             count: 5,
+            depth: 0,
         }]
     }
 
@@ -270,13 +292,15 @@ mod tests {
     fn inventory_screen_confirm_count_one_enqueues_drop_one() {
         let rows = vec![crate::render::snapshot::InventoryRow {
             slot: 0,
+            id: 0,
             name: "Wrench".to_string(),
             count: 1,
+            depth: 0,
         }];
         let mut screen = InventoryScreen::open(&rows, None);
         assert_eq!(
             screen.handle(StarstrataInput::Confirm, &rows),
-            ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 1 })
+            ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop { item: 0, count: 1 })
         );
         assert!(screen.prompt.is_none(), "no prompt should open for count 1");
         assert_eq!(
@@ -318,7 +342,7 @@ mod tests {
         screen.handle(StarstrataInput::Left, &rows); // value 3
         assert_eq!(
             screen.handle(StarstrataInput::Confirm, &rows),
-            ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop { slot: 0, count: 3 })
+            ScreenEffect::Enqueue(crate::game::world::PlayerCommand::Drop { item: 0, count: 3 })
         );
         assert_eq!(
             screen.elements(&rows, 800, 600).len(),
@@ -360,13 +384,17 @@ mod tests {
         let rows = vec![
             crate::render::snapshot::InventoryRow {
                 slot: 0,
+                id: 0,
                 name: "Wrench".to_string(),
                 count: 1,
+                depth: 0,
             },
             crate::render::snapshot::InventoryRow {
                 slot: 3,
+                id: 3,
                 name: "Ration".to_string(),
                 count: 5,
+                depth: 0,
             },
         ];
         let screen = InventoryScreen::open(&rows, Some(3));

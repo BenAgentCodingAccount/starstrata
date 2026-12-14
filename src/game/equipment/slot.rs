@@ -73,6 +73,11 @@ impl EquipSlot {
         EquipSlot::Legcuffs,
     ];
 
+    /// Its place in [`EquipSlot::ALL`] (declaration order).
+    pub const fn index(self) -> usize {
+        self as usize
+    }
+
     /// Whether it is a hand (not worn).
     pub const fn is_hand(self) -> bool {
         matches!(self, EquipSlot::LeftHand | EquipSlot::RightHand)

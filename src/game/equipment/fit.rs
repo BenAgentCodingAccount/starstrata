@@ -1,0 +1,110 @@
+//! Whether an item may go to a target, and how many of its stack fit
+//! there ([`room`]). Size checks use one item's volume against a slot's
+//! `max_volume_ml` or a container's `max_item_ml`; a container's capacity
+//! counts the whole stack (`docs/design/inventory-equipment.md`).
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::carried::{contents, is_within, used_ml};
+use super::place::Target;
+use super::{EquipSlot, Equipment, Refusal};
+use crate::game::defs::{Defs, ItemDef};
+use crate::game::world::Item;
+
+/// The item's component and its kind's definition.
+fn item_and_def(world: &World, item: Entity) -> Result<(Item, &ItemDef), Refusal> {
+    let it = *world.get::<Item>(item).ok_or(Refusal::NoSuchItem)?;
+    let def = world
+        .resource::<Defs>()
+        .item(it.item_type_id)
+        .ok_or(Refusal::DoesNotFit)?;
+    Ok((it, def))
+}
+
+/// How many of `item`'s stack may go to `target` of `who` (at least 1),
+/// or why none may. Checks the slot's rules or the container's, and that
+/// a container never goes inside itself. Changes nothing.
+pub(crate) fn room(
+    world: &World,
+    who: Entity,
+    item: Entity,
+    target: Target,
+) -> Result<u16, Refusal> {
+    let (it, def) = item_and_def(world, item)?;
+    match target {
+        Target::Slot(slot) => slot_room(world, who, item, it, def, slot),
+        Target::Container(container) => container_room(world, item, it, def, container),
+    }
+}
+
+/// [`room`] in a slot: its required slot worn (by something else), the
+/// item fits it, and it is empty or holds a stack of the same kind with
+/// room.
+fn slot_room(
+    world: &World,
+    who: Entity,
+    item: Entity,
+    it: Item,
+    def: &ItemDef,
+    slot: EquipSlot,
+) -> Result<u16, Refusal> {
+    let equipment = world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
+    let defs = world.resource::<Defs>();
+    let other = |s: EquipSlot| equipment.get(s).filter(|&e| e != item);
+    if let Some(need) = defs.slot(slot).requires {
+        if other(need).is_none() {
+            return Err(Refusal::Needs(need));
+        }
+    }
+    let suit = other(EquipSlot::OuterSuit)
+        .and_then(|e| world.get::<Item>(e))
+        .and_then(|s| defs.item(s.item_type_id));
+    if !defs.fits_slot(def, slot, suit) {
+        return Err(Refusal::DoesNotFit);
+    }
+    match equipment.get(slot) {
+        None => Ok(it.max_stack.max(1)),
+        Some(held) if held == item => Err(Refusal::AlreadyThere),
+        Some(held) => stack_room(world, held, it).ok_or(Refusal::SlotTaken),
+    }
+}
+
+/// Room left on the stack `held` for more of `it`'s kind, if it is the
+/// same kind and not full.
+fn stack_room(world: &World, held: Entity, it: Item) -> Option<u16> {
+    let held = world.get::<Item>(held)?;
+    let room = held.space_remaining();
+    (held.item_type_id == it.item_type_id && room > 0).then_some(room)
+}
+
+/// [`room`] in a container: it is one, it is not the item or inside it,
+/// it takes the item's size and tags, and has volume left.
+fn container_room(
+    world: &World,
+    item: Entity,
+    it: Item,
+    def: &ItemDef,
+    container: Entity,
+) -> Result<u16, Refusal> {
+    let (_, cdef) = item_and_def(world, container)?;
+    let storage = cdef.storage.as_ref().ok_or(Refusal::NotAContainer)?;
+    if is_within(world, item, container) {
+        return Err(Refusal::IntoItself);
+    }
+    if contents(world, container).contains(&item) {
+        return Err(Refusal::AlreadyThere);
+    }
+    if def.volume_ml > storage.max_item_ml {
+        return Err(Refusal::TooBig);
+    }
+    if !def.has_any_tag(&storage.allows) {
+        return Err(Refusal::NotAllowed);
+    }
+    let free = u64::from(storage.capacity_ml).saturating_sub(used_ml(world, container));
+    let units = free / u64::from(def.volume_ml.max(1));
+    match u16::try_from(units).unwrap_or(u16::MAX).min(it.stack_count) {
+        0 => Err(Refusal::Full),
+        n => Ok(n),
+    }
+}

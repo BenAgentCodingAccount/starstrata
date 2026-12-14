@@ -1,7 +1,7 @@
 //! The simulation never depends on a viewport (`CLAUDE.md`, *Pure
 //! Simulation Decoupling*): no file under `src/game/` names the render
 //! layer, tests included. Viewports read the game through its own views
-//! (`src/game/view.rs`) and decide how things look themselves.
+//! (`src/game/view/`) and decide how things look themselves.
 
 use std::path::Path;
 

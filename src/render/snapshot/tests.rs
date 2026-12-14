@@ -98,13 +98,17 @@ fn inventory_lines_with_items() {
         inventory: vec![
             InventoryRow {
                 slot: 0,
+                id: 0,
                 name: "Ration".to_string(),
                 count: 5,
+                depth: 0,
             },
             InventoryRow {
                 slot: 2,
+                id: 2,
                 name: "Wrench".to_string(),
                 count: 1,
+                depth: 0,
             },
         ],
         ground_items: vec![],
@@ -490,13 +494,7 @@ fn a_ladder_shows_the_level_below_it() {
 #[test]
 fn input_helpers_match_the_snapshot() {
     let mut engine = test_room_engine();
-    let player = engine.player().expect("test room has a player");
-    engine
-        .ecs
-        .get_mut::<crate::game::world::ItemContainer>(player)
-        .expect("player carries a container")
-        .inventory
-        .add_item(crate::game::world::Item::new(1, 3, 10));
+    give_player_item(&mut engine, 1, 1);
     let snapshot = build_snapshot(&engine);
     assert_eq!(faced_tile(&engine), Some((5, 6)));
     assert_eq!(faced_site_menu(&engine), snapshot.site_menu);

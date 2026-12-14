@@ -62,15 +62,8 @@ fn pickup_last_stack_failed_keeps_screen_needed() {
         .expect("persist id")
         .0;
 
-    // Fill the player's 10-slot inventory so the pick-up cannot succeed.
-    if let Some(mut inv) = engine
-        .ecs
-        .get_mut::<crate::game::world::ItemContainer>(player)
-    {
-        for slot in inv.inventory.slots.iter_mut().take(10) {
-            *slot = Some(crate::game::item_of_kind(100, 1));
-        }
-    }
+    // Hands full and no worn storage, so the pick-up cannot succeed.
+    fill_hands(&mut engine, player);
 
     // Pick-up should fail (inventory full): the stack stays on the ground.
     engine.enqueue(crate::game::world::PlayerCommand::PickUp {
@@ -114,16 +107,7 @@ fn inventory_menu_headless_flow_test() {
     engine.tick();
 
     // Verify Wrench is in inventory
-    let has_wrench = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .any(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 1)
-        })
-        .unwrap_or(false);
+    let has_wrench = held(&engine, engine.player().unwrap(), 1) == 1;
     assert!(has_wrench);
 
     // Open an inventory screen and confirm (drop) via InventoryScreen, the
@@ -149,12 +133,8 @@ fn inventory_menu_headless_flow_test() {
         .any(|(_, pos, item)| pos.x == 70 && pos.y == 90 && item.item_type_id == 1);
     assert!(wrench_on_tile, "Wrench should be on tile after drop");
 
-    // Inventory should be empty
-    let inv_empty = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .map(|c| c.inventory.slots.iter().all(|s| s.is_none()))
-        .unwrap_or(true);
+    // The wrench is no longer carried
+    let inv_empty = held(&engine, engine.player().unwrap(), 1) == 0;
     assert!(inv_empty, "Inventory should be empty after drop");
 }
 
@@ -182,18 +162,8 @@ fn inventory_screen_flow_splits_stack() {
     });
     engine.tick();
 
-    // Verify Ration x5 in slot 0.
-    let ration_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                .map(|s| s.as_ref().unwrap().stack_count)
-        })
-        .unwrap_or(0);
+    // Verify Ration x5 in hand.
+    let ration_count = held(&engine, engine.player().unwrap(), 2);
     assert_eq!(ration_count, 5, "player should have Ration x5");
 
     // 2. Drive the inventory screen: Confirm opens the prompt (value 5),
@@ -218,17 +188,7 @@ fn inventory_screen_flow_splits_stack() {
     }
 
     // 3. Inventory now has Ration x2, and the tile has 3 rations.
-    let ration_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                .map(|s| s.as_ref().unwrap().stack_count)
-        })
-        .unwrap_or(0);
+    let ration_count = held(&engine, engine.player().unwrap(), 2);
     assert_eq!(
         ration_count, 2,
         "inventory should have Ration x2 after split"
@@ -318,7 +278,7 @@ fn pickup_flow_take_part_of_stack_through_screen() {
     let rows = &snapshot.ground_items;
     assert_eq!(rows.len(), 2);
     assert!(rows[0].id < rows[1].id, "ascending id");
-    // Empty 10-slot inventory: fits = min(count, 100) = count.
+    // Empty hands: fits = count.
     assert_eq!(rows[0].fits, rows[0].count);
 
     let mut screen = ui::PickUpScreen::open(rows);
@@ -340,17 +300,7 @@ fn pickup_flow_take_part_of_stack_through_screen() {
     }
 
     // Inventory now has Ration x2.
-    let ration_count = engine
-        .player()
-        .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p))
-        .and_then(|c| {
-            c.inventory
-                .slots
-                .iter()
-                .find(|s| s.as_ref().map(|i| i.item_type_id).unwrap_or(0) == 2)
-                .map(|s| s.as_ref().unwrap().stack_count)
-        })
-        .unwrap_or(0);
+    let ration_count = held(&engine, engine.player().unwrap(), 2);
     assert_eq!(ration_count, 2, "inventory should have Ration x2");
 
     // Ground: first stack now x3, second still x3.

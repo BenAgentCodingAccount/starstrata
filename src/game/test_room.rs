@@ -6,7 +6,8 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::world::{ItemContainer, Position, TileMap};
+use super::world::{Position, TileMap};
+use crate::game::defs::Who;
 use crate::game::spawn_with_id;
 
 /// Marks the player entity. `GameEngine::set_player` keeps it on the
@@ -21,7 +22,8 @@ pub struct Crew;
 /// Populate `world` with the Phase 1 test room and return the player entity.
 ///
 /// Walls on the border (x or y at 0 or max), floor inside; player spawned at
-/// `Position::primary(5, 5)` with a [`Player`] marker and a 10-slot inventory.
+/// `Position::primary(5, 5)` with a [`Player`] marker, dressed in the
+/// player's outfit (`outfits.ron`) when `world` has the `Defs`.
 /// The authoritative [`TileMap`] lives on `GameEngine` (built from the same
 /// constants), so the world only carries entities here.
 pub fn setup_test_room(world: &mut World) -> Entity {
@@ -30,14 +32,9 @@ pub fn setup_test_room(world: &mut World) -> Entity {
     let player_pos = Position::primary(width / 2, height / 2);
     debug_assert_eq!(player_pos, Position::primary(5, 5));
 
-    spawn_with_id(
-        world,
-        (
-            player_pos,
-            Player,
-            ItemContainer::new(10), // 10-slot inventory
-        ),
-    )
+    let player = spawn_with_id(world, (player_pos, Player));
+    crate::game::equipment::outfit::dress(world, player, Who::Player, None);
+    player
 }
 
 #[cfg(test)]

@@ -1,0 +1,69 @@
+//! Items by kind, for building costs and refunds: take a count of a kind
+//! from everything carried, in carried order, and give new items to a
+//! character (into hands and quick-store, the rest at their feet).
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::carried::{carried, count_kind, find};
+use super::moves::{despawn_tree, drop_dependents, lift, Source};
+use super::rules::pick_up;
+use super::{Location, Refusal};
+use crate::game::defs::Defs;
+use crate::game::spawn_with_id;
+use crate::game::world::{Item, Position};
+
+/// Whether `who` carries at least `count` of each `(kind, count)` in
+/// `cost`.
+pub fn affords(world: &World, who: Entity, cost: &[(u16, u16)]) -> bool {
+    cost.iter()
+        .all(|&(kind, count)| count_kind(world, who, kind) >= u32::from(count))
+}
+
+/// Remove `count` items of `kind` from what `who` carries, stack by stack
+/// in carried order; an emptied stack is despawned. All or nothing:
+/// [`Refusal::NotEnough`] when they carry fewer.
+pub fn take_kind(world: &mut World, who: Entity, kind: u16, count: u16) -> Result<(), Refusal> {
+    if count_kind(world, who, kind) < u32::from(count) {
+        return Err(Refusal::NotEnough);
+    }
+    let mut left = count;
+    for listed in carried(world, who) {
+        if left == 0 {
+            break;
+        }
+        // Re-found each time: a dropped dependent is no longer carried.
+        let Some(c) = find(world, who, listed.item) else {
+            continue;
+        };
+        let Some(&it) = world.get::<Item>(c.item) else {
+            continue;
+        };
+        if it.item_type_id != kind {
+            continue;
+        }
+        let take = left.min(it.stack_count);
+        left -= take;
+        let part = lift(world, who, c.item, Source::Carried(c.at), take);
+        despawn_tree(world, part);
+        if let (Location::Worn(slot), Some(feet)) = (c.at, world.get::<Position>(who).copied()) {
+            if take == it.stack_count {
+                drop_dependents(world, who, slot, feet);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Give `who` `count` new items of `kind`, in stacks of at most the kind's
+/// `max_stack`: each goes on the ground at `at` and is picked up into the
+/// hands or worn storage; what does not fit stays there.
+pub fn give(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
+    let mut left = count;
+    while left > 0 {
+        let item = world.resource::<Defs>().new_item(kind, left);
+        left -= item.stack_count.max(1).min(left);
+        let entity = spawn_with_id(world, (at, item));
+        let _ = pick_up(world, who, entity, u16::MAX);
+    }
+}

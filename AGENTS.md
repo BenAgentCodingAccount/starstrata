@@ -19,7 +19,7 @@ Oversized now, split it when you work in or next to it (counts as of 2026-12-10;
 
 Code comments cite these as "AGENTS.md Rule #N".
 
-1. **The simulation knows nothing of rendering.** `src/game/` never imports graphics, windowing, UI or TUI crates and never names `crate::render`, tests included (`tests/integration/layering.rs` checks). It builds and runs headless; nothing in it needs the `graphics` feature, and the default build must compile without any graphics crate. Viewports read it through `src/game/view.rs` between or during ticks, read-only, and pick sprites themselves (`src/render/snapshot/entities.rs`). Don't assume one global state shared by viewports. Graphics code lives in `src/render/` behind `#[cfg(feature = "graphics")]`.
+1. **The simulation knows nothing of rendering.** `src/game/` never imports graphics, windowing, UI or TUI crates and never names `crate::render`, tests included (`tests/integration/layering.rs` checks). It builds and runs headless; nothing in it needs the `graphics` feature, and the default build must compile without any graphics crate. Viewports read it through `src/game/view/` between or during ticks, read-only, and pick sprites themselves (`src/render/snapshot/entities.rs`). Don't assume one global state shared by viewports. Graphics code lives in `src/render/` behind `#[cfg(feature = "graphics")]`.
 2. **Discrete ticks only.** Every state change happens in a tick (`tick_count`); never pass a frame `dt` into the simulation. The same start state and inputs must give identical results.
 3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. The player gets one command per tick: a turn (`Face`) and the command after it count as one (`take_tick_commands` in `engine/mod.rs`).
 4. **Fixed system order.** `default_schedule()` in `src/game/schedule.rs` registers every system in an order that is part of determinism: add new systems there, never reorder existing ones.
@@ -99,14 +99,14 @@ starstrata/
 │   │   ├── collision/   # Grids colliding: what collides and overlap depth (`mod.rs`), the square test (`geometry.rs`), moving with sub-steps (`motion.rs`)
 │   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`); the overlap check (`overlap.rs`)
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
-│   │   ├── equipment/   # `EquipSlot`: hands and worn slots (see docs/design/inventory-equipment.md)
+│   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), costs (`stock.rs`), outfits (see docs/design/inventory-equipment.md)
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, items.rs
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
-│   │   ├── view.rs      # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug` (no sprites)
+│   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items (`equipment.rs`) (no sprites)
 │   │   ├── read.rs      # `read::with::<C>(&world)`: read entities through `&World` (read-only accessors take `&self`)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1; demo_scene/outpost: the second station)

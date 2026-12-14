@@ -9,7 +9,10 @@ use crate::game::engine::GameEngine;
 use crate::game::grid::GridId;
 use crate::game::read::with;
 use crate::game::routine::{CrewRole, Phase};
-use crate::game::world::{Heading, Item, ItemContainer, Path, PersistId, Position};
+use crate::game::world::{Heading, Item, Path, PersistId, Position};
+
+mod equipment;
+pub use equipment::{CarriedRow, SlotView};
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +47,8 @@ pub struct GroundItemRow {
     pub name: String,
     /// Stack count on the tile.
     pub count: u16,
-    /// How many of these fit in the inventory (`min(count, space_for)`).
+    /// How many of these a pick-up would take (into the hands and worn
+    /// storage).
     pub fits: u16,
 }
 
@@ -129,7 +133,7 @@ impl GameEngine {
     }
 
     /// Items on the player's tile, sorted by ascending `PersistId`, with how
-    /// many of each fit in the player's inventory.
+    /// many of each a pick-up would take.
     pub fn ground_items(&self) -> Vec<GroundItemRow> {
         let Some(player) = self.player() else {
             return Vec::new();
@@ -145,11 +149,8 @@ impl GameEngine {
                 continue;
             };
             if *pos == player_pos {
-                let space = self
-                    .ecs
-                    .get::<ItemContainer>(player)
-                    .map(|c| c.inventory.space_for(item.item_type_id, item.max_stack))
-                    .unwrap_or(0);
+                let space =
+                    crate::game::equipment::rules::pickup_room(&self.ecs, player, entity.id());
                 let name = self.defs().item_name(item.item_type_id).to_string();
                 rows.push(GroundItemRow {
                     id: persist_id.0,

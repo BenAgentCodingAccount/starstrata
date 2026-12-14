@@ -7,8 +7,8 @@ pub(crate) use crate::game::grid::{GridId, GridTransform};
 pub(crate) use crate::game::pathfinding::{crew_can_enter, find_path};
 pub(crate) use crate::game::test_room::{setup_test_room, Crew};
 pub(crate) use crate::game::world::{
-    Heading, Item, ItemContainer, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, Position,
-    StepCooldown, TileKind, TileMap, TileState,
+    Heading, Item, MoveIntent, MoveSpeed, OpenedDoor, Path, PersistId, Position, StepCooldown,
+    TileKind, TileMap, TileState,
 };
 pub(crate) use crate::launcher::save_system::{load_game, save_game};
 pub(crate) use tempfile::tempdir;
@@ -126,28 +126,42 @@ pub(crate) fn place_and_work_site(
 
 // ---- Review additions for #121 ----
 
+/// Give the player `count` new items of `kind`: into their hands and worn
+/// storage, what does not fit on the ground at their feet.
 pub(crate) fn give(engine: &mut GameEngine, player: Entity, kind: u16, count: u16) {
-    let item = crate::game::items::item_of_kind(kind, count);
-    let _ = engine
+    let at = engine
         .ecs
-        .get_mut::<ItemContainer>(player)
-        .unwrap()
-        .inventory
-        .add_item(item);
+        .get::<Position>(player)
+        .copied()
+        .unwrap_or_default();
+    crate::game::equipment::stock::give(&mut engine.ecs, player, at, kind, count);
 }
 
+/// How many of `kind` the player carries (hands, worn and nested).
 pub(crate) fn held(engine: &GameEngine, player: Entity, kind: u16) -> u16 {
+    let n = crate::game::equipment::carried::count_kind(&engine.ecs, player, kind);
+    u16::try_from(n).unwrap_or(u16::MAX)
+}
+
+/// Take everything off the player (despawned) and leave them with empty
+/// hands and no worn storage.
+pub(crate) fn strip(engine: &mut GameEngine, player: Entity) {
+    for c in crate::game::equipment::carried(&engine.ecs, player) {
+        if let Some(e) = engine.ecs.get_entity_mut(c.item) {
+            e.despawn();
+        }
+    }
     engine
         .ecs
-        .get::<ItemContainer>(player)
-        .unwrap()
-        .inventory
-        .slots
-        .iter()
-        .flatten()
-        .filter(|i| i.item_type_id == kind)
-        .map(|i| i.stack_count)
-        .sum()
+        .entity_mut(player)
+        .insert(crate::game::equipment::Equipment::default());
+}
+
+/// Leave the player with no room for anything: stripped, a wrench in
+/// each hand.
+pub(crate) fn fill_hands(engine: &mut GameEngine, player: Entity) {
+    strip(engine, player);
+    give(engine, player, 1, 2);
 }
 
 pub(crate) fn sites_at(engine: &mut GameEngine, x: u16, y: u16) -> usize {

@@ -62,8 +62,8 @@ pub use schedule::{TickCommands, TickCount};
 pub use state::{ComponentRecord, EntityRecord, ItemRecord, PlaceRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{
-    discriminant_to_tile, Decoration, Heading, Item, ItemContainer, MoveIntent, PersistId,
-    PlayerCommand, Position, TileKind, TileMap, TileState, WorkingOn,
+    discriminant_to_tile, Decoration, Heading, Item, MoveIntent, PersistId, PlayerCommand,
+    Position, TileKind, TileMap, TileState, WorkingOn,
 };
 
 /// Spawn an entity with a `PersistId` assigned from the `NextPersistId` resource.

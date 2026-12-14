@@ -145,10 +145,13 @@ impl LookScreen {
         match look.crew.iter().find(|c| c.id == id) {
             Some(crew) if !look.dark() => Self {
                 title: crew.role.to_string(),
-                lines: vec![
+                lines: [
                     format!("Role: {}", crew.role),
                     format!("Now: {}", crew.doing),
-                ],
+                ]
+                .into_iter()
+                .chain(gear_lines(&crew.gear))
+                .collect(),
             },
             Some(_) => Self {
                 title: "Inspect".to_string(),
@@ -180,6 +183,18 @@ impl LookScreen {
             closable: true,
         }
     }
+}
+
+/// The look window's lines for a crew member's gear: "Wearing:" and one
+/// "  Slot: Item" line per filled slot, or nothing for none.
+fn gear_lines(gear: &[(String, String)]) -> Vec<String> {
+    if gear.is_empty() {
+        return Vec::new();
+    }
+    let worn = gear.iter().map(|(slot, item)| format!("  {slot}: {item}"));
+    std::iter::once("Wearing:".to_string())
+        .chain(worn)
+        .collect()
 }
 
 /// The tooltip element: a text block in the bottom-right corner.

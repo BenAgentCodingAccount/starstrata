@@ -9,30 +9,37 @@
 //! codec saves.
 
 use bevy_ecs::component::Component;
-use bevy_ecs::world::{EntityRef, EntityWorldMut};
+use std::collections::BTreeMap;
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::{EntityRef, EntityWorldMut, World};
 
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::{Defs, StatOverrides};
+use crate::game::equipment::{Contents, Equipment};
 use crate::game::grid::{GridId, Grids};
 use crate::game::heading::Heading;
 use crate::game::routine::Phase;
-use crate::game::state::{ComponentRecord, ItemRecord, PlaceRecord, RoutineRecord};
+use crate::game::state::{
+    ComponentRecord, EquipmentRecord, ItemRecord, PlaceRecord, RoutineRecord,
+};
 use crate::game::test_room::Crew;
 use crate::game::world::{
-    CrewRole, Decoration, Item, ItemContainer, MoveSpeed, OpenedDoor, Path, Piloting, Position,
+    CrewRole, Decoration, Item, MoveSpeed, OpenedDoor, Path, PersistId, Piloting, Position,
     Routine, StepCooldown, WorkingOn,
 };
 
 /// A component a save keeps: its record. Reading it back is
 /// [`ComponentRecord::insert`].
 pub(crate) trait Persist: Component {
-    fn record(&self) -> ComponentRecord;
+    /// Its record; `world` names other entities by `PersistId`.
+    fn record(&self, world: &World) -> ComponentRecord;
 }
 
 /// One entry of [`CODECS`]: how to find and save one kind of component.
 pub(crate) struct Codec {
     /// The record of the entity's component of this kind, if it has one.
-    pub save: fn(&EntityRef) -> Option<ComponentRecord>,
+    pub save: fn(&World, &EntityRef) -> Option<ComponentRecord>,
     /// The component's type name, for the coverage test.
     #[cfg(test)]
     pub type_name: fn() -> &'static str,
@@ -40,7 +47,7 @@ pub(crate) struct Codec {
 
 const fn codec<C: Persist>() -> Codec {
     Codec {
-        save: |entity| entity.get::<C>().map(C::record),
+        save: |world, entity| entity.get::<C>().map(|c| c.record(world)),
         #[cfg(test)]
         type_name: std::any::type_name::<C>,
     }
@@ -52,7 +59,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<Position>(),
     codec::<Crew>(),
     codec::<Item>(),
-    codec::<ItemContainer>(),
+    codec::<Contents>(),
     codec::<Heading>(),
     codec::<Path>(),
     codec::<MoveSpeed>(),
@@ -65,11 +72,15 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<WorkingOn>(),
     codec::<Piloting>(),
     codec::<StatOverrides>(),
+    codec::<Equipment>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
-pub(crate) fn save_components(entity: &EntityRef) -> Vec<ComponentRecord> {
-    CODECS.iter().filter_map(|c| (c.save)(entity)).collect()
+pub(crate) fn save_components(world: &World, entity: &EntityRef) -> Vec<ComponentRecord> {
+    CODECS
+        .iter()
+        .filter_map(|c| (c.save)(world, entity))
+        .collect()
 }
 
 fn place(p: Position) -> PlaceRecord {
@@ -101,68 +112,83 @@ fn item_from(r: &ItemRecord) -> Result<Item, String> {
 }
 
 impl Persist for Position {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Position(place(*self))
     }
 }
 
 impl Persist for Crew {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Crew
     }
 }
 
 impl Persist for Item {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Item(item_record(self))
     }
 }
 
-impl Persist for ItemContainer {
-    fn record(&self) -> ComponentRecord {
-        let slots = self.inventory.slots.iter();
-        ComponentRecord::Inventory(slots.map(|s| s.as_ref().map(item_record)).collect())
+/// The `PersistId` of `entity` (every carried item has one).
+fn id_of(world: &World, entity: Entity) -> u64 {
+    world.get::<PersistId>(entity).map_or(0, |p| p.0)
+}
+
+impl Persist for Contents {
+    fn record(&self, world: &World) -> ComponentRecord {
+        ComponentRecord::Contents(self.0.iter().map(|&e| id_of(world, e)).collect())
+    }
+}
+
+impl Persist for Equipment {
+    fn record(&self, world: &World) -> ComponentRecord {
+        let mut worn: Vec<_> = self.filled().map(|(s, e)| (s, id_of(world, e))).collect();
+        worn.sort_unstable_by_key(|&(s, _)| s);
+        ComponentRecord::Equipment(EquipmentRecord {
+            active: self.active,
+            worn,
+        })
     }
 }
 
 impl Persist for Heading {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Heading(*self)
     }
 }
 
 impl Persist for Path {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Path(self.0.iter().copied().map(place).collect())
     }
 }
 
 impl Persist for MoveSpeed {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::MoveSpeed(self.ticks_per_step)
     }
 }
 
 impl Persist for StepCooldown {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::StepCooldown(self.0)
     }
 }
 
 impl Persist for OpenedDoor {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::OpenedDoor(self.0.iter().copied().map(place).collect())
     }
 }
 
 impl Persist for CrewRole {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::CrewRole(self.0 as u8)
     }
 }
 
 impl Persist for Routine {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Routine(RoutineRecord {
             def_index: self.def_index,
             phase: match self.phase {
@@ -177,25 +203,25 @@ impl Persist for Routine {
 }
 
 impl Persist for Decoration {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Decoration(self.kind)
     }
 }
 
 impl Persist for ConstructionSite {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::ConstructionSite(self.action.as_u8(), self.progress)
     }
 }
 
 impl Persist for WorkingOn {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::WorkingOn(place(self.0))
     }
 }
 
 impl Persist for Piloting {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         let (x, y) = self.helm;
         ComponentRecord::Piloting(
             self.grid.0,
@@ -210,7 +236,7 @@ impl Persist for Piloting {
 }
 
 impl Persist for StatOverrides {
-    fn record(&self) -> ComponentRecord {
+    fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::StatOverrides(self.clone())
     }
 }
@@ -220,6 +246,8 @@ impl Persist for StatOverrides {
 pub(crate) struct LoadContext<'a> {
     pub grids: &'a Grids,
     pub defs: &'a Defs,
+    /// Every loaded entity by `PersistId`, for records that name others.
+    pub ids: &'a BTreeMap<u64, Entity>,
 }
 
 impl LoadContext<'_> {
@@ -238,11 +266,19 @@ impl LoadContext<'_> {
             Err(format!("{what} is not on any map"))
         }
     }
+
+    /// The entity with `PersistId` `id`; `Err` when the save has none.
+    fn entity(&self, id: u64) -> Result<Entity, String> {
+        self.ids
+            .get(&id)
+            .copied()
+            .ok_or_else(|| format!("it names entity {id}, which the save does not have"))
+    }
 }
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 16;
+    pub const KINDS: usize = 17;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -251,7 +287,7 @@ impl ComponentRecord {
             Self::Position(_) => 0,
             Self::Crew => 1,
             Self::Item(_) => 2,
-            Self::Inventory(_) => 3,
+            Self::Contents(_) => 3,
             Self::Heading(_) => 4,
             Self::Path(_) => 5,
             Self::MoveSpeed(_) => 6,
@@ -264,6 +300,7 @@ impl ComponentRecord {
             Self::WorkingOn(_) => 13,
             Self::Piloting(..) => 14,
             Self::StatOverrides(_) => 15,
+            Self::Equipment(_) => 16,
         }
     }
 
@@ -284,12 +321,12 @@ impl ComponentRecord {
             Self::Item(item) => {
                 entity.insert(item_from(item)?);
             }
-            Self::Inventory(slots) => {
-                let mut container = ItemContainer::new(slots.len());
-                for (slot, saved) in container.inventory.slots.iter_mut().zip(slots) {
-                    *slot = saved.as_ref().map(item_from).transpose()?;
-                }
-                entity.insert(container);
+            Self::Contents(ids) => {
+                let inside = ids
+                    .iter()
+                    .map(|&id| ctx.entity(id))
+                    .collect::<Result<_, _>>()?;
+                entity.insert(Contents(inside));
             }
             Self::Heading(heading) => {
                 entity.insert(*heading);
@@ -368,6 +405,14 @@ impl ComponentRecord {
             }
             Self::StatOverrides(overrides) => {
                 entity.insert(overrides.clone());
+            }
+            Self::Equipment(record) => {
+                let mut equipment = Equipment::default();
+                equipment.active = record.active;
+                for &(slot, id) in &record.worn {
+                    equipment.set(slot, Some(ctx.entity(id)?));
+                }
+                entity.insert(equipment);
             }
         }
         Ok(())
