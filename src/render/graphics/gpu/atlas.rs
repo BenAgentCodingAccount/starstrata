@@ -1,10 +1,12 @@
 // Copyright (c) 2026 Starstrata Project
 // Licensed under the MIT License or Apache License 2.0, at your option.
 // See LICENSE-MIT and LICENSE-APACHE for details.
-//! Atlas layout: where each image sits in the GPU atlas texture.
+//! Atlas layout: where each image sits in the GPU atlas texture array.
 //!
-//! Pure bookkeeping, no GPU: a shelf packer plus padded pixel blocks ready
-//! for upload. Every image gets a 2-pixel border so filtered sampling at a
+//! Pure bookkeeping, no GPU: one shelf packer per page (a layer of the
+//! texture array), up to [`MAX_ATLAS_COUNT`] pages, plus padded pixel
+//! blocks ready for upload. An image goes on the first page with room; a
+//! new page opens when none has any. Every image gets a 2-pixel border so filtered sampling at a
 //! quad's edge, even on a turned grid, never reads a neighbouring image:
 //! - sprites repeat their edge pixels into the border, so a tile edge keeps
 //!   its colour;
@@ -13,9 +15,10 @@
 use std::collections::HashMap;
 
 use super::batch::ImageKey;
+use crate::render::graphics::limits::{MAX_ATLAS_COUNT, MAX_ATLAS_DIMENSION};
 
-/// Atlas texture side length in pixels.
-pub const ATLAS_SIZE: u32 = 2048;
+/// Atlas page side length in pixels.
+pub const ATLAS_SIZE: u32 = MAX_ATLAS_DIMENSION;
 
 /// Border round each image, in pixels.
 const PAD: u32 = 2;
@@ -61,9 +64,11 @@ impl ShelfPacker {
     }
 }
 
-/// A block of RGBA pixels to copy into the atlas at `(x, y)`.
+/// A block of RGBA pixels to copy into the atlas at `(x, y)` of `page`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Upload {
+    /// The page (texture array layer).
+    pub page: u32,
     /// Left edge in the atlas.
     pub x: u32,
     /// Top edge in the atlas.
@@ -76,11 +81,21 @@ pub struct Upload {
     pub rgba: Vec<u8>,
 }
 
-/// Where each image sits, as normalized texture coordinates.
+/// Where one image sits: its page and its normalized texture coordinates
+/// `[u0, v0, u1, v1]` on that page.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AtlasSpot {
+    /// The page (texture array layer).
+    pub page: u32,
+    /// `[u0, v0, u1, v1]`.
+    pub uv: [f32; 4],
+}
+
+/// Where each image sits.
 #[derive(Debug, Clone)]
 pub struct AtlasLayout {
-    packer: ShelfPacker,
-    uv: HashMap<ImageKey, [f32; 4]>,
+    pages: Vec<ShelfPacker>,
+    spots: HashMap<ImageKey, AtlasSpot>,
 }
 
 impl Default for AtlasLayout {
@@ -93,24 +108,47 @@ impl AtlasLayout {
     /// An empty atlas.
     pub fn new() -> Self {
         AtlasLayout {
-            packer: ShelfPacker::new(ATLAS_SIZE),
-            uv: HashMap::new(),
+            pages: vec![ShelfPacker::new(ATLAS_SIZE)],
+            spots: HashMap::new(),
         }
     }
 
-    /// `[u0, v0, u1, v1]` of an image, or `None` when it is not in the atlas.
-    pub fn uv(&self, key: ImageKey) -> Option<[f32; 4]> {
-        self.uv.get(&key).copied()
+    /// Where an image sits, or `None` when it is not in the atlas.
+    pub fn spot(&self, key: ImageKey) -> Option<AtlasSpot> {
+        self.spots.get(&key).copied()
     }
 
     /// Whether an image is in the atlas.
     pub fn contains(&self, key: ImageKey) -> bool {
-        self.uv.contains_key(&key)
+        self.spots.contains_key(&key)
+    }
+
+    /// How many pages are open (at least one).
+    pub fn page_count(&self) -> u32 {
+        self.pages.len() as u32
+    }
+
+    /// Reserve a `w` x `h` block on the first page with room, opening a
+    /// page when none has any. `None` when every page is full and no more
+    /// may open.
+    fn alloc(&mut self, w: u32, h: u32) -> Option<(u32, u32, u32)> {
+        for (page, packer) in self.pages.iter_mut().enumerate() {
+            if let Some((x, y)) = packer.alloc(w, h) {
+                return Some((page as u32, x, y));
+            }
+        }
+        if self.pages.len() >= MAX_ATLAS_COUNT {
+            return None;
+        }
+        let mut packer = ShelfPacker::new(ATLAS_SIZE);
+        let (x, y) = packer.alloc(w, h)?;
+        self.pages.push(packer);
+        Some((self.pages.len() as u32 - 1, x, y))
     }
 
     /// Add an RGBA image (`w * h * 4` bytes). Edge pixels are repeated into
-    /// the border. Returns the block to upload, or `None` when the atlas is
-    /// full.
+    /// the border. Returns the block to upload, or `None` when every page
+    /// is full.
     pub fn add_rgba(&mut self, key: ImageKey, w: u32, h: u32, rgba: &[u8]) -> Option<Upload> {
         self.add_with(key, w, h, |col, row| {
             // Clamp the border to the nearest edge pixel.
@@ -155,7 +193,7 @@ impl AtlasLayout {
             return None;
         }
         let (bw, bh) = (w + 2 * PAD, h + 2 * PAD);
-        let (x, y) = self.packer.alloc(bw, bh)?;
+        let (page, x, y) = self.alloc(bw, bh)?;
         let mut rgba = Vec::with_capacity((bw * bh * 4) as usize);
         for row in 0..bh as i32 {
             for col in 0..bw as i32 {
@@ -163,16 +201,15 @@ impl AtlasLayout {
             }
         }
         let s = ATLAS_SIZE as f32;
-        self.uv.insert(
-            key,
-            [
-                (x + PAD) as f32 / s,
-                (y + PAD) as f32 / s,
-                (x + PAD + w) as f32 / s,
-                (y + PAD + h) as f32 / s,
-            ],
-        );
+        let uv = [
+            (x + PAD) as f32 / s,
+            (y + PAD) as f32 / s,
+            (x + PAD + w) as f32 / s,
+            (y + PAD + h) as f32 / s,
+        ];
+        self.spots.insert(key, AtlasSpot { page, uv });
         Some(Upload {
+            page,
             x,
             y,
             w: bw,
@@ -213,9 +250,10 @@ mod tests {
             [0, 0, 255, 255],
             "bottom-right border copies blue"
         );
-        let uv = atlas.uv(ImageKey::Tile(0, Heading::S)).unwrap();
+        let spot = atlas.spot(ImageKey::Tile(0, Heading::S)).unwrap();
         let s = ATLAS_SIZE as f32;
-        assert_eq!(uv, [2.0 / s, 2.0 / s, 4.0 / s, 3.0 / s]);
+        assert_eq!(spot.uv, [2.0 / s, 2.0 / s, 4.0 / s, 3.0 / s]);
+        assert_eq!((spot.page, up.page), (0, 0));
     }
 
     #[test]
@@ -228,6 +266,99 @@ mod tests {
         // 1x1 glyph plus border: a 5x5 block; the glyph is the middle pixel.
         let centre = (2 * 5 + 2) * 4;
         assert_eq!(&up.rgba[centre..centre + 4], [255, 255, 255, 200]);
+    }
+
+    #[test]
+    fn a_full_page_opens_the_next_up_to_the_cap() {
+        let mut atlas = AtlasLayout::new();
+        // A block as big as a page (with its border), one per page.
+        let side = ATLAS_SIZE - 2 * PAD;
+        let cov = vec![0u8; (side * side) as usize];
+        for page in 0..MAX_ATLAS_COUNT as u32 {
+            let up = atlas
+                .add_coverage(ImageKey::Glyph(page.into()), side, side, &cov)
+                .expect("a new page opens");
+            assert_eq!(up.page, page);
+            assert_eq!(atlas.spot(ImageKey::Glyph(page.into())).unwrap().page, page);
+        }
+        assert_eq!(atlas.page_count(), MAX_ATLAS_COUNT as u32);
+        assert!(atlas
+            .add_coverage(ImageKey::Glyph(99), 1, 1, &[0])
+            .is_none());
+    }
+
+    #[test]
+    fn small_images_fill_an_earlier_page_first() {
+        let mut atlas = AtlasLayout::new();
+        let side = ATLAS_SIZE - 2 * PAD;
+        let cov = vec![0u8; (side * (side - 100)) as usize];
+        // Most of page 0, leaving a strip at the bottom.
+        atlas.add_coverage(ImageKey::Glyph(1), side, side - 100, &cov);
+        let big = vec![0u8; (side * 200) as usize];
+        assert_eq!(
+            atlas
+                .add_coverage(ImageKey::Glyph(2), side, 200, &big)
+                .unwrap()
+                .page,
+            1
+        );
+        // A small one still fits in page 0's strip.
+        assert_eq!(
+            atlas
+                .add_coverage(ImageKey::Glyph(3), 8, 8, &[0; 64])
+                .unwrap()
+                .page,
+            0
+        );
+    }
+
+    /// Every PNG under `assets/sprites/`, recursively.
+    fn every_sprite_file(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                every_sprite_file(&path, out);
+            } else if path.extension().is_some_and(|e| e == "png") {
+                out.push(path);
+            }
+        }
+    }
+
+    #[test]
+    fn every_sprite_file_and_a_full_glyph_set_fit_with_room_to_spare() {
+        use crate::render::graphics::sprite_loader::SpriteLoader;
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
+        let mut files = Vec::new();
+        every_sprite_file(&dir, &mut files);
+        files.sort();
+        assert!(files.len() > 100, "the whole sprite set: {}", files.len());
+        let mut atlas = AtlasLayout::new();
+        // Every file, each at four headings' worth of keys, so it is
+        // counted as often as the most a kind could load.
+        let mut key = 0u64;
+        for file in &files {
+            let s = SpriteLoader::load_sprite(file).unwrap();
+            for _ in 0..4 {
+                key += 1;
+                let up = atlas.add_rgba(ImageKey::Glyph(key), s.width(), s.height(), s.as_bytes());
+                assert!(up.is_some(), "{} did not fit", file.display());
+            }
+        }
+        // Printable ASCII at every size the UI might use, as square blocks
+        // as big as the size (larger than real glyphs).
+        for size in [10u32, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 64] {
+            let cov = vec![255u8; (size * size) as usize];
+            for _ in ' '..='~' {
+                key += 1;
+                let up = atlas.add_coverage(ImageKey::Glyph(key), size, size, &cov);
+                assert!(up.is_some(), "glyph {key} at {size} px did not fit");
+            }
+        }
+        assert!(
+            atlas.page_count() < MAX_ATLAS_COUNT as u32,
+            "pages to spare: {} of {MAX_ATLAS_COUNT}",
+            atlas.page_count()
+        );
     }
 
     #[test]

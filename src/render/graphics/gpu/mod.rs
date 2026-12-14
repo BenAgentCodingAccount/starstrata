@@ -14,6 +14,7 @@
 //! grids and a rotating camera need no change to the CPU-side layout.
 
 pub mod atlas;
+mod atlas_texture;
 pub mod batch;
 mod core;
 mod offscreen;

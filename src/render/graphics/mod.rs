@@ -43,9 +43,6 @@ pub mod ui_draw;
 pub mod asset_loader;
 
 #[cfg(feature = "graphics")]
-mod atlas;
-
-#[cfg(feature = "graphics")]
 mod glyph_cache;
 
 #[cfg(feature = "graphics")]

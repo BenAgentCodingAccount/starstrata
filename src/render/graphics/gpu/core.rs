@@ -4,7 +4,8 @@
 //! The wgpu part of the GPU renderer: device, pipeline, atlas texture and
 //! frame encoding. Shared by the window renderer and the offscreen one.
 
-use super::atlas::{AtlasLayout, Upload, ATLAS_SIZE};
+use super::atlas::AtlasLayout;
+use super::atlas_texture::{AtlasBindings, AtlasTexture};
 use super::batch::{build_frame, ImageKey, Quad, Space};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::{RenderAssets, CLEAR_COLOR};
@@ -13,10 +14,15 @@ use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
 
 /// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4.
-/// Attributes are packed tightly, in this order (see `quad.wgsl`).
+/// Attributes are packed tightly, in this order (see `quad.wgsl`). The
+/// flags word holds the space in bit 0 and the atlas page from bit
+/// [`PAGE_SHIFT`].
 const INSTANCE_WORDS: usize = 15;
 /// Bytes per quad instance.
 const INSTANCE_BYTES: usize = INSTANCE_WORDS * 4;
+
+/// Where the atlas page starts in an instance's flags word.
+const PAGE_SHIFT: u32 = 8;
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
 const GLOBALS_BYTES: u64 = 48;
@@ -58,8 +64,9 @@ pub struct GpuCore {
     device: wgpu::Device,
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
-    bind_group: wgpu::BindGroup,
-    atlas_texture: wgpu::Texture,
+    bind_layout: wgpu::BindGroupLayout,
+    sampler: wgpu::Sampler,
+    atlas: AtlasTexture,
     globals: wgpu::Buffer,
     instances: wgpu::Buffer,
     instance_capacity: usize,
@@ -101,22 +108,6 @@ impl GpuCore {
             source: wgpu::ShaderSource::Wgsl(include_str!("quad.wgsl").into()),
         });
 
-        let atlas_texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("atlas"),
-            size: wgpu::Extent3d {
-                width: ATLAS_SIZE,
-                height: ATLAS_SIZE,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
-        let atlas_view = atlas_texture.create_view(&wgpu::TextureViewDescriptor::default());
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             // Linear, with texture coordinates snapped in the shader: crisp
             // pixel art that does not shimmer when a grid is turned.
@@ -152,7 +143,7 @@ impl GpuCore {
                     visibility: wgpu::ShaderStages::FRAGMENT,
                     ty: wgpu::BindingType::Texture {
                         sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
+                        view_dimension: wgpu::TextureViewDimension::D2Array,
                         multisampled: false,
                     },
                     count: None,
@@ -165,24 +156,15 @@ impl GpuCore {
                 },
             ],
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("quad bindings"),
-            layout: &bind_layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: globals.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&atlas_view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
+        let atlas = AtlasTexture::new(
+            &device,
+            &AtlasBindings {
+                layout: &bind_layout,
+                globals: &globals,
+                sampler: &sampler,
+            },
+            1,
+        );
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("quad"),
             bind_group_layouts: &[Some(&bind_layout)],
@@ -248,8 +230,9 @@ impl GpuCore {
             device,
             queue,
             pipeline,
-            bind_group,
-            atlas_texture,
+            bind_layout,
+            sampler,
+            atlas,
             globals,
             instances,
             instance_capacity,
@@ -285,29 +268,18 @@ impl GpuCore {
         self.atlas_dirty = true;
     }
 
-    fn write_upload(&self, up: &Upload) {
-        self.queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.atlas_texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d {
-                    x: up.x,
-                    y: up.y,
-                    z: 0,
-                },
-                aspect: wgpu::TextureAspect::All,
-            },
-            &up.rgba,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(up.w * 4),
-                rows_per_image: Some(up.h),
-            },
-            wgpu::Extent3d {
-                width: up.w,
-                height: up.h,
-                depth_or_array_layers: 1,
-            },
+    /// Make room in the texture for every page `self.layout` has open.
+    fn grow_atlas(&mut self) {
+        let bindings = AtlasBindings {
+            layout: &self.bind_layout,
+            globals: &self.globals,
+            sampler: &self.sampler,
+        };
+        self.atlas.ensure_layers(
+            &self.device,
+            &self.queue,
+            &bindings,
+            self.layout.page_count(),
         );
     }
 
@@ -349,10 +321,11 @@ impl GpuCore {
             let key = ImageKey::SiteOverlay;
             uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
         }
-        for up in &uploads {
-            self.write_upload(up);
-        }
         self.layout = layout;
+        self.grow_atlas();
+        for up in &uploads {
+            self.atlas.write(&self.queue, up);
+        }
         self.atlas_dirty = false;
     }
 
@@ -374,8 +347,9 @@ impl GpuCore {
                 layout.contains(ImageKey::Glyph(k))
             })?
         };
-        // Upload new glyphs. When the atlas is full, start it again from the
-        // sprites and rebuild the frame so every glyph it needs is re-added.
+        // Upload new glyphs, opening pages as needed. When every page is
+        // full, start the atlas again from the sprites and rebuild the frame
+        // so every glyph it needs is re-added.
         let mut glyph_uploads = Vec::new();
         let mut overflow = false;
         for (key, g) in &batch.new_glyphs {
@@ -404,8 +378,9 @@ impl GpuCore {
                 }
             }
         }
+        self.grow_atlas();
         for up in &glyph_uploads {
-            self.write_upload(up);
+            self.atlas.write(&self.queue, up);
         }
 
         pack_instances(&batch.quads, &self.layout, &mut self.instance_bytes);
@@ -442,7 +417,7 @@ impl GpuCore {
             });
             if count > 0 {
                 pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, &self.bind_group, &[]);
+                pass.set_bind_group(0, self.atlas.bind_group(), &[]);
                 pass.set_vertex_buffer(0, self.instances.slice(..));
                 pass.draw(0..4, 0..count as u32);
             }
@@ -508,9 +483,10 @@ fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec<u8>) {
     out.reserve(quads.len() * INSTANCE_BYTES);
     let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
     for q in quads {
-        let Some(mut uv) = layout.uv(q.image) else {
+        let Some(spot) = layout.spot(q.image) else {
             continue;
         };
+        let mut uv = spot.uv;
         if q.image == ImageKey::White {
             // Sample the middle of the white block only.
             let (u, v) = ((uv[0] + uv[2]) / 2.0, (uv[1] + uv[3]) / 2.0);
@@ -524,10 +500,11 @@ fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec<u8>) {
         }
         word(u32::from_le_bytes(q.mul));
         word(u32::from_le_bytes(q.tint));
-        word(match q.space {
+        let space = match q.space {
             Space::World => 1,
             Space::Screen => 0,
-        });
+        };
+        word(space | spot.page << PAGE_SHIFT);
         for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
             word(v.to_bits());
         }
@@ -562,6 +539,25 @@ mod tests {
         let at = out.as_ptr();
         pack_instances(&[quad], &layout, &mut out);
         assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
+    }
+
+    #[test]
+    fn the_page_rides_in_the_flags_word() {
+        use super::super::atlas::ATLAS_SIZE;
+        let mut layout = AtlasLayout::new();
+        // Fill page 0, so the overlay lands on page 1.
+        let side = ATLAS_SIZE - 4;
+        let cov = vec![0u8; (side * side) as usize];
+        let _ = layout.add_coverage(ImageKey::Glyph(1), side, side, &cov);
+        let up = layout
+            .add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4])
+            .unwrap();
+        assert_eq!(up.page, 1);
+        let quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
+        let mut out = Vec::new();
+        pack_instances(&[quad], &layout, &mut out);
+        let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
+        assert_eq!(flags, 1 | 1 << PAGE_SHIFT, "world space on page 1");
     }
 
     #[test]

@@ -1,5 +1,8 @@
 // Starstrata GPU renderer: one instanced, textured quad per draw item.
 //
+// Flags: bit 0 marks a world quad; bits 8 and up are the atlas page (the
+// texture array layer) its image is on.
+//
 // World quads (flags bit 0) are first placed by their grid's pose (turn,
 // then move, into the frame of the grid the player is on), then go through
 // the camera: screen = view * (p - cam) + centre. Screen quads are already
@@ -15,7 +18,8 @@ struct Globals {
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
-@group(0) @binding(1) var atlas: texture_2d<f32>;
+// One layer per atlas page.
+@group(0) @binding(1) var atlas: texture_2d_array<f32>;
 @group(0) @binding(2) var atlas_sampler: sampler;
 
 struct Instance {
@@ -33,6 +37,7 @@ struct VertexOut {
     @location(0) uv: vec2<f32>,
     @location(1) mul: vec4<f32>,
     @location(2) tint: vec4<f32>,
+    @location(3) @interpolate(flat) page: u32,
 };
 
 @vertex
@@ -63,6 +68,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
     out.uv = mix(inst.uv.xy, inst.uv.zw, corner);
     out.mul = inst.mul;
     out.tint = inst.tint;
+    out.page = inst.flags >> 8u;
     return out;
 }
 
@@ -78,6 +84,7 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 // linear sampler. `fwidth` must run in uniform control flow, so this is
 // called unconditionally, before any branch.
 fn smooth_nearest_uv(uv: vec2<f32>) -> vec2<f32> {
+    // Every page is the same size.
     let size = vec2<f32>(textureDimensions(atlas));
     let p = uv * size;
     // A solid-colour quad has constant uv (zero derivative).
@@ -89,7 +96,7 @@ fn smooth_nearest_uv(uv: vec2<f32>) -> vec2<f32> {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv));
+    let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
     var rgb = t.rgb * in.mul.rgb;
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
     let a = t.a * in.mul.a;

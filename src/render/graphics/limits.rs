@@ -48,22 +48,24 @@ pub const MAX_FRAMEBUFFER_DIMENSION: u32 = 4096;
 /// ([`MAX_RESOURCE_MEMORY_BYTES`]).
 pub const MAX_FRAMEBUFFER_BYTES: usize = 67_108_864;
 
-/// Maximum width or height in pixels for a single sprite atlas.
+/// Width and height in pixels of one GPU atlas page
+/// (`gpu::atlas::ATLAS_SIZE`).
 ///
 /// 2048 px matches the image/framebuffer ceiling so atlas textures never
 /// exceed the GPU texture limit implied by [`MAX_IMAGE_DIMENSION`].
 pub const MAX_ATLAS_DIMENSION: u32 = 2048;
 
-/// Maximum number of sprite atlases that may exist simultaneously.
+/// Most pages the GPU atlas opens (layers of its texture array).
 ///
-/// Caps total atlas texture memory and prevents unbounded atlas creation.
+/// Caps atlas texture memory: 8 pages of 2048 x 2048 RGBA is 128 MiB, half
+/// the resource pool. A page holds about 3000 tile-sized sprites, so the
+/// cap is far above what the game loads.
 pub const MAX_ATLAS_COUNT: usize = 8;
 
-/// Maximum number of sprites packed into a single atlas.
-///
-/// Keeps per-atlas bookkeeping bounded and limits per-atlas fragment
-/// metadata size.
-pub const MAX_SPRITES_PER_ATLAS: usize = 256;
+// Every page fits the resource pool together.
+const _: () = assert!(
+    MAX_ATLAS_COUNT * (MAX_ATLAS_DIMENSION as usize).pow(2) * 4 <= MAX_RESOURCE_MEMORY_BYTES
+);
 
 /// Total resource-pool memory budget in bytes.
 ///
@@ -109,13 +111,6 @@ pub enum AssetSizeError {
     FontFileTooLarge { actual: usize, limit: usize },
     /// Font file exists but is malformed / unparseable.
     FontMalformed,
-    /// Atlas would exceed [`MAX_SPRITES_PER_ATLAS`] sprites.
-    AtlasFull { actual: usize, limit: usize },
-    /// Atlas width or height exceeds [`MAX_ATLAS_DIMENSION`].
-    AtlasTooLarge { actual: usize, limit: usize },
-    /// Creating/adding to an atlas would exceed the resource pool
-    /// ([`MAX_RESOURCE_MEMORY_BYTES`]).
-    TextureBudgetExceeded { actual: usize, limit: usize },
     /// Glyph cache would exceed [`MAX_GLYPH_CACHE_ENTRIES`] entries.
     GlyphCacheFull { actual: usize, limit: usize },
     /// Framebuffer width/height or bytes exceed the framebuffer pool caps.
@@ -141,21 +136,6 @@ impl fmt::Display for AssetSizeError {
                 MAX_FONT_FILE_BYTES
             ),
             AssetSizeError::FontMalformed => f.write_str("font file is malformed or unparseable"),
-            AssetSizeError::AtlasFull { actual, limit } => write!(
-                f,
-                "atlas is full: {actual} sprites, limit {limit} ({} max per atlas)",
-                MAX_SPRITES_PER_ATLAS
-            ),
-            AssetSizeError::AtlasTooLarge { actual, limit } => write!(
-                f,
-                "atlas dimensions {actual} exceed limit {limit} ({} px max side)",
-                MAX_ATLAS_DIMENSION
-            ),
-            AssetSizeError::TextureBudgetExceeded { actual, limit } => write!(
-                f,
-                "texture budget {actual} bytes exceeds limit {limit} ({} bytes max)",
-                MAX_RESOURCE_MEMORY_BYTES
-            ),
             AssetSizeError::GlyphCacheFull { actual, limit } => write!(
                 f,
                 "glyph cache full: {actual} entries, limit {limit} ({} max)",
@@ -185,7 +165,6 @@ mod tests {
         assert_eq!(MAX_FRAMEBUFFER_BYTES, 67_108_864);
         assert_eq!(MAX_ATLAS_DIMENSION, 2048);
         assert_eq!(MAX_ATLAS_COUNT, 8);
-        assert_eq!(MAX_SPRITES_PER_ATLAS, 256);
         assert_eq!(MAX_RESOURCE_MEMORY_BYTES, 268_435_456);
         assert_eq!(MAX_GLYPH_CACHE_ENTRIES, 4096);
         assert_eq!(MAX_GLYPH_CACHE_BYTES, 33_554_432);
