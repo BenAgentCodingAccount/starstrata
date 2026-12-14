@@ -12,6 +12,10 @@
 //!   (Open, a ladder) there is no ceiling, so the tile itself shows.
 //! - Space seen through Space is just space: the view stops at the top of
 //!   a column of Space, so open space is not drawn darker than it is.
+//! - An Open tile right over Space is shown as Space ([`shown_as`]): a
+//!   hole onto nothing looks like space, though it is still Open to the
+//!   simulation (air, light and walking work as on any Open tile). Seen
+//!   from above, it counts as Space for the rule before.
 //! - A view may start above a grid's highest level: another grid seen from
 //!   a higher one. The levels it lacks up there are empty space, so its top
 //!   level is seen as through Space (a sealed room shows its roof).
@@ -120,6 +124,29 @@ pub struct SightEnd {
     /// The tile at `depth` is a room seen through Space: its roof shows,
     /// not what is on it.
     pub roof: bool,
+}
+
+/// The kind tile `kind` is shown as, given `below`, the same tile on the
+/// level beneath (`None` with no level beneath): an Open tile over Space
+/// shows as Space, every other tile as itself. Display only: the snapshot
+/// and the look window draw and name the tile by it, while the simulation
+/// keeps the tile Open.
+pub fn shown_as(kind: TileKind, below: Option<TileKind>) -> TileKind {
+    match (kind, below) {
+        (TileKind::Open, Some(TileKind::Space)) => TileKind::Space,
+        _ => kind,
+    }
+}
+
+/// [`shown_as`] for tile `(x, y)` of level `z` of `grid`. `None` when the
+/// level or tile does not exist.
+pub fn shown_kind(grid: &Grid, x: u16, y: u16, z: i16) -> Option<TileKind> {
+    let kind = grid.level(z)?.tile_map.tile(x, y)?;
+    let below = z
+        .checked_sub(1)
+        .and_then(|bz| grid.level(bz))
+        .and_then(|l| l.tile_map.tile(x, y));
+    Some(shown_as(kind, below))
 }
 
 /// Looking down through one grid's levels. Built once for a frame or a
@@ -244,7 +271,12 @@ impl<'a> SightDown<'a> {
             }
         }
         // Space seen through Space is just space: stop at the top of it.
-        while depth > 0 && kinds[depth] == TileKind::Space && kinds[depth - 1] == TileKind::Space {
+        // An Open tile over Space shows as Space ([`shown_as`]), so it
+        // counts as Space here.
+        while depth > 0
+            && kinds[depth] == TileKind::Space
+            && matches!(kinds[depth - 1], TileKind::Space | TileKind::Open)
+        {
             depth -= 1;
         }
         SightEnd {

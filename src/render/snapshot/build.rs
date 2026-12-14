@@ -337,7 +337,7 @@ fn grid_layer_snapshot(
     let cells = width as usize * height as usize;
 
     let (kinds, states) = tile_map.cells();
-    let tiles = kinds.to_vec();
+    let tiles = shown_tiles(the_grid, kinds, z);
     let mut tile_states = vec![None; cells];
     let mut pressure_pa = vec![0; cells];
     let mut temperature_ck = vec![0; cells];
@@ -404,6 +404,24 @@ fn grid_layer_snapshot(
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+    }
+}
+
+/// Level `z`'s tiles (`kinds`, row-major) as they are drawn: each through
+/// [`crate::game::sight::shown_as`] with the same tile of the level
+/// beneath, so a hole onto Space shows as Space.
+fn shown_tiles(grid: &crate::game::Grid, kinds: &[TileKind], z: i16) -> Vec<TileKind> {
+    let below = z
+        .checked_sub(1)
+        .and_then(|bz| grid.level(bz))
+        .map(|l| l.tile_map.cells().0);
+    match below {
+        Some(below) => kinds
+            .iter()
+            .zip(below)
+            .map(|(&kind, &b)| crate::game::sight::shown_as(kind, Some(b)))
+            .collect(),
+        None => kinds.to_vec(),
     }
 }
 

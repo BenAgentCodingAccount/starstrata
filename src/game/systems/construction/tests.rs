@@ -354,8 +354,10 @@ fn subfloor_deconstruct_over_a_lower_level_gives_open() {
 }
 
 #[test]
-fn subfloor_deconstruct_over_space_on_the_level_below_gives_space() {
+fn a_hole_over_space_below_is_open_shown_as_space_and_holds_its_items() {
     let (mut engine, player) = engine_over_a_lower_level(TileKind::Space);
+    let at = Position::primary(5, 6);
+    engine.spawn_with_id((at, crate::game::items::item_of_kind(1, 1)));
     place_and_work_site(
         &mut engine,
         player,
@@ -366,8 +368,20 @@ fn subfloor_deconstruct_over_space_on_the_level_below_gives_space() {
     );
     assert_eq!(
         engine.tile_map().tile(5, 6),
+        Some(TileKind::Open),
+        "the same hole as over a floor, to the simulation"
+    );
+    let grid = engine.grids().primary();
+    assert_eq!(
+        crate::game::sight::shown_kind(grid, 5, 6, 0),
         Some(TileKind::Space),
-        "a hole over nothing is Space"
+        "drawn as Space: it opens onto nothing"
+    );
+    engine.tick();
+    assert_eq!(
+        ground_stacks(&mut engine, at, 1),
+        vec![1],
+        "nothing to land on below, so the wrench stays put"
     );
 }
 

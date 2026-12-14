@@ -198,13 +198,15 @@ pub fn deconstruct_result_kind(
 /// given the level's underlay and `below`, the same tile on the level
 /// beneath (`None` when there is no level beneath).
 ///
-/// With a level beneath, the hole is Open (seen and fallen through) unless
-/// the tile below is Space: a hole over nothing is just Space. With no
-/// level beneath, the level's own underlay decides, and an Open underlay
-/// with nothing under it is Space too.
+/// With a level beneath, the hole is always Open, whatever lies below:
+/// air, light and sight pass down through it and it does not block
+/// walking, the same everywhere. (Things on it fall only where the tile
+/// below holds them; over Space they stay put.) Over Space it is *drawn*
+/// as Space ([`crate::game::sight::shown_as`]), which is display only.
+/// With no level beneath, the level's own underlay decides, and an Open
+/// underlay with nothing under it is Space.
 pub fn bare_tile(underlay: Underlay, below: Option<TileKind>) -> TileKind {
     match below {
-        Some(TileKind::Space) => TileKind::Space,
         Some(_) => TileKind::Open,
         None => match underlay_tile(underlay) {
             TileKind::Open => TileKind::Space,
@@ -319,14 +321,18 @@ mod tests {
     }
 
     #[test]
-    fn a_hole_is_open_over_a_level_and_space_over_space_or_nothing() {
+    fn a_hole_is_open_over_any_level_and_the_underlay_over_nothing() {
         for underlay in [Underlay::Ground, Underlay::Space, Underlay::Open] {
-            // Anything but Space below: Open, whatever the underlay says.
-            for below in [TileKind::Floor, TileKind::Wall, TileKind::Open] {
+            // Any level below: Open, whatever the underlay or the tile
+            // below (over Space it is only drawn as Space).
+            for below in [
+                TileKind::Floor,
+                TileKind::Wall,
+                TileKind::Open,
+                TileKind::Space,
+            ] {
                 assert_eq!(bare_tile(underlay, Some(below)), TileKind::Open);
             }
-            // Space below: a hole over nothing is Space.
-            assert_eq!(bare_tile(underlay, Some(TileKind::Space)), TileKind::Space);
         }
         // No level below: the underlay, and never Open over nothing.
         assert_eq!(bare_tile(Underlay::Ground, None), TileKind::Ground);
