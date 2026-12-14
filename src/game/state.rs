@@ -6,17 +6,20 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Record of a tile state (door/airlock) in the simulation state.
+/// Record of a tile's dynamic state (door, airlock, machine) in the
+/// simulation state. SAVE_VERSION 26+: the [`TileState`] itself, saved by
+/// serde under its variant and field names, was a `kind` code and one bool.
+///
+/// [`TileState`]: crate::game::world::TileState
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TileStateRecord {
     /// X coordinate.
     pub x: u16,
     /// Y coordinate.
     pub y: u16,
-    /// Kind: 0 = door, 1 = airlock.
-    pub kind: u8,
-    /// For door: true = open; for airlock: true = unsealed (open).
-    pub value: bool,
+    /// The tile's state. A door's state loads only onto a door and an
+    /// airlock's only onto an airlock (`persistence::grids`).
+    pub state: crate::game::world::TileState,
 }
 
 /// A place in a save: `(grid, x, y, z)`.
@@ -199,10 +202,11 @@ pub struct SimState {
     pub docks: Vec<crate::game::dock::DockLink>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
-    /// Queued player commands, each as `(code, a, b)`: see
-    /// `persistence::commands` for the codes. The numbers are `i64`, so a
-    /// `PickUp`'s `u64` item id is kept whole. Saves are RON text, so saves
-    /// written with the older `i16` numbers read the same.
+    /// Queued player commands, oldest first. SAVE_VERSION 26+: each the
+    /// [`PlayerCommand`] itself, saved by serde, was a `(code, a, b)` tuple.
+    /// Loading checks each one (`persistence::commands`).
+    ///
+    /// [`PlayerCommand`]: crate::game::world::PlayerCommand
     pub input_buffer: Vec<crate::game::persistence::CommandRecord>,
 }
 
@@ -211,6 +215,7 @@ impl SimState {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::world::{MoveIntent, PlayerCommand};
 
     #[test]
     fn sim_state_serialization_roundtrip() {
@@ -240,8 +245,7 @@ mod tests {
                     tile_states: vec![TileStateRecord {
                         x: 3,
                         y: 4,
-                        kind: 0,
-                        value: true,
+                        state: crate::game::world::TileState::Door { open: true },
                     }],
                 }],
             }],
@@ -273,7 +277,12 @@ mod tests {
                     ],
                 },
             ],
-            input_buffer: vec![(0, 1, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)],
+            input_buffer: vec![
+                PlayerCommand::Move(MoveIntent::right()),
+                PlayerCommand::Interact,
+                PlayerCommand::PickUp { item: 0, count: 0 },
+                PlayerCommand::Drop { slot: 0, count: 0 },
+            ],
         };
 
         let ron = ron::ser::to_string(&state).unwrap();

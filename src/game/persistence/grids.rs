@@ -6,7 +6,9 @@ use crate::game::atmosphere::{Atmosphere, GAS_COUNT};
 use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
 use crate::game::level::{Level, Levels};
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
-use crate::game::world::{discriminant_to_tile, TileKind, TileMap, TileState, Underlay};
+use crate::game::world::{
+    discriminant_to_tile, tile_to_discriminant, TileKind, TileMap, TileState, Underlay,
+};
 
 use super::validate::{bad, LoadError};
 
@@ -32,15 +34,13 @@ fn level_record(level: &Level) -> LevelRecord {
     let mut tile_states = Vec::new();
     for y in 0..h {
         for x in 0..w {
-            tiles.push(map.tile(x, y).expect("tile in bounds") as u8);
+            // The same table the loader reads with (`discriminant_to_tile`).
+            tiles.push(tile_to_discriminant(
+                map.tile(x, y).expect("tile in bounds"),
+            ));
             subfloor.push(map.has_subfloor(x, y));
             if let Some(state) = map.state(x, y) {
-                let (kind, value) = match state {
-                    TileState::Door { open } => (0u8, open),
-                    TileState::Airlock { sealed } => (1u8, !sealed), // store "open" = !sealed
-                    TileState::Machine { on } => (2u8, on),
-                };
-                tile_states.push(TileStateRecord { x, y, kind, value });
+                tile_states.push(TileStateRecord { x, y, state });
             }
         }
     }
@@ -98,7 +98,9 @@ pub(super) fn grid_from_record(record: &GridRecord) -> Result<Grid, LoadError> {
 ///
 /// Fails unless the map is at least 1x1 and the record holds exactly one
 /// known tile and one subfloor flag per cell. That also bounds the map's
-/// size by the save's: a small save can't ask for a huge map.
+/// size by the save's: a small save can't ask for a huge map. Fails too
+/// when a tile state, heading or override is off the map, or a door's or
+/// an airlock's state sits on another kind of tile.
 fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
     let cells = w as usize * h as usize;
@@ -115,7 +117,7 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
         let y = (idx / w as usize) as u16;
         let kind = discriminant_to_tile(tile_byte)
             .map_err(|_| bad(format!("unknown tile {tile_byte} at ({x}, {y})")))?;
-        let _ = tile_map.set_tile(x, y, kind);
+        tile_map.set_tile(x, y, kind).map_err(set_failed)?;
     }
     // Level-wide underlay (0 = Ground, 1 = Space, 2 = Open).
     tile_map.set_underlay(match record.underlay {
@@ -136,30 +138,31 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     for (idx, &flag) in record.subfloor.iter().enumerate() {
         let x = (idx % w as usize) as u16;
         let y = (idx / w as usize) as u16;
-        let _ = tile_map.set_subfloor(x, y, flag);
+        tile_map.set_subfloor(x, y, flag).map_err(set_failed)?;
     }
     for ts in &record.tile_states {
         on_map(ts.x, ts.y, "a tile state")?;
         let tile = tile_map.tile(ts.x, ts.y);
         // A door's or an airlock's state belongs on a door or an airlock;
         // a machine's on whatever tile can be switched (defs decide).
-        let state = match (ts.kind, tile) {
-            (0, Some(TileKind::Door)) => TileState::Door { open: ts.value },
-            (1, Some(TileKind::Airlock)) => TileState::Airlock { sealed: !ts.value },
-            (2, _) => TileState::Machine { on: ts.value },
-            (0 | 1, _) => {
-                return Err(bad(format!(
-                    "a door or airlock state on a {tile:?} at ({}, {})",
-                    ts.x, ts.y
-                )))
-            }
-            (other, _) => return Err(bad(format!("unknown tile state {other}"))),
+        let fits = match ts.state {
+            TileState::Door { .. } => tile == Some(TileKind::Door),
+            TileState::Airlock { .. } => tile == Some(TileKind::Airlock),
+            TileState::Machine { .. } => true,
         };
-        let _ = tile_map.set_state(ts.x, ts.y, state);
+        if !fits {
+            return Err(bad(format!(
+                "a {:?} state on a {tile:?} at ({}, {})",
+                ts.state, ts.x, ts.y
+            )));
+        }
+        tile_map
+            .set_state(ts.x, ts.y, ts.state)
+            .map_err(set_failed)?;
     }
     for (&(x, y), &heading) in &record.tile_headings {
         on_map(x, y, "a tile heading")?;
-        let _ = tile_map.set_heading(x, y, heading);
+        tile_map.set_heading(x, y, heading).map_err(set_failed)?;
     }
     let mut level = Level::new(tile_map);
     for (&(x, y), tile_override) in &record.tile_overrides {
@@ -182,4 +185,11 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
         record.atmos_energy.clone(),
     );
     Ok(level)
+}
+
+/// A [`LoadError`] for a `TileMap` setter that refused a value. The checks
+/// before each call keep every value on the map, so a save never gets here
+/// unless those checks miss a case.
+fn set_failed(why: &'static str) -> LoadError {
+    bad(format!("level map: {why}"))
 }
