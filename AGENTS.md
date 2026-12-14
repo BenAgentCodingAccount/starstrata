@@ -69,7 +69,7 @@ starstrata/
 ├── src/
 │   ├── main.rs          # Binary entry: launch, build engine and renderer, hand off to a loop
 │   ├── app/             # Binary-only code: renderer choice, terminal loop (its inventory: `terminal_inventory.rs`), the window game
-│   │                    #   (`graphics/`: a winit app run by `run_app`, one file per step; open screens in `screens/`), window input (`winit_input/`)
+│   │                    #   (`graphics/`: a winit app run by `run_app`, one file per step; open screens in `screens/`, the inventory panel and its tab in `inventory_panel/`), window input (`winit_input/`)
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
@@ -112,7 +112,7 @@ starstrata/
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1; demo_scene/outpost: the second station)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
 │   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order)
-│   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words
+│   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, routines, characters, slots, layers, encumbrance, outfits; `sprite` keys name the art)

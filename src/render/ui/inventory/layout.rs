@@ -5,10 +5,11 @@
 
 use super::panes::{pane_layouts, PaneLayout};
 use super::paperdoll;
+use super::tab;
 use super::view::InventoryView;
 use super::Spot;
 
-/// Margin from the window's top-left corner to the screen's panel.
+/// Margin from the window's edges to the screen's panel, where it starts.
 pub const MARGIN: i32 = 24;
 /// Padding inside the screen's panel.
 pub const PAD: i32 = 12;
@@ -20,6 +21,10 @@ pub const SPLIT: i32 = 20;
 pub const BAR_H: u32 = 12;
 /// Height of one text line below the paperdoll.
 pub const LINE_H: i32 = 18;
+/// Size of the collapse button's square, at the title bar's right end.
+pub const COLLAPSE: u32 = 20;
+/// How much of the panel stays on screen when dragged off an edge.
+pub const KEEP_ON_SCREEN: i32 = 60;
 
 /// A rectangle in framebuffer pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +61,10 @@ impl Rect {
 pub struct Layout {
     /// The background panel around everything.
     pub panel: Rect,
+    /// The strip along the panel's top: dragging it moves the panel.
+    pub title_bar: Rect,
+    /// The collapse button at the title bar's right end.
+    pub collapse: Rect,
     /// Where the title starts.
     pub title: (i32, i32),
     /// The paperdoll grid's top-left corner.
@@ -73,10 +82,21 @@ pub struct Layout {
 const TEXT_LINES: i32 = 4;
 
 impl Layout {
-    /// Lay out `view` in a `win_w` x `win_h` window.
-    pub fn new(view: &InventoryView, (_win_w, win_h): (u32, u32)) -> Self {
-        let left = MARGIN + PAD;
-        let top = MARGIN + PAD;
+    /// Lay out `view` in a `win` sized window where it opens by default:
+    /// at the left, its bottom just above the inventory tab.
+    pub fn new(view: &InventoryView, win: (u32, u32)) -> Self {
+        let first = Self::at(view, win, (MARGIN, MARGIN));
+        let top = tab::tab_rect(win).y - tab::TAB_GAP - first.panel.h as i32;
+        Self::at(view, win, (MARGIN, top.max(0)))
+    }
+
+    /// Lay out `view` in a `win` sized window with the panel's top-left
+    /// corner at `origin`. Where the panel is never changes its shape (the
+    /// panes wrap at a height set by the window), so moving it only moves
+    /// everything by the same amount.
+    pub fn at(view: &InventoryView, win: (u32, u32), (ox, oy): (i32, i32)) -> Self {
+        let left = ox + PAD;
+        let top = oy + PAD;
         let doll = (left, top + TITLE_H);
         let (doll_w, doll_h) = paperdoll::size();
         let bar = Rect {
@@ -88,8 +108,9 @@ impl Layout {
         let lines = (left, bar.bottom() + 6);
         let left_bottom = lines.1 + TEXT_LINES * LINE_H;
         let panes_x = left + doll_w as i32 + SPLIT;
-        let floor = (win_h as i32 - MARGIN - PAD).max(left_bottom);
-        let panes = pane_layouts(&view.panes, (panes_x, top), floor);
+        let floor = (oy + max_height(win) - PAD).max(left_bottom);
+        // Below the title bar, level with the paperdoll.
+        let panes = pane_layouts(&view.panes, (panes_x, doll.1), floor);
         let right = panes
             .iter()
             .map(|p| p.rect.right())
@@ -101,19 +122,38 @@ impl Layout {
             .max()
             .unwrap_or(0)
             .max(left_bottom);
+        let panel = Rect {
+            x: ox,
+            y: oy,
+            w: (right + PAD - ox) as u32,
+            h: (bottom + PAD - oy) as u32,
+        };
+        let title_bar = Rect {
+            h: (PAD + TITLE_H) as u32,
+            ..panel
+        };
+        let collapse = Rect {
+            x: panel.right() - PAD - COLLAPSE as i32,
+            y: oy + (title_bar.h as i32 - COLLAPSE as i32) / 2,
+            w: COLLAPSE,
+            h: COLLAPSE,
+        };
         Self {
-            panel: Rect {
-                x: MARGIN,
-                y: MARGIN,
-                w: (right + PAD - MARGIN) as u32,
-                h: (bottom + PAD - MARGIN) as u32,
-            },
+            panel,
+            title_bar,
+            collapse,
             title: (left, top),
             doll,
             panes,
             bar,
             lines,
         }
+    }
+
+    /// Whether pixel `(px, py)` is on the title bar's drag strip (not its
+    /// collapse button).
+    pub fn on_title_bar(&self, px: i32, py: i32) -> bool {
+        self.title_bar.contains(px, py) && !self.collapse.contains(px, py)
     }
 
     /// The spot under pixel `(px, py)`: a slot box, a pane's row or its
@@ -138,4 +178,19 @@ impl Layout {
             }
         }
     }
+}
+
+/// The tallest the panel gets in a window `win_h` high: from [`MARGIN`]
+/// below the top to just above the inventory tab.
+fn max_height((_, win_h): (u32, u32)) -> i32 {
+    tab::tab_rect((0, win_h)).y - tab::TAB_GAP - MARGIN
+}
+
+/// `origin` moved so at least [`KEEP_ON_SCREEN`] pixels of a `w` wide
+/// panel's title bar stay in a `win` sized window.
+pub fn clamp_origin((x, y): (i32, i32), w: u32, (win_w, win_h): (u32, u32)) -> (i32, i32) {
+    let min_x = KEEP_ON_SCREEN - w as i32;
+    let max_x = (win_w as i32 - KEEP_ON_SCREEN).max(min_x);
+    let max_y = (win_h as i32 - PAD - TITLE_H).max(0);
+    (x.clamp(min_x, max_x), y.clamp(0, max_y))
 }

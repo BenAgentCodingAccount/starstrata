@@ -13,6 +13,7 @@ use crate::render::ui::UiElement;
 type Rgba = (u8, u8, u8, u8);
 
 const PANEL: Rgba = (12, 14, 22, 235);
+const TITLE_BAR: Rgba = (28, 32, 46, 245);
 const BOX: Rgba = (40, 44, 60, 240);
 const BOX_HOVER: Rgba = (58, 64, 86, 240);
 const BOX_ACTIVE: Rgba = (54, 84, 150, 250);
@@ -93,15 +94,33 @@ impl InventoryScreen {
     /// Everything to draw for `view` in a `win` sized window; an open
     /// popup is the last element.
     pub fn elements(&self, view: &InventoryView, win: (u32, u32)) -> Vec<UiElement> {
-        let layout = Layout::new(view, win);
-        let mut out = vec![panel(layout.panel, PANEL)];
+        let layout = self.layout(view, win);
+        let mut out = vec![
+            panel(layout.panel, PANEL),
+            panel(layout.title_bar, TITLE_BAR),
+        ];
+        let title_w = (layout.collapse.x - layout.title.0).max(0) as u32;
         out.push(text(
             layout.title.0,
             layout.title.1,
             TITLE,
             TEXT,
-            "Inventory  (click: take/put, right click or M: menu, X: swap hands, I: close)"
-                .to_string(),
+            fit(
+                "Inventory  (click: take/put, right click: menu, X: swap hands, drag here to move)",
+                title_w,
+                TITLE,
+            ),
+        ));
+        out.push(panel(layout.collapse, BOX_HOVER));
+        let c = layout.collapse;
+        out.push(panel(
+            Rect {
+                x: c.x + 5,
+                y: c.y + c.h as i32 / 2 - 1,
+                w: c.w - 10,
+                h: 2,
+            },
+            TEXT,
         ));
         for &(slot, _, _) in &DOLL {
             let r = paperdoll::slot_rect(layout.doll, slot);

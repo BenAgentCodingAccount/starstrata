@@ -10,7 +10,7 @@ use starstrata::render::snapshot::RenderSnapshot;
 use starstrata::render::ui::{Anchor, UiElement};
 use starstrata::render::RenderBackend;
 
-use super::glue::{camera, tile_at_cursor};
+use super::glue::{camera, tile_at_cursor, window_to_fb};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -43,6 +43,7 @@ pub(super) fn compose_frame(
     if ui.view.debug_overlay {
         push_debug_overlay(&mut snapshot, backend);
     }
+    push_inventory(&mut snapshot, engine, backend, handler, ui);
     push_screens(&mut snapshot, engine, backend, ui);
     update_hover(engine, backend, handler, ui);
     push_hover(&mut snapshot, backend, ui);
@@ -111,6 +112,22 @@ fn push_debug_overlay(snapshot: &mut RenderSnapshot, backend: &mut RenderBackend
     });
 }
 
+/// The inventory tab, and the panel while it is open (under any screen).
+fn push_inventory(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &UiState,
+) {
+    let cursor = handler
+        .cursor
+        .map(|(x, y)| window_to_fb(handler, backend, x as i32, y as i32));
+    snapshot
+        .ui
+        .extend(ui.inventory.elements(engine, backend, cursor));
+}
+
 /// Every open screen, in drawing order.
 fn push_screens(
     snapshot: &mut RenderSnapshot,
@@ -127,7 +144,8 @@ fn push_screens(
 }
 
 /// Refresh the hovered tile's look when the cursor moved to another tile or
-/// the game ticked. Nothing is hovered while a screen is open.
+/// the game ticked. Nothing is hovered while a screen is open, nor under
+/// the inventory panel or its tab.
 fn update_hover(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -137,6 +155,10 @@ fn update_hover(
     let hovered = handler
         .cursor
         .filter(|_| !ui.screens.any_open())
+        .filter(|&(x, y)| {
+            let fb = window_to_fb(handler, backend, x as i32, y as i32);
+            !ui.inventory.covers(fb, engine, backend)
+        })
         .and_then(|cursor| tile_at_cursor(handler, backend, cursor));
     let Some(tile) = hovered else {
         ui.hover = None;

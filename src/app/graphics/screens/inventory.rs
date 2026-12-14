@@ -1,6 +1,7 @@
 //! The inventory screen in the window: the engine's view in, clicks and
 //! hover by framebuffer pixel, the item menu and quantity prompt hit-tested
-//! as menus (they are the screen's last element).
+//! as menus (they are the screen's last element). It is never pushed on
+//! the stack: the inventory panel (`inventory_panel/`) uses this impl.
 
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
@@ -16,21 +17,6 @@ use super::{hit, Cx, Outcome, Screen};
 /// The window's size in framebuffer pixels.
 fn win(backend: &RenderBackend) -> (u32, u32) {
     (backend.width(), backend.height())
-}
-
-/// The screen opened by a number key: the cursor on that row of the
-/// first pane.
-pub(in crate::app::graphics) fn open_at_row(engine: &GameEngine, row: u8) -> InventoryScreen {
-    let mut screen = InventoryScreen::new();
-    if let Some(view) = InventoryView::of_player(engine, &screen.open) {
-        let cx = InvCx {
-            view: &view,
-            rules: &EngineRules(engine),
-            win: (0, 0),
-        };
-        screen.handle(InvInput::Key(StarstrataInput::SlotKey(row)), &cx);
-    }
-    screen
 }
 
 impl Screen for InventoryScreen {
@@ -107,13 +93,5 @@ impl Screen for InventoryScreen {
             };
             InventoryScreen::point(self, (fx as i32, fy as i32), &cx);
         }
-    }
-
-    fn blocks_held_zoom(&self) -> bool {
-        true
-    }
-
-    fn releases_held_on_close(&self) -> bool {
-        true
     }
 }
