@@ -101,14 +101,12 @@ pub struct MoveSpeed {
 )]
 pub struct StepCooldown(pub u16);
 
-/// A door this crew member opened and must close once past, with its grid
-/// and level: the crew member may be on another level by then (down the
-/// stairs whose landing is the door).
-/// `None` means the crew member has no open door to close.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
-)]
-pub struct OpenedDoor(pub Option<Position>);
+/// The doors this crew member opened and must close once past, in the
+/// order it opened them, each with its grid and level: the crew member may
+/// be on another level by then (down the stairs whose landing is the door).
+/// Empty means it has no open door to close.
+#[derive(Debug, Clone, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize)]
+pub struct OpenedDoor(pub Vec<Position>);
 
 /// Crew role: determines home/work spots and shift behavior.
 #[derive(

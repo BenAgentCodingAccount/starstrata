@@ -151,7 +151,7 @@ mod tests {
                 Path(vec![]),
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
-                OpenedDoor(None),
+                OpenedDoor(Vec::new()),
                 Heading::W,
             ),
         );
@@ -164,7 +164,7 @@ mod tests {
                 Path(vec![]),
                 MoveSpeed { ticks_per_step: 1 },
                 StepCooldown(0),
-                OpenedDoor(None),
+                OpenedDoor(Vec::new()),
                 Heading::E,
             ),
         );

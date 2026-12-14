@@ -295,7 +295,7 @@ mod tests {
         assert_eq!(net.supply, 20);
         // 3 machines on x 8 + 2 lamps x 2 = 28.
         assert_eq!(net.demand, 28);
-        assert_eq!(net.machines, 5);
+        assert_eq!(net.machines, 3, "the two lamps are not machines");
         assert_eq!(net.powered_machines, 2);
         // Consumers shed in (y, x) order, mixing lamps and machines:
         // (76,95) machine 8, (76,96) lamp 2, (76,103) machine 8,

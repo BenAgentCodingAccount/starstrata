@@ -393,7 +393,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Path(vec![(0, 6, 5, -1)]),
         ComponentRecord::MoveSpeed(3),
         ComponentRecord::StepCooldown(0),
-        ComponentRecord::OpenedDoor(Some((0, 7, 5, -1))),
+        ComponentRecord::OpenedDoor(vec![(0, 7, 5, -1)]),
         ComponentRecord::CrewRole(0),
         ComponentRecord::Routine(RoutineRecord {
             def_index: 0,
@@ -437,6 +437,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 22: tile definitions gain `collides` (ships stop against other grids).
     (22, 0x9bc5129f52dd09eb),
     (23, 0xf289ee5f7fde1301),
+    // 24: `OpenedDoor` saves a list of doors (crew remember every door they open).
+    (24, 0x351eca6717942479),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

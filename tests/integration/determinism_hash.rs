@@ -249,7 +249,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because objects cover their whole footprint (the reactor's
 /// 2 x 2 blocks walking, and its size, walkability and cost are saved
 /// definitions). No crew spot lies on a footprint; crew walk round them.
-const DEMO_SCENE_HASH_1000: u64 = 14017609560136443124;
+/// Updated because crew remember every door they open (`OpenedDoor` saves
+/// a list, SAVE_VERSION 24). Only the encoding changed: in this run no fall
+/// is stopped by an object and no crew member holds two doors, so the old
+/// and new door rules act the same.
+const DEMO_SCENE_HASH_1000: u64 = 9538834079432354968;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -354,7 +358,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because objects cover their whole footprint (the reactor's
 /// 2 x 2 blocks walking, and its size, walkability and cost are saved
 /// definitions). No crew spot lies on a footprint; crew walk round them.
-const DEMO_CREW_HASH_3000: u64 = 10375956578470473996;
+/// Updated because crew remember every door they open (`OpenedDoor` saves
+/// a list, SAVE_VERSION 24). Only the encoding changed: in this run no fall
+/// is stopped by an object and no crew member holds two doors, so the old
+/// and new door rules act the same.
+const DEMO_CREW_HASH_3000: u64 = 15460241786293697054;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

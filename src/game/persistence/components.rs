@@ -84,12 +84,20 @@ fn item_record(i: &Item) -> ItemRecord {
     }
 }
 
-fn item_from(r: &ItemRecord) -> Item {
-    Item {
-        item_type_id: r.item_type_id,
-        stack_count: r.stack_count,
-        max_stack: r.max_stack,
+/// The item a record saves. A stack that can hold nothing is refused; a
+/// count over the stack's size is cut down to it.
+fn item_from(r: &ItemRecord) -> Result<Item, String> {
+    if r.max_stack < 1 {
+        return Err(format!(
+            "an item of type {} with a stack size of 0",
+            r.item_type_id
+        ));
     }
+    Ok(Item {
+        item_type_id: r.item_type_id,
+        stack_count: r.stack_count.min(r.max_stack),
+        max_stack: r.max_stack,
+    })
 }
 
 impl Persist for Position {
@@ -143,7 +151,7 @@ impl Persist for StepCooldown {
 
 impl Persist for OpenedDoor {
     fn record(&self) -> ComponentRecord {
-        ComponentRecord::OpenedDoor(self.0.map(place))
+        ComponentRecord::OpenedDoor(self.0.iter().copied().map(place).collect())
     }
 }
 
@@ -274,12 +282,12 @@ impl ComponentRecord {
                 entity.insert(Crew);
             }
             Self::Item(item) => {
-                entity.insert(item_from(item));
+                entity.insert(item_from(item)?);
             }
             Self::Inventory(slots) => {
                 let mut container = ItemContainer::new(slots.len());
                 for (slot, saved) in container.inventory.slots.iter_mut().zip(slots) {
-                    *slot = saved.as_ref().map(item_from);
+                    *slot = saved.as_ref().map(item_from).transpose()?;
                 }
                 entity.insert(container);
             }
@@ -301,9 +309,12 @@ impl ComponentRecord {
             Self::StepCooldown(ticks) => {
                 entity.insert(StepCooldown(*ticks));
             }
-            Self::OpenedDoor(door) => {
-                let door = door.map(|d| ctx.place(d, "its opened door")).transpose()?;
-                entity.insert(OpenedDoor(door));
+            Self::OpenedDoor(doors) => {
+                let doors = doors
+                    .iter()
+                    .map(|&d| ctx.place(d, "an opened door"))
+                    .collect::<Result<_, _>>()?;
+                entity.insert(OpenedDoor(doors));
             }
             Self::CrewRole(role) => {
                 let role = match role {

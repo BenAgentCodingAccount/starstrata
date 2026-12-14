@@ -632,7 +632,7 @@ fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::Leve
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 27] = [
+    let cases: [(&str, Break); 29] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -686,6 +686,26 @@ fn a_malformed_save_is_refused_not_a_panic() {
             let mut r = routine(e).unwrap();
             r.phase = 7;
             set(e, ComponentRecord::Routine(r));
+        }),
+        ("an item with a stack size of 0", |s| {
+            set(
+                &mut s.entities[0],
+                ComponentRecord::Item(crate::game::state::ItemRecord {
+                    item_type_id: 1,
+                    stack_count: 0,
+                    max_stack: 0,
+                }),
+            );
+        }),
+        ("an inventory item with a stack size of 0", |s| {
+            set(
+                &mut s.entities[0],
+                ComponentRecord::Inventory(vec![Some(crate::game::state::ItemRecord {
+                    item_type_id: 1,
+                    stack_count: 1,
+                    max_stack: 0,
+                })]),
+            );
         }),
         ("an unknown crew role", |s| {
             set(&mut s.entities[0], ComponentRecord::CrewRole(u8::MAX));
@@ -816,7 +836,7 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Path(vec![at, at]),
         ComponentRecord::MoveSpeed(3),
         ComponentRecord::StepCooldown(2),
-        ComponentRecord::OpenedDoor(Some(at)),
+        ComponentRecord::OpenedDoor(vec![at, at]),
         ComponentRecord::CrewRole(1),
         ComponentRecord::Routine(RoutineRecord {
             def_index: 0,
@@ -892,4 +912,38 @@ fn an_unknown_component_is_refused() {
     let broken = text.replacen("Heading(", "Mystery(", 1);
     assert_ne!(broken, text, "the save has a heading to rename");
     assert!(ron::de::from_str::<crate::game::state::SimState>(&broken).is_err());
+}
+
+/// A saved stack holding more than its size loads cut down to the size.
+#[test]
+fn an_overfull_saved_stack_loads_at_its_size() {
+    use crate::game::state::ItemRecord;
+    use crate::game::world::Item;
+    let engine = GameEngine::new_demo_scene();
+    let mut state = engine.sim_state();
+    let over = ItemRecord {
+        item_type_id: 1,
+        stack_count: 9,
+        max_stack: 5,
+    };
+    let id = state.entities[0].id;
+    set(&mut state.entities[0], ComponentRecord::Item(over.clone()));
+    set(
+        &mut state.entities[0],
+        ComponentRecord::Inventory(vec![Some(over), None]),
+    );
+    let mut loaded = GameEngine::from_sim_state(&state).expect("loads");
+    let entity = loaded
+        .ecs
+        .query::<(bevy_ecs::entity::Entity, &crate::game::world::PersistId)>()
+        .iter(&loaded.ecs)
+        .find(|(_, p)| p.0 == id)
+        .map(|(e, _)| e)
+        .expect("the entity is loaded");
+    assert_eq!(loaded.ecs.get::<Item>(entity).unwrap().stack_count, 5);
+    let held = loaded
+        .ecs
+        .get::<crate::game::world::ItemContainer>(entity)
+        .unwrap();
+    assert_eq!(held.inventory.slots[0].as_ref().unwrap().stack_count, 5);
 }

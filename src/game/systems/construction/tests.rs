@@ -475,7 +475,7 @@ fn wall_site_waits_at_20_while_crew_on_tile_then_finishes() {
         crate::game::world::Path(vec![]),
         crate::game::world::MoveSpeed { ticks_per_step: 1 },
         crate::game::world::StepCooldown(0),
-        crate::game::world::OpenedDoor(None),
+        crate::game::world::OpenedDoor(Vec::new()),
         crate::game::world::Heading::S,
     ));
     // One more tick: progress hits 20 but crew is on the tile → waits.

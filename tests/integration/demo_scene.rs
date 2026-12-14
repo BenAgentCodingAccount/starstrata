@@ -144,7 +144,7 @@ fn demo_power_snapshot_unpowered_machines() {
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 20);
     assert_eq!(net.demand, 28);
-    assert_eq!(net.machines, 5);
+    assert_eq!(net.machines, 3, "the two lamps are not machines");
     assert_eq!(net.powered_machines, 2);
 }
 

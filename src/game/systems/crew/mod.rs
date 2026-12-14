@@ -39,7 +39,10 @@ pub fn crew_move_system(world: &mut World) {
                 continue;
             }
 
-            let opened_door = world.get::<OpenedDoor>(entity).and_then(|o| o.0);
+            let opened_doors = world
+                .get::<OpenedDoor>(entity)
+                .map(|o| o.0.clone())
+                .unwrap_or_default();
             // A crew member walks the tiles of its own grid.
             let Some(here) = world.get::<Position>(entity).copied() else {
                 continue;
@@ -54,37 +57,38 @@ pub fn crew_move_system(world: &mut World) {
                 .map(|m| m.ticks_per_step)
                 .unwrap_or(0);
 
-            // 2. Close behind: if OpenedDoor is Some(d), crew not on d, and no
-            // entity stands on d: close it, clear OpenedDoor, set cooldown,
-            // stop for this tick. The door is closed on its own level, which
-            // may not be the crew's any more (down the stairs it lands on).
-            // Don't close if the crew's next step is onto the door (it opened
-            // it and needs to move through).
-            if let Some(door) = opened_door {
-                let crew_on_door = here == door;
-                let next_step_is_door = path
-                    .as_ref()
-                    .map(|p| p.first() == Some(&door))
-                    .unwrap_or(false);
-                if !crew_on_door && !next_step_is_door {
+            // 2. Close behind: each door in OpenedDoor, in the order it was
+            // opened, closes when the crew member is not on it, its next
+            // step is not onto it (it opened it to move through) and no
+            // person stands in it. Closed doors leave the list; the rest stay.
+            // Closing any costs the step: set cooldown and stop for this
+            // tick. A door is closed on its own level, which may not be the
+            // crew's any more (down the stairs it lands on).
+            if !opened_doors.is_empty() {
+                let next = path.as_ref().and_then(|p| p.first().copied());
+                let mut still_open = Vec::new();
+                for door in opened_doors.iter().copied() {
                     // Only a person in the doorway stops it closing; items
                     // there are pushed out.
-                    if !person_at(world, door) {
-                        if let Some(level) =
-                            grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z))
-                        {
-                            level.tile_map.close_door(door.x, door.y);
-                            push_items_off(world, door, &level.tile_map);
-                        }
-                        if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
-                            od.0 = None;
-                        }
-                        cooldown = move_speed.saturating_sub(1);
-                        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                            c.0 = cooldown;
-                        }
+                    if here == door || next == Some(door) || person_at(world, door) {
+                        still_open.push(door);
                         continue;
                     }
+                    if let Some(level) = grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z))
+                    {
+                        level.tile_map.close_door(door.x, door.y);
+                        push_items_off(world, door, &level.tile_map);
+                    }
+                }
+                if still_open.len() < opened_doors.len() {
+                    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+                        od.0 = still_open;
+                    }
+                    cooldown = move_speed.saturating_sub(1);
+                    if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                        c.0 = cooldown;
+                    }
+                    continue;
                 }
             }
 
@@ -198,7 +202,7 @@ pub fn crew_move_system(world: &mut World) {
                 };
             }
 
-            // Closed Door: open it, set OpenedDoor (only if None), set cooldown,
+            // Closed Door: open it, add it to OpenedDoor, set cooldown,
             // stop. Don't move.
             if level.tile_map.open_closed_door(next.0, next.1) {
                 remember_door(world, entity, here.with_xy(next.0, next.1));
@@ -261,12 +265,12 @@ fn level_at(grids: &mut Grids, at: Position) -> &mut crate::game::level::Level {
         .expect("the crew member's level exists")
 }
 
-/// Record `door` as the door this crew member opened and must close,
-/// unless it already has one to close.
+/// Add `door` to the doors this crew member opened and must close, unless
+/// it is already there.
 fn remember_door(world: &mut World, entity: Entity, door: Position) {
     if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
-        if od.0.is_none() {
-            od.0 = Some(door);
+        if !od.0.contains(&door) {
+            od.0.push(door);
         }
     }
 }
