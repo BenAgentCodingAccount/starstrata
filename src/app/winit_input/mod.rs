@@ -39,6 +39,8 @@ pub(crate) struct WinitInputHandler {
     pub(crate) cursor: Option<(f64, f64)>,
     /// The cursor moved since the game last looked (for menu hover).
     pub(crate) cursor_moved: bool,
+    /// The left mouse button is down (dragging the inventory panel).
+    pub(crate) left_down: bool,
     /// A text field is open: key presses type into it (`text.rs`).
     pub(crate) text_entry: bool,
     /// The window's inner size in pixels (cursor positions are in these).
@@ -84,6 +86,11 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 button,
                 ..
             } => self.on_mouse_press(button),
+            WindowEvent::MouseInput {
+                state: winit::event::ElementState::Released,
+                button: winit::event::MouseButton::Left,
+                ..
+            } => self.left_down = false,
             WindowEvent::CloseRequested => self.close = true,
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event, .. } => self.on_key(&event),
@@ -91,6 +98,7 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 // Lost focus: forget held keys so nothing keeps moving.
                 self.pressed_movement_keys.clear();
                 self.held_keys.clear();
+                self.left_down = false;
             }
             _ => {}
         }
@@ -122,6 +130,9 @@ impl WinitInputHandler {
 
     /// A mouse button went down at the cursor.
     fn on_mouse_press(&mut self, button: winit::event::MouseButton) {
+        if button == winit::event::MouseButton::Left {
+            self.left_down = true;
+        }
         let Some((x, y)) = self.cursor else {
             return;
         };

@@ -10,6 +10,7 @@
 //! - `cursor.rs`: keyboard movement.
 //! - `elements.rs`, `mass_bar.rs`: drawing; `text.rs`: the terminal's text.
 //! - `refusal_text.rs`: a refused move in words.
+//! - `tab.rs`: the window's always-there tab that opens and collapses it.
 //!
 //! The screen never changes the world: every action is a queued
 //! `PlayerCommand` the caller enqueues (AGENTS.md Rule #3).
@@ -23,15 +24,17 @@ mod mass_bar;
 mod panes;
 pub mod paperdoll;
 mod refusal_text;
+mod tab;
 mod text;
 mod view;
 
 pub use actions::{item_at, left_click, move_all, place_for, Act, EngineRules, Rules};
 pub use item_menu::{ItemChoice, ItemMenu, ItemRow};
-pub use layout::{Layout, Rect};
+pub use layout::{clamp_origin, Layout, Rect};
 pub use mass_bar::{mass_line, slowdown_line};
 pub use panes::PaneLayout;
 pub use refusal_text::refusal_text;
+pub use tab::{tab_elements, tab_rect};
 pub use view::{kilo, InventoryView, ItemInfo, OpenPanes, Pane, SlotBox};
 
 use crate::game::equipment::EquipSlot;
@@ -128,6 +131,9 @@ pub struct InventoryScreen {
     pub hover: Option<Spot>,
     /// Why the last action was refused, until the next one.
     pub refusal: Option<String>,
+    /// Where the window's panel was dragged to (its top-left corner);
+    /// `None` keeps it at its default spot above the tab.
+    pub origin: Option<(i32, i32)>,
 }
 
 impl Default for InventoryScreen {
@@ -170,6 +176,16 @@ impl InventoryScreen {
             popup: None,
             hover: None,
             refusal: None,
+            origin: None,
+        }
+    }
+
+    /// Where everything is for `view` in a `win` sized window, at the
+    /// panel's dragged spot or its default one.
+    pub fn layout(&self, view: &InventoryView, win: (u32, u32)) -> Layout {
+        match self.origin {
+            Some(origin) => Layout::at(view, win, origin),
+            None => Layout::new(view, win),
         }
     }
 
@@ -185,12 +201,15 @@ impl InventoryScreen {
 
     /// The mouse moved to framebuffer pixel `at`.
     pub fn point(&mut self, at: (i32, i32), cx: &InvCx) {
-        self.hover = Layout::new(cx.view, cx.win).spot_at(at.0, at.1);
+        self.hover = self.layout(cx.view, cx.win).spot_at(at.0, at.1);
     }
 
     fn click(&mut self, (x, y): (i32, i32), right: bool, cx: &InvCx) -> InvEffect {
         self.popup = None;
-        let layout = Layout::new(cx.view, cx.win);
+        let layout = self.layout(cx.view, cx.win);
+        if layout.collapse.contains(x, y) {
+            return InvEffect::Close;
+        }
         let Some(spot) = layout.spot_at(x, y) else {
             // Off the screen's panel closes it, as other menus do.
             return if layout.panel.contains(x, y) {
@@ -229,7 +248,7 @@ impl InventoryScreen {
             (I::Back, None) => InvEffect::Close,
             (I::Confirm, None) => self.act(left_click(cx.view, self.cursor, cx.rules), cx),
             (I::ItemMenu, None) => {
-                let layout = Layout::new(cx.view, cx.win);
+                let layout = self.layout(cx.view, cx.win);
                 let at = layout
                     .rect_of(self.cursor)
                     .map_or((0, 0), |r| (r.x + 16, r.bottom()));

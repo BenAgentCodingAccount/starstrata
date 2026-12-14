@@ -8,6 +8,7 @@ mod frame;
 mod game_input;
 mod glue;
 mod held;
+mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
 mod screens;
@@ -70,7 +71,9 @@ pub(crate) fn run_graphics_loop(
 }
 
 /// Send this frame's queued inputs to the open screen, or to the game when
-/// none is open. Returns `true` to quit.
+/// none is open. With no screen open, clicks on the inventory tab or panel
+/// are the panel's, and so are keys while its popup is open. Returns
+/// `true` to quit.
 fn route_inputs(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -80,6 +83,9 @@ fn route_inputs(
     use starstrata::render::ui::{route_input, Route};
     let mut quit = false;
     for input in std::mem::take(&mut handler.inputs) {
+        if !ui.screens.any_open() && to_inventory(input, engine, backend, handler, ui) {
+            continue;
+        }
         match route_input(ui.screens.any_open(), input) {
             Route::Menu => {
                 quit |= menu_input::handle_menu_input(input, engine, backend, handler, ui);
@@ -90,6 +96,29 @@ fn route_inputs(
         }
     }
     quit
+}
+
+/// Give `input` to the inventory panel if it is the panel's; `true` when
+/// it took it.
+fn to_inventory(
+    input: starstrata::render::StarstrataInput,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    handler: &mut WinitInputHandler,
+    ui: &mut UiState,
+) -> bool {
+    use starstrata::render::StarstrataInput as I;
+    match input {
+        I::MouseLeft { x, y } | I::MouseRight { x, y } => {
+            let fb = glue::window_to_fb(handler, backend, x, y);
+            inventory_panel::click(input, fb, engine, backend, handler, ui)
+        }
+        _ if ui.inventory.popup_open() => {
+            inventory_panel::key(input, engine, backend, handler, ui);
+            true
+        }
+        _ => false,
+    }
 }
 
 /// Resize the framebuffer to a resized window (clamped to the framebuffer

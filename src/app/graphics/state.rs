@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 
+use super::inventory_panel::InventoryPanel;
 use super::screens::Screens;
 
 /// How long a transient message stays on screen.
@@ -39,6 +40,9 @@ impl Default for ViewToggles {
 pub(super) struct UiState {
     /// The open screens, topmost last.
     pub screens: Screens,
+    /// The inventory panel and its tab (not a screen: the game goes on
+    /// around it).
+    pub inventory: InventoryPanel,
     pub view: ViewToggles,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,

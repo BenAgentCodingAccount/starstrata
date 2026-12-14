@@ -4,6 +4,9 @@
 //! treats held keys and the game clock. Adding a screen means implementing
 //! [`Screen`] for it and pushing it; nothing else lists the screens.
 //!
+//! The inventory is not on the stack: it is an always-there panel
+//! (`inventory_panel/`) that borrows its screen's [`Screen`] impl.
+//!
 //! Input goes to the top screen only. Screens open from the game (nothing
 //! open) or from another screen's choice (the right-click menu closing into
 //! the look window or the build screen), so in practice one is open at a
@@ -21,7 +24,6 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::glue::{fit_on_screen, menu_hit};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
-pub(super) use inventory::open_at_row;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
