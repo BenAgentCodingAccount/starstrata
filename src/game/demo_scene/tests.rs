@@ -158,7 +158,7 @@ fn demo_validate_demo_routines_passes() {
 fn demo_shuttle_starts_docked_with_air_and_power() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    assert_eq!(engine.grids().len(), 2);
+    assert_eq!(engine.grids().len(), 3, "station, shuttle and outpost");
     let ship = engine.grids().get(crate::game::GridId(1)).expect("shuttle");
     assert!(!ship.anchored);
     assert_eq!(ship.transform, SHUTTLE_TRANSFORM);
@@ -530,7 +530,12 @@ fn debug_boarding_moves_the_player_between_grids() {
     engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::right()));
     engine.tick();
     assert_eq!(engine.player_position().unwrap().xy(), (5, 6));
-    // Boarding again wraps round to the station.
+    // Then the outpost, on its base level (0)...
+    engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+    engine.tick();
+    let on_outpost = engine.player_position().unwrap();
+    assert_eq!((on_outpost.grid, on_outpost.z), (crate::game::GridId(2), 0));
+    // ...and boarding again wraps round to the station.
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
     engine.tick();
     let back = engine.player_position().unwrap();

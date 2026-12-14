@@ -320,5 +320,11 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     DemoScene { player, entities }
 }
 
+mod outpost;
+pub use outpost::{
+    outpost_levels, OUTPOST_HEIGHT, OUTPOST_LADDER, OUTPOST_PORTS, OUTPOST_REACTOR, OUTPOST_RISER,
+    OUTPOST_TRANSFORM, OUTPOST_WIDTH,
+};
+
 #[cfg(test)]
 mod tests;
