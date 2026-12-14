@@ -191,7 +191,7 @@ fn draws_and_outputs_come_from_the_definitions() {
     }));
     assert_eq!(status.networks[0].supply, 7);
     assert_eq!(status.networks[0].demand, 8);
-    assert_eq!(status.networks[0].machines, 2);
+    assert_eq!(status.networks[0].machines, 1, "lamps are not machines");
     assert_eq!(
         status.networks[0].powered_machines, 1,
         "lamps are not machines"
@@ -218,11 +218,31 @@ fn nine_lamps_and_one_machine_shed_in_yx_order() {
     assert_eq!(status.networks[0].supply, 20);
     // 9 lamps x 2 + 1 machine x 8 = 26.
     assert_eq!(status.networks[0].demand, 26);
-    assert_eq!(status.networks[0].machines, 10);
+    assert_eq!(status.networks[0].machines, 1, "lamps are not machines");
     // All 9 lamps powered (running 18 <= 20), machine shed (18 + 8 > 20).
     let expected: Vec<(u16, u16)> = (5..=13).map(|x| (x, 7)).collect();
     assert_eq!(status.powered, expected);
     assert_eq!(status.networks[0].powered_machines, 0);
+}
+
+#[test]
+fn machines_counts_only_machines_not_lamps() {
+    let mut map = make_map();
+    for x in 5..=8 {
+        let _ = map.set_tile(x, 6, TileKind::Cable);
+    }
+    let _ = map.set_tile(5, 7, TileKind::Lamp);
+    let _ = map.set_tile(6, 7, TileKind::Lamp);
+    let _ = map.set_tile(7, 7, TileKind::Machine);
+    let decorations = vec![(Position::primary(5, 5), 1)];
+    let net = &compute_power_status(&map, &decorations).networks[0];
+    assert_eq!(net.machines, 1);
+    assert_eq!(net.powered_machines, 1, "both counts leave the lamps out");
+
+    // A network of lamps alone has no machines.
+    let _ = map.set_tile(7, 7, TileKind::Lamp);
+    let net = &compute_power_status(&map, &decorations).networks[0];
+    assert_eq!((net.machines, net.powered_machines), (0, 0));
 }
 
 #[test]

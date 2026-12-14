@@ -267,7 +267,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
                 Path(vec![]),
                 MoveSpeed { ticks_per_step: 3 },
                 StepCooldown(0),
-                OpenedDoor(None),
+                OpenedDoor(Vec::new()),
                 Heading::S,
                 Routine {
                     def_index: def_index as u8,

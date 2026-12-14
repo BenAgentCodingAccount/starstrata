@@ -241,13 +241,15 @@ pub fn climb(grids: &Grids, defs: &Defs, from: Position, up: bool) -> Option<Pos
 
 /// Where a thing standing at `at` falls to this tick: the same tile one
 /// level down, when its floor lets a fall through, there is gravity, and
-/// the tile below does not block. `None`: it stays where it is.
+/// the tile below does not block: neither its tile nor an object on it
+/// ([`Level::is_blocked`](crate::game::level::Level::is_blocked)).
+/// `None`: it stays where it is.
 pub fn fall_target(grid: &Grid, defs: &Defs, at: Position) -> Option<Position> {
     let below_z = at.z.checked_sub(1)?;
     if !has_gravity(grid, at.z) || !passes(grid, defs, at.x, at.y, below_z, Through::Fall) {
         return None;
     }
-    let below = &grid.level(below_z)?.tile_map;
+    let below = grid.level(below_z)?;
     (!below.is_blocked(at.x, at.y)).then(|| Position::new(at.grid, at.x, at.y, below_z))
 }
 
@@ -406,5 +408,21 @@ mod tests {
         );
         assert_eq!(fall_target(grid, defs(), at(3, 3, 1)), None, "floor");
         assert_eq!(fall_target(grid, defs(), at(1, 1, 0)), None, "lowest level");
+    }
+
+    #[test]
+    fn nothing_falls_onto_a_tile_an_object_blocks() {
+        let mut grids = two_levels();
+        set(&mut grids, at(1, 1, 1), TileKind::Open);
+        grids
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .set_blocked_by_objects([(1, 1)]);
+        assert_eq!(
+            fall_target(grids.primary(), defs(), at(1, 1, 1)),
+            None,
+            "an object below (a reactor) holds it up"
+        );
     }
 }

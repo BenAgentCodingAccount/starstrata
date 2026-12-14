@@ -56,7 +56,7 @@ fn crew_moves_every_tick_at_speed_1() {
             Path(vec![]),
             MoveSpeed { ticks_per_step: 1 },
             StepCooldown(0),
-            OpenedDoor(None),
+            OpenedDoor(Vec::new()),
             Heading::S,
         ),
     );
@@ -114,7 +114,7 @@ fn crew_processing_ordered_by_persist_id() {
             Path(vec![]),
             MoveSpeed { ticks_per_step: 1 },
             StepCooldown(0),
-            OpenedDoor(None),
+            OpenedDoor(Vec::new()),
             Heading::S,
         ),
     );
@@ -135,7 +135,7 @@ fn crew_processing_ordered_by_persist_id() {
             Path(vec![]),
             MoveSpeed { ticks_per_step: 1 },
             StepCooldown(0),
-            OpenedDoor(None),
+            OpenedDoor(Vec::new()),
             Heading::S,
         ),
     );
@@ -234,11 +234,11 @@ fn crew_door_flow_through_closed_door() {
         Some(TileState::Door { open: false }),
         "door should close after crew passes"
     );
-    // OpenedDoor should be None (no door left to close).
-    let opened = engine.ecs.get::<OpenedDoor>(crew_entity).map(|od| od.0);
+    // OpenedDoor should be empty (no door left to close).
+    let opened = engine.ecs.get::<OpenedDoor>(crew_entity);
     assert!(
-        matches!(opened, None | Some(None)),
-        "OpenedDoor should be None after door closes"
+        opened.is_none_or(|od| od.0.is_empty()),
+        "OpenedDoor should be empty after door closes"
     );
 }
 
@@ -824,7 +824,7 @@ fn crew_close_their_door_on_items_and_push_them_out() {
         Path(Vec::new()),
         MoveSpeed { ticks_per_step: 3 },
         StepCooldown(0),
-        OpenedDoor(Some(door)),
+        OpenedDoor(vec![door]),
     ));
     let item = engine.spawn_with_id((door, crate::game::items::item_of_kind(1, 3)));
     engine.tick();
@@ -832,7 +832,10 @@ fn crew_close_their_door_on_items_and_push_them_out() {
         engine.tile_map().state(103, 93),
         Some(TileState::Door { open: false })
     );
-    assert_eq!(engine.ecs.get::<OpenedDoor>(crew), Some(&OpenedDoor(None)));
+    assert_eq!(
+        engine.ecs.get::<OpenedDoor>(crew),
+        Some(&OpenedDoor(Vec::new()))
+    );
     let at = *engine.ecs.get::<Position>(item).unwrap();
     assert_ne!(at, door);
     assert!(!engine.tile_map().is_blocked(at.x, at.y));
@@ -1015,7 +1018,7 @@ fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
     c.insert((
         port,
         Path(vec![across]),
-        OpenedDoor(Some(door)),
+        OpenedDoor(vec![door]),
         StepCooldown(0),
     ));
     let player = engine.player().unwrap();
@@ -1043,5 +1046,54 @@ fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
         engine.tick();
     }
     assert!(!door_open(&engine), "closed once the doorway is clear");
-    assert_eq!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0, None);
+    assert!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0.is_empty());
+}
+
+/// A crew member remembers every door it opens, once each, and closes each
+/// as soon as its doorway is clear: one held open by the player doesn't keep
+/// the other open.
+#[test]
+fn crew_remember_and_close_two_doors() {
+    let mut engine = GameEngine::new_demo_scene();
+    let a = Position::primary(103, 93);
+    // A second door, built where the demo has none.
+    let b = Position::primary(100, 95);
+    engine
+        .tile_map_mut()
+        .set_tile(b.x, b.y, TileKind::Door)
+        .unwrap();
+    for door in [a, b] {
+        let _ = engine
+            .tile_map_mut()
+            .set_state(door.x, door.y, TileState::Door { open: true });
+    }
+    let crew = engine.spawn_with_id((
+        crate::game::test_room::Crew,
+        Position::primary(103, 95),
+        Path(Vec::new()),
+        MoveSpeed { ticks_per_step: 3 },
+        StepCooldown(0),
+        OpenedDoor(Vec::new()),
+    ));
+    remember_door(&mut engine.ecs, crew, a);
+    remember_door(&mut engine.ecs, crew, b);
+    remember_door(&mut engine.ecs, crew, a);
+    assert_eq!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0, vec![a, b]);
+
+    let player = engine.player().unwrap();
+    *engine.ecs.get_mut::<Position>(player).unwrap() = b;
+    let open = |engine: &GameEngine, d: Position| {
+        engine.tile_map().state(d.x, d.y) == Some(TileState::Door { open: true })
+    };
+    engine.tick();
+    assert!(!open(&engine, a), "the clear doorway closes");
+    assert!(open(&engine, b), "the player holds the other open");
+    assert_eq!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0, vec![b]);
+
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::primary(b.x, b.y + 1);
+    for _ in 0..10 {
+        engine.tick();
+    }
+    assert!(!open(&engine, b), "closed once its doorway is clear");
+    assert!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0.is_empty());
 }

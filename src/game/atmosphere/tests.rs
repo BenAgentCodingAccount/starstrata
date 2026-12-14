@@ -362,6 +362,28 @@ fn atmosphere_early_exit_matches_full_steps() {
 }
 
 #[test]
+fn set_mix_wakes_a_settled_atmosphere() {
+    // A 3x1 room that starts empty settles at once (nothing moves).
+    let mut map = TileMap::filled(5, 3, TileKind::Wall);
+    for x in 1..=3 {
+        map.set_tile(x, 1, TileKind::Floor).unwrap();
+    }
+    let mut atmos = Atmosphere::new(5, 3);
+    for _ in 0..5 {
+        atmosphere_step(&mut atmos, &map);
+    }
+    assert!(!atmos.dirty, "an empty room settles");
+
+    atmos.set_mix(1, 1, GasMix::standard()).unwrap();
+    atmosphere_step(&mut atmos, &map);
+
+    assert!(
+        atmos.mix(2, 1).total() > 0,
+        "gas set on a settled atmosphere spreads on the next step"
+    );
+}
+
+#[test]
 fn atmosphere_100_steps_on_demo_under_2_seconds() {
     // 100 atmosphere steps on the demo map, with the early exit disabled
     // and a breach at (64, 90) so air keeps moving. Must finish under

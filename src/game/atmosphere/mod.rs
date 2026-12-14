@@ -259,7 +259,8 @@ impl Atmosphere {
         &self.back_energy
     }
 
-    /// Set the GasMix at (x, y). Out of bounds returns Err.
+    /// Set the GasMix at (x, y) and wake the atmosphere, so the next step
+    /// spreads it even if the air had settled. Out of bounds returns Err.
     pub fn set_mix(&mut self, x: u16, y: u16, mix: GasMix) -> Result<(), &'static str> {
         let Some(idx) = self.idx(x, y) else {
             return Err("out of bounds");
@@ -274,6 +275,8 @@ impl Atmosphere {
         } else {
             self.back_energy[idx] = 0;
         }
+        // The air changed, so a settled atmosphere must step again.
+        self.dirty = true;
         Ok(())
     }
 

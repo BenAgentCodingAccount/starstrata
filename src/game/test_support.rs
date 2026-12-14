@@ -97,7 +97,7 @@ pub(crate) fn spawn_crew_at(engine: &mut GameEngine, x: u16, y: u16) {
             Path(vec![]),
             MoveSpeed { ticks_per_step: 3 },
             StepCooldown(0),
-            OpenedDoor(None),
+            OpenedDoor(Vec::new()),
             Heading::S,
         ),
     );

@@ -70,8 +70,9 @@ pub enum ComponentRecord {
     MoveSpeed(u16),
     /// `StepCooldown`: ticks until the next step is allowed.
     StepCooldown(u16),
-    /// `OpenedDoor`: the door this crew member opened and must close.
-    OpenedDoor(Option<PlaceRecord>),
+    /// `OpenedDoor`: the doors this crew member opened and must close, in
+    /// the order it opened them.
+    OpenedDoor(Vec<PlaceRecord>),
     /// `CrewRole`: 0 = engineer, 1 = quartermaster.
     CrewRole(u8),
     /// `Routine`: a crew member's routine state.

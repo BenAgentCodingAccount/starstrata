@@ -178,27 +178,7 @@ impl GameEngine {
         };
         items.sort_by_key(|i| i.id);
 
-        let mut crew: Vec<LookCrew> = self
-            .crew_debug()
-            .into_iter()
-            .filter(|c| c.position == (u32::from(x), u32::from(y)))
-            .map(|c| LookCrew {
-                id: c.id,
-                role: match c.role {
-                    "engineer" => "Engineer",
-                    "quartermaster" => "Quartermaster",
-                    _ => "Crew",
-                },
-                doing: match (c.phase, c.path.is_empty()) {
-                    ("home", true) => "at home",
-                    ("home", false) => "heading home",
-                    ("work", true) => "at work",
-                    ("work", false) => "heading to work",
-                    _ => "idle",
-                },
-            })
-            .collect();
-        crew.sort_by_key(|c| c.id);
+        let mut crew = self.crew_on(at);
 
         let decoration = {
             let defs = self.defs();
@@ -292,6 +272,40 @@ impl GameEngine {
             below,
             roof,
         })
+    }
+    /// The crew standing on `at` (its grid, level and tile), by ascending
+    /// id. Reads the `Crew` entities themselves, not the view level's
+    /// [`GameEngine::crew_debug`], so a look down a hole names the crew on
+    /// the level below.
+    fn crew_on(&self, at: Position) -> Vec<LookCrew> {
+        use crate::game::routine::{CrewRole, Phase};
+        use crate::game::world::{Path, Routine};
+        let mut crew: Vec<LookCrew> =
+            crate::game::read::with::<crate::game::test_room::Crew>(&self.ecs)
+                .filter(|(entity, _)| entity.get::<Position>().is_some_and(|p| *p == at))
+                .filter_map(|(entity, _)| {
+                    let id = entity.get::<PersistId>()?.0;
+                    let role = match entity.get::<crate::game::world::CrewRole>().map(|r| r.0) {
+                        Some(CrewRole::Engineer) => "Engineer",
+                        Some(CrewRole::Quartermaster) => "Quartermaster",
+                        None => "Crew",
+                    };
+                    // Moving: steps left on this level (as the debug overlay counts).
+                    let moving = entity
+                        .get::<Path>()
+                        .is_some_and(|p| p.0.iter().any(|s| s.grid == at.grid && s.z == at.z));
+                    let doing = match (entity.get::<Routine>().map(|r| r.phase), moving) {
+                        (Some(Phase::Home), false) => "at home",
+                        (Some(Phase::Home), true) => "heading home",
+                        (Some(Phase::Work), false) => "at work",
+                        (Some(Phase::Work), true) => "heading to work",
+                        (None, _) => "idle",
+                    };
+                    Some(LookCrew { id, role, doing })
+                })
+                .collect();
+        crew.sort_by_key(|c| c.id);
+        crew
     }
 }
 
@@ -391,6 +405,43 @@ mod tests {
         assert!(below.below.is_none(), "the roof stops the view");
         let space = engine.look_at(2, 2).expect("on the map");
         assert!(space.below.is_none(), "space over space is just space");
+    }
+
+    #[test]
+    fn looking_down_a_hole_names_the_crew_on_the_level_below() {
+        use crate::game::test_room::Crew;
+        let mut engine = GameEngine::new_demo_scene();
+        let (lx, ly) = crate::game::demo_levels::LOWER_DECK.min;
+        let (x, y) = (lx + 3, ly + 3);
+        engine
+            .grids_mut()
+            .primary_mut()
+            .level_mut(0)
+            .unwrap()
+            .tile_map
+            .set_tile(x, y, TileKind::Open)
+            .unwrap();
+        let player = engine.player().unwrap();
+        *engine.ecs.get_mut::<Position>(player).unwrap() =
+            Position::new(GridId::PRIMARY, x - 1, y, 0);
+        let spawn = |engine: &mut GameEngine, z| {
+            crate::game::spawn_with_id(
+                &mut engine.ecs,
+                (Position::new(GridId::PRIMARY, x, y, z), Crew),
+            )
+        };
+        let lower = spawn(&mut engine, -1);
+        let upper = spawn(&mut engine, 0);
+        let id = |e| engine.ecs.get::<PersistId>(e).unwrap().0;
+        let (lower, upper) = (id(lower), id(upper));
+
+        let look = engine.look_at(x, y).expect("on the map");
+        assert_eq!(look.tile, TileKind::Open);
+        let ids = |l: &TileLook| l.crew.iter().map(|c| c.id).collect::<Vec<_>>();
+        assert_eq!(ids(&look), vec![upper], "level 0 shows its own crew");
+        let below = look.below.expect("the hole shows level -1");
+        assert_eq!(below.z, -1);
+        assert_eq!(ids(&below), vec![lower], "level -1 shows only its crew");
     }
 
     #[test]

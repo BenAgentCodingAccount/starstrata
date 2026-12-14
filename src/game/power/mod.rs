@@ -56,7 +56,8 @@ pub struct NetworkPower {
     pub supply: u32,
     /// `MACHINE_DRAW × (number of connected machines that are on)`.
     pub demand: u32,
-    /// Total connected machines, on or off.
+    /// Total connected machines, on or off. Lamps are consumers but not
+    /// machines, as in `powered_machines`.
     pub machines: u16,
     /// Connected machines that are on and receiving power this tick.
     pub powered_machines: u16,
@@ -416,7 +417,7 @@ fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<(usize, u16, u16)>) {
     let mut powered_machines: u16 = 0;
     let mut powered = Vec::new();
     for (part, net) in parts.iter().enumerate() {
-        machines += net.consumers.len() as u16;
+        machines += net.consumers.iter().filter(|c| c.machine).count() as u16;
         for c in net.consumers.iter().filter(|c| c.on) {
             demand += c.draw;
             if running + c.draw <= supply {
