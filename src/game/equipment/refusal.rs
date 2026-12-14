@@ -33,6 +33,9 @@ pub enum Refusal {
     IntoItself,
     /// A pick-up found no hand or worn storage with room.
     NoRoom,
+    /// Taking even one more would carry more than the hard limit
+    /// (`encumbrance.ron`).
+    TooHeavy,
     /// The character stands nowhere, so has no feet to drop at.
     NoPlace,
     /// Not enough of an item kind is carried.
