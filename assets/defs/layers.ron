@@ -1,0 +1,39 @@
+// How a character's sprite layers stack, the order from /tg/station. Read
+// once when a new game starts and stored in its save: editing this file
+// changes new games only. Viewports draw each layer whose sprite exists
+// and skip the rest.
+//
+//   base:     draw order, bottom to top, facing south: Body, Hair, and
+//             Slot(name) for every slot drawn in slots.ron, each once
+//   headings: changes when facing one way (default: none):
+//             heading:    N, E or W
+//             raise:      [(layer, above)]: move layer to just above
+//                         another, in order (default: none)
+//             swap_hands: the hands swap places (default false)
+(
+    base: [
+        Body,
+        Slot(Jumpsuit),
+        Slot(Id),
+        Slot(Gloves),
+        Slot(Shoes),
+        Slot(Ears),
+        Slot(OuterSuit),
+        Slot(Glasses),
+        Slot(Belt),
+        Slot(SuitStorage),
+        Slot(Neck),
+        Slot(Back),
+        Hair,
+        Slot(Mask),
+        Slot(Head),
+        Slot(Handcuffs),
+        Slot(Legcuffs),
+        Slot(LeftHand),
+        Slot(RightHand),
+    ],
+    headings: [
+        // Seen from behind, the back item covers the hair too.
+        (heading: N, raise: [(Slot(Back), Hair)], swap_hands: true),
+    ],
+)

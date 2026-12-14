@@ -47,7 +47,7 @@ fn bad_files_say_what_is_wrong() {
         .unwrap_err()
         .contains("item id 1 is used twice"));
     let no_sheets = items.replace(
-        "(id: 4, name: \"Steel Sheet\", max_stack: 20, sprite: \"entities/items/steel_sheet\"),",
+        "(id: 4, name: \"Steel Sheet\", max_stack: 20, mass_g: 1000, volume_ml: 130, sprite: \"entities/items/steel_sheet\"),",
         "",
     );
     assert!(parse_with(&no_sheets, "")

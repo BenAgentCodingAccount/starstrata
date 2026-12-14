@@ -4,14 +4,50 @@
 //   id:          number used in saves and costs; never reuse one
 //   name:        shown in menus and tooltips
 //   max_stack:   most of this item one inventory slot holds
+//   mass_g:      mass of one, in grams (required, above 0)
+//   volume_ml:   volume of one, in millilitres (required, above 0)
 //   default_use: what left-clicking it does (default PickUp)
+//   slots:       the worn slots it can go in, from slots.ron: [Head], ...
+//                (default: none). Hands take anything; pockets and suit
+//                storage go by volume and tags, so they are not listed
+//   storage:     for containers, what it holds (default: None):
+//                Some((capacity_ml: total volume inside,
+//                      max_item_ml: volume of the largest one item,
+//                      allows: tags an item needs one of; default any))
+//   tags:        kinds it belongs to, matched by storage allows, slot
+//                allows and suit storage: ["tool"], ... (default: none)
+//   suit_storage_allows: for outer suits, the tags an item needs one of to
+//                go in suit storage while it is worn (default: none)
 //   sprite:      its picture under assets/sprites/, without the extension
 //                (default: none, drawn as the generic item)
+//   worn_sprite: its picture on a body, without the _s/_n/_e heading
+//                suffix (default: none)
+//   held_sprite: its picture in a hand (default: none)
 [
-    (id: 1, name: "Wrench", max_stack: 1, sprite: "entities/items/wrench"),
-    (id: 2, name: "Ration", max_stack: 10, sprite: "entities/items/ration"),
-    (id: 3, name: "Battery", max_stack: 5, sprite: "entities/items/battery"),
-    (id: 4, name: "Steel Sheet", max_stack: 20, sprite: "entities/items/steel_sheet"),
-    (id: 5, name: "Cable Coil", max_stack: 20, sprite: "entities/items/cable_coil"),
-    (id: 6, name: "Machine Parts", max_stack: 5, sprite: "entities/items/machine_parts"),
+    (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
+    (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration"),
+    (id: 3, name: "Battery", max_stack: 5, mass_g: 450, volume_ml: 250, tags: ["cell"], sprite: "entities/items/battery"),
+    (id: 4, name: "Steel Sheet", max_stack: 20, mass_g: 1000, volume_ml: 130, sprite: "entities/items/steel_sheet"),
+    (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, sprite: "entities/items/cable_coil"),
+    (id: 6, name: "Machine Parts", max_stack: 5, mass_g: 800, volume_ml: 500, sprite: "entities/items/machine_parts"),
+    (id: 7, name: "Grey Jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
+    (id: 8, name: "Armour Vest", max_stack: 1, mass_g: 3500, volume_ml: 4000, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tool", "light", "tank"]),
+    (id: 9, name: "Insulated Gloves", max_stack: 1, mass_g: 150, volume_ml: 300, slots: [Gloves], tags: ["clothing"]),
+    (id: 10, name: "Meson Goggles", max_stack: 1, mass_g: 80, volume_ml: 150, slots: [Glasses]),
+    (id: 11, name: "Headset", max_stack: 1, mass_g: 100, volume_ml: 200, slots: [Ears]),
+    (id: 12, name: "Gas Mask", max_stack: 1, mass_g: 600, volume_ml: 1200, slots: [Mask]),
+    (id: 13, name: "Hard Hat", max_stack: 1, mass_g: 400, volume_ml: 2500, slots: [Head], tags: ["clothing"]),
+    (id: 14, name: "Work Boots", max_stack: 1, mass_g: 1200, volume_ml: 2500, slots: [Shoes], tags: ["clothing"]),
+    (id: 15, name: "Tie", max_stack: 1, mass_g: 50, volume_ml: 100, slots: [Neck], tags: ["clothing"]),
+    (id: 16, name: "ID Card", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
+    (id: 17, name: "Toolbelt", max_stack: 1, mass_g: 500, volume_ml: 1500, slots: [Belt], storage: Some((capacity_ml: 4000, max_item_ml: 1000, allows: ["tool"]))),
+    (id: 18, name: "Backpack", max_stack: 1, mass_g: 1200, volume_ml: 8000, slots: [Back], storage: Some((capacity_ml: 25000, max_item_ml: 5000))),
+    (id: 19, name: "Box", max_stack: 1, mass_g: 300, volume_ml: 3500, storage: Some((capacity_ml: 3000, max_item_ml: 500))),
+    (id: 20, name: "Handcuffs", max_stack: 1, mass_g: 300, volume_ml: 200, slots: [Handcuffs], tags: ["restraint"]),
+    (id: 21, name: "Leg Cuffs", max_stack: 1, mass_g: 600, volume_ml: 400, slots: [Legcuffs], tags: ["legcuff"]),
+    (id: 22, name: "Oxygen Tank", max_stack: 1, mass_g: 3000, volume_ml: 3000, slots: [Back], tags: ["tank"]),
+    (id: 23, name: "Flashlight", max_stack: 1, mass_g: 200, volume_ml: 250, slots: [Belt], tags: ["tool", "light"]),
+    (id: 24, name: "Screwdriver", max_stack: 1, mass_g: 80, volume_ml: 60, tags: ["tool"]),
+    (id: 25, name: "Engineering Jumpsuit", max_stack: 1, mass_g: 500, volume_ml: 1300, slots: [Jumpsuit], tags: ["clothing"]),
+    (id: 26, name: "Cargo Jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
 ]

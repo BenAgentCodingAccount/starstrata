@@ -1171,7 +1171,8 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
     // A temp dir with only item.png and crew_s.png (crew's default
     // heading), the player and the reactor: every item and both crew roles
     // still get registered via fallback to item.png / crew.png, and each
-    // missing dedicated file produces a warning.
+    // missing dedicated file (of an item or role that names one) produces
+    // a warning.
     let tmp = std::env::temp_dir().join("sprite_fallback_test");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(tmp.join("entities/items")).unwrap();
@@ -1195,9 +1196,15 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
     let roles: Vec<SpriteId> = [CrewRole::Engineer, CrewRole::Quartermaster]
         .map(|r| sprite_of(ThingKind::Crew(Some(r))))
         .to_vec();
+    // Items with no sprite key have no dedicated file to miss.
+    let sprited = Defs::builtin()
+        .items
+        .iter()
+        .filter(|d| !d.sprite.is_empty())
+        .count();
     assert_eq!(
         warnings.len(),
-        items.len() + roles.len(),
+        sprited + roles.len(),
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {

@@ -21,6 +21,7 @@ pub mod demo_levels;
 pub mod demo_scene;
 pub mod dock;
 pub mod engine;
+pub mod equipment;
 pub mod grid;
 pub mod heading;
 pub mod items;
