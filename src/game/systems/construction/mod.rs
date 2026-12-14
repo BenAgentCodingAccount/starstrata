@@ -4,8 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::construction::{
-    apply_build, build_blocks, deconstruct, site_options, ConstructionSite, SiteAction,
-    SITE_WORK_TICKS,
+    apply_build, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK_TICKS,
 };
 use crate::game::engine::DesignatedPlayer;
 use crate::game::schedule::{with_grids, with_grids_and_commands};
@@ -50,8 +49,8 @@ pub fn place_site_system(world: &mut World) {
             return;
         };
 
-        // Action must be valid for this tile.
-        if !site_options(defs(world), &level.tile_map, tx, ty).contains(&command) {
+        // Action must be valid for this tile (or the object covering it).
+        if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command) {
             return;
         }
 
@@ -64,7 +63,8 @@ pub fn place_site_system(world: &mut World) {
             return;
         }
 
-        // Player, crew or a decoration (reactor) on the tile blocks placement.
+        // Player or crew on the tile blocks placement. (An object covering
+        // it allows only Deconstruct, checked above.)
         if entity_blocks_placement(world, here) {
             return;
         }
@@ -239,8 +239,11 @@ pub fn work_system(world: &mut World) {
 
         // progress == 20: finish unless the result blocks a tile the player
         // or a crew member stands on.
+        let object = crate::game::objects::object_at(world, site_pos);
         let would_block = match action {
             SiteAction::Build(structure) => build_blocks(defs(world), structure),
+            // Taking an object down never blocks a tile.
+            SiteAction::Deconstruct if object.is_some() => false,
             SiteAction::Deconstruct => {
                 let top = tile_map.tile(wx, wy).unwrap_or(TileKind::Floor);
                 let has_subfloor = tile_map.has_subfloor(wx, wy);
@@ -265,15 +268,21 @@ pub fn work_system(world: &mut World) {
             return;
         }
 
-        finish_site(
-            world,
-            tile_map,
-            player_entity,
-            (player_pos, facing),
-            wx,
-            wy,
-            action,
-        );
+        match (action, object) {
+            (SiteAction::Deconstruct, Some(object)) => {
+                remove_object(world, player_entity, player_pos, object, site_pos);
+                crate::game::objects::rebuild_blocked(world, grids);
+            }
+            _ => finish_site(
+                world,
+                tile_map,
+                player_entity,
+                (player_pos, facing),
+                wx,
+                wy,
+                action,
+            ),
+        }
         let _ = world.entity_mut(player_entity).remove::<WorkingOn>();
     });
 }
@@ -321,8 +330,35 @@ fn finish_site(
     }
 }
 
-/// True when a player, a crew member, or a decoration whose kind
-/// `blocks_building` (the reactor) stands on tile `at`.
+/// Finish deconstructing an object (a reactor) from its site at `site`,
+/// one of its tiles: the object goes, its `cost` is refunded (inventory
+/// first, overflow on the player's tile), and the site is removed. Its
+/// power and light stop with it: those systems read the objects each tick.
+fn remove_object(
+    world: &mut World,
+    player_entity: Entity,
+    player_pos: Position,
+    object: crate::game::objects::ObjectAt,
+    site: Position,
+) {
+    let refund = defs(world)
+        .decoration(object.kind)
+        .map_or(Vec::new(), |d| d.cost.clone());
+    world.entity_mut(object.entity).despawn();
+    refund_items(world, player_entity, player_pos, &refund);
+    let mut site_entity = None;
+    let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
+    for (entity, pos, _) in query.iter(world) {
+        if *pos == site {
+            site_entity = Some(entity);
+        }
+    }
+    if let Some(entity) = site_entity {
+        world.entity_mut(entity).despawn();
+    }
+}
+
+/// True when a player or a crew member stands on tile `at`.
 fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
     let mut query = world.query::<(Entity, &Position)>();
     for (entity, pos) in query.iter(world) {
@@ -330,10 +366,7 @@ fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
             && (world
                 .get::<crate::game::test_room::Player>(entity)
                 .is_some()
-                || world.get::<crate::game::test_room::Crew>(entity).is_some()
-                || world
-                    .get::<crate::game::world::Decoration>(entity)
-                    .is_some_and(|d| defs(world).decoration_blocks_building(d.kind)))
+                || world.get::<crate::game::test_room::Crew>(entity).is_some())
         {
             return true;
         }

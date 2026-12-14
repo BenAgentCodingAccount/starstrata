@@ -287,32 +287,26 @@ fn snapshot_site_menu_only_subfloor_on_bare_space() {
 }
 
 #[test]
-fn snapshot_site_menu_rows_listed_on_reactor_tile() {
+fn snapshot_site_menu_on_a_reactor_tile_offers_only_deconstruct() {
     let mut engine = test_room_engine();
-    // A reactor (decoration kind 1) stands on the faced floor tile.
+    // A reactor (decoration kind 1) anchored at (4, 7) covers the faced
+    // tile (5, 6) with its top-right corner.
     engine.spawn_with_id((
-        Position::primary(5, 6),
+        Position::primary(4, 7),
         crate::game::world::Decoration { kind: 1 },
     ));
     let snapshot = build_snapshot(&engine);
-    // Rows are still listed even though the simulation will ignore placement.
-    let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
+    let rows: Vec<(String, String)> = snapshot
+        .site_menu
+        .iter()
+        .map(|r| (r.label.clone(), r.cost.clone()))
+        .collect();
     assert_eq!(
-        labels,
-        vec![
-            "Wall",
-            "Door",
-            "Airlock",
-            "Machine",
-            "Storage",
-            "Cable",
-            "Lamp",
-            "Helm",
-            "Stairs",
-            "Ladder",
-            "Cable riser",
-            "Deconstruct"
-        ]
+        rows,
+        vec![(
+            "Deconstruct".to_string(),
+            "5 Steel Sheet + 3 Machine Parts".to_string()
+        )]
     );
 }
 

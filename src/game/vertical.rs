@@ -11,7 +11,7 @@
 use crate::game::defs::Defs;
 use crate::game::grid::{Grid, Grids};
 use crate::game::heading::Heading;
-use crate::game::pathfinding::crew_can_enter;
+use crate::game::pathfinding::crew_can_stand;
 use crate::game::sight::{roofed_tiles, room_parts};
 use crate::game::world::{Position, TileKind};
 
@@ -138,7 +138,7 @@ fn offset(at: Position, heading: Heading, dz: i16) -> Option<Position> {
 /// Whether crew (and so a walking player) can stand on `at`.
 fn enterable(grid: &Grid, defs: &Defs, at: Position) -> bool {
     grid.level(at.z)
-        .is_some_and(|l| crew_can_enter(defs, &l.tile_map, at.x, at.y))
+        .is_some_and(|l| crew_can_stand(defs, l, at.x, at.y))
 }
 
 /// The uphill heading of the stairs at `at`, if that tile is stairs.

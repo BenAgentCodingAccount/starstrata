@@ -1,8 +1,7 @@
 //! [`TileNetworks`]: which power network each tile of a level belongs to,
 //! found with the networks and looked up in O(log n) by tile.
 
-use super::GridNetworks;
-use crate::game::world::Position;
+use super::{GridNetworks, Producer};
 
 /// The network of every tile that has one on a level: its cables and
 /// consumers, and each producer's tile (a producer counts on the first
@@ -15,8 +14,9 @@ pub struct TileNetworks {
 }
 
 impl TileNetworks {
-    /// The tiles of `networks` and of the `producers` beside them.
-    pub fn new(networks: &GridNetworks, producers: &[(Position, u32)]) -> Self {
+    /// The tiles of `networks` and of the `producers` beside them (every
+    /// tile of a producer's footprint).
+    pub fn new(networks: &GridNetworks, producers: &[Producer]) -> Self {
         let mut tiles: Vec<((u16, u16), u16)> = Vec::new();
         for (i, net) in networks.nets.iter().enumerate() {
             let i = u16::try_from(i).unwrap_or(u16::MAX);
@@ -27,18 +27,24 @@ impl TileNetworks {
         // that tile's network.
         tiles.sort_by_key(|&(tile, _)| tile);
         tiles.dedup_by_key(|&mut (tile, _)| tile);
-        let mut beside: Vec<((u16, u16), u16)> = producers
-            .iter()
-            .filter(|(p, _)| {
-                tiles
-                    .binary_search_by_key(&(p.y, p.x), |&(t, _)| t)
-                    .is_err()
-            })
-            .filter_map(|(p, _)| {
-                let net = *networks.touching(p.x, p.y).first()?;
-                Some(((p.y, p.x), u16::try_from(net).ok()?))
-            })
-            .collect();
+        let mut beside: Vec<((u16, u16), u16)> = Vec::new();
+        for p in producers {
+            // The first network beside any tile of the footprint.
+            let Some(net) = p
+                .tiles()
+                .find_map(|(x, y)| networks.touching(x, y).first().copied())
+            else {
+                continue;
+            };
+            let Ok(net) = u16::try_from(net) else {
+                continue;
+            };
+            beside.extend(
+                p.tiles()
+                    .filter(|&(x, y)| tiles.binary_search_by_key(&(y, x), |&(t, _)| t).is_err())
+                    .map(|(x, y)| ((y, x), net)),
+            );
+        }
         tiles.append(&mut beside);
         tiles.sort_by_key(|&(tile, _)| tile);
         tiles.dedup_by_key(|&mut (tile, _)| tile);
@@ -57,7 +63,7 @@ impl TileNetworks {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::world::{TileKind, TileMap};
+    use crate::game::world::{Position, TileKind, TileMap};
 
     #[test]
     fn cables_consumers_and_producers_beside_them_have_a_network() {
@@ -69,7 +75,10 @@ mod tests {
             map.set_tile(x, 5, TileKind::Cable).unwrap();
         }
         map.set_tile(2, 0, TileKind::Machine).unwrap();
-        let producers = [(Position::primary(2, 6), 20), (Position::primary(6, 6), 20)];
+        let producers = [
+            Producer::single(Position::primary(2, 6), 20),
+            Producer::single(Position::primary(6, 6), 20),
+        ];
         let defs = crate::game::defs::Defs::builtin();
         let networks = crate::game::power::grid_networks(&map, &producers, |_, _, kind| {
             defs.tile(kind).power_draw

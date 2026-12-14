@@ -8,7 +8,6 @@ use crate::game::grid::{GridId, Grids};
 use crate::game::power::{join_all, NetRef};
 use crate::game::schedule::with_grids;
 use crate::game::systems::producers;
-use crate::game::world::Position;
 
 /// Power system: sets every level's `PowerStatus` each tick from its tiles
 /// and producers (decorations), sharing power across docks.
@@ -33,7 +32,7 @@ pub struct PowerState {
 /// The inputs and result of a level's last network search.
 struct PowerCache {
     generation: u64,
-    producers: Vec<(Position, u32)>,
+    producers: Vec<crate::game::power::Producer>,
     /// Each tile kind's definition draw, in `TileKind::ALL` order.
     draws: Vec<u32>,
     /// The level's `overrides_generation` they were found with.
@@ -73,9 +72,9 @@ impl PowerState {
         for grid in grids.iter() {
             for (z, level) in grid.levels.iter() {
                 ids.push((grid.id, z));
-                let producers: Vec<(Position, u32)> = all_producers
+                let producers: Vec<crate::game::power::Producer> = all_producers
                     .iter()
-                    .filter(|(p, _)| p.grid == grid.id && p.z == z)
+                    .filter(|p| p.at.grid == grid.id && p.at.z == z)
                     .copied()
                     .collect();
                 let generation = level.tile_map.generation();

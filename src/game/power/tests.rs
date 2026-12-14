@@ -116,7 +116,9 @@ fn machine_touching_two_cable_lines_merges_networks() {
 fn diagonal_cable_does_not_connect() {
     let mut map = make_map();
     let _ = map.set_tile(5, 5, TileKind::Floor);
-    let _ = map.set_tile(6, 6, TileKind::Cable); // diagonal to reactor
+    // Diagonal to the reactor's footprint, (5..=6, 4..=5): below-left of
+    // its anchor.
+    let _ = map.set_tile(4, 6, TileKind::Cable);
     let decorations = vec![(Position::primary(5, 5), 1)];
     let status = compute_power_status(&map, &decorations);
     assert_eq!(status.networks.len(), 1);
@@ -182,7 +184,7 @@ fn draws_and_outputs_come_from_the_definitions() {
     }
     let _ = map.set_tile(2, 0, TileKind::Machine);
     let _ = map.set_tile(3, 0, TileKind::Lamp);
-    let producers = [(Position::primary(1, 0), 7)];
+    let producers = [Producer::single(Position::primary(1, 0), 7)];
     let status = status_of(&grid_networks(&map, &producers, |x, _, kind| match kind {
         TileKind::Machine => 5,
         _ => u32::from(x), // the lamp at x = 3 draws 3

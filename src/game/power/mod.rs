@@ -13,6 +13,38 @@ pub use tiles::TileNetworks;
 // come from the game's definitions (`crate::game::defs`) and per-instance
 // overrides: the power system passes them in.
 
+/// A power source (a reactor) on one level: its anchor tile, its footprint
+/// size (see [`crate::game::objects`]) and its output. A cable beside any
+/// tile of its footprint takes its power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Producer {
+    /// The tile it stands on (its footprint's bottom-left).
+    pub at: Position,
+    /// Its footprint `(w, h)`: right of and up from `at`.
+    pub size: (u8, u8),
+    /// The power it puts out.
+    pub output: u32,
+}
+
+impl Producer {
+    /// A one-tile producer.
+    pub fn single(at: Position, output: u32) -> Self {
+        Producer {
+            at,
+            size: (1, 1),
+            output,
+        }
+    }
+
+    /// Every `(x, y)` of its footprint, row by row from `at` up.
+    pub fn tiles(&self) -> impl Iterator<Item = (u16, u16)> + '_ {
+        let (w, h) = (u16::from(self.size.0.max(1)), u16::from(self.size.1.max(1)));
+        (0..h)
+            .filter_map(move |dy| self.at.y.checked_sub(dy))
+            .flat_map(move |y| (0..w).filter_map(move |dx| Some((self.at.x.checked_add(dx)?, y))))
+    }
+}
+
 /// One side of the grid: (dy, dx).
 const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
 
@@ -61,7 +93,7 @@ impl PowerStatus {
 /// gives the draw of the machine or lamp at `(x, y)` of kind `kind`.
 pub fn grid_networks(
     tile_map: &TileMap,
-    producers: &[(Position, u32)],
+    producers: &[Producer],
     draw_of: impl Fn(u16, u16, TileKind) -> u32,
 ) -> GridNetworks {
     let width = tile_map.width();
@@ -228,11 +260,14 @@ pub fn grid_networks(
 
     // Producers (reactors) positions
     let mut producer_touched: Vec<Vec<usize>> = vec![Vec::new(); producers.len()];
-    for (pi, (pos, _output)) in producers.iter().enumerate() {
+    for (pi, producer) in producers.iter().enumerate() {
         let mut touched: Vec<usize> = Vec::new();
-        for (dy, dx) in NEIGHBORS {
-            let nx = pos.x as i32 + dx as i32;
-            let ny = pos.y as i32 + dy as i32;
+        for ((dy, dx), (px, py)) in producer
+            .tiles()
+            .flat_map(|t| NEIGHBORS.into_iter().map(move |n| (n, t)))
+        {
+            let nx = px as i32 + dx as i32;
+            let ny = py as i32 + dy as i32;
             let (nx, ny) = match (u16::try_from(nx).ok(), u16::try_from(ny).ok()) {
                 (Some(nx), Some(ny)) => (nx, ny),
                 _ => continue,
@@ -288,7 +323,7 @@ pub fn grid_networks(
             .iter()
             .enumerate()
             .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
-            .map(|(pi, _)| producers[pi].1)
+            .map(|(pi, _)| producers[pi].output)
             .sum();
 
         nets.push(Network {
@@ -428,9 +463,13 @@ pub fn status_of(networks: &GridNetworks) -> PowerStatus {
 /// power system uses the game's own definitions and overrides.
 pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)]) -> PowerStatus {
     let defs = crate::game::defs::Defs::builtin();
-    let producers: Vec<(Position, u32)> = decorations
+    let producers: Vec<Producer> = decorations
         .iter()
-        .map(|(p, kind)| (*p, defs.power_output(*kind)))
+        .map(|(p, kind)| Producer {
+            at: *p,
+            size: crate::game::objects::size(defs, *kind),
+            output: defs.power_output(*kind),
+        })
         .collect();
     status_of(&grid_networks(tile_map, &producers, |_, _, kind| {
         defs.tile(kind).power_draw

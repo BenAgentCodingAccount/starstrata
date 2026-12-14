@@ -108,12 +108,7 @@ pub fn crew_move_system(world: &mut World) {
                     .get(next.grid)
                     .and_then(|g| g.level(next.z))
                     .map(|l| {
-                        crate::game::pathfinding::crew_can_enter(
-                            defs(world),
-                            &l.tile_map,
-                            next.x,
-                            next.y,
-                        )
+                        crate::game::pathfinding::crew_can_stand(defs(world), l, next.x, next.y)
                     })
                     .unwrap_or(false);
                 match link_side {
@@ -181,7 +176,7 @@ pub fn crew_move_system(world: &mut World) {
                 continue;
             }
             let next = next.xy();
-            let tile_map = tile_map_at(grids, here);
+            let level = level_at(grids, here);
 
             // Set facing toward next.
             let crew_pos = here.xy();
@@ -205,7 +200,7 @@ pub fn crew_move_system(world: &mut World) {
 
             // Closed Door: open it, set OpenedDoor (only if None), set cooldown,
             // stop. Don't move.
-            if tile_map.open_closed_door(next.0, next.1) {
+            if level.tile_map.open_closed_door(next.0, next.1) {
                 remember_door(world, entity, here.with_xy(next.0, next.1));
                 cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
@@ -215,7 +210,7 @@ pub fn crew_move_system(world: &mut World) {
             }
 
             // Not passable: clear path.
-            if !crate::game::pathfinding::crew_can_enter(defs(world), tile_map, next.0, next.1) {
+            if !crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1) {
                 cooldown = move_speed.saturating_sub(1);
                 if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                     c.0 = cooldown;
@@ -259,12 +254,11 @@ pub fn crew_move_system(world: &mut World) {
 /// The tile map of the level `at` is on. The caller has checked it exists.
 /// Looked up where it is used, so the grids stay free in between (for the
 /// vertical-move check).
-fn tile_map_at(grids: &mut Grids, at: Position) -> &mut crate::game::world::TileMap {
-    &mut grids
+fn level_at(grids: &mut Grids, at: Position) -> &mut crate::game::level::Level {
+    grids
         .get_mut(at.grid)
         .and_then(|g| g.level_mut(at.z))
         .expect("the crew member's level exists")
-        .tile_map
 }
 
 /// Record `door` as the door this crew member opened and must close,
@@ -364,7 +358,6 @@ pub fn crew_plan_system(world: &mut World) {
             let Some(level) = grids.get(GridId(spot.grid)).and_then(|g| g.level(spot.z)) else {
                 continue;
             };
-            let tile_map = &level.tile_map;
             let crew_pos = Some(here.xy());
             let on_spot_level = here.grid == GridId(spot.grid) && here.z == spot.z;
 
@@ -397,7 +390,7 @@ pub fn crew_plan_system(world: &mut World) {
                                 &mut rng,
                                 defs(world),
                                 room,
-                                tile_map,
+                                level,
                                 (spot.x, spot.y),
                             )
                         });

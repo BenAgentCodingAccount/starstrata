@@ -5,9 +5,10 @@ use bevy_ecs::world::World;
 use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
+use crate::game::level::Level;
 use crate::game::schedule::with_grids_and_commands;
 use crate::game::vertical;
-use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, TileMap, WorkingOn};
+use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, WorkingOn};
 
 /// Face system: processes `PlayerCommand::Face`, turning the player in place.
 ///
@@ -115,7 +116,7 @@ pub fn movement_system(world: &mut World) {
             let open = grids
                 .get(there.grid)
                 .and_then(|g| g.level(there.z))
-                .map(|l| !l.tile_map.is_blocked(there.x, there.y))
+                .map(|l| !l.is_blocked(there.x, there.y))
                 .unwrap_or(false);
             if open {
                 world.entity_mut(player_entity).insert(there);
@@ -162,7 +163,7 @@ pub fn movement_system(world: &mut World) {
         let Some(level) = grids.get_mut(pos.grid).and_then(|g| g.level_mut(pos.z)) else {
             return;
         };
-        apply_movement(&mut level.tile_map, &mut pos, command);
+        apply_movement(level, &mut pos, command);
     });
 }
 
@@ -185,7 +186,7 @@ fn climb(world: &mut World, grids: &Grids, up: bool) {
         .remove::<(WorkingOn, crate::game::world::Piloting)>();
 }
 
-fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent) {
+fn apply_movement(level: &mut Level, pos: &mut Position, intent: MoveIntent) {
     let (x, y) = (pos.x, pos.y);
     let target = (
         i32::from(x) + i32::from(intent.dx()),
@@ -197,12 +198,16 @@ fn apply_movement(tile_map: &mut TileMap, pos: &mut Position, intent: MoveIntent
         _ => return, // out of bounds
     };
 
+    // An object (a reactor) on the target blocks it.
+    if level.blocked_by_object(tx, ty) {
+        return;
+    }
     // Check if target is blocked
-    let blocked = tile_map.is_blocked(tx, ty);
+    let blocked = level.tile_map.is_blocked(tx, ty);
     if blocked {
         // A closed door opens instead of being walked into; an airlock
         // stays sealed, a wall stays wall.
-        tile_map.open_closed_door(tx, ty);
+        level.tile_map.open_closed_door(tx, ty);
         return;
     }
 

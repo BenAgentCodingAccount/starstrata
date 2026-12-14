@@ -278,6 +278,9 @@ fn sample_defs() -> starstrata::game::Defs {
             },
             light: 10,
             blocks_building: true,
+            size: (2, 2),
+            walkable: false,
+            cost: vec![(4, 5), (6, 3)],
         }],
         routines: vec![RoutineDef {
             role: CrewRole::Engineer,
@@ -433,6 +436,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (21, 0x34e89804ec5f5815),
     // 22: tile definitions gain `collides` (ships stop against other grids).
     (22, 0x9bc5129f52dd09eb),
+    (23, 0xf289ee5f7fde1301),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

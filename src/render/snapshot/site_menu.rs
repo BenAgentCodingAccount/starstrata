@@ -2,8 +2,7 @@
 //! whether the player can afford it.
 
 use super::*;
-use crate::game::construction::{site_options, SiteAction};
-use crate::game::world::TileMap;
+use crate::game::construction::SiteAction;
 use crate::game::GameEngine;
 
 /// The build menu rows for tile `(x, y)` of the view level: "Cancel ..." for
@@ -30,7 +29,8 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
         .and_then(|p| engine.ecs.get::<crate::game::world::ItemContainer>(p));
     let tile_map = &engine.view_level().tile_map;
     let defs = engine.defs();
-    site_options(defs, tile_map, x, y)
+    let here = crate::game::world::Position::new(view, x, y, z);
+    crate::game::objects::site_options_at(&engine.ecs, tile_map, here)
         .into_iter()
         .map(|action| match action {
             SiteAction::Build(structure) => {
@@ -45,10 +45,10 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                 }
             }
             SiteAction::Deconstruct => {
-                let cost = deconstruct_refund(defs, tile_map, x, y);
+                let cost = crate::game::objects::deconstruct_refund_at(&engine.ecs, tile_map, here);
                 SiteMenuRow {
                     label: "Deconstruct".to_string(),
-                    cost: defs.cost_string(cost),
+                    cost: defs.cost_string(&cost),
                     affordable: true,
                     command: PlayerCommand::PlaceSite {
                         action: SiteAction::Deconstruct,
@@ -77,14 +77,6 @@ fn inventory_affords(
             .map(|i| i.stack_count)
             .sum();
         owned >= count
-    })
-}
-
-/// The refund for deconstructing the tile at `(x, y)`, without mutating the
-/// map.
-fn deconstruct_refund<'d>(defs: &'d Defs, tile_map: &TileMap, x: u16, y: u16) -> &'d [(u16, u16)] {
-    tile_map.tile(x, y).map_or(&[], |top| {
-        crate::game::construction::deconstruct_refund(defs, top)
     })
 }
 

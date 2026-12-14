@@ -246,7 +246,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the demo scene gains a third grid, the outpost (levels
 /// −1 and 0, with its own reactor). A digest of the station, the shuttle
 /// and their entities after 1000 and 3000 ticks matches main exactly.
-const DEMO_SCENE_HASH_1000: u64 = 11364340913087360352;
+/// Updated because objects cover their whole footprint (the reactor's
+/// 2 x 2 blocks walking, and its size, walkability and cost are saved
+/// definitions). No crew spot lies on a footprint; crew walk round them.
+const DEMO_SCENE_HASH_1000: u64 = 14017609560136443124;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -348,7 +351,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the demo scene gains a third grid, the outpost (levels
 /// −1 and 0, with its own reactor). A digest of the station, the shuttle
 /// and their entities after 1000 and 3000 ticks matches main exactly.
-const DEMO_CREW_HASH_3000: u64 = 1516073448178233454;
+/// Updated because objects cover their whole footprint (the reactor's
+/// 2 x 2 blocks walking, and its size, walkability and cost are saved
+/// definitions). No crew spot lies on a footprint; crew walk round them.
+const DEMO_CREW_HASH_3000: u64 = 10375956578470473996;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -77,6 +77,10 @@ impl PlayerActionView {
             PlayerActionKind::Deconstruct(kind) => {
                 (format!("Deconstructing {}", defs.tile_name(kind)), true)
             }
+            PlayerActionKind::DeconstructObject(kind) => {
+                let name = defs.decoration(kind).map_or("Object", |d| d.name.as_str());
+                (format!("Deconstructing {name}"), true)
+            }
         };
         Self {
             label,

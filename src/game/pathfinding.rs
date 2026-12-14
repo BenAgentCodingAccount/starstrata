@@ -15,6 +15,7 @@ use std::hash::Hash;
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
+use crate::game::level::Level;
 use crate::game::vertical;
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
@@ -37,6 +38,12 @@ pub fn crew_can_enter(defs: &Defs, map: &TileMap, x: u16, y: u16) -> bool {
     };
     defs.tile(kind).walkable
         && !matches!(map.state(x, y), Some(TileState::Airlock { sealed: true }))
+}
+
+/// Whether crew can stand on `(x, y)` of `level`: [`crew_can_enter`] on its
+/// tiles, and no object ([`crate::game::objects`]) blocks walking there.
+pub fn crew_can_stand(defs: &Defs, level: &Level, x: u16, y: u16) -> bool {
+    crew_can_enter(defs, &level.tile_map, x, y) && !level.blocked_by_object(x, y)
 }
 
 /// Extra cost for entering tile `(x, y)`: `DOOR_EXTRA_COST` for a closed
@@ -258,8 +265,8 @@ pub fn find_path_across(
     if docks.root(start.grid) != docks.root(goal.grid) {
         return None;
     }
-    let goal_map = &grids.get(goal.grid)?.level(goal.z)?.tile_map;
-    if !crew_can_enter(defs, goal_map, goal.x, goal.y) {
+    let goal_level = grids.get(goal.grid)?.level(goal.z)?;
+    if !crew_can_stand(defs, goal_level, goal.x, goal.y) {
         return None;
     }
     astar(
@@ -279,15 +286,11 @@ pub fn find_path_across(
                 let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
                     continue;
                 };
-                let Some(map) = grids
-                    .get(n.grid)
-                    .and_then(|g| g.level(n.z))
-                    .map(|l| &l.tile_map)
-                else {
+                let Some(level) = grids.get(n.grid).and_then(|g| g.level(n.z)) else {
                     continue;
                 };
-                if crew_can_enter(defs, map, n.x, n.y) {
-                    out.push((n, 1 + door_enter_cost(map, n.x, n.y)));
+                if crew_can_stand(defs, level, n.x, n.y) {
+                    out.push((n, 1 + door_enter_cost(&level.tile_map, n.x, n.y)));
                 }
             }
             for (n, way) in vertical::vertical_moves(grids, defs, p) {

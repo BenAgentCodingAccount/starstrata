@@ -202,28 +202,20 @@ impl GameEngine {
 
         let decoration = {
             let defs = self.defs();
-            let mut found: Vec<(u16, LookDecoration)> =
-                crate::game::read::with::<crate::game::world::Decoration>(&self.ecs)
-                    .filter(|(entity, _)| entity.get::<Position>().is_some_and(here))
-                    .map(|(entity, d)| {
-                        let o = entity.get::<StatOverrides>();
-                        let def = defs.decoration(d.kind);
-                        (
-                            d.kind,
-                            LookDecoration {
-                                name: def.map_or("Object", |d| d.name.as_str()).to_string(),
-                                default_use: def.map_or(Use::Nothing, |d| d.default_use),
-                                power_output: StatOverrides::u32_or(
-                                    o,
-                                    Stat::PowerOutput,
-                                    defs.power_output(d.kind),
-                                ),
-                            },
-                        )
-                    })
-                    .collect();
-            found.sort_by_key(|(kind, _)| *kind);
-            found.into_iter().next().map(|(_, d)| d)
+            // Any tile of an object's footprint shows it.
+            crate::game::objects::object_at(&self.ecs, at).map(|found| {
+                let o = self.ecs.get::<StatOverrides>(found.entity);
+                let def = defs.decoration(found.kind);
+                LookDecoration {
+                    name: def.map_or("Object", |d| d.name.as_str()).to_string(),
+                    default_use: def.map_or(Use::Nothing, |d| d.default_use),
+                    power_output: StatOverrides::u32_or(
+                        o,
+                        Stat::PowerOutput,
+                        defs.power_output(found.kind),
+                    ),
+                }
+            })
         };
 
         let player = self.player_position().is_some_and(|p| here(&p));

@@ -451,13 +451,16 @@ impl GameEngine {
             .map(|(_, _, action, progress)| (action, progress))?;
         let kind = match action {
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
-            SiteAction::Deconstruct => PlayerActionKind::Deconstruct(
-                self.grids()
-                    .get(site.grid)?
-                    .level(site.z)?
-                    .tile_map
-                    .tile(site.x, site.y)?,
-            ),
+            SiteAction::Deconstruct => match crate::game::objects::object_at(&self.ecs, site) {
+                Some(object) => PlayerActionKind::DeconstructObject(object.kind),
+                None => PlayerActionKind::Deconstruct(
+                    self.grids()
+                        .get(site.grid)?
+                        .level(site.z)?
+                        .tile_map
+                        .tile(site.x, site.y)?,
+                ),
+            },
         };
         Some(PlayerAction {
             kind,

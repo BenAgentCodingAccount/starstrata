@@ -177,10 +177,26 @@ pub struct DecorationDef {
     /// Light it gives off, up to [`Light::MAX_LIGHT`]. Default 0.
     #[serde(default)]
     pub light: u8,
-    /// Nothing can be built on its tile while it stands there. Default
+    /// Nothing can be built on its tiles while it stands there. Default
     /// false.
     #[serde(default)]
     pub blocks_building: bool,
+    /// Its footprint `(w, h)`: `w` tiles right of the tile it stands on and
+    /// `h` tiles up from it, every one behaving as if it stood there
+    /// ([`crate::game::objects`]). Default 1 x 1.
+    #[serde(default = "one_tile")]
+    pub size: (u8, u8),
+    /// The player and crew can walk through it. Default true.
+    #[serde(default = "yes")]
+    pub walkable: bool,
+    /// `(item id, count)` refunded when it is deconstructed. Default
+    /// nothing.
+    #[serde(default)]
+    pub cost: Vec<(u16, u16)>,
+}
+
+fn one_tile() -> (u8, u8) {
+    (1, 1)
 }
 
 /// A stat one instance can override.
