@@ -57,6 +57,12 @@ pub enum StarstrataInput {
     Drop(u8),
     /// Toggle inventory screen (I)
     ToggleInventory,
+    /// Make the other hand the active one (X, as in tg), in the game and in
+    /// the inventory.
+    SwapHands,
+    /// The inventory's item menu for the item under its cursor (M), as a
+    /// right click opens it.
+    ItemMenu,
     /// Toggle path debug view (F4, graphics mode only)
     TogglePathDebug,
     /// Cycle the atmosphere overlay off → pressure → temperature → off (F5, graphics mode only)
@@ -182,6 +188,9 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('g') | KeyCode::Char('G') => Some(StarstrataInput::PickUp),
         KeyCode::Char('e') | KeyCode::Char('E') => Some(StarstrataInput::Interact),
         KeyCode::Char('b') | KeyCode::Char('B') => Some(StarstrataInput::Build),
+        KeyCode::Char('i') | KeyCode::Char('I') => Some(StarstrataInput::ToggleInventory),
+        KeyCode::Char('x') | KeyCode::Char('X') => Some(StarstrataInput::SwapHands),
+        KeyCode::Char('m') | KeyCode::Char('M') => Some(StarstrataInput::ItemMenu),
         KeyCode::Char('1') => Some(StarstrataInput::Drop(0)),
         KeyCode::Char('2') => Some(StarstrataInput::Drop(1)),
         KeyCode::Char('3') => Some(StarstrataInput::Drop(2)),
@@ -452,7 +461,7 @@ mod tests {
     #[test]
     fn test_map_key_unknown_maps_to_skip() {
         assert_eq!(
-            map_key(make_key_event(KeyCode::Char('x'))),
+            map_key(make_key_event(KeyCode::Char('q'))),
             Some(StarstrataInput::Skip)
         );
         assert_eq!(

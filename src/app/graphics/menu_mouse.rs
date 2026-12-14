@@ -25,6 +25,7 @@ pub(super) fn hover(
         return;
     };
     let (fx, fy) = window_to_fb(handler, backend, x as i32, y as i32);
+    screen.point((fx, fy), engine, backend);
     if let MenuHit::Row(row) = hit(screen, fx, fy, engine, backend) {
         if let Some(selected) = screen.selected() {
             *selected = row;

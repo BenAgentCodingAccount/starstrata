@@ -2,7 +2,8 @@
 //! renderer choice, the terminal and graphics game loops, and window input.
 //!
 //! - `renderer`: pick and build the renderer (terminal or window).
-//! - `terminal`: the terminal game loop.
+//! - `terminal`: the terminal game loop; `terminal_inventory`: its
+//!   keyboard inventory screen, drawn as text.
 //! - `graphics/`: the window game loop, split by step (input, held keys,
 //!   frame composition).
 //! - `winit_input/`: window events and key handling.
@@ -12,6 +13,7 @@
 pub(crate) mod graphics;
 pub(crate) mod renderer;
 pub(crate) mod terminal;
+pub(crate) mod terminal_inventory;
 #[cfg(feature = "graphics")]
 pub(crate) mod window_size;
 #[cfg(feature = "graphics")]

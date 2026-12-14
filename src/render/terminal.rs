@@ -216,6 +216,33 @@ impl Renderer for TerminalRenderer {
     }
 }
 
+impl TerminalRenderer {
+    /// Print every `UiElement::TextBlock` in `snapshot.ui` (an open screen,
+    /// such as the inventory) over the map from the top-left corner, each
+    /// line clearing the rest of its row.
+    fn draw_text_blocks(&mut self, snapshot: &RenderSnapshot) -> io::Result<()> {
+        let lines = snapshot.ui.iter().flat_map(|element| match element {
+            crate::render::ui::UiElement::TextBlock { lines, .. } => lines.as_slice(),
+            _ => &[],
+        });
+        let mut any = false;
+        for (row, line) in lines.enumerate() {
+            let row = u16::try_from(row).unwrap_or(u16::MAX);
+            queue!(
+                self.stdout,
+                cursor::MoveTo(0, row),
+                Print(line),
+                Clear(ClearType::UntilNewLine)
+            )?;
+            any = true;
+        }
+        if any {
+            self.stdout.flush()?;
+        }
+        Ok(())
+    }
+}
+
 impl RenderTarget for TerminalRenderer {
     fn draw_snapshot(&mut self, snapshot: &RenderSnapshot) -> io::Result<()> {
         let grid = snapshot_to_grid(snapshot);
@@ -237,8 +264,7 @@ impl RenderTarget for TerminalRenderer {
             }
             self.stdout.flush()?;
         }
-
-        Ok(())
+        self.draw_text_blocks(snapshot)
     }
 
     fn resize(&mut self, width: u32, height: u32) -> io::Result<()> {

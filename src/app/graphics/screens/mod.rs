@@ -9,6 +9,7 @@
 //! the look window or the build screen), so in practice one is open at a
 //! time; the stack keeps any order that layering needs later.
 
+mod inventory;
 mod keyboard;
 mod mouse;
 
@@ -20,6 +21,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::glue::{fit_on_screen, menu_hit};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
+pub(super) use inventory::open_at_row;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,6 +83,11 @@ pub(super) trait Screen {
     fn pauses_game(&self) -> bool {
         false
     }
+
+    /// The mouse moved to framebuffer pixel `at` (hover); the screens
+    /// that track it (the inventory) override this. Menus' rows follow the
+    /// mouse through [`Screen::selected`] instead.
+    fn point(&mut self, _at: (f32, f32), _engine: &GameEngine, _backend: &mut RenderBackend) {}
 
     /// Whether it takes typed text (key presses become characters).
     fn wants_text(&self) -> bool {

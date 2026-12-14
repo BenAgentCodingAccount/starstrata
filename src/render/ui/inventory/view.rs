@@ -1,0 +1,214 @@
+//! What the inventory screen shows, read from the engine once per frame:
+//! every slot with its item, the open containers' panes and the load. Plain
+//! data, so layout, drawing and actions are tested without an engine.
+
+use crate::game::equipment::{EquipSlot, Hand};
+use crate::game::view::{CarriedRow, LoadView, StorageUse};
+use crate::game::GameEngine;
+
+/// One carried item as the screen shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ItemInfo {
+    /// Its `PersistId` (what the commands take).
+    pub id: u64,
+    /// Its kind's name.
+    pub name: String,
+    /// How many are in the stack.
+    pub count: u16,
+    /// Mass of the stack and what is inside it, in grams.
+    pub mass_g: u64,
+    /// Volume of the stack, in millilitres.
+    pub volume_ml: u64,
+    /// How full it is, when it is a container.
+    pub storage: Option<StorageUse>,
+    /// The worn slots its kind lists (`items.ron` `slots`).
+    pub wear: Vec<EquipSlot>,
+}
+
+impl ItemInfo {
+    /// `Name` or `Name x3`.
+    pub fn label(&self) -> String {
+        if self.count > 1 {
+            format!("{} x{}", self.name, self.count)
+        } else {
+            self.name.clone()
+        }
+    }
+
+    /// The hover line: name, mass in kg and volume in L (and how full a
+    /// container is).
+    pub fn info_line(&self) -> String {
+        let mut line = format!(
+            "{} - {} kg, {} L",
+            self.label(),
+            kilo(self.mass_g),
+            kilo(self.volume_ml)
+        );
+        if let Some(s) = self.storage {
+            line += &format!(
+                ", holds {}/{} L",
+                kilo(s.used_ml),
+                kilo(u64::from(s.capacity_ml))
+            );
+        }
+        line
+    }
+}
+
+/// Thousandths as a decimal with one place (`1250` is `1.2`, grams to kg
+/// or millilitres to litres).
+pub fn kilo(milli: u64) -> String {
+    format!("{}.{}", milli / 1000, (milli % 1000) / 100)
+}
+
+/// One slot of the paperdoll.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SlotBox {
+    /// Which slot.
+    pub slot: EquipSlot,
+    /// Its name (`slots.ron`).
+    pub name: String,
+    /// What is in it.
+    pub item: Option<ItemInfo>,
+    /// The slot it needs worn first, when that one is empty (drawn dimmed).
+    pub needs: Option<EquipSlot>,
+}
+
+/// One open container's pane.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pane {
+    /// The container's `PersistId`.
+    pub container: u64,
+    /// The container's name.
+    pub name: String,
+    /// How full it is.
+    pub storage: StorageUse,
+    /// What is directly inside it, in stored order.
+    pub rows: Vec<ItemInfo>,
+}
+
+impl Pane {
+    /// The header: name and litres used of capacity.
+    pub fn header(&self) -> String {
+        format!(
+            "{} {}/{} L",
+            self.name,
+            kilo(self.storage.used_ml),
+            kilo(u64::from(self.storage.capacity_ml))
+        )
+    }
+}
+
+/// Which containers have panes: worn ones are open unless closed, any
+/// other carried one once opened.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OpenPanes {
+    /// Opened by the player (not worn), in opening order.
+    pub opened: Vec<u64>,
+    /// Worn containers the player closed.
+    pub closed: Vec<u64>,
+}
+
+/// Everything the inventory screen shows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryView {
+    /// Every slot, in [`EquipSlot::ALL`] order.
+    pub slots: Vec<SlotBox>,
+    /// The active hand.
+    pub active: Hand,
+    /// The open containers' panes: worn ones in slot order, then opened
+    /// ones in opening order.
+    pub panes: Vec<Pane>,
+    /// The carried mass against the limits.
+    pub load: LoadView,
+}
+
+impl InventoryView {
+    /// The slot box of `slot`.
+    pub fn slot(&self, slot: EquipSlot) -> &SlotBox {
+        &self.slots[slot.index()]
+    }
+
+    /// What the active hand holds.
+    pub fn held(&self) -> Option<&ItemInfo> {
+        self.slot(self.active.slot()).item.as_ref()
+    }
+
+    /// The pane of `container`, if it is open.
+    pub fn pane(&self, container: u64) -> Option<&Pane> {
+        self.panes.iter().find(|p| p.container == container)
+    }
+
+    /// The carried item with `PersistId` `id`, in a slot or an open pane.
+    pub fn item(&self, id: u64) -> Option<&ItemInfo> {
+        self.slots
+            .iter()
+            .filter_map(|s| s.item.as_ref())
+            .chain(self.panes.iter().flat_map(|p| p.rows.iter()))
+            .find(|i| i.id == id)
+    }
+
+    /// Whether `container` has a pane open.
+    pub fn is_open(&self, container: u64) -> bool {
+        self.pane(container).is_some()
+    }
+
+    /// The player's view, with the panes `open` names (empty with no
+    /// player).
+    pub fn of_player(engine: &GameEngine, open: &OpenPanes) -> Option<Self> {
+        let player = engine.player()?;
+        let carried = engine.carried_list(player);
+        let defs = engine.defs();
+        let info = |row: &CarriedRow| ItemInfo {
+            id: row.id,
+            name: row.name.clone(),
+            count: row.count,
+            mass_g: row.mass_g,
+            volume_ml: row.volume_ml,
+            storage: row.storage,
+            wear: defs.item(row.kind).map_or(Vec::new(), |d| d.slots.clone()),
+        };
+        let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));
+        let slots: Vec<SlotBox> = EquipSlot::ALL
+            .into_iter()
+            .map(|slot| SlotBox {
+                slot,
+                name: defs.slot(slot).name.clone(),
+                item: in_slot(slot).map(info),
+                needs: defs.slot(slot).requires.filter(|r| in_slot(*r).is_none()),
+            })
+            .collect();
+        let worn = carried
+            .iter()
+            .filter(|r| r.slot.is_some_and(|s| !s.is_hand()) && r.storage.is_some())
+            .map(|r| r.id)
+            .filter(|id| !open.closed.contains(id));
+        let opened = open.opened.iter().copied();
+        let mut panes: Vec<Pane> = Vec::new();
+        for id in worn.chain(opened) {
+            let Some(row) = carried.iter().find(|r| r.id == id) else {
+                continue;
+            };
+            let (Some(storage), false) = (row.storage, panes.iter().any(|p| p.container == id))
+            else {
+                continue;
+            };
+            panes.push(Pane {
+                container: id,
+                name: row.name.clone(),
+                storage,
+                rows: carried
+                    .iter()
+                    .filter(|r| r.inside == Some(id))
+                    .map(info)
+                    .collect(),
+            });
+        }
+        Some(Self {
+            slots,
+            active: engine.active_hand(player).unwrap_or_default(),
+            panes,
+            load: engine.load_of(player),
+        })
+    }
+}

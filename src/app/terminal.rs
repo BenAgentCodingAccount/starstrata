@@ -13,6 +13,7 @@ use starstrata::render::{
     build_snapshot, poll_input, GraphicsContext, RenderBackend, StarstrataInput, Viewport,
 };
 
+use super::terminal_inventory::TerminalInventory;
 use super::SHUTDOWN;
 
 /// Terminal-mode game loop. Enters raw terminal mode via GraphicsContext RAII
@@ -37,6 +38,7 @@ pub(crate) fn run_terminal_loop(
     let tick_rate = options.tick_rate.max(1); // Prevent division by zero
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
     let mut last_tick = Instant::now();
+    let mut inventory = TerminalInventory::default();
 
     // Main loop
     loop {
@@ -46,7 +48,10 @@ pub(crate) fn run_terminal_loop(
         }
 
         // Poll input (non-blocking, 0 timeout)
-        if let Some(input) = poll_input(0)? {
+        let input = poll_input(0)?;
+        if let Some(input) = input.filter(|_| inventory.is_open()) {
+            inventory.handle(input, &mut engine);
+        } else if let Some(input) = input {
             match input {
                 StarstrataInput::Up => engine.enqueue_move(MoveIntent::up()),
                 StarstrataInput::Down => engine.enqueue_move(MoveIntent::down()),
@@ -71,10 +76,12 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::Confirm => {}            // No menu in terminal mode yet
                 StarstrataInput::TextChar(_) | StarstrataInput::TextBackspace => {} // No text fields
                 StarstrataInput::Build => {} // No build menu in terminal mode
-                StarstrataInput::ToggleInventory => {} // Not mapped in terminal mode (keeps text list)
+                StarstrataInput::ToggleInventory => inventory.open(),
+                StarstrataInput::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
+                StarstrataInput::ItemMenu => {} // Only in the inventory
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
-                StarstrataInput::ToggleLighting => {}  // No lighting toggle in terminal mode
+                StarstrataInput::ToggleLighting => {} // No lighting toggle in terminal mode
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
                 StarstrataInput::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
                 StarstrataInput::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
@@ -139,7 +146,8 @@ pub(crate) fn run_terminal_loop(
 
         // Build render snapshot from engine (never stale),
         // then draw via the owned backend.
-        let snapshot = build_snapshot(&engine);
+        let mut snapshot = build_snapshot(&engine);
+        inventory.draw_into(&engine, &mut snapshot);
         backend.draw(&snapshot)?;
     }
 
