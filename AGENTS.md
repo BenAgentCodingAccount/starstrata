@@ -108,6 +108,7 @@ starstrata/
 │   │   ├── storage/     # Storage units: one hidden container per Storage tile (`StorageUnit`), made and removed with the tile
 │   │   ├── subfloor/    # The subfloor layer's rules: what can be laid or taken up where, and what a floor's removal bares (the sets live in each `TileMap`; kinds in `subfloor.ron`)
 │   │   ├── fixtures/    # Wall fixtures (wall lights): where they hang, building and taking them down, switching (the data is in `world/fixtures.rs`, kept by each `TileMap`)
+│   │   ├── pull/        # Pulling a person or loose item behind you (`Pulling`; `movement_system` takes the command and brings it along)
 │   │   ├── look/        # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
 │   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`), a body for the health doll (`health.rs`), the analyzer's readout and what anyone sees (`scan.rs`) (no sprites)

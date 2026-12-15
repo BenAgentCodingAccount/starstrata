@@ -169,5 +169,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - The health analyzer (`scans` in `items.ron`; one in the first-aid and advanced kits): "Scan yourself" from its item menu, or held, "Scan Engineer" on someone within reach. The readout shows health, each damage kind, hurt parts and bleeds, hurt organs, blood and its type, the reagents in the blood and any overdose. In the terminal, "Scan yourself" prints it under the inventory.
      - Examine text: inspecting a crew member says what can be seen, in words ("is badly bruised", "has minor burns", "is bleeding", "looks pale", "is unconscious", "is not breathing", "is dead").
      - Not yet: the terminal can't treat or scan others (it has no right-click menu).
-4. **People.** Pulling, and crew reactions to injury.
+4. **People.** Pulling, and crew reactions to injury. **Done:**
+   - Pulling (`src/game/pull/`): right-click a person or a loose item beside you and choose "Pull"; it follows into each tile you step off. "Stop pulling" lets go. The hold breaks when it is no longer beside the tile you left (it walked off, or you changed level or grid), when it is picked up, and when you go down. "Pulling <name>" shows under the level badge. Pulling doesn't slow you yet, and the terminal can't pull.
+   - Critical crew already collapsed and stopped their routine (phase 1). Bleeding crew now walk to their `medbay` spot (`routines.ron`, one per crew member, by the medbay's bunks) and wait there without wandering; once the bleeding stops they go back to their routine.
 5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.

@@ -29,6 +29,17 @@ pub fn level_badge(z: i16, win_w: u32) -> UiElement {
     }
 }
 
+/// "Pulling <name>", under the level badge in a window `win_w` wide.
+pub fn pull_badge(name: &str, win_w: u32) -> UiElement {
+    UiElement::TextBlock {
+        anchor: Anchor::BottomRight,
+        x: win_w.saturating_sub(LEVEL_MARGIN) as i32,
+        y: LEVEL_MARGIN + 2 * ONE_LINE_HEIGHT,
+        lines: vec![format!("Pulling {name}")],
+        size: 1600,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

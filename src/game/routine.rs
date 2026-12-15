@@ -70,6 +70,10 @@ pub struct RoutineDef {
     pub home: RoutineSpot,
     /// Work.
     pub work: RoutineSpot,
+    /// Where they go and wait while they bleed (`docs/design/medical.md`,
+    /// decision 20); without one they keep to their routine.
+    #[serde(default)]
+    pub medbay: Option<RoutineSpot>,
 }
 
 /// Number of ticks per shift (home or work phase).
@@ -104,9 +108,19 @@ pub fn routine_spot(def: &RoutineDef, phase: Phase) -> RoutineSpot {
     }
 }
 
-/// Verify that every home and work spot of every routine in `defs` is
-/// enterable by crew, and that a path exists from each home to its work
-/// spot (across levels and docks).
+/// Where a crew member heads now: the medbay while `bleeding` (when the
+/// routine has one), else the phase's spot. The second value says it is
+/// the medbay, where they wait without wandering.
+pub fn goal_spot(def: &RoutineDef, phase: Phase, bleeding: bool) -> (RoutineSpot, bool) {
+    match def.medbay.filter(|_| bleeding) {
+        Some(medbay) => (medbay, true),
+        None => (routine_spot(def, phase), false),
+    }
+}
+
+/// Verify that every home, work and medbay spot of every routine in
+/// `defs` is enterable by crew, and that a path exists from each home to
+/// its work spot and its medbay (across levels and docks).
 pub fn validate_routines(grids: &Grids, defs: &Defs) -> bool {
     defs.routines.iter().all(|def| {
         let enterable = |spot: RoutineSpot| {
@@ -115,9 +129,13 @@ pub fn validate_routines(grids: &Grids, defs: &Defs) -> bool {
                 .and_then(|g| g.level(spot.z))
                 .is_some_and(|l| crew_can_stand(defs, l, spot.x, spot.y))
         };
+        let reach = |to: RoutineSpot| {
+            find_path_across(grids, defs, def.home.position(), to.position()).is_some()
+        };
         enterable(def.home)
             && enterable(def.work)
-            && find_path_across(grids, defs, def.home.position(), def.work.position()).is_some()
+            && reach(def.work)
+            && def.medbay.is_none_or(|m| enterable(m) && reach(m))
     })
 }
 

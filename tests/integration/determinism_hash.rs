@@ -298,7 +298,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// `laid` sets and the stored definitions differ. Power is the same: every
 /// level's networks, powered tiles and powered fixtures match the old
 /// cable tiles at ticks 1, 50, 300 and 1000.
-const DEMO_SCENE_HASH_1000: u64 = 12838389092069413325;
+/// Updated for pulling and the medbay spots (SAVE_VERSION 37): the stored
+/// routine definitions changed.
+const DEMO_SCENE_HASH_1000: u64 = 14136090675991700011;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -452,7 +454,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// `laid` sets and the stored definitions differ. Power is the same: every
 /// level's networks, powered tiles and powered fixtures match the old
 /// cable tiles at ticks 1, 50, 300 and 1000.
-const DEMO_CREW_HASH_3000: u64 = 12470878002101148875;
+/// Updated for pulling and the medbay spots (SAVE_VERSION 37): the stored
+/// routine definitions changed.
+const DEMO_CREW_HASH_3000: u64 = 617728350601202369;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

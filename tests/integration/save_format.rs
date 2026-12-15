@@ -205,6 +205,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
             amount: 500,
         },
         PlayerCommand::DebugHeal,
+        PlayerCommand::Pull { target: Some(3) },
         PlayerCommand::Treat {
             item: 4,
             part: starstrata::game::medical::BodyPart::RightLeg,
@@ -416,6 +417,7 @@ fn sample_defs() -> starstrata::game::Defs {
             role: CrewRole::Engineer,
             home: spot,
             work: spot,
+            medbay: Some(spot),
         }],
         characters: vec![CharacterDef {
             who: Who::Crew,
@@ -610,6 +612,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             at: starstrata::game::world::Position::primary(1, 2),
             patient_at: starstrata::game::world::Position::primary(1, 2),
         }),
+        ComponentRecord::Pulling(5),
     ]
 }
 
@@ -684,6 +687,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // levels, `subfloor.ron` in the defs, the `Lay` and `TakeUp` site
     // actions) instead of being `Cable` tiles.
     (36, 0xe2c8bb5c2ace4600),
+    // 37: pulling (the `Pull` command, the `Pulling` component) and the
+    // routines' `medbay` spot.
+    (37, 0x34ed3316ccf5d549),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

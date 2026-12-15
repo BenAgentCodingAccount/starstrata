@@ -255,6 +255,10 @@ pub fn downed_input_system(world: &mut World) {
     if !is_downed(world, player) {
         return;
     }
+    // Down, they let go of what they pulled.
+    world
+        .entity_mut(player)
+        .remove::<crate::game::pull::Pulling>();
     let mut commands = world.resource_mut::<crate::game::schedule::TickCommands>();
     commands.0.retain(|c| {
         matches!(

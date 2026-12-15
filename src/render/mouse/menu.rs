@@ -25,6 +25,10 @@ pub enum MenuChoice {
     Treat { patient: u64, item: u64 },
     /// Read the person with this id with the held health analyzer.
     Scan(u64),
+    /// Take hold of the person or item with this id and pull it.
+    Pull(u64),
+    /// Let go of what is pulled.
+    StopPull,
     /// Climb the ladder the player stands on, up (`true`) or down.
     Climb(bool),
     /// The detailed look window.
@@ -165,6 +169,28 @@ impl ContextMenu {
         self
     }
 
+    /// Add Pull rows for each person and loose item on the tile, before
+    /// Detailed look; the one already pulled (`pulling`, a `PersistId`)
+    /// gets "Stop pulling" instead. Nothing in the dark.
+    pub fn with_pull(mut self, pulling: Option<u64>) -> Self {
+        if self.look.dark() {
+            return self;
+        }
+        let crew = self.look.crew.iter().map(|c| (c.id, c.role.to_string()));
+        let items = self.look.items.iter().rev().map(|i| (i.id, i.name.clone()));
+        let rows: Vec<(String, MenuChoice)> = crew
+            .chain(items)
+            .map(|(id, name)| match pulling == Some(id) {
+                true => (format!("Stop pulling {name}"), MenuChoice::StopPull),
+                false => (format!("Pull {name}"), MenuChoice::Pull(id)),
+            })
+            .collect();
+        let at = self.rows.len().saturating_sub(1);
+        self.rows.splice(at..at, rows);
+        self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
     /// A key: arrows move, Enter chooses, Esc closes.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
         match self.menu.handle(input) {
@@ -249,6 +275,19 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
         ),
         MenuChoice::Scan(id) => beside(player, x, y, ClickEffect::Scan(*id)),
+        MenuChoice::Pull(id) => beside(
+            player,
+            x,
+            y,
+            ClickEffect::Enqueue {
+                commands: vec![PlayerCommand::Pull { target: Some(*id) }],
+                message: None,
+            },
+        ),
+        MenuChoice::StopPull => ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Pull { target: None }],
+            message: None,
+        },
         MenuChoice::Climb(up) => ClickEffect::Enqueue {
             commands: vec![PlayerCommand::Climb { up: *up }],
             message: None,

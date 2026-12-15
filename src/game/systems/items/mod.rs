@@ -74,6 +74,7 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
             let _ = rules::swap_hands(world, player);
         }
         PlayerCommand::Move(_)
+        | PlayerCommand::Pull { .. }
         | PlayerCommand::Interact
         | PlayerCommand::UseTile { .. }
         | PlayerCommand::PlaceSite { .. }
