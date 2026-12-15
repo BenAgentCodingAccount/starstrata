@@ -1,0 +1,206 @@
+//! The medical tick systems (`docs/design/medical.md`): `medical_system`
+//! (the player's medical commands, then every body's tick) and
+//! `downed_input_system` (a downed player's input goes nowhere).
+
+use std::collections::VecDeque;
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::query::{Or, QueryState, With, Without};
+use bevy_ecs::world::World;
+
+use super::exposure::{exposure, internals_tank};
+use super::gear::{take_breath, worn};
+use super::{life, Body, BodyPart};
+use crate::game::defs::Defs;
+use crate::game::engine::DesignatedPlayer;
+use crate::game::grid::Grids;
+use crate::game::rng::SimRng;
+use crate::game::schedule::with_grids_and_commands;
+use crate::game::test_room::{Crew, Player};
+use crate::game::world::{PersistId, Piloting, PlayerCommand, Position, TileKind, WorkingOn};
+
+/// Medical system: gives every player and crew member without a body a
+/// whole one, resolves the player's medical commands (internals, the debug
+/// hurt and heal), then runs a tick of every body, in `PersistId` order.
+/// Runs just before `fall_system`, so a fall's damage lands next tick.
+pub fn medical_system(
+    world: &mut World,
+    missing: &mut QueryState<Entity, Unbodied>,
+    with_body: &mut QueryState<(Entity, Option<&PersistId>), With<Body>>,
+) {
+    with_grids_and_commands(world, |world, grids, commands| {
+        let missing: Vec<Entity> = missing.iter(world).collect();
+        for who in missing {
+            world.entity_mut(who).insert(Body::default());
+        }
+        take_command(world, commands);
+        let ticked: Vec<Ticked> = bodies(world, with_body)
+            .into_iter()
+            .filter_map(|who| tick_body(world, grids, who))
+            .collect();
+        for t in ticked {
+            apply(world, t);
+        }
+    });
+}
+
+/// A body's tick, worked out from the world as it was: its new state and
+/// the breath it took from its tank.
+struct Ticked {
+    who: Entity,
+    body: Body,
+    from_tank: Option<Entity>,
+    downed: bool,
+}
+
+/// A player or crew member without a body.
+type Unbodied = (Or<(With<Player>, With<Crew>)>, Without<Body>);
+
+/// Give a whole [`Body`] to every player and crew member without one.
+pub fn give_bodies(world: &mut World) {
+    let mut query = world.query_filtered::<Entity, Unbodied>();
+    let missing: Vec<Entity> = query.iter(world).collect();
+    for who in missing {
+        world.entity_mut(who).insert(Body::default());
+    }
+}
+
+/// Every entity with a body, by `PersistId`.
+fn bodies(
+    world: &World,
+    query: &mut QueryState<(Entity, Option<&PersistId>), With<Body>>,
+) -> Vec<Entity> {
+    let mut found: Vec<(u64, Entity)> = query
+        .iter(world)
+        .map(|(e, id)| (id.map_or(u64::MAX, |p| p.0), e))
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, e)| e).collect()
+}
+
+/// The player's medical command at the front of the queue, if any.
+fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
+    let command = match commands.front() {
+        Some(
+            c @ (PlayerCommand::ToggleInternals
+            | PlayerCommand::DebugHurt { .. }
+            | PlayerCommand::DebugHeal),
+        ) => *c,
+        _ => return,
+    };
+    commands.pop_front();
+    let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+        return;
+    };
+    let Some(mut body) = world.get::<Body>(player).cloned() else {
+        return;
+    };
+    let def = world.resource::<Defs>().medical.clone();
+    match command {
+        PlayerCommand::ToggleInternals => {
+            let can = internals_tank(world, &worn(world, player)).is_some();
+            body.internals = !body.internals && can && !body.dead;
+        }
+        PlayerCommand::DebugHurt { kind, part, amount } => {
+            let part = part.or_else(|| {
+                let mut rng = world.resource_mut::<SimRng>();
+                let i = rng.range(0, BodyPart::COUNT as u32 - 1) as usize;
+                Some(BodyPart::ALL[i])
+            });
+            let part = part.filter(|_| kind.on_parts());
+            body.hurt(&def, kind, part, u32::from(amount));
+            body.check_death(&def);
+        }
+        PlayerCommand::DebugHeal => body = Body::default(),
+        _ => {}
+    }
+    world.entity_mut(player).insert(body);
+}
+
+/// One tick of `who`'s body: what its tile and gear do to it, then
+/// [`life::live`]. Each body is worked out alone, so reading them all
+/// before writing any changes nothing. The dead don't tick.
+fn tick_body(world: &World, grids: &Grids, who: Entity) -> Option<Ticked> {
+    let now = world.get::<Body>(who).filter(|b| !b.dead)?;
+    let def = &world.resource::<Defs>().medical;
+    let exposure = exposure(world, grids, who, now);
+    // Unhurt in good air with nothing to breathe from: nothing changes.
+    let harmless = exposure.breath_ok && !exposure.vacuum && exposure.burn_per_tick == 0;
+    if harmless && !now.internals && *now == Body::default() {
+        return None;
+    }
+    let mut body = now.clone();
+    if exposure.from_tank.is_none() {
+        // The mask came off, the tank went or ran dry.
+        body.internals = false;
+    }
+    life::live(def, &mut body, &exposure, in_bed(world, grids, who));
+    Some(Ticked {
+        who,
+        downed: body.downed(def),
+        body,
+        from_tank: exposure.from_tank,
+    })
+}
+
+/// Write a body's tick back: its state, the breath from its tank. A body
+/// that is down lets go of work and the helm.
+fn apply(world: &mut World, t: Ticked) {
+    if let Some(tank) = t.from_tank {
+        let amount = world.resource::<Defs>().medical.breathing.breath_amount;
+        take_breath(world, tank, amount);
+    }
+    let mut who = world.entity_mut(t.who);
+    // Written only when it changed: an unhurt body in good air stays put.
+    if let Some(mut body) = who.get_mut::<Body>() {
+        if *body != t.body {
+            *body = t.body;
+        }
+    }
+    if t.downed && (who.contains::<WorkingOn>() || who.contains::<Piloting>()) {
+        who.remove::<(WorkingOn, Piloting)>();
+    }
+}
+
+/// Whether `who` lies on a bunk.
+fn in_bed(world: &World, grids: &Grids, who: Entity) -> bool {
+    let Some(at) = world.get::<Position>(who) else {
+        return false;
+    };
+    grids
+        .get(at.grid)
+        .and_then(|g| g.level(at.z))
+        .and_then(|l| l.tile_map.tile(at.x, at.y))
+        == Some(TileKind::Bunk)
+}
+
+/// Whether `who` can't act: dead, critical or knocked down.
+pub fn is_downed(world: &World, who: Entity) -> bool {
+    let def = &world.resource::<Defs>().medical;
+    world.get::<Body>(who).is_some_and(|b| b.downed(def))
+}
+
+/// Extra ticks per step for `who`'s injuries (0 without a body).
+pub fn injury_step_ticks(world: &World, who: Entity) -> u16 {
+    let def = &world.resource::<Defs>().medical;
+    world.get::<Body>(who).map_or(0, |b| b.slow_ticks(def))
+}
+
+/// Downed input system: while the player is down, this tick's commands are
+/// dropped, all but the debug hurt and heal (so a test can bring them back).
+/// Runs right after `objects_system`, before any system takes input.
+pub fn downed_input_system(world: &mut World) {
+    let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
+        return;
+    };
+    if !is_downed(world, player) {
+        return;
+    }
+    let mut commands = world.resource_mut::<crate::game::schedule::TickCommands>();
+    commands.0.retain(|c| {
+        matches!(
+            c,
+            PlayerCommand::DebugHurt { .. } | PlayerCommand::DebugHeal
+        )
+    });
+}

@@ -194,6 +194,13 @@ fn sample_commands() -> Vec<PlayerCommand> {
         },
         PlayerCommand::LeaveHelm,
         PlayerCommand::Climb { up: true },
+        PlayerCommand::ToggleInternals,
+        PlayerCommand::DebugHurt {
+            kind: starstrata::game::medical::DamageKind::Burn,
+            part: Some(starstrata::game::medical::BodyPart::LeftArm),
+            amount: 500,
+        },
+        PlayerCommand::DebugHeal,
     ]
 }
 
@@ -309,6 +316,13 @@ fn sample_defs() -> starstrata::game::Defs {
             sprite: "entities/items/wrench".to_string(),
             worn_sprite: "entities/worn/wrench".to_string(),
             held_sprite: "entities/held/wrench".to_string(),
+            protection: starstrata::game::defs::Protection {
+                seals: true,
+                cold_pct: 50,
+                heat_pct: 10,
+                breath_mask: true,
+            },
+            gas_capacity: 100,
         }],
         structures: vec![StructureDef {
             structure: Structure::Wall,
@@ -417,6 +431,8 @@ fn sample_defs() -> starstrata::game::Defs {
                 contents: vec![(1, 2)],
             }],
         }],
+        // Every field and list of the body's numbers, as the game has them.
+        medical: starstrata::game::Defs::builtin().medical.clone(),
     }
 }
 
@@ -538,6 +554,12 @@ fn sample_components() -> Vec<ComponentRecord> {
             worn: vec![(starstrata::game::equipment::EquipSlot::Back, 2)],
         }),
         ComponentRecord::StorageUnit,
+        ComponentRecord::Body(starstrata::game::medical::Body {
+            knocked_ticks: 3,
+            internals: true,
+            ..Default::default()
+        }),
+        ComponentRecord::GasTank(starstrata::game::atmosphere::GasMix::standard()),
     ]
 }
 
@@ -590,6 +612,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 30: wall fixtures (`fixtures` on levels, the `fixtures` table) and
     // the `Mount` and `Unmount` site actions.
     (30, 0xd284d612aa464ab5),
+    // 31: bodies (`Body` components, `medical.ron` in the defs), gas tanks
+    // (`GasTank`), item `protection` and `gas_capacity`, and the
+    // `ToggleInternals`, `DebugHurt` and `DebugHeal` commands.
+    (31, 0x2d116fb63e609976),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

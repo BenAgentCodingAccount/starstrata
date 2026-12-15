@@ -49,6 +49,9 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::F5, I::CycleAtmosOverlay),
         (K::F6, I::ToggleLighting),
         (K::F7, I::DebugBoardNextGrid),
+        (K::KeyT, I::ToggleInternals),
+        (K::F8, I::DebugHurt),
+        (K::F9, I::DebugHeal),
     ]
 };
 
@@ -117,6 +120,9 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::CycleAtmosOverlay => (Group::Debug, "Atmosphere overlay"),
         I::ToggleLighting => (Group::Debug, "Lighting"),
         I::DebugBoardNextGrid => (Group::Debug, "Board the next grid"),
+        I::ToggleInternals => (Group::Actions, "Internals (breathe from your tank)"),
+        I::DebugHurt => (Group::Debug, "Hurt yourself"),
+        I::DebugHeal => (Group::Debug, "Heal yourself"),
         _ => return None,
     })
 }

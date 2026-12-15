@@ -863,6 +863,11 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::WorkingOn(at),
         ComponentRecord::Piloting(at.0, at.3, at.1, at.2, 1, -1, 0),
         ComponentRecord::StatOverrides(crate::game::defs::StatOverrides::default()),
+        ComponentRecord::Body(crate::game::medical::Body {
+            oxy: 300,
+            ..Default::default()
+        }),
+        ComponentRecord::GasTank(crate::game::atmosphere::GasMix::standard()),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

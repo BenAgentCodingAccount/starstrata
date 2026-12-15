@@ -13,9 +13,11 @@ use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
 mod equipment;
 mod gear;
+mod health;
 mod load;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
+pub use health::{HealthStatus, HealthView, PartHealth};
 pub use load::LoadView;
 
 /// What kind of thing stands on a tile, for drawing.

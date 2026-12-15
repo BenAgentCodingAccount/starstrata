@@ -1,0 +1,76 @@
+// The body: its parts and organs, and every number of getting hurt and
+// healing (docs/design/medical.md). Read once when a new game starts and
+// stored in its save: editing this file changes new games only.
+//
+// Damage and health are in hundredths of a point: 100 points is 10000.
+// A tick is a tenth of a second at the default speed.
+//
+//   health:      full health; health is this less every part's brute and
+//                burn, toxin and suffocation. At 0 or below: critical
+//                (collapsed, getting worse)
+//   dead_at:     at or below this health: dead (so is a destroyed brain)
+//   parts:       (part, name, max_damage): brute plus burn a part takes
+//   organs:      (organ, name, part it sits in, max_damage: it fails here)
+//   slow:        [(from damage, extra ticks per step)], rising
+//   critical_oxy_per_tick: suffocation each tick while critical
+//   max_whole_body: most toxin, and most suffocation, a body holds
+//   stamina:     max (knocked down here), knockdown_ticks, regen_per_tick
+//   breathing:   oxygen_permille (oxygen's share of air), min_oxygen_pa
+//                (least oxygen pressure a breath needs), suffocate_per_tick
+//                (without one), recover_per_tick (with one), breath_amount
+//                (gas taken from a tank each tick on internals)
+//   vacuum:      below_pa: below this pressure an unsealed body takes
+//                brute_per_tick, spread over every part
+//   cold, heat:  [(temperature in hundredths of a kelvin, burn per tick)]:
+//                cold tiers below, falling; heat tiers above, rising.
+//                Worn protection takes off its share (items.ron)
+//   fall_brute_per_leg: brute to each leg for a fall of one level
+//   spill:       brute landing past `from` on a part also hurts each organ
+//                in it by `permille` thousandths of it
+//   brain_oxy:   from this suffocation, the brain takes per_tick
+//   liver_toxin: from this toxin, the liver takes per_tick
+//   toxin_clear_per_tick: toxin a healthy liver clears (less as it is hurt)
+//   heart_failure_oxy_per_tick: suffocation while the heart has failed
+//   heal:        a part with less brute (or burn) than light_below heals
+//                per_tick of it, bed_per_tick lying in a bed
+(
+    health: 10000,
+    dead_at: -10000,
+    parts: [
+        (part: Head, name: "head", max_damage: 20000),
+        (part: Chest, name: "chest", max_damage: 20000),
+        (part: LeftArm, name: "left arm", max_damage: 5000),
+        (part: RightArm, name: "right arm", max_damage: 5000),
+        (part: LeftLeg, name: "left leg", max_damage: 5000),
+        (part: RightLeg, name: "right leg", max_damage: 5000),
+    ],
+    organs: [
+        (organ: Brain, name: "brain", part: Head, max_damage: 20000),
+        (organ: Eyes, name: "eyes", part: Head, max_damage: 5000),
+        (organ: Heart, name: "heart", part: Chest, max_damage: 10000),
+        (organ: Lungs, name: "lungs", part: Chest, max_damage: 10000),
+        (organ: Liver, name: "liver", part: Chest, max_damage: 10000),
+        (organ: Stomach, name: "stomach", part: Chest, max_damage: 10000),
+    ],
+    slow: [(4000, 1), (7000, 2)],
+    critical_oxy_per_tick: 5,
+    max_whole_body: 20000,
+    stamina: (max: 10000, knockdown_ticks: 60, regen_per_tick: 30),
+    breathing: (
+        oxygen_permille: 210,
+        min_oxygen_pa: 16000,
+        suffocate_per_tick: 15,
+        recover_per_tick: 20,
+        breath_amount: 10,
+    ),
+    vacuum: (below_pa: 20000, brute_per_tick: 20),
+    cold: [(26000, 5), (20000, 10), (12000, 20)],
+    heat: [(36000, 5), (40000, 10), (46000, 20)],
+    fall_brute_per_leg: 500,
+    spill: (from: 3000, permille: 250),
+    brain_oxy: (from: 5000, per_tick: 2),
+    liver_toxin: (from: 3000, per_tick: 1),
+    toxin_clear_per_tick: 2,
+    heart_failure_oxy_per_tick: 30,
+    heal: (light_below: 1500, per_tick: 1, bed_per_tick: 5),
+)

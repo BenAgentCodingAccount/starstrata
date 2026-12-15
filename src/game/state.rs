@@ -99,6 +99,11 @@ pub enum ComponentRecord {
     /// The `StorageUnit` marker: a storage tile's hidden container.
     /// SAVE_VERSION 29+.
     StorageUnit,
+    /// `Body`: a person's injuries, as it is. SAVE_VERSION 31+.
+    Body(crate::game::medical::Body),
+    /// `GasTank`: the gas left in a tank (one without is full).
+    /// SAVE_VERSION 31+.
+    GasTank(crate::game::atmosphere::GasMix),
 }
 
 /// Record of a character's `Equipment`.

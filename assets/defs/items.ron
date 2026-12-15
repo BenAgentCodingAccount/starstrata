@@ -33,6 +33,14 @@
 //                Gear stacks in layers.ron's order. A picture whose file
 //                is missing is not drawn (one warning when sprites load).
 //                See docs/design/inventory-equipment.md, "Sprite layers".
+//   protection:  what it does for its wearer (default: nothing):
+//                (seals: part of a pressure seal; a worn head item and
+//                outer suit that both seal keep out vacuum,
+//                cold_pct / heat_pct: percent of cold or heat burn it keeps
+//                out, worn items adding up to 100,
+//                breath_mask: lets its wearer breathe from a tank)
+//   gas_capacity: for tanks, the gas it holds when full, in the
+//                atmosphere's units (a tile of air is 1000000; default 0)
 [
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
     (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration"),
@@ -45,7 +53,7 @@
     (id: 9, name: "Insulated Gloves", max_stack: 1, mass_g: 150, volume_ml: 300, slots: [Gloves], tags: ["clothing"]),
     (id: 10, name: "Meson Goggles", max_stack: 1, mass_g: 80, volume_ml: 150, slots: [Glasses]),
     (id: 11, name: "Headset", max_stack: 1, mass_g: 100, volume_ml: 200, slots: [Ears]),
-    (id: 12, name: "Gas Mask", max_stack: 1, mass_g: 600, volume_ml: 1200, slots: [Mask]),
+    (id: 12, name: "Gas Mask", max_stack: 1, mass_g: 600, volume_ml: 1200, slots: [Mask], protection: (breath_mask: true)),
     (id: 13, name: "Hard Hat", max_stack: 1, mass_g: 400, volume_ml: 2500, slots: [Head], tags: ["clothing"]),
     (id: 14, name: "Work Boots", max_stack: 1, mass_g: 1200, volume_ml: 2500, slots: [Shoes], tags: ["clothing"]),
     (id: 15, name: "Tie", max_stack: 1, mass_g: 50, volume_ml: 100, slots: [Neck], tags: ["clothing"]),
@@ -55,9 +63,11 @@
     (id: 19, name: "Box", max_stack: 1, mass_g: 300, volume_ml: 3500, storage: Some((capacity_ml: 3000, max_item_ml: 500))),
     (id: 20, name: "Handcuffs", max_stack: 1, mass_g: 300, volume_ml: 200, slots: [Handcuffs], tags: ["restraint"]),
     (id: 21, name: "Leg Cuffs", max_stack: 1, mass_g: 600, volume_ml: 400, slots: [Legcuffs], tags: ["legcuff"]),
-    (id: 22, name: "Oxygen Tank", max_stack: 1, mass_g: 3000, volume_ml: 3000, slots: [Back], tags: ["tank"]),
+    (id: 22, name: "Oxygen Tank", max_stack: 1, mass_g: 3000, volume_ml: 3000, slots: [Back], tags: ["tank"], gas_capacity: 120000),
     (id: 23, name: "Flashlight", max_stack: 1, mass_g: 200, volume_ml: 250, slots: [Belt], tags: ["tool", "light"]),
     (id: 24, name: "Screwdriver", max_stack: 1, mass_g: 80, volume_ml: 60, tags: ["tool"]),
     (id: 25, name: "Engineering Jumpsuit", max_stack: 1, mass_g: 500, volume_ml: 1300, slots: [Jumpsuit], tags: ["clothing"]),
     (id: 26, name: "Cargo Jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
+    (id: 27, name: "EVA Suit", max_stack: 1, mass_g: 9000, volume_ml: 9500, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tank", "tool", "light"], protection: (seals: true, cold_pct: 85, heat_pct: 40)),
+    (id: 28, name: "EVA Helmet", max_stack: 1, mass_g: 2500, volume_ml: 3800, slots: [Head], tags: ["clothing"], protection: (seals: true, cold_pct: 15, heat_pct: 10, breath_mask: true), sprite: "entities/items/eva_helmet"),
 ]

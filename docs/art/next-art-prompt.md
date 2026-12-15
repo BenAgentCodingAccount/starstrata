@@ -110,8 +110,10 @@ The game builds a character by stacking layers on a body in this order: body, ju
 - Each must line up pixel-exactly with the body below (see A7).
 - Facing north, a backpack shows its full back and covers the body; facing south, only its straps show over the shoulders.
 
-Files (3 headings each, **51** files), `entities/worn/`:
-`grey_jumpsuit`, `engineering_jumpsuit`, `cargo_jumpsuit`, `armour_vest`, `insulated_gloves`, `meson_goggles`, `headset`, `gas_mask`, `hard_hat`, `work_boots`, `tie`, `id_card` (clipped at the chest), `toolbelt`, `backpack`, `oxygen_tank` (worn on the back), `handcuffs` (wrists together in front), `leg_cuffs` (ankles).
+Files (3 headings each, **57** files), `entities/worn/`:
+`grey_jumpsuit`, `engineering_jumpsuit`, `cargo_jumpsuit`, `armour_vest`, `insulated_gloves`, `meson_goggles`, `headset`, `gas_mask`, `hard_hat`, `work_boots`, `tie`, `id_card` (clipped at the chest), `toolbelt`, `backpack`, `oxygen_tank` (worn on the back), `handcuffs` (wrists together in front), `leg_cuffs` (ankles), `eva_suit` (a bulky white-and-orange pressure suit covering the whole body below the neck, with a chest control box and hose ports), `eva_helmet` (a rounded helmet with a dark tinted visor, sealing at the neck ring).
+
+Also the EVA suit as a loose item: `entities/items/eva_suit.png` (32×32, folded or hung on a frame). `entities/items/eva_helmet.png` exists already; match its colours.
 
 ### A7. Bodies and hair for layered characters (`entities/body/`, 32×48, transparent)
 

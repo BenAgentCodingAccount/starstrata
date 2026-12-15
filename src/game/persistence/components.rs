@@ -74,6 +74,8 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<StatOverrides>(),
     codec::<Equipment>(),
     codec::<StorageUnit>(),
+    codec::<crate::game::medical::Body>(),
+    codec::<crate::game::medical::GasTank>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -203,6 +205,18 @@ impl Persist for Routine {
     }
 }
 
+impl Persist for crate::game::medical::Body {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Body(self.clone())
+    }
+}
+
+impl Persist for crate::game::medical::GasTank {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::GasTank(self.0)
+    }
+}
+
 impl Persist for StorageUnit {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::StorageUnit
@@ -285,7 +299,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 18;
+    pub const KINDS: usize = 20;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -309,6 +323,8 @@ impl ComponentRecord {
             Self::StatOverrides(_) => 15,
             Self::Equipment(_) => 16,
             Self::StorageUnit => 17,
+            Self::Body(_) => 18,
+            Self::GasTank(_) => 19,
         }
     }
 
@@ -424,6 +440,15 @@ impl ComponentRecord {
             }
             Self::StorageUnit => {
                 entity.insert(StorageUnit);
+            }
+            Self::Body(body) => {
+                if let Some(why) = body.over_limits(&ctx.defs.medical) {
+                    return Err(format!("a body with {why}"));
+                }
+                entity.insert(body.clone());
+            }
+            Self::GasTank(mix) => {
+                entity.insert(crate::game::medical::GasTank(*mix));
             }
         }
         Ok(())

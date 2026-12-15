@@ -1,0 +1,214 @@
+//! The health doll (`docs/design/medical.md`, decision 22): a small body in
+//! the window's bottom-right corner, each part coloured by its damage, the
+//! health readout above it and status words to its left. The terminal
+//! shows one line instead ([`health_line`]).
+
+use crate::game::medical::{BodyPart, Stage};
+use crate::game::view::{HealthStatus, HealthView, PartHealth};
+use crate::render::ui::{Anchor, UiElement};
+
+/// Space between the doll's panel and the window's right and bottom edges.
+const MARGIN: u32 = 10;
+/// The doll's panel, in pixels.
+const PANEL_W: u32 = 64;
+const PANEL_H: u32 = 112;
+/// Text size (pixels × 100).
+const TEXT_SIZE: u32 = 1400;
+/// Space between the doll and the text beside and above it.
+const GAP: u32 = 6;
+
+/// Each part's rectangle inside the panel: `(x, y, w, h)`.
+fn part_rect(part: BodyPart) -> (u32, u32, u32, u32) {
+    match part {
+        BodyPart::Head => (24, 8, 16, 16),
+        BodyPart::Chest => (20, 26, 24, 34),
+        // The doll faces you: its left arm is on your right.
+        BodyPart::RightArm => (10, 26, 8, 34),
+        BodyPart::LeftArm => (46, 26, 8, 34),
+        BodyPart::RightLeg => (20, 62, 11, 40),
+        BodyPart::LeftLeg => (33, 62, 11, 40),
+    }
+}
+
+/// A part's colour: green unhurt, through yellow and orange, to red; grey
+/// once at its most.
+pub fn part_colour(part: &PartHealth) -> (u8, u8, u8, u8) {
+    match part.permille() {
+        0 => (70, 190, 90, 255),
+        1..=249 => (170, 200, 70, 255),
+        250..=499 => (230, 200, 60, 255),
+        500..=749 => (235, 140, 45, 255),
+        750..=999 => (215, 55, 45, 255),
+        _ => (110, 110, 110, 255),
+    }
+}
+
+/// The word for a status beside the doll.
+pub fn status_word(status: HealthStatus, view: &HealthView) -> String {
+    match status {
+        HealthStatus::Dead => "DEAD".into(),
+        HealthStatus::Critical => "CRITICAL".into(),
+        HealthStatus::KnockedDown => "KNOCKED DOWN".into(),
+        HealthStatus::NoBreath => "NO AIR".into(),
+        HealthStatus::Vacuum => "LOW PRESSURE".into(),
+        HealthStatus::Cold => "COLD".into(),
+        HealthStatus::Hot => "HOT".into(),
+        HealthStatus::Internals => match view.tank_permille {
+            Some(p) => format!("INTERNALS {}%", p / 10),
+            None => "INTERNALS".into(),
+        },
+        HealthStatus::Blind => "BLIND".into(),
+        HealthStatus::Blurred => "BLURRED".into(),
+    }
+}
+
+/// Health as a whole percent (below 0 while critical).
+pub fn health_percent(view: &HealthView) -> i32 {
+    view.health * 100 / view.max.max(1) as i32
+}
+
+/// The doll, its readout and statuses for a window `win_w` × `win_h`.
+pub fn health_doll(view: &HealthView, (win_w, win_h): (u32, u32)) -> Vec<UiElement> {
+    let x0 = win_w.saturating_sub(MARGIN + PANEL_W) as i32;
+    let y0 = win_h.saturating_sub(MARGIN + PANEL_H);
+    let mut out = vec![UiElement::Panel {
+        x: x0,
+        y: y0,
+        w: PANEL_W,
+        h: PANEL_H,
+        fill: (20, 22, 28, 200),
+    }];
+    for part in &view.parts {
+        let (x, y, w, h) = part_rect(part.part);
+        let fill = if view.stage == Stage::Dead {
+            (60, 60, 60, 255)
+        } else {
+            part_colour(part)
+        };
+        out.push(UiElement::Panel {
+            x: x0 + x as i32,
+            y: y0 + y,
+            w,
+            h,
+            fill,
+        });
+    }
+    // The readout above the doll, its right edge on the doll's.
+    out.push(UiElement::TextBlock {
+        anchor: Anchor::BottomRight,
+        x: x0 + PANEL_W as i32,
+        y: y0.saturating_sub(GAP),
+        lines: vec![format!("Health {}%", health_percent(view))],
+        size: TEXT_SIZE,
+    });
+    // What is wrong, to the doll's left, level with its feet.
+    if !view.statuses.is_empty() {
+        out.push(UiElement::TextBlock {
+            anchor: Anchor::BottomRight,
+            x: x0 - GAP as i32,
+            y: y0 + PANEL_H,
+            lines: view
+                .statuses
+                .iter()
+                .map(|s| status_word(*s, view))
+                .collect(),
+            size: TEXT_SIZE,
+        });
+    }
+    out
+}
+
+/// The terminal's one line: health, then what is wrong.
+pub fn health_line(view: &HealthView) -> String {
+    let mut line = format!("Health {}%", health_percent(view));
+    for status in &view.statuses {
+        line.push_str(" | ");
+        line.push_str(&status_word(*status, view));
+    }
+    line
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(damage: [u32; 6], statuses: Vec<HealthStatus>) -> HealthView {
+        HealthView {
+            health: 10000 - damage.iter().sum::<u32>() as i32,
+            max: 10000,
+            stage: Stage::Fine,
+            parts: BodyPart::ALL
+                .iter()
+                .zip(damage)
+                .map(|(&part, damage)| PartHealth {
+                    part,
+                    damage,
+                    max_damage: 5000,
+                })
+                .collect(),
+            statuses,
+            tank_permille: Some(760),
+        }
+    }
+
+    #[test]
+    fn parts_go_from_green_to_red_then_grey() {
+        let colours: Vec<_> = [0, 1000, 2000, 3000, 4500, 5000]
+            .into_iter()
+            .map(|damage| {
+                part_colour(&PartHealth {
+                    part: BodyPart::Chest,
+                    damage,
+                    max_damage: 5000,
+                })
+            })
+            .collect();
+        let mut distinct = colours.clone();
+        distinct.dedup();
+        assert_eq!(distinct.len(), 6, "{colours:?}");
+        assert_eq!(colours[0], (70, 190, 90, 255));
+        assert_eq!(colours[5], (110, 110, 110, 255));
+    }
+
+    #[test]
+    fn the_doll_sits_in_the_bottom_right_corner_with_every_part() {
+        let elements = health_doll(&view([0; 6], vec![]), (800, 600));
+        let UiElement::Panel { x, y, w, h, .. } = elements[0] else {
+            panic!("the panel first");
+        };
+        assert_eq!((x + w as i32, y + h), (790, 590));
+        let parts = elements[1..]
+            .iter()
+            .filter(|e| matches!(e, UiElement::Panel { .. }))
+            .count();
+        assert_eq!(parts, 6);
+    }
+
+    #[test]
+    fn statuses_read_as_words_and_the_line_lists_them() {
+        let v = view(
+            [2000, 0, 0, 0, 0, 0],
+            vec![HealthStatus::NoBreath, HealthStatus::Internals],
+        );
+        assert_eq!(health_line(&v), "Health 80% | NO AIR | INTERNALS 76%");
+        let blocks = health_doll(&v, (800, 600))
+            .into_iter()
+            .filter_map(|e| match e {
+                UiElement::TextBlock { lines, .. } => Some(lines),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            blocks,
+            vec![
+                vec!["Health 80%".to_string()],
+                vec!["NO AIR".into(), "INTERNALS 76%".into()]
+            ]
+        );
+        let quiet = health_doll(&view([0; 6], vec![]), (800, 600));
+        let blocks = quiet
+            .iter()
+            .filter(|e| matches!(e, UiElement::TextBlock { .. }));
+        assert_eq!(blocks.count(), 1, "no status block when all is well");
+    }
+}

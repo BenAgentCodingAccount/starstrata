@@ -68,9 +68,9 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 }
 
 /// The fixed-order schedule every engine runs:
-/// objects → face → place_site → cancel_site → movement → interact → board → dock →
-/// flight → tile_damage → work → power → atmosphere → light → item → crew_plan →
-/// crew_move → fall.
+/// objects → downed_input → face → place_site → cancel_site → movement →
+/// interact → board → dock → flight → tile_damage → work → power → atmosphere
+/// → light → item → crew_plan → crew_move → medical → fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
     // One thread: the chain fixes the order, and no system runs beside another.
@@ -79,6 +79,8 @@ pub(crate) fn default_schedule() -> Schedule {
         (
             // The tiles objects cover, as of the start of the tick.
             crate::game::objects::objects_system,
+            // A downed player's input goes nowhere (before any takes it).
+            crate::game::medical::downed_input_system,
             face_system,
             place_site_system,
             cancel_site_system,
@@ -103,6 +105,8 @@ pub(crate) fn default_schedule() -> Schedule {
             item_system,
             crew_plan_system,
             crew_move_system,
+            // Every body's tick: breathing, exposure, organs, healing.
+            crate::game::medical::medical_system,
             // Falling runs last, so whatever ends the tick over a hole drops.
             fall_system,
         )

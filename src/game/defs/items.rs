@@ -53,6 +53,13 @@ pub struct ItemDef {
     /// Its picture in a hand. Only viewports read it. Default: none.
     #[serde(default)]
     pub held_sprite: String,
+    /// What it does for its wearer's body. Default: nothing.
+    #[serde(default)]
+    pub protection: super::Protection,
+    /// For gas tanks: the gas it holds when full, in the atmosphere's
+    /// units. Default 0: not a tank.
+    #[serde(default)]
+    pub gas_capacity: u32,
 }
 
 /// What a container item holds. An item fits when its volume is at most

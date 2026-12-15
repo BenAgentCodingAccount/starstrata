@@ -110,6 +110,9 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     let reactor = spawn_with_id(world, (Position::primary(rx, ry), Decoration { kind: 1 }));
     entities.push(reactor);
 
+    // Everyone starts whole and unhurt.
+    crate::game::medical::give_bodies(world);
+
     DemoScene { player, entities }
 }
 

@@ -71,6 +71,12 @@ pub enum StarstrataInput {
     ToggleLighting,
     /// Debug: move the player onto the next grid (F7, graphics mode only)
     DebugBoardNextGrid,
+    /// Switch internals: breathe from the worn tank, or the air (T)
+    ToggleInternals,
+    /// Debug: hurt the player, 10 brute on a random part (F8)
+    DebugHurt,
+    /// Debug: heal the player whole (F9)
+    DebugHeal,
     /// Climb up the ladder the player stands on (Page Up)
     ClimbUp,
     /// Climb down the ladder the player stands on (Page Down)
@@ -201,7 +207,27 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('8') => Some(StarstrataInput::Drop(7)),
         KeyCode::Char('9') => Some(StarstrataInput::Drop(8)),
         KeyCode::Char('0') => Some(StarstrataInput::Drop(9)),
+        KeyCode::Char('t') | KeyCode::Char('T') => Some(StarstrataInput::ToggleInternals),
+        KeyCode::F(8) => Some(StarstrataInput::DebugHurt),
+        KeyCode::F(9) => Some(StarstrataInput::DebugHeal),
         _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
+    }
+}
+
+/// The medical command an input queues: internals, and the debug hurt and
+/// heal. The same in the window and the terminal.
+pub fn medical_command(input: StarstrataInput) -> Option<crate::game::world::PlayerCommand> {
+    use crate::game::medical::DamageKind;
+    use crate::game::world::PlayerCommand;
+    match input {
+        StarstrataInput::ToggleInternals => Some(PlayerCommand::ToggleInternals),
+        StarstrataInput::DebugHurt => Some(PlayerCommand::DebugHurt {
+            kind: DamageKind::Brute,
+            part: None,
+            amount: 1000,
+        }),
+        StarstrataInput::DebugHeal => Some(PlayerCommand::DebugHeal),
+        _ => None,
     }
 }
 
