@@ -27,6 +27,20 @@ use crate::game::systems::producers;
 pub struct PowerState {
     /// One cache per level: each level's networks are found on their own.
     caches: std::collections::BTreeMap<(GridId, i16), PowerCache>,
+    /// The last sharing of power over every level's networks, kept while
+    /// no level's networks and no join between them change.
+    shared: Option<SharedCache>,
+}
+
+/// The inputs and result of the last [`crate::game::power::share_across`].
+/// Sharing depends on nothing else, so it is reused while these match.
+struct SharedCache {
+    /// The levels shared over, in order.
+    ids: Vec<(GridId, i16)>,
+    /// The joins across docks and riser pairs.
+    joins: Vec<(NetRef, NetRef)>,
+    /// Each level's status, in `ids` order.
+    statuses: Vec<crate::game::power::PowerStatus>,
 }
 
 /// The inputs and result of a level's last network search.
@@ -48,6 +62,7 @@ impl PowerState {
     pub fn new() -> Self {
         Self {
             caches: std::collections::BTreeMap::new(),
+            shared: None,
         }
     }
 }
@@ -69,6 +84,8 @@ impl PowerState {
             .collect();
         // Every level of every grid, in grid order then lowest first.
         let mut ids: Vec<(GridId, i16)> = Vec::new();
+        // Whether any level's networks were found again this tick.
+        let mut rebuilt = false;
         for grid in grids.iter() {
             for (z, level) in grid.levels.iter() {
                 ids.push((grid.id, z));
@@ -86,6 +103,7 @@ impl PowerState {
                         && c.overrides_generation == level.overrides_generation()
                 );
                 if !fresh {
+                    rebuilt = true;
                     let networks = crate::game::power::grid_networks(
                         &level.tile_map,
                         &producers,
@@ -147,8 +165,22 @@ impl PowerState {
                 }
             }
         }
+        let reuse = !rebuilt
+            && self
+                .shared
+                .as_ref()
+                .is_some_and(|s| s.ids == ids && s.joins == joins);
+        if reuse {
+            // Every level still holds the status written when it was shared.
+            return;
+        }
         let statuses = crate::game::power::share_across(&nets, &joins);
-        let mut statuses = statuses.into_iter();
+        let shared = self.shared.insert(SharedCache {
+            ids: ids.clone(),
+            joins,
+            statuses,
+        });
+        let mut statuses = shared.statuses.iter().cloned();
         for grid in grids.iter_mut() {
             for (z, level) in grid.levels.iter_mut() {
                 if let Some(mut status) = statuses.next() {
