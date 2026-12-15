@@ -105,3 +105,10 @@ Groundwork only: no gear art exists yet, so the window draws exactly what it dre
 3. **encumbrance:** carried mass; the slowdown for the player and crew; the hard-limit refusals.
 4. **paperdoll-ui:** the clickable inventory window as in decision 11; the X key swaps hands.
 5. **sprite-layers:** the per-character layer list from `layers.ron` and the worn and held sprite keys; the renderer draws the layers it can resolve.
+
+## Containers outside the inventory
+
+- **Opening them.** A container item on the floor (a box, a dropped backpack) and a storage unit open as a pane of the inventory panel: right-click the tile, **Open Box** or **Open storage**; left-clicking a Storage tile opens it too. The panel opens with the pane, named "(nearby)". Items move in and out with the same clicks as carried panes; Drop is not offered for what is in a nearby pane.
+- **Reach** (`src/game/equipment/outside.rs`): on the opener's tile or one of the eight around it, on their grid and level, whichever way they face. The window closes the pane once the container is out of reach (`InventoryPanel::prune`), so walking away closes it. Taking items onto the character from outside keeps the hard mass limit, as a pick-up does.
+- **Storage units** (`src/game/storage/`): every tile whose kind has `storage` in `tiles.ron` (Storage: 100 L, items up to 25 L) has one `StorageUnit` entity on it, not an item and carried by nobody, whose `Contents` are hidden from the floor. The demo builds them at the end (`storage::spawn_units`) and stocks the storage room's rations and batteries inside; finishing a build or deconstruct syncs the tile's unit, and a removed one drops what it held on the tile. SAVE_VERSION 29 saves the marker.
+- **Saves**: what is inside a container on the ground or a storage unit loads (before, a dropped filled container was refused on load).

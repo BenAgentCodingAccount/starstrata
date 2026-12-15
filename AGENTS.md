@@ -99,11 +99,12 @@ starstrata/
 │   │   ├── collision/   # Grids colliding: what collides and overlap depth (`mod.rs`), the square test (`geometry.rs`), moving with sub-steps (`motion.rs`)
 │   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`); the overlap check (`overlap.rs`)
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
-│   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), encumbrance (`load.rs`), costs (`stock.rs`), outfits (see docs/design/inventory-equipment.md)
+│   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), encumbrance (`load.rs`), costs (`stock.rs`), containers in reach (`outside.rs`), outfits (see docs/design/inventory-equipment.md)
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, items.rs
+│   │   ├── storage/     # Storage units: one hidden container per Storage tile (`StorageUnit`), made and removed with the tile
 │   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
 │   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`) (no sprites)
