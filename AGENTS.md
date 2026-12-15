@@ -89,7 +89,7 @@ starstrata/
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
-│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
+│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `fixtures.rs` (wall fixtures a `TileMap` keeps), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
@@ -105,18 +105,19 @@ starstrata/
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, items.rs
 │   │   ├── storage/     # Storage units: one hidden container per Storage tile (`StorageUnit`), made and removed with the tile
-│   │   ├── look.rs      # `look_at`: what the player sees of a tile (mouse hover, clicks)
+│   │   ├── fixtures/    # Wall fixtures (wall lights): where they hang, building and taking them down, switching (the data is in `world/fixtures.rs`, kept by each `TileMap`)
+│   │   ├── look/        # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
 │   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`) (no sprites)
 │   │   ├── read.rs      # `read::with::<C>(&world)`: read entities through `&World` (read-only accessors take `&self`)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1; demo_scene/outpost: the second station)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
-│   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order)
+│   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures; `fixtures.rs`: wall lights lit and dark); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order)
 │   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
-├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, routines, characters, slots, layers, encumbrance, outfits; `sprite` keys name the art)
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits; `sprite` keys name the art)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports

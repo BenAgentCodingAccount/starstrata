@@ -35,44 +35,78 @@ pub fn thing_glyph(defs: &Defs, kind: ThingKind) -> char {
     }
 }
 
+/// The wall fixtures of level `z` of `grid` as entities on layer 0, in
+/// where-they-hang order: each on the tile in front of its wall, at the
+/// heading it shines toward, lit while powered and switched on.
+fn fixture_entities(
+    engine: &GameEngine,
+    sprites: &SpriteRegistry,
+    grid: GridId,
+    z: i16,
+) -> Vec<RenderEntity> {
+    let Some(level) = engine.grids().get(grid).and_then(|g| g.level(z)) else {
+        return Vec::new();
+    };
+    level
+        .tile_map
+        .fixtures()
+        .iter()
+        .filter_map(|(&(x, y, wall), fixture)| {
+            let lit = fixture.on && level.power.fixture_powered(x, y, wall);
+            sprites
+                .fixture(fixture.kind, lit)
+                .map(|sprite| RenderEntity {
+                    sprite,
+                    glyph: FIXTURE_GLYPH,
+                    position: (u32::from(x), u32::from(y)),
+                    layer: 0,
+                    tint: (0, 0, 0, 0),
+                    heading: wall.opposite(),
+                    footprint: (1, 1),
+                    layers: SpriteLayers::NONE,
+                })
+        })
+        .collect()
+}
+
+/// The terminal glyph of a wall fixture.
+pub const FIXTURE_GLYPH: char = 'l';
+
 /// Entities on level `z` of `grid`, as render data in that grid's tile
-/// coordinates, sorted by layer (stable: in [`GameEngine::things_on`]
-/// order within a layer). The player and crew carry their sprite layers
-/// (body and gear, [`SpriteLayers`]).
+/// coordinates, sorted by layer (stable: wall fixtures first, then
+/// [`GameEngine::things_on`] order within a layer). The player and crew
+/// carry their sprite layers (body and gear, [`SpriteLayers`]).
 pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<RenderEntity> {
     let sprites = SpriteRegistry::new(engine.defs());
     let orders = LayerOrders::new(engine.defs());
-    let mut entities: Vec<RenderEntity> = engine
-        .things_on(grid, z)
-        .into_iter()
-        .filter_map(
-            |Thing {
-                 kind,
-                 position,
-                 heading,
-                 gear,
-             }| {
-                sprites.id(kind).map(|sprite| RenderEntity {
-                    sprite,
-                    glyph: thing_glyph(engine.defs(), kind),
-                    position,
-                    layer: thing_layer(kind),
-                    tint: (0, 0, 0, 0),
-                    heading,
-                    footprint: match kind {
-                        ThingKind::Decoration(k) => crate::game::objects::size(engine.defs(), k),
-                        _ => (1, 1),
-                    },
-                    layers: match kind {
-                        ThingKind::Player | ThingKind::Crew(_) => {
-                            orders.layers(&sprites, sprite, heading, &gear)
-                        }
-                        _ => SpriteLayers::NONE,
-                    },
-                })
-            },
-        )
-        .collect();
+    let mut entities = fixture_entities(engine, &sprites, grid, z);
+    entities.extend(engine.things_on(grid, z).into_iter().filter_map(
+        |Thing {
+             kind,
+             position,
+             heading,
+             gear,
+         }| {
+            sprites.id(kind).map(|sprite| RenderEntity {
+                sprite,
+                glyph: thing_glyph(engine.defs(), kind),
+                position,
+                layer: thing_layer(kind),
+                tint: (0, 0, 0, 0),
+                heading,
+                footprint: match kind {
+                    ThingKind::Decoration(k) => crate::game::objects::size(engine.defs(), k),
+                    _ => (1, 1),
+                },
+                layers: match kind {
+                    ThingKind::Player | ThingKind::Crew(_) => {
+                        orders.layers(&sprites, sprite, heading, &gear)
+                    }
+                    _ => SpriteLayers::NONE,
+                },
+            })
+        },
+    ));
     entities.sort_by_key(|e| e.layer);
     entities
 }

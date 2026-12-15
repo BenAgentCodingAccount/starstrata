@@ -44,6 +44,8 @@ struct LightCache {
 struct LevelInputs {
     generation: u64,
     powered: Vec<(u16, u16)>,
+    /// Powered wall fixtures.
+    powered_fixtures: Vec<(u16, u16, crate::game::world::Heading)>,
     /// Decorations that give off light.
     shining: Vec<(Position, u16)>,
     player_pos: Option<Position>,
@@ -146,6 +148,7 @@ impl LightState {
                 .map(|(i, (_, level))| LevelInputs {
                     generation: level.tile_map.generation(),
                     powered: level.power.powered.clone(),
+                    powered_fixtures: level.power.powered_fixtures.clone(),
                     shining: decorations[i]
                         .iter()
                         .filter(|(_, kind)| defs.decoration_light(*kind) > 0)

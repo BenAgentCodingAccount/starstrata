@@ -478,6 +478,12 @@ impl GameEngine {
                         .tile(site.x, site.y)?,
                 ),
             },
+            SiteAction::Mount { kind, .. } => PlayerActionKind::Mount(kind),
+            SiteAction::Unmount { side } => {
+                let at = crate::game::fixtures::on_side(site.x, site.y, side)?;
+                let map = &self.grids().get(site.grid)?.level(site.z)?.tile_map;
+                PlayerActionKind::Unmount(map.fixture(at)?.kind)
+            }
         };
         Some(PlayerAction {
             kind,

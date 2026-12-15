@@ -27,8 +27,12 @@ fn one_reactor_lights_both_levels_through_the_riser() {
     engine.tick();
     let outpost = engine.grids().get(OUTPOST).unwrap();
     let lit = |z: i16, (x, y): (u16, u16)| outpost.level(z).unwrap().light.light(x, y).level;
-    assert!(lit(0, (2, 2)) > 0, "the lamp beside the reactor");
-    assert!(lit(-1, (10, 3)) > 0, "the lamp below, through the riser");
+    assert_eq!(lit(0, (2, 1)), 15, "the wall light beside the reactor");
+    assert_eq!(
+        lit(-1, (10, 1)),
+        15,
+        "the wall light below, through the riser"
+    );
 }
 
 /// The demo with the shuttle undocked and posed at `transform`.

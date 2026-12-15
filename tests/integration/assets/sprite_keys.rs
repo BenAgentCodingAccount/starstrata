@@ -38,6 +38,11 @@ fn def_keys(defs: &Defs) -> Vec<(String, &str)> {
             .map(|d| (d.name.clone(), d.sprite.as_str())),
     );
     keys.extend(
+        defs.fixtures
+            .iter()
+            .map(|d| (d.name.clone(), d.sprite.as_str())),
+    );
+    keys.extend(
         defs.characters
             .iter()
             .map(|d| (format!("{:?} {:?}", d.who, d.role), d.sprite.as_str())),

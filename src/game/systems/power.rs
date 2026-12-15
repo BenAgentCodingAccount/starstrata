@@ -96,6 +96,7 @@ impl PowerState {
                                 defs.tile(kind).power_draw,
                             )
                         },
+                        |kind| defs.fixture(kind).power_draw,
                     );
                     let tiles = std::sync::Arc::new(crate::game::power::TileNetworks::new(
                         &networks, &producers,
@@ -293,16 +294,18 @@ mod tests {
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
         assert_eq!(net.supply, 20);
-        // 3 machines on x 8 + 2 lamps x 2 = 28.
+        // 3 machines on x 8 + 2 wall lights x 2 = 28.
         assert_eq!(net.demand, 28);
-        assert_eq!(net.machines, 3, "the two lamps are not machines");
+        assert_eq!(net.machines, 3, "the two wall lights are not machines");
         assert_eq!(net.powered_machines, 2);
-        // Consumers shed in (y, x) order, mixing lamps and machines:
-        // (76,95) machine 8, (76,96) lamp 2, (76,103) machine 8,
-        // (76,107) lamp 2 -> running 20; (76,111) machine 8 shed.
+        // Consumers shed in (y, x) order, mixing lights and machines: the
+        // wall lights over (96, 73) and (107, 73) 2 each, then (95, 76)
+        // machine 8 and (103, 76) machine 8 -> running 20; (111, 76)
+        // machine 8 shed.
+        assert_eq!(status.powered, vec![(95, 76), (103, 76)]);
         assert_eq!(
-            status.powered,
-            vec![(95, 76), (96, 76), (103, 76), (107, 76)]
+            status.powered_fixtures,
+            vec![(96, 73, Heading::N), (107, 73, Heading::N)]
         );
     }
 

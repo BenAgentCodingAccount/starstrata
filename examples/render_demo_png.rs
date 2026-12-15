@@ -176,11 +176,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         far_px
     );
 
-    // Lit engineering tile: the powered lamp at (96, 76) is at level 15.
-    let (le_x, le_y) = cam.world_to_screen(96.5, 76.5);
+    // Lit engineering tile: under the powered wall light over (96, 73),
+    // at level 15.
+    let (le_x, le_y) = cam.world_to_screen(96.5, 73.5);
     let lit_px = fb.pixel(le_x.round() as u32, le_y.round() as u32);
     println!(
-        "Lit engineering lamp tile (96, 76) centre pixel at ({}, {}): {:?}",
+        "Lit engineering wall light tile (96, 73) centre pixel at ({}, {}): {:?}",
         le_x.round() as u32,
         le_y.round() as u32,
         lit_px

@@ -62,12 +62,17 @@ pub fn outpost_levels() -> Levels {
     for x in 3..=9 {
         set(&mut top, x, 8, TileKind::Cable);
     }
-    set(&mut top, 2, 2, TileKind::Lamp);
+    // A wall light on the north wall over (2, 1), fed by the cable run up
+    // to (2, 2).
+    set(&mut top, 2, 2, TileKind::Cable);
+    hang_light(&mut top, 2, 1);
     let mut lower = sealed_room();
     for y in 4..=7 {
         set(&mut lower, 10, y, TileKind::Cable);
     }
-    set(&mut lower, 10, 3, TileKind::Lamp);
+    set(&mut lower, 10, 3, TileKind::Cable);
+    set(&mut lower, 10, 2, TileKind::Cable);
+    hang_light(&mut lower, 10, 1);
     for map in [&mut top, &mut lower] {
         let (lx, ly) = OUTPOST_LADDER;
         set(map, lx, ly, TileKind::Ladder);
@@ -93,6 +98,13 @@ fn sealed_room() -> TileMap {
         }
     }
     map
+}
+
+/// A wall light on the north wall, over `(x, y)`.
+fn hang_light(map: &mut TileMap, x: u16, y: u16) {
+    let light = crate::game::world::Fixture::new(crate::game::world::FixtureKind::WallLight);
+    map.set_fixture((x, y, crate::game::world::Heading::N), Some(light))
+        .expect("outpost lights are inside its map");
 }
 
 fn set(map: &mut TileMap, x: u16, y: u16, kind: TileKind) {

@@ -3,7 +3,7 @@
 //! Pure simulation logic: no rendering, no delta time. Operates on discrete
 //! Tick steps. `PowerStatus` is a non-saved ECS resource rebuilt every tick.
 
-use crate::game::world::{Position, TileKind, TileMap, TileState};
+use crate::game::world::{wall_of, FixtureKind, Heading, Position, TileKind, TileMap, TileState};
 
 mod tiles;
 
@@ -70,6 +70,9 @@ pub struct PowerStatus {
     pub networks: Vec<NetworkPower>,
     /// Machine tiles that have power this tick.
     pub powered: Vec<(u16, u16)>,
+    /// Wall fixtures that have power this tick, by where they hang
+    /// (`crate::game::world::FixtureAt`), sorted.
+    pub powered_fixtures: Vec<(u16, u16, Heading)>,
     /// The network of each tile that has one, numbered as in `networks`.
     /// Found with the networks and shared with the power system's cache,
     /// so ticks that change no network only clone a pointer.
@@ -77,10 +80,30 @@ pub struct PowerStatus {
 }
 
 impl PowerStatus {
+    /// Note a powered consumer: a tile, or a fixture when `wall` is set.
+    fn record(&mut self, x: u16, y: u16, wall: Option<Heading>) {
+        match wall {
+            Some(wall) => self.powered_fixtures.push((x, y, wall)),
+            None => self.powered.push((x, y)),
+        }
+    }
+
+    /// Sort the powered lists, for binary searches and stable results.
+    fn sort(&mut self) {
+        self.powered.sort();
+        self.powered_fixtures.sort();
+    }
+
+    /// Whether the fixture hanging at `(x, y, wall)` has power.
+    pub fn fixture_powered(&self, x: u16, y: u16, wall: Heading) -> bool {
+        self.powered_fixtures.binary_search(&(x, y, wall)).is_ok()
+    }
+
     pub fn new() -> Self {
         Self {
             networks: Vec::new(),
             powered: Vec::new(),
+            powered_fixtures: Vec::new(),
             tiles: Default::default(),
         }
     }
@@ -91,11 +114,15 @@ impl PowerStatus {
 /// and each network's producers and consumers.
 ///
 /// `producers` are the grid's power sources with their output; `draw_of`
-/// gives the draw of the machine or lamp at `(x, y)` of kind `kind`.
+/// gives the draw of the machine or lamp at `(x, y)` of kind `kind`, and
+/// `fixture_draw` the draw of a wall fixture of a kind. A wall fixture
+/// joins the networks of the cables beside its wall or the tile in front,
+/// or lying on that tile.
 pub fn grid_networks(
     tile_map: &TileMap,
     producers: &[Producer],
     draw_of: impl Fn(u16, u16, TileKind) -> u32,
+    fixture_draw: impl Fn(FixtureKind) -> u32,
 ) -> GridNetworks {
     let width = tile_map.width();
     let height = tile_map.height();
@@ -232,6 +259,7 @@ pub fn grid_networks(
             draw: draw_of(mx, my, TileKind::Machine),
             on,
             machine: true,
+            wall: None,
         });
         consumer_touched.push(touched);
     }
@@ -246,6 +274,35 @@ pub fn grid_networks(
             draw: draw_of(lx, ly, TileKind::Lamp),
             on: true, // a lamp is always on
             machine: false,
+            wall: None,
+        });
+        consumer_touched.push(touched);
+    }
+    for (&at, fixture) in tile_map.fixtures() {
+        let (fx, fy, wall) = at;
+        let mut touched = touched_nets(tile_map, &cable_index, &cable_net, fx, fy);
+        let beside_wall = wall_of(at)
+            .filter(|&(wx, wy)| tile_map.in_bounds(wx, wy))
+            .map(|(wx, wy)| touched_nets(tile_map, &cable_index, &cable_net, wx, wy))
+            .unwrap_or_default();
+        let under = cable_index
+            .get(&(fx, fy))
+            .map(|&j| cable_net[j].expect("cable cell has a network"));
+        for net in beside_wall.into_iter().chain(under) {
+            if !touched.contains(&net) {
+                touched.push(net);
+            }
+        }
+        if touched.is_empty() {
+            continue;
+        }
+        consumers.push(Consumer {
+            x: fx,
+            y: fy,
+            draw: fixture_draw(fixture.kind),
+            on: fixture.on,
+            machine: false,
+            wall: Some(wall),
         });
         consumer_touched.push(touched);
     }
@@ -318,7 +375,7 @@ pub fn grid_networks(
             .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
             .map(|(ci, _)| consumers[ci])
             .collect();
-        members.sort_by_key(|c| (c.y, c.x));
+        members.sort_by_key(|c| (c.y, c.x, c.wall));
 
         let supply = producer_touched
             .iter()
@@ -351,6 +408,9 @@ pub struct Consumer {
     pub on: bool,
     /// A machine (counted in `powered_machines` when powered), not a lamp.
     pub machine: bool,
+    /// For a wall fixture, the side of its tile its wall is on; `None` for
+    /// a tile (a machine or a lamp).
+    pub wall: Option<Heading>,
 }
 
 /// One power network of a grid, before power is shared out: its cables,
@@ -403,13 +463,16 @@ pub fn join_all(a: (usize, &[usize]), b: (usize, &[usize])) -> Vec<(NetRef, NetR
         .collect()
 }
 
+/// A consumer that got power: `(part index, x, y, wall)`, `wall` for a
+/// fixture (see [`Consumer`]).
+type PoweredConsumer = (usize, u16, u16, Option<Heading>);
+
 /// Share power out over one group of networks joined together: supply is
 /// pooled, and the consumers that are on get power in order (grid, then
 /// y, then x) while the running total fits the supply.
 ///
-/// Returns the group's totals and every powered consumer as
-/// `(part index, x, y)`.
-fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<(usize, u16, u16)>) {
+/// Returns the group's totals and every powered consumer.
+fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<PoweredConsumer>) {
     let supply: u32 = parts.iter().map(|n| n.supply).sum();
     let mut running: u32 = 0;
     let mut demand: u32 = 0;
@@ -425,7 +488,7 @@ fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<(usize, u16, u16)>) {
                 if c.machine {
                     powered_machines += 1;
                 }
-                powered.push((part, c.x, c.y));
+                powered.push((part, c.x, c.y, c.wall));
             }
         }
     }
@@ -446,11 +509,11 @@ pub fn status_of(networks: &GridNetworks) -> PowerStatus {
     for net in &networks.nets {
         let (totals, powered) = allocate(&[net]);
         status.networks.push(totals);
-        status
-            .powered
-            .extend(powered.into_iter().map(|(_, x, y)| (x, y)));
+        for (_, x, y, wall) in powered {
+            status.record(x, y, wall);
+        }
     }
-    status.powered.sort();
+    status.sort();
     status
 }
 
@@ -472,9 +535,12 @@ pub fn compute_power_status(tile_map: &TileMap, decorations: &[(Position, u16)])
             output: defs.power_output(*kind),
         })
         .collect();
-    status_of(&grid_networks(tile_map, &producers, |_, _, kind| {
-        defs.tile(kind).power_draw
-    }))
+    status_of(&grid_networks(
+        tile_map,
+        &producers,
+        |_, _, kind| defs.tile(kind).power_draw,
+        |kind| defs.fixture(kind).power_draw,
+    ))
 }
 
 /// Every cable riser on `tile_map`, row-major.
@@ -550,8 +616,8 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<
             .map(|&j| &grids[ids[j].0].nets[ids[j].1])
             .collect();
         let (totals, powered) = allocate(&parts);
-        for (part, x, y) in powered {
-            out[ids[group[part]].0].powered.push((x, y));
+        for (part, x, y, wall) in powered {
+            out[ids[group[part]].0].record(x, y, wall);
         }
         group_totals[root] = Some(totals);
     }
@@ -561,7 +627,7 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<
         }
     }
     for status in &mut out {
-        status.powered.sort();
+        status.sort();
     }
     out
 }

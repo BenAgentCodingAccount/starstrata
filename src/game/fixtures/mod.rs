@@ -1,0 +1,156 @@
+//! Rules of wall fixtures (wall lights): where one can hang, what building
+//! one offers, what a change of tiles takes down, and switching one.
+//!
+//! The data lives in the tile map ([`crate::game::world::fixtures`]); the
+//! stats in `assets/defs/fixtures.ron`. A fixture hangs at `(x, y, wall)`:
+//! on the wall one step from `(x, y)` toward `wall`, over the walkable tile
+//! `(x, y)`.
+//!
+//! - **Building.** The builder stands on the tile in front, faces the wall
+//!   and places a `Mount` site on the wall ([`options`]); a fixture already
+//!   there offers `Unmount` instead. The site remembers the side.
+//! - **Staying up.** A fixture needs its wall (a kind it `mounts_on`) and a
+//!   walkable tile in front. When a tile changes, [`prune_around`] takes
+//!   down the fixtures that lost either, for their cost to be refunded.
+//! - **Power and light.** A switched-on fixture draws its `power_draw` from
+//!   a cable touching its wall or the tile in front, or lying on that tile
+//!   (`crate::game::power`); powered, it lights the tile in front.
+//! - **Switching.** Using a wall from the tile in front, or using the tile
+//!   a fixture hangs over, switches it ([`use_target`], [`toggle`]).
+//!
+//! Pure simulation: no rendering.
+
+use crate::game::construction::SiteAction;
+use crate::game::defs::Defs;
+use crate::game::world::{wall_of, Fixture, FixtureAt, FixtureKind, Heading, Position, TileMap};
+
+/// Whether a fixture of `kind` can hang at `at` on `map`: its wall is a
+/// kind it `mounts_on`, and the tile in front is walkable.
+pub fn can_hang(defs: &Defs, map: &TileMap, kind: FixtureKind, at: FixtureAt) -> bool {
+    let Some(front) = map.tile(at.0, at.1) else {
+        return false;
+    };
+    let Some(wall) = wall_of(at).and_then(|(wx, wy)| map.tile(wx, wy)) else {
+        return false;
+    };
+    defs.tile(front).walkable && defs.fixture(kind).mounts_on.contains(&wall)
+}
+
+/// Where a fixture on side `side` of the wall at `(wx, wy)` hangs: over
+/// the tile one step toward `side`. `None` past the map's top or left.
+pub fn on_side(wx: u16, wy: u16, side: Heading) -> Option<FixtureAt> {
+    let x = u16::try_from(i32::from(wx) + i32::from(side.dx())).ok()?;
+    let y = u16::try_from(i32::from(wy) + i32::from(side.dy())).ok()?;
+    Some((x, y, side.opposite()))
+}
+
+/// The fixture site actions for side `side` of the wall at `(wx, wy)`,
+/// the side its builder stands on: `Unmount` when a fixture hangs there,
+/// else a `Mount` of every kind that can hang there, in kind order.
+pub fn options(defs: &Defs, map: &TileMap, wx: u16, wy: u16, side: Heading) -> Vec<SiteAction> {
+    let Some(at) = on_side(wx, wy, side) else {
+        return Vec::new();
+    };
+    if map.fixture(at).is_some() {
+        return vec![SiteAction::Unmount { side }];
+    }
+    FixtureKind::ALL
+        .into_iter()
+        .filter(|&kind| can_hang(defs, map, kind, at))
+        .map(|kind| SiteAction::Mount { kind, side })
+        .collect()
+}
+
+/// Finish a fixture site on the wall at `(wx, wy)`: hang a new fixture,
+/// switched on, or take one down. Returns what to refund (a taken-down
+/// fixture's cost). A mount that no longer fits does nothing and refunds
+/// its cost.
+pub fn finish(
+    defs: &Defs,
+    map: &mut TileMap,
+    wx: u16,
+    wy: u16,
+    action: SiteAction,
+) -> Vec<(u16, u16)> {
+    match action {
+        SiteAction::Mount { kind, side } => match on_side(wx, wy, side) {
+            Some(at) if map.fixture(at).is_none() && can_hang(defs, map, kind, at) => {
+                let _ = map.set_fixture(at, Some(Fixture::new(kind)));
+                Vec::new()
+            }
+            _ => defs.fixture(kind).cost.clone(),
+        },
+        SiteAction::Unmount { side } => {
+            let Some(at) = on_side(wx, wy, side) else {
+                return Vec::new();
+            };
+            match map.fixture(at) {
+                Some(f) => {
+                    let _ = map.set_fixture(at, None);
+                    defs.fixture(f.kind).cost.clone()
+                }
+                None => Vec::new(),
+            }
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Take down every fixture that a change of tile `(x, y)` left without its
+/// wall or its walkable tile in front: those hanging over `(x, y)` and
+/// those hanging on it. Returns their costs, to refund.
+pub fn prune_around(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Vec<(u16, u16)> {
+    let mut touched: Vec<FixtureAt> = Heading::ALL.into_iter().map(|w| (x, y, w)).collect();
+    touched.extend(
+        Heading::ALL
+            .into_iter()
+            .filter_map(|side| on_side(x, y, side)),
+    );
+    let mut refund = Vec::new();
+    for at in touched {
+        let Some(f) = map.fixture(at) else { continue };
+        if !can_hang(defs, map, f.kind, at) {
+            let _ = map.set_fixture(at, None);
+            refund.extend_from_slice(&defs.fixture(f.kind).cost);
+        }
+    }
+    refund
+}
+
+/// The fixture someone at `user` switches by using tile `target`: on a
+/// wall beside them, the one hanging over their own tile on that side;
+/// otherwise the first (by wall side) hanging over `target`. Both must be
+/// on the same grid and level.
+pub fn use_target(map: &TileMap, user: Position, target: Position) -> Option<FixtureAt> {
+    if (user.grid, user.z) != (target.grid, target.z) {
+        return None;
+    }
+    let dx = i32::from(target.x) - i32::from(user.x);
+    let dy = i32::from(target.y) - i32::from(user.y);
+    let beside = i8::try_from(dx)
+        .ok()
+        .zip(i8::try_from(dy).ok())
+        .and_then(|(dx, dy)| Heading::from_offset(dx, dy));
+    if let Some(side) = beside {
+        let at = (user.x, user.y, side);
+        if map.fixture(at).is_some() {
+            return Some(at);
+        }
+    }
+    map.fixtures()
+        .range((target.x, target.y, Heading::S)..=(target.x, target.y, Heading::W))
+        .next()
+        .map(|(&at, _)| at)
+}
+
+/// Switch the fixture at `at` on or off. Returns whether it is now on, or
+/// `None` when nothing hangs there.
+pub fn toggle(map: &mut TileMap, at: FixtureAt) -> Option<bool> {
+    let mut f = map.fixture(at)?;
+    f.on = !f.on;
+    let _ = map.set_fixture(at, Some(f));
+    Some(f.on)
+}
+
+#[cfg(test)]
+mod tests;

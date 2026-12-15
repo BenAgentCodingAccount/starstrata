@@ -174,10 +174,10 @@ fn a_cable_beside_any_footprint_tile_takes_the_power() {
         size: (2, 2),
         output: 20,
     };
-    let status = status_of(&grid_networks(&map, &[reactor], |_, _, _| 5));
+    let status = status_of(&grid_networks(&map, &[reactor], |_, _, _| 5, |_| 5));
     assert_eq!(status.networks[0].supply, 20);
     let one_tile = Producer::single(reactor.at, 20);
-    let status = status_of(&grid_networks(&map, &[one_tile], |_, _, _| 5));
+    let status = status_of(&grid_networks(&map, &[one_tile], |_, _, _| 5, |_| 5));
     assert_eq!(
         status.networks[0].supply, 0,
         "a 1 x 1 at (4, 7) does not reach"

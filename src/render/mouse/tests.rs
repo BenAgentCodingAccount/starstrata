@@ -239,3 +239,76 @@ fn a_box_on_the_floor_offers_open_and_pick_up() {
     assert!(labels.contains(&"Open Box"), "{labels:?}");
     assert!(labels.contains(&"Pick up Box"), "{labels:?}");
 }
+
+#[test]
+fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    // Engineering's light over (96, 73), on the north wall.
+    let look = engine.look_at(96, 73).unwrap();
+    assert_eq!(look.fixtures.len(), 1);
+    assert_eq!(look.fixtures[0].label(), "Wall light (on)");
+    assert!(
+        LookScreen::detailed(&look)
+            .lines
+            .contains(&"Wall light (on)".to_string()),
+        "the look window lists it"
+    );
+    let menu = ContextMenu::open(&look, (5, 5), &[]);
+    let switch = menu.rows.iter().find(|(l, _)| l == "Switch off wall light");
+    assert_eq!(switch.map(|(_, c)| c), Some(&MenuChoice::Use));
+    // From the tile below, facing it: the click uses the tile.
+    assert_eq!(
+        left_click(&look, at(96, 74, Heading::N)),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::UseTile { dx: 0, dy: -1 }],
+            message: None,
+        }
+    );
+    // The crew quarters' light has no cable: no power.
+    let dark = engine.look_at(65, 80).unwrap();
+    assert_eq!(dark.fixtures[0].label(), "Wall light (no power)");
+}
+
+#[test]
+fn beside_a_wall_the_build_menu_hangs_a_light_or_takes_one_down() {
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    let stand = |engine: &mut GameEngine, x, y| {
+        *engine
+            .ecs
+            .get_mut::<crate::game::world::Position>(player)
+            .unwrap() = crate::game::world::Position::primary(x, y);
+    };
+    let labels = |engine: &GameEngine, x, y| -> Vec<String> {
+        crate::render::snapshot::site_menu_at(engine, x, y)
+            .into_iter()
+            .map(|r| r.label)
+            .collect()
+    };
+    // Below a bare stretch of the north wall: a light to hang.
+    stand(&mut engine, 98, 73);
+    assert!(labels(&engine, 98, 72).contains(&"Wall light".to_string()));
+    // Below the light already there: its removal instead.
+    stand(&mut engine, 96, 73);
+    let here = labels(&engine, 96, 72);
+    assert!(here.contains(&"Remove wall light".to_string()), "{here:?}");
+    assert!(!here.contains(&"Wall light".to_string()), "{here:?}");
+    // Not beside the wall: nothing to hang.
+    stand(&mut engine, 98, 75);
+    assert!(!labels(&engine, 98, 72).contains(&"Wall light".to_string()));
+    // In the right-click menu the light sits under Build..., the removal
+    // gets a row of its own.
+    let rows = crate::render::snapshot::site_menu_at(&engine, 96, 72);
+    stand(&mut engine, 96, 73);
+    let rows_here = crate::render::snapshot::site_menu_at(&engine, 96, 72);
+    let mut look = engine.look_at(96, 72).unwrap();
+    look.light = 15;
+    let menu = ContextMenu::open(&look, (5, 5), &rows_here);
+    let menu_labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
+    assert!(
+        menu_labels.contains(&"Remove wall light"),
+        "{menu_labels:?}"
+    );
+    assert!(rows.iter().all(|r| r.label != "Remove wall light"));
+}

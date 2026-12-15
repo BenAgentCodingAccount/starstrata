@@ -185,10 +185,15 @@ fn draws_and_outputs_come_from_the_definitions() {
     let _ = map.set_tile(2, 0, TileKind::Machine);
     let _ = map.set_tile(3, 0, TileKind::Lamp);
     let producers = [Producer::single(Position::primary(1, 0), 7)];
-    let status = status_of(&grid_networks(&map, &producers, |x, _, kind| match kind {
-        TileKind::Machine => 5,
-        _ => u32::from(x), // the lamp at x = 3 draws 3
-    }));
+    let status = status_of(&grid_networks(
+        &map,
+        &producers,
+        |x, _, kind| match kind {
+            TileKind::Machine => 5,
+            _ => u32::from(x), // the lamp at x = 3 draws 3
+        },
+        |_| 0,
+    ));
     assert_eq!(status.networks[0].supply, 7);
     assert_eq!(status.networks[0].demand, 8);
     assert_eq!(status.networks[0].machines, 1, "lamps are not machines");
@@ -270,6 +275,7 @@ fn net(x: u16, supply: u32, draws: &[u32]) -> Network {
                 draw,
                 on: true,
                 machine: false,
+                wall: None,
             })
             .collect(),
     }

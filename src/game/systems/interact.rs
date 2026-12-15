@@ -1,4 +1,4 @@
-//! The interact system: doors, airlocks and machines.
+//! The interact system: doors, airlocks, machines and wall lights.
 
 use bevy_ecs::world::World;
 
@@ -16,7 +16,11 @@ use crate::game::world::{
 /// reach, see [`Heading::reaches`]).
 ///
 /// Straight ahead, a construction site on the player's own grid is worked
-/// on. Otherwise the tile's `default_use` from the definitions decides:
+/// on. On a tile whose `default_use` is `Nothing`, a wall fixture switches
+/// on or off: the one over the player's tile on the side of the wall they
+/// use, or one over the tile they use
+/// (`crate::game::fixtures::use_target`). Otherwise the tile's
+/// `default_use` from the definitions decides:
 /// - `Toggle`: a door opens or closes (not onto an occupant), an airlock
 ///   seals or unseals (not onto an occupant), a machine switches on or off;
 /// - `Pilot`: a helm on the player's own grid is taken (`Piloting`);
@@ -103,6 +107,18 @@ pub fn interact_system(world: &mut World) {
         let default_use = world
             .get_resource::<crate::game::defs::Defs>()
             .map_or(Use::Nothing, |d| d.tile(tile_kind).default_use);
+
+        // On a tile with no use of its own (a wall, a floor), a wall light
+        // on the wall used (from below it) or over the tile used switches
+        // on or off.
+        if default_use == Use::Nothing {
+            if let Some(at) = crate::game::fixtures::use_target(tile_map, player_pos, target) {
+                if let Some(on) = crate::game::fixtures::toggle(tile_map, at) {
+                    world.insert_resource(Notice(if on { "Switched on" } else { "Switched off" }));
+                }
+                return;
+            }
+        }
         if default_use == Use::Pilot {
             // A helm on the player's own grid: take it.
             if tile_kind == TileKind::Helm && gid == player_pos.grid {

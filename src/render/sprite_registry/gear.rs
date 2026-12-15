@@ -41,7 +41,7 @@ impl<'a> SpriteRegistry<'a> {
         self.first_decoration() + self.defs.decorations.len() as SpriteId
     }
 
-    fn first_held(&self) -> SpriteId {
+    pub(super) fn first_held(&self) -> SpriteId {
         self.first_worn() + self.defs.items.len() as SpriteId
     }
 

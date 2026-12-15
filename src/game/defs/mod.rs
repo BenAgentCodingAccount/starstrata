@@ -30,6 +30,7 @@ use crate::game::world::TileKind;
 
 mod characters;
 mod encumbrance;
+mod fixtures;
 mod items;
 mod layers;
 mod outfits;
@@ -37,6 +38,7 @@ mod slots;
 
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
+pub use fixtures::FixtureDef;
 pub use items::{ItemDef, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use outfits::{OutfitDef, OutfitItem};
@@ -257,6 +259,8 @@ pub struct Defs {
     pub tiles: Vec<TileDef>,
     /// Decoration kinds, by `kind`.
     pub decorations: Vec<DecorationDef>,
+    /// Wall fixtures, one per `FixtureKind`.
+    pub fixtures: Vec<FixtureDef>,
     /// Crew routines; a crew member's `Routine::def_index` indexes this.
     pub routines: Vec<RoutineDef>,
     /// The player and crew (by role): how they are drawn.
@@ -272,7 +276,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 10] = [
+const BUILTIN: [(&str, &str); 11] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -282,6 +286,10 @@ const BUILTIN: [(&str, &str); 10] = [
     (
         "decorations.ron",
         include_str!("../../../assets/defs/decorations.ron"),
+    ),
+    (
+        "fixtures.ron",
+        include_str!("../../../assets/defs/fixtures.ron"),
     ),
     (
         "routines.ron",
@@ -324,7 +332,7 @@ impl Defs {
     }
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
-    /// `tiles.ron`, `decorations.ron`, `routines.ron`, `characters.ron`,
+    /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
@@ -348,6 +356,7 @@ impl Defs {
             structures: one("structures.ron", &text)?,
             tiles: one("tiles.ron", &text)?,
             decorations: one("decorations.ron", &text)?,
+            fixtures: one("fixtures.ron", &text)?,
             routines: one("routines.ron", &text)?,
             characters: one("characters.ron", &text)?,
             slots: one("slots.ron", &text)?,
@@ -430,6 +439,7 @@ impl Defs {
                 ));
             }
         }
+        self.validate_fixtures()?;
         self.validate_characters()?;
         self.validate_slots()?;
         self.validate_layers()?;

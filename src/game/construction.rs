@@ -5,7 +5,7 @@ use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
 use crate::game::defs::Defs;
-use crate::game::world::{TileKind, TileMap, Underlay};
+use crate::game::world::{FixtureKind, Heading, TileKind, TileMap, Underlay};
 
 /// A buildable structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,6 +51,17 @@ impl Structure {
 pub enum SiteAction {
     Build(Structure),
     Deconstruct,
+    /// Hang a fixture of `kind` on side `side` of the wall the site is on
+    /// (the side its builder stands on), over the tile there
+    /// (`crate::game::fixtures`).
+    Mount {
+        kind: FixtureKind,
+        side: Heading,
+    },
+    /// Take down the fixture on side `side` of the wall the site is on.
+    Unmount {
+        side: Heading,
+    },
 }
 
 impl SiteAction {
@@ -58,9 +69,16 @@ impl SiteAction {
     ///
     /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Cable`
     /// are 0..7, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12, `CableRiser` 13).
-    /// `Deconstruct` encodes as 8. Existing codes are never renumbered.
+    /// `Deconstruct` encodes as 8. `Mount` of a wall light is 14 + the
+    /// side (S, N, E, W: 14..=17), `Unmount` 18 + the side (18..=21).
+    /// Existing codes are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
+            SiteAction::Mount {
+                kind: FixtureKind::WallLight,
+                side,
+            } => 14 + side_index(side),
+            SiteAction::Unmount { side } => 18 + side_index(side),
             SiteAction::Build(Structure::Subfloor) => 0,
             SiteAction::Build(Structure::Floor) => 1,
             SiteAction::Build(Structure::Wall) => 2,
@@ -94,8 +112,46 @@ impl SiteAction {
             11 => Some(SiteAction::Build(Structure::Stairs)),
             12 => Some(SiteAction::Build(Structure::Ladder)),
             13 => Some(SiteAction::Build(Structure::CableRiser)),
+            14..=17 => Some(SiteAction::Mount {
+                kind: FixtureKind::WallLight,
+                side: Heading::ALL[usize::from(byte - 14)],
+            }),
+            18..=21 => Some(SiteAction::Unmount {
+                side: Heading::ALL[usize::from(byte - 18)],
+            }),
             _ => None,
         }
+    }
+
+    /// What placing a site for this action costs: a build's or a mount's
+    /// cost; taking something down costs nothing.
+    pub fn cost(self, defs: &Defs) -> &[(u16, u16)] {
+        match self {
+            SiteAction::Build(structure) => defs.structure_cost(structure),
+            SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
+            SiteAction::Deconstruct | SiteAction::Unmount { .. } => &[],
+        }
+    }
+
+    /// The name shown for this action: the structure or fixture built,
+    /// "Deconstruct", or "Remove fixture".
+    pub fn label(self, defs: &Defs) -> String {
+        match self {
+            SiteAction::Build(structure) => defs.structure_name(structure).to_string(),
+            SiteAction::Deconstruct => "Deconstruct".to_string(),
+            SiteAction::Mount { kind, .. } => defs.fixture(kind).name.clone(),
+            SiteAction::Unmount { .. } => "Remove fixture".to_string(),
+        }
+    }
+}
+
+/// A side's place in [`Heading::ALL`] (S 0, N 1, E 2, W 3), for codes.
+fn side_index(side: Heading) -> u8 {
+    match side {
+        Heading::S => 0,
+        Heading::N => 1,
+        Heading::E => 2,
+        Heading::W => 3,
     }
 }
 
@@ -425,10 +481,21 @@ mod tests {
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=13u8 {
+        for byte in 0..=21u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
-        assert!(SiteAction::from_u8(14).is_none());
+        assert_eq!(
+            SiteAction::from_u8(15),
+            Some(SiteAction::Mount {
+                kind: FixtureKind::WallLight,
+                side: Heading::N,
+            })
+        );
+        assert_eq!(
+            SiteAction::from_u8(21),
+            Some(SiteAction::Unmount { side: Heading::W })
+        );
+        assert!(SiteAction::from_u8(22).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 

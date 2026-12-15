@@ -107,6 +107,12 @@ impl PlayerActionView {
                 let name = defs.decoration(kind).map_or("Object", |d| d.name.as_str());
                 (format!("Deconstructing {name}"), true)
             }
+            PlayerActionKind::Mount(kind) => {
+                (format!("Building {}", defs.fixture(kind).name), false)
+            }
+            PlayerActionKind::Unmount(kind) => {
+                (format!("Removing {}", defs.fixture(kind).name), true)
+            }
         };
         Self {
             label,

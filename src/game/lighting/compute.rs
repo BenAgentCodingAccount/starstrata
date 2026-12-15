@@ -34,6 +34,8 @@ pub struct LevelLight<'a> {
 ///
 /// Sources, at the `light` their kind has in `defs`:
 /// * a powered tile (a lamp, a machine), unless switched off;
+/// * a powered wall fixture (a wall light), on the tile in front of its
+///   wall (a fixture switched off draws no power, so it is never powered);
 /// * a decoration (the reactor), always;
 /// * the player, [`PLAYER_LIGHT`], always.
 ///
@@ -149,6 +151,15 @@ fn sources(level: &LevelLight) -> Vec<(u16, u16, u8)> {
         let off = matches!(map.state(x, y), Some(TileState::Machine { on: false }));
         let light = defs.tile(kind).light;
         if light > 0 && !off {
+            sources.push((x, y, light));
+        }
+    }
+    for &(x, y, wall) in &level.power.powered_fixtures {
+        let Some(fixture) = map.fixture((x, y, wall)) else {
+            continue;
+        };
+        let light = defs.fixture(fixture.kind).light;
+        if light > 0 && fixture.on {
             sources.push((x, y, light));
         }
     }

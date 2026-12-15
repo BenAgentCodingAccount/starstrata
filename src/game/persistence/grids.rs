@@ -47,6 +47,7 @@ fn level_record(level: &Level) -> LevelRecord {
     LevelRecord {
         tile_overrides: level.tile_overrides().clone(),
         tile_headings: map.headings().clone(),
+        fixtures: map.fixtures().clone(),
         map_width: w,
         map_height: h,
         tiles,
@@ -99,7 +100,7 @@ pub(super) fn grid_from_record(record: &GridRecord) -> Result<Grid, LoadError> {
 /// Fails unless the map is at least 1x1 and the record holds exactly one
 /// known tile and one subfloor flag per cell. That also bounds the map's
 /// size by the save's: a small save can't ask for a huge map. Fails too
-/// when a tile state, heading or override is off the map, or a door's or
+/// when a tile state, heading, wall fixture or override is off the map, or a door's or
 /// an airlock's state sits on another kind of tile.
 fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
@@ -163,6 +164,12 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     for (&(x, y), &heading) in &record.tile_headings {
         on_map(x, y, "a tile heading")?;
         tile_map.set_heading(x, y, heading).map_err(set_failed)?;
+    }
+    for (&at, &fixture) in &record.fixtures {
+        on_map(at.0, at.1, "a wall fixture")?;
+        tile_map
+            .set_fixture(at, Some(fixture))
+            .map_err(set_failed)?;
     }
     let mut level = Level::new(tile_map);
     for (&(x, y), tile_override) in &record.tile_overrides {
