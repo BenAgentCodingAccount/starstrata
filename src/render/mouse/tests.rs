@@ -274,7 +274,7 @@ fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
 fn beside_a_wall_the_build_menu_hangs_a_light_or_takes_one_down() {
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
-    let mut stand = |engine: &mut GameEngine, x, y| {
+    let stand = |engine: &mut GameEngine, x, y| {
         *engine
             .ecs
             .get_mut::<crate::game::world::Position>(player)
@@ -306,6 +306,9 @@ fn beside_a_wall_the_build_menu_hangs_a_light_or_takes_one_down() {
     look.light = 15;
     let menu = ContextMenu::open(&look, (5, 5), &rows_here);
     let menu_labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
-    assert!(menu_labels.contains(&"Remove wall light"), "{menu_labels:?}");
+    assert!(
+        menu_labels.contains(&"Remove wall light"),
+        "{menu_labels:?}"
+    );
     assert!(rows.iter().all(|r| r.label != "Remove wall light"));
 }

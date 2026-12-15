@@ -463,13 +463,16 @@ pub fn join_all(a: (usize, &[usize]), b: (usize, &[usize])) -> Vec<(NetRef, NetR
         .collect()
 }
 
+/// A consumer that got power: `(part index, x, y, wall)`, `wall` for a
+/// fixture (see [`Consumer`]).
+type PoweredConsumer = (usize, u16, u16, Option<Heading>);
+
 /// Share power out over one group of networks joined together: supply is
 /// pooled, and the consumers that are on get power in order (grid, then
 /// y, then x) while the running total fits the supply.
 ///
-/// Returns the group's totals and every powered consumer as
-/// `(part index, x, y, wall)` (`wall` for a fixture, see [`Consumer`]).
-fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<(usize, u16, u16, Option<Heading>)>) {
+/// Returns the group's totals and every powered consumer.
+fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<PoweredConsumer>) {
     let supply: u32 = parts.iter().map(|n| n.supply).sum();
     let mut running: u32 = 0;
     let mut demand: u32 = 0;
