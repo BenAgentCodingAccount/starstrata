@@ -308,7 +308,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// definitions changed.
 /// Updated for surgery (SAVE_VERSION 41): the stored definitions and the
 /// body changed.
-const DEMO_SCENE_HASH_1000: u64 = 4605641485985262485;
+/// Updated for the stocked demo medbay (medical 5e): new furniture and
+/// stock, and machines drawing power.
+const DEMO_SCENE_HASH_1000: u64 = 16353599882594275065;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -472,7 +474,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// definitions changed.
 /// Updated for surgery (SAVE_VERSION 41): the stored definitions and the
 /// body changed.
-const DEMO_CREW_HASH_3000: u64 = 16591949373241244891;
+/// Updated for the stocked demo medbay (medical 5e): new furniture and
+/// stock, and machines drawing power.
+const DEMO_CREW_HASH_3000: u64 = 6600471857679525543;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

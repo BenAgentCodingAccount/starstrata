@@ -11,6 +11,9 @@
 //! | `k` | Locker | `p` | Hydroponics tray |
 //! | `H` | Helm | `h` | Ladder |
 //! | `R` | Cable riser | `_` | Open (a hole: no subfloor) |
+//! | `B` | Medical bed | `X` | Operating table |
+//! | `i` | IV stand | `Z` | Sleeper |
+//! | `Q` | Body scanner | | |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -53,6 +56,11 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'H' => TileKind::Helm,
         'h' => TileKind::Ladder,
         'R' => TileKind::CableRiser,
+        'B' => TileKind::MedicalBed,
+        'X' => TileKind::OperatingTable,
+        'i' => TileKind::IvStand,
+        'Z' => TileKind::Sleeper,
+        'Q' => TileKind::BodyScanner,
         '_' => TileKind::Open,
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),

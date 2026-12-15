@@ -172,7 +172,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
 4. **People.** Pulling, and crew reactions to injury. **Done:**
    - Pulling (`src/game/pull/`): right-click a person or a loose item beside you and choose "Pull"; it follows into each tile you step off. "Stop pulling" lets go. The hold breaks when it is no longer beside the tile you left (it walked off, or you changed level or grid), when it is picked up, and when you go down. "Pulling <name>" shows under the level badge. Pulling doesn't slow you yet, and the terminal can't pull.
    - Critical crew already collapsed and stopped their routine (phase 1). Bleeding crew now walk to their `medbay` spot (`routines.ron`, one per crew member, by the medbay's bunks) and wait there without wandering; once the bleeding stops they go back to their routine.
-5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.
+5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked. **Done:**
    - **Settled before building (2026-12-15):** the machines are tile kinds, built like other furniture; lying down is a state of its own (Lie down / Get up); an IV is hooked up by hand from a hung bag; the sleeper and surgery work through click menus. Split into 5a lying and the machines, 5b blood bags and IV drips, 5c the sleeper, 5d surgery, 5e stocking the demo medbay.
    - **5a, lying down and the machines. Done:**
      - Lying down (`medical/lying.rs`): R lies you down or gets you up (`Rest`); someone down lies too. Lying, you crawl (`lying_step_ticks` extra per step), and can't use tiles, build, pull or treat others, but can handle what you carry and treat yourself. Lying down lets go of a pull. `Lying` is saved. People lying are drawn turned on their side, and the HUD says "Lying down". The terminal has the R key but no badge.
@@ -194,3 +194,8 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - Chance: the surface's (operating table 100%, medical bed 80%, table 70%, anywhere else 50%) times the tool's, rolled on the seeded random numbers. A failed step does `fail_brute` to the organ's part and is tried again.
      - An organ taken out lies beside the patient as an item (76–81) that keeps its damage (`OrganDamage`). The body marks it missing: failed, and it doesn't heal. Taking out the brain kills. The operation under way is saved on the patient (`Operation`).
      - Not yet: timed steps, bleeding while open, anaesthetic and pain, organ decay outside a body, and the HUD target zone choosing the organ.
+   - **5e, the demo medbay. Done:**
+     - Its bunks gave way to two medical beds with an IV stand between them; a sleeper and the body scanner stand on the north wall's cable run (both powered), and an operating table by the tables (plan glyphs `B`, `i`, `Z`, `Q`, `X`).
+     - Its three storage units hold two of each medkit, a bottle of every reagent, three empty syringes, a blood bag of every type plus two extra O−, and the surgical kit (`demo_scene/storage.rs`).
+     - The galley's storage and the first unit of every other level with storage (the reactor hall, the shuttle, the outpost) hold a first-aid kit; the storage room already had one.
+   - **Phase 5 is done.**

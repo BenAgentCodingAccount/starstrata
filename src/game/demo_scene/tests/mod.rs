@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod medbay;
 mod power;
 use crate::game::world::{TileKind, Underlay};
 use crate::game::TileState;

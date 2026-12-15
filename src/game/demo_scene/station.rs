@@ -25,7 +25,9 @@ pub const STATION_REACTOR: (u16, u16) = (103, 83);
 /// A corridor runs east and west (y 88..=92) to the airlock at (116, 90),
 /// with four rooms north of it and four south:
 ///
-/// - **North, west to east:** medbay, galley, crew quarters (bunks at the
+/// - **North, west to east:** medbay (two medical beds with an IV stand
+///   between them, a sleeper and a body scanner on its north wall's
+///   cable run, an operating table, stocked storage units), galley, crew quarters (bunks at the
 ///   crew's homes, a mess table, the stairs up at (70, 84) set by
 ///   `demo_levels`), engineering (three machines on one line, the reactor,
 ///   the riser down to the reactor hall, the ladder at (112, 84)).
@@ -42,13 +44,13 @@ pub const STATION_PLAN: Plan = Plan {
     rows: &[
         "####oooo###ooo######oooooo##################oooooooo#############################",
         "#==^=====^=======#=^=======^#==^======^====^==========#==^======^======^========#",
-        "#[.............M=#[.SSSSSS.=#[.bk..bk..bk..bk..bk....=#[.......................]#",
-        "#=.b..b..b..b...=#=........=#=.......................=#=.......................=#",
+        "#[.......Z..Q..M=#[.SSSSSS.=#[.bk..bk..bk..bk..bk....=#[.......................]#",
+        "#=.BiB..........=#=........=#=.......................=#=.......................=#",
         "o=..............=#=........=#=.......................=#=...M.......M.......M...=#",
         "o=..............]#=.TTTTTT.=#=.......................=#=...=================...=#",
         "o=S.............=#=.TTTTTT.=#=.......................=#=...........=...........=#",
         "o=..............=#=........=#=............TTTTTTT....=#=...........=.........R==#",
-        "o=S....TTTT.....=#=........=#=............TTTTTTT....]#=...........=...........=#",
+        "o=S....TTTT.X...=#=........=#=............TTTTTTT....]#=...........=...........=#",
         "o=.....TTTT.....=#=.TTTTTT.=#=............TTTTTTT....=#=...........=...........=#",
         "o=S.............=#=.TTTTTT.=#=.......................=#=...........=...........=#",
         "o=..............=#=........=#=.......................=#=.......................=#",
