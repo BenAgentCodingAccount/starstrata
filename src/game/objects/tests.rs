@@ -166,7 +166,8 @@ fn a_cable_beside_any_footprint_tile_takes_the_power() {
     // A cable run touching only the reactor's top-right tile (5, 6).
     let mut map = TileMap::filled(10, 10, TileKind::Floor);
     for y in 2..=6 {
-        map.lay(6, y, crate::game::world::SubfloorKind::Cable).unwrap();
+        map.lay(6, y, crate::game::world::SubfloorKind::Cable)
+            .unwrap();
     }
     map.set_tile(7, 2, TileKind::Machine).unwrap();
     let reactor = Producer {

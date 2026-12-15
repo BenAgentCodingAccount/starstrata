@@ -44,11 +44,23 @@ fn a_laid_cable_offers_taking_it_up_and_holds_the_subfloor() {
 fn taking_up_refunds_the_cost() {
     let mut map = bare_subfloor();
     map.lay(1, 1, SubfloorKind::Cable).unwrap();
-    let refund = finish(defs(), &mut map, 1, 1, SiteAction::TakeUp(SubfloorKind::Cable));
+    let refund = finish(
+        defs(),
+        &mut map,
+        1,
+        1,
+        SiteAction::TakeUp(SubfloorKind::Cable),
+    );
     assert_eq!(refund, vec![(5, 1)]);
     assert!(map.laid(1, 1).is_empty());
     // Nothing left to take up: nothing comes back.
-    let again = finish(defs(), &mut map, 1, 1, SiteAction::TakeUp(SubfloorKind::Cable));
+    let again = finish(
+        defs(),
+        &mut map,
+        1,
+        1,
+        SiteAction::TakeUp(SubfloorKind::Cable),
+    );
     assert!(again.is_empty());
 }
 
@@ -65,7 +77,10 @@ fn a_cable_under_a_floor_plate_stays_hidden_from_the_menu() {
 fn clearing_takes_up_only_what_lies_without_a_subfloor() {
     let mut map = bare_subfloor();
     map.lay(1, 1, SubfloorKind::Cable).unwrap();
-    assert!(clear_if_bare(defs(), &mut map, 1, 1).is_empty(), "subfloor there");
+    assert!(
+        clear_if_bare(defs(), &mut map, 1, 1).is_empty(),
+        "subfloor there"
+    );
     map.set_subfloor(1, 1, false).unwrap();
     assert_eq!(clear_if_bare(defs(), &mut map, 1, 1), vec![(5, 1)]);
     assert!(map.laid(1, 1).is_empty());

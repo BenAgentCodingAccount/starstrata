@@ -1233,7 +1233,10 @@ fn a_cable_is_laid_covered_bared_and_taken_up() {
     let floor = SiteAction::Build(Structure::Floor);
     place_and_work_site(&mut engine, player, 5, 6, floor, 20);
     assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
-    assert!(engine.tile_map().laid(5, 6).contains(cable), "under the plate");
+    assert!(
+        engine.tile_map().laid(5, 6).contains(cable),
+        "under the plate"
+    );
 
     place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
     assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Subfloor));

@@ -143,7 +143,10 @@ fn power_and_light_stay_on_their_level() {
     // A reactor, a cable and a lamp on the lower deck.
     {
         let lower = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
-        lower.tile_map.lay(96, 82, starstrata::game::world::SubfloorKind::Cable).unwrap();
+        lower
+            .tile_map
+            .lay(96, 82, starstrata::game::world::SubfloorKind::Cable)
+            .unwrap();
         lower.tile_map.set_tile(97, 82, TileKind::Lamp).unwrap();
     }
     engine.spawn_with_id((

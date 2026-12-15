@@ -29,7 +29,9 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
         ImageKey::Tile(i, heading) => TileVisual::ALL
             .get(i as usize)
             .and_then(|v| assets.tilemap.tile_image(*v, heading)),
-        ImageKey::Cable(mask) => assets.tilemap.cable_sprite(mask),
+        ImageKey::Laid(kind, mask) => crate::game::world::SubfloorKind::ALL
+            .get(usize::from(kind))
+            .and_then(|&k| assets.tilemap.laid_sprite(k, mask)),
         ImageKey::Ledge(mask) => assets.tilemap.ledge_sprite(mask),
         ImageKey::Entity(id, heading) => assets
             .sprites

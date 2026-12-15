@@ -293,7 +293,12 @@ fn determinism_hash_rng_state_sensitivity() {
 /// medkits and the stored definitions gained wound care and kits.
 /// Updated for the health analyzer (SAVE_VERSION 35): the first-aid and
 /// advanced kits in storage hold one, and the stored definitions changed.
-const DEMO_SCENE_HASH_1000: u64 = 6769489411502095936;
+/// Updated for the subfloor layer (SAVE_VERSION 36): cables are laid under
+/// the floor instead of being `Cable` tiles, so the tiles, the levels'
+/// `laid` sets and the stored definitions differ. Power is the same: every
+/// level's networks, powered tiles and powered fixtures match the old
+/// cable tiles at ticks 1, 50, 300 and 1000.
+const DEMO_SCENE_HASH_1000: u64 = 12838389092069413325;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -442,7 +447,12 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// medkits and the stored definitions gained wound care and kits.
 /// Updated for the health analyzer (SAVE_VERSION 35): the first-aid and
 /// advanced kits in storage hold one, and the stored definitions changed.
-const DEMO_CREW_HASH_3000: u64 = 13955696583810012138;
+/// Updated for the subfloor layer (SAVE_VERSION 36): cables are laid under
+/// the floor instead of being `Cable` tiles, so the tiles, the levels'
+/// `laid` sets and the stored definitions differ. Power is the same: every
+/// level's networks, powered tiles and powered fixtures match the old
+/// cable tiles at ticks 1, 50, 300 and 1000.
+const DEMO_CREW_HASH_3000: u64 = 12470878002101148875;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

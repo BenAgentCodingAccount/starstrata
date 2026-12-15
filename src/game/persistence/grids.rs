@@ -7,8 +7,7 @@ use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
 use crate::game::level::{Level, Levels};
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
 use crate::game::world::{
-    discriminant_to_tile, tile_to_discriminant, SubfloorSet, TileKind, TileMap, TileState,
-    Underlay,
+    discriminant_to_tile, tile_to_discriminant, SubfloorSet, TileKind, TileMap, TileState, Underlay,
 };
 
 use super::validate::{bad, LoadError};

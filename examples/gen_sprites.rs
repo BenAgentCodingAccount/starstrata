@@ -24,7 +24,6 @@
 //! - sprites/tiles/airlock_open.png: solid light red, 16x16
 //! - sprites/tiles/machine.png: solid blue with a box shape, 16x16
 //! - sprites/tiles/storage.png: solid brown with shelf lines, 16x16
-//! - sprites/tiles/cable.png: solid yellow with a yellow strip, 16x16
 
 #![cfg(feature = "graphics")]
 
@@ -75,7 +74,6 @@ fn main() {
     generate_airlock_open(output_dir.join("sprites/tiles/airlock_open.png"));
     generate_machine(output_dir.join("sprites/tiles/machine.png"));
     generate_storage(output_dir.join("sprites/tiles/storage.png"));
-    generate_cable(output_dir.join("sprites/tiles/cable.png"));
     generate_reactor(output_dir.join("sprites/entities/reactor.png"));
 
     println!("Generated 18 sprites in {}", output_dir.display());
@@ -439,30 +437,6 @@ fn generate_storage(path: impl AsRef<Path>) {
         for x in 0..TILE_WIDTH {
             img.put_pixel(x, y, Rgba(shelf));
         }
-    }
-    let file = File::create(path).unwrap();
-    let writer = BufWriter::new(file);
-    let encoder = PngEncoder::new(writer);
-    encoder
-        .write_image(
-            img.as_raw(),
-            TILE_WIDTH,
-            TILE_HEIGHT,
-            image::ExtendedColorType::Rgba8,
-        )
-        .unwrap();
-}
-
-/// Cable: solid yellow with a darker yellow horizontal strip (16x16)
-fn generate_cable(path: impl AsRef<Path>) {
-    let mut img = ImageBuffer::<Rgba<u8>, Vec<u8>>::from_fn(TILE_WIDTH, TILE_HEIGHT, |_, _| {
-        Rgba([0xF1, 0xC4, 0x0F, 0xFF])
-    });
-    let strip = [0xD4, 0xA8, 0x0C, 0xFF];
-    // Horizontal strip through the middle.
-    for x in 0..TILE_WIDTH {
-        img.put_pixel(x, 7, Rgba(strip));
-        img.put_pixel(x, 8, Rgba(strip));
     }
     let file = File::create(path).unwrap();
     let writer = BufWriter::new(file);

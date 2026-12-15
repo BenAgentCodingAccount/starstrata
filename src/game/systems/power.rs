@@ -382,14 +382,17 @@ mod tests {
         let lower = &mut grid.level_mut(-1).unwrap().tile_map;
         lower.set_tile(97, 82, TileKind::Lamp).unwrap();
         for x in 98..=99 {
-            lower.lay(x, 82, crate::game::world::SubfloorKind::Cable).unwrap();
+            lower
+                .lay(x, 82, crate::game::world::SubfloorKind::Cable)
+                .unwrap();
         }
         lower.set_tile(100, 82, TileKind::CableRiser).unwrap();
         if upper {
             let base = &mut grid.level_mut(0).unwrap().tile_map;
             base.set_tile(100, 82, TileKind::CableRiser).unwrap();
             for x in 101..=102 {
-                base.lay(x, 82, crate::game::world::SubfloorKind::Cable).unwrap();
+                base.lay(x, 82, crate::game::world::SubfloorKind::Cable)
+                    .unwrap();
             }
         }
         engine.tick();
@@ -423,7 +426,9 @@ mod tests {
             .unwrap()
             .tile_map;
         lower.set_tile(100, 80, TileKind::Lamp).unwrap();
-        lower.lay(100, 81, crate::game::world::SubfloorKind::Cable).unwrap();
+        lower
+            .lay(100, 81, crate::game::world::SubfloorKind::Cable)
+            .unwrap();
         engine.tick();
         let lower = &engine.grids().primary().level(-1).unwrap().power;
         assert_eq!(lower.networks.len(), 2, "two networks below");

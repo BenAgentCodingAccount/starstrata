@@ -121,35 +121,20 @@ impl TilemapRenderer {
                 if pass.is_some_and(|p| !p.wants(snapshot, tx, ty, &look)) {
                     continue;
                 }
-                let (level, band, mode) = (look.level, look.band, snapshot.atmos_overlay);
+                let mode = snapshot.atmos_overlay;
                 // How a fill colour is shaded: blended with the band colour
                 // when tinted, otherwise darkened by the light level.
                 let shade = |c: Color| look.shade(c, mode);
 
+                let rect = TileRect {
+                    x,
+                    y,
+                    full: (full_w, full_h),
+                    clip: (draw_x, draw_y, clip_w, clip_h),
+                };
                 match look.source {
                     TileSource::Sprite(slot) => {
-                        // A tinted tile draws its pre-tinted copy; an untinted
-                        // one its darkened copy (level 15 is the original).
-                        let (tinted, sprite) = match (slot, self.mask_set(slot)) {
-                            (_, Some((set, mask))) => set.pick(mask, level, mode, band),
-                            (SpriteSlot::Tile(visual, heading), None) => {
-                                let i = tile_slot(visual, heading);
-                                let tinted = band.and_then(|b| self.tile_tint.get(i, mode, b));
-                                let sprite = tinted.or_else(|| {
-                                    self.tile_cache
-                                        .get(i, level)
-                                        .or(self.tile_image(visual, heading))
-                                });
-                                (tinted.is_some(), sprite)
-                            }
-                            (_, None) => (false, None),
-                        };
-                        if let Some(sprite) = sprite {
-                            draw_sprite_to_rect(sprite, x, y, full_w, full_h, look.flip_x, fb)?;
-                            if !tinted {
-                                tint_uncached(fb, band, mode, draw_x, draw_y, clip_w, clip_h);
-                            }
-                        }
+                        self.draw_slot(slot, &look, mode, rect, look.flip_x, fb)?;
                     }
                     TileSource::Nothing => {}
                     TileSource::Style(style) => {
@@ -183,11 +168,63 @@ impl TilemapRenderer {
                         MACHINE_OFF_DIM,
                     );
                 }
+                // What shows of the subfloor, over the tile.
+                for slot in self.laid_slots(snapshot, tx, ty, &look, 0) {
+                    self.draw_slot(slot, &look, mode, rect, false, fb)?;
+                }
             }
         }
 
         Ok(())
     }
+
+    /// Draw the image of `slot` into one tile's `rect`, at the light level
+    /// and overlay band of `look`: a tinted tile draws its pre-tinted copy,
+    /// an untinted one its darkened copy (level 15 is the original).
+    fn draw_slot(
+        &self,
+        slot: SpriteSlot,
+        look: &TileLook,
+        mode: crate::render::atmos_colors::AtmosOverlayMode,
+        rect: TileRect,
+        flip_x: bool,
+        fb: &mut FrameBuffer,
+    ) -> Result<(), GraphicsError> {
+        let (level, band) = (look.level, look.band);
+        let (tinted, sprite) = match (slot, self.mask_set(slot)) {
+            (_, Some((set, mask))) => set.pick(mask, level, mode, band),
+            (SpriteSlot::Tile(visual, heading), None) => {
+                let i = tile_slot(visual, heading);
+                let tinted = band.and_then(|b| self.tile_tint.get(i, mode, b));
+                let sprite = tinted.or_else(|| {
+                    self.tile_cache
+                        .get(i, level)
+                        .or(self.tile_image(visual, heading))
+                });
+                (tinted.is_some(), sprite)
+            }
+            (_, None) => (false, None),
+        };
+        if let Some(sprite) = sprite {
+            let (w, h) = rect.full;
+            draw_sprite_to_rect(sprite, rect.x, rect.y, w, h, flip_x, fb)?;
+            if !tinted {
+                let (cx, cy, cw, ch) = rect.clip;
+                tint_uncached(fb, band, mode, cx, cy, cw, ch);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Where one tile lands on the screen: its unclipped origin and size (for
+/// sampling a sprite) and its rectangle clipped to the frame.
+#[derive(Debug, Clone, Copy)]
+struct TileRect {
+    x: i32,
+    y: i32,
+    full: (u32, u32),
+    clip: (u32, u32, u32, u32),
 }
 
 /// Tint a drawn tile the slow way, with a per-pixel blend. Used only for a

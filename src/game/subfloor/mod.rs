@@ -51,7 +51,13 @@ pub fn holds_subfloor(map: &TileMap, x: u16, y: u16) -> bool {
 /// Finish a `Lay` or `TakeUp` site on tile `(x, y)`, returning the refund:
 /// a thing taken up gives back its cost. Any other action changes nothing
 /// and refunds nothing.
-pub fn finish(defs: &Defs, map: &mut TileMap, x: u16, y: u16, action: SiteAction) -> Vec<(u16, u16)> {
+pub fn finish(
+    defs: &Defs,
+    map: &mut TileMap,
+    x: u16,
+    y: u16,
+    action: SiteAction,
+) -> Vec<(u16, u16)> {
     let laid = map.laid(x, y);
     match action {
         SiteAction::Lay(kind) => {

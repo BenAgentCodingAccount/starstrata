@@ -683,7 +683,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 36: the subfloor layer: cables are laid under tiles (`laid` on
     // levels, `subfloor.ron` in the defs, the `Lay` and `TakeUp` site
     // actions) instead of being `Cable` tiles.
-    (36, 0x0000000000000000),
+    (36, 0xe2c8bb5c2ace4600),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

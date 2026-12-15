@@ -25,8 +25,8 @@ use crate::render::graphics::framebuffer::Color;
 pub use crate::render::graphics::tilemap_renderer::TilePass;
 use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
 use crate::render::graphics::tilemap_renderer::{
-    unpowered_machines, SpriteSlot, TileSource, TileStyle, MACHINE_OFF_DIM, SITE_BAR_TICKS,
-    SITE_BUILD_BAR, SITE_DECONSTRUCT_BAR, SITE_OUTLINE,
+    unpowered_machines, SpriteSlot, TileLook, TileSource, TileStyle, MACHINE_OFF_DIM,
+    SITE_BAR_TICKS, SITE_BUILD_BAR, SITE_DECONSTRUCT_BAR, SITE_OUTLINE,
 };
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
@@ -50,8 +50,9 @@ pub enum ImageKey {
     /// A tile visual's image for a heading, by
     /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
     Tile(u8, Heading),
-    /// A cable variant sprite, by connection mask.
-    Cable(u8),
+    /// The image of a kind laid on the subfloor (`SubfloorKind as u8`),
+    /// by side mask.
+    Laid(u8, u8),
     /// An open-space ledge overlay, by side mask.
     Ledge(u8),
     /// An entity sprite's image for a heading (see
@@ -299,23 +300,7 @@ pub fn push_tiles(
             let first = quads.len();
             match look.source {
                 TileSource::Sprite(slot) => {
-                    let image = match slot {
-                        SpriteSlot::Tile(visual, heading) => {
-                            ImageKey::Tile(visual.index() as u8, heading)
-                        }
-                        SpriteSlot::Cable(mask) => ImageKey::Cable(mask),
-                        SpriteSlot::Ledge(mask) => ImageKey::Ledge(mask),
-                    };
-                    let mut quad = Quad::image(Space::World, rect, image);
-                    quad.flip_x = look.flip_x;
-                    match look.band {
-                        Some(band) => {
-                            let (r, g, b) = band_color(mode, band);
-                            quad.tint = [r, g, b, OVERLAY_ALPHA];
-                        }
-                        None => quad.mul = light_mul(look.level),
-                    }
-                    quads.push(quad);
+                    quads.push(slot_quad(slot, &look, mode, rect, look.flip_x));
                 }
                 TileSource::Nothing => {}
                 TileSource::Style(style) => {
@@ -348,12 +333,41 @@ pub fn push_tiles(
             if look.dim {
                 quads.push(Quad::solid(Space::World, rect, MACHINE_OFF_DIM));
             }
+            // What shows of the subfloor, over the tile.
+            for slot in assets.tilemap.laid_slots(snapshot, tx, ty, &look, turns) {
+                quads.push(slot_quad(slot, &look, mode, rect, false));
+            }
             let tp = tile_pose(x, y);
             for quad in &mut quads[first..] {
                 quad.pose = tp;
             }
         }
     }
+}
+
+/// The quad of one tile image, `slot`, lit or tinted like `look`.
+fn slot_quad(
+    slot: SpriteSlot,
+    look: &TileLook,
+    mode: crate::render::atmos_colors::AtmosOverlayMode,
+    rect: [f32; 4],
+    flip_x: bool,
+) -> Quad {
+    let image = match slot {
+        SpriteSlot::Tile(visual, heading) => ImageKey::Tile(visual.index() as u8, heading),
+        SpriteSlot::Laid(kind, mask) => ImageKey::Laid(kind as u8, mask),
+        SpriteSlot::Ledge(mask) => ImageKey::Ledge(mask),
+    };
+    let mut quad = Quad::image(Space::World, rect, image);
+    quad.flip_x = flip_x;
+    match look.band {
+        Some(band) => {
+            let (r, g, b) = band_color(mode, band);
+            quad.tint = [r, g, b, OVERLAY_ALPHA];
+        }
+        None => quad.mul = light_mul(look.level),
+    }
+    quad
 }
 
 /// Construction sites: the site overlay (or an outline) and a progress bar,
