@@ -67,13 +67,14 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
 }
 
 #[test]
-fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
+fn demo_scene_render_entities_returns_16_entities_with_correct_layers() {
     let engine = GameEngine::new_demo_scene();
     let entities = starstrata::render::snapshot::render_entities(&engine);
 
-    // 11 entities total: 1 player, 4 crew, 5 items, 1 reactor (the
+    // 16 entities total: 1 player, 4 crew, 5 items, 1 reactor (the
     // storage room's rations and batteries are inside its storage units)
-    assert_eq!(entities.len(), 11);
+    // and 5 wall lights
+    assert_eq!(entities.len(), 16);
 
     // Count by sprite/layer
     let player_count = entities
@@ -88,12 +89,20 @@ fn demo_scene_render_entities_returns_12_entities_with_correct_layers() {
         .iter()
         .filter(|e| e.glyph == 'R' && e.layer == 1)
         .count();
-    let item_count = entities.iter().filter(|e| e.layer == 0).count();
+    let item_count = entities
+        .iter()
+        .filter(|e| e.layer == 0 && e.glyph == '!')
+        .count();
+    let light_count = entities
+        .iter()
+        .filter(|e| e.layer == 0 && e.glyph == starstrata::render::snapshot::FIXTURE_GLYPH)
+        .count();
 
     assert_eq!(player_count, 1, "exactly 1 player on layer 2");
     assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");
     assert_eq!(reactor_count, 1, "exactly 1 reactor on layer 1");
     assert_eq!(item_count, 5, "exactly 5 items on layer 0");
+    assert_eq!(light_count, 5, "and 5 wall lights");
 
     // Verify sorted by ascending layer
     for i in 1..entities.len() {

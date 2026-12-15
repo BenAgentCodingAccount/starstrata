@@ -104,7 +104,8 @@ impl ContextMenu {
         for row in site_rows.iter().filter(|_| !dark) {
             match row.command {
                 PlayerCommand::PlaceSite {
-                    action: crate::game::SiteAction::Build(_),
+                    action:
+                        crate::game::SiteAction::Build(_) | crate::game::SiteAction::Mount { .. },
                 } => builds = true,
                 command => rows.push((row.label.clone(), MenuChoice::Site(command))),
             }

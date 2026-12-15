@@ -273,11 +273,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the scene is built, every character and item stands on the same tile
 /// at every 500th of 3000 ticks (with moves the first 1000) and the RNG
 /// ends in the same state.
-/// Updated because the demo's storage room has storage units (hidden
-/// containers, one per Storage tile, SAVE_VERSION 29) and its rations and
-/// batteries start inside four of them instead of on the floor below, so
-/// new games have more entities and fewer ground items.
-const DEMO_SCENE_HASH_1000: u64 = 6095612540996034412;
+/// Updated because the demo's freestanding lamps became wall lights
+/// (SAVE_VERSION 30): its levels hold fixtures and engineering gained two
+/// cable spurs, so the tiles, power and light all differ.
+const DEMO_SCENE_HASH_1000: u64 = 4230179888692499617;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -406,11 +405,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the scene is built, every character and item stands on the same tile
 /// at every 500th of 3000 ticks (with moves the first 1000) and the RNG
 /// ends in the same state.
-/// Updated because the demo's storage room has storage units (hidden
-/// containers, one per Storage tile, SAVE_VERSION 29) and its rations and
-/// batteries start inside four of them instead of on the floor below, so
-/// new games have more entities and fewer ground items.
-const DEMO_CREW_HASH_3000: u64 = 9335016296361074206;
+/// Updated because the demo's freestanding lamps became wall lights
+/// (SAVE_VERSION 30): its levels hold fixtures and engineering gained two
+/// cable spurs, so the tiles, power and light all differ.
+const DEMO_CREW_HASH_3000: u64 = 6403617280392821783;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

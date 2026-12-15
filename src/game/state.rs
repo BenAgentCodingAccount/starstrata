@@ -164,6 +164,10 @@ pub struct LevelRecord {
     pub tile_overrides: std::collections::BTreeMap<(u16, u16), crate::game::grid::TileOverride>,
     /// Tiles not at the default heading (south), by `(x, y)`. SAVE_VERSION 15+.
     pub tile_headings: std::collections::BTreeMap<(u16, u16), crate::game::heading::Heading>,
+    /// Wall fixtures, by where they hang (`(x, y, wall)`, see
+    /// `crate::game::world::fixtures`). SAVE_VERSION 30+.
+    pub fixtures:
+        std::collections::BTreeMap<crate::game::world::FixtureAt, crate::game::world::Fixture>,
     /// Tile map width in tiles.
     pub map_width: u16,
     /// Tile map height in tiles.
@@ -250,6 +254,7 @@ mod tests {
                 levels: vec![LevelRecord {
                     tile_overrides: Default::default(),
                     tile_headings: Default::default(),
+                    fixtures: Default::default(),
                     map_width: 10,
                     map_height: 10,
                     tiles: vec![0; 100],

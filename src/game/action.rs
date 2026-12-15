@@ -12,7 +12,7 @@
 //! reports on.
 
 use crate::game::construction::Structure;
-use crate::game::world::TileKind;
+use crate::game::world::{FixtureKind, TileKind};
 
 /// What the player's timed action is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +24,10 @@ pub enum PlayerActionKind {
     /// Deconstructing the object (decoration) of this kind covering the
     /// site's tile.
     DeconstructObject(u16),
+    /// Hanging a wall fixture of this kind.
+    Mount(FixtureKind),
+    /// Taking down a wall fixture of this kind.
+    Unmount(FixtureKind),
 }
 
 /// A timed action in progress: `progress` of `total` ticks done.

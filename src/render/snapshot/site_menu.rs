@@ -55,14 +55,76 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                     },
                 }
             }
+            other => fixture_row(engine, tile_map, (x, y), other),
         })
+        .chain(
+            builder_side(engine, here)
+                .into_iter()
+                .flat_map(|side| crate::game::fixtures::options(defs, tile_map, x, y, side))
+                .map(|action| fixture_row(engine, tile_map, (x, y), action)),
+        )
         .collect()
 }
 
-/// The display label for a site action: the structure's name, or "Deconstruct".
-pub(super) fn site_label(defs: &Defs, action: &SiteAction) -> String {
-    match action {
-        SiteAction::Build(structure) => defs.structure_name(*structure).to_string(),
-        SiteAction::Deconstruct => "Deconstruct".to_string(),
+/// The side of the tile at `here` the player stands on, when they stand
+/// right beside it on its level: the side a fixture they build there
+/// hangs on.
+fn builder_side(
+    engine: &GameEngine,
+    here: crate::game::world::Position,
+) -> Option<crate::game::world::Heading> {
+    let p = engine.player_position()?;
+    if (p.grid, p.z) != (here.grid, here.z) {
+        return None;
     }
+    let dx = i8::try_from(i32::from(p.x) - i32::from(here.x)).ok()?;
+    let dy = i8::try_from(i32::from(p.y) - i32::from(here.y)).ok()?;
+    crate::game::world::Heading::from_offset(dx, dy)
+}
+
+/// The menu row of a fixture action on the wall at `(x, y)`: hang one (its
+/// cost), or "Remove <name>" for the one there (its refund).
+fn fixture_row(
+    engine: &GameEngine,
+    tile_map: &crate::game::world::TileMap,
+    (x, y): (u16, u16),
+    action: SiteAction,
+) -> SiteMenuRow {
+    let defs = engine.defs();
+    let (label, cost, affordable) = match action {
+        SiteAction::Unmount { side } => {
+            let kind = crate::game::fixtures::on_side(x, y, side)
+                .and_then(|at| tile_map.fixture(at))
+                .map(|f| f.kind);
+            match kind {
+                Some(kind) => (
+                    format!("Remove {}", defs.fixture(kind).name.to_lowercase()),
+                    defs.cost_string(&defs.fixture(kind).cost),
+                    true,
+                ),
+                None => (action.label(defs), String::new(), true),
+            }
+        }
+        _ => {
+            let cost = action.cost(defs);
+            (
+                action.label(defs),
+                defs.cost_string(cost),
+                engine
+                    .player()
+                    .is_some_and(|p| crate::game::equipment::stock::affords(&engine.ecs, p, cost)),
+            )
+        }
+    };
+    SiteMenuRow {
+        label,
+        cost,
+        affordable,
+        command: PlayerCommand::PlaceSite { action },
+    }
+}
+
+/// The display label for a site action ([`SiteAction::label`]).
+pub(super) fn site_label(defs: &Defs, action: &SiteAction) -> String {
+    action.label(defs)
 }

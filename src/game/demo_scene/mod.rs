@@ -12,8 +12,8 @@ use crate::game::equipment::outfit::dress;
 use crate::game::grid::GridTransform;
 use crate::game::routine::{CrewRole as RoutineCrewRole, Phase};
 use crate::game::world::{
-    CrewRole, Decoration, Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown,
-    TileKind, TileMap, Underlay,
+    CrewRole, Decoration, Fixture, FixtureKind, Heading, MoveSpeed, OpenedDoor, Path, Position,
+    Routine, StepCooldown, TileKind, TileMap, Underlay,
 };
 use crate::game::{item_of_kind, spawn_with_id};
 use bevy_ecs::entity::Entity;
@@ -121,19 +121,28 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
     // Airlock: an Airlock tile at (116, 90), the east end of the corridor, set into the hull
     let _ = tile_map.set_tile(116, 90, TileKind::Airlock);
 
-    // Lamps (Issue #144).
-    // Engineering (north-east): 2 lamps next to the cable line at y = 77, so
-    // they are on the reactor network and powered. Both tiles are Floor and
-    // touch a cable tile at y = 77.
-    let _ = tile_map.set_tile(96, 76, TileKind::Lamp);
-    let _ = tile_map.set_tile(107, 76, TileKind::Lamp);
-    // Each other room: 1 lamp, not wired to any cable, so it starts dark.
-    // Crew quarters (north-west): (70, 80).
-    let _ = tile_map.set_tile(70, 80, TileKind::Lamp);
-    // Storage (south-west): (70, 96).
-    let _ = tile_map.set_tile(70, 96, TileKind::Lamp);
-    // Sealed room (south-east): (100, 100).
-    let _ = tile_map.set_tile(100, 100, TileKind::Lamp);
+    // Wall lights (`crate::game::fixtures`).
+    // Engineering (north-east): 2 on the north wall (y = 72), each over a
+    // cable spur run up from the line at y = 77, so they are on the
+    // reactor network and powered.
+    for x in [96, 107] {
+        for y in 74..=76 {
+            let _ = tile_map.set_tile(x, y, TileKind::Cable);
+        }
+        let _ = tile_map.set_fixture(
+            (x, 73, Heading::N),
+            Some(Fixture::new(FixtureKind::WallLight)),
+        );
+    }
+    // Each other room: 1 on its west wall, not wired to any cable, so it
+    // starts dark. Crew quarters (north-west), storage (south-west) and the
+    // sealed room (south-east).
+    for (x, y) in [(65, 80), (65, 96), (91, 100)] {
+        let _ = tile_map.set_fixture(
+            (x, y, Heading::W),
+            Some(Fixture::new(FixtureKind::WallLight)),
+        );
+    }
 
     // Every tile inside or on the hull gets a subfloor flag.
     for y in STATION_MIN_Y..=STATION_MAX_Y {

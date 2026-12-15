@@ -48,8 +48,13 @@ pub fn place_site_system(world: &mut World) {
             return;
         };
 
-        // Action must be valid for this tile (or the object covering it).
-        if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command) {
+        // Action must be valid for this tile (or the object covering it),
+        // or hang or take down a fixture on the player's side of it.
+        let fixture_options =
+            crate::game::fixtures::options(defs(world), &level.tile_map, tx, ty, facing.opposite());
+        if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command)
+            && !fixture_options.contains(&command)
+        {
             return;
         }
 
@@ -68,21 +73,14 @@ pub fn place_site_system(world: &mut World) {
             return;
         }
 
-        match command {
-            SiteAction::Build(structure) => {
-                let cost = defs(world).structure_cost(structure).to_vec();
-                // Player must afford the full cost.
-                if !inventory_affords(world, player_entity, &cost) {
-                    return;
-                }
-                // Remove the cost from the inventory.
-                for &(item_type_id, count) in &cost {
-                    take_from_inventory(world, player_entity, item_type_id, count);
-                }
-            }
-            SiteAction::Deconstruct => {
-                // Deconstruct sites cost nothing to place.
-            }
+        // A build or a mount costs its materials up front; taking
+        // something down costs nothing.
+        let cost = command.cost(defs(world)).to_vec();
+        if !inventory_affords(world, player_entity, &cost) {
+            return;
+        }
+        for &(item_type_id, count) in &cost {
+            take_from_inventory(world, player_entity, item_type_id, count);
         }
 
         // Spawn the site with progress 0.
@@ -151,9 +149,9 @@ pub fn cancel_site_system(world: &mut World) {
             return;
         };
 
-        // Refund the cost for a build site only.
-        if let Some(SiteAction::Build(structure)) = site_action {
-            let cost = defs(world).structure_cost(structure).to_vec();
+        // Refund what placing the site cost (a build or a mount).
+        if let Some(action) = site_action {
+            let cost = action.cost(defs(world)).to_vec();
             refund_items(world, player_entity, player_pos, &cost);
         }
 
@@ -260,6 +258,8 @@ pub fn work_system(world: &mut World) {
                 );
                 crate::game::world::blocks_movement(kind, None)
             }
+            // A fixture leaves its tile walkable.
+            SiteAction::Mount { .. } | SiteAction::Unmount { .. } => false,
         };
 
         let occupied = player_pos == site_pos
@@ -321,7 +321,16 @@ fn finish_site(
             // player's tile.
             refund_items(world, player_entity, player_pos, &result.refund);
         }
+        SiteAction::Mount { .. } | SiteAction::Unmount { .. } => {
+            let refund = crate::game::fixtures::finish(defs(world), tile_map, wx, wy, action);
+            refund_items(world, player_entity, player_pos, &refund);
+        }
     }
+
+    // Fixtures that lost their wall or the floor in front come down, and
+    // their cost comes back.
+    let refund = crate::game::fixtures::prune_around(defs(world), tile_map, wx, wy);
+    refund_items(world, player_entity, player_pos, &refund);
 
     // A new storage tile gets its unit; one that went drops what its unit
     // held on the tile, before anything is pushed off it.

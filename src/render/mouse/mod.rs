@@ -183,9 +183,14 @@ fn pick_up_target(look: &TileLook) -> Option<PlayerCommand> {
         })
 }
 
-/// Whether the tile's own default use is something a click does.
+/// Whether a click uses the tile: its default use toggles or pilots, or
+/// it has none and a wall light hangs over it (the click switches that).
 fn usable(look: &TileLook) -> bool {
-    matches!(look.tile_use, Use::Toggle | Use::Pilot)
+    match look.tile_use {
+        Use::Toggle | Use::Pilot => true,
+        Use::Nothing => !look.fixtures.is_empty(),
+        Use::Browse | Use::PickUp => false,
+    }
 }
 
 /// A left click on the tile `look` describes.
@@ -193,7 +198,8 @@ fn usable(look: &TileLook) -> bool {
 /// - Crew there: inspect the first (passive: never disturbs them).
 /// - An item to pick up: pick up its whole stack.
 /// - A storage tile: open its unit ([`open_container`]).
-/// - A tile that toggles or is piloted: use it.
+/// - A tile that toggles or is piloted: use it; a tile with no use of its
+///   own under a wall light: switch the light.
 /// - Anything else: the detailed look window.
 ///
 /// Using or picking up needs reach: a near tile the player doesn't face
@@ -217,20 +223,27 @@ pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
 }
 
 /// The tile's use as a menu row: "Open", "Seal", "Switch off", "Take the
-/// helm".
-pub fn use_label(look: &TileLook) -> Option<&'static str> {
-    match look.tile_use {
-        Use::Toggle => Some(match look.state {
+/// helm", or for a tile with no use of its own under a wall light,
+/// "Switch off wall light" (the light the click switches).
+pub fn use_label(look: &TileLook) -> Option<String> {
+    let label = match look.tile_use {
+        Use::Toggle => match look.state {
             Some(TileState::Door { open: true }) => "Close",
             Some(TileState::Door { open: false }) => "Open",
             Some(TileState::Airlock { sealed: true }) => "Unseal",
             Some(TileState::Airlock { sealed: false }) => "Seal",
             Some(TileState::Machine { on: false }) => "Switch on",
             Some(TileState::Machine { on: true }) | None => "Switch off",
-        }),
-        Use::Pilot => Some("Take the helm"),
-        Use::Nothing | Use::Browse | Use::PickUp => None,
-    }
+        },
+        Use::Pilot => "Take the helm",
+        Use::Nothing => {
+            let f = look.fixtures.first()?;
+            let switch = if f.on { "Switch off" } else { "Switch on" };
+            return Some(format!("{switch} {}", f.name.to_lowercase()));
+        }
+        Use::Browse | Use::PickUp => return None,
+    };
+    Some(label.to_string())
 }
 
 /// A window pixel `(wx, wy)` as a framebuffer pixel, for a `win`-sized

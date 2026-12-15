@@ -4,7 +4,8 @@
 //!
 //! A [`SpriteId`] is a kind's place in the defs: [`GENERIC_ITEM`] first,
 //! then the characters, the items and the decorations in file order, then
-//! each item's worn and held pictures ([`gear`]). The
+//! each item's worn and held pictures ([`gear`]), then each wall fixture
+//! lit and dark ([`fixtures`]). The
 //! snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
@@ -15,7 +16,9 @@ use crate::game::heading::HeadingDef;
 use crate::game::view::ThingKind;
 use crate::render::snapshot::SpriteId;
 
+mod fixtures;
 mod gear;
+pub use fixtures::DARK_SUFFIX;
 pub use gear::HELD_SUFFIX;
 
 /// The sprite of an item whose def names none, or whose picture is
@@ -173,6 +176,7 @@ impl<'a> SpriteRegistry<'a> {
             });
         }
         self.push_gear_entries(&mut out);
+        self.push_fixture_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

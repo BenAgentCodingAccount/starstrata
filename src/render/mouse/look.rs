@@ -59,6 +59,9 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
     if let Some(site) = &look.site {
         lines.push(format!("Construction: {site}"));
     }
+    for fixture in &look.fixtures {
+        lines.push(fixture.label());
+    }
     if let Some(deco) = &look.decoration {
         lines.push(deco.name.clone());
     }

@@ -1217,9 +1217,15 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .iter()
         .filter(|d| !d.sprite.is_empty())
         .count();
+    // A wall light misses its lit and its dark picture.
+    let fixtures = 2 * Defs::builtin()
+        .fixtures
+        .iter()
+        .filter(|d| !d.sprite.is_empty())
+        .count();
     assert_eq!(
         warnings.len(),
-        sprited + roles.len(),
+        sprited + roles.len() + fixtures,
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {

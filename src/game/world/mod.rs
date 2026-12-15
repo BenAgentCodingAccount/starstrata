@@ -10,10 +10,12 @@ pub use crate::game::heading::Heading;
 
 mod commands;
 mod components;
+mod fixtures;
 mod tile_map;
 
 pub use commands::*;
 pub use components::*;
+pub use fixtures::*;
 pub use tile_map::*;
 
 #[cfg(test)]

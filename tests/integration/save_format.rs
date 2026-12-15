@@ -362,6 +362,15 @@ fn sample_defs() -> starstrata::game::Defs {
             cost: vec![(4, 5), (6, 3)],
             sprite: "entities/reactor".to_string(),
         }],
+        fixtures: vec![starstrata::game::defs::FixtureDef {
+            kind: starstrata::game::world::FixtureKind::WallLight,
+            name: "Wall light".to_string(),
+            mounts_on: vec![TileKind::Wall],
+            power_draw: 2,
+            light: 15,
+            cost: vec![(4, 1), (5, 1)],
+            sprite: "entities/fixtures/wall_light".to_string(),
+        }],
         routines: vec![RoutineDef {
             role: CrewRole::Engineer,
             home: spot,
@@ -438,6 +447,15 @@ fn sample_state() -> SimState {
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
                     .collect(),
+                fixtures: [(
+                    (2, 4, starstrata::game::heading::Heading::N),
+                    starstrata::game::world::Fixture {
+                        kind: starstrata::game::world::FixtureKind::WallLight,
+                        on: false,
+                    },
+                )]
+                .into_iter()
+                .collect(),
                 tile_overrides: [(
                     (1, 2),
                     starstrata::game::grid::TileOverride {
@@ -567,7 +585,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `Equipment` components; `Drop` names an item, and the `MoveItem` and
     // `SwapHands` commands (inventory and equipment, PR 2).
     (28, 0x78546970651b8add),
+    // 29: storage units (`StorageUnit` components) and tile `storage`.
     (29, 0xfba85e6dd034a68e),
+    // 30: wall fixtures (`fixtures` on levels, the `fixtures` table) and
+    // the `Mount` and `Unmount` site actions.
+    (30, 0xd284d612aa464ab5),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

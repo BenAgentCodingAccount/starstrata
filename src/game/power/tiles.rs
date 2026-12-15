@@ -80,9 +80,12 @@ mod tests {
             Producer::single(Position::primary(6, 6), 20),
         ];
         let defs = crate::game::defs::Defs::builtin();
-        let networks = crate::game::power::grid_networks(&map, &producers, |_, _, kind| {
-            defs.tile(kind).power_draw
-        });
+        let networks = crate::game::power::grid_networks(
+            &map,
+            &producers,
+            |_, _, kind| defs.tile(kind).power_draw,
+            |kind| defs.fixture(kind).power_draw,
+        );
         let tiles = TileNetworks::new(&networks, &producers);
         assert_eq!(tiles.network_of(1, 1), Some(0));
         assert_eq!(tiles.network_of(2, 0), Some(0), "the machine");

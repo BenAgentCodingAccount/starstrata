@@ -114,10 +114,12 @@ impl BuildScreen {
 pub fn build_hint(command: &crate::game::world::PlayerCommand) -> Option<String> {
     match command {
         crate::game::world::PlayerCommand::PlaceSite { action } => match action {
-            crate::game::construction::SiteAction::Build(_) => {
+            crate::game::construction::SiteAction::Build(_)
+            | crate::game::construction::SiteAction::Mount { .. } => {
                 Some("Building… stand still (moving pauses, E resumes)".to_string())
             }
-            crate::game::construction::SiteAction::Deconstruct => {
+            crate::game::construction::SiteAction::Deconstruct
+            | crate::game::construction::SiteAction::Unmount { .. } => {
                 Some("Deconstructing… stand still (moving pauses, E resumes)".to_string())
             }
         },

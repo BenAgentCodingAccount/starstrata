@@ -1,5 +1,6 @@
 //! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`,
-//! and `docs/art/z-levels-art-prompt.md` for the level art): every file is
+//! `docs/art/z-levels-art-prompt.md` for the level art and
+//! `docs/art/next-art-prompt.md` for wall fixtures): every file is
 //! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
 //! overlays, and cable and pipe pieces join up at the tile edges.
 
@@ -69,6 +70,10 @@ const CHARACTERS: &[&str] = &[
     "cyborg_drone",
 ];
 
+/// Wall fixtures (`entities/fixtures/`), drawn per heading, one tile,
+/// transparent but for the fixture hugging its wall's edge.
+const FIXTURES: &[&str] = &["wall_light", "wall_light_off"];
+
 /// The drawn headings; west is the mirrored east.
 const HEADINGS: &[&str] = &["s", "n", "e"];
 
@@ -118,6 +123,11 @@ fn expected() -> Vec<(String, (u32, u32))> {
     for c in CHARACTERS {
         for h in HEADINGS {
             files.push((format!("entities/{c}_{h}.png"), (TILE, TILE * 3 / 2)));
+        }
+    }
+    for f in FIXTURES {
+        for h in HEADINGS {
+            files.push((format!("entities/fixtures/{f}_{h}.png"), (TILE, TILE)));
         }
     }
     files.push(("entities/reactor.png".into(), (2 * TILE, 2 * TILE)));

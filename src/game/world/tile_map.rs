@@ -144,8 +144,12 @@ pub struct TileMap {
     /// Headings of the tiles that are not at the default (south), keyed by
     /// `(x, y)`. Sparse: most tiles have no heading and store nothing.
     headings: std::collections::BTreeMap<(u16, u16), Heading>,
-    /// Incremented whenever a tile or its state changes, so consumers (e.g.
-    /// the power system) can avoid rescanning an unchanged grid.
+    /// Wall fixtures (wall lights), by where they hang
+    /// ([`super::fixtures`]). Sparse.
+    fixtures: std::collections::BTreeMap<super::FixtureAt, super::Fixture>,
+    /// Incremented whenever a tile, its state, heading or a fixture changes,
+    /// so consumers (e.g. the power system) can avoid rescanning an
+    /// unchanged grid.
     generation: u64,
 }
 
@@ -174,6 +178,7 @@ impl TileMap {
             underlay: Underlay::Ground,
             subfloor: vec![false; size],
             headings: std::collections::BTreeMap::new(),
+            fixtures: std::collections::BTreeMap::new(),
             generation: 0,
         }
     }
@@ -352,6 +357,37 @@ impl TileMap {
             self.headings.insert((x, y), heading) != Some(heading)
         };
         if changed {
+            self.generation += 1;
+        }
+        Ok(())
+    }
+
+    /// The fixture hanging at `at`, if any.
+    pub fn fixture(&self, at: super::FixtureAt) -> Option<super::Fixture> {
+        self.fixtures.get(&at).copied()
+    }
+
+    /// Every fixture, by where it hangs (`(x, y, wall)` order).
+    pub fn fixtures(&self) -> &std::collections::BTreeMap<super::FixtureAt, super::Fixture> {
+        &self.fixtures
+    }
+
+    /// Hang `fixture` at `at`, or take the one there down (`None`).
+    /// Doesn't check walls: `crate::game::fixtures` does. Returns `Err`
+    /// if the tile is out of bounds.
+    pub fn set_fixture(
+        &mut self,
+        at: super::FixtureAt,
+        fixture: Option<super::Fixture>,
+    ) -> Result<(), &'static str> {
+        if !self.in_bounds(at.0, at.1) {
+            return Err("set_fixture out of bounds");
+        }
+        let old = match fixture {
+            Some(f) => self.fixtures.insert(at, f),
+            None => self.fixtures.remove(&at),
+        };
+        if old != fixture {
             self.generation += 1;
         }
         Ok(())
