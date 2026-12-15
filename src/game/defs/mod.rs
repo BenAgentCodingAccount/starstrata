@@ -39,11 +39,12 @@ mod outfits;
 mod protection;
 mod reagents;
 mod slots;
+mod wound_care;
 
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
-pub use items::{ItemDef, StorageDef};
+pub use items::{ItemDef, StartItem, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use medical::{
     BleedDef, BloodDef, BreathingDef, HealDef, MedicalDef, OrganDef, OrganStrainDef, PartDef,
@@ -54,6 +55,7 @@ pub use outfits::{OutfitDef, OutfitItem};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
 pub use slots::{SlotDef, SlotFit};
+pub use wound_care::WoundCareDef;
 
 /// What left-clicking a thing does by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -472,6 +474,8 @@ impl Defs {
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;
+        self.validate_wound_care()?;
+        self.validate_starts_with()?;
         self.validate_outfits()
     }
 

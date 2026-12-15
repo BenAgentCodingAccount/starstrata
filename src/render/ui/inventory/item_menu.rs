@@ -23,8 +23,9 @@ pub enum ItemChoice {
     Close,
     /// Swap the active hand.
     SwapHands,
-    /// Take it: swallow a pill, inject a syringe or medipen.
-    TakeMedicine,
+    /// Treat yourself with it, at the target zone: swallow a pill, inject
+    /// a syringe or medipen, put on wound care.
+    Treat,
     /// Move reagents from one bottle or syringe to another.
     Transfer { from: u64, to: u64 },
 }

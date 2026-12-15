@@ -46,9 +46,8 @@ pub(super) fn compose_frame(
     // The health doll, under the inventory and screens.
     if let Some(view) = engine.player().and_then(|p| engine.health_of(p)) {
         let size = (backend.width(), backend.height());
-        snapshot
-            .ui
-            .extend(starstrata::render::health_hud::health_doll(&view, size));
+        let doll = starstrata::render::health_hud::health_doll(&view, size, ui.target);
+        snapshot.ui.extend(doll);
     }
     push_inventory(&mut snapshot, engine, backend, handler, ui);
     push_screens(&mut snapshot, engine, backend, ui);

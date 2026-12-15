@@ -33,6 +33,10 @@ pub struct MedicineDef {
     /// What one holds when made (for a pill or medipen, always).
     #[serde(default)]
     pub contents: Vec<(Reagent, u32)>,
+    /// Ticks it takes to give someone else (on yourself, longer:
+    /// `medical.ron`'s `self_treat_permille`). Default 0: at once.
+    #[serde(default)]
+    pub ticks: u16,
 }
 
 impl MedicineDef {

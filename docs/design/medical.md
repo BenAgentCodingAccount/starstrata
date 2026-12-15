@@ -158,8 +158,12 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - The ways in: pills (swallowed into the stomach, soaking into the blood at `absorb_per_tick`), bottles, syringes (15 units; they draw from and fill bottles and inject their whole load) and medipens (inject at once, then used up). They are items with `medicine` in `items.ron`. A bottle or syringe keeps what it holds in `MedicineContents`.
      - In the item menu: Swallow, Inject yourself, Draw from …, Fill …, with a bottle carried or in a container in reach. A bottle or syringe's label says what it holds.
      - The storage room's units hold a first stock: pills, two syringes, bottles and both medipens.
-     - Not yet: treating takes no time (3b), and only on yourself (3c).
-   - **3b:** wound care, medkits, timed treatment, and picking the target zone on the doll.
+     - Only on yourself until 3c.
+   - **3b, wound care. Done:**
+     - Bruise packs, sutures, ointment, burn mesh and gauze (`wound_care` in `items.ron`), each a stack with one use taken each time. Each goes on the part aimed at if it needs it, else the part that needs it most.
+     - Medkits: containers whose `starts_with` in `items.ron` fills them when made, syringes filled too. First aid, brute, burn, toxin, oxygen, advanced and the emergency pouch. The surgical kit comes with surgery, and the health analyzers in the first-aid and advanced kits come in 3c. The storage room holds a first-aid kit and an advanced kit.
+     - Treating takes time: each item's `ticks`, longer on yourself (`self_treat_permille`). It shows on the HUD's progress bar ("Using Gauze"). Moving, the patient moving, or going down breaks it off. `Treating` is saved.
+     - The target zone: click a part of the health doll to aim at it; it is outlined. The item menu's Apply, Swallow and Inject yourself use it. The terminal has no doll, so it aims at the chest (wound care then goes to the worst part).
    - **3c:** the health analyzer, examine text, and treating others.
 4. **People.** Pulling, and crew reactions to injury.
 5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.

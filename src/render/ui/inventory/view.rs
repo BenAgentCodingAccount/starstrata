@@ -26,6 +26,8 @@ pub struct ItemInfo {
     pub wear: Vec<EquipSlot>,
     /// What it is and holds, when it is medicine.
     pub medicine: Option<super::medicine::MedicineInfo>,
+    /// Whether it is wound care (bandages and the like).
+    pub wound_care: bool,
 }
 
 impl ItemInfo {
@@ -195,6 +197,7 @@ impl InventoryView {
             storage: row.storage,
             wear: defs.item(row.kind).map_or(Vec::new(), |d| d.slots.clone()),
             medicine: row.medicine.as_ref().map(|m| MedicineInfo::of(defs, m)),
+            wound_care: row.wound_care,
         };
         let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));
         let slots: Vec<SlotBox> = EquipSlot::ALL

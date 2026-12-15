@@ -289,7 +289,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for reagents (SAVE_VERSION 33): the storage room's units hold
 /// a first stock of medicine, so the scene has more entities, and the
 /// stored definitions gained reagents and medicine items.
-const DEMO_SCENE_HASH_1000: u64 = 13613815324572253716;
+/// Updated for wound care (SAVE_VERSION 34): the storage room holds two
+/// medkits and the stored definitions gained wound care and kits.
+const DEMO_SCENE_HASH_1000: u64 = 1664849282933733267;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -434,7 +436,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for reagents (SAVE_VERSION 33): the storage room's units hold
 /// a first stock of medicine, so the scene has more entities, and the
 /// stored definitions gained reagents and medicine items.
-const DEMO_CREW_HASH_3000: u64 = 7489295427714703926;
+/// Updated for wound care (SAVE_VERSION 34): the storage room holds two
+/// medkits and the stored definitions gained wound care and kits.
+const DEMO_CREW_HASH_3000: u64 = 5646637562010313665;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

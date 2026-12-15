@@ -64,6 +64,32 @@ pub struct ItemDef {
     /// reagents. Default: not medicine.
     #[serde(default)]
     pub medicine: Option<super::MedicineDef>,
+    /// For wound care (bruise packs, gauze): what it does. Default: not
+    /// wound care.
+    #[serde(default)]
+    pub wound_care: Option<super::WoundCareDef>,
+    /// For containers (medkits): what is inside one when it is made.
+    /// Default: nothing.
+    #[serde(default)]
+    pub starts_with: Vec<StartItem>,
+}
+
+/// One stack a container starts with.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StartItem {
+    /// Its kind (`items.ron` id).
+    pub item: u16,
+    /// How many.
+    #[serde(default = "one")]
+    pub count: u16,
+    /// For a bottle or syringe: what it is filled with, in hundredths of a
+    /// unit. Default: what its kind is made with.
+    #[serde(default)]
+    pub fill: Vec<(crate::game::medical::Reagent, u32)>,
+}
+
+fn one() -> u16 {
+    1
 }
 
 /// What a container item holds. An item fits when its volume is at most

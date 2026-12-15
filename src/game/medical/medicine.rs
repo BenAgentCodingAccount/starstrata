@@ -32,6 +32,8 @@ pub enum MedicineRefusal {
     NoBody,
     /// It isn't carried.
     NotCarried,
+    /// Nothing about the patient needs it (wound care on no wound).
+    NotNeeded,
 }
 
 /// `item`'s medicine definition, if it is medicine.
@@ -53,10 +55,16 @@ fn set_contents(world: &mut World, item: Entity, mix: Reagents) {
     world.entity_mut(item).insert(MedicineContents(mix));
 }
 
-/// `who` takes the carried medicine `item`: a pill goes to the stomach
-/// and one of the stack is used up; a syringe empties into the blood; a
-/// medipen injects and is used up. Bottles aren't taken.
-pub fn take(world: &mut World, who: Entity, item: Entity) -> Result<(), MedicineRefusal> {
+/// `who` gives `patient` (themself, or another) the medicine `item` they
+/// carry: a pill goes to the stomach and one of the stack is used up; a
+/// syringe empties into the blood; a medipen injects and is used up.
+/// Bottles aren't taken.
+pub fn take(
+    world: &mut World,
+    who: Entity,
+    patient: Entity,
+    item: Entity,
+) -> Result<(), MedicineRefusal> {
     let def = medicine_def(world, item).ok_or(MedicineRefusal::NotMedicine)?;
     let kind = def.kind;
     let mix = contents(world, item).ok_or(MedicineRefusal::NotMedicine)?;
@@ -67,7 +75,7 @@ pub fn take(world: &mut World, who: Entity, item: Entity) -> Result<(), Medicine
         return Err(MedicineRefusal::Empty);
     }
     let mut body = world
-        .get::<Body>(who)
+        .get::<Body>(patient)
         .filter(|b| !b.dead)
         .cloned()
         .ok_or(MedicineRefusal::NoBody)?;
@@ -79,7 +87,7 @@ pub fn take(world: &mut World, who: Entity, item: Entity) -> Result<(), Medicine
         MedicineKind::Syringe => set_contents(world, item, Reagents::default()),
         _ => use_one(world, who, item).map_err(|_| MedicineRefusal::NotCarried)?,
     }
-    world.entity_mut(who).insert(body);
+    world.entity_mut(patient).insert(body);
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! Medicine in the inventory: what a bottle or syringe holds, in words,
-//! and the item menu's rows for taking medicine and moving reagents
-//! between bottles and syringes.
+//! and the item menu's rows for treating yourself (medicine and wound
+//! care) and moving reagents between bottles and syringes.
 
 use super::item_menu::{ItemChoice, ItemRow};
 use super::view::{InventoryView, ItemInfo};
@@ -64,6 +64,9 @@ pub fn units(hundredths: u32) -> String {
 /// The item menu's medicine rows for `item`: take it, or draw into and
 /// fill from it with the other bottles and syringes in `view`.
 pub fn rows(view: &InventoryView, item: &ItemInfo) -> Vec<ItemRow> {
+    if item.wound_care && view.carries(item.id) {
+        return vec![row("Apply".to_string(), ItemChoice::Treat)];
+    }
     let Some(m) = &item.medicine else {
         return Vec::new();
     };
@@ -74,7 +77,7 @@ pub fn rows(view: &InventoryView, item: &ItemInfo) -> Vec<ItemRow> {
         MedicineKind::Bottle => None,
     };
     if let Some(label) = take.filter(|_| m.amount > 0 && view.carries(item.id)) {
-        out.push(row(label.to_string(), ItemChoice::TakeMedicine));
+        out.push(row(label.to_string(), ItemChoice::Treat));
     }
     if m.kind != MedicineKind::Syringe {
         return out;

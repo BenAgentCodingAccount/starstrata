@@ -22,6 +22,7 @@
 pub mod carried;
 mod components;
 mod fit;
+pub mod kit;
 pub mod load;
 mod moves;
 pub mod outfit;

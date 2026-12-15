@@ -1,8 +1,8 @@
 //! The player's current timed action, as read-only data for the HUD.
 //!
 //! A timed action is anything the player does over several ticks while
-//! standing still: today, working on a construction site (build or
-//! deconstruct). [`GameEngine::player_action`](crate::game::GameEngine::player_action)
+//! standing still: working on a construction site (build or
+//! deconstruct), or treating (`crate::game::medical::Treating`). [`GameEngine::player_action`](crate::game::GameEngine::player_action)
 //! reports the one in progress, if any. A new timed action adds a
 //! [`PlayerActionKind`] variant and a branch there, and it gets the HUD
 //! progress bar with no renderer change.
@@ -28,6 +28,9 @@ pub enum PlayerActionKind {
     Mount(FixtureKind),
     /// Taking down a wall fixture of this kind.
     Unmount(FixtureKind),
+    /// Treating with an item of this kind (`items.ron` id): medicine or
+    /// wound care.
+    Treat(u16),
 }
 
 /// A timed action in progress: `progress` of `total` ticks done.

@@ -10,7 +10,7 @@ use bevy_ecs::world::World;
 
 use super::exposure::{exposure, internals_tank};
 use super::gear::{take_breath, worn};
-use super::{life, medicine, Body, BodyPart};
+use super::{life, medicine, treatment, Body, BodyPart, Treating};
 use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::equipment::carried::find_by_id;
@@ -29,10 +29,18 @@ pub fn medical_system(
     world: &mut World,
     missing: &mut QueryState<Entity, Unbodied>,
     with_body: &mut QueryState<(Entity, Option<&PersistId>), With<Body>>,
+    treating: &mut QueryState<(Entity, &PersistId, &Treating)>,
 ) {
     with_grids_and_commands(world, |world, grids, commands| {
         let missing: Vec<Entity> = missing.iter(world).collect();
         give_bodies_to(world, missing);
+        let under_way: Vec<_> = treating
+            .iter(world)
+            .map(|(e, id, t)| (id.0, e, *t))
+            .collect();
+        if !under_way.is_empty() {
+            treatment::progress(world, under_way, is_downed);
+        }
         take_command(world, commands);
         let ticked: Vec<Ticked> = bodies(world, with_body)
             .into_iter()
@@ -99,7 +107,7 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
             c @ (PlayerCommand::ToggleInternals
             | PlayerCommand::DebugHurt { .. }
             | PlayerCommand::DebugHeal
-            | PlayerCommand::TakeMedicine { .. }
+            | PlayerCommand::Treat { .. }
             | PlayerCommand::TransferReagents { .. }),
         ) => *c,
         _ => return,
@@ -145,10 +153,8 @@ fn medicine_command(world: &mut World, player: Entity, command: PlayerCommand) -
             .map(|c| c.item)
     };
     match command {
-        PlayerCommand::TakeMedicine { item } => {
-            if let Some(item) = find_by_id(world, player, item).map(|c| c.item) {
-                let _ = medicine::take(world, player, item);
-            }
+        PlayerCommand::Treat { item, part } => {
+            let _ = treatment::start(world, player, item, part);
         }
         PlayerCommand::TransferReagents { from, to } => {
             if let (Some(from), Some(to)) = (find(world, from), find(world, to)) {

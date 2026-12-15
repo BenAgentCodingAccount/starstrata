@@ -1,5 +1,6 @@
-//! The health doll (`docs/design/medical.md`, decision 22): a small body in
-//! the window's bottom-right corner, each part coloured by its damage, the
+//! The health doll (`docs/design/medical.md`, decisions 15 and 22): a
+//! small body in the window's bottom-right corner, each part coloured by
+//! its damage, the target zone outlined (a click on a part picks it), the
 //! health readout above it and status words to its left. The terminal
 //! shows one line instead ([`health_line`]).
 
@@ -70,10 +71,30 @@ pub fn health_percent(view: &HealthView) -> i32 {
     view.health * 100 / view.max.max(1) as i32
 }
 
-/// The doll, its readout and statuses for a window `win_w` × `win_h`.
-pub fn health_doll(view: &HealthView, (win_w, win_h): (u32, u32)) -> Vec<UiElement> {
-    let x0 = win_w.saturating_sub(MARGIN + PANEL_W) as i32;
-    let y0 = win_h.saturating_sub(MARGIN + PANEL_H);
+/// The doll panel's top-left corner in a window `win_w` × `win_h`.
+fn origin((win_w, win_h): (u32, u32)) -> (i32, u32) {
+    (
+        win_w.saturating_sub(MARGIN + PANEL_W) as i32,
+        win_h.saturating_sub(MARGIN + PANEL_H),
+    )
+}
+
+/// The body part of the doll at framebuffer pixel `(x, y)` in a window
+/// `win`, if there is one (a click there picks the target zone).
+pub fn part_at(win: (u32, u32), (x, y): (i32, i32)) -> Option<BodyPart> {
+    let (x0, y0) = origin(win);
+    let (px, py) = (x - x0, y - y0 as i32);
+    BodyPart::ALL.into_iter().find(|&part| {
+        let (rx, ry, w, h) = part_rect(part);
+        let (rx, ry) = (rx as i32, ry as i32);
+        px >= rx && px < rx + w as i32 && py >= ry && py < ry + h as i32
+    })
+}
+
+/// The doll, its readout and statuses for a window `win`, `target`
+/// outlined.
+pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<UiElement> {
+    let (x0, y0) = origin(win);
     let mut out = vec![UiElement::Panel {
         x: x0,
         y: y0,
@@ -81,6 +102,15 @@ pub fn health_doll(view: &HealthView, (win_w, win_h): (u32, u32)) -> Vec<UiEleme
         h: PANEL_H,
         fill: (20, 22, 28, 200),
     }];
+    // The target zone: a white edge round its part, drawn beneath it.
+    let (tx, ty, tw, th) = part_rect(target);
+    out.push(UiElement::Panel {
+        x: x0 + tx as i32 - 2,
+        y: (y0 + ty).saturating_sub(2),
+        w: tw + 4,
+        h: th + 4,
+        fill: (240, 240, 240, 255),
+    });
     for part in &view.parts {
         let (x, y, w, h) = part_rect(part.part);
         let fill = if view.stage == Stage::Dead {
@@ -175,7 +205,7 @@ mod tests {
 
     #[test]
     fn the_doll_sits_in_the_bottom_right_corner_with_every_part() {
-        let elements = health_doll(&view([0; 6], vec![]), (800, 600));
+        let elements = health_doll(&view([0; 6], vec![]), (800, 600), BodyPart::Chest);
         let UiElement::Panel { x, y, w, h, .. } = elements[0] else {
             panic!("the panel first");
         };
@@ -184,7 +214,30 @@ mod tests {
             .iter()
             .filter(|e| matches!(e, UiElement::Panel { .. }))
             .count();
-        assert_eq!(parts, 6);
+        assert_eq!(parts, 7, "six parts and the target's outline");
+    }
+
+    #[test]
+    fn a_click_on_a_part_finds_it_and_the_target_is_outlined() {
+        let win = (800, 600);
+        let (x0, y0) = origin(win);
+        for part in BodyPart::ALL {
+            let (x, y, w, h) = part_rect(part);
+            let centre = (x0 + (x + w / 2) as i32, (y0 + y + h / 2) as i32);
+            assert_eq!(part_at(win, centre), Some(part));
+        }
+        assert_eq!(part_at(win, (x0, y0 as i32)), None, "the panel's corner");
+        assert_eq!(part_at(win, (5, 5)), None);
+        let elements = health_doll(&view([0; 6], vec![]), win, BodyPart::LeftLeg);
+        let UiElement::Panel { x, y, w, h, fill } = elements[1] else {
+            panic!("the outline after the panel");
+        };
+        let (lx, ly, lw, lh) = part_rect(BodyPart::LeftLeg);
+        assert_eq!(
+            (x, y, w, h),
+            (x0 + lx as i32 - 2, y0 + ly - 2, lw + 4, lh + 4)
+        );
+        assert_eq!(fill, (240, 240, 240, 255));
     }
 
     #[test]
@@ -194,7 +247,7 @@ mod tests {
             vec![HealthStatus::NoBreath, HealthStatus::Internals],
         );
         assert_eq!(health_line(&v), "Health 80% | NO AIR | INTERNALS 76%");
-        let blocks = health_doll(&v, (800, 600))
+        let blocks = health_doll(&v, (800, 600), BodyPart::Chest)
             .into_iter()
             .filter_map(|e| match e {
                 UiElement::TextBlock { lines, .. } => Some(lines),
@@ -208,7 +261,7 @@ mod tests {
                 vec!["NO AIR".into(), "INTERNALS 76%".into()]
             ]
         );
-        let quiet = health_doll(&view([0; 6], vec![]), (800, 600));
+        let quiet = health_doll(&view([0; 6], vec![]), (800, 600), BodyPart::Chest);
         let blocks = quiet
             .iter()
             .filter(|e| matches!(e, UiElement::TextBlock { .. }));

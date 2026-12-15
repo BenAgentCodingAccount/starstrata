@@ -11,6 +11,8 @@
 //! - [`life`]: one tick of a living body.
 //! - [`reagents`]: reagent kinds and mixes; [`chemistry`]: reagents at
 //!   work in a body; [`medicine`]: pills, bottles, syringes and medipens.
+//! - [`wound_care`]: bandages and the like on a body part;
+//!   [`treatment`]: treating as a timed action.
 //! - [`system`]: `medical_system` and `downed_input_system`.
 
 pub mod body;
@@ -22,6 +24,8 @@ pub mod life;
 pub mod medicine;
 pub mod reagents;
 pub mod system;
+pub mod treatment;
+pub mod wound_care;
 
 pub use body::{Body, PartDamage, Stage};
 pub use gear::{GasTank, Worn};
@@ -29,6 +33,7 @@ pub use kinds::{BloodType, BodyPart, DamageKind, Organ};
 pub use medicine::{MedicineContents, MedicineRefusal};
 pub use reagents::{Reagent, Reagents};
 pub use system::{downed_input_system, give_bodies, injury_step_ticks, is_downed, medical_system};
+pub use treatment::Treating;
 
 #[cfg(test)]
 mod tests;

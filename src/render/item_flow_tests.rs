@@ -17,6 +17,7 @@ fn inventory_key(
         view: &view,
         rules: &ui::EngineRules(engine),
         win: (1280, 720),
+        target: Default::default(),
     };
     screen.handle(ui::InvInput::Key(input), &cx)
 }

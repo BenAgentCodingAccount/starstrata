@@ -39,6 +39,8 @@ pub struct CarriedRow {
     pub storage: Option<StorageUse>,
     /// What it is and holds, when it is medicine.
     pub medicine: Option<super::MedicineView>,
+    /// Whether it is wound care (bandages and the like).
+    pub wound_care: bool,
 }
 
 /// How full a container is.
@@ -103,6 +105,7 @@ impl GameEngine {
                 capacity_ml: s.capacity_ml,
             }),
             medicine: self.medicine_of(item),
+            wound_care: def.is_some_and(|d| d.wound_care.is_some()),
         })
     }
 

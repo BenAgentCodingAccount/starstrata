@@ -18,6 +18,7 @@ pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
         storage: None,
         wear: Vec::new(),
         medicine: None,
+        wound_care: false,
     }
 }
 
@@ -88,6 +89,7 @@ pub fn cx<'a>(view: &'a InventoryView, rules: &'a dyn Rules) -> InvCx<'a> {
         view,
         rules,
         win: WIN,
+        target: Default::default(),
     }
 }
 

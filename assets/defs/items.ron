@@ -41,14 +41,22 @@
 //                breath_mask: lets its wearer breathe from a tank)
 //   gas_capacity: for tanks, the gas it holds when full, in the
 //                atmosphere's units (a tile of air is 1000000; default 0)
-//   medicine:    for medicine, Some((kind, capacity, contents)) (default
+//   wound_care:  for wound care, Some((heal: [(Brute or Burn, amount)],
+//                stops_bleeding, ticks)) (default None): used on one body
+//                part, one of the stack each time. ticks: the time it takes
+//                on someone else (longer on yourself, medical.ron)
+//   starts_with: for containers, the stacks inside one when it is made:
+//                [(item: id, count: n (default 1), fill: [(reagent,
+//                amount)] for a bottle or syringe)] (default none)
+//   medicine:    for medicine, Some((kind, capacity, contents, ticks)) (default
 //                None). kind: Pill (swallowed, slow; one of the stack used
 //                up), Bottle (syringes draw from and fill it), Syringe
 //                (draws from a bottle, injects its whole load), Medipen
 //                (injects at once, then used up). capacity: for bottles and
 //                syringes, the most they hold. contents: [(reagent,
 //                amount)] one holds when made. Amounts in hundredths of a
-//                unit (15 units = 1500); reagents are in reagents.ron
+//                unit (15 units = 1500); reagents are in reagents.ron.
+//                ticks: the time it takes to give someone else (default 0)
 [
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
     (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration"),
@@ -78,12 +86,12 @@
     (id: 26, name: "Cargo Jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
     (id: 27, name: "EVA Suit", max_stack: 1, mass_g: 9000, volume_ml: 9500, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tank", "tool", "light"], protection: (seals: true, cold_pct: 85, heat_pct: 40)),
     (id: 28, name: "EVA Helmet", max_stack: 1, mass_g: 2500, volume_ml: 3800, slots: [Head], tags: ["clothing"], protection: (seals: true, cold_pct: 15, heat_pct: 10, breath_mask: true), sprite: "entities/items/eva_helmet"),
-    (id: 29, name: "Bicaridine Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, contents: [(Bicaridine, 1000)])), sprite: "entities/items/pill_bottle"),
-    (id: 30, name: "Kelotane Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, contents: [(Kelotane, 1000)])), sprite: "entities/items/pill_bottle"),
-    (id: 31, name: "Dylovene Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, contents: [(Dylovene, 1000)])), sprite: "entities/items/pill_bottle"),
-    (id: 32, name: "Dexalin Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, contents: [(Dexalin, 1000)])), sprite: "entities/items/pill_bottle"),
-    (id: 33, name: "Tricordrazine Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, contents: [(Tricordrazine, 1000)])), sprite: "entities/items/pill_bottle"),
-    (id: 34, name: "Syringe", max_stack: 1, mass_g: 15, volume_ml: 20, tags: ["medical"], medicine: Some((kind: Syringe, capacity: 1500)), sprite: "entities/items/syringe"),
+    (id: 29, name: "Bicaridine Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Bicaridine, 1000)])), sprite: "entities/items/pill_bottle"),
+    (id: 30, name: "Kelotane Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Kelotane, 1000)])), sprite: "entities/items/pill_bottle"),
+    (id: 31, name: "Dylovene Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Dylovene, 1000)])), sprite: "entities/items/pill_bottle"),
+    (id: 32, name: "Dexalin Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Dexalin, 1000)])), sprite: "entities/items/pill_bottle"),
+    (id: 33, name: "Tricordrazine Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Tricordrazine, 1000)])), sprite: "entities/items/pill_bottle"),
+    (id: 34, name: "Syringe", max_stack: 1, mass_g: 15, volume_ml: 20, tags: ["medical"], medicine: Some((kind: Syringe, capacity: 1500, ticks: 30)), sprite: "entities/items/syringe"),
     (id: 35, name: "Bicaridine Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Bicaridine, 3000)])), sprite: "entities/items/beaker"),
     (id: 36, name: "Kelotane Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Kelotane, 3000)])), sprite: "entities/items/beaker"),
     (id: 37, name: "Dylovene Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Dylovene, 3000)])), sprite: "entities/items/beaker"),
@@ -96,6 +104,18 @@
     (id: 44, name: "Alkysine Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Alkysine, 3000)])), sprite: "entities/items/beaker"),
     (id: 45, name: "Imidazoline Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Imidazoline, 3000)])), sprite: "entities/items/beaker"),
     (id: 46, name: "Peridaxon Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Peridaxon, 3000)])), sprite: "entities/items/beaker"),
-    (id: 47, name: "Epinephrine Medipen", max_stack: 1, mass_g: 40, volume_ml: 30, tags: ["medical"], medicine: Some((kind: Medipen, contents: [(Epinephrine, 1000)]))),
-    (id: 48, name: "Inaprovaline Medipen", max_stack: 1, mass_g: 40, volume_ml: 30, tags: ["medical"], medicine: Some((kind: Medipen, contents: [(Inaprovaline, 1500)]))),
+    (id: 47, name: "Epinephrine Medipen", max_stack: 1, mass_g: 40, volume_ml: 30, tags: ["medical"], medicine: Some((kind: Medipen, ticks: 5, contents: [(Epinephrine, 1000)]))),
+    (id: 48, name: "Inaprovaline Medipen", max_stack: 1, mass_g: 40, volume_ml: 30, tags: ["medical"], medicine: Some((kind: Medipen, ticks: 5, contents: [(Inaprovaline, 1500)]))),
+    (id: 49, name: "Bruise Pack", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Brute, 2000)], ticks: 30))),
+    (id: 50, name: "Suture", max_stack: 10, mass_g: 10, volume_ml: 20, tags: ["medical"], wound_care: Some((heal: [(Brute, 3000)], stops_bleeding: true, ticks: 50))),
+    (id: 51, name: "Ointment", max_stack: 6, mass_g: 30, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 2000)], ticks: 30))),
+    (id: 52, name: "Burn Mesh", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 3000)], ticks: 50))),
+    (id: 53, name: "Gauze", max_stack: 10, mass_g: 10, volume_ml: 30, tags: ["medical"], wound_care: Some((stops_bleeding: true, ticks: 30))),
+    (id: 54, name: "First-Aid Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 49, count: 2), (item: 51, count: 2), (item: 53), (item: 47)]),
+    (id: 55, name: "Brute Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 49, count: 3), (item: 53, count: 2), (item: 29, count: 4)]),
+    (id: 56, name: "Burn Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 51, count: 3), (item: 52), (item: 30, count: 4)]),
+    (id: 57, name: "Toxin Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 31, count: 4), (item: 34, fill: [(Dylovene, 1500)]), (item: 34, fill: [(Dylovene, 1500)])]),
+    (id: 58, name: "Oxygen Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 32, count: 4), (item: 48), (item: 48)]),
+    (id: 59, name: "Advanced Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 50, count: 2), (item: 52, count: 2), (item: 33, count: 4), (item: 34, fill: [(Coagulant, 1500)])]),
+    (id: 60, name: "Emergency Pouch", max_stack: 1, mass_g: 150, volume_ml: 600, tags: ["medical"], storage: Some((capacity_ml: 500, max_item_ml: 100, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 53), (item: 47), (item: 48)]),
 ]

@@ -40,6 +40,16 @@ fn hold(engine: &mut GameEngine, slot: EquipSlot, kind: u16, count: u16) -> Enti
     item
 }
 
+/// Treat the player with item `id` at the chest, and wait long enough for
+/// any treatment to finish.
+fn treat(engine: &mut GameEngine, id: u64) {
+    engine.enqueue(PlayerCommand::Treat {
+        item: id,
+        part: BodyPart::Chest,
+    });
+    ticks(engine, 60);
+}
+
 fn id_of(engine: &GameEngine, item: Entity) -> u64 {
     engine.ecs.get::<PersistId>(item).unwrap().0
 }
@@ -184,14 +194,12 @@ fn a_swallowed_pill_is_used_up_one_at_a_time() {
     let mut engine = GameEngine::new_demo_scene();
     let pills = hold(&mut engine, EquipSlot::LeftHand, BICARIDINE_PILL, 2);
     let id = id_of(&engine, pills);
-    engine.enqueue(PlayerCommand::TakeMedicine { item: id });
-    engine.tick();
+    treat(&mut engine, id);
     let item = engine.ecs.get::<crate::game::world::Item>(pills).unwrap();
     assert_eq!(item.stack_count, 1);
     let body = player_body(&engine);
     assert!(body.stomach.get(Reagent::Bicaridine) > 0);
-    engine.enqueue(PlayerCommand::TakeMedicine { item: id });
-    engine.tick();
+    treat(&mut engine, id);
     assert!(
         engine.ecs.get_entity(pills).is_none(),
         "the last one is gone"
@@ -204,8 +212,7 @@ fn a_syringe_draws_from_a_bottle_and_injects_its_load() {
     let syringe = hold(&mut engine, EquipSlot::LeftHand, SYRINGE, 1);
     let bottle = hold(&mut engine, EquipSlot::RightHand, BICARIDINE_BOTTLE, 1);
     let (s, b) = (id_of(&engine, syringe), id_of(&engine, bottle));
-    engine.enqueue(PlayerCommand::TakeMedicine { item: s });
-    engine.tick();
+    treat(&mut engine, s);
     assert!(
         player_body(&engine).reagents.is_empty(),
         "an empty syringe does nothing"
@@ -215,8 +222,7 @@ fn a_syringe_draws_from_a_bottle_and_injects_its_load() {
     let full = contents(&engine.ecs, syringe).unwrap();
     assert_eq!(full.get(Reagent::Bicaridine), 1500);
     assert_eq!(contents(&engine.ecs, bottle).unwrap().total(), 1500);
-    engine.enqueue(PlayerCommand::TakeMedicine { item: s });
-    engine.tick();
+    treat(&mut engine, s);
     assert!(contents(&engine.ecs, syringe).unwrap().is_empty());
     assert!(player_body(&engine).reagents.get(Reagent::Bicaridine) > 1400);
 }
@@ -247,7 +253,7 @@ fn a_medipen_injects_at_once_and_is_spent() {
     let mut engine = GameEngine::new_demo_scene();
     let pen = hold(&mut engine, EquipSlot::LeftHand, EPINEPHRINE_MEDIPEN, 1);
     let player = engine.player().unwrap();
-    assert_eq!(take(&mut engine.ecs, player, pen), Ok(()));
+    assert_eq!(take(&mut engine.ecs, player, player, pen), Ok(()));
     assert!(player_body(&engine).reagents.get(Reagent::Epinephrine) > 0);
     assert!(engine.ecs.get_entity(pen).is_none());
 }
@@ -260,8 +266,7 @@ fn bottles_and_syringes_and_reagents_come_back_from_a_save() {
     let (s, b) = (id_of(&engine, syringe), id_of(&engine, bottle));
     engine.enqueue(PlayerCommand::TransferReagents { from: b, to: s });
     engine.tick();
-    engine.enqueue(PlayerCommand::TakeMedicine { item: s });
-    engine.tick();
+    treat(&mut engine, s);
     engine.enqueue(PlayerCommand::TransferReagents { from: b, to: s });
     engine.tick();
     let dir = tempdir().unwrap();

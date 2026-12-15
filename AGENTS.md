@@ -99,9 +99,9 @@ starstrata/
 │   │   ├── collision/   # Grids colliding: what collides and overlap depth (`mod.rs`), the square test (`geometry.rs`), moving with sub-steps (`motion.rs`)
 │   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`); the overlap check (`overlap.rs`)
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
-│   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), encumbrance (`load.rs`), costs (`stock.rs`), containers in reach (`outside.rs`), outfits (see docs/design/inventory-equipment.md)
+│   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), encumbrance (`load.rs`), costs (`stock.rs`), containers in reach (`outside.rs`), outfits, containers made full (`kit.rs`, medkits) (see docs/design/inventory-equipment.md)
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)
-│   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), what the tile does (`exposure.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), reagents (`reagents.rs`) at work in a body (`chemistry.rs`), pills, bottles, syringes and medipens (`medicine.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
+│   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), what the tile does (`exposure.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), reagents (`reagents.rs`) at work in a body (`chemistry.rs`), pills, bottles, syringes and medipens (`medicine.rs`), wound care on a part (`wound_care.rs`), treating as a timed action (`treatment.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, items.rs
