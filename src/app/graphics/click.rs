@@ -25,6 +25,7 @@ pub(super) fn apply_click(
         }
         ClickEffect::Look(screen) => ui.screens.push(screen),
         ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
+        ClickEffect::OpenContainer(id) => ui.inventory.open_container(id),
     }
 }
 

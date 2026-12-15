@@ -14,6 +14,8 @@
 //!   and how much more fits under the hard limit.
 //! - [`rules`]: equip, store, take out, pick up, drop and swap hands, for
 //!   any character, returning a [`Refusal`] when they can't.
+//! - [`outside`]: containers nobody carries (a box on the floor, a
+//!   storage unit) that a character can reach into.
 //! - [`stock`]: building costs and refunds by item kind.
 //! - [`outfit`]: dressing a new character from `outfits.ron`.
 
@@ -23,6 +25,7 @@ mod fit;
 pub mod load;
 mod moves;
 pub mod outfit;
+pub mod outside;
 mod place;
 mod refusal;
 pub mod rules;
@@ -30,7 +33,7 @@ mod slot;
 pub mod stock;
 
 pub use carried::{carried, carried_mass_g, Carried};
-pub use components::{Contents, Equipment, Hand};
+pub use components::{Contents, Equipment, Hand, StorageUnit};
 pub use place::{ItemPlace, Location};
 pub use refusal::Refusal;
 pub use slot::EquipSlot;

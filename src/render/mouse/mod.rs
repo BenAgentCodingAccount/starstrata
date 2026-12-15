@@ -106,6 +106,9 @@ pub enum ClickEffect {
     Look(LookScreen),
     /// Turn (if `face`) and open the build menu for the tile.
     Build { face: Option<(i8, i8)> },
+    /// Open the container with this `PersistId` (a box on the floor, a
+    /// storage unit) as a pane of the inventory.
+    OpenContainer(u64),
 }
 
 /// The effect of acting on tile `(x, y)` with `command`: in reach it is
@@ -134,6 +137,22 @@ fn act(
                 message: None,
             }
         }
+        Reach::TooFar(dir) => ClickEffect::Enqueue {
+            commands: dir
+                .map(|(dx, dy)| PlayerCommand::Face { dx, dy })
+                .into_iter()
+                .collect(),
+            message: Some(TOO_FAR),
+        },
+    }
+}
+
+/// Open container `id` on tile `(x, y)`: on or next to the player's tile,
+/// whichever way they face ([`crate::game::equipment::outside`]); farther,
+/// they turn towards it and are told "Too far".
+pub fn open_container(p: PlayerAt, x: u16, y: u16, id: u64) -> ClickEffect {
+    match reach(p, x, y, Span::Cone) {
+        Reach::InReach | Reach::Turn(..) => ClickEffect::OpenContainer(id),
         Reach::TooFar(dir) => ClickEffect::Enqueue {
             commands: dir
                 .map(|(dx, dy)| PlayerCommand::Face { dx, dy })
@@ -173,6 +192,7 @@ fn usable(look: &TileLook) -> bool {
 ///
 /// - Crew there: inspect the first (passive: never disturbs them).
 /// - An item to pick up: pick up its whole stack.
+/// - A storage tile: open its unit ([`open_container`]).
 /// - A tile that toggles or is piloted: use it.
 /// - Anything else: the detailed look window.
 ///
@@ -185,6 +205,9 @@ pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
     }
     if let Some(command) = pick_up_target(look) {
         return act(player, look.x, look.y, Span::Cone, command, false);
+    }
+    if let (Use::Browse, Some(id)) = (look.tile_use, look.storage) {
+        return open_container(player, look.x, look.y, id);
     }
     if usable(look) {
         let command = use_tile(player, look.x, look.y);

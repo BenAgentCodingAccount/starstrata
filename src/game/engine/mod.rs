@@ -222,6 +222,10 @@ impl GameEngine {
         }
         let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
         let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
+        // Every storage tile of every grid gets its hidden container, and
+        // the station's are stocked.
+        crate::game::storage::spawn_units(&mut engine.ecs);
+        crate::game::demo_scene::stock_storage(&mut engine.ecs);
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine

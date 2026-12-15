@@ -273,7 +273,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the scene is built, every character and item stands on the same tile
 /// at every 500th of 3000 ticks (with moves the first 1000) and the RNG
 /// ends in the same state.
-const DEMO_SCENE_HASH_1000: u64 = 14477782338207545715;
+/// Updated because the demo's storage room has storage units (hidden
+/// containers, one per Storage tile, SAVE_VERSION 29) and its rations and
+/// batteries start inside four of them instead of on the floor below, so
+/// new games have more entities and fewer ground items.
+const DEMO_SCENE_HASH_1000: u64 = 6095612540996034412;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -402,7 +406,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the scene is built, every character and item stands on the same tile
 /// at every 500th of 3000 ticks (with moves the first 1000) and the RNG
 /// ends in the same state.
-const DEMO_CREW_HASH_3000: u64 = 6327743290760332193;
+/// Updated because the demo's storage room has storage units (hidden
+/// containers, one per Storage tile, SAVE_VERSION 29) and its rations and
+/// batteries start inside four of them instead of on the floor below, so
+/// new games have more entities and fewer ground items.
+const DEMO_CREW_HASH_3000: u64 = 9335016296361074206;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -462,10 +470,20 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
         .filter(|e| e.position().is_none())
         .count();
     assert!(carried > 0, "the player and crew wear outfits");
+    let units = state
+        .entities
+        .iter()
+        .filter(|e| {
+            e.components
+                .contains(&starstrata::game::ComponentRecord::StorageUnit)
+        })
+        .count();
+    assert!(units > 0, "the storage room has storage units");
     assert_eq!(
         ids.len(),
-        17 + carried,
-        "demo scene has 1 player + 4 crew + 9 items + 3 reactors, and their outfits"
+        13 + units + carried,
+        "demo scene has 1 player + 4 crew + 5 ground items + 3 reactors, its \
+         storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
         assert_eq!(
@@ -596,7 +614,7 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
 
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 4, "exactly 4 crew");
-    assert_eq!(item_count, 9, "exactly 9 items on the ground");
+    assert_eq!(item_count, 5, "exactly 5 items on the ground");
     assert_eq!(
         reactor_count, 3,
         "a reactor on the station, the shuttle and the outpost"

@@ -20,8 +20,10 @@ fn demo_scene_spawns_entities() {
     let mut world = World::new();
     world.insert_resource(NextPersistId(1));
     let demo = setup_demo_scene(&mut world);
-    // 1 Player + 4 Crew + 9 Items + 1 Reactor = 15 total
-    assert_eq!(demo.entities.len(), 15);
+    // 1 Player + 4 Crew + 5 Items + 1 Reactor = 11 total (the storage
+    // room's rations and batteries go into its units later:
+    // `storage.rs`).
+    assert_eq!(demo.entities.len(), 11);
 
     // Verify exactly one Player
     let player_count = demo
@@ -39,13 +41,13 @@ fn demo_scene_spawns_entities() {
         .count();
     assert_eq!(crew_count, 4);
 
-    // Verify 9 Items
+    // Verify 5 Items
     let item_count = demo
         .entities
         .iter()
         .filter(|e| world.get::<Item>(**e).is_some())
         .count();
-    assert_eq!(item_count, 9);
+    assert_eq!(item_count, 5);
 }
 
 #[test]
@@ -68,15 +70,13 @@ fn demo_scene_items_have_correct_kinds_and_counts() {
     // Sort by type_id then stack_count for deterministic comparison
     items.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
 
-    // Expected: 3x Ration(2,3), 1x Ration(2,2), 1x Ration(2,1), 1x Battery(3,2), 1x Battery(3,1), 1x Wrench(1,1),
-    //           1x Steel Sheet(4,20), 1x Cable Coil(5,10), 1x Machine Parts(6,3)
+    // Expected on the floor: Wrench(1,1), Ration(2,1), Steel Sheet(4,20),
+    // Cable Coil(5,10), Machine Parts(6,3). The storage room's rations and
+    // batteries start in its units (`storage.rs`, tested in
+    // `game::storage`).
     let expected = vec![
         (1, 1),  // Wrench
         (2, 1),  // Ration x1
-        (2, 2),  // Ration x2
-        (2, 3),  // Ration x3
-        (3, 1),  // Battery x1
-        (3, 2),  // Battery x2
         (4, 20), // Steel Sheet x20
         (5, 10), // Cable Coil x10
         (6, 3),  // Machine Parts x3

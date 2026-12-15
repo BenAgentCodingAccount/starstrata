@@ -293,8 +293,10 @@ pub fn work_system(world: &mut World) {
 }
 
 /// Finish a site at progress 20: apply the tile change (a built thing with
-/// a heading faces away from the builder), move items off a tile that
-/// becomes Wall or Space, refund a deconstruct, then remove the site.
+/// a heading faces away from the builder), give a storage tile its unit or
+/// empty a removed one ([`crate::game::storage::sync_tile`]), move items
+/// off a tile that becomes Wall or Space, refund a deconstruct, then
+/// remove the site.
 /// `below` is the same tile on the level beneath, if any: a deconstruct
 /// that takes the last floor off leaves Open over it
 /// ([`crate::game::construction::bare_tile`]).
@@ -320,6 +322,10 @@ fn finish_site(
             refund_items(world, player_entity, player_pos, &result.refund);
         }
     }
+
+    // A new storage tile gets its unit; one that went drops what its unit
+    // held on the tile, before anything is pushed off it.
+    crate::game::storage::sync_tile(world, player_pos.with_xy(wx, wy), tile_map.tile(wx, wy));
 
     // A tile that now blocks (a wall, a closed door, a sealed airlock, Space)
     // pushes its items out.

@@ -96,6 +96,9 @@ pub enum ComponentRecord {
     /// `Equipment`: the active hand and each filled slot's item by
     /// `PersistId`, in slot order. SAVE_VERSION 28+.
     Equipment(EquipmentRecord),
+    /// The `StorageUnit` marker: a storage tile's hidden container.
+    /// SAVE_VERSION 29+.
+    StorageUnit,
 }
 
 /// Record of a character's `Equipment`.

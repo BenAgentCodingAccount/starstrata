@@ -7,6 +7,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::carried::{contents, is_within, used_ml};
+use super::outside::storage_def;
 use super::place::Target;
 use super::{EquipSlot, Equipment, Refusal};
 use crate::game::defs::{Defs, ItemDef};
@@ -78,8 +79,9 @@ fn stack_room(world: &World, held: Entity, it: Item) -> Option<u16> {
     (held.item_type_id == it.item_type_id && room > 0).then_some(room)
 }
 
-/// [`room`] in a container: it is one, it is not the item or inside it,
-/// it takes the item's size and tags, and has volume left.
+/// [`room`] in a container (an item, or a storage unit): it is one, it is
+/// not the item or inside it, it takes the item's size and tags, and has
+/// volume left.
 fn container_room(
     world: &World,
     item: Entity,
@@ -87,8 +89,7 @@ fn container_room(
     def: &ItemDef,
     container: Entity,
 ) -> Result<u16, Refusal> {
-    let (_, cdef) = item_and_def(world, container)?;
-    let storage = cdef.storage.as_ref().ok_or(Refusal::NotAContainer)?;
+    let storage = storage_def(world, container).ok_or(Refusal::NotAContainer)?;
     if is_within(world, item, container) {
         return Err(Refusal::IntoItself);
     }

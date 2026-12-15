@@ -42,6 +42,29 @@ impl InventoryPanel {
         }
     }
 
+    /// Open the panel with a pane for container `id` (a box on the floor,
+    /// a storage unit), after the panes already open.
+    pub fn open_container(&mut self, id: u64) {
+        self.expanded = true;
+        let opened = &mut self.screen.open.opened;
+        if !opened.contains(&id) {
+            opened.push(id);
+        }
+    }
+
+    /// Close the panes of containers that are no longer there or no longer
+    /// in reach (opened ones the view no longer shows), so walking away
+    /// closes them and coming back doesn't reopen them.
+    pub fn prune(&mut self, engine: &GameEngine) {
+        if self.screen.open.opened.is_empty() {
+            return;
+        }
+        let Some(view) = InventoryView::of_player(engine, &self.screen.open) else {
+            return;
+        };
+        self.screen.open.opened.retain(|&id| view.is_open(id));
+    }
+
     /// Collapse to the tab, closing its popup.
     pub fn collapse(&mut self) {
         self.expanded = false;

@@ -8,8 +8,10 @@ use bevy_ecs::entity::Entity;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::carried::{find_by_id, item_mass_g, used_ml};
 use crate::game::equipment::rules::can_move;
-use crate::game::equipment::{carried, EquipSlot, Equipment, ItemPlace, Location, Refusal};
-use crate::game::world::{Item, PersistId};
+use crate::game::equipment::{
+    carried, outside, EquipSlot, Equipment, ItemPlace, Location, Refusal, StorageUnit,
+};
+use crate::game::world::{Item, PersistId, TileKind};
 
 /// One item as a viewport sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +46,21 @@ pub struct StorageUse {
     pub used_ml: u64,
     /// Most it holds, in millilitres.
     pub capacity_ml: u32,
+}
+
+/// A container `who` can reach into without carrying it (a box on the
+/// floor, a storage unit, or a container inside one), as a viewport sees
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReachedContainer {
+    /// Its `PersistId` (what `MoveItem`'s `ItemPlace::Container` takes).
+    pub id: u64,
+    /// Its name: the item kind's, or the storage tile's.
+    pub name: String,
+    /// How full it is.
+    pub storage: StorageUse,
+    /// What is directly inside it, in stored order.
+    pub rows: Vec<CarriedRow>,
 }
 
 /// One filled slot of a character.
@@ -128,12 +145,43 @@ impl GameEngine {
             .collect()
     }
 
-    /// How many of the carried item with `PersistId` `item` `who` could
-    /// move to `to` now (at least 1), or why not: the rules' own answer
-    /// ([`can_move`]), read-only, so a UI can say why before it asks.
+    /// How many of the item with `PersistId` `item` (carried, or inside a
+    /// container in reach) `who` could move to `to` now (at least 1), or
+    /// why not: the rules' own answer ([`can_move`]), read-only, so a UI
+    /// can say why before it asks.
     pub fn can_move_item(&self, who: Entity, item: u64, to: ItemPlace) -> Result<u16, Refusal> {
-        let found = find_by_id(&self.ecs, who, item).ok_or(Refusal::NoSuchItem)?;
+        let found = find_by_id(&self.ecs, who, item)
+            .or_else(|| outside::find_by_id(&self.ecs, who, item))
+            .ok_or(Refusal::NoSuchItem)?;
         can_move(&self.ecs, who, found.item, to)
+    }
+
+    /// The container with `PersistId` `id` that `who` can reach into
+    /// without carrying it ([`outside::container_by_id`]), with what is
+    /// directly inside it; `None` when it is out of reach or carried.
+    pub fn reached_container(&self, who: Entity, id: u64) -> Option<ReachedContainer> {
+        let container = outside::container_by_id(&self.ecs, who, id)?;
+        let storage = outside::storage_def(&self.ecs, container)?;
+        let name = match self.ecs.get::<Item>(container) {
+            Some(it) => self.defs().item_name(it.item_type_id).to_string(),
+            None if self.ecs.get::<StorageUnit>(container).is_some() => {
+                self.defs().tile(TileKind::Storage).name.clone()
+            }
+            None => return None,
+        };
+        let rows = crate::game::equipment::carried::contents(&self.ecs, container)
+            .iter()
+            .filter_map(|&inner| self.carried_row(inner, Location::In(container), 1))
+            .collect();
+        Some(ReachedContainer {
+            id,
+            name,
+            storage: StorageUse {
+                used_ml: used_ml(&self.ecs, container),
+                capacity_ml: storage.capacity_ml,
+            },
+            rows,
+        })
     }
 
     /// Mass of everything `who` carries, in grams.

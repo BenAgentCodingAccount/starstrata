@@ -119,6 +119,10 @@ pub struct TileDef {
     /// Open (nothing there to hit).
     #[serde(default = "yes")]
     pub collides: bool,
+    /// What a storage unit of this kind holds: each such tile has a hidden
+    /// container ([`crate::game::storage`]). Default: none.
+    #[serde(default)]
+    pub storage: Option<StorageDef>,
     /// Its picture: a path under `assets/sprites/` without the extension
     /// (`"tiles/door"`). A viewport adds a state suffix (`_open`) and a
     /// heading suffix (`_s`) where the tile has them. Default: none (the

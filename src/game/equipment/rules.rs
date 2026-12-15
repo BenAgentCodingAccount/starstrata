@@ -1,8 +1,9 @@
 //! The equipment rules: pure functions on `(world, who, ...)` that move
-//! carried items. They work on any entity with [`Equipment`] (the player,
-//! crew), and the player's commands resolve through them (the item
-//! system). Each either does the whole change or returns a [`Refusal`]
-//! and changes nothing.
+//! carried items, and items in the outside containers `who` can reach (a
+//! box on the floor, a storage unit: [`super::outside`]). They work on any
+//! entity with [`Equipment`] (the player, crew), and the player's commands
+//! resolve through them (the item system). Each either does the whole
+//! change or returns a [`Refusal`] and changes nothing.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -11,20 +12,39 @@ use super::carried::{find, find_by_id};
 use super::fit::room;
 use super::load::mass_room;
 use super::moves::{drop_dependents, lay_down, lift, put, Source};
+use super::outside;
 use super::place::Target;
 use super::{EquipSlot, Equipment, Hand, ItemPlace, Location, Refusal};
 use crate::game::defs::Defs;
 use crate::game::world::{Item, Position};
 
 /// The slot or container `to` names for `who`: a container must be one
-/// they carry.
+/// they carry or one they can reach ([`outside::container_by_id`]).
 fn resolve(world: &World, who: Entity, to: ItemPlace) -> Result<Target, Refusal> {
     match to {
         ItemPlace::Hand(hand) => Ok(Target::Slot(hand.slot())),
         ItemPlace::Slot(slot) => Ok(Target::Slot(slot)),
         ItemPlace::Container(id) => find_by_id(world, who, id)
-            .map(|c| Target::Container(c.item))
+            .map(|c| c.item)
+            .or_else(|| outside::container_by_id(world, who, id))
+            .map(Target::Container)
             .ok_or(Refusal::NoSuchItem),
+    }
+}
+
+/// Where `item` is: carried by `who` (`true`), or inside an outside
+/// container they can reach (`false`).
+fn locate(world: &World, who: Entity, item: Entity) -> Option<(Location, bool)> {
+    find(world, who, item)
+        .map(|c| (c.at, true))
+        .or_else(|| outside::find(world, who, item).map(|c| (c.at, false)))
+}
+
+/// Whether `target` is on `who`: a slot, or a container they carry.
+fn carried_target(world: &World, who: Entity, target: Target) -> bool {
+    match target {
+        Target::Slot(_) => true,
+        Target::Container(c) => find(world, who, c).is_some(),
     }
 }
 
@@ -44,16 +64,27 @@ fn has_dependents(world: &World, who: Entity, slot: EquipSlot) -> bool {
         .any(|s| defs.slot(s).requires == Some(slot) && equipment.get(s).is_some())
 }
 
-/// How many of the carried `item`'s stack `who` could move to `to` (at
-/// least 1), or why not. Changes nothing.
+/// How many of `item`'s stack `who` could move to `to` (at least 1), or
+/// why not. `item` is carried, or inside an outside container in reach;
+/// taking it onto `who` from outside keeps them under the hard mass limit,
+/// as a pick-up does. Changes nothing.
 pub fn can_move(world: &World, who: Entity, item: Entity, to: ItemPlace) -> Result<u16, Refusal> {
     world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
-    find(world, who, item).ok_or(Refusal::NoSuchItem)?;
-    room(world, who, item, resolve(world, who, to)?)
+    let (_, carried) = locate(world, who, item).ok_or(Refusal::NoSuchItem)?;
+    let target = resolve(world, who, to)?;
+    let fits = room(world, who, item, target)?;
+    if carried || !carried_target(world, who, target) {
+        return Ok(fits);
+    }
+    match mass_room(world, who, item) {
+        0 => Err(Refusal::TooHeavy),
+        n => Ok(fits.min(n)),
+    }
 }
 
-/// Move up to `count` of the carried `item`'s stack to `to`: equip,
-/// unequip into a hand, store in a container or take out of one. Part of a
+/// Move up to `count` of `item`'s stack to `to`: equip, unequip into a
+/// hand, store in a container or take out of one, carried or in reach
+/// ([`can_move`] says which items and how many). Part of a
 /// stack splits off as a new item; onto a stack of the same kind it
 /// merges. Emptying a worn slot drops what depended on it at `who`'s feet
 /// (the jumpsuit's ID, belt and pockets). Returns how many moved.
@@ -69,7 +100,7 @@ pub fn move_item(
     }
     let room = can_move(world, who, item, to)?;
     let target = resolve(world, who, to)?;
-    let at = find(world, who, item).ok_or(Refusal::NoSuchItem)?.at;
+    let (at, _) = locate(world, who, item).ok_or(Refusal::NoSuchItem)?;
     let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
     let take = count.min(stack).min(room);
     let vacates = match at {

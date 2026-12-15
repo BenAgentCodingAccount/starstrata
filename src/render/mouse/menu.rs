@@ -12,6 +12,9 @@ pub enum MenuChoice {
     Use,
     /// Pick up the stack with this id.
     PickUp(u64),
+    /// Open the container with this id (a box on the floor, the tile's
+    /// storage unit) in the inventory.
+    Open(u64),
     /// Open the build menu for the tile.
     Build,
     /// Deconstruct the tile, or cancel its site (the command to enqueue).
@@ -63,6 +66,13 @@ impl ContextMenu {
         if !dark {
             if let Some(label) = use_label(look) {
                 rows.push((label.to_string(), MenuChoice::Use));
+            }
+            if let Some(unit) = look.storage {
+                let label = format!("Open {}", look.tile_name.to_lowercase());
+                rows.push((label, MenuChoice::Open(unit)));
+            }
+            for item in look.items.iter().rev().filter(|i| i.container) {
+                rows.push((format!("Open {}", item.name), MenuChoice::Open(item.id)));
             }
             for item in look.items.iter().rev() {
                 let label = if item.count > 1 {
@@ -169,6 +179,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
             true,
         ),
+        MenuChoice::Open(id) => open_container(player, x, y, *id),
         MenuChoice::Site(command) => act(player, x, y, Span::Ahead, *command, true),
         MenuChoice::Build => match reach(player, x, y, Span::Ahead) {
             Reach::InReach => ClickEffect::Build { face: None },

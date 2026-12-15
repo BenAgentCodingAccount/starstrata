@@ -2,7 +2,9 @@
 //! [`crate::game::equipment`] or is refused. Every item a `Contents` or an
 //! `Equipment` names exists, is an item, has no position and is named
 //! once; every item with no position is named; and every named item is
-//! reached from a character's `Equipment` (so no container holds itself).
+//! reached from a holder with a position: a character's `Equipment`, a
+//! container on the ground or a storage unit (so no container holds
+//! itself).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -18,6 +20,7 @@ struct Carrying<'a> {
     worn: Vec<u64>,
     has_contents: bool,
     has_equipment: bool,
+    storage_unit: bool,
     /// Equipment slots strictly ascending (so each once).
     slots_ok: bool,
 }
@@ -31,6 +34,7 @@ fn carrying(record: &EntityRecord) -> Carrying<'_> {
         match component {
             ComponentRecord::Item(_) => c.item = true,
             ComponentRecord::Position(_) => c.placed = true,
+            ComponentRecord::StorageUnit => c.storage_unit = true,
             ComponentRecord::Contents(ids) => {
                 c.has_contents = true;
                 c.contents = ids;
@@ -75,12 +79,19 @@ pub(super) fn check_carried(state: &SimState) -> Result<(), LoadError> {
     check_reached(&all, &named)
 }
 
-/// One record's own shape: `Contents` only on an item and never empty,
-/// `Equipment` only on a non-item, with each slot once.
+/// One record's own shape: `Contents` only on an item or a storage unit
+/// and never empty, a storage unit placed and not an item, `Equipment`
+/// only on a non-item, with each slot once.
 fn check_own(id: u64, c: &Carrying) -> Result<(), LoadError> {
-    if c.has_contents && (!c.item || c.contents.is_empty()) {
+    let holds = c.item || c.storage_unit;
+    if c.has_contents && (!holds || c.contents.is_empty()) {
         return Err(bad(format!(
-            "entity {id}: contents on a non-item, or empty"
+            "entity {id}: contents on neither an item nor a storage unit, or empty"
+        )));
+    }
+    if c.storage_unit && (c.item || !c.placed) {
+        return Err(bad(format!(
+            "entity {id}: a storage unit that is an item or has no position"
         )));
     }
     if c.has_equipment && c.item {
@@ -94,10 +105,18 @@ fn check_own(id: u64, c: &Carrying) -> Result<(), LoadError> {
     Ok(())
 }
 
-/// Every named item is reached from some character's `Equipment`.
+/// Every named item is reached from a placed holder: a character's
+/// `Equipment`, or the `Contents` of a container on the ground or of a
+/// storage unit.
 fn check_reached(all: &BTreeMap<u64, Carrying>, named: &BTreeSet<u64>) -> Result<(), LoadError> {
     let mut reached: BTreeSet<u64> = BTreeSet::new();
-    let mut stack: Vec<u64> = all.values().flat_map(|c| c.worn.iter().copied()).collect();
+    let mut stack: Vec<u64> = all
+        .values()
+        .flat_map(|c| {
+            let placed_contents = if c.placed { c.contents } else { &[] };
+            c.worn.iter().chain(placed_contents).copied()
+        })
+        .collect();
     while let Some(id) = stack.pop() {
         if reached.insert(id) {
             stack.extend(all.get(&id).map_or(&[][..], |c| c.contents));

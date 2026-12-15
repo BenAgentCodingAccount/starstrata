@@ -67,6 +67,7 @@ pub fn open_pane(view: &mut InventoryView, container: &ItemInfo, rows: Vec<ItemI
         name: container.name.clone(),
         storage: container.storage.expect("a container"),
         rows,
+        nearby: false,
     });
 }
 

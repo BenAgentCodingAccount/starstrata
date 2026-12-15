@@ -192,3 +192,50 @@ fn tooltip_through_space_names_a_room_below_only_as_its_roof() {
         vec!["Space", "Below: Roof"]
     );
 }
+
+/// Demo scene: the stocked storage unit at (70, 100), seen in the light.
+fn storage_look(engine: &GameEngine) -> TileLook {
+    let mut look = engine.look_at(70, 100).expect("storage");
+    look.light = 15;
+    look
+}
+
+#[test]
+fn a_storage_tile_offers_open_storage_and_a_click_opens_it_in_reach() {
+    let engine = GameEngine::new_demo_scene();
+    let look = storage_look(&engine);
+    let unit = look.storage.expect("the tile has a unit");
+    let menu = ContextMenu::open(&look, (5, 5), &[]);
+    let open = menu.rows.iter().find(|(l, _)| l == "Open storage");
+    assert_eq!(open.map(|(_, c)| c), Some(&MenuChoice::Open(unit)));
+    // Next to it, facing away: it opens all the same.
+    let near = at(71, 101, Heading::S);
+    assert_eq!(
+        apply_choice(&MenuChoice::Open(unit), &look, near),
+        ClickEffect::OpenContainer(unit)
+    );
+    assert_eq!(left_click(&look, near), ClickEffect::OpenContainer(unit));
+    // Far: the player turns and is told.
+    let far = at(80, 100, Heading::S);
+    assert!(matches!(
+        left_click(&look, far),
+        ClickEffect::Enqueue {
+            message: Some(TOO_FAR),
+            ..
+        }
+    ));
+}
+
+#[test]
+fn a_box_on_the_floor_offers_open_and_pick_up() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (x, y) = (90, 91);
+    let item = engine.defs().new_item(19, 1);
+    let _ = engine.spawn_with_id((crate::game::world::Position::primary(x, y), item));
+    let mut look = engine.look_at(x, y).unwrap();
+    look.light = 15;
+    let menu = ContextMenu::open(&look, (5, 5), &[]);
+    let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
+    assert!(labels.contains(&"Open Box"), "{labels:?}");
+    assert!(labels.contains(&"Pick up Box"), "{labels:?}");
+}
