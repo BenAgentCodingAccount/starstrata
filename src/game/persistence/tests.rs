@@ -872,6 +872,15 @@ fn every_saved_component_round_trips_in_codec_order() {
             crate::game::medical::Reagent::Coagulant,
             300,
         )])),
+        ComponentRecord::Treating(crate::game::medical::Treating {
+            item: 1,
+            patient: 1,
+            part: crate::game::medical::BodyPart::Head,
+            left: 2,
+            total: 9,
+            at: crate::game::world::Position::primary(1, 1),
+            patient_at: crate::game::world::Position::primary(1, 1),
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

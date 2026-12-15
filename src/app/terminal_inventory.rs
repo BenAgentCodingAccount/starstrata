@@ -36,6 +36,9 @@ impl TerminalInventory {
             view: &view,
             rules: &EngineRules(engine),
             win: (0, 0),
+            // The terminal has no doll to aim with: treatment goes to the
+            // chest, or the worst part it helps.
+            target: Default::default(),
         };
         match screen.handle(InvInput::Key(input), &cx) {
             InvEffect::None => {}

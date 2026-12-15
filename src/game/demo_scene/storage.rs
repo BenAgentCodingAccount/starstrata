@@ -13,7 +13,7 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 24] = [
+pub const STOCK: [(u16, u16, u16, u16); 26] = [
     (70, 100, 2, 3), // Ration x3
     (75, 100, 2, 2), // Ration x2
     (80, 100, 3, 1), // Battery x1
@@ -40,6 +40,8 @@ pub const STOCK: [(u16, u16, u16, u16); 24] = [
     (75, 100, 42, 1), // Saline-Glucose Bottle
     (75, 100, 43, 1), // Coagulant Bottle
     (75, 100, 48, 1), // Inaprovaline Medipen
+    (70, 100, 54, 1), // First-Aid Kit
+    (85, 100, 59, 1), // Advanced Kit
 ];
 
 /// Put [`STOCK`] into the station's storage units (spawned first, by
@@ -52,6 +54,7 @@ pub fn stock_storage(world: &mut World) {
         match unit_at(world, at) {
             Some(unit) => {
                 let stack = spawn_with_id(world, item);
+                crate::game::equipment::kit::fill_kit(world, stack);
                 let mut held = world
                     .get::<Contents>(unit)
                     .map_or(Vec::new(), |c| c.0.clone());

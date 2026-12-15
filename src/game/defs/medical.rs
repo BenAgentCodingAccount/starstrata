@@ -178,6 +178,9 @@ pub struct MedicalDef {
     /// Reagents a swallowed pill moves from the stomach into the blood
     /// each tick, of each reagent.
     pub absorb_per_tick: u32,
+    /// Treating yourself takes this many thousandths of the time treating
+    /// someone else does.
+    pub self_treat_permille: u32,
     pub blood: BloodDef,
     pub bleed: BleedDef,
     pub reaction: ReactionDef,

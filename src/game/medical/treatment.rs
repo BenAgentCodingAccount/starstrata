@@ -1,0 +1,178 @@
+//! Treating takes time (`docs/design/medical.md`, decision 16): giving
+//! medicine or putting on wound care is a timed action, longer on
+//! yourself, that moving (or the patient moving) or going down breaks.
+//! The times are in `items.ron` (`ticks`) and `medical.ron`
+//! (`self_treat_permille`).
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+use serde::{Deserialize, Serialize};
+
+use super::medicine::{self, medicine_def, MedicineRefusal};
+use super::{wound_care, Body, BodyPart};
+use crate::game::defs::{Defs, MedicineKind, WoundCareDef};
+use crate::game::equipment::carried::find_by_id;
+use crate::game::equipment::stock::use_one;
+use crate::game::world::{Item, PersistId, Position};
+
+/// A treatment under way, on the one giving it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Treating {
+    /// The carried item used, by `PersistId`.
+    pub item: u64,
+    /// Who is treated, by `PersistId` (the treater themself for now).
+    pub patient: u64,
+    /// The body part aimed at.
+    pub part: BodyPart,
+    /// Ticks still to go.
+    pub left: u16,
+    /// Ticks it takes altogether.
+    pub total: u16,
+    /// Where the treater stood when it began.
+    pub at: Position,
+    /// Where the patient lay when it began.
+    pub patient_at: Position,
+}
+
+fn wound_care_def(world: &World, item: Entity) -> Option<&WoundCareDef> {
+    let kind = world.get::<Item>(item)?.item_type_id;
+    world.resource::<Defs>().item(kind)?.wound_care.as_ref()
+}
+
+/// The ticks treating `patient` with `item` takes for `who`: the item's
+/// time, longer on yourself.
+fn ticks(world: &World, who: Entity, patient: Entity, item: Entity) -> Option<u16> {
+    let base = medicine_def(world, item)
+        .map(|m| m.ticks)
+        .or_else(|| wound_care_def(world, item).map(|w| w.ticks))?;
+    if who != patient {
+        return Some(base);
+    }
+    let permille = world.resource::<Defs>().medical.self_treat_permille;
+    Some((u32::from(base) * permille / 1000).min(u32::from(u16::MAX)) as u16)
+}
+
+/// Whether `item` would do anything for `patient` now.
+fn useful(
+    world: &World,
+    patient: Entity,
+    item: Entity,
+    part: BodyPart,
+) -> Result<(), MedicineRefusal> {
+    let body = world
+        .get::<Body>(patient)
+        .filter(|b| !b.dead)
+        .ok_or(MedicineRefusal::NoBody)?;
+    if let Some(care) = wound_care_def(world, item) {
+        return wound_care::part_for(care, body, part)
+            .map(|_| ())
+            .ok_or(MedicineRefusal::NotNeeded);
+    }
+    let def = medicine_def(world, item).ok_or(MedicineRefusal::NotMedicine)?;
+    if def.kind == MedicineKind::Bottle {
+        return Err(MedicineRefusal::NotMedicine);
+    }
+    match medicine::contents(world, item) {
+        Some(mix) if !mix.is_empty() => Ok(()),
+        _ => Err(MedicineRefusal::Empty),
+    }
+}
+
+/// `who` starts treating themself with the carried item `item_id`, aimed
+/// at `part`; an item that takes no time works at once. Replaces any
+/// treatment under way.
+pub fn start(
+    world: &mut World,
+    who: Entity,
+    item_id: u64,
+    part: BodyPart,
+) -> Result<(), MedicineRefusal> {
+    let item = find_by_id(world, who, item_id)
+        .map(|c| c.item)
+        .ok_or(MedicineRefusal::NotCarried)?;
+    let patient = who;
+    useful(world, patient, item, part)?;
+    let total = ticks(world, who, patient, item).ok_or(MedicineRefusal::NotMedicine)?;
+    world.entity_mut(who).remove::<Treating>();
+    if total == 0 {
+        return finish(world, who, patient, item, part);
+    }
+    let (Some(&at), Some(&patient_at), Some(&patient_id)) = (
+        world.get::<Position>(who),
+        world.get::<Position>(patient),
+        world.get::<PersistId>(patient),
+    ) else {
+        return Err(MedicineRefusal::NoBody);
+    };
+    world.entity_mut(who).insert(Treating {
+        item: item_id,
+        patient: patient_id.0,
+        part,
+        left: total,
+        total,
+        at,
+        patient_at,
+    });
+    Ok(())
+}
+
+/// One tick of the treatments `under_way` (`(treater's PersistId,
+/// treater, treatment)`, in any order; worked in `PersistId` order):
+/// broken off if the treater or patient moved, the treater went down, or
+/// the item is gone; done when its time is up.
+pub fn progress(
+    world: &mut World,
+    mut under_way: Vec<(u64, Entity, Treating)>,
+    is_down: impl Fn(&World, Entity) -> bool,
+) {
+    under_way.sort_unstable_by_key(|(id, ..)| *id);
+    for (_, who, mut t) in under_way {
+        let patient = patient_entity(world, who, t.patient);
+        let item = find_by_id(world, who, t.item).map(|c| c.item);
+        let kept = |e: Option<Entity>, at: Position| {
+            e.and_then(|e| world.get::<Position>(e)).copied() == Some(at)
+        };
+        let ok = kept(Some(who), t.at) && kept(patient, t.patient_at) && !is_down(world, who);
+        let (Some(patient), Some(item), true) = (patient, item, ok) else {
+            world.entity_mut(who).remove::<Treating>();
+            continue;
+        };
+        t.left -= 1;
+        if t.left > 0 {
+            world.entity_mut(who).insert(t);
+            continue;
+        }
+        world.entity_mut(who).remove::<Treating>();
+        let _ = finish(world, who, patient, item, t.part);
+    }
+}
+
+/// The patient `id`: the treater themself for now.
+fn patient_entity(world: &World, who: Entity, id: u64) -> Option<Entity> {
+    (world.get::<PersistId>(who)?.0 == id).then_some(who)
+}
+
+/// The treatment's effect: medicine taken, or wound care put on (one of
+/// the stack used up).
+fn finish(
+    world: &mut World,
+    who: Entity,
+    patient: Entity,
+    item: Entity,
+    part: BodyPart,
+) -> Result<(), MedicineRefusal> {
+    let Some(care) = wound_care_def(world, item).cloned() else {
+        return medicine::take(world, who, patient, item);
+    };
+    let mut body = world
+        .get::<Body>(patient)
+        .filter(|b| !b.dead)
+        .cloned()
+        .ok_or(MedicineRefusal::NoBody)?;
+    let part = wound_care::part_for(&care, &body, part).ok_or(MedicineRefusal::NotNeeded)?;
+    use_one(world, who, item).map_err(|_| MedicineRefusal::NotCarried)?;
+    wound_care::apply(&care, &mut body, part);
+    world.entity_mut(patient).insert(body);
+    Ok(())
+}

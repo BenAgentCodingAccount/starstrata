@@ -201,7 +201,10 @@ fn sample_commands() -> Vec<PlayerCommand> {
             amount: 500,
         },
         PlayerCommand::DebugHeal,
-        PlayerCommand::TakeMedicine { item: 4 },
+        PlayerCommand::Treat {
+            item: 4,
+            part: starstrata::game::medical::BodyPart::RightLeg,
+        },
         PlayerCommand::TransferReagents { from: 4, to: 5 },
     ]
 }
@@ -329,7 +332,18 @@ fn sample_defs() -> starstrata::game::Defs {
                 kind: starstrata::game::defs::MedicineKind::Syringe,
                 capacity: 1500,
                 contents: vec![(starstrata::game::medical::Reagent::Kelotane, 500)],
+                ticks: 30,
             }),
+            wound_care: Some(starstrata::game::defs::WoundCareDef {
+                heal: vec![(starstrata::game::medical::DamageKind::Burn, 2000)],
+                stops_bleeding: true,
+                ticks: 40,
+            }),
+            starts_with: vec![starstrata::game::defs::StartItem {
+                item: 1,
+                count: 2,
+                fill: vec![(starstrata::game::medical::Reagent::Dexalin, 100)],
+            }],
         }],
         structures: vec![StructureDef {
             structure: Structure::Wall,
@@ -572,6 +586,15 @@ fn sample_components() -> Vec<ComponentRecord> {
             starstrata::game::medical::Reagent::Dexalin,
             700,
         )])),
+        ComponentRecord::Treating(starstrata::game::medical::Treating {
+            item: 4,
+            patient: 1,
+            part: starstrata::game::medical::BodyPart::LeftArm,
+            left: 3,
+            total: 45,
+            at: starstrata::game::world::Position::primary(1, 2),
+            patient_at: starstrata::game::world::Position::primary(1, 2),
+        }),
     ]
 }
 
@@ -635,6 +658,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // syringes hold, `reagents.ron`, items' `medicine`, the medicine
     // commands).
     (33, 0x354e956177a7bacd),
+    // 34: wound care and medkits (items' `wound_care`, `starts_with`,
+    // medicine `ticks`), `Treating`, the `Treat` command with its target
+    // part, and `self_treat_permille`.
+    (34, 0x36b9024a31114c2e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

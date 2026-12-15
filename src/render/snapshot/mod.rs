@@ -113,6 +113,7 @@ impl PlayerActionView {
             PlayerActionKind::Unmount(kind) => {
                 (format!("Removing {}", defs.fixture(kind).name), true)
             }
+            PlayerActionKind::Treat(kind) => (format!("Using {}", defs.item_name(kind)), false),
         };
         Self {
             label,

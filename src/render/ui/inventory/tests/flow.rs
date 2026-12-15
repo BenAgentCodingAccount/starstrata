@@ -16,6 +16,7 @@ fn drive(engine: &mut GameEngine, screen: &mut InventoryScreen, input: InvInput)
             view: &view,
             rules: &EngineRules(engine),
             win: (1280, 720),
+            target: Default::default(),
         },
     );
     if let InvEffect::Enqueue(command) = effect {

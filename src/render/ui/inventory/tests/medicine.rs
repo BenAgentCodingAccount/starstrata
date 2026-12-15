@@ -68,7 +68,7 @@ fn an_empty_syringe_offers_to_draw_and_a_full_one_to_inject_or_fill() {
     );
     let menu = ItemMenu::new(&view, 1, (0, 0), &hands_only).unwrap();
     assert_eq!(menu.rows[0].label, "Inject yourself");
-    assert_eq!(menu.rows[0].choice, ItemChoice::TakeMedicine);
+    assert_eq!(menu.rows[0].choice, ItemChoice::Treat);
     assert_eq!(menu.rows[1].choice, ItemChoice::Transfer { from: 1, to: 2 });
 }
 
@@ -89,4 +89,17 @@ fn pills_are_swallowed_and_bottles_are_not_taken() {
     assert_eq!(pill.labels()[0], "Swallow");
     let bottle = ItemMenu::new(&view, 2, (0, 0), &hands_only).unwrap();
     assert_eq!(bottle.labels(), vec!["Put in hand", "Drop", "Swap hands"]);
+}
+
+#[test]
+fn carried_wound_care_offers_apply() {
+    let mut view = empty_view();
+    let gauze = ItemInfo {
+        wound_care: true,
+        ..item(4, "Gauze", 5)
+    };
+    wear(&mut view, EquipSlot::LeftHand, gauze);
+    let menu = ItemMenu::new(&view, 4, (0, 0), &hands_only).unwrap();
+    assert_eq!(menu.labels()[0], "Apply");
+    assert_eq!(menu.rows[0].choice, ItemChoice::Treat);
 }

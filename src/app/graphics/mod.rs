@@ -112,6 +112,9 @@ fn to_inventory(
     match input {
         I::MouseLeft { x, y } | I::MouseRight { x, y } => {
             let fb = glue::window_to_fb(handler, backend, x, y);
+            if matches!(input, I::MouseLeft { .. }) && pick_target(fb, backend, ui) {
+                return true;
+            }
             inventory_panel::click(input, fb, engine, backend, handler, ui)
         }
         _ if ui.inventory.popup_open() => {
@@ -119,6 +122,20 @@ fn to_inventory(
             true
         }
         _ => false,
+    }
+}
+
+/// A left click on a part of the health doll at framebuffer `fb` makes it
+/// the target zone; `true` when it did.
+fn pick_target(fb: (f32, f32), backend: &RenderBackend, ui: &mut UiState) -> bool {
+    let win = (backend.width(), backend.height());
+    let at = (fb.0 as i32, fb.1 as i32);
+    match starstrata::render::health_hud::part_at(win, at) {
+        Some(part) => {
+            ui.target = part;
+            true
+        }
+        None => false,
     }
 }
 

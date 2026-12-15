@@ -107,6 +107,8 @@ pub enum ComponentRecord {
     /// `MedicineContents`: what a bottle or syringe holds (one without
     /// holds what it was made with). SAVE_VERSION 33+.
     Medicine(crate::game::medical::Reagents),
+    /// `Treating`: a treatment under way. SAVE_VERSION 34+.
+    Treating(crate::game::medical::Treating),
 }
 
 /// Record of a character's `Equipment`.

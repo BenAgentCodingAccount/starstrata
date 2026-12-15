@@ -59,6 +59,8 @@ pub(super) struct UiState {
     pub save_name: String,
     /// Grids swinging to a new up after a dock or an undock.
     pub reorient: starstrata::render::reorient::Reorient,
+    /// The body part treatment is aimed at, picked on the health doll.
+    pub target: starstrata::game::medical::BodyPart,
 }
 
 impl UiState {

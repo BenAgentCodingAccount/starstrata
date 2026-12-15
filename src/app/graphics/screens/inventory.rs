@@ -72,6 +72,7 @@ impl Screen for InventoryScreen {
                 view: &view,
                 rules: &EngineRules(cx.engine),
                 win: win(cx.backend),
+                target: cx.ui.target,
             },
         );
         match effect {
@@ -90,6 +91,8 @@ impl Screen for InventoryScreen {
                 view: &view,
                 rules: &EngineRules(engine),
                 win: win(backend),
+                // Hovering doesn't treat: no target needed.
+                target: Default::default(),
             };
             InventoryScreen::point(self, (fx as i32, fy as i32), &cx);
         }

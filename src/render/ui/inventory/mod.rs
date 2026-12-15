@@ -118,6 +118,8 @@ pub struct InvCx<'a> {
     pub rules: &'a dyn Rules,
     /// Framebuffer size.
     pub win: (u32, u32),
+    /// The body part treatment is aimed at (the doll's target zone).
+    pub target: crate::game::medical::BodyPart,
 }
 
 /// The inventory screen's state between frames.
@@ -353,9 +355,13 @@ impl InventoryScreen {
                 InvEffect::None
             }
             ItemChoice::SwapHands => self.act(Act::Enqueue(PlayerCommand::SwapHands), cx),
-            ItemChoice::TakeMedicine => {
-                self.act(Act::Enqueue(PlayerCommand::TakeMedicine { item }), cx)
-            }
+            ItemChoice::Treat => self.act(
+                Act::Enqueue(PlayerCommand::Treat {
+                    item,
+                    part: cx.target,
+                }),
+                cx,
+            ),
             ItemChoice::Transfer { from, to } => self.act(
                 Act::Enqueue(PlayerCommand::TransferReagents { from, to }),
                 cx,
