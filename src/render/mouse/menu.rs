@@ -29,6 +29,11 @@ pub enum MenuChoice {
     Pull(u64),
     /// Let go of what is pulled.
     StopPull,
+    /// Hang the held blood bag or bottle with this id on the IV stand.
+    HangIv(u64),
+    /// Hook the person with this id up to the IV beside them (`true`), or
+    /// unhook them.
+    HookIv { patient: u64, hook: bool },
     /// Climb the ladder the player stands on, up (`true`) or down.
     Climb(bool),
     /// The detailed look window.
@@ -60,6 +65,8 @@ pub struct HeldTool {
     pub treats: bool,
     /// It is a health analyzer.
     pub scans: bool,
+    /// It hangs on an IV stand: a blood bag or a bottle.
+    pub hangs: bool,
 }
 
 /// Result of an input to an open [`ContextMenu`] or [`LookScreen`].
@@ -135,6 +142,18 @@ impl ContextMenu {
         if builds {
             rows.push(("Build...".to_string(), MenuChoice::Build));
         }
+        if let (Some(patient), Some(hooked), false) = (look.lying, look.iv, dark) {
+            let label = if hooked {
+                "Unhook the IV"
+            } else {
+                "Hook up the IV"
+            };
+            let choice = MenuChoice::HookIv {
+                patient,
+                hook: !hooked,
+            };
+            rows.push((label.to_string(), choice));
+        }
         rows.push(("Detailed look".to_string(), MenuChoice::Look));
         Self {
             look: look.clone(),
@@ -151,6 +170,10 @@ impl ContextMenu {
             return self;
         };
         let mut rows = Vec::new();
+        if held.hangs && self.look.tile == crate::game::world::TileKind::IvStand {
+            let label = format!("Hang {} on the IV stand", held.name);
+            rows.push((label, MenuChoice::HangIv(held.id)));
+        }
         for crew in &self.look.crew {
             if held.treats {
                 let choice = MenuChoice::Treat {
@@ -287,6 +310,25 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
                 message: None,
             },
         ),
+        MenuChoice::HangIv(item) => {
+            let (dx, dy) = (
+                (i32::from(x) - i32::from(player.x)) as i8,
+                (i32::from(y) - i32::from(player.y)) as i8,
+            );
+            let hang = PlayerCommand::HangIv {
+                item: *item,
+                dx,
+                dy,
+            };
+            beside(player, x, y, enqueue(hang))
+        }
+        MenuChoice::HookIv { patient, hook } => {
+            let command = PlayerCommand::HookIv {
+                patient: *patient,
+                hook: *hook,
+            };
+            beside(player, x, y, enqueue(command))
+        }
         MenuChoice::StopPull => ClickEffect::Enqueue {
             commands: vec![PlayerCommand::Pull { target: None }],
             message: None,
@@ -314,5 +356,13 @@ pub(super) fn beside(player: PlayerAt, x: u16, y: u16, effect: ClickEffect) -> C
             .into_iter()
             .collect(),
         message: Some(TOO_FAR),
+    }
+}
+
+/// Enqueue `command`, with nothing to say.
+fn enqueue(command: PlayerCommand) -> ClickEffect {
+    ClickEffect::Enqueue {
+        commands: vec![command],
+        message: None,
     }
 }

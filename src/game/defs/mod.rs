@@ -28,6 +28,7 @@ use crate::game::lighting::Light;
 use crate::game::routine::RoutineDef;
 use crate::game::world::TileKind;
 
+mod blood_bag;
 mod characters;
 mod encumbrance;
 mod fixtures;
@@ -42,6 +43,7 @@ mod slots;
 mod subfloor;
 mod wound_care;
 
+pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
@@ -487,6 +489,7 @@ impl Defs {
         self.validate_reagents()?;
         self.validate_medicine()?;
         self.validate_wound_care()?;
+        self.validate_blood_bags()?;
         self.validate_starts_with()?;
         self.validate_subfloor()?;
         self.validate_outfits()

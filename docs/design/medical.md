@@ -179,3 +179,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - The machines are tile kinds and structures: operating table, medical bed, IV stand, sleeper, body scanner (placeholder sprites until real art; prompts in `docs/art/gemini-art-prompt.md`).
      - Beds heal only someone lying in them: a bunk at `bed_per_tick`, a medical bed faster (`medical_bed_per_tick`). Crew don't lie down by choice, so they no longer heal faster standing on their bunks.
      - The body scanner (tile use `Scan`, draws power): click it, or "Read the scanner" in its menu, for the full readout of whoever lies on it.
+   - **5b, blood bags and IV drips. Done:**
+     - Blood bags, one of each type (`blood_bag` in `items.ron`: the donor's type and 200 units). What is left is kept per bag (`BloodLeft`).
+     - IV drips (`medical/iv.rs`): hold a blood bag or a bottle and right-click an IV stand within reach: "Hang ... on the IV stand" puts it on the stand's tile (picking it up takes it down). Right-click someone lying beside the stand: "Hook up the IV". Each tick a bag transfuses `iv.blood_per_tick` of its type (wrong blood starts the reaction), a bottle gives `iv.reagents_per_tick` of its reagents. The line comes out when the bag runs dry or is taken, or the patient gets up or is moved away; "Unhook the IV" takes it out. `IvLine` is saved.
+     - Not yet: drawing blood with a syringe, and a readout of the bag's blood in the inventory label.

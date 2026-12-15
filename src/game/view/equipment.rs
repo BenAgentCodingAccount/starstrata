@@ -43,6 +43,9 @@ pub struct CarriedRow {
     pub wound_care: bool,
     /// Whether it is a health analyzer.
     pub scans: bool,
+    /// For a blood bag: the blood left and a full one's, in hundredths of
+    /// a unit.
+    pub blood: Option<(u32, u32)>,
 }
 
 /// How full a container is.
@@ -109,6 +112,10 @@ impl GameEngine {
             medicine: self.medicine_of(item),
             wound_care: def.is_some_and(|d| d.wound_care.is_some()),
             scans: def.is_some_and(|d| d.scans),
+            blood: def.and_then(|d| d.blood_bag).map(|bag| {
+                let left = crate::game::medical::iv::blood_left(&self.ecs, item);
+                (left.unwrap_or(bag.capacity), bag.capacity)
+            }),
         })
     }
 

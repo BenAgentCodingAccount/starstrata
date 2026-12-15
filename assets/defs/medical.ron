@@ -52,6 +52,8 @@
 //   reaction:    wrong-type blood in the bloodstream does toxin_permille and
 //                (to the liver and heart) organ_permille thousandths of it
 //                each tick, and clears clear_per_tick
+//   iv:          a hung blood bag transfuses blood_per_tick, a hung bottle
+//                gives reagents_per_tick of its reagents, each tick
 (
     health: 10000,
     dead_at: -10000,
@@ -108,4 +110,5 @@
     ),
     bleed: (from: 1500, permille: 10, max_per_part: 60, clot_below: 20, clot_every: 20),
     reaction: (toxin_permille: 4, organ_permille: 2, clear_per_tick: 10),
+    iv: (blood_per_tick: 50, reagents_per_tick: 5),
 )

@@ -19,6 +19,7 @@ pub mod body;
 pub mod chemistry;
 pub mod exposure;
 pub mod gear;
+pub mod iv;
 pub mod kinds;
 pub mod life;
 pub mod lying;
@@ -30,6 +31,7 @@ pub mod wound_care;
 
 pub use body::{Body, PartDamage, Stage};
 pub use gear::{GasTank, Worn};
+pub use iv::{BloodLeft, IvLine};
 pub use kinds::{BloodType, BodyPart, DamageKind, Organ};
 pub use lying::{is_lying, lying_on, Lying};
 pub use medicine::{MedicineContents, MedicineRefusal};

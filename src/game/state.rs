@@ -113,6 +113,10 @@ pub enum ComponentRecord {
     Pulling(u64),
     /// `Lying`: lying down by choice. SAVE_VERSION 38+.
     Lying,
+    /// `BloodLeft`: what is left in a blood bag. SAVE_VERSION 39+.
+    BloodLeft(u32),
+    /// `IvLine`: a patient hooked up to an IV stand. SAVE_VERSION 39+.
+    IvLine(crate::game::medical::IvLine),
 }
 
 /// Record of a character's `Equipment`.

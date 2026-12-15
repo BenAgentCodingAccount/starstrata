@@ -19,7 +19,7 @@ use crate::game::grid::Grids;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{with_grids_and_commands, TickCount};
 use crate::game::test_room::{Crew, Player};
-use crate::game::world::{PersistId, Piloting, PlayerCommand, WorkingOn};
+use crate::game::world::{PersistId, Piloting, PlayerCommand, Position, WorkingOn};
 
 /// Medical system: gives every player and crew member without a body a
 /// whole one, resolves the player's medical commands (internals, the debug
@@ -30,6 +30,7 @@ pub fn medical_system(
     missing: &mut QueryState<Entity, Unbodied>,
     with_body: &mut QueryState<(Entity, Option<&PersistId>), With<Body>>,
     treating: &mut QueryState<(Entity, &PersistId, &Treating)>,
+    iv_lines: &mut QueryState<(Entity, &PersistId, &super::IvLine)>,
 ) {
     with_grids_and_commands(world, |world, grids, commands| {
         let missing: Vec<Entity> = missing.iter(world).collect();
@@ -41,7 +42,14 @@ pub fn medical_system(
         if !under_way.is_empty() {
             treatment::progress(world, under_way, is_downed);
         }
-        take_command(world, commands);
+        take_command(world, grids, commands);
+        let lines: Vec<_> = iv_lines
+            .iter(world)
+            .map(|(e, id, l)| (id.0, e, *l))
+            .collect();
+        if !lines.is_empty() {
+            super::iv::drip_all(world, grids, lines);
+        }
         let ticked: Vec<Ticked> = bodies(world, with_body)
             .into_iter()
             .filter_map(|who| tick_body(world, grids, who))
@@ -101,7 +109,7 @@ fn bodies(
 }
 
 /// The player's medical command at the front of the queue, if any.
-fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
+fn take_command(world: &mut World, grids: &Grids, commands: &mut VecDeque<PlayerCommand>) {
     let command = match commands.front() {
         Some(
             c @ (PlayerCommand::ToggleInternals
@@ -109,7 +117,9 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
             | PlayerCommand::DebugHeal
             | PlayerCommand::Treat { .. }
             | PlayerCommand::TransferReagents { .. }
-            | PlayerCommand::Rest { .. }),
+            | PlayerCommand::Rest { .. }
+            | PlayerCommand::HangIv { .. }
+            | PlayerCommand::HookIv { .. }),
         ) => *c,
         _ => return,
     };
@@ -118,6 +128,9 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
         return;
     };
     if medicine_command(world, player, command) {
+        return;
+    }
+    if iv_command(world, grids, player, command) {
         return;
     }
     if let PlayerCommand::Rest { down } = command {
@@ -147,6 +160,31 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
         _ => {}
     }
     world.entity_mut(player).insert(body);
+}
+
+/// Carry out an IV command for `player`, if `command` is one; refusals
+/// change nothing. Returns whether it was one.
+fn iv_command(world: &mut World, grids: &Grids, player: Entity, command: PlayerCommand) -> bool {
+    match command {
+        PlayerCommand::HangIv { item, dx, dy } => {
+            let Some(&at) = world.get::<Position>(player) else {
+                return true;
+            };
+            let (x, y) = (
+                i32::from(at.x) + i32::from(dx),
+                i32::from(at.y) + i32::from(dy),
+            );
+            if let (Ok(x), Ok(y)) = (u16::try_from(x), u16::try_from(y)) {
+                let stand = Position { x, y, ..at };
+                let _ = super::iv::hang(world, grids, player, item, stand);
+            }
+        }
+        PlayerCommand::HookIv { patient, hook } => {
+            let _ = super::iv::hook(world, grids, player, patient, hook);
+        }
+        _ => return false,
+    }
+    true
 }
 
 /// Carry out a medicine command for `player`, if `command` is one;

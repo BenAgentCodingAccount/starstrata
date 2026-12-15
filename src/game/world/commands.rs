@@ -84,6 +84,14 @@ pub enum PlayerCommand {
     /// Debug: heal the player whole, back from the dead too. Consumed by
     /// `medical_system`.
     DebugHeal,
+    /// Hang the carried blood bag or bottle `item` on the IV stand at
+    /// offset `(dx, dy)` from you. Consumed by `medical_system`
+    /// (`crate::game::medical::iv`).
+    HangIv { item: u64, dx: i8, dy: i8 },
+    /// Hook the person `patient` (lying beside a stand with something
+    /// hung on it, within reach) up to the IV (`hook`), or unhook them.
+    /// Consumed by `medical_system`.
+    HookIv { patient: u64, hook: bool },
     /// Lie down (`down`) or get up. Consumed by `medical_system`
     /// (`crate::game::medical::lying`).
     Rest { down: bool },

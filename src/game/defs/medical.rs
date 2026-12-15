@@ -138,6 +138,15 @@ pub struct ReactionDef {
     pub clear_per_tick: u32,
 }
 
+/// IV drips: what flows from a hung bag into the patient each tick.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IvDef {
+    /// Blood from a blood bag, in hundredths of a unit.
+    pub blood_per_tick: u32,
+    /// Reagents from a bottle (all of them together), in hundredths.
+    pub reagents_per_tick: u32,
+}
+
 /// Every number of the body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MedicalDef {
@@ -188,6 +197,7 @@ pub struct MedicalDef {
     pub blood: BloodDef,
     pub bleed: BleedDef,
     pub reaction: ReactionDef,
+    pub iv: IvDef,
 }
 
 impl MedicalDef {
