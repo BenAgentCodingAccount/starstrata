@@ -1,6 +1,9 @@
 //! Unit tests for the demo scene.
 
 use super::*;
+
+mod power;
+use crate::game::world::{TileKind, Underlay};
 use crate::game::TileState;
 use crate::game::{engine::NextPersistId, Item};
 use crate::game::{routine::validate_routines, GameEngine, PlayerCommand};
@@ -95,7 +98,7 @@ fn demo_underlay_is_space() {
 fn demo_tiles_outside_hull_are_space_without_subfloor() {
     let engine = GameEngine::new_demo_scene();
     let tm = engine.tile_map();
-    for (x, y) in [(10, 10), (117, 90), (63, 90)] {
+    for (x, y) in [(10, 10), (117, 90), (35, 90)] {
         assert_eq!(
             tm.tile(x, y),
             Some(TileKind::Space),
@@ -167,7 +170,10 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
         Some(TileKind::Airlock)
     );
     assert_eq!(
-        ship.level(0).unwrap().tile_map.tile(3, 1),
+        ship.level(0)
+            .unwrap()
+            .tile_map
+            .tile(SHUTTLE_HELM.0, SHUTTLE_HELM.1),
         Some(TileKind::Helm)
     );
     let link = engine.grids().docks.parent_link(ship.id).expect("docked");
@@ -176,9 +182,11 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
         (link.parent.tile, link.child.tile),
         (STATION_PORT, SHUTTLE_PORT)
     );
-    // Both lamps hang on the reactor's cable run and are powered.
-    assert!(ship.level(0).unwrap().power.powered.contains(&(2, 3)));
-    assert!(ship.level(0).unwrap().power.powered.contains(&(5, 9)));
+    // The cockpit's and the cabin's wall lights are on the reactor's
+    // network and powered.
+    let power = &ship.level(0).unwrap().power;
+    assert!(power.fixture_powered(2, 1, crate::game::world::Heading::N));
+    assert!(power.fixture_powered(3, 9, crate::game::world::Heading::S));
     assert!(
         ship.level(0).unwrap().light.light(5, 4).level > 0,
         "the cabin is lit"
@@ -524,12 +532,12 @@ fn debug_boarding_moves_the_player_between_grids() {
     engine.tick();
     let on_ship = engine.player_position().expect("player");
     assert_eq!(on_ship.grid, crate::game::GridId(1));
-    assert_eq!(on_ship.xy(), (4, 6), "the shuttle's centre tile");
+    assert_eq!(on_ship.xy(), (5, 7), "the shuttle's centre tile");
     assert_eq!(engine.view_grid().id, crate::game::GridId(1));
     // The player walks on the shuttle's tiles now.
     engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::right()));
     engine.tick();
-    assert_eq!(engine.player_position().unwrap().xy(), (5, 6));
+    assert_eq!(engine.player_position().unwrap().xy(), (6, 7));
     // Then the outpost, on its base level (0)...
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
     engine.tick();

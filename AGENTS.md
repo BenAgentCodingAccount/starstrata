@@ -111,7 +111,7 @@ starstrata/
 │   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`) (no sprites)
 │   │   ├── read.rs      # `read::with::<C>(&world)`: read entities through `&World` (read-only accessors take `&self`)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
-│   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes (demo_levels: the station's levels −1 and +1; demo_scene/outpost: the second station)
+│   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes, drawn as text floor plans (`demo_scene/plan.rs`: the legend): the station's level 0 (`station.rs`), its reactor hall and lounge (`demo_levels.rs`), the shuttle (`shuttle.rs`), the outpost (`outpost/`)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen), HUD readouts (`hud.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
 │   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures; `fixtures.rs`: wall lights lit and dark); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order)
 │   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`)

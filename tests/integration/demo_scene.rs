@@ -67,14 +67,16 @@ fn held_movement_key_enqueues_at_most_one_per_tick() {
 }
 
 #[test]
-fn demo_scene_render_entities_returns_16_entities_with_correct_layers() {
+fn demo_scene_render_entities_with_correct_layers() {
     let engine = GameEngine::new_demo_scene();
     let entities = starstrata::render::snapshot::render_entities(&engine);
+    let lights = engine.tile_map().fixtures().len();
 
-    // 16 entities total: 1 player, 4 crew, 5 items, 1 reactor (the
-    // storage room's rations and batteries are inside its storage units)
-    // and 5 wall lights
-    assert_eq!(entities.len(), 16);
+    // On the player's level: 1 player, 4 crew, 5 items, engineering's
+    // reactor (the storage room's rations and batteries are inside its
+    // storage units) and every wall light
+    assert_eq!(lights, 64);
+    assert_eq!(entities.len(), 11 + lights);
 
     // Count by sprite/layer
     let player_count = entities
@@ -102,7 +104,7 @@ fn demo_scene_render_entities_returns_16_entities_with_correct_layers() {
     assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");
     assert_eq!(reactor_count, 1, "exactly 1 reactor on layer 1");
     assert_eq!(item_count, 5, "exactly 5 items on layer 0");
-    assert_eq!(light_count, 5, "and 5 wall lights");
+    assert_eq!(light_count, lights, "and every wall light");
 
     // Verify sorted by ascending layer
     for i in 1..entities.len() {
@@ -129,7 +131,9 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
     assert_eq!(c_count, 4, "exactly 4 crew ('c')");
     assert_eq!(excl_count, 5, "exactly 5 items ('!')");
     assert_eq!(at_count, 1, "exactly 1 player ('@')");
-    assert_eq!(r_count, 1, "exactly 1 reactor ('R')");
+    // 'R' is engineering's reactor and the two cable risers (to the reactor
+    // hall below and the lounge above).
+    assert_eq!(r_count, 3, "1 reactor and 2 risers ('R')");
 }
 
 #[test]
@@ -138,16 +142,16 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&engine);
 
-    // Reactor supplies 20; three machines draw 8 each and two lamps draw 2 each
-    // (demand 28), so the last machine in (x, y) order is shed.
-    assert_eq!(snapshot.power.unpowered_machines, vec![(111, 76)]);
+    // Fifteen reactors supply 300; six machines draw 8 each and 78 wall
+    // lights 2 each (demand 204): nothing is shed.
+    assert!(snapshot.power.unpowered_machines.is_empty());
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
-    assert_eq!(net.supply, 20);
-    assert_eq!(net.demand, 28);
-    assert_eq!(net.machines, 3, "the two lamps are not machines");
-    assert_eq!(net.powered_machines, 2);
+    assert_eq!(net.supply, 300);
+    assert_eq!(net.demand, 204);
+    assert_eq!(net.machines, 6, "the wall lights are not machines");
+    assert_eq!(net.powered_machines, 6);
 }
 
 #[test]
@@ -172,8 +176,7 @@ fn demo_power_switch_off_machine() {
     );
 
     let snapshot = build_snapshot(&engine);
-    // The off machine is unpowered; the other two stay powered (supply 20,
-    // demand now 16).
+    // The off machine is unpowered; the others stay powered.
     assert_eq!(snapshot.power.unpowered_machines, vec![(95, 76)]);
 }
 
@@ -184,28 +187,25 @@ fn demo_power_grid_glyphs() {
     let snapshot = build_snapshot(&engine);
     let grid = snapshot_to_grid(&snapshot);
 
-    // Machine (111, 76) is shed, (95, 76) and (103, 76) are powered.
-    assert_eq!(grid[76][111], 'm');
+    // Engineering's three machines are all powered.
+    assert_eq!(grid[76][111], 'M');
     assert_eq!(grid[76][95], 'M');
     assert_eq!(grid[76][103], 'M');
 }
 
 #[test]
-fn demo_unwired_rooms_are_dark() {
+fn demo_rooms_are_lit() {
     let mut engine = GameEngine::new_demo_scene();
-    // Tick once so the light map accounts for the player's position.
     engine.tick();
     let light = engine.light_map();
 
-    // Unwired lamps (crew quarters, storage, sealed room) give no light.
-    // Each probe tile is on its room's floor, at least 6 tiles from the
-    // player (90, 90) and from any lit source, but not on the lamp itself.
-    assert_eq!(light.light(67, 78).level, 0); // crew quarters
-    assert_eq!(light.light(67, 100).level, 0); // storage
-    assert_eq!(light.light(112, 104).level, 0); // sealed room
-
-    // An engineering floor tile next to a wired lamp is above 10.
-    assert!(light.light(97, 76).level > 10);
+    // A floor tile in each corner room, far from the player (90, 90), is
+    // lit by the wall lights.
+    for (x, y) in [(67, 78), (67, 100), (112, 104), (40, 80), (40, 100)] {
+        assert!(light.light(x, y).level >= 7, "({x}, {y})");
+    }
+    // Right under a light, full brightness.
+    assert_eq!(light.light(100, 73).level, 15);
 }
 
 #[test]

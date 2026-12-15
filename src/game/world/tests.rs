@@ -174,13 +174,18 @@ fn tile_kind_discriminants_round_trip() {
         TileKind::Stairs,
         TileKind::Ladder,
         TileKind::CableRiser,
+        TileKind::Window,
+        TileKind::Table,
+        TileKind::Bunk,
+        TileKind::Locker,
+        TileKind::Hydroponics,
     ];
-    let expected: Vec<u8> = vec![0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
+    let expected: Vec<u8> = (0..=20).collect();
     for (i, kind) in kinds.iter().enumerate() {
         assert_eq!(tile_to_discriminant(*kind), expected[i]);
         assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
     }
-    assert!(discriminant_to_tile(16).is_err());
+    assert!(discriminant_to_tile(21).is_err());
     assert!(discriminant_to_tile(255).is_err());
 }
 

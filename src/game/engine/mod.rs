@@ -189,6 +189,13 @@ impl GameEngine {
         }
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
+        // The reactor hall on the lower deck.
+        for (x, y) in crate::game::demo_levels::HALL_REACTORS {
+            let _ = engine.spawn_with_id((
+                Position::new(crate::game::GridId::PRIMARY, x, y, -1),
+                Decoration { kind: 1 },
+            ));
+        }
         // The demo shuttle: a second grid, docked to the station's airlock.
         let shuttle = engine.grids_mut().spawn_grid(
             Levels::single(Level::new(crate::game::demo_scene::build_demo_shuttle())),

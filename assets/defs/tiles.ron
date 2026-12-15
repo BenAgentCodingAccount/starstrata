@@ -53,4 +53,9 @@
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true), sprite: "tiles/stairs"),
     (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true), sprite: "tiles/ladder"),
     (kind: CableRiser, name: "Cable riser", sprite: "tiles/cable_riser"),
+    (kind: Window, name: "Window", walkable: false, room: Bound, sprite: "tiles/window"),
+    (kind: Table, name: "Table", sprite: "tiles/table"),
+    (kind: Bunk, name: "Bunk", heading: (sprite_per_heading: true), sprite: "tiles/bunk"),
+    (kind: Locker, name: "Locker", heading: (sprite_per_heading: true), sprite: "tiles/locker"),
+    (kind: Hydroponics, name: "Hydroponics tray", sprite: "tiles/hydroponics"),
 ]

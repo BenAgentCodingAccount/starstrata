@@ -55,11 +55,27 @@ pub enum TileKind {
     /// above or below. Cables meet it like a machine. Walkable and holds air.
     /// Built on Floor; deconstructs to Floor.
     CableRiser,
+    /// Window: a pane in a wall frame. Blocks movement and air like a wall
+    /// but lets light and sight through. Built on Floor; deconstructs to
+    /// Floor.
+    Window,
+    /// Table: furniture. Walkable and holds air. Built on Floor;
+    /// deconstructs to Floor.
+    Table,
+    /// Bunk: a bed, drawn per heading. Walkable and holds air. Built on
+    /// Floor; deconstructs to Floor.
+    Bunk,
+    /// Locker: a tall personal locker, drawn per heading. Walkable and holds
+    /// air. Built on Floor; deconstructs to Floor.
+    Locker,
+    /// Hydroponics: a plant tray under a grow light. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    Hydroponics,
 }
 
 impl TileKind {
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 16] = [
+    pub const ALL: [TileKind; 21] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -76,6 +92,11 @@ impl TileKind {
         TileKind::Stairs,
         TileKind::Ladder,
         TileKind::CableRiser,
+        TileKind::Window,
+        TileKind::Table,
+        TileKind::Bunk,
+        TileKind::Locker,
+        TileKind::Hydroponics,
     ];
 }
 
@@ -423,11 +444,11 @@ pub fn initial_state(kind: TileKind) -> Option<TileState> {
     }
 }
 
-/// Whether a tile of `kind` in `state` blocks movement: a wall and space
-/// always, a door or airlock while closed (or with no state), nothing else.
+/// Whether a tile of `kind` in `state` blocks movement: a wall, a window
+/// and space always, a door or airlock while closed (or with no state), nothing else.
 pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
     match kind {
-        TileKind::Wall | TileKind::Space => true,
+        TileKind::Wall | TileKind::Window | TileKind::Space => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -454,6 +475,11 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         13 => Ok(TileKind::Stairs),
         14 => Ok(TileKind::Ladder),
         15 => Ok(TileKind::CableRiser),
+        16 => Ok(TileKind::Window),
+        17 => Ok(TileKind::Table),
+        18 => Ok(TileKind::Bunk),
+        19 => Ok(TileKind::Locker),
+        20 => Ok(TileKind::Hydroponics),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -479,5 +505,10 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Stairs => 13,
         TileKind::Ladder => 14,
         TileKind::CableRiser => 15,
+        TileKind::Window => 16,
+        TileKind::Table => 17,
+        TileKind::Bunk => 18,
+        TileKind::Locker => 19,
+        TileKind::Hydroponics => 20,
     }
 }

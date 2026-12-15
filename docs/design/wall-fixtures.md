@@ -22,9 +22,4 @@ A light is an entity on layer 0, drawn before items, at the heading it shines to
 
 ## Demo
 
-The station's five lamps are now wall lights:
-
-- **Engineering:** two on the north wall, each over a short cable spur from the main line, so they are powered.
-- **Other rooms:** one on the west wall of each of the other three rooms, unwired, so those rooms start dark.
-
-The outpost's two lamps became wall lights on the north walls of its two levels, fed by their cables.
+Every grid of the demo is fully lit: each room has a cable run round its walls with wall lights over it, so every walkable tile has light 7 or more, and every light and machine has power with at least a fifth to spare (`src/game/demo_scene/tests/power.rs`). The floor plans mark a light as `^`, `v`, `[` or `]` (cable, with a light on the wall north, south, west or east; `src/game/demo_scene/plan.rs`). The station's power comes from engineering's reactor and the reactor hall's 14 below.

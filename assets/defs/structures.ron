@@ -20,4 +20,9 @@
     (structure: Stairs, name: "Stairs", cost: [(4, 3)], builds_on: [Floor], becomes: Stairs),
     (structure: Ladder, name: "Ladder", cost: [(4, 2)], builds_on: [Floor], becomes: Ladder),
     (structure: CableRiser, name: "Cable riser", cost: [(4, 1), (5, 2)], builds_on: [Floor], becomes: CableRiser),
+    (structure: Window, name: "Window", cost: [(4, 2)], builds_on: [Floor], becomes: Window),
+    (structure: Table, name: "Table", cost: [(4, 1)], builds_on: [Floor], becomes: Table),
+    (structure: Bunk, name: "Bunk", cost: [(4, 2)], builds_on: [Floor], becomes: Bunk),
+    (structure: Locker, name: "Locker", cost: [(4, 2)], builds_on: [Floor], becomes: Locker),
+    (structure: Hydroponics, name: "Hydroponics tray", cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: Hydroponics),
 ]

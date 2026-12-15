@@ -276,7 +276,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated because the demo's freestanding lamps became wall lights
 /// (SAVE_VERSION 30): its levels hold fixtures and engineering gained two
 /// cable spurs, so the tiles, power and light all differ.
-const DEMO_SCENE_HASH_1000: u64 = 4230179888692499617;
+/// Updated because the demo station was rebuilt from floor plans: a west
+/// wing, furniture, windows, cable runs and wall lights in every room, a
+/// reactor hall of 14 reactors below and a lounge above, and a bigger
+/// shuttle and outpost, so the tiles, entities, power and light all differ.
+const DEMO_SCENE_HASH_1000: u64 = 2808094283073715054;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -408,7 +412,11 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated because the demo's freestanding lamps became wall lights
 /// (SAVE_VERSION 30): its levels hold fixtures and engineering gained two
 /// cable spurs, so the tiles, power and light all differ.
-const DEMO_CREW_HASH_3000: u64 = 6403617280392821783;
+/// Updated because the demo station was rebuilt from floor plans: a west
+/// wing, furniture, windows, cable runs and wall lights in every room, a
+/// reactor hall of 14 reactors below and a lounge above, and a bigger
+/// shuttle and outpost, so the tiles, entities, power and light all differ.
+const DEMO_CREW_HASH_3000: u64 = 6085377705430513088;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -479,8 +487,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     assert!(units > 0, "the storage room has storage units");
     assert_eq!(
         ids.len(),
-        13 + units + carried,
-        "demo scene has 1 player + 4 crew + 5 ground items + 3 reactors, its \
+        27 + units + carried,
+        "demo scene has 1 player + 4 crew + 5 ground items + 17 reactors, its \
          storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -614,8 +622,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     assert_eq!(crew_count, 4, "exactly 4 crew");
     assert_eq!(item_count, 5, "exactly 5 items on the ground");
     assert_eq!(
-        reactor_count, 3,
-        "a reactor on the station, the shuttle and the outpost"
+        reactor_count, 17,
+        "15 reactors on the station (engineering and the hall below), one on the shuttle and one on the outpost"
     );
 
     // Verify hash matches

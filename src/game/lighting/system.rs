@@ -141,26 +141,46 @@ impl LightState {
                 .zs()
                 .map(|z| player.filter(|p| p.grid == id && p.z == z))
                 .collect();
-            let inputs: Vec<LevelInputs> = grid
-                .levels
+            let shining: Vec<Vec<(Position, u16)>> = decorations
                 .iter()
-                .enumerate()
-                .map(|(i, (_, level))| LevelInputs {
-                    generation: level.tile_map.generation(),
-                    powered: level.power.powered.clone(),
-                    powered_fixtures: level.power.powered_fixtures.clone(),
-                    shining: decorations[i]
+                .map(|on_level| {
+                    on_level
                         .iter()
                         .filter(|(_, kind)| defs.decoration_light(*kind) > 0)
                         .copied()
-                        .collect(),
+                        .collect()
+                })
+                .collect();
+            // Compared in place: the powered lists are cloned only when the
+            // light is computed again.
+            let unchanged = self.caches.get(&id).is_some_and(|c| {
+                c.inputs.len() == shining.len()
+                    && c.inputs.iter().zip(grid.levels.iter()).enumerate().all(
+                        |(i, (cached, (_, level)))| {
+                            cached.generation == level.tile_map.generation()
+                                && cached.powered == level.power.powered
+                                && cached.powered_fixtures == level.power.powered_fixtures
+                                && cached.shining == shining[i]
+                                && cached.player_pos == players[i]
+                        },
+                    )
+            });
+            if unchanged {
+                continue;
+            }
+            let inputs: Vec<LevelInputs> = grid
+                .levels
+                .iter()
+                .zip(shining)
+                .enumerate()
+                .map(|(i, ((_, level), shining))| LevelInputs {
+                    generation: level.tile_map.generation(),
+                    powered: level.power.powered.clone(),
+                    powered_fixtures: level.power.powered_fixtures.clone(),
+                    shining,
                     player_pos: players[i],
                 })
                 .collect();
-
-            if self.caches.get(&id).is_some_and(|c| c.inputs == inputs) {
-                continue;
-            }
             self.recompute_count += 1;
             // Openings follow from the tiles: reuse them while no level's
             // tiles changed.

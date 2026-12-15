@@ -46,11 +46,21 @@ pub enum TileVisual {
     /// its own: it hides the room's tiles (`docs/design/z-levels.md`,
     /// *Drawing*).
     Roof,
+    /// A window.
+    Window,
+    /// A table.
+    Table,
+    /// A bunk.
+    Bunk,
+    /// A locker.
+    Locker,
+    /// A hydroponics.
+    Hydroponics,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 22] = [
+    pub const ALL: [TileVisual; 27] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -73,6 +83,11 @@ impl TileVisual {
         TileVisual::LadderBoth,
         TileVisual::CableRiser,
         TileVisual::Roof,
+        TileVisual::Window,
+        TileVisual::Table,
+        TileVisual::Bunk,
+        TileVisual::Locker,
+        TileVisual::Hydroponics,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -131,6 +146,11 @@ impl TileVisual {
                 TileKind::Ladder
             }
             TileVisual::CableRiser => TileKind::CableRiser,
+            TileVisual::Window => TileKind::Window,
+            TileVisual::Table => TileKind::Table,
+            TileVisual::Bunk => TileKind::Bunk,
+            TileVisual::Locker => TileKind::Locker,
+            TileVisual::Hydroponics => TileKind::Hydroponics,
             TileVisual::Roof => return None,
         })
     }
@@ -160,6 +180,11 @@ impl TileVisual {
             TileVisual::LadderBoth => 19,
             TileVisual::CableRiser => 20,
             TileVisual::Roof => 21,
+            TileVisual::Window => 22,
+            TileVisual::Table => 23,
+            TileVisual::Bunk => 24,
+            TileVisual::Locker => 25,
+            TileVisual::Hydroponics => 26,
         }
     }
 }
@@ -189,6 +214,11 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Stairs, _) => TileVisual::Stairs,
         (TileKind::Ladder, _) => TileVisual::LadderUp,
         (TileKind::CableRiser, _) => TileVisual::CableRiser,
+        (TileKind::Window, _) => TileVisual::Window,
+        (TileKind::Table, _) => TileVisual::Table,
+        (TileKind::Bunk, _) => TileVisual::Bunk,
+        (TileKind::Locker, _) => TileVisual::Locker,
+        (TileKind::Hydroponics, _) => TileVisual::Hydroponics,
     }
 }
 
