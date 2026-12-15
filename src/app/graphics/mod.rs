@@ -3,6 +3,7 @@
 
 mod click;
 mod clock;
+mod death_input;
 mod escape_input;
 mod frame;
 mod game_input;

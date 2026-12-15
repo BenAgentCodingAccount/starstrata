@@ -147,7 +147,11 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
    - The health doll in the HUD (display only), with status words; one line in the terminal.
    - Not yet: eyes blurring the view (the doll shows BLURRED and BLIND), and a body's own temperature (the tile's counts).
    - Two EVA sets (suit, helmet, oxygen tank, gas mask) start in the storage room's units.
-2. **Blood.** Bleeding, blood volume, blood types, and the death screen.
+2. **Blood.** Done:
+   - Blood volume, in hundredths of a unit (tg's units: a body holds 560). It refills slowly while nothing bleeds. Below the pale line the doll shows LOW BLOOD; lower still the body suffocates (two tiers), and below the death line it dies.
+   - Bleeding: brute landing past `bleed.from` on a part opens a bleed there, a share of that brute per tick, capped per part. Small bleeds clot on their own; fast ones need treating (phase 3). Burns don't bleed. The doll shows BLEEDING.
+   - Blood types, drawn for each body from the game's random numbers at the frequencies in `medical.ron`, in `PersistId` order. `BloodType::can_give_to` is the ABO and Rh rule; `Body::transfuse` takes blood in, and wrong-type blood starts the reaction (toxin, liver and heart damage, scaled by how much is left, clearing over time). Nothing puts blood in yet: blood bags and syringes come in phases 3 and 5.
+   - The death screen: when the player dies the window pauses on "You died" with Load save (the escape menu's load list), New game and Quit. The terminal says "You died" on the health line; Enter starts a new game, Esc quits.
 3. **Treatment.** Reagents; pills, syringes, bottles and medipens; wound care; medkits; the health analyzer; timed treatment; picking the target zone on the doll; examine text.
 4. **People.** Pulling, and crew reactions to injury.
 5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.

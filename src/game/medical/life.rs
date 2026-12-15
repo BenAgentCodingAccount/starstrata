@@ -7,14 +7,17 @@ use super::exposure::Exposure;
 use super::{Body, BodyPart, DamageKind, Organ, Stage};
 use crate::game::defs::MedicalDef;
 
-/// One tick of `body` under `exposure`; `in_bed` when it lies in a bed.
-/// The dead don't change.
-pub fn live(def: &MedicalDef, body: &mut Body, exposure: &Exposure, in_bed: bool) {
+/// One tick of `body` under `exposure`; `in_bed` when it lies in a bed,
+/// `tick` the tick count (bleeds clot on a rhythm of it). The dead don't
+/// change.
+pub fn live(def: &MedicalDef, body: &mut Body, exposure: &Exposure, in_bed: bool, tick: u64) {
     if body.dead {
         return;
     }
     recover_stamina(def, body);
     breathe(def, body, exposure);
+    bleed(def, body, tick);
+    react(def, body);
     if exposure.vacuum {
         body.hurt(def, DamageKind::Brute, None, def.vacuum.brute_per_tick);
     }
@@ -50,6 +53,39 @@ fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure) {
     if body.stage(def) == Stage::Critical {
         body.hurt(def, DamageKind::Oxy, None, def.critical_oxy_per_tick);
     }
+}
+
+/// Bleeding drains blood, and small bleeds clot; blood comes back while
+/// nothing bleeds. Too little blood suffocates (the blood carries the air).
+fn bleed(def: &MedicalDef, body: &mut Body, tick: u64) {
+    let b = &def.bleed;
+    let lost = body.bleed_rate();
+    body.blood_lost = body.blood_lost.saturating_add(lost).min(def.blood.normal);
+    if (tick + 1).is_multiple_of(u64::from(b.clot_every)) {
+        for rate in body.bleeding.iter_mut().filter(|r| **r < b.clot_below) {
+            *rate = rate.saturating_sub(1);
+        }
+    }
+    if lost == 0 {
+        body.blood_lost = body.blood_lost.saturating_sub(def.blood.regen_per_tick);
+    }
+    let oxy = def.low_blood_oxy(body.blood(def));
+    body.hurt(def, DamageKind::Oxy, None, oxy);
+}
+
+/// Wrong-type blood: toxin and harm to the liver and heart while it is in
+/// the bloodstream, as it clears.
+fn react(def: &MedicalDef, body: &mut Body) {
+    if body.foreign_blood == 0 {
+        return;
+    }
+    let r = &def.reaction;
+    let share = |permille: u32| (body.foreign_blood as u64 * permille as u64 / 1000) as u32;
+    let (toxin, organ) = (share(r.toxin_permille).max(1), share(r.organ_permille));
+    body.hurt(def, DamageKind::Toxin, None, toxin);
+    body.hurt_organ(def, Organ::Liver, organ);
+    body.hurt_organ(def, Organ::Heart, organ);
+    body.foreign_blood = body.foreign_blood.saturating_sub(r.clear_per_tick);
 }
 
 /// Suffocation hurts the brain, toxin the liver; the liver clears toxin

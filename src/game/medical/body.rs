@@ -5,7 +5,7 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
-use super::{BodyPart, DamageKind, Organ};
+use super::{BloodType, BodyPart, DamageKind, Organ};
 use crate::game::defs::MedicalDef;
 
 /// One body part's damage, in hundredths of a point.
@@ -23,7 +23,8 @@ impl PartDamage {
 }
 
 /// A person's body: the player's and every crew member's. The default is
-/// whole and unhurt. Damage is in hundredths of a point.
+/// whole and unhurt, with all its blood, of type O+. Damage is in
+/// hundredths of a point; blood in hundredths of a unit.
 #[derive(Component, Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct Body {
     /// Each part's brute and burn, in [`BodyPart::ALL`] order.
@@ -42,6 +43,15 @@ pub struct Body {
     pub internals: bool,
     /// Dead: nothing changes any more (revival comes later).
     pub dead: bool,
+    /// Its blood type, set when it is made.
+    pub blood_type: BloodType,
+    /// Blood lost, below `medical.ron`'s normal volume.
+    pub blood_lost: u32,
+    /// Each part's bleed, in blood lost per tick, in [`BodyPart::ALL`] order.
+    pub bleeding: [u32; BodyPart::COUNT],
+    /// Blood of the wrong type in the bloodstream (the reaction lasts
+    /// while there is some).
+    pub foreign_blood: u32,
 }
 
 /// How far gone a body is.
@@ -60,6 +70,52 @@ impl Body {
     /// One part's damage.
     pub fn part(&self, part: BodyPart) -> PartDamage {
         self.parts[part.index()]
+    }
+
+    /// Whether it is as whole as a new body (its blood type aside): no
+    /// damage, no lost blood, no bleed, nothing going on.
+    pub fn is_unhurt(&self) -> bool {
+        *self
+            == Body {
+                blood_type: self.blood_type,
+                ..Body::default()
+            }
+    }
+
+    /// A whole body of `blood_type`.
+    pub fn whole(blood_type: BloodType) -> Self {
+        Body {
+            blood_type,
+            ..Body::default()
+        }
+    }
+
+    /// Its blood now.
+    pub fn blood(&self, def: &MedicalDef) -> u32 {
+        def.blood.normal.saturating_sub(self.blood_lost)
+    }
+
+    /// Whether any part bleeds.
+    pub fn is_bleeding(&self) -> bool {
+        self.bleeding.iter().any(|&b| b > 0)
+    }
+
+    /// Blood lost each tick, over every part.
+    pub fn bleed_rate(&self) -> u32 {
+        self.bleeding.iter().sum()
+    }
+
+    /// Take in `amount` of blood of `donor`'s type (a transfusion). Blood
+    /// of a type this body can't take counts against its loss all the same,
+    /// and starts the reaction (`medical.ron`'s `reaction`).
+    pub fn transfuse(&mut self, donor: BloodType, amount: u32) {
+        if self.dead {
+            return;
+        }
+        self.blood_lost = self.blood_lost.saturating_sub(amount);
+        if !donor.can_give_to(self.blood_type) {
+            self.foreign_blood = self.foreign_blood.saturating_add(amount);
+        }
     }
 
     /// One organ's damage.
@@ -170,6 +226,13 @@ impl Body {
         for organ in def.organs.iter().filter(|o| o.part == part) {
             self.hurt_organ(def, organ.organ, spilled);
         }
+        let b = &def.bleed;
+        let cut = self.parts[part.index()]
+            .brute
+            .saturating_sub(before.max(b.from));
+        let opened = (cut as u64 * b.permille as u64 / 1000) as u32;
+        let bleed = &mut self.bleeding[part.index()];
+        *bleed = bleed.saturating_add(opened).min(b.max_per_part);
     }
 
     /// Damage to one organ, up to its most.
@@ -208,19 +271,29 @@ impl Body {
         {
             return Some(format!("its {organ:?} hurt past its most"));
         }
+        if self.blood_lost > def.blood.normal {
+            return Some("more blood lost than a body holds".into());
+        }
+        if self.bleeding.iter().any(|&b| b > def.bleed.max_per_part) {
+            return Some("a bleed past its fastest".into());
+        }
         let whole = [self.toxin, self.oxy]
             .into_iter()
             .any(|d| d > def.max_whole_body);
         (whole || self.stamina > def.stamina.max).then(|| "whole-body damage past its most".into())
     }
 
-    /// Die if health is at the death line or the brain has failed. Death
-    /// ends breathing from a tank.
+    /// Die if health is at the death line, the brain has failed or too
+    /// little blood is left. Death ends breathing from a tank and bleeding.
     pub fn check_death(&mut self, def: &MedicalDef) {
-        if !self.dead && (self.health(def) <= def.dead_at || self.failed(def, Organ::Brain)) {
+        let bled_out = self.blood(def) < def.blood.dead_below;
+        if !self.dead
+            && (self.health(def) <= def.dead_at || self.failed(def, Organ::Brain) || bled_out)
+        {
             self.dead = true;
             self.internals = false;
             self.knocked_ticks = 0;
+            self.bleeding = [0; BodyPart::COUNT];
         }
     }
 }

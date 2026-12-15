@@ -616,6 +616,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // (`GasTank`), item `protection` and `gas_capacity`, and the
     // `ToggleInternals`, `DebugHurt` and `DebugHeal` commands.
     (31, 0x2d116fb63e609976),
+    // 32: blood (`Body`'s blood type, blood lost, bleeds and wrong-type
+    // blood; `medical.ron`'s blood, bleed and reaction numbers).
+    (32, 0x9196c1295c6860b9),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

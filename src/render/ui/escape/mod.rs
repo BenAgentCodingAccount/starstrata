@@ -89,6 +89,19 @@ impl EscapeMenu {
         menu
     }
 
+    /// Open on the load page, its list of saves (the death screen's "Load
+    /// save"). Esc goes up to the main page as usual.
+    pub fn open_load(
+        start_tiles: u32,
+        help: Vec<String>,
+        saves: Vec<String>,
+        name: String,
+    ) -> Self {
+        let mut menu = Self::open(start_tiles, help, saves, name);
+        menu.go(EscapePage::LoadList, 0);
+        menu
+    }
+
     /// Whether the open page takes typing (keys type rather than act).
     pub fn wants_text(&self) -> bool {
         self.page == EscapePage::SaveName

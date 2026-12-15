@@ -15,7 +15,7 @@ use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
 use crate::game::grid::Grids;
 use crate::game::rng::SimRng;
-use crate::game::schedule::with_grids_and_commands;
+use crate::game::schedule::{with_grids_and_commands, TickCount};
 use crate::game::test_room::{Crew, Player};
 use crate::game::world::{PersistId, Piloting, PlayerCommand, Position, TileKind, WorkingOn};
 
@@ -30,9 +30,7 @@ pub fn medical_system(
 ) {
     with_grids_and_commands(world, |world, grids, commands| {
         let missing: Vec<Entity> = missing.iter(world).collect();
-        for who in missing {
-            world.entity_mut(who).insert(Body::default());
-        }
+        give_bodies_to(world, missing);
         take_command(world, commands);
         let ticked: Vec<Ticked> = bodies(world, with_body)
             .into_iter()
@@ -60,8 +58,22 @@ type Unbodied = (Or<(With<Player>, With<Crew>)>, Without<Body>);
 pub fn give_bodies(world: &mut World) {
     let mut query = world.query_filtered::<Entity, Unbodied>();
     let missing: Vec<Entity> = query.iter(world).collect();
+    give_bodies_to(world, missing);
+}
+
+/// Give each of `missing` a whole body, its blood type drawn from the
+/// game's random numbers at `medical.ron`'s frequencies, in `PersistId`
+/// order (so the draws don't depend on query order).
+fn give_bodies_to(world: &mut World, mut missing: Vec<Entity>) {
+    missing.sort_by_key(|&e| world.get::<PersistId>(e).map_or(u64::MAX, |p| p.0));
     for who in missing {
-        world.entity_mut(who).insert(Body::default());
+        let roll = world
+            .get_resource_mut::<SimRng>()
+            .map_or(0, |mut rng| rng.range(0, 999));
+        // A bare world (a scene set up alone) reads the built-in numbers.
+        let defs = world.get_resource::<Defs>().unwrap_or(Defs::builtin());
+        let blood_type = defs.medical.blood_type_at(roll);
+        world.entity_mut(who).insert(Body::whole(blood_type));
     }
 }
 
@@ -111,7 +123,7 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
             body.hurt(&def, kind, part, u32::from(amount));
             body.check_death(&def);
         }
-        PlayerCommand::DebugHeal => body = Body::default(),
+        PlayerCommand::DebugHeal => body = Body::whole(body.blood_type),
         _ => {}
     }
     world.entity_mut(player).insert(body);
@@ -126,7 +138,7 @@ fn tick_body(world: &World, grids: &Grids, who: Entity) -> Option<Ticked> {
     let exposure = exposure(world, grids, who, now);
     // Unhurt in good air with nothing to breathe from: nothing changes.
     let harmless = exposure.breath_ok && !exposure.vacuum && exposure.burn_per_tick == 0;
-    if harmless && !now.internals && *now == Body::default() {
+    if harmless && now.is_unhurt() {
         return None;
     }
     let mut body = now.clone();
@@ -134,7 +146,8 @@ fn tick_body(world: &World, grids: &Grids, who: Entity) -> Option<Ticked> {
         // The mask came off, the tank went or ran dry.
         body.internals = false;
     }
-    life::live(def, &mut body, &exposure, in_bed(world, grids, who));
+    let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+    life::live(def, &mut body, &exposure, in_bed(world, grids, who), tick);
     Some(Ticked {
         who,
         downed: body.downed(def),
