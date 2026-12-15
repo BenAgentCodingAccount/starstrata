@@ -56,6 +56,7 @@ fn fixture_entities(
             sprites
                 .fixture(fixture.kind, lit)
                 .map(|sprite| RenderEntity {
+                    lying: false,
                     sprite,
                     glyph: FIXTURE_GLYPH,
                     position: (u32::from(x), u32::from(y)),
@@ -86,8 +87,10 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
              position,
              heading,
              gear,
+             lying: on_side,
          }| {
             sprites.id(kind).map(|sprite| RenderEntity {
+                lying: on_side,
                 sprite,
                 glyph: thing_glyph(engine.defs(), kind),
                 position,

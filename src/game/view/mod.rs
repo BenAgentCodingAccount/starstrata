@@ -17,6 +17,7 @@ mod health;
 mod load;
 mod medicine;
 mod pull;
+mod rest;
 mod scan;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
@@ -50,6 +51,8 @@ pub struct Thing {
     /// What it holds and wears, for anything with `Equipment` (the player
     /// and crew); [`Gear::NONE`] otherwise.
     pub gear: Gear,
+    /// Whether it lies down (a person resting or down); drawn on its side.
+    pub lying: bool,
 }
 
 /// A single item stack on the ground, for the pick-up list.
@@ -115,6 +118,7 @@ impl GameEngine {
                     position,
                     heading,
                     gear: gear(&entity),
+                    lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
                 });
             }
         }
@@ -127,6 +131,7 @@ impl GameEngine {
                     position,
                     heading,
                     gear: gear(&entity),
+                    lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
                 });
             }
         }
@@ -138,6 +143,7 @@ impl GameEngine {
                     position,
                     heading: Heading::S,
                     gear: Gear::NONE,
+                    lying: false,
                 });
             }
         }
@@ -149,6 +155,7 @@ impl GameEngine {
                     position,
                     heading: Heading::S,
                     gear: Gear::NONE,
+                    lying: false,
                 });
             }
         }

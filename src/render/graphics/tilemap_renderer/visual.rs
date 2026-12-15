@@ -55,11 +55,21 @@ pub enum TileVisual {
     Locker,
     /// A hydroponics.
     Hydroponics,
+    /// An operating table.
+    OperatingTable,
+    /// A medical bed.
+    MedicalBed,
+    /// An IV stand.
+    IvStand,
+    /// A sleeper.
+    Sleeper,
+    /// A body scanner.
+    BodyScanner,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 26] = [
+    pub const ALL: [TileVisual; 31] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -86,6 +96,11 @@ impl TileVisual {
         TileVisual::Bunk,
         TileVisual::Locker,
         TileVisual::Hydroponics,
+        TileVisual::OperatingTable,
+        TileVisual::MedicalBed,
+        TileVisual::IvStand,
+        TileVisual::Sleeper,
+        TileVisual::BodyScanner,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -148,6 +163,11 @@ impl TileVisual {
             TileVisual::Bunk => TileKind::Bunk,
             TileVisual::Locker => TileKind::Locker,
             TileVisual::Hydroponics => TileKind::Hydroponics,
+            TileVisual::OperatingTable => TileKind::OperatingTable,
+            TileVisual::MedicalBed => TileKind::MedicalBed,
+            TileVisual::IvStand => TileKind::IvStand,
+            TileVisual::Sleeper => TileKind::Sleeper,
+            TileVisual::BodyScanner => TileKind::BodyScanner,
             TileVisual::Roof => return None,
         })
     }
@@ -181,6 +201,11 @@ impl TileVisual {
             TileVisual::Bunk => 23,
             TileVisual::Locker => 24,
             TileVisual::Hydroponics => 25,
+            TileVisual::OperatingTable => 26,
+            TileVisual::MedicalBed => 27,
+            TileVisual::IvStand => 28,
+            TileVisual::Sleeper => 29,
+            TileVisual::BodyScanner => 30,
         }
     }
 }
@@ -214,6 +239,11 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Bunk, _) => TileVisual::Bunk,
         (TileKind::Locker, _) => TileVisual::Locker,
         (TileKind::Hydroponics, _) => TileVisual::Hydroponics,
+        (TileKind::OperatingTable, _) => TileVisual::OperatingTable,
+        (TileKind::MedicalBed, _) => TileVisual::MedicalBed,
+        (TileKind::IvStand, _) => TileVisual::IvStand,
+        (TileKind::Sleeper, _) => TileVisual::Sleeper,
+        (TileKind::BodyScanner, _) => TileVisual::BodyScanner,
     }
 }
 

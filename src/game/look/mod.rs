@@ -128,6 +128,9 @@ pub struct TileLook {
     pub crew: Vec<LookCrew>,
     /// Whether the player stands here.
     pub player: bool,
+    /// Who lies here, by `PersistId` (the player or a crew member; the
+    /// lowest id when more than one).
+    pub lying: Option<u64>,
     /// Whether the player, standing here, can climb a ladder up and down:
     /// `(up, down)`. Both false anywhere the player doesn't stand.
     pub climb: (bool, bool),
@@ -288,6 +291,10 @@ impl GameEngine {
             .map(|p| p.0)
             .filter(|_| !roof);
         let player = player && !roof;
+        let lying = crate::game::medical::lying_on(&self.ecs, at)
+            .and_then(|e| self.ecs.get::<PersistId>(e))
+            .map(|p| p.0)
+            .filter(|_| !roof);
         let site = site.filter(|_| !roof);
         let fixtures = if roof {
             Vec::new()
@@ -312,6 +319,7 @@ impl GameEngine {
             fixtures,
             crew,
             player,
+            lying,
             climb,
             site,
             light,

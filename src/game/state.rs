@@ -111,6 +111,8 @@ pub enum ComponentRecord {
     Treating(crate::game::medical::Treating),
     /// `Pulling`: what a person pulls, by `PersistId`. SAVE_VERSION 37+.
     Pulling(u64),
+    /// `Lying`: lying down by choice. SAVE_VERSION 38+.
+    Lying,
 }
 
 /// Record of a character's `Equipment`.

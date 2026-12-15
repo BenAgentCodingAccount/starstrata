@@ -35,7 +35,7 @@ pub(super) fn apply_click(
             let scan = engine.body_by_id(id).and_then(|who| engine.scan_of(who));
             match scan {
                 Some(scan) => {
-                    let title = "Health analyzer".to_string();
+                    let title = "Body readout".to_string();
                     let screen =
                         starstrata::render::mouse::LookScreen::scan(engine.defs(), &scan, title);
                     ui.screens.push(screen);

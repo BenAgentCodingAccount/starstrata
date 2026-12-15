@@ -84,6 +84,8 @@ pub enum StarstrataInput {
     ClimbUp,
     /// Climb down the ladder the player stands on (Page Down)
     ClimbDown,
+    /// Lie down, or get up (R)
+    Rest,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
     SlotKey(u8),
     /// Left mouse button pressed at window pixel `(x, y)` (graphics mode
@@ -194,6 +196,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Enter => Some(StarstrataInput::Confirm),
         KeyCode::PageUp => Some(StarstrataInput::ClimbUp),
         KeyCode::PageDown => Some(StarstrataInput::ClimbDown),
+        KeyCode::Char('r') | KeyCode::Char('R') => Some(StarstrataInput::Rest),
         KeyCode::Char('g') | KeyCode::Char('G') => Some(StarstrataInput::PickUp),
         KeyCode::Char('e') | KeyCode::Char('E') => Some(StarstrataInput::Interact),
         KeyCode::Char('b') | KeyCode::Char('B') => Some(StarstrataInput::Build),

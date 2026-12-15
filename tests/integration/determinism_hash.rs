@@ -300,7 +300,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// cable tiles at ticks 1, 50, 300 and 1000.
 /// Updated for pulling and the medbay spots (SAVE_VERSION 37): the stored
 /// routine definitions changed.
-const DEMO_SCENE_HASH_1000: u64 = 14136090675991700011;
+/// Updated for lying down and the medbay tiles (SAVE_VERSION 38): the stored
+/// tile, structure and medical definitions changed.
+const DEMO_SCENE_HASH_1000: u64 = 8846850529884607052;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -456,7 +458,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// cable tiles at ticks 1, 50, 300 and 1000.
 /// Updated for pulling and the medbay spots (SAVE_VERSION 37): the stored
 /// routine definitions changed.
-const DEMO_CREW_HASH_3000: u64 = 617728350601202369;
+/// Updated for lying down and the medbay tiles (SAVE_VERSION 38): the stored
+/// tile, structure and medical definitions changed.
+const DEMO_CREW_HASH_3000: u64 = 16813860946673847850;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

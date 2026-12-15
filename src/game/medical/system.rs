@@ -19,7 +19,7 @@ use crate::game::grid::Grids;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{with_grids_and_commands, TickCount};
 use crate::game::test_room::{Crew, Player};
-use crate::game::world::{PersistId, Piloting, PlayerCommand, Position, TileKind, WorkingOn};
+use crate::game::world::{PersistId, Piloting, PlayerCommand, WorkingOn};
 
 /// Medical system: gives every player and crew member without a body a
 /// whole one, resolves the player's medical commands (internals, the debug
@@ -108,7 +108,8 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
             | PlayerCommand::DebugHurt { .. }
             | PlayerCommand::DebugHeal
             | PlayerCommand::Treat { .. }
-            | PlayerCommand::TransferReagents { .. }),
+            | PlayerCommand::TransferReagents { .. }
+            | PlayerCommand::Rest { .. }),
         ) => *c,
         _ => return,
     };
@@ -117,6 +118,10 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
         return;
     };
     if medicine_command(world, player, command) {
+        return;
+    }
+    if let PlayerCommand::Rest { down } = command {
+        super::lying::rest(world, player, down);
         return;
     }
     let Some(mut body) = world.get::<Body>(player).cloned() else {
@@ -193,7 +198,8 @@ fn tick_body(world: &World, grids: &Grids, who: Entity) -> Option<Ticked> {
         body: def,
         reagents: &defs.reagents,
     };
-    life::live(rules, &mut body, &exposure, in_bed(world, grids, who), tick);
+    let bed = super::lying::bed_of(world, grids, who);
+    life::live(rules, &mut body, &exposure, bed, tick);
     Some(Ticked {
         who,
         downed: body.downed(def),
@@ -221,18 +227,6 @@ fn apply(world: &mut World, t: Ticked) {
     }
 }
 
-/// Whether `who` lies on a bunk.
-fn in_bed(world: &World, grids: &Grids, who: Entity) -> bool {
-    let Some(at) = world.get::<Position>(who) else {
-        return false;
-    };
-    grids
-        .get(at.grid)
-        .and_then(|g| g.level(at.z))
-        .and_then(|l| l.tile_map.tile(at.x, at.y))
-        == Some(TileKind::Bunk)
-}
-
 /// Whether `who` can't act: dead, critical or knocked down.
 pub fn is_downed(world: &World, who: Entity) -> bool {
     let def = &world.resource::<Defs>().medical;
@@ -253,6 +247,11 @@ pub fn downed_input_system(world: &mut World) {
         return;
     };
     if !is_downed(world, player) {
+        // Lying by choice, only some commands go ahead.
+        if world.get::<super::Lying>(player).is_some() {
+            let mut commands = world.resource_mut::<crate::game::schedule::TickCommands>();
+            commands.0.retain(super::lying::allowed_lying);
+        }
         return;
     }
     // Down, they let go of what they pulled.

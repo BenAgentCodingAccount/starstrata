@@ -38,6 +38,8 @@ const TILES: &[&str] = &[
     "ladder_down",
     "ladder_both",
     "cable_riser",
+    "operating_table",
+    "iv_stand",
 ];
 
 /// Tiles that may be transparent (overlays).
@@ -54,6 +56,9 @@ const HEADING_TILES: &[&str] = &[
     "machine_off",
     "locker",
     "bunk",
+    "medical_bed",
+    "sleeper",
+    "body_scanner",
     "stairs",
     "ramp",
 ];

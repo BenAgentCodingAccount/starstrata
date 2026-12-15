@@ -63,9 +63,12 @@ pub(super) fn compose_frame(
         snapshot.level,
         backend.width(),
     ));
-    if let Some((_, name)) = engine.player().and_then(|p| engine.pulled_by(p)) {
-        let badge = starstrata::render::hud::pull_badge(&name, backend.width());
-        snapshot.ui.push(badge);
+    if let Some(player) = engine.player() {
+        let pulled = engine.pulled_by(player).map(|(_, name)| name);
+        let resting = engine.resting(player);
+        let width = backend.width();
+        let badge = starstrata::render::hud::doing_badge(resting, pulled.as_deref(), width);
+        snapshot.ui.extend(badge);
     }
     push_message(&mut snapshot, backend, ui);
     snapshot

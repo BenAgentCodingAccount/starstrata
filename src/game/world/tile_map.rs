@@ -69,11 +69,26 @@ pub enum TileKind {
     /// Hydroponics: a plant tray under a grow light. Walkable and holds air.
     /// Built on Floor; deconstructs to Floor.
     Hydroponics,
+    /// Operating table: surgery goes best on it. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    OperatingTable,
+    /// Medical bed: lying in it heals faster than a bunk. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    MedicalBed,
+    /// IV stand: a bag hangs on it and drips into a patient beside it. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    IvStand,
+    /// Sleeper: stabilises the patient lying in it and injects reagents; uses power. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    Sleeper,
+    /// Body scanner: reads the body of whoever lies on it. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    BodyScanner,
 }
 
 impl TileKind {
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 20] = [
+    pub const ALL: [TileKind; 25] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -94,6 +109,11 @@ impl TileKind {
         TileKind::Bunk,
         TileKind::Locker,
         TileKind::Hydroponics,
+        TileKind::OperatingTable,
+        TileKind::MedicalBed,
+        TileKind::IvStand,
+        TileKind::Sleeper,
+        TileKind::BodyScanner,
     ];
 }
 
@@ -525,6 +545,11 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         18 => Ok(TileKind::Bunk),
         19 => Ok(TileKind::Locker),
         20 => Ok(TileKind::Hydroponics),
+        21 => Ok(TileKind::OperatingTable),
+        22 => Ok(TileKind::MedicalBed),
+        23 => Ok(TileKind::IvStand),
+        24 => Ok(TileKind::Sleeper),
+        25 => Ok(TileKind::BodyScanner),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -554,5 +579,10 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Bunk => 18,
         TileKind::Locker => 19,
         TileKind::Hydroponics => 20,
+        TileKind::OperatingTable => 21,
+        TileKind::MedicalBed => 22,
+        TileKind::IvStand => 23,
+        TileKind::Sleeper => 24,
+        TileKind::BodyScanner => 25,
     }
 }

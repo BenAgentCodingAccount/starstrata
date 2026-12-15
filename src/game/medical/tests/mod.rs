@@ -155,7 +155,7 @@ fn stamina_at_its_most_knocks_down_but_never_kills() {
         ..Default::default()
     };
     for _ in 0..def.stamina.knockdown_ticks {
-        life::live(rules(&def), &mut body, &air, false, 0);
+        life::live(rules(&def), &mut body, &air, life::Bed::No, 0);
     }
     assert!(!body.downed(&def), "up again");
 }
@@ -167,13 +167,13 @@ fn without_a_breath_suffocation_climbs_and_with_one_it_heals() {
     let def = def();
     let mut body = Body::default();
     let no_air = exposure::Exposure::default();
-    life::live(rules(&def), &mut body, &no_air, false, 0);
+    life::live(rules(&def), &mut body, &no_air, life::Bed::No, 0);
     assert_eq!(body.oxy, def.breathing.suffocate_per_tick);
     let air = exposure::Exposure {
         breath_ok: true,
         ..Default::default()
     };
-    life::live(rules(&def), &mut body, &air, false, 0);
+    life::live(rules(&def), &mut body, &air, life::Bed::No, 0);
     assert_eq!(body.oxy, 0);
 }
 
@@ -187,8 +187,8 @@ fn light_wounds_heal_on_their_own_faster_in_bed_and_heavy_ones_never() {
     let mut light = Body::default();
     light.hurt(&def, DamageKind::Brute, Some(BodyPart::LeftLeg), 1000);
     let mut in_bed = light.clone();
-    life::live(rules(&def), &mut light, &air, false, 0);
-    life::live(rules(&def), &mut in_bed, &air, true, 0);
+    life::live(rules(&def), &mut light, &air, life::Bed::No, 0);
+    life::live(rules(&def), &mut in_bed, &air, life::Bed::Bunk, 0);
     assert_eq!(
         light.part(BodyPart::LeftLeg).brute,
         1000 - def.heal.per_tick
@@ -204,7 +204,7 @@ fn light_wounds_heal_on_their_own_faster_in_bed_and_heavy_ones_never() {
         Some(BodyPart::Chest),
         def.heal.light_below,
     );
-    life::live(rules(&def), &mut heavy, &air, true, 0);
+    life::live(rules(&def), &mut heavy, &air, life::Bed::Bunk, 0);
     assert_eq!(heavy.part(BodyPart::Chest).brute, def.heal.light_below);
 }
 
@@ -219,7 +219,7 @@ fn a_critical_body_gets_worse_until_it_dies() {
     };
     let mut ticks = 0;
     while !body.dead {
-        life::live(rules(&def), &mut body, &air, false, 0);
+        life::live(rules(&def), &mut body, &air, life::Bed::No, 0);
         ticks += 1;
         assert!(ticks < 100_000, "never died");
     }
@@ -445,5 +445,6 @@ fn bodies_and_tanks_come_back_from_a_save() {
 }
 
 mod blood;
+mod lying;
 mod reagents;
 mod treatment;

@@ -178,15 +178,20 @@ fn tile_kind_discriminants_round_trip() {
         TileKind::Bunk,
         TileKind::Locker,
         TileKind::Hydroponics,
+        TileKind::OperatingTable,
+        TileKind::MedicalBed,
+        TileKind::IvStand,
+        TileKind::Sleeper,
+        TileKind::BodyScanner,
     ];
     // 6 was Cable, now laid on the subfloor: never reused.
-    let expected: Vec<u8> = (0..=20).filter(|&d| d != 6).collect();
+    let expected: Vec<u8> = (0..=25).filter(|&d| d != 6).collect();
     for (i, kind) in kinds.iter().enumerate() {
         assert_eq!(tile_to_discriminant(*kind), expected[i]);
         assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
     }
     assert!(discriminant_to_tile(6).is_err());
-    assert!(discriminant_to_tile(21).is_err());
+    assert!(discriminant_to_tile(26).is_err());
     assert!(discriminant_to_tile(255).is_err());
 }
 

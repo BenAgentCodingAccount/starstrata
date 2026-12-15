@@ -73,6 +73,8 @@ pub enum Use {
     Browse,
     /// Pick it up.
     PickUp,
+    /// Read the body of whoever lies on it (the body scanner).
+    Scan,
 }
 
 fn yes() -> bool {

@@ -61,6 +61,8 @@ pub struct RenderEntity {
     /// For a character, its sprites bottom to top (the body among them):
     /// [`SpriteLayers`]. Empty for anything drawn as its one `sprite`.
     pub layers: SpriteLayers,
+    /// Whether it lies down: drawn turned a quarter, on its side.
+    pub lying: bool,
 }
 
 impl RenderEntity {

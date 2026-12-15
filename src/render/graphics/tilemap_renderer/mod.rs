@@ -160,7 +160,9 @@ impl TilemapRenderer {
     /// - Ladder: Solid #6E7480 (110, 116, 128, 255)
     /// - Cable riser: Solid #C9A227 (201, 162, 39, 255)
     /// - Window #6EAAC8, Table #786048, Bunk #5A6E96, Locker #606874,
-    ///   Hydroponics #468C46: Solid, until their sprites load
+    ///   Hydroponics #468C46, and the medbay's operating table #B4C8C8,
+    ///   medical bed #DCE6F0, IV stand #A0B4C8, sleeper #50A0B4 and body
+    ///   scanner #6496C8: Solid, until their sprites load
     pub fn new() -> Self {
         Self {
             styles: [
@@ -294,6 +296,36 @@ impl TilemapRenderer {
                     b: 70,
                     a: 255,
                 }), // Hydroponics #468C46
+                TileStyle::Solid(Color {
+                    r: 180,
+                    g: 200,
+                    b: 200,
+                    a: 255,
+                }), // OperatingTable #B4C8C8
+                TileStyle::Solid(Color {
+                    r: 220,
+                    g: 230,
+                    b: 240,
+                    a: 255,
+                }), // MedicalBed #DCE6F0
+                TileStyle::Solid(Color {
+                    r: 160,
+                    g: 180,
+                    b: 200,
+                    a: 255,
+                }), // IvStand #A0B4C8
+                TileStyle::Solid(Color {
+                    r: 80,
+                    g: 160,
+                    b: 180,
+                    a: 255,
+                }), // Sleeper #50A0B4
+                TileStyle::Solid(Color {
+                    r: 100,
+                    g: 150,
+                    b: 200,
+                    a: 255,
+                }), // BodyScanner #6496C8
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {

@@ -205,6 +205,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
             amount: 500,
         },
         PlayerCommand::DebugHeal,
+        PlayerCommand::Rest { down: true },
         PlayerCommand::Pull { target: Some(3) },
         PlayerCommand::Treat {
             item: 4,
@@ -613,6 +614,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             patient_at: starstrata::game::world::Position::primary(1, 2),
         }),
         ComponentRecord::Pulling(5),
+        ComponentRecord::Lying,
     ]
 }
 
@@ -690,6 +692,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 37: pulling (the `Pull` command, the `Pulling` component) and the
     // routines' `medbay` spot.
     (37, 0x34ed3316ccf5d549),
+    // 38: lying down (the `Rest` command, the `Lying` component), the
+    // medbay's tile kinds (`OperatingTable` to `BodyScanner`, 21 to 25) and
+    // their structures, the `Scan` tile use, the medical bed's healing and
+    // the crawl in `medical.ron`.
+    (38, 0x56bf2a3e9ee69d4a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

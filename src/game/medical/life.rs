@@ -15,10 +15,10 @@ pub struct Rules<'a> {
     pub reagents: &'a [ReagentDef],
 }
 
-/// One tick of `body` under `exposure`; `in_bed` when it lies in a bed,
+/// One tick of `body` under `exposure`; `bed` is the bed it lies in,
 /// `tick` the tick count (bleeds clot on a rhythm of it). The dead don't
 /// change.
-pub fn live(rules: Rules, body: &mut Body, exposure: &Exposure, in_bed: bool, tick: u64) {
+pub fn live(rules: Rules, body: &mut Body, exposure: &Exposure, bed: Bed, tick: u64) {
     if body.dead {
         return;
     }
@@ -34,7 +34,7 @@ pub fn live(rules: Rules, body: &mut Body, exposure: &Exposure, in_bed: bool, ti
     body.hurt(def, DamageKind::Burn, None, exposure.burn_per_tick);
     organs_at_work(def, body);
     if body.stage(def) < Stage::Critical {
-        heal_light_wounds(def, body, in_bed);
+        heal_light_wounds(def, body, bed);
     }
     body.check_death(def);
 }
@@ -113,10 +113,22 @@ fn organs_at_work(def: &MedicalDef, body: &mut Body) {
     body.heal(DamageKind::Toxin, BodyPart::Chest, cleared);
 }
 
+/// The bed a body lies in: none, a bunk, or a medical bed (faster).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bed {
+    No,
+    Bunk,
+    Medical,
+}
+
 /// Light brute and burn heal on their own, faster in a bed.
-fn heal_light_wounds(def: &MedicalDef, body: &mut Body, in_bed: bool) {
+fn heal_light_wounds(def: &MedicalDef, body: &mut Body, bed: Bed) {
     let h = &def.heal;
-    let rate = if in_bed { h.bed_per_tick } else { h.per_tick };
+    let rate = match bed {
+        Bed::No => h.per_tick,
+        Bed::Bunk => h.bed_per_tick,
+        Bed::Medical => h.medical_bed_per_tick,
+    };
     for part in BodyPart::ALL {
         let p = body.part(part);
         if p.brute > 0 && p.brute < h.light_below {
