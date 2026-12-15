@@ -1,6 +1,7 @@
 //! Crew systems: routine planning and path following.
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::{QueryState, With};
 use bevy_ecs::world::World;
 
 use crate::game::equipment::load::extra_step_ticks;
@@ -8,6 +9,7 @@ use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
 use crate::game::systems::{person_at, push_items_off};
+use crate::game::test_room::Crew;
 use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown};
 
 /// Crew movement system: crew follow their `Path` one step every
@@ -15,19 +17,9 @@ use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine
 /// carry, [`extra_step_ticks`]), opening closed doors in their way and
 /// closing doors they opened once they're past. Runs after the player's
 /// movement/interact/item systems.
-pub fn crew_move_system(world: &mut World) {
+pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Crew>>) {
     with_grids(world, |world, grids| {
-        // Collect crew in ascending PersistId order; never rely on query order.
-        let mut crew: Vec<(u64, Entity)> = Vec::new();
-        let mut query = world.query::<(Entity, &crate::game::world::PersistId)>();
-        for (entity, persist_id) in query.iter(world) {
-            if world.get::<crate::game::test_room::Crew>(entity).is_some() {
-                crew.push((persist_id.0, entity));
-            }
-        }
-        crew.sort_by_key(|(id, _)| *id);
-
-        for (_persist_id, entity) in crew {
+        for entity in crew_in_order(world, crew) {
             // A downed crew member (critical, dead, knocked down) can't move.
             if crate::game::medical::is_downed(world, entity) {
                 continue;
@@ -301,19 +293,9 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 ///    - At or near spot: decrement idle_ticks_left. When 0, pick a wander
 ///      target with SimRng, path to it if it can, and reset
 ///      idle_ticks_left either way.
-pub fn crew_plan_system(world: &mut World) {
+pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Crew>>) {
     with_grids(world, |world, grids| {
-        // Collect crew in ascending PersistId order.
-        let mut crew: Vec<(u64, Entity)> = Vec::new();
-        let mut query = world.query::<(Entity, &crate::game::world::PersistId)>();
-        for (entity, persist_id) in query.iter(world) {
-            if world.get::<crate::game::test_room::Crew>(entity).is_some() {
-                crew.push((persist_id.0, entity));
-            }
-        }
-        crew.sort_by_key(|(id, _)| *id);
-
-        for (_persist_id, entity) in crew {
+        for entity in crew_in_order(world, crew) {
             // A downed crew member's routine stops (`docs/design/medical.md`, 20).
             if crate::game::medical::is_downed(world, entity) {
                 continue;
@@ -507,6 +489,18 @@ fn retarget(
     if !path.0.is_empty() && ends_there != to_medbay {
         path.0.clear();
     }
+}
+
+/// What the crew systems' queries read: each crew member and its id.
+type CrewIds = (Entity, &'static crate::game::world::PersistId);
+
+/// The crew, in ascending `PersistId` order (never query order, AGENTS.md
+/// Rule #5). The query is the system's own, so it is built once and
+/// visits only crew, not every entity with an id (items included).
+fn crew_in_order(world: &World, crew: &mut QueryState<CrewIds, With<Crew>>) -> Vec<Entity> {
+    let mut found: Vec<(u64, Entity)> = crew.iter(world).map(|(e, id)| (id.0, e)).collect();
+    found.sort_unstable_by_key(|(id, _)| *id);
+    found.into_iter().map(|(_, e)| e).collect()
 }
 
 /// The game's definitions.
