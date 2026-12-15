@@ -219,3 +219,40 @@ fn iv_rows_hang_a_bag_and_hook_up_whoever_lies_beside_it() {
         }
     );
 }
+
+#[test]
+fn a_powered_sleeper_with_someone_in_it_offers_its_reagents() {
+    use crate::game::medical::Reagent;
+    let engine = GameEngine::new_demo_scene();
+    let mut look = engine.look_at(80, 90).expect("a corridor tile");
+    look.light = 15;
+    look.crew.clear();
+    look.tile = crate::game::world::TileKind::Sleeper;
+    look.powered = true;
+    look.lying = Some(5);
+    let stock = [(Reagent::Dexalin, "Dexalin".to_string())];
+    let menu = ContextMenu::open(&look, (5, 5), &[]).with_sleeper(&stock);
+    let inject = MenuChoice::SleeperInject(Reagent::Dexalin);
+    assert!(menu
+        .rows
+        .iter()
+        .any(|(l, c)| l == "Inject Dexalin" && *c == inject));
+    assert_eq!(
+        menu.rows.last().map(|(l, _)| l.as_str()),
+        Some("Detailed look")
+    );
+    assert_eq!(
+        apply_choice(&inject, &look, at(80, 91, Heading::N)),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::SleeperInject {
+                dx: 0,
+                dy: -1,
+                reagent: Reagent::Dexalin
+            }],
+            message: None,
+        }
+    );
+    look.powered = false;
+    let menu = ContextMenu::open(&look, (5, 5), &[]).with_sleeper(&stock);
+    assert!(!menu.rows.iter().any(|(l, _)| l.starts_with("Inject")));
+}

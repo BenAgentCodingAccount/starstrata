@@ -304,7 +304,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// tile, structure and medical definitions changed.
 /// Updated for blood bags and IV drips (SAVE_VERSION 39): the stored item
 /// and medical definitions changed.
-const DEMO_SCENE_HASH_1000: u64 = 8557137714450117063;
+/// Updated for the sleeper (SAVE_VERSION 40): the stored medical
+/// definitions changed.
+const DEMO_SCENE_HASH_1000: u64 = 6454820583623418576;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -464,7 +466,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// tile, structure and medical definitions changed.
 /// Updated for blood bags and IV drips (SAVE_VERSION 39): the stored item
 /// and medical definitions changed.
-const DEMO_CREW_HASH_3000: u64 = 7717111285260649557;
+/// Updated for the sleeper (SAVE_VERSION 40): the stored medical
+/// definitions changed.
+const DEMO_CREW_HASH_3000: u64 = 6295518172310656486;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

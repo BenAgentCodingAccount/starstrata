@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
-use crate::game::medical::{BloodType, BodyPart, Organ};
+use crate::game::medical::{BloodType, BodyPart, Organ, Reagent};
 
 /// One body part's numbers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,6 +147,15 @@ pub struct IvDef {
     pub reagents_per_tick: u32,
 }
 
+/// The sleeper: the reagents it injects, a dose of each at a time, never
+/// past `most` of one in the occupant's blood (hundredths of a unit).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SleeperDef {
+    pub reagents: Vec<Reagent>,
+    pub dose: u32,
+    pub most: u32,
+}
+
 /// Every number of the body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MedicalDef {
@@ -198,6 +207,7 @@ pub struct MedicalDef {
     pub bleed: BleedDef,
     pub reaction: ReactionDef,
     pub iv: IvDef,
+    pub sleeper: SleeperDef,
 }
 
 impl MedicalDef {
@@ -288,6 +298,11 @@ impl Defs {
             || m.stamina.max == 0
         {
             return Err("medical.ron: health and damage limits must be above 0".to_string());
+        }
+        if m.sleeper.reagents.is_empty() || m.sleeper.dose == 0 || m.sleeper.most == 0 {
+            return Err(
+                "medical.ron: the sleeper gives some reagent, in doses above 0".to_string(),
+            );
         }
         let shares: u32 = m.blood.types.iter().map(|t| t.1).sum();
         let types_once = BloodType::ALL

@@ -119,7 +119,8 @@ fn take_command(world: &mut World, grids: &Grids, commands: &mut VecDeque<Player
             | PlayerCommand::TransferReagents { .. }
             | PlayerCommand::Rest { .. }
             | PlayerCommand::HangIv { .. }
-            | PlayerCommand::HookIv { .. }),
+            | PlayerCommand::HookIv { .. }
+            | PlayerCommand::SleeperInject { .. }),
         ) => *c,
         _ => return,
     };
@@ -167,16 +168,13 @@ fn take_command(world: &mut World, grids: &Grids, commands: &mut VecDeque<Player
 fn iv_command(world: &mut World, grids: &Grids, player: Entity, command: PlayerCommand) -> bool {
     match command {
         PlayerCommand::HangIv { item, dx, dy } => {
-            let Some(&at) = world.get::<Position>(player) else {
-                return true;
-            };
-            let (x, y) = (
-                i32::from(at.x) + i32::from(dx),
-                i32::from(at.y) + i32::from(dy),
-            );
-            if let (Ok(x), Ok(y)) = (u16::try_from(x), u16::try_from(y)) {
-                let stand = Position { x, y, ..at };
+            if let Some(stand) = beside(world, player, dx, dy) {
                 let _ = super::iv::hang(world, grids, player, item, stand);
+            }
+        }
+        PlayerCommand::SleeperInject { dx, dy, reagent } => {
+            if let Some(at) = beside(world, player, dx, dy) {
+                let _ = super::sleeper::inject(world, grids, player, at, reagent);
             }
         }
         PlayerCommand::HookIv { patient, hook } => {
@@ -185,6 +183,14 @@ fn iv_command(world: &mut World, grids: &Grids, player: Entity, command: PlayerC
         _ => return false,
     }
     true
+}
+
+/// The tile at offset `(dx, dy)` from `who`, on their level.
+fn beside(world: &World, who: Entity, dx: i8, dy: i8) -> Option<Position> {
+    let at = *world.get::<Position>(who)?;
+    let x = u16::try_from(i32::from(at.x) + i32::from(dx)).ok()?;
+    let y = u16::try_from(i32::from(at.y) + i32::from(dy)).ok()?;
+    Some(Position { x, y, ..at })
 }
 
 /// Carry out a medicine command for `player`, if `command` is one;

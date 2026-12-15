@@ -134,7 +134,7 @@ pub fn grid_networks(
 
     // --- Single pass: collect cable, machine, and lamp tiles ---
     let mut cable_cells: Vec<(u16, u16)> = Vec::new();
-    let mut machine_cells: Vec<(u16, u16, bool)> = Vec::new(); // (x, y, on)
+    let mut machine_cells: Vec<(u16, u16, TileKind, bool)> = Vec::new(); // (x, y, kind, on)
     let mut lamp_cells: Vec<(u16, u16)> = Vec::new();
     let (tiles, states) = tile_map.cells();
     let laid = tile_map.laid_cells();
@@ -146,12 +146,12 @@ pub fn grid_networks(
                 cable_cells.push((x, y));
             }
             match tiles[idx] {
-                TileKind::Machine => {
+                kind if kind.is_machine() => {
                     let on = match states[idx] {
                         Some(TileState::Machine { on }) => on,
                         _ => true, // a machine with no state counts as on
                     };
-                    machine_cells.push((x, y, on));
+                    machine_cells.push((x, y, kind, on));
                 }
                 TileKind::Lamp => lamp_cells.push((x, y)),
                 _ => {}
@@ -256,7 +256,7 @@ pub fn grid_networks(
     // lamps that are not next to any cable are not connected to a network.
     let mut consumers: Vec<Consumer> = Vec::new();
     let mut consumer_touched: Vec<Vec<usize>> = Vec::new();
-    for (mx, my, on) in machine_cells {
+    for (mx, my, kind, on) in machine_cells {
         let touched = touched_nets(tile_map, &cable_index, &cable_net, mx, my);
         if touched.is_empty() {
             continue;
@@ -264,7 +264,7 @@ pub fn grid_networks(
         consumers.push(Consumer {
             x: mx,
             y: my,
-            draw: draw_of(mx, my, TileKind::Machine),
+            draw: draw_of(mx, my, kind),
             on,
             machine: true,
             wall: None,

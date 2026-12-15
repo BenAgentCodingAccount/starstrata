@@ -177,8 +177,19 @@ fn right_click(
         .map(|(id, _)| id);
     let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows)
         .with_held(held.as_ref())
-        .with_pull(pulling);
+        .with_pull(pulling)
+        .with_sleeper(&sleeper_stock(engine));
     ui.screens.push(menu);
+}
+
+/// The reagents a sleeper gives, with their names.
+fn sleeper_stock(engine: &GameEngine) -> Vec<(starstrata::game::medical::Reagent, String)> {
+    let defs = engine.defs();
+    let stock = &defs.medical.sleeper.reagents;
+    stock
+        .iter()
+        .map(|&r| (r, defs.reagent(r).name.clone()))
+        .collect()
 }
 
 /// What the player holds in the active hand, if it treats or scans.

@@ -34,6 +34,8 @@ pub enum MenuChoice {
     /// Hook the person with this id up to the IV beside them (`true`), or
     /// unhook them.
     HookIv { patient: u64, hook: bool },
+    /// Have the sleeper inject its occupant with a dose of this reagent.
+    SleeperInject(crate::game::medical::Reagent),
     /// Climb the ladder the player stands on, up (`true`) or down.
     Climb(bool),
     /// The detailed look window.
@@ -214,6 +216,27 @@ impl ContextMenu {
         self
     }
 
+    /// On a powered sleeper with someone in it, add an "Inject <name>" row
+    /// for each reagent it gives (`stock`: each reagent and its name),
+    /// before Detailed look.
+    pub fn with_sleeper(mut self, stock: &[(crate::game::medical::Reagent, String)]) -> Self {
+        let look = &self.look;
+        let sleeper = look.tile == crate::game::world::TileKind::Sleeper;
+        if !sleeper || look.dark() || look.lying.is_none() || !look.powered {
+            return self;
+        }
+        let rows = stock.iter().map(|(reagent, name)| {
+            (
+                format!("Inject {name}"),
+                MenuChoice::SleeperInject(*reagent),
+            )
+        });
+        let at = self.rows.len().saturating_sub(1);
+        self.rows.splice(at..at, rows);
+        self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
     /// A key: arrows move, Enter chooses, Esc closes.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
         match self.menu.handle(input) {
@@ -311,16 +334,22 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
         ),
         MenuChoice::HangIv(item) => {
-            let (dx, dy) = (
-                (i32::from(x) - i32::from(player.x)) as i8,
-                (i32::from(y) - i32::from(player.y)) as i8,
-            );
+            let (dx, dy) = offset(player, x, y);
             let hang = PlayerCommand::HangIv {
                 item: *item,
                 dx,
                 dy,
             };
             beside(player, x, y, enqueue(hang))
+        }
+        MenuChoice::SleeperInject(reagent) => {
+            let (dx, dy) = offset(player, x, y);
+            let command = PlayerCommand::SleeperInject {
+                dx,
+                dy,
+                reagent: *reagent,
+            };
+            beside(player, x, y, enqueue(command))
         }
         MenuChoice::HookIv { patient, hook } => {
             let command = PlayerCommand::HookIv {
@@ -365,4 +394,11 @@ fn enqueue(command: PlayerCommand) -> ClickEffect {
         commands: vec![command],
         message: None,
     }
+}
+
+/// The offset of tile `(x, y)` from the player (clamped; a far tile is
+/// refused before its offset matters).
+fn offset(player: PlayerAt, x: u16, y: u16) -> (i8, i8) {
+    let d = |to: u16, from: u16| (i32::from(to) - i32::from(from)).clamp(-127, 127) as i8;
+    (d(x, player.x), d(y, player.y))
 }

@@ -30,6 +30,8 @@ pub struct Exposure {
     pub cold: bool,
     /// The tile is hot enough to hurt (before protection).
     pub hot: bool,
+    /// It lies in a powered sleeper: a critical body gets no worse.
+    pub stabilised: bool,
 }
 
 /// The gas on the tile at `at`: none off any level.
@@ -87,5 +89,6 @@ pub fn exposure(world: &World, grids: &Grids, who: Entity, body: &Body) -> Expos
         burn_per_tick: raw * (100 - kept_out) / 100,
         cold,
         hot: raw > 0 && !cold,
+        stabilised: super::sleeper::holds(world, grids, who),
     }
 }

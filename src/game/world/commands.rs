@@ -92,6 +92,14 @@ pub enum PlayerCommand {
     /// hung on it, within reach) up to the IV (`hook`), or unhook them.
     /// Consumed by `medical_system`.
     HookIv { patient: u64, hook: bool },
+    /// Have the sleeper at offset `(dx, dy)` inject whoever lies in it
+    /// with a dose of `reagent`. Consumed by `medical_system`
+    /// (`crate::game::medical::sleeper`).
+    SleeperInject {
+        dx: i8,
+        dy: i8,
+        reagent: crate::game::medical::Reagent,
+    },
     /// Lie down (`down`) or get up. Consumed by `medical_system`
     /// (`crate::game::medical::lying`).
     Rest { down: bool },
