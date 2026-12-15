@@ -61,7 +61,8 @@ fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure, effects: Effe
     if body.failed(def, Organ::Heart) && !effects.heart_supported {
         body.hurt(def, DamageKind::Oxy, None, def.heart_failure_oxy_per_tick);
     }
-    if body.stage(def) == Stage::Critical && !effects.stabilised {
+    let stabilised = effects.stabilised || exposure.stabilised;
+    if body.stage(def) == Stage::Critical && !stabilised {
         body.hurt(def, DamageKind::Oxy, None, def.critical_oxy_per_tick);
     }
 }

@@ -25,6 +25,7 @@ pub mod life;
 pub mod lying;
 pub mod medicine;
 pub mod reagents;
+pub mod sleeper;
 pub mod system;
 pub mod treatment;
 pub mod wound_care;

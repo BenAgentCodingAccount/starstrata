@@ -87,6 +87,16 @@ pub enum TileKind {
 }
 
 impl TileKind {
+    /// Whether it is a machine on a power network: it draws its tile's
+    /// `power_draw` while on. A plain `Machine` can be switched off (its
+    /// `TileState`); the medical machines are always on.
+    pub fn is_machine(self) -> bool {
+        matches!(
+            self,
+            TileKind::Machine | TileKind::Sleeper | TileKind::BodyScanner
+        )
+    }
+
     /// Every tile kind, in declaration order.
     pub const ALL: [TileKind; 25] = [
         TileKind::Wall,

@@ -183,3 +183,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - Blood bags, one of each type (`blood_bag` in `items.ron`: the donor's type and 200 units). What is left is kept per bag (`BloodLeft`).
      - IV drips (`medical/iv.rs`): hold a blood bag or a bottle and right-click an IV stand within reach: "Hang ... on the IV stand" puts it on the stand's tile (picking it up takes it down). Right-click someone lying beside the stand: "Hook up the IV". Each tick a bag transfuses `iv.blood_per_tick` of its type (wrong blood starts the reaction), a bottle gives `iv.reagents_per_tick` of its reagents. The line comes out when the bag runs dry or is taken, or the patient gets up or is moved away; "Unhook the IV" takes it out. `IvLine` is saved.
      - Not yet: drawing blood with a syringe, and a readout of the bag's blood in the inventory label.
+   - **5c, the sleeper. Done:**
+     - While powered, a sleeper keeps whoever lies in it stable: a critical body gets no worse, as with inaprovaline (`medical/sleeper.rs`, through `Exposure.stabilised`).
+     - Right-click a powered sleeper with someone in it: an "Inject <reagent>" row for each reagent in `medical.ron`'s `sleeper` (inaprovaline, dexalin, bicaridine, kelotane, dylovene). Each gives a `dose`, never past `most` of one reagent in the occupant's blood. The command is `SleeperInject`.
+     - The medical machines (sleeper, body scanner) are now power consumers (`TileKind::is_machine`); in 5a they never got power.

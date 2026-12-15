@@ -214,6 +214,11 @@ fn sample_commands() -> Vec<PlayerCommand> {
             patient: 2,
             hook: true,
         },
+        PlayerCommand::SleeperInject {
+            dx: 0,
+            dy: -1,
+            reagent: starstrata::game::medical::Reagent::Dexalin,
+        },
         PlayerCommand::Rest { down: true },
         PlayerCommand::Pull { target: Some(3) },
         PlayerCommand::Treat {
@@ -719,6 +724,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `iv`, the `HangIv` and `HookIv` commands, the `BloodLeft` and
     // `IvLine` components).
     (39, 0x55340ff37dd5b7b5),
+    // 40: the sleeper (`medical.ron`'s `sleeper`, the `SleeperInject`
+    // command).
+    (40, 0x1954a271dd92cc55),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
