@@ -153,8 +153,12 @@ fn medicine_command(world: &mut World, player: Entity, command: PlayerCommand) -
             .map(|c| c.item)
     };
     match command {
-        PlayerCommand::Treat { item, part } => {
-            let _ = treatment::start(world, player, item, part);
+        PlayerCommand::Treat {
+            item,
+            part,
+            patient,
+        } => {
+            let _ = treatment::start(world, player, item, part, patient);
         }
         PlayerCommand::TransferReagents { from, to } => {
             if let (Some(from), Some(to)) = (find(world, from), find(world, to)) {

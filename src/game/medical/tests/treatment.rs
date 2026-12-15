@@ -41,7 +41,11 @@ fn hurt(engine: &mut GameEngine, part: BodyPart, amount: u16) {
 }
 
 fn treat(engine: &mut GameEngine, item: u64, part: BodyPart) {
-    engine.enqueue(PlayerCommand::Treat { item, part });
+    engine.enqueue(PlayerCommand::Treat {
+        item,
+        part,
+        patient: None,
+    });
     engine.tick();
 }
 
@@ -211,4 +215,147 @@ fn a_treatment_under_way_comes_back_from_a_save() {
     ticks(&mut engine, 60);
     ticks(&mut loaded, 60);
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+/// The first crew member (by `PersistId`), and their `PersistId`.
+fn a_crew_member(engine: &mut GameEngine) -> (Entity, u64) {
+    let mut query = engine
+        .ecs
+        .query_filtered::<(Entity, &PersistId), bevy_ecs::query::With<crate::game::test_room::Crew>>();
+    let mut crew: Vec<(u64, Entity)> = query.iter(&engine.ecs).map(|(e, id)| (id.0, e)).collect();
+    crew.sort_unstable();
+    let (id, e) = crew[0];
+    (e, id)
+}
+
+/// Stand the player beside `who`, and stop `who` moving (their routine
+/// would walk them off).
+fn stand_beside(engine: &mut GameEngine, who: Entity) {
+    let at = *engine.ecs.get::<Position>(who).unwrap();
+    engine
+        .ecs
+        .entity_mut(who)
+        .remove::<crate::game::world::Routine>();
+    engine
+        .ecs
+        .entity_mut(who)
+        .insert(crate::game::world::Path(Vec::new()));
+    let player = engine.player().unwrap();
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(Position { x: at.x + 1, ..at });
+}
+
+#[test]
+fn a_crew_member_beside_you_can_be_treated_faster_than_yourself() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (crew, crew_id) = a_crew_member(&mut engine);
+    stand_beside(&mut engine, crew);
+    let mut body = body_of(&engine, crew);
+    body.hurt(&def(), DamageKind::Brute, Some(BodyPart::RightArm), 3000);
+    engine.ecs.entity_mut(crew).insert(body);
+    let pack = hold(&mut engine, BRUISE_PACK, 1);
+    engine.enqueue(PlayerCommand::Treat {
+        item: pack,
+        part: BodyPart::RightArm,
+        patient: Some(crew_id),
+    });
+    engine.tick();
+    let t = *engine
+        .ecs
+        .get::<Treating>(engine.player().unwrap())
+        .expect("under way");
+    assert_eq!(t.patient, crew_id);
+    assert_eq!(
+        t.total,
+        care(BRUISE_PACK).ticks,
+        "no slower on someone else"
+    );
+    ticks(&mut engine, u32::from(t.total) + 1);
+    assert!(body_of(&engine, crew).part(BodyPart::RightArm).brute < 1500);
+}
+
+#[test]
+fn someone_out_of_reach_cannot_be_treated() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (crew, crew_id) = a_crew_member(&mut engine);
+    let mut body = body_of(&engine, crew);
+    body.hurt(&def(), DamageKind::Brute, Some(BodyPart::RightArm), 3000);
+    engine.ecs.entity_mut(crew).insert(body);
+    let pack = hold(&mut engine, BRUISE_PACK, 1);
+    engine.enqueue(PlayerCommand::Treat {
+        item: pack,
+        part: BodyPart::RightArm,
+        patient: Some(crew_id),
+    });
+    engine.tick();
+    assert!(engine
+        .ecs
+        .get::<Treating>(engine.player().unwrap())
+        .is_none());
+}
+
+#[test]
+fn the_patient_moving_breaks_it_off() {
+    let mut engine = GameEngine::new_demo_scene();
+    let (crew, crew_id) = a_crew_member(&mut engine);
+    stand_beside(&mut engine, crew);
+    let mut body = body_of(&engine, crew);
+    body.hurt(&def(), DamageKind::Brute, Some(BodyPart::Chest), 3000);
+    engine.ecs.entity_mut(crew).insert(body);
+    let pack = hold(&mut engine, BRUISE_PACK, 1);
+    engine.enqueue(PlayerCommand::Treat {
+        item: pack,
+        part: BodyPart::Chest,
+        patient: Some(crew_id),
+    });
+    engine.tick();
+    let at = *engine.ecs.get::<Position>(crew).unwrap();
+    engine
+        .ecs
+        .entity_mut(crew)
+        .insert(Position { y: at.y + 1, ..at });
+    ticks(&mut engine, 2);
+    assert!(engine
+        .ecs
+        .get::<Treating>(engine.player().unwrap())
+        .is_none());
+}
+
+#[test]
+fn the_analyzer_reads_numbers_and_a_look_reads_words() {
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    let scan = engine.scan_of(player).unwrap();
+    assert_eq!(scan.health, 10000);
+    assert_eq!(scan.blood, scan.blood_normal);
+    assert!(scan.reagents.is_empty());
+    let calm = engine.injuries_of(player).unwrap();
+    assert_eq!((calm.brute, calm.bleeding, calm.dead), (0, false, false));
+    hurt(&mut engine, BodyPart::LeftLeg, 4000);
+    let scan = engine.scan_of(player).unwrap();
+    let leg = scan
+        .parts
+        .iter()
+        .find(|p| p.part == BodyPart::LeftLeg)
+        .unwrap();
+    assert_eq!(leg.brute, 4000);
+    assert!(leg.bleeding > 0);
+    let seen = engine.injuries_of(player).unwrap();
+    assert!(seen.brute > 0 && seen.bleeding);
+    let id = engine.ecs.get::<PersistId>(player).unwrap().0;
+    assert_eq!(engine.body_by_id(id), Some(player));
+}
+
+#[test]
+fn the_first_aid_and_advanced_kits_hold_an_analyzer() {
+    for kit in [FIRST_AID_KIT, 59] {
+        let def = Defs::builtin().item(kit).unwrap();
+        let analyzer = def
+            .starts_with
+            .iter()
+            .any(|s| Defs::builtin().item(s.item).unwrap().scans);
+        assert!(analyzer, "{}", def.name);
+    }
 }

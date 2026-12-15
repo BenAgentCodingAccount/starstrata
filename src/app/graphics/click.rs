@@ -26,6 +26,23 @@ pub(super) fn apply_click(
         ClickEffect::Look(screen) => ui.screens.push(screen),
         ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
         ClickEffect::OpenContainer(id) => ui.inventory.open_container(id),
+        ClickEffect::Treat { patient, item } => engine.enqueue(PlayerCommand::Treat {
+            item,
+            part: ui.target,
+            patient: Some(patient),
+        }),
+        ClickEffect::Scan(id) => {
+            let scan = engine.body_by_id(id).and_then(|who| engine.scan_of(who));
+            match scan {
+                Some(scan) => {
+                    let title = "Health analyzer".to_string();
+                    let screen =
+                        starstrata::render::mouse::LookScreen::scan(engine.defs(), &scan, title);
+                    ui.screens.push(screen);
+                }
+                None => ui.say("Nothing to scan"),
+            }
+        }
     }
 }
 

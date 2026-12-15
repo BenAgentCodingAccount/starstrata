@@ -28,6 +28,8 @@ pub enum ItemChoice {
     Treat,
     /// Move reagents from one bottle or syringe to another.
     Transfer { from: u64, to: u64 },
+    /// Read your own body with a health analyzer.
+    ScanSelf,
 }
 
 /// One row: its label, what it does, and the refusal that dims it.

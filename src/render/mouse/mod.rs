@@ -109,6 +109,11 @@ pub enum ClickEffect {
     /// Open the container with this `PersistId` (a box on the floor, a
     /// storage unit) as a pane of the inventory.
     OpenContainer(u64),
+    /// Treat the person `patient` with the carried `item`, at the target
+    /// zone (the window knows it).
+    Treat { patient: u64, item: u64 },
+    /// Show the health analyzer's readout of the person with this id.
+    Scan(u64),
 }
 
 /// The effect of acting on tile `(x, y)` with `command`: in reach it is
@@ -260,5 +265,7 @@ mod menu;
 pub use look::*;
 pub use menu::*;
 
+#[cfg(test)]
+mod people_tests;
 #[cfg(test)]
 mod tests;

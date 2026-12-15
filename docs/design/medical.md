@@ -164,6 +164,10 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - Medkits: containers whose `starts_with` in `items.ron` fills them when made, syringes filled too. First aid, brute, burn, toxin, oxygen, advanced and the emergency pouch. The surgical kit comes with surgery, and the health analyzers in the first-aid and advanced kits come in 3c. The storage room holds a first-aid kit and an advanced kit.
      - Treating takes time: each item's `ticks`, longer on yourself (`self_treat_permille`). It shows on the HUD's progress bar ("Using Gauze"). Moving, the patient moving, or going down breaks it off. `Treating` is saved.
      - The target zone: click a part of the health doll to aim at it; it is outlined. The item menu's Apply, Swallow and Inject yourself use it. The terminal has no doll, so it aims at the chest (wound care then goes to the worst part).
-   - **3c:** the health analyzer, examine text, and treating others.
+   - **3c, others. Done:**
+     - Treating someone else: hold the item in the active hand and right-click a crew member within reach (all round): "Treat Engineer with Gauze". `Treat` names the patient; it takes the item's `ticks` (yourself takes longer), and either of you moving breaks it off.
+     - The health analyzer (`scans` in `items.ron`; one in the first-aid and advanced kits): "Scan yourself" from its item menu, or held, "Scan Engineer" on someone within reach. The readout shows health, each damage kind, hurt parts and bleeds, hurt organs, blood and its type, the reagents in the blood and any overdose. In the terminal, "Scan yourself" prints it under the inventory.
+     - Examine text: inspecting a crew member says what can be seen, in words ("is badly bruised", "has minor burns", "is bleeding", "looks pale", "is unconscious", "is not breathing", "is dead").
+     - Not yet: the terminal can't treat or scan others (it has no right-click menu).
 4. **People.** Pulling, and crew reactions to injury.
 5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.

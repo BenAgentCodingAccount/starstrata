@@ -34,6 +34,8 @@ pub enum MedicineRefusal {
     NotCarried,
     /// Nothing about the patient needs it (wound care on no wound).
     NotNeeded,
+    /// The patient isn't within reach.
+    OutOfReach,
 }
 
 /// `item`'s medicine definition, if it is medicine.

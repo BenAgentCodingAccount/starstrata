@@ -291,7 +291,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// stored definitions gained reagents and medicine items.
 /// Updated for wound care (SAVE_VERSION 34): the storage room holds two
 /// medkits and the stored definitions gained wound care and kits.
-const DEMO_SCENE_HASH_1000: u64 = 1664849282933733267;
+/// Updated for the health analyzer (SAVE_VERSION 35): the first-aid and
+/// advanced kits in storage hold one, and the stored definitions changed.
+const DEMO_SCENE_HASH_1000: u64 = 6769489411502095936;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -438,7 +440,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// stored definitions gained reagents and medicine items.
 /// Updated for wound care (SAVE_VERSION 34): the storage room holds two
 /// medkits and the stored definitions gained wound care and kits.
-const DEMO_CREW_HASH_3000: u64 = 5646637562010313665;
+/// Updated for the health analyzer (SAVE_VERSION 35): the first-aid and
+/// advanced kits in storage hold one, and the stored definitions changed.
+const DEMO_CREW_HASH_3000: u64 = 13955696583810012138;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

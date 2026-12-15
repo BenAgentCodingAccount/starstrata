@@ -13,7 +13,9 @@ use super::medicine::{self, medicine_def, MedicineRefusal};
 use super::{wound_care, Body, BodyPart};
 use crate::game::defs::{Defs, MedicineKind, WoundCareDef};
 use crate::game::equipment::carried::find_by_id;
+use crate::game::equipment::outside;
 use crate::game::equipment::stock::use_one;
+use crate::game::read;
 use crate::game::world::{Item, PersistId, Position};
 
 /// A treatment under way, on the one giving it.
@@ -21,7 +23,8 @@ use crate::game::world::{Item, PersistId, Position};
 pub struct Treating {
     /// The carried item used, by `PersistId`.
     pub item: u64,
-    /// Who is treated, by `PersistId` (the treater themself for now).
+    /// Who is treated, by `PersistId` (the treater themself, or someone
+    /// within reach).
     pub patient: u64,
     /// The body part aimed at.
     pub part: BodyPart,
@@ -79,19 +82,24 @@ fn useful(
     }
 }
 
-/// `who` starts treating themself with the carried item `item_id`, aimed
-/// at `part`; an item that takes no time works at once. Replaces any
+/// `who` starts treating `patient` (a `PersistId`; themself when `None`)
+/// with the carried item `item_id`, aimed at `part`; an item that takes no
+/// time works at once. Another patient must be within reach. Replaces any
 /// treatment under way.
 pub fn start(
     world: &mut World,
     who: Entity,
     item_id: u64,
     part: BodyPart,
+    patient: Option<u64>,
 ) -> Result<(), MedicineRefusal> {
     let item = find_by_id(world, who, item_id)
         .map(|c| c.item)
         .ok_or(MedicineRefusal::NotCarried)?;
-    let patient = who;
+    let patient = match patient {
+        None => who,
+        Some(id) => patient_entity(world, who, id).ok_or(MedicineRefusal::OutOfReach)?,
+    };
     useful(world, patient, item, part)?;
     let total = ticks(world, who, patient, item).ok_or(MedicineRefusal::NotMedicine)?;
     world.entity_mut(who).remove::<Treating>();
@@ -148,9 +156,16 @@ pub fn progress(
     }
 }
 
-/// The patient `id`: the treater themself for now.
+/// The patient `id` for `who`: themself, or someone with a body within
+/// their reach.
 fn patient_entity(world: &World, who: Entity, id: u64) -> Option<Entity> {
-    (world.get::<PersistId>(who)?.0 == id).then_some(who)
+    if world.get::<PersistId>(who)?.0 == id {
+        return Some(who);
+    }
+    let (found, _) =
+        read::with::<Body>(world).find(|(e, _)| e.get::<PersistId>().is_some_and(|p| p.0 == id))?;
+    let at = found.get::<Position>()?;
+    outside::in_reach(world, who, at).then_some(found.id())
 }
 
 /// The treatment's effect: medicine taken, or wound care put on (one of

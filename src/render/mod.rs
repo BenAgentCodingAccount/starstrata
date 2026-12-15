@@ -29,6 +29,7 @@ pub mod input;
 mod item_flow_tests;
 #[cfg(feature = "graphics")]
 pub mod lighting;
+pub mod medical_text;
 pub mod mouse;
 #[cfg(feature = "graphics")]
 pub mod reorient;

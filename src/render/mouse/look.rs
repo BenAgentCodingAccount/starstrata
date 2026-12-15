@@ -153,6 +153,11 @@ impl LookScreen {
                     format!("Now: {}", crew.doing),
                 ]
                 .into_iter()
+                .chain(
+                    crew.injuries
+                        .iter()
+                        .flat_map(crate::render::medical_text::injury_lines),
+                )
                 .chain(gear_lines(&crew.gear))
                 .collect(),
             },
@@ -161,6 +166,18 @@ impl LookScreen {
                 lines: vec!["Too dark to see".to_string()],
             },
             None => Self::detailed(look),
+        }
+    }
+
+    /// A health analyzer's readout of `scan`, titled `title`.
+    pub fn scan(
+        defs: &crate::game::defs::Defs,
+        scan: &crate::game::view::ScanView,
+        title: String,
+    ) -> Self {
+        Self {
+            title,
+            lines: crate::render::medical_text::scan_lines(defs, scan),
         }
     }
 

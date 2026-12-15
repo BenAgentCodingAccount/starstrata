@@ -63,6 +63,8 @@ pub struct LookCrew {
     /// What they hold and wear, one line per filled slot in slot order:
     /// `(slot name, item name)`, e.g. `("Head", "Hard Hat")`.
     pub gear: Vec<(String, String)>,
+    /// What can be seen of their injuries.
+    pub injuries: Option<crate::game::view::InjuryView>,
 }
 
 /// A decoration (a placed object that is not a tile) on a looked-at tile.
@@ -358,6 +360,7 @@ impl GameEngine {
                         role,
                         doing,
                         gear,
+                        injuries: self.injuries_of(entity.id()),
                     })
                 })
                 .collect();

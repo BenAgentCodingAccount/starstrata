@@ -108,6 +108,8 @@ pub enum InvEffect {
     Close,
     /// Queue this command (the screen stays open).
     Enqueue(PlayerCommand),
+    /// Show the player's own health analyzer readout.
+    ScanSelf,
 }
 
 /// What an input reads: the view, the rules and the window size.
@@ -359,9 +361,11 @@ impl InventoryScreen {
                 Act::Enqueue(PlayerCommand::Treat {
                     item,
                     part: cx.target,
+                    patient: None,
                 }),
                 cx,
             ),
+            ItemChoice::ScanSelf => InvEffect::ScanSelf,
             ItemChoice::Transfer { from, to } => self.act(
                 Act::Enqueue(PlayerCommand::TransferReagents { from, to }),
                 cx,

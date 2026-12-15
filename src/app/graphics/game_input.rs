@@ -165,6 +165,26 @@ fn right_click(
     } else {
         starstrata::render::snapshot::site_menu_at(engine, tx, ty)
     };
-    ui.screens
-        .push(ContextMenu::open(&look, (fx as i32, fy as i32), &rows));
+    let held = held_tool(engine);
+    let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows).with_held(held.as_ref());
+    ui.screens.push(menu);
+}
+
+/// What the player holds in the active hand, if it treats or scans.
+fn held_tool(engine: &GameEngine) -> Option<starstrata::render::mouse::HeldTool> {
+    use starstrata::game::defs::MedicineKind;
+    let player = engine.player()?;
+    let hand = engine.active_hand(player)?.slot();
+    let row = engine
+        .carried_list(player)
+        .into_iter()
+        .find(|r| r.slot == Some(hand))?;
+    let medicine = row.medicine.filter(|m| m.kind != MedicineKind::Bottle);
+    let treats = row.wound_care || medicine.is_some_and(|m| !m.contents.is_empty());
+    (treats || row.scans).then(|| starstrata::render::mouse::HeldTool {
+        id: row.id,
+        name: row.name.clone(),
+        treats,
+        scans: row.scans,
+    })
 }
