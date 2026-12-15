@@ -160,7 +160,12 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::Table
                     | TileKind::Bunk
                     | TileKind::Locker
-                    | TileKind::Hydroponics => {}
+                    | TileKind::Hydroponics
+                    | TileKind::OperatingTable
+                    | TileKind::MedicalBed
+                    | TileKind::IvStand
+                    | TileKind::Sleeper
+                    | TileKind::BodyScanner => {}
                 }
             }
         }

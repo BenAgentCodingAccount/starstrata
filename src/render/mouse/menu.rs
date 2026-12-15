@@ -237,6 +237,9 @@ impl ContextMenu {
 pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> ClickEffect {
     let (x, y) = (look.x, look.y);
     match choice {
+        MenuChoice::Use if look.tile_use == crate::game::defs::Use::Scan => {
+            super::read_scanner(look, player)
+        }
         MenuChoice::Use => act(player, x, y, Span::Cone, use_tile(player, x, y), true),
         MenuChoice::PickUp(id) => act(
             player,
@@ -299,7 +302,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
 /// `effect` when tile `(x, y)` is beside the player (or theirs), any way
 /// they face: treating and scanning reach a person all round. Farther,
 /// the player turns towards it and is told it is too far.
-fn beside(player: PlayerAt, x: u16, y: u16, effect: ClickEffect) -> ClickEffect {
+pub(super) fn beside(player: PlayerAt, x: u16, y: u16, effect: ClickEffect) -> ClickEffect {
     let dx = i32::from(x) - i32::from(player.x);
     let dy = i32::from(y) - i32::from(player.y);
     if dx.abs() <= 1 && dy.abs() <= 1 {

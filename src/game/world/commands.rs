@@ -84,6 +84,9 @@ pub enum PlayerCommand {
     /// Debug: heal the player whole, back from the dead too. Consumed by
     /// `medical_system`.
     DebugHeal,
+    /// Lie down (`down`) or get up. Consumed by `medical_system`
+    /// (`crate::game::medical::lying`).
+    Rest { down: bool },
     /// Take hold of the person or loose item with `PersistId` `target`
     /// beside you and pull it behind you; `None` lets go. Consumed by
     /// `movement_system` (`crate::game::pull`).

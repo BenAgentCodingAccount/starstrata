@@ -29,15 +29,25 @@ pub fn level_badge(z: i16, win_w: u32) -> UiElement {
     }
 }
 
-/// "Pulling <name>", under the level badge in a window `win_w` wide.
-pub fn pull_badge(name: &str, win_w: u32) -> UiElement {
-    UiElement::TextBlock {
+/// What the player is doing, under the level badge in a window `win_w`
+/// wide: "Lying down" while they rest, "Pulling <name>" (`pulling`).
+/// `None` when neither.
+pub fn doing_badge(resting: bool, pulling: Option<&str>, win_w: u32) -> Option<UiElement> {
+    let mut lines = Vec::new();
+    if resting {
+        lines.push("Lying down".to_string());
+    }
+    if let Some(name) = pulling {
+        lines.push(format!("Pulling {name}"));
+    }
+    let count = lines.len() as u32;
+    (count > 0).then(|| UiElement::TextBlock {
         anchor: Anchor::BottomRight,
         x: win_w.saturating_sub(LEVEL_MARGIN) as i32,
-        y: LEVEL_MARGIN + 2 * ONE_LINE_HEIGHT,
-        lines: vec![format!("Pulling {name}")],
+        y: LEVEL_MARGIN + (1 + count) * ONE_LINE_HEIGHT,
+        lines,
         size: 1600,
-    }
+    })
 }
 
 #[cfg(test)]

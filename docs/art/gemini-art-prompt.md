@@ -42,7 +42,7 @@ Characters and some objects are drawn per heading. **`_s` is the default:** it f
 
 Paths are relative to the delivery folder root, which becomes `assets/sprites/`.
 
-### A. Tiles, one heading: 18 files, 32×32, opaque unless noted
+### A. Tiles, one heading: 20 files, 32×32, opaque unless noted
 | File | Content |
 |---|---|
 | `tiles/wall.png` | Station hull/interior wall block, riveted slate plating |
@@ -59,6 +59,8 @@ Paths are relative to the delivery folder root, which becomes `assets/sprites/`.
 | `tiles/lamp.png` | Ceiling/floor light fixture, lit (warm yellow glow on the fixture only) |
 | `tiles/table.png` | Metal work table on floor |
 | `tiles/hydroponics.png` | Hydroponics tray with green plants under a grow light |
+| `tiles/operating_table.png` | Medbay operating table: steel slab with a pale padded top and head rest, small red cross |
+| `tiles/iv_stand.png` | IV stand: a thin pole on a round wheeled base, a red blood bag hanging from its hook with a drip line |
 | `tiles/vent.png` | Floor air vent grille |
 | `tiles/window.png` | Reinforced window pane in a wall frame, space visible through it (may be transparent where the pane shows) |
 | `tiles/site.png` | Construction-site overlay: hazard-striped tape border and scaffold corners, **transparent centre** (drawn on top of a tile) |
@@ -69,7 +71,7 @@ The mask letters say which edges the cable reaches, in the order n, e, s, w: `no
 ### C. Pipe variants: 16 files, `tiles/pipe/pipe_<mask>.png`
 The same 16 masks, names and rules as the cables, drawn as the grey pipe.
 
-### D. Tiles with headings: 15 files, 32×32, opaque, floor background (`_s`, `_n`, `_e` of each)
+### D. Tiles with headings: 24 files, 32×32, opaque, floor background (`_s`, `_n`, `_e` of each)
 | Base | Content | What the heading means |
 |---|---|---|
 | `tiles/helm_{s,n,e}.png` | Ship's helm console: screen, controls, chair | The operator side faces the heading |
@@ -77,6 +79,9 @@ The same 16 masks, names and rules as the cables, drawn as the grey pipe.
 | `tiles/machine_off_{s,n,e}.png` | The same machine unpowered: screen dark, no glow | As `machine` |
 | `tiles/locker_{s,n,e}.png` | Tall personal locker | Its doors face the heading |
 | `tiles/bunk_{s,n,e}.png` | Crew bunk bed with pillow and blanket | The pillow end points away from the heading |
+| `tiles/medical_bed_{s,n,e}.png` | Medbay bed: white sheets, pale blue blanket, metal rails, small red cross | The pillow end points away from the heading |
+| `tiles/sleeper_{s,n,e}.png` | Sleeper pod: a closed capsule with a tinted glass lid and a small teal control strip with lights | The control strip faces the heading |
+| `tiles/body_scanner_{s,n,e}.png` | Body scanner: a padded slab under a blue scanning arch, glowing scan lines | The arch end points away from the heading |
 
 ### E. Characters: 24 files, 32×48, transparent (`_s`, `_n`, `_e` of each)
 | Base | Content |

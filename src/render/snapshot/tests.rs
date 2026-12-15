@@ -242,6 +242,11 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Bunk",
             "Locker",
             "Hydroponics tray",
+            "Operating table",
+            "Medical bed",
+            "IV stand",
+            "Sleeper",
+            "Body scanner",
             "Deconstruct"
         ]
     );

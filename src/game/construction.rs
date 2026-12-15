@@ -28,11 +28,16 @@ pub enum Structure {
     Bunk,
     Locker,
     Hydroponics,
+    OperatingTable,
+    MedicalBed,
+    IvStand,
+    Sleeper,
+    BodyScanner,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 17] = [
+    pub const ALL: [Structure; 22] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -50,6 +55,11 @@ impl Structure {
         Structure::Bunk,
         Structure::Locker,
         Structure::Hydroponics,
+        Structure::OperatingTable,
+        Structure::MedicalBed,
+        Structure::IvStand,
+        Structure::Sleeper,
+        Structure::BodyScanner,
     ];
 }
 
@@ -87,7 +97,9 @@ impl SiteAction {
     /// side (S, N, E, W: 14..=17), `Unmount` 18 + the side (18..=21).
     /// `Window`, `Table`, `Bunk`, `Locker` and `Hydroponics` are 22..=26.
     /// `Lay(Cable)` is 7, the code of the old cable structure;
-    /// `TakeUp(Cable)` is 27. Existing codes are never renumbered.
+    /// `TakeUp(Cable)` is 27. The medbay's `OperatingTable`, `MedicalBed`,
+    /// `IvStand`, `Sleeper` and `BodyScanner` are 28..=32. Existing codes
+    /// are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
             SiteAction::Mount {
@@ -114,6 +126,11 @@ impl SiteAction {
             SiteAction::Build(Structure::Bunk) => 24,
             SiteAction::Build(Structure::Locker) => 25,
             SiteAction::Build(Structure::Hydroponics) => 26,
+            SiteAction::Build(Structure::OperatingTable) => 28,
+            SiteAction::Build(Structure::MedicalBed) => 29,
+            SiteAction::Build(Structure::IvStand) => 30,
+            SiteAction::Build(Structure::Sleeper) => 31,
+            SiteAction::Build(Structure::BodyScanner) => 32,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -147,6 +164,11 @@ impl SiteAction {
             25 => Some(SiteAction::Build(Structure::Locker)),
             26 => Some(SiteAction::Build(Structure::Hydroponics)),
             27 => Some(SiteAction::TakeUp(SubfloorKind::Cable)),
+            28 => Some(SiteAction::Build(Structure::OperatingTable)),
+            29 => Some(SiteAction::Build(Structure::MedicalBed)),
+            30 => Some(SiteAction::Build(Structure::IvStand)),
+            31 => Some(SiteAction::Build(Structure::Sleeper)),
+            32 => Some(SiteAction::Build(Structure::BodyScanner)),
             _ => None,
         }
     }
@@ -461,6 +483,11 @@ mod tests {
                 SiteAction::Build(Structure::Bunk),
                 SiteAction::Build(Structure::Locker),
                 SiteAction::Build(Structure::Hydroponics),
+                SiteAction::Build(Structure::OperatingTable),
+                SiteAction::Build(Structure::MedicalBed),
+                SiteAction::Build(Structure::IvStand),
+                SiteAction::Build(Structure::Sleeper),
+                SiteAction::Build(Structure::BodyScanner),
                 SiteAction::Deconstruct,
             ]
         );
@@ -595,7 +622,11 @@ mod tests {
             Some(SiteAction::Lay(SubfloorKind::Cable)),
             "the old cable structure's code lays a cable"
         );
-        assert!(SiteAction::from_u8(28).is_none());
+        assert_eq!(
+            SiteAction::from_u8(32),
+            Some(SiteAction::Build(Structure::BodyScanner))
+        );
+        assert!(SiteAction::from_u8(33).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 

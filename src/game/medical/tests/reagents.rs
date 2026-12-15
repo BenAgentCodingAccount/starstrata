@@ -136,8 +136,8 @@ fn inaprovaline_holds_a_critical_body_steady() {
     let mut held = dosed(Reagent::Inaprovaline, 5000);
     critical(&mut held);
     for t in 0..100 {
-        life::live(rules(&def), &mut bare, &air(), false, t);
-        life::live(rules(&def), &mut held, &air(), false, t);
+        life::live(rules(&def), &mut bare, &air(), life::Bed::No, t);
+        life::live(rules(&def), &mut held, &air(), life::Bed::No, t);
     }
     assert!(held.oxy < bare.oxy, "held {} bare {}", held.oxy, bare.oxy);
 }
@@ -152,8 +152,8 @@ fn epinephrine_keeps_air_coming_with_a_failed_heart() {
     let mut held = dosed(Reagent::Epinephrine, 1500);
     fail(&mut held);
     for t in 0..20 {
-        life::live(rules(&def), &mut bare, &air(), false, t);
-        life::live(rules(&def), &mut held, &air(), false, t);
+        life::live(rules(&def), &mut bare, &air(), life::Bed::No, t);
+        life::live(rules(&def), &mut held, &air(), life::Bed::No, t);
     }
     assert!(bare.oxy > 0);
     assert_eq!(held.oxy, 0);

@@ -102,6 +102,10 @@ pub(crate) fn run_terminal_loop(
                 }
                 StarstrataInput::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
                 StarstrataInput::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
+                StarstrataInput::Rest => {
+                    let command = engine.rest_toggle();
+                    engine.enqueue(command);
+                }
                 StarstrataInput::MouseLeft { .. } | StarstrataInput::MouseRight { .. } => {} // No mouse in terminal mode
                 StarstrataInput::Interact => {
                     engine.enqueue(starstrata::game::world::PlayerCommand::Interact)

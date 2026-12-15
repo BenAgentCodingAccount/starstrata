@@ -63,8 +63,10 @@ pub struct HealDef {
     pub light_below: u32,
     /// Healed each tick, of brute and of burn, on such a part.
     pub per_tick: u32,
-    /// The same while lying in a bed.
+    /// The same while lying in a bunk.
     pub bed_per_tick: u32,
+    /// The same while lying in a medical bed.
+    pub medical_bed_per_tick: u32,
 }
 
 /// Stamina.
@@ -181,6 +183,8 @@ pub struct MedicalDef {
     /// Treating yourself takes this many thousandths of the time treating
     /// someone else does.
     pub self_treat_permille: u32,
+    /// Extra ticks each step waits while lying down (crawling).
+    pub lying_step_ticks: u16,
     pub blood: BloodDef,
     pub bleed: BleedDef,
     pub reaction: ReactionDef,

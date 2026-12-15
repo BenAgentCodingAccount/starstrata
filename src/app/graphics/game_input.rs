@@ -121,6 +121,10 @@ pub(super) fn handle_game_input(
         }
         I::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
         I::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
+        I::Rest => {
+            let command = engine.rest_toggle();
+            engine.enqueue(command);
+        }
     }
 }
 

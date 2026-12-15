@@ -61,6 +61,21 @@ fn site_options_floor_variety() {
             crate::game::construction::SiteAction::Build(
                 crate::game::construction::Structure::Hydroponics
             ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::OperatingTable
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::MedicalBed
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::IvStand
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Sleeper
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::BodyScanner
+            ),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

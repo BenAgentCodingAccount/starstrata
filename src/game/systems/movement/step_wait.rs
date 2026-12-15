@@ -45,7 +45,8 @@ pub(super) fn after_move(world: &mut World, player: Entity, before: Position) {
         return;
     }
     let extra = extra_step_ticks(world, player)
-        .saturating_add(crate::game::medical::injury_step_ticks(world, player));
+        .saturating_add(crate::game::medical::injury_step_ticks(world, player))
+        .saturating_add(crate::game::medical::lying::crawl_ticks(world, player));
     if extra > 0 {
         world.entity_mut(player).insert(StepCooldown(extra));
     }

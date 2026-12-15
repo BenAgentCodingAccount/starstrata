@@ -3,7 +3,8 @@
 //   kind:        which tile kind (fixed list in code)
 //   name:        shown in tooltips
 //   default_use: what left-clicking it does: Nothing (default), Toggle
-//                (open/close, seal/unseal, on/off), Pilot, Browse, PickUp
+//                (open/close, seal/unseal, on/off), Pilot, Browse, PickUp,
+//                Scan (read whoever lies on it)
 //   power_draw:  power a powered tile uses per tick while on (default 0);
 //                only machines and lamps take power today
 //   heading:     (oriented: bool, sprite_per_heading: bool, mirror_west: bool)
@@ -57,4 +58,9 @@
     (kind: Bunk, name: "Bunk", heading: (sprite_per_heading: true), sprite: "tiles/bunk"),
     (kind: Locker, name: "Locker", heading: (sprite_per_heading: true), sprite: "tiles/locker"),
     (kind: Hydroponics, name: "Hydroponics tray", sprite: "tiles/hydroponics"),
+    (kind: OperatingTable, name: "Operating table", sprite: "tiles/operating_table"),
+    (kind: MedicalBed, name: "Medical bed", heading: (sprite_per_heading: true), sprite: "tiles/medical_bed"),
+    (kind: IvStand, name: "IV stand", sprite: "tiles/iv_stand"),
+    (kind: Sleeper, name: "Sleeper", power_draw: 6, heading: (sprite_per_heading: true), sprite: "tiles/sleeper"),
+    (kind: BodyScanner, name: "Body scanner", default_use: Scan, power_draw: 4, heading: (sprite_per_heading: true), sprite: "tiles/body_scanner"),
 ]

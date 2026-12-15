@@ -32,12 +32,14 @@
 //   toxin_clear_per_tick: toxin a healthy liver clears (less as it is hurt)
 //   heart_failure_oxy_per_tick: suffocation while the heart has failed
 //   heal:        a part with less brute (or burn) than light_below heals
-//                per_tick of it, bed_per_tick lying in a bed
+//                per_tick of it, bed_per_tick lying in a bunk,
+//                medical_bed_per_tick lying in a medical bed
 //   absorb_per_tick: of each reagent in the stomach (swallowed pills),
 //                how much soaks into the blood each tick, in hundredths of a
 //                unit
 //   self_treat_permille: treating yourself takes this many thousandths of
 //                the time an item's `ticks` give for treating someone else
+//   lying_step_ticks: extra ticks each step waits while lying down (crawling)
 //   blood:       in hundredths of a unit (tg's units; a body holds 560):
 //                normal (a whole body's), pale_below (looks pale),
 //                low [(below volume, suffocation per tick)] falling,
@@ -89,9 +91,10 @@
     liver_toxin: (from: 3000, per_tick: 1),
     toxin_clear_per_tick: 2,
     heart_failure_oxy_per_tick: 30,
-    heal: (light_below: 1500, per_tick: 1, bed_per_tick: 5),
+    heal: (light_below: 1500, per_tick: 1, bed_per_tick: 5, medical_bed_per_tick: 10),
     absorb_per_tick: 10,
     self_treat_permille: 1500,
+    lying_step_ticks: 6,
     blood: (
         normal: 56000,
         pale_below: 47600,

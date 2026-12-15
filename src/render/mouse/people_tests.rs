@@ -136,3 +136,33 @@ fn people_can_be_pulled_and_let_go_from_the_menu() {
         }
     );
 }
+
+#[test]
+fn a_body_scanner_reads_whoever_lies_on_it_when_powered() {
+    let engine = GameEngine::new_demo_scene();
+    let mut look = engine.look_at(80, 90).expect("a corridor tile");
+    look.light = 15;
+    look.tile_use = crate::game::defs::Use::Scan;
+    look.power_draw = 4;
+    look.powered = true;
+    look.crew.clear();
+    let beside = at(look.x + 1, look.y, Heading::W);
+    let said = |message| ClickEffect::Enqueue {
+        commands: Vec::new(),
+        message: Some(message),
+    };
+    assert_eq!(left_click(&look, beside), said(NOBODY_TO_SCAN));
+    look.lying = Some(7);
+    assert_eq!(left_click(&look, beside), ClickEffect::Scan(7));
+    let menu = ContextMenu::open(&look, (5, 5), &[]);
+    assert_eq!(
+        menu.rows[0],
+        ("Read the scanner".to_string(), MenuChoice::Use)
+    );
+    assert_eq!(
+        apply_choice(&MenuChoice::Use, &look, beside),
+        ClickEffect::Scan(7)
+    );
+    look.powered = false;
+    assert_eq!(left_click(&look, beside), said(NO_POWER));
+}

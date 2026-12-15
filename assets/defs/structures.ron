@@ -24,4 +24,9 @@
     (structure: Bunk, name: "Bunk", cost: [(4, 2)], builds_on: [Floor], becomes: Bunk),
     (structure: Locker, name: "Locker", cost: [(4, 2)], builds_on: [Floor], becomes: Locker),
     (structure: Hydroponics, name: "Hydroponics tray", cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: Hydroponics),
+    (structure: OperatingTable, name: "Operating table", cost: [(4, 3)], builds_on: [Floor], becomes: OperatingTable),
+    (structure: MedicalBed, name: "Medical bed", cost: [(4, 2)], builds_on: [Floor], becomes: MedicalBed),
+    (structure: IvStand, name: "IV stand", cost: [(4, 1)], builds_on: [Floor], becomes: IvStand),
+    (structure: Sleeper, name: "Sleeper", cost: [(4, 3), (6, 2)], builds_on: [Floor], becomes: Sleeper),
+    (structure: BodyScanner, name: "Body scanner", cost: [(4, 2), (6, 2)], builds_on: [Floor], becomes: BodyScanner),
 ]

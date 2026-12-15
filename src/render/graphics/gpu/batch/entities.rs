@@ -141,8 +141,26 @@ impl Placed<'_> {
         quad.flip_x = pick.flip_x;
         quad.mul = light_mul(level);
         quad.pose = at_foot(self.up, foot_x, foot_y);
+        if entity.lying {
+            on_side(&mut quad, self.up, (foot_x, foot_y), (w, h));
+        }
         Some(quad)
     }
+}
+
+/// Turn `quad` (a `w` by `h` sprite standing on `foot`) a quarter turn
+/// clockwise about the middle of its tile, as seen along `up`: a person
+/// lying on their side.
+fn on_side(quad: &mut Quad, up: Pose, foot: (f32, f32), (w, h): (f32, f32)) {
+    // Half a tile "up" from the foot, along `up`.
+    let middle = (foot.0 + 0.5 * up.sin, foot.1 - 0.5 * up.cos);
+    quad.rect = [-w / 2.0, -h / 2.0, w / 2.0, h / 2.0];
+    quad.pose = Pose {
+        cos: -up.sin,
+        sin: up.cos,
+        dx: middle.0,
+        dy: middle.1,
+    };
 }
 
 /// Where `entity` stands, in the frame: the bottom of the tiles it covers
@@ -174,4 +192,24 @@ pub fn foot_point(entity: &RenderEntity, pose: Pose, up: Pose) -> (f32, f32) {
 /// `up`'s turn, moved to the foot point `(x, y)`.
 fn at_foot(up: Pose, x: f32, y: f32) -> Pose {
     Pose { dx: x, dy: y, ..up }
+}
+
+#[cfg(test)]
+mod lying_tests {
+    use super::*;
+
+    #[test]
+    fn lying_turns_the_sprite_a_quarter_about_its_tile() {
+        let mut quad = Quad::image(Space::World, [0.0; 4], ImageKey::White);
+        // Unturned view: the foot of tile (3, 4) is (3.5, 5.0).
+        on_side(&mut quad, Pose::IDENTITY, (3.5, 5.0), (1.0, 1.0));
+        assert_eq!(quad.rect, [-0.5, -0.5, 0.5, 0.5]);
+        let (cos, sin) = (quad.pose.cos, quad.pose.sin);
+        assert_eq!(
+            (cos, sin, quad.pose.dx, quad.pose.dy),
+            (-0.0, 1.0, 3.5, 4.5)
+        );
+        // The sprite's top-left corner lands at its top-right.
+        assert_eq!(quad.pose.apply(-0.5, -0.5), (4.0, 4.0));
+    }
 }

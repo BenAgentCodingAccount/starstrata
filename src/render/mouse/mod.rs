@@ -194,12 +194,33 @@ fn usable(look: &TileLook) -> bool {
     match look.tile_use {
         Use::Toggle | Use::Pilot => true,
         Use::Nothing => !look.fixtures.is_empty(),
-        Use::Browse | Use::PickUp => false,
+        Use::Browse | Use::PickUp | Use::Scan => false,
+    }
+}
+
+/// Said when the body scanner has nobody to read.
+pub const NOBODY_TO_SCAN: &str = "Nobody lies on the scanner";
+/// Said when the body scanner has no power.
+pub const NO_POWER: &str = "It has no power";
+
+/// Reading the body scanner `look` shows: whoever lies on it, when it is
+/// powered and within reach (all round, like a person). Farther, the
+/// player turns towards it and is told it is too far.
+pub fn read_scanner(look: &TileLook, player: PlayerAt) -> ClickEffect {
+    let say = |message| ClickEffect::Enqueue {
+        commands: Vec::new(),
+        message: Some(message),
+    };
+    match look.lying {
+        _ if look.power_draw > 0 && !look.powered => say(NO_POWER),
+        Some(id) => menu::beside(player, look.x, look.y, ClickEffect::Scan(id)),
+        None => say(NOBODY_TO_SCAN),
     }
 }
 
 /// A left click on the tile `look` describes.
 ///
+/// - A body scanner: read whoever lies on it ([`read_scanner`]).
 /// - Crew there: inspect the first (passive: never disturbs them).
 /// - An item to pick up: pick up its whole stack.
 /// - A storage tile: open its unit ([`open_container`]).
@@ -211,6 +232,9 @@ fn usable(look: &TileLook) -> bool {
 /// only turns them (click again to act); a far one turns them towards it
 /// and says "Too far". Looking works at any range.
 pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
+    if look.tile_use == Use::Scan && !look.dark() {
+        return read_scanner(look, player);
+    }
     if let Some(crew) = look.crew.first() {
         return ClickEffect::Look(LookScreen::inspect(look, crew.id));
     }
@@ -247,6 +271,7 @@ pub fn use_label(look: &TileLook) -> Option<String> {
             return Some(format!("{switch} {}", f.name.to_lowercase()));
         }
         Use::Browse | Use::PickUp => return None,
+        Use::Scan => "Read the scanner",
     };
     Some(label.to_string())
 }
