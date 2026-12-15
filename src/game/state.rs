@@ -104,6 +104,9 @@ pub enum ComponentRecord {
     /// `GasTank`: the gas left in a tank (one without is full).
     /// SAVE_VERSION 31+.
     GasTank(crate::game::atmosphere::GasMix),
+    /// `MedicineContents`: what a bottle or syringe holds (one without
+    /// holds what it was made with). SAVE_VERSION 33+.
+    Medicine(crate::game::medical::Reagents),
 }
 
 /// Record of a character's `Equipment`.

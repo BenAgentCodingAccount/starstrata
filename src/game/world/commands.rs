@@ -84,6 +84,14 @@ pub enum PlayerCommand {
     /// Debug: heal the player whole, back from the dead too. Consumed by
     /// `medical_system`.
     DebugHeal,
+    /// Take the carried medicine with `PersistId` `item` yourself: swallow
+    /// a pill, empty a syringe into your blood, use a medipen. Consumed
+    /// by `medical_system`.
+    TakeMedicine { item: u64 },
+    /// Move reagents from the bottle or syringe `from` into `to`, as much
+    /// as fits: draw a syringe from a bottle, or fill a bottle. Each is
+    /// carried or in a container in reach. Consumed by `medical_system`.
+    TransferReagents { from: u64, to: u64 },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

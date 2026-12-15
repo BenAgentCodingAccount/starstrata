@@ -77,13 +77,13 @@ fn a_small_bleed_drains_blood_then_clots_and_the_blood_comes_back() {
     body.bleeding[BodyPart::LeftLeg.index()] = 5;
     let mut tick = 0;
     while body.is_bleeding() {
-        life::live(&def, &mut body, &air(), false, tick);
+        life::live(rules(&def), &mut body, &air(), false, tick);
         tick += 1;
         assert!(tick < 10_000, "never clotted");
     }
     let lost = body.blood_lost;
     assert!(lost > 0);
-    life::live(&def, &mut body, &air(), false, tick);
+    life::live(rules(&def), &mut body, &air(), false, tick);
     assert_eq!(body.blood_lost, lost - def.blood.regen_per_tick);
 }
 
@@ -95,7 +95,7 @@ fn a_heavy_bleed_never_clots_and_bleeds_the_body_out() {
     let mut tick = 0;
     let mut suffocated = false;
     while !body.dead {
-        life::live(&def, &mut body, &air(), false, tick);
+        life::live(rules(&def), &mut body, &air(), false, tick);
         suffocated |= body.oxy > 0;
         tick += 1;
         assert!(tick < 100_000, "never died");
@@ -129,17 +129,17 @@ fn the_right_blood_makes_good_the_loss_and_the_wrong_blood_poisons() {
     let mut bad = lost.clone();
     bad.transfuse(BloodType::BPos, 5000);
     assert_eq!((bad.blood_lost, bad.foreign_blood), (15_000, 5000));
-    life::live(&def, &mut bad, &air(), false, 0);
+    life::live(rules(&def), &mut bad, &air(), false, 0);
     assert!(bad.toxin > 0);
     assert!(bad.organ(Organ::Liver) > 0 && bad.organ(Organ::Heart) > 0);
     assert_eq!(bad.foreign_blood, 5000 - def.reaction.clear_per_tick);
     let mut tick = 1;
     while bad.foreign_blood > 0 {
-        life::live(&def, &mut bad, &air(), false, tick);
+        life::live(rules(&def), &mut bad, &air(), false, tick);
         tick += 1;
     }
     let toxin = bad.toxin;
-    life::live(&def, &mut bad, &air(), false, tick);
+    life::live(rules(&def), &mut bad, &air(), false, tick);
     assert!(
         bad.toxin < toxin,
         "the reaction is over and the liver clears it"

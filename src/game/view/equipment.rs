@@ -37,6 +37,8 @@ pub struct CarriedRow {
     pub volume_ml: u64,
     /// How full it is, when it is a container.
     pub storage: Option<StorageUse>,
+    /// What it is and holds, when it is medicine.
+    pub medicine: Option<super::MedicineView>,
 }
 
 /// How full a container is.
@@ -100,6 +102,7 @@ impl GameEngine {
                 used_ml: used_ml(&self.ecs, item),
                 capacity_ml: s.capacity_ml,
             }),
+            medicine: self.medicine_of(item),
         })
     }
 

@@ -60,6 +60,10 @@ pub struct ItemDef {
     /// units. Default 0: not a tank.
     #[serde(default)]
     pub gas_capacity: u32,
+    /// For medicine (pills, bottles, syringes, medipens): its kind and
+    /// reagents. Default: not medicine.
+    #[serde(default)]
+    pub medicine: Option<super::MedicineDef>,
 }
 
 /// What a container item holds. An item fits when its volume is at most

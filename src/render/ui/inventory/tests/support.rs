@@ -17,6 +17,7 @@ pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
         volume_ml: 500,
         storage: None,
         wear: Vec::new(),
+        medicine: None,
     }
 }
 

@@ -286,7 +286,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for blood (SAVE_VERSION 32): every body has a blood type, drawn
 /// from the game's random numbers when the scene is set up, so the bodies
 /// and the random state differ.
-const DEMO_SCENE_HASH_1000: u64 = 2881701538129800066;
+/// Updated for reagents (SAVE_VERSION 33): the storage room's units hold
+/// a first stock of medicine, so the scene has more entities.
+const DEMO_SCENE_HASH_1000: u64 = 12074449086493384551;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -428,7 +430,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for blood (SAVE_VERSION 32): every body has a blood type, drawn
 /// from the game's random numbers when the scene is set up, so the bodies
 /// and the random state differ.
-const DEMO_CREW_HASH_3000: u64 = 2752517282639698164;
+/// Updated for reagents (SAVE_VERSION 33): the storage room's units hold
+/// a first stock of medicine, so the scene has more entities.
+const DEMO_CREW_HASH_3000: u64 = 3063214180355531597;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

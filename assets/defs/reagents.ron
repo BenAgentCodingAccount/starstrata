@@ -1,0 +1,46 @@
+// Reagents: what each one does in a bloodstream (docs/design/medical.md,
+// decision 11; tg's names). Every reagent once, in the game's order.
+// Read once when a new game starts and stored in its save.
+//
+// Amounts are in hundredths of a unit (a syringe holds 1500 = 15 units),
+// damage in hundredths of a point (100 health = 10000), everything per
+// tick (10 ticks a second).
+//
+//   metabolism:    used up each tick
+//   overdose:      more than this in the blood is an overdose (0: never)
+//   heal:          [(kind, per tick)] healed; brute and burn on the worst part
+//   organs:        [(organ, per tick)] organ damage mended
+//   blood:         blood made each tick
+//   clot:          how much every bleed slows each tick
+//   purge:         how much of every other reagent it clears each tick
+//   stabilise:     a critical body stops getting worse
+//   heart_support: a failed heart stops starving the body of air
+//   overdose_harm: [(kind, per tick)] while overdosed; brute and burn spread
+[
+    (reagent: Bicaridine, name: "Bicaridine", metabolism: 2, overdose: 3000,
+        heal: [(Brute, 10)], overdose_harm: [(Brute, 10)]),
+    (reagent: Kelotane, name: "Kelotane", metabolism: 2, overdose: 3000,
+        heal: [(Burn, 10)], overdose_harm: [(Burn, 10)]),
+    (reagent: Dylovene, name: "Dylovene", metabolism: 2, overdose: 3000,
+        heal: [(Toxin, 20)], purge: 2, overdose_harm: [(Oxy, 10)]),
+    (reagent: Dexalin, name: "Dexalin", metabolism: 2, overdose: 3000,
+        heal: [(Oxy, 30)], overdose_harm: [(Toxin, 10)]),
+    (reagent: Inaprovaline, name: "Inaprovaline", metabolism: 2, overdose: 6000,
+        stabilise: true, overdose_harm: [(Toxin, 5)]),
+    (reagent: Epinephrine, name: "Epinephrine", metabolism: 2, overdose: 2000,
+        heal: [(Oxy, 5)], stabilise: true, heart_support: true,
+        overdose_harm: [(Toxin, 20)]),
+    (reagent: Tricordrazine, name: "Tricordrazine", metabolism: 2, overdose: 3000,
+        heal: [(Brute, 3), (Burn, 3), (Toxin, 3), (Oxy, 3)], overdose_harm: [(Toxin, 10)]),
+    (reagent: SalineGlucose, name: "Saline-Glucose", metabolism: 2,
+        blood: 20),
+    (reagent: Coagulant, name: "Coagulant", metabolism: 2, overdose: 2000,
+        clot: 1, overdose_harm: [(Toxin, 10)]),
+    (reagent: Alkysine, name: "Alkysine", metabolism: 2, overdose: 3000,
+        organs: [(Brain, 10)], overdose_harm: [(Toxin, 5)]),
+    (reagent: Imidazoline, name: "Imidazoline", metabolism: 2, overdose: 3000,
+        organs: [(Eyes, 10)], overdose_harm: [(Toxin, 5)]),
+    (reagent: Peridaxon, name: "Peridaxon", metabolism: 2, overdose: 1000,
+        organs: [(Heart, 5), (Lungs, 5), (Liver, 5), (Stomach, 5)],
+        overdose_harm: [(Toxin, 10)]),
+]

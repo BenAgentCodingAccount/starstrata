@@ -9,18 +9,25 @@
 //!   gas tanks).
 //! - [`exposure`]: what a body's tile and gear do to it each tick.
 //! - [`life`]: one tick of a living body.
+//! - [`reagents`]: reagent kinds and mixes; [`chemistry`]: reagents at
+//!   work in a body; [`medicine`]: pills, bottles, syringes and medipens.
 //! - [`system`]: `medical_system` and `downed_input_system`.
 
 pub mod body;
+pub mod chemistry;
 pub mod exposure;
 pub mod gear;
 pub mod kinds;
 pub mod life;
+pub mod medicine;
+pub mod reagents;
 pub mod system;
 
 pub use body::{Body, PartDamage, Stage};
 pub use gear::{GasTank, Worn};
 pub use kinds::{BloodType, BodyPart, DamageKind, Organ};
+pub use medicine::{MedicineContents, MedicineRefusal};
+pub use reagents::{Reagent, Reagents};
 pub use system::{downed_input_system, give_bodies, injury_step_ticks, is_downed, medical_system};
 
 #[cfg(test)]

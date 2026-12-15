@@ -2,6 +2,7 @@
 //! every slot with its item, the open containers' panes and the load. Plain
 //! data, so layout, drawing and actions are tested without an engine.
 
+use super::medicine::MedicineInfo;
 use crate::game::equipment::{EquipSlot, Hand};
 use crate::game::view::{CarriedRow, LoadView, StorageUse};
 use crate::game::GameEngine;
@@ -23,12 +24,17 @@ pub struct ItemInfo {
     pub storage: Option<StorageUse>,
     /// The worn slots its kind lists (`items.ron` `slots`).
     pub wear: Vec<EquipSlot>,
+    /// What it is and holds, when it is medicine.
+    pub medicine: Option<super::medicine::MedicineInfo>,
 }
 
 impl ItemInfo {
-    /// `Name` or `Name x3`.
+    /// `Name`, `Name x3`, or for a bottle or syringe `Name (what it
+    /// holds)`.
     pub fn label(&self) -> String {
-        if self.count > 1 {
+        if let Some(m) = self.medicine.as_ref().filter(|m| m.refillable()) {
+            format!("{} ({})", self.name, m.summary)
+        } else if self.count > 1 {
             format!("{} x{}", self.name, self.count)
         } else {
             self.name.clone()
@@ -188,6 +194,7 @@ impl InventoryView {
             volume_ml: row.volume_ml,
             storage: row.storage,
             wear: defs.item(row.kind).map_or(Vec::new(), |d| d.slots.clone()),
+            medicine: row.medicine.as_ref().map(|m| MedicineInfo::of(defs, m)),
         };
         let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));
         let slots: Vec<SlotBox> = EquipSlot::ALL

@@ -101,7 +101,7 @@ starstrata/
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), encumbrance (`load.rs`), costs (`stock.rs`), containers in reach (`outside.rs`), outfits (see docs/design/inventory-equipment.md)
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels), `system.rs` (`light_system`, cached)
-│   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), what the tile does (`exposure.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
+│   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), what the tile does (`exposure.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), reagents (`reagents.rs`) at work in a body (`chemistry.rs`), pills, bottles, syringes and medipens (`medicine.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, items.rs
@@ -115,10 +115,10 @@ starstrata/
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes, drawn as text floor plans (`demo_scene/plan.rs`: the legend): the station's level 0 (`station.rs`), its reactor hall and lounge (`demo_levels.rs`), the shuttle (`shuttle.rs`), the outpost (`outpost/`)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen: the death screen is `death.rs`), HUD readouts (`hud.rs`; the health doll and terminal health line: `health_hud.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
 │   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures; `fixtures.rs`: wall lights lit and dark); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order)
-│   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`)
+│   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`), medicine rows and labels (`medicine.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
-├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical; `sprite` keys name the art)
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents; `sprite` keys name the art)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports

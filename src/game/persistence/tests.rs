@@ -868,6 +868,10 @@ fn every_saved_component_round_trips_in_codec_order() {
             ..Default::default()
         }),
         ComponentRecord::GasTank(crate::game::atmosphere::GasMix::standard()),
+        ComponentRecord::Medicine(crate::game::medical::Reagents::of(&[(
+            crate::game::medical::Reagent::Coagulant,
+            300,
+        )])),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

@@ -21,6 +21,7 @@ mod elements;
 mod item_menu;
 mod layout;
 mod mass_bar;
+mod medicine;
 mod panes;
 pub mod paperdoll;
 mod refusal_text;
@@ -32,6 +33,7 @@ pub use actions::{item_at, left_click, move_all, place_for, Act, EngineRules, Ru
 pub use item_menu::{ItemChoice, ItemMenu, ItemRow};
 pub use layout::{clamp_origin, Layout, Rect};
 pub use mass_bar::{mass_line, slowdown_line};
+pub use medicine::{summary, units, MedicineInfo};
 pub use panes::PaneLayout;
 pub use refusal_text::refusal_text;
 pub use tab::{tab_elements, tab_rect};
@@ -351,6 +353,13 @@ impl InventoryScreen {
                 InvEffect::None
             }
             ItemChoice::SwapHands => self.act(Act::Enqueue(PlayerCommand::SwapHands), cx),
+            ItemChoice::TakeMedicine => {
+                self.act(Act::Enqueue(PlayerCommand::TakeMedicine { item }), cx)
+            }
+            ItemChoice::Transfer { from, to } => self.act(
+                Act::Enqueue(PlayerCommand::TransferReagents { from, to }),
+                cx,
+            ),
         }
     }
 

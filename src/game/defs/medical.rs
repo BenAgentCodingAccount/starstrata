@@ -175,6 +175,9 @@ pub struct MedicalDef {
     /// Suffocation each tick while the heart has failed.
     pub heart_failure_oxy_per_tick: u32,
     pub heal: HealDef,
+    /// Reagents a swallowed pill moves from the stomach into the blood
+    /// each tick, of each reagent.
+    pub absorb_per_tick: u32,
     pub blood: BloodDef,
     pub bleed: BleedDef,
     pub reaction: ReactionDef,
