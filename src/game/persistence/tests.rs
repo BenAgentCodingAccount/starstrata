@@ -17,6 +17,7 @@ fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
     grid.map_height = 300;
     grid.tiles = vec![1; 300 * 300];
     grid.subfloor = vec![false; 300 * 300];
+    grid.laid = vec![0; 300 * 300];
     // A whole new map: air to fit it, and none of the old map's states.
     for gas in &mut grid.atmos_amounts {
         *gas = vec![0; 300 * 300];

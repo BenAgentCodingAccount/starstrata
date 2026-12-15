@@ -55,6 +55,16 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                     },
                 }
             }
+            SiteAction::TakeUp(kind) => {
+                let refund = &defs.subfloor(kind).cost;
+                SiteMenuRow {
+                    label: action.label(defs),
+                    cost: defs.cost_string(refund),
+                    affordable: true,
+                    command: PlayerCommand::PlaceSite { action },
+                }
+            }
+            // A fixture, or laying a subfloor thing: its cost.
             other => fixture_row(engine, tile_map, (x, y), other),
         })
         .chain(
@@ -83,7 +93,8 @@ fn builder_side(
 }
 
 /// The menu row of a fixture action on the wall at `(x, y)`: hang one (its
-/// cost), or "Remove <name>" for the one there (its refund).
+/// cost), or "Remove <name>" for the one there (its refund). Any other
+/// action (laying a cable) shows its label and cost.
 fn fixture_row(
     engine: &GameEngine,
     tile_map: &crate::game::world::TileMap,

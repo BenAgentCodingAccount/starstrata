@@ -112,6 +112,7 @@ pub(super) fn handle_game_input(
         I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,
         I::CycleAtmosOverlay => ui.view.atmos.cycle(),
         I::ToggleLighting => ui.view.lighting = !ui.view.lighting,
+        I::ToggleSubfloorView => ui.view.subfloor = !ui.view.subfloor,
         I::DebugBoardNextGrid => engine.enqueue(PlayerCommand::DebugBoardNextGrid),
         I::ToggleInternals | I::DebugHurt | I::DebugHeal => {
             if let Some(command) = starstrata::render::input::medical_command(input) {

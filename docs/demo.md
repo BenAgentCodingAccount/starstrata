@@ -66,6 +66,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Wait / skip turn | `Space` / `.` | `Space` / `.` |
 | Close the open screen, else the escape menu (pauses: Resume, Save, Load, Help, Settings, Exit) | — | `Esc` |
 | Quit | `Esc` / `Ctrl+C` | Escape menu → Exit, `Alt+F4`, or the window's close button |
+| Subfloor view: show the cables under every floor (F2) | — | `F2` |
 | Toggle debug overlay (F3) | — | `F3` |
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
@@ -129,11 +130,19 @@ The station has three levels (`docs/design/z-levels.md`): the lower deck under e
 | Airlock | Unsealed | `#F1948A` | `a` | No |
 | Machine | — | `#2E86C1` | `M` (powered) / `m` (unpowered) | No |
 | Storage | — | `#7D6608` | `S` | No |
-| Cable | — | `#F1C40F` | `=` | No |
 | Open (a hole) | — | `#1A1C24` | `_` | No (you fall) |
 | Stairs | — | `#8A8F98` | `<` | No |
 | Ladder | — | `#6E7480` | `h` | No |
 | Cable riser | — | `#C9A227` | `R` | No |
+
+Cables are not tiles: they are laid on the subfloor, under the floor plate
+(`assets/defs/subfloor.ron`). A cable shows (`subfloor/cable/` art, `=` in
+the terminal) only where the subfloor is bare (a Subfloor tile) or a
+construction site is open on its tile, and everywhere while the subfloor
+view (**F2**) is on. To lay one, deconstruct the floor down to its subfloor,
+then build **Cable** there; build the **Floor** back over it and it stays,
+hidden. On bare subfloor, **Remove cable** takes it up and refunds its coil;
+the subfloor can't be deconstructed while a cable lies on it.
 
 > **Door at (103, 93):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
 >
@@ -244,7 +253,7 @@ A small legend (`Overlay: pressure (F5)` or `Overlay: temperature (F5)`) appears
 ### Lighting
 Lamps cast light that spreads through the station. In the demo:
 - **Engineering** has two Lamps at (96, 76) and (107, 76) wired into the reactor network. They are **powered** and cast light level 15, fading by 1 per tile.
-- **Crew quarters, Storage and the Sealed room** each have one unwired Lamp. These start **dark** (level 0) — the player can wire them with Cable later.
+- **Crew quarters, Storage and the Sealed room** each have one unwired Lamp. These start **dark** (level 0) — the player can wire them with Cable later (laid on bare subfloor).
 - Light is blocked by Wall, closed Door and sealed Airlock (those tiles are lit but block light beyond them), but **Space does not block light** — it shines through vacuum.
 - Press **F6** to toggle lighting off and on for debugging.
 
@@ -252,7 +261,7 @@ Lamps cast light that spreads through the station. In the demo:
 A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It points north, with a helm at its nose, and has its own air and its own reactor, which powers two lamps.
 - Walk to the airlock and press **E** to open it, step onto it, then press **E** again (still facing east) to open the shuttle's airlock across the dock. Step east to go aboard. Crew can walk across too.
 - With both airlocks open, air flows between the station and the shuttle. A docked airlock does not leak to space.
-- The shuttle's cable reaches its airlock. Build a Cable beside the station's airlock, at (115, 90), and the two power networks join: the shuttle's reactor helps power the station.
+- The shuttle's cable reaches its airlock. Lay a Cable under the floor beside the station's airlock, at (115, 90) (take the floor up, lay the cable, put the floor back), and the two power networks join: the shuttle's reactor helps power the station.
 - **Flying it:** walk to the helm at the shuttle's nose, face it and press **E** to take it. At the helm, **W/S** thrust forward and back, **A/D** strafe left and right, and the **left and right arrow keys** turn. The shuttle stops when you let go (no inertia yet), and it can only move once undocked. Ships pass through each other for now.
 - At the helm, **E** opens the helm menu: **Undock** when docked (nobody may stand in either airlock), otherwise **Dock** when the shuttle's airlock is within two tiles of a free airlock and lined up (dimmed, with the reason, when it isn't), and **Leave helm**. Walking away also leaves the helm.
 - Press **F7** (debug) to move the player onto the next grid without walking.

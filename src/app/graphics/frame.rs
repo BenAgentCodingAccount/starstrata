@@ -35,6 +35,7 @@ pub(super) fn compose_frame(
     }
     snapshot.atmos_overlay = ui.view.atmos;
     snapshot.lighting_enabled = ui.view.lighting;
+    snapshot.laid.show_all = ui.view.subfloor;
     push_atmos_legend(&mut snapshot);
     // Path dots go first so they draw behind the overlay and menus.
     if ui.view.path_debug {

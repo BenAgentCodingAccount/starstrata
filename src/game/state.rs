@@ -188,6 +188,10 @@ pub struct LevelRecord {
     pub underlay: u8,
     /// Subfloor flag per tile, row-major, `width * height` long.
     pub subfloor: Vec<bool>,
+    /// What is laid on each tile's subfloor, row-major, `width * height`
+    /// long: one bit per `SubfloorKind` (`SubfloorSet::bits`). SAVE_VERSION
+    /// 36+ (cables were `TileKind::Cable` tiles before).
+    pub laid: Vec<u8>,
     /// Atmosphere: per-gas amounts, row-major, `GAS_COUNT * width * height` long.
     /// Each gas has its own contiguous array.
     pub atmos_amounts: Vec<Vec<u32>>,
@@ -270,6 +274,7 @@ mod tests {
                     tiles: vec![0; 100],
                     underlay: 0,
                     subfloor: vec![false; 100],
+                    laid: vec![0; 100],
                     atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
                     atmos_temperatures: vec![0; 100],
                     atmos_energy: vec![0; 100],

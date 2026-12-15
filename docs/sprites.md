@@ -43,8 +43,9 @@ unpowered machine, `_up`/`_down`/`_both` for ladders), and a kind drawn per
 heading adds `_s`, `_n`, `_e` after that. An item with no key, or whose
 file is missing, draws `entities/item.png`; a crew role whose file is
 missing draws plain crew. The roof (`tiles/roof`), the open-space ledges
-(`tiles/open_edge/`) and the generic item are fixed in code; cable variants
-live in the folder named by the cable's key (`tiles/cable/`).
+(`tiles/open_edge/`) and the generic item are fixed in code; the images of
+things laid on the subfloor live in the folder their `subfloor.ron` key
+names (`subfloor/cable/`).
 `src/render/sprite_registry.rs` turns the keys into sprite ids, and
 `tests/integration/assets/sprite_keys.rs` checks every key names a file.
 
@@ -65,13 +66,12 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/machine_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
 | `sprites/tiles/machine_off_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
 | `sprites/tiles/storage.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
-| `sprites/tiles/cable.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable tiles (`TileVisual::Cable`) |
 | `sprites/tiles/ground.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) |
 | `sprites/tiles/space.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) |
 | `sprites/tiles/subfloor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) |
 | `sprites/tiles/helm_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — falls back to `#50C8FF` (with a warning) when missing |
 | `sprites/tiles/lamp.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
-| `sprites/tiles/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Cable variant sprite, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`) |
+| `sprites/subfloor/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | A cable laid on the subfloor, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`), transparent around the cable |
 | `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — falls back to `#8A8F98` (with a warning) when missing |
 | `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — falls back to `#6E7480` (with a warning) when missing |
 | `sprites/tiles/open_edge/open_edge_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | No (overlay) | Open-space ledges, one per mask of floor edges (15 files), drawn on an open tile over the level it shows; transparent elsewhere. Optional: without them the hole shows the level below with no edge |
@@ -106,8 +106,12 @@ throwaway test sprites in a temporary folder.
   `machine_off.png` is **optional**: when it is missing, an
   unpowered machine is drawn as the normal machine look darkened instead, and
   no warning is printed.
-- Cable variant sprites live in `assets/sprites/tiles/cable/`, one file per
-  connection mask (see [`cable_mask`] and [`cable_variant_file_name`]).
+- Things laid on the subfloor (cables) are drawn over the tile they lie
+  under, where they show: on bare subfloor, under a construction site, or
+  everywhere in the subfloor view (F2). Cable images live in
+  `assets/sprites/subfloor/cable/`, one file per connection mask (see
+  [`laid_mask`] and [`laid_variant_file_name`]); a cable joins more cable
+  and the tile kinds its `joins` lists (machines, lamps, risers).
   The file name is `cable_` followed by the letters of the set bits in the
   order n, e, s, w, then `.png`; mask 0 is `cable_none.png` and mask 15 is
   `cable_nesw.png`. For example: mask 10 (E+W) → `cable_ew.png`, mask 5
@@ -132,7 +136,8 @@ throwaway test sprites in a temporary folder.
   | 14 | `cable_esw.png` | T (no N) |
   | 15 | `cable_nesw.png` | cross |
 
-  Alignment rule (all 32×32 and opaque):
+  Alignment rule (all 32×32, transparent around the cable, which is drawn
+  over the subfloor):
   - horizontal arms stay within rows 12–21 and touch x = 0 and/or x = 31;
   - vertical arms stay within columns 12–21 and touch y = 0 and/or y = 31.
 
@@ -140,15 +145,16 @@ throwaway test sprites in a temporary folder.
   not in the game yet.
 
   This keeps cable runs that turn or branch seamlessly joined. The `cable/`
-  folder is optional: when it is absent there are no warnings and cables fall
-  back to `cable.png`; when present, one warning is printed per missing
-  variant file.
+  folder is optional: when it is absent there are no warnings and cables are
+  not drawn; when present, one warning is printed per missing variant file
+  (`tests/integration/assets/sprite_keys.rs` checks all 16 are there).
 
 - **Tile layer order** (for docs and the construction ticket): underlay
   (`Ground` or `Space`, map-wide) → optional `Subfloor` → `Floor` → a thing
-  on the floor (`Wall`, `Door`, `Airlock`, `Machine`, `Storage`, `Cable`).
+  on the floor (`Wall`, `Door`, `Airlock`, `Machine`, `Storage`, ...).
   The top layer is the tile's `TileKind`. The per-tile subfloor flag says
-  whether a subfloor lies under whatever is on top. Ground, Space and
+  whether a subfloor lies under whatever is on top, and the tile's laid set
+  what lies on that subfloor (cables), under the floor. Ground, Space and
   Subfloor sprites are optional: when missing, the tile draws its fallback
   color (`ground.png` → `#6B5236`, `space.png` → `#0B0D14`,
   `subfloor.png` → `#3A3D44`) with no warning.

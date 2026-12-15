@@ -19,7 +19,6 @@ pub enum TileVisual {
     Machine,
     MachineOff,
     Storage,
-    Cable,
     /// Ground underneath the floor.
     Ground,
     /// Open space (the void outside a station).
@@ -60,7 +59,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 27] = [
+    pub const ALL: [TileVisual; 26] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -70,7 +69,6 @@ impl TileVisual {
         TileVisual::Machine,
         TileVisual::MachineOff,
         TileVisual::Storage,
-        TileVisual::Cable,
         TileVisual::Ground,
         TileVisual::Space,
         TileVisual::Subfloor,
@@ -134,7 +132,6 @@ impl TileVisual {
             TileVisual::AirlockSealed | TileVisual::AirlockOpen => TileKind::Airlock,
             TileVisual::Machine | TileVisual::MachineOff => TileKind::Machine,
             TileVisual::Storage => TileKind::Storage,
-            TileVisual::Cable => TileKind::Cable,
             TileVisual::Ground => TileKind::Ground,
             TileVisual::Space => TileKind::Space,
             TileVisual::Subfloor => TileKind::Subfloor,
@@ -167,24 +164,23 @@ impl TileVisual {
             TileVisual::Machine => 6,
             TileVisual::MachineOff => 7,
             TileVisual::Storage => 8,
-            TileVisual::Cable => 9,
-            TileVisual::Ground => 10,
-            TileVisual::Space => 11,
-            TileVisual::Subfloor => 12,
-            TileVisual::Lamp => 13,
-            TileVisual::Helm => 14,
-            TileVisual::Open => 15,
-            TileVisual::Stairs => 16,
-            TileVisual::LadderUp => 17,
-            TileVisual::LadderDown => 18,
-            TileVisual::LadderBoth => 19,
-            TileVisual::CableRiser => 20,
-            TileVisual::Roof => 21,
-            TileVisual::Window => 22,
-            TileVisual::Table => 23,
-            TileVisual::Bunk => 24,
-            TileVisual::Locker => 25,
-            TileVisual::Hydroponics => 26,
+            TileVisual::Ground => 9,
+            TileVisual::Space => 10,
+            TileVisual::Subfloor => 11,
+            TileVisual::Lamp => 12,
+            TileVisual::Helm => 13,
+            TileVisual::Open => 14,
+            TileVisual::Stairs => 15,
+            TileVisual::LadderUp => 16,
+            TileVisual::LadderDown => 17,
+            TileVisual::LadderBoth => 18,
+            TileVisual::CableRiser => 19,
+            TileVisual::Roof => 20,
+            TileVisual::Window => 21,
+            TileVisual::Table => 22,
+            TileVisual::Bunk => 23,
+            TileVisual::Locker => 24,
+            TileVisual::Hydroponics => 25,
         }
     }
 }
@@ -204,7 +200,6 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Floor, _) => TileVisual::Floor,
         (TileKind::Machine, _) => TileVisual::Machine,
         (TileKind::Storage, _) => TileVisual::Storage,
-        (TileKind::Cable, _) => TileVisual::Cable,
         (TileKind::Ground, _) => TileVisual::Ground,
         (TileKind::Space, _) => TileVisual::Space,
         (TileKind::Subfloor, _) => TileVisual::Subfloor,

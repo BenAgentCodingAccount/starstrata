@@ -7,7 +7,7 @@ use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
 use crate::game::level::{Level, Levels};
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
 use crate::game::world::{
-    discriminant_to_tile, tile_to_discriminant, TileKind, TileMap, TileState, Underlay,
+    discriminant_to_tile, tile_to_discriminant, SubfloorSet, TileKind, TileMap, TileState, Underlay,
 };
 
 use super::validate::{bad, LoadError};
@@ -31,6 +31,7 @@ fn level_record(level: &Level) -> LevelRecord {
     let (w, h) = (map.width(), map.height());
     let mut tiles = Vec::with_capacity(w as usize * h as usize);
     let mut subfloor = Vec::with_capacity(w as usize * h as usize);
+    let laid = map.laid_cells().iter().map(|set| set.bits()).collect();
     let mut tile_states = Vec::new();
     for y in 0..h {
         for x in 0..w {
@@ -53,6 +54,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tiles,
         underlay: map.underlay() as u8,
         subfloor,
+        laid,
         atmos_amounts: level.atmos.amounts.to_vec(),
         atmos_temperatures: level.atmos.temperatures.clone(),
         atmos_energy: level.atmos.energy().to_vec(),
@@ -98,18 +100,24 @@ pub(super) fn grid_from_record(record: &GridRecord) -> Result<Grid, LoadError> {
 /// Rebuild a level from its save record, power and light left empty.
 ///
 /// Fails unless the map is at least 1x1 and the record holds exactly one
-/// known tile and one subfloor flag per cell. That also bounds the map's
+/// known tile, one subfloor flag and one known set of laid things per
+/// cell. That also bounds the map's
 /// size by the save's: a small save can't ask for a huge map. Fails too
 /// when a tile state, heading, wall fixture or override is off the map, or a door's or
 /// an airlock's state sits on another kind of tile.
 fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
     let cells = w as usize * h as usize;
-    if cells == 0 || record.tiles.len() != cells || record.subfloor.len() != cells {
+    if cells == 0
+        || record.tiles.len() != cells
+        || record.subfloor.len() != cells
+        || record.laid.len() != cells
+    {
         return Err(bad(format!(
-            "a {w}x{h} level holds {} tiles and {} subfloor flags",
+            "a {w}x{h} level holds {} tiles, {} subfloor flags and {} laid sets",
             record.tiles.len(),
-            record.subfloor.len()
+            record.subfloor.len(),
+            record.laid.len()
         )));
     }
     let mut tile_map = TileMap::filled(w, h, TileKind::Floor);
@@ -140,6 +148,13 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
         let x = (idx % w as usize) as u16;
         let y = (idx / w as usize) as u16;
         tile_map.set_subfloor(x, y, flag).map_err(set_failed)?;
+    }
+    for (idx, &bits) in record.laid.iter().enumerate() {
+        let x = (idx % w as usize) as u16;
+        let y = (idx / w as usize) as u16;
+        let set = SubfloorSet::from_bits(bits)
+            .ok_or_else(|| bad(format!("unknown things laid ({bits:#04x}) at ({x}, {y})")))?;
+        tile_map.set_laid(x, y, set).map_err(set_failed)?;
     }
     for ts in &record.tile_states {
         on_map(ts.x, ts.y, "a tile state")?;

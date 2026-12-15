@@ -55,15 +55,20 @@ impl Uprights {
     }
 }
 
-/// A layer's snapshot with the frame's presentation toggles (overlay mode
-/// and lighting), which the main loop sets on the top snapshot only.
+/// A layer's snapshot with the frame's presentation toggles (overlay mode,
+/// lighting and the subfloor view), which the main loop sets on the top
+/// snapshot only.
 fn with_toggles<'a>(top: &RenderSnapshot, s: &'a RenderSnapshot) -> Cow<'a, RenderSnapshot> {
-    if s.atmos_overlay == top.atmos_overlay && s.lighting_enabled == top.lighting_enabled {
+    if s.atmos_overlay == top.atmos_overlay
+        && s.lighting_enabled == top.lighting_enabled
+        && s.laid.show_all == top.laid.show_all
+    {
         Cow::Borrowed(s)
     } else {
         let mut s = s.clone();
         s.atmos_overlay = top.atmos_overlay;
         s.lighting_enabled = top.lighting_enabled;
+        s.laid.show_all = top.laid.show_all;
         Cow::Owned(s)
     }
 }

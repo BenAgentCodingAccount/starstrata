@@ -1,0 +1,124 @@
+//! The subfloor layer: things laid on a tile's subfloor, under its floor
+//! plate (cables now; pipes and the like later). [`SubfloorKind`] is one
+//! kind of thing, [`SubfloorSet`] the kinds lying on one tile. A
+//! [`super::TileMap`] keeps one set per tile ([`super::TileMap::laid`]).
+//!
+//! The rules (what each kind costs, which tiles it is laid on, what it
+//! joins when drawn) are in `assets/defs/subfloor.ron`; laying and taking
+//! up are in `crate::game::subfloor`. A thing is laid only on bare
+//! subfloor and stays when a floor is built over it: the plate hides it,
+//! and taking the plate up shows it again ([`subfloor_exposed`]).
+
+use serde::{Deserialize, Serialize};
+
+use super::TileKind;
+
+/// A kind of thing laid on the subfloor. Its stats are in `subfloor.ron`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum SubfloorKind {
+    /// Power cable: joins machines, lamps, risers, wall lights and
+    /// reactors into power networks (`crate::game::power`).
+    Cable,
+}
+
+impl SubfloorKind {
+    /// Every kind, in declaration order. A kind's place here is its bit
+    /// in a [`SubfloorSet`] and in saves, so kinds are only ever added at
+    /// the end.
+    pub const ALL: [SubfloorKind; 1] = [SubfloorKind::Cable];
+
+    /// The kind's bit in a [`SubfloorSet`].
+    const fn bit(self) -> u8 {
+        1 << (self as u8)
+    }
+}
+
+/// The kinds of thing laid on one tile's subfloor: at most one of each.
+/// One byte, one bit per [`SubfloorKind`], saved as that byte.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct SubfloorSet(u8);
+
+impl SubfloorSet {
+    /// Nothing laid.
+    pub const EMPTY: SubfloorSet = SubfloorSet(0);
+
+    /// The set holding only `kind`.
+    pub const fn only(kind: SubfloorKind) -> Self {
+        SubfloorSet(kind.bit())
+    }
+
+    /// The set saved as `bits`, or `None` when a bit names no kind.
+    pub fn from_bits(bits: u8) -> Option<Self> {
+        let known = SubfloorKind::ALL.iter().fold(0, |all, k| all | k.bit());
+        (bits & !known == 0).then_some(SubfloorSet(bits))
+    }
+
+    /// The set as saved: one bit per kind.
+    pub const fn bits(self) -> u8 {
+        self.0
+    }
+
+    /// Whether nothing is laid.
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+
+    /// Whether `kind` is laid.
+    pub const fn contains(self, kind: SubfloorKind) -> bool {
+        self.0 & kind.bit() != 0
+    }
+
+    /// The set with `kind` added.
+    pub const fn with(self, kind: SubfloorKind) -> Self {
+        SubfloorSet(self.0 | kind.bit())
+    }
+
+    /// The set with `kind` taken out.
+    pub const fn without(self, kind: SubfloorKind) -> Self {
+        SubfloorSet(self.0 & !kind.bit())
+    }
+
+    /// The kinds laid, in kind order.
+    pub fn kinds(self) -> impl Iterator<Item = SubfloorKind> {
+        SubfloorKind::ALL
+            .into_iter()
+            .filter(move |&k| self.contains(k))
+    }
+}
+
+/// Whether a tile of `kind` leaves its subfloor bare, so what is laid on
+/// it shows: only a Subfloor tile, the subfloor with no plate on it. Every
+/// other kind that can stand over a subfloor (a floor, and whatever is
+/// built on one) covers it.
+pub const fn subfloor_exposed(kind: TileKind) -> bool {
+    matches!(kind, TileKind::Subfloor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_set_adds_and_takes_out_kinds() {
+        let set = SubfloorSet::EMPTY.with(SubfloorKind::Cable);
+        assert!(set.contains(SubfloorKind::Cable));
+        assert_eq!(set, SubfloorSet::only(SubfloorKind::Cable));
+        assert_eq!(set.kinds().collect::<Vec<_>>(), vec![SubfloorKind::Cable]);
+        assert!(set.without(SubfloorKind::Cable).is_empty());
+    }
+
+    #[test]
+    fn bits_round_trip_and_unknown_bits_are_refused() {
+        let set = SubfloorSet::only(SubfloorKind::Cable);
+        assert_eq!(SubfloorSet::from_bits(set.bits()), Some(set));
+        assert_eq!(SubfloorSet::from_bits(0), Some(SubfloorSet::EMPTY));
+        assert_eq!(SubfloorSet::from_bits(0b1000_0000), None);
+    }
+
+    #[test]
+    fn only_bare_subfloor_shows_what_is_laid() {
+        assert!(subfloor_exposed(TileKind::Subfloor));
+        assert!(!subfloor_exposed(TileKind::Floor));
+        assert!(!subfloor_exposed(TileKind::Machine));
+    }
+}

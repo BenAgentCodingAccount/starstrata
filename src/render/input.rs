@@ -69,6 +69,9 @@ pub enum StarstrataInput {
     CycleAtmosOverlay,
     /// Toggle lighting off → on → off (F6, graphics mode only)
     ToggleLighting,
+    /// Toggle the subfloor view: show the cables (and anything else laid
+    /// on the subfloor) under every floor plate (F2, graphics mode only)
+    ToggleSubfloorView,
     /// Debug: move the player onto the next grid (F7, graphics mode only)
     DebugBoardNextGrid,
     /// Switch internals: breathe from the worn tank, or the air (T)

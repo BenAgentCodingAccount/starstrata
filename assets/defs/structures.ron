@@ -14,7 +14,6 @@
     (structure: Airlock, name: "Airlock", cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: Airlock),
     (structure: Machine, name: "Machine", cost: [(6, 1)], builds_on: [Floor], becomes: Machine),
     (structure: Storage, name: "Storage", cost: [(4, 2)], builds_on: [Floor], becomes: Storage),
-    (structure: Cable, name: "Cable", cost: [(5, 1)], builds_on: [Floor], becomes: Cable),
     (structure: Lamp, name: "Lamp", cost: [(4, 1), (5, 1)], builds_on: [Floor], becomes: Lamp),
     (structure: Helm, name: "Helm", cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: Helm),
     (structure: Stairs, name: "Stairs", cost: [(4, 3)], builds_on: [Floor], becomes: Stairs),

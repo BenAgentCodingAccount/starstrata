@@ -209,7 +209,7 @@ mod tests {
     fn three_machines_one_reactor() -> (GameEngine, bevy_ecs::entity::Entity) {
         let mut map = TileMap::filled(10, 10, TileKind::Floor);
         for x in 2..=6 {
-            let _ = map.set_tile(x, 5, TileKind::Cable);
+            let _ = map.lay(x, 5, crate::game::world::SubfloorKind::Cable);
         }
         for x in 3..=5 {
             let _ = map.set_tile(x, 4, TileKind::Machine);
@@ -288,7 +288,7 @@ mod tests {
         // Cable line y = 5, x 2..=6, with a machine above (4, 4). No reactor.
         let mut map = TileMap::filled(10, 10, TileKind::Floor);
         for x in 2..=6 {
-            let _ = map.set_tile(x, 5, TileKind::Cable);
+            let _ = map.lay(x, 5, crate::game::world::SubfloorKind::Cable);
         }
         let _ = map.set_tile(4, 4, TileKind::Machine);
         let mut engine = GameEngine::new(map);
@@ -361,12 +361,12 @@ mod tests {
             .tile_map;
         for y in 0..lower.height() {
             for x in 0..lower.width() {
-                if matches!(
-                    lower.tile(x, y),
-                    Some(TileKind::Cable | TileKind::CableRiser)
-                ) {
+                if lower.tile(x, y) == Some(TileKind::CableRiser) {
                     lower.set_tile(x, y, TileKind::Floor).unwrap();
                 }
+                lower
+                    .set_laid(x, y, crate::game::world::SubfloorSet::EMPTY)
+                    .unwrap();
             }
         }
         engine
@@ -382,14 +382,17 @@ mod tests {
         let lower = &mut grid.level_mut(-1).unwrap().tile_map;
         lower.set_tile(97, 82, TileKind::Lamp).unwrap();
         for x in 98..=99 {
-            lower.set_tile(x, 82, TileKind::Cable).unwrap();
+            lower
+                .lay(x, 82, crate::game::world::SubfloorKind::Cable)
+                .unwrap();
         }
         lower.set_tile(100, 82, TileKind::CableRiser).unwrap();
         if upper {
             let base = &mut grid.level_mut(0).unwrap().tile_map;
             base.set_tile(100, 82, TileKind::CableRiser).unwrap();
             for x in 101..=102 {
-                base.set_tile(x, 82, TileKind::Cable).unwrap();
+                base.lay(x, 82, crate::game::world::SubfloorKind::Cable)
+                    .unwrap();
             }
         }
         engine.tick();
@@ -423,7 +426,9 @@ mod tests {
             .unwrap()
             .tile_map;
         lower.set_tile(100, 80, TileKind::Lamp).unwrap();
-        lower.set_tile(100, 81, TileKind::Cable).unwrap();
+        lower
+            .lay(100, 81, crate::game::world::SubfloorKind::Cable)
+            .unwrap();
         engine.tick();
         let lower = &engine.grids().primary().level(-1).unwrap().power;
         assert_eq!(lower.networks.len(), 2, "two networks below");

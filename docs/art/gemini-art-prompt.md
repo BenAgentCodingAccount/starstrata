@@ -55,7 +55,6 @@ Paths are relative to the delivery folder root, which becomes `assets/sprites/`.
 | `tiles/airlock_sealed.png` | Red heavy airlock hatch, sealed, hazard-striped frame |
 | `tiles/airlock_open.png` | The same airlock unsealed/open |
 | `tiles/storage.png` | Olive storage shelving with stocked boxes |
-| `tiles/cable.png` | Yellow power cable crossing a floor tile, east–west (fallback) |
 | `tiles/pipe.png` | Grey metal pipe crossing a floor tile, east–west (fallback) |
 | `tiles/lamp.png` | Ceiling/floor light fixture, lit (warm yellow glow on the fixture only) |
 | `tiles/table.png` | Metal work table on floor |
@@ -64,7 +63,7 @@ Paths are relative to the delivery folder root, which becomes `assets/sprites/`.
 | `tiles/window.png` | Reinforced window pane in a wall frame, space visible through it (may be transparent where the pane shows) |
 | `tiles/site.png` | Construction-site overlay: hazard-striped tape border and scaffold corners, **transparent centre** (drawn on top of a tile) |
 
-### B. Cable variants: 16 files, `tiles/cable/cable_<mask>.png`, 32×32, opaque, floor background
+### B. Cable variants: 16 files, `subfloor/cable/cable_<mask>.png`, 32×32, transparent background (drawn over the subfloor grating)
 The mask letters say which edges the cable reaches, in the order n, e, s, w: `none` (isolated stub), `n`, `e`, `s`, `w` (ends), `ns`, `ew` (straights), `ne`, `es`, `sw`, `nw` (corners), `nes`, `esw`, `nsw`, `new` (T-junctions, named by their arms), `nesw` (cross).
 
 ### C. Pipe variants: 16 files, `tiles/pipe/pipe_<mask>.png`

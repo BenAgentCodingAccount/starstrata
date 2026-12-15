@@ -12,7 +12,7 @@ use super::screens::Screens;
 /// How long a transient message stays on screen.
 const MESSAGE_TIME: Duration = Duration::from_secs(2);
 
-/// The debug and overlay toggles (F3 to F6).
+/// The view, debug and overlay toggles (F2 to F6).
 pub(super) struct ViewToggles {
     /// F3: the debug text overlay.
     pub debug_overlay: bool,
@@ -22,6 +22,8 @@ pub(super) struct ViewToggles {
     pub atmos: AtmosOverlayMode,
     /// F6: lighting on or off.
     pub lighting: bool,
+    /// F2: the subfloor view, showing what is laid under every floor plate.
+    pub subfloor: bool,
 }
 
 impl Default for ViewToggles {
@@ -31,6 +33,7 @@ impl Default for ViewToggles {
             path_debug: false,
             atmos: AtmosOverlayMode::Off,
             lighting: true,
+            subfloor: false,
         }
     }
 }

@@ -191,7 +191,7 @@ pub fn blend_over_opaque(base: (u8, u8, u8), overlay: (u8, u8, u8), alpha: u8) -
 /// needing the `TileMap`:
 /// - Space and Wall never hold air.
 /// - A Door holds air only when open; an Airlock only when unsealed.
-/// - Every other kind (Floor, Ground, Machine, Storage, Cable, Subfloor)
+/// - Every other kind (Floor, Ground, Machine, Storage, Subfloor)
 ///   holds air.
 pub fn tile_holds_air(kind: TileKind, state: Option<TileState>) -> bool {
     if kind == TileKind::Space || kind == TileKind::Wall {
@@ -271,12 +271,11 @@ mod tests {
     #[test]
     fn tile_holds_air_expected() {
         use crate::game::world::TileState;
-        // Floor, Ground, Machine, Storage, Cable, Subfloor hold air.
+        // Floor, Ground, Machine, Storage, Subfloor hold air.
         assert!(tile_holds_air(TileKind::Floor, None));
         assert!(tile_holds_air(TileKind::Ground, None));
         assert!(tile_holds_air(TileKind::Machine, None));
         assert!(tile_holds_air(TileKind::Storage, None));
-        assert!(tile_holds_air(TileKind::Cable, None));
         assert!(tile_holds_air(TileKind::Subfloor, None));
         // Space and Wall never hold air.
         assert!(!tile_holds_air(TileKind::Space, None));

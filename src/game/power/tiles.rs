@@ -71,8 +71,10 @@ mod tests {
         // above the first; a reactor below the second, and one on nothing.
         let mut map = TileMap::filled(8, 8, TileKind::Floor);
         for x in 1..=3 {
-            map.set_tile(x, 1, TileKind::Cable).unwrap();
-            map.set_tile(x, 5, TileKind::Cable).unwrap();
+            map.lay(x, 1, crate::game::world::SubfloorKind::Cable)
+                .unwrap();
+            map.lay(x, 5, crate::game::world::SubfloorKind::Cable)
+                .unwrap();
         }
         map.set_tile(2, 0, TileKind::Machine).unwrap();
         let producers = [

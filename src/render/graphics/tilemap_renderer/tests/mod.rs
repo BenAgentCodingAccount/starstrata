@@ -1,12 +1,16 @@
 //! Tilemap renderer tests.
 
 use super::*;
+use crate::game::world::SubfloorKind;
 use crate::game::GameEngine;
 use crate::render::atmos_colors::{AtmosOverlayMode, VACUUM_BAND};
+use crate::render::snapshot::LaidView;
 use crate::render::snapshot::{build_snapshot, AtmosView, PowerView};
 use image::save_buffer;
 use std::path::PathBuf;
 use tempfile::tempdir;
+
+mod laid;
 
 #[test]
 fn turn_mask_moves_each_side_clockwise() {
@@ -51,7 +55,6 @@ fn tile_visual_covers_all_nine_visuals() {
     );
     assert_eq!(tile_visual(TileKind::Machine, None), TileVisual::Machine);
     assert_eq!(tile_visual(TileKind::Storage, None), TileVisual::Storage);
-    assert_eq!(tile_visual(TileKind::Cable, None), TileVisual::Cable);
 
     // Every visual has a valid index, and every one with a picture a
     // distinct sprite key (Open has none: it shows the level below).
@@ -88,7 +91,6 @@ fn load_tile_sprites_real_assets_no_warnings() {
         TileVisual::Machine,
         TileVisual::MachineOff,
         TileVisual::Storage,
-        TileVisual::Cable,
     ] {
         assert!(
             renderer.tile_sprites[visual.index()].is_some(),
@@ -158,6 +160,7 @@ fn floor_snapshot() -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -193,6 +196,7 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -507,6 +511,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -552,6 +557,7 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -713,6 +719,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -827,6 +834,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
             depth: 0,
             see_depth: Vec::new(),
             roofs: Vec::new(),
+            laid: Default::default(),
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -908,6 +916,7 @@ fn space_tile_draws_loaded_sprite() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -987,7 +996,7 @@ fn tile_screen_center(cam: &Camera, tx: u32, ty: u32) -> (u32, u32) {
     )
 }
 
-fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
+fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
     RenderSnapshot {
         headings: Vec::new(),
         tiles: tiles.to_vec(),
@@ -1019,6 +1028,7 @@ fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -1047,222 +1057,6 @@ fn write_test_sprite(dir: &std::path::Path, name: &str) {
         .take(16 * 16 * 4)
         .collect();
     save_buffer(path, &pixels, 16, 16, image::ColorType::Rgba8).unwrap();
-}
-
-#[test]
-fn cable_mask_isolated_cable_is_zero() {
-    let snap = cable_snapshot(&[TileKind::Cable], 1, 1);
-    assert_eq!(cable_mask(&snap, 0, 0), 0);
-}
-
-#[test]
-fn cable_mask_horizontal_middle_is_ew() {
-    let tiles = [
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Floor,
-    ];
-    let snap = cable_snapshot(&tiles, 5, 1);
-    assert_eq!(cable_mask(&snap, 2, 0), 10);
-}
-
-#[test]
-fn cable_mask_vertical_middle_is_ns() {
-    let tiles = [
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Floor,
-    ];
-    let snap = cable_snapshot(&tiles, 1, 5);
-    assert_eq!(cable_mask(&snap, 0, 2), 5);
-}
-
-#[test]
-fn cable_mask_corner_e_s_is_6() {
-    let tiles = [
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Floor,
-    ];
-    let snap = cable_snapshot(&tiles, 2, 2);
-    assert_eq!(cable_mask(&snap, 0, 0), 6);
-}
-
-#[test]
-fn cable_mask_t_e_s_w_is_14() {
-    let tiles = [
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Floor,
-    ];
-    let snap = cable_snapshot(&tiles, 3, 3);
-    assert_eq!(cable_mask(&snap, 1, 1), 14);
-}
-
-#[test]
-fn cable_mask_cross_is_15() {
-    let tiles = [
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Floor,
-    ];
-    let snap = cable_snapshot(&tiles, 3, 3);
-    assert_eq!(cable_mask(&snap, 1, 1), 15);
-}
-
-#[test]
-fn cable_mask_machine_n_and_cable_e_is_3() {
-    let tiles = [
-        TileKind::Floor,
-        TileKind::Machine,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Cable,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Floor,
-    ];
-    let snap = cable_snapshot(&tiles, 3, 3);
-    assert_eq!(cable_mask(&snap, 1, 1), 3);
-}
-
-#[test]
-fn cable_mask_diagonal_cable_does_not_count() {
-    let tiles = [
-        TileKind::Cable,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Cable,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Floor,
-        TileKind::Cable,
-    ];
-    let snap = cable_snapshot(&tiles, 3, 3);
-    assert_eq!(cable_mask(&snap, 1, 1), 0);
-}
-
-#[test]
-fn cable_mask_left_edge_w_bit_clear() {
-    let tiles = [TileKind::Cable, TileKind::Cable];
-    let snap = cable_snapshot(&tiles, 2, 1);
-    assert_eq!(cable_mask(&snap, 0, 0), 2);
-}
-
-#[test]
-fn cable_mask_on_demo_snapshot() {
-    let engine = GameEngine::new_demo_scene();
-    let snap = build_snapshot(&engine);
-    assert_eq!(cable_mask(&snap, 103, 80), 5);
-    assert_eq!(cable_mask(&snap, 103, 77), 15);
-    assert_eq!(cable_mask(&snap, 95, 77), 3);
-    assert_eq!(cable_mask(&snap, 111, 77), 9);
-}
-
-#[test]
-fn cable_variant_file_name_masks() {
-    assert_eq!(cable_variant_file_name(0), "cable_none.png");
-    assert_eq!(cable_variant_file_name(5), "cable_ns.png");
-    assert_eq!(cable_variant_file_name(10), "cable_ew.png");
-    assert_eq!(cable_variant_file_name(15), "cable_nesw.png");
-    let names: Vec<String> = (0..16).map(cable_variant_file_name).collect();
-    let uniq: std::collections::HashSet<_> = names.iter().collect();
-    assert_eq!(uniq.len(), 16, "all 16 variant names must differ");
-}
-
-#[test]
-fn cable_draws_red_ns_variant_for_middle_of_vertical_cable() {
-    // 3-tile vertical cable at zoom 16; red cable_ns (mask 5) loaded.
-    let mut renderer = TilemapRenderer::new();
-    renderer.cables.sprites[5] = Some(red_sprite());
-    let tiles = [TileKind::Cable, TileKind::Cable, TileKind::Cable];
-    let snap = cable_snapshot(&tiles, 1, 3);
-    let mut camera = Camera::new(32, 64);
-    camera.set_position(0.0, 1.0);
-    camera.set_zoom(16.0);
-    let mut fb = FrameBuffer::new(32, 64).unwrap();
-    renderer.draw(&snap, &camera, &mut fb).unwrap();
-    let red = Color {
-        r: 255,
-        g: 0,
-        b: 0,
-        a: 255,
-    };
-    // Tile (0,1) centre is at screen (24, 40) with this camera.
-    assert_eq!(fb.pixel(24, 40), Some(red));
-}
-
-#[test]
-fn cable_draws_blue_cable_png_when_no_variants_loaded() {
-    // No cable variants loaded, but cable.png is blue → middle tile blue.
-    let mut renderer = TilemapRenderer::new();
-    renderer.tile_sprites[TileVisual::Cable.index()] = Some(HeadingImages::single(blue_sprite()));
-    let tiles = [TileKind::Cable, TileKind::Cable, TileKind::Cable];
-    let snap = cable_snapshot(&tiles, 1, 3);
-    let mut camera = Camera::new(32, 64);
-    camera.set_position(0.0, 1.0);
-    camera.set_zoom(16.0);
-    let mut fb = FrameBuffer::new(32, 64).unwrap();
-    renderer.draw(&snap, &camera, &mut fb).unwrap();
-    let blue = Color {
-        r: 0,
-        g: 0,
-        b: 255,
-        a: 255,
-    };
-    assert_eq!(fb.pixel(24, 40), Some(blue));
-}
-
-#[test]
-fn load_tile_sprites_without_cable_folder_no_extra_warnings() {
-    let dir = tempdir().unwrap();
-    write_required_tile_sprites(dir.path());
-    // No cable/ subfolder: no extra warnings.
-    let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
-    assert!(
-        warnings.is_empty(),
-        "missing cable/ folder must not warn: {warnings:?}"
-    );
-}
-
-#[test]
-fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
-    let dir = tempdir().unwrap();
-    write_required_tile_sprites(dir.path());
-    let cable_dir = dir.path().join("tiles/cable");
-    std::fs::create_dir_all(&cable_dir).unwrap();
-    write_test_sprite(&cable_dir, "cable_ew.png");
-    let mut renderer = TilemapRenderer::new();
-    let warnings = renderer.load_tile_sprites(dir.path(), Defs::builtin());
-    assert_eq!(
-        warnings.len(),
-        15,
-        "15 missing variant warnings: {warnings:?}"
-    );
-    assert!(
-        renderer.cable_sprite(10).is_some(),
-        "cable_sprites[10] (mask E+W = cable_ew.png) should be loaded"
-    );
 }
 
 // --- Construction site overlay and progress bar tests ---

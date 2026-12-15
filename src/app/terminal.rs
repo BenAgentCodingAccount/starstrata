@@ -91,6 +91,7 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {} // No lighting toggle in terminal mode
+                StarstrataInput::ToggleSubfloorView => {} // Graphics mode only
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
                 StarstrataInput::ToggleInternals
                 | StarstrataInput::DebugHurt

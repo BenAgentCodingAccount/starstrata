@@ -2,7 +2,8 @@
 //! `docs/art/z-levels-art-prompt.md` for the level art and
 //! `docs/art/next-art-prompt.md` for wall fixtures): every file is
 //! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
-//! overlays, and cable and pipe pieces join up at the tile edges.
+//! overlays, subfloor things (cables) are transparent over the subfloor, and
+//! cable and pipe pieces join up at the tile edges.
 
 #![cfg(feature = "graphics")]
 
@@ -26,7 +27,6 @@ const TILES: &[&str] = &[
     "airlock_sealed",
     "airlock_open",
     "storage",
-    "cable",
     "pipe",
     "lamp",
     "table",
@@ -77,6 +77,10 @@ const FIXTURES: &[&str] = &["wall_light", "wall_light_off"];
 /// The drawn headings; west is the mirrored east.
 const HEADINGS: &[&str] = &["s", "n", "e"];
 
+/// The folder of each mask-joined piece set: subfloor things (drawn
+/// transparent over the bare subfloor) and pipes (opaque tiles).
+const PIECE_DIRS: &[(&str, &str)] = &[("cable", "subfloor/cable"), ("pipe", "tiles/pipe")];
+
 /// Connection masks of cables and pipes, named by the edges they reach.
 const MASKS: &[&str] = &[
     "none", "n", "e", "s", "w", "ns", "ew", "ne", "es", "sw", "nw", "nes", "esw", "nsw", "new",
@@ -107,9 +111,9 @@ fn expected() -> Vec<(String, (u32, u32))> {
     for t in TILES {
         files.push((format!("tiles/{t}.png"), (TILE, TILE)));
     }
-    for kind in ["cable", "pipe"] {
+    for (kind, dir) in PIECE_DIRS {
         for m in MASKS {
-            files.push((format!("tiles/{kind}/{kind}_{m}.png"), (TILE, TILE)));
+            files.push((format!("{dir}/{kind}_{m}.png"), (TILE, TILE)));
         }
     }
     for m in MASKS.iter().filter(|m| **m != "none") {
@@ -202,7 +206,7 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
             || rel.starts_with(OPEN_EDGE_DIR);
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");
-        } else if rel.starts_with("entities/") {
+        } else if rel.starts_with("entities/") || rel.starts_with("subfloor/") {
             assert!(has_clear, "{rel} needs a transparent background");
         }
     }
@@ -227,8 +231,8 @@ fn reaches(mask: &str, side: char) -> bool {
 
 #[test]
 fn cable_and_pipe_pieces_join_at_the_edges() {
-    for kind in ["cable", "pipe"] {
-        let piece = |m: &str| open(&format!("tiles/{kind}/{kind}_{m}.png"));
+    for (kind, dir) in PIECE_DIRS {
+        let piece = |m: &str| open(&format!("{dir}/{kind}_{m}.png"));
         let bare = piece("none");
         let mut arms = Vec::new();
         for side in ['n', 'e', 's', 'w'] {

@@ -22,8 +22,6 @@ pub enum TileKind {
     Machine,
     /// Storage: item container. Not inherently blocking.
     Storage,
-    /// Cable: power grid connection. Not blocking.
-    Cable,
     /// Ground: the natural surface under a floor. Walkable.
     Ground,
     /// Space: the void outside a station. Blocks movement.
@@ -52,7 +50,7 @@ pub enum TileKind {
     /// and holds air. Built on Floor; deconstructs to Floor.
     Ladder,
     /// Cable riser: carries power to a riser on the same tile of the level
-    /// above or below. Cables meet it like a machine. Walkable and holds air.
+    /// above or below. Cables (laid on the subfloor) meet it like a machine. Walkable and holds air.
     /// Built on Floor; deconstructs to Floor.
     CableRiser,
     /// Window: a pane in a wall frame. Blocks movement and air like a wall
@@ -75,14 +73,13 @@ pub enum TileKind {
 
 impl TileKind {
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 21] = [
+    pub const ALL: [TileKind; 20] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
         TileKind::Airlock,
         TileKind::Machine,
         TileKind::Storage,
-        TileKind::Cable,
         TileKind::Ground,
         TileKind::Space,
         TileKind::Subfloor,
@@ -162,13 +159,17 @@ pub struct TileMap {
     /// One bool per tile (row-major, `width * height` long): whether a
     /// subfloor lies under that tile.
     subfloor: Vec<bool>,
+    /// What is laid on each tile's subfloor (row-major, `width * height`
+    /// long): cables and the like ([`super::subfloor`]).
+    laid: Vec<super::SubfloorSet>,
     /// Headings of the tiles that are not at the default (south), keyed by
     /// `(x, y)`. Sparse: most tiles have no heading and store nothing.
     headings: std::collections::BTreeMap<(u16, u16), Heading>,
     /// Wall fixtures (wall lights), by where they hang
     /// ([`super::fixtures`]). Sparse.
     fixtures: std::collections::BTreeMap<super::FixtureAt, super::Fixture>,
-    /// Incremented whenever a tile, its state, heading or a fixture changes,
+    /// Incremented whenever a tile, its state, heading, what is laid on its
+    /// subfloor or a fixture changes,
     /// so consumers (e.g. the power system) can avoid rescanning an
     /// unchanged grid.
     generation: u64,
@@ -185,7 +186,7 @@ impl TileMap {
 
     /// Build a map of the given size, every cell initialized to `fill`.
     ///
-    /// Defaults to underlay `Ground` and no subfloor anywhere.
+    /// Defaults to underlay `Ground`, no subfloor anywhere and nothing laid.
     ///
     /// Assumption: `width * height` fits in `usize` (guaranteed for `u16`
     /// dimensions on all supported targets).
@@ -198,6 +199,7 @@ impl TileMap {
             states: vec![None; size],
             underlay: Underlay::Ground,
             subfloor: vec![false; size],
+            laid: vec![super::SubfloorSet::EMPTY; size],
             headings: std::collections::BTreeMap::new(),
             fixtures: std::collections::BTreeMap::new(),
             generation: 0,
@@ -264,6 +266,49 @@ impl TileMap {
         self.subfloor[idx] = value;
         self.generation += 1;
         Ok(())
+    }
+
+    /// What is laid on the subfloor of tile `(x, y)`: empty off the map.
+    pub fn laid(&self, x: u16, y: u16) -> super::SubfloorSet {
+        if self.in_bounds(x, y) {
+            self.laid[self.index(x, y)]
+        } else {
+            super::SubfloorSet::EMPTY
+        }
+    }
+
+    /// What is laid on every tile's subfloor, row-major.
+    pub fn laid_cells(&self) -> &[super::SubfloorSet] {
+        &self.laid
+    }
+
+    /// Whether anything is laid anywhere on the map.
+    pub fn has_laid(&self) -> bool {
+        self.laid.iter().any(|set| !set.is_empty())
+    }
+
+    /// Set what is laid on the subfloor of tile `(x, y)`. Checks no rules
+    /// (`crate::game::subfloor` does): a test or a scene may lay anything
+    /// anywhere.
+    pub fn set_laid(
+        &mut self,
+        x: u16,
+        y: u16,
+        set: super::SubfloorSet,
+    ) -> Result<(), &'static str> {
+        if !self.in_bounds(x, y) {
+            return Err("set_laid out of bounds");
+        }
+        let idx = self.index(x, y);
+        self.laid[idx] = set;
+        self.generation += 1;
+        Ok(())
+    }
+
+    /// Lay one `kind` on the subfloor of tile `(x, y)`, beside whatever is
+    /// there ([`Self::set_laid`]).
+    pub fn lay(&mut self, x: u16, y: u16, kind: super::SubfloorKind) -> Result<(), &'static str> {
+        self.set_laid(x, y, self.laid(x, y).with(kind))
     }
 
     /// Returns the height as `u32` for use at the render/viewport boundary,
@@ -465,7 +510,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         3 => Ok(TileKind::Airlock),
         4 => Ok(TileKind::Machine),
         5 => Ok(TileKind::Storage),
-        6 => Ok(TileKind::Cable),
+        // 6 was Cable, now laid on the subfloor (`SubfloorKind::Cable`).
         7 => Ok(TileKind::Ground),
         8 => Ok(TileKind::Space),
         9 => Ok(TileKind::Subfloor),
@@ -495,7 +540,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Airlock => 3,
         TileKind::Machine => 4,
         TileKind::Storage => 5,
-        TileKind::Cable => 6,
         TileKind::Ground => 7,
         TileKind::Space => 8,
         TileKind::Subfloor => 9,

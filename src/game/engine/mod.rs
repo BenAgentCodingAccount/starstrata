@@ -504,6 +504,8 @@ impl GameEngine {
                 let map = &self.grids().get(site.grid)?.level(site.z)?.tile_map;
                 PlayerActionKind::Unmount(map.fixture(at)?.kind)
             }
+            SiteAction::Lay(kind) => PlayerActionKind::Lay(kind),
+            SiteAction::TakeUp(kind) => PlayerActionKind::TakeUp(kind),
         };
         Some(PlayerAction {
             kind,

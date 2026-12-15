@@ -6,9 +6,10 @@
 //!
 //! Gated behind `#[cfg(feature = "graphics")]`.
 
-mod cable;
 #[cfg(feature = "graphics")]
 mod draw;
+#[cfg(feature = "graphics")]
+mod laid;
 #[cfg(feature = "graphics")]
 mod ledge;
 #[cfg(feature = "graphics")]
@@ -20,7 +21,8 @@ mod sites;
 mod tests;
 mod visual;
 
-pub use cable::*;
+#[cfg(feature = "graphics")]
+pub use laid::*;
 #[cfg(feature = "graphics")]
 pub use ledge::*;
 #[cfg(feature = "graphics")]
@@ -123,11 +125,10 @@ pub struct TilemapRenderer {
     /// one per heading for kinds drawn per heading. When a visual has
     /// images they are drawn instead of the color style.
     tile_sprites: Vec<Option<HeadingImages>>,
-    /// Optional per-variant cable sprite, by connection mask (see
-    /// [`cable_mask`]). Mask 0 is `cable_none.png`, mask 15 is `cable_nesw.png`,
-    /// etc. When a variant is not loaded the renderer falls back to `cable.png`
-    /// and then to the cable color style.
-    cables: MaskSprites,
+    /// The art of each kind laid on the subfloor, indexed by
+    /// `SubfloorKind as usize`: an image per side mask (see [`laid_mask`]).
+    /// A variant not loaded is not drawn.
+    laid: Vec<LaidArt>,
     /// Optional open-space ledge overlays, by side mask (see
     /// [`ledge_mask`]), masks 1-15 from `open_edge/`.
     ledges: MaskSprites,
@@ -148,7 +149,6 @@ impl TilemapRenderer {
     /// - Airlock (sealed): Solid #C0392B (192, 57, 43, 255)
     /// - Machine: Solid #2E86C1 (46, 134, 193, 255)
     /// - Storage: Solid #7D6608 (125, 102, 8, 255)
-    /// - Cable: Solid #F1C40F (241, 196, 15, 255)
     /// - Ground: Solid #6B5236 (107, 82, 54, 255)
     /// - Space: Solid #0B0D14 (11, 13, 20, 255)
     /// - Subfloor: Solid #3A3D44 (58, 61, 68, 255)
@@ -210,12 +210,6 @@ impl TilemapRenderer {
                     b: 8,
                     a: 255,
                 }), // Storage
-                TileStyle::Solid(Color {
-                    r: 241,
-                    g: 196,
-                    b: 15,
-                    a: 255,
-                }), // Cable
                 TileStyle::Solid(Color {
                     r: 107,
                     g: 82,
@@ -321,7 +315,10 @@ impl TilemapRenderer {
                 a: 255,
             }), // Roof #4A505C
             tile_sprites: vec![None; TileVisual::ALL.len()],
-            cables: MaskSprites::new(),
+            laid: crate::game::world::SubfloorKind::ALL
+                .iter()
+                .map(|_| LaidArt::default())
+                .collect(),
             ledges: MaskSprites::new(),
             tile_cache: DarkenedCache::new(),
             tile_tint: TintedCache::new(),
@@ -354,10 +351,10 @@ impl TilemapRenderer {
     /// A kind with no sprite key draws its color with no warning. Never
     /// panics.
     ///
-    /// Also loads the cable variant sprites from the folder named by the
-    /// cable's key (`tiles/cable/`), one per connection mask (see
-    /// [`cable_variant_file_name`]), and the open-space ledges from
-    /// `tiles/open_edge/`.
+    /// Also loads the art of each kind laid on the subfloor from the folder
+    /// its `subfloor.ron` sprite names (`subfloor/cable/`), one image per
+    /// side mask (see [`laid_variant_file_name`]), with what it `joins`,
+    /// and the open-space ledges from `tiles/open_edge/`.
     ///
     /// - If a folder does not exist: no warnings (the art may not be there
     ///   yet).
@@ -383,16 +380,20 @@ impl TilemapRenderer {
                 }
             }
         }
-        // Cable variant sprites, one per connection mask, and the open-space
-        // ledges, one per side mask but 0. Both folders are optional: when
+        // Subfloor things' variants, one per side mask, and the open-space
+        // ledges, one per side mask but 0. The folders are optional: when
         // one is absent there are no warnings.
-        let cable = &defs.tile(TileKind::Cable).sprite;
-        if !cable.is_empty() {
-            warnings.extend(self.cables.load(
-                &sprite_dir.join(cable),
-                0..16,
-                cable_variant_file_name,
-            ));
+        for kind in crate::game::world::SubfloorKind::ALL {
+            let def = defs.subfloor(kind);
+            let art = &mut self.laid[kind as usize];
+            art.joins = def.joins.clone();
+            if def.sprite.is_empty() {
+                continue;
+            }
+            let name = def.sprite.rsplit('/').next().unwrap_or(&def.sprite);
+            warnings.extend(art.sprites.load(&sprite_dir.join(&def.sprite), 0..16, |m| {
+                laid_variant_file_name(name, m)
+            }));
         }
         warnings.extend(
             self.ledges

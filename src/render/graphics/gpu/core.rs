@@ -298,9 +298,11 @@ impl GpuCore {
             }
         }
         for mask in 0..16u8 {
-            if let Some(s) = assets.tilemap.cable_sprite(mask) {
-                let key = ImageKey::Cable(mask);
-                uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+            for kind in crate::game::world::SubfloorKind::ALL {
+                if let Some(s) = assets.tilemap.laid_sprite(kind, mask) {
+                    let key = ImageKey::Laid(kind as u8, mask);
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
             }
             if let Some(s) = assets.tilemap.ledge_sprite(mask) {
                 let key = ImageKey::Ledge(mask);

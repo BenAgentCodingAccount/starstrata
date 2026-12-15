@@ -3,6 +3,7 @@
 //! these rules.
 
 use super::*;
+use crate::game::world::{SubfloorKind, SubfloorSet};
 
 impl TilemapRenderer {
     /// Use `sprite` for a tile visual at every heading (replacing any
@@ -52,9 +53,12 @@ impl TilemapRenderer {
         self.tile_sprites[visual.index()].as_ref()
     }
 
-    /// The loaded cable variant sprite for a connection mask (0-15), if any.
-    pub fn cable_sprite(&self, mask: u8) -> Option<&Sprite> {
-        self.cables.get(mask)
+    /// The loaded image of subfloor kind `kind` for side mask `mask`
+    /// (0-15), if any.
+    pub fn laid_sprite(&self, kind: SubfloorKind, mask: u8) -> Option<&Sprite> {
+        self.laid
+            .get(kind as usize)
+            .and_then(|art| art.sprites.get(mask))
     }
 
     /// The loaded open-space ledge image for a side mask (1-15), if any.
@@ -62,11 +66,12 @@ impl TilemapRenderer {
         self.ledges.get(mask)
     }
 
-    /// The cable variants (by connection mask) or the ledges (by side
-    /// mask).
+    /// A subfloor kind's images or the ledges, each by side mask.
     pub(super) fn mask_set(&self, slot: SpriteSlot) -> Option<(&MaskSprites, u8)> {
         match slot {
-            SpriteSlot::Cable(mask) => Some((&self.cables, mask)),
+            SpriteSlot::Laid(kind, mask) => {
+                self.laid.get(kind as usize).map(|art| (&art.sprites, mask))
+            }
             SpriteSlot::Ledge(mask) => Some((&self.ledges, mask)),
             SpriteSlot::Tile(..) => None,
         }
@@ -85,8 +90,9 @@ impl TilemapRenderer {
     /// renderers both draw from it. `unpowered` holds the coordinates of
     /// unpowered machines (see [`unpowered_machines`]).
     ///
-    /// - A cable uses the variant sprite for its connection mask, else
-    ///   `cable.png`, else the cable colour.
+    /// - What is laid on the subfloor and shows there
+    ///   ([`crate::render::snapshot::LaidView::shown_at`]) is listed in
+    ///   [`TileLook::laid`], drawn over the tile ([`Self::laid_slots`]).
     /// - An unpowered machine uses `machine_off.png`; without it, the machine's
     ///   normal look with a dark overlay (`dim`).
     /// - Any other tile uses its visual's sprite, else its colour style (doors
@@ -146,6 +152,7 @@ impl TilemapRenderer {
                 band: None,
                 dim: false,
                 flip_x: false,
+                laid: SubfloorSet::EMPTY,
             };
         }
 
@@ -158,6 +165,7 @@ impl TilemapRenderer {
                 band,
                 dim: false,
                 flip_x: false,
+                laid: SubfloorSet::EMPTY,
             };
         }
 
@@ -176,20 +184,8 @@ impl TilemapRenderer {
                 band,
                 dim: false,
                 flip_x: false,
+                laid: SubfloorSet::EMPTY,
             };
-        }
-
-        if kind == TileKind::Cable {
-            let mask = turn_mask(cable_mask(snapshot, tx, ty), turns);
-            if self.cables.get(mask).is_some() {
-                return TileLook {
-                    source: TileSource::Sprite(SpriteSlot::Cable(mask)),
-                    level,
-                    band,
-                    dim: false,
-                    flip_x: false,
-                };
-            }
         }
 
         let mut visual = tile_visual(kind, state);
@@ -227,7 +223,28 @@ impl TilemapRenderer {
             band,
             dim,
             flip_x,
+            laid: snapshot.laid.shown_at(idx),
         }
+    }
+
+    /// The images drawn over tile `(tx, ty)` for what `look` shows laid on
+    /// its subfloor, in kind order: each kind's image for the sides it
+    /// runs to ([`laid_mask`]), turned `turns` quarter turns like the tile.
+    /// A kind whose image is not loaded is left out.
+    pub fn laid_slots<'a>(
+        &'a self,
+        snapshot: &'a RenderSnapshot,
+        tx: u32,
+        ty: u32,
+        look: &TileLook,
+        turns: u8,
+    ) -> impl Iterator<Item = SpriteSlot> + 'a {
+        look.laid.kinds().filter_map(move |kind| {
+            let art = self.laid.get(kind as usize)?;
+            let mask = turn_mask(laid_mask(snapshot, kind, &art.joins, tx, ty), turns);
+            art.sprites.get(mask)?;
+            Some(SpriteSlot::Laid(kind, mask))
+        })
     }
 }
 
@@ -296,8 +313,8 @@ pub fn unpowered_machines(snapshot: &RenderSnapshot) -> HashSet<(u32, u32)> {
 pub enum SpriteSlot {
     /// A tile visual's image for a heading.
     Tile(TileVisual, Heading),
-    /// The cable variant sprite for a connection mask.
-    Cable(u8),
+    /// The image of a kind laid on the subfloor, for a side mask.
+    Laid(SubfloorKind, u8),
     /// The open-space ledge overlay for a side mask.
     Ledge(u8),
 }
@@ -326,6 +343,8 @@ pub struct TileLook {
     pub dim: bool,
     /// Mirror the sprite left to right (west drawn as mirrored east).
     pub flip_x: bool,
+    /// What is laid on the tile's subfloor and shows, drawn over it.
+    pub laid: SubfloorSet,
 }
 
 /// The cache slot of a tile visual's image for `heading`.

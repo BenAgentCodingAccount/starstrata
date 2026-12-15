@@ -1,9 +1,14 @@
 //! Power simulation: reactors power machines through connected cables.
+//! Cables are laid on the subfloor (`SubfloorKind::Cable` in a tile's
+//! [`TileMap::laid`] set), under whatever tile stands over them, so a
+//! cable runs under a floor plate as well as across bare subfloor.
 //!
 //! Pure simulation logic: no rendering, no delta time. Operates on discrete
 //! Tick steps. `PowerStatus` is a non-saved ECS resource rebuilt every tick.
 
-use crate::game::world::{wall_of, FixtureKind, Heading, Position, TileKind, TileMap, TileState};
+use crate::game::world::{
+    wall_of, FixtureKind, Heading, Position, SubfloorKind, TileKind, TileMap, TileState,
+};
 
 mod tiles;
 
@@ -132,12 +137,15 @@ pub fn grid_networks(
     let mut machine_cells: Vec<(u16, u16, bool)> = Vec::new(); // (x, y, on)
     let mut lamp_cells: Vec<(u16, u16)> = Vec::new();
     let (tiles, states) = tile_map.cells();
+    let laid = tile_map.laid_cells();
     for y in 0..height {
         let row = y as usize * width as usize;
         for x in 0..width {
             let idx = row + x as usize;
+            if laid[idx].contains(SubfloorKind::Cable) {
+                cable_cells.push((x, y));
+            }
             match tiles[idx] {
-                TileKind::Cable => cable_cells.push((x, y)),
                 TileKind::Machine => {
                     let on = match states[idx] {
                         Some(TileState::Machine { on }) => on,
@@ -230,7 +238,7 @@ pub fn grid_networks(
             if !tile_map.in_bounds(nx, ny) {
                 continue;
             }
-            if tile_map.tile(nx, ny) != Some(TileKind::Cable) {
+            if !tile_map.laid(nx, ny).contains(SubfloorKind::Cable) {
                 continue;
             }
             let Some(&j) = cable_index.get(&(nx, ny)) else {
@@ -333,7 +341,7 @@ pub fn grid_networks(
             if !tile_map.in_bounds(nx, ny) {
                 continue;
             }
-            if tile_map.tile(nx, ny) != Some(TileKind::Cable) {
+            if !tile_map.laid(nx, ny).contains(SubfloorKind::Cable) {
                 continue;
             }
             let Some(&j) = cable_index.get(&(nx, ny)) else {
