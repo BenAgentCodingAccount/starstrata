@@ -16,6 +16,7 @@ mod gear;
 mod health;
 mod load;
 mod medicine;
+mod pull;
 mod scan;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;

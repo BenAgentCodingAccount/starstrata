@@ -351,6 +351,18 @@ pub fn crew_plan_system(world: &mut World) {
                 continue;
             }
 
+            // Bleeding crew head for the medbay and wait there; a path the
+            // other way is dropped, so they plan afresh (`retarget`).
+            let Some(routine_def) = defs(world).routine(routine.def_index).copied() else {
+                continue;
+            };
+            let bleeding = world
+                .get::<crate::game::medical::Body>(entity)
+                .is_some_and(|b| b.is_bleeding());
+            let (spot, to_medbay) =
+                crate::game::routine::goal_spot(&routine_def, routine.phase, bleeding);
+            retarget(world, entity, &routine_def, to_medbay);
+
             // 3. If Path is empty, plan.
             let path_empty = world
                 .get::<Path>(entity)
@@ -364,10 +376,6 @@ pub fn crew_plan_system(world: &mut World) {
                 continue;
             }
 
-            let Some(routine_def) = defs(world).routine(routine.def_index).copied() else {
-                continue;
-            };
-            let spot = crate::game::routine::routine_spot(&routine_def, routine.phase);
             let room = spot.room;
             let Some(here) = world.get::<Position>(entity).copied() else {
                 continue;
@@ -392,6 +400,12 @@ pub fn crew_plan_system(world: &mut World) {
             });
 
             match at_spot {
+                // At the medbay they wait: no wandering.
+                Some(true) if to_medbay => {
+                    if let Some(mut r) = world.get_mut::<Routine>(entity) {
+                        *r = routine.clone();
+                    }
+                }
                 Some(true) => {
                     // At or near spot: idle, then wander.
                     if routine.idle_ticks_left > 0 {
@@ -474,6 +488,27 @@ pub fn crew_plan_system(world: &mut World) {
     });
 }
 
+/// Drop `entity`'s path when it leads the wrong way: anywhere but the
+/// medbay spot while they head there (`to_medbay`), or to the medbay once
+/// they no longer need it. A routine without a medbay keeps its path.
+fn retarget(
+    world: &mut World,
+    entity: Entity,
+    def: &crate::game::routine::RoutineDef,
+    to_medbay: bool,
+) {
+    let Some(medbay) = def.medbay.map(|m| m.position()) else {
+        return;
+    };
+    let Some(mut path) = world.get_mut::<Path>(entity) else {
+        return;
+    };
+    let ends_there = path.0.last() == Some(&medbay);
+    if !path.0.is_empty() && ends_there != to_medbay {
+        path.0.clear();
+    }
+}
+
 /// The game's definitions.
 fn defs(world: &World) -> &crate::game::defs::Defs {
     world.resource::<crate::game::defs::Defs>()
@@ -489,5 +524,7 @@ fn rng_range(world: &mut World, lo: u32, hi_inclusive: u32) -> u32 {
 
 #[cfg(test)]
 mod load_tests;
+#[cfg(test)]
+mod medbay_tests;
 #[cfg(test)]
 mod tests;

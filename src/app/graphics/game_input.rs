@@ -167,7 +167,13 @@ fn right_click(
         starstrata::render::snapshot::site_menu_at(engine, tx, ty)
     };
     let held = held_tool(engine);
-    let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows).with_held(held.as_ref());
+    let pulling = engine
+        .player()
+        .and_then(|p| engine.pulled_by(p))
+        .map(|(id, _)| id);
+    let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows)
+        .with_held(held.as_ref())
+        .with_pull(pulling);
     ui.screens.push(menu);
 }
 

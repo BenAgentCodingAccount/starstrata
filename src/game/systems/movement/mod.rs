@@ -56,7 +56,9 @@ pub fn face_system(world: &mut World) {
     });
 }
 
-/// Movement system: processes `PlayerCommand::Move` and `Climb`.
+/// Movement system: processes `PlayerCommand::Move`, `Climb` and `Pull`
+/// (taking hold of something, or letting go: [`crate::game::pull`]).
+/// After a step, what the player pulls follows into the tile they left.
 ///
 /// A move's target must be in bounds and not a blocking tile; otherwise the
 /// intent is silently dropped. If the target is a closed Door, it opens
@@ -83,6 +85,7 @@ pub fn movement_system(world: &mut World) {
         take_move(world, grids, input_buffer);
         if let (Some(player), Some(before)) = (player, before) {
             step_wait::after_move(world, player, before);
+            crate::game::pull::follow(world, player, before);
         }
     });
 }
@@ -98,6 +101,12 @@ fn take_move(
         Some(PlayerCommand::Move(intent)) => intent,
         Some(PlayerCommand::Climb { up }) => {
             climb(world, grids, up);
+            return;
+        }
+        Some(PlayerCommand::Pull { target }) => {
+            if let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) {
+                crate::game::pull::set(world, player, target);
+            }
             return;
         }
         Some(other) => {

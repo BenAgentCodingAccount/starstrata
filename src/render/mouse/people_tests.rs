@@ -108,3 +108,31 @@ fn inspecting_a_hurt_crew_member_names_their_injuries() {
     assert!(lines.contains(&"Is badly bruised".to_string()), "{lines:?}");
     assert!(lines.contains(&"Is bleeding".to_string()));
 }
+
+#[test]
+fn people_can_be_pulled_and_let_go_from_the_menu() {
+    let mut engine = GameEngine::new_demo_scene();
+    let look = crew_look(&mut engine);
+    let crew = look.crew[0].clone();
+    let menu = ContextMenu::open(&look, (5, 5), &[]).with_pull(None);
+    let pull = format!("Pull {}", crew.role);
+    assert!(menu
+        .rows
+        .iter()
+        .any(|(l, c)| *l == pull && *c == MenuChoice::Pull(crew.id)));
+    assert_eq!(menu.rows.last().unwrap().0, "Detailed look");
+    let menu = ContextMenu::open(&look, (5, 5), &[]).with_pull(Some(crew.id));
+    let stop = format!("Stop pulling {}", crew.role);
+    assert!(menu
+        .rows
+        .iter()
+        .any(|(l, c)| *l == stop && *c == MenuChoice::StopPull));
+    let far = at(look.x, look.y - 5, Heading::N);
+    assert_eq!(
+        apply_choice(&MenuChoice::StopPull, &look, far),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Pull { target: None }],
+            message: None,
+        }
+    );
+}

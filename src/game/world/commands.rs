@@ -84,6 +84,10 @@ pub enum PlayerCommand {
     /// Debug: heal the player whole, back from the dead too. Consumed by
     /// `medical_system`.
     DebugHeal,
+    /// Take hold of the person or loose item with `PersistId` `target`
+    /// beside you and pull it behind you; `None` lets go. Consumed by
+    /// `movement_system` (`crate::game::pull`).
+    Pull { target: Option<u64> },
     /// Treat `patient` (a `PersistId` within reach; yourself when `None`)
     /// with the carried item with `PersistId` `item`, aimed at body `part`
     /// (the target zone): a pill, a syringe's load, a medipen, wound care.
