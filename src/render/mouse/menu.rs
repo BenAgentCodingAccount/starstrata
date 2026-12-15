@@ -34,6 +34,15 @@ pub enum MenuChoice {
     /// Hook the person with this id up to the IV beside them (`true`), or
     /// unhook them.
     HookIv { patient: u64, hook: bool },
+    /// Do a surgery step on the person with this id: start `start`, or
+    /// the next step of the operation under way.
+    Operate {
+        patient: u64,
+        start: Option<(
+            crate::game::medical::OperationKind,
+            crate::game::medical::Organ,
+        )>,
+    },
     /// Have the sleeper inject its occupant with a dose of this reagent.
     SleeperInject(crate::game::medical::Reagent),
     /// Climb the ladder the player stands on, up (`true`) or down.
@@ -237,6 +246,27 @@ impl ContextMenu {
         self
     }
 
+    /// For whoever lies here, add a row per surgery option of the held
+    /// item (`options`, from `GameEngine::surgery_options`), before
+    /// Detailed look.
+    pub fn with_surgery(
+        mut self,
+        options: &[crate::game::medical::surgery::SurgeryOption],
+    ) -> Self {
+        let Some(patient) = self.look.lying.filter(|_| !self.look.dark()) else {
+            return self;
+        };
+        let rows = options.iter().map(|o| {
+            let label = crate::render::medical_text::surgery_label(o);
+            let start = o.start;
+            (label, MenuChoice::Operate { patient, start })
+        });
+        let at = self.rows.len().saturating_sub(1);
+        self.rows.splice(at..at, rows);
+        self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
     /// A key: arrows move, Enter chooses, Esc closes.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
         match self.menu.handle(input) {
@@ -341,6 +371,13 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
                 dy,
             };
             beside(player, x, y, enqueue(hang))
+        }
+        MenuChoice::Operate { patient, start } => {
+            let command = PlayerCommand::Operate {
+                patient: *patient,
+                start: *start,
+            };
+            beside(player, x, y, enqueue(command))
         }
         MenuChoice::SleeperInject(reagent) => {
             let (dx, dy) = offset(player, x, y);

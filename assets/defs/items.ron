@@ -45,6 +45,7 @@
 //                stops_bleeding, ticks)) (default None): used on one body
 //                part, one of the stack each time. ticks: the time it takes
 //                on someone else (longer on yourself, medical.ron)
+//   organ:       an organ out of a body (surgery puts it in)
 //   blood_bag:   a blood bag: (blood_type, capacity) in hundredths of a
 //                unit; it hangs on an IV stand and drips into a patient
 //   scans:       a health analyzer: held, it reads a body's numbers
@@ -131,4 +132,18 @@
     (id: 67, name: "Blood Bag (B+)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: BPos, capacity: 20000)), sprite: "entities/items/blood_bag"),
     (id: 68, name: "Blood Bag (AB-)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: ABNeg, capacity: 20000)), sprite: "entities/items/blood_bag"),
     (id: 69, name: "Blood Bag (AB+)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: ABPos, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 70, name: "Scalpel", max_stack: 1, mass_g: 50, volume_ml: 30, tags: ["medical", "tool", "surgical"], sprite: "entities/items/scalpel"),
+    (id: 71, name: "Hemostat", max_stack: 1, mass_g: 80, volume_ml: 50, tags: ["medical", "tool", "surgical"], sprite: "entities/items/hemostat"),
+    (id: 72, name: "Retractor", max_stack: 1, mass_g: 150, volume_ml: 100, tags: ["medical", "tool", "surgical"], sprite: "entities/items/retractor"),
+    (id: 73, name: "Circular Saw", max_stack: 1, mass_g: 900, volume_ml: 600, tags: ["medical", "tool", "surgical"], sprite: "entities/items/circular_saw"),
+    (id: 74, name: "Cautery", max_stack: 1, mass_g: 120, volume_ml: 80, tags: ["medical", "tool", "surgical"], sprite: "entities/items/cautery"),
+    (id: 75, name: "Surgical Kit", max_stack: 1, mass_g: 600, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2500, max_item_ml: 800, allows: ["surgical"])), sprite: "entities/items/medkit", starts_with: [(item: 70), (item: 71), (item: 72), (item: 73), (item: 74)]),
+    (id: 76, name: "Brain", max_stack: 1, mass_g: 1400, volume_ml: 1400, tags: ["medical", "organ"], organ: Some(Brain), sprite: "entities/items/organ"),
+    (id: 77, name: "Eyes", max_stack: 1, mass_g: 15, volume_ml: 50, tags: ["medical", "organ"], organ: Some(Eyes), sprite: "entities/items/organ"),
+    (id: 78, name: "Heart", max_stack: 1, mass_g: 300, volume_ml: 300, tags: ["medical", "organ"], organ: Some(Heart), sprite: "entities/items/organ"),
+    (id: 79, name: "Lungs", max_stack: 1, mass_g: 1000, volume_ml: 1000, tags: ["medical", "organ"], organ: Some(Lungs), sprite: "entities/items/organ"),
+    (id: 80, name: "Liver", max_stack: 1, mass_g: 1500, volume_ml: 1500, tags: ["medical", "organ"], organ: Some(Liver), sprite: "entities/items/organ"),
+    (id: 81, name: "Stomach", max_stack: 1, mass_g: 150, volume_ml: 150, tags: ["medical", "organ"], organ: Some(Stomach), sprite: "entities/items/organ"),
+    (id: 82, name: "Crowbar", max_stack: 1, mass_g: 1200, volume_ml: 400, tags: ["tool"], sprite: "entities/items/crowbar"),
+    (id: 83, name: "Welding Tool", max_stack: 1, mass_g: 900, volume_ml: 500, tags: ["tool"], sprite: "entities/items/welding_tool"),
 ]

@@ -889,6 +889,12 @@ fn every_saved_component_round_trips_in_codec_order() {
             stand: crate::game::world::Position::primary(1, 1),
             bag: 3,
         }),
+        ComponentRecord::Operation(crate::game::medical::Operation {
+            kind: crate::game::medical::OperationKind::Insert,
+            organ: crate::game::medical::Organ::Heart,
+            done: 1,
+        }),
+        ComponentRecord::OrganDamage(7),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

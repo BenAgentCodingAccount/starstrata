@@ -56,6 +56,10 @@ pub struct Body {
     pub reagents: Reagents,
     /// Swallowed reagents, soaking into the blood.
     pub stomach: Reagents,
+    /// Organs taken out by surgery, in [`Organ::ALL`] order: a missing
+    /// organ is failed and doesn't heal until one is put in.
+    #[serde(default)]
+    pub missing: [bool; Organ::COUNT],
 }
 
 /// How far gone a body is.
@@ -282,6 +286,9 @@ impl Body {
 
     /// Mend `amount` of `organ`'s damage.
     pub fn heal_organ(&mut self, organ: Organ, amount: u32) {
+        if self.missing[organ.index()] {
+            return;
+        }
         let o = &mut self.organs[organ.index()];
         *o = o.saturating_sub(amount);
     }

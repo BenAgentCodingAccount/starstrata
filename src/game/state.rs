@@ -117,6 +117,10 @@ pub enum ComponentRecord {
     BloodLeft(u32),
     /// `IvLine`: a patient hooked up to an IV stand. SAVE_VERSION 39+.
     IvLine(crate::game::medical::IvLine),
+    /// `Operation`: surgery under way on a patient. SAVE_VERSION 41+.
+    Operation(crate::game::medical::Operation),
+    /// `OrganDamage`: an organ item's damage. SAVE_VERSION 41+.
+    OrganDamage(u32),
 }
 
 /// Record of a character's `Equipment`.

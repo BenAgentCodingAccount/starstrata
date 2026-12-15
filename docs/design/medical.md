@@ -187,3 +187,10 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
      - While powered, a sleeper keeps whoever lies in it stable: a critical body gets no worse, as with inaprovaline (`medical/sleeper.rs`, through `Exposure.stabilised`).
      - Right-click a powered sleeper with someone in it: an "Inject <reagent>" row for each reagent in `medical.ron`'s `sleeper` (inaprovaline, dexalin, bicaridine, kelotane, dylovene). Each gives a `dose`, never past `most` of one reagent in the occupant's blood. The command is `SleeperInject`.
      - The medical machines (sleeper, body scanner) are now power consumers (`TileKind::is_machine`); in 5a they never got power.
+   - **5d, surgery. Done:**
+     - Tools (`items.ron` 70–74): scalpel, hemostat, retractor, circular saw, cautery, all in the surgical kit (75). Stand-ins: a crowbar for the retractor and a welding tool for the cautery, at 60% (`surgery.ron`'s `tools`). Kitchen knives, glass shards and wirecutters don't exist yet.
+     - Operations (`medical/surgery/`) on someone lying down: repair an organ, take one out, or put one in where one is missing. The steps are incise, clamp, retract, saw (only for the brain, heart, lungs and liver), then mend, take out or put in, then close. A cautery closes early at any step.
+     - Each step is one use of the held tool. Right-click the patient for its "Operate: ..." rows: with a scalpel, the operations that make sense; mid-operation, the next step if the held tool does it.
+     - Chance: the surface's (operating table 100%, medical bed 80%, table 70%, anywhere else 50%) times the tool's, rolled on the seeded random numbers. A failed step does `fail_brute` to the organ's part and is tried again.
+     - An organ taken out lies beside the patient as an item (76–81) that keeps its damage (`OrganDamage`). The body marks it missing: failed, and it doesn't heal. Taking out the brain kills. The operation under way is saved on the patient (`Operation`).
+     - Not yet: timed steps, bleeding while open, anaesthetic and pain, organ decay outside a body, and the HUD target zone choosing the organ.

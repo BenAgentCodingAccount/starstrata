@@ -30,6 +30,32 @@ fn organ_name(organ: Organ) -> &'static str {
     }
 }
 
+/// A menu row for a surgery option: "Operate: take out the heart",
+/// "Operate: clamp the bleeders".
+pub fn surgery_label(option: &crate::game::medical::surgery::SurgeryOption) -> String {
+    use crate::game::medical::{OperationKind, SurgeryStep};
+    let organ = |o: Organ| organ_name(o).to_lowercase();
+    if let Some((kind, o)) = option.start {
+        let what = match kind {
+            OperationKind::Repair => format!("repair the {}", organ(o)),
+            OperationKind::Remove => format!("take out the {}", organ(o)),
+            OperationKind::Insert => format!("put in new {}", organ(o)),
+        };
+        return format!("Operate: {what}");
+    }
+    let step = match option.step {
+        SurgeryStep::Incise => "make the incision",
+        SurgeryStep::Clamp => "clamp the bleeders",
+        SurgeryStep::Retract => "open the incision",
+        SurgeryStep::Saw => "saw through the bone",
+        SurgeryStep::Mend => "mend the organ",
+        SurgeryStep::Extract => "take the organ out",
+        SurgeryStep::Implant => "put the organ in",
+        SurgeryStep::Cauterize => "close the incision",
+    };
+    format!("Operate: {step}")
+}
+
 /// Hundredths of a point as whole points, rounded up (any damage shows).
 fn points(hundredths: u32) -> u32 {
     hundredths.div_ceil(100)

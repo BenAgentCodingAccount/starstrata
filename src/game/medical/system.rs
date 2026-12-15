@@ -120,7 +120,8 @@ fn take_command(world: &mut World, grids: &Grids, commands: &mut VecDeque<Player
             | PlayerCommand::Rest { .. }
             | PlayerCommand::HangIv { .. }
             | PlayerCommand::HookIv { .. }
-            | PlayerCommand::SleeperInject { .. }),
+            | PlayerCommand::SleeperInject { .. }
+            | PlayerCommand::Operate { .. }),
         ) => *c,
         _ => return,
     };
@@ -176,6 +177,9 @@ fn iv_command(world: &mut World, grids: &Grids, player: Entity, command: PlayerC
             if let Some(at) = beside(world, player, dx, dy) {
                 let _ = super::sleeper::inject(world, grids, player, at, reagent);
             }
+        }
+        PlayerCommand::Operate { patient, start } => {
+            let _ = super::surgery::operate(world, grids, player, patient, start);
         }
         PlayerCommand::HookIv { patient, hook } => {
             let _ = super::iv::hook(world, grids, player, patient, hook);

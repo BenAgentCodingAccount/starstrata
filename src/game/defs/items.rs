@@ -68,6 +68,9 @@ pub struct ItemDef {
     /// wound care.
     #[serde(default)]
     pub wound_care: Option<super::WoundCareDef>,
+    /// For an organ out of a body: which one (surgery puts it in).
+    #[serde(default)]
+    pub organ: Option<crate::game::medical::Organ>,
     /// For blood bags: the donor's type and how much a full one holds.
     #[serde(default)]
     pub blood_bag: Option<super::BloodBagDef>,

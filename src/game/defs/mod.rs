@@ -41,6 +41,7 @@ mod protection;
 mod reagents;
 mod slots;
 mod subfloor;
+mod surgery;
 mod wound_care;
 
 pub use blood_bag::BloodBagDef;
@@ -59,6 +60,7 @@ pub use protection::Protection;
 pub use reagents::ReagentDef;
 pub use slots::{SlotDef, SlotFit};
 pub use subfloor::SubfloorDef;
+pub use surgery::{SurgeryDef, SurgeryToolDef};
 pub use wound_care::WoundCareDef;
 
 /// What left-clicking a thing does by default.
@@ -298,10 +300,12 @@ pub struct Defs {
     pub reagents: Vec<ReagentDef>,
     /// Things laid on the subfloor (cables), one per `SubfloorKind`.
     pub subfloor: Vec<SubfloorDef>,
+    /// Surgery: its tools, surfaces and odds.
+    pub surgery: SurgeryDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 14] = [
+const BUILTIN: [(&str, &str); 15] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -349,6 +353,10 @@ const BUILTIN: [(&str, &str); 14] = [
         "subfloor.ron",
         include_str!("../../../assets/defs/subfloor.ron"),
     ),
+    (
+        "surgery.ron",
+        include_str!("../../../assets/defs/surgery.ron"),
+    ),
 ];
 
 impl Defs {
@@ -371,7 +379,7 @@ impl Defs {
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
-    /// `subfloor.ron`).
+    /// `subfloor.ron`, `surgery.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -404,6 +412,7 @@ impl Defs {
             medical: one("medical.ron", &text)?,
             reagents: one("reagents.ron", &text)?,
             subfloor: one("subfloor.ron", &text)?,
+            surgery: one("surgery.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -490,6 +499,7 @@ impl Defs {
         self.validate_medicine()?;
         self.validate_wound_care()?;
         self.validate_blood_bags()?;
+        self.validate_surgery()?;
         self.validate_starts_with()?;
         self.validate_subfloor()?;
         self.validate_outfits()

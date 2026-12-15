@@ -26,6 +26,7 @@ pub mod lying;
 pub mod medicine;
 pub mod reagents;
 pub mod sleeper;
+pub mod surgery;
 pub mod system;
 pub mod treatment;
 pub mod wound_care;
@@ -37,6 +38,7 @@ pub use kinds::{BloodType, BodyPart, DamageKind, Organ};
 pub use lying::{is_lying, lying_on, Lying};
 pub use medicine::{MedicineContents, MedicineRefusal};
 pub use reagents::{Reagent, Reagents};
+pub use surgery::{Operation, OperationKind, OrganDamage, SurgeryStep};
 pub use system::{downed_input_system, give_bodies, injury_step_ticks, is_downed, medical_system};
 pub use treatment::Treating;
 

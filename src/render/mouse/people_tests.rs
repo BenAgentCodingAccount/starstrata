@@ -256,3 +256,44 @@ fn a_powered_sleeper_with_someone_in_it_offers_its_reagents() {
     let menu = ContextMenu::open(&look, (5, 5), &[]).with_sleeper(&stock);
     assert!(!menu.rows.iter().any(|(l, _)| l.starts_with("Inject")));
 }
+
+#[test]
+fn surgery_rows_name_each_operation_and_step() {
+    use crate::game::medical::surgery::SurgeryOption;
+    use crate::game::medical::{OperationKind, Organ, SurgeryStep};
+    let engine = GameEngine::new_demo_scene();
+    let mut look = engine.look_at(80, 90).expect("a corridor tile");
+    look.light = 15;
+    look.crew.clear();
+    look.lying = Some(5);
+    let start = Some((OperationKind::Remove, Organ::Heart));
+    let options = [
+        SurgeryOption {
+            start,
+            step: SurgeryStep::Incise,
+        },
+        SurgeryOption {
+            start: None,
+            step: SurgeryStep::Clamp,
+        },
+    ];
+    let menu = ContextMenu::open(&look, (5, 5), &[]).with_surgery(&options);
+    let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
+    assert!(
+        labels.contains(&"Operate: take out the heart"),
+        "{labels:?}"
+    );
+    assert!(
+        labels.contains(&"Operate: clamp the bleeders"),
+        "{labels:?}"
+    );
+    assert_eq!(labels.last(), Some(&"Detailed look"));
+    let choice = MenuChoice::Operate { patient: 5, start };
+    assert_eq!(
+        apply_choice(&choice, &look, at(81, 90, Heading::W)),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Operate { patient: 5, start }],
+            message: None,
+        }
+    );
+}

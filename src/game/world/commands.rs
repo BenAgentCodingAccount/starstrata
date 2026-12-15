@@ -100,6 +100,17 @@ pub enum PlayerCommand {
         dy: i8,
         reagent: crate::game::medical::Reagent,
     },
+    /// Do a surgery step on the person `patient` (lying within reach) with
+    /// the item in your active hand: the first step of the operation
+    /// `start`, or the next step of the one under way (`None`). Consumed
+    /// by `medical_system` (`crate::game::medical::surgery`).
+    Operate {
+        patient: u64,
+        start: Option<(
+            crate::game::medical::OperationKind,
+            crate::game::medical::Organ,
+        )>,
+    },
     /// Lie down (`down`) or get up. Consumed by `medical_system`
     /// (`crate::game::medical::lying`).
     Rest { down: bool },
