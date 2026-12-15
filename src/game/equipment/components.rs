@@ -1,5 +1,6 @@
 //! The equipment components: [`Equipment`] on a character (its hands and
-//! worn slots), [`Contents`] on a container item, and [`Hand`].
+//! worn slots), [`Contents`] on a container item or a [`StorageUnit`], and
+//! [`Hand`].
 //!
 //! Carried items are entities with an `Item` and a `PersistId` but no
 //! `Position`. One source of truth says where each one is: exactly one
@@ -7,8 +8,9 @@
 //! back-reference; [`super::carried`] walks a holder's tree to find an
 //! item. Invariants (kept by [`super::rules`], checked on load):
 //!
-//! - a carried item is named once, by one slot or one container, and is
-//!   reachable from one character's `Equipment` (so no container is
+//! - an item without a `Position` is named once, by one slot or one
+//!   container, and is reachable from one character's `Equipment`, a
+//!   container item on the ground or a storage unit (so no container is
 //!   inside itself);
 //! - a carried item has no `Position`, and an item with a `Position` is on
 //!   the ground and named by nobody;
@@ -85,7 +87,16 @@ impl Equipment {
     }
 }
 
-/// The items inside a container item, in stored order (the order they
-/// went in). Never empty: a container with nothing inside has none.
+/// The items inside a container item or a storage unit, in stored order
+/// (the order they went in). Never empty: a container with nothing inside
+/// has none.
 #[derive(Component, Debug, Clone, PartialEq, Eq)]
 pub struct Contents(pub Vec<Entity>);
+
+/// A storage unit's insides: an entity on a storage tile (its `Position`,
+/// one per tile) that is not an item and that nobody carries. Its
+/// [`Contents`] are what the unit holds, hidden from the floor; its size is
+/// the tile kind's `storage` in `tiles.ron`. Made and removed with the tile
+/// ([`crate::game::storage`]).
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StorageUnit;

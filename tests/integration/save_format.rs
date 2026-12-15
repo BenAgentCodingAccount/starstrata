@@ -338,6 +338,11 @@ fn sample_defs() -> starstrata::game::Defs {
             walkable: false,
             room: starstrata::game::defs::RoomPart::Bound,
             collides: true,
+            storage: Some(starstrata::game::defs::StorageDef {
+                capacity_ml: 100_000,
+                max_item_ml: 25_000,
+                allows: vec!["food".to_string()],
+            }),
             sprite: "tiles/wall".to_string(),
         }],
         decorations: vec![DecorationDef {
@@ -514,6 +519,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             active: starstrata::game::equipment::Hand::Right,
             worn: vec![(starstrata::game::equipment::EquipSlot::Back, 2)],
         }),
+        ComponentRecord::StorageUnit,
     ]
 }
 
@@ -561,6 +567,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `Equipment` components; `Drop` names an item, and the `MoveItem` and
     // `SwapHands` commands (inventory and equipment, PR 2).
     (28, 0x78546970651b8add),
+    (29, 0xfba85e6dd034a68e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

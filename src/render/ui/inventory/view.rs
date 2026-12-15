@@ -85,6 +85,9 @@ pub struct Pane {
     pub storage: StorageUse,
     /// What is directly inside it, in stored order.
     pub rows: Vec<ItemInfo>,
+    /// It is not carried but within reach (a box on the floor, a storage
+    /// unit): what is in it can't be dropped.
+    pub nearby: bool,
 }
 
 impl Pane {
@@ -100,10 +103,13 @@ impl Pane {
 }
 
 /// Which containers have panes: worn ones are open unless closed, any
-/// other carried one once opened.
+/// other carried one once opened, and one the player can reach without
+/// carrying it (a box on the floor, a storage unit) once opened, while it
+/// stays in reach.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OpenPanes {
-    /// Opened by the player (not worn), in opening order.
+    /// Opened by the player (not worn), in opening order: carried ones and
+    /// ones in reach.
     pub opened: Vec<u64>,
     /// Worn containers the player closed.
     pub closed: Vec<u64>,
@@ -148,6 +154,21 @@ impl InventoryView {
             .find(|i| i.id == id)
     }
 
+    /// Whether the item with `PersistId` `id` is carried: in a slot, or in
+    /// a pane that is not [`Pane::nearby`].
+    pub fn carries(&self, id: u64) -> bool {
+        self.slots
+            .iter()
+            .filter_map(|s| s.item.as_ref())
+            .chain(
+                self.panes
+                    .iter()
+                    .filter(|p| !p.nearby)
+                    .flat_map(|p| p.rows.iter()),
+            )
+            .any(|i| i.id == id)
+    }
+
     /// Whether `container` has a pane open.
     pub fn is_open(&self, container: u64) -> bool {
         self.pane(container).is_some()
@@ -186,23 +207,31 @@ impl InventoryView {
         let opened = open.opened.iter().copied();
         let mut panes: Vec<Pane> = Vec::new();
         for id in worn.chain(opened) {
-            let Some(row) = carried.iter().find(|r| r.id == id) else {
+            if panes.iter().any(|p| p.container == id) {
                 continue;
+            }
+            let pane = match carried.iter().find(|r| r.id == id) {
+                Some(row) => row.storage.map(|storage| Pane {
+                    container: id,
+                    name: row.name.clone(),
+                    storage,
+                    rows: carried
+                        .iter()
+                        .filter(|r| r.inside == Some(id))
+                        .map(info)
+                        .collect(),
+                    nearby: false,
+                }),
+                // Not carried: a container in reach, while it is.
+                None => engine.reached_container(player, id).map(|c| Pane {
+                    container: id,
+                    name: format!("{} (nearby)", c.name),
+                    storage: c.storage,
+                    rows: c.rows.iter().map(info).collect(),
+                    nearby: true,
+                }),
             };
-            let (Some(storage), false) = (row.storage, panes.iter().any(|p| p.container == id))
-            else {
-                continue;
-            };
-            panes.push(Pane {
-                container: id,
-                name: row.name.clone(),
-                storage,
-                rows: carried
-                    .iter()
-                    .filter(|r| r.inside == Some(id))
-                    .map(info)
-                    .collect(),
-            });
+            panes.extend(pane);
         }
         Some(Self {
             slots,

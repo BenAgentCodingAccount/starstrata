@@ -175,3 +175,28 @@ fn views_list_slots_contents_and_the_carried_order() {
     );
     assert!(engine.carried_mass_g(me) > 0);
 }
+
+/// A filled box dropped on the floor, and a stocked storage unit: their
+/// contents load (they were refused as "inside a container nobody
+/// carries" before storage units).
+#[test]
+fn a_dropped_container_keeps_its_contents_through_a_save() {
+    let mut engine = nested();
+    let me = engine.player().unwrap();
+    let w = &mut engine.ecs;
+    let pack = in_slot(w, me, EquipSlot::Back).unwrap();
+    crate::game::equipment::rules::drop_item(w, me, pack, 1).unwrap();
+    assert!(!contents(w, pack).is_empty());
+    let state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state).expect("loads");
+    assert_eq!(loaded.sim_state(), state);
+}
+
+#[test]
+fn stocked_storage_units_round_trip() {
+    let engine = GameEngine::new_demo_scene();
+    let state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state).expect("loads");
+    assert_eq!(loaded.sim_state(), state);
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}

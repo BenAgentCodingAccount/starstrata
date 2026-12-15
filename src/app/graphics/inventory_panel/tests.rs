@@ -170,3 +170,28 @@ fn the_tab_always_draws_and_the_panel_only_while_open() {
             .len();
     assert!(open > collapsed);
 }
+
+/// A box on the floor at `(x, y)`, its `PersistId`.
+fn floor_box(w: &mut World, x: u16, y: u16) -> u64 {
+    let item = w.engine.defs().new_item(19, 1);
+    w.engine
+        .spawn_with_id((starstrata::game::world::Position::primary(x, y), item));
+    w.engine.look_at(x, y).unwrap().items[0].id
+}
+
+#[test]
+fn opening_a_box_in_reach_shows_its_pane_and_one_out_of_reach_closes() {
+    let mut w = World::new();
+    let at = w.engine.player_position().unwrap();
+    let near = floor_box(&mut w, at.x, at.y + 1);
+    let far = floor_box(&mut w, at.x + 5, at.y);
+    w.ui.inventory.open_container(near);
+    w.ui.inventory.open_container(far);
+    assert!(w.ui.inventory.expanded, "opening shows the panel");
+    w.ui.inventory.prune(&w.engine);
+    assert_eq!(w.ui.inventory.screen.open.opened, vec![near]);
+    let view = InventoryView::of_player(&w.engine, &w.ui.inventory.screen.open).unwrap();
+    let pane = view.pane(near).expect("its pane");
+    assert!(pane.nearby);
+    assert_eq!(pane.name, "Box (nearby)");
+}

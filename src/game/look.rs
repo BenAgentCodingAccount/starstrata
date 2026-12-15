@@ -21,6 +21,9 @@ pub struct LookItem {
     pub count: u16,
     /// What left-clicking it does.
     pub default_use: Use,
+    /// It is a container (its kind has `storage`): it can be opened where
+    /// it lies.
+    pub container: bool,
 }
 
 /// A crew member on a looked-at tile.
@@ -89,6 +92,9 @@ pub struct TileLook {
     pub decoration: Option<LookDecoration>,
     /// Item stacks on the tile, by ascending id.
     pub items: Vec<LookItem>,
+    /// The `PersistId` of the tile's storage unit (a Storage tile's hidden
+    /// container: [`crate::game::storage`]), which can be opened.
+    pub storage: Option<u64>,
     /// Crew on the tile, by ascending id.
     pub crew: Vec<LookCrew>,
     /// Whether the player stands here.
@@ -176,6 +182,7 @@ impl GameEngine {
                         name: defs.item_name(item.item_type_id).to_string(),
                         count: item.stack_count,
                         default_use: def.map_or(Use::PickUp, |d| d.default_use),
+                        container: def.is_some_and(|d| d.storage.is_some()),
                     }
                 })
                 .collect()
@@ -250,6 +257,10 @@ impl GameEngine {
             crew.clear();
         }
         let decoration = decoration.filter(|_| !roof);
+        let storage = crate::game::storage::unit_at(&self.ecs, at)
+            .and_then(|unit| self.ecs.get::<PersistId>(unit))
+            .map(|p| p.0)
+            .filter(|_| !roof);
         let player = player && !roof;
         let site = site.filter(|_| !roof);
 
@@ -266,6 +277,7 @@ impl GameEngine {
             powered,
             decoration,
             items,
+            storage,
             crew,
             player,
             climb,

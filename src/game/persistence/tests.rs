@@ -866,10 +866,15 @@ fn every_saved_component_round_trips_in_codec_order() {
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one
-    // entity with the rest (an item with equipment is refused); the demo's
-    // outfits round-trip them in the whole-save check below.
+    // entity with the rest (an item with equipment is refused), nor can a
+    // `StorageUnit` (never an item); the demo's outfits and stocked storage
+    // round-trip them in the whole-save check below.
     let kinds: Vec<usize> = every.iter().map(ComponentRecord::kind).collect();
-    let named = [ComponentRecord::Contents(Vec::new()).kind(), 16];
+    let named = [
+        ComponentRecord::Contents(Vec::new()).kind(),
+        16,
+        ComponentRecord::StorageUnit.kind(),
+    ];
     assert_eq!(
         kinds,
         (0..ComponentRecord::KINDS)

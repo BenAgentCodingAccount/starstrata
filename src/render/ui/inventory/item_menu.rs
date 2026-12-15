@@ -1,7 +1,7 @@
 //! The item menu (right click, or M on the cursor's item): equip to the
-//! slots it can go in, put in hand, drop all or some, open or close a
-//! container, swap hands. Rows the rules would refuse are dimmed; picking
-//! one says why.
+//! slots it can go in, put in hand, drop all or some (carried items only,
+//! not what is in a nearby container), open or close a container, swap
+//! hands. Rows the rules would refuse are dimmed; picking one says why.
 
 use super::actions::Rules;
 use super::view::{InventoryView, ItemInfo};
@@ -96,9 +96,11 @@ impl ItemMenu {
                 row("Open".into(), ItemChoice::Open, None)
             });
         }
-        rows.push(row("Drop".into(), ItemChoice::Drop, None));
-        if info.count > 1 {
-            rows.push(row("Drop some...".into(), ItemChoice::DropSome, None));
+        if view.carries(item) {
+            rows.push(row("Drop".into(), ItemChoice::Drop, None));
+            if info.count > 1 {
+                rows.push(row("Drop some...".into(), ItemChoice::DropSome, None));
+            }
         }
         rows.push(row("Swap hands".into(), ItemChoice::SwapHands, None));
         Some(Self {

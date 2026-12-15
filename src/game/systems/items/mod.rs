@@ -7,7 +7,7 @@ use bevy_ecs::world::World;
 
 use crate::game::engine::DesignatedPlayer;
 use crate::game::equipment::carried::find_by_id;
-use crate::game::equipment::rules;
+use crate::game::equipment::{outside, rules};
 use crate::game::schedule::with_grids_and_commands;
 use crate::game::world::{Heading, Item, PersistId, PlayerCommand, Position};
 
@@ -20,8 +20,9 @@ use crate::game::world::{Heading, Item, PersistId, PlayerCommand, Position};
 ///   or worn storage ([`rules::pick_up`]).
 /// - `Drop { item, count }`: the carried item drops at the player's feet
 ///   ([`rules::drop_item`]).
-/// - `MoveItem { item, count, to }`: the carried item moves
-///   ([`rules::move_item`]).
+/// - `MoveItem { item, count, to }`: the carried item, or one inside a
+///   container in reach (a box on the floor, a storage unit:
+///   [`crate::game::equipment::outside`]), moves ([`rules::move_item`]).
 /// - `SwapHands`: [`rules::swap_hands`].
 ///
 /// A refused command (a wrong id, no room, a slot that does not take it)
@@ -63,7 +64,9 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
             }
         }
         PlayerCommand::MoveItem { item, count, to } => {
-            if let Some(entity) = carried(world, item) {
+            let entity = carried(world, item)
+                .or_else(|| outside::find_by_id(world, player, item).map(|c| c.item));
+            if let Some(entity) = entity {
                 let _ = rules::move_item(world, player, entity, count, to);
             }
         }

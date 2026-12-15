@@ -278,11 +278,8 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
         entities.push(entity);
     }
 
-    // Items per #72:
-    // Storage (70, 104): Ration x3 (kind 2)
-    // Storage (75, 104): Ration x2 (kind 2)
-    // Storage (80, 104): Battery x1 (kind 3)
-    // Storage (85, 104): Battery x2 (kind 3)
+    // Items per #72 (the storage room's rations and batteries start inside
+    // its storage units: `storage.rs`, stocked once the units exist):
     // Corridor (70, 90): Wrench x1 (kind 1)
     // Corridor (110, 90): Ration x1 (kind 2)
     // Construction materials per #121:
@@ -290,10 +287,6 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     // Storage room floor (75, 106): Cable Coil x10 (kind 5)
     // Storage room floor (80, 106): Machine Parts x3 (kind 6)
     let item_positions = [
-        (70, 104, 2, 3),  // Ration x3
-        (75, 104, 2, 2),  // Ration x2
-        (80, 104, 3, 1),  // Battery x1
-        (85, 104, 3, 2),  // Battery x2
         (70, 90, 1, 1),   // Wrench x1
         (110, 90, 2, 1),  // Ration x1
         (70, 106, 4, 20), // Steel Sheet x20
@@ -318,10 +311,12 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 }
 
 mod outpost;
+mod storage;
 pub use outpost::{
     outpost_levels, OUTPOST_HEIGHT, OUTPOST_LADDER, OUTPOST_PORTS, OUTPOST_REACTOR, OUTPOST_RISER,
     OUTPOST_TRANSFORM, OUTPOST_WIDTH,
 };
+pub use storage::{stock_storage, STOCK};
 
 #[cfg(test)]
 mod tests;

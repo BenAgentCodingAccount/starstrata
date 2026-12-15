@@ -71,6 +71,8 @@ impl GraphicsApp {
             return UpdateResult::Quit;
         }
         inventory_panel::follow_mouse(&self.engine, &mut self.backend, &self.handler, &mut self.ui);
+        // Opened containers out of reach close.
+        self.ui.inventory.prune(&self.engine);
         menu_mouse::hover(
             &self.engine,
             &mut self.backend,

@@ -14,7 +14,7 @@ use crate::game::world::{Heading, Item, Path, PersistId, Position};
 mod equipment;
 mod gear;
 mod load;
-pub use equipment::{CarriedRow, SlotView, StorageUse};
+pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
 pub use load::LoadView;
 
