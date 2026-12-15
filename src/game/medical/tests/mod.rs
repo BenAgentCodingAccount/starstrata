@@ -147,7 +147,7 @@ fn stamina_at_its_most_knocks_down_but_never_kills() {
         ..Default::default()
     };
     for _ in 0..def.stamina.knockdown_ticks {
-        life::live(&def, &mut body, &air, false);
+        life::live(&def, &mut body, &air, false, 0);
     }
     assert!(!body.downed(&def), "up again");
 }
@@ -159,13 +159,13 @@ fn without_a_breath_suffocation_climbs_and_with_one_it_heals() {
     let def = def();
     let mut body = Body::default();
     let no_air = exposure::Exposure::default();
-    life::live(&def, &mut body, &no_air, false);
+    life::live(&def, &mut body, &no_air, false, 0);
     assert_eq!(body.oxy, def.breathing.suffocate_per_tick);
     let air = exposure::Exposure {
         breath_ok: true,
         ..Default::default()
     };
-    life::live(&def, &mut body, &air, false);
+    life::live(&def, &mut body, &air, false, 0);
     assert_eq!(body.oxy, 0);
 }
 
@@ -179,8 +179,8 @@ fn light_wounds_heal_on_their_own_faster_in_bed_and_heavy_ones_never() {
     let mut light = Body::default();
     light.hurt(&def, DamageKind::Brute, Some(BodyPart::LeftLeg), 1000);
     let mut in_bed = light.clone();
-    life::live(&def, &mut light, &air, false);
-    life::live(&def, &mut in_bed, &air, true);
+    life::live(&def, &mut light, &air, false, 0);
+    life::live(&def, &mut in_bed, &air, true, 0);
     assert_eq!(
         light.part(BodyPart::LeftLeg).brute,
         1000 - def.heal.per_tick
@@ -196,7 +196,7 @@ fn light_wounds_heal_on_their_own_faster_in_bed_and_heavy_ones_never() {
         Some(BodyPart::Chest),
         def.heal.light_below,
     );
-    life::live(&def, &mut heavy, &air, true);
+    life::live(&def, &mut heavy, &air, true, 0);
     assert_eq!(heavy.part(BodyPart::Chest).brute, def.heal.light_below);
 }
 
@@ -211,11 +211,12 @@ fn a_critical_body_gets_worse_until_it_dies() {
     };
     let mut ticks = 0;
     while !body.dead {
-        life::live(&def, &mut body, &air, false);
+        life::live(&def, &mut body, &air, false, 0);
         ticks += 1;
         assert!(ticks < 100_000, "never died");
     }
-    assert!(body.health(&def) <= def.dead_at || body.failed(&def, Organ::Brain));
+    let bled_out = body.blood(&def) < def.blood.dead_below;
+    assert!(body.health(&def) <= def.dead_at || body.failed(&def, Organ::Brain) || bled_out);
 }
 
 #[test]
@@ -238,7 +239,7 @@ fn nobody_in_the_demo_gets_hurt_going_about_their_day() {
     let bodies: Vec<&Body> = query.iter(&engine.ecs).collect();
     assert_eq!(bodies.len(), 5, "the player and four crew");
     for body in bodies {
-        assert_eq!(*body, Body::default());
+        assert!(body.is_unhurt(), "{body:?}");
     }
 }
 
@@ -348,7 +349,8 @@ fn the_debug_commands_hurt_and_heal_the_player() {
     assert_eq!(on_one.count(), 1, "one random part");
     engine.enqueue(PlayerCommand::DebugHeal);
     engine.tick();
-    assert_eq!(player_body(&engine), Body::default());
+    let healed = player_body(&engine);
+    assert_eq!(healed, Body::whole(healed.blood_type));
 }
 
 #[test]
@@ -433,3 +435,5 @@ fn bodies_and_tanks_come_back_from_a_save() {
     ticks(&mut loaded, 50);
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
 }
+
+mod blood;

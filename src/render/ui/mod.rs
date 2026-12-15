@@ -11,6 +11,7 @@
 
 mod action_bar;
 mod build;
+mod death;
 mod escape;
 mod helm;
 mod inventory;
@@ -20,6 +21,7 @@ mod prompt;
 
 pub use action_bar::*;
 pub use build::*;
+pub use death::*;
 pub use escape::*;
 pub use helm::*;
 pub use inventory::*;

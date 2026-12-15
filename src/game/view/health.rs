@@ -33,6 +33,10 @@ pub enum HealthStatus {
     Dead,
     Critical,
     KnockedDown,
+    /// A part bleeds.
+    Bleeding,
+    /// Low on blood.
+    Pale,
     /// No good breath this tick.
     NoBreath,
     /// Unsealed in low pressure.
@@ -107,6 +111,12 @@ fn statuses(engine: &GameEngine, who: Entity, body: &Body) -> Vec<HealthStatus> 
     }
     if body.knocked_ticks > 0 {
         out.push(HealthStatus::KnockedDown);
+    }
+    if body.is_bleeding() {
+        out.push(HealthStatus::Bleeding);
+    }
+    if body.blood(def) < def.blood.pale_below {
+        out.push(HealthStatus::Pale);
     }
     let grids = engine.ecs.resource::<Grids>();
     let now = exposure(&engine.ecs, grids, who, body);

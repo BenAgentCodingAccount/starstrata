@@ -95,3 +95,73 @@ impl DamageKind {
         matches!(self, DamageKind::Brute | DamageKind::Burn)
     }
 }
+
+/// A blood type: ABO and Rh, as in life (`docs/design/medical.md`,
+/// decision 5). How common each is lives in `medical.ron`.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default,
+)]
+pub enum BloodType {
+    #[default]
+    OPos,
+    ONeg,
+    APos,
+    ANeg,
+    BPos,
+    BNeg,
+    ABPos,
+    ABNeg,
+}
+
+impl BloodType {
+    /// Every type.
+    pub const ALL: [BloodType; 8] = [
+        BloodType::OPos,
+        BloodType::ONeg,
+        BloodType::APos,
+        BloodType::ANeg,
+        BloodType::BPos,
+        BloodType::BNeg,
+        BloodType::ABPos,
+        BloodType::ABNeg,
+    ];
+
+    /// Its A and B antigens, and whether it is Rh positive.
+    fn antigens(self) -> (bool, bool, bool) {
+        use BloodType::*;
+        match self {
+            OPos => (false, false, true),
+            ONeg => (false, false, false),
+            APos => (true, false, true),
+            ANeg => (true, false, false),
+            BPos => (false, true, true),
+            BNeg => (false, true, false),
+            ABPos => (true, true, true),
+            ABNeg => (true, true, false),
+        }
+    }
+
+    /// Whether blood of this type can go into someone of `recipient`'s
+    /// type: every antigen it has, they have too (O− gives to anyone, AB+
+    /// takes from anyone).
+    pub fn can_give_to(self, recipient: BloodType) -> bool {
+        let (a, b, rh) = self.antigens();
+        let (ra, rb, rrh) = recipient.antigens();
+        (!a || ra) && (!b || rb) && (!rh || rrh)
+    }
+
+    /// How it is written: "O+", "AB-".
+    pub fn label(self) -> &'static str {
+        use BloodType::*;
+        match self {
+            OPos => "O+",
+            ONeg => "O-",
+            APos => "A+",
+            ANeg => "A-",
+            BPos => "B+",
+            BNeg => "B-",
+            ABPos => "AB+",
+            ABNeg => "AB-",
+        }
+    }
+}

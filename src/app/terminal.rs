@@ -73,7 +73,16 @@ pub(crate) fn run_terminal_loop(
                 | StarstrataInput::PanLeft
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
                 StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
-                StarstrataInput::Confirm => {}            // No menu in terminal mode yet
+                // Dead: Enter starts a new game (the death screen's line).
+                StarstrataInput::Confirm if player_dead(&engine) => match super::new_game_defs() {
+                    Ok(defs) => {
+                        let debug = engine.debug();
+                        engine = GameEngine::new_demo_scene_with_defs(defs);
+                        engine.set_debug(debug);
+                    }
+                    Err(e) => eprintln!("Could not start a new game: {e}"),
+                },
+                StarstrataInput::Confirm => {} // No menu in terminal mode yet
                 StarstrataInput::TextChar(_) | StarstrataInput::TextBackspace => {} // No text fields
                 StarstrataInput::Build => {} // No build menu in terminal mode
                 StarstrataInput::ToggleInventory => inventory.open(),
@@ -155,12 +164,16 @@ pub(crate) fn run_terminal_loop(
         // then draw via the owned backend.
         let mut snapshot = build_snapshot(&engine);
         if let Some(view) = engine.player().and_then(|p| engine.health_of(p)) {
+            let mut text = starstrata::render::health_hud::health_line(&view);
+            if player_dead(&engine) {
+                text.push_str(" | You died. Enter: new game, Esc: quit");
+            }
             snapshot.ui.push(starstrata::render::ui::UiElement::Text {
                 x: 0,
                 y: 0,
                 size: 1600,
                 color: (255, 255, 255, 255),
-                text: starstrata::render::health_hud::health_line(&view),
+                text,
             });
         }
         inventory.draw_into(&engine, &mut snapshot);
@@ -169,4 +182,13 @@ pub(crate) fn run_terminal_loop(
 
     // `GraphicsContext` restores raw mode / alternate screen on drop.
     Ok(())
+}
+
+/// Whether the player is dead (the game is over: only a new game or
+/// quitting is left).
+fn player_dead(engine: &GameEngine) -> bool {
+    engine
+        .player()
+        .and_then(|p| engine.health_of(p))
+        .is_some_and(|h| h.stage == starstrata::game::medical::Stage::Dead)
 }

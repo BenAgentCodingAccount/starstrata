@@ -44,8 +44,8 @@ pub use fixtures::FixtureDef;
 pub use items::{ItemDef, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use medical::{
-    BreathingDef, HealDef, MedicalDef, OrganDef, OrganStrainDef, PartDef, SpillDef, StaminaDef,
-    VacuumDef,
+    BleedDef, BloodDef, BreathingDef, HealDef, MedicalDef, OrganDef, OrganStrainDef, PartDef,
+    ReactionDef, SpillDef, StaminaDef, VacuumDef,
 };
 pub use outfits::{OutfitDef, OutfitItem};
 pub use protection::Protection;

@@ -101,6 +101,11 @@ pub(super) trait Screen {
     fn stale(&self, _engine: &GameEngine) -> bool {
         false
     }
+
+    /// Whether it is the death screen (the game is over beneath it).
+    fn game_over(&self) -> bool {
+        false
+    }
 }
 
 /// The open screens, topmost last.
@@ -146,6 +151,11 @@ impl Screens {
     /// Whether any open screen swallows held zoom keys.
     pub fn blocks_held_zoom(&self) -> bool {
         self.0.iter().any(|s| s.blocks_held_zoom())
+    }
+
+    /// Whether the death screen is open.
+    pub fn game_over_open(&self) -> bool {
+        self.0.iter().any(|s| s.game_over())
     }
 
     /// Whether any open screen stops the game clock.

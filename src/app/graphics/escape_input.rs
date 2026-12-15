@@ -20,16 +20,33 @@ use crate::app::winit_input::{help_lines, WinitInputHandler};
 /// the key bindings, its load page from the saves on disk.
 pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
     handler.release_held_movement();
-    let saves = list_saves(&saves_dir()).unwrap_or_else(|e| {
-        ui.say(format!("Could not list saves: {e}"));
-        Vec::new()
-    });
+    let saves = saves_on_disk(ui);
     ui.screens.push(EscapeMenu::open(
         ui.start_tiles,
         help_lines(),
         saves,
         ui.save_name.clone(),
     ));
+}
+
+/// Open the escape menu on its load page (the death screen's "Load save").
+pub(super) fn open_load(ui: &mut UiState) {
+    let saves = saves_on_disk(ui);
+    ui.screens.push(EscapeMenu::open_load(
+        ui.start_tiles,
+        help_lines(),
+        saves,
+        ui.save_name.clone(),
+    ));
+}
+
+/// The saves on disk, newest first; none (saying why) when they can't be
+/// listed.
+fn saves_on_disk(ui: &mut UiState) -> Vec<String> {
+    list_saves(&saves_dir()).unwrap_or_else(|e| {
+        ui.say(format!("Could not list saves: {e}"));
+        Vec::new()
+    })
 }
 
 impl Screen for EscapeMenu {
@@ -115,22 +132,33 @@ fn load(
     backend: &mut RenderBackend,
     ui: &mut UiState,
 ) -> Outcome {
-    let mut loaded = match load_game(&named_save_path(&saves_dir(), name)) {
+    let loaded = match load_game(&named_save_path(&saves_dir(), name)) {
         Ok(loaded) => loaded,
         Err(e) => {
             ui.say(format!("Could not load \"{name}\": {e}"));
             return Outcome::Stay;
         }
     };
-    loaded.set_debug(engine.debug());
-    *engine = loaded;
+    replace_game(loaded, engine, backend, ui);
+    ui.save_name = name.to_string();
+    ui.say(format!("Loaded \"{name}\""));
+    Outcome::Close
+}
+
+/// Play `next` in place of the game being played (a load, a new game),
+/// with every screen closed.
+pub(super) fn replace_game(
+    mut next: GameEngine,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) {
+    next.set_debug(engine.debug());
+    *engine = next;
     load_graphics_assets(backend, engine.defs());
     follow_player(backend, engine);
     ui.screens.clear();
     ui.hover = None;
     ui.helm_sent = None;
     ui.reorient.clear();
-    ui.save_name = name.to_string();
-    ui.say(format!("Loaded \"{name}\""));
-    Outcome::Close
 }

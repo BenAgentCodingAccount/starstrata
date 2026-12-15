@@ -102,6 +102,8 @@ impl GraphicsApp {
         // Screens that no longer apply close (no items left to pick up:
         // a failed pick-up, a full inventory, leaves them; off the helm).
         self.ui.screens.close_stale(&self.engine, &mut self.handler);
+        // The player died: the death screen opens over the game.
+        super::death_input::open_if_dead(&self.engine, &mut self.ui);
         self.handler.menu_open = self.ui.screens.any_open();
         self.handler.text_entry = self.ui.screens.wants_text();
         UpdateResult::Running { ticked }

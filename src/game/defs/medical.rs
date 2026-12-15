@@ -8,7 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::Defs;
-use crate::game::medical::{BodyPart, Organ};
+use crate::game::medical::{BloodType, BodyPart, Organ};
 
 /// One body part's numbers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,6 +93,49 @@ pub struct SpillDef {
     pub permille: u32,
 }
 
+/// Blood, in hundredths of a unit (tg's units: a body holds 560).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BloodDef {
+    /// A whole body's blood.
+    pub normal: u32,
+    /// Below this the body looks pale.
+    pub pale_below: u32,
+    /// `(below volume, suffocation per tick)`, falling: the lowest tier
+    /// reached counts.
+    pub low: Vec<(u32, u32)>,
+    /// Below this the body dies.
+    pub dead_below: u32,
+    /// Blood made back each tick while nothing bleeds.
+    pub regen_per_tick: u32,
+    /// `(type, how many in a thousand people have it)`, adding up to 1000.
+    pub types: Vec<(BloodType, u32)>,
+}
+
+/// Bleeding, in hundredths of a unit of blood per tick.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BleedDef {
+    /// Brute landing past this on a part opens a bleed there.
+    pub from: u32,
+    /// The bleed gains this many thousandths of that brute.
+    pub permille: u32,
+    /// The fastest one part bleeds.
+    pub max_per_part: u32,
+    /// A bleed slower than this clots on its own...
+    pub clot_below: u32,
+    /// ...by 1 every this many ticks.
+    pub clot_every: u32,
+}
+
+/// The reaction to blood of the wrong type: while it is in the
+/// bloodstream it does toxin and hurts the liver and heart, in thousandths
+/// of the wrong blood each tick, and clears at `clear_per_tick`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReactionDef {
+    pub toxin_permille: u32,
+    pub organ_permille: u32,
+    pub clear_per_tick: u32,
+}
+
 /// Every number of the body.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MedicalDef {
@@ -132,6 +175,9 @@ pub struct MedicalDef {
     /// Suffocation each tick while the heart has failed.
     pub heart_failure_oxy_per_tick: u32,
     pub heal: HealDef,
+    pub blood: BloodDef,
+    pub bleed: BleedDef,
+    pub reaction: ReactionDef,
 }
 
 impl MedicalDef {
@@ -158,6 +204,28 @@ impl MedicalDef {
             .take_while(|(from, _)| damage >= *from)
             .last()
             .map_or(0, |&(_, ticks)| ticks)
+    }
+
+    /// Suffocation each tick at blood `volume` (0 while not low).
+    pub fn low_blood_oxy(&self, volume: u32) -> u32 {
+        let low = self
+            .blood
+            .low
+            .iter()
+            .take_while(|(below, _)| volume < *below);
+        low.last().map_or(0, |&(_, oxy)| oxy)
+    }
+
+    /// The blood type the thousandth `roll` (0 to 999) of people has.
+    pub fn blood_type_at(&self, roll: u32) -> BloodType {
+        let mut left = roll;
+        for &(kind, share) in &self.blood.types {
+            if left < share {
+                return kind;
+            }
+            left -= share;
+        }
+        self.blood.types.last().map_or(BloodType::OPos, |t| t.0)
     }
 
     /// Burn each tick at `temperature` (hundredths of a kelvin), before
@@ -200,6 +268,22 @@ impl Defs {
             || m.stamina.max == 0
         {
             return Err("medical.ron: health and damage limits must be above 0".to_string());
+        }
+        let shares: u32 = m.blood.types.iter().map(|t| t.1).sum();
+        let types_once = BloodType::ALL
+            .iter()
+            .all(|t| m.blood.types.iter().filter(|(k, _)| k == t).count() == 1);
+        if shares != 1000 || !types_once {
+            return Err(
+                "medical.ron: blood types list each type once, adding up to 1000".to_string(),
+            );
+        }
+        let low_falls = m.blood.low.windows(2).all(|w| w[0].0 > w[1].0);
+        if !low_falls || m.blood.dead_below >= m.blood.normal || m.bleed.clot_every == 0 {
+            return Err(
+                "medical.ron: blood tiers must fall, death come below normal, clot_every above 0"
+                    .to_string(),
+            );
         }
         if m.dead_at >= 0 {
             return Err("medical.ron: dead_at must be below 0 (critical)".to_string());

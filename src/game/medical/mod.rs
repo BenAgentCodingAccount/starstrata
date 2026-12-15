@@ -20,7 +20,7 @@ pub mod system;
 
 pub use body::{Body, PartDamage, Stage};
 pub use gear::{GasTank, Worn};
-pub use kinds::{BodyPart, DamageKind, Organ};
+pub use kinds::{BloodType, BodyPart, DamageKind, Organ};
 pub use system::{downed_input_system, give_bodies, injury_step_ticks, is_downed, medical_system};
 
 #[cfg(test)]
