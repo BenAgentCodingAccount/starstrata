@@ -12,7 +12,7 @@
 //! reports on.
 
 use crate::game::construction::Structure;
-use crate::game::world::{FixtureKind, TileKind};
+use crate::game::world::{FixtureKind, SubfloorKind, TileKind};
 
 /// What the player's timed action is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -28,6 +28,10 @@ pub enum PlayerActionKind {
     Mount(FixtureKind),
     /// Taking down a wall fixture of this kind.
     Unmount(FixtureKind),
+    /// Laying a thing of this kind on the subfloor.
+    Lay(SubfloorKind),
+    /// Taking up the thing of this kind laid on the subfloor.
+    TakeUp(SubfloorKind),
     /// Treating with an item of this kind (`items.ron` id): medicine or
     /// wound care.
     Treat(u16),

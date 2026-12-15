@@ -336,7 +336,7 @@ fn a_cable_at_each_port_joins_the_power_networks() {
             .level_mut(0)
             .unwrap()
             .tile_map;
-        let _ = map.set_tile(115, 90, TileKind::Cable);
+        let _ = map.lay(115, 90, crate::game::world::SubfloorKind::Cable);
         let _ = map.set_tile(115, 89, TileKind::Lamp);
     }
     engine.tick();

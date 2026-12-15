@@ -118,6 +118,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
         below: Vec::new(),
     };
 
@@ -176,6 +177,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
         below: Vec::new(),
     };
 
@@ -266,6 +268,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
         below: Vec::new(),
     };
 

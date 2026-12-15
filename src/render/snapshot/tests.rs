@@ -76,6 +76,7 @@ fn inventory_lines_empty() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(lines, vec!["Inventory:", "  (empty)"]);
@@ -129,6 +130,7 @@ fn inventory_lines_with_items() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let lines = inventory_lines(&snapshot);
     assert_eq!(
@@ -170,6 +172,7 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let grid = snapshot_to_grid(&snapshot);
     assert_eq!(grid, vec![vec![',', ' ', ':']]);
@@ -229,7 +232,6 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Airlock",
             "Machine",
             "Storage",
-            "Cable",
             "Lamp",
             "Helm",
             "Stairs",
@@ -262,10 +264,6 @@ fn snapshot_site_menu_floor_labels_and_costs() {
     assert_eq!(
         row_by_label(&snapshot.site_menu, "Storage").cost,
         "2 Steel Sheet"
-    );
-    assert_eq!(
-        row_by_label(&snapshot.site_menu, "Cable").cost,
-        "1 Cable Coil"
     );
     // Nothing affordable with an empty inventory.
     assert!(!row_by_label(&snapshot.site_menu, "Machine").affordable);
@@ -636,4 +634,61 @@ fn sprites_stand_up_along_their_dock_root() {
     let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.grids.sprite_up, 0, "the shuttle is its own root");
     assert_eq!(snapshot.grids.others[0].sprite_up, turned.wrapping_neg());
+}
+
+/// On bare subfloor the menu lays a cable (its cost); once one is laid it
+/// takes it up (its refund) and the subfloor can't be deconstructed.
+#[test]
+fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
+    use crate::game::world::SubfloorKind;
+    let mut engine = test_room_engine();
+    engine
+        .tile_map_mut()
+        .set_tile(5, 6, TileKind::Subfloor)
+        .unwrap();
+    engine.tile_map_mut().set_subfloor(5, 6, true).unwrap();
+    let labels = |engine: &GameEngine| -> Vec<String> {
+        build_snapshot(engine)
+            .site_menu
+            .iter()
+            .map(|r| r.label.clone())
+            .collect()
+    };
+    assert_eq!(labels(&engine), vec!["Floor", "Cable", "Deconstruct"]);
+    assert_eq!(
+        row_by_label(&build_snapshot(&engine).site_menu, "Cable").cost,
+        "1 Cable Coil"
+    );
+    engine
+        .tile_map_mut()
+        .lay(5, 6, SubfloorKind::Cable)
+        .unwrap();
+    assert_eq!(labels(&engine), vec!["Floor", "Remove cable"]);
+    let remove = build_snapshot(&engine);
+    let row = row_by_label(&remove.site_menu, "Remove cable");
+    assert_eq!(row.cost, "1 Cable Coil", "the refund");
+    assert!(row.affordable);
+}
+
+/// A cable shows in the snapshot (and as `=` in the terminal) only where
+/// the subfloor is bare, not under a floor plate.
+#[test]
+fn a_cable_under_a_floor_is_hidden_and_on_bare_subfloor_shows() {
+    use crate::game::world::SubfloorKind;
+    let mut engine = test_room_engine();
+    let map = engine.tile_map_mut();
+    for x in 2..=4 {
+        map.set_subfloor(x, 2, true).unwrap();
+        map.lay(x, 2, SubfloorKind::Cable).unwrap();
+    }
+    map.set_tile(4, 2, TileKind::Subfloor).unwrap();
+    let snapshot = build_snapshot(&engine);
+    let width = snapshot.width as usize;
+    let idx = |x: usize| 2 * width + x;
+    assert!(snapshot.laid.at(idx(2)).contains(SubfloorKind::Cable));
+    assert!(snapshot.laid.shown_at(idx(2)).is_empty(), "under the plate");
+    assert!(snapshot.laid.shown_at(idx(4)).contains(SubfloorKind::Cable));
+    let grid = snapshot_to_grid(&snapshot);
+    assert_eq!(grid[2][2], '.', "a floor");
+    assert_eq!(grid[2][4], '=', "a bare cable");
 }

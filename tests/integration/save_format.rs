@@ -18,7 +18,8 @@ use starstrata::game::construction::{SiteAction, Structure};
 use starstrata::game::engine::GameEngine;
 use starstrata::game::state::{ComponentRecord, SimState, TileStateRecord};
 use starstrata::game::world::{
-    tile_to_discriminant, PlayerCommand, TileKind, TileMap, TileState, Underlay,
+    tile_to_discriminant, PlayerCommand, SubfloorKind, SubfloorSet, TileKind, TileMap, TileState,
+    Underlay,
 };
 use starstrata::launcher::save_system::SAVE_VERSION;
 
@@ -107,7 +108,6 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         TileKind::Airlock,
         TileKind::Machine,
         TileKind::Storage,
-        TileKind::Cable,
         TileKind::Ground,
         TileKind::Space,
         TileKind::Subfloor,
@@ -125,13 +125,17 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         Structure::Airlock,
         Structure::Machine,
         Structure::Storage,
-        Structure::Cable,
         Structure::Lamp,
         Structure::Helm,
     ] {
         table.push((b"site_action:", SiteAction::Build(structure).as_u8()));
     }
     table.push((b"site_action:", SiteAction::Deconstruct.as_u8()));
+    for kind in SubfloorKind::ALL {
+        table.push((b"site_action:", SiteAction::Lay(kind).as_u8()));
+        table.push((b"site_action:", SiteAction::TakeUp(kind).as_u8()));
+        table.push((b"laid_bits:", SubfloorSet::only(kind).bits()));
+    }
 
     // Every saved component's name and place in an entity's list: a RON
     // value keeps neither (`ron::Value` drops enum variant names).
@@ -457,6 +461,14 @@ fn sample_defs() -> starstrata::game::Defs {
         // Every field and list of the body's numbers, as the game has them.
         medical: starstrata::game::Defs::builtin().medical.clone(),
         reagents: starstrata::game::Defs::builtin().reagents.clone(),
+        subfloor: vec![starstrata::game::defs::SubfloorDef {
+            kind: SubfloorKind::Cable,
+            name: "Cable".to_string(),
+            cost: vec![(1, 1)],
+            lays_on: vec![TileKind::Subfloor],
+            joins: vec![TileKind::Machine],
+            sprite: "subfloor/cable".to_string(),
+        }],
     }
 }
 
@@ -510,6 +522,7 @@ fn sample_state() -> SimState {
                 tiles: vec![tile_to_discriminant(TileKind::Floor); 16],
                 underlay: 1,
                 subfloor: vec![true; 16],
+                laid: vec![1; 16],
                 atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
                 atmos_temperatures: vec![0; 16],
                 atmos_energy: vec![0; 16],
@@ -667,6 +680,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 35: treating others (`Treat`'s `patient`) and the health analyzer
     // (items' `scans`).
     (35, 0x4cf8afa293437302),
+    // 36: the subfloor layer: cables are laid under tiles (`laid` on
+    // levels, `subfloor.ron` in the defs, the `Lay` and `TakeUp` site
+    // actions) instead of being `Cable` tiles.
+    (36, 0x0000000000000000),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -10,6 +10,7 @@
 
 mod build;
 mod entities;
+mod laid;
 mod layers;
 mod site_menu;
 #[cfg(test)]
@@ -22,6 +23,7 @@ pub use build::{
     see_depths, tick_blend,
 };
 pub use entities::*;
+pub use laid::LaidView;
 pub use layers::{LayerOrders, SpriteLayers, MAX_LAYERS};
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
@@ -112,6 +114,10 @@ impl PlayerActionView {
             }
             PlayerActionKind::Unmount(kind) => {
                 (format!("Removing {}", defs.fixture(kind).name), true)
+            }
+            PlayerActionKind::Lay(kind) => (format!("Laying {}", defs.subfloor(kind).name), false),
+            PlayerActionKind::TakeUp(kind) => {
+                (format!("Taking up {}", defs.subfloor(kind).name), true)
             }
             PlayerActionKind::Treat(kind) => (format!("Using {}", defs.item_name(kind)), false),
         };
@@ -273,6 +279,9 @@ pub struct RenderSnapshot {
     /// through Space, drawn as its roof ([`Self::roof_at`]). Empty means
     /// no roofs.
     pub roofs: Vec<bool>,
+    /// The subfloor layer: cables and the like laid under each tile, and
+    /// which of them show ([`LaidView`]).
+    pub laid: LaidView,
 }
 
 pub use crate::game::vertical::SEE_BELOW_LEVELS;

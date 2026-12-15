@@ -157,7 +157,7 @@ fn powered_room() -> (GameEngine, Entity) {
     for y in 4..=8 {
         engine
             .tile_map_mut()
-            .set_tile(4, y, TileKind::Cable)
+            .lay(4, y, crate::game::world::SubfloorKind::Cable)
             .unwrap();
     }
     engine.spawn_with_id((Position::primary(2, 4), Decoration { kind: 1 }));
@@ -213,7 +213,7 @@ fn a_light_with_no_cable_stays_dark_and_switching_it_off_frees_its_power() {
     engine.tick();
     engine
         .tile_map_mut()
-        .set_tile(4, 8, TileKind::Floor)
+        .set_laid(4, 8, crate::game::world::SubfloorSet::EMPTY)
         .unwrap();
     engine.tick();
     assert!(engine.tile_map().fixture(UNDER).unwrap().on);
@@ -230,7 +230,7 @@ fn a_cable_beside_the_wall_powers_it_too() {
     for (x, y) in [(4, 3), (4, 2), (3, 2), (3, 1), (3, 0), (4, 0)] {
         engine
             .tile_map_mut()
-            .set_tile(x, y, TileKind::Cable)
+            .lay(x, y, crate::game::world::SubfloorKind::Cable)
             .unwrap();
     }
     engine

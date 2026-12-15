@@ -590,7 +590,12 @@ mod tests {
             SiteAction::from_u8(21),
             Some(SiteAction::Unmount { side: Heading::W })
         );
-        assert!(SiteAction::from_u8(27).is_none());
+        assert_eq!(
+            SiteAction::from_u8(7),
+            Some(SiteAction::Lay(SubfloorKind::Cable)),
+            "the old cable structure's code lays a cable"
+        );
+        assert!(SiteAction::from_u8(28).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 

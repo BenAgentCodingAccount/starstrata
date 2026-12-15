@@ -268,17 +268,17 @@ fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
     // With the cable run under it gone, no power.
     engine
         .tile_map_mut()
-        .set_tile(100, 73, crate::game::world::TileKind::Floor)
+        .set_laid(100, 73, crate::game::world::SubfloorSet::EMPTY)
         .unwrap();
     for x in [99, 101] {
         engine
             .tile_map_mut()
-            .set_tile(x, 73, crate::game::world::TileKind::Floor)
+            .set_laid(x, 73, crate::game::world::SubfloorSet::EMPTY)
             .unwrap();
     }
     engine
         .tile_map_mut()
-        .set_tile(100, 74, crate::game::world::TileKind::Floor)
+        .set_laid(100, 74, crate::game::world::SubfloorSet::EMPTY)
         .unwrap();
     engine.tick();
     let dark = engine.look_at(100, 73).unwrap();

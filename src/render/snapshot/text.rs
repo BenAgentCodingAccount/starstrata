@@ -15,7 +15,8 @@ use super::*;
 /// - `TileKind::Machine` → `'M'` when powered, `'m'` when unpowered
 ///   (see [`PowerView::unpowered_machines`])
 /// - `TileKind::Storage` → `'S'`
-/// - `TileKind::Cable` → `'='`
+/// - A cable that shows (laid on bare subfloor, under a site, or with the
+///   subfloor view on: [`LaidView::shown_at`]) → `'='`, over its tile
 ///
 /// - `'@'` is placed at the player position (clamped into bounds).
 /// - Entities are drawn as their glyph ([`RenderEntity::glyph`]: `'@'`,
@@ -67,7 +68,6 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                         }
                     }
                     TileKind::Storage => 'S',
-                    TileKind::Cable => '=',
                     TileKind::Lamp => 'L',
                     TileKind::Helm => 'H',
                     // A hole down to the level below.
@@ -81,6 +81,14 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Locker => 'k',
                     TileKind::Hydroponics => 'p',
                 };
+                // A cable that shows (on bare subfloor) draws over its tile.
+                if snapshot
+                    .laid
+                    .shown_at(tile_idx)
+                    .contains(crate::game::world::SubfloorKind::Cable)
+                {
+                    *cell = '=';
+                }
                 if site_tiles.contains(&(x as u16, y as u16)) {
                     *cell = '%';
                 }

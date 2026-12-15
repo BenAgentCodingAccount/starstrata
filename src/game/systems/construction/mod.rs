@@ -258,8 +258,12 @@ pub fn work_system(world: &mut World) {
                 );
                 crate::game::world::blocks_movement(kind, None)
             }
-            // A fixture leaves its tile walkable.
-            SiteAction::Mount { .. } | SiteAction::Unmount { .. } => false,
+            // A fixture or what is laid under the floor leaves its tile
+            // walkable.
+            SiteAction::Mount { .. }
+            | SiteAction::Unmount { .. }
+            | SiteAction::Lay(_)
+            | SiteAction::TakeUp(_) => false,
         };
 
         let occupied = player_pos == site_pos
@@ -323,6 +327,10 @@ fn finish_site(
         }
         SiteAction::Mount { .. } | SiteAction::Unmount { .. } => {
             let refund = crate::game::fixtures::finish(defs(world), tile_map, wx, wy, action);
+            refund_items(world, player_entity, player_pos, &refund);
+        }
+        SiteAction::Lay(_) | SiteAction::TakeUp(_) => {
+            let refund = crate::game::subfloor::finish(defs(world), tile_map, wx, wy, action);
             refund_items(world, player_entity, player_pos, &refund);
         }
     }

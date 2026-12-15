@@ -294,7 +294,7 @@ impl Atmosphere {
 /// Whether a tile holds air.
 ///
 /// A tile holds air if it's in bounds, not Space, and not blocked by `tile_map.is_blocked`.
-/// So: Floor, Subfloor, Ground, Machine, Storage, Cable, open Door, unsealed Airlock hold air.
+/// So: Floor, Subfloor, Ground, Machine, Storage, open Door, unsealed Airlock hold air.
 /// Wall, closed Door, sealed Airlock, Space do not.
 pub fn holds_air(tile_map: &TileMap, x: u16, y: u16) -> bool {
     if !tile_map.in_bounds(x, y) {

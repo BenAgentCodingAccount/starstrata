@@ -158,6 +158,7 @@ fn floor_snapshot() -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -193,6 +194,7 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -507,6 +509,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -552,6 +555,7 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -713,6 +717,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 
@@ -827,6 +832,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
             depth: 0,
             see_depth: Vec::new(),
             roofs: Vec::new(),
+            laid: Default::default(),
         };
         let camera = camera_zoom_16();
         let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -908,6 +914,7 @@ fn space_tile_draws_loaded_sprite() {
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     };
     let camera = camera_zoom_16();
     let mut fb = FrameBuffer::new(32, 32).unwrap();
@@ -1019,6 +1026,7 @@ fn cable_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid: Default::default(),
     }
 }
 

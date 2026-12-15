@@ -255,6 +255,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.ladders.clear();
     layer.headings = Default::default();
     layer.power = PowerView::default();
+    layer.laid = LaidView::default();
     layer
 }
 
@@ -311,7 +312,8 @@ struct Shown<'a> {
 }
 
 /// A snapshot of level `z` of a grid, in the grid's tile coordinates:
-/// tiles, tile states, air, light, power, entities and construction sites.
+/// tiles, tile states, air, light, power, entities, construction sites and
+/// what is laid on the subfloor.
 /// Player, menu and UI fields are left empty.
 ///
 /// For a level seen below another, `shown` says which tiles show: the
@@ -378,6 +380,7 @@ fn grid_layer_snapshot(
     }
 
     let headings = drawn_headings(engine.defs(), tile_map);
+    let laid = LaidView::of(tile_map, sites.iter().map(|s| (s.x, s.y)));
 
     RenderSnapshot {
         tiles,
@@ -413,6 +416,7 @@ fn grid_layer_snapshot(
         depth: 0,
         see_depth: Vec::new(),
         roofs: Vec::new(),
+        laid,
     }
 }
 

@@ -131,6 +131,14 @@ fn demo_map_contains_all_7_tile_kinds() {
 
     for y in 0..engine.tile_map().height() {
         for x in 0..engine.tile_map().width() {
+            // Cables are laid under the floor, not tiles of their own.
+            if engine
+                .tile_map()
+                .laid(x, y)
+                .contains(crate::game::world::SubfloorKind::Cable)
+            {
+                found[6] = true;
+            }
             if let Some(kind) = engine.tile_map().tile(x, y) {
                 match kind {
                     TileKind::Wall => found[0] = true,
@@ -139,7 +147,6 @@ fn demo_map_contains_all_7_tile_kinds() {
                     TileKind::Airlock => found[3] = true,
                     TileKind::Machine => found[4] = true,
                     TileKind::Storage => found[5] = true,
-                    TileKind::Cable => found[6] = true,
                     TileKind::Ground
                     | TileKind::Space
                     | TileKind::Subfloor

@@ -42,7 +42,7 @@ fn station() -> TileMap {
     map.set_tile(STATION_PORT.0, STATION_PORT.1, TileKind::Airlock)
         .unwrap();
     for x in 4..=7 {
-        map.set_tile(x, 4, TileKind::Cable).unwrap();
+        map.lay(x, 4, starstrata::game::world::SubfloorKind::Cable).unwrap();
     }
     map
 }
@@ -73,7 +73,7 @@ fn ship(turn: u8) -> TileMap {
     let ((px, py), _) = ship_port(turn);
     map.set_tile(px, py, TileKind::Airlock).unwrap();
     let (cx, cy) = inside(turn);
-    map.set_tile(cx, cy, TileKind::Cable).unwrap();
+    map.lay(cx, cy, starstrata::game::world::SubfloorKind::Cable).unwrap();
     map.set_tile(LAMP.0, LAMP.1, TileKind::Lamp).unwrap();
     map
 }

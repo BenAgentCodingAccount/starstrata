@@ -32,9 +32,6 @@ fn site_options_floor_variety() {
                 crate::game::construction::Structure::Storage
             ),
             crate::game::construction::SiteAction::Build(
-                crate::game::construction::Structure::Cable
-            ),
-            crate::game::construction::SiteAction::Build(
                 crate::game::construction::Structure::Lamp
             ),
             crate::game::construction::SiteAction::Build(
@@ -532,7 +529,7 @@ fn wall_site_waits_at_20_while_crew_on_tile_then_finishes() {
 fn deconstruct_machine_updates_power_status() {
     let mut map = TileMap::filled(10, 10, TileKind::Floor);
     for x in 2..=6 {
-        let _ = map.set_tile(x, 5, TileKind::Cable);
+        let _ = map.lay(x, 5, crate::game::world::SubfloorKind::Cable);
     }
     let _ = map.set_tile(4, 4, TileKind::Machine);
     let mut engine = GameEngine::new(map);
@@ -707,13 +704,6 @@ fn each_of_the_8_builds_finishes_with_the_right_tile_state_and_cost() {
             Structure::Storage,
             TileKind::Floor,
             TileKind::Storage,
-            None,
-            false,
-        ),
-        (
-            Structure::Cable,
-            TileKind::Floor,
-            TileKind::Cable,
             None,
             false,
         ),
@@ -1216,4 +1206,40 @@ fn a_refund_to_a_player_without_equipment_lands_on_its_tile() {
     refund_items(&mut engine.ecs, player, pos, &[(4, 2), (6, 1)]);
     assert_eq!(ground_stacks(&mut engine, pos, 4), vec![2]);
     assert_eq!(ground_stacks(&mut engine, pos, 6), vec![1]);
+}
+
+/// A cable is laid on bare subfloor, covered by a floor (which keeps it),
+/// bared again when the floor comes up, and taken up for its coil.
+#[test]
+fn a_cable_is_laid_covered_bared_and_taken_up() {
+    use crate::game::construction::{SiteAction, Structure};
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    engine
+        .tile_map_mut()
+        .set_tile(5, 6, TileKind::Subfloor)
+        .unwrap();
+    engine.tile_map_mut().set_subfloor(5, 6, true).unwrap();
+    strip(&mut engine, player);
+    give(&mut engine, player, 5, 1);
+    give(&mut engine, player, 4, 1);
+
+    let cable = crate::game::world::SubfloorKind::Cable;
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Lay(cable), 20);
+    assert!(engine.tile_map().laid(5, 6).contains(cable), "laid");
+    assert_eq!(held(&engine, player, 5), 0, "the coil went into it");
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Subfloor));
+
+    let floor = SiteAction::Build(Structure::Floor);
+    place_and_work_site(&mut engine, player, 5, 6, floor, 20);
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
+    assert!(engine.tile_map().laid(5, 6).contains(cable), "under the plate");
+
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Subfloor));
+    assert!(engine.tile_map().laid(5, 6).contains(cable), "bared");
+
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::TakeUp(cable), 20);
+    assert!(engine.tile_map().laid(5, 6).is_empty(), "taken up");
+    assert_eq!(held(&engine, player, 5), 1, "the coil came back");
 }

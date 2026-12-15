@@ -399,8 +399,6 @@ impl Defs {
             outfits: one("outfits.ron", &text)?,
             medical: one("medical.ron", &text)?,
             reagents: one("reagents.ron", &text)?,
-    ),
-    (
             subfloor: one("subfloor.ron", &text)?,
         };
         defs.validate()?;

@@ -14,7 +14,7 @@ fn reactor_and_cable_powers_two_machines() {
     // machines at (5,9) and (5,10)? out of bounds. Use smaller.
     let _ = map.set_tile(5, 5, TileKind::Floor); // reactor position tile
     for x in 5..=7 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Machine);
     let _ = map.set_tile(7, 7, TileKind::Machine);
@@ -33,7 +33,7 @@ fn three_machines_first_two_powered() {
     let mut map = make_map();
     let _ = map.set_tile(5, 5, TileKind::Floor);
     for x in 5..=7 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Machine);
     let _ = map.set_tile(6, 7, TileKind::Machine);
@@ -53,7 +53,7 @@ fn machine_not_connected_to_reactor_is_unpowered() {
     let _ = map.set_tile(5, 5, TileKind::Floor);
     // cable network separate from reactor
     for x in 0..=2 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(0, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
@@ -73,12 +73,12 @@ fn two_networks_only_reactor_network_powered() {
     // reactor network
     let _ = map.set_tile(5, 5, TileKind::Floor);
     for x in 5..=6 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Machine);
     // separate network with a machine
     for x in 0..=1 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(0, 7, TileKind::Machine);
     let decorations = vec![(Position::primary(5, 5), 1)];
@@ -99,10 +99,10 @@ fn machine_touching_two_cable_lines_merges_networks() {
     let _ = map.set_tile(5, 5, TileKind::Floor);
     // horizontal cable at y=6 x=4..6, vertical at x=6 y=6..8; machine at (6,6) bridges
     for x in 4..=6 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     for y in 6..=8 {
-        let _ = map.set_tile(6, y, TileKind::Cable);
+        let _ = map.lay(6, y, SubfloorKind::Cable);
     }
     let _ = map.set_tile(6, 6, TileKind::Machine);
     let _ = map.set_tile(6, 8, TileKind::Machine);
@@ -118,7 +118,7 @@ fn diagonal_cable_does_not_connect() {
     let _ = map.set_tile(5, 5, TileKind::Floor);
     // Diagonal to the reactor's footprint, (5..=6, 4..=5): below-left of
     // its anchor.
-    let _ = map.set_tile(4, 6, TileKind::Cable);
+    let _ = map.lay(4, 6, SubfloorKind::Cable);
     let decorations = vec![(Position::primary(5, 5), 1)];
     let status = compute_power_status(&map, &decorations);
     assert_eq!(status.networks.len(), 1);
@@ -131,7 +131,7 @@ fn machine_with_no_state_is_on() {
     let mut map = make_map();
     let _ = map.set_tile(5, 5, TileKind::Floor);
     for x in 5..=5 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Machine);
     // no state set -> counts as on
@@ -146,7 +146,7 @@ fn machine_off_is_unpowered_and_not_in_demand() {
     let mut map = make_map();
     let _ = map.set_tile(5, 5, TileKind::Floor);
     for x in 5..=5 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Machine);
     let _ = map.set_state(5, 7, TileState::Machine { on: false });
@@ -162,7 +162,7 @@ fn switching_off_first_machine_powers_third() {
     let mut map = make_map();
     let _ = map.set_tile(5, 5, TileKind::Floor);
     for x in 5..=7 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Machine);
     let _ = map.set_tile(6, 7, TileKind::Machine);
@@ -180,7 +180,7 @@ fn switching_off_first_machine_powers_third() {
 fn draws_and_outputs_come_from_the_definitions() {
     let mut map = TileMap::filled(8, 3, TileKind::Floor);
     for x in 1..=5 {
-        let _ = map.set_tile(x, 1, TileKind::Cable);
+        let _ = map.lay(x, 1, SubfloorKind::Cable);
     }
     let _ = map.set_tile(2, 0, TileKind::Machine);
     let _ = map.set_tile(3, 0, TileKind::Lamp);
@@ -209,7 +209,7 @@ fn nine_lamps_and_one_machine_shed_in_yx_order() {
     let _ = map.set_tile(5, 5, TileKind::Floor); // reactor position tile
                                                  // Cable line at y = 6 from x = 5 to x = 14.
     for x in 5..=14 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     // Nine lamps at (5..=13, 7), all adjacent to the cable.
     for x in 5..=13 {
@@ -234,7 +234,7 @@ fn nine_lamps_and_one_machine_shed_in_yx_order() {
 fn machines_counts_only_machines_not_lamps() {
     let mut map = make_map();
     for x in 5..=8 {
-        let _ = map.set_tile(x, 6, TileKind::Cable);
+        let _ = map.lay(x, 6, SubfloorKind::Cable);
     }
     let _ = map.set_tile(5, 7, TileKind::Lamp);
     let _ = map.set_tile(6, 7, TileKind::Lamp);
