@@ -84,13 +84,15 @@ pub enum PlayerCommand {
     /// Debug: heal the player whole, back from the dead too. Consumed by
     /// `medical_system`.
     DebugHeal,
-    /// Treat yourself with the carried item with `PersistId` `item`, aimed
-    /// at body `part` (the target zone): swallow a pill, empty a syringe
-    /// into your blood, use a medipen, put on wound care. It takes the
-    /// item's time, which moving breaks. Consumed by `medical_system`.
+    /// Treat `patient` (a `PersistId` within reach; yourself when `None`)
+    /// with the carried item with `PersistId` `item`, aimed at body `part`
+    /// (the target zone): a pill, a syringe's load, a medipen, wound care.
+    /// It takes the item's time, which either of you moving breaks.
+    /// Consumed by `medical_system`.
     Treat {
         item: u64,
         part: crate::game::medical::BodyPart,
+        patient: Option<u64>,
     },
     /// Move reagents from the bottle or syringe `from` into `to`, as much
     /// as fits: draw a syringe from a bottle, or fill a bottle. Each is

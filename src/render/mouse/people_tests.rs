@@ -1,0 +1,110 @@
+//! Tests of the right-click menu's rows on people: treating and scanning
+//! with what the player holds.
+
+use super::*;
+use crate::game::GameEngine;
+
+fn at(x: u16, y: u16, facing: Heading) -> PlayerAt {
+    PlayerAt { x, y, facing }
+}
+
+/// A lit look at the tile of the first crew member, by `PersistId`.
+fn crew_look(engine: &mut GameEngine) -> TileLook {
+    use crate::game::world::{PersistId, Position};
+    let mut query = engine
+        .ecs
+        .query_filtered::<(&PersistId, &Position), bevy_ecs::query::With<crate::game::test_room::Crew>>();
+    let mut crew: Vec<(u64, Position)> = query.iter(&engine.ecs).map(|(i, p)| (i.0, *p)).collect();
+    crew.sort_unstable_by_key(|c| c.0);
+    let pos = crew[0].1;
+    let mut look = engine.look_at(pos.x, pos.y).expect("their tile");
+    look.light = 15;
+    assert!(!look.crew.is_empty());
+    look
+}
+
+fn held(treats: bool, scans: bool) -> HeldTool {
+    HeldTool {
+        id: 77,
+        name: "Gauze".to_string(),
+        treats,
+        scans,
+    }
+}
+
+#[test]
+fn holding_care_or_an_analyzer_adds_rows_for_each_person() {
+    let mut engine = GameEngine::new_demo_scene();
+    let look = crew_look(&mut engine);
+    let crew = look.crew[0].clone();
+    let plain = ContextMenu::open(&look, (5, 5), &[]);
+    let rows = plain.rows.len();
+    assert_eq!(plain.clone().with_held(None).rows.len(), rows);
+    let menu = plain.clone().with_held(Some(&held(true, false)));
+    let treat = format!("Treat {} with Gauze", crew.role);
+    let found = menu
+        .rows
+        .iter()
+        .find(|(l, _)| *l == treat)
+        .map(|(_, c)| c.clone());
+    assert_eq!(
+        found,
+        Some(MenuChoice::Treat {
+            patient: crew.id,
+            item: 77
+        })
+    );
+    assert_eq!(menu.rows.last().unwrap().0, "Detailed look", "still last");
+    let menu = plain.with_held(Some(&held(false, true)));
+    let scan = format!("Scan {}", crew.role);
+    assert!(menu
+        .rows
+        .iter()
+        .any(|(l, c)| *l == scan && *c == MenuChoice::Scan(crew.id)));
+}
+
+#[test]
+fn treating_reaches_all_round_but_not_far() {
+    let mut engine = GameEngine::new_demo_scene();
+    let look = crew_look(&mut engine);
+    let choice = MenuChoice::Treat {
+        patient: 1,
+        item: 2,
+    };
+    let behind = at(look.x, look.y - 1, Heading::N);
+    assert_eq!(
+        apply_choice(&choice, &look, behind),
+        ClickEffect::Treat {
+            patient: 1,
+            item: 2
+        }
+    );
+    let far = at(look.x, look.y - 5, Heading::N);
+    assert_eq!(
+        apply_choice(&MenuChoice::Scan(1), &look, far),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Face { dx: 0, dy: 1 }],
+            message: Some(TOO_FAR),
+        }
+    );
+}
+
+#[test]
+fn inspecting_a_hurt_crew_member_names_their_injuries() {
+    use crate::game::view::InjuryView;
+    let mut engine = GameEngine::new_demo_scene();
+    let mut look = crew_look(&mut engine);
+    look.crew[0].injuries = Some(InjuryView {
+        brute: 2,
+        burn: 0,
+        bleeding: true,
+        pale: false,
+        unconscious: false,
+        not_breathing: false,
+        dead: false,
+    });
+    let id = look.crew[0].id;
+    let lines = LookScreen::inspect(&look, id).lines;
+    assert!(lines.contains(&"Is badly bruised".to_string()), "{lines:?}");
+    assert!(lines.contains(&"Is bleeding".to_string()));
+}

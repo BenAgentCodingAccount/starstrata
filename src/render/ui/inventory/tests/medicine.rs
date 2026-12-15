@@ -103,3 +103,16 @@ fn carried_wound_care_offers_apply() {
     assert_eq!(menu.labels()[0], "Apply");
     assert_eq!(menu.rows[0].choice, ItemChoice::Treat);
 }
+
+#[test]
+fn a_carried_analyzer_offers_scan_yourself() {
+    let mut view = empty_view();
+    let analyzer = ItemInfo {
+        scans: true,
+        ..item(5, "Health Analyzer", 1)
+    };
+    wear(&mut view, EquipSlot::LeftHand, analyzer);
+    let menu = ItemMenu::new(&view, 5, (0, 0), &hands_only).unwrap();
+    assert_eq!(menu.labels()[0], "Scan yourself");
+    assert_eq!(menu.rows[0].choice, ItemChoice::ScanSelf);
+}

@@ -68,6 +68,10 @@ pub struct ItemDef {
     /// wound care.
     #[serde(default)]
     pub wound_care: Option<super::WoundCareDef>,
+    /// Whether it is a health analyzer: held, it reads a body's numbers.
+    /// Default false.
+    #[serde(default)]
+    pub scans: bool,
     /// For containers (medkits): what is inside one when it is made.
     /// Default: nothing.
     #[serde(default)]

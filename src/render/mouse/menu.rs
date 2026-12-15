@@ -21,6 +21,10 @@ pub enum MenuChoice {
     Site(PlayerCommand),
     /// Inspect the crew member with this id.
     Inspect(u64),
+    /// Treat the person `patient` with the held item `item`.
+    Treat { patient: u64, item: u64 },
+    /// Read the person with this id with the held health analyzer.
+    Scan(u64),
     /// Climb the ladder the player stands on, up (`true`) or down.
     Climb(bool),
     /// The detailed look window.
@@ -38,6 +42,20 @@ pub struct ContextMenu {
     pub rows: Vec<(String, MenuChoice)>,
     /// Keyboard selection.
     pub menu: MenuState,
+}
+
+/// What the player holds in the active hand, for the menu's rows on
+/// people: an item to treat them with, or a health analyzer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HeldTool {
+    /// The item's `PersistId`.
+    pub id: u64,
+    /// Its name.
+    pub name: String,
+    /// It treats: medicine to give or wound care.
+    pub treats: bool,
+    /// It is a health analyzer.
+    pub scans: bool,
 }
 
 /// Result of an input to an open [`ContextMenu`] or [`LookScreen`].
@@ -122,6 +140,31 @@ impl ContextMenu {
         }
     }
 
+    /// Add rows for using `held` on each crew member on the tile (Treat
+    /// with it, or Scan), before Detailed look. Nothing in the dark.
+    pub fn with_held(mut self, held: Option<&HeldTool>) -> Self {
+        let Some(held) = held.filter(|_| !self.look.dark()) else {
+            return self;
+        };
+        let mut rows = Vec::new();
+        for crew in &self.look.crew {
+            if held.treats {
+                let choice = MenuChoice::Treat {
+                    patient: crew.id,
+                    item: held.id,
+                };
+                rows.push((format!("Treat {} with {}", crew.role, held.name), choice));
+            }
+            if held.scans {
+                rows.push((format!("Scan {}", crew.role), MenuChoice::Scan(crew.id)));
+            }
+        }
+        let at = self.rows.len().saturating_sub(1);
+        self.rows.splice(at..at, rows);
+        self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
     /// A key: arrows move, Enter chooses, Esc closes.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
         match self.menu.handle(input) {
@@ -196,10 +239,38 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
         },
         MenuChoice::Inspect(id) => ClickEffect::Look(LookScreen::inspect(look, *id)),
+        MenuChoice::Treat { patient, item } => beside(
+            player,
+            x,
+            y,
+            ClickEffect::Treat {
+                patient: *patient,
+                item: *item,
+            },
+        ),
+        MenuChoice::Scan(id) => beside(player, x, y, ClickEffect::Scan(*id)),
         MenuChoice::Climb(up) => ClickEffect::Enqueue {
             commands: vec![PlayerCommand::Climb { up: *up }],
             message: None,
         },
         MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),
+    }
+}
+
+/// `effect` when tile `(x, y)` is beside the player (or theirs), any way
+/// they face: treating and scanning reach a person all round. Farther,
+/// the player turns towards it and is told it is too far.
+fn beside(player: PlayerAt, x: u16, y: u16, effect: ClickEffect) -> ClickEffect {
+    let dx = i32::from(x) - i32::from(player.x);
+    let dy = i32::from(y) - i32::from(player.y);
+    if dx.abs() <= 1 && dy.abs() <= 1 {
+        return effect;
+    }
+    ClickEffect::Enqueue {
+        commands: super::toward(dx, dy)
+            .map(|(dx, dy)| PlayerCommand::Face { dx, dy })
+            .into_iter()
+            .collect(),
+        message: Some(TOO_FAR),
     }
 }

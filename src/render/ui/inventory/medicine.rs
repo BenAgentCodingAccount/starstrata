@@ -67,6 +67,9 @@ pub fn rows(view: &InventoryView, item: &ItemInfo) -> Vec<ItemRow> {
     if item.wound_care && view.carries(item.id) {
         return vec![row("Apply".to_string(), ItemChoice::Treat)];
     }
+    if item.scans && view.carries(item.id) {
+        return vec![row("Scan yourself".to_string(), ItemChoice::ScanSelf)];
+    }
     let Some(m) = &item.medicine else {
         return Vec::new();
     };

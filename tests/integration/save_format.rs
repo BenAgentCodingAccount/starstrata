@@ -204,6 +204,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Treat {
             item: 4,
             part: starstrata::game::medical::BodyPart::RightLeg,
+            patient: Some(9),
         },
         PlayerCommand::TransferReagents { from: 4, to: 5 },
     ]
@@ -339,6 +340,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 stops_bleeding: true,
                 ticks: 40,
             }),
+            scans: true,
             starts_with: vec![starstrata::game::defs::StartItem {
                 item: 1,
                 count: 2,
@@ -662,6 +664,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // medicine `ticks`), `Treating`, the `Treat` command with its target
     // part, and `self_treat_permille`.
     (34, 0x36b9024a31114c2e),
+    // 35: treating others (`Treat`'s `patient`) and the health analyzer
+    // (items' `scans`).
+    (35, 0x4cf8afa293437302),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

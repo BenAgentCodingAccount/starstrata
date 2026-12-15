@@ -16,11 +16,13 @@ mod gear;
 mod health;
 mod load;
 mod medicine;
+mod scan;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};
 pub use load::LoadView;
 pub use medicine::MedicineView;
+pub use scan::{InjuryView, PartScan, ScanView};
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

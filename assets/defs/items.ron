@@ -45,6 +45,8 @@
 //                stops_bleeding, ticks)) (default None): used on one body
 //                part, one of the stack each time. ticks: the time it takes
 //                on someone else (longer on yourself, medical.ron)
+//   scans:       a health analyzer: held, it reads a body's numbers
+//                (default false)
 //   starts_with: for containers, the stacks inside one when it is made:
 //                [(item: id, count: n (default 1), fill: [(reagent,
 //                amount)] for a bottle or syringe)] (default none)
@@ -111,11 +113,12 @@
     (id: 51, name: "Ointment", max_stack: 6, mass_g: 30, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 2000)], ticks: 30))),
     (id: 52, name: "Burn Mesh", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 3000)], ticks: 50))),
     (id: 53, name: "Gauze", max_stack: 10, mass_g: 10, volume_ml: 30, tags: ["medical"], wound_care: Some((stops_bleeding: true, ticks: 30))),
-    (id: 54, name: "First-Aid Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 49, count: 2), (item: 51, count: 2), (item: 53), (item: 47)]),
+    (id: 54, name: "First-Aid Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 49, count: 2), (item: 51, count: 2), (item: 53), (item: 47), (item: 61)]),
     (id: 55, name: "Brute Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 49, count: 3), (item: 53, count: 2), (item: 29, count: 4)]),
     (id: 56, name: "Burn Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 51, count: 3), (item: 52), (item: 30, count: 4)]),
     (id: 57, name: "Toxin Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 31, count: 4), (item: 34, fill: [(Dylovene, 1500)]), (item: 34, fill: [(Dylovene, 1500)])]),
     (id: 58, name: "Oxygen Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 32, count: 4), (item: 48), (item: 48)]),
-    (id: 59, name: "Advanced Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 50, count: 2), (item: 52, count: 2), (item: 33, count: 4), (item: 34, fill: [(Coagulant, 1500)])]),
+    (id: 59, name: "Advanced Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 50, count: 2), (item: 52, count: 2), (item: 33, count: 4), (item: 34, fill: [(Coagulant, 1500)]), (item: 61)]),
     (id: 60, name: "Emergency Pouch", max_stack: 1, mass_g: 150, volume_ml: 600, tags: ["medical"], storage: Some((capacity_ml: 500, max_item_ml: 100, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 53), (item: 47), (item: 48)]),
+    (id: 61, name: "Health Analyzer", max_stack: 1, mass_g: 200, volume_ml: 150, tags: ["medical", "tool"], scans: true),
 ]

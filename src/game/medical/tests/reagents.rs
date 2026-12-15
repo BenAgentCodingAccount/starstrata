@@ -46,6 +46,7 @@ fn treat(engine: &mut GameEngine, id: u64) {
     engine.enqueue(PlayerCommand::Treat {
         item: id,
         part: BodyPart::Chest,
+        patient: None,
     });
     ticks(engine, 60);
 }
