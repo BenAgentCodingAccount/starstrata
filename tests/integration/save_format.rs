@@ -201,6 +201,8 @@ fn sample_commands() -> Vec<PlayerCommand> {
             amount: 500,
         },
         PlayerCommand::DebugHeal,
+        PlayerCommand::TakeMedicine { item: 4 },
+        PlayerCommand::TransferReagents { from: 4, to: 5 },
     ]
 }
 
@@ -323,6 +325,11 @@ fn sample_defs() -> starstrata::game::Defs {
                 breath_mask: true,
             },
             gas_capacity: 100,
+            medicine: Some(starstrata::game::defs::MedicineDef {
+                kind: starstrata::game::defs::MedicineKind::Syringe,
+                capacity: 1500,
+                contents: vec![(starstrata::game::medical::Reagent::Kelotane, 500)],
+            }),
         }],
         structures: vec![StructureDef {
             structure: Structure::Wall,
@@ -433,6 +440,7 @@ fn sample_defs() -> starstrata::game::Defs {
         }],
         // Every field and list of the body's numbers, as the game has them.
         medical: starstrata::game::Defs::builtin().medical.clone(),
+        reagents: starstrata::game::Defs::builtin().reagents.clone(),
     }
 }
 
@@ -560,6 +568,10 @@ fn sample_components() -> Vec<ComponentRecord> {
             ..Default::default()
         }),
         ComponentRecord::GasTank(starstrata::game::atmosphere::GasMix::standard()),
+        ComponentRecord::Medicine(starstrata::game::medical::Reagents::of(&[(
+            starstrata::game::medical::Reagent::Dexalin,
+            700,
+        )])),
     ]
 }
 
@@ -619,6 +631,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 32: blood (`Body`'s blood type, blood lost, bleeds and wrong-type
     // blood; `medical.ron`'s blood, bleed and reaction numbers).
     (32, 0x9196c1295c6860b9),
+    // 33: reagents (`Body`'s bloodstream and stomach, what bottles and
+    // syringes hold, `reagents.ron`, items' `medicine`, the medicine
+    // commands).
+    (33, 0x354e956177a7bacd),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

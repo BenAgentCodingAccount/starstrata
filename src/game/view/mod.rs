@@ -15,10 +15,12 @@ mod equipment;
 mod gear;
 mod health;
 mod load;
+mod medicine;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};
 pub use load::LoadView;
+pub use medicine::MedicineView;
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

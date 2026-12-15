@@ -5,7 +5,7 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
-use super::{BloodType, BodyPart, DamageKind, Organ};
+use super::{BloodType, BodyPart, DamageKind, Organ, Reagents};
 use crate::game::defs::MedicalDef;
 
 /// One body part's damage, in hundredths of a point.
@@ -52,6 +52,10 @@ pub struct Body {
     /// Blood of the wrong type in the bloodstream (the reaction lasts
     /// while there is some).
     pub foreign_blood: u32,
+    /// Reagents in the bloodstream, at work.
+    pub reagents: Reagents,
+    /// Swallowed reagents, soaking into the blood.
+    pub stomach: Reagents,
 }
 
 /// How far gone a body is.
@@ -254,6 +258,32 @@ impl Body {
             DamageKind::Stamina => &mut self.stamina,
         };
         *value = value.saturating_sub(amount);
+    }
+
+    /// Heal `amount` of `kind`: brute and burn on the part that has the
+    /// most of it (the first in [`BodyPart::ALL`] on a tie), the others
+    /// on the whole body.
+    pub fn heal_worst(&mut self, kind: DamageKind, amount: u32) {
+        let part = if kind.on_parts() {
+            let of = |p: BodyPart| match kind {
+                DamageKind::Brute => self.part(p).brute,
+                _ => self.part(p).burn,
+            };
+            BodyPart::ALL
+                .into_iter()
+                .rev()
+                .max_by_key(|&p| of(p))
+                .unwrap_or_default()
+        } else {
+            BodyPart::Chest
+        };
+        self.heal(kind, part, amount);
+    }
+
+    /// Mend `amount` of `organ`'s damage.
+    pub fn heal_organ(&mut self, organ: Organ, amount: u32) {
+        let o = &mut self.organs[organ.index()];
+        *o = o.saturating_sub(amount);
     }
 
     /// What is past its definition's limits, if anything (a save that

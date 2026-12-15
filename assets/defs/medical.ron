@@ -33,6 +33,9 @@
 //   heart_failure_oxy_per_tick: suffocation while the heart has failed
 //   heal:        a part with less brute (or burn) than light_below heals
 //                per_tick of it, bed_per_tick lying in a bed
+//   absorb_per_tick: of each reagent in the stomach (swallowed pills),
+//                how much soaks into the blood each tick, in hundredths of a
+//                unit
 //   blood:       in hundredths of a unit (tg's units; a body holds 560):
 //                normal (a whole body's), pale_below (looks pale),
 //                low [(below volume, suffocation per tick)] falling,
@@ -85,6 +88,7 @@
     toxin_clear_per_tick: 2,
     heart_failure_oxy_per_tick: 30,
     heal: (light_below: 1500, per_tick: 1, bed_per_tick: 5),
+    absorb_per_tick: 10,
     blood: (
         normal: 56000,
         pale_below: 47600,

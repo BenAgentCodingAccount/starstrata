@@ -87,7 +87,9 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
         | PlayerCommand::Climb { .. }
         | PlayerCommand::ToggleInternals
         | PlayerCommand::DebugHurt { .. }
-        | PlayerCommand::DebugHeal => {}
+        | PlayerCommand::DebugHeal
+        | PlayerCommand::TakeMedicine { .. }
+        | PlayerCommand::TransferReagents { .. } => {}
     }
 }
 

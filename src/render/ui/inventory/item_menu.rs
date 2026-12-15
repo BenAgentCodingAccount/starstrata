@@ -23,6 +23,10 @@ pub enum ItemChoice {
     Close,
     /// Swap the active hand.
     SwapHands,
+    /// Take it: swallow a pill, inject a syringe or medipen.
+    TakeMedicine,
+    /// Move reagents from one bottle or syringe to another.
+    Transfer { from: u64, to: u64 },
 }
 
 /// One row: its label, what it does, and the refusal that dims it.
@@ -89,6 +93,7 @@ impl ItemMenu {
             let refused = rules.can_move(item, to).err();
             rows.push(row("Put in hand".into(), ItemChoice::Move(to), refused));
         }
+        rows.extend(super::medicine::rows(view, info));
         if info.storage.is_some() {
             rows.push(if view.is_open(item) {
                 row("Close".into(), ItemChoice::Close, None)

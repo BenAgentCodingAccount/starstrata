@@ -3,19 +3,29 @@
 //! medical system gathers what the world does to the body ([`Exposure`])
 //! and hands it here.
 
+use super::chemistry::{metabolise, Effects};
 use super::exposure::Exposure;
 use super::{Body, BodyPart, DamageKind, Organ, Stage};
-use crate::game::defs::MedicalDef;
+use crate::game::defs::{MedicalDef, ReagentDef};
+
+/// What a tick of life goes by: the body's numbers and the reagents'.
+#[derive(Clone, Copy)]
+pub struct Rules<'a> {
+    pub body: &'a MedicalDef,
+    pub reagents: &'a [ReagentDef],
+}
 
 /// One tick of `body` under `exposure`; `in_bed` when it lies in a bed,
 /// `tick` the tick count (bleeds clot on a rhythm of it). The dead don't
 /// change.
-pub fn live(def: &MedicalDef, body: &mut Body, exposure: &Exposure, in_bed: bool, tick: u64) {
+pub fn live(rules: Rules, body: &mut Body, exposure: &Exposure, in_bed: bool, tick: u64) {
     if body.dead {
         return;
     }
+    let def = rules.body;
     recover_stamina(def, body);
-    breathe(def, body, exposure);
+    let effects = metabolise(def, rules.reagents, body);
+    breathe(def, body, exposure, effects);
     bleed(def, body, tick);
     react(def, body);
     if exposure.vacuum {
@@ -37,9 +47,10 @@ fn recover_stamina(def: &MedicalDef, body: &mut Body) {
 }
 
 /// Suffocation: recovered with a good breath, gained without one, and
-/// gained anyway while critical or with a failed heart. A critical body
-/// breathes too shallowly to recover.
-fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure) {
+/// gained anyway while critical or with a failed heart (unless a reagent
+/// stabilises the body or supports the heart). A critical body breathes
+/// too shallowly to recover.
+fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure, effects: Effects) {
     let b = &def.breathing;
     let critical = body.stage(def) == Stage::Critical;
     if !exposure.breath_ok {
@@ -47,10 +58,10 @@ fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure) {
     } else if !critical {
         body.heal(DamageKind::Oxy, BodyPart::Chest, b.recover_per_tick);
     }
-    if body.failed(def, Organ::Heart) {
+    if body.failed(def, Organ::Heart) && !effects.heart_supported {
         body.hurt(def, DamageKind::Oxy, None, def.heart_failure_oxy_per_tick);
     }
-    if body.stage(def) == Stage::Critical {
+    if body.stage(def) == Stage::Critical && !effects.stabilised {
         body.hurt(def, DamageKind::Oxy, None, def.critical_oxy_per_tick);
     }
 }

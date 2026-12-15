@@ -152,6 +152,14 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
    - Bleeding: brute landing past `bleed.from` on a part opens a bleed there, a share of that brute per tick, capped per part. Small bleeds clot on their own; fast ones need treating (phase 3). Burns don't bleed. The doll shows BLEEDING.
    - Blood types, drawn for each body from the game's random numbers at the frequencies in `medical.ron`, in `PersistId` order. `BloodType::can_give_to` is the ABO and Rh rule; `Body::transfuse` takes blood in, and wrong-type blood starts the reaction (toxin, liver and heart damage, scaled by how much is left, clearing over time). Nothing puts blood in yet: blood bags and syringes come in phases 3 and 5.
    - The death screen: when the player dies the window pauses on "You died" with Load save (the escape menu's load list), New game and Quit. The terminal says "You died" on the health line; Enter starts a new game, Esc quits.
-3. **Treatment.** Reagents; pills, syringes, bottles and medipens; wound care; medkits; the health analyzer; timed treatment; picking the target zone on the doll; examine text.
+3. **Treatment**, in three PRs:
+   - **3a, reagents. Done:**
+     - The twelve reagents. What each does is in `assets/defs/reagents.ron`, in hundredths of a unit per tick: healing (brute and burn on the worst part), organ mending, blood, clotting, purging, stabilising and heart support. Each also has an overdose limit and the harm past it. The doll shows OVERDOSE.
+     - The ways in: pills (swallowed into the stomach, soaking into the blood at `absorb_per_tick`), bottles, syringes (15 units; they draw from and fill bottles and inject their whole load) and medipens (inject at once, then used up). They are items with `medicine` in `items.ron`. A bottle or syringe keeps what it holds in `MedicineContents`.
+     - In the item menu: Swallow, Inject yourself, Draw from …, Fill …, with a bottle carried or in a container in reach. A bottle or syringe's label says what it holds.
+     - The storage room's units hold a first stock: pills, two syringes, bottles and both medipens.
+     - Not yet: treating takes no time (3b), and only on yourself (3c).
+   - **3b:** wound care, medkits, timed treatment, and picking the target zone on the doll.
+   - **3c:** the health analyzer, examine text, and treating others.
 4. **People.** Pulling, and crew reactions to injury.
 5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.

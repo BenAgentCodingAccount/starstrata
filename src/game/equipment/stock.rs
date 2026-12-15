@@ -55,6 +55,24 @@ pub fn take_kind(world: &mut World, who: Entity, kind: u16, count: u16) -> Resul
     Ok(())
 }
 
+/// Use up one of the stack `item` that `who` carries (a pill swallowed, a
+/// medipen spent); an emptied stack is despawned. [`Refusal::NoSuchItem`]
+/// when they don't carry it.
+pub fn use_one(world: &mut World, who: Entity, item: Entity) -> Result<(), Refusal> {
+    let c = find(world, who, item).ok_or(Refusal::NoSuchItem)?;
+    let whole = world
+        .get::<Item>(item)
+        .is_some_and(|it| it.stack_count <= 1);
+    let part = lift(world, who, item, Source::Carried(c.at), 1);
+    despawn_tree(world, part);
+    if let (true, Location::Worn(slot), Some(feet)) =
+        (whole, c.at, world.get::<Position>(who).copied())
+    {
+        drop_dependents(world, who, slot, feet);
+    }
+    Ok(())
+}
+
 /// Give `who` `count` new items of `kind`, in stacks of at most the kind's
 /// `max_stack`: each goes on the ground at `at` and is picked up into the
 /// hands or worn storage; what does not fit, or would carry them past the

@@ -6,5 +6,6 @@ mod actions;
 mod flow;
 mod keys;
 mod layout;
+mod medicine;
 mod placement;
 mod support;

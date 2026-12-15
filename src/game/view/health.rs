@@ -37,6 +37,8 @@ pub enum HealthStatus {
     Bleeding,
     /// Low on blood.
     Pale,
+    /// Past a reagent's overdose limit.
+    Overdose,
     /// No good breath this tick.
     NoBreath,
     /// Unsealed in low pressure.
@@ -117,6 +119,9 @@ fn statuses(engine: &GameEngine, who: Entity, body: &Body) -> Vec<HealthStatus> 
     }
     if body.blood(def) < def.blood.pale_below {
         out.push(HealthStatus::Pale);
+    }
+    if crate::game::medical::chemistry::overdosed(&engine.defs().reagents, body) {
+        out.push(HealthStatus::Overdose);
     }
     let grids = engine.ecs.resource::<Grids>();
     let now = exposure(&engine.ecs, grids, who, body);

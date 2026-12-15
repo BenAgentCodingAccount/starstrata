@@ -10,9 +10,11 @@ use bevy_ecs::world::World;
 
 use super::exposure::{exposure, internals_tank};
 use super::gear::{take_breath, worn};
-use super::{life, Body, BodyPart};
+use super::{life, medicine, Body, BodyPart};
 use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
+use crate::game::equipment::carried::find_by_id;
+use crate::game::equipment::outside;
 use crate::game::grid::Grids;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{with_grids_and_commands, TickCount};
@@ -96,7 +98,9 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
         Some(
             c @ (PlayerCommand::ToggleInternals
             | PlayerCommand::DebugHurt { .. }
-            | PlayerCommand::DebugHeal),
+            | PlayerCommand::DebugHeal
+            | PlayerCommand::TakeMedicine { .. }
+            | PlayerCommand::TransferReagents { .. }),
         ) => *c,
         _ => return,
     };
@@ -104,6 +108,9 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
     let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
         return;
     };
+    if medicine_command(world, player, command) {
+        return;
+    }
     let Some(mut body) = world.get::<Body>(player).cloned() else {
         return;
     };
@@ -129,6 +136,30 @@ fn take_command(world: &mut World, commands: &mut VecDeque<PlayerCommand>) {
     world.entity_mut(player).insert(body);
 }
 
+/// Carry out a medicine command for `player`, if `command` is one;
+/// refusals change nothing. Returns whether it was one.
+fn medicine_command(world: &mut World, player: Entity, command: PlayerCommand) -> bool {
+    let find = |world: &World, id: u64| {
+        find_by_id(world, player, id)
+            .or_else(|| outside::find_by_id(world, player, id))
+            .map(|c| c.item)
+    };
+    match command {
+        PlayerCommand::TakeMedicine { item } => {
+            if let Some(item) = find_by_id(world, player, item).map(|c| c.item) {
+                let _ = medicine::take(world, player, item);
+            }
+        }
+        PlayerCommand::TransferReagents { from, to } => {
+            if let (Some(from), Some(to)) = (find(world, from), find(world, to)) {
+                let _ = medicine::transfer(world, from, to);
+            }
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// One tick of `who`'s body: what its tile and gear do to it, then
 /// [`life::live`]. Each body is worked out alone, so reading them all
 /// before writing any changes nothing. The dead don't tick.
@@ -147,7 +178,12 @@ fn tick_body(world: &World, grids: &Grids, who: Entity) -> Option<Ticked> {
         body.internals = false;
     }
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
-    life::live(def, &mut body, &exposure, in_bed(world, grids, who), tick);
+    let defs = world.resource::<Defs>();
+    let rules = life::Rules {
+        body: def,
+        reagents: &defs.reagents,
+    };
+    life::live(rules, &mut body, &exposure, in_bed(world, grids, who), tick);
     Some(Ticked {
         who,
         downed: body.downed(def),

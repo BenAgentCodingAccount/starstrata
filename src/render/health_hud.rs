@@ -51,6 +51,7 @@ pub fn status_word(status: HealthStatus, view: &HealthView) -> String {
         HealthStatus::KnockedDown => "KNOCKED DOWN".into(),
         HealthStatus::Bleeding => "BLEEDING".into(),
         HealthStatus::Pale => "LOW BLOOD".into(),
+        HealthStatus::Overdose => "OVERDOSE".into(),
         HealthStatus::NoBreath => "NO AIR".into(),
         HealthStatus::Vacuum => "LOW PRESSURE".into(),
         HealthStatus::Cold => "COLD".into(),
