@@ -41,6 +41,7 @@ pub mod schedule;
 pub mod sight;
 pub mod state;
 pub mod storage;
+pub mod subfloor;
 pub mod systems;
 pub mod test_room;
 #[cfg(test)]

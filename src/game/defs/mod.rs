@@ -40,6 +40,7 @@ mod protection;
 mod reagents;
 mod slots;
 mod wound_care;
+mod subfloor;
 
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
@@ -56,6 +57,7 @@ pub use protection::Protection;
 pub use reagents::ReagentDef;
 pub use slots::{SlotDef, SlotFit};
 pub use wound_care::WoundCareDef;
+pub use subfloor::SubfloorDef;
 
 /// What left-clicking a thing does by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -290,10 +292,12 @@ pub struct Defs {
     pub medical: MedicalDef,
     /// Reagents: what each does in a bloodstream, in `Reagent::ALL` order.
     pub reagents: Vec<ReagentDef>,
+    /// Things laid on the subfloor (cables), one per `SubfloorKind`.
+    pub subfloor: Vec<SubfloorDef>,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 13] = [
+const BUILTIN: [(&str, &str); 14] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -337,6 +341,10 @@ const BUILTIN: [(&str, &str); 13] = [
         "reagents.ron",
         include_str!("../../../assets/defs/reagents.ron"),
     ),
+    (
+        "subfloor.ron",
+        include_str!("../../../assets/defs/subfloor.ron"),
+    ),
 ];
 
 impl Defs {
@@ -358,7 +366,8 @@ impl Defs {
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
-    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`).
+    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
+    /// `subfloor.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -390,6 +399,9 @@ impl Defs {
             outfits: one("outfits.ron", &text)?,
             medical: one("medical.ron", &text)?,
             reagents: one("reagents.ron", &text)?,
+    ),
+    (
+            subfloor: one("subfloor.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -476,6 +488,7 @@ impl Defs {
         self.validate_medicine()?;
         self.validate_wound_care()?;
         self.validate_starts_with()?;
+        self.validate_subfloor()?;
         self.validate_outfits()
     }
 

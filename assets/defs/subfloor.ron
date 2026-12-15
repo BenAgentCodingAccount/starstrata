@@ -1,0 +1,18 @@
+// Things laid on the subfloor, under the floor plate: one entry per kind.
+// A tile holds at most one of each kind. They are laid only on bare
+// subfloor and stay when a floor is built over them: the plate hides them
+// (the subfloor view, F2, shows them), taking it up shows them again.
+//
+//   kind:     which kind (fixed list in code)
+//   name:     shown in the build menu, on sites and in tooltips
+//   cost:     [(item id, count), ...] taken when its site is placed and
+//             refunded when it is taken up (default nothing)
+//   lays_on:  [tile kind, ...] the tiles it can be laid on
+//   joins:    [tile kind, ...] what it visibly runs into besides more of
+//             itself, for drawing only (default nothing)
+//   sprite:   its picture folder under assets/sprites/, one image per set
+//             of sides it joins: <name>_<nesw>.png (letters in the order
+//             n, e, s, w) and <name>_none.png (default: none)
+[
+    (kind: Cable, name: "Cable", cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable"),
+]

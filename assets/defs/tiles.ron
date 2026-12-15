@@ -43,7 +43,6 @@
     (kind: Airlock, name: "Airlock", default_use: Toggle, blocks_light: true, room: Bound, sprite: "tiles/airlock"),
     (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6, sprite: "tiles/machine"),
     (kind: Storage, name: "Storage", default_use: Browse, storage: Some((capacity_ml: 100000, max_item_ml: 25000)), sprite: "tiles/storage"),
-    (kind: Cable, name: "Cable", sprite: "tiles/cable"),
     (kind: Ground, name: "Ground", room: Outside, sprite: "tiles/ground"),
     (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside, collides: false, sprite: "tiles/space"),
     (kind: Subfloor, name: "Subfloor", sprite: "tiles/subfloor"),

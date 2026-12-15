@@ -5,7 +5,7 @@ use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
 use crate::game::defs::Defs;
-use crate::game::world::{FixtureKind, Heading, TileKind, TileMap, Underlay};
+use crate::game::world::{FixtureKind, Heading, SubfloorKind, TileKind, TileMap, Underlay};
 
 /// A buildable structure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,7 +18,6 @@ pub enum Structure {
     Airlock,
     Machine,
     Storage,
-    Cable,
     Lamp,
     Helm,
     Stairs,
@@ -33,7 +32,7 @@ pub enum Structure {
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 18] = [
+    pub const ALL: [Structure; 17] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -41,7 +40,6 @@ impl Structure {
         Structure::Airlock,
         Structure::Machine,
         Structure::Storage,
-        Structure::Cable,
         Structure::Lamp,
         Structure::Helm,
         Structure::Stairs,
@@ -72,17 +70,24 @@ pub enum SiteAction {
     Unmount {
         side: Heading,
     },
+    /// Lay a thing of `kind` on the bare subfloor of the site's tile
+    /// (`crate::game::subfloor`).
+    Lay(SubfloorKind),
+    /// Take up the thing of `kind` laid on the bare subfloor of the site's
+    /// tile, refunding its cost.
+    TakeUp(SubfloorKind),
 }
 
 impl SiteAction {
     /// Stable `u8` encoding for saves.
     ///
-    /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Cable`
-    /// are 0..7, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12, `CableRiser` 13).
+    /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Storage`
+    /// are 0..6, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12, `CableRiser` 13).
     /// `Deconstruct` encodes as 8. `Mount` of a wall light is 14 + the
     /// side (S, N, E, W: 14..=17), `Unmount` 18 + the side (18..=21).
     /// `Window`, `Table`, `Bunk`, `Locker` and `Hydroponics` are 22..=26.
-    /// Existing codes are never renumbered.
+    /// `Lay(Cable)` is 7, the code of the old cable structure;
+    /// `TakeUp(Cable)` is 27. Existing codes are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
             SiteAction::Mount {
@@ -97,7 +102,8 @@ impl SiteAction {
             SiteAction::Build(Structure::Airlock) => 4,
             SiteAction::Build(Structure::Machine) => 5,
             SiteAction::Build(Structure::Storage) => 6,
-            SiteAction::Build(Structure::Cable) => 7,
+            SiteAction::Lay(SubfloorKind::Cable) => 7,
+            SiteAction::TakeUp(SubfloorKind::Cable) => 27,
             SiteAction::Build(Structure::Lamp) => 9,
             SiteAction::Build(Structure::Helm) => 10,
             SiteAction::Build(Structure::Stairs) => 11,
@@ -121,7 +127,7 @@ impl SiteAction {
             4 => Some(SiteAction::Build(Structure::Airlock)),
             5 => Some(SiteAction::Build(Structure::Machine)),
             6 => Some(SiteAction::Build(Structure::Storage)),
-            7 => Some(SiteAction::Build(Structure::Cable)),
+            7 => Some(SiteAction::Lay(SubfloorKind::Cable)),
             8 => Some(SiteAction::Deconstruct),
             9 => Some(SiteAction::Build(Structure::Lamp)),
             10 => Some(SiteAction::Build(Structure::Helm)),
@@ -140,6 +146,7 @@ impl SiteAction {
             24 => Some(SiteAction::Build(Structure::Bunk)),
             25 => Some(SiteAction::Build(Structure::Locker)),
             26 => Some(SiteAction::Build(Structure::Hydroponics)),
+            27 => Some(SiteAction::TakeUp(SubfloorKind::Cable)),
             _ => None,
         }
     }
@@ -150,18 +157,23 @@ impl SiteAction {
         match self {
             SiteAction::Build(structure) => defs.structure_cost(structure),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
-            SiteAction::Deconstruct | SiteAction::Unmount { .. } => &[],
+            SiteAction::Lay(kind) => &defs.subfloor(kind).cost,
+            SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => &[],
         }
     }
 
-    /// The name shown for this action: the structure or fixture built,
-    /// "Deconstruct", or "Remove fixture".
+    /// The name shown for this action: the structure, fixture or subfloor
+    /// thing built, "Deconstruct", "Remove fixture" or "Remove <thing>".
     pub fn label(self, defs: &Defs) -> String {
         match self {
             SiteAction::Build(structure) => defs.structure_name(structure).to_string(),
             SiteAction::Deconstruct => "Deconstruct".to_string(),
             SiteAction::Mount { kind, .. } => defs.fixture(kind).name.clone(),
             SiteAction::Unmount { .. } => "Remove fixture".to_string(),
+            SiteAction::Lay(kind) => defs.subfloor(kind).name.clone(),
+            SiteAction::TakeUp(kind) => {
+                format!("Remove {}", defs.subfloor(kind).name.to_lowercase())
+            }
         }
     }
 }
@@ -295,7 +307,10 @@ pub fn bare_tile(underlay: Underlay, below: Option<TileKind>) -> TileKind {
 /// Apply a deconstruct to the tile, mutating it, and return the refund plus
 /// resulting kind. `below` is the same tile on the level beneath, if there
 /// is one ([`bare_tile`]). Bare tiles (Ground, Space, Open) cannot be
-/// deconstructed (refund empty, kind unchanged).
+/// deconstructed (refund empty, kind unchanged). Taking a floor up leaves
+/// what is laid under it on the bared subfloor; anything left laid where
+/// no subfloor remains is taken up too and refunded
+/// ([`crate::game::subfloor::clear_if_bare`]).
 pub fn deconstruct(
     defs: &Defs,
     tile_map: &mut TileMap,
@@ -314,11 +329,13 @@ pub fn deconstruct(
     };
     let bare = bare_tile(tile_map.underlay(), below);
     let kind = deconstruct_result_kind(defs, top, tile_map.has_subfloor(x, y), bare);
-    let refund = deconstruct_refund(defs, top).to_vec();
+    let mut refund = deconstruct_refund(defs, top).to_vec();
     if top == TileKind::Subfloor {
         let _ = tile_map.set_subfloor(x, y, false);
     }
     let _ = tile_map.set_tile(x, y, kind);
+    // What lay on a subfloor that is gone goes with it.
+    refund.extend(crate::game::subfloor::clear_if_bare(defs, tile_map, x, y));
     DeconstructResult { refund, kind }
 }
 
@@ -333,10 +350,12 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 
 /// List every action valid for the tile at `(x, y)`'s top kind, ignoring
 /// materials and occupants: the builds allowed on it in table order, then
-/// `Deconstruct` if allowed. Out of bounds returns an empty list.
+/// laying or taking up subfloor things ([`crate::game::subfloor::options`]),
+/// then `Deconstruct` if allowed. Out of bounds returns an empty list.
 ///
 /// A build is allowed on the kinds its `builds_on` lists; anything a
-/// structure built (floors and subfloors too) can be deconstructed.
+/// structure built (floors and subfloors too) can be deconstructed, except
+/// a bare subfloor with something laid on it.
 pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
     let Some(top) = tile_map.tile(x, y) else {
         return Vec::new();
@@ -347,7 +366,10 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
         .filter(|&s| defs.structure(s).builds_on.contains(&top))
         .map(SiteAction::Build)
         .collect();
-    if defs.structure_becoming(top).is_some() {
+    options.extend(crate::game::subfloor::options(defs, tile_map, x, y));
+    if defs.structure_becoming(top).is_some()
+        && !crate::game::subfloor::holds_subfloor(tile_map, x, y)
+    {
         options.push(SiteAction::Deconstruct);
     }
     options
@@ -429,7 +451,6 @@ mod tests {
                 SiteAction::Build(Structure::Airlock),
                 SiteAction::Build(Structure::Machine),
                 SiteAction::Build(Structure::Storage),
-                SiteAction::Build(Structure::Cable),
                 SiteAction::Build(Structure::Lamp),
                 SiteAction::Build(Structure::Helm),
                 SiteAction::Build(Structure::Stairs),
@@ -475,8 +496,57 @@ mod tests {
         let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
         assert_eq!(
             opts,
-            vec![SiteAction::Build(Structure::Floor), SiteAction::Deconstruct]
+            vec![
+                SiteAction::Build(Structure::Floor),
+                SiteAction::Lay(SubfloorKind::Cable),
+                SiteAction::Deconstruct
+            ]
         );
+    }
+
+    /// A cable on a bare subfloor can be taken up, and holds the subfloor
+    /// until it is.
+    #[test]
+    fn site_options_subfloor_with_cable() {
+        let mut map = TileMap::new(4, 4);
+        let _ = map.set_tile(1, 1, TileKind::Subfloor);
+        let _ = map.set_subfloor(1, 1, true);
+        let _ = map.lay(1, 1, SubfloorKind::Cable);
+        let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
+        assert_eq!(
+            opts,
+            vec![
+                SiteAction::Build(Structure::Floor),
+                SiteAction::TakeUp(SubfloorKind::Cable),
+            ]
+        );
+    }
+
+    /// Taking a floor up bares the cable under it; the cable stays.
+    #[test]
+    fn deconstructing_a_floor_bares_its_cable() {
+        let defs = crate::game::defs::Defs::builtin();
+        let mut map = TileMap::new(4, 4);
+        let _ = map.set_subfloor(1, 1, true);
+        let _ = map.lay(1, 1, SubfloorKind::Cable);
+        let result = deconstruct(defs, &mut map, 1, 1, None);
+        assert_eq!(result.kind, TileKind::Subfloor);
+        assert_eq!(result.refund, vec![(4, 1)], "the plate only");
+        assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
+    }
+
+    /// A subfloor that goes anyway takes what lay on it, refunded.
+    #[test]
+    fn a_subfloor_that_goes_takes_its_cable() {
+        let defs = crate::game::defs::Defs::builtin();
+        let mut map = TileMap::new(4, 4);
+        let _ = map.set_tile(1, 1, TileKind::Subfloor);
+        let _ = map.set_subfloor(1, 1, true);
+        let _ = map.lay(1, 1, SubfloorKind::Cable);
+        let result = deconstruct(defs, &mut map, 1, 1, None);
+        assert_eq!(result.kind, TileKind::Ground);
+        assert_eq!(result.refund, vec![(4, 1), (5, 1)]);
+        assert!(map.laid(1, 1).is_empty());
     }
 
     #[test]
@@ -502,12 +572,11 @@ mod tests {
         assert_eq!(structure_cost(Structure::Airlock), &[(4, 2), (6, 1)]);
         assert_eq!(structure_cost(Structure::Machine), &[(6, 1)]);
         assert_eq!(structure_cost(Structure::Storage), &[(4, 2)]);
-        assert_eq!(structure_cost(Structure::Cable), &[(5, 1)]);
     }
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=26u8 {
+        for byte in 0..=27u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
         assert_eq!(

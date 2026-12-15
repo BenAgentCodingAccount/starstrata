@@ -1,5 +1,6 @@
 //! Tile map, grid geometry, and core spatial components, by concern:
-//! `tile_map` (tiles and levels' maps), `components` (entity components),
+//! `tile_map` (tiles and levels' maps), `subfloor` (what is laid under the
+//! floor), `components` (entity components),
 //! `commands` (player commands and moves). Everything is re-exported here,
 //! so `crate::game::world::X` paths keep working.
 //!
@@ -11,11 +12,13 @@ pub use crate::game::heading::Heading;
 mod commands;
 mod components;
 mod fixtures;
+mod subfloor;
 mod tile_map;
 
 pub use commands::*;
 pub use components::*;
 pub use fixtures::*;
+pub use subfloor::*;
 pub use tile_map::*;
 
 #[cfg(test)]
