@@ -19,6 +19,7 @@ mod medicine;
 mod pull;
 mod rest;
 mod scan;
+mod surgery;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};

@@ -178,7 +178,13 @@ fn right_click(
     let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows)
         .with_held(held.as_ref())
         .with_pull(pulling)
-        .with_sleeper(&sleeper_stock(engine));
+        .with_sleeper(&sleeper_stock(engine))
+        .with_surgery(
+            &look
+                .lying
+                .map(|p| engine.surgery_options(p))
+                .unwrap_or_default(),
+        );
     ui.screens.push(menu);
 }
 

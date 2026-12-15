@@ -1,0 +1,188 @@
+//! Doing one surgery step: checks, the roll, and what the step does.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::{options, steps, Operation, OperationKind, OrganDamage, SurgeryStep};
+use crate::game::defs::Defs;
+use crate::game::equipment::outside::in_reach;
+use crate::game::equipment::Equipment;
+use crate::game::grid::Grids;
+use crate::game::medical::{is_lying, Body, DamageKind, Organ};
+use crate::game::read;
+use crate::game::rng::SimRng;
+use crate::game::world::{Item, PersistId, Position};
+
+/// Why a surgery step did nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SurgeryRefusal {
+    /// No such patient within reach.
+    OutOfReach,
+    /// The patient is not lying down.
+    NotLying,
+    /// The held item can't do that now.
+    WrongTool,
+}
+
+/// What became of a step that was tried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StepOutcome {
+    Done(SurgeryStep),
+    Failed(SurgeryStep),
+}
+
+/// `who` does a step on `patient_id` (lying within reach) with the item
+/// in their active hand: the first step of the operation `start`, or the
+/// next step of the one under way (`None`).
+pub fn operate(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    patient_id: u64,
+    start: Option<(OperationKind, Organ)>,
+) -> Result<StepOutcome, SurgeryRefusal> {
+    let patient = read::with::<Body>(world)
+        .find(|(e, _)| e.get::<PersistId>().is_some_and(|p| p.0 == patient_id))
+        .map(|(e, _)| e.id())
+        .ok_or(SurgeryRefusal::OutOfReach)?;
+    let at = *world
+        .get::<Position>(patient)
+        .ok_or(SurgeryRefusal::OutOfReach)?;
+    if !in_reach(world, who, &at) {
+        return Err(SurgeryRefusal::OutOfReach);
+    }
+    if !is_lying(world, patient) {
+        return Err(SurgeryRefusal::NotLying);
+    }
+    let held = world
+        .get::<Equipment>(who)
+        .and_then(|e| e.get(e.active.slot()));
+    let body = world
+        .get::<Body>(patient)
+        .ok_or(SurgeryRefusal::OutOfReach)?;
+    let open = super::open_on(world, patient);
+    let defs = world.resource::<Defs>();
+    let held_item = held.and_then(|e| world.get::<Item>(e));
+    let option = options(defs, held_item, body, open)
+        .into_iter()
+        .find(|o| o.start == start)
+        .ok_or(SurgeryRefusal::WrongTool)?;
+    let op = match start {
+        Some((kind, organ)) => Operation {
+            kind,
+            organ,
+            done: 0,
+        },
+        None => open.ok_or(SurgeryRefusal::WrongTool)?,
+    };
+    let chance = chance(world, grids, held_item.map(|i| i.item_type_id), at);
+    let roll = world.resource_mut::<SimRng>().range(1, 100);
+    if roll > chance {
+        fail(world, patient, op.organ);
+        if start.is_some() {
+            world.entity_mut(patient).insert(op);
+        }
+        return Ok(StepOutcome::Failed(option.step));
+    }
+    finish_step(world, who, patient, held, op, option.step);
+    Ok(StepOutcome::Done(option.step))
+}
+
+/// The chance of a step, in percent: the surface's times the tool's (an
+/// organ being put in is handled as a sure tool).
+fn chance(world: &World, grids: &Grids, tool: Option<u16>, at: Position) -> u32 {
+    let def = &world.resource::<Defs>().surgery;
+    let surface = grids
+        .get(at.grid)
+        .and_then(|g| g.level(at.z))
+        .and_then(|l| l.tile_map.tile(at.x, at.y));
+    let tool = tool.and_then(|t| def.tool(t)).map_or(100, |t| t.chance);
+    def.surface_chance(surface) * tool / 100
+}
+
+/// A failed step hurts the organ's part.
+fn fail(world: &mut World, patient: Entity, organ: Organ) {
+    let def = world.resource::<Defs>();
+    let medical = def.medical.clone();
+    let brute = def.surgery.fail_brute;
+    let part = medical.organ(organ).part;
+    if let Some(mut body) = world.get_mut::<Body>(patient) {
+        body.hurt(&medical, DamageKind::Brute, Some(part), brute);
+        body.check_death(&medical);
+    }
+}
+
+/// A step went well: do it, and move the operation on (or end it).
+fn finish_step(
+    world: &mut World,
+    who: Entity,
+    patient: Entity,
+    held: Option<Entity>,
+    mut op: Operation,
+    step: SurgeryStep,
+) {
+    match step {
+        SurgeryStep::Mend => {
+            if let Some(mut body) = world.get_mut::<Body>(patient) {
+                body.organs[op.organ.index()] = 0;
+            }
+        }
+        SurgeryStep::Extract => extract(world, patient, op.organ),
+        SurgeryStep::Implant => {
+            if let Some(organ_item) = held {
+                implant(world, who, patient, op.organ, organ_item);
+            }
+        }
+        _ => {}
+    }
+    let all = steps(&world.resource::<Defs>().surgery, op.kind, op.organ);
+    let last = all.len() - 1;
+    let closing = step == SurgeryStep::Cauterize;
+    if closing || usize::from(op.done) >= last {
+        world.entity_mut(patient).remove::<Operation>();
+        return;
+    }
+    op.done += 1;
+    world.entity_mut(patient).insert(op);
+}
+
+/// Take `organ` out of `patient`: it lies beside them as an item keeping
+/// its damage, and the body is without it.
+fn extract(world: &mut World, patient: Entity, organ: Organ) {
+    let defs = world.resource::<Defs>();
+    let medical = defs.medical.clone();
+    let kind = defs
+        .items
+        .iter()
+        .find(|d| d.organ == Some(organ))
+        .map(|d| d.id);
+    let Some(at) = world.get::<Position>(patient).copied() else {
+        return;
+    };
+    let Some(mut body) = world.get_mut::<Body>(patient) else {
+        return;
+    };
+    let damage = body.organ(organ);
+    body.missing[organ.index()] = true;
+    body.organs[organ.index()] = medical.organ(organ).max_damage;
+    body.check_death(&medical);
+    if let Some(kind) = kind {
+        let item = world.resource::<Defs>().new_item(kind, 1);
+        let spawned = crate::game::spawn_with_id(world, (at, item));
+        if damage > 0 {
+            world.entity_mut(spawned).insert(OrganDamage(damage));
+        }
+    }
+}
+
+/// Put the held organ item into `patient`, where it was missing.
+fn implant(world: &mut World, who: Entity, patient: Entity, organ: Organ, item: Entity) {
+    let damage = world.get::<OrganDamage>(item).map_or(0, |d| d.0);
+    if crate::game::equipment::stock::use_one(world, who, item).is_err() {
+        return;
+    }
+    if let Some(mut body) = world.get_mut::<Body>(patient) {
+        body.missing[organ.index()] = false;
+        body.organs[organ.index()] = damage;
+    }
+}

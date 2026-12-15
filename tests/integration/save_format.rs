@@ -219,6 +219,13 @@ fn sample_commands() -> Vec<PlayerCommand> {
             dy: -1,
             reagent: starstrata::game::medical::Reagent::Dexalin,
         },
+        PlayerCommand::Operate {
+            patient: 2,
+            start: Some((
+                starstrata::game::medical::OperationKind::Repair,
+                starstrata::game::medical::Organ::Liver,
+            )),
+        },
         PlayerCommand::Rest { down: true },
         PlayerCommand::Pull { target: Some(3) },
         PlayerCommand::Treat {
@@ -360,6 +367,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 stops_bleeding: true,
                 ticks: 40,
             }),
+            organ: Some(starstrata::game::medical::Organ::Heart),
             blood_bag: Some(starstrata::game::defs::BloodBagDef {
                 blood_type: starstrata::game::medical::BloodType::ONeg,
                 capacity: 20000,
@@ -490,6 +498,8 @@ fn sample_defs() -> starstrata::game::Defs {
             joins: vec![TileKind::Machine],
             sprite: "subfloor/cable".to_string(),
         }],
+        // Every field and list of surgery, as the game has them.
+        surgery: starstrata::game::Defs::builtin().surgery.clone(),
     }
 }
 
@@ -638,6 +648,12 @@ fn sample_components() -> Vec<ComponentRecord> {
             stand: starstrata::game::world::Position::primary(2, 3),
             bag: 8,
         }),
+        ComponentRecord::Operation(starstrata::game::medical::Operation {
+            kind: starstrata::game::medical::OperationKind::Remove,
+            organ: starstrata::game::medical::Organ::Eyes,
+            done: 2,
+        }),
+        ComponentRecord::OrganDamage(450),
     ]
 }
 
@@ -727,6 +743,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 40: the sleeper (`medical.ron`'s `sleeper`, the `SleeperInject`
     // command).
     (40, 0x1954a271dd92cc55),
+    // 41: surgery (`surgery.ron`, items' `organ`, the body's `missing`
+    // organs, the `Operate` command, the `Operation` and `OrganDamage`
+    // components).
+    (41, 0x18d2330125a4a30d),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

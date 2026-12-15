@@ -96,7 +96,7 @@ const MASKS: &[&str] = &[
 const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
 
 /// The number of item pictures in `entities/items/`.
-const ITEM_COUNT: usize = 45;
+const ITEM_COUNT: usize = 51;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
