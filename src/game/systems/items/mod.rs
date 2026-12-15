@@ -84,7 +84,10 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
         | PlayerCommand::Undock
         | PlayerCommand::Helm { .. }
         | PlayerCommand::LeaveHelm
-        | PlayerCommand::Climb { .. } => {}
+        | PlayerCommand::Climb { .. }
+        | PlayerCommand::ToggleInternals
+        | PlayerCommand::DebugHurt { .. }
+        | PlayerCommand::DebugHeal => {}
     }
 }
 

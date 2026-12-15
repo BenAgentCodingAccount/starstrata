@@ -1,0 +1,153 @@
+# Medical system: agreed design
+
+Settled with the maintainer on 2026-12-15, over five rounds of questions. Each PR in the plan below keeps this file current.
+
+## Source: /tg/station (copy names and rules, never code or art)
+
+tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers only, and write our own Rust.
+
+## Decisions
+
+### The body
+
+1. **Body parts and organs.** Every body has six parts: head, chest, left arm, right arm, left leg, right leg. It also has organs, each inside a part:
+   - **brain** (head): destroyed means death;
+   - **eyes** (head): damaged eyes blur, then black out, the player's view;
+   - **heart** (chest): pumps blood. If it fails, suffocation climbs fast;
+   - **lungs** (chest): breathing. Damaged lungs take in less air;
+   - **liver** (chest): clears toxins. Damaged, toxins stop clearing;
+   - **stomach** (chest): no role until food exists.
+
+   The kinds are Rust enums (`BodyPart`, `Organ`). Their sizes, the parts they sit in and every number are in `assets/defs/medical.ron`.
+2. **Damage types, as in tg.**
+   - **Brute and burn:** on body parts.
+   - **Toxin, suffocation (oxy) and stamina:** on the whole body.
+   - **Organ damage:** on each organ, from 0 up to the organ's maximum.
+   - **Clone damage:** left out (tg removed it).
+3. **Who has a body.** The player and the crew, with the same component (`Body`) and the same rules.
+4. **Wounds: bleeding only, for now.** Heavy brute damage on a part opens a bleed there. Each body has a blood volume that drains while it bleeds, and gauze, sutures or coagulant stop it. Fractures and infection come later.
+5. **Blood types: real ABO and Rh, now.**
+   - **The types:** A, B, AB and O, each plus or minus. Each person's type is set at spawn from the game's seeded random numbers, at real-world frequencies.
+   - **Compatibility:** O− gives to anyone; AB+ takes from anyone.
+   - **Wrong-type blood:** while it's in the bloodstream it causes a reaction: toxin damage, plus extra damage to the liver and heart, scaled by how much went in.
+   - **Labels:** blood bags and blood drawn by syringe carry their donor's type. The health analyzer and the body scanner show a person's type.
+
+### Getting hurt and going down
+
+6. **Health and stages, as in tg.** Health is 100 minus all damage (brute and burn on every part, plus toxin and suffocation). The stages:
+   - **Hurt:** damage slows you, more as it climbs.
+   - **Critical (health 0 or less):** you collapse and can't act, and you lose a little more each tick until stabilised.
+   - **Dead (health −100 or less, or the brain destroyed):** the body stays in the world, an entity like before; nothing is deleted. Revival comes later.
+   - **Stamina:** at 100 it knocks you down for a while, but it doesn't kill.
+
+   Every threshold and rate is in `medical.ron`.
+7. **Natural healing is slight.** Blood refills slowly and stamina recovers quickly. Light brute and burn heal very slowly, faster in a bed. Heavy damage and organ damage never heal untreated.
+8. **The first damage sources.**
+   - **Breathing:** you breathe the tile you stand on. Too little oxygen causes suffocation.
+   - **Vacuum:** low pressure does brute damage.
+   - **Heat and cold:** burn damage.
+   - **Falling through a hole:** brute damage to the legs.
+   - **A debug command:** hurts you on demand, for testing.
+
+   Collisions hurting people waits until collisions damage tiles.
+9. **Breathing gear.** The existing Oxygen Tank holds a real gas mix that drains as you breathe from it. With a mask on and a tank on your back or in suit storage, you can switch internals on and breathe from the tank instead of the tile.
+10. **EVA suits.** A new EVA suit and helmet. Wearing both blocks vacuum damage and most cold. Their weight slows you through encumbrance. The protection values are in the item defs.
+
+### Treatment
+
+11. **Chemistry is a real reagent system.**
+    - **How it works:** a body holds reagents in its bloodstream. Each tick they take effect and are used up, and each has an overdose level.
+    - **The first reagents (tg names):** bicaridine (brute), kelotane (burn), dylovene (toxin, and clears other reagents), dexalin (suffocation), inaprovaline (stabilises a critical patient), epinephrine (stabilises, helps a stopped heart; toxic in overdose), tricordrazine (a little of everything), saline-glucose (refills blood), coagulant (slows bleeding), and the organ menders alkysine (brain), imidazoline (eyes) and peridaxon (other organs).
+    - **Later:** mixing reagents into new ones, and the chem dispenser.
+12. **How reagents get in.**
+    - **Pills:** swallowed, slow.
+    - **Syringes:** 15 units at a time; they also draw from a bottle or from someone's blood.
+    - **Bottles.**
+    - **Autoinjectors (medipens):** one-shot and instant.
+    - **IV drips:** from a stand into a patient lying beside it.
+
+    Patches are left out.
+13. **Wound care.**
+    - **Bruise pack:** heals brute on one part.
+    - **Suture:** heals more brute and closes a bleed.
+    - **Ointment:** heals burn on one part.
+    - **Burn mesh:** heals more burn.
+    - **Gauze:** stops a bleed.
+
+    Each is a stack with several uses.
+14. **Medkits, as in tg.** Their contents are in the defs:
+    - **first aid:** 2 bruise packs, 2 ointment, gauze, an epinephrine medipen, a health analyzer;
+    - **brute:** 3 bruise packs, 2 gauze, bicaridine pills;
+    - **burn:** 3 ointment, burn mesh, kelotane pills;
+    - **toxin:** dylovene pills, 2 dylovene syringes;
+    - **oxygen:** dexalin pills, 2 inaprovaline medipens;
+    - **advanced:** 2 sutures, 2 burn mesh, tricordrazine pills, a coagulant syringe, a health analyzer;
+    - **emergency pouch:** gauze, an epinephrine medipen, an inaprovaline medipen;
+    - **surgical:** the surgery tools.
+15. **Aiming treatment.** As in tg, you pick a body part on the HUD doll (the target zone), and items and later attacks go to it. If the picked part doesn't need the item, it goes to the worst part it helps.
+16. **Treating takes time.** It's a timed action, longer on yourself than on someone else, and moving or being moved interrupts it. Pills are almost instant. Every time is in the defs.
+17. **Surgery, as in tg, kept short.**
+    - **Steps:** a patient lies down, and each operation is three to five tool steps from the defs. Scalpel to cut, hemostat to clamp, retractor to open, circular saw through skull or ribs for the brain, heart, lungs and liver, then the repair or swap, then cautery to close.
+    - **The first operations:** repairing an organ, and removing or putting in an organ (so organs can be transplanted). Setting bones comes with fractures.
+    - **Stand-in tools:** they work at a lower chance: a kitchen knife or glass shard for the scalpel, wirecutters for the hemostat, a crowbar for the retractor, a welding tool for the cautery.
+    - **Success chance by surface:** operating table 100%, medical bed 80%, table 70%, floor 50%. Each step's roll uses the game's seeded random numbers. A failed step does a little brute damage, and you try that step again.
+    - **Not yet:** anaesthetic and pain.
+18. **Medbay machines.**
+    - **Operating table.**
+    - **Medical bed:** lying in it speeds healing.
+    - **IV stand.**
+    - **Sleeper:** stabilises its occupant and can inject a few reagents; it uses power.
+    - **Body scanner:** a full readout.
+
+    The chem dispenser waits for mixing.
+
+### People and the world
+
+19. **Moving the injured.** You can pull a person or a thing: right-click and choose Pull, and it follows one tile behind you. Carrying over the shoulder comes later.
+20. **Crew react, minimally.**
+    - **Critical crew:** collapse and stop their routine.
+    - **Bleeding crew:** go to the medbay and wait.
+    - **Treating others:** nobody yet. A medic role that treats comes later.
+21. **The player's death.** A death screen with "Load save" and "New game". Ghosts and revival come later.
+
+### Seeing it
+
+22. **The health doll.**
+    - **Where:** the bottom-right of the HUD.
+    - **The parts:** coloured green, yellow, orange, then red by damage; grey when lost.
+    - **Status icons beside it:** bleeding, critical, low oxygen, too hot or too cold, overdose.
+    - **Picking a target:** clicking a part sets the target zone, and the picked part is outlined.
+    - **In the terminal:** one text line instead.
+23. **Examine text, in words, never numbers.**
+    - **Brute:** "a few bruises", then "badly bruised", then "mangled".
+    - **Burn:** "minor burns", then "badly burned", then "charred".
+    - **Other states:** "is bleeding", "looks pale" (low blood), "is unconscious", "is not breathing".
+
+    Only the health analyzer and the body scanner show numbers.
+
+### Architecture
+
+24. **Where things live.**
+    - **Numbers:** `assets/defs/medical.ron` holds the body (parts, organs, thresholds, rates), with reagents and operations in their own files as they arrive.
+    - **The kinds and rules:** `src/game/medical/`, kept as small files with one concern each. Its tick system, `medical_system`, sits in `default_schedule()`.
+    - **The body's state:** the `Body` component, saved like the others. Each phase that changes the save format bumps `SAVE_VERSION`.
+    - **Viewports:** they read the body through `src/game/view/` and choose words and colours themselves.
+25. **The demo's medbay.**
+    - **Storage:** two of each medkit, a bottle of every reagent, empty syringes, and blood bags of every type plus extra O−.
+    - **Furniture:** the operating table, two medical beds, an IV stand, a sleeper and the body scanner, replacing its bunks.
+    - **Elsewhere:** each other room's storage holds a first-aid kit.
+    - **People:** everyone starts unhurt.
+
+## Plan (one PR each, each playable)
+
+1. **The body.** Done:
+   - The body, organs and damage types, the stages from slowed to dead, and natural healing (`src/game/medical/`, `assets/defs/medical.ron`). Health and damage are in hundredths of a point, so slow rates stay whole numbers per tick.
+   - Breathing (the tile, or internals from a tank) and EVA suits. The atmosphere simulates only air so far, so oxygen is read as 21% of it (`breathing.oxygen_permille`), and breaths don't take air from tiles yet. A tank holds air and drains as it is breathed. Internals: `T`.
+   - The damage sources: vacuum, heat and cold, falls, and the debug keys (`F8`: 10 brute on a random part; `F9`: heal whole).
+   - The health doll in the HUD (display only), with status words; one line in the terminal.
+   - Not yet: eyes blurring the view (the doll shows BLURRED and BLIND), and a body's own temperature (the tile's counts).
+   - Two EVA sets (suit, helmet, oxygen tank, gas mask) start in the storage room's units.
+2. **Blood.** Bleeding, blood volume, blood types, and the death screen.
+3. **Treatment.** Reagents; pills, syringes, bottles and medipens; wound care; medkits; the health analyzer; timed treatment; picking the target zone on the doll; examine text.
+4. **People.** Pulling, and crew reactions to injury.
+5. **The medbay.** The machines, IV drips and blood bags, the body scanner, then surgery. The demo medbay is stocked.

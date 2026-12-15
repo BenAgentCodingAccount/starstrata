@@ -264,6 +264,21 @@ impl RenderTarget for TerminalRenderer {
             }
             self.stdout.flush()?;
         }
+        // Single text lines (the health line) go under the inventory.
+        let below = snapshot.height as u16 + 2 + inventory_lines.len() as u16;
+        let texts = snapshot.ui.iter().filter_map(|e| match e {
+            crate::render::ui::UiElement::Text { text, .. } => Some(text),
+            _ => None,
+        });
+        for (i, text) in texts.enumerate() {
+            queue!(
+                self.stdout,
+                cursor::MoveTo(0, below + i as u16),
+                Print(text),
+                Clear(ClearType::UntilNewLine)
+            )?;
+        }
+        self.stdout.flush()?;
         self.draw_text_blocks(snapshot)
     }
 

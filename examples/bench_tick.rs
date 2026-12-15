@@ -45,6 +45,10 @@ fn alone<M>(system: impl IntoSystemConfigs<M>) -> Schedule {
 fn systems() -> Vec<(&'static str, Schedule)> {
     vec![
         ("objects", alone(objects_system)),
+        (
+            "downed_input",
+            alone(starstrata::game::medical::downed_input_system),
+        ),
         ("face", alone(face_system)),
         ("place_site", alone(place_site_system)),
         ("cancel_site", alone(cancel_site_system)),
@@ -61,6 +65,7 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("item", alone(item_system)),
         ("crew_plan", alone(crew_plan_system)),
         ("crew_move", alone(crew_move_system)),
+        ("medical", alone(starstrata::game::medical::medical_system)),
         ("fall", alone(fall_system)),
     ]
 }

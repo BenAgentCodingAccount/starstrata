@@ -33,7 +33,9 @@ mod encumbrance;
 mod fixtures;
 mod items;
 mod layers;
+mod medical;
 mod outfits;
+mod protection;
 mod slots;
 
 pub use characters::{CharacterDef, Who};
@@ -41,7 +43,12 @@ pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
 pub use items::{ItemDef, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
+pub use medical::{
+    BreathingDef, HealDef, MedicalDef, OrganDef, OrganStrainDef, PartDef, SpillDef, StaminaDef,
+    VacuumDef,
+};
 pub use outfits::{OutfitDef, OutfitItem};
+pub use protection::Protection;
 pub use slots::{SlotDef, SlotFit};
 
 /// What left-clicking a thing does by default.
@@ -273,10 +280,12 @@ pub struct Defs {
     pub encumbrance: EncumbranceDef,
     /// What the player and crew (by role) start wearing and carrying.
     pub outfits: Vec<OutfitDef>,
+    /// The body: parts, organs and every number of hurting and healing.
+    pub medical: MedicalDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 11] = [
+const BUILTIN: [(&str, &str); 12] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -312,6 +321,10 @@ const BUILTIN: [(&str, &str); 11] = [
         "outfits.ron",
         include_str!("../../../assets/defs/outfits.ron"),
     ),
+    (
+        "medical.ron",
+        include_str!("../../../assets/defs/medical.ron"),
+    ),
 ];
 
 impl Defs {
@@ -333,7 +346,7 @@ impl Defs {
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
-    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`).
+    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -363,6 +376,7 @@ impl Defs {
             layers: one("layers.ron", &text)?,
             encumbrance: one("encumbrance.ron", &text)?,
             outfits: one("outfits.ron", &text)?,
+            medical: one("medical.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -444,6 +458,7 @@ impl Defs {
         self.validate_slots()?;
         self.validate_layers()?;
         self.validate_encumbrance()?;
+        self.validate_medical()?;
         self.validate_outfits()
     }
 

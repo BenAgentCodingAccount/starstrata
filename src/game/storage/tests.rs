@@ -34,13 +34,19 @@ fn every_demo_storage_tile_has_one_unit() {
 fn the_demo_storage_room_starts_stocked() {
     let engine = GameEngine::new_demo_scene();
     let w = &engine.ecs;
-    for (x, y, kind, count) in STOCK {
+    for (i, (x, y, kind, count)) in STOCK.into_iter().enumerate() {
         let unit = unit_at(w, Position::primary(x, y)).expect("a unit");
         let held = contents(w, unit);
-        assert_eq!(held.len(), 1);
-        let item = w.get::<Item>(held[0]).unwrap();
+        // A unit named more than once holds its stacks in STOCK's order.
+        let place = STOCK[..i].iter().filter(|s| (s.0, s.1) == (x, y)).count();
+        let named = STOCK.iter().filter(|s| (s.0, s.1) == (x, y)).count();
+        assert_eq!(held.len(), named);
+        let item = w.get::<Item>(held[place]).unwrap();
         assert_eq!((item.item_type_id, item.stack_count), (kind, count));
-        assert!(w.get::<Position>(held[0]).is_none(), "hidden in the unit");
+        assert!(
+            w.get::<Position>(held[place]).is_none(),
+            "hidden in the unit"
+        );
     }
 }
 

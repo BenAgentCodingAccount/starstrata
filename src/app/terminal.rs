@@ -83,6 +83,13 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::CycleAtmosOverlay => {} // No atmosphere overlay in terminal mode
                 StarstrataInput::ToggleLighting => {} // No lighting toggle in terminal mode
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
+                StarstrataInput::ToggleInternals
+                | StarstrataInput::DebugHurt
+                | StarstrataInput::DebugHeal => {
+                    if let Some(command) = starstrata::render::input::medical_command(input) {
+                        engine.enqueue(command);
+                    }
+                }
                 StarstrataInput::ClimbUp => engine.enqueue(PlayerCommand::Climb { up: true }),
                 StarstrataInput::ClimbDown => engine.enqueue(PlayerCommand::Climb { up: false }),
                 StarstrataInput::MouseLeft { .. } | StarstrataInput::MouseRight { .. } => {} // No mouse in terminal mode
@@ -147,6 +154,15 @@ pub(crate) fn run_terminal_loop(
         // Build render snapshot from engine (never stale),
         // then draw via the owned backend.
         let mut snapshot = build_snapshot(&engine);
+        if let Some(view) = engine.player().and_then(|p| engine.health_of(p)) {
+            snapshot.ui.push(starstrata::render::ui::UiElement::Text {
+                x: 0,
+                y: 0,
+                size: 1600,
+                color: (255, 255, 255, 255),
+                text: starstrata::render::health_hud::health_line(&view),
+            });
+        }
         inventory.draw_into(&engine, &mut snapshot);
         backend.draw(&snapshot)?;
     }

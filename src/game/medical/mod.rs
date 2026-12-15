@@ -1,0 +1,27 @@
+//! The medical system (`docs/design/medical.md`): bodies of parts and
+//! organs, damage and its sources, the stages from hurt to dead, and
+//! slow healing. Every number is in `assets/defs/medical.ron`
+//! ([`crate::game::defs::MedicalDef`]).
+//!
+//! - [`kinds`]: body parts, organs, damage kinds.
+//! - [`body`]: the [`Body`] component and its damage rules.
+//! - [`gear`]: what worn gear does (seals, cold and heat, breath masks,
+//!   gas tanks).
+//! - [`exposure`]: what a body's tile and gear do to it each tick.
+//! - [`life`]: one tick of a living body.
+//! - [`system`]: `medical_system` and `downed_input_system`.
+
+pub mod body;
+pub mod exposure;
+pub mod gear;
+pub mod kinds;
+pub mod life;
+pub mod system;
+
+pub use body::{Body, PartDamage, Stage};
+pub use gear::{GasTank, Worn};
+pub use kinds::{BodyPart, DamageKind, Organ};
+pub use system::{downed_input_system, give_bodies, injury_step_ticks, is_downed, medical_system};
+
+#[cfg(test)]
+mod tests;

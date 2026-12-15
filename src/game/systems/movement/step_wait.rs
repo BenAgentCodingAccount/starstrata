@@ -1,5 +1,6 @@
-//! The wait between an encumbered player's steps
-//! (`docs/design/inventory-equipment.md`, "Encumbrance (PR 3)").
+//! The wait between an encumbered or hurt player's steps
+//! (`docs/design/inventory-equipment.md`, "Encumbrance (PR 3)"; injuries:
+//! `docs/design/medical.md`, decision 6, the same way).
 //!
 //! A move or climb that changes where the player stands while they carry
 //! more than the soft limit sets their [`StepCooldown`] to the extra ticks
@@ -43,7 +44,8 @@ pub(super) fn after_move(world: &mut World, player: Entity, before: Position) {
     if world.get::<Position>(player) == Some(&before) {
         return;
     }
-    let extra = extra_step_ticks(world, player);
+    let extra = extra_step_ticks(world, player)
+        .saturating_add(crate::game::medical::injury_step_ticks(world, player));
     if extra > 0 {
         world.entity_mut(player).insert(StepCooldown(extra));
     }

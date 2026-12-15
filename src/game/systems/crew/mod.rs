@@ -28,6 +28,10 @@ pub fn crew_move_system(world: &mut World) {
         crew.sort_by_key(|(id, _)| *id);
 
         for (_persist_id, entity) in crew {
+            // A downed crew member (critical, dead, knocked down) can't move.
+            if crate::game::medical::is_downed(world, entity) {
+                continue;
+            }
             // Gather all reads into locals first (no &mut world held across
             // other world accesses).
             let mut cooldown = world.get::<StepCooldown>(entity).map(|c| c.0).unwrap_or(0);
@@ -54,13 +58,15 @@ pub fn crew_move_system(world: &mut World) {
                 continue;
             }
             let path = world.get::<Path>(entity).map(|p| p.0.clone());
-            // Carried mass above the soft limit slows every step
-            // (`encumbrance.ron`); mass is read fresh each step.
+            // Carried mass above the soft limit (`encumbrance.ron`) and
+            // injuries (`medical.ron`) slow every step; both are read fresh
+            // each step.
             let move_speed = world
                 .get::<MoveSpeed>(entity)
                 .map(|m| m.ticks_per_step)
                 .unwrap_or(0)
-                .saturating_add(extra_step_ticks(world, entity));
+                .saturating_add(extra_step_ticks(world, entity))
+                .saturating_add(crate::game::medical::injury_step_ticks(world, entity));
 
             // 2. Close behind: each door in OpenedDoor, in the order it was
             // opened, closes when the crew member is not on it, its next
@@ -308,6 +314,10 @@ pub fn crew_plan_system(world: &mut World) {
         crew.sort_by_key(|(id, _)| *id);
 
         for (_persist_id, entity) in crew {
+            // A downed crew member's routine stops (`docs/design/medical.md`, 20).
+            if crate::game::medical::is_downed(world, entity) {
+                continue;
+            }
             // Read routine into locals to avoid holding &mut world across accesses.
             let mut routine = match world.get::<Routine>(entity).cloned() {
                 Some(r) => r,

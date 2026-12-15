@@ -280,7 +280,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// wing, furniture, windows, cable runs and wall lights in every room, a
 /// reactor hall of 14 reactors below and a lounge above, and a bigger
 /// shuttle and outpost, so the tiles, entities, power and light all differ.
-const DEMO_SCENE_HASH_1000: u64 = 2808094283073715054;
+/// Updated for bodies (SAVE_VERSION 31): the player and crew carry a saved
+/// `Body`, and two sets of EVA gear start in the storage room's units, so
+/// the entities differ (nobody is hurt: positions and routines are the same).
+const DEMO_SCENE_HASH_1000: u64 = 3921950171229933467;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -416,7 +419,10 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// wing, furniture, windows, cable runs and wall lights in every room, a
 /// reactor hall of 14 reactors below and a lounge above, and a bigger
 /// shuttle and outpost, so the tiles, entities, power and light all differ.
-const DEMO_CREW_HASH_3000: u64 = 6085377705430513088;
+/// Updated for bodies (SAVE_VERSION 31): the player and crew carry a saved
+/// `Body`, and two sets of EVA gear start in the storage room's units, so
+/// the entities differ (nobody is hurt: positions and routines are the same).
+const DEMO_CREW_HASH_3000: u64 = 5941416438905856833;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

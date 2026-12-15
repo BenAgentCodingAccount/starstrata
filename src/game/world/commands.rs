@@ -69,6 +69,21 @@ pub enum PlayerCommand {
     /// (`PageDown`). Nothing when it joins no ladder that way. Consumed by
     /// `movement_system`.
     Climb { up: bool },
+    /// Switch internals: breathe from the worn tank (on the back or in suit
+    /// storage) through a worn breath mask, or back from the air around.
+    /// Switching on without both does nothing. Consumed by `medical_system`.
+    ToggleInternals,
+    /// Debug: take `amount` (hundredths of a point) of `kind`. Brute and
+    /// burn land on `part`, a random part when `None`. Consumed by
+    /// `medical_system`.
+    DebugHurt {
+        kind: crate::game::medical::DamageKind,
+        part: Option<crate::game::medical::BodyPart>,
+        amount: u16,
+    },
+    /// Debug: heal the player whole, back from the dead too. Consumed by
+    /// `medical_system`.
+    DebugHeal,
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

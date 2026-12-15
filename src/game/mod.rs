@@ -29,6 +29,7 @@ pub mod items;
 pub mod level;
 pub mod lighting;
 pub mod look;
+pub mod medical;
 pub mod objects;
 pub mod pathfinding;
 pub mod persistence;

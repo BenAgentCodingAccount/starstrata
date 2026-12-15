@@ -7,6 +7,7 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::engine::DesignatedPlayer;
+use crate::game::medical::{BodyPart, DamageKind};
 use crate::game::schedule::with_grids;
 use crate::game::test_room::Crew;
 use crate::game::vertical::fall_target;
@@ -19,7 +20,8 @@ use crate::game::world::{Item, Path, Position, WorkingOn};
 /// tick.
 ///
 /// A fall stops the player's work on a site and clears a crew member's
-/// path: both were on the level left behind. Each thing falls on its own,
+/// path: both were on the level left behind. A body that falls takes
+/// `medical.ron`'s fall damage on both legs. Each thing falls on its own,
 /// so the order they are visited in never changes the result.
 pub fn fall_system(world: &mut World) {
     with_grids(world, |world, grids| {
@@ -36,9 +38,20 @@ pub fn fall_system(world: &mut World) {
                 falls.push((player, to));
             }
         }
+        if falls.is_empty() {
+            return;
+        }
+        let def = world.resource::<Defs>().medical.clone();
         for (entity, to) in falls {
             let mut thing = world.entity_mut(entity);
             thing.insert(to);
+            // A fall of one level hurts both legs.
+            if let Some(mut body) = thing.get_mut::<crate::game::medical::Body>() {
+                for leg in [BodyPart::LeftLeg, BodyPart::RightLeg] {
+                    body.hurt(&def, DamageKind::Brute, Some(leg), def.fall_brute_per_leg);
+                }
+                body.check_death(&def);
+            }
             // Falling lets go of whatever it was doing: work, the helm.
             thing.remove::<(WorkingOn, crate::game::world::Piloting)>();
             if let Some(mut path) = thing.get_mut::<Path>() {

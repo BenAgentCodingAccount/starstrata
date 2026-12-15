@@ -1,0 +1,82 @@
+//! One tick of a living body (`docs/design/medical.md`, decisions 6–8):
+//! breathing, exposure, its organs at work, and slow healing. Pure: the
+//! medical system gathers what the world does to the body ([`Exposure`])
+//! and hands it here.
+
+use super::exposure::Exposure;
+use super::{Body, BodyPart, DamageKind, Organ, Stage};
+use crate::game::defs::MedicalDef;
+
+/// One tick of `body` under `exposure`; `in_bed` when it lies in a bed.
+/// The dead don't change.
+pub fn live(def: &MedicalDef, body: &mut Body, exposure: &Exposure, in_bed: bool) {
+    if body.dead {
+        return;
+    }
+    recover_stamina(def, body);
+    breathe(def, body, exposure);
+    if exposure.vacuum {
+        body.hurt(def, DamageKind::Brute, None, def.vacuum.brute_per_tick);
+    }
+    body.hurt(def, DamageKind::Burn, None, exposure.burn_per_tick);
+    organs_at_work(def, body);
+    if body.stage(def) < Stage::Critical {
+        heal_light_wounds(def, body, in_bed);
+    }
+    body.check_death(def);
+}
+
+/// A knockdown wears off; stamina comes back.
+fn recover_stamina(def: &MedicalDef, body: &mut Body) {
+    body.knocked_ticks = body.knocked_ticks.saturating_sub(1);
+    let regen = def.stamina.regen_per_tick;
+    body.heal(DamageKind::Stamina, BodyPart::Chest, regen);
+}
+
+/// Suffocation: recovered with a good breath, gained without one, and
+/// gained anyway while critical or with a failed heart. A critical body
+/// breathes too shallowly to recover.
+fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure) {
+    let b = &def.breathing;
+    let critical = body.stage(def) == Stage::Critical;
+    if !exposure.breath_ok {
+        body.hurt(def, DamageKind::Oxy, None, b.suffocate_per_tick);
+    } else if !critical {
+        body.heal(DamageKind::Oxy, BodyPart::Chest, b.recover_per_tick);
+    }
+    if body.failed(def, Organ::Heart) {
+        body.hurt(def, DamageKind::Oxy, None, def.heart_failure_oxy_per_tick);
+    }
+    if body.stage(def) == Stage::Critical {
+        body.hurt(def, DamageKind::Oxy, None, def.critical_oxy_per_tick);
+    }
+}
+
+/// Suffocation hurts the brain, toxin the liver; the liver clears toxin
+/// as well as it still works.
+fn organs_at_work(def: &MedicalDef, body: &mut Body) {
+    if body.oxy >= def.brain_oxy.from {
+        body.hurt_organ(def, Organ::Brain, def.brain_oxy.per_tick);
+    }
+    if body.toxin >= def.liver_toxin.from {
+        body.hurt_organ(def, Organ::Liver, def.liver_toxin.per_tick);
+    }
+    let liver = body.organ_permille(def, Organ::Liver);
+    let cleared = def.toxin_clear_per_tick * liver / 1000;
+    body.heal(DamageKind::Toxin, BodyPart::Chest, cleared);
+}
+
+/// Light brute and burn heal on their own, faster in a bed.
+fn heal_light_wounds(def: &MedicalDef, body: &mut Body, in_bed: bool) {
+    let h = &def.heal;
+    let rate = if in_bed { h.bed_per_tick } else { h.per_tick };
+    for part in BodyPart::ALL {
+        let p = body.part(part);
+        if p.brute > 0 && p.brute < h.light_below {
+            body.heal(DamageKind::Brute, part, rate);
+        }
+        if p.burn > 0 && p.burn < h.light_below {
+            body.heal(DamageKind::Burn, part, rate);
+        }
+    }
+}
