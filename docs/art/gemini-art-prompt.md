@@ -100,12 +100,12 @@ The same 16 masks, names and rules as the cables, drawn as the grey pipe.
 |---|---|---|
 | `entities/reactor.png` | 64×64, transparent | Station power reactor: armoured cylinder, glowing cyan core window, hazard-striped base plate on the bottom rows |
 
-### G. Items: 45 files, `entities/items/<name>.png` except the first, 32×32, transparent
+### G. Items: 46 files, `entities/items/<name>.png` except the first, 32×32, transparent
 `entities/item.png`: a generic sealed supply crate (the fallback for any item without art). Then, one file each in `entities/items/`:
 
-bandage, battery, beaker, bucket, cable_coil, circuit_board, crowbar, data_disk, duct_tape, eva_helmet, extinguisher, fire_axe, flashlight, fuel_canister, gas_mask, glass_sheet, handcuffs, insulated_gloves, keycard, machine_parts, magboots, meal_tray, medkit, metal_sheets, mop, mug, multitool, oxygen_tank, paper, pen, pill_bottle, radio, ration, scrap_metal, screwdriver, soap, spray_bottle, steel_sheet, stun_baton, syringe, toolbox, welding_tool, wire_coil, wrench.
+bandage, battery, beaker, blood_bag, bucket, cable_coil, circuit_board, crowbar, data_disk, duct_tape, eva_helmet, extinguisher, fire_axe, flashlight, fuel_canister, gas_mask, glass_sheet, handcuffs, insulated_gloves, keycard, machine_parts, magboots, meal_tray, medkit, metal_sheets, mop, mug, multitool, oxygen_tank, paper, pen, pill_bottle, radio, ration, scrap_metal, screwdriver, soap, spray_bottle, steel_sheet, stun_baton, syringe, toolbox, welding_tool, wire_coil, wrench.
 
-Draw each as the real-world object its name says, lying on or standing on the floor, recognisable at 1× size. Make similar items distinct from each other: `cable_coil` is yellow power cable, `wire_coil` is thin red signal wire, `steel_sheet` is one thick plate, `metal_sheets` is a stack of thin sheets, `scrap_metal` is jagged offcuts.
+Draw each as the real-world object its name says, lying on or standing on the floor, recognisable at 1× size. Make similar items distinct from each other: `cable_coil` is yellow power cable, `wire_coil` is thin red signal wire, `steel_sheet` is one thick plate, `metal_sheets` is a stack of thin sheets, `scrap_metal` is jagged offcuts. `blood_bag` is a medical bag of dark red blood with a white label and a short tube.
 
 ## Also deliver
 

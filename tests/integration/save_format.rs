@@ -205,6 +205,15 @@ fn sample_commands() -> Vec<PlayerCommand> {
             amount: 500,
         },
         PlayerCommand::DebugHeal,
+        PlayerCommand::HangIv {
+            item: 6,
+            dx: 1,
+            dy: 0,
+        },
+        PlayerCommand::HookIv {
+            patient: 2,
+            hook: true,
+        },
         PlayerCommand::Rest { down: true },
         PlayerCommand::Pull { target: Some(3) },
         PlayerCommand::Treat {
@@ -345,6 +354,10 @@ fn sample_defs() -> starstrata::game::Defs {
                 heal: vec![(starstrata::game::medical::DamageKind::Burn, 2000)],
                 stops_bleeding: true,
                 ticks: 40,
+            }),
+            blood_bag: Some(starstrata::game::defs::BloodBagDef {
+                blood_type: starstrata::game::medical::BloodType::ONeg,
+                capacity: 20000,
             }),
             scans: true,
             starts_with: vec![starstrata::game::defs::StartItem {
@@ -615,6 +628,11 @@ fn sample_components() -> Vec<ComponentRecord> {
         }),
         ComponentRecord::Pulling(5),
         ComponentRecord::Lying,
+        ComponentRecord::BloodLeft(12000),
+        ComponentRecord::IvLine(starstrata::game::medical::IvLine {
+            stand: starstrata::game::world::Position::primary(2, 3),
+            bag: 8,
+        }),
     ]
 }
 
@@ -697,6 +715,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // their structures, the `Scan` tile use, the medical bed's healing and
     // the crawl in `medical.ron`.
     (38, 0x56bf2a3e9ee69d4a),
+    // 39: blood bags and IV drips (items' `blood_bag`, `medical.ron`'s
+    // `iv`, the `HangIv` and `HookIv` commands, the `BloodLeft` and
+    // `IvLine` components).
+    (39, 0x55340ff37dd5b7b5),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

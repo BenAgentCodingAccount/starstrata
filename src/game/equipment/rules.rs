@@ -193,6 +193,25 @@ pub fn drop_item(
     Ok(part)
 }
 
+/// Put the carried `item`'s whole stack down on the tile `at` (beside
+/// `who`; the caller checks reach), as a drop does at their feet.
+pub fn put_down(
+    world: &mut World,
+    who: Entity,
+    item: Entity,
+    at: crate::game::world::Position,
+) -> Result<Entity, Refusal> {
+    world.get::<Equipment>(who).ok_or(Refusal::NoEquipment)?;
+    let from = find(world, who, item).ok_or(Refusal::NoSuchItem)?.at;
+    let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
+    let part = lift(world, who, item, Source::Carried(from), stack);
+    lay_down(world, part, at);
+    if let Location::Worn(slot) = from {
+        drop_dependents(world, who, slot, at);
+    }
+    Ok(part)
+}
+
 /// Where a pick-up goes, in order: the active hand, the other hand, then
 /// every worn container, slot by slot and depth-first (tg's quick-store).
 /// Containers held in a hand are not worn storage.

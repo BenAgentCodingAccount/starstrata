@@ -68,6 +68,9 @@ pub struct ItemDef {
     /// wound care.
     #[serde(default)]
     pub wound_care: Option<super::WoundCareDef>,
+    /// For blood bags: the donor's type and how much a full one holds.
+    #[serde(default)]
+    pub blood_bag: Option<super::BloodBagDef>,
     /// Whether it is a health analyzer: held, it reads a body's numbers.
     /// Default false.
     #[serde(default)]

@@ -29,6 +29,7 @@ fn held(treats: bool, scans: bool) -> HeldTool {
         name: "Gauze".to_string(),
         treats,
         scans,
+        hangs: false,
     }
 }
 
@@ -165,4 +166,56 @@ fn a_body_scanner_reads_whoever_lies_on_it_when_powered() {
     );
     look.powered = false;
     assert_eq!(left_click(&look, beside), said(NO_POWER));
+}
+
+#[test]
+fn iv_rows_hang_a_bag_and_hook_up_whoever_lies_beside_it() {
+    let engine = GameEngine::new_demo_scene();
+    let mut look = engine.look_at(80, 90).expect("a corridor tile");
+    look.light = 15;
+    look.crew.clear();
+    let beside = at(81, 90, Heading::W);
+    look.lying = Some(5);
+    look.iv = Some(false);
+    let menu = ContextMenu::open(&look, (5, 5), &[]);
+    let hook = MenuChoice::HookIv {
+        patient: 5,
+        hook: true,
+    };
+    assert!(menu
+        .rows
+        .iter()
+        .any(|(l, c)| l == "Hook up the IV" && *c == hook));
+    assert_eq!(
+        apply_choice(&hook, &look, beside),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::HookIv {
+                patient: 5,
+                hook: true
+            }],
+            message: None,
+        }
+    );
+    look.iv = Some(true);
+    let menu = ContextMenu::open(&look, (5, 5), &[]);
+    assert!(menu.rows.iter().any(|(l, _)| l == "Unhook the IV"));
+    look.tile = crate::game::world::TileKind::IvStand;
+    let bag = HeldTool {
+        hangs: true,
+        ..held(false, false)
+    };
+    let menu = ContextMenu::open(&look, (5, 5), &[]).with_held(Some(&bag));
+    let hang = menu.rows.iter().find(|(l, _)| l.starts_with("Hang "));
+    assert_eq!(hang.map(|(_, c)| c.clone()), Some(MenuChoice::HangIv(77)));
+    assert_eq!(
+        apply_choice(&MenuChoice::HangIv(77), &look, beside),
+        ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::HangIv {
+                item: 77,
+                dx: -1,
+                dy: 0
+            }],
+            message: None,
+        }
+    );
 }

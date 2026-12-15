@@ -45,6 +45,8 @@
 //                stops_bleeding, ticks)) (default None): used on one body
 //                part, one of the stack each time. ticks: the time it takes
 //                on someone else (longer on yourself, medical.ron)
+//   blood_bag:   a blood bag: (blood_type, capacity) in hundredths of a
+//                unit; it hangs on an IV stand and drips into a patient
 //   scans:       a health analyzer: held, it reads a body's numbers
 //                (default false)
 //   starts_with: for containers, the stacks inside one when it is made:
@@ -121,4 +123,12 @@
     (id: 59, name: "Advanced Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 50, count: 2), (item: 52, count: 2), (item: 33, count: 4), (item: 34, fill: [(Coagulant, 1500)]), (item: 61)]),
     (id: 60, name: "Emergency Pouch", max_stack: 1, mass_g: 150, volume_ml: 600, tags: ["medical"], storage: Some((capacity_ml: 500, max_item_ml: 100, allows: ["medical"])), sprite: "entities/items/medkit", starts_with: [(item: 53), (item: 47), (item: 48)]),
     (id: 61, name: "Health Analyzer", max_stack: 1, mass_g: 200, volume_ml: 150, tags: ["medical", "tool"], scans: true),
+    (id: 62, name: "Blood Bag (O-)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: ONeg, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 63, name: "Blood Bag (O+)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: OPos, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 64, name: "Blood Bag (A-)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: ANeg, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 65, name: "Blood Bag (A+)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: APos, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 66, name: "Blood Bag (B-)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: BNeg, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 67, name: "Blood Bag (B+)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: BPos, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 68, name: "Blood Bag (AB-)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: ABNeg, capacity: 20000)), sprite: "entities/items/blood_bag"),
+    (id: 69, name: "Blood Bag (AB+)", max_stack: 1, mass_g: 250, volume_ml: 300, tags: ["medical"], blood_bag: Some((blood_type: ABPos, capacity: 20000)), sprite: "entities/items/blood_bag"),
 ]

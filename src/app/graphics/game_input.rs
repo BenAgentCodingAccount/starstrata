@@ -190,12 +190,18 @@ fn held_tool(engine: &GameEngine) -> Option<starstrata::render::mouse::HeldTool>
         .carried_list(player)
         .into_iter()
         .find(|r| r.slot == Some(hand))?;
+    let bottle = row
+        .medicine
+        .as_ref()
+        .is_some_and(|m| m.kind == MedicineKind::Bottle);
     let medicine = row.medicine.filter(|m| m.kind != MedicineKind::Bottle);
     let treats = row.wound_care || medicine.is_some_and(|m| !m.contents.is_empty());
-    (treats || row.scans).then(|| starstrata::render::mouse::HeldTool {
+    let hangs = bottle || row.blood.is_some();
+    (treats || row.scans || hangs).then(|| starstrata::render::mouse::HeldTool {
         id: row.id,
         name: row.name.clone(),
         treats,
         scans: row.scans,
+        hangs,
     })
 }

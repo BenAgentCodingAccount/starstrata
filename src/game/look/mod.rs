@@ -131,6 +131,9 @@ pub struct TileLook {
     /// Who lies here, by `PersistId` (the player or a crew member; the
     /// lowest id when more than one).
     pub lying: Option<u64>,
+    /// For whoever lies here: hooked up to an IV (`Some(true)`), or beside
+    /// a stand with something hung on it (`Some(false)`); else `None`.
+    pub iv: Option<bool>,
     /// Whether the player, standing here, can climb a ladder up and down:
     /// `(up, down)`. Both false anywhere the player doesn't stand.
     pub climb: (bool, bool),
@@ -291,10 +294,16 @@ impl GameEngine {
             .map(|p| p.0)
             .filter(|_| !roof);
         let player = player && !roof;
-        let lying = crate::game::medical::lying_on(&self.ecs, at)
+        let lying_entity = crate::game::medical::lying_on(&self.ecs, at).filter(|_| !roof);
+        let lying = lying_entity
             .and_then(|e| self.ecs.get::<PersistId>(e))
-            .map(|p| p.0)
-            .filter(|_| !roof);
+            .map(|p| p.0);
+        let iv = lying_entity.and_then(|e| {
+            if self.ecs.get::<crate::game::medical::IvLine>(e).is_some() {
+                return Some(true);
+            }
+            crate::game::medical::iv::stand_beside(&self.ecs, self.grids(), e).map(|_| false)
+        });
         let site = site.filter(|_| !roof);
         let fixtures = if roof {
             Vec::new()
@@ -320,6 +329,7 @@ impl GameEngine {
             crew,
             player,
             lying,
+            iv,
             climb,
             site,
             light,

@@ -302,7 +302,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// routine definitions changed.
 /// Updated for lying down and the medbay tiles (SAVE_VERSION 38): the stored
 /// tile, structure and medical definitions changed.
-const DEMO_SCENE_HASH_1000: u64 = 8846850529884607052;
+/// Updated for blood bags and IV drips (SAVE_VERSION 39): the stored item
+/// and medical definitions changed.
+const DEMO_SCENE_HASH_1000: u64 = 8557137714450117063;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -460,7 +462,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// routine definitions changed.
 /// Updated for lying down and the medbay tiles (SAVE_VERSION 38): the stored
 /// tile, structure and medical definitions changed.
-const DEMO_CREW_HASH_3000: u64 = 16813860946673847850;
+/// Updated for blood bags and IV drips (SAVE_VERSION 39): the stored item
+/// and medical definitions changed.
+const DEMO_CREW_HASH_3000: u64 = 7717111285260649557;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
