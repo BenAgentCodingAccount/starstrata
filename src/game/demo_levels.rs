@@ -3,12 +3,15 @@
 //!
 //! The station spans levels −1 to +1, all the size of the demo map:
 //!
-//! - **Level −1, the lower deck:** one sealed room under engineering. Its
-//!   underlay is Space (the station hangs in space).
+//! - **Level −1, the lower deck:** the reactor hall under engineering, two
+//!   rows of reactors ([`HALL_REACTORS`]) feeding engineering's network
+//!   through a cable riser. Its underlay is Space (the station hangs in
+//!   space).
 //! - **Level 0:** the station from [`crate::game::demo_scene`].
-//! - **Level +1, the upper deck:** one sealed room over the crew quarters,
-//!   with a 3×2 hole ([`UPPER_DECK_HOLE`]) down to the quarters and a
-//!   one-tile stairwell ([`STAIRWELL`]). Its underlay is Open. On level 0
+//! - **Level +1, the upper deck:** a lounge over the crew quarters, with
+//!   windows, a 3×2 hole ([`UPPER_DECK_HOLE`]) down to the quarters and a
+//!   one-tile stairwell ([`STAIRWELL`]). A cable riser brings it power from
+//!   the quarters. Its underlay is Open. On level 0
 //!   and +1, taking up a floor and subfloor leaves a hole, Open
 //!   ([`crate::game::construction::bare_tile`]); over Space below it is
 //!   drawn as Space ([`crate::game::sight::shown_as`]).
@@ -17,6 +20,7 @@
 //! level 0 at [`STAIRWELL`] climbing north to the upper deck, and a ladder
 //! at [`LADDER`] on levels 0 and −1.
 
+use crate::game::demo_scene::plan::Plan;
 use crate::game::heading::Heading;
 use crate::game::level::{Level, Levels};
 use crate::game::world::{TileKind, TileMap, Underlay};
@@ -64,6 +68,69 @@ pub const STAIRWELL: (u16, u16) = (70, 84);
 /// levels −1 and 0.
 pub const LADDER: (u16, u16) = (112, 84);
 
+/// The reactors (entities) in the reactor hall on level −1: two rows of
+/// seven, either side of the cable run at y 79 that takes their power to
+/// the riser at (113, 79).
+pub const HALL_REACTORS: [(u16, u16); 14] = [
+    (93, 78),
+    (96, 78),
+    (99, 78),
+    (102, 78),
+    (105, 78),
+    (108, 78),
+    (111, 78),
+    (93, 81),
+    (96, 81),
+    (99, 81),
+    (102, 81),
+    (105, 81),
+    (108, 81),
+    (111, 81),
+];
+
+/// The lower deck, the reactor hall (the plan legend is in
+/// [`crate::game::demo_scene::plan`]). The reactors stand on its floor
+/// either side of the run at y 79; a run round the walls feeds its lights.
+pub const LOWER_DECK_PLAN: Plan = Plan {
+    origin: LOWER_DECK.min,
+    rows: &[
+        "#######################",
+        "#==^======^======^====#",
+        "#...SSSSS............=#",
+        "#....................=#",
+        "#....................=#",
+        "#====================R#",
+        "#....................=#",
+        "#....................=#",
+        "#....................=#",
+        "#....................=#",
+        "#....................=#",
+        "#===v======v======v===#",
+        "#######################",
+    ],
+};
+
+/// The upper deck, a lounge: windows north, tables, lockers, the hole and
+/// the stairwell (`_`), and the riser up from the quarters at (87, 85).
+pub const UPPER_DECK_PLAN: Plan = Plan {
+    origin: UPPER_DECK.min,
+    rows: &[
+        "###ooooo########oooo###",
+        "#=========^==^========#",
+        "#=...................=#",
+        "#[..TT...........TT..]#",
+        "#=..TT...........TT..=#",
+        "#=........___........=#",
+        "#=........___........=#",
+        "#[...................]#",
+        "#=...................=#",
+        "#=.............k.k.k.=#",
+        "#=.._................=#",
+        "#=====v=======v======R#",
+        "#######################",
+    ],
+};
+
 /// The demo station's levels: `base` (level 0) with the lower deck below it
 /// and the upper deck above it, and the stairs and ladder between them.
 pub fn demo_station_levels(mut base: TileMap) -> Levels {
@@ -82,15 +149,11 @@ pub fn demo_station_levels(mut base: TileMap) -> Levels {
     .expect("every demo level has the demo map's size")
 }
 
-/// Level −1: Space with the lower deck in it.
+/// Level −1: Space with the reactor hall in it.
 fn lower_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Space);
-    room(&mut map, LOWER_DECK);
-    // A storage rack along the north wall.
-    for x in 96..=100 {
-        let _ = map.set_tile(x, LOWER_DECK.min.1 + 1, TileKind::Storage);
-    }
+    LOWER_DECK_PLAN.draw(&mut map);
     map
 }
 
@@ -98,38 +161,8 @@ fn lower_deck(w: u16, h: u16) -> TileMap {
 fn upper_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Open);
-    room(&mut map, UPPER_DECK);
-    let hole = UPPER_DECK_HOLE;
-    for y in hole.min.1..=hole.max.1 {
-        for x in hole.min.0..=hole.max.0 {
-            open(&mut map, x, y);
-        }
-    }
-    open(&mut map, STAIRWELL.0, STAIRWELL.1);
+    UPPER_DECK_PLAN.draw(&mut map);
     map
-}
-
-/// A sealed room: Wall on the outline of `r`, Floor inside, and a subfloor
-/// under every tile of it, as on the base level's station.
-fn room(map: &mut TileMap, r: Rect) {
-    for y in r.min.1..=r.max.1 {
-        for x in r.min.0..=r.max.0 {
-            let edge = x == r.min.0 || x == r.max.0 || y == r.min.1 || y == r.max.1;
-            let kind = if edge {
-                TileKind::Wall
-            } else {
-                TileKind::Floor
-            };
-            let _ = map.set_tile(x, y, kind);
-            let _ = map.set_subfloor(x, y, true);
-        }
-    }
-}
-
-/// A hole: no floor and no subfloor.
-fn open(map: &mut TileMap, x: u16, y: u16) {
-    let _ = map.set_tile(x, y, TileKind::Open);
-    let _ = map.set_subfloor(x, y, false);
 }
 
 #[cfg(test)]

@@ -1,0 +1,126 @@
+//! Floor plans: a scene's tiles, and the wall lights on them, drawn as rows
+//! of text, one character per tile.
+//!
+//! | Char | Tile | Char | Tile |
+//! |------|------|------|------|
+//! | `#` | Wall | `.` | Floor |
+//! | `o` | Window | `+` | Door |
+//! | `A` | Airlock | `M` | Machine |
+//! | `S` | Storage | `=` | Cable |
+//! | `T` | Table | `b` | Bunk |
+//! | `k` | Locker | `p` | Hydroponics tray |
+//! | `H` | Helm | `h` | Ladder |
+//! | `R` | Cable riser | `_` | Open (a hole: no subfloor) |
+//!
+//! `^`, `v`, `[` and `]` are Cable with a wall light hanging over it on the
+//! wall to its north, south, west or east (`crate::game::fixtures`). Every
+//! tile but `_` gets a subfloor.
+
+use crate::game::world::{Fixture, FixtureKind, Heading, TileKind, TileMap};
+
+/// A floor plan: `rows` from the top, the first character of the first row
+/// on tile `origin`.
+#[derive(Debug, Clone, Copy)]
+pub struct Plan {
+    /// The tile of the first row's first character.
+    pub origin: (u16, u16),
+    /// The rows, top first, one character per tile.
+    pub rows: &'static [&'static str],
+}
+
+/// The tile a plan character stands for, and the wall of the light hanging
+/// over it if it has one. `None` for a character that is no tile.
+pub fn glyph(c: char) -> Option<(TileKind, Option<Heading>)> {
+    let kind = match c {
+        '#' => TileKind::Wall,
+        '.' => TileKind::Floor,
+        'o' => TileKind::Window,
+        '+' => TileKind::Door,
+        'A' => TileKind::Airlock,
+        'M' => TileKind::Machine,
+        'S' => TileKind::Storage,
+        '=' => TileKind::Cable,
+        'T' => TileKind::Table,
+        'b' => TileKind::Bunk,
+        'k' => TileKind::Locker,
+        'p' => TileKind::Hydroponics,
+        'H' => TileKind::Helm,
+        'h' => TileKind::Ladder,
+        'R' => TileKind::CableRiser,
+        '_' => TileKind::Open,
+        '^' => return Some((TileKind::Cable, Some(Heading::N))),
+        'v' => return Some((TileKind::Cable, Some(Heading::S))),
+        '[' => return Some((TileKind::Cable, Some(Heading::W))),
+        ']' => return Some((TileKind::Cable, Some(Heading::E))),
+        _ => return None,
+    };
+    Some((kind, None))
+}
+
+impl Plan {
+    /// Every tile of the plan: `(x, y, char)`, row by row.
+    pub fn tiles(&self) -> impl Iterator<Item = (u16, u16, char)> + '_ {
+        let (ox, oy) = self.origin;
+        self.rows
+            .iter()
+            .zip(oy..)
+            .flat_map(move |(row, y)| row.chars().zip(ox..).map(move |(c, x)| (x, y, c)))
+    }
+
+    /// Draw the plan onto `map`: its tiles, their subfloors and its wall
+    /// lights (switched on).
+    ///
+    /// Panics on a character that is no tile or a tile off the map: plans
+    /// are fixed scene data, checked by the scenes' tests.
+    pub fn draw(&self, map: &mut TileMap) {
+        for (x, y, c) in self.tiles() {
+            let (kind, light) =
+                glyph(c).unwrap_or_else(|| panic!("plan character {c:?} at ({x}, {y})"));
+            map.set_tile(x, y, kind)
+                .unwrap_or_else(|_| panic!("plan tile ({x}, {y}) is off the map"));
+            let _ = map.set_subfloor(x, y, kind != TileKind::Open);
+            if let Some(wall) = light {
+                let _ = map.set_fixture((x, y, wall), Some(Fixture::new(FixtureKind::WallLight)));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_plan_draws_tiles_subfloors_and_lights() {
+        let mut map = TileMap::filled(4, 3, TileKind::Space);
+        Plan {
+            origin: (1, 0),
+            rows: &["###", "^_o", "#.M"],
+        }
+        .draw(&mut map);
+        assert_eq!(map.tile(1, 0), Some(TileKind::Wall));
+        assert_eq!(map.tile(1, 1), Some(TileKind::Cable));
+        assert_eq!(map.tile(2, 1), Some(TileKind::Open));
+        assert_eq!(map.tile(3, 1), Some(TileKind::Window));
+        assert_eq!(map.tile(3, 2), Some(TileKind::Machine));
+        assert_eq!(map.tile(0, 1), Some(TileKind::Space), "left as it was");
+        assert!(map.has_subfloor(1, 1));
+        assert!(!map.has_subfloor(2, 1));
+        assert_eq!(
+            map.fixture((1, 1, Heading::N)),
+            Some(Fixture::new(FixtureKind::WallLight))
+        );
+        assert_eq!(map.fixtures().len(), 1);
+    }
+
+    #[test]
+    #[should_panic(expected = "plan character")]
+    fn an_unknown_character_panics() {
+        let mut map = TileMap::filled(1, 1, TileKind::Space);
+        Plan {
+            origin: (0, 0),
+            rows: &["?"],
+        }
+        .draw(&mut map);
+    }
+}

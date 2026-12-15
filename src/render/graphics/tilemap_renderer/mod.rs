@@ -159,6 +159,8 @@ impl TilemapRenderer {
     /// - Stairs: Solid #8A8F98 (138, 143, 152, 255)
     /// - Ladder: Solid #6E7480 (110, 116, 128, 255)
     /// - Cable riser: Solid #C9A227 (201, 162, 39, 255)
+    /// - Window #6EAAC8, Table #786048, Bunk #5A6E96, Locker #606874,
+    ///   Hydroponics #468C46: Solid, until their sprites load
     pub fn new() -> Self {
         Self {
             styles: [
@@ -268,6 +270,36 @@ impl TilemapRenderer {
                     b: 39,
                     a: 255,
                 }), // Cable riser #C9A227
+                TileStyle::Solid(Color {
+                    r: 110,
+                    g: 170,
+                    b: 200,
+                    a: 255,
+                }), // Window #6EAAC8
+                TileStyle::Solid(Color {
+                    r: 120,
+                    g: 96,
+                    b: 72,
+                    a: 255,
+                }), // Table #786048
+                TileStyle::Solid(Color {
+                    r: 90,
+                    g: 110,
+                    b: 150,
+                    a: 255,
+                }), // Bunk #5A6E96
+                TileStyle::Solid(Color {
+                    r: 96,
+                    g: 104,
+                    b: 116,
+                    a: 255,
+                }), // Locker #606874
+                TileStyle::Solid(Color {
+                    r: 70,
+                    g: 140,
+                    b: 70,
+                    a: 255,
+                }), // Hydroponics #468C46
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {

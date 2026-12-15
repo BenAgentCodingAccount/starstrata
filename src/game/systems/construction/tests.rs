@@ -49,6 +49,21 @@ fn site_options_floor_variety() {
             crate::game::construction::SiteAction::Build(
                 crate::game::construction::Structure::CableRiser
             ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Window
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Table
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Bunk
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Locker
+            ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::Hydroponics
+            ),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

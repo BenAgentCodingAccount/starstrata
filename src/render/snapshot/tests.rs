@@ -235,6 +235,11 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Stairs",
             "Ladder",
             "Cable riser",
+            "Window",
+            "Table",
+            "Bunk",
+            "Locker",
+            "Hydroponics tray",
             "Deconstruct"
         ]
     );

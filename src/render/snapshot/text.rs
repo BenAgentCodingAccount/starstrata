@@ -75,6 +75,11 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Stairs => '<',
                     TileKind::Ladder => 'h',
                     TileKind::CableRiser => 'R',
+                    TileKind::Window => '"',
+                    TileKind::Table => 'T',
+                    TileKind::Bunk => 'b',
+                    TileKind::Locker => 'k',
+                    TileKind::Hydroponics => 'p',
                 };
                 if site_tiles.contains(&(x as u16, y as u16)) {
                     *cell = '%';

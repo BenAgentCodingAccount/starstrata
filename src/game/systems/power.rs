@@ -290,31 +290,62 @@ mod tests {
         engine.tick();
 
         let status = engine.power_status();
-        // 1 network: reactor + cable line + vertical cable to reactor.
+        // One network: every room's cable run, joined through the corridor,
+        // with engineering's reactor and, through the riser, the reactor
+        // hall's 14 below, and the decks' lights.
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
-        assert_eq!(net.supply, 20);
-        // 3 machines on x 8 + 2 wall lights x 2 = 28.
-        assert_eq!(net.demand, 28);
-        assert_eq!(net.machines, 3, "the two wall lights are not machines");
-        assert_eq!(net.powered_machines, 2);
-        // Consumers shed in (y, x) order, mixing lights and machines: the
-        // wall lights over (96, 73) and (107, 73) 2 each, then (95, 76)
-        // machine 8 and (103, 76) machine 8 -> running 20; (111, 76)
-        // machine 8 shed.
-        assert_eq!(status.powered, vec![(95, 76), (103, 76)]);
+        assert_eq!(net.supply, 15 * 20);
+        // 6 machines x 8, 64 wall lights here and 14 on the decks x 2.
+        assert_eq!(net.demand, 6 * 8 + (64 + 14) * 2);
+        assert_eq!((net.machines, net.powered_machines), (6, 6));
+        assert_eq!(status.powered.len(), 6);
         assert_eq!(
-            status.powered_fixtures,
-            vec![(96, 73, Heading::N), (107, 73, Heading::N)]
+            status.powered_fixtures.len(),
+            engine.tile_map().fixtures().len()
         );
     }
 
-    /// The demo with a lamp on the lower deck at (97, 82), cabled east to
+    /// The demo with its reactor hall emptied: the reactors below and every
+    /// cable and riser on level −1 taken away, so the deck is bare floor
+    /// again.
+    fn quiet_lower_deck() -> GameEngine {
+        let mut engine = GameEngine::new_demo_scene();
+        let below: Vec<_> = engine
+            .ecs
+            .query::<(bevy_ecs::entity::Entity, &Position)>()
+            .iter(&engine.ecs)
+            .filter(|(_, p)| p.z == -1)
+            .map(|(e, _)| e)
+            .collect();
+        for e in below {
+            engine.ecs.despawn(e);
+        }
+        let lower = &mut engine
+            .grids_mut()
+            .primary_mut()
+            .level_mut(-1)
+            .unwrap()
+            .tile_map;
+        for y in 0..lower.height() {
+            for x in 0..lower.width() {
+                if matches!(
+                    lower.tile(x, y),
+                    Some(TileKind::Cable | TileKind::CableRiser)
+                ) {
+                    lower.set_tile(x, y, TileKind::Floor).unwrap();
+                }
+            }
+        }
+        engine
+    }
+
+    /// [`quiet_lower_deck`] with a lamp at (97, 82), cabled east to
     /// (99, 82), and a riser at (100, 82) on level −1. With `upper`, a
     /// riser at (100, 82) on level 0 too, cabled east to engineering's
     /// network at (103, 82).
     fn lower_deck_lamp(upper: bool) -> GameEngine {
-        let mut engine = GameEngine::new_demo_scene();
+        let mut engine = quiet_lower_deck();
         let grid = engine.grids_mut().primary_mut();
         let lower = &mut grid.level_mut(-1).unwrap().tile_map;
         lower.set_tile(97, 82, TileKind::Lamp).unwrap();

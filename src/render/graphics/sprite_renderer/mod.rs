@@ -212,12 +212,13 @@ impl SpriteRenderer {
 
             let (screen_x_f, screen_y_f) = camera.world_to_screen(wx, wy);
 
-            // Draw a 1-tile magenta square
+            // A 1-tile magenta square standing on the foot point (the
+            // bottom middle of the entity's tile), as the GPU draws it
             let tile_px = camera.zoom().round() as u32;
             let screen_x = (screen_x_f - tile_px as f32 / 2.0)
                 .clamp(0.0, max_x as f32)
                 .round() as u32;
-            let screen_y = (screen_y_f - tile_px as f32 / 2.0)
+            let screen_y = (screen_y_f - tile_px as f32)
                 .clamp(0.0, max_y as f32)
                 .round() as u32;
 

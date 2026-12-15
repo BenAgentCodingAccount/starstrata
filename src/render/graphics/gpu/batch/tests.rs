@@ -130,21 +130,21 @@ fn other_grids_draw_at_their_pose_behind_the_player_grid() {
     let mut assets = RenderAssets::new();
     let mut snapshot = demo();
     // The demo shuttle starts docked (unturned): float it free, turned
-    // about 20 degrees, beside the station.
-    snapshot.grids.others[0].pose = crate::game::grid::GridTransform::at_tile(124, 79, 0x0E39);
+    // about 20 degrees, clear of the station and the outpost.
+    snapshot.grids.others[0].pose = crate::game::grid::GridTransform::at_tile(136, 70, 0x0E39);
     let layer = &snapshot.grids.others[0];
     let pose = Pose::from_transform(&layer.pose);
     assert!(pose.sin > 0.3 && pose.sin < 0.36, "about 20 degrees");
-    // Look at the shuttle's centre.
-    let (cx, cy) = pose.apply(6.0, 4.0);
-    let batch = build_frame(&mut assets, &snapshot, &camera(20.0, cx, cy), &no_glyphs).unwrap();
+    // Look at the shuttle's centre, zoomed out enough to see all of it.
+    let (cx, cy) = pose.apply(5.5, 7.5);
+    let batch = build_frame(&mut assets, &snapshot, &camera(12.0, cx, cy), &no_glyphs).unwrap();
     let first_posed = batch.quads.iter().position(|q| q.pose == pose);
     let first_station_solid = batch
         .quads
         .iter()
         .position(|q| q.pose == Pose::IDENTITY && q.space == Space::World);
     let first_posed = first_posed.expect("shuttle quads in view");
-    // The shuttle's 12 x 8 tiles are all on screen, once each.
+    // The shuttle's 15 x 11 tiles are all on screen, once each.
     let shuttle: HashSet<(i32, i32)> = batch
         .quads
         .iter()
@@ -152,7 +152,7 @@ fn other_grids_draw_at_their_pose_behind_the_player_grid() {
         .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[1].fract() == 0.0)
         .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
         .collect();
-    assert_eq!(shuttle.len(), 12 * 8);
+    assert_eq!(shuttle.len(), 15 * 11);
     // Grids the player is not on draw first.
     if let Some(station) = first_station_solid {
         assert!(first_posed < station);

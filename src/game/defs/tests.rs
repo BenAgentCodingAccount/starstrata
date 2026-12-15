@@ -86,7 +86,12 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
         .collect();
     assert_eq!(
         unwalkable,
-        [TileKind::Wall, TileKind::Space, TileKind::Open]
+        [
+            TileKind::Wall,
+            TileKind::Space,
+            TileKind::Open,
+            TileKind::Window
+        ]
     );
     assert_eq!(
         defs.structure(Structure::Subfloor).builds_on,

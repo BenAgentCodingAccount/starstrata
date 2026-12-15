@@ -3,7 +3,7 @@
 //! Usage: `cargo run --example render_demo_png --features graphics -- <output-path>`
 //!
 //! This example builds the demo scene, renders a 960x720 frame with the camera
-//! fitted to the station bounds (53x37 tiles) at 90% fill, draws tiles then entities
+//! fitted to the station bounds (81x37 tiles) at 90% fill, draws tiles then entities
 //! using sprites from assets/sprites/, and writes the result as a PNG.
 //!
 //! Exits with non-zero status if any sprite fails to load or if every pixel in
@@ -176,23 +176,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         far_px
     );
 
-    // Lit engineering tile: under the powered wall light over (96, 73),
+    // Lit engineering tile: under the powered wall light over (100, 73),
     // at level 15.
-    let (le_x, le_y) = cam.world_to_screen(96.5, 73.5);
+    let (le_x, le_y) = cam.world_to_screen(100.5, 73.5);
     let lit_px = fb.pixel(le_x.round() as u32, le_y.round() as u32);
     println!(
-        "Lit engineering wall light tile (96, 73) centre pixel at ({}, {}): {:?}",
+        "Lit engineering wall light tile (100, 73) centre pixel at ({}, {}): {:?}",
         le_x.round() as u32,
         le_y.round() as u32,
         lit_px
     );
 
-    // Dark unwired room: storage-room floor at (70, 100), far from the player
-    // and any wired lamp, so it receives no light.
-    let (dw_x, dw_y) = cam.world_to_screen(70.5, 100.5);
+    // Storage-room floor at (70, 102), far from the player: lit by the
+    // room's wall lights.
+    let (dw_x, dw_y) = cam.world_to_screen(70.5, 102.5);
     let dark_px = fb.pixel(dw_x.round() as u32, dw_y.round() as u32);
     println!(
-        "Dark unwired storage-room floor tile (70, 100) centre pixel at ({}, {}): {:?}",
+        "Storage-room floor tile (70, 102) centre pixel at ({}, {}): {:?}",
         dw_x.round() as u32,
         dw_y.round() as u32,
         dark_px

@@ -204,8 +204,17 @@ fn the_view_follows_the_players_level() {
     let (hx, hy) = UPPER_DECK_HOLE.min;
     let idx = usize::from(hy) * snapshot.width as usize + usize::from(hx);
     assert_eq!(snapshot.tiles[idx], TileKind::Open);
-    // Only the player is drawn: the crew are on level 0.
-    assert_eq!(snapshot.entities.len(), 1);
+    // Only the player and the lounge's wall lights are drawn: the crew are
+    // on level 0.
+    let lights = engine
+        .grids()
+        .primary()
+        .level(1)
+        .unwrap()
+        .tile_map
+        .fixtures()
+        .len();
+    assert_eq!(snapshot.entities.len(), 1 + lights);
     let look = engine.look_at(hx, hy).expect("on the map");
     assert_eq!((look.z, look.tile), (1, TileKind::Open));
 }
@@ -410,6 +419,21 @@ fn a_breach_below_drains_the_upper_deck_through_its_hole() {
 fn the_player_under_the_hole_lights_the_deck_above() {
     let (hx, hy) = UPPER_DECK_HOLE.min;
     let mut engine = demo_with_player_at(hx, hy + 5, 0, Heading::N);
+    // Every wall light switched off, so only the player lights the hole.
+    for z in [0, 1] {
+        let map = &mut engine
+            .grids_mut()
+            .primary_mut()
+            .level_mut(z)
+            .unwrap()
+            .tile_map;
+        let lights: Vec<_> = map.fixtures().keys().copied().collect();
+        for at in lights {
+            let mut light = map.fixture(at).unwrap();
+            light.on = false;
+            map.set_fixture(at, Some(light)).unwrap();
+        }
+    }
     engine.tick();
     let light = |engine: &GameEngine, x, y, z| {
         engine

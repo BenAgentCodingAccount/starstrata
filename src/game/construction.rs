@@ -24,11 +24,16 @@ pub enum Structure {
     Stairs,
     Ladder,
     CableRiser,
+    Window,
+    Table,
+    Bunk,
+    Locker,
+    Hydroponics,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 13] = [
+    pub const ALL: [Structure; 18] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -42,6 +47,11 @@ impl Structure {
         Structure::Stairs,
         Structure::Ladder,
         Structure::CableRiser,
+        Structure::Window,
+        Structure::Table,
+        Structure::Bunk,
+        Structure::Locker,
+        Structure::Hydroponics,
     ];
 }
 
@@ -71,6 +81,7 @@ impl SiteAction {
     /// are 0..7, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12, `CableRiser` 13).
     /// `Deconstruct` encodes as 8. `Mount` of a wall light is 14 + the
     /// side (S, N, E, W: 14..=17), `Unmount` 18 + the side (18..=21).
+    /// `Window`, `Table`, `Bunk`, `Locker` and `Hydroponics` are 22..=26.
     /// Existing codes are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
@@ -92,6 +103,11 @@ impl SiteAction {
             SiteAction::Build(Structure::Stairs) => 11,
             SiteAction::Build(Structure::Ladder) => 12,
             SiteAction::Build(Structure::CableRiser) => 13,
+            SiteAction::Build(Structure::Window) => 22,
+            SiteAction::Build(Structure::Table) => 23,
+            SiteAction::Build(Structure::Bunk) => 24,
+            SiteAction::Build(Structure::Locker) => 25,
+            SiteAction::Build(Structure::Hydroponics) => 26,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -119,6 +135,11 @@ impl SiteAction {
             18..=21 => Some(SiteAction::Unmount {
                 side: Heading::ALL[usize::from(byte - 18)],
             }),
+            22 => Some(SiteAction::Build(Structure::Window)),
+            23 => Some(SiteAction::Build(Structure::Table)),
+            24 => Some(SiteAction::Build(Structure::Bunk)),
+            25 => Some(SiteAction::Build(Structure::Locker)),
+            26 => Some(SiteAction::Build(Structure::Hydroponics)),
             _ => None,
         }
     }
@@ -414,6 +435,11 @@ mod tests {
                 SiteAction::Build(Structure::Stairs),
                 SiteAction::Build(Structure::Ladder),
                 SiteAction::Build(Structure::CableRiser),
+                SiteAction::Build(Structure::Window),
+                SiteAction::Build(Structure::Table),
+                SiteAction::Build(Structure::Bunk),
+                SiteAction::Build(Structure::Locker),
+                SiteAction::Build(Structure::Hydroponics),
                 SiteAction::Deconstruct,
             ]
         );
@@ -481,7 +507,7 @@ mod tests {
 
     #[test]
     fn site_action_round_trip() {
-        for byte in 0..=21u8 {
+        for byte in 0..=26u8 {
             assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
         }
         assert_eq!(
@@ -495,7 +521,7 @@ mod tests {
             SiteAction::from_u8(21),
             Some(SiteAction::Unmount { side: Heading::W })
         );
-        assert!(SiteAction::from_u8(22).is_none());
+        assert!(SiteAction::from_u8(27).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 

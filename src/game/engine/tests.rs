@@ -148,7 +148,12 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::Open
                     | TileKind::Stairs
                     | TileKind::Ladder
-                    | TileKind::CableRiser => {}
+                    | TileKind::CableRiser
+                    | TileKind::Window
+                    | TileKind::Table
+                    | TileKind::Bunk
+                    | TileKind::Locker
+                    | TileKind::Hydroponics => {}
                 }
             }
         }
