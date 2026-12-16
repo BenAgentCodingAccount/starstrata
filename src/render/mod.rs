@@ -38,6 +38,7 @@ pub mod sprite_registry;
 pub mod terminal;
 pub mod ui;
 pub mod viewport;
+pub mod vision;
 
 // Re-exports for convenient importing
 #[cfg(feature = "graphics")]

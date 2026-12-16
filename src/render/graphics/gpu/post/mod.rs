@@ -15,9 +15,9 @@ use pipes::{bind_group, bind_layout, fullscreen_pipeline, target_texture};
 
 use super::batch::{Effects, MAX_DISTORTIONS};
 
-/// Bytes of the uniform block: a head of 4 floats, the glow's 4, then 4
-/// per distortion.
-const POST_BYTES: usize = 32 + MAX_DISTORTIONS * 16;
+/// Bytes of the uniform block: a head of 4 floats, the glow's 4, the
+/// vision's 8, then 4 per distortion.
+const POST_BYTES: usize = 64 + MAX_DISTORTIONS * 16;
 
 /// How strongly the bloom is added over the scene.
 const GLOW_STRENGTH: f32 = 0.9;
@@ -159,15 +159,28 @@ impl PostPass {
 }
 
 /// The uniform block (see `Post` in `post.wgsl`): size, time and count;
-/// the glow's strength (0 with no glow); then each distortion's centre,
-/// radius and strength.
+/// the glow's strength (0 with no glow); the vision (how hurt, then each
+/// of its conditions as 0 or 1); then each distortion's centre, radius and
+/// strength.
 fn uniform_bytes(size: (u32, u32), effects: &Effects, time: f32) -> [u8; POST_BYTES] {
     let mut floats = [0f32; POST_BYTES / 4];
     let shown = &effects.distortions[..effects.distortions.len().min(MAX_DISTORTIONS)];
     floats[..4].copy_from_slice(&[size.0 as f32, size.1 as f32, time, shown.len() as f32]);
     floats[4] = if effects.glow { GLOW_STRENGTH } else { 0.0 };
+    let v = effects.vision;
+    let on = |b: bool| if b { 1.0 } else { 0.0 };
+    floats[8..16].copy_from_slice(&[
+        f32::from(v.hurt_permille) / 1000.0,
+        on(v.critical),
+        on(v.pale),
+        on(v.breathless),
+        on(v.blurred),
+        on(v.blind),
+        on(v.down),
+        0.0,
+    ]);
     for (i, d) in shown.iter().enumerate() {
-        floats[8 + i * 4..12 + i * 4]
+        floats[16 + i * 4..20 + i * 4]
             .copy_from_slice(&[d.centre.0, d.centre.1, d.radius, d.strength]);
     }
     let mut bytes = [0u8; POST_BYTES];
@@ -183,7 +196,7 @@ mod tests {
     use crate::render::graphics::gpu::batch::Distortion;
 
     #[test]
-    fn the_uniforms_hold_the_head_the_glow_then_each_ripple() {
+    fn the_uniforms_hold_the_head_the_glow_the_vision_then_each_ripple() {
         let effects = Effects {
             glow: true,
             distortions: vec![Distortion {
@@ -191,13 +204,19 @@ mod tests {
                 radius: 30.0,
                 strength: 0.5,
             }],
+            vision: crate::render::vision::Vision {
+                hurt_permille: 250,
+                blind: true,
+                ..Default::default()
+            },
         };
         let bytes = uniform_bytes((640, 480), &effects, 1.5);
         let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!([f(0), f(1), f(2), f(3)], [640.0, 480.0, 1.5, 1.0]);
         assert_eq!(f(4), GLOW_STRENGTH);
-        assert_eq!([f(8), f(9), f(10), f(11)], [10.0, 20.0, 30.0, 0.5]);
-        assert_eq!(f(12), 0.0, "the rest is empty");
+        assert_eq!([f(8), f(9), f(12), f(13)], [0.25, 0.0, 0.0, 1.0]);
+        assert_eq!([f(16), f(17), f(18), f(19)], [10.0, 20.0, 30.0, 0.5]);
+        assert_eq!(f(20), 0.0, "the rest is empty");
         let still = Effects::default();
         let bytes = uniform_bytes((640, 480), &still, 0.0);
         assert_eq!(

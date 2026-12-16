@@ -64,8 +64,8 @@ pub struct GpuCore {
     glow_pipeline: wgpu::RenderPipeline,
     /// Seconds for animated effects ([`Self::set_time`]); 0 until set.
     time: f32,
-    /// Whether the last frame had effects or moving air, which move with
-    /// time.
+    /// Whether the last frame had anything that moves with time: a ripple,
+    /// moving air, a heartbeat.
     animating: bool,
     sampler: wgpu::Sampler,
     atlas: AtlasTexture,
@@ -456,7 +456,9 @@ impl GpuCore {
                 label: Some("frame"),
             });
         let clear = wgpu::LoadOp::Clear(clear_color(self.srgb_target));
-        self.animating = !batch.effects.is_empty() || batch.light.air_moving;
+        let effects = &batch.effects;
+        self.animating =
+            !effects.distortions.is_empty() || effects.vision.moves() || batch.light.air_moving;
         let (world, count) = (world as u32, count as u32);
         let quads = &self.pipeline;
         if batch.effects.is_empty() {

@@ -39,12 +39,14 @@ pub struct Effects {
     pub distortions: Vec<Distortion>,
     /// Whether any glow mask is drawn, to bloom.
     pub glow: bool,
+    /// What the player's body does to their sight.
+    pub vision: crate::render::vision::Vision,
 }
 
 impl Effects {
     /// Whether there is nothing to do (the frame needs no post pass).
     pub fn is_empty(&self) -> bool {
-        self.distortions.is_empty() && !self.glow
+        self.distortions.is_empty() && !self.glow && self.vision.is_clear()
     }
 
     /// The effects of the drawn `layers` seen through `camera`. Only the
@@ -81,7 +83,7 @@ impl Effects {
         distortions.truncate(MAX_DISTORTIONS);
         Effects {
             distortions,
-            glow: false,
+            ..Effects::default()
         }
     }
 }
@@ -124,6 +126,14 @@ mod tests {
         assert_eq!(d.radius, (1.0 + REACH_TILES) * 20.0);
         let load = f32::from(reactor.load_permille) / 1000.0;
         assert!(d.strength > IDLE_STRENGTH && (d.strength - (0.25 + 0.75 * load)).abs() < 1e-6);
+    }
+
+    #[test]
+    fn hurt_sight_alone_needs_the_post_pass() {
+        let mut effects = Effects::default();
+        assert!(effects.is_empty());
+        effects.vision.blurred = true;
+        assert!(!effects.is_empty());
     }
 
     #[test]

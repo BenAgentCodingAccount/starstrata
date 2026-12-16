@@ -122,6 +122,10 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
     snapshot.site_menu = site_menu;
     snapshot.faced_site = faced_site;
     snapshot.player_action = player_action;
+    snapshot.vision = engine
+        .player()
+        .and_then(|p| engine.health_of(p))
+        .map_or_else(Default::default, |h| crate::render::vision::Vision::of(&h));
     snapshot.inventory = inventory;
     snapshot.ground_items = engine.ground_items();
     snapshot.crew = engine.crew_debug();
@@ -401,6 +405,7 @@ fn grid_layer_snapshot(
         site_menu: Vec::new(),
         faced_site: None,
         player_action: None,
+        vision: Default::default(),
         tile_states,
         headings,
         inventory: Vec::new(),

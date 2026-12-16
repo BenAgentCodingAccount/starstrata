@@ -38,6 +38,7 @@ fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
         site_menu: vec![],
         faced_site: None,
         player_action: None,
+        vision: Default::default(),
         level: 0,
         ladders: Default::default(),
         depth: 0,
