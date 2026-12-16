@@ -6,6 +6,8 @@
 //   power_output: power it feeds into a cable beside it each tick (default 0)
 //   heading:      as in tiles.ron (default: no heading)
 //   light:        light it gives off, 0 to 15 (default 0)
+//   light_color:  (r, g, b) its light is drawn in; drawing only (default
+//                 white)
 //   blocks_building: nothing can be built on its tiles (default false)
 //   size:         its footprint (w, h): w tiles right of the tile it stands
 //                 on and h tiles up, every one behaving as if it stood there
@@ -17,5 +19,5 @@
 //   sprite:       its picture under assets/sprites/, without the extension
 //                 (default: none, not drawn)
 [
-    (kind: 1, name: "Reactor", power_output: 20, light: 10, blocks_building: true, size: (2, 2), walkable: false, cost: [(4, 5), (6, 3)], sprite: "entities/reactor"),
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, cost: [(4, 5), (6, 3)], sprite: "entities/reactor"),
 ]

@@ -176,3 +176,17 @@ fn a_turned_tile_quad_finds_the_grid_point_under_it() {
         }
     }
 }
+
+#[test]
+fn light_is_drawn_in_its_hue_unless_lighting_is_off() {
+    let mut l = layer(&[".."], &[15, 15]);
+    l.light_hue = vec![[255, 128, 0], [255; 3]];
+    let (atlas, r) = one(&l);
+    let m = u16::from(brightness(15));
+    let warm = [255u16, 128, 0].map(|c| (m * c / 255) as u8);
+    assert_eq!(atlas.texels[atlas.index(r, 0, 0)][..3], warm);
+    l.lighting_enabled = false;
+    let (atlas, r) = one(&l);
+    let white = brightness(MAX_LEVEL);
+    assert_eq!(atlas.texels[atlas.index(r, 0, 0)][..3], [white; 3]);
+}

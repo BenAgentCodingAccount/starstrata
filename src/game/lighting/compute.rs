@@ -1,8 +1,8 @@
 //! Working out light levels: the sources, and how far their light spreads
 //! over one level or over all of a grid's levels at once.
 
-use super::{blocks_light, Light, LightMap};
-use crate::game::defs::Defs;
+use super::{blocks_light, Light, LightMap, LightSource};
+use crate::game::defs::{Defs, LightColor};
 use crate::game::power::PowerStatus;
 use crate::game::world::{Position, TileMap, TileState};
 
@@ -98,9 +98,10 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
             buckets[usize::from(lvl)].push((li, x, y));
         }
     };
-    for (li, level) in levels.iter().enumerate() {
-        for (x, y, lvl) in sources(level) {
-            raise(&mut values, &mut buckets, li, x, y, lvl);
+    let found: Vec<Vec<LightSource>> = levels.iter().map(sources).collect();
+    for (li, level_sources) in found.iter().enumerate() {
+        for s in level_sources {
+            raise(&mut values, &mut buckets, li, s.x, s.y, s.level);
         }
     }
     for lvl in (1..=Light::MAX_LIGHT).rev() {
@@ -130,7 +131,16 @@ pub fn compute_levels_light(levels: &[LevelLight]) -> Vec<LightMap> {
     levels
         .iter()
         .zip(values)
-        .map(|(l, v)| LightMap::from_levels(l.tile_map.width(), l.tile_map.height(), v))
+        .zip(found)
+        .map(|((l, v), s)| {
+            let (map, width) = (l.tile_map, usize::from(l.tile_map.width()));
+            let blocks = |idx: usize| {
+                let (x, y) = ((idx % width) as u16, (idx / width) as u16);
+                blocks_light(l.defs, map, x, y)
+            };
+            let hues = super::hue::hues(width, &v, blocks, &s);
+            LightMap::from_levels(map.width(), map.height(), v, s, hues)
+        })
         .collect()
 }
 
@@ -140,37 +150,40 @@ fn opens(up: &[(u16, u16)], x: u16, y: u16) -> bool {
         .is_ok()
 }
 
-/// Every light source on a level, as `(x, y, level)`. Tiles come from the
-/// powered list: only powered ones shine, and not when switched off (a
-/// tile with no state counts as on).
-fn sources(level: &LevelLight) -> Vec<(u16, u16, u8)> {
+/// Every light source on a level. Tiles come from the powered list: only
+/// powered ones shine, and not when switched off (a tile with no state
+/// counts as on).
+fn sources(level: &LevelLight) -> Vec<LightSource> {
     let (map, defs) = (level.tile_map, level.defs);
-    let mut sources: Vec<(u16, u16, u8)> = Vec::new();
+    let mut sources: Vec<LightSource> = Vec::new();
+    let mut add = |x: u16, y: u16, level: u8, color: LightColor| {
+        sources.push(LightSource { x, y, level, color });
+    };
     for &(x, y) in &level.power.powered {
         let Some(kind) = map.tile(x, y) else { continue };
         let off = matches!(map.state(x, y), Some(TileState::Machine { on: false }));
-        let light = defs.tile(kind).light;
-        if light > 0 && !off {
-            sources.push((x, y, light));
+        let def = defs.tile(kind);
+        if def.light > 0 && !off {
+            add(x, y, def.light, def.light_color);
         }
     }
     for &(x, y, wall) in &level.power.powered_fixtures {
         let Some(fixture) = map.fixture((x, y, wall)) else {
             continue;
         };
-        let light = defs.fixture(fixture.kind).light;
-        if light > 0 && fixture.on {
-            sources.push((x, y, light));
+        let def = defs.fixture(fixture.kind);
+        if def.light > 0 && fixture.on {
+            add(x, y, def.light, def.light_color);
         }
     }
     for (pos, kind) in level.decorations {
         let light = defs.decoration_light(*kind);
         if light > 0 {
-            sources.push((pos.x, pos.y, light));
+            add(pos.x, pos.y, light, defs.decoration_light_color(*kind));
         }
     }
     if let Some(pos) = level.player {
-        sources.push((pos.x, pos.y, PLAYER_LIGHT));
+        add(pos.x, pos.y, PLAYER_LIGHT, LightColor::WHITE);
     }
     sources
 }
@@ -412,6 +425,33 @@ mod tests {
         );
         assert_eq!(light_at(&lm, 20, 20), 10);
         assert_eq!(light_at(&lm, 21, 20), 9);
+    }
+
+    #[test]
+    fn the_map_keeps_its_sources_and_their_colours() {
+        let defs = crate::game::defs::Defs::builtin();
+        let tile_map = empty_map();
+        let lm = compute_light_map(
+            defs,
+            &tile_map,
+            &PowerStatus::new(),
+            &[(Position::primary(20, 20), 1)],
+            Some(Position::primary(3, 4)),
+        );
+        let reactor = LightSource {
+            x: 20,
+            y: 20,
+            level: 10,
+            color: defs.decoration_light_color(1),
+        };
+        let player = LightSource {
+            x: 3,
+            y: 4,
+            level: PLAYER_LIGHT,
+            color: LightColor::WHITE,
+        };
+        assert_eq!(lm.sources(), [reactor, player]);
+        assert_ne!(reactor.color, LightColor::WHITE, "the reactor glows");
     }
 
     #[test]

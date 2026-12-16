@@ -13,8 +13,8 @@
 //! [`LightRegion`], its tiles one texel each, ringed by one texel copied
 //! from its edge so a blend at the map's edge reads the edge tile. A texel
 //! holds the tile's brightness in RGB (the same multiplier the per-tile
-//! renderer uses) and, in alpha, whether the tile blocks light (255) or not
-//! (0).
+//! renderer uses, in its light's colour, [`RenderSnapshot::light_hue`])
+//! and, in alpha, whether the tile blocks light (255) or not (0).
 //!
 //! [`LightAtlas::sample`] is the shader's blend done on the CPU, for tests
 //! and anything drawn as one quad; `quad.wgsl` must match it.
@@ -109,10 +109,15 @@ impl LightAtlas {
         for ty in -1..=h {
             for tx in -1..=w {
                 let idx = (ty.clamp(0, h - 1) * w + tx.clamp(0, w - 1)) as usize;
-                let m = brightness(drawn_level(layer, idx));
+                let m = u16::from(brightness(drawn_level(layer, idx)));
+                let hue = match layer.light_hue.get(idx) {
+                    Some(hue) if layer.lighting_enabled => *hue,
+                    _ => [255; 3],
+                };
+                let [red, green, blue] = hue.map(|c| (m * u16::from(c) / 255) as u8);
                 let a = if blocks(layer, idx) { 255 } else { 0 };
                 let at = self.index(r, tx, ty);
-                self.texels[at] = [m, m, m, a];
+                self.texels[at] = [red, green, blue, a];
             }
         }
     }

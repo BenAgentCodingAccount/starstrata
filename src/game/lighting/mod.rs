@@ -14,12 +14,13 @@
 //! See AGENTS.md Rule #1 and Rule #2.
 
 mod compute;
+pub mod hue;
 mod system;
 
 pub use compute::{compute_levels_light, compute_light_map, LevelLight, PLAYER_LIGHT};
 pub use system::{light_system, LightState};
 
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, LightColor};
 use crate::game::world::{TileMap, TileState};
 
 /// A light level.
@@ -54,13 +55,33 @@ impl Light {
     }
 }
 
-/// A resource holding one [`Light`] per tile, row-major.
+/// A resource holding one [`Light`] per tile, row-major, and the sources
+/// it spread from.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct LightMap {
     width: u16,
     height: u16,
     /// One `Light` per tile, row-major (`y * width + x`).
     lights: Vec<Light>,
+    /// The sources on this level, in the order they were found.
+    sources: Vec<LightSource>,
+    /// The colour of each tile's light, row-major ([`hue::hues`]); empty
+    /// when every source is white.
+    hues: Vec<[u8; 3]>,
+}
+
+/// One light source on a level: where it is, how bright, and the colour
+/// its kind's light is drawn in (from the defs; only viewports read it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LightSource {
+    /// Column.
+    pub x: u16,
+    /// Row.
+    pub y: u16,
+    /// Its light level.
+    pub level: u8,
+    /// The colour its light is drawn in.
+    pub color: LightColor,
 }
 
 impl LightMap {
@@ -70,6 +91,8 @@ impl LightMap {
             width,
             height,
             lights: vec![Light::dimmed(); usize::from(width) * usize::from(height)],
+            sources: Vec::new(),
+            hues: Vec::new(),
         }
     }
 
@@ -81,12 +104,32 @@ impl LightMap {
         self.lights[self.index(x, y)]
     }
 
-    /// A light map of `width` × `height` from row-major levels.
-    fn from_levels(width: u16, height: u16, levels: Vec<u8>) -> Self {
+    /// The sources the light spread from.
+    pub fn sources(&self) -> &[LightSource] {
+        &self.sources
+    }
+
+    /// The colour of each tile's light, row-major, for viewports to draw
+    /// it in ([`hue::hues`]); empty when it is all white.
+    pub fn hues(&self) -> &[[u8; 3]] {
+        &self.hues
+    }
+
+    /// A light map of `width` × `height` from row-major levels, spread from
+    /// `sources`, with each tile's hue.
+    fn from_levels(
+        width: u16,
+        height: u16,
+        levels: Vec<u8>,
+        sources: Vec<LightSource>,
+        hues: Vec<[u8; 3]>,
+    ) -> Self {
         Self {
             width,
             height,
             lights: levels.into_iter().map(|level| Light { level }).collect(),
+            sources,
+            hues,
         }
     }
 

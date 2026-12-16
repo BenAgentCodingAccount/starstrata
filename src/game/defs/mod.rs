@@ -34,6 +34,7 @@ mod encumbrance;
 mod fixtures;
 mod items;
 mod layers;
+mod light_color;
 mod medical;
 mod medicine;
 mod outfits;
@@ -50,6 +51,7 @@ pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
 pub use items::{ItemDef, StartItem, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
+pub use light_color::LightColor;
 pub use medical::{
     BleedDef, BloodDef, BreathingDef, HealDef, MedicalDef, OrganDef, OrganStrainDef, PartDef,
     ReactionDef, SpillDef, StaminaDef, VacuumDef,
@@ -122,6 +124,9 @@ pub struct TileDef {
     /// [`Light::MAX_LIGHT`]. Default 0.
     #[serde(default)]
     pub light: u8,
+    /// The colour its light is drawn in. Default white.
+    #[serde(default)]
+    pub light_color: LightColor,
     /// It stops light spreading across the level; a kind that opens (a
     /// door, an airlock) only while closed. Default false.
     #[serde(default)]
@@ -206,6 +211,9 @@ pub struct DecorationDef {
     /// Light it gives off, up to [`Light::MAX_LIGHT`]. Default 0.
     #[serde(default)]
     pub light: u8,
+    /// The colour its light is drawn in. Default white.
+    #[serde(default)]
+    pub light_color: LightColor,
     /// Nothing can be built on its tiles while it stands there. Default
     /// false.
     #[serde(default)]
@@ -558,6 +566,13 @@ impl Defs {
     /// The light decoration kind `kind` gives off (0 if undefined).
     pub fn decoration_light(&self, kind: u16) -> u8 {
         self.decoration(kind).map_or(0, |d| d.light)
+    }
+
+    /// The colour decoration kind `kind`'s light is drawn in (white if
+    /// undefined).
+    pub fn decoration_light_color(&self, kind: u16) -> LightColor {
+        self.decoration(kind)
+            .map_or(LightColor::WHITE, |d| d.light_color)
     }
 
     /// Whether decoration kind `kind` stops building on its tile (false if

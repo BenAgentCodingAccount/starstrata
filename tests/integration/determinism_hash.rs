@@ -310,9 +310,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// body changed.
 /// Updated for the stocked demo medbay (medical 5e): new furniture and
 /// stock, and machines drawing power.
-/// Updated when six items got sprites (art batch 3): the stored item
-/// definitions changed.
-const DEMO_SCENE_HASH_1000: u64 = 12790908690103566039;
+/// Updated when the stored definitions last changed (light colours).
+const DEMO_SCENE_HASH_1000: u64 = 15019039709704814264;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -478,9 +477,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// body changed.
 /// Updated for the stocked demo medbay (medical 5e): new furniture and
 /// stock, and machines drawing power.
-/// Updated when six items got sprites (art batch 3): the stored item
-/// definitions changed.
-const DEMO_CREW_HASH_3000: u64 = 7189513316305100741;
+/// Updated when the stored definitions last changed (light colours).
+const DEMO_CREW_HASH_3000: u64 = 12035597391401586542;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

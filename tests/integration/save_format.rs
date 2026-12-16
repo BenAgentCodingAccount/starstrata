@@ -403,6 +403,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 sight: true,
             },
             light: 1,
+            light_color: starstrata::game::defs::LightColor(1, 2, 3),
             blocks_light: true,
             walkable: false,
             room: starstrata::game::defs::RoomPart::Bound,
@@ -425,6 +426,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 mirror_west: false,
             },
             light: 10,
+            light_color: starstrata::game::defs::LightColor(4, 5, 6),
             blocks_building: true,
             size: (2, 2),
             walkable: false,
@@ -437,6 +439,7 @@ fn sample_defs() -> starstrata::game::Defs {
             mounts_on: vec![TileKind::Wall],
             power_draw: 2,
             light: 15,
+            light_color: starstrata::game::defs::LightColor(7, 8, 9),
             cost: vec![(4, 1), (5, 1)],
             sprite: "entities/fixtures/wall_light".to_string(),
         }],
@@ -747,6 +750,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // organs, the `Operate` command, the `Operation` and `OrganDamage`
     // components).
     (41, 0x18d2330125a4a30d),
+    // 42: light colours (`light_color` on tile, decoration and fixture
+    // definitions; drawing only).
+    (42, 0x53a705ca61141d20),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

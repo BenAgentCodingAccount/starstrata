@@ -176,6 +176,17 @@ pub(super) fn light_mul(level: u8) -> [u8; 4] {
     [m, m, m, 255]
 }
 
+/// A colour multiplier `mul` in light of colour `hue`.
+pub(super) fn tinted(mul: [u8; 4], hue: [u8; 3]) -> [u8; 4] {
+    let t = |m: u8, h: u8| (u16::from(m) * u16::from(h) / 255) as u8;
+    [
+        t(mul[0], hue[0]),
+        t(mul[1], hue[1]),
+        t(mul[2], hue[2]),
+        mul[3],
+    ]
+}
+
 /// Build the quads for one frame.
 ///
 /// Layers, back to front:

@@ -13,6 +13,11 @@
 //! exactly 32; the lit one still shrinks the art, but its dim light keeps the
 //! dropped lines within tolerance.
 //!
+//! The GPU's smooth, coloured light (`gpu::light_field`) is its own and
+//! the CPU fallback does not draw it, so these scenes draw the GPU's light
+//! per tile ([`RenderAssets::per_tile_light`]), as the CPU does; the smooth
+//! light's blend is unit-tested on its own.
+//!
 //! Needs a GPU adapter. Without one (CI runners), each test prints a note
 //! and passes.
 
@@ -46,6 +51,7 @@ fn gpu() -> Option<OffscreenGpu> {
 fn assets(with_sprites: bool) -> RenderAssets {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     let mut assets = RenderAssets::new();
+    assets.per_tile_light = true;
     if with_sprites {
         assets.load_from(&root, Defs::builtin());
     } else {

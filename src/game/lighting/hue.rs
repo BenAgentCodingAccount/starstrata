@@ -1,0 +1,153 @@
+//! The colour of each tile's light, for viewports to draw it in: worked
+//! out from the light levels spread and the sources they spread from. No
+//! rule of the game reads it (AGENTS.md Rule #1: it is a property of the
+//! light, like its level, not a way of drawing it).
+//!
+//! Light drops by one level a tile, so a lit tile at level `L` that is not
+//! a source got its light from an open neighbour at `L + 1`. Taking tiles
+//! from the brightest down, each takes the average hue of its open
+//! neighbours one level brighter (a source tile takes its sources' hue), so
+//! a hue follows exactly the paths its light took: round walls, through
+//! doors, and blended where equal lights meet. A lit tile with no such
+//! neighbour on its level (lit through a hole from another level) is white.
+
+use super::{Light, LightSource};
+use crate::game::defs::LightColor;
+
+/// The hue of each tile, row-major, for a `width`-wide level with light
+/// `levels` (row-major), where `blocks(idx)` says whether a tile blocks
+/// light. Empty when every source is white: then every tile is.
+pub fn hues(
+    width: usize,
+    levels: &[u8],
+    blocks: impl Fn(usize) -> bool,
+    sources: &[LightSource],
+) -> Vec<[u8; 3]> {
+    if sources.iter().all(|s| s.color == LightColor::WHITE) || width == 0 {
+        return Vec::new();
+    }
+    let n = levels.len();
+    let height = n / width;
+    // Sources that still shine at full strength on their tile.
+    let mut seed: Vec<([u32; 3], u32)> = vec![([0; 3], 0); n];
+    for s in sources {
+        let idx = usize::from(s.y) * width + usize::from(s.x);
+        if levels.get(idx) == Some(&s.level) {
+            let (sum, count) = &mut seed[idx];
+            for (c, v) in sum.iter_mut().zip([s.color.0, s.color.1, s.color.2]) {
+                *c += u32::from(v);
+            }
+            *count += 1;
+        }
+    }
+    let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); usize::from(Light::MAX_LIGHT) + 1];
+    for (idx, &lvl) in levels.iter().enumerate() {
+        if lvl > 0 {
+            buckets[usize::from(lvl.min(Light::MAX_LIGHT))].push(idx);
+        }
+    }
+    let mut hue = vec![[255u8; 3]; n];
+    for lvl in (1..=Light::MAX_LIGHT).rev() {
+        for &idx in &buckets[usize::from(lvl)] {
+            let (sum, count) = seed[idx];
+            let (sum, count) = if count > 0 {
+                (sum, count)
+            } else {
+                from_brighter(idx, width, height, lvl, levels, &blocks, &hue)
+            };
+            if count > 0 {
+                hue[idx] = sum.map(|c| (c / count) as u8);
+            }
+        }
+    }
+    hue
+}
+
+/// The summed hue and count of tile `idx`'s open side neighbours one level
+/// brighter than `lvl` (their hue is already final).
+fn from_brighter(
+    idx: usize,
+    width: usize,
+    height: usize,
+    lvl: u8,
+    levels: &[u8],
+    blocks: &impl Fn(usize) -> bool,
+    hue: &[[u8; 3]],
+) -> ([u32; 3], u32) {
+    let (x, y) = (idx % width, idx / width);
+    let mut sum = [0u32; 3];
+    let mut count = 0;
+    let sides = [
+        (y > 0).then(|| idx - width),
+        (x + 1 < width).then_some(idx + 1),
+        (y + 1 < height).then(|| idx + width),
+        (x > 0).then(|| idx - 1),
+    ];
+    for nb in sides.into_iter().flatten() {
+        if levels[nb] == lvl.saturating_add(1) && !blocks(nb) {
+            for (c, v) in sum.iter_mut().zip(hue[nb]) {
+                *c += u32::from(v);
+            }
+            count += 1;
+        }
+    }
+    (sum, count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RED: LightColor = LightColor(255, 0, 0);
+    const BLUE: LightColor = LightColor(0, 0, 255);
+
+    fn source(x: u16, y: u16, level: u8, color: LightColor) -> LightSource {
+        LightSource { x, y, level, color }
+    }
+
+    #[test]
+    fn white_sources_give_no_hues() {
+        let levels = [3, 2, 1];
+        let s = [source(0, 0, 3, LightColor::WHITE)];
+        assert!(hues(3, &levels, |_| false, &s).is_empty());
+    }
+
+    #[test]
+    fn a_hue_follows_its_light() {
+        let levels = [3, 2, 1, 0];
+        let s = [source(0, 0, 3, RED)];
+        let h = hues(4, &levels, |_| false, &s);
+        assert_eq!(h[..3], [[255, 0, 0]; 3]);
+        assert_eq!(h[3], [255; 3], "unlit stays white");
+    }
+
+    #[test]
+    fn equal_lights_blend_where_they_meet() {
+        // Red at the left, blue at the right, both level 2: the middle tile
+        // is lit 1 by each.
+        let levels = [2, 1, 2];
+        let s = [source(0, 0, 2, RED), source(2, 0, 2, BLUE)];
+        let h = hues(3, &levels, |_| false, &s);
+        assert_eq!(h[1], [127, 0, 127]);
+    }
+
+    #[test]
+    fn a_hue_does_not_cross_a_wall() {
+        // A red room | wall | a white-lit room: the wall is lit from the
+        // red side but passes nothing on.
+        let levels = [5, 4, 4, 5];
+        let s = [source(0, 0, 5, RED), source(3, 0, 5, LightColor::WHITE)];
+        let h = hues(4, &levels, |i| i == 1, &s);
+        assert_eq!(h[2], [255; 3], "lit from the white side only");
+        assert_eq!(h[1], [255, 0, 0], "the wall's face takes the red");
+    }
+
+    #[test]
+    fn a_dimmed_source_takes_the_brighter_light() {
+        // A red source of 1 sits where a white one gives 3.
+        let levels = [3, 2];
+        let s = [source(0, 0, 3, LightColor::WHITE), source(1, 0, 1, RED)];
+        let h = hues(2, &levels, |_| false, &s);
+        assert_eq!(h[1], [255; 3]);
+    }
+}
