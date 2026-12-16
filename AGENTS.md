@@ -111,7 +111,7 @@ starstrata/
 │   │   ├── pull/        # Pulling a person or loose item behind you (`Pulling`; `movement_system` takes the command and brings it along)
 │   │   ├── look/        # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
-│   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`), a body for the health doll (`health.rs`), the analyzer's readout and what anyone sees (`scan.rs`), power producers and their load (`power.rs`) (no sprites)
+│   │   ├── view/        # Read-only views for viewports: `things_on`, `ground_items`, `crew_debug`; carried items and `can_move_item` (`equipment.rs`), load (`load.rs`), item kinds per slot for drawing gear (`gear.rs`), a body for the health doll (`health.rs`), the analyzer's readout and what anyone sees (`scan.rs`), power producers, and powered lights, with their networks' load (`power.rs`) (no sprites)
 │   │   ├── read.rs      # `read::with::<C>(&world)`: read entities through `&World` (read-only accessors take `&self`)
 │   │   ├── pathfinding.rs, routine.rs, rng.rs, trig.rs, action.rs
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes, drawn as text floor plans (`demo_scene/plan.rs`: the legend): the station's level 0 (`station.rs`), its reactor hall and lounge (`demo_levels.rs`), the shuttle (`shuttle.rs`), the outpost (`outpost/`)

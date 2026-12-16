@@ -457,8 +457,10 @@ impl GpuCore {
             });
         let clear = wgpu::LoadOp::Clear(clear_color(self.srgb_target));
         let effects = &batch.effects;
-        self.animating =
-            !effects.distortions.is_empty() || effects.vision.moves() || batch.light.air_moving;
+        self.animating = !effects.distortions.is_empty()
+            || effects.vision.moves()
+            || batch.light.air_moving
+            || batch.light.flickering;
         let (world, count) = (world as u32, count as u32);
         let quads = &self.pipeline;
         if batch.effects.is_empty() {

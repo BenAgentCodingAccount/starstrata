@@ -415,6 +415,7 @@ fn grid_layer_snapshot(
         power: PowerView {
             generators: engine.generators(grid, z),
             dark_lights: super::power::dark_lights(level, engine.defs()),
+            light_loads: engine.light_loads(grid, z),
             ..super::power::power_view(level)
         },
         atmos: AtmosView {
