@@ -33,6 +33,9 @@
 //                Gear stacks in layers.ron's order. A picture whose file
 //                is missing is not drawn (one warning when sprites load).
 //                See docs/design/inventory-equipment.md, "Sprite layers".
+//   size:        its size class (Tiny, Small, Normal, Bulky, Huge), when it
+//                is not the one its mass and volume give in sizes.ron
+//                (default: by mass and volume)
 //   protection:  what it does for its wearer (default: nothing):
 //                (seals: part of a pressure seal; a worn head item and
 //                outer suit that both seal keep out vacuum,
