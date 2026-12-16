@@ -2,7 +2,8 @@
 //
 // Flags: bit 0 marks a world quad; bit 1 a tile quad lit per pixel from
 // the light texture, with bits 2-3 the quarter turns its rectangle is
-// turned from its grid; bit 4 a glow mask; bits 8 and up are the atlas
+// turned from its grid; bit 4 a glow mask; bit 5 a working screen's glow,
+// which comes to life (screen_life); bits 8 and up are the atlas
 // page (the texture array layer) its image is on. The light word is the texel of its layer's
 // tile (0, 0) in the light texture: column in the low half, row in the high.
 //
@@ -57,6 +58,8 @@ struct VertexOut {
     @location(6) @interpolate(flat) light_origin: vec2<i32>,
     // 1 for a glow mask (flags bit 4).
     @location(7) @interpolate(flat) glow: u32,
+    // 1 for a working screen's glow (flags bit 5).
+    @location(8) @interpolate(flat) screen: u32,
 };
 
 @vertex
@@ -101,6 +104,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
     out.lit = (inst.flags >> 1u) & 1u;
     out.light_origin = vec2<i32>(i32(inst.light & 0xffffu), i32(inst.light >> 16u));
     out.glow = (inst.flags >> 4u) & 1u;
+    out.screen = (inst.flags >> 5u) & 1u;
     return out;
 }
 
@@ -194,6 +198,33 @@ fn flicker_dip(time: f32) -> f32 {
     let dip = step(0.45, hash2(vec2<f32>(beat, 3.0))) * burst;
     let hum = 0.5 + 0.5 * sin(time * 9.0 + sin(time * 2.3) * 3.0);
     return dip * 0.4 + hum * 0.05;
+}
+
+// A working screen's brightness at grid point `g`, at most 1: it breathes
+// slowly, and now and then a dim scanline runs down it (a dark line reads
+// on a screen already at full brightness). Each screen (its tile) keeps its
+// own pace.
+fn screen_life(g: vec2<f32>, time: f32) -> f32 {
+    let tile = floor(g);
+    let phase = hash2(tile + vec2<f32>(17.0, 31.0));
+    let breathe = 0.88 + 0.12 * sin(time * (1.1 + phase * 0.6) + phase * 6.28);
+    // The line crosses the tile in about a second, then rests for two.
+    let run = fract(time * 0.33 + phase);
+    let line = 1.0 - smoothstep(0.0, 0.05, abs(fract(g.y) - run * 3.0));
+    return breathe * (1.0 - line * 0.45);
+}
+
+// What a glow mask shines at: faltering with its light, and alive when it
+// is a working screen.
+fn glow_shine(in: VertexOut) -> f32 {
+    var k = 1.0;
+    if (in.lit == 1u) {
+        k = glow_flicker(in.grid, in.light_origin);
+    }
+    if (in.screen == 1u) {
+        k = k * screen_life(in.grid, g_time());
+    }
+    return k;
 }
 
 // Light at `g` as smooth_light gives it, dimmed while it flickers.
@@ -307,9 +338,9 @@ fn g_time() -> f32 {
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
     var rgb = t.rgb * in.mul.rgb;
-    if (in.lit == 1u && in.glow == 1u) {
-        // A glow mask shines at full brightness, but falters with its light.
-        rgb = rgb * glow_flicker(in.grid, in.light_origin);
+    if (in.glow == 1u) {
+        // A glow mask shines at full brightness (glow_shine).
+        rgb = rgb * glow_shine(in);
     } else if (in.lit == 1u) {
         rgb = rgb * lit_by(in.grid, in.light_origin);
         rgb = air_look(rgb, in.grid, in.light_origin);
@@ -333,10 +364,7 @@ fn fs_glow(in: VertexOut) -> @location(0) vec4<f32> {
     let a = t.a * in.mul.a;
     var rgb = vec3<f32>(0.0);
     if (in.glow == 1u) {
-        rgb = t.rgb;
-        if (in.lit == 1u) {
-            rgb = rgb * glow_flicker(in.grid, in.light_origin);
-        }
+        rgb = t.rgb * glow_shine(in);
         if (g.dest.z > 0.5) {
             rgb = srgb_to_linear(rgb);
         }

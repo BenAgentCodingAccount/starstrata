@@ -460,7 +460,11 @@ impl GpuCore {
         self.animating = !effects.distortions.is_empty()
             || effects.vision.moves()
             || batch.light.air_moving
-            || batch.light.flickering;
+            || batch.light.flickering
+            // Working screens come to life (quad.wgsl's screen_life).
+            || batch.quads[..batch.world_quads.min(batch.quads.len())]
+                .iter()
+                .any(|q| q.image.is_screen());
         let (world, count) = (world as u32, count as u32);
         let quads = &self.pipeline;
         if batch.effects.is_empty() {

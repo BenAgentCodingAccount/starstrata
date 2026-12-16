@@ -10,7 +10,8 @@ use super::batch::{ImageKey, Quad, Space};
 /// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4,
 /// light 1. Attributes are packed tightly, in this order (see
 /// `quad.wgsl`). The flags word holds the space in bit 0, [`LIT_FLAG`] and
-/// the light's quarter turns from bit [`TURNS_SHIFT`], [`GLOW_FLAG`], and
+/// the light's quarter turns from bit [`TURNS_SHIFT`], [`GLOW_FLAG`],
+/// [`SCREEN_FLAG`], and
 /// the atlas page from bit [`PAGE_SHIFT`]. The light word is the light region's texel
 /// column in its low half and row in its high half.
 pub(super) const INSTANCE_WORDS: usize = 16;
@@ -23,6 +24,9 @@ const LIT_FLAG: u32 = 1 << 1;
 const TURNS_SHIFT: u32 = 2;
 /// Flags bit: the quad is a glow mask (drawn unlit, and bloomed).
 const GLOW_FLAG: u32 = 1 << 4;
+/// Flags bit: the quad is a working screen's glow, which comes to life
+/// ([`ImageKey::is_screen`]).
+const SCREEN_FLAG: u32 = 1 << 5;
 /// Where the atlas page starts in an instance's flags word.
 const PAGE_SHIFT: u32 = 8;
 
@@ -69,7 +73,13 @@ pub(super) fn pack_instances(
         let lit = q
             .light
             .map_or(0, |l| LIT_FLAG | u32::from(l.turns & 3) << TURNS_SHIFT);
-        let glow = if q.image.is_glow() { GLOW_FLAG } else { 0 };
+        let glow = if q.image.is_screen() {
+            GLOW_FLAG | SCREEN_FLAG
+        } else if q.image.is_glow() {
+            GLOW_FLAG
+        } else {
+            0
+        };
         word(space | lit | glow | spot.page << PAGE_SHIFT);
         for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
             word(v.to_bits());
@@ -122,7 +132,32 @@ mod tests {
             &mut out,
         );
         let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
-        assert_eq!(flags & GLOW_FLAG, GLOW_FLAG);
+        assert_eq!(flags & (GLOW_FLAG | SCREEN_FLAG), GLOW_FLAG);
+    }
+
+    #[test]
+    fn a_working_screen_glow_is_flagged_alive() {
+        use crate::render::graphics::tilemap_renderer::TileVisual;
+        let screen = ImageKey::TileGlow(
+            TileVisual::Machine.index() as u8,
+            crate::game::heading::Heading::S,
+        );
+        let lamp = ImageKey::TileGlow(
+            TileVisual::Lamp.index() as u8,
+            crate::game::heading::Heading::S,
+        );
+        assert!(screen.is_screen() && !lamp.is_screen());
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(screen, 1, 1, &[255; 4]);
+        let mut out = Vec::new();
+        pack_instances(
+            &[Quad::image(Space::World, [0.0; 4], screen)],
+            usize::MAX,
+            &layout,
+            &mut out,
+        );
+        let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
+        assert_eq!(flags & (GLOW_FLAG | SCREEN_FLAG), GLOW_FLAG | SCREEN_FLAG);
     }
 
     #[test]
