@@ -13,6 +13,7 @@ mod build;
 mod entities;
 mod laid;
 mod layers;
+mod power;
 mod site_menu;
 #[cfg(test)]
 mod tests;
@@ -431,6 +432,9 @@ pub struct PowerView {
     /// The power producers (reactors) on the level and how loaded each is
     /// ([`crate::game::view::GeneratorView`]), for effects.
     pub generators: Vec<crate::game::view::GeneratorView>,
+    /// Every tile whose kind gives light but that does not shine now
+    /// (unpowered or switched off), sorted by `(x, y)`: it does not glow.
+    pub dark_lights: Vec<(u16, u16)>,
 }
 
 impl RenderSnapshot {

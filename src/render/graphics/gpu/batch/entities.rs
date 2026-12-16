@@ -2,6 +2,7 @@
 //! grid but the one the player is on while nothing turns it (the CPU one
 //! then draws that grid with its sprite renderer, which never turns).
 
+use super::glow::{entity_glow, glow_quad};
 use super::{light_mul, tinted, ImageKey, Pose, Quad, Space};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
@@ -34,16 +35,18 @@ use crate::render::snapshot::{RenderSnapshot, SpriteId};
 /// quarter turn round shows its south-facing image.
 ///
 /// Each sprite is lit by its tile's light level, in its light's colour
-/// ([`RenderSnapshot::light_hue`]) when `coloured`.
+/// ([`RenderSnapshot::light_hue`]) when `shine.coloured`, and its glow mask
+/// goes over it when `shine.glow` ([`super::glow`]).
 pub fn push_entities(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     pose: Pose,
     up: Pose,
-    coloured: bool,
+    shine: Shine,
     quads: &mut Vec<Quad>,
 ) {
+    let coloured = shine.coloured;
     let turns = (pose.quarter_turns() + 4 - up.quarter_turns()) % 4;
     let foot = |e: &RenderEntity| foot_point(e, pose, up);
     // How low a foot is along "up": lower draws in front.
@@ -79,6 +82,10 @@ pub fn push_entities(
                 };
                 if let Some(quad) = at.quad(entity, id, sprite, def, pick) {
                     quads.push(quad);
+                    let glow = shine.glow.then(|| entity_glow(assets, id, pick.image));
+                    if let Some(key) = glow.flatten() {
+                        quads.push(glow_quad(&quad, key));
+                    }
                 }
             }
         }
@@ -100,6 +107,15 @@ pub fn push_entities(
         quad.pose = at_foot(up, x, y);
         quads.push(quad);
     }
+}
+
+/// How a layer's entities are lit.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Shine {
+    /// Light each in its tile's light colour.
+    pub coloured: bool,
+    /// Draw glow masks over them.
+    pub glow: bool,
 }
 
 /// Where an entity's sprites go this frame.

@@ -192,6 +192,21 @@ fn every_sprite_is_there_at_its_size_and_nothing_else() {
     }
     let mut have = BTreeSet::new();
     all_files(&sprite_dir(), "", &mut have);
+    // A glow mask, `<sprite>_glow.png`, may sit beside any sprite in the
+    // spec, at its size.
+    for rel in &have {
+        if let Some(base) = rel.strip_suffix("_glow.png") {
+            let sprite = format!("{base}.png");
+            if want.contains(&sprite) {
+                assert_eq!(
+                    open(rel).dimensions(),
+                    open(&sprite).dimensions(),
+                    "{rel} size"
+                );
+                want.insert(rel.clone());
+            }
+        }
+    }
     let extra: Vec<_> = have.difference(&want).collect();
     assert!(extra.is_empty(), "files not in the spec: {extra:?}");
 }

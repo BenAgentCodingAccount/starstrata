@@ -12,6 +12,8 @@ const MAX_DISTORTIONS: u32 = 16u;
 struct Post {
     // target width, target height, time in seconds, distortion count
     head: vec4<f32>,
+    // the bloom's strength (0: no glow this frame), unused, unused, unused
+    glow: vec4<f32>,
     // centre x, centre y, radius, strength (pixels; strength 0 to 1)
     distortions: array<vec4<f32>, 16>,
 };
@@ -19,6 +21,8 @@ struct Post {
 @group(0) @binding(0) var<uniform> post: Post;
 @group(0) @binding(1) var scene: texture_2d<f32>;
 @group(0) @binding(2) var scene_sampler: sampler;
+// The glow masks, half size and blurred (see post/bloom.rs).
+@group(0) @binding(3) var bloom: texture_2d<f32>;
 
 struct VertexOut {
     @builtin(position) position: vec4<f32>,
@@ -62,5 +66,10 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let size = post.head.xy;
     let p = in.position.xy;
     let uv = (p + ripple(p)) / size;
-    return textureSample(scene, scene_sampler, uv);
+    var colour = textureSample(scene, scene_sampler, uv);
+    // Added unrippled: the light round a lamp stays put. Sampled always
+    // (uniform control flow), weighed 0 with no glow.
+    let glow = textureSample(bloom, scene_sampler, p / size).rgb;
+    colour = vec4<f32>(colour.rgb + glow * post.glow.x, colour.a);
+    return colour;
 }

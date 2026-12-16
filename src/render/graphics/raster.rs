@@ -23,7 +23,7 @@ use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics::tilemap_renderer::TileVisual;
 
 /// The sprite behind an image key, if loaded. Solid quads and glyphs have
-/// none.
+/// none, and nor do glow masks: the CPU draws no glow.
 pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
     match key {
         ImageKey::Tile(i, heading) => TileVisual::ALL
@@ -38,7 +38,10 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
             .images(id)
             .and_then(|(images, _)| images.image(heading)),
         ImageKey::SiteOverlay => assets.site_overlay.as_ref(),
-        ImageKey::White | ImageKey::Glyph(_) => None,
+        ImageKey::White
+        | ImageKey::Glyph(_)
+        | ImageKey::TileGlow(..)
+        | ImageKey::EntityGlow(..) => None,
     }
 }
 

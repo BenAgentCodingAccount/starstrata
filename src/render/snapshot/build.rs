@@ -2,13 +2,10 @@
 //! other grid's level at the same world level posed around it, and the
 //! player's HUD data.
 
-use std::collections::HashSet;
-
 use super::site_menu::{site_label, site_menu_at};
 use super::*;
 use crate::game::atmosphere::holds_air;
 use crate::game::construction::SiteAction;
-use crate::game::level::Level;
 use crate::game::sight::SightDown;
 use crate::game::vertical::ladder_ends;
 use crate::game::world::Heading;
@@ -411,7 +408,8 @@ fn grid_layer_snapshot(
         crew: Vec::new(),
         power: PowerView {
             generators: engine.generators(grid, z),
-            ..power_view(level)
+            dark_lights: super::power::dark_lights(level, engine.defs()),
+            ..super::power::power_view(level)
         },
         atmos: AtmosView {
             flow,
@@ -449,32 +447,6 @@ fn shown_tiles(grid: &crate::game::Grid, kinds: &[TileKind], z: i16) -> Vec<Tile
             .map(|(&kind, &b)| crate::game::sight::shown_as(kind, Some(b)))
             .collect(),
         None => kinds.to_vec(),
-    }
-}
-
-/// Build the [`PowerView`] for a snapshot from a level's current
-/// `PowerStatus` (without its generators, which need the engine).
-fn power_view(level: &Level) -> PowerView {
-    let power_status = &level.power;
-    let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
-
-    let tile_map = &level.tile_map;
-    let width = usize::from(tile_map.width());
-    let mut unpowered_machines: Vec<(u16, u16)> = tile_map
-        .cells()
-        .0
-        .iter()
-        .enumerate()
-        .filter(|&(_, &kind)| kind == TileKind::Machine)
-        .map(|(idx, _)| ((idx % width) as u16, (idx / width) as u16))
-        .filter(|at| !powered.contains(at))
-        .collect();
-    unpowered_machines.sort();
-
-    PowerView {
-        unpowered_machines,
-        networks: power_status.networks.clone(),
-        generators: Vec::new(),
     }
 }
 
