@@ -73,6 +73,13 @@ impl ImageKey {
         matches!(self, ImageKey::TileGlow(..) | ImageKey::EntityGlow(..))
     }
 
+    /// Whether this is open space's image, over which `quad.wgsl` draws
+    /// the far stars, drifting slower than the world as the camera moves.
+    pub fn is_space(self) -> bool {
+        use crate::render::graphics::tilemap_renderer::TileVisual;
+        matches!(self, ImageKey::Tile(v, _) if usize::from(v) == TileVisual::Space.index())
+    }
+
     /// Whether this is the glow of a working screen (a machine's or a
     /// helm's), which `quad.wgsl` brings to life: it breathes and a faint
     /// scanline runs down it.

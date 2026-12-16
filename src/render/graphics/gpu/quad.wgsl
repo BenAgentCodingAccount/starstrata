@@ -3,7 +3,8 @@
 // Flags: bit 0 marks a world quad; bit 1 a tile quad lit per pixel from
 // the light texture, with bits 2-3 the quarter turns its rectangle is
 // turned from its grid; bit 4 a glow mask; bit 5 a working screen's glow,
-// which comes to life (screen_life); bits 8 and up are the atlas
+// which comes to life (screen_life); bit 6 open space, with far stars
+// over it (star_field); bits 8 and up are the atlas
 // page (the texture array layer) its image is on. The light word is the texel of its layer's
 // tile (0, 0) in the light texture: column in the low half, row in the high.
 //
@@ -63,6 +64,8 @@ struct VertexOut {
     @location(7) @interpolate(flat) glow: u32,
     // 1 for a working screen's glow (flags bit 5).
     @location(8) @interpolate(flat) screen: u32,
+    // 1 for open space (flags bit 6).
+    @location(9) @interpolate(flat) stars: u32,
 };
 
 @vertex
@@ -108,6 +111,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
     out.light_origin = vec2<i32>(i32(inst.light & 0xffffu), i32(inst.light >> 16u));
     out.glow = (inst.flags >> 4u) & 1u;
     out.screen = (inst.flags >> 5u) & 1u;
+    out.stars = (inst.flags >> 6u) & 1u;
     return out;
 }
 
@@ -215,6 +219,47 @@ fn screen_life(g: vec2<f32>, time: f32) -> f32 {
     let run = fract(time * 0.33 + phase);
     let line = 1.0 - smoothstep(0.0, 0.05, abs(fract(g.y) - run * 3.0));
     return breathe * (1.0 - line * 0.45);
+}
+
+// One layer of far stars at screen pixel `d` from the centre, turned to the
+// world: a star in some cells of `cell` pixels, drifting `depth` times as
+// fast as the world when the camera moves.
+fn star_layer(d: vec2<f32>, depth: f32, cell: f32, seed: f32, density: f32) -> vec3<f32> {
+    let zoom = length(g.view.xz);
+    let l = (d + g.cam.xy * depth * zoom) / cell;
+    let c = floor(l) + vec2<f32>(seed, seed * 1.7);
+    if (hash2(c) > density) {
+        return vec3<f32>(0.0);
+    }
+    let at = vec2<f32>(hash2(c + 11.0), hash2(c + 23.0)) * 0.8 + 0.1;
+    let px = length(fract(l) - at) * cell;
+    let bright = 0.45 + 0.55 * hash2(c + 37.0);
+    let size = 0.6 + 0.6 * hash2(c + 41.0);
+    let k = 1.0 - smoothstep(size * 0.4, size + 0.4, px);
+    // Mostly white, some faintly blue, some faintly warm.
+    let hue = hash2(c + 53.0);
+    var tint = vec3<f32>(1.0);
+    if (hue < 0.25) {
+        tint = vec3<f32>(0.75, 0.85, 1.0);
+    } else if (hue > 0.85) {
+        tint = vec3<f32>(1.0, 0.9, 0.75);
+    }
+    return tint * k * bright;
+}
+
+// The far stars over open space at screen pixel `p`: two layers, the
+// further fainter and slower. Nothing with effects off.
+fn star_field(p: vec2<f32>) -> vec3<f32> {
+    if (!effects_on()) {
+        return vec3<f32>(0.0);
+    }
+    let zoom = max(length(g.view.xz), 1e-6);
+    let s = p - g.cam.zw;
+    // Turned back to the world, so the stars turn with it.
+    let d = vec2<f32>(g.view.x * s.x + g.view.z * s.y, g.view.y * s.x + g.view.w * s.y) / zoom;
+    let far = star_layer(d, 0.05, 38.0, 0.0, 0.3) * 0.45;
+    let near = star_layer(d, 0.14, 64.0, 91.0, 0.32) * 0.7;
+    return far + near;
 }
 
 // What a glow mask shines at: faltering with its light, and alive when it
@@ -398,6 +443,9 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     } else if (in.lit == 1u) {
         rgb = rgb * lit_by(in.grid, in.light_origin) * wall_shade(in.grid, in.light_origin);
         rgb = air_look(rgb, in.grid, in.light_origin);
+    }
+    if (in.stars == 1u) {
+        rgb = rgb + star_field(in.position.xy);
     }
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
     let a = t.a * in.mul.a;
