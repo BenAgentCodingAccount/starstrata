@@ -9,6 +9,7 @@ use super::atlas_texture::{AtlasBindings, AtlasTexture};
 use super::batch::{build_frame, ImageKey};
 use super::instances::{pack_instances, INSTANCE_BYTES, INSTANCE_WORDS};
 use super::light_texture::LightTexture;
+use super::post::PostPass;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::{RenderAssets, CLEAR_COLOR};
 use crate::render::graphics::tilemap_renderer::TileVisual;
@@ -58,6 +59,11 @@ pub struct GpuCore {
     bind_layout: wgpu::BindGroupLayout,
     light_layout: wgpu::BindGroupLayout,
     light: LightTexture,
+    post: PostPass,
+    /// Seconds for animated effects ([`Self::set_time`]); 0 until set.
+    time: f32,
+    /// Whether the last frame had effects, which move with time.
+    animating: bool,
     sampler: wgpu::Sampler,
     atlas: AtlasTexture,
     globals: wgpu::Buffer,
@@ -219,6 +225,7 @@ impl GpuCore {
             cache: None,
         });
 
+        let post = PostPass::new(&device, format);
         let instance_capacity = 4096;
         let instances = Self::instance_buffer(&device, instance_capacity);
 
@@ -229,6 +236,9 @@ impl GpuCore {
             bind_layout,
             light_layout,
             light,
+            post,
+            time: 0.0,
+            animating: false,
             sampler,
             atlas,
             globals,
@@ -329,8 +339,24 @@ impl GpuCore {
         self.atlas_dirty = false;
     }
 
+    /// Set the clock animated effects run on, in seconds (presentation
+    /// only: the window passes real time, tests leave it still).
+    pub fn set_time(&mut self, seconds: f32) {
+        self.time = seconds;
+    }
+
+    /// Whether the last frame drawn had effects that move with time.
+    pub fn animating(&self) -> bool {
+        self.animating
+    }
+
     /// Draw one frame from `snapshot` into `target` (a `width` x `height`
     /// view of a texture in the pipeline's format).
+    ///
+    /// Without effects, every quad goes to `target` in one pass. With them
+    /// ([`super::batch::Effects`]), the world goes to the post pass's scene
+    /// texture, the post pass draws that to `target`, and the UI goes over
+    /// it.
     pub fn render(
         &mut self,
         assets: &mut RenderAssets,
@@ -385,7 +411,12 @@ impl GpuCore {
 
         self.light
             .update(&self.device, &self.queue, &self.light_layout, &batch.light);
-        pack_instances(&batch.quads, &self.layout, &mut self.instance_bytes);
+        let world = pack_instances(
+            &batch.quads,
+            batch.world_quads,
+            &self.layout,
+            &mut self.instance_bytes,
+        );
         let count = self.instance_bytes.len() / INSTANCE_BYTES;
         if count > self.instance_capacity {
             self.instance_capacity = count.next_power_of_two();
@@ -403,30 +434,59 @@ impl GpuCore {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
-        {
-            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("frame"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(clear_color(self.srgb_target)),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            if count > 0 {
-                pass.set_pipeline(&self.pipeline);
-                pass.set_bind_group(0, self.atlas.bind_group(), &[]);
-                pass.set_bind_group(1, self.light.bind_group(), &[]);
-                pass.set_vertex_buffer(0, self.instances.slice(..));
-                pass.draw(0..4, 0..count as u32);
-            }
+        let clear = wgpu::LoadOp::Clear(clear_color(self.srgb_target));
+        self.animating = !batch.effects.is_empty();
+        let (world, count) = (world as u32, count as u32);
+        if batch.effects.is_empty() {
+            self.quad_pass(&mut encoder, target, clear, 0..count);
+        } else {
+            self.post.prepare(
+                &self.device,
+                &self.queue,
+                camera.viewport(),
+                &batch.effects,
+                self.time,
+            );
+            let scene = self.post.scene_view().expect("prepared");
+            self.quad_pass(&mut encoder, scene, clear, 0..world);
+            self.post.draw(&mut encoder, target);
+            self.quad_pass(&mut encoder, target, wgpu::LoadOp::Load, world..count);
         }
         self.queue.submit(Some(encoder.finish()));
         Ok(())
+    }
+}
+
+impl GpuCore {
+    /// One render pass into `view` (cleared or kept, by `load`) drawing the
+    /// packed instances `range`.
+    fn quad_pass(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        view: &wgpu::TextureView,
+        load: wgpu::LoadOp<wgpu::Color>,
+        range: std::ops::Range<u32>,
+    ) {
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("quads"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        if !range.is_empty() {
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, self.atlas.bind_group(), &[]);
+            pass.set_bind_group(1, self.light.bind_group(), &[]);
+            pass.set_vertex_buffer(0, self.instances.slice(..));
+            pass.draw(0..4, range);
+        }
     }
 }
 

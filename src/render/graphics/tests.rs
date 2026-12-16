@@ -223,6 +223,7 @@ fn debug_overlay_text_power_line() {
                 machines: 3,
                 powered_machines: 2,
             }],
+            ..PowerView::default()
         },
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),

@@ -64,6 +64,9 @@ pub struct RenderAssets {
     /// instead of the GPU's smooth light blended per pixel
     /// (`gpu::light_field`). Off by default.
     pub per_tile_light: bool,
+    /// Draw no screen effects (the GPU's post pass: the reactor's
+    /// distortion), as the CPU renderer never does. Off by default.
+    pub no_effects: bool,
 }
 
 impl RenderAssets {

@@ -26,12 +26,23 @@ const PAGE_SHIFT: u32 = 8;
 
 /// Pack quads into `out` as instance bytes (little-endian words, see
 /// `quad.wgsl`), replacing what it held and keeping its allocation.
-/// Quads whose image is missing from the atlas are skipped.
-pub(super) fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec<u8>) {
+/// Quads whose image is missing from the atlas are skipped. Returns how
+/// many instances the first `split` quads became (the world's, drawn before
+/// the post pass).
+pub(super) fn pack_instances(
+    quads: &[Quad],
+    split: usize,
+    layout: &AtlasLayout,
+    out: &mut Vec<u8>,
+) -> usize {
     out.clear();
     out.reserve(quads.len() * INSTANCE_BYTES);
-    let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
-    for q in quads {
+    let mut split_at = None;
+    for (i, q) in quads.iter().enumerate() {
+        if i == split {
+            split_at = Some(out.len() / INSTANCE_BYTES);
+        }
+        let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
         let Some(spot) = layout.spot(q.image) else {
             continue;
         };
@@ -62,6 +73,7 @@ pub(super) fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec
         }
         word(q.light.map_or(0, |l| u32::from(l.x) | u32::from(l.y) << 16));
     }
+    split_at.unwrap_or(out.len() / INSTANCE_BYTES)
 }
 
 #[cfg(test)]
@@ -76,7 +88,7 @@ mod tests {
         quad.mul = [1, 2, 3, 4];
         let missing = Quad::image(Space::World, [0.0; 4], ImageKey::Glyph(7));
         let mut out = Vec::new();
-        pack_instances(&[quad, missing, quad], &layout, &mut out);
+        pack_instances(&[quad, missing, quad], usize::MAX, &layout, &mut out);
         assert_eq!(
             out.len(),
             2 * INSTANCE_BYTES,
@@ -90,7 +102,7 @@ mod tests {
         assert_eq!(f32::from_bits(word(11)), 1.0, "unturned pose");
         // Packing again reuses the allocation.
         let at = out.as_ptr();
-        pack_instances(&[quad], &layout, &mut out);
+        pack_instances(&[quad], usize::MAX, &layout, &mut out);
         assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
     }
 
@@ -108,9 +120,27 @@ mod tests {
         assert_eq!(up.page, 1);
         let quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
         let mut out = Vec::new();
-        pack_instances(&[quad], &layout, &mut out);
+        pack_instances(&[quad], usize::MAX, &layout, &mut out);
         let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
         assert_eq!(flags, 1 | 1 << PAGE_SHIFT, "world space on page 1");
+    }
+
+    #[test]
+    fn the_split_counts_the_world_instances_packed() {
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4]);
+        let quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
+        let missing = Quad::image(Space::World, [0.0; 4], ImageKey::Glyph(7));
+        let mut out = Vec::new();
+        let quads = [quad, missing, quad, quad];
+        assert_eq!(
+            pack_instances(&quads, 3, &layout, &mut out),
+            2,
+            "missing skipped"
+        );
+        assert_eq!(out.len(), 3 * INSTANCE_BYTES);
+        assert_eq!(pack_instances(&quads, 9, &layout, &mut out), 3, "all world");
+        assert_eq!(pack_instances(&quads, 0, &layout, &mut out), 0);
     }
 
     #[test]
@@ -125,7 +155,7 @@ mod tests {
             turns: 3,
         });
         let mut out = Vec::new();
-        pack_instances(&[quad], &layout, &mut out);
+        pack_instances(&[quad], usize::MAX, &layout, &mut out);
         let word = |i: usize| u32::from_le_bytes(out[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!(
             word(10),

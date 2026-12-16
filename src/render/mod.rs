@@ -83,6 +83,13 @@ pub trait RenderTarget {
 
     /// Downcast to a concrete renderer type.
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any;
+
+    /// Whether the last frame drawn moves on its own (an animated effect,
+    /// such as the reactor's distortion), so the window should keep
+    /// drawing frames while nothing else changes. Default no.
+    fn animating(&self) -> bool {
+        false
+    }
 }
 
 /// Sole unification mechanism between [`Renderer`] (terminal) and
@@ -128,6 +135,12 @@ impl RenderBackend {
     /// Downcast to a concrete renderer type.
     pub fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self.inner.as_any_mut()
+    }
+
+    /// Whether the last frame drawn moves on its own
+    /// ([`RenderTarget::animating`]).
+    pub fn animating(&self) -> bool {
+        self.inner.animating()
     }
 }
 

@@ -159,8 +159,11 @@ impl ApplicationHandler for GraphicsApp {
             event_loop.exit();
             return;
         };
-        // A grid glides between ticks, or swings to a new up.
-        let gliding = self.engine.grids().iter().any(|g| g.moving()) || self.ui.reorient.swinging();
+        // A grid glides between ticks, or swings to a new up, or the
+        // picture moves on its own (the reactor's distortion).
+        let gliding = self.engine.grids().iter().any(|g| g.moving())
+            || self.ui.reorient.swinging()
+            || self.backend.animating();
         if self.stale || ticked || gliding {
             self.window.request_redraw();
             self.stale = false;

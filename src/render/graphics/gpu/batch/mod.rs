@@ -168,6 +168,11 @@ pub struct FrameBatch {
     /// Every drawn layer's light, for quads lit per pixel (empty when
     /// smooth lighting is off).
     pub light: LightAtlas,
+    /// How many of `quads`, from the start, are the world (the rest are UI
+    /// and text, drawn over any effects).
+    pub world_quads: usize,
+    /// What the post pass does to the world (empty: no post pass).
+    pub effects: Effects,
 }
 
 /// Grey multiplier for a light level (level 15 is white: unchanged).
@@ -225,6 +230,10 @@ pub fn build_frame(
     }
     for l in &layers {
         push_grid(assets, l, camera, quads);
+    }
+    batch.world_quads = batch.quads.len();
+    if !assets.no_effects {
+        batch.effects = Effects::of(&layers, camera);
     }
 
     if let Some(font) = &mut assets.font {
@@ -439,11 +448,13 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
     batch.quads.iter().map(|q| q.image).collect()
 }
 
+mod effects;
 mod entities;
 mod layers;
 mod pose;
 mod tiles;
 
+pub use effects::{Distortion, Effects, MAX_DISTORTIONS};
 pub use entities::push_entities;
 pub use layers::{
     fade, layers_back_to_front, other_stacks, push_grid, push_layer_tiles, stack_views, DrawLayer,

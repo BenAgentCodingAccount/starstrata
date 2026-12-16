@@ -43,6 +43,12 @@ impl OffscreenGpu {
         self.core.mark_assets_changed();
     }
 
+    /// Set the clock animated effects run on, in seconds (it stays at 0
+    /// unless set, so pictures repeat exactly).
+    pub fn set_time(&mut self, seconds: f32) {
+        self.core.set_time(seconds);
+    }
+
     /// Draw one frame at the camera's viewport size and return its pixels:
     /// `width * height * 4` RGBA bytes, row-major.
     pub fn render(

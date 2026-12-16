@@ -8,6 +8,8 @@
 //! - [`atlas`] lays every sprite and glyph out in one texture;
 //! - [`light_field`] lays each drawn layer's light out in another, which
 //!   the shader blends per pixel (smooth lighting);
+//! - `post` draws the world through screen effects (the reactor's
+//!   distortion) when a frame has any;
 //! - `core` owns the wgpu device, pipeline and atlas texture;
 //! - [`WgpuRenderer`] draws to a window, [`OffscreenGpu`] to memory (tests,
 //!   screenshots, comparisons with the CPU picture).
@@ -23,6 +25,7 @@ mod instances;
 pub mod light_field;
 mod light_texture;
 mod offscreen;
+mod post;
 mod renderer;
 
 pub use offscreen::OffscreenGpu;

@@ -16,6 +16,7 @@ mod gear;
 mod health;
 mod load;
 mod medicine;
+mod power;
 mod pull;
 mod rest;
 mod scan;
@@ -25,6 +26,7 @@ pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};
 pub use load::LoadView;
 pub use medicine::MedicineView;
+pub use power::GeneratorView;
 pub use scan::{InjuryView, PartScan, ScanView};
 
 /// What kind of thing stands on a tile, for drawing.
