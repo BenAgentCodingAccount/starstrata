@@ -1,0 +1,496 @@
+{
+ "scale": 8,
+ "cell": 32,
+ "grid": [
+  4,
+  4
+ ],
+ "background": "#FF00FF",
+ "sheets": [
+  {
+   "name": "sheet1_medbay_machines",
+   "cells": [
+    {
+     "path": "tiles/sleeper_s.png",
+     "kind": "tile",
+     "what": "Sleeper pod: a closed capsule on the floor with a tinted blue-green glass lid over a padded bed, and a small teal control strip with three indicator lights. The control strip faces the heading. Facing south (front view, toward the viewer). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/sleeper_s_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the control strip's three indicator lights and a faint teal line along the lid seam, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/sleeper_n.png",
+     "kind": "tile",
+     "what": "Sleeper pod: a closed capsule on the floor with a tinted blue-green glass lid over a padded bed, and a small teal control strip with three indicator lights. The control strip faces the heading. Facing north (back view). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/sleeper_n_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the control strip's three indicator lights and a faint teal line along the lid seam, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/sleeper_e.png",
+     "kind": "tile",
+     "what": "Sleeper pod: a closed capsule on the floor with a tinted blue-green glass lid over a padded bed, and a small teal control strip with three indicator lights. The control strip faces the heading. Facing east (side view, looking right). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/sleeper_e_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the control strip's three indicator lights and a faint teal line along the lid seam, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/body_scanner_s.png",
+     "kind": "tile",
+     "what": "Body scanner: a padded white slab under a blue scanning arch, with glowing pale-blue scan lines across the arch. The arch end points away from the heading. Facing south (front view, toward the viewer). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/body_scanner_s_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the scan lines on the arch and a small status light, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/body_scanner_n.png",
+     "kind": "tile",
+     "what": "Body scanner: a padded white slab under a blue scanning arch, with glowing pale-blue scan lines across the arch. The arch end points away from the heading. Facing north (back view). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/body_scanner_n_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the scan lines on the arch and a small status light, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/body_scanner_e.png",
+     "kind": "tile",
+     "what": "Body scanner: a padded white slab under a blue scanning arch, with glowing pale-blue scan lines across the arch. The arch end points away from the heading. Facing east (side view, looking right). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/body_scanner_e_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the scan lines on the arch and a small status light, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/chem_dispenser_s.png",
+     "kind": "tile",
+     "what": "Chemistry dispenser: a waist-high white-and-steel cabinet with a row of reagent nozzles over a drip tray, a small green screen and a dial. Its front faces the heading. Facing south (front view, toward the viewer). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/chem_dispenser_s_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the green screen and the nozzle row's tiny status lights, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/chem_dispenser_n.png",
+     "kind": "tile",
+     "what": "Chemistry dispenser: a waist-high white-and-steel cabinet with a row of reagent nozzles over a drip tray, a small green screen and a dial. Its front faces the heading. Facing north (back view). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/chem_dispenser_n_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the green screen and the nozzle row's tiny status lights, in their own lit colours, same pixels and position; everything else magenta."
+    }
+   ]
+  },
+  {
+   "name": "sheet2_alarms_and_medbay",
+   "cells": [
+    {
+     "path": "tiles/chem_dispenser_e.png",
+     "kind": "tile",
+     "what": "Chemistry dispenser: a waist-high white-and-steel cabinet with a row of reagent nozzles over a drip tray, a small green screen and a dial. Its front faces the heading. Facing east (side view, looking right). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/chem_dispenser_e_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the green screen and the nozzle row's tiny status lights, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "entities/fixtures/air_alarm_s.png",
+     "kind": "sprite",
+     "what": "Air alarm: a small wall-mounted panel with a two-line display and a green status light, hanging on the wall on the north side of the tile, like the wall lights. Facing south (front view, toward the viewer). Transparent background; only the panel and its mount."
+    },
+    {
+     "path": "entities/fixtures/air_alarm_s_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the display and the green status light, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "entities/fixtures/air_alarm_n.png",
+     "kind": "sprite",
+     "what": "Air alarm: a small wall-mounted panel with a two-line display and a green status light, hanging on the wall on the south side of the tile, like the wall lights. Facing north (back view). Transparent background; only the panel and its mount."
+    },
+    {
+     "path": "entities/fixtures/air_alarm_n_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the display and the green status light, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "entities/fixtures/air_alarm_e.png",
+     "kind": "sprite",
+     "what": "Air alarm: a small wall-mounted panel with a two-line display and a green status light, hanging on the wall on the west side of the tile, like the wall lights. Facing east (side view, looking right). Transparent background; only the panel and its mount."
+    },
+    {
+     "path": "entities/fixtures/air_alarm_e_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the display and the green status light, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/roof.png",
+     "kind": "tile",
+     "what": "A room's roof seen from far above: flat dark-grey hull plating, large panels, faint seams and a few rivets, slightly weathered. Must tile seamlessly with itself on all four sides. Opaque."
+    },
+    {
+     "path": "tiles/operating_table.png",
+     "kind": "tile",
+     "what": "Operating table: a steel slab on a central pedestal with a pale padded top, a head rest at the north end and a small red cross on its side. Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/iv_stand.png",
+     "kind": "tile",
+     "what": "IV stand: a thin steel pole on a round five-wheeled base, a hook at the top with a red blood bag hanging from it and a clear drip line running down. Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/scrubber.png",
+     "kind": "tile",
+     "what": "Air scrubber: a low square floor unit with a round fan grille on top and a filter panel on one side, painted pale blue-grey. Opaque, on deck floor."
+    }
+   ]
+  },
+  {
+   "name": "sheet3_fixtures_and_medical",
+   "cells": [
+    {
+     "path": "tiles/air_pump.png",
+     "kind": "tile",
+     "what": "Air pump: a squat floor unit with a pressure gauge on top, a pipe stub on its east side and hazard stripes around its base. Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/medical_bed_s.png",
+     "kind": "tile",
+     "what": "Medbay bed: white sheets, a pale blue blanket, metal side rails and a small red cross on the footboard. The pillow end points away from the heading. Facing south (front view, toward the viewer). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/medical_bed_n.png",
+     "kind": "tile",
+     "what": "Medbay bed: white sheets, a pale blue blanket, metal side rails and a small red cross on the footboard. The pillow end points away from the heading. Facing north (back view). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/medical_bed_e.png",
+     "kind": "tile",
+     "what": "Medbay bed: white sheets, a pale blue blanket, metal side rails and a small red cross on the footboard. The pillow end points away from the heading. Facing east (side view, looking right). Opaque, on deck floor."
+    },
+    {
+     "path": "entities/fixtures/extinguisher_cabinet_s.png",
+     "kind": "sprite",
+     "what": "Fire extinguisher cabinet: a small red wall cabinet with a glass front and a red extinguisher inside, hanging on the wall on the north side of the tile. Facing south (front view, toward the viewer). Transparent background."
+    },
+    {
+     "path": "entities/fixtures/extinguisher_cabinet_n.png",
+     "kind": "sprite",
+     "what": "Fire extinguisher cabinet: a small red wall cabinet with a glass front and a red extinguisher inside, hanging on the wall on the south side of the tile. Facing north (back view). Transparent background."
+    },
+    {
+     "path": "entities/fixtures/extinguisher_cabinet_e.png",
+     "kind": "sprite",
+     "what": "Fire extinguisher cabinet: a small red wall cabinet with a glass front and a red extinguisher inside, hanging on the wall on the west side of the tile. Facing east (side view, looking right). Transparent background."
+    },
+    {
+     "path": "entities/items/blood_bag.png",
+     "kind": "sprite",
+     "what": "A medical bag of dark red blood with a white label and a short tube with a port at the bottom. Transparent background."
+    },
+    {
+     "path": "entities/items/scalpel.png",
+     "kind": "sprite",
+     "what": "A surgical scalpel: a slim steel handle and a small bright blade, lying diagonally. Transparent background."
+    },
+    {
+     "path": "entities/items/hemostat.png",
+     "kind": "sprite",
+     "what": "Hemostat: steel locking forceps with two finger rings, lying diagonally. Transparent background."
+    },
+    {
+     "path": "entities/items/retractor.png",
+     "kind": "sprite",
+     "what": "Surgical retractor: two steel bars joined by a ratchet, the ends bent into blunt hooks. Transparent background."
+    },
+    {
+     "path": "entities/items/circular_saw.png",
+     "kind": "sprite",
+     "what": "Surgical circular saw: a compact hand tool with a white grip and a round steel blade. Transparent background."
+    },
+    {
+     "path": "entities/items/cautery.png",
+     "kind": "sprite",
+     "what": "Cautery pen: a white pen-shaped tool with an orange-hot tip and a short cable. Transparent background."
+    },
+    {
+     "path": "entities/items/health_analyzer.png",
+     "kind": "sprite",
+     "what": "Handheld health analyzer: a white device with a small green screen and a probe on a short cable. Transparent background."
+    },
+    {
+     "path": "entities/items/medipen.png",
+     "kind": "sprite",
+     "what": "Medipen auto-injector: a short white pen with a grey cap and a BLANK white label band in the middle (the game colours the label). Transparent background."
+    },
+    {
+     "path": "entities/items/medipen_label.png",
+     "kind": "glow",
+     "what": "Only the label band of the medipen to its left, same pixels and position, drawn in light-to-mid greys (the game tints it); everything else magenta."
+    }
+   ]
+  },
+  {
+   "name": "sheet4_medical_items",
+   "cells": [
+    {
+     "path": "entities/items/bottle.png",
+     "kind": "sprite",
+     "what": "A small glass medicine bottle with a dark screw cap and a BLANK white label (the game colours the label), standing up. Transparent background."
+    },
+    {
+     "path": "entities/items/bottle_label.png",
+     "kind": "glow",
+     "what": "Only the label of the bottle to its left, same pixels and position, in light-to-mid greys (the game tints it); everything else magenta."
+    },
+    {
+     "path": "entities/items/pill_bottle.png",
+     "kind": "sprite",
+     "what": "A small orange-tinted plastic pill bottle with a white child-proof cap and a BLANK white label (the game colours the label). Transparent background."
+    },
+    {
+     "path": "entities/items/pill_bottle_label.png",
+     "kind": "glow",
+     "what": "Only the label of the pill bottle to its left, same pixels and position, in light-to-mid greys; everything else magenta."
+    },
+    {
+     "path": "entities/items/bruise_pack.png",
+     "kind": "sprite",
+     "what": "Bruise pack: a soft rectangular pad in a cream wrapper with a blue stripe. Transparent background."
+    },
+    {
+     "path": "entities/items/suture.png",
+     "kind": "sprite",
+     "what": "Suture kit: a curved needle with dark thread in a small clear packet. Transparent background."
+    },
+    {
+     "path": "entities/items/ointment.png",
+     "kind": "sprite",
+     "what": "Ointment: a small white squeeze tube with an orange cap and an orange stripe. Transparent background."
+    },
+    {
+     "path": "entities/items/burn_mesh.png",
+     "kind": "sprite",
+     "what": "Burn mesh: a folded square of pale gel-coated mesh in an open wrapper. Transparent background."
+    },
+    {
+     "path": "entities/items/gauze.png",
+     "kind": "sprite",
+     "what": "Gauze: a rolled white bandage with a loose tail. Transparent background."
+    },
+    {
+     "path": "entities/items/brain.png",
+     "kind": "sprite",
+     "what": "A human brain, pinkish-grey with folds, slightly wet sheen. Transparent background."
+    },
+    {
+     "path": "entities/items/eyes.png",
+     "kind": "sprite",
+     "what": "A pair of human eyeballs side by side, white with dark irises and a little red at the back. Transparent background."
+    },
+    {
+     "path": "entities/items/heart.png",
+     "kind": "sprite",
+     "what": "A human heart, dark red with the big vessels at the top. Transparent background."
+    },
+    {
+     "path": "entities/items/lungs.png",
+     "kind": "sprite",
+     "what": "A pair of human lungs, pink, with the windpipe branching between them. Transparent background."
+    },
+    {
+     "path": "entities/items/liver.png",
+     "kind": "sprite",
+     "what": "A human liver, dark reddish-brown, large wedge shape. Transparent background."
+    },
+    {
+     "path": "entities/items/stomach.png",
+     "kind": "sprite",
+     "what": "A human stomach, pale pink J-shaped pouch. Transparent background."
+    },
+    {
+     "path": "entities/items/first_aid_kit.png",
+     "kind": "sprite",
+     "what": "First-aid kit: a white plastic case with a red cross and a handle. Transparent background."
+    }
+   ]
+  },
+  {
+   "name": "sheet5_kits_and_tools",
+   "cells": [
+    {
+     "path": "entities/items/brute_kit.png",
+     "kind": "sprite",
+     "what": "Brute trauma kit: a red case with a white cross and a handle. Transparent background."
+    },
+    {
+     "path": "entities/items/burn_kit.png",
+     "kind": "sprite",
+     "what": "Burn kit: an orange case with a white flame-and-cross mark and a handle. Transparent background."
+    },
+    {
+     "path": "entities/items/toxin_kit.png",
+     "kind": "sprite",
+     "what": "Toxin kit: a green case with a white skull-and-cross mark and a handle. Transparent background."
+    },
+    {
+     "path": "entities/items/oxygen_kit.png",
+     "kind": "sprite",
+     "what": "Oxygen kit: a blue case with a white O2 mark and a handle. Transparent background."
+    },
+    {
+     "path": "entities/items/advanced_kit.png",
+     "kind": "sprite",
+     "what": "Advanced medical kit: a black case with a green cross and steel corners. Transparent background."
+    },
+    {
+     "path": "entities/items/emergency_pouch.png",
+     "kind": "sprite",
+     "what": "Emergency pouch: a small soft red zip pouch with a white cross. Transparent background."
+    },
+    {
+     "path": "entities/items/surgical_kit.png",
+     "kind": "sprite",
+     "what": "Surgical kit: a flat brushed-steel case with latches and a blue cross. Transparent background."
+    },
+    {
+     "path": "entities/items/kitchen_knife.png",
+     "kind": "sprite",
+     "what": "A kitchen knife: steel blade, black handle, lying diagonally. Transparent background."
+    },
+    {
+     "path": "entities/items/glass_shard.png",
+     "kind": "sprite",
+     "what": "A jagged shard of broken pale-blue glass. Transparent background."
+    },
+    {
+     "path": "entities/items/wirecutters.png",
+     "kind": "sprite",
+     "what": "Wirecutters: short pliers with red rubber grips and angled cutting jaws. Transparent background."
+    },
+    {
+     "path": "entities/items/bone_gel.png",
+     "kind": "sprite",
+     "what": "Bone gel: a squat white tube with a bone-shaped icon and a blue cap. Transparent background."
+    },
+    {
+     "path": "entities/items/bone_setter.png",
+     "kind": "sprite",
+     "what": "Bone setter: a steel clamp tool with two padded jaws and a screw. Transparent background."
+    },
+    {
+     "path": "entities/items/splint.png",
+     "kind": "sprite",
+     "what": "A splint: two pale wooden or plastic slats bound with white straps. Transparent background."
+    },
+    {
+     "path": "entities/items/anaesthetic_tank.png",
+     "kind": "sprite",
+     "what": "Anaesthetic tank: a small cylinder painted white with a blue band and a valve on top. Transparent background."
+    },
+    {
+     "path": "entities/items/anaesthetic_mask.png",
+     "kind": "sprite",
+     "what": "Anaesthetic mask: a clear plastic face mask with a ribbed hose coiled beside it. Transparent background."
+    },
+    {
+     "path": "entities/items/gas_canister.png",
+     "kind": "sprite",
+     "what": "Portable gas canister: a waist-high steel cylinder on a wheeled base with a valve and a pressure gauge, painted blue-grey. Transparent background."
+    }
+   ]
+  },
+  {
+   "name": "sheet6_gear",
+   "cells": [
+    {
+     "path": "entities/items/grey_jumpsuit.png",
+     "kind": "sprite",
+     "what": "A grey one-piece jumpsuit, folded neatly. Transparent background."
+    },
+    {
+     "path": "entities/items/engineering_jumpsuit.png",
+     "kind": "sprite",
+     "what": "An orange-and-yellow engineering jumpsuit with hi-vis stripes, folded. Transparent background."
+    },
+    {
+     "path": "entities/items/cargo_jumpsuit.png",
+     "kind": "sprite",
+     "what": "A tan cargo jumpsuit with a brown belt, folded. Transparent background."
+    },
+    {
+     "path": "entities/items/armour_vest.png",
+     "kind": "sprite",
+     "what": "A dark blue-grey armour vest with plate pockets. Transparent background."
+    },
+    {
+     "path": "entities/items/eva_suit.png",
+     "kind": "sprite",
+     "what": "An EVA space suit laid flat: bulky white-grey suit with an air hose and chest unit. Transparent background."
+    },
+    {
+     "path": "entities/items/meson_goggles.png",
+     "kind": "sprite",
+     "what": "Meson goggles: chunky goggles with green lenses and a black strap. Transparent background."
+    },
+    {
+     "path": "entities/items/headset.png",
+     "kind": "sprite",
+     "what": "A radio headset: one ear cup and a small boom microphone. Transparent background."
+    },
+    {
+     "path": "entities/items/hard_hat.png",
+     "kind": "sprite",
+     "what": "A yellow hard hat with a small brim. Transparent background."
+    },
+    {
+     "path": "entities/items/work_boots.png",
+     "kind": "sprite",
+     "what": "A pair of brown work boots with thick soles. Transparent background."
+    },
+    {
+     "path": "entities/items/tie.png",
+     "kind": "sprite",
+     "what": "A dark red necktie, loosely coiled. Transparent background."
+    },
+    {
+     "path": "entities/items/id_card.png",
+     "kind": "sprite",
+     "what": "An ID card: a white plastic card with a photo square, a coloured stripe and a chip. Transparent background."
+    },
+    {
+     "path": "entities/items/toolbelt.png",
+     "kind": "sprite",
+     "what": "A brown leather tool belt with pouches and a screwdriver tucked in. Transparent background."
+    },
+    {
+     "path": "entities/items/backpack.png",
+     "kind": "sprite",
+     "what": "A grey backpack with two straps and a front pocket. Transparent background."
+    },
+    {
+     "path": "entities/items/box.png",
+     "kind": "sprite",
+     "what": "A small closed cardboard box, taped shut. Transparent background."
+    },
+    {
+     "path": "entities/items/leg_cuffs.png",
+     "kind": "sprite",
+     "what": "Leg cuffs: two steel ankle cuffs joined by a longer chain. Transparent background."
+    }
+   ]
+  }
+ ]
+}
