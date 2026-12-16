@@ -148,6 +148,7 @@ fn floor_snapshot() -> RenderSnapshot {
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -184,6 +185,7 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -240,6 +242,7 @@ fn overlay_snapshot(kind: TileKind, mode: AtmosOverlayMode) -> RenderSnapshot {
         },
         atmos_overlay: mode,
         light: vec![0],
+        light_hue: Vec::new(),
         ..floor_snapshot()
     }
 }
@@ -319,6 +322,7 @@ fn overlay_leaves_wall_unchanged_and_lit() {
         &renderer,
         &RenderSnapshot {
             light: vec![15],
+            light_hue: Vec::new(),
             ..off.clone()
         },
     );
@@ -351,6 +355,7 @@ fn overlay_off_draws_as_without_atmosphere_data() {
     let with_air = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Off);
     let without = RenderSnapshot {
         light: vec![0],
+        light_hue: Vec::new(),
         ..floor_snapshot()
     };
     assert_eq!(
@@ -375,6 +380,7 @@ fn overlay_real_floor_sprite_is_tinted_original() {
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     let plain = RenderSnapshot {
         light: vec![15],
+        light_hue: Vec::new(),
         ..floor_snapshot()
     };
     renderer.draw(&plain, &camera_zoom_16(), &mut fb).unwrap();
@@ -393,6 +399,7 @@ fn floor_tile_level_0_draws_darkened() {
     // A floor tile at level 0 draws darkened (darken(floor base, 0)).
     let snapshot = RenderSnapshot {
         light: vec![0],
+        light_hue: Vec::new(),
         ..floor_snapshot()
     };
     let renderer = TilemapRenderer::new();
@@ -499,6 +506,7 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -545,6 +553,7 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -707,6 +716,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -822,6 +832,7 @@ fn space_ground_subfloor_draw_fallback_colors() {
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
             light: vec![],
+            light_hue: Vec::new(),
             lighting_enabled: true,
             grids: Default::default(),
             sites: vec![],
@@ -904,6 +915,7 @@ fn space_tile_draws_loaded_sprite() {
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -1016,6 +1028,7 @@ fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
+        light_hue: Vec::new(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],

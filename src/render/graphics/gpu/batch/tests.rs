@@ -359,8 +359,13 @@ fn sprite_tile_darkened(per_tile: bool) {
         w: snapshot.width as u16,
         h: snapshot.height as u16,
     };
+    // In the colour of the light there (red channel).
+    let hue = snapshot.light_hue.get(idx).map_or(255, |h| h[0]);
     let got = batch.light.sample(region, 90.5, 90.5)[0] * 255.0;
-    assert_eq!(got.round() as u8, m);
+    assert_eq!(
+        got.round() as u8,
+        (u16::from(m) * u16::from(hue) / 255) as u8
+    );
 }
 
 #[test]

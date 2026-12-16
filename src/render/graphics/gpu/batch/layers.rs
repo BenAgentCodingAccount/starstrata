@@ -176,7 +176,16 @@ pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &
             push_sites(assets, l.layer, camera, l.pose, from, quads);
         }
     }
-    push_entities(assets, l.layer, camera, l.pose, l.up.sprites, quads);
+    let coloured = l.light.is_some() && l.layer.lighting_enabled;
+    push_entities(
+        assets,
+        l.layer,
+        camera,
+        l.pose,
+        l.up.sprites,
+        coloured,
+        quads,
+    );
 }
 
 /// One pass of a drawn layer's tiles, standing along its tiles' up; while

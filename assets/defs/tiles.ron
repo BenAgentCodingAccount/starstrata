@@ -15,6 +15,8 @@
 //                from whoever builds it (its south side toward them).
 //   light:        light it gives off while powered and not switched off,
 //                 0 to 15 (default 0)
+//   light_color:  (r, g, b) its light is drawn in; drawing only, the game
+//                 spreads light by level alone (default white)
 //   blocks_light: stops light spreading across the level; a door or
 //                 airlock only while closed (default false)
 //   walkable:     crew can stand on it; a sealed airlock never (default true)
@@ -42,12 +44,12 @@
     (kind: Floor, name: "Floor", sprite: "tiles/floor"),
     (kind: Door, name: "Door", default_use: Toggle, blocks_light: true, room: Bound, sprite: "tiles/door"),
     (kind: Airlock, name: "Airlock", default_use: Toggle, blocks_light: true, room: Bound, sprite: "tiles/airlock"),
-    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6, sprite: "tiles/machine"),
+    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6, light_color: (170, 205, 255), sprite: "tiles/machine"),
     (kind: Storage, name: "Storage", default_use: Browse, storage: Some((capacity_ml: 100000, max_item_ml: 25000)), sprite: "tiles/storage"),
     (kind: Ground, name: "Ground", room: Outside, sprite: "tiles/ground"),
     (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside, collides: false, sprite: "tiles/space"),
     (kind: Subfloor, name: "Subfloor", sprite: "tiles/subfloor"),
-    (kind: Lamp, name: "Lamp", power_draw: 2, light: 15, sprite: "tiles/lamp"),
+    (kind: Lamp, name: "Lamp", power_draw: 2, light: 15, light_color: (255, 236, 205), sprite: "tiles/lamp"),
     (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true), sprite: "tiles/helm"),
     (kind: Open, name: "Open space", walkable: false, vertical: (fall: true, air: true, light: true, sight: true), collides: false),
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true), sprite: "tiles/stairs"),

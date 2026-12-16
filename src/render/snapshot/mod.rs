@@ -245,6 +245,11 @@ pub struct RenderSnapshot {
     /// Per-tile light level, row-major, `width * height` cells, levels 0-15,
     /// copied from the simulation `LightMap`.
     pub light: Vec<u8>,
+    /// The colour each tile's light is drawn in, row-major like `light`:
+    /// the hue of the sources it came from (`crate::game::lighting::hue`,
+    /// copied from the level's `LightMap`). Empty
+    /// means white everywhere (every source is white). Drawing only.
+    pub light_hue: Vec<[u8; 3]>,
     /// Lighting master toggle (F6). When `false`, every tile is drawn at
     /// level 15 (full brightness). Presentation state only, set by the
     /// graphics loop each frame.

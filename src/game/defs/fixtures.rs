@@ -23,6 +23,9 @@ pub struct FixtureDef {
     /// Default 0.
     #[serde(default)]
     pub light: u8,
+    /// The colour its light is drawn in. Default white.
+    #[serde(default)]
+    pub light_color: super::LightColor,
     /// `(item id, count)` to build it, refunded when it comes down.
     #[serde(default)]
     pub cost: Vec<(u16, u16)>,

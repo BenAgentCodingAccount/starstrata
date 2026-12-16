@@ -250,6 +250,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.tiles.fill(TileKind::Space);
     layer.tile_states.fill(None);
     layer.light.fill(0);
+    layer.light_hue.clear();
     layer.entities.clear();
     layer.sites.clear();
     layer.ladders.clear();
@@ -280,6 +281,10 @@ fn light_roofs_from_above(
         let (x, y) = ((idx % width) as u16, (idx / width) as u16);
         if let Some(level) = layer.light.get_mut(idx) {
             *level = above.map_or(0, |a| a.light.light(x, y).level);
+        }
+        // Lit from above: its hue is not worked out here.
+        if let Some(hue) = layer.light_hue.get_mut(idx) {
+            *hue = [255; 3];
         }
     }
 }
@@ -379,6 +384,7 @@ fn grid_layer_snapshot(
         light[idx] = level.light.light(x, y).level;
     }
 
+    let light_hue = level.light.hues().to_vec();
     let headings = drawn_headings(engine.defs(), tile_map);
     let laid = LaidView::of(tile_map, sites.iter().map(|s| (s.x, s.y)));
 
@@ -408,6 +414,7 @@ fn grid_layer_snapshot(
         },
         atmos_overlay: AtmosOverlayMode::default(),
         light,
+        light_hue,
         lighting_enabled: true,
         grids: GridLayers::default(),
         level: 0,

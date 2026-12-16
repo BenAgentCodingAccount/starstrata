@@ -2,7 +2,7 @@
 //! grid but the one the player is on while nothing turns it (the CPU one
 //! then draws that grid with its sprite renderer, which never turns).
 
-use super::{light_mul, ImageKey, Pose, Quad, Space};
+use super::{light_mul, tinted, ImageKey, Pose, Quad, Space};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::Color;
@@ -32,12 +32,16 @@ use crate::render::snapshot::{RenderSnapshot, SpriteId};
 /// heading that picks the image is turned by the quarter turns between the
 /// grid and its up, so a crew member walking "east" on a ship docked a
 /// quarter turn round shows its south-facing image.
+///
+/// Each sprite is lit by its tile's light level, in its light's colour
+/// ([`RenderSnapshot::light_hue`]) when `coloured`.
 pub fn push_entities(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
     camera: &Camera,
     pose: Pose,
     up: Pose,
+    coloured: bool,
     quads: &mut Vec<Quad>,
 ) {
     let turns = (pose.quarter_turns() + 4 - up.quarter_turns()) % 4;
@@ -71,6 +75,7 @@ pub fn push_entities(
                     view,
                     up,
                     foot,
+                    coloured,
                 };
                 if let Some(quad) = at.quad(entity, id, sprite, def, pick) {
                     quads.push(quad);
@@ -105,6 +110,8 @@ struct Placed<'a> {
     up: Pose,
     /// The entity's foot point ([`foot_point`]).
     foot: (f32, f32),
+    /// Light it in its tile's light colour.
+    coloured: bool,
 }
 
 impl Placed<'_> {
@@ -140,6 +147,11 @@ impl Placed<'_> {
         let mut quad = Quad::image(Space::World, [left, top, left + w, top + h], image);
         quad.flip_x = pick.flip_x;
         quad.mul = light_mul(level);
+        if self.coloured {
+            if let Some(hue) = snapshot.light_hue.get(idx) {
+                quad.mul = tinted(quad.mul, *hue);
+            }
+        }
         quad.pose = at_foot(self.up, foot_x, foot_y);
         if entity.lying {
             on_side(&mut quad, self.up, (foot_x, foot_y), (w, h));
