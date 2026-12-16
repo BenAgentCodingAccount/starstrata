@@ -1,6 +1,8 @@
 //! Pulling (`docs/design/medical.md`, decision 19): the player takes hold
 //! of a person or a loose item beside them, and it follows one tile
-//! behind, into the tile they step off.
+//! behind, into the tile they step off. Stepping onto a pulled item's own
+//! tile leaves it there, under the puller and still held, as walking over
+//! any item does; it follows again from the next step.
 //!
 //! [`Pulling`] sits on the puller and names what they pull by `PersistId`.
 //! `movement_system` takes the `Pull` command ([`set`]) and, after each
@@ -55,6 +57,7 @@ pub fn set(world: &mut World, who: Entity, target: Option<u64>) -> bool {
 
 /// After `who` stepped off `left`: what they pull moves onto it, when it
 /// is beside that tile (on its grid and level); otherwise the hold breaks.
+/// An item `who` stepped onto stays where it is, still held.
 /// A pulled person's own path is dropped (they were moved off it).
 pub fn follow(world: &mut World, who: Entity, left: Position) {
     let Some(&Pulling(id)) = world.get::<Pulling>(who) else {
@@ -70,6 +73,10 @@ pub fn follow(world: &mut World, who: Entity, left: Position) {
         world.entity_mut(who).remove::<Pulling>();
         return;
     };
+    // Stepped onto the pulled item: it stays put, under the puller.
+    if now == Some(at) && world.get::<Item>(thing).is_some() {
+        return;
+    }
     let beside = at.grid == left.grid
         && at.z == left.z
         && at.x.abs_diff(left.x) <= 1
