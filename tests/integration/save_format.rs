@@ -349,6 +349,7 @@ fn sample_defs() -> starstrata::game::Defs {
             sprite: "entities/items/wrench".to_string(),
             worn_sprite: "entities/worn/wrench".to_string(),
             held_sprite: "entities/held/wrench".to_string(),
+            size: Some(starstrata::game::defs::SizeClass::Bulky),
             protection: starstrata::game::defs::Protection {
                 seals: true,
                 cold_pct: 50,
@@ -503,6 +504,8 @@ fn sample_defs() -> starstrata::game::Defs {
         }],
         // Every field and list of surgery, as the game has them.
         surgery: starstrata::game::Defs::builtin().surgery.clone(),
+        // Every band, as the game has them.
+        sizes: starstrata::game::Defs::builtin().sizes.clone(),
     }
 }
 
@@ -756,6 +759,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 43: reagent colours (`color` on reagent definitions: the tint of
     // medicine labels; drawing only).
     (43, 0xbcf840d66cc37709),
+    (44, 0xc474260b25f1a632),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

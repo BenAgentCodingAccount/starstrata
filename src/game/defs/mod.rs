@@ -40,6 +40,7 @@ mod medicine;
 mod outfits;
 mod protection;
 mod reagents;
+mod sizes;
 mod slots;
 mod subfloor;
 mod surgery;
@@ -60,6 +61,7 @@ pub use medicine::{MedicineDef, MedicineKind};
 pub use outfits::{OutfitDef, OutfitItem};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
+pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use slots::{SlotDef, SlotFit};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
@@ -310,10 +312,12 @@ pub struct Defs {
     pub subfloor: Vec<SubfloorDef>,
     /// Surgery: its tools, surfaces and odds.
     pub surgery: SurgeryDef,
+    /// Size classes: the mass and volume bands of each.
+    pub sizes: SizesDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 15] = [
+const BUILTIN: [(&str, &str); 16] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -365,6 +369,7 @@ const BUILTIN: [(&str, &str); 15] = [
         "surgery.ron",
         include_str!("../../../assets/defs/surgery.ron"),
     ),
+    ("sizes.ron", include_str!("../../../assets/defs/sizes.ron")),
 ];
 
 impl Defs {
@@ -387,7 +392,7 @@ impl Defs {
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
-    /// `subfloor.ron`, `surgery.ron`).
+    /// `subfloor.ron`, `surgery.ron`, `sizes.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -421,6 +426,7 @@ impl Defs {
             reagents: one("reagents.ron", &text)?,
             subfloor: one("subfloor.ron", &text)?,
             surgery: one("surgery.ron", &text)?,
+            sizes: one("sizes.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -502,6 +508,7 @@ impl Defs {
         self.validate_slots()?;
         self.validate_layers()?;
         self.validate_encumbrance()?;
+        self.validate_sizes()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

@@ -333,7 +333,7 @@ fn the_info_line_shows_mass_and_volume_of_the_hovered_item() {
             .unwrap(),
     );
     screen.point(at, &cx(&view, &allow));
-    assert_eq!(screen.info_line(&view), "Ration x5 - 1.0 kg, 0.5 L");
+    assert_eq!(screen.info_line(&view), "Ration x5 - small, 1.0 kg, 0.5 L");
     let at = centre(
         Layout::new(&view, WIN)
             .rect_of(Spot::Slot(EquipSlot::Back))
@@ -342,7 +342,7 @@ fn the_info_line_shows_mass_and_volume_of_the_hovered_item() {
     screen.point(at, &cx(&view, &allow));
     assert_eq!(
         screen.info_line(&view),
-        "Backpack - 1.0 kg, 0.5 L, holds 0.0/25.0 L"
+        "Backpack - small, 1.0 kg, 0.5 L, holds 0.0/25.0 L"
     );
 }
 

@@ -53,6 +53,10 @@ pub struct ItemDef {
     /// Its picture in a hand. Only viewports read it. Default: none.
     #[serde(default)]
     pub held_sprite: String,
+    /// Its size class, when it is not the one its mass and volume give
+    /// (`sizes.ron`). Default: by mass and volume.
+    #[serde(default)]
+    pub size: Option<super::SizeClass>,
     /// What it does for its wearer's body. Default: nothing.
     #[serde(default)]
     pub protection: super::Protection,

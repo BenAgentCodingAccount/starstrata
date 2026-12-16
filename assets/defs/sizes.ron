@@ -1,0 +1,23 @@
+// Size classes: how big an item is in hand. An item's class is the
+// smallest band both its mass and its volume fit (items.ron mass_g and
+// volume_ml), so the class always agrees with them; past the last band it
+// is Huge. An item may name its class instead (items.ron `size`), say a
+// folding gun that is small and light but handles like a long one.
+// Read once when a new game starts and stored in its save: editing this
+// file changes new games only.
+//
+//   class:         Tiny, Small, Normal, Bulky (one band each, in order)
+//   max_mass_g:    heaviest of the class, in grams
+//   max_volume_ml: largest of the class, in millilitres
+(
+    bands: [
+        // Pills, syringes, scalpels, cards, single rounds.
+        (class: Tiny, max_mass_g: 100, max_volume_ml: 100),
+        // Hand tools, bottles, analyzers, pistols.
+        (class: Small, max_mass_g: 1000, max_volume_ml: 1000),
+        // Kits, boxes, gas tanks, armour vests.
+        (class: Normal, max_mass_g: 4000, max_volume_ml: 4000),
+        // Backpacks, suits, long guns.
+        (class: Bulky, max_mass_g: 12000, max_volume_ml: 15000),
+    ],
+)

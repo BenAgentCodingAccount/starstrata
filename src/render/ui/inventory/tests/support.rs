@@ -20,6 +20,7 @@ pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
         medicine: None,
         wound_care: false,
         scans: false,
+        size: Some(crate::game::defs::SizeClass::Small),
         sprite: None,
     }
 }

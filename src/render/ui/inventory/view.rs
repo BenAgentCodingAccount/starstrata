@@ -30,6 +30,8 @@ pub struct ItemInfo {
     pub wound_care: bool,
     /// Whether it is a health analyzer.
     pub scans: bool,
+    /// How big one is (`sizes.ron`).
+    pub size: Option<crate::game::defs::SizeClass>,
     /// Its kind's picture, when its kind names one (drawn as its icon).
     pub sprite: Option<crate::render::snapshot::SpriteId>,
 }
@@ -47,11 +49,14 @@ impl ItemInfo {
         }
     }
 
-    /// The hover line: name, mass in kg and volume in L (and how full a
-    /// container is).
+    /// The hover line: name, size class, mass in kg and volume in L (and
+    /// how full a container is).
     pub fn info_line(&self) -> String {
+        let size = self
+            .size
+            .map_or(String::new(), |s| format!("{}, ", s.name()));
         let mut line = format!(
-            "{} - {} kg, {} L",
+            "{} - {size}{} kg, {} L",
             self.label(),
             kilo(self.mass_g),
             kilo(self.volume_ml)
@@ -209,6 +214,7 @@ impl InventoryView {
             medicine: row.medicine.as_ref().map(|m| MedicineInfo::of(defs, m)),
             wound_care: row.wound_care,
             scans: row.scans,
+            size: defs.size_class(row.kind),
             sprite: icon(row.kind),
         };
         let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));
