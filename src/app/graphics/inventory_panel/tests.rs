@@ -1,5 +1,5 @@
 //! The inventory panel in the window: the tab opens and collapses it,
-//! clicks on it act and clicks off it are the world's, its title bar drags
+//! clicks on it act and a click off it collapses it, its title bar drags
 //! it, and keys reach it only while its popup is open.
 
 use starstrata::game::equipment::EquipSlot;
@@ -105,17 +105,31 @@ fn a_click_on_a_slot_queues_its_move_and_the_panel_stays_open() {
 }
 
 #[test]
-fn clicks_off_the_panel_are_the_worlds_and_leave_it_open() {
+fn a_click_off_the_open_panel_collapses_it_and_goes_no_further() {
+    for right in [false, true] {
+        let mut w = World::new();
+        w.ui.inventory.expanded = true;
+        let panel = w.layout().panel;
+        let off = (panel.right() + 20, 10);
+        assert!(w.click(off, right), "the click is used up");
+        assert!(!w.ui.inventory.expanded, "collapsed (right: {right})");
+        assert!(!w.click(off, right), "the next click is the world's");
+        let inside = (panel.x + 40, panel.y + 80);
+        assert!(!w.click(inside, false), "a collapsed panel takes no clicks");
+    }
+}
+
+#[test]
+fn a_click_on_the_health_doll_leaves_the_panel_open() {
     let mut w = World::new();
     w.ui.inventory.expanded = true;
-    let panel = w.layout().panel;
-    let off = (panel.right() + 20, 10);
-    assert!(!w.click(off, false));
-    assert!(!w.click(off, true));
+    let win = w.win();
+    let doll = (0..win.1 as i32)
+        .flat_map(|y| (0..win.0 as i32).map(move |x| (x, y)))
+        .find(|&at| starstrata::render::health_hud::part_at(win, at).is_some())
+        .expect("the doll is on screen");
+    assert!(!w.click(doll, true), "the doll's, not the panel's");
     assert!(w.ui.inventory.expanded);
-    w.ui.inventory.collapse();
-    let inside = (panel.x + 40, panel.y + 80);
-    assert!(!w.click(inside, false), "a collapsed panel takes no clicks");
 }
 
 #[test]
@@ -153,6 +167,18 @@ fn keys_reach_the_panel_only_through_its_popup() {
     );
     assert!(!w.ui.inventory.popup_open(), "Esc closes the menu");
     assert!(w.ui.inventory.expanded, "and the panel stays open");
+}
+
+#[test]
+fn a_click_off_with_the_item_menu_open_collapses_the_whole_panel() {
+    let mut w = World::new();
+    w.ui.inventory.expanded = true;
+    let r = w.layout().rect_of(Spot::Slot(EquipSlot::Jumpsuit)).unwrap();
+    assert!(w.click(centre(r), true), "right click opens the item menu");
+    assert!(w.ui.inventory.popup_open());
+    let corner = (w.win().0 as i32 - 4, 4);
+    assert!(w.click(corner, false));
+    assert!(!w.ui.inventory.expanded && !w.ui.inventory.popup_open());
 }
 
 #[test]

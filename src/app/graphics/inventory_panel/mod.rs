@@ -1,7 +1,9 @@
 //! The inventory as an always-there panel, not a screen on the stack: a
 //! tab at the bottom-left opens and collapses it (key I too), and while
-//! open the game goes on around it. Clicks on the panel or the tab are
-//! its; clicks anywhere else act on the world. Keys stay with the game
+//! open the game goes on around it. Clicks on the panel, its popup or the
+//! tab are its. While it is open, a left or right click on the world
+//! collapses it and does nothing else (the next click acts); the health
+//! doll keeps its clicks. Keys stay with the game
 //! except while its item menu or quantity prompt is open. Dragging the
 //! title bar moves it; it reopens where it was left until the game quits.
 //!
@@ -126,7 +128,8 @@ fn win(backend: &RenderBackend) -> (u32, u32) {
 }
 
 /// A click at framebuffer pixel `fb` with no screen open. Returns `true`
-/// when the tab or the panel took it (else it is the world's).
+/// when the tab or the panel took it, or it collapsed the open panel
+/// (else it is the world's).
 pub(super) fn click(
     input: StarstrataInput,
     fb: (f32, f32),
@@ -141,19 +144,27 @@ pub(super) fn click(
         panel.toggle();
         return true;
     }
-    if !panel.popup_open() {
-        let Some(layout) = panel.layout(engine, backend) else {
-            return false;
-        };
-        if !layout.panel.contains(x, y) {
+    let Some(layout) = panel.layout(engine, backend) else {
+        return false;
+    };
+    let on_panel = layout.panel.contains(x, y);
+    let on_popup = panel.popup_open()
+        && !matches!(
+            hit(&panel.screen, fb.0, fb.1, engine, backend),
+            MenuHit::Outside
+        );
+    if !on_panel && !on_popup {
+        if starstrata::render::health_hud::part_at(win(backend), (x, y)).is_some() {
             return false;
         }
-        let left = matches!(input, StarstrataInput::MouseLeft { .. });
-        if left && layout.on_title_bar(x, y) {
-            panel.screen.origin = Some((layout.panel.x, layout.panel.y));
-            panel.drag = Some((x - layout.panel.x, y - layout.panel.y));
-            return true;
-        }
+        panel.collapse();
+        return true;
+    }
+    let left = matches!(input, StarstrataInput::MouseLeft { .. });
+    if !panel.popup_open() && left && layout.on_title_bar(x, y) {
+        panel.screen.origin = Some((layout.panel.x, layout.panel.y));
+        panel.drag = Some((x - layout.panel.x, y - layout.panel.y));
+        return true;
     }
     handle(input, Some(fb), engine, backend, handler, ui);
     true
