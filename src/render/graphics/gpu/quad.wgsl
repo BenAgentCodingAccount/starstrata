@@ -20,6 +20,9 @@ struct Globals {
     // target width, target height, 1.0 when the target is sRGB, seconds
     // (for animated effects)
     dest: vec4<f32>,
+    // 1.0 when the world's effects are drawn (wall shading; the others
+    // switch off through their textures), then spare
+    fx: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -227,6 +230,52 @@ fn glow_shine(in: VertexOut) -> f32 {
     return k;
 }
 
+// The soft shadow at the foot of anything that blocks light, for a point
+// `g` on a tile that does not: 1 away from it, darker within a third of a
+// tile of a blocking side or corner. 1 everywhere with effects off.
+fn wall_shade(g: vec2<f32>, origin: vec2<i32>) -> f32 {
+    if (!effects_on()) {
+        return 1.0;
+    }
+    let tile = vec2<i32>(floor(g));
+    let f = g - floor(g);
+    let at = origin + tile;
+    if (blocks(textureLoad(light_tex, at, 0).a)) {
+        return 1.0;
+    }
+    let reach = 0.32;
+    // Distance to each side, and to each corner, of the tile.
+    var occ = 0.0;
+    let sides = array<vec3<f32>, 4>(
+        vec3<f32>(-1.0, 0.0, f.x),
+        vec3<f32>(1.0, 0.0, 1.0 - f.x),
+        vec3<f32>(0.0, -1.0, f.y),
+        vec3<f32>(0.0, 1.0, 1.0 - f.y),
+    );
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        let s = sides[i];
+        if (blocks(textureLoad(light_tex, at + vec2<i32>(s.xy), 0).a)) {
+            let k = 1.0 - smoothstep(0.0, reach, s.z);
+            occ = max(occ, k);
+        }
+    }
+    let corners = array<vec2<f32>, 4>(
+        vec2<f32>(-1.0, -1.0),
+        vec2<f32>(1.0, -1.0),
+        vec2<f32>(-1.0, 1.0),
+        vec2<f32>(1.0, 1.0),
+    );
+    for (var i = 0u; i < 4u; i = i + 1u) {
+        let c = corners[i];
+        if (blocks(textureLoad(light_tex, at + vec2<i32>(c), 0).a)) {
+            let to = (c * 0.5 + 0.5) - f;
+            let k = 1.0 - smoothstep(0.0, reach, length(to));
+            occ = max(occ, k);
+        }
+    }
+    return 1.0 - occ * 0.3;
+}
+
 // Light at `g` as smooth_light gives it, dimmed while it flickers.
 fn lit_by(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
     let l = smooth_light(g, origin);
@@ -334,6 +383,11 @@ fn g_time() -> f32 {
     return g.dest.w;
 }
 
+// Whether the world's effects are drawn (Globals::fx).
+fn effects_on() -> bool {
+    return g.fx.x > 0.5;
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
@@ -342,7 +396,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         // A glow mask shines at full brightness (glow_shine).
         rgb = rgb * glow_shine(in);
     } else if (in.lit == 1u) {
-        rgb = rgb * lit_by(in.grid, in.light_origin);
+        rgb = rgb * lit_by(in.grid, in.light_origin) * wall_shade(in.grid, in.light_origin);
         rgb = air_look(rgb, in.grid, in.light_origin);
     }
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
