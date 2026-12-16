@@ -48,6 +48,35 @@ fn a_pulled_box_follows_into_the_tile_you_left() {
 }
 
 #[test]
+fn walking_onto_a_pulled_box_leaves_it_under_you_still_held() {
+    let mut engine = engine_with_test_room();
+    // The player stands at (5, 5), the box beside them at (6, 5).
+    let (crate_, id) = box_at(&mut engine, 6, 5);
+    pull(&mut engine, Some(id));
+    step(&mut engine, MoveIntent::right());
+    assert_eq!(player_pos(&engine), Position::primary(6, 5));
+    assert_eq!(
+        engine.ecs.get::<Position>(crate_),
+        Some(&Position::primary(6, 5)),
+        "not pushed off: it shares the tile"
+    );
+    assert_eq!(held(&engine), Some(id), "still held");
+    // The next step brings it along again, one behind.
+    step(&mut engine, MoveIntent::right());
+    assert_eq!(player_pos(&engine), Position::primary(7, 5));
+    assert_eq!(
+        engine.ecs.get::<Position>(crate_),
+        Some(&Position::primary(6, 5))
+    );
+    step(&mut engine, MoveIntent::right());
+    assert_eq!(
+        engine.ecs.get::<Position>(crate_),
+        Some(&Position::primary(7, 5))
+    );
+    assert_eq!(held(&engine), Some(id));
+}
+
+#[test]
 fn only_something_beside_you_can_be_pulled() {
     let mut engine = engine_with_test_room();
     let (_, far) = box_at(&mut engine, 8, 5);
