@@ -108,6 +108,15 @@ pub enum UiElement {
         y: u32,
         color: (u8, u8, u8, u8),
     },
+    /// A sprite's picture (its south image) in a `size` pixels square on
+    /// screen, top-left at `(x, y)`: an item's icon. Not drawn where no
+    /// sprites are (the terminal).
+    Sprite {
+        x: i32,
+        y: i32,
+        size: u32,
+        sprite: crate::render::snapshot::SpriteId,
+    },
 }
 
 /// Where an input should be routed.

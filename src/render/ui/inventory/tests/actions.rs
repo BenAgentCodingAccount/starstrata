@@ -1,5 +1,6 @@
 //! Clicks and the item menu turned into commands, and refusals into words.
 
+use super::super::layout::Rect;
 use super::super::*;
 use super::support::*;
 use crate::game::equipment::{EquipSlot, Hand, ItemPlace, Refusal};
@@ -343,4 +344,44 @@ fn the_info_line_shows_mass_and_volume_of_the_hovered_item() {
         screen.info_line(&view),
         "Backpack - 1.0 kg, 0.5 L, holds 0.0/25.0 L"
     );
+}
+
+#[test]
+fn an_item_with_a_picture_shows_its_icon_in_its_slot_and_pane_row() {
+    let mut view = backpack_view();
+    view.slots
+        .iter_mut()
+        .find(|b| b.slot == EquipSlot::Back)
+        .and_then(|b| b.item.as_mut())
+        .unwrap()
+        .sprite = Some(7);
+    view.panes[0].rows[1].sprite = Some(9);
+    let elements = InventoryScreen::new().elements(&view, WIN);
+    let icons: Vec<(i32, i32, u32, u32)> = elements
+        .iter()
+        .filter_map(|e| match e {
+            UiElement::Sprite { x, y, size, sprite } => Some((*x, *y, *size, *sprite)),
+            _ => None,
+        })
+        .collect();
+    let layout = Layout::new(&view, WIN);
+    let back = layout.rect_of(Spot::Slot(EquipSlot::Back)).unwrap();
+    let row = layout
+        .rect_of(Spot::Pane {
+            container: 100,
+            row: Some(1),
+        })
+        .unwrap();
+    let inside = |r: Rect, (x, y, s, _): (i32, i32, u32, u32)| {
+        x >= r.x && y >= r.y && x + s as i32 <= r.right() && y + s as i32 <= r.bottom()
+    };
+    let slot_icon = icons.iter().find(|i| i.3 == 7).copied().unwrap();
+    assert!(
+        inside(back, slot_icon),
+        "in the Back box: {slot_icon:?} {back:?}"
+    );
+    let row_icon = icons.iter().find(|i| i.3 == 9).copied().unwrap();
+    assert!(inside(row, row_icon), "in its row: {row_icon:?} {row:?}");
+    // Items without a picture show none.
+    assert_eq!(icons.len(), 2);
 }

@@ -43,7 +43,7 @@ fn world_dots_draws_at_tile_center() {
         color: (255, 0, 0, 255), // Red, fully opaque
     };
 
-    draw_ui(&[dots], &camera, &mut font, &mut fb).unwrap();
+    draw_ui(&[dots], &camera, &mut font, &mut fb, None).unwrap();
 
     // dot_size = (16/4).max(2) = 4, half = 2
     // dx = 200 - 2 = 198, dy = 100 - 2 = 98
@@ -94,7 +94,7 @@ fn world_dots_alpha_blending() {
         color: (255, 0, 0, 128),
     };
 
-    draw_ui(&[dots], &camera, &mut font, &mut fb).unwrap();
+    draw_ui(&[dots], &camera, &mut font, &mut fb, None).unwrap();
 
     // The center should be a blend of red and white
     let center_color = fb.pixel(50, 50).unwrap();
@@ -142,7 +142,7 @@ fn world_dots_clipped_off_screen_left() {
         color: (255, 0, 0, 255),
     };
 
-    draw_ui(&[dots], &camera, &mut font, &mut fb).unwrap();
+    draw_ui(&[dots], &camera, &mut font, &mut fb, None).unwrap();
 
     // The dot is fully off-screen (dx = -32, covers -32..-29), so blend_rect
     // clips it to nothing and column 0 is unchanged.
@@ -184,7 +184,7 @@ fn world_dots_clipped_off_screen_right() {
         color: (255, 0, 0, 255),
     };
 
-    draw_ui(&[dots], &camera, &mut font, &mut fb).unwrap();
+    draw_ui(&[dots], &camera, &mut font, &mut fb, None).unwrap();
 
     // The dot is fully off-screen (dx = 128, covers 128..131 for 100 width),
     // so blend_rect clips it to nothing.
@@ -220,7 +220,7 @@ fn world_dots_drawn_behind_panel() {
     };
 
     // Draw dots first, then panel - panel should cover dots
-    draw_ui(&[dots, panel], &camera, &mut font, &mut fb).unwrap();
+    draw_ui(&[dots, panel], &camera, &mut font, &mut fb, None).unwrap();
 
     // The center should be green (panel color), not red (dot color)
     let center_color = fb.pixel(50, 50).unwrap();
