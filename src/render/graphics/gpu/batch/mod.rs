@@ -17,15 +17,14 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::game::heading::Heading;
-use crate::render::atmos_colors::{band_color, OVERLAY_ALPHA};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::frame::{draw_debug_text, RenderAssets};
 use crate::render::graphics::framebuffer::Color;
+use crate::render::graphics::gpu::light_field::LightAtlas;
 pub use crate::render::graphics::tilemap_renderer::TilePass;
 use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
 use crate::render::graphics::tilemap_renderer::{
-    unpowered_machines, SpriteSlot, TileLook, TileSource, TileStyle, MACHINE_OFF_DIM,
     SITE_BAR_TICKS, SITE_BUILD_BAR, SITE_DECONSTRUCT_BAR, SITE_OUTLINE,
 };
 use crate::render::graphics::ui_draw::draw_ui;
@@ -66,7 +65,8 @@ pub enum ImageKey {
 
 /// One textured quad.
 ///
-/// The shader computes `rgb = image.rgb * mul.rgb`, then blends in the tint
+/// The shader computes `rgb = image.rgb * mul.rgb` (times the smooth light
+/// at the pixel when `light` is set), then blends in the tint
 /// (`mix(rgb, tint.rgb, tint.a)`), and draws with alpha `image.a * mul.a`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Quad {
@@ -84,6 +84,37 @@ pub struct Quad {
     pub tint: [u8; 4],
     /// For world quads: where the quad's grid sits in the frame.
     pub pose: Pose,
+    /// For a tile quad lit per pixel: where its layer's light is.
+    pub light: Option<QuadLight>,
+}
+
+/// How a tile quad finds its light per pixel: its layer's region in the
+/// frame's light atlas ([`LightRegion`]: the texel of tile (0, 0)), and the
+/// quarter turns (clockwise) its rectangle is turned from its grid about
+/// the middle of its tile, as [`Pose::upright_about`] turns it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct QuadLight {
+    /// Texel column of the layer's tile x = 0.
+    pub x: u16,
+    /// Texel row of the layer's tile y = 0.
+    pub y: u16,
+    /// Quarter turns, 0 to 3.
+    pub turns: u8,
+}
+
+impl QuadLight {
+    /// The point of the quad's grid (in its tile coordinates) under point
+    /// `(qx, qy)` of the quad's rectangle: turned back `turns` quarter
+    /// turns about the middle of the tile it is in. `quad.wgsl` does the
+    /// same.
+    pub fn grid_point(&self, qx: f32, qy: f32) -> (f32, f32) {
+        let (cx, cy) = (qx.floor() + 0.5, qy.floor() + 0.5);
+        let (mut dx, mut dy) = (qx - cx, qy - cy);
+        for _ in 0..self.turns {
+            (dx, dy) = (dy, -dx);
+        }
+        (cx + dx, cy + dy)
+    }
 }
 
 impl Quad {
@@ -97,6 +128,7 @@ impl Quad {
             mul: [color.r, color.g, color.b, color.a],
             tint: [0; 4],
             pose: Pose::IDENTITY,
+            light: None,
         }
     }
 
@@ -110,6 +142,7 @@ impl Quad {
             mul: [255; 4],
             tint: [0; 4],
             pose: Pose::IDENTITY,
+            light: None,
         }
     }
 }
@@ -132,6 +165,9 @@ pub struct FrameBatch {
     pub quads: Vec<Quad>,
     /// Glyphs the quads use that the atlas did not report as known.
     pub new_glyphs: HashMap<u64, GlyphBitmap>,
+    /// Every drawn layer's light, for quads lit per pixel (empty when
+    /// smooth lighting is off).
+    pub light: LightAtlas,
 }
 
 /// Grey multiplier for a light level (level 15 is white: unchanged).
@@ -165,11 +201,14 @@ pub fn build_frame(
     known_glyph: &dyn Fn(u64) -> bool,
 ) -> Result<FrameBatch, GraphicsError> {
     let mut batch = FrameBatch::default();
-    let quads = &mut batch.quads;
-    push_background(assets, snapshot, camera, quads);
+    push_background(assets, snapshot, camera, &mut batch.quads);
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
-    let layers = layers_back_to_front(&others, &own, Uprights::own(&snapshot.grids));
+    let mut layers = layers_back_to_front(&others, &own, Uprights::own(&snapshot.grids));
+    if !assets.per_tile_light {
+        batch.light = light_layers(assets, &mut layers);
+    }
+    let quads = &mut batch.quads;
     for l in &layers {
         push_layer_tiles(assets, l, camera, TilePass::LitSpace, quads);
     }
@@ -191,6 +230,18 @@ pub fn build_frame(
         draw_debug_text(&snapshot.debug_text, font, &mut canvas)?;
     }
     Ok(batch)
+}
+
+/// Lay out every drawn layer's light in one atlas and give each layer its
+/// region, so its tiles are lit per pixel.
+fn light_layers(assets: &RenderAssets, layers: &mut [DrawLayer]) -> LightAtlas {
+    let snapshots: Vec<&RenderSnapshot> = layers.iter().map(|l| l.layer).collect();
+    let (atlas, regions) =
+        LightAtlas::build(&snapshots, |s, idx| assets.tilemap.blocks_light(s, idx));
+    for (l, region) in layers.iter_mut().zip(regions) {
+        l.light = region;
+    }
+    atlas
 }
 
 /// Whole tiles of a grid at `pose` that can be on screen:
@@ -244,130 +295,6 @@ pub fn push_background(
             quads.push(quad);
         }
     }
-}
-
-/// Tiles in view for one pass, plus the overlay on unpowered machines
-/// without art.
-///
-/// Each tile's image stands up along `up`, its dock tree's up (see
-/// [`GridLayer::sprite_up`]). On a grid docked a quarter turn round, a tile
-/// is drawn turned about its centre to `up`, with the image for its heading
-/// (and cable or ledge connections) turned the same quarter turns: a helm
-/// facing the ship's nose, on a ship docked upside down, shows its
-/// facing-down image the right way up. Tiles stay squares in place, so the
-/// grid still lines up. On a root grid, or a free-flying one, `up` is the
-/// grid's own turn and tiles turn with it.
-pub fn push_tiles(
-    assets: &RenderAssets,
-    snapshot: &RenderSnapshot,
-    camera: &Camera,
-    pose: Pose,
-    up: Pose,
-    pass: TilePass,
-    quads: &mut Vec<Quad>,
-) {
-    if snapshot.width == 0 || snapshot.height == 0 {
-        return;
-    }
-    let (x0, y0, x1, y1) = visible_tiles(camera, pose);
-    let start_tx = x0.max(0) as u32;
-    let end_tx = (x1.max(0) as u32).min(snapshot.width);
-    let start_ty = y0.max(0) as u32;
-    let end_ty = (y1.max(0) as u32).min(snapshot.height);
-
-    let unpowered = unpowered_machines(snapshot);
-    let mode = snapshot.atmos_overlay;
-    let px = 1.0 / camera.zoom();
-    // Plating lines need a tile at least 6 px across.
-    let plating_lines = camera.zoom().round() >= 6.0;
-    let turns = pose.turns_to(up);
-    // Where one tile's quads go: turned to `up` about its centre.
-    let tile_pose = |x: f32, y: f32| match turns {
-        0 => pose,
-        _ => pose.upright_about(up, x + 0.5, y + 0.5),
-    };
-
-    for ty in start_ty..end_ty {
-        for tx in start_tx..end_tx {
-            let look = assets
-                .tilemap
-                .tile_look_turned(snapshot, tx, ty, &unpowered, turns);
-            if !pass.wants(snapshot, tx, ty, &look) {
-                continue;
-            }
-            let (x, y) = (tx as f32, ty as f32);
-            let rect = [x, y, x + 1.0, y + 1.0];
-            let first = quads.len();
-            match look.source {
-                TileSource::Sprite(slot) => {
-                    quads.push(slot_quad(slot, &look, mode, rect, look.flip_x));
-                }
-                TileSource::Nothing => {}
-                TileSource::Style(style) => {
-                    quads.push(Quad::solid(
-                        Space::World,
-                        rect,
-                        look.shade(style.base(), mode),
-                    ));
-                    if let TileStyle::Plating { line, every, .. } = style {
-                        if plating_lines {
-                            let line = look.shade(line, mode);
-                            if ty.is_multiple_of(every) {
-                                quads.push(Quad::solid(
-                                    Space::World,
-                                    [x, y, x + 1.0, y + px],
-                                    line,
-                                ));
-                            }
-                            if tx.is_multiple_of(every) {
-                                quads.push(Quad::solid(
-                                    Space::World,
-                                    [x, y, x + px, y + 1.0],
-                                    line,
-                                ));
-                            }
-                        }
-                    }
-                }
-            }
-            if look.dim {
-                quads.push(Quad::solid(Space::World, rect, MACHINE_OFF_DIM));
-            }
-            // What shows of the subfloor, over the tile.
-            for slot in assets.tilemap.laid_slots(snapshot, tx, ty, &look, turns) {
-                quads.push(slot_quad(slot, &look, mode, rect, false));
-            }
-            let tp = tile_pose(x, y);
-            for quad in &mut quads[first..] {
-                quad.pose = tp;
-            }
-        }
-    }
-}
-
-/// The quad of one tile image, `slot`, lit or tinted like `look`.
-fn slot_quad(
-    slot: SpriteSlot,
-    look: &TileLook,
-    mode: crate::render::atmos_colors::AtmosOverlayMode,
-    rect: [f32; 4],
-    flip_x: bool,
-) -> Quad {
-    let image = match slot {
-        SpriteSlot::Tile(visual, heading) => ImageKey::Tile(visual.index() as u8, heading),
-        SpriteSlot::Laid(kind, mask) => ImageKey::Laid(kind as u8, mask),
-        SpriteSlot::Ledge(mask) => ImageKey::Ledge(mask),
-    };
-    let mut quad = Quad::image(Space::World, rect, image);
-    quad.flip_x = flip_x;
-    match look.band {
-        Some(band) => {
-            let (r, g, b) = band_color(mode, band);
-            quad.tint = [r, g, b, OVERLAY_ALPHA];
-        }
-        None => quad.mul = light_mul(look.level),
-    }
-    quad
 }
 
 /// Construction sites: the site overlay (or an outline) and a progress bar,
@@ -504,6 +431,7 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
 mod entities;
 mod layers;
 mod pose;
+mod tiles;
 
 pub use entities::push_entities;
 pub use layers::{
@@ -511,6 +439,7 @@ pub use layers::{
     OtherStack, Uprights,
 };
 pub use pose::Pose;
+pub use tiles::{push_tiles, TilesAt};
 
 #[cfg(test)]
 mod layer_tests;

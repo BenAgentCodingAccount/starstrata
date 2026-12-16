@@ -6,23 +6,14 @@
 
 use super::atlas::AtlasLayout;
 use super::atlas_texture::{AtlasBindings, AtlasTexture};
-use super::batch::{build_frame, ImageKey, Quad, Space};
+use super::batch::{build_frame, ImageKey};
+use super::instances::{pack_instances, INSTANCE_BYTES, INSTANCE_WORDS};
+use super::light_texture::LightTexture;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::{RenderAssets, CLEAR_COLOR};
 use crate::render::graphics::tilemap_renderer::TileVisual;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
-
-/// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4.
-/// Attributes are packed tightly, in this order (see `quad.wgsl`). The
-/// flags word holds the space in bit 0 and the atlas page from bit
-/// [`PAGE_SHIFT`].
-const INSTANCE_WORDS: usize = 15;
-/// Bytes per quad instance.
-const INSTANCE_BYTES: usize = INSTANCE_WORDS * 4;
-
-/// Where the atlas page starts in an instance's flags word.
-const PAGE_SHIFT: u32 = 8;
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
 const GLOBALS_BYTES: u64 = 48;
@@ -65,6 +56,8 @@ pub struct GpuCore {
     queue: wgpu::Queue,
     pipeline: wgpu::RenderPipeline,
     bind_layout: wgpu::BindGroupLayout,
+    light_layout: wgpu::BindGroupLayout,
+    light: LightTexture,
     sampler: wgpu::Sampler,
     atlas: AtlasTexture,
     globals: wgpu::Buffer,
@@ -165,9 +158,11 @@ impl GpuCore {
             },
             1,
         );
+        let light_layout = LightTexture::layout(&device);
+        let light = LightTexture::new(&device, &light_layout, (1, 1));
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("quad"),
-            bind_group_layouts: &[Some(&bind_layout)],
+            bind_group_layouts: &[Some(&bind_layout), Some(&light_layout)],
             immediate_size: 0,
         });
 
@@ -178,6 +173,7 @@ impl GpuCore {
             3 => Unorm8x4,
             4 => Uint32,
             5 => Float32x4,
+            6 => Uint32,
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("quad"),
@@ -231,6 +227,8 @@ impl GpuCore {
             queue,
             pipeline,
             bind_layout,
+            light_layout,
+            light,
             sampler,
             atlas,
             globals,
@@ -385,6 +383,8 @@ impl GpuCore {
             self.atlas.write(&self.queue, up);
         }
 
+        self.light
+            .update(&self.device, &self.queue, &self.light_layout, &batch.light);
         pack_instances(&batch.quads, &self.layout, &mut self.instance_bytes);
         let count = self.instance_bytes.len() / INSTANCE_BYTES;
         if count > self.instance_capacity {
@@ -420,6 +420,7 @@ impl GpuCore {
             if count > 0 {
                 pass.set_pipeline(&self.pipeline);
                 pass.set_bind_group(0, self.atlas.bind_group(), &[]);
+                pass.set_bind_group(1, self.light.bind_group(), &[]);
                 pass.set_vertex_buffer(0, self.instances.slice(..));
                 pass.draw(0..4, 0..count as u32);
             }
@@ -477,90 +478,9 @@ fn globals_bytes(camera: &Camera, srgb_target: bool) -> [u8; 48] {
     bytes
 }
 
-/// Pack quads into `out` as instance bytes (little-endian words, see
-/// `quad.wgsl`), replacing what it held and keeping its allocation.
-/// Quads whose image is missing from the atlas are skipped.
-fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec<u8>) {
-    out.clear();
-    out.reserve(quads.len() * INSTANCE_BYTES);
-    let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
-    for q in quads {
-        let Some(spot) = layout.spot(q.image) else {
-            continue;
-        };
-        let mut uv = spot.uv;
-        if q.image == ImageKey::White {
-            // Sample the middle of the white block only.
-            let (u, v) = ((uv[0] + uv[2]) / 2.0, (uv[1] + uv[3]) / 2.0);
-            uv = [u, v, u, v];
-        }
-        if q.flip_x {
-            uv.swap(0, 2);
-        }
-        for v in q.rect.iter().chain(uv.iter()) {
-            word(v.to_bits());
-        }
-        word(u32::from_le_bytes(q.mul));
-        word(u32::from_le_bytes(q.tint));
-        let space = match q.space {
-            Space::World => 1,
-            Space::Screen => 0,
-        };
-        word(space | spot.page << PAGE_SHIFT);
-        for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
-            word(v.to_bits());
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn instances_pack_into_one_reused_buffer() {
-        let mut layout = AtlasLayout::new();
-        let _ = layout.add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4]);
-        let mut quad = Quad::image(Space::World, [1.0, 2.0, 3.0, 4.0], ImageKey::SiteOverlay);
-        quad.mul = [1, 2, 3, 4];
-        let missing = Quad::image(Space::World, [0.0; 4], ImageKey::Glyph(7));
-        let mut out = Vec::new();
-        pack_instances(&[quad, missing, quad], &layout, &mut out);
-        assert_eq!(
-            out.len(),
-            2 * INSTANCE_BYTES,
-            "the missing image is skipped"
-        );
-        let word = |i: usize| u32::from_le_bytes(out[i * 4..i * 4 + 4].try_into().unwrap());
-        assert_eq!(f32::from_bits(word(0)), 1.0);
-        assert_eq!(f32::from_bits(word(3)), 4.0);
-        assert_eq!(word(8), u32::from_le_bytes([1, 2, 3, 4]), "mul");
-        assert_eq!(word(10), 1, "world space");
-        assert_eq!(f32::from_bits(word(11)), 1.0, "unturned pose");
-        // Packing again reuses the allocation.
-        let at = out.as_ptr();
-        pack_instances(&[quad], &layout, &mut out);
-        assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
-    }
-
-    #[test]
-    fn the_page_rides_in_the_flags_word() {
-        use super::super::atlas::ATLAS_SIZE;
-        let mut layout = AtlasLayout::new();
-        // Fill page 0, so the overlay lands on page 1.
-        let side = ATLAS_SIZE - 4;
-        let cov = vec![0u8; (side * side) as usize];
-        let _ = layout.add_coverage(ImageKey::Glyph(1), side, side, &cov);
-        let up = layout
-            .add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4])
-            .unwrap();
-        assert_eq!(up.page, 1);
-        let quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
-        let mut out = Vec::new();
-        pack_instances(&[quad], &layout, &mut out);
-        let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
-        assert_eq!(flags, 1 | 1 << PAGE_SHIFT, "world space on page 1");
-    }
 
     #[test]
     fn globals_are_twelve_little_endian_floats() {

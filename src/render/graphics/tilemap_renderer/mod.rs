@@ -13,6 +13,8 @@ mod laid;
 #[cfg(feature = "graphics")]
 mod ledge;
 #[cfg(feature = "graphics")]
+mod light_blocks;
+#[cfg(feature = "graphics")]
 mod look;
 #[cfg(feature = "graphics")]
 mod masks;
@@ -138,6 +140,8 @@ pub struct TilemapRenderer {
     /// F5 overlay-tinted copies of each tile image, one per overlay mode and
     /// band, built once when sprites load, keyed by [`tile_slot`].
     tile_tint: TintedCache,
+    /// Which kinds block light, from the defs (built-in until loaded).
+    light_blocks: light_blocks::LightBlocks,
 }
 
 #[cfg(feature = "graphics")]
@@ -354,6 +358,7 @@ impl TilemapRenderer {
             ledges: MaskSprites::new(),
             tile_cache: DarkenedCache::new(),
             tile_tint: TintedCache::new(),
+            light_blocks: light_blocks::LightBlocks::of(Defs::builtin()),
         }
     }
 
@@ -394,6 +399,7 @@ impl TilemapRenderer {
     ///   file gets noticed.
     pub fn load_tile_sprites(&mut self, sprite_dir: &std::path::Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
+        self.light_blocks = light_blocks::LightBlocks::of(defs);
         self.tile_sprites = vec![None; TileVisual::ALL.len()];
         for visual in TileVisual::ALL {
             let Some(key) = visual.sprite_key(defs) else {

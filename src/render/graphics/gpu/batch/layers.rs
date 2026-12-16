@@ -4,9 +4,10 @@
 
 use std::borrow::Cow;
 
-use super::{push_entities, push_sites, push_tiles, Pose, Quad, TilePass};
+use super::{push_entities, push_sites, push_tiles, Pose, Quad, TilePass, TilesAt};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
+use crate::render::graphics::gpu::light_field::LightRegion;
 use crate::render::snapshot::{GridLayer, GridLayers, RenderSnapshot, TileFade};
 
 /// Which way a grid's images stand up in the frame.
@@ -99,6 +100,10 @@ pub struct DrawLayer<'a> {
     pub up: Uprights,
     /// Whether it is the snapshot grid's own (drawn unturned).
     pub own: bool,
+    /// Where its light is in the frame's light atlas, when its tiles are
+    /// lit per pixel (the GPU's smooth lighting); `None` lights each tile
+    /// quad by its tile's level.
+    pub light: Option<LightRegion>,
 }
 
 /// Another grid, ready to draw: where it sits, which way its sprites stand
@@ -130,6 +135,7 @@ pub fn layers_back_to_front<'a>(
                 up: o.up,
                 layer,
                 own: false,
+                light: None,
             })
         })
         .chain(own.iter().map(|layer| DrawLayer {
@@ -137,6 +143,7 @@ pub fn layers_back_to_front<'a>(
             up: own_up,
             layer,
             own: true,
+            light: None,
         }))
         .collect();
     // Stable: equal depths keep grid order.
@@ -182,10 +189,16 @@ pub fn push_layer_tiles(
     pass: TilePass,
     quads: &mut Vec<Quad>,
 ) {
-    push_tiles(assets, l.layer, camera, l.pose, l.up.tiles, pass, quads);
+    let at = TilesAt {
+        pose: l.pose,
+        up: l.up.tiles,
+        light: l.light,
+    };
+    push_tiles(assets, l.layer, camera, at, pass, quads);
     if let Some((from, alpha)) = l.up.fade {
         let first = quads.len();
-        push_tiles(assets, l.layer, camera, l.pose, from, pass, quads);
+        let at = TilesAt { up: from, ..at };
+        push_tiles(assets, l.layer, camera, at, pass, quads);
         fade(&mut quads[first..], alpha);
     }
 }

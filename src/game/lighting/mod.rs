@@ -108,9 +108,17 @@ pub fn blocks_light(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> bool {
     let Some(kind) = tile_map.tile(x, y) else {
         return true;
     };
+    kind_blocks_light(defs.tile(kind).blocks_light, tile_map.state(x, y))
+}
+
+/// Whether a tile whose kind blocks light or not (`kind_blocks`, from its
+/// definition) blocks it in `state`: an open door or an unsealed airlock
+/// lets light through. Viewports use it to draw light as the simulation
+/// spreads it.
+pub fn kind_blocks_light(kind_blocks: bool, state: Option<TileState>) -> bool {
     let open = matches!(
-        tile_map.state(x, y),
+        state,
         Some(TileState::Door { open: true } | TileState::Airlock { sealed: false })
     );
-    defs.tile(kind).blocks_light && !open
+    kind_blocks && !open
 }
