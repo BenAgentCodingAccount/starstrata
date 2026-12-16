@@ -1,6 +1,6 @@
 # Art prompt: Starstrata sprite set v2 (32 px per tile)
 
-This is the full v2 set as delivered. New art since then (missing items, placeholders, glow and label masks, near-future items) is asked for in batches: see `gemini-prompt-batch3.md`, made with `art/tools/`.
+This is the full v2 set as delivered. New art since then (missing items, placeholders, glow and label masks, near-future items) is asked for in batches: see `gemini-prompt-batch3.md` and `gemini-prompt-batch4.md` (guns, ammunition, armour, impacts, the recharger), made with `art/tools/`.
 
 Give everything below the line to the art agent as-is.
 
