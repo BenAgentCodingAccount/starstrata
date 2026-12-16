@@ -59,7 +59,13 @@ fn bench() -> Result<(), Box<dyn std::error::Error>> {
         gpu.render(&mut assets, &snapshot, &camera)?;
     }
     let gpu_ms = start.elapsed().as_secs_f64() * 1000.0 / FRAMES as f64;
-    println!("1920x1080, whole map: CPU {cpu_ms:.2} ms/frame, GPU {gpu_ms:.2} ms/frame incl. read-back ({})", gpu.adapter_name());
+    assets.per_tile_light = true;
+    let start = Instant::now();
+    for _ in 0..FRAMES {
+        gpu.render(&mut assets, &snapshot, &camera)?;
+    }
+    let flat_ms = start.elapsed().as_secs_f64() * 1000.0 / FRAMES as f64;
+    println!("1920x1080, whole map: CPU {cpu_ms:.2} ms/frame, GPU {gpu_ms:.2} ms/frame incl. read-back ({}); GPU lit per tile {flat_ms:.2} ms", gpu.adapter_name());
     Ok(())
 }
 

@@ -2,11 +2,11 @@
 
 use super::*;
 use crate::game::GameEngine;
-use crate::render::atmos_colors::AtmosOverlayMode;
+use crate::render::atmos_colors::{AtmosOverlayMode, OVERLAY_ALPHA};
 use crate::render::graphics::heading_images::HeadingImages;
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics::sprite_renderer::SpriteDef;
-use crate::render::graphics::tilemap_renderer::TileVisual;
+use crate::render::graphics::tilemap_renderer::{TileSource, TileVisual, MACHINE_OFF_DIM};
 use crate::render::snapshot::{build_snapshot, SpriteId};
 use crate::render::ui::UiElement;
 
@@ -52,6 +52,7 @@ fn quads_at(batch: &FrameBatch, x: u16, y: u16) -> Vec<Quad> {
 #[test]
 fn the_level_below_shows_through_the_hole_darkened() {
     let mut assets = RenderAssets::new();
+    assets.per_tile_light = true;
     let (snapshot, (hx, hy)) = from_the_upper_deck();
     let view = camera(20.0, f32::from(hx), f32::from(hy));
     let batch = build_frame(&mut assets, &snapshot, &view, &no_glyphs).unwrap();
@@ -72,6 +73,39 @@ fn the_level_below_shows_through_the_hole_darkened() {
     assert_eq!(quads[0].mul, [c.r, c.g, c.b, c.a]);
     // Beside the hole the upper deck's floor hides level 0.
     assert_eq!(quads_at(&batch, hx - 1, hy).len(), 1);
+}
+
+#[test]
+fn with_smooth_light_the_level_below_is_darkened_in_its_light() {
+    let mut assets = RenderAssets::new();
+    let (snapshot, (hx, hy)) = from_the_upper_deck();
+    let view = camera(20.0, f32::from(hx), f32::from(hy));
+    let batch = build_frame(&mut assets, &snapshot, &view, &no_glyphs).unwrap();
+    let below = &stack_views(&snapshot, &snapshot)[0];
+    let look = assets
+        .tilemap
+        .tile_look(below, u32::from(hx), u32::from(hy), &HashSet::new());
+    let TileSource::Style(style) = look.source else {
+        panic!("colour styles only");
+    };
+    let quads = quads_at(&batch, hx, hy);
+    assert_eq!(quads.len(), 1, "one quad: the floor below");
+    let c = style.base();
+    assert_eq!(quads[0].mul, [c.r, c.g, c.b, c.a], "drawn at full light");
+    // Its light, in its layer's region, is the dimmed level's.
+    let light = quads[0].light.expect("lit per pixel");
+    let region = crate::render::graphics::gpu::light_field::LightRegion {
+        x: light.x,
+        y: light.y,
+        w: below.width as u16,
+        h: below.height as u16,
+    };
+    let at = (f32::from(hx) + 0.5, f32::from(hy) + 0.5);
+    let m = batch.light.sample(region, at.0, at.1)[0] * 255.0;
+    assert_eq!(
+        m.round() as u8,
+        brightness(15 - crate::render::snapshot::DEPTH_DIM)
+    );
 }
 
 #[test]
@@ -277,7 +311,14 @@ fn layers_take_the_frames_presentation_toggles() {
 
 #[test]
 fn sprite_tile_is_darkened_by_its_light_level() {
+    for per_tile in [true, false] {
+        sprite_tile_darkened(per_tile);
+    }
+}
+
+fn sprite_tile_darkened(per_tile: bool) {
     let mut assets = RenderAssets::new();
+    assets.per_tile_light = per_tile;
     assets.tilemap.set_tile_sprite(
         TileVisual::Floor,
         Sprite::new_test(4, 4, 200, 200, 200, 255),
@@ -303,8 +344,23 @@ fn sprite_tile_is_darkened_by_its_light_level() {
         ImageKey::Tile(TileVisual::Floor.index() as u8, Heading::S)
     );
     let m = brightness(0);
-    assert_eq!(quad.mul, [m, m, m, 255]);
     assert_eq!(quad.tint[3], 0, "not tinted");
+    if per_tile {
+        assert_eq!(quad.mul, [m, m, m, 255]);
+        assert_eq!(quad.light, None);
+        return;
+    }
+    // Smooth: full colour, darkened in the shader by the light texture.
+    assert_eq!(quad.mul, [255; 4]);
+    let light = quad.light.expect("lit per pixel");
+    let region = crate::render::graphics::gpu::light_field::LightRegion {
+        x: light.x,
+        y: light.y,
+        w: snapshot.width as u16,
+        h: snapshot.height as u16,
+    };
+    let got = batch.light.sample(region, 90.5, 90.5)[0] * 255.0;
+    assert_eq!(got.round() as u8, m);
 }
 
 #[test]

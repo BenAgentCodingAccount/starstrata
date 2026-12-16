@@ -255,6 +255,7 @@ Lamps cast light that spreads through the station. In the demo:
 - **Engineering** has two Lamps at (96, 76) and (107, 76) wired into the reactor network. They are **powered** and cast light level 15, fading by 1 per tile.
 - **Crew quarters, Storage and the Sealed room** each have one unwired Lamp. These start **dark** (level 0) — the player can wire them with Cable later (laid on bare subfloor).
 - Light is blocked by Wall, closed Door and sealed Airlock (those tiles are lit but block light beyond them), but **Space does not block light** — it shines through vacuum.
+- In the window (GPU renderer) light is drawn smooth: it fades pixel by pixel across a room instead of stepping at each tile, and never blends across a wall, a closed door or a sealed airlock. The light itself is the game's, per tile; the CPU fallback draws it per tile.
 - Press **F6** to toggle lighting off and on for debugging.
 
 ### The shuttle

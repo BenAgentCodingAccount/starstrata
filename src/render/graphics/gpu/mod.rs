@@ -6,6 +6,8 @@
 //! Draws the same frame as the CPU renderer, as instanced textured quads:
 //! - [`batch`] turns a snapshot into quads (no GPU needed; unit-tested);
 //! - [`atlas`] lays every sprite and glyph out in one texture;
+//! - [`light_field`] lays each drawn layer's light out in another, which
+//!   the shader blends per pixel (smooth lighting);
 //! - `core` owns the wgpu device, pipeline and atlas texture;
 //! - [`WgpuRenderer`] draws to a window, [`OffscreenGpu`] to memory (tests,
 //!   screenshots, comparisons with the CPU picture).
@@ -17,6 +19,9 @@ pub mod atlas;
 mod atlas_texture;
 pub mod batch;
 mod core;
+mod instances;
+pub mod light_field;
+mod light_texture;
 mod offscreen;
 mod renderer;
 

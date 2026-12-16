@@ -1,0 +1,137 @@
+// Copyright (c) 2026 Starstrata Project
+// Licensed under the MIT License or Apache License 2.0, at your option.
+// See LICENSE-MIT and LICENSE-APACHE for details.
+//! Quads as `quad.wgsl` reads them: one instance of little-endian words
+//! each.
+
+use super::atlas::AtlasLayout;
+use super::batch::{ImageKey, Quad, Space};
+
+/// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4,
+/// light 1. Attributes are packed tightly, in this order (see
+/// `quad.wgsl`). The flags word holds the space in bit 0, [`LIT_FLAG`] and
+/// the light's quarter turns from bit [`TURNS_SHIFT`], and the atlas page
+/// from bit [`PAGE_SHIFT`]. The light word is the light region's texel
+/// column in its low half and row in its high half.
+pub(super) const INSTANCE_WORDS: usize = 16;
+/// Bytes per quad instance.
+pub(super) const INSTANCE_BYTES: usize = INSTANCE_WORDS * 4;
+
+/// Flags bit: the quad is lit per pixel from the light texture.
+const LIT_FLAG: u32 = 1 << 1;
+/// Where the light's quarter turns (two bits) start in the flags word.
+const TURNS_SHIFT: u32 = 2;
+/// Where the atlas page starts in an instance's flags word.
+const PAGE_SHIFT: u32 = 8;
+
+/// Pack quads into `out` as instance bytes (little-endian words, see
+/// `quad.wgsl`), replacing what it held and keeping its allocation.
+/// Quads whose image is missing from the atlas are skipped.
+pub(super) fn pack_instances(quads: &[Quad], layout: &AtlasLayout, out: &mut Vec<u8>) {
+    out.clear();
+    out.reserve(quads.len() * INSTANCE_BYTES);
+    let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
+    for q in quads {
+        let Some(spot) = layout.spot(q.image) else {
+            continue;
+        };
+        let mut uv = spot.uv;
+        if q.image == ImageKey::White {
+            // Sample the middle of the white block only.
+            let (u, v) = ((uv[0] + uv[2]) / 2.0, (uv[1] + uv[3]) / 2.0);
+            uv = [u, v, u, v];
+        }
+        if q.flip_x {
+            uv.swap(0, 2);
+        }
+        for v in q.rect.iter().chain(uv.iter()) {
+            word(v.to_bits());
+        }
+        word(u32::from_le_bytes(q.mul));
+        word(u32::from_le_bytes(q.tint));
+        let space = match q.space {
+            Space::World => 1,
+            Space::Screen => 0,
+        };
+        let lit = q
+            .light
+            .map_or(0, |l| LIT_FLAG | u32::from(l.turns & 3) << TURNS_SHIFT);
+        word(space | lit | spot.page << PAGE_SHIFT);
+        for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
+            word(v.to_bits());
+        }
+        word(q.light.map_or(0, |l| u32::from(l.x) | u32::from(l.y) << 16));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn instances_pack_into_one_reused_buffer() {
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4]);
+        let mut quad = Quad::image(Space::World, [1.0, 2.0, 3.0, 4.0], ImageKey::SiteOverlay);
+        quad.mul = [1, 2, 3, 4];
+        let missing = Quad::image(Space::World, [0.0; 4], ImageKey::Glyph(7));
+        let mut out = Vec::new();
+        pack_instances(&[quad, missing, quad], &layout, &mut out);
+        assert_eq!(
+            out.len(),
+            2 * INSTANCE_BYTES,
+            "the missing image is skipped"
+        );
+        let word = |i: usize| u32::from_le_bytes(out[i * 4..i * 4 + 4].try_into().unwrap());
+        assert_eq!(f32::from_bits(word(0)), 1.0);
+        assert_eq!(f32::from_bits(word(3)), 4.0);
+        assert_eq!(word(8), u32::from_le_bytes([1, 2, 3, 4]), "mul");
+        assert_eq!(word(10), 1, "world space");
+        assert_eq!(f32::from_bits(word(11)), 1.0, "unturned pose");
+        // Packing again reuses the allocation.
+        let at = out.as_ptr();
+        pack_instances(&[quad], &layout, &mut out);
+        assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
+    }
+
+    #[test]
+    fn the_page_rides_in_the_flags_word() {
+        use super::super::atlas::ATLAS_SIZE;
+        let mut layout = AtlasLayout::new();
+        // Fill page 0, so the overlay lands on page 1.
+        let side = ATLAS_SIZE - 4;
+        let cov = vec![0u8; (side * side) as usize];
+        let _ = layout.add_coverage(ImageKey::Glyph(1), side, side, &cov);
+        let up = layout
+            .add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4])
+            .unwrap();
+        assert_eq!(up.page, 1);
+        let quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
+        let mut out = Vec::new();
+        pack_instances(&[quad], &layout, &mut out);
+        let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
+        assert_eq!(flags, 1 | 1 << PAGE_SHIFT, "world space on page 1");
+    }
+
+    #[test]
+    fn a_quad_lit_per_pixel_carries_its_region_and_turns() {
+        use super::super::batch::QuadLight;
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4]);
+        let mut quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
+        quad.light = Some(QuadLight {
+            x: 7,
+            y: 300,
+            turns: 3,
+        });
+        let mut out = Vec::new();
+        pack_instances(&[quad], &layout, &mut out);
+        let word = |i: usize| u32::from_le_bytes(out[i * 4..i * 4 + 4].try_into().unwrap());
+        assert_eq!(
+            word(10),
+            1 | LIT_FLAG | 3 << TURNS_SHIFT,
+            "world, lit, 3 turns"
+        );
+        assert_eq!(word(15), 7 | 300 << 16, "region column and row");
+    }
+}

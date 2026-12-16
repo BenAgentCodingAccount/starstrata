@@ -60,6 +60,10 @@ pub struct RenderAssets {
     pub font: Option<FontRenderer>,
     /// Optional `tiles/site.png` overlay drawn on construction site tiles.
     pub site_overlay: Option<Sprite>,
+    /// Light each tile by its own level, as the CPU renderer always does,
+    /// instead of the GPU's smooth light blended per pixel
+    /// (`gpu::light_field`). Off by default.
+    pub per_tile_light: bool,
 }
 
 impl RenderAssets {
