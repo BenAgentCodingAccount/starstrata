@@ -239,6 +239,7 @@ fn overlay_snapshot(kind: TileKind, mode: AtmosOverlayMode) -> RenderSnapshot {
         atmos: AtmosView {
             pressure_pa: vec![101_325],
             temperature_ck: vec![29_315],
+            ..AtmosView::default()
         },
         atmos_overlay: mode,
         light: vec![0],

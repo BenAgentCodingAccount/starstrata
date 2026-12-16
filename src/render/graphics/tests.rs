@@ -315,6 +315,7 @@ fn debug_overlay_text_air_line() {
         atmos: AtmosView {
             pressure_pa: vec![101_325, 98_000],
             temperature_ck: vec![29_315, 29_215],
+            ..AtmosView::default()
         },
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],
@@ -363,6 +364,7 @@ fn debug_overlay_text_air_line_vacuum_and_sealed() {
         atmos: AtmosView {
             pressure_pa: vec![0, 0],
             temperature_ck: vec![0, 0],
+            ..AtmosView::default()
         },
         atmos_overlay: AtmosOverlayMode::default(),
         light: vec![],

@@ -8,6 +8,7 @@
 //! Renderers (terminal, graphics) draw from this snapshot; they never touch
 //! the engine directly.
 
+pub mod air;
 mod build;
 mod entities;
 mod laid;
@@ -406,6 +407,12 @@ pub struct AtmosView {
     /// Temperature in hundredths of a kelvin per tile, row-major,
     /// `width * height` cells.
     pub temperature_ck: Vec<u32>,
+    /// Where the air moves, per tile, row-major ([`air::air_look`]); empty
+    /// when it is still everywhere. Drawing only.
+    pub flow: Vec<[i8; 2]>,
+    /// How thin the air is on each tile that holds it, 0 to 255, row-major
+    /// ([`air::air_look`]); empty when none is. Drawing only.
+    pub thin: Vec<u8>,
 }
 
 /// Power readout for a renderer.

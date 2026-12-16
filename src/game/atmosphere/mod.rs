@@ -239,6 +239,13 @@ impl Atmosphere {
         }
     }
 
+    /// Whether the air over `tile_map` is settled: the last step moved no
+    /// air or heat and the tiles have not changed since, so the next step
+    /// will not move any either (it skips itself).
+    pub fn settled(&self, tile_map: &TileMap) -> bool {
+        !self.dirty && self.tile_map_gen == tile_map.generation()
+    }
+
     /// Get the GasMix at (x, y). Out of bounds returns empty.
     pub fn mix(&self, x: u16, y: u16) -> GasMix {
         let Some(idx) = self.idx(x, y) else {

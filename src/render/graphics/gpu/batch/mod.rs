@@ -223,6 +223,9 @@ pub fn build_frame(
     let mut layers = layers_back_to_front(&others, &own, Uprights::own(&snapshot.grids));
     if !assets.per_tile_light {
         batch.light = light_layers(assets, &mut layers);
+        if assets.no_effects {
+            batch.light.still_air();
+        }
     }
     let quads = &mut batch.quads;
     for l in &layers {

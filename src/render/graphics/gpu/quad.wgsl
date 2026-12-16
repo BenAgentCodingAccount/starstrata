@@ -16,7 +16,8 @@ struct Globals {
     view: vec4<f32>,
     // camera x, camera y, screen centre x, screen centre y
     cam: vec4<f32>,
-    // target width, target height, 1.0 when the target is sRGB, unused
+    // target width, target height, 1.0 when the target is sRGB, seconds
+    // (for animated effects)
     dest: vec4<f32>,
 };
 
@@ -27,6 +28,9 @@ struct Globals {
 // Every drawn layer's light, a texel per tile: RGB the light multiplier,
 // A 1 where the tile blocks light (see gpu/light_field).
 @group(1) @binding(0) var light_tex: texture_2d<f32>;
+// The air, laid out as the light: RG its flow (0.5 still), B how thin it
+// is (see gpu/light_field).
+@group(1) @binding(1) var air_tex: texture_2d<f32>;
 
 struct Instance {
     @location(0) rect: vec4<f32>,
@@ -160,12 +164,84 @@ fn smooth_light(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
     return sum / total;
 }
 
+// The air at grid point `g`: flow (tiles a second, about) and thinness,
+// blended between tile centres.
+fn air_at(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
+    let s = g - 0.5;
+    let i0f = floor(s);
+    let i0 = vec2<i32>(i0f);
+    let f = s - i0f;
+    let a = textureLoad(air_tex, origin + i0, 0).rgb;
+    let b = textureLoad(air_tex, origin + i0 + vec2<i32>(1, 0), 0).rgb;
+    let c = textureLoad(air_tex, origin + i0 + vec2<i32>(0, 1), 0).rgb;
+    let d = textureLoad(air_tex, origin + i0 + vec2<i32>(1, 1), 0).rgb;
+    let m = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    return vec3<f32>((m.xy - 128.0 / 255.0) * 2.0, m.z);
+}
+
+fn hash2(p: vec2<f32>) -> f32 {
+    return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.547);
+}
+
+// Smooth value noise, 0 to 1.
+fn noise(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = p - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let a = hash2(i);
+    let b = hash2(i + vec2<f32>(1.0, 0.0));
+    let c = hash2(i + vec2<f32>(0.0, 1.0));
+    let d = hash2(i + vec2<f32>(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Faint streaks carried along the flow `v` at grid point `g`: round
+// noise drifted with the flow and smeared back along it (a few taps), so
+// it reads as streaks. Two staggered phases cross-fade, so the pattern
+// moves without stretching out. The noise is never turned to the flow,
+// which would scramble it where the flow bends.
+fn wisps(g: vec2<f32>, v: vec2<f32>, time: f32) -> f32 {
+    let speed = length(v);
+    if (speed < 0.02) {
+        return 0.0;
+    }
+    let t = time * 0.35;
+    var sum = 0.0;
+    for (var k = 0; k < 2; k = k + 1) {
+        let phase = fract(t + f32(k) * 0.5);
+        let p = (g - v * phase * 3.0) * 1.3 + f32(k) * 17.0;
+        var n = 0.0;
+        for (var s = 0; s < 4; s = s + 1) {
+            n = n + noise(p - v * f32(s) * 0.45);
+        }
+        let streak = smoothstep(0.58, 0.8, n * 0.25);
+        sum = sum + streak * (1.0 - abs(phase * 2.0 - 1.0));
+    }
+    return sum * min(speed, 1.0);
+}
+
+// The air over a lit pixel: thin air washes the colour out to a cold grey
+// haze; moving air shows as faint pale streaks drifting with it.
+fn air_look(rgb: vec3<f32>, g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
+    let air = air_at(g, origin);
+    let grey = vec3<f32>(dot(rgb, vec3<f32>(0.299, 0.587, 0.114)));
+    let haze = vec3<f32>(0.55, 0.6, 0.68) * (0.4 + 0.6 * grey);
+    var out = mix(rgb, mix(grey, haze, 0.35), air.z * 0.55);
+    out = out + vec3<f32>(0.75, 0.82, 0.9) * wisps(g, air.xy, g_time()) * 0.18;
+    return out;
+}
+
+fn g_time() -> f32 {
+    return g.dest.w;
+}
+
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
     var rgb = t.rgb * in.mul.rgb;
     if (in.lit == 1u) {
         rgb = rgb * smooth_light(in.grid, in.light_origin);
+        rgb = air_look(rgb, in.grid, in.light_origin);
     }
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
     let a = t.a * in.mul.a;

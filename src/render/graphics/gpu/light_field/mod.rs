@@ -25,6 +25,17 @@ mod tests;
 use crate::render::lighting::{brightness, drawn_level};
 use crate::render::snapshot::RenderSnapshot;
 
+/// The air texel of still air at normal pressure.
+pub const STILL_AIR: [u8; 4] = [128, 128, 0, 0];
+
+/// Tile `idx`'s air texel: its flow, biased to 128, and how thin it is.
+fn air_texel(layer: &RenderSnapshot, idx: usize) -> [u8; 4] {
+    let [fx, fy] = layer.atmos.flow.get(idx).copied().unwrap_or([0, 0]);
+    let thin = layer.atmos.thin.get(idx).copied().unwrap_or(0);
+    let bias = |v: i8| (i16::from(v) + 128) as u8;
+    [bias(fx), bias(fy), thin, 0]
+}
+
 /// The largest the atlas grows on a side: the smallest texture size every
 /// adapter supports. A layer that does not fit is drawn per tile.
 pub const MAX_SIDE: u32 = 2048;
@@ -52,9 +63,22 @@ pub struct LightAtlas {
     pub height: u32,
     /// Row-major texels: RGB brightness, A 255 where the tile blocks light.
     pub texels: Vec<[u8; 4]>,
+    /// The air at each texel, laid out as `texels`: R and G its flow
+    /// (`x`, `y`, 128 for still), B how thin it is, A unused
+    /// ([`crate::render::snapshot::AtmosView`]).
+    pub air: Vec<[u8; 4]>,
+    /// Whether air moves anywhere (its wisps animate).
+    pub air_moving: bool,
 }
 
 impl LightAtlas {
+    /// Draw the air as still and at normal pressure everywhere (effects
+    /// off).
+    pub fn still_air(&mut self) {
+        self.air.fill(STILL_AIR);
+        self.air_moving = false;
+    }
+
     /// The fields of `layers`, packed in rows, and each layer's region
     /// (`None` for a layer with no tiles or one that does not fit).
     /// `blocks(layer, idx)` says whether a tile blocks light.
@@ -79,6 +103,8 @@ impl LightAtlas {
             width,
             height,
             texels: vec![[0; 4]; (width * height) as usize],
+            air: vec![STILL_AIR; (width * height) as usize],
+            air_moving: false,
         };
         let regions = layers
             .iter()
@@ -92,6 +118,7 @@ impl LightAtlas {
                     h: layer.height as u16,
                 };
                 atlas.fill(region, layer, &blocks);
+                atlas.air_moving |= !layer.atmos.flow.is_empty();
                 Some(region)
             })
             .collect();
@@ -118,6 +145,7 @@ impl LightAtlas {
                 let a = if blocks(layer, idx) { 255 } else { 0 };
                 let at = self.index(r, tx, ty);
                 self.texels[at] = [red, green, blue, a];
+                self.air[at] = air_texel(layer, idx);
             }
         }
     }

@@ -258,6 +258,7 @@ Lamps cast light that spreads through the station. In the demo:
 - In the window (GPU renderer) light is drawn smooth: it fades pixel by pixel across a room instead of stepping at each tile, and never blends across a wall, a closed door or a sealed airlock. The light itself is the game's, per tile; the CPU fallback draws it per tile.
 - Light is drawn in its source's colour (`light_color` in the defs), on the GPU: lamps warm, wall lights a cool white, machines pale blue, the reactor a cyan glow. Where lights meet their colours blend, and a colour follows its light round walls and through doors. Colour is drawing only; the game spreads light by level alone.
 - Round a working reactor, space ripples (GPU only): slow rings drift outward through the space around it, stronger the more of its network's supply is drawn, while the machine itself stays sharp.
+- Moving air shows (GPU only): faint pale streaks drift the way the air flows, toward a breach or from a high-pressure room to a low one, and thin air washes the colours out to a cold grey haze. Breach a wall to space to see both.
 - Press **F6** to toggle lighting off and on for debugging.
 
 ### The shuttle
