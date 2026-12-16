@@ -29,6 +29,8 @@ pub struct WgpuRenderer {
     assets: RenderAssets,
     adapter_name: String,
     max_dimension: u32,
+    /// When it started: the clock animated effects run on.
+    started: std::time::Instant,
 }
 
 impl std::fmt::Debug for WgpuRenderer {
@@ -105,6 +107,7 @@ impl WgpuRenderer {
             assets: RenderAssets::new(),
             adapter_name: adapter.get_info().name,
             max_dimension,
+            started: std::time::Instant::now(),
         })
     }
 
@@ -159,6 +162,7 @@ impl WgpuRenderer {
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
+        self.core.set_time(self.started.elapsed().as_secs_f32());
         self.core
             .render(&mut self.assets, snapshot, &self.camera, &view)?;
         self.window.pre_present_notify();
@@ -254,5 +258,9 @@ impl RenderTarget for WgpuRenderer {
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
         self
+    }
+
+    fn animating(&self) -> bool {
+        self.core.animating()
     }
 }

@@ -421,6 +421,9 @@ pub struct PowerView {
     /// Per-network power, copied from `PowerStatus::networks` in the same
     /// order.
     pub networks: Vec<NetworkPower>,
+    /// The power producers (reactors) on the level and how loaded each is
+    /// ([`crate::game::view::GeneratorView`]), for effects.
+    pub generators: Vec<crate::game::view::GeneratorView>,
 }
 
 impl RenderSnapshot {

@@ -407,7 +407,10 @@ fn grid_layer_snapshot(
         inventory: Vec::new(),
         ground_items: Vec::new(),
         crew: Vec::new(),
-        power: power_view(level),
+        power: PowerView {
+            generators: engine.generators(grid, z),
+            ..power_view(level)
+        },
         atmos: AtmosView {
             pressure_pa,
             temperature_ck,
@@ -446,7 +449,7 @@ fn shown_tiles(grid: &crate::game::Grid, kinds: &[TileKind], z: i16) -> Vec<Tile
 }
 
 /// Build the [`PowerView`] for a snapshot from a level's current
-/// `PowerStatus`.
+/// `PowerStatus` (without its generators, which need the engine).
 fn power_view(level: &Level) -> PowerView {
     let power_status = &level.power;
     let powered: HashSet<(u16, u16)> = power_status.powered.iter().copied().collect();
@@ -467,6 +470,7 @@ fn power_view(level: &Level) -> PowerView {
     PowerView {
         unpowered_machines,
         networks: power_status.networks.clone(),
+        generators: Vec::new(),
     }
 }
 

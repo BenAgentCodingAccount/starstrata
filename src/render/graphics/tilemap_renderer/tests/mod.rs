@@ -708,7 +708,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         power: if unpowered {
             PowerView {
                 unpowered_machines: vec![(0, 0)],
-                networks: vec![],
+                ..PowerView::default()
             }
         } else {
             PowerView::default()
