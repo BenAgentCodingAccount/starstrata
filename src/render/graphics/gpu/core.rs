@@ -62,7 +62,8 @@ pub struct GpuCore {
     post: PostPass,
     /// Seconds for animated effects ([`Self::set_time`]); 0 until set.
     time: f32,
-    /// Whether the last frame had effects, which move with time.
+    /// Whether the last frame had effects or moving air, which move with
+    /// time.
     animating: bool,
     sampler: wgpu::Sampler,
     atlas: AtlasTexture,
@@ -426,8 +427,11 @@ impl GpuCore {
             self.queue
                 .write_buffer(&self.instances, 0, &self.instance_bytes);
         }
-        self.queue
-            .write_buffer(&self.globals, 0, &globals_bytes(camera, self.srgb_target));
+        self.queue.write_buffer(
+            &self.globals,
+            0,
+            &globals_bytes(camera, self.srgb_target, self.time),
+        );
 
         let mut encoder = self
             .device
@@ -435,7 +439,7 @@ impl GpuCore {
                 label: Some("frame"),
             });
         let clear = wgpu::LoadOp::Clear(clear_color(self.srgb_target));
-        self.animating = !batch.effects.is_empty();
+        self.animating = !batch.effects.is_empty() || batch.light.air_moving;
         let (world, count) = (world as u32, count as u32);
         if batch.effects.is_empty() {
             self.quad_pass(&mut encoder, target, clear, 0..count);
@@ -512,7 +516,7 @@ fn clear_color(srgb_target: bool) -> wgpu::Color {
 }
 
 /// The uniform block for `camera` (see `Globals` in `quad.wgsl`).
-fn globals_bytes(camera: &Camera, srgb_target: bool) -> [u8; 48] {
+fn globals_bytes(camera: &Camera, srgb_target: bool, time: f32) -> [u8; 48] {
     let (w, h) = camera.viewport();
     let (cx, cy) = camera.position();
     let z = camera.zoom();
@@ -529,7 +533,7 @@ fn globals_bytes(camera: &Camera, srgb_target: bool) -> [u8; 48] {
         w as f32,
         h as f32,
         if srgb_target { 1.0 } else { 0.0 },
-        0.0,
+        time,
     ];
     let mut bytes = [0u8; 48];
     for (out, v) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(values) {
@@ -547,9 +551,9 @@ mod tests {
         let mut camera = Camera::new(320, 240);
         camera.set_zoom(20.0);
         camera.set_position(5.0, 6.0);
-        let bytes = globals_bytes(&camera, true);
+        let bytes = globals_bytes(&camera, true, 2.5);
         let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!([f(0), f(3), f(4), f(5)], [20.0, 20.0, 5.0, 6.0]);
-        assert_eq!([f(8), f(9), f(10)], [320.0, 240.0, 1.0]);
+        assert_eq!([f(8), f(9), f(10), f(11)], [320.0, 240.0, 1.0, 2.5]);
     }
 }

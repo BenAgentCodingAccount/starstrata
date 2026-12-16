@@ -385,6 +385,8 @@ fn grid_layer_snapshot(
     }
 
     let light_hue = level.light.hues().to_vec();
+    let settled = level.atmos.settled(tile_map);
+    let (flow, thin) = super::air::air_look(tile_map, &pressure_pa, settled);
     let headings = drawn_headings(engine.defs(), tile_map);
     let laid = LaidView::of(tile_map, sites.iter().map(|s| (s.x, s.y)));
 
@@ -412,6 +414,8 @@ fn grid_layer_snapshot(
             ..power_view(level)
         },
         atmos: AtmosView {
+            flow,
+            thin,
             pressure_pa,
             temperature_ck,
         },
