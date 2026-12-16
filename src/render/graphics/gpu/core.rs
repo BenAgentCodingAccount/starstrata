@@ -17,7 +17,7 @@ use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
-const GLOBALS_BYTES: u64 = 48;
+const GLOBALS_BYTES: u64 = 64;
 
 fn gpu_err(stage: &'static str, e: impl std::fmt::Display) -> GraphicsError {
     GraphicsError::Gpu {
@@ -447,7 +447,7 @@ impl GpuCore {
         self.queue.write_buffer(
             &self.globals,
             0,
-            &globals_bytes(camera, self.srgb_target, self.time),
+            &globals_bytes(camera, self.srgb_target, self.time, !assets.no_effects),
         );
 
         let mut encoder = self
@@ -549,13 +549,14 @@ fn clear_color(srgb_target: bool) -> wgpu::Color {
     }
 }
 
-/// The uniform block for `camera` (see `Globals` in `quad.wgsl`).
-fn globals_bytes(camera: &Camera, srgb_target: bool, time: f32) -> [u8; 48] {
+/// The uniform block for `camera` (see `Globals` in `quad.wgsl`); `effects`
+/// is whether the world's shader effects are drawn.
+fn globals_bytes(camera: &Camera, srgb_target: bool, time: f32, effects: bool) -> [u8; 64] {
     let (w, h) = camera.viewport();
     let (cx, cy) = camera.position();
     let z = camera.zoom();
     let (c, s) = camera.turn();
-    let values: [f32; 12] = [
+    let values: [f32; 16] = [
         z * c,
         -z * s,
         z * s,
@@ -568,8 +569,12 @@ fn globals_bytes(camera: &Camera, srgb_target: bool, time: f32) -> [u8; 48] {
         h as f32,
         if srgb_target { 1.0 } else { 0.0 },
         time,
+        if effects { 1.0 } else { 0.0 },
+        0.0,
+        0.0,
+        0.0,
     ];
-    let mut bytes = [0u8; 48];
+    let mut bytes = [0u8; 64];
     for (out, v) in bytes.as_chunks_mut::<4>().0.iter_mut().zip(values) {
         *out = v.to_le_bytes();
     }
@@ -581,13 +586,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn globals_are_twelve_little_endian_floats() {
+    fn globals_are_sixteen_little_endian_floats() {
         let mut camera = Camera::new(320, 240);
         camera.set_zoom(20.0);
         camera.set_position(5.0, 6.0);
-        let bytes = globals_bytes(&camera, true, 2.5);
+        let bytes = globals_bytes(&camera, true, 2.5, true);
         let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!([f(0), f(3), f(4), f(5)], [20.0, 20.0, 5.0, 6.0]);
         assert_eq!([f(8), f(9), f(10), f(11)], [320.0, 240.0, 1.0, 2.5]);
+        assert_eq!(f(12), 1.0, "effects on");
     }
 }
