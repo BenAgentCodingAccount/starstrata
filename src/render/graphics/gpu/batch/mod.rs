@@ -277,7 +277,8 @@ pub fn build_frame(
             known_glyph,
         };
         if !snapshot.ui.is_empty() {
-            draw_ui(&snapshot.ui, camera, font, &mut canvas)?;
+            // Sprite icons come from the atlas (QuadCanvas::draw_sprite).
+            draw_ui(&snapshot.ui, camera, font, &mut canvas, None)?;
         }
         draw_debug_text(&snapshot.debug_text, font, &mut canvas)?;
     }
@@ -437,6 +438,23 @@ impl Canvas for QuadCanvas<'_> {
             Space::Screen,
             [x, y, x + w as f32, y + h as f32],
             color,
+        ));
+    }
+
+    /// The sprite's own atlas image, as a screen quad.
+    fn draw_sprite(
+        &mut self,
+        id: SpriteId,
+        _image: Option<&crate::render::graphics::sprite_loader::Sprite>,
+        x: i32,
+        y: i32,
+        size: u32,
+    ) {
+        let (x, y, s) = (x as f32, y as f32, size as f32);
+        self.batch.quads.push(Quad::image(
+            Space::Screen,
+            [x, y, x + s, y + s],
+            ImageKey::Entity(id, Heading::S),
         ));
     }
 

@@ -27,6 +27,11 @@ const HEADER: Rgba = (200, 210, 240, 255);
 const ROW_HOVER: Rgba = (50, 56, 76, 220);
 const REFUSAL: Rgba = (255, 120, 100, 255);
 
+/// An item's icon in a paperdoll box, in pixels (its pictures are 32).
+const SLOT_ICON: u32 = 32;
+/// An item's icon in a pane row.
+const ROW_ICON: u32 = 16;
+
 /// Small text (slot names), in hundredths of a pixel.
 const SMALL: u32 = 1100;
 /// Normal text.
@@ -168,7 +173,20 @@ impl InventoryScreen {
         ));
         if let Some(item) = &b.item {
             let color = if dim { TEXT_DIM } else { TEXT };
-            let shown = fit(&item.label(), r.w - 8, NORMAL);
+            // The icon at the box's right, the name beside it.
+            let room = match item.sprite {
+                Some(sprite) => {
+                    out.push(UiElement::Sprite {
+                        x: r.right() - SLOT_ICON as i32 - 4,
+                        y: r.y + (r.h as i32 - SLOT_ICON as i32) / 2,
+                        size: SLOT_ICON,
+                        sprite,
+                    });
+                    r.w - 12 - SLOT_ICON
+                }
+                None => r.w - 8,
+            };
+            let shown = fit(&item.label(), room, NORMAL);
             out.push(text(r.x + 4, r.y + 19, NORMAL, color, shown));
         }
     }
@@ -204,8 +222,23 @@ impl InventoryScreen {
                 out.push(panel(*r, ROW_HOVER));
             }
             let mark = if row.storage.is_some() { "+ " } else { "" };
-            let label = fit(&format!("{mark}{}", row.label()), r.w - 12, NORMAL);
-            out.push(text(r.x + 8, r.y + 1, NORMAL, TEXT, label));
+            // A small icon before the name (its place kept when it has none,
+            // so names line up).
+            if let Some(sprite) = row.sprite {
+                out.push(UiElement::Sprite {
+                    x: r.x + 6,
+                    y: r.y + (r.h as i32 - ROW_ICON as i32) / 2,
+                    size: ROW_ICON,
+                    sprite,
+                });
+            }
+            let indent = 10 + ROW_ICON as i32;
+            let label = fit(
+                &format!("{mark}{}", row.label()),
+                r.w - 4 - indent as u32,
+                NORMAL,
+            );
+            out.push(text(r.x + indent, r.y + 1, NORMAL, TEXT, label));
         }
     }
 

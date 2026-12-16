@@ -339,7 +339,14 @@ mod tests {
             size: 1600, // 16.0 * 100
         };
 
-        draw_ui(&[ui_element], &Camera::new(200, 200), &mut font, &mut fb).unwrap();
+        draw_ui(
+            &[ui_element],
+            &Camera::new(200, 200),
+            &mut font,
+            &mut fb,
+            None,
+        )
+        .unwrap();
 
         // Find top lit row of each line
         let mut line_tops: Vec<i32> = Vec::new();

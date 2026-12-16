@@ -30,6 +30,8 @@ pub struct ItemInfo {
     pub wound_care: bool,
     /// Whether it is a health analyzer.
     pub scans: bool,
+    /// Its kind's picture, when its kind names one (drawn as its icon).
+    pub sprite: Option<crate::render::snapshot::SpriteId>,
 }
 
 impl ItemInfo {
@@ -190,6 +192,12 @@ impl InventoryView {
         let player = engine.player()?;
         let carried = engine.carried_list(player);
         let defs = engine.defs();
+        let sprites = crate::render::sprite_registry::SpriteRegistry::new(defs);
+        let icon = |kind: u16| {
+            defs.item(kind)
+                .filter(|d| !d.sprite.is_empty())
+                .and_then(|_| sprites.id(crate::game::view::ThingKind::Item(kind)))
+        };
         let info = |row: &CarriedRow| ItemInfo {
             id: row.id,
             name: row.name.clone(),
@@ -201,6 +209,7 @@ impl InventoryView {
             medicine: row.medicine.as_ref().map(|m| MedicineInfo::of(defs, m)),
             wound_care: row.wound_care,
             scans: row.scans,
+            sprite: icon(row.kind),
         };
         let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));
         let slots: Vec<SlotBox> = EquipSlot::ALL

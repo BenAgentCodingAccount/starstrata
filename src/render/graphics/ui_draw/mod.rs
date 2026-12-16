@@ -7,6 +7,7 @@ use crate::render::graphics::camera::Camera;
 use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::Color;
+use crate::render::graphics::sprite_renderer::SpriteRenderer;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::ui::UiElement;
 
@@ -57,12 +58,14 @@ mod style {
 /// Draw a list of UI elements into the framebuffer.
 ///
 /// Elements are drawn in order: panels first, then text, then text blocks and menus.
+/// Sprite icons take their pictures from `sprites` (none drawn without).
 /// Returns an error if font rendering fails.
 pub fn draw_ui<C: Canvas + ?Sized>(
     elements: &[UiElement],
     camera: &Camera,
     font: &mut FontRenderer,
     fb: &mut C,
+    sprites: Option<&SpriteRenderer>,
 ) -> Result<(), GraphicsError> {
     for element in elements {
         match element {
@@ -116,6 +119,12 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                     font,
                     fb,
                 })?;
+            }
+            UiElement::Sprite { x, y, size, sprite } => {
+                let image = sprites
+                    .and_then(|s| s.images(*sprite))
+                    .map(|(images, _)| images.south());
+                fb.draw_sprite(*sprite, image, *x, *y, *size);
             }
             UiElement::WorldDots { tiles, color } => {
                 let color = Color::from(*color);

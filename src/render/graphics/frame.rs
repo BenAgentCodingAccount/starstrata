@@ -191,7 +191,7 @@ pub fn draw_frame_cpu(
 
     if let Some(font) = &mut assets.font {
         if !snapshot.ui.is_empty() {
-            draw_ui(&snapshot.ui, camera, font, fb)?;
+            draw_ui(&snapshot.ui, camera, font, fb, Some(&assets.sprites))?;
         }
         draw_debug_text(&snapshot.debug_text, font, fb)?;
     }

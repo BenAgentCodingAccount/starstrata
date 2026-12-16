@@ -12,7 +12,9 @@
 //! the same pixels in both.
 
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics_errors::GraphicsError;
+use crate::render::snapshot::SpriteId;
 
 /// A screen-space surface that UI panels and glyphs are drawn onto.
 ///
@@ -44,6 +46,37 @@ pub trait Canvas {
         coverage: &[u8],
         color: Color,
     ) -> Result<(), GraphicsError>;
+
+    /// Draw sprite `id`'s picture `image` scaled (nearest) into the
+    /// `size` pixels square with its top-left at `(x, y)`. By default its
+    /// opaque pixels are blended as rectangles; a backend that keeps the
+    /// pictures itself draws `id` instead.
+    fn draw_sprite(&mut self, id: SpriteId, image: Option<&Sprite>, x: i32, y: i32, size: u32) {
+        let _ = id;
+        let Some(image) = image else { return };
+        let (w, h) = (image.width(), image.height());
+        if w == 0 || h == 0 || size == 0 {
+            return;
+        }
+        let px = image.as_bytes();
+        for dy in 0..size {
+            let sy = dy * h / size;
+            for dx in 0..size {
+                let sx = dx * w / size;
+                let o = ((sy * w + sx) * 4) as usize;
+                if px[o + 3] == 0 {
+                    continue;
+                }
+                let color = Color {
+                    r: px[o],
+                    g: px[o + 1],
+                    b: px[o + 2],
+                    a: px[o + 3],
+                };
+                self.blend_rect(x + dx as i32, y + dy as i32, 1, 1, color);
+            }
+        }
+    }
 }
 
 impl Canvas for FrameBuffer {

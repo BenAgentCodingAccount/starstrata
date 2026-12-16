@@ -152,7 +152,7 @@ fn draw_menu_highlights_selected_row() {
         closable: false,
     };
 
-    draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb).unwrap();
+    draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb, None).unwrap();
 
     // Check that the highlight color appears at the second row's position
     // The exact position depends on layout, but we can verify the highlight was drawn
@@ -182,7 +182,7 @@ fn draw_centered_inventory_menu_text_visible() {
         closable: false,
     };
 
-    draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb).unwrap();
+    draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb, None).unwrap();
 
     // The menu is centered at (400, 300). The panel extends up and down from there.
     // We need to check that there are near-white pixels (r,g,b > 200) in each row's area.
@@ -297,7 +297,7 @@ fn menu_title_above_divider() {
         closable: false,
     };
 
-    draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
+    draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb, None).unwrap();
 
     // Find the divider row by looking for DIVIDER_COLOR pixels
     let divider_color = style::DIVIDER_COLOR;
@@ -377,7 +377,7 @@ fn menu_title_only_has_no_ink_below_divider() {
         size: 1800,
         closable: false,
     };
-    draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb).unwrap();
+    draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb, None).unwrap();
 
     let d = style::DIVIDER_COLOR;
     let divider_y = (0..200u32)
@@ -436,7 +436,7 @@ fn menu_hit_finds_rows_title_and_outside() {
     let mut fb = FrameBuffer::new(300, 200).unwrap();
     let blank = fb.pixel(0, 0);
     let mut font = font;
-    draw_ui(&[menu], &Camera::new(300, 200), &mut font, &mut fb).unwrap();
+    draw_ui(&[menu], &Camera::new(300, 200), &mut font, &mut fb, None).unwrap();
     assert_ne!(
         fb.pixel(layout.panel_x as u32, layout.panel_y as u32),
         blank
@@ -463,7 +463,7 @@ fn tile_outline_draws_the_tile_edges_only() {
         y: 5,
         color: (255, 0, 0, 255),
     };
-    draw_ui(&[outline], &camera, &mut font, &mut fb).unwrap();
+    draw_ui(&[outline], &camera, &mut font, &mut fb, None).unwrap();
     let (l, t) = camera.world_to_screen(5.0, 5.0);
     let (l, t) = (l.round() as u32, t.round() as u32);
     let red = Some(Color {
@@ -511,5 +511,42 @@ fn a_closable_menu_has_a_close_button_at_its_title_right() {
     assert_eq!(
         menu_hit(&font, &menu(false), corner.0, corner.1),
         MenuHit::Panel
+    );
+}
+
+#[test]
+fn a_sprite_icon_is_drawn_scaled_and_its_clear_pixels_left() {
+    use crate::render::graphics::heading_images::HeadingImages;
+    use crate::render::graphics::sprite_loader::Sprite;
+    use crate::render::graphics::sprite_renderer::{SpriteDef, SpriteRenderer};
+    // A 2 x 1 picture: red, then clear. Drawn 4 px square.
+    let image = Sprite::new_test_fn(2, 1, |x, _| if x == 0 { [255, 0, 0, 255] } else { [0; 4] });
+    let mut sprites = SpriteRenderer::new();
+    sprites.register_images(5, HeadingImages::single(image), SpriteDef::default());
+    let font_bytes = include_bytes!("../../../../assets/fonts/default.ttf");
+    let mut font = FontRenderer::new(font_bytes).unwrap();
+    let mut fb = FrameBuffer::new(8, 8).unwrap();
+    let icon = UiElement::Sprite {
+        x: 2,
+        y: 2,
+        size: 4,
+        sprite: 5,
+    };
+    draw_ui(
+        &[icon],
+        &Camera::new(8, 8),
+        &mut font,
+        &mut fb,
+        Some(&sprites),
+    )
+    .unwrap();
+    let red = fb.pixel(2, 2).unwrap();
+    assert_eq!((red.r, red.g, red.b), (255, 0, 0));
+    assert_eq!(fb.pixel(3, 5).map(|c| (c.r, c.g, c.b)), Some((255, 0, 0)));
+    let clear = fb.pixel(4, 2).unwrap();
+    assert_ne!(
+        (clear.r, clear.g, clear.b),
+        (255, 0, 0),
+        "a clear pixel is left"
     );
 }
