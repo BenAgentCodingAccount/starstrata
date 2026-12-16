@@ -1,0 +1,501 @@
+{
+ "title": "batch 4 (guns, ammunition, armour and impacts)",
+ "scale": 8,
+ "cell": 32,
+ "grid": [
+  4,
+  4
+ ],
+ "background": "#FF00FF",
+ "style_extra": "**Character frames (held guns and worn gear)**\n- A cell marked \"Character frame\" shows part of a standing person of the game, 32 x 48 pixels, but you draw **only the named gun or clothing** on magenta, never the person. The game lays it over the person.\n- Place it where the cell's text says, by block (one block is one 8 x 8 pixel square; a cell is 32 x 32 blocks, numbered from 0 at the top-left). Keep held guns small and believable: a pistol is about 6 to 9 blocks long.\n- \"Right hand\" is the person's own right hand: on the viewer's left in a front view, the viewer's right in a back view.\n\n",
+ "sheets": [
+  {
+   "name": "sheet1_guns_ammo_effects",
+   "cells": [
+    {
+     "path": "entities/items/pistol.png",
+     "kind": "sprite",
+     "what": "Compact semi-automatic service pistol: matte gunmetal-grey slide, black polymer grip, a small orange-red indicator dot at the rear sight, lying on its side pointing right. Transparent background."
+    },
+    {
+     "path": "entities/items/taser.png",
+     "kind": "sprite",
+     "what": "Security taser: a chunky pistol-shaped stun gun in safety yellow and black, a squared cartridge front with two small copper electrode contacts and a tiny blue charge light, lying on its side pointing right. Transparent background."
+    },
+    {
+     "path": "entities/items/dart_gun.png",
+     "kind": "sprite",
+     "what": "Foam dart blaster: a chunky toy-like pistol in bright orange and pale blue plastic with a ribbed priming slide and an oversized orange muzzle, lying on its side pointing right. Clearly a toy, but drawn in the same serious style. Transparent background."
+    },
+    {
+     "path": "entities/items/pistol_magazine.png",
+     "kind": "sprite",
+     "what": "Pistol magazine: a slim black steel box magazine with a brass round visible at its top lip and a ribbed base plate, standing upright, slightly angled. Transparent background."
+    },
+    {
+     "path": "entities/items/ammo_box.png",
+     "kind": "sprite",
+     "what": "Small cardboard box of pistol ammunition: olive-drab card with a yellow band and a stencilled cartridge silhouette, lid closed. Transparent background."
+    },
+    {
+     "path": "entities/items/pistol_round.png",
+     "kind": "sprite",
+     "what": "A few loose pistol rounds: three brass cartridges with copper bullet tips, lying in a small group. Transparent background."
+    },
+    {
+     "path": "entities/items/casing.png",
+     "kind": "sprite",
+     "what": "One spent brass cartridge case, open at the end, lying on its side: small, about 6 of the 32 pixels long. Transparent background."
+    },
+    {
+     "path": "entities/items/weapon_cell.png",
+     "kind": "sprite",
+     "what": "Weapon power cell: a compact grey cylinder battery with a cyan charge band and a gold contact cap, lying on its side. Transparent background."
+    },
+    {
+     "path": "entities/items/foam_dart.png",
+     "kind": "sprite",
+     "what": "One foam dart: a blue foam cylinder with an orange rubber tip, lying on its side: small, about 10 of the 32 pixels long. Transparent background."
+    },
+    {
+     "path": "entities/items/security_helmet.png",
+     "kind": "sprite",
+     "what": "Security helmet: a dark navy ballistic helmet with a raised clear visor and a thin red band on the side. Transparent background."
+    },
+    {
+     "path": "entities/effects/bullet_hole.png",
+     "kind": "sprite",
+     "what": "Bullet hole decal for a wall: a small dark punched hole (about 3 pixels) with a ring of cracked, chipped lighter grey around it, about 7 of the 32 pixels across, centred in the cell. Nothing else. Transparent background."
+    },
+    {
+     "path": "entities/effects/scorch.png",
+     "kind": "sprite",
+     "what": "Scorch mark decal: a soft-edged (but still hard-pixel) blackened burn splash about 9 of the 32 pixels across, darkest in the middle, centred. Nothing else. Transparent background."
+    },
+    {
+     "path": "entities/effects/blood_spatter.png",
+     "kind": "sprite",
+     "what": "Blood spatter decal on the floor: a dark red splash with a few droplets flung to one side, about 12 of the 32 pixels across, centred. Dark realistic red, not bright. Transparent background."
+    },
+    {
+     "path": "entities/effects/sparks.png",
+     "kind": "sprite",
+     "what": "Impact sparks: a small burst of bright yellow-white and orange spark streaks radiating from the centre, about 10 of the 32 pixels across, centred. Hard pixels, no glow haze. Transparent background."
+    },
+    {
+     "path": "entities/effects/dust_puff.png",
+     "kind": "sprite",
+     "what": "Impact dust: a small puff of grey-beige dust and chips flying out from the centre, about 10 of the 32 pixels across, centred. Transparent background."
+    }
+   ]
+  },
+  {
+   "name": "sheet2_held_guns",
+   "cells": [
+    {
+     "path": "entities/held/pistol_r_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/pistol_l_s.png",
+       "mirror": true
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw the matte gunmetal service pistol (black grip) held loosely in the person's right hand, which is at block columns 5 to 8, rows 20 to 23 (the viewer's left side): the gun points down and slightly toward the viewer at the hand, only the gun visible. Transparent background."
+    },
+    {
+     "path": "entities/held/pistol_r_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/pistol_l_n.png",
+       "mirror": true
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw the matte gunmetal service pistol (black grip) held loosely in the person's right hand, which is at block columns 23 to 26, rows 20 to 23 (the viewer's right side): seen from behind, only the grip and the edge of the gun show beside the body. Transparent background."
+    },
+    {
+     "path": "entities/held/pistol_r_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/pistol_l_e.png"
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw the matte gunmetal service pistol (black grip) held loosely in the hand at block columns 15 to 19, rows 19 to 23, pointing right and slightly down, in side view. Transparent background."
+    },
+    {
+     "path": "entities/held/taser_r_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/taser_l_s.png",
+       "mirror": true
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw the yellow-and-black security taser held loosely in the person's right hand, which is at block columns 5 to 8, rows 20 to 23 (the viewer's left side): the gun points down and slightly toward the viewer at the hand, only the gun visible. Transparent background."
+    },
+    {
+     "path": "entities/held/taser_r_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/taser_l_n.png",
+       "mirror": true
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw the yellow-and-black security taser held loosely in the person's right hand, which is at block columns 23 to 26, rows 20 to 23 (the viewer's right side): seen from behind, only the grip and the edge of the gun show beside the body. Transparent background."
+    },
+    {
+     "path": "entities/held/taser_r_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/taser_l_e.png"
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw the yellow-and-black security taser held loosely in the hand at block columns 15 to 19, rows 19 to 23, pointing right and slightly down, in side view. Transparent background."
+    },
+    {
+     "path": "entities/held/dart_gun_r_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/dart_gun_l_s.png",
+       "mirror": true
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw the orange-and-blue foam dart blaster held loosely in the person's right hand, which is at block columns 5 to 8, rows 20 to 23 (the viewer's left side): the gun points down and slightly toward the viewer at the hand, only the gun visible. Transparent background."
+    },
+    {
+     "path": "entities/held/dart_gun_r_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/dart_gun_l_n.png",
+       "mirror": true
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw the orange-and-blue foam dart blaster held loosely in the person's right hand, which is at block columns 23 to 26, rows 20 to 23 (the viewer's right side): seen from behind, only the grip and the edge of the gun show beside the body. Transparent background."
+    },
+    {
+     "path": "entities/held/dart_gun_r_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "copies": [
+      {
+       "path": "entities/held/dart_gun_l_e.png"
+      }
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw the orange-and-blue foam dart blaster held loosely in the hand at block columns 15 to 19, rows 19 to 23, pointing right and slightly down, in side view. Transparent background."
+    }
+   ]
+  },
+  {
+   "name": "sheet3_wielded_and_worn",
+   "cells": [
+    {
+     "path": "entities/held/pistol_w_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw the matte gunmetal service pistol (black grip) raised in a firm two-handed stance, aimed straight at the viewer: foreshortened, centred at block columns 12 to 20, rows 11 to 18, with two gloved hands gripping it. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/pistol_w_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw the matte gunmetal service pistol (black grip) raised in a firm two-handed stance, aimed away from the viewer: mostly hidden by the body, only the muzzle showing above the shoulders at block columns 14 to 18, rows 6 to 10, and the two elbows at the sides. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/pistol_w_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw the matte gunmetal service pistol (black grip) raised in a firm two-handed stance at shoulder height, arms extended, pointing straight right in side view at block columns 16 to 30, rows 11 to 15, with both hands on the grip. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/taser_w_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw the yellow-and-black security taser raised in a firm two-handed stance, aimed straight at the viewer: foreshortened, centred at block columns 12 to 20, rows 11 to 18, with two gloved hands gripping it. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/taser_w_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw the yellow-and-black security taser raised in a firm two-handed stance, aimed away from the viewer: mostly hidden by the body, only the muzzle showing above the shoulders at block columns 14 to 18, rows 6 to 10, and the two elbows at the sides. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/taser_w_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw the yellow-and-black security taser raised in a firm two-handed stance at shoulder height, arms extended, pointing straight right in side view at block columns 16 to 30, rows 11 to 15, with both hands on the grip. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/dart_gun_w_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw the orange-and-blue foam dart blaster raised in a firm two-handed stance, aimed straight at the viewer: foreshortened, centred at block columns 12 to 20, rows 11 to 18, with two gloved hands gripping it. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/dart_gun_w_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw the orange-and-blue foam dart blaster raised in a firm two-handed stance, aimed away from the viewer: mostly hidden by the body, only the muzzle showing above the shoulders at block columns 14 to 18, rows 6 to 10, and the two elbows at the sides. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/held/dart_gun_w_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw the orange-and-blue foam dart blaster raised in a firm two-handed stance at shoulder height, arms extended, pointing straight right in side view at block columns 16 to 30, rows 11 to 15, with both hands on the grip. Only the gun and hands. Transparent background."
+    },
+    {
+     "path": "entities/worn/armour_vest_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23 and their legs below it; they face the viewer. Draw a dark navy ballistic armour vest with thick shoulder straps, a reflective grey band and a small yellow SECURITY patch shape (no readable text) worn on the torso: exactly covering the torso area (and nothing below it), as clothing over a jumpsuit. Front view. Transparent background."
+    },
+    {
+     "path": "entities/worn/armour_vest_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 6 to 25 and rows 10 to 23; they face away from the viewer (back view). Draw a dark navy ballistic armour vest with thick shoulder straps, a reflective grey band and a small yellow SECURITY patch shape (no readable text) worn on the torso: exactly covering the torso area (and nothing below it), as clothing over a jumpsuit. Back view. Transparent background."
+    },
+    {
+     "path": "entities/worn/armour_vest_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      8
+     ],
+     "what": "Character frame. This cell shows part of a standing person drawn 32 x 48 pixels; draw **only the thing named, never the person**. In this cell's 32 x 32 blocks (8 x 8 screen pixels each, counted from 0 at the top-left), the person stands with their torso filling block columns 9 to 20 and rows 10 to 23; they face right. Draw a dark navy ballistic armour vest with thick shoulder straps, a reflective grey band and a small yellow SECURITY patch shape (no readable text) worn on the torso: exactly covering the torso area (and nothing below it), as clothing over a jumpsuit. Side view, facing right. Transparent background."
+    },
+    {
+     "path": "entities/worn/security_helmet_s.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      0
+     ],
+     "what": "Character frame. This cell shows the top two-thirds of a standing person drawn 32 x 48 pixels; draw **only the helmet, never the person**. In this cell's 32 x 32 blocks (counted from 0 at the top-left) the person's head fills block columns 10 to 21, rows 6 to 17, facing the viewer. Draw a dark navy ballistic helmet with a raised clear visor and a thin red band sitting on that head, its rim just above the eyes, a little wider than the head. Transparent background."
+    },
+    {
+     "path": "entities/worn/security_helmet_n.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      0
+     ],
+     "what": "Character frame. This cell shows the top two-thirds of a standing person drawn 32 x 48 pixels; draw **only the helmet, never the person**. In this cell's 32 x 32 blocks (counted from 0 at the top-left) the person's head fills block columns 10 to 21, rows 6 to 17, seen from behind. Draw a dark navy ballistic helmet with a raised clear visor and a thin red band sitting on that head, its rim just above the eyes, a little wider than the head. Transparent background."
+    },
+    {
+     "path": "entities/worn/security_helmet_e.png",
+     "kind": "sprite",
+     "canvas": [
+      32,
+      48
+     ],
+     "at": [
+      0,
+      0
+     ],
+     "what": "Character frame. This cell shows the top two-thirds of a standing person drawn 32 x 48 pixels; draw **only the helmet, never the person**. In this cell's 32 x 32 blocks (counted from 0 at the top-left) the person's head fills block columns 11 to 21, rows 6 to 17, facing right. Draw a dark navy ballistic helmet with a raised clear visor and a thin red band sitting on that head, its rim just above the eyes, a little wider than the head. Transparent background."
+    }
+   ]
+  },
+  {
+   "name": "sheet4_recharger",
+   "cells": [
+    {
+     "path": "tiles/recharger_s.png",
+     "kind": "tile",
+     "what": "Weapon recharger: a waist-high steel charging cabinet with a cradle slot on top for a gun, a row of three charge bars and a small green ready light; cables run into the floor. Its front faces the heading. Facing south (front view, toward the viewer). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/recharger_s_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the three charge bars and the ready light, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/recharger_n.png",
+     "kind": "tile",
+     "what": "Weapon recharger: a waist-high steel charging cabinet with a cradle slot on top for a gun, a row of three charge bars and a small green ready light; cables run into the floor. Its front faces the heading. Facing north (back view). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/recharger_n_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the three charge bars and the ready light, in their own lit colours, same pixels and position; everything else magenta."
+    },
+    {
+     "path": "tiles/recharger_e.png",
+     "kind": "tile",
+     "what": "Weapon recharger: a waist-high steel charging cabinet with a cradle slot on top for a gun, a row of three charge bars and a small green ready light; cables run into the floor. Its front faces the heading. Facing east (side view, looking right). Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/recharger_e_glow.png",
+     "kind": "glow",
+     "what": "Glow mask of the sprite to its left: the three charge bars and the ready light, in their own lit colours, same pixels and position; everything else magenta."
+    }
+   ]
+  }
+ ]
+}

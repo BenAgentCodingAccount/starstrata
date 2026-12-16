@@ -210,6 +210,17 @@ def check(img, kind):
     return None
 
 
+def place(sprite, entry):
+    """The sprite on its own canvas: an entry with `canvas` [w, h] and `at`
+    [x, y] (a held or worn picture, the part of a 32 x 48 character the
+    cell shows) is set on a clear canvas that size; others stay as cut."""
+    if "canvas" not in entry:
+        return sprite
+    canvas = Image.new("RGBA", tuple(entry["canvas"]), (0, 0, 0, 0))
+    canvas.paste(sprite, tuple(entry.get("at", (0, 0))))
+    return canvas
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("manifest")
@@ -254,10 +265,16 @@ def main():
             if problem:
                 failed.append((entry["path"], problem))
                 continue
+            sprite = place(sprite, entry)
             dest = Path(args.out) / entry["path"]
             dest.parent.mkdir(parents=True, exist_ok=True)
             sprite.save(dest)
             done.append((entry["path"], sprite))
+            for copy in entry.get("copies", []):
+                out = sprite.transpose(Image.FLIP_LEFT_RIGHT) if copy.get("mirror") else sprite
+                dest = Path(args.out) / copy["path"]
+                out.save(dest)
+                done.append((copy["path"], out))
     preview(done, Path(args.manifest).parent / "preview.png")
     for path, problem in failed:
         print(f"FAIL {path}: {problem}")
