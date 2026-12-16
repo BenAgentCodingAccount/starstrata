@@ -30,13 +30,14 @@ pub fn entity_glow(assets: &RenderAssets, id: SpriteId, heading: Heading) -> Opt
 }
 
 /// The glow of `quad` (drawn as it is: same place, turn and mirroring,
-/// and its fade), image `glow`, unlit and untinted.
+/// and its fade), image `glow`, untinted. It keeps the quad's light, which
+/// `quad.wgsl` does not light a glow with but reads to make it falter while
+/// that light flickers.
 pub fn glow_quad(quad: &Quad, glow: ImageKey) -> Quad {
     Quad {
         image: glow,
         mul: [255, 255, 255, quad.mul[3]],
         tint: [0; 4],
-        light: None,
         ..*quad
     }
 }
@@ -141,7 +142,7 @@ mod tests {
     }
 
     #[test]
-    fn a_glow_sits_on_its_sprite_unlit_and_keeps_its_fade() {
+    fn a_glow_sits_on_its_sprite_untinted_and_keeps_its_fade_and_light() {
         let mut quad = Quad::image(Space::World, [1.0, 2.0, 3.0, 4.0], ImageKey::White);
         quad.mul = [40, 50, 60, 128];
         quad.tint = [1, 2, 3, 4];
@@ -151,6 +152,6 @@ mod tests {
         assert!(g.flip_x);
         assert_eq!(g.mul, [255, 255, 255, 128]);
         assert_eq!(g.tint, [0; 4]);
-        assert!(g.light.is_none());
+        assert_eq!(g.light, quad.light);
     }
 }

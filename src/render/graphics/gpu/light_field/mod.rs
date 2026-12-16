@@ -14,16 +14,22 @@
 //! from its edge so a blend at the map's edge reads the edge tile. A texel
 //! holds the tile's brightness in RGB (the same multiplier the per-tile
 //! renderer uses, in its light's colour, [`RenderSnapshot::light_hue`])
-//! and, in alpha, whether the tile blocks light (255) or not (0).
+//! and, in alpha, whether the tile blocks light (its top bit, 128) and how
+//! hard its light flickers (the low seven bits, [`flicker`]).
 //!
 //! [`LightAtlas::sample`] is the shader's blend done on the CPU, for tests
 //! and anything drawn as one quad; `quad.wgsl` must match it.
 
+pub mod flicker;
 #[cfg(test)]
 mod tests;
 
 use crate::render::lighting::{brightness, drawn_level};
 use crate::render::snapshot::RenderSnapshot;
+
+/// The light texel's alpha bit for a tile that blocks light; the bits
+/// below it are how hard its light flickers.
+pub const BLOCKS: u8 = 128;
 
 /// The air texel of still, comfortable air at normal pressure.
 pub const STILL_AIR: [u8; 4] = [128, 128, 0, 128];
@@ -71,14 +77,27 @@ pub struct LightAtlas {
     pub air: Vec<[u8; 4]>,
     /// Whether air moves anywhere (its wisps animate).
     pub air_moving: bool,
+    /// Whether any light flickers (see [`flicker`]).
+    pub flickering: bool,
 }
 
 impl LightAtlas {
-    /// Draw the air as still and at normal pressure everywhere (effects
-    /// off).
+    /// Draw the air as still and at normal pressure everywhere, and no
+    /// light flickering (effects off).
     pub fn still_air(&mut self) {
         self.air.fill(STILL_AIR);
         self.air_moving = false;
+        if self.flickering {
+            for t in &mut self.texels {
+                t[3] &= BLOCKS;
+            }
+            self.flickering = false;
+        }
+    }
+
+    /// Whether texel `t` blocks light.
+    pub fn blocks(t: [u8; 4]) -> bool {
+        t[3] & BLOCKS != 0
     }
 
     /// The fields of `layers`, packed in rows, and each layer's region
@@ -107,19 +126,22 @@ impl LightAtlas {
             texels: vec![[0; 4]; (width * height) as usize],
             air: vec![STILL_AIR; (width * height) as usize],
             air_moving: false,
+            flickering: false,
         };
         let regions = layers
             .iter()
             .zip(&places)
             .map(|(layer, place)| {
                 let (x, y, _, _) = (*place)?;
+                let flicker = flicker::flicker(layer);
+                atlas.flickering |= flicker.iter().any(|&f| f > 0);
                 let region = LightRegion {
                     x: (x + 1) as u16,
                     y: (y + 1) as u16,
                     w: layer.width as u16,
                     h: layer.height as u16,
                 };
-                atlas.fill(region, layer, &blocks);
+                atlas.fill(region, layer, &flicker, &blocks);
                 // Moving air drifts and hot air shimmers; frost is still.
                 atlas.air_moving |=
                     !layer.atmos.flow.is_empty() || layer.atmos.heat.iter().any(|&h| h > 0);
@@ -134,6 +156,7 @@ impl LightAtlas {
         &mut self,
         r: LightRegion,
         layer: &RenderSnapshot,
+        flicker: &[u8],
         blocks: &impl Fn(&RenderSnapshot, usize) -> bool,
     ) {
         let (w, h) = (i32::from(r.w), i32::from(r.h));
@@ -146,7 +169,8 @@ impl LightAtlas {
                     _ => [255; 3],
                 };
                 let [red, green, blue] = hue.map(|c| (m * u16::from(c) / 255) as u8);
-                let a = if blocks(layer, idx) { 255 } else { 0 };
+                let shakes = flicker.get(idx).copied().unwrap_or(0);
+                let a = if blocks(layer, idx) { BLOCKS } else { 0 } | shakes;
                 let at = self.index(r, tx, ty);
                 self.texels[at] = [red, green, blue, a];
                 self.air[at] = air_texel(layer, idx);
@@ -182,7 +206,7 @@ impl LightAtlas {
         };
         let taps = [tap(0, 0), tap(1, 0), tap(0, 1), tap(1, 1)];
         let own_tap = ((own.0 - i0.0).clamp(0, 1) + 2 * (own.1 - i0.1).clamp(0, 1)) as usize;
-        let weights = blend_weights(f, taps.map(|t| t[3] > 127), own_tap);
+        let weights = blend_weights(f, taps.map(Self::blocks), own_tap);
         let mut out = [0.0; 3];
         for (t, wgt) in taps.iter().zip(weights) {
             for c in 0..3 {

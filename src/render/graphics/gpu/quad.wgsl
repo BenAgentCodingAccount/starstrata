@@ -25,8 +25,9 @@ struct Globals {
 // One layer per atlas page.
 @group(0) @binding(1) var atlas: texture_2d_array<f32>;
 @group(0) @binding(2) var atlas_sampler: sampler;
-// Every drawn layer's light, a texel per tile: RGB the light multiplier,
-// A 1 where the tile blocks light (see gpu/light_field).
+// Every drawn layer's light, a texel per tile: RGB the light multiplier;
+// A's top bit set where the tile blocks light, its low seven bits how hard
+// the tile's light flickers (see gpu/light_field).
 @group(1) @binding(0) var light_tex: texture_2d<f32>;
 // The air, laid out as the light: RG its flow (0.5 still), B how thin it
 // is, A how hot (above 0.5) or cold (below) (see gpu/light_field).
@@ -129,8 +130,9 @@ fn smooth_nearest_uv(uv: vec2<f32>) -> vec2<f32> {
 // texel `origin`: the four tiles whose centres surround the point, blended
 // by distance, keeping only those that block light as the point's own tile
 // does (the diagonal one only when a tile between counts), so light never
-// crosses a wall. Must match LightAtlas::sample and blend_weights.
-fn smooth_light(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
+// crosses a wall. Must match LightAtlas::sample and blend_weights. W is
+// how hard that light flickers, blended the same way.
+fn smooth_light(g: vec2<f32>, origin: vec2<i32>) -> vec4<f32> {
     let s = g - 0.5;
     let i0f = floor(s);
     let i0 = vec2<i32>(i0f);
@@ -149,22 +151,62 @@ fn smooth_light(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
     );
     let d = clamp(vec2<i32>(floor(g)) - i0, vec2<i32>(0), vec2<i32>(1));
     let own = u32(d.x + 2 * d.y);
-    let own_blocks = taps[own].a > 0.5;
+    let own_blocks = blocks(taps[own].a);
     var same: array<bool, 4>;
     for (var i = 0u; i < 4u; i = i + 1u) {
-        same[i] = (taps[i].a > 0.5) == own_blocks;
+        same[i] = blocks(taps[i].a) == own_blocks;
     }
     var keep = same;
     keep[own ^ 3u] = same[own ^ 3u] && (same[own ^ 1u] || same[own ^ 2u]);
-    var sum = vec3<f32>(0.0);
+    var sum = vec4<f32>(0.0);
     var total = 0.0;
     for (var i = 0u; i < 4u; i = i + 1u) {
         if (keep[i]) {
-            sum = sum + taps[i].rgb * base[i];
+            sum = sum + vec4<f32>(taps[i].rgb, shakes(taps[i].a)) * base[i];
             total = total + base[i];
         }
     }
     return sum / total;
+}
+
+// The light texel's alpha byte.
+fn alpha_byte(a: f32) -> u32 {
+    return u32(a * 255.0 + 0.5);
+}
+
+// Whether a light texel's alpha says its tile blocks light.
+fn blocks(a: f32) -> bool {
+    return (alpha_byte(a) & 128u) != 0u;
+}
+
+// How hard a light texel's light flickers, 0 to 1.
+fn shakes(a: f32) -> f32 {
+    return f32(alpha_byte(a) & 127u) / 127.0;
+}
+
+// The light's flicker at `time`, 0 (steady) to 1 (out): mostly a faint
+// unsteadiness, now and then a quick stutter of dips. The same everywhere,
+// so a network's lights falter together.
+fn flicker_dip(time: f32) -> f32 {
+    let beat = floor(time * 14.0);
+    // A stutter runs a few beats, every second or two.
+    let burst = step(0.86, hash2(vec2<f32>(floor(time * 0.9), 7.0)));
+    let dip = step(0.45, hash2(vec2<f32>(beat, 3.0))) * burst;
+    let hum = 0.5 + 0.5 * sin(time * 9.0 + sin(time * 2.3) * 3.0);
+    return dip * 0.4 + hum * 0.05;
+}
+
+// Light at `g` as smooth_light gives it, dimmed while it flickers.
+fn lit_by(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
+    let l = smooth_light(g, origin);
+    return l.rgb * (1.0 - l.w * flicker_dip(g_time()));
+}
+
+// A glow mask's dimming while the light of the tile under the pixel
+// flickers, 1 when steady.
+fn glow_flicker(g: vec2<f32>, origin: vec2<i32>) -> f32 {
+    let t = textureLoad(light_tex, origin + vec2<i32>(floor(g)), 0);
+    return 1.0 - shakes(t.a) * flicker_dip(g_time());
 }
 
 // The air at grid point `g`: flow (tiles a second, about), thinness and
@@ -265,8 +307,11 @@ fn g_time() -> f32 {
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
     var rgb = t.rgb * in.mul.rgb;
-    if (in.lit == 1u) {
-        rgb = rgb * smooth_light(in.grid, in.light_origin);
+    if (in.lit == 1u && in.glow == 1u) {
+        // A glow mask shines at full brightness, but falters with its light.
+        rgb = rgb * glow_flicker(in.grid, in.light_origin);
+    } else if (in.lit == 1u) {
+        rgb = rgb * lit_by(in.grid, in.light_origin);
         rgb = air_look(rgb, in.grid, in.light_origin);
     }
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
@@ -289,6 +334,9 @@ fn fs_glow(in: VertexOut) -> @location(0) vec4<f32> {
     var rgb = vec3<f32>(0.0);
     if (in.glow == 1u) {
         rgb = t.rgb;
+        if (in.lit == 1u) {
+            rgb = rgb * glow_flicker(in.grid, in.light_origin);
+        }
         if (g.dest.z > 0.5) {
             rgb = srgb_to_linear(rgb);
         }

@@ -441,6 +441,9 @@ pub struct PowerView {
     /// Every tile whose kind gives light but that does not shine now
     /// (unpowered or switched off), sorted by `(x, y)`: it does not glow.
     pub dark_lights: Vec<(u16, u16)>,
+    /// The powered lights on the level and how loaded their networks are
+    /// ([`crate::game::view::LightLoad`]): lights flicker on a strained one.
+    pub light_loads: Vec<crate::game::view::LightLoad>,
 }
 
 impl RenderSnapshot {

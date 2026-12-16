@@ -106,7 +106,7 @@ fn walls_are_marked_in_alpha_and_lighting_off_is_full_light() {
     let at = |x| atlas.texels[atlas.index(r, x, 0)];
     let m = brightness(MAX_LEVEL);
     assert_eq!(at(0), [m, m, m, 0]);
-    assert_eq!(at(1)[3], 255);
+    assert_eq!(at(1)[3], BLOCKS);
     assert_eq!(at(-1), at(0), "the ring copies the edge");
     assert_eq!(at(2), at(1));
 }

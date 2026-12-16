@@ -32,6 +32,7 @@ pub fn power_view(level: &Level) -> PowerView {
         networks: power_status.networks.clone(),
         generators: Vec::new(),
         dark_lights: Vec::new(),
+        light_loads: Vec::new(),
     }
 }
 
