@@ -29,7 +29,7 @@ struct Globals {
 // A 1 where the tile blocks light (see gpu/light_field).
 @group(1) @binding(0) var light_tex: texture_2d<f32>;
 // The air, laid out as the light: RG its flow (0.5 still), B how thin it
-// is (see gpu/light_field).
+// is, A how hot (above 0.5) or cold (below) (see gpu/light_field).
 @group(1) @binding(1) var air_tex: texture_2d<f32>;
 
 struct Instance {
@@ -167,19 +167,20 @@ fn smooth_light(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
     return sum / total;
 }
 
-// The air at grid point `g`: flow (tiles a second, about) and thinness,
-// blended between tile centres.
-fn air_at(g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
+// The air at grid point `g`: flow (tiles a second, about), thinness and
+// heat (-1 cold to 1 hot), blended between tile centres.
+fn air_at(g: vec2<f32>, origin: vec2<i32>) -> vec4<f32> {
     let s = g - 0.5;
     let i0f = floor(s);
     let i0 = vec2<i32>(i0f);
     let f = s - i0f;
-    let a = textureLoad(air_tex, origin + i0, 0).rgb;
-    let b = textureLoad(air_tex, origin + i0 + vec2<i32>(1, 0), 0).rgb;
-    let c = textureLoad(air_tex, origin + i0 + vec2<i32>(0, 1), 0).rgb;
-    let d = textureLoad(air_tex, origin + i0 + vec2<i32>(1, 1), 0).rgb;
+    let a = textureLoad(air_tex, origin + i0, 0);
+    let b = textureLoad(air_tex, origin + i0 + vec2<i32>(1, 0), 0);
+    let c = textureLoad(air_tex, origin + i0 + vec2<i32>(0, 1), 0);
+    let d = textureLoad(air_tex, origin + i0 + vec2<i32>(1, 1), 0);
     let m = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-    return vec3<f32>((m.xy - 128.0 / 255.0) * 2.0, m.z);
+    let half = 128.0 / 255.0;
+    return vec4<f32>((m.xy - half) * 2.0, m.z, (m.w - half) * 2.0);
 }
 
 fn hash2(p: vec2<f32>) -> f32 {
@@ -223,14 +224,36 @@ fn wisps(g: vec2<f32>, v: vec2<f32>, time: f32) -> f32 {
     return sum * min(speed, 1.0);
 }
 
+// Hot air at grid point `g`, `hot` 0 to 1: faint wavy bands of light
+// rising through it, as air shimmers over heat.
+fn shimmer(g: vec2<f32>, hot: f32, time: f32) -> f32 {
+    let sway = sin(g.x * 2.7 + time * 1.3) * 0.6;
+    return sin(g.y * 5.0 + sway + time * 3.2) * hot;
+}
+
+// Cold air at grid point `g`, `cold` 0 to 1: frost speckles, sparse at
+// first and thicker as it gets colder. Still.
+fn frost(g: vec2<f32>, cold: f32) -> f32 {
+    let n = noise(g * 7.0) * 0.6 + noise(g * 19.0) * 0.4;
+    return smoothstep(0.78 - cold * 0.22, 0.86 - cold * 0.2, n) * cold;
+}
+
 // The air over a lit pixel: thin air washes the colour out to a cold grey
-// haze; moving air shows as faint pale streaks drifting with it.
+// haze; moving air shows as faint pale streaks drifting with it; hot air
+// warms and shimmers, cold air turns icy and frosts over.
 fn air_look(rgb: vec3<f32>, g: vec2<f32>, origin: vec2<i32>) -> vec3<f32> {
     let air = air_at(g, origin);
     let grey = vec3<f32>(dot(rgb, vec3<f32>(0.299, 0.587, 0.114)));
     let haze = vec3<f32>(0.55, 0.6, 0.68) * (0.4 + 0.6 * grey);
     var out = mix(rgb, mix(grey, haze, 0.35), air.z * 0.55);
     out = out + vec3<f32>(0.75, 0.82, 0.9) * wisps(g, air.xy, g_time()) * 0.18;
+    let hot = max(air.w, 0.0);
+    let cold = max(-air.w, 0.0);
+    out = mix(out, out * vec3<f32>(1.12, 0.92, 0.75), hot * 0.45);
+    out = out * (1.0 + shimmer(g, hot, g_time()) * 0.07);
+    let ice = vec3<f32>(0.78, 0.88, 1.0) * (0.35 + 0.65 * dot(out, vec3<f32>(0.299, 0.587, 0.114)));
+    out = mix(out, ice, cold * 0.4);
+    out = out + vec3<f32>(0.85, 0.93, 1.0) * frost(g, cold) * 0.26;
     return out;
 }
 

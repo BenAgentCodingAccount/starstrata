@@ -16,20 +16,49 @@ pub const FULL_FLOW_PA: i64 = 10_000;
 pub const THIN_BELOW_PA: u32 = 80_000;
 /// Air at or below this pressure is as thin as it is drawn.
 pub const VACUUM_PA: u32 = 10_000;
+/// The comfortable band, in hundredths of a kelvin (10 to 35 Celsius):
+/// air inside it looks neither hot nor cold.
+pub const COMFORT_LOW_CK: u32 = 28_315;
+/// The top of the comfortable band.
+pub const COMFORT_HIGH_CK: u32 = 30_815;
+/// Air this hot or hotter shimmers fully (100 Celsius).
+pub const HOT_FULL_CK: u32 = 37_315;
+/// Air this cold or colder frosts fully (-40 Celsius).
+pub const COLD_FULL_CK: u32 = 23_315;
 
-/// Each tile's flow (`x`, `y`, at most 127 each way at [`FULL_FLOW_PA`]),
-/// and how thin its air is (0 normal to 255 at [`VACUUM_PA`] or less; 0
-/// where a tile holds no air), row-major, from `pressure_pa` (row-major,
-/// 0 where no air). Each is empty when it is zero everywhere. Air that is
-/// `settled` (the simulation moves none) has no flow, and is not looked
-/// at for it: the common case costs one pass over the pressures.
-pub fn air_look(tile_map: &TileMap, pressure_pa: &[u32], settled: bool) -> (Vec<[i8; 2]>, Vec<u8>) {
+/// How the air looks on a level, row-major; each list is empty when it is
+/// zero everywhere.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AirLook {
+    /// Each tile's flow (`x`, `y`, at most 127 each way at
+    /// [`FULL_FLOW_PA`]).
+    pub flow: Vec<[i8; 2]>,
+    /// How thin each tile's air is: 0 normal to 255 at [`VACUUM_PA`] or
+    /// less; 0 where a tile holds no air.
+    pub thin: Vec<u8>,
+    /// How hot (up to 127 at [`HOT_FULL_CK`]) or cold (down to -127 at
+    /// [`COLD_FULL_CK`]) each tile's air is past the comfortable band; 0
+    /// within it, or where a tile holds no air.
+    pub heat: Vec<i8>,
+}
+
+/// The air of a level from `pressure_pa` and `temperature_ck` (row-major,
+/// 0 where no air). Air that is `settled` (the simulation moves none) has
+/// no flow, and is not looked at for it: the common case costs one pass
+/// over the pressures and temperatures.
+pub fn air_look(
+    tile_map: &TileMap,
+    pressure_pa: &[u32],
+    temperature_ck: &[u32],
+    settled: bool,
+) -> AirLook {
     let flow = if settled {
         Vec::new()
     } else {
         air_flow(tile_map, pressure_pa)
     };
-    (flow, air_thin(tile_map, pressure_pa))
+    let (thin, heat) = air_feel(tile_map, pressure_pa, temperature_ck);
+    AirLook { flow, thin, heat }
 }
 
 /// Whether a tile of `kind` in `state` holds air: as
@@ -38,24 +67,35 @@ fn holds(kind: TileKind, state: Option<TileState>) -> bool {
     kind != TileKind::Space && !blocks_movement(kind, state)
 }
 
-/// How thin the air is on each tile ([`air_look`]); empty when no tile's
-/// air is thin. Only tiles below [`THIN_BELOW_PA`] are asked whether they
-/// hold air.
-fn air_thin(tile_map: &TileMap, pressure_pa: &[u32]) -> Vec<u8> {
+/// How thin and how hot or cold the air is on each tile ([`AirLook`]);
+/// each empty when it is normal everywhere. Only tiles below
+/// [`THIN_BELOW_PA`] or outside the comfortable band are asked whether
+/// they hold air.
+fn air_feel(tile_map: &TileMap, pressure_pa: &[u32], temperature_ck: &[u32]) -> (Vec<u8>, Vec<i8>) {
     let (kinds, states) = tile_map.cells();
-    let mut thin = Vec::new();
-    for (idx, &pa) in pressure_pa.iter().enumerate() {
-        if pa >= THIN_BELOW_PA {
+    let (mut thin, mut heat) = (Vec::new(), Vec::new());
+    for (idx, (&pa, &ck)) in pressure_pa.iter().zip(temperature_ck).enumerate() {
+        let comfortable = (COMFORT_LOW_CK..=COMFORT_HIGH_CK).contains(&ck);
+        if pa >= THIN_BELOW_PA && comfortable {
             continue;
         }
-        if holds(kinds[idx], states[idx]) {
+        if !holds(kinds[idx], states[idx]) {
+            continue;
+        }
+        if pa < THIN_BELOW_PA {
             if thin.is_empty() {
                 thin = vec![0u8; pressure_pa.len()];
             }
             thin[idx] = thinness(pa);
         }
+        if !comfortable {
+            if heat.is_empty() {
+                heat = vec![0i8; pressure_pa.len()];
+            }
+            heat[idx] = heat_level(ck);
+        }
     }
-    thin
+    (thin, heat)
 }
 
 /// Each tile's flow ([`air_look`]); empty when the air is still.
@@ -132,6 +172,20 @@ fn flow_level(pa: i64) -> i8 {
     }
 }
 
+/// How hot (positive) or cold (negative) air at `ck` is drawn: 0 inside
+/// the comfortable band, 127 at [`HOT_FULL_CK`], -127 at [`COLD_FULL_CK`].
+fn heat_level(ck: u32) -> i8 {
+    if ck > COMFORT_HIGH_CK {
+        let over = (ck.min(HOT_FULL_CK) - COMFORT_HIGH_CK) * 127 / (HOT_FULL_CK - COMFORT_HIGH_CK);
+        over.max(1) as i8
+    } else if ck < COMFORT_LOW_CK {
+        let under = (COMFORT_LOW_CK - ck.max(COLD_FULL_CK)) * 127 / (COMFORT_LOW_CK - COLD_FULL_CK);
+        -(under.max(1) as i8)
+    } else {
+        0
+    }
+}
+
 /// How thin air at `pa` pascals is drawn: 0 at [`THIN_BELOW_PA`] and up,
 /// 255 at [`VACUUM_PA`] and down.
 fn thinness(pa: u32) -> u8 {
@@ -145,6 +199,11 @@ fn thinness(pa: u32) -> u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Room temperature (20 Celsius) on every tile.
+    fn warm(p: &[u32]) -> Vec<u32> {
+        vec![29_315; p.len()]
+    }
 
     /// A map from rows of `.` (floor), `#` (wall) and ` ` (space).
     fn map(rows: &[&str]) -> TileMap {
@@ -166,7 +225,7 @@ mod tests {
     fn still_air_at_normal_pressure_looks_like_nothing() {
         let m = map(&["#...#"]);
         let p = [0, 101_325, 101_325, 101_325, 0];
-        let (flow, thin) = air_look(&m, &p, false);
+        let AirLook { flow, thin, .. } = air_look(&m, &p, &warm(&p), false);
         assert!(flow.is_empty() && thin.is_empty());
     }
 
@@ -174,7 +233,7 @@ mod tests {
     fn air_flows_from_high_to_low_and_out_to_space() {
         let m = map(&["#.. "]);
         let p = [0, 60_000, 40_000, 0];
-        let (flow, _) = air_look(&m, &p, false);
+        let flow = air_look(&m, &p, &warm(&p), false).flow;
         // The high tile pushes right, toward the lower one; a wall to its
         // left pushes nothing.
         assert!(flow[1][0] > 0 && flow[1][1] == 0);
@@ -187,9 +246,27 @@ mod tests {
     #[test]
     fn settled_air_has_no_flow_but_can_be_thin() {
         let m = map(&["#.. "]);
-        let (flow, thin) = air_look(&m, &[0, 60_000, 40_000, 0], true);
+        let p = [0, 60_000, 40_000, 0];
+        let AirLook { flow, thin, .. } = air_look(&m, &p, &warm(&p), true);
         assert!(flow.is_empty());
         assert!(thin[1] > 0 && thin[2] > thin[1]);
+    }
+
+    #[test]
+    fn hot_and_cold_air_show_past_the_comfortable_band() {
+        assert_eq!(heat_level(29_315), 0);
+        assert_eq!(heat_level(HOT_FULL_CK + 5_000), 127);
+        assert_eq!(heat_level(COLD_FULL_CK - 5_000), -127);
+        assert!(heat_level(COMFORT_HIGH_CK + 1) > 0, "just past still shows");
+        assert!(heat_level(COMFORT_LOW_CK - 1) < 0);
+        // A wall's air is never cold, though it holds none (0 K).
+        let m = map(&["#.."]);
+        let p = [0, 101_325, 101_325];
+        let look = air_look(&m, &p, &[0, 29_315, HOT_FULL_CK], false);
+        assert_eq!(look.heat, [0, 0, 127]);
+        assert!(air_look(&m, &p, &[0, 29_315, 29_315], false)
+            .heat
+            .is_empty());
     }
 
     #[test]
@@ -211,7 +288,7 @@ mod tests {
         assert!((120..=135).contains(&mid), "{mid}");
         // A wall holds no air: never thin.
         let m = map(&["#."]);
-        let (_, thin) = air_look(&m, &[0, 0], false);
+        let thin = air_look(&m, &[0, 0], &[0, 0], false).thin;
         assert_eq!(thin, [0, 255]);
     }
 }

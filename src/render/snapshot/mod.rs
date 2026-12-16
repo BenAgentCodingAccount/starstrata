@@ -416,6 +416,10 @@ pub struct AtmosView {
     /// How thin the air is on each tile that holds it, 0 to 255, row-major
     /// ([`air::air_look`]); empty when none is. Drawing only.
     pub thin: Vec<u8>,
+    /// How hot (to 127) or cold (to -127) the air is on each tile that
+    /// holds it, past the comfortable band, row-major ([`air::air_look`]);
+    /// empty when none is. Drawing only.
+    pub heat: Vec<i8>,
 }
 
 /// Power readout for a renderer.

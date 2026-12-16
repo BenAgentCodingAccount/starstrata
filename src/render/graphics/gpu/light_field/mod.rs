@@ -25,15 +25,17 @@ mod tests;
 use crate::render::lighting::{brightness, drawn_level};
 use crate::render::snapshot::RenderSnapshot;
 
-/// The air texel of still air at normal pressure.
-pub const STILL_AIR: [u8; 4] = [128, 128, 0, 0];
+/// The air texel of still, comfortable air at normal pressure.
+pub const STILL_AIR: [u8; 4] = [128, 128, 0, 128];
 
-/// Tile `idx`'s air texel: its flow, biased to 128, and how thin it is.
+/// Tile `idx`'s air texel: its flow and heat, biased to 128, and how thin
+/// it is.
 fn air_texel(layer: &RenderSnapshot, idx: usize) -> [u8; 4] {
     let [fx, fy] = layer.atmos.flow.get(idx).copied().unwrap_or([0, 0]);
     let thin = layer.atmos.thin.get(idx).copied().unwrap_or(0);
+    let heat = layer.atmos.heat.get(idx).copied().unwrap_or(0);
     let bias = |v: i8| (i16::from(v) + 128) as u8;
-    [bias(fx), bias(fy), thin, 0]
+    [bias(fx), bias(fy), thin, bias(heat)]
 }
 
 /// The largest the atlas grows on a side: the smallest texture size every
@@ -64,8 +66,8 @@ pub struct LightAtlas {
     /// Row-major texels: RGB brightness, A 255 where the tile blocks light.
     pub texels: Vec<[u8; 4]>,
     /// The air at each texel, laid out as `texels`: R and G its flow
-    /// (`x`, `y`, 128 for still), B how thin it is, A unused
-    /// ([`crate::render::snapshot::AtmosView`]).
+    /// (`x`, `y`, 128 for still), B how thin it is, A how hot (above 128)
+    /// or cold (below) ([`crate::render::snapshot::AtmosView`]).
     pub air: Vec<[u8; 4]>,
     /// Whether air moves anywhere (its wisps animate).
     pub air_moving: bool,
@@ -118,7 +120,9 @@ impl LightAtlas {
                     h: layer.height as u16,
                 };
                 atlas.fill(region, layer, &blocks);
-                atlas.air_moving |= !layer.atmos.flow.is_empty();
+                // Moving air drifts and hot air shimmers; frost is still.
+                atlas.air_moving |=
+                    !layer.atmos.flow.is_empty() || layer.atmos.heat.iter().any(|&h| h > 0);
                 Some(region)
             })
             .collect();
