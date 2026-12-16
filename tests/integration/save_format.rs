@@ -753,6 +753,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 42: light colours (`light_color` on tile, decoration and fixture
     // definitions; drawing only).
     (42, 0x53a705ca61141d20),
+    // 43: reagent colours (`color` on reagent definitions: the tint of
+    // medicine labels; drawing only).
+    (43, 0xbcf840d66cc37709),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -39,7 +39,8 @@ impl SpriteRenderer {
     /// images.
     ///
     /// A kind drawn per heading ships `<key>_s.png`, `_n` and `_e` instead
-    /// of `<key>.png` (see [`HeadingImages::load`]).
+    /// of `<key>.png` (see [`HeadingImages::load`]). A medicine's label
+    /// is laid on in its colour ([`super::labels`]).
     ///
     /// Tile sprites are loaded separately, by
     /// [`crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites`].
@@ -48,7 +49,11 @@ impl SpriteRenderer {
         for entry in SpriteRegistry::new(defs).entries() {
             let def = sprite_def(entry.shape);
             let path = sprite_dir.join(entry.file());
-            if let Ok(images) = HeadingImages::load(&path, entry.heading) {
+            if let Ok(mut images) = HeadingImages::load(&path, entry.heading) {
+                let label = entry.label.zip(super::labels::label_beside(&path));
+                if let Some((tint, mask)) = label {
+                    super::labels::bake_label(&mut images, &mask, tint);
+                }
                 self.register_images(entry.id, images, def);
                 continue;
             }

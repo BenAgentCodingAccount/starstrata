@@ -55,6 +55,7 @@ impl<'a> SpriteRegistry<'a> {
                     shape: SpriteShape::OneTile,
                     heading: FIXTURE_HEADING,
                     fallback: dark.then_some(lit_id),
+                    label: None,
                 });
             }
         }

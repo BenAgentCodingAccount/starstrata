@@ -78,6 +78,7 @@ impl<'a> SpriteRegistry<'a> {
             shape: SpriteShape::Character,
             heading: GEAR_HEADING,
             fallback: None,
+            label: None,
         };
         for (i, d) in defs.items.iter().enumerate() {
             out.push(gear(self.first_worn() + i as SpriteId, &d.worn_sprite, ""));

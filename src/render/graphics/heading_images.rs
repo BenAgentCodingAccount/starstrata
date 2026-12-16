@@ -134,6 +134,11 @@ impl HeadingImages {
             .filter_map(|h| self.glow(h).map(|s| (h, s)))
     }
 
+    /// Every stored image, to change in place (a label laid on).
+    pub fn images_mut(&mut self) -> impl Iterator<Item = &mut Sprite> {
+        self.images.iter_mut().flatten()
+    }
+
     /// The default (south) image.
     pub fn south(&self) -> &Sprite {
         self.images[0]

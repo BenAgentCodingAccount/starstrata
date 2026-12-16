@@ -58,6 +58,21 @@ pub struct SpriteEntry<'a> {
     /// The sprite drawn instead when its picture is missing. It comes
     /// earlier in [`SpriteRegistry::entries`].
     pub fallback: Option<SpriteId>,
+    /// For a medicine's picture: the colour its label (`<key>_label.png`
+    /// beside it) is tinted, its main reagent's ([`label_tint`]).
+    pub label: Option<(u8, u8, u8)>,
+}
+
+/// The label colour of an item kind: that of the reagent it holds most
+/// of, for medicine made up with contents (bottles, pills, medipens);
+/// `None` for anything else.
+pub fn label_tint(defs: &Defs, item: &crate::game::defs::ItemDef) -> Option<(u8, u8, u8)> {
+    let medicine = item.medicine.as_ref()?;
+    let (reagent, _) = medicine
+        .contents
+        .iter()
+        .max_by_key(|&&(r, amount)| (amount, std::cmp::Reverse(r.index())))?;
+    Some(defs.reagent(*reagent).color)
 }
 
 impl SpriteEntry<'_> {
@@ -139,6 +154,7 @@ impl<'a> SpriteRegistry<'a> {
             shape: SpriteShape::OneTile,
             heading: HeadingDef::default(),
             fallback: None,
+            label: None,
         }];
         for (i, d) in defs.characters.iter().enumerate() {
             // A role's sprite falls back to the role-less one.
@@ -153,6 +169,7 @@ impl<'a> SpriteRegistry<'a> {
                 shape: SpriteShape::Character,
                 heading: d.heading,
                 fallback,
+                label: None,
             });
         }
         for (i, d) in defs.items.iter().enumerate() {
@@ -163,6 +180,7 @@ impl<'a> SpriteRegistry<'a> {
                 shape: SpriteShape::OneTile,
                 heading: HeadingDef::default(),
                 fallback: Some(GENERIC_ITEM),
+                label: label_tint(defs, d),
             });
         }
         for (i, d) in defs.decorations.iter().enumerate() {
@@ -173,6 +191,7 @@ impl<'a> SpriteRegistry<'a> {
                 shape: SpriteShape::Footprint(d.size.0, d.size.1),
                 heading: d.heading,
                 fallback: None,
+                label: None,
             });
         }
         self.push_gear_entries(&mut out);
@@ -186,6 +205,34 @@ impl<'a> SpriteRegistry<'a> {
 mod tests {
     use super::*;
     use crate::game::routine::CrewRole;
+
+    #[test]
+    fn medicine_labels_take_their_main_reagents_colour() {
+        use crate::game::medical::Reagent;
+        let defs = Defs::builtin();
+        let item = |name: &str| defs.items.iter().find(|d| d.name == name).unwrap();
+        let bicaridine = defs.reagent(Reagent::Bicaridine).color;
+        assert_eq!(
+            label_tint(defs, item("Bicaridine Bottle")),
+            Some(bicaridine)
+        );
+        assert_eq!(label_tint(defs, item("Bicaridine Pill")), Some(bicaridine));
+        let epinephrine = defs.reagent(Reagent::Epinephrine).color;
+        assert_eq!(
+            label_tint(defs, item("Epinephrine Medipen")),
+            Some(epinephrine)
+        );
+        // An empty syringe and a wrench have no label.
+        assert_eq!(label_tint(defs, item("Syringe")), None);
+        assert_eq!(label_tint(defs, item("Wrench")), None);
+        // Each bottle's entry carries its tint to the loader.
+        let reg = reg();
+        let entries = reg.entries();
+        let bottle = entries
+            .iter()
+            .find(|e| e.key == "entities/items/bottle" && e.label == Some(bicaridine));
+        assert!(bottle.is_some());
+    }
 
     fn reg() -> SpriteRegistry<'static> {
         SpriteRegistry::new(Defs::builtin())

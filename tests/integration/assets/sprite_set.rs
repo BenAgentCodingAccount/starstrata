@@ -1,6 +1,7 @@
 //! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`,
 //! `docs/art/z-levels-art-prompt.md` for the level art and
-//! `docs/art/next-art-prompt.md` for wall fixtures): every file is
+//! `docs/art/next-art-prompt.md` for wall fixtures, `art/batch3/manifest.json`
+//! for the medbay, medicine and gear art): every file is
 //! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
 //! overlays, subfloor things (cables) are transparent over the subfloor, and
 //! cable and pipe pieces join up at the tile edges.
@@ -40,6 +41,7 @@ const TILES: &[&str] = &[
     "cable_riser",
     "operating_table",
     "iv_stand",
+    "roof",
 ];
 
 /// Tiles that may be transparent (overlays).
@@ -95,8 +97,9 @@ const MASKS: &[&str] = &[
 /// Rows (or columns) a cable or pipe arm may fill where it meets an edge.
 const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
 
-/// The number of item pictures in `entities/items/`.
-const ITEM_COUNT: usize = 51;
+/// The number of item pictures in `entities/items/`, medicine label masks
+/// (`<item>_label.png`) included.
+const ITEM_COUNT: usize = 91;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")

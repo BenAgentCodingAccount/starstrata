@@ -44,6 +44,16 @@ pub struct ReagentDef {
     /// body.
     #[serde(default)]
     pub overdose_harm: Vec<(DamageKind, u32)>,
+    /// The colour it is known by, `(r, g, b)`: viewports tint the labels
+    /// of its bottles, pill bottles and medipens with it. Only drawing
+    /// uses it. Default a plain light grey.
+    #[serde(default = "plain_label")]
+    pub color: (u8, u8, u8),
+}
+
+/// The label colour of a reagent that names none.
+fn plain_label() -> (u8, u8, u8) {
+    (200, 200, 200)
 }
 
 impl Defs {

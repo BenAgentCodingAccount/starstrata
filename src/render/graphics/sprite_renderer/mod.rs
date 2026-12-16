@@ -11,6 +11,7 @@
 #![cfg(feature = "graphics")]
 
 mod defaults;
+mod labels;
 
 use std::collections::HashMap;
 
