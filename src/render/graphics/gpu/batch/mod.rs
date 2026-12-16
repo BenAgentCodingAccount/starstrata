@@ -61,6 +61,17 @@ pub enum ImageKey {
     SiteOverlay,
     /// A glyph coverage bitmap, by glyph key (character and size).
     Glyph(u64),
+    /// The glow mask of a [`Self::Tile`] image (see [`glow`]).
+    TileGlow(u8, Heading),
+    /// The glow mask of an [`Self::Entity`] image (see [`glow`]).
+    EntityGlow(SpriteId, Heading),
+}
+
+impl ImageKey {
+    /// Whether this is a glow mask, drawn unlit and bloomed.
+    pub fn is_glow(self) -> bool {
+        matches!(self, ImageKey::TileGlow(..) | ImageKey::EntityGlow(..))
+    }
 }
 
 /// One textured quad.
@@ -237,6 +248,7 @@ pub fn build_frame(
     batch.world_quads = batch.quads.len();
     if !assets.no_effects {
         batch.effects = Effects::of(&layers, camera);
+        batch.effects.glow = batch.quads.iter().any(|q| q.image.is_glow());
     }
 
     if let Some(font) = &mut assets.font {
@@ -453,12 +465,13 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
 
 mod effects;
 mod entities;
+pub mod glow;
 mod layers;
 mod pose;
 mod tiles;
 
 pub use effects::{Distortion, Effects, MAX_DISTORTIONS};
-pub use entities::push_entities;
+pub use entities::{push_entities, Shine};
 pub use layers::{
     fade, layers_back_to_front, other_stacks, push_grid, push_layer_tiles, stack_views, DrawLayer,
     OtherStack, Uprights,

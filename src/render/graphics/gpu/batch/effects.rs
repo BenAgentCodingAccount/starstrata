@@ -37,12 +37,14 @@ pub struct Effects {
     /// Ripples round working producers, nearest the view's centre first,
     /// at most [`MAX_DISTORTIONS`].
     pub distortions: Vec<Distortion>,
+    /// Whether any glow mask is drawn, to bloom.
+    pub glow: bool,
 }
 
 impl Effects {
     /// Whether there is nothing to do (the frame needs no post pass).
     pub fn is_empty(&self) -> bool {
-        self.distortions.is_empty()
+        self.distortions.is_empty() && !self.glow
     }
 
     /// The effects of the drawn `layers` seen through `camera`. Only the
@@ -77,7 +79,10 @@ impl Effects {
         };
         distortions.sort_by(|a, b| off_middle(a).total_cmp(&off_middle(b)));
         distortions.truncate(MAX_DISTORTIONS);
-        Effects { distortions }
+        Effects {
+            distortions,
+            glow: false,
+        }
     }
 }
 

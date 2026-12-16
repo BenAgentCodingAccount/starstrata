@@ -2,8 +2,8 @@
 //
 // Flags: bit 0 marks a world quad; bit 1 a tile quad lit per pixel from
 // the light texture, with bits 2-3 the quarter turns its rectangle is
-// turned from its grid; bits 8 and up are the atlas page (the texture
-// array layer) its image is on. The light word is the texel of its layer's
+// turned from its grid; bit 4 a glow mask; bits 8 and up are the atlas
+// page (the texture array layer) its image is on. The light word is the texel of its layer's
 // tile (0, 0) in the light texture: column in the low half, row in the high.
 //
 // World quads (flags bit 0) are first placed by their grid's pose (turn,
@@ -54,6 +54,8 @@ struct VertexOut {
     // 1 when lit per pixel; the light region's tile (0, 0) texel.
     @location(5) @interpolate(flat) lit: u32,
     @location(6) @interpolate(flat) light_origin: vec2<i32>,
+    // 1 for a glow mask (flags bit 4).
+    @location(7) @interpolate(flat) glow: u32,
 };
 
 @vertex
@@ -97,6 +99,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
     out.grid = grid;
     out.lit = (inst.flags >> 1u) & 1u;
     out.light_origin = vec2<i32>(i32(inst.light & 0xffffu), i32(inst.light >> 16u));
+    out.glow = (inst.flags >> 4u) & 1u;
     return out;
 }
 
@@ -249,6 +252,23 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // them again on write, so decode first to store the same bytes.
     if (g.dest.z > 0.5) {
         rgb = srgb_to_linear(rgb);
+    }
+    return vec4<f32>(rgb, a);
+}
+
+// Into the glow texture (see post/bloom.rs): a glow mask in its own
+// colour, anything else black, so what stands in front of a light hides
+// its glow. Drawn at the quads' own alpha.
+@fragment
+fn fs_glow(in: VertexOut) -> @location(0) vec4<f32> {
+    let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
+    let a = t.a * in.mul.a;
+    var rgb = vec3<f32>(0.0);
+    if (in.glow == 1u) {
+        rgb = t.rgb;
+        if (g.dest.z > 0.5) {
+            rgb = srgb_to_linear(rgb);
+        }
     }
     return vec4<f32>(rgb, a);
 }

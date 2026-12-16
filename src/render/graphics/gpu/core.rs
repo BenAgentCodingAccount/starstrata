@@ -60,6 +60,8 @@ pub struct GpuCore {
     light_layout: wgpu::BindGroupLayout,
     light: LightTexture,
     post: PostPass,
+    /// The quad pipeline drawing into the glow texture (`fs_glow`).
+    glow_pipeline: wgpu::RenderPipeline,
     /// Seconds for animated effects ([`Self::set_time`]); 0 until set.
     time: f32,
     /// Whether the last frame had effects or moving air, which move with
@@ -182,49 +184,55 @@ impl GpuCore {
             5 => Float32x4,
             6 => Uint32,
         ];
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("quad"),
-            layout: Some(&pipeline_layout),
-            vertex: wgpu::VertexState {
-                module: &shader,
-                entry_point: Some("vs_main"),
-                compilation_options: Default::default(),
-                buffers: &[Some(wgpu::VertexBufferLayout {
-                    array_stride: (INSTANCE_WORDS * 4) as u64,
-                    step_mode: wgpu::VertexStepMode::Instance,
-                    attributes: &attributes,
-                })],
-            },
-            primitive: wgpu::PrimitiveState {
-                topology: wgpu::PrimitiveTopology::TriangleStrip,
-                ..Default::default()
-            },
-            depth_stencil: None,
-            multisample: wgpu::MultisampleState::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &shader,
-                entry_point: Some("fs_main"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format,
-                    blend: Some(wgpu::BlendState {
-                        color: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::SrcAlpha,
-                            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                        alpha: wgpu::BlendComponent {
-                            src_factor: wgpu::BlendFactor::One,
-                            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
-                            operation: wgpu::BlendOperation::Add,
-                        },
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        // The quads drawn normally (`fs_main`), or into the glow texture
+        // (`fs_glow`: glow masks in colour, everything else black).
+        let quad_pipeline = |entry: &str| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(entry),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: (INSTANCE_WORDS * 4) as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &attributes,
+                    })],
+                },
+                primitive: wgpu::PrimitiveState {
+                    topology: wgpu::PrimitiveTopology::TriangleStrip,
+                    ..Default::default()
+                },
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend: Some(wgpu::BlendState {
+                            color: wgpu::BlendComponent {
+                                src_factor: wgpu::BlendFactor::SrcAlpha,
+                                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                                operation: wgpu::BlendOperation::Add,
+                            },
+                            alpha: wgpu::BlendComponent {
+                                src_factor: wgpu::BlendFactor::One,
+                                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                                operation: wgpu::BlendOperation::Add,
+                            },
+                        }),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pipeline = quad_pipeline("fs_main");
+        let glow_pipeline = quad_pipeline("fs_glow");
 
         let post = PostPass::new(&device, format);
         let instance_capacity = 4096;
@@ -238,6 +246,7 @@ impl GpuCore {
             light_layout,
             light,
             post,
+            glow_pipeline,
             time: 0.0,
             animating: false,
             sampler,
@@ -304,6 +313,10 @@ impl GpuCore {
                     let key = ImageKey::Tile(visual.index() as u8, heading);
                     uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
                 }
+                for (heading, s) in images.glows() {
+                    let key = ImageKey::TileGlow(visual.index() as u8, heading);
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
             }
         }
         for mask in 0..16u8 {
@@ -324,6 +337,10 @@ impl GpuCore {
             if let Some((images, _)) = assets.sprites.images(id) {
                 for (heading, s) in images.images() {
                     let key = ImageKey::Entity(id, heading);
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
+                for (heading, s) in images.glows() {
+                    let key = ImageKey::EntityGlow(id, heading);
                     uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
                 }
             }
@@ -441,8 +458,9 @@ impl GpuCore {
         let clear = wgpu::LoadOp::Clear(clear_color(self.srgb_target));
         self.animating = !batch.effects.is_empty() || batch.light.air_moving;
         let (world, count) = (world as u32, count as u32);
+        let quads = &self.pipeline;
         if batch.effects.is_empty() {
-            self.quad_pass(&mut encoder, target, clear, 0..count);
+            self.quad_pass(&mut encoder, quads, target, clear, 0..count);
         } else {
             self.post.prepare(
                 &self.device,
@@ -452,9 +470,16 @@ impl GpuCore {
                 self.time,
             );
             let scene = self.post.scene_view().expect("prepared");
-            self.quad_pass(&mut encoder, scene, clear, 0..world);
+            self.quad_pass(&mut encoder, quads, scene, clear, 0..world);
+            if batch.effects.glow {
+                let glow = self.post.glow_view().expect("prepared");
+                let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+                self.quad_pass(&mut encoder, &self.glow_pipeline, glow, black, 0..world);
+                self.post.blur(&mut encoder);
+            }
             self.post.draw(&mut encoder, target);
-            self.quad_pass(&mut encoder, target, wgpu::LoadOp::Load, world..count);
+            let load = wgpu::LoadOp::Load;
+            self.quad_pass(&mut encoder, quads, target, load, world..count);
         }
         self.queue.submit(Some(encoder.finish()));
         Ok(())
@@ -463,10 +488,11 @@ impl GpuCore {
 
 impl GpuCore {
     /// One render pass into `view` (cleared or kept, by `load`) drawing the
-    /// packed instances `range`.
+    /// packed instances `range` with `pipeline` (the quad or glow one).
     fn quad_pass(
         &self,
         encoder: &mut wgpu::CommandEncoder,
+        pipeline: &wgpu::RenderPipeline,
         view: &wgpu::TextureView,
         load: wgpu::LoadOp<wgpu::Color>,
         range: std::ops::Range<u32>,
@@ -485,7 +511,7 @@ impl GpuCore {
             ..Default::default()
         });
         if !range.is_empty() {
-            pass.set_pipeline(&self.pipeline);
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, self.atlas.bind_group(), &[]);
             pass.set_bind_group(1, self.light.bind_group(), &[]);
             pass.set_vertex_buffer(0, self.instances.slice(..));

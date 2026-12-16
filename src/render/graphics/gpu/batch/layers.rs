@@ -4,7 +4,7 @@
 
 use std::borrow::Cow;
 
-use super::{push_entities, push_sites, push_tiles, Pose, Quad, TilePass, TilesAt};
+use super::{push_entities, push_sites, push_tiles, Pose, Quad, Shine, TilePass, TilesAt};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::gpu::light_field::LightRegion;
@@ -176,16 +176,17 @@ pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &
             push_sites(assets, l.layer, camera, l.pose, from, quads);
         }
     }
-    let coloured = l.light.is_some() && l.layer.lighting_enabled;
-    push_entities(
-        assets,
-        l.layer,
-        camera,
-        l.pose,
-        l.up.sprites,
-        coloured,
-        quads,
-    );
+    let shine = Shine {
+        coloured: l.light.is_some() && l.layer.lighting_enabled,
+        glow: glows(assets, l),
+    };
+    push_entities(assets, l.layer, camera, l.pose, l.up.sprites, shine, quads);
+}
+
+/// Whether layer `l` draws glow: the viewer's own level does, levels seen
+/// below it do not, and nothing does with effects off.
+fn glows(assets: &RenderAssets, l: &DrawLayer) -> bool {
+    l.layer.depth == 0 && !assets.no_effects
 }
 
 /// One pass of a drawn layer's tiles, standing along its tiles' up; while
@@ -202,6 +203,7 @@ pub fn push_layer_tiles(
         pose: l.pose,
         up: l.up.tiles,
         light: l.light,
+        glow: glows(assets, l),
     };
     push_tiles(assets, l.layer, camera, at, pass, quads);
     if let Some((from, alpha)) = l.up.fade {

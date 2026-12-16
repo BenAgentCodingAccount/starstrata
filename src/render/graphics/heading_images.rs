@@ -9,6 +9,10 @@
 //! A kind with a single `<name>.png` draws it at every heading, unmirrored.
 //! Mirroring costs nothing when drawing: the GPU swaps texture coordinates
 //! and the CPU reads columns backwards.
+//!
+//! Each image may have a glow mask beside it, `<its file name>_glow.png`
+//! (`lamp_glow.png`, `machine_s_glow.png`): the same size, only the pixels
+//! that give off light. The GPU draws them unlit, and blooms them.
 
 #![cfg(feature = "graphics")]
 
@@ -44,6 +48,8 @@ pub struct Pick {
 pub struct HeadingImages {
     /// Images by [`slot`]; slot 0 (south) is always present.
     images: [Option<Sprite>; 4],
+    /// Each image's glow mask, by [`slot`], when it has one.
+    glows: [Option<Sprite>; 4],
 }
 
 impl HeadingImages {
@@ -57,6 +63,7 @@ impl HeadingImages {
     ) -> Self {
         HeadingImages {
             images: [Some(south), north, east, west],
+            glows: [None, None, None, None],
         }
     }
 
@@ -64,6 +71,7 @@ impl HeadingImages {
     pub fn single(sprite: Sprite) -> Self {
         HeadingImages {
             images: [Some(sprite), None, None, None],
+            glows: [None, None, None, None],
         }
     }
 
@@ -77,21 +85,53 @@ impl HeadingImages {
     /// (`mirror_west: false`). A missing optional image is not an error:
     /// its heading draws the fallback (see [`Self::pick`]).
     pub fn load(path: &Path, heading: HeadingDef) -> Result<Self, GraphicsError> {
-        let south = if path.is_file() {
+        let plain = path.is_file();
+        let south = if plain {
             SpriteLoader::load_sprite(path)?
         } else {
             SpriteLoader::load_sprite(&with_suffix(path, "_s"))?
         };
-        if !heading.sprite_per_heading {
-            return Ok(Self::single(south));
-        }
-        let optional = |suffix: &str| SpriteLoader::load_sprite(&with_suffix(path, suffix)).ok();
-        let west = if heading.mirror_west {
-            None
+        let mut images = if heading.sprite_per_heading {
+            let optional =
+                |suffix: &str| SpriteLoader::load_sprite(&with_suffix(path, suffix)).ok();
+            let west = if heading.mirror_west {
+                None
+            } else {
+                optional("_w")
+            };
+            Self::new(south, optional("_n"), optional("_e"), west)
         } else {
-            optional("_w")
+            Self::single(south)
         };
-        Ok(Self::new(south, optional("_n"), optional("_e"), west))
+        let south_name = if plain { "" } else { "_s" };
+        for (slot, suffix) in [south_name, "_n", "_e", "_w"].into_iter().enumerate() {
+            let glow = with_suffix(path, &format!("{suffix}_glow"));
+            images.set_glow(slot, SpriteLoader::load_sprite(&glow).ok());
+        }
+        Ok(images)
+    }
+
+    /// Give the image in `slot` the glow mask `glow`, when it has an image
+    /// of the same size (a mask that does not fit is dropped).
+    fn set_glow(&mut self, slot: usize, glow: Option<Sprite>) {
+        let fits = |g: &Sprite| {
+            self.images[slot]
+                .as_ref()
+                .is_some_and(|s| s.width() == g.width() && s.height() == g.height())
+        };
+        self.glows[slot] = glow.filter(fits);
+    }
+
+    /// The glow mask of the stored image for `heading`, if it has one.
+    pub fn glow(&self, heading: Heading) -> Option<&Sprite> {
+        self.glows[slot(heading)].as_ref()
+    }
+
+    /// Every glow mask with its image's heading, south first.
+    pub fn glows(&self) -> impl Iterator<Item = (Heading, &Sprite)> {
+        Heading::ALL
+            .into_iter()
+            .filter_map(|h| self.glow(h).map(|s| (h, s)))
     }
 
     /// The default (south) image.
@@ -176,6 +216,7 @@ mod tests {
                 e.then(|| tagged(3)),
                 w.then(|| tagged(4)),
             ],
+            glows: [None, None, None, None],
         }
     }
 
@@ -226,6 +267,40 @@ mod tests {
         let mut seen: Vec<usize> = Heading::ALL.iter().map(|&h| slot(h)).collect();
         seen.sort_unstable();
         assert_eq!(seen, vec![0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn glow_masks_load_beside_their_images() {
+        let per_heading = HeadingDef {
+            sprite_per_heading: true,
+            ..HeadingDef::default()
+        };
+        let machine =
+            HeadingImages::load(Path::new("assets/sprites/tiles/machine.png"), per_heading)
+                .unwrap();
+        let glowing: Vec<_> = machine.glows().map(|(h, _)| h).collect();
+        assert_eq!(glowing, [Heading::S, Heading::N, Heading::E]);
+        let lamp = HeadingImages::load(
+            Path::new("assets/sprites/tiles/lamp.png"),
+            HeadingDef::default(),
+        )
+        .unwrap();
+        assert!(lamp.glow(Heading::S).is_some());
+        let floor = HeadingImages::load(
+            Path::new("assets/sprites/tiles/floor.png"),
+            HeadingDef::default(),
+        )
+        .unwrap();
+        assert_eq!(floor.glows().count(), 0, "no mask, no glow");
+    }
+
+    #[test]
+    fn a_mask_of_the_wrong_size_is_dropped() {
+        let mut images = HeadingImages::single(tagged(1));
+        images.set_glow(0, Some(Sprite::new_test(2, 2, 9, 9, 9, 255)));
+        assert!(images.glow(Heading::S).is_none());
+        images.set_glow(0, Some(tagged(7)));
+        assert_eq!(images.glow(Heading::S).map(red), Some(7));
     }
 
     #[test]

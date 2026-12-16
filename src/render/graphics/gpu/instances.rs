@@ -10,8 +10,8 @@ use super::batch::{ImageKey, Quad, Space};
 /// Words per quad instance: rect 4, uv 4, mul 1, tint 1, flags 1, pose 4,
 /// light 1. Attributes are packed tightly, in this order (see
 /// `quad.wgsl`). The flags word holds the space in bit 0, [`LIT_FLAG`] and
-/// the light's quarter turns from bit [`TURNS_SHIFT`], and the atlas page
-/// from bit [`PAGE_SHIFT`]. The light word is the light region's texel
+/// the light's quarter turns from bit [`TURNS_SHIFT`], [`GLOW_FLAG`], and
+/// the atlas page from bit [`PAGE_SHIFT`]. The light word is the light region's texel
 /// column in its low half and row in its high half.
 pub(super) const INSTANCE_WORDS: usize = 16;
 /// Bytes per quad instance.
@@ -21,6 +21,8 @@ pub(super) const INSTANCE_BYTES: usize = INSTANCE_WORDS * 4;
 const LIT_FLAG: u32 = 1 << 1;
 /// Where the light's quarter turns (two bits) start in the flags word.
 const TURNS_SHIFT: u32 = 2;
+/// Flags bit: the quad is a glow mask (drawn unlit, and bloomed).
+const GLOW_FLAG: u32 = 1 << 4;
 /// Where the atlas page starts in an instance's flags word.
 const PAGE_SHIFT: u32 = 8;
 
@@ -67,7 +69,8 @@ pub(super) fn pack_instances(
         let lit = q
             .light
             .map_or(0, |l| LIT_FLAG | u32::from(l.turns & 3) << TURNS_SHIFT);
-        word(space | lit | spot.page << PAGE_SHIFT);
+        let glow = if q.image.is_glow() { GLOW_FLAG } else { 0 };
+        word(space | lit | glow | spot.page << PAGE_SHIFT);
         for v in [q.pose.cos, q.pose.sin, q.pose.dx, q.pose.dy] {
             word(v.to_bits());
         }
@@ -104,6 +107,22 @@ mod tests {
         let at = out.as_ptr();
         pack_instances(&[quad], usize::MAX, &layout, &mut out);
         assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
+    }
+
+    #[test]
+    fn a_glow_mask_is_flagged() {
+        let key = ImageKey::TileGlow(3, crate::game::heading::Heading::S);
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(key, 1, 1, &[255; 4]);
+        let mut out = Vec::new();
+        pack_instances(
+            &[Quad::image(Space::World, [0.0; 4], key)],
+            usize::MAX,
+            &layout,
+            &mut out,
+        );
+        let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
+        assert_eq!(flags & GLOW_FLAG, GLOW_FLAG);
     }
 
     #[test]

@@ -4,6 +4,7 @@
 //! A layer's tile quads: tiles, the subfloor that shows, ledges, and the
 //! overlay on unpowered machines without art.
 
+use super::glow::{glow_quad, tile_glow};
 use super::{light_mul, visible_tiles, ImageKey, Pose, Quad, QuadLight, Space};
 use crate::render::atmos_colors::{band_color, OVERLAY_ALPHA};
 use crate::render::graphics::camera::Camera;
@@ -25,6 +26,8 @@ pub struct TilesAt {
     /// Its light in the frame's light atlas, to light each pixel
     /// ([`QuadLight`]); `None` lights each tile by its level.
     pub light: Option<LightRegion>,
+    /// Draw glow masks over the tiles that are on ([`super::glow`]).
+    pub glow: bool,
 }
 
 /// Tiles in view for one pass, plus the overlay on unpowered machines
@@ -50,7 +53,12 @@ pub fn push_tiles(
     pass: TilePass,
     quads: &mut Vec<Quad>,
 ) {
-    let TilesAt { pose, up, light } = at;
+    let TilesAt {
+        pose,
+        up,
+        light,
+        glow,
+    } = at;
     if snapshot.width == 0 || snapshot.height == 0 {
         return;
     }
@@ -134,6 +142,18 @@ pub fn push_tiles(
             for quad in &mut quads[first..] {
                 quad.pose = tp;
                 quad.light = per_pixel;
+            }
+            if glow && !look.dim && look.band.is_none() {
+                if let TileSource::Sprite(SpriteSlot::Tile(visual, heading)) = look.source {
+                    let shining = snapshot
+                        .power
+                        .dark_lights
+                        .binary_search(&(tx as u16, ty as u16))
+                        .is_err();
+                    if let Some(key) = tile_glow(assets, visual, heading).filter(|_| shining) {
+                        quads.push(glow_quad(&quads[first], key));
+                    }
+                }
             }
         }
     }
