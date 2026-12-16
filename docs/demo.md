@@ -260,6 +260,7 @@ Lamps cast light that spreads through the station. In the demo:
 - Round a working reactor, space ripples (GPU only): slow rings drift outward through the space around it, stronger the more of its network's supply is drawn, while the machine itself stays sharp.
 - Moving air shows (GPU only): faint pale streaks drift the way the air flows, toward a breach or from a high-pressure room to a low one, and thin air washes the colours out to a cold grey haze. Breach a wall to space to see both.
 - What gives off light glows (GPU only): the lit parts of lamps, machine and helm screens, wall-light tubes and the reactor's core stay bright in the dark and bloom softly past their edges, while they are on. A wall or a person in front of one hides its glow.
+- Your body shows in what you see (GPU only): the screen's edges darken and redden as you are hurt, with a heartbeat throbbing there when critical; colour drains when you are low on blood; the edges close in while you cannot breathe; sight blurs as your eyes hurt and goes almost dark when they fail. The HUD stays clear.
 - Press **F6** to toggle lighting off and on for debugging.
 
 ### The shuttle

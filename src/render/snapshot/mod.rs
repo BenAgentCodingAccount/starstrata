@@ -221,6 +221,8 @@ pub struct RenderSnapshot {
     pub faced_site: Option<(String, u16)>,
     /// The player's timed action in progress, for the HUD progress bar.
     pub player_action: Option<PlayerActionView>,
+    /// What the player's body does to their sight (drawn by the GPU).
+    pub vision: crate::render::vision::Vision,
     /// Tile states (doors/airlocks) row-major, same layout as `tiles`.
     /// `None` for tiles without state (floor, wall, etc.).
     pub tile_states: Vec<Option<TileState>>,

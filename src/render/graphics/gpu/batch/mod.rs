@@ -249,6 +249,7 @@ pub fn build_frame(
     if !assets.no_effects {
         batch.effects = Effects::of(&layers, camera);
         batch.effects.glow = batch.quads.iter().any(|q| q.image.is_glow());
+        batch.effects.vision = snapshot.vision;
     }
 
     if let Some(font) = &mut assets.font {
