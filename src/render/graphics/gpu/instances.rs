@@ -11,7 +11,7 @@ use super::batch::{ImageKey, Quad, Space};
 /// light 1. Attributes are packed tightly, in this order (see
 /// `quad.wgsl`). The flags word holds the space in bit 0, [`LIT_FLAG`] and
 /// the light's quarter turns from bit [`TURNS_SHIFT`], [`GLOW_FLAG`],
-/// [`SCREEN_FLAG`], and
+/// [`SCREEN_FLAG`], [`STARS_FLAG`], and
 /// the atlas page from bit [`PAGE_SHIFT`]. The light word is the light region's texel
 /// column in its low half and row in its high half.
 pub(super) const INSTANCE_WORDS: usize = 16;
@@ -27,6 +27,9 @@ const GLOW_FLAG: u32 = 1 << 4;
 /// Flags bit: the quad is a working screen's glow, which comes to life
 /// ([`ImageKey::is_screen`]).
 const SCREEN_FLAG: u32 = 1 << 5;
+/// Flags bit: the quad is open space, with far stars drawn over it
+/// ([`ImageKey::is_space`]).
+const STARS_FLAG: u32 = 1 << 6;
 /// Where the atlas page starts in an instance's flags word.
 const PAGE_SHIFT: u32 = 8;
 
@@ -77,6 +80,8 @@ pub(super) fn pack_instances(
             GLOW_FLAG | SCREEN_FLAG
         } else if q.image.is_glow() {
             GLOW_FLAG
+        } else if q.image.is_space() {
+            STARS_FLAG
         } else {
             0
         };
@@ -133,6 +138,31 @@ mod tests {
         );
         let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
         assert_eq!(flags & (GLOW_FLAG | SCREEN_FLAG), GLOW_FLAG);
+    }
+
+    #[test]
+    fn open_space_is_flagged_for_stars() {
+        use crate::render::graphics::tilemap_renderer::TileVisual;
+        let space = ImageKey::Tile(
+            TileVisual::Space.index() as u8,
+            crate::game::heading::Heading::S,
+        );
+        let floor = ImageKey::Tile(
+            TileVisual::Floor.index() as u8,
+            crate::game::heading::Heading::S,
+        );
+        assert!(space.is_space() && !floor.is_space());
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(space, 1, 1, &[255; 4]);
+        let mut out = Vec::new();
+        pack_instances(
+            &[Quad::image(Space::World, [0.0; 4], space)],
+            usize::MAX,
+            &layout,
+            &mut out,
+        );
+        let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
+        assert_eq!(flags & STARS_FLAG, STARS_FLAG);
     }
 
     #[test]
