@@ -72,6 +72,15 @@ impl ImageKey {
     pub fn is_glow(self) -> bool {
         matches!(self, ImageKey::TileGlow(..) | ImageKey::EntityGlow(..))
     }
+
+    /// Whether this is the glow of a working screen (a machine's or a
+    /// helm's), which `quad.wgsl` brings to life: it breathes and a faint
+    /// scanline runs down it.
+    pub fn is_screen(self) -> bool {
+        use crate::render::graphics::tilemap_renderer::TileVisual;
+        const SCREENS: [TileVisual; 2] = [TileVisual::Machine, TileVisual::Helm];
+        matches!(self, ImageKey::TileGlow(v, _) if SCREENS.iter().any(|s| s.index() == usize::from(v)))
+    }
 }
 
 /// One textured quad.
