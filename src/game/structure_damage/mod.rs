@@ -3,7 +3,7 @@
 //! thrown items later.
 //!
 //! An [`Attack`] carries damage, its kind and a demolition multiplier that
-//! counts only against structures. The tile's kind has a
+//! counts only against structures. The tile's kind, or its material, has a
 //! [`crate::game::defs::Toughness`]: the attack's damage, times its
 //! demolition, less what the tile resists, must pass the tile's threshold
 //! to count at all, however often it lands. What counts comes off the
@@ -72,7 +72,7 @@ pub fn hit_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Atta
         return TileHit::Unbreakable;
     };
     let defs = world.resource::<Defs>();
-    let Some(toughness) = defs.tile(kind).toughness.as_ref() else {
+    let Some(toughness) = defs.toughness_of(kind, map.material(at.x, at.y)) else {
         return TileHit::Unbreakable;
     };
     let dealt = damage_against(toughness, &attack);

@@ -315,7 +315,7 @@ impl Persist for Decoration {
 
 impl Persist for ConstructionSite {
     fn record(&self, _: &World) -> ComponentRecord {
-        ComponentRecord::ConstructionSite(self.action.as_u8(), self.progress)
+        ComponentRecord::ConstructionSite(self.action, self.progress)
     }
 }
 
@@ -502,10 +502,13 @@ impl ComponentRecord {
                 entity.insert(Decoration { kind: *kind });
             }
             Self::ConstructionSite(action, progress) => {
-                let action = SiteAction::from_u8(*action)
-                    .ok_or_else(|| format!("unknown site action {action}"))?;
+                if let SiteAction::BuildMaterial(id) = action {
+                    if ctx.defs.material(*id).is_none() {
+                        return Err(format!("a site of unknown material {}", id.0));
+                    }
+                }
                 entity.insert(ConstructionSite {
-                    action,
+                    action: *action,
                     progress: *progress,
                 });
             }

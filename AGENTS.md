@@ -89,7 +89,7 @@ starstrata/
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
-│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `fixtures.rs` (wall fixtures a `TileMap` keeps), `subfloor.rs` (`SubfloorKind`, `SubfloorSet`: what is laid under a tile), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
+│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `fixtures.rs` (wall fixtures a `TileMap` keeps), `subfloor.rs` (`SubfloorKind`, `SubfloorSet`: what is laid under a tile), `tile_damage.rs` and `tile_material.rs` (what a tile has lost, and what it is made of when not plain), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
@@ -122,7 +122,7 @@ starstrata/
 │   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`), medicine rows and labels (`medicine.rs`), ammunition rows and labels (`ammo.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
-├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery, sizes, handling, hitbox; `sprite` keys name the art)
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, materials, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery, sizes, handling, hitbox; `sprite` keys name the art)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports

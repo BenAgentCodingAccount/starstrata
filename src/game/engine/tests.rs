@@ -223,7 +223,10 @@ fn player_action_reports_what_is_deconstructed() {
     });
     engine.tick();
     let action = engine.player_action().expect("deconstructing");
-    assert_eq!(action.kind, PlayerActionKind::Deconstruct(TileKind::Wall));
+    assert_eq!(
+        action.kind,
+        PlayerActionKind::Deconstruct(TileKind::Wall, None)
+    );
     assert_eq!(action.progress, 1);
 }
 

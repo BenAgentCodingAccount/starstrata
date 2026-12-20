@@ -316,7 +316,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// machine, charging on the power grid.
 /// Updated for the gun, armour and recharger art: the stored definitions
 /// name its sprites (drawing only).
-const DEMO_SCENE_HASH_1000: u64 = 12495109791557308145;
+const DEMO_SCENE_HASH_1000: u64 = 9250006222236480617;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -488,7 +488,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// machine, charging on the power grid.
 /// Updated for the gun, armour and recharger art: the stored definitions
 /// name its sprites (drawing only).
-const DEMO_CREW_HASH_3000: u64 = 2612687162881092859;
+const DEMO_CREW_HASH_3000: u64 = 11561459738298752867;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

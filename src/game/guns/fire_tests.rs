@@ -203,11 +203,15 @@ fn walls_windows_and_closed_doors_stop_shots_and_open_doors_and_tables_do_not() 
 }
 
 #[test]
-fn three_pistol_shots_break_a_window_and_none_a_wall() {
-    for (kind, breaks) in [(TileKind::Window, true), (TileKind::Wall, false)] {
+fn the_fifth_pistol_shot_breaks_a_window_and_none_a_wall() {
+    for (kind, shots, breaks) in [
+        (TileKind::Window, 4, false),
+        (TileKind::Window, 5, true),
+        (TileKind::Wall, 5, false),
+    ] {
         let mut engine = range(PISTOL);
         set_tile(&mut engine, 8, 10, kind);
-        for _ in 0..3 {
+        for _ in 0..shots {
             fire_at(&mut engine, 850, 1050);
             engine.tick();
             engine.tick();
@@ -215,7 +219,7 @@ fn three_pistol_shots_break_a_window_and_none_a_wall() {
         fly_out(&mut engine);
         let grids = engine.ecs.resource::<Grids>();
         let map = &grids.primary().level(0).unwrap().tile_map;
-        assert_eq!(map.tile(8, 10) != Some(kind), breaks, "{kind:?}");
+        assert_eq!(map.tile(8, 10) != Some(kind), breaks, "{kind:?} {shots}");
     }
 }
 

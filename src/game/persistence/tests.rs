@@ -646,7 +646,7 @@ fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::Leve
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 29] = [
+    let cases: [(&str, Break); 30] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -675,11 +675,20 @@ fn a_malformed_save_is_refused_not_a_panic() {
                 ComponentRecord::Path(vec![(0, 0, 0, i16::MAX)]),
             );
         }),
-        ("an unknown site action", |s| {
+        ("a site of an unknown material", |s| {
             set(
                 &mut s.entities[0],
-                ComponentRecord::ConstructionSite(u8::MAX, 0),
+                ComponentRecord::ConstructionSite(
+                    SiteAction::BuildMaterial(crate::game::defs::MaterialId(u16::MAX)),
+                    0,
+                ),
             );
+        }),
+        ("a material on another kind of tile", |s| {
+            let level = &mut s.grids[0].levels[0];
+            level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Floor);
+            let id = crate::game::defs::MaterialId(1);
+            level.tile_materials.insert((0, 0), id);
         }),
         ("an unknown routine", |s| {
             let e = s
@@ -874,7 +883,7 @@ fn every_saved_component_round_trips_in_codec_order() {
             replan_ticks_left: 7,
         }),
         ComponentRecord::Decoration(1),
-        ComponentRecord::ConstructionSite(SiteAction::Deconstruct.as_u8(), 4),
+        ComponentRecord::ConstructionSite(SiteAction::Deconstruct, 4),
         ComponentRecord::WorkingOn(at),
         ComponentRecord::Piloting(at.0, at.3, at.1, at.2, 1, -1, 0),
         ComponentRecord::StatOverrides(crate::game::defs::StatOverrides::default()),
@@ -1059,4 +1068,25 @@ fn an_overfull_saved_stack_loads_at_its_size() {
             .expect("the entity is loaded");
         assert_eq!(loaded.ecs.get::<Item>(entity).unwrap().stack_count, 5);
     }
+}
+
+#[test]
+fn save_load_keeps_tile_materials_and_sites_of_them() {
+    use crate::game::defs::MaterialId;
+    let id = MaterialId(1);
+    let mut engine = GameEngine::new_with_test_room();
+    let map = engine.tile_map_mut();
+    map.set_tile(3, 3, TileKind::Window).unwrap();
+    map.set_material(3, 3, Some(id)).unwrap();
+    let site = crate::game::construction::ConstructionSite {
+        action: SiteAction::BuildMaterial(id),
+        progress: 7,
+    };
+    let at = crate::game::world::Position::primary(4, 4);
+    engine.spawn_with_id((at, site));
+    let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    assert_eq!(loaded.tile_map().material(3, 3), Some(id));
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    let sites = loaded.construction_sites_on(at.grid, at.z);
+    assert_eq!(sites, vec![(4, 4, site.action, 7)]);
 }

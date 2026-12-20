@@ -37,25 +37,33 @@ impl Toughness {
 }
 
 impl Defs {
-    /// Check every tile's toughness: integrity above 0, resistances at
-    /// most 100 percent and named once each, debris of known items.
+    /// Check every tile's toughness ([`Self::check_toughness`]).
     pub(super) fn validate_toughness(&self) -> Result<(), String> {
         for def in &self.tiles {
-            let Some(t) = &def.toughness else { continue };
-            let what = format!("tiles.ron: {:?} toughness", def.kind);
-            if t.integrity == 0 {
-                return Err(format!("{what}: integrity must be above 0"));
+            if let Some(t) = &def.toughness {
+                self.check_toughness(t, &format!("tiles.ron: {:?}", def.kind))?;
             }
-            for (i, &(kind, pct)) in t.resist.iter().enumerate() {
-                if pct > 100 || t.resist[..i].iter().any(|(k, _)| *k == kind) {
-                    return Err(format!(
-                        "{what}: resist {kind:?} must be 0 to 100 and named once"
-                    ));
-                }
+        }
+        Ok(())
+    }
+
+    /// Check the toughness of `what`: integrity above 0, resistances at
+    /// most 100 percent and named once each, debris of known items.
+    pub(super) fn check_toughness(&self, t: &Toughness, what: &str) -> Result<(), String> {
+        if t.integrity == 0 {
+            return Err(format!("{what} toughness: integrity must be above 0"));
+        }
+        for (i, &(kind, pct)) in t.resist.iter().enumerate() {
+            if pct > 100 || t.resist[..i].iter().any(|(k, _)| *k == kind) {
+                return Err(format!(
+                    "{what} toughness: resist {kind:?} must be 0 to 100 and named once"
+                ));
             }
-            if let Some(&(item, _)) = t.debris.iter().find(|(id, _)| self.item(*id).is_none()) {
-                return Err(format!("{what}: debris names unknown item {item}"));
-            }
+        }
+        if let Some(&(item, _)) = t.debris.iter().find(|(id, _)| self.item(*id).is_none()) {
+            return Err(format!(
+                "{what} toughness: debris names unknown item {item}"
+            ));
         }
         Ok(())
     }

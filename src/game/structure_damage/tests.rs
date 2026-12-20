@@ -77,8 +77,9 @@ fn a_pistol_round_never_breaks_a_wall_but_breaks_a_window() {
     // A bare-handed knock never does.
     let knock = Attack::new(8, DamageKind::Brute);
     assert_eq!(hit(&mut engine, knock), TileHit::Deflected);
-    assert_eq!(hit(&mut engine, ROUND), TileHit::Damaged { left: 40 });
-    assert_eq!(hit(&mut engine, ROUND), TileHit::Damaged { left: 20 });
+    for left in [80, 60, 40, 20] {
+        assert_eq!(hit(&mut engine, ROUND), TileHit::Damaged { left });
+    }
     let broken = TileHit::Broken {
         was: TileKind::Window,
     };
@@ -86,6 +87,19 @@ fn a_pistol_round_never_breaks_a_wall_but_breaks_a_window() {
     let map = engine.tile_map();
     assert_ne!(map.tile(SPOT.0, SPOT.1), Some(TileKind::Window));
     assert_eq!(map.damage(SPOT.0, SPOT.1), 0);
+}
+
+#[test]
+fn rounds_never_hurt_a_reinforced_window_and_a_breach_does() {
+    let mut engine = room_with(TileKind::Window);
+    let id = Defs::builtin().materials_for(TileKind::Window).next();
+    let map = engine.tile_map_mut();
+    map.set_material(SPOT.0, SPOT.1, id.map(|m| m.id)).unwrap();
+    for _ in 0..200 {
+        assert_eq!(hit(&mut engine, ROUND), TileHit::Deflected);
+    }
+    while !matches!(hit(&mut engine, BREACH), TileHit::Broken { .. }) {}
+    assert!(engine.tile_map().materials().is_empty());
 }
 
 #[test]

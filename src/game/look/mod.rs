@@ -105,7 +105,7 @@ pub struct TileLook {
     /// The tile's kind as it is shown ([`crate::game::sight::shown_as`]):
     /// a hole onto Space is Space here, though it is Open underneath.
     pub tile: TileKind,
-    /// The tile kind's name.
+    /// The name of the tile's kind, or of its material.
     pub tile_name: String,
     /// What left-clicking the tile does.
     pub tile_use: Use,
@@ -271,7 +271,9 @@ impl GameEngine {
         let state = tile_map.state(x, y);
         let powered = level.power.powered.binary_search(&(x, y)).is_ok();
         let light = level.light.light(x, y).level;
-        let tile_name = def.name.clone();
+        // A tile drawn as another kind (a hole as Space) has no material.
+        let material = tile_map.material(x, y);
+        let tile_name = defs.tile_name_of(tile, material).to_string();
         let tile_use = def.default_use;
         let below = if end.depth > 0 {
             let rest = SightEnd {

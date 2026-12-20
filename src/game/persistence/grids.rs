@@ -3,6 +3,7 @@
 //! are neither saved nor restored here.
 
 use crate::game::atmosphere::{Atmosphere, GAS_COUNT};
+use crate::game::defs::Defs;
 use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
 use crate::game::level::{Level, Levels};
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
@@ -49,6 +50,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tile_overrides: level.tile_overrides().clone(),
         tile_headings: map.headings().clone(),
         tile_damage: map.damaged().clone(),
+        tile_materials: map.materials().clone(),
         fixtures: map.fixtures().clone(),
         map_width: w,
         map_height: h,
@@ -69,11 +71,11 @@ fn level_record(level: &Level) -> LevelRecord {
 /// Fails when the record has no levels, levels of different sizes, more
 /// levels than fit above `lowest`, or a level that fails
 /// [`level_from_record`]: no save the game writes is like that.
-pub(super) fn grid_from_record(record: &GridRecord) -> Result<Grid, LoadError> {
+pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid, LoadError> {
     let levels = record
         .levels
         .iter()
-        .map(level_from_record)
+        .map(|level| level_from_record(level, defs))
         .collect::<Result<_, _>>()
         .map_err(|e| bad(format!("grid {}: {}", record.id, e.0)))?;
     let levels = Levels::from_levels(record.lowest, levels).ok_or_else(|| {
@@ -105,8 +107,9 @@ pub(super) fn grid_from_record(record: &GridRecord) -> Result<Grid, LoadError> {
 /// cell. That also bounds the map's
 /// size by the save's: a small save can't ask for a huge map. Fails too
 /// when a tile state, heading, damage, wall fixture or override is off the map, or a door's or
-/// an airlock's state sits on another kind of tile.
-fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
+/// an airlock's state sits on another kind of tile, or a tile is of a
+/// material `defs` has none of for its kind.
+fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
     let cells = w as usize * h as usize;
     if cells == 0
@@ -184,6 +187,19 @@ fn level_from_record(record: &LevelRecord) -> Result<Level, LoadError> {
     for (&(x, y), &lost) in &record.tile_damage {
         on_map(x, y, "tile damage")?;
         tile_map.set_damage(x, y, lost).map_err(set_failed)?;
+    }
+    for (&(x, y), &material) in &record.tile_materials {
+        on_map(x, y, "a tile material")?;
+        let of = defs.material(material).map(|m| m.of);
+        if of.is_none() || of != tile_map.tile(x, y) {
+            return Err(bad(format!(
+                "material {} does not fit the tile at ({x}, {y})",
+                material.0
+            )));
+        }
+        tile_map
+            .set_material(x, y, Some(material))
+            .map_err(set_failed)?;
     }
     for (&at, &fixture) in &record.fixtures {
         on_map(at.0, at.1, "a wall fixture")?;

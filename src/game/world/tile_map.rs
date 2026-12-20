@@ -205,6 +205,9 @@ pub struct TileMap {
     /// Integrity each damaged tile has lost ([`super::tile_damage`]).
     /// Sparse; cleared when a tile changes kind.
     pub(super) damage: std::collections::BTreeMap<(u16, u16), u32>,
+    /// What each tile that is not plain is made of
+    /// ([`super::tile_material`]). Sparse; cleared when a tile changes kind.
+    pub(super) materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
     /// Incremented whenever a tile, its state, heading, what is laid on its
     /// subfloor or a fixture changes,
     /// so consumers (e.g. the power system) can avoid rescanning an
@@ -240,6 +243,7 @@ impl TileMap {
             headings: std::collections::BTreeMap::new(),
             fixtures: std::collections::BTreeMap::new(),
             damage: std::collections::BTreeMap::new(),
+            materials: std::collections::BTreeMap::new(),
             generation: 0,
         }
     }
@@ -269,6 +273,11 @@ impl TileMap {
     /// Consumers can use this to avoid rescanning an unchanged grid.
     pub fn generation(&self) -> u64 {
         self.generation
+    }
+
+    /// Note a change, for consumers comparing [`Self::generation`].
+    pub(super) fn changed(&mut self) {
+        self.generation += 1;
     }
 
     /// What lies underneath every tile on this map: `Ground` or `Space`.
@@ -422,8 +431,8 @@ impl TileMap {
     ///
     /// Setting a Door or Airlock initializes its state if not already present.
     /// Setting any other kind removes the state. Changing the kind resets
-    /// the tile's heading to the default and clears its damage: both
-    /// belonged to the old thing.
+    /// the tile's heading to the default and clears its damage and material:
+    /// they belonged to the old thing.
     pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
             return Err("set_tile out of bounds");
@@ -435,6 +444,7 @@ impl TileMap {
         if self.tiles[idx] != kind {
             self.headings.remove(&(x, y));
             self.damage.remove(&(x, y));
+            self.materials.remove(&(x, y));
             self.tiles[idx] = kind;
             self.states[idx] = initial_state(kind);
         }

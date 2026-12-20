@@ -1,0 +1,17 @@
+// Materials: other makes of a tile that can be built (a window of
+// reinforced glass). A tile with no material is the plain one, with the
+// numbers its kind has in tiles.ron and structures.ron; a material
+// replaces the ones below and keeps everything else of its kind.
+//
+//   id:         number used in saves; never reuse or renumber one
+//   of:         the tile kind it is a make of; one that a structure builds,
+//               on the same tiles as that structure
+//   name:       shown in the build menu, on sites and in tooltips
+//   cost:       [(item id, count), ...] taken when a site is placed and
+//               refunded when it is cancelled or deconstructed
+//   toughness:  how hard it is to break, as in tiles.ron; default: none, it
+//               never breaks
+[
+    // Pistol rounds (20) never hurt it; a breaching weapon will.
+    (id: 1, of: Window, name: "Reinforced window", cost: [(4, 4)], toughness: Some((integrity: 300, threshold: 30, resist: [(Burn, 80)]))),
+]

@@ -83,9 +83,8 @@ pub enum ComponentRecord {
     Routine(RoutineRecord),
     /// `Decoration`: its kind.
     Decoration(u16),
-    /// `ConstructionSite` as `(action, progress)`; the action is
-    /// `SiteAction::as_u8`.
-    ConstructionSite(u8, u16),
+    /// `ConstructionSite` as `(action, progress)`.
+    ConstructionSite(crate::game::construction::SiteAction, u16),
     /// `WorkingOn`: the site the player works on.
     WorkingOn(PlaceRecord),
     /// `Piloting` as `(grid, helm z, helm x, helm y, forward, strafe,
@@ -197,6 +196,9 @@ pub struct LevelRecord {
     pub tile_headings: std::collections::BTreeMap<(u16, u16), crate::game::heading::Heading>,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
+    /// What each tile that is not plain is made of, by `(x, y)`.
+    /// SAVE_VERSION 51+.
+    pub tile_materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
     /// Wall fixtures, by where they hang (`(x, y, wall)`, see
     /// `crate::game::world::fixtures`). SAVE_VERSION 30+.
     pub fixtures:
@@ -292,6 +294,7 @@ mod tests {
                     tile_overrides: Default::default(),
                     tile_headings: Default::default(),
                     tile_damage: Default::default(),
+                    tile_materials: Default::default(),
                     fixtures: Default::default(),
                     map_width: 10,
                     map_height: 10,
