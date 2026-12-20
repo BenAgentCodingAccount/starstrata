@@ -96,6 +96,14 @@ impl LightMap {
         }
     }
 
+    /// A map with every tile at `level`, for tests.
+    #[cfg(test)]
+    pub fn filled(width: u16, height: u16, level: u8) -> Self {
+        let mut map = Self::new(width, height);
+        map.lights.fill(Light { level });
+        map
+    }
+
     /// The light at `(x, y)`. Out of bounds is dark.
     pub fn light(&self, x: u16, y: u16) -> Light {
         if !self.in_bounds(x, y) {

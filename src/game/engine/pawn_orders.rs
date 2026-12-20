@@ -3,8 +3,8 @@
 use bevy_ecs::entity::Entity;
 
 use super::GameEngine;
-use crate::game::pawn_orders::{GraceWait, OrderQueue, PawnOrder};
-use crate::game::world::{OpenedDoor, Path, PersistId, StepCooldown, WorkingOn};
+use crate::game::pawn_orders::{can_do, closest_first, spread, GraceWait, OrderQueue, PawnOrder};
+use crate::game::world::{OpenedDoor, Path, PersistId, Position, StepCooldown, WorkingOn};
 
 impl GameEngine {
     /// Give `who` an order, after those they have. Returns whether they
@@ -35,6 +35,43 @@ impl GameEngine {
     pub fn order_now(&mut self, who: Entity, order: PawnOrder) -> bool {
         self.clear_orders(who);
         self.order(who, order)
+    }
+
+    /// Give `order` to the closest of `selected` who can do it as things are;
+    /// after their other orders when `append`, else in place of them.
+    /// Appending, when nobody can do it yet, it goes to the closest who has
+    /// orders: those may be to fetch what it takes. Returns who got it.
+    pub fn order_closest(
+        &mut self,
+        selected: &[Entity],
+        order: PawnOrder,
+        append: bool,
+    ) -> Option<Entity> {
+        let closest = closest_first(&self.ecs, selected, order.at());
+        let able = closest.iter().find(|&&who| can_do(&self.ecs, who, order));
+        let busy = |who: &&Entity| append && self.ecs.get::<OrderQueue>(**who).is_some();
+        let who = *able.or_else(|| closest.iter().find(busy))?;
+        self.give(who, order, append).then_some(who)
+    }
+
+    /// Send those of `selected` who can get there to `to`, each to a tile of
+    /// their own. Returns how many went.
+    pub fn order_move(&mut self, selected: &[Entity], to: Position, append: bool) -> usize {
+        let going = closest_first(&self.ecs, selected, to);
+        let tiles = spread(&self.ecs, to, going.len());
+        going
+            .into_iter()
+            .zip(tiles)
+            .filter(|&(who, tile)| self.give(who, PawnOrder::Move(tile), append))
+            .count()
+    }
+
+    fn give(&mut self, who: Entity, order: PawnOrder, append: bool) -> bool {
+        if append {
+            self.order(who, order)
+        } else {
+            self.order_now(who, order)
+        }
     }
 
     /// Take back `who`'s orders: they stop where they are. A site they began

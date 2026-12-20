@@ -1,0 +1,180 @@
+//! The menu of orders as a screen: choosing a row gives the order to the
+//! selected.
+
+use bevy_ecs::entity::Entity;
+use starstrata::game::pawn_orders::{closest_first, PawnOrder};
+use starstrata::game::world::Position;
+use starstrata::game::GameEngine;
+use starstrata::render::graphics::ui_draw::MenuHit;
+use starstrata::render::mouse::{OrderChoice, OrderEffect, OrderMenu, OrderRow};
+use starstrata::render::ui::UiElement;
+use starstrata::render::{RenderBackend, StarstrataInput};
+
+use super::super::glue::{fit_on_screen, menu_hit};
+use super::{Cx, Outcome, Screen};
+
+impl Screen for OrderMenu {
+    fn elements(&self, _engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
+        vec![fit_on_screen(backend, self.element())]
+    }
+
+    fn underlay(&self) -> Option<UiElement> {
+        self.outline()
+    }
+
+    fn selected(&mut self) -> Option<&mut usize> {
+        Some(&mut self.menu.selected)
+    }
+
+    /// A click on a row picks it, a click outside closes it. With Shift the
+    /// order goes after those they have.
+    fn handle(
+        &mut self,
+        input: StarstrataInput,
+        click: Option<(f32, f32)>,
+        cx: &mut Cx,
+    ) -> Outcome {
+        let effect = match click {
+            Some((fx, fy)) => {
+                let element = fit_on_screen(cx.backend, self.element());
+                match menu_hit(cx.backend, &element, fx, fy) {
+                    MenuHit::Outside | MenuHit::Close => OrderEffect::Close,
+                    MenuHit::Panel => OrderEffect::None,
+                    MenuHit::Row(row) => self.choose(row),
+                }
+            }
+            None => OrderMenu::handle(self, input),
+        };
+        match effect {
+            OrderEffect::None => Outcome::Stay,
+            OrderEffect::Close => Outcome::Close,
+            OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::Look(look),
+                ..
+            }) => {
+                cx.ui.screens.push(look);
+                Outcome::Close
+            }
+            OrderEffect::Choose(row) => {
+                let selected = cx.ui.selection.people(cx.engine);
+                let append = cx.handler.modifiers.shift_key();
+                if let Some(text) = give(cx.engine, &selected, self.at, &row, append) {
+                    cx.ui.say(text);
+                }
+                Outcome::Close
+            }
+        }
+    }
+
+    /// It is for the free camera.
+    fn stale(&self, engine: &GameEngine) -> bool {
+        engine.player().is_some()
+    }
+}
+
+/// Give the order of `row` to the `selected`, and what to say about it: who
+/// took it, or why nobody did.
+fn give(
+    engine: &mut GameEngine,
+    selected: &[Entity],
+    at: Position,
+    row: &OrderRow,
+    append: bool,
+) -> Option<String> {
+    match row.choice {
+        OrderChoice::MoveHere => {
+            let went = engine.order_move(selected, at, append);
+            (went == 0).then(|| NO_WAY.to_string())
+        }
+        OrderChoice::Order(order) => {
+            let who = engine.order_closest(selected, order, append);
+            Some(match who {
+                Some(who) => format!("{}: {}", engine.person_name(who), row.label),
+                None if closest_first(&engine.ecs, selected, at).is_empty() => NO_WAY.to_string(),
+                None => refusal(order).to_string(),
+            })
+        }
+        OrderChoice::Page(_) | OrderChoice::Look(_) => None,
+    }
+}
+
+const NO_WAY: &str = "Nobody selected can get there";
+
+/// Why nobody can do `order` as things are.
+fn refusal(order: PawnOrder) -> &'static str {
+    match order {
+        PawnOrder::Build { .. } | PawnOrder::Repair(_) => "Nobody selected has the materials",
+        PawnOrder::PickUp { .. } => "Nobody selected has room for it",
+        PawnOrder::Drop { .. } => "No room for it there",
+        PawnOrder::Move(_) | PawnOrder::Deconstruct(_) => "That can't be done now",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use starstrata::game::pawn_orders::OrderQueue;
+
+    /// The demo scene in the free camera, with everyone in view.
+    fn scene() -> (GameEngine, Vec<Entity>) {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.tick();
+        engine.release_player();
+        let everyone = engine.people_in_view().iter().map(|p| p.who).collect();
+        (engine, everyone)
+    }
+
+    fn orders(engine: &GameEngine, who: Entity) -> usize {
+        let queue = engine.ecs.get::<OrderQueue>(who);
+        queue.map_or(0, |q| q.orders.len())
+    }
+
+    fn row(choice: OrderChoice) -> OrderRow {
+        OrderRow {
+            label: "Deconstruct".to_string(),
+            able: true,
+            choice,
+        }
+    }
+
+    #[test]
+    fn moving_is_for_everyone_and_shift_adds() {
+        let (mut engine, everyone) = scene();
+        let at = engine.person_position(id(&engine, everyone[0])).unwrap();
+        let here = row(OrderChoice::MoveHere);
+        assert_eq!(give(&mut engine, &everyone, at, &here, false), None);
+        assert!(everyone.iter().all(|&w| orders(&engine, w) == 1));
+        give(&mut engine, &everyone, at, &here, true);
+        assert!(everyone.iter().all(|&w| orders(&engine, w) == 2));
+        give(&mut engine, &everyone, at, &here, false);
+        assert!(everyone.iter().all(|&w| orders(&engine, w) == 1));
+    }
+
+    #[test]
+    fn a_job_is_for_one_and_says_who_or_why_not() {
+        let (mut engine, everyone) = scene();
+        let at = engine.person_position(id(&engine, everyone[0])).unwrap();
+        let job = |order| row(OrderChoice::Order(order));
+        let deconstruct = job(PawnOrder::Deconstruct(at));
+        let said = give(&mut engine, &everyone, at, &deconstruct, false).unwrap();
+        assert!(said.ends_with(": Deconstruct"), "{said}");
+        let busy = everyone.iter().filter(|&&w| orders(&engine, w) > 0).count();
+        assert_eq!(busy, 1);
+        let gone = job(PawnOrder::PickUp {
+            item: u64::MAX,
+            from: at,
+        });
+        let said = give(&mut engine, &everyone, at, &gone, false).unwrap();
+        assert_eq!(said, "Nobody selected has room for it");
+        let nobody = give(&mut engine, &[], at, &deconstruct, false).unwrap();
+        assert_eq!(nobody, NO_WAY);
+    }
+
+    fn id(engine: &GameEngine, who: Entity) -> u64 {
+        engine
+            .ecs
+            .get::<starstrata::game::world::PersistId>(who)
+            .unwrap()
+            .0
+    }
+}

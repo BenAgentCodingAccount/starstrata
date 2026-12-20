@@ -68,6 +68,24 @@ pub fn inside_reach(world: &World, who: Entity) -> Vec<Carried> {
     out
 }
 
+/// The containers standing on tile `at` (its storage unit, boxes on the
+/// floor), by `PersistId`.
+pub fn containers_at(world: &World, at: Position) -> Vec<Entity> {
+    let mut found: Vec<(u64, Entity)> = read::with::<Position>(world)
+        .filter(|(e, pos)| **pos == at && storage_def(world, e.id()).is_some())
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, e)| e).collect()
+}
+
+/// Everything inside `container`, depth-first in stored order.
+pub fn inside(world: &World, container: Entity) -> Vec<Carried> {
+    let mut out = Vec::new();
+    push_inside(world, container, 1, &mut out);
+    out
+}
+
 fn push_inside(world: &World, container: Entity, depth: u8, out: &mut Vec<Carried>) {
     for &inner in contents(world, container) {
         out.push(Carried {
