@@ -9,6 +9,7 @@ use starstrata::render::atmos_colors::AtmosOverlayMode;
 use super::inventory_panel::InventoryPanel;
 use super::possession::Possession;
 use super::screens::Screens;
+use super::selection::SelectedPawns;
 use super::time_control::{SimSpeed, TimeControl};
 
 /// How long a transient message stays on screen.
@@ -53,6 +54,8 @@ pub(super) struct UiState {
     pub time: TimeControl,
     /// Who was possessed last, and clicks on people.
     pub possession: Possession,
+    /// Who is selected in the free camera.
+    pub selection: SelectedPawns,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The hovered tile's look, kept until the cursor moves to another tile

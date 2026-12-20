@@ -161,6 +161,7 @@ pub(super) fn replace_game(
     ui.hover = None;
     ui.helm_sent = None;
     ui.possession = Default::default();
+    ui.selection = Default::default();
     ui.time = Default::default();
     ui.reorient.clear();
 }

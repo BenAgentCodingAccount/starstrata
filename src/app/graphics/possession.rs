@@ -4,7 +4,6 @@
 use std::time::{Duration, Instant};
 
 use bevy_ecs::entity::Entity;
-use starstrata::game::grid::TRANSFORM_UNITS_PER_TILE;
 use starstrata::game::medical::Stage;
 use starstrata::game::world::PersistId;
 use starstrata::game::GameEngine;
@@ -12,6 +11,7 @@ use starstrata::render::mouse::LookScreen;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::{camera, tile_under, window_to_fb};
+use super::selection;
 use super::state::UiState;
 use super::time_control::TimeControl;
 use crate::app::winit_input::WinitInputHandler;
@@ -112,9 +112,10 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
     }
 }
 
-/// Act on `input` with nobody possessed: a double click possesses, a right
-/// click looks, and the climb keys change the level in view. The held keys
-/// pan (`held.rs`). Anything else needs a body, and says so.
+/// Act on `input` with nobody possessed: a click or a drag selects
+/// ([`selection`]), a double click possesses, a right click looks, and the
+/// climb keys change the level in view. The held keys pan (`held.rs`).
+/// Anything else needs a body, and says so.
 pub(super) fn handle_free_input(
     input: StarstrataInput,
     engine: &mut GameEngine,
@@ -125,8 +126,14 @@ pub(super) fn handle_free_input(
     use StarstrataInput as I;
     match input {
         I::MouseLeft { x, y } => {
-            let fb = window_to_fb(handler, backend, x, y);
-            click(fb, engine, backend, ui);
+            let (fx, fy) = window_to_fb(handler, backend, x, y);
+            let Some(at) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {
+                return;
+            };
+            let shift = handler.modifiers.shift_key();
+            if !double_click(at, shift, engine, ui) {
+                selection::press((x, y), at, engine, backend, handler, ui);
+            }
         }
         I::MouseRight { x, y } => {
             let (fx, fy) = window_to_fb(handler, backend, x, y);
@@ -165,26 +172,18 @@ pub(super) fn handle_free_input(
     }
 }
 
-/// A left click at framebuffer pixel `(fx, fy)` with nobody possessed.
-fn click(
-    (fx, fy): (f32, f32),
-    engine: &mut GameEngine,
-    backend: &mut RenderBackend,
-    ui: &mut UiState,
-) {
-    let Some((x, y)) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {
-        return;
-    };
-    let units = |tiles: f32| (f64::from(tiles) * TRANSFORM_UNITS_PER_TILE as f64) as i64;
-    let who = engine.person_at_point(units(x), units(y));
-    let id = who.and_then(|who| engine.ecs.get::<PersistId>(who));
-    let (Some(who), Some(id)) = (who, id.map(|id| id.0)) else {
+/// A press at `at` (tiles of the view grid): possess who is there if it makes
+/// a double click. Returns whether it did. With Shift, clicks only select.
+fn double_click(at: (f32, f32), shift: bool, engine: &mut GameEngine, ui: &mut UiState) -> bool {
+    let Some(person) = selection::person_under(engine, at).filter(|_| !shift) else {
         ui.possession.click = None;
-        return;
+        return false;
     };
-    if ui.possession.clicked(id, Instant::now()) {
-        possess(who, engine, ui);
+    let double = ui.possession.clicked(person.id, Instant::now());
+    if double {
+        possess(person.who, engine, ui);
     }
+    double
 }
 
 #[cfg(test)]

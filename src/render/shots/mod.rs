@@ -13,7 +13,7 @@ mod burst;
 mod light;
 mod look;
 mod marks;
-mod place;
+pub(super) mod place;
 #[cfg(test)]
 mod tests;
 
