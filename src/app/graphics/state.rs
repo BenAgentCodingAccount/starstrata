@@ -8,6 +8,7 @@ use starstrata::render::atmos_colors::AtmosOverlayMode;
 
 use super::inventory_panel::InventoryPanel;
 use super::screens::Screens;
+use super::time_control::{SimSpeed, TimeControl};
 
 /// How long a transient message stays on screen.
 const MESSAGE_TIME: Duration = Duration::from_secs(2);
@@ -47,6 +48,8 @@ pub(super) struct UiState {
     /// around it).
     pub inventory: InventoryPanel,
     pub view: ViewToggles,
+    /// The speed the player picked (Space, 1 to 3).
+    pub time: TimeControl,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The hovered tile's look, kept until the cursor moves to another tile
@@ -71,6 +74,16 @@ pub(super) struct UiState {
 }
 
 impl UiState {
+    /// The speed ticks run at now: none while a screen that pauses the game
+    /// is open, else the player's pick.
+    pub fn speed(&self) -> SimSpeed {
+        if self.screens.pauses_game() {
+            SimSpeed::Paused
+        } else {
+            self.time.speed()
+        }
+    }
+
     /// Show `text` as the transient message.
     pub fn say(&mut self, text: impl Into<String>) {
         self.message = Some((text.into(), Instant::now()));

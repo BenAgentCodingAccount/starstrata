@@ -54,6 +54,12 @@ pub(super) struct GraphicsApp {
 impl GraphicsApp {
     /// The update step. Returns `true` to quit.
     fn update(&mut self) -> UpdateResult {
+        // The time since the last update passed at the speed picked by
+        // then: count it before this update's input can change the speed,
+        // so going on after a long pause owes nothing for it.
+        let now = Instant::now();
+        self.clock.add(now - self.last_update);
+        self.last_update = now;
         let quit = route_inputs(
             &mut self.engine,
             &mut self.backend,
@@ -83,19 +89,16 @@ impl GraphicsApp {
 
         // Fixed timestep: every whole tick of real time owed runs a tick (a
         // few at most after a stall), and what is left over carries on.
-        // The escape menu pauses the game: time while it is open is not
-        // owed, so closing it doesn't run a burst of ticks.
-        let now = Instant::now();
-        if !self.ui.screens.pauses_game() {
-            self.clock.add(now - self.last_update);
-        }
-        self.last_update = now;
+        // Paused, by the player or the escape menu, real time is not owed;
+        // a tick already due waits too, so nothing moves once paused.
+        self.clock.set_speed(self.ui.speed().factor());
         let mut ticked = false;
-        while self.clock.take_tick() {
+        while let Some(real_tick) = self.clock.real_tick() {
+            if !self.clock.take_tick() {
+                break;
+            }
             self.engine.tick();
-            self.ui
-                .shots
-                .tick(&self.engine, Instant::now(), self.tick_duration);
+            self.ui.shots.tick(&self.engine, Instant::now(), real_tick);
             if let Some(notice) = self.engine.take_notice() {
                 self.ui.say(notice.to_string());
             }
@@ -165,18 +168,23 @@ impl ApplicationHandler for GraphicsApp {
         };
         // A grid glides between ticks, or swings to a new up, or a shot
         // flies, or the
-        // picture moves on its own (the reactor's distortion).
-        let gliding = self.engine.grids().iter().any(|g| g.moving())
+        // picture moves on its own (the reactor's distortion). Paused, grids
+        // stand still.
+        let until_tick = self.clock.until_next(Duration::ZERO);
+        let gliding = (until_tick.is_some() && self.engine.grids().iter().any(|g| g.moving()))
             || self.ui.reorient.swinging()
             || self.ui.shots.animating(Instant::now())
             || self.backend.animating();
-        if self.stale || ticked || gliding {
+        // No tick redraws a paused game: a message running out must.
+        let fading = until_tick.is_none() && self.ui.message.is_some();
+        if self.stale || ticked || gliding || fading {
             self.window.request_redraw();
             self.stale = false;
         }
         // Sleep until the next tick is due, or the next frame while a grid
-        // glides or swings; input wakes it sooner.
-        let mut wait = self.clock.until_next(Duration::ZERO);
+        // glides or swings; input wakes it sooner. Paused, it still wakes now
+        // and then (a message running out, a shutdown).
+        let mut wait = until_tick.unwrap_or(self.tick_duration);
         if gliding {
             wait = wait.min(frame::FRAME_INTERVAL);
         }

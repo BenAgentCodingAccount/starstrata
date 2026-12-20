@@ -160,5 +160,6 @@ pub(super) fn replace_game(
     ui.screens.clear();
     ui.hover = None;
     ui.helm_sent = None;
+    ui.time = Default::default();
     ui.reorient.clear();
 }

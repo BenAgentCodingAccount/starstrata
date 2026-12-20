@@ -29,6 +29,23 @@ pub fn level_badge(z: i16, win_w: u32) -> UiElement {
     }
 }
 
+/// How fast the game runs, at the top of a window `win_w` wide: "Paused" at
+/// 0, "2x" and up; `None` at the normal speed.
+pub fn speed_badge(speed: u32, win_w: u32) -> Option<UiElement> {
+    let text = match speed {
+        0 => "Paused".to_string(),
+        1 => return None,
+        n => format!("{n}x"),
+    };
+    Some(UiElement::TextBlock {
+        anchor: Anchor::Center,
+        x: (win_w / 2) as i32,
+        y: LEVEL_MARGIN + ONE_LINE_HEIGHT / 2,
+        lines: vec![text],
+        size: 1600,
+    })
+}
+
 /// What the player is doing, under the level badge in a window `win_w`
 /// wide: "Lying down" while they rest, "Pulling <name>" (`pulling`).
 /// `None` when neither.
@@ -59,6 +76,15 @@ mod tests {
         assert_eq!(level_label(0), "Level 0");
         assert_eq!(level_label(1), "Level +1");
         assert_eq!(level_label(-2), "Level -2");
+    }
+
+    #[test]
+    fn the_speed_shows_unless_it_is_normal() {
+        let text = |speed| match speed_badge(speed, 800) {
+            Some(UiElement::TextBlock { lines, .. }) => lines.join(" "),
+            _ => String::new(),
+        };
+        assert_eq!([0, 1, 2, 3].map(text), ["Paused", "", "2x", "3x"]);
     }
 
     #[test]

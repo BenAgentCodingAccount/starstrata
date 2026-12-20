@@ -67,6 +67,7 @@ pub(crate) fn run_terminal_loop(
                 }
                 StarstrataInput::Back => break,
                 StarstrataInput::Skip => {} // No-op, just consume a tick
+                StarstrataInput::TogglePause => {} // The window game's; no key gives it here
                 StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
                 StarstrataInput::PanUp
                 | StarstrataInput::PanDown
