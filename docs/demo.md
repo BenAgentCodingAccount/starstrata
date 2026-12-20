@@ -168,7 +168,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 **Placing a site:** Move the selection with **Up/Down** arrows or press a digit key (`1`–`9`) to jump to a row. Press **Enter** to confirm. If you can afford the cost, the site is placed **and work starts immediately** — you don't need to press **E**. A progress bar appears on the tile.
 
-**Working:** While you stand still facing the site, the work goes on, and takes 20 ticks to finish. People nobody possesses work at half that speed (40 ticks); several on one site add up. Moving (WASD), or turning away from the site with the arrow keys, stops the work and keeps the progress. Turning back doesn't resume it on its own: press **E** on the site to resume.
+**Working:** While you stand still facing the site, the work goes on, and takes 20 ticks to finish. People nobody possesses work at half that speed (40 ticks); several on one site add up. Let go of someone mid-work and they finish that site (or the treatment they are giving) before going back to their routine. Moving (WASD), or turning away from the site with the arrow keys, stops the work and keeps the progress. Turning back doesn't resume it on its own: press **E** on the site to resume.
 
 **Cancelling:** Open the build menu on a tile that already has a site; the menu shows a `Cancel <Structure>` row. Confirming it removes the site and refunds the full build cost (overflow drops on your tile if your inventory is full).
 

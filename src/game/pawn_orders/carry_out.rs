@@ -13,7 +13,7 @@ use crate::game::defs::Defs;
 use crate::game::equipment::{carried, outside, rules, stock, ItemPlace};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
-use crate::game::medical::Lying;
+use crate::game::medical::{Lying, Treating};
 use crate::game::orders::give_next_tick;
 use crate::game::pathfinding::{crew_can_stand, find_path_across};
 use crate::game::read;
@@ -25,14 +25,18 @@ use crate::game::world::{Item, Path, PersistId, Piloting, PlayerCommand, Positio
 /// A tile to do something from, and the way to face there if it matters.
 type Stand = (Position, Option<Heading>);
 
-/// Carry on with `who`'s orders, or the wait after them. Returns whether
-/// they had either, so their routine stays out of it. Called for people who
+/// Carry on with what `who` was left doing ([`finishes_step`]), else with
+/// their orders, or the wait after either. Returns whether they had any of
+/// these, so their routine stays out of it. Called for people who
 /// are not down and not possessed.
 pub(crate) fn carry_out(world: &mut World, grids: &Grids, who: Entity) -> bool {
+    let acted = world.get::<OrderQueue>(who).is_some_and(|q| q.acted);
+    if !acted && finishes_step(world, who) {
+        return true;
+    }
     let Some(queue) = world.get::<OrderQueue>(who) else {
         return wait_out_grace(world, who);
     };
-    let acted = queue.acted;
     let (Some(&order), Some(&here)) = (queue.orders.front(), world.get::<Position>(who)) else {
         next_order(world, who);
         return true;
@@ -54,6 +58,29 @@ pub(crate) fn carry_out(world: &mut World, grids: &Grids, who: Entity) -> bool {
         set_out(world, grids, who, here, order, &stands);
     }
     true
+}
+
+/// Whether `who` is at something no order of theirs began: the site or the
+/// treatment they were on when the player let go of them. They stay and
+/// finish that one thing, and without orders wait a moment after it.
+fn finishes_step(world: &mut World, who: Entity) -> bool {
+    if let Some(&WorkingOn(site)) = world.get::<WorkingOn>(who) {
+        let (at, heading) = (world.get::<Position>(who), world.get::<Heading>(who));
+        let faced = at.zip(heading).and_then(|(at, &heading)| {
+            let (x, y) = at.faced(heading)?;
+            Some(at.with_xy(x, y))
+        });
+        if faced != Some(site) {
+            // No work gets done from here: don't wait for it.
+            world.entity_mut(who).remove::<WorkingOn>();
+        }
+    }
+    let mut person = world.entity_mut(who);
+    let at_it = person.contains::<WorkingOn>() || person.contains::<Treating>();
+    if at_it && !person.contains::<OrderQueue>() {
+        person.insert(GraceWait(GRACE_TICKS));
+    }
+    at_it
 }
 
 /// A tick of the wait after the last order; whether there was one.
