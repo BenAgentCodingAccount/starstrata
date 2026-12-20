@@ -50,7 +50,9 @@
 //   gun:         for guns, what feeds it: Some((feed: Clip(item: id))) takes a
 //                magazine or power cell whole; Some((feed: Loose(item: id,
 //                holds: n))) is loaded with up to n rounds by hand
-//                (default: not a gun)
+//                (default: not a gun). Also handling: what it changes of its
+//                size class's row in handling.ron, say
+//                handling: (one: (spread: Some(4000)), wield_ticks: Some(10))
 //   clip:        for magazines and power cells: Some((holds, round)). round:
 //                Some(id of the round loaded into it); without one it is a
 //                power cell, and holds is its shots. Made full; its mass_g

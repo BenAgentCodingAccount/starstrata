@@ -80,15 +80,25 @@ pub fn place_for(view: &InventoryView, spot: Spot) -> ItemPlace {
     }
 }
 
+/// Take the gun in the active hand into both hands, or lower it to one.
+fn wield(view: &InventoryView) -> Act {
+    if view.wielded || view.free_hand().is_some() {
+        Act::Enqueue(PlayerCommand::Wield)
+    } else {
+        Act::Refused(Refusal::SlotTaken)
+    }
+}
+
 /// A left click (or Enter) on `spot`.
 ///
 /// - Active hand empty: an item there comes into the active hand.
 /// - Active hand full: what it holds goes to `spot` ([`place_for`]).
-/// - The active hand itself: nothing (it is already selected).
+/// - The active hand itself: uses a gun in it (into both hands, or back
+///   to one); nothing else (it is already selected).
 pub fn left_click(view: &InventoryView, spot: Spot, rules: &dyn Rules) -> Act {
     let hand = view.active.slot();
     if spot == Spot::Slot(hand) {
-        return Act::None;
+        return view.held_gun().map_or(Act::None, |_| wield(view));
     }
     match view.held() {
         None => item_at(view, spot).map_or(Act::None, |item| {

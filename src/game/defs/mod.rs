@@ -34,6 +34,7 @@ mod characters;
 mod encumbrance;
 mod fixtures;
 mod guns;
+mod handling;
 mod items;
 mod layers;
 mod light_color;
@@ -55,6 +56,9 @@ pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
 pub use guns::{ClipDef, GunDef, GunFeed};
+pub use handling::{
+    ClassHandling, HandlingChange, HandlingDef, HandlingTable, HoldChange, HoldDef, MAX_SPREAD,
+};
 pub use items::{ItemDef, StartItem, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use light_color::LightColor;
@@ -324,10 +328,12 @@ pub struct Defs {
     pub surgery: SurgeryDef,
     /// Size classes: the mass and volume bands of each.
     pub sizes: SizesDef,
+    /// How guns handle, by size class.
+    pub handling: HandlingTable,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 16] = [
+const BUILTIN: [(&str, &str); 17] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -380,6 +386,10 @@ const BUILTIN: [(&str, &str); 16] = [
         include_str!("../../../assets/defs/surgery.ron"),
     ),
     ("sizes.ron", include_str!("../../../assets/defs/sizes.ron")),
+    (
+        "handling.ron",
+        include_str!("../../../assets/defs/handling.ron"),
+    ),
 ];
 
 impl Defs {
@@ -402,7 +412,7 @@ impl Defs {
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
-    /// `subfloor.ron`, `surgery.ron`, `sizes.ron`).
+    /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -437,6 +447,7 @@ impl Defs {
             subfloor: one("subfloor.ron", &text)?,
             surgery: one("surgery.ron", &text)?,
             sizes: one("sizes.ron", &text)?,
+            handling: one("handling.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -522,6 +533,7 @@ impl Defs {
         self.validate_toughness()?;
         self.validate_armor()?;
         self.validate_guns()?;
+        self.validate_handling()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

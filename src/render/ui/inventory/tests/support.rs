@@ -52,6 +52,7 @@ pub fn empty_view() -> InventoryView {
             })
             .collect(),
         active: Hand::Left,
+        wielded: false,
         panes: Vec::new(),
         load: LoadView {
             mass_g: 5000,

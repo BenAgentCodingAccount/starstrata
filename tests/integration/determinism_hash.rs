@@ -312,7 +312,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// stock, and machines drawing power.
 /// Updated when the stored definitions last changed (reagent colours and
 /// the medicine and gear sprite keys; drawing only).
-const DEMO_SCENE_HASH_1000: u64 = 11977106303081657593;
+const DEMO_SCENE_HASH_1000: u64 = 4182905526742753880;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -480,7 +480,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// stock, and machines drawing power.
 /// Updated when the stored definitions last changed (reagent colours and
 /// the medicine and gear sprite keys; drawing only).
-const DEMO_CREW_HASH_3000: u64 = 15158820912116193395;
+const DEMO_CREW_HASH_3000: u64 = 6212096754896138674;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

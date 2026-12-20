@@ -1,8 +1,9 @@
 //! Guns and ammunition in the inventory: how full one is, in words, and
-//! the item menu's rows for loading and unloading.
+//! the item menu's rows for wielding, loading and unloading.
 
 use super::item_menu::{ItemChoice, ItemRow};
 use super::view::{InventoryView, ItemInfo};
+use crate::game::equipment::Refusal;
 use crate::game::view::AmmoView;
 
 /// How full it is: `12+1/12` (the chamber's round after the plus), `7/12`,
@@ -16,7 +17,8 @@ pub fn summary(a: &AmmoView) -> String {
     }
 }
 
-/// The item menu's ammunition rows for the carried `item`: load it with
+/// The item menu's gun and ammunition rows for the carried `item`: wield
+/// it when it is the gun in hand; load it with
 /// what is carried that fits, or take out what is in it; for a magazine
 /// or rounds, load them into what takes them.
 pub fn rows(view: &InventoryView, item: &ItemInfo) -> Vec<ItemRow> {
@@ -24,6 +26,19 @@ pub fn rows(view: &InventoryView, item: &ItemInfo) -> Vec<ItemRow> {
         return Vec::new();
     }
     let mut out = Vec::new();
+    if view.held_gun().is_some_and(|gun| gun.id == item.id) {
+        let free = view.wielded || view.free_hand().is_some();
+        let label = if view.wielded {
+            "Hold in one hand"
+        } else {
+            "Wield in both hands"
+        };
+        out.push(ItemRow {
+            label: label.to_string(),
+            choice: ItemChoice::Wield,
+            refused: (!free).then_some(Refusal::SlotTaken),
+        });
+    }
     for other in carried(view).filter(|o| o.id != item.id) {
         if takes(item, other) {
             let choice = load(other.id, item.id);

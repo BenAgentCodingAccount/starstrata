@@ -167,6 +167,8 @@ pub struct InventoryView {
     pub slots: Vec<SlotBox>,
     /// The active hand.
     pub active: Hand,
+    /// Whether the gun in the active hand is held in both hands.
+    pub wielded: bool,
     /// The open containers' panes: worn ones in slot order, then opened
     /// ones in opening order.
     pub panes: Vec<Pane>,
@@ -183,6 +185,17 @@ impl InventoryView {
     /// What the active hand holds.
     pub fn held(&self) -> Option<&ItemInfo> {
         self.slot(self.active.slot()).item.as_ref()
+    }
+
+    /// The other hand, when it is empty.
+    pub fn free_hand(&self) -> Option<EquipSlot> {
+        let other = self.active.other().slot();
+        self.slot(other).item.is_none().then_some(other)
+    }
+
+    /// The gun in the active hand, if there is one.
+    pub fn held_gun(&self) -> Option<&ItemInfo> {
+        self.held().filter(|i| i.ammo.is_some_and(|a| a.gun))
     }
 
     /// The pane of `container`, if it is open.
@@ -295,6 +308,7 @@ impl InventoryView {
         Some(Self {
             slots,
             active: engine.active_hand(player).unwrap_or_default(),
+            wielded: engine.stance_of(player).is_some_and(|s| s.wielded),
             panes,
             load: engine.load_of(player),
         })

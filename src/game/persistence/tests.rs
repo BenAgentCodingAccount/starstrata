@@ -914,6 +914,14 @@ fn every_saved_component_round_trips_in_codec_order() {
             fed: Some(3),
             chambered: false,
         }),
+        ComponentRecord::Stance(crate::game::guns::Stance {
+            gun: 1,
+            wielded: true,
+            wait: 2,
+            kick: 30,
+            sway: 0,
+            at: crate::game::world::Position::primary(1, 1),
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

@@ -19,7 +19,7 @@ const CELL: u16 = 89;
 const ROUND: u16 = 90;
 const DART: u16 = 91;
 
-fn room() -> (GameEngine, Entity) {
+pub(super) fn room() -> (GameEngine, Entity) {
     let mut engine = engine_with_test_room();
     let player = engine.player().unwrap();
     strip(&mut engine, player);
@@ -27,7 +27,7 @@ fn room() -> (GameEngine, Entity) {
 }
 
 /// Put a new stack in the player's empty `slot`.
-fn hold(engine: &mut GameEngine, slot: EquipSlot, kind: u16, count: u16) -> Entity {
+pub(super) fn hold(engine: &mut GameEngine, slot: EquipSlot, kind: u16, count: u16) -> Entity {
     let player = engine.player().unwrap();
     let item = engine.defs().new_item(kind, count);
     let item = spawn_with_id(&mut engine.ecs, item);
@@ -36,11 +36,11 @@ fn hold(engine: &mut GameEngine, slot: EquipSlot, kind: u16, count: u16) -> Enti
     item
 }
 
-fn id(engine: &GameEngine, item: Entity) -> u64 {
+pub(super) fn id(engine: &GameEngine, item: Entity) -> u64 {
     engine.ecs.get::<PersistId>(item).unwrap().0
 }
 
-fn run(engine: &mut GameEngine, command: PlayerCommand) {
+pub(super) fn run(engine: &mut GameEngine, command: PlayerCommand) {
     engine.enqueue(command);
     engine.tick();
 }

@@ -1,10 +1,12 @@
-//! What is loaded in guns, magazines and power cells, for viewports.
+//! Guns for viewports: what is loaded in guns, magazines and power cells,
+//! and how the one in the active hand is held.
 
 use bevy_ecs::entity::Entity;
 
 use crate::game::defs::GunFeed;
 use crate::game::engine::GameEngine;
 use crate::game::guns::ammo;
+use crate::game::guns::stance::{spread, Stance};
 
 /// A gun, magazine or power cell as a viewport sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,7 +26,32 @@ pub struct AmmoView {
     pub whole: bool,
 }
 
+/// The gun in someone's active hand as a viewport sees it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StanceView {
+    /// The gun's `PersistId`.
+    pub gun: u64,
+    /// Held in both hands.
+    pub wielded: bool,
+    /// It could shoot now.
+    pub ready: bool,
+    /// How far off the aim a shot may go to either side, in hundredths of
+    /// a degree.
+    pub spread: u32,
+}
+
 impl GameEngine {
+    /// How `who` holds the gun in their active hand, if there is one.
+    pub fn stance_of(&self, who: Entity) -> Option<StanceView> {
+        let stance = self.ecs.get::<Stance>(who)?;
+        Some(StanceView {
+            gun: stance.gun,
+            wielded: stance.wielded,
+            ready: stance.wait == 0,
+            spread: spread(&self.ecs, who)?,
+        })
+    }
+
     /// What is loaded in `item`, when it is a gun, magazine or cell.
     pub(crate) fn ammo_of(&self, item: Entity) -> Option<AmmoView> {
         let w = &self.ecs;

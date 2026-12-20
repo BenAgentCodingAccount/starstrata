@@ -86,6 +86,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::medical::OrganDamage>(),
     codec::<crate::game::guns::Rounds>(),
     codec::<crate::game::guns::GunLoad>(),
+    codec::<crate::game::guns::Stance>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -251,6 +252,12 @@ impl Persist for crate::game::guns::GunLoad {
     }
 }
 
+impl Persist for crate::game::guns::Stance {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Stance(*self)
+    }
+}
+
 impl Persist for crate::game::pull::Pulling {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Pulling(self.0)
@@ -369,7 +376,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 30;
+    pub const KINDS: usize = 31;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -405,6 +412,7 @@ impl ComponentRecord {
             Self::OrganDamage(_) => 27,
             Self::Rounds(_) => 28,
             Self::GunLoad(_) => 29,
+            Self::Stance(_) => 30,
         }
     }
 
@@ -544,6 +552,9 @@ impl ComponentRecord {
             }
             Self::GunLoad(load) => {
                 entity.insert(*load);
+            }
+            Self::Stance(stance) => {
+                entity.insert(*stance);
             }
             Self::Lying => {
                 entity.insert(crate::game::medical::Lying);
