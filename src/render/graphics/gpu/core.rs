@@ -307,6 +307,7 @@ impl GpuCore {
         let mut uploads = Vec::new();
         let white = [255u8; 4 * 4 * 4];
         uploads.extend(layout.add_rgba(ImageKey::White, 4, 4, &white));
+        uploads.extend(layout.add_rgba(ImageKey::Glow, 4, 4, &white));
         for visual in TileVisual::ALL {
             if let Some(images) = assets.tilemap.tile_images(visual) {
                 for (heading, s) in images.images() {

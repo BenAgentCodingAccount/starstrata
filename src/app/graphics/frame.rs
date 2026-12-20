@@ -28,7 +28,9 @@ pub(super) fn compose_frame(
 ) -> RenderSnapshot {
     let mut snapshot = starstrata::render::build_snapshot_blended(engine, blend);
     // A grid whose tree's up just changed swings to it.
-    ui.reorient.apply(&mut snapshot, std::time::Instant::now());
+    let now = std::time::Instant::now();
+    ui.reorient.apply(&mut snapshot, now);
+    ui.shots.apply(&mut snapshot, engine, blend, now);
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
@@ -71,6 +73,7 @@ pub(super) fn compose_frame(
         snapshot.ui.extend(badge);
     }
     push_message(&mut snapshot, backend, ui);
+    push_crosshair(&mut snapshot, engine, backend, handler, ui);
     snapshot
 }
 
@@ -187,13 +190,46 @@ fn update_hover(
     }
 }
 
-/// The hovered tile's outline, and its description in the bottom-right.
+/// The crosshair, over everything, with a gun in the active hand and the
+/// cursor on the world; it takes the cursor's place.
+fn push_crosshair(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) {
+    ui.aiming = false;
+    if ui.screens.any_open() || engine.piloting().is_some() {
+        return;
+    }
+    let held = engine.player().and_then(|p| engine.stance_of(p));
+    let (Some(held), Some(at), Some((x, y))) = (held, engine.player_position(), handler.cursor)
+    else {
+        return;
+    };
+    let aim = window_to_fb(handler, backend, x as i32, y as i32);
+    if ui.inventory.covers(aim, engine, backend) {
+        return;
+    }
+    let Some(cam) = camera(backend) else {
+        return;
+    };
+    let from = cam.world_to_screen(f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
+    ui.aiming = true;
+    let cross = starstrata::render::mouse::crosshair::crosshair(&held, aim, from);
+    snapshot.ui.extend(cross);
+}
+
+/// The hovered tile's outline (not while aiming), and its description in the bottom-right.
 fn push_hover(snapshot: &mut RenderSnapshot, backend: &RenderBackend, ui: &UiState) {
     let Some((_, _, look)) = &ui.hover else {
         return;
     };
-    let outline = starstrata::render::mouse::outline_element(look.x, look.y);
-    snapshot.ui.insert(0, outline);
+    if !ui.aiming {
+        let outline = starstrata::render::mouse::outline_element(look.x, look.y);
+        snapshot.ui.insert(0, outline);
+    }
     let lines = starstrata::render::mouse::tooltip_lines(
         look,
         ui.view.debug_overlay,

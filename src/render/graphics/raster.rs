@@ -39,6 +39,7 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
             .and_then(|(images, _)| images.image(heading)),
         ImageKey::SiteOverlay => assets.site_overlay.as_ref(),
         ImageKey::White
+        | ImageKey::Glow
         | ImageKey::Glyph(_)
         | ImageKey::TileGlow(..)
         | ImageKey::EntityGlow(..) => None,
@@ -50,7 +51,7 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
 pub fn draw_quads(assets: &RenderAssets, quads: &[Quad], camera: &Camera, fb: &mut FrameBuffer) {
     for quad in quads {
         let sprite = match quad.image {
-            ImageKey::White => None,
+            ImageKey::White | ImageKey::Glow => None,
             ImageKey::Glyph(_) => continue,
             key => match image_sprite(assets, key) {
                 Some(s) => Some(s),

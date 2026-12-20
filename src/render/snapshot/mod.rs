@@ -10,6 +10,7 @@
 
 pub mod air;
 mod build;
+mod dabs;
 mod entities;
 mod laid;
 mod layers;
@@ -24,6 +25,7 @@ pub use build::{
     build_snapshot, build_snapshot_blended, drop_row, faced_site_menu, faced_tile, inventory_rows,
     see_depths, tick_blend,
 };
+pub use dabs::Dab;
 pub use entities::*;
 pub use laid::LaidView;
 pub use layers::{LayerOrders, SpriteLayers, MAX_LAYERS};
@@ -293,6 +295,12 @@ pub struct RenderSnapshot {
     /// The subfloor layer: cables and the like laid under each tile, and
     /// which of them show ([`LaidView`]).
     pub laid: LaidView,
+    /// Marks on this layer's tiles, drawn under people and things: bullet
+    /// holes, blood (`render::shots`, put on by the window each frame).
+    pub marks: Vec<Dab>,
+    /// Shots in the air and what they throw off, over every grid, in this
+    /// grid's frame (the top snapshot only).
+    pub shots: Vec<Dab>,
 }
 
 pub use crate::game::vertical::SEE_BELOW_LEVELS;

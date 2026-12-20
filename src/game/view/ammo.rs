@@ -7,6 +7,7 @@ use crate::game::defs::GunFeed;
 use crate::game::engine::GameEngine;
 use crate::game::guns::ammo;
 use crate::game::guns::stance::{gun_in_hand, spread, Stance};
+use crate::game::guns::trace::{ShotTrace, ShotTraces};
 
 /// A gun, magazine or power cell as a viewport sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +55,12 @@ impl GameEngine {
             loaded: ammo::can_shoot(&self.ecs, gun),
             spread: spread(&self.ecs, who)?,
         })
+    }
+
+    /// What every shot did in the last tick.
+    pub fn shot_traces(&self) -> &[ShotTrace] {
+        let traces = self.ecs.get_resource::<ShotTraces>();
+        traces.map_or(&[], |t| &t.0)
     }
 
     /// What is loaded in `item`, when it is a gun, magazine or cell.

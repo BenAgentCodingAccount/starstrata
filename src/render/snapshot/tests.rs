@@ -46,6 +46,8 @@ fn a_flying_ship_is_drawn_between_its_last_two_places() {
 #[test]
 fn inventory_lines_empty() {
     let snapshot = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![],
         width: 10,
@@ -87,6 +89,8 @@ fn inventory_lines_empty() {
 #[test]
 fn inventory_lines_with_items() {
     let snapshot = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![],
         width: 10,
@@ -146,6 +150,8 @@ fn inventory_lines_with_items() {
 #[test]
 fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
     let snapshot = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Ground, TileKind::Space, TileKind::Subfloor],
         width: 3,
