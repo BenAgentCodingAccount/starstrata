@@ -2,7 +2,8 @@
 //! `docs/art/z-levels-art-prompt.md` for the level art and
 //! `docs/art/next-art-prompt.md` for wall fixtures, `art/batch3/manifest.json`
 //! for the medbay, medicine and gear art, `art/batch4/manifest.json` for
-//! guns, ammunition, worn armour and impacts): every file is
+//! guns, ammunition, worn armour and impacts, `art/batch5/manifest.json` for
+//! glass, damage and wrecks): every file is
 //! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
 //! overlays, subfloor things (cables) are transparent over the subfloor, and
 //! cable and pipe pieces join up at the tile edges.
@@ -43,10 +44,29 @@ const TILES: &[&str] = &[
     "operating_table",
     "iv_stand",
     "roof",
+    "window_glass",
+    "window_broken",
+    "window_broken_glass",
+    "machine_broken",
+    "damage/glass_light",
+    "damage/glass_medium",
+    "damage/glass_heavy",
+    "damage/structure_light",
+    "damage/structure_medium",
+    "damage/structure_heavy",
+    "damage/machine_light",
+    "damage/machine_medium",
+    "damage/machine_heavy",
 ];
 
 /// Tiles that may be transparent (overlays).
-const OVERLAY_TILES: &[&str] = &["site", "window"];
+const OVERLAY_TILES: &[&str] = &[
+    "site",
+    "window",
+    "window_glass",
+    "window_broken",
+    "window_broken_glass",
+];
 
 /// The folder of the open-space ledge overlays, one per mask of floor
 /// edges (every mask but `none`). They are transparent except the ledge.
@@ -127,7 +147,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 101;
+const ITEM_COUNT: usize = 102;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
@@ -257,7 +277,8 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
         let overlay = OVERLAY_TILES
             .iter()
             .any(|t| rel == format!("tiles/{t}.png"))
-            || rel.starts_with(OPEN_EDGE_DIR);
+            || rel.starts_with(OPEN_EDGE_DIR)
+            || rel.starts_with("tiles/damage/");
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");
         } else if rel.starts_with("entities/") || rel.starts_with("subfloor/") {

@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Defs, Toughness};
+use super::{Defs, GlassDef, Toughness};
 use crate::game::world::TileKind;
 
 /// A material's number (`id` in `materials.ron`), as saves store it.
@@ -31,6 +31,18 @@ pub struct MaterialDef {
     /// How hard it is to break. Default: none, it never breaks.
     #[serde(default)]
     pub toughness: Option<Toughness>,
+    /// The colour its kind's picture (the frame) is multiplied by. Only
+    /// viewports read it. Default: white, unchanged.
+    #[serde(default = "white")]
+    pub frame: (u8, u8, u8),
+    /// Its glass, in place of its kind's. Only viewports read it. Default:
+    /// its kind's.
+    #[serde(default)]
+    pub glass: Option<GlassDef>,
+}
+
+fn white() -> (u8, u8, u8) {
+    (255, 255, 255)
 }
 
 impl Defs {

@@ -80,6 +80,7 @@ fn sprite_renderer_draw_renders_registered_sprite() {
     camera.set_position(0.0, 0.0);
 
     let snapshot = RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -144,6 +145,7 @@ fn sprite_renderer_draws_magenta_for_unregistered_sprite() {
     camera.set_position(0.5, 0.5);
 
     let snapshot = RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -240,6 +242,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
     camera.set_position(0.0, 0.0);
 
     let snapshot = RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -305,6 +308,7 @@ fn sprite_renderer_draws_west_as_mirrored_east() {
     // Facing west: no west image, so the east one mirrored.
     let mut fb2 = FrameBuffer::new(8, 8).unwrap();
     let snapshot_flipped = RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         entities: vec![RenderEntity {

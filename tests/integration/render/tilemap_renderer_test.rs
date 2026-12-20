@@ -13,6 +13,7 @@ use starstrata::render::snapshot::{AtmosView, PowerView, RenderSnapshot};
 
 fn make_snapshot(w: u32, h: u32) -> RenderSnapshot {
     RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),

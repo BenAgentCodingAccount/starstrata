@@ -33,6 +33,7 @@ mod blood_bag;
 mod characters;
 mod encumbrance;
 mod fixtures;
+mod glass;
 mod guns;
 mod handling;
 mod hitbox;
@@ -57,6 +58,7 @@ pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
+pub use glass::{DamageArt, GlassDef};
 pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
 pub use handling::{
     ClassHandling, HandlingChange, HandlingDef, HandlingTable, HoldChange, HoldDef, MAX_SPREAD,
@@ -180,6 +182,14 @@ pub struct TileDef {
     /// breaks.
     #[serde(default)]
     pub toughness: Option<Toughness>,
+    /// Its glass, drawn over its picture. Only viewports read it. Default:
+    /// none.
+    #[serde(default)]
+    pub glass: Option<GlassDef>,
+    /// The pictures that show its damage. Only viewports read it. Default:
+    /// none, it does not show.
+    #[serde(default)]
+    pub damage_art: DamageArt,
     /// Its picture: a path under `assets/sprites/` without the extension
     /// (`"tiles/door"`). A viewport adds a state suffix (`_open`) and a
     /// heading suffix (`_s`) where the tile has them. Default: none (the

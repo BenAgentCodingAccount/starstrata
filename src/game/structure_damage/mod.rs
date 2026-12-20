@@ -12,6 +12,10 @@
 //! ([`crate::game::construction::break_tile`]). A kind with no toughness
 //! never breaks.
 
+mod stage;
+
+pub use stage::DamageStage;
+
 use bevy_ecs::world::World;
 
 use crate::game::attack::Attack;

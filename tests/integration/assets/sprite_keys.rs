@@ -144,3 +144,19 @@ fn every_gear_and_effect_picture_is_there() {
     );
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }
+
+/// The glass and every damage picture is there.
+#[test]
+fn every_tile_coat_picture_is_there() {
+    use starstrata::render::sprite_registry::SpriteRegistry;
+    let defs = defs();
+    let coats: Vec<&str> = SpriteRegistry::new(&defs)
+        .entries()
+        .iter()
+        .map(|e| e.key)
+        .filter(|key| key.starts_with("tiles/"))
+        .collect();
+    assert_eq!(coats.len(), 10);
+    let missing: Vec<_> = coats.iter().filter(|key| !resolves(key)).collect();
+    assert!(missing.is_empty(), "pictures missing: {missing:?}");
+}

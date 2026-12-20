@@ -29,6 +29,7 @@ fn snapshot_to_grid_places_player_at_position() {
 #[test]
 fn snapshot_to_grid_oob_player_clamped_no_panic() {
     let snapshot = starstrata::render::snapshot::RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -75,6 +76,7 @@ fn snapshot_to_grid_oob_player_clamped_no_panic() {
 #[test]
 fn snapshot_to_grid_zero_dims_returns_empty() {
     let snapshot = starstrata::render::snapshot::RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -114,6 +116,7 @@ fn snapshot_to_grid_zero_dims_returns_empty() {
     assert_eq!(snapshot_to_grid(&snapshot), Vec::<Vec<char>>::new());
 
     let snapshot = starstrata::render::snapshot::RenderSnapshot {
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),

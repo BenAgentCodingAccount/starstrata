@@ -88,14 +88,7 @@ pub fn push_tiles(
             if !pass.wants(snapshot, tx, ty, &look) {
                 continue;
             }
-            let per_pixel = light.filter(|_| look.band.is_none()).map(|r| QuadLight {
-                x: r.x,
-                y: r.y,
-                turns,
-            });
-            if per_pixel.is_some() {
-                look.level = MAX_LEVEL;
-            }
+            let per_pixel = tile_light(light, &mut look, turns);
             let (x, y) = (tx as f32, ty as f32);
             let rect = [x, y, x + 1.0, y + 1.0];
             let first = quads.len();
@@ -159,8 +152,25 @@ pub fn push_tiles(
     }
 }
 
+/// How a tile that looks like `look` is lit: per pixel from `light` (and
+/// then `look` is at full light, since the shader darkens it), or by its
+/// level (`None`). A tile tinted by an overlay is never lit per pixel.
+pub(super) fn tile_light(
+    light: Option<LightRegion>,
+    look: &mut TileLook,
+    turns: u8,
+) -> Option<QuadLight> {
+    let region = light.filter(|_| look.band.is_none())?;
+    look.level = MAX_LEVEL;
+    Some(QuadLight {
+        x: region.x,
+        y: region.y,
+        turns,
+    })
+}
+
 /// The quad of one tile image, `slot`, lit or tinted like `look`.
-fn slot_quad(
+pub(super) fn slot_quad(
     slot: SpriteSlot,
     look: &TileLook,
     mode: crate::render::atmos_colors::AtmosOverlayMode,

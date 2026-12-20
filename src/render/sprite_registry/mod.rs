@@ -5,7 +5,8 @@
 //! A [`SpriteId`] is a kind's place in the defs: [`GENERIC_ITEM`] first,
 //! then the characters, the items and the decorations in file order, then
 //! each item's worn and held pictures ([`gear`]), then each wall fixture
-//! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]).
+//! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
+//! then what is laid over tiles ([`coats`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
@@ -16,6 +17,7 @@ use crate::game::heading::HeadingDef;
 use crate::game::view::ThingKind;
 use crate::render::snapshot::SpriteId;
 
+mod coats;
 mod effects;
 mod fixtures;
 mod gear;
@@ -199,6 +201,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_gear_entries(&mut out);
         self.push_fixture_entries(&mut out);
         self.push_effect_entries(&mut out);
+        self.push_coat_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }
