@@ -1,0 +1,92 @@
+{
+ "title": "batch 5 (broken windows, damage and glass)",
+ "scale": 8,
+ "cell": 32,
+ "grid": [
+  4,
+  4
+ ],
+ "background": "#FF00FF",
+ "style_extra": "**Overlays and window parts (the game lays these over other sprites, so position matters)**\n- Positions are given in blocks: one block is one 8 x 8 pixel square, and a cell is 32 x 32 blocks, numbered from 0 at the top-left.\n- An **overlay** is only the damage itself on magenta, never the thing that is damaged. It has no outline of its own.\n- The three stages of one overlay are one story: light, medium and heavy show the **same marks in the same places**, growing. Draw each from the one before.\n- Window parts must line up exactly: every cell that names the two panes uses the same block columns and rows.\n\n",
+ "sheets": [
+  {
+   "name": "sheet1_damage",
+   "cells": [
+    {
+     "path": "tiles/window_glass.png",
+     "kind": "sprite",
+     "what": "Window glass, only the glass. The window has two upright panes side by side: the left pane fills block columns 5 to 13 and the right pane columns 18 to 26, both rows 6 to 25. Fill both rectangles completely with flat very light neutral grey (#EFEBDF to #FFFFFF), with a short diagonal glint of pure white near the top-left of each pane and a slightly darker grey edge along the bottom and right. The game colours it and makes it see-through, so use **no hue**. No frame, no outline. Transparent background."
+    },
+    {
+     "path": "tiles/window_broken.png",
+     "kind": "sprite",
+     "what": "Broken window, only the empty frame. The frame fills the whole cell edge to edge: a slate frame (#3A3A54 with a #5C6378 centre post and #0C0C14 outlines), 5 blocks thick at the left and right and 6 at the top and bottom. The window has two upright panes side by side: the left pane fills block columns 5 to 13 and the right pane columns 18 to 26, both rows 6 to 25; both panes are **empty: flat magenta**. The frame is bent and scratched, with a chip or two out of the centre post. No glass at all. Transparent background."
+    },
+    {
+     "path": "tiles/window_broken_glass.png",
+     "kind": "sprite",
+     "what": "The jagged glass left in a broken window, only the glass. The window has two upright panes side by side: the left pane fills block columns 5 to 13 and the right pane columns 18 to 26, both rows 6 to 25. Draw sharp triangular teeth of glass, 2 to 6 blocks long, pointing inward from the edges of both panes, with the middle of each pane empty. Flat very light neutral grey with white edges and **no hue** (the game colours it). No frame, no outline. Transparent background."
+    },
+    {
+     "path": "entities/items/glass_shard.png",
+     "kind": "sprite",
+     "what": "Glass shards: three or four sharp, pale cyan-white broken pieces of window glass lying in a small loose group, the largest about 10 blocks long, with bright edges. Transparent background."
+    },
+    {
+     "path": "tiles/damage/glass_light.png",
+     "kind": "sprite",
+     "what": "Overlay: a **barely damaged** window: one small star-shaped chip in one pane with two or three hairline cracks no more than 4 blocks long. The window has two upright panes side by side: the left pane fills block columns 5 to 13 and the right pane columns 18 to 26, both rows 6 to 25. Draw **only the cracks**, as thin 1-block lines in near-white #EFEBDF with a few pale cyan #C8FFF6 blocks, staying inside the two panes. No frame, no glass fill, no outline. Transparent background."
+    },
+    {
+     "path": "tiles/damage/glass_medium.png",
+     "kind": "sprite",
+     "what": "Overlay: a **clearly damaged** window, the same chip grown: two impact points, with branching cracks reaching about half-way across both panes. The window has two upright panes side by side: the left pane fills block columns 5 to 13 and the right pane columns 18 to 26, both rows 6 to 25. Draw **only the cracks**, as thin 1-block lines in near-white #EFEBDF with a few pale cyan #C8FFF6 blocks, staying inside the two panes. No frame, no glass fill, no outline. Transparent background."
+    },
+    {
+     "path": "tiles/damage/glass_heavy.png",
+     "kind": "sprite",
+     "what": "Overlay: a window **about to break**, the same cracks grown: a dense spider web over both panes from edge to edge, and two or three tiny missing pieces drawn as dark #0C0C14 blocks. The window has two upright panes side by side: the left pane fills block columns 5 to 13 and the right pane columns 18 to 26, both rows 6 to 25. Draw **only the cracks**, as thin 1-block lines in near-white #EFEBDF with a few pale cyan #C8FFF6 blocks, staying inside the two panes. No frame, no glass fill, no outline. Transparent background."
+    },
+    {
+     "path": "tiles/machine_broken.png",
+     "kind": "tile",
+     "what": "Broken machine, for any kind of machine: a wrecked, waist-high steel and dull-blue cabinet, its panels buckled and one hanging off, a dark hole torn in the front, cut wires and bent metal spilling out, scorch marks. Every screen and light is dead and dark. It fills about 24 of the 32 blocks each way. Opaque, on deck floor."
+    },
+    {
+     "path": "tiles/damage/structure_light.png",
+     "kind": "sprite",
+     "what": "Overlay for a steel wall or door, which fills the whole cell: **barely damaged**: two small dents and a couple of short scratches, covering less than a tenth of the cell. Draw **only the damage**, in dark greys (#0C0C14, #1E1E2E) with a few bright scraped-metal blocks (#9C9686). No wall, no outline round the whole. Transparent background."
+    },
+    {
+     "path": "tiles/damage/structure_medium.png",
+     "kind": "sprite",
+     "what": "Overlay for a steel wall or door, which fills the whole cell: **clearly damaged**, the same marks grown: several dents and long gouges and one split seam, covering about a quarter of the cell. Draw **only the damage**, in dark greys (#0C0C14, #1E1E2E) with a few bright scraped-metal blocks (#9C9686). No wall, no outline round the whole. Transparent background."
+    },
+    {
+     "path": "tiles/damage/structure_heavy.png",
+     "kind": "sprite",
+     "what": "Overlay for a steel wall or door, which fills the whole cell: **about to give way**, the same marks grown: deep ragged gouges, a torn hole showing dark inside, buckled plating edges and scorching, covering about half of the cell. Draw **only the damage**, in dark greys (#0C0C14, #1E1E2E) with a few bright scraped-metal blocks (#9C9686). No wall, no outline round the whole. Transparent background."
+    },
+    {
+     "empty": true,
+     "what": "Empty: flat magenta."
+    },
+    {
+     "path": "tiles/damage/machine_light.png",
+     "kind": "sprite",
+     "what": "Overlay for a machine or piece of furniture, which fills about block columns 4 to 27 and rows 4 to 27: **barely damaged**: a small dent, a few scratches and one chipped corner. Draw **only the damage**. No machine, no outline round the whole. Transparent background."
+    },
+    {
+     "path": "tiles/damage/machine_medium.png",
+     "kind": "sprite",
+     "what": "Overlay for a machine or piece of furniture, which fills about block columns 4 to 27 and rows 4 to 27: **clearly damaged**, the same marks grown: a cracked panel, a dark gash and two short loose wires (one dull red, one yellow). Draw **only the damage**. No machine, no outline round the whole. Transparent background."
+    },
+    {
+     "path": "tiles/damage/machine_heavy.png",
+     "kind": "sprite",
+     "what": "Overlay for a machine or piece of furniture, which fills about block columns 4 to 27 and rows 4 to 27: **about to fail**, the same marks grown: a panel torn open on a dark inside, several cut wires, scorch marks and bent metal edges. Draw **only the damage**. No machine, no outline round the whole. Transparent background."
+    }
+   ]
+  }
+ ]
+}

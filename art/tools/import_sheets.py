@@ -22,6 +22,7 @@ no grid lines. This script:
    and a 4x preview of the whole batch to `art/batch3/preview.png`.
 
 A cell marked `despill` also loses the magenta cast of its soft edges.
+A cell marked `empty` holds a place in the grid and is skipped.
 
 Usage (sheets named after the manifest, e.g. sheet1_medbay_machines.png):
 
@@ -265,6 +266,8 @@ def main():
         # The last sprite or tile, which a glow mask after it belongs to.
         owner = None
         for i, entry in enumerate(sheet["cells"]):
+            if entry.get("empty"):
+                continue
             cx, cy = (i % cols) * cell_px, (i // cols) * cell_px
             cell = img.crop((cx, cy, cx + cell_px, cy + cell_px))
             kind = entry["kind"]

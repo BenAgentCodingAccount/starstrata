@@ -1,0 +1,34 @@
+# Damaged structures and materials
+
+Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). Not built yet.
+
+## Decisions
+
+1. **Strength.** A plain window breaks on the 5th pistol shot (it was the 3rd). Plain walls stay proof against pistols.
+2. **Damage shows** in three stages, light, medium and heavy, as see-through overlays on the tile. Three sets: glass (windows), structure (walls, doors, airlocks) and machine. Furniture uses the machine set *(default)*. Any damage at all shows the light stage; medium starts at 40 percent lost and heavy at 70 *(default)*, so five pistol shots on a window show light, medium, medium, heavy, broken.
+3. **A broken window** stays on its tile as an empty frame with jagged glass. Air and shots go through it, so it is a breach. The player can walk through it. Nothing else can be built there until it is repaired or removed. Crossing takes longer than open floor, and crew path around it unless it is the only way *(default)*.
+4. **A broken machine** stays too: it does nothing, draws no power, holds nothing and blocks building until repaired or removed. It remembers which machine it was. What was stored in it falls out on the floor, and it still blocks whatever the whole machine blocked *(default)*.
+5. **Walls, doors and furniture** still break down to floor and scrap.
+6. **Glass shards** are a new item: they fall when a window breaks, stack, and go in backpacks. *(default)* A window leaves 2.
+   - Picking one up, or taking one into a hand, without gloves cuts that hand.
+   - Stepping on one without shoes, where there is gravity, cuts a foot. Once per step onto the tile, not while standing there. Crew are cut by the same rule.
+   - A cut is a little brute damage with a bleed, through the same hit rule as everything else.
+   - The item's definition carries throwing and melee numbers (including the chance to cut the user's own bare hand), ready for those systems. Nothing reads them yet.
+7. **Materials.** There is one Window and one Wall, each made of a material from a new `assets/defs/materials.ron`. A material sets the name, toughness, build cost, whether it blocks light, and its look. A new variant is one line of data and needs no art.
+8. **Colour.** A material tints the glass and the frame separately and sets how see-through the glass is. The overlays are shared by every material.
+9. **First material:** the reinforced window, darker blue-grey glass that pistol rounds never hurt. Heavier weapons can break it later. Its build menu entry is its own line, beside Window *(default)*.
+10. **Repair.** Right click, Repair: a timed job with the building system, for the player only at first. It costs part of what the thing was built from, more for worse damage, and nearly a full rebuild for a broken window or machine. No tool needed.
+
+## Build order
+
+One PR each:
+
+1. Materials: the definitions, a material per tile kept in saves, reinforced windows in the build menu, the look window's names. The save version goes up.
+2. Drawing: the glass pane, material tints, the damage overlays (needs the batch-5 art).
+3. Breaking: broken windows and broken machines, what they block, the breach.
+4. Glass shards and their cuts.
+5. Repair.
+
+## Later
+
+Melting shards into glass sheets, and windows costing glass; an improvised spear; throwing; melee; reinforced walls, plasma and tinted glass; crew repairing things; weapons that break reinforced glass.

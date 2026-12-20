@@ -56,7 +56,7 @@ def main():
         "**How to use it:**",
         "",
         "1. Start a new Gemini chat. Send Part 1 on its own.",
-        f"2. Send each sheet in Part 2 as its own message, one at a time ({len(sheets)} sheets). Save each picture as `<sheet name>.png` (the name in its heading) in one folder.",
+        f"2. Send each sheet in Part 2 as its own message, one at a time ({len(sheets)} sheet{'s' if len(sheets) != 1 else ''}). Save each picture as `<sheet name>.png` (the name in its heading) in one folder.",
         "3. If a sheet comes back wrong (grid lines, text, a non-magenta background, sprites crossing cells), ask Gemini to redraw that sheet, quoting the rule it broke.",
         f"4. Import them: `python -I art/tools/import_sheets.py {Path(manifest_path).as_posix()} <folder>`. It cuts, shrinks and cleans every sprite into `assets/sprites/`, writes `{Path(manifest_path).parent.as_posix()}/preview.png`, and names any cell that failed a check.",
         "",
