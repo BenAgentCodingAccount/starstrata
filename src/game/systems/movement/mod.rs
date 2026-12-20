@@ -86,6 +86,9 @@ pub fn movement_system(world: &mut World) {
         take_move(world, grids, input_buffer);
         if let (Some(player), Some(before)) = (player, before) {
             step_wait::after_move(world, grids, player, before);
+            if world.get::<Position>(player) != Some(&before) {
+                crate::game::medical::cuts::stepped(world, grids, player);
+            }
             crate::game::pull::follow(world, player, before);
         }
     });

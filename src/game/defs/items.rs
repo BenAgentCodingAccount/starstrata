@@ -95,6 +95,16 @@ pub struct ItemDef {
     /// Default: nothing.
     #[serde(default)]
     pub starts_with: Vec<StartItem>,
+    /// For something sharp, how it cuts a bare hand that takes it and a
+    /// bare foot that steps on it. Default: not sharp.
+    #[serde(default)]
+    pub sharp: Option<super::SharpDef>,
+    /// Hitting someone with it. Nothing reads it yet. Default: none.
+    #[serde(default)]
+    pub melee: Option<super::MeleeDef>,
+    /// Throwing it at someone. Nothing reads it yet. Default: none.
+    #[serde(default)]
+    pub thrown: Option<super::ThrownDef>,
 }
 
 /// One stack a container starts with.

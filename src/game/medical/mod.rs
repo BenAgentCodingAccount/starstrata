@@ -12,6 +12,7 @@
 //! - [`life`]: one tick of a living body.
 //! - [`reagents`]: reagent kinds and mixes; [`chemistry`]: reagents at
 //!   work in a body; [`medicine`]: pills, bottles, syringes and medipens.
+//! - [`cuts`]: sharp items and bare hands and feet.
 //! - [`wound_care`]: bandages and the like on a body part;
 //!   [`treatment`]: treating as a timed action.
 //! - [`system`]: `medical_system` and `downed_input_system`.
@@ -19,6 +20,7 @@
 pub mod armor;
 pub mod body;
 pub mod chemistry;
+pub mod cuts;
 pub mod exposure;
 pub mod gear;
 pub mod iv;

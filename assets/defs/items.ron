@@ -88,6 +88,15 @@
 //                amount)] one holds when made. Amounts in hundredths of a
 //                unit (15 units = 1500); reagents are in reagents.ron.
 //                ticks: the time it takes to give someone else (default 0)
+//   sharp:       Some((damage, bleed)): it cuts a hand without gloves that
+//                takes it and a foot without shoes that steps on it. damage:
+//                brute, in an attack's points; bleed: the bleed it opens, in
+//                hundredths of a unit a tick (default None)
+//   melee:       Some((damage, kind, cuts_user_pct)): hitting with it;
+//                cuts_user_pct: how often a hit cuts its user's bare hand.
+//                Nothing reads it yet (default None)
+//   thrown:      Some((damage, kind)): throwing it. Nothing reads it yet
+//                (default None)
 [
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
     (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration"),
@@ -182,4 +191,5 @@
     (id: 91, name: "Foam Dart", sprite: "entities/items/foam_dart", max_stack: 20, mass_g: 2, volume_ml: 10, tags: ["ammo"]),
     (id: 92, name: "Ammo Box", sprite: "entities/items/ammo_box", max_stack: 1, mass_g: 100, volume_ml: 500, tags: ["ammo"], storage: Some((capacity_ml: 400, max_item_ml: 60, allows: ["ammo"])), starts_with: [(item: 90, count: 30), (item: 90, count: 30)]),
     (id: 93, name: "Spent Casing", sprite: "entities/items/casing", max_stack: 50, mass_g: 5, volume_ml: 2),
+    (id: 94, name: "Glass Shard", sprite: "entities/items/glass_shard", max_stack: 10, mass_g: 60, volume_ml: 40, tags: ["glass"], sharp: Some((damage: 5, bleed: 10)), melee: Some((damage: 8, kind: Brute, cuts_user_pct: 50)), thrown: Some((damage: 6, kind: Brute))),
 ]
