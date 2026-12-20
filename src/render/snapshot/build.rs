@@ -95,6 +95,7 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
         id: view,
         tile_up: sprite_up(view),
         tile_fade: None,
+        sight: None,
     };
 
     let player_position = engine

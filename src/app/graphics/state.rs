@@ -61,6 +61,9 @@ pub(super) struct UiState {
     /// The hovered tile's look, kept until the cursor moves to another tile
     /// or the game ticks: `(tile, tick, look)`.
     pub hover: Option<((u16, u16), u64, starstrata::game::TileLook)>,
+    /// What the possessed person saw in the last frame; `None` when
+    /// everything is shown.
+    pub sight: Option<starstrata::render::sight::SightField>,
     /// A transient message and when it was set.
     pub message: Option<(String, Instant)>,
     /// The options file, where settings changed in game are written.
@@ -88,6 +91,13 @@ impl UiState {
         } else {
             self.time.speed()
         }
+    }
+
+    /// Whether the view-grid tile `(x, y)` shows: the mouse finds nothing
+    /// where it does not.
+    pub fn sees(&self, (x, y): (u16, u16)) -> bool {
+        let field = self.sight.as_ref();
+        field.is_none_or(|f| f.sees(i32::from(x), i32::from(y)))
     }
 
     /// Show `text` as the transient message.

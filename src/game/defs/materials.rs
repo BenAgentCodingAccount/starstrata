@@ -79,6 +79,12 @@ impl Defs {
         }
     }
 
+    /// The glass of a `kind` tile made of `material`, if it has any.
+    pub fn glass_of(&self, kind: TileKind, material: Option<MaterialId>) -> Option<GlassDef> {
+        let made = self.make_of(kind, material).and_then(|def| def.glass);
+        made.or(self.tile(kind).glass)
+    }
+
     /// What a `kind` tile made of `material` cost to build; nothing for a
     /// kind no structure builds.
     pub fn tile_cost_of(&self, kind: TileKind, material: Option<MaterialId>) -> &[(u16, u16)] {

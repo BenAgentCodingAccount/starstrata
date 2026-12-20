@@ -272,6 +272,7 @@ Lamps cast light that spreads through the station. In the demo:
 - Hot and cold air show too (GPU only): past 35 °C the floor warms and faint wavy bands of light rise through the air, fully at 100 °C; below 10 °C it turns icy and frost speckles creep in, thickest at -40 °C.
 - What gives off light glows (GPU only): the lit parts of lamps, machine and helm screens, wall-light tubes and the reactor's core stay bright in the dark and bloom softly past their edges, while they are on. A wall or a person in front of one hides its glow.
 - Your body shows in what you see (GPU only): the screen's edges darken and redden as you are hurt, with a heartbeat throbbing there when critical; colour drains when you are low on blood; the edges close in while you cannot breathe; sight blurs as your eyes hurt and goes almost dark when they fail. The HUD stays clear.
+- **What you can see (window only):** while you possess someone, only what is in their line of sight shows; the rest is black, and the mouse finds nothing there. Walls, closed doors and sealed airlocks block sight. A window lets it through, but not as far, and a reinforced one less far still. An unlit tile is made out only about 3 tiles away, a brighter one further. At a helm, in the free camera and with the lighting off (**F6**) everything shows.
 - Press **F6** to toggle lighting off and on for debugging.
 
 ### The shuttle

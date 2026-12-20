@@ -372,6 +372,10 @@ pub struct GridLayers {
     pub tile_up: u16,
     /// While this grid reorients; see [`GridLayer::tile_fade`].
     pub tile_fade: Option<TileFade>,
+    /// What the possessed person sees of all the grids; the rest is hidden.
+    /// `None` shows everything. Presentation state only, set by the window
+    /// each frame ([`crate::render::sight`]).
+    pub sight: Option<crate::render::sight::SightField>,
 }
 
 /// A grid's tiles as they stood before its "up" changed, fading out over
