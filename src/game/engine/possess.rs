@@ -39,8 +39,9 @@ impl GameEngine {
     }
 
     /// Let go of whoever is possessed; the view stays on their level. They
-    /// go on as a person like any other: crew go back to their routine,
-    /// anyone else stays where they are. What only someone at the controls
+    /// go on as a person like any other: they finish the site or treatment
+    /// they are on ([`crate::game::pawn_orders`]), then crew go back to their
+    /// routine and anyone else stays where they are. What only someone at the controls
     /// should keep doing ends, by their own commands: they let go of the
     /// helm controls and of what they pull, and crew lying down get up.
     pub fn release_player(&mut self) {

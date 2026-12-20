@@ -407,3 +407,139 @@ fn the_closest_is_the_shortest_walk_of_those_who_are_up() {
     hurt(&mut engine, twin);
     assert_eq!(pick(&engine, &all, 4, 2), Some(far));
 }
+
+/// A crew member of the demo with a routine, possessed, facing a free floor
+/// tile, which is returned.
+fn possessed_crew() -> (GameEngine, Entity, Position) {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let crew: Vec<Entity> = engine
+        .ecs
+        .query::<(Entity, &crate::game::world::Routine)>()
+        .iter(&engine.ecs)
+        .map(|(e, _)| e)
+        .collect();
+    for who in crew {
+        let here = at(&engine, who);
+        for heading in Heading::ALL {
+            let (x, y) = here.faced(heading).unwrap();
+            let beside = here.with_xy(x, y);
+            let free = !crate::game::systems::person_at(&mut engine.ecs, beside);
+            if free && tile(&engine, x, y) == TileKind::Floor {
+                engine.set_player(who);
+                engine.ecs.entity_mut(who).insert(heading);
+                return (engine, who, beside);
+            }
+        }
+    }
+    panic!("nobody has a free floor tile beside them");
+}
+
+fn start_table(engine: &mut GameEngine, who: Entity, site: Position) {
+    let table = crate::game::construction::ConstructionSite {
+        action: SiteAction::Build(Structure::Table),
+        progress: 0,
+    };
+    engine.spawn_with_id((site, table));
+    engine.ecs.entity_mut(who).insert(WorkingOn(site));
+}
+
+/// They wait out the moment after it where they stand, then their routine
+/// takes them away.
+fn waits_then_leaves(engine: &mut GameEngine, who: Entity) {
+    let here = at(engine, who);
+    for _ in 1..GRACE_TICKS {
+        engine.tick();
+        assert_eq!(at(engine, who), here, "waits a moment");
+    }
+    for _ in 0..300 {
+        engine.tick();
+        if at(engine, who) != here {
+            return;
+        }
+    }
+    panic!("never went back to the routine");
+}
+
+#[test]
+fn let_go_mid_build_they_finish_it_at_their_own_pace() {
+    let (mut engine, who, site) = possessed_crew();
+    let here = at(&engine, who);
+    start_table(&mut engine, who, site);
+    for _ in 0..10 {
+        engine.tick();
+    }
+    assert_eq!(site_progress(&mut engine, site.x, site.y), Some(20));
+    engine.release_player();
+    for done in 21..40 {
+        engine.tick();
+        assert_eq!(site_progress(&mut engine, site.x, site.y), Some(done));
+        assert_eq!(at(&engine, who), here, "stays at it");
+    }
+    engine.tick();
+    assert_eq!(tile(&engine, site.x, site.y), TileKind::Table);
+    assert!(engine.ecs.get::<WorkingOn>(who).is_none());
+    waits_then_leaves(&mut engine, who);
+}
+
+#[test]
+fn let_go_mid_treatment_they_finish_it() {
+    use crate::game::medical::{BodyPart, Treating};
+    let (mut engine, who, _) = possessed_crew();
+    let here = at(&engine, who);
+    give(&mut engine, who, 4, 3);
+    let treating = Treating {
+        item: carried_steel(&engine, who).unwrap(),
+        patient: engine
+            .ecs
+            .get::<crate::game::world::PersistId>(who)
+            .unwrap()
+            .0,
+        part: BodyPart::Head,
+        left: 20,
+        total: 20,
+        at: here,
+        patient_at: here,
+    };
+    engine.ecs.entity_mut(who).insert(treating);
+    engine.release_player();
+    for left in (1..20).rev() {
+        engine.tick();
+        assert_eq!(engine.ecs.get::<Treating>(who).unwrap().left, left);
+    }
+    engine.tick();
+    assert!(engine.ecs.get::<Treating>(who).is_none());
+    waits_then_leaves(&mut engine, who);
+}
+
+#[test]
+fn an_order_breaks_off_what_they_were_left_doing_or_waits_for_it() {
+    for now in [true, false] {
+        let (mut engine, who, site) = possessed_crew();
+        let here = at(&engine, who);
+        start_table(&mut engine, who, site);
+        engine.tick();
+        engine.release_player();
+        let order = PawnOrder::Move(here);
+        let given = if now {
+            engine.order_now(who, order)
+        } else {
+            engine.order(who, order)
+        };
+        assert!(given);
+        finish(&mut engine, who);
+        let built = tile(&engine, site.x, site.y) == TileKind::Table;
+        assert_eq!(built, !now);
+    }
+}
+
+#[test]
+fn work_they_turned_away_from_does_not_hold_them() {
+    let (mut engine, who, site) = possessed_crew();
+    start_table(&mut engine, who, site);
+    let heading = *engine.ecs.get::<Heading>(who).unwrap();
+    engine.ecs.entity_mut(who).insert(heading.opposite());
+    engine.release_player();
+    engine.tick();
+    assert!(engine.ecs.get::<WorkingOn>(who).is_none());
+}

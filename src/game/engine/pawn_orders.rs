@@ -3,6 +3,7 @@
 use bevy_ecs::entity::Entity;
 
 use super::GameEngine;
+use crate::game::medical::Treating;
 use crate::game::pawn_orders::{can_do, closest_first, spread, GraceWait, OrderQueue, PawnOrder};
 use crate::game::world::{OpenedDoor, Path, PersistId, Position, StepCooldown, WorkingOn};
 
@@ -74,16 +75,16 @@ impl GameEngine {
         }
     }
 
-    /// Take back `who`'s orders: they stop where they are. A site they began
-    /// keeps its progress and materials.
+    /// Take back `who`'s orders: they stop where they are, and stop what they
+    /// are doing. A site they began keeps its progress and materials.
     pub fn clear_orders(&mut self, who: Entity) {
         let Some(mut person) = self.ecs.get_entity_mut(who) else {
             return;
         };
+        person.remove::<(WorkingOn, Treating)>();
         let Some(queue) = person.take::<OrderQueue>() else {
             return;
         };
-        person.remove::<WorkingOn>();
         if let Some(mut path) = person.get_mut::<Path>() {
             path.0.clear();
         }

@@ -9,6 +9,10 @@
 //! last is done the person stays put for a moment ([`GraceWait`]) and then
 //! goes back to it. While they are possessed or down, their orders wait.
 //!
+//! Someone let go of while working on a site or treating someone finishes
+//! that first, with the same wait after it. An order given in place of the
+//! others ([`crate::game::GameEngine::order_now`]) breaks it off.
+//!
 //! Given by [`crate::game::GameEngine::order`] (`engine/pawn_orders.rs`).
 
 mod carry_out;
@@ -73,6 +77,7 @@ pub struct OrderQueue {
     pub acted: bool,
 }
 
-/// Ticks left to stay put after the last order. Saved.
+/// Ticks left to stay put after the last order, or after what they were let
+/// go of in the middle of. Saved.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GraceWait(pub u16);
