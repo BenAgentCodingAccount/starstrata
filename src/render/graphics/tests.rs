@@ -502,7 +502,7 @@ fn debug_overlay_text_f3_site_line() {
     };
     let camera = Camera::new(800, 600);
     let text = debug_overlay_text(&snapshot, &camera);
-    assert!(text.contains("Site: Wall 12/20"));
+    assert!(text.contains("Site: Wall 12/40"));
 }
 
 #[test]

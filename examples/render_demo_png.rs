@@ -76,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         x: 90,
         y: 91,
         label: "Wall".to_string(),
-        progress: 10,
+        progress: 20,
         deconstruct: false,
     });
 

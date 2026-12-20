@@ -244,7 +244,8 @@ mod tests {
         engine.enqueue(PlayerCommand::PlaceSite { action });
         engine.tick();
         engine.set_player(other);
-        for _ in 0..25 {
+        // At their own pace now: half as fast.
+        for _ in 0..38 {
             engine.tick();
         }
         assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Wall));
