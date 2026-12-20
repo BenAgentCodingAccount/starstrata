@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 
 use super::{GameEngine, NextPersistId, PossessedActor};
 use crate::game::grid::{GridId, TRANSFORM_UNITS_PER_TILE};
-use crate::game::medical::{Body, Lying};
+use crate::game::medical::{Body, Lying, Stage};
 use crate::game::people::people;
 use crate::game::pull::Pulling;
 use crate::game::routine::CrewRole;
@@ -126,6 +126,15 @@ impl GameEngine {
             .filter_map(|e| Some((e.get::<PersistId>()?.0, e.id())))
             .min()
             .map(|(_, who)| who)
+    }
+
+    /// Whether anyone is left alive to possess.
+    pub fn anyone_alive(&self) -> bool {
+        let defs = &self.defs().medical;
+        people(&self.ecs).any(|who| {
+            who.get::<Body>()
+                .is_none_or(|body| body.stage(defs) != Stage::Dead)
+        })
     }
 
     /// What to call `who`: their crew role.

@@ -1,6 +1,7 @@
-//! The death screen in the window (`docs/design/medical.md`, decision 21):
-//! it opens over the game when the player dies, pausing it, and offers a
-//! save to load, a new game or quitting.
+//! Deaths in the window (`docs/design/medical.md`, decision 21): when the
+//! possessed person dies the view goes to the free camera, to possess
+//! someone else. Once nobody is left alive the death screen opens over the
+//! game, pausing it, and offers a save to load, a new game or quitting.
 
 use starstrata::game::medical::Stage;
 use starstrata::game::GameEngine;
@@ -11,7 +12,7 @@ use super::escape_input::{open_load, replace_game};
 use super::screens::{as_key, Cx, Outcome, Screen};
 use super::state::UiState;
 
-/// Whether the player is dead.
+/// Whether the possessed person is dead.
 fn player_dead(engine: &GameEngine) -> bool {
     engine
         .player()
@@ -19,9 +20,13 @@ fn player_dead(engine: &GameEngine) -> bool {
         .is_some_and(|h| h.stage == Stage::Dead)
 }
 
-/// Open the death screen when the player has died and it is not open yet.
-pub(super) fn open_if_dead(engine: &GameEngine, ui: &mut UiState) {
-    if player_dead(engine) && !ui.screens.game_over_open() {
+/// Let go of the possessed person when they have died, and open the death
+/// screen when nobody is alive and it is not open yet.
+pub(super) fn after_deaths(engine: &mut GameEngine, ui: &mut UiState) {
+    if player_dead(engine) {
+        super::possession::lost(engine, ui);
+    }
+    if !engine.anyone_alive() && !ui.screens.game_over_open() {
         ui.screens.push(DeathScreen::default());
     }
 }
@@ -64,7 +69,7 @@ impl Screen for DeathScreen {
     }
 
     fn stale(&self, engine: &GameEngine) -> bool {
-        !player_dead(engine)
+        engine.anyone_alive()
     }
 
     fn game_over(&self) -> bool {
@@ -97,28 +102,54 @@ mod tests {
     use starstrata::game::world::PlayerCommand;
     use starstrata::render::terminal::TerminalRenderer;
 
-    /// The demo with its player dead of poison.
-    fn dead_player() -> GameEngine {
+    const DEADLY: PlayerCommand = PlayerCommand::DebugHurt {
+        kind: DamageKind::Toxin,
+        part: None,
+        amount: 20_000,
+    };
+
+    /// The demo with everyone dead of poison.
+    fn everyone_dead() -> GameEngine {
         let mut engine = GameEngine::new_demo_scene();
-        engine.enqueue(PlayerCommand::DebugHurt {
-            kind: DamageKind::Toxin,
-            part: None,
-            amount: 20_000,
-        });
+        let people: Vec<_> = starstrata::game::people::people(&engine.ecs)
+            .map(|e| e.id())
+            .collect();
+        for who in people {
+            engine.enqueue_for(who, DEADLY);
+        }
         engine.tick();
-        assert!(player_dead(&engine));
+        assert!(!engine.anyone_alive());
         engine
     }
 
     #[test]
-    fn it_opens_once_when_the_player_dies_and_pauses_the_game() {
+    fn the_view_goes_free_when_the_possessed_person_dies() {
         let mut ui = UiState::default();
-        let alive = GameEngine::new_demo_scene();
-        open_if_dead(&alive, &mut ui);
-        assert!(!ui.screens.any_open());
-        let dead = dead_player();
-        open_if_dead(&dead, &mut ui);
-        open_if_dead(&dead, &mut ui);
+        let mut engine = GameEngine::new_demo_scene();
+        engine.enqueue(DEADLY);
+        engine.tick();
+        assert!(player_dead(&engine));
+        let place = (engine.view_grid().id, engine.view_z());
+        ui.inventory.expanded = true;
+        after_deaths(&mut engine, &mut ui);
+        assert_eq!(engine.player(), None);
+        assert_eq!((engine.view_grid().id, engine.view_z()), place);
+        assert!(!ui.screens.any_open() && !ui.inventory.expanded);
+        assert_eq!(ui.current_message(), Some("Crew died"));
+        // Tab does not go back to the dead.
+        crate::app::graphics::possession::toggle(&mut engine, &mut ui);
+        assert_eq!(engine.player(), None);
+    }
+
+    #[test]
+    fn it_opens_once_when_nobody_is_left_and_pauses_the_game() {
+        let mut ui = UiState::default();
+        let mut alive = GameEngine::new_demo_scene();
+        after_deaths(&mut alive, &mut ui);
+        assert!(!ui.screens.any_open() && alive.player().is_some());
+        let mut dead = everyone_dead();
+        after_deaths(&mut dead, &mut ui);
+        after_deaths(&mut dead, &mut ui);
         assert_eq!(ui.screens.iter().count(), 1);
         assert!(ui.screens.game_over_open() && ui.screens.pauses_game());
     }
@@ -126,8 +157,8 @@ mod tests {
     #[test]
     fn new_game_replaces_the_dead_game_and_closes_it() {
         let mut ui = UiState::default();
-        let mut engine = dead_player();
-        open_if_dead(&engine, &mut ui);
+        let mut engine = everyone_dead();
+        after_deaths(&mut engine, &mut ui);
         let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
         let mut handler = WinitInputHandler::default();
         let mut cx = Cx {
@@ -138,15 +169,15 @@ mod tests {
         };
         assert!(!handle_top(StarstrataInput::Down, None, &mut cx));
         assert!(!handle_top(StarstrataInput::Confirm, None, &mut cx));
-        assert!(!player_dead(&engine));
+        assert!(engine.anyone_alive());
         assert!(!ui.screens.any_open());
     }
 
     #[test]
     fn load_save_opens_the_load_list_above_it() {
         let mut ui = UiState::default();
-        let mut engine = dead_player();
-        open_if_dead(&engine, &mut ui);
+        let mut engine = everyone_dead();
+        after_deaths(&mut engine, &mut ui);
         let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
         let mut handler = WinitInputHandler::default();
         let mut cx = Cx {

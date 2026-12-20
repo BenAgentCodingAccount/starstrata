@@ -108,7 +108,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
     - **Critical crew:** collapse and stop their routine.
     - **Bleeding crew:** go to the medbay and wait.
     - **Treating others:** nobody yet. A medic role that treats comes later.
-21. **The player's death.** A death screen with "Load save" and "New game". Ghosts and revival come later.
+21. **The player's death.** When the possessed person dies the view goes to the free camera, to possess someone else. Once nobody is left alive: a death screen with "Load save" and "New game". (Was the death screen at once, from before possession.) Ghosts and revival come later.
 
 ### Seeing it
 
@@ -151,7 +151,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
    - Blood volume, in hundredths of a unit (tg's units: a body holds 560). It refills slowly while nothing bleeds. Below the pale line the doll shows LOW BLOOD; lower still the body suffocates (two tiers), and below the death line it dies.
    - Bleeding: brute landing past `bleed.from` on a part opens a bleed there, a share of that brute per tick, capped per part. Small bleeds clot on their own; fast ones need treating (phase 3). Burns don't bleed. The doll shows BLEEDING.
    - Blood types, drawn for each body from the game's random numbers at the frequencies in `medical.ron`, in `PersistId` order. `BloodType::can_give_to` is the ABO and Rh rule; `Body::transfuse` takes blood in, and wrong-type blood starts the reaction (toxin, liver and heart damage, scaled by how much is left, clearing over time). Nothing puts blood in yet: blood bags and syringes come in phases 3 and 5.
-   - The death screen: when the player dies the window pauses on "You died" with Load save (the escape menu's load list), New game and Quit. The terminal says "You died" on the health line; Enter starts a new game, Esc quits.
+   - The death screen: when nobody is left alive the window pauses on "Everyone is dead" with Load save (the escape menu's load list), New game and Quit. The terminal, which has no free camera, says "You died" on the health line when the player dies; Enter starts a new game, Esc quits.
 3. **Treatment**, in three PRs:
    - **3a, reagents. Done:**
      - The twelve reagents. What each does is in `assets/defs/reagents.ron`, in hundredths of a unit per tick: healing (brute and burn on the worst part), organ mending, blood, clotting, purging, stabilising and heart support. Each also has an overdose limit and the harm past it. The doll shows OVERDOSE.

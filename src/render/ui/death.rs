@@ -1,5 +1,5 @@
-//! The death screen (`docs/design/medical.md`, decision 21): when the
-//! player dies the game stops on "You died", offering to load a save, start
+//! The death screen (`docs/design/medical.md`, decision 21): when nobody is
+//! left alive the game stops on "Everyone is dead", offering to load a save, start
 //! a new game or quit. It can't be closed: the game it covers is over.
 
 use super::*;
@@ -50,7 +50,7 @@ impl DeathScreen {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
-            title: "You died".to_string(),
+            title: "Everyone is dead".to_string(),
             rows: DEATH_ROWS.iter().map(|r| r.to_string()).collect(),
             dimmed: vec![false; DEATH_ROWS.len()],
             selected: Some(self.menu.selected),
@@ -94,7 +94,7 @@ mod tests {
             panic!("a menu");
         };
         assert_eq!(anchor, Anchor::Center);
-        assert_eq!(title, "You died");
+        assert_eq!(title, "Everyone is dead");
         assert_eq!(rows, vec!["Load save", "New game", "Quit"]);
         assert!(!closable);
     }
