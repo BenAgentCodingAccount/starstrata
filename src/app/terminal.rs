@@ -29,6 +29,13 @@ pub(crate) fn run_terminal_loop(
     let _graphics = GraphicsContext::new(Arc::clone(&SHUTDOWN))?;
 
     engine.set_debug(debug);
+    // The terminal has no free camera: someone is always possessed (a game
+    // saved in the window may have nobody).
+    if engine.player().is_none() {
+        if let Some(who) = engine.first_person() {
+            engine.set_player(who);
+        }
+    }
 
     // Create viewport from options.resolution (u16→u32 is lossless; viewport
     // then clamps to 1..=u16::MAX).
@@ -67,7 +74,8 @@ pub(crate) fn run_terminal_loop(
                 }
                 StarstrataInput::Back => break,
                 StarstrataInput::Skip => {} // No-op, just consume a tick
-                StarstrataInput::TogglePause => {} // The window game's; no key gives it here
+                // The window game's; no key gives them here
+                StarstrataInput::TogglePause | StarstrataInput::TogglePossession => {}
                 StarstrataInput::ZoomIn | StarstrataInput::ZoomOut => {} // No camera in terminal mode
                 StarstrataInput::PanUp
                 | StarstrataInput::PanDown

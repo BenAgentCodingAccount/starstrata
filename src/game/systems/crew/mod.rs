@@ -301,10 +301,14 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 ///      target with SimRng, path to it if it can, and reset
 ///      idle_ticks_left either way.
 pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Crew>>) {
+    let possessed = world
+        .get_resource::<crate::game::engine::PossessedActor>()
+        .and_then(|p| p.0);
     with_grids(world, |world, grids| {
         for entity in crew_in_order(world, crew) {
-            // A downed crew member's routine stops (`docs/design/medical.md`, 20).
-            if crate::game::medical::is_downed(world, entity) {
+            // A downed crew member's routine stops (`docs/design/medical.md`, 20),
+            // and so does a possessed one's: the player moves them.
+            if possessed == Some(entity) || crate::game::medical::is_downed(world, entity) {
                 continue;
             }
             // Read routine into locals to avoid holding &mut world across accesses.

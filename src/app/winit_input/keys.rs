@@ -1,7 +1,9 @@
 //! Keys: which input a key gives, and the movement and zoom keys tracked
 //! while held.
 //!
-//! - WASD walk; an arrow turns once per press. Shift with either pans.
+//! - WASD walk; an arrow turns once per press. Shift with either gives a
+//!   pan, which walks nobody. With nobody possessed all of them pan the
+//!   free camera, read from the held keys (`held_direction`).
 //! - While a menu is open, WASD and the arrows navigate it (repeats too).
 //! - `=` and `-` zoom while held. Other keys act once per press.
 

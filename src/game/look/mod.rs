@@ -365,41 +365,42 @@ impl GameEngine {
     fn crew_on(&self, at: Position) -> Vec<LookCrew> {
         use crate::game::routine::{CrewRole, Phase};
         use crate::game::world::{Path, Routine};
-        let mut crew: Vec<LookCrew> =
-            crate::game::read::with::<crate::game::test_room::Crew>(&self.ecs)
-                .filter(|(entity, _)| entity.get::<Position>().is_some_and(|p| *p == at))
-                .filter_map(|(entity, _)| {
-                    let id = entity.get::<PersistId>()?.0;
-                    let role = match entity.get::<crate::game::world::CrewRole>().map(|r| r.0) {
-                        Some(CrewRole::Engineer) => "Engineer",
-                        Some(CrewRole::Quartermaster) => "Quartermaster",
-                        None => "Crew",
-                    };
-                    // Moving: steps left on this level (as the debug overlay counts).
-                    let moving = entity
-                        .get::<Path>()
-                        .is_some_and(|p| p.0.iter().any(|s| s.grid == at.grid && s.z == at.z));
-                    let doing = match (entity.get::<Routine>().map(|r| r.phase), moving) {
-                        (Some(Phase::Home), false) => "at home",
-                        (Some(Phase::Home), true) => "heading home",
-                        (Some(Phase::Work), false) => "at work",
-                        (Some(Phase::Work), true) => "heading to work",
-                        (None, _) => "idle",
-                    };
-                    let gear = self
-                        .equipment_of(entity.id())
-                        .into_iter()
-                        .map(|v| (v.slot_name, v.item.name))
-                        .collect();
-                    Some(LookCrew {
-                        id,
-                        role,
-                        doing,
-                        gear,
-                        injuries: self.injuries_of(entity.id()),
-                    })
+        let mut crew: Vec<LookCrew> = crate::game::people::people(&self.ecs)
+            // The possessed person is `TileLook::player`.
+            .filter(|entity| Some(entity.id()) != self.player())
+            .filter(|entity| entity.get::<Position>().is_some_and(|p| *p == at))
+            .filter_map(|entity| {
+                let id = entity.get::<PersistId>()?.0;
+                let role = match entity.get::<crate::game::world::CrewRole>().map(|r| r.0) {
+                    Some(CrewRole::Engineer) => "Engineer",
+                    Some(CrewRole::Quartermaster) => "Quartermaster",
+                    None => "Crew",
+                };
+                // Moving: steps left on this level (as the debug overlay counts).
+                let moving = entity
+                    .get::<Path>()
+                    .is_some_and(|p| p.0.iter().any(|s| s.grid == at.grid && s.z == at.z));
+                let doing = match (entity.get::<Routine>().map(|r| r.phase), moving) {
+                    (Some(Phase::Home), false) => "at home",
+                    (Some(Phase::Home), true) => "heading home",
+                    (Some(Phase::Work), false) => "at work",
+                    (Some(Phase::Work), true) => "heading to work",
+                    (None, _) => "idle",
+                };
+                let gear = self
+                    .equipment_of(entity.id())
+                    .into_iter()
+                    .map(|v| (v.slot_name, v.item.name))
+                    .collect();
+                Some(LookCrew {
+                    id,
+                    role,
+                    doing,
+                    gear,
+                    injuries: self.injuries_of(entity.id()),
                 })
-                .collect();
+            })
+            .collect();
         crew.sort_by_key(|c| c.id);
         crew
     }

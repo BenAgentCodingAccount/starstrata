@@ -21,6 +21,7 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::ArrowLeft, I::FaceLeft),
         (K::ArrowRight, I::FaceRight),
         (K::Space, I::TogglePause),
+        (K::Tab, I::TogglePossession),
         (K::PageUp, I::ClimbUp),
         (K::PageDown, I::ClimbDown),
         (K::KeyR, I::Rest),
@@ -96,7 +97,11 @@ fn extras(group: Group) -> &'static [&'static str] {
             "Move the selection: mouse wheel",
             "Quit at once: Alt+F4 or the window's close button",
         ],
-        Group::Camera => &["Pan: Shift + walk or turn keys"],
+        Group::Camera => &[
+            "Possess someone (free camera): double click",
+            "Pan (free camera): WASD, arrows, middle drag",
+            "Change level (free camera): climb keys",
+        ],
         Group::Moving | Group::Debug => &[],
     }
 }
@@ -107,6 +112,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
     Some(match input {
         I::Up | I::Down | I::Left | I::Right => (Group::Moving, "Walk"),
         I::FaceUp | I::FaceDown | I::FaceLeft | I::FaceRight => (Group::Moving, "Turn"),
+        I::TogglePossession => (Group::Camera, "Free camera / possess again"),
         I::TogglePause => (Group::Time, "Pause / go on"),
         I::ClimbUp => (Group::Moving, "Climb up"),
         I::ClimbDown => (Group::Moving, "Climb down"),

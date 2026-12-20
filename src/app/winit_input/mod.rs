@@ -41,6 +41,11 @@ pub(crate) struct WinitInputHandler {
     pub(crate) cursor_moved: bool,
     /// The left mouse button is down (dragging the inventory panel).
     pub(crate) left_down: bool,
+    /// The middle mouse button is down (dragging the free camera).
+    pub(crate) middle_down: bool,
+    /// How far the cursor was dragged with the middle button since the game
+    /// last looked, in window pixels.
+    pub(crate) dragged: (f64, f64),
     /// A text field is open: key presses type into it (`text.rs`).
     pub(crate) text_entry: bool,
     /// The window's inner size in pixels (cursor positions are in these).
@@ -76,6 +81,7 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 self.window_size = (size.width, size.height);
             }
             WindowEvent::CursorMoved { position, .. } => {
+                self.drag_to((position.x, position.y));
                 self.cursor = Some((position.x, position.y));
                 self.cursor_moved = true;
             }
@@ -91,6 +97,11 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 button: winit::event::MouseButton::Left,
                 ..
             } => self.left_down = false,
+            WindowEvent::MouseInput {
+                state: winit::event::ElementState::Released,
+                button: winit::event::MouseButton::Middle,
+                ..
+            } => self.middle_down = false,
             WindowEvent::CloseRequested => self.close = true,
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event, .. } => self.on_key(&event),
@@ -98,7 +109,9 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
                 // Lost focus: forget held keys so nothing keeps moving.
                 self.pressed_movement_keys.clear();
                 self.held_keys.clear();
+                self.pressed_zoom_keys.clear();
                 self.left_down = false;
+                self.middle_down = false;
             }
             _ => {}
         }
@@ -128,10 +141,32 @@ impl WinitInputHandler {
         }
     }
 
+    /// The cursor is moving to `(x, y)`: count it as dragged while the
+    /// middle button is down.
+    pub(crate) fn drag_to(&mut self, (x, y): (f64, f64)) {
+        if let Some((from_x, from_y)) = self.cursor.filter(|_| self.middle_down) {
+            self.dragged.0 += x - from_x;
+            self.dragged.1 += y - from_y;
+        }
+    }
+
+    /// Which way the held movement keys (WASD and arrows) point along the
+    /// screen: opposite ones cancel out.
+    pub(crate) fn held_direction(&self) -> (i8, i8) {
+        use KeyCode as K;
+        let held = |a, b| i8::from(self.held_keys.contains(&a) || self.held_keys.contains(&b));
+        (
+            held(K::KeyD, K::ArrowRight) - held(K::KeyA, K::ArrowLeft),
+            held(K::KeyS, K::ArrowDown) - held(K::KeyW, K::ArrowUp),
+        )
+    }
+
     /// A mouse button went down at the cursor.
     fn on_mouse_press(&mut self, button: winit::event::MouseButton) {
-        if button == winit::event::MouseButton::Left {
-            self.left_down = true;
+        match button {
+            winit::event::MouseButton::Left => self.left_down = true,
+            winit::event::MouseButton::Middle => self.middle_down = true,
+            _ => {}
         }
         let Some((x, y)) = self.cursor else {
             return;

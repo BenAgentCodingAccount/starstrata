@@ -58,7 +58,8 @@ impl GraphicsApp {
         // then: count it before this update's input can change the speed,
         // so going on after a long pause owes nothing for it.
         let now = Instant::now();
-        self.clock.add(now - self.last_update);
+        let elapsed = now - self.last_update;
+        self.clock.add(elapsed);
         self.last_update = now;
         let quit = route_inputs(
             &mut self.engine,
@@ -66,12 +67,12 @@ impl GraphicsApp {
             &mut self.handler,
             &mut self.ui,
         );
-        held::apply_held_keys(
+        let panning = held::apply_held_keys(
             &mut self.engine,
             &mut self.backend,
             &mut self.handler,
             &mut self.ui,
-            self.tick_duration,
+            elapsed,
         );
         if quit || self.handler.close {
             return UpdateResult::Quit;
@@ -102,9 +103,10 @@ impl GraphicsApp {
             if let Some(notice) = self.engine.take_notice() {
                 self.ui.say(notice.to_string());
             }
-            glue::follow_player(&mut self.backend, &self.engine);
             ticked = true;
         }
+        // Every update, not only ticks: someone may be possessed while paused.
+        glue::settle_camera(&mut self.backend, &self.engine);
         // Screens that no longer apply close (no items left to pick up:
         // a failed pick-up, a full inventory, leaves them; off the helm).
         self.ui.screens.close_stale(&self.engine, &mut self.handler);
@@ -112,7 +114,7 @@ impl GraphicsApp {
         super::death_input::open_if_dead(&self.engine, &mut self.ui);
         self.handler.menu_open = self.ui.screens.any_open();
         self.handler.text_entry = self.ui.screens.wants_text();
-        UpdateResult::Running { ticked }
+        UpdateResult::Running { ticked, panning }
     }
 
     /// Draw a frame, with moving grids posed where they are by now.
@@ -139,7 +141,11 @@ impl GraphicsApp {
 /// What the update step decided.
 enum UpdateResult {
     Quit,
-    Running { ticked: bool },
+    Running {
+        ticked: bool,
+        /// Held keys are moving the camera.
+        panning: bool,
+    },
 }
 
 impl ApplicationHandler for GraphicsApp {
@@ -162,16 +168,16 @@ impl ApplicationHandler for GraphicsApp {
             event_loop.exit();
             return;
         }
-        let UpdateResult::Running { ticked } = self.update() else {
+        let UpdateResult::Running { ticked, panning } = self.update() else {
             event_loop.exit();
             return;
         };
         // A grid glides between ticks, or swings to a new up, or a shot
-        // flies, or the
-        // picture moves on its own (the reactor's distortion). Paused, grids
-        // stand still.
+        // flies, or held keys move the camera, or the picture moves on its
+        // own (the reactor's distortion). Paused, grids stand still.
         let until_tick = self.clock.until_next(Duration::ZERO);
-        let gliding = (until_tick.is_some() && self.engine.grids().iter().any(|g| g.moving()))
+        let gliding = panning
+            || (until_tick.is_some() && self.engine.grids().iter().any(|g| g.moving()))
             || self.ui.reorient.swinging()
             || self.ui.shots.animating(Instant::now())
             || self.backend.animating();

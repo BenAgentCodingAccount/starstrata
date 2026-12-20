@@ -11,7 +11,7 @@ use starstrata::render::graphics::camera::Camera;
 use starstrata::render::ui::{EscapeEffect, EscapeMenu, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{follow_player, load_graphics_assets, zoom_with};
+use super::glue::{load_graphics_assets, start_camera, zoom_with};
 use super::screens::{as_key, Cx, Outcome, Screen};
 use super::state::UiState;
 use crate::app::winit_input::{help_lines, WinitInputHandler};
@@ -156,10 +156,11 @@ pub(super) fn replace_game(
     next.set_debug(engine.debug());
     *engine = next;
     load_graphics_assets(backend, engine.defs());
-    follow_player(backend, engine);
+    start_camera(backend, engine);
     ui.screens.clear();
     ui.hover = None;
     ui.helm_sent = None;
+    ui.possession = Default::default();
     ui.time = Default::default();
     ui.reorient.clear();
 }

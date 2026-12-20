@@ -1,0 +1,274 @@
+//! Possession: taking control of a person, letting go of them, and where
+//! the view is while nobody is possessed.
+
+use bevy_ecs::entity::Entity;
+
+use super::{GameEngine, NextPersistId, PossessedActor};
+use crate::game::grid::{GridId, TRANSFORM_UNITS_PER_TILE};
+use crate::game::medical::{Body, Lying};
+use crate::game::people::people;
+use crate::game::pull::Pulling;
+use crate::game::routine::CrewRole;
+use crate::game::test_room::Player;
+use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Position, Routine};
+
+impl GameEngine {
+    /// Possess `entity`: the player's input goes to them and the view is
+    /// theirs. Whoever was possessed is let go ([`Self::release_player`]).
+    /// Moves the `Player` marker, and gives `entity` a PersistId and a
+    /// Heading if it has none. Their routine stops while they are possessed
+    /// (`crew_plan_system`), so the path they were on is dropped.
+    pub fn set_player(&mut self, entity: Entity) {
+        if self.player() != Some(entity) {
+            self.release_player();
+        }
+        self.ecs.entity_mut(entity).insert(Player);
+        self.ecs.insert_resource(PossessedActor(Some(entity)));
+        if self.ecs.get::<PersistId>(entity).is_none() {
+            let mut next_id = self.ecs.resource_mut::<NextPersistId>();
+            let id = next_id.0;
+            next_id.0 += 1;
+            self.ecs.entity_mut(entity).insert(PersistId(id));
+        }
+        if self.ecs.get::<Heading>(entity).is_none() {
+            self.ecs.entity_mut(entity).insert(Heading::S);
+        }
+        if let Some(mut path) = self.ecs.get_mut::<Path>(entity) {
+            path.0.clear();
+        }
+    }
+
+    /// Let go of whoever is possessed; the view stays on their level. They
+    /// go on as a person like any other: crew go back to their routine,
+    /// anyone else stays where they are. What only someone at the controls
+    /// should keep doing ends, by their own commands: they let go of the
+    /// helm controls and of what they pull, and crew lying down get up.
+    pub fn release_player(&mut self) {
+        let Some(old) = self.player() else {
+            return;
+        };
+        self.view = self.player_position().map(|p| (p.grid, p.z));
+        self.ecs.insert_resource(PossessedActor(None));
+        if self.ecs.get_entity(old).is_none() {
+            return;
+        }
+        if self.ecs.get::<Body>(old).is_none() {
+            // Not ticked yet: without a body they would be nobody.
+            crate::game::medical::give_bodies(&mut self.ecs);
+        }
+        self.ecs.entity_mut(old).remove::<Player>();
+        if self.ecs.get::<Piloting>(old).is_some() {
+            let hands_off = PlayerCommand::Helm {
+                forward: 0,
+                strafe: 0,
+                turn: 0,
+            };
+            self.enqueue_for(old, hands_off);
+        }
+        if self.ecs.get::<Pulling>(old).is_some() {
+            self.enqueue_for(old, PlayerCommand::Pull { target: None });
+        }
+        let routine = self.ecs.get::<Routine>(old).is_some();
+        if routine && self.ecs.get::<Lying>(old).is_some() {
+            self.enqueue_for(old, PlayerCommand::Rest { down: false });
+        }
+    }
+
+    /// The grid and level looked at: the possessed person's, else where the
+    /// view was left. `None` before anyone was possessed.
+    pub(super) fn looking_at(&self) -> Option<(GridId, i16)> {
+        match self.player() {
+            Some(_) => self.player_position().map(|p| (p.grid, p.z)),
+            None => self.view,
+        }
+    }
+
+    /// With nobody possessed, look at the level above or below on the grid
+    /// in view. Returns whether there is one.
+    pub fn look_at_next_level(&mut self, up: bool) -> bool {
+        let z = self.view_z() + if up { 1 } else { -1 };
+        let grid = self.view_grid();
+        if self.player().is_some() || !grid.levels.contains(z) {
+            return false;
+        }
+        self.view = Some((grid.id, z));
+        true
+    }
+
+    /// The person standing at point `(x, y)` of the view grid (in 1/65536
+    /// tiles), on any grid's level at the world level in view: the lowest
+    /// `PersistId` there.
+    pub fn person_at_point(&self, x: i64, y: i64) -> Option<Entity> {
+        let view = self.view_grid().transform;
+        let world_level = i32::from(view.level) + i32::from(self.view_z());
+        people(&self.ecs)
+            .filter_map(|who| {
+                let at = who.get::<Position>()?;
+                let grid = self.grids().get(at.grid)?;
+                if i32::from(grid.transform.level) + i32::from(at.z) != world_level {
+                    return None;
+                }
+                let (gx, gy) = grid.transform.relative_to(&view).from_parent(x, y);
+                let tile = (
+                    gx.div_euclid(TRANSFORM_UNITS_PER_TILE),
+                    gy.div_euclid(TRANSFORM_UNITS_PER_TILE),
+                );
+                let here = tile == (i64::from(at.x), i64::from(at.y));
+                here.then_some((who.get::<PersistId>()?.0, who.id()))
+            })
+            .min()
+            .map(|(_, who)| who)
+    }
+
+    /// The person with the lowest `PersistId`.
+    pub fn first_person(&self) -> Option<Entity> {
+        people(&self.ecs)
+            .filter_map(|e| Some((e.get::<PersistId>()?.0, e.id())))
+            .min()
+            .map(|(_, who)| who)
+    }
+
+    /// What to call `who`: their crew role.
+    pub fn person_name(&self, who: Entity) -> &'static str {
+        match self.ecs.get::<crate::game::world::CrewRole>(who) {
+            Some(role) => match role.0 {
+                CrewRole::Engineer => "Engineer",
+                CrewRole::Quartermaster => "Quartermaster",
+            },
+            None => "Crew",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::test_support::*;
+
+    /// The middle of tile `tile`, in 1/65536 tiles.
+    fn mid(tile: u16) -> i64 {
+        i64::from(tile) * TRANSFORM_UNITS_PER_TILE + TRANSFORM_UNITS_PER_TILE / 2
+    }
+
+    /// The demo's crew member with the lowest `PersistId`.
+    fn crew_member(engine: &GameEngine) -> Entity {
+        crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
+            .map(|(e, _)| (e.get::<PersistId>().unwrap().0, e.id()))
+            .min()
+            .unwrap()
+            .1
+    }
+
+    #[test]
+    fn someone_let_go_is_still_a_person() {
+        let mut engine = engine_with_test_room();
+        let who = engine.player().unwrap();
+        let at = engine.player_position().unwrap();
+        engine.release_player();
+        assert_eq!(engine.player(), None);
+        assert!(crate::game::systems::person_at(&mut engine.ecs, at));
+        assert_eq!(engine.things_on(at.grid, at.z).len(), 1, "still drawn");
+        assert_eq!(engine.person_at_point(mid(at.x), mid(at.y)), Some(who));
+        engine.tick();
+        engine.set_player(who);
+        assert_eq!(engine.player_position(), Some(at));
+    }
+
+    #[test]
+    fn possessed_crew_are_drawn_once() {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = crew_member(&engine);
+        let at = *engine.ecs.get::<Position>(who).unwrap();
+        let before = engine.things_on(at.grid, at.z).len();
+        engine.set_player(who);
+        assert_eq!(engine.things_on(at.grid, at.z).len(), before);
+    }
+
+    #[test]
+    fn possessed_crew_stay_put_and_go_back_to_their_routine_after() {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = crew_member(&engine);
+        for _ in 0..5 {
+            engine.tick();
+        }
+        engine.set_player(who);
+        let at = engine.player_position();
+        for _ in 0..50 {
+            engine.tick();
+        }
+        assert_eq!(engine.player_position(), at, "only the player moves them");
+        engine.release_player();
+        for _ in 0..50 {
+            engine.tick();
+        }
+        assert_ne!(engine.ecs.get::<Position>(who).copied(), at);
+    }
+
+    #[test]
+    fn the_helm_controls_are_let_go_of() {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = engine.player().unwrap();
+        let (x, y) = crate::game::demo_scene::SHUTTLE_HELM;
+        let grid = engine.grids().iter().nth(1).unwrap().id;
+        let flying = Piloting {
+            grid,
+            z: 0,
+            helm: (x, y),
+            forward: 1,
+            strafe: 0,
+            turn: 0,
+        };
+        let beside = Position::new(grid, x, y + 1, 0);
+        engine.ecs.entity_mut(who).insert((beside, flying));
+        engine.release_player();
+        engine.tick();
+        let now = engine.ecs.get::<Piloting>(who).expect("still at the helm");
+        assert_eq!((now.forward, now.strafe, now.turn), (0, 0, 0));
+    }
+
+    #[test]
+    fn the_view_stays_and_moves_between_levels() {
+        let mut engine = GameEngine::new_demo_scene();
+        let (grid, z) = (engine.view_grid().id, engine.view_z());
+        assert!(!engine.look_at_next_level(true), "the view is the player's");
+        engine.release_player();
+        assert_eq!((engine.view_grid().id, engine.view_z()), (grid, z));
+        assert!(engine.look_at_next_level(true));
+        assert_eq!(engine.view_z(), z + 1);
+        for _ in 0..20 {
+            engine.look_at_next_level(true);
+        }
+        assert_eq!(engine.view_z(), engine.view_grid().levels.highest());
+    }
+
+    #[test]
+    fn someone_on_another_grid_is_found_where_they_are_drawn() {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = crew_member(&engine);
+        let view = engine.view_grid().transform;
+        let ship = engine.grids().iter().nth(1).unwrap();
+        let z = view.level + engine.view_z() - ship.transform.level;
+        let (id, pose) = (ship.id, ship.transform.relative_to(&view));
+        engine
+            .ecs
+            .entity_mut(who)
+            .insert(Position::new(id, 2, 3, z));
+        let (x, y) = pose.to_parent(mid(2), mid(3));
+        assert_eq!(engine.person_at_point(x, y), Some(who));
+    }
+
+    #[test]
+    fn a_game_with_nobody_possessed_saves_and_loads() {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.release_player();
+        engine.tick();
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+        assert_eq!(loaded.player(), None);
+        for _ in 0..20 {
+            engine.tick();
+            loaded.tick();
+        }
+        assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+        assert!(loaded.first_person().is_some());
+    }
+}

@@ -82,15 +82,12 @@ pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(
     None
 }
 
-/// Whether a person (the player or a crew member) stands at `at`. Only
+/// Whether a person ([`crate::game::people`]) stands at `at`. Only
 /// people keep a tile from turning blocking: a door stays open, an airlock
 /// unsealed, a port undocked while one stands in it. Items do not; they are
 /// pushed out ([`push_items_off`]).
 pub(crate) fn person_at(world: &mut World, at: Position) -> bool {
-    let mut query = world.query_filtered::<&Position, bevy_ecs::query::Or<(
-        bevy_ecs::query::With<crate::game::test_room::Player>,
-        bevy_ecs::query::With<crate::game::test_room::Crew>,
-    )>>();
+    let mut query = world.query_filtered::<&Position, crate::game::people::AnyPerson>();
     query.iter(world).any(|p| *p == at)
 }
 

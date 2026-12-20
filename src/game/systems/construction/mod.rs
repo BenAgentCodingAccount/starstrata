@@ -66,9 +66,9 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
         return;
     }
 
-    // Player or crew on the tile blocks placement. (An object covering
+    // A person on the tile blocks placement. (An object covering
     // it allows only Deconstruct, checked above.)
-    if entity_blocks_placement(world, here) {
+    if crate::game::systems::person_at(world, here) {
         return;
     }
 
@@ -395,22 +395,6 @@ fn remove_object(
     if let Some(entity) = site_entity {
         world.entity_mut(entity).despawn();
     }
-}
-
-/// True when a player or a crew member stands on tile `at`.
-fn entity_blocks_placement(world: &mut World, at: Position) -> bool {
-    let mut query = world.query::<(Entity, &Position)>();
-    for (entity, pos) in query.iter(world) {
-        if *pos == at
-            && (world
-                .get::<crate::game::test_room::Player>(entity)
-                .is_some()
-                || world.get::<crate::game::test_room::Crew>(entity).is_some())
-        {
-            return true;
-        }
-    }
-    false
 }
 
 /// True when the player carries at least `cost` (hands, worn and nested).

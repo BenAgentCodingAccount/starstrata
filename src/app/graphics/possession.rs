@@ -1,0 +1,214 @@
+//! Taking and letting go of people (Tab, or a double click on someone), and
+//! what input does while nobody is possessed.
+
+use std::time::{Duration, Instant};
+
+use bevy_ecs::entity::Entity;
+use starstrata::game::grid::TRANSFORM_UNITS_PER_TILE;
+use starstrata::game::medical::Stage;
+use starstrata::game::world::PersistId;
+use starstrata::game::GameEngine;
+use starstrata::render::mouse::LookScreen;
+use starstrata::render::{RenderBackend, StarstrataInput};
+
+use super::glue::{camera, tile_under, window_to_fb};
+use super::state::UiState;
+use super::time_control::TimeControl;
+use crate::app::winit_input::WinitInputHandler;
+
+/// Two clicks on the same person this close together are a double click.
+const DOUBLE_CLICK: Duration = Duration::from_millis(400);
+
+/// What to do about having nobody.
+const HOW_TO_POSSESS: &str = "Double-click someone to possess them";
+
+/// What the window remembers about possession. Never saved.
+#[derive(Default)]
+pub(super) struct Possession {
+    /// Who was possessed last, by `PersistId`: Tab goes back to them.
+    last: Option<u64>,
+    /// Who the last click was on, and when.
+    click: Option<(u64, Instant)>,
+}
+
+impl Possession {
+    /// A click on person `id` at `now`: whether it makes a double click.
+    fn clicked(&mut self, id: u64, now: Instant) -> bool {
+        let double = self
+            .click
+            .is_some_and(|(who, when)| who == id && now.duration_since(when) <= DOUBLE_CLICK);
+        self.click = (!double).then_some((id, now));
+        double
+    }
+}
+
+/// Tab: let go of whoever is possessed, or go back to who was last.
+pub(super) fn toggle(engine: &mut GameEngine, ui: &mut UiState) {
+    if let Some(who) = engine.player() {
+        ui.possession.last = engine.ecs.get::<PersistId>(who).map(|id| id.0);
+        engine.release_player();
+        forget_body(ui);
+        ui.say("Free camera");
+        return;
+    }
+    match ui.possession.last.and_then(|id| engine.body_by_id(id)) {
+        Some(who) => possess(who, engine, ui),
+        None => ui.say(HOW_TO_POSSESS),
+    }
+}
+
+/// Possess `who`, unless they are dead.
+fn possess(who: Entity, engine: &mut GameEngine, ui: &mut UiState) {
+    let health = engine.health_of(who);
+    if health.is_some_and(|h| h.stage == Stage::Dead) {
+        ui.say("They are dead");
+        return;
+    }
+    engine.set_player(who);
+    forget_body(ui);
+    ui.say(format!("Possessing: {}", engine.person_name(who)));
+}
+
+/// Forget what the window keeps about the body the player had.
+fn forget_body(ui: &mut UiState) {
+    ui.inventory.collapse();
+    ui.inventory.screen.open.opened.clear();
+    ui.helm_sent = None;
+    ui.hover = None;
+    ui.possession.click = None;
+}
+
+/// Whether `input` does the same with nobody possessed: time, the view and
+/// the menus.
+pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
+    use StarstrataInput as I;
+    match input {
+        I::Back
+        | I::TogglePause
+        | I::TogglePossession
+        | I::ZoomIn
+        | I::ZoomOut
+        | I::ToggleDebugOverlay
+        | I::TogglePathDebug
+        | I::CycleAtmosOverlay
+        | I::ToggleLighting
+        | I::ToggleSubfloorView => true,
+        I::SlotKey(n) => TimeControl::of_key(n).is_some(),
+        _ => false,
+    }
+}
+
+/// Act on `input` with nobody possessed: a double click possesses, a right
+/// click looks, and the climb keys change the level in view. The held keys
+/// pan (`held.rs`). Anything else needs a body, and says so.
+pub(super) fn handle_free_input(
+    input: StarstrataInput,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) {
+    use StarstrataInput as I;
+    match input {
+        I::MouseLeft { x, y } => {
+            let fb = window_to_fb(handler, backend, x, y);
+            click(fb, engine, backend, ui);
+        }
+        I::MouseRight { x, y } => {
+            let (fx, fy) = window_to_fb(handler, backend, x, y);
+            let look = tile_under(backend, fx, fy).and_then(|(tx, ty)| engine.look_at(tx, ty));
+            if let Some(look) = look {
+                ui.screens.push(LookScreen::detailed(&look));
+            }
+        }
+        I::ClimbUp => {
+            if !engine.look_at_next_level(true) {
+                ui.say("No level above");
+            }
+        }
+        I::ClimbDown => {
+            if !engine.look_at_next_level(false) {
+                ui.say("No level below");
+            }
+        }
+        I::Up
+        | I::Down
+        | I::Left
+        | I::Right
+        | I::FaceUp
+        | I::FaceDown
+        | I::FaceLeft
+        | I::FaceRight
+        | I::PanUp
+        | I::PanDown
+        | I::PanLeft
+        | I::PanRight
+        | I::Skip
+        | I::Confirm
+        | I::TextChar(_)
+        | I::TextBackspace => {}
+        _ => ui.say(HOW_TO_POSSESS),
+    }
+}
+
+/// A left click at framebuffer pixel `(fx, fy)` with nobody possessed.
+fn click(
+    (fx, fy): (f32, f32),
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) {
+    let Some((x, y)) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {
+        return;
+    };
+    let units = |tiles: f32| (f64::from(tiles) * TRANSFORM_UNITS_PER_TILE as f64) as i64;
+    let who = engine.person_at_point(units(x), units(y));
+    let id = who.and_then(|who| engine.ecs.get::<PersistId>(who));
+    let (Some(who), Some(id)) = (who, id.map(|id| id.0)) else {
+        ui.possession.click = None;
+        return;
+    };
+    if ui.possession.clicked(id, Instant::now()) {
+        possess(who, engine, ui);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_two_quick_clicks_on_one_person_are_a_double_click() {
+        let mut p = Possession::default();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        assert!(!p.clicked(1, at(0)));
+        assert!(!p.clicked(2, at(100)), "someone else");
+        assert!(!p.clicked(2, at(700)), "too late");
+        assert!(p.clicked(2, at(900)));
+        assert!(!p.clicked(2, at(1000)), "a third click starts over");
+    }
+
+    #[test]
+    fn tab_lets_go_and_goes_back() {
+        let mut engine = GameEngine::new_demo_scene();
+        let mut ui = UiState::default();
+        let who = engine.player();
+        ui.inventory.expanded = true;
+        toggle(&mut engine, &mut ui);
+        assert_eq!(engine.player(), None);
+        assert!(!ui.inventory.expanded, "the inventory was theirs");
+        toggle(&mut engine, &mut ui);
+        assert_eq!(engine.player(), who);
+    }
+
+    #[test]
+    fn tab_with_nobody_before_possesses_nobody() {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.release_player();
+        let mut ui = UiState::default();
+        toggle(&mut engine, &mut ui);
+        assert_eq!(engine.player(), None);
+        assert_eq!(ui.current_message(), Some(HOW_TO_POSSESS));
+    }
+}
