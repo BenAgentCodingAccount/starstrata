@@ -88,6 +88,7 @@ fn a_pistol_round_never_breaks_a_wall_but_breaks_a_window() {
     let map = engine.tile_map();
     assert_eq!(map.tile(SPOT.0, SPOT.1), Some(TileKind::BrokenWindow));
     assert_eq!(map.damage(SPOT.0, SPOT.1), 0);
+    assert_eq!(lying(&mut engine, 94), 2, "shards");
     // What is left takes no more harm.
     assert_eq!(hit(&mut engine, BREACH), TileHit::Unbreakable);
 }

@@ -17,5 +17,5 @@
 //               kind's glass; default: its kind's
 [
     // Pistol rounds (20) never hurt it; a breaching weapon will.
-    (id: 1, of: Window, name: "Reinforced window", cost: [(4, 4)], toughness: Some((integrity: 300, threshold: 30, resist: [(Burn, 80)], salvage: [(4, 2)])), frame: (190, 200, 225), glass: Some((color: (95, 120, 160), opacity: 170))),
+    (id: 1, of: Window, name: "Reinforced window", cost: [(4, 4)], toughness: Some((integrity: 300, threshold: 30, resist: [(Burn, 80)], debris: [(94, 2)], salvage: [(4, 2)])), frame: (190, 200, 225), glass: Some((color: (95, 120, 160), opacity: 170))),
 ]

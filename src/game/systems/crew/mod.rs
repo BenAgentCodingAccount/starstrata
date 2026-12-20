@@ -20,244 +20,249 @@ use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine
 pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Crew>>) {
     with_grids(world, |world, grids| {
         for entity in crew_in_order(world, crew) {
-            // A downed crew member (critical, dead, knocked down) can't move.
-            if crate::game::medical::is_downed(world, entity) {
-                continue;
-            }
-            // Gather all reads into locals first (no &mut world held across
-            // other world accesses).
-            let mut cooldown = world.get::<StepCooldown>(entity).map(|c| c.0).unwrap_or(0);
-
-            // 1. Cooldown: decrement and do nothing else this tick.
-            if cooldown > 0 {
-                cooldown -= 1;
-                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                    c.0 = cooldown;
-                }
-                continue;
-            }
-
-            let opened_doors = world
-                .get::<OpenedDoor>(entity)
-                .map(|o| o.0.clone())
-                .unwrap_or_default();
-            // A crew member walks the tiles of its own grid.
-            let Some(here) = world.get::<Position>(entity).copied() else {
-                continue;
-            };
-            let grid_id = here.grid;
-            if grids.get(grid_id).and_then(|g| g.level(here.z)).is_none() {
-                continue;
-            }
-            let path = world.get::<Path>(entity).map(|p| p.0.clone());
-            // Carried mass above the soft limit (`encumbrance.ron`) and
-            // injuries (`medical.ron`) slow every step; both are read fresh
-            // each step.
-            let move_speed = world
-                .get::<MoveSpeed>(entity)
-                .map(|m| m.ticks_per_step)
-                .unwrap_or(0)
-                .saturating_add(extra_step_ticks(world, entity))
-                .saturating_add(crate::game::medical::injury_step_ticks(world, entity));
-
-            // 2. Close behind: each door in OpenedDoor, in the order it was
-            // opened, closes when the crew member is not on it, its next
-            // step is not onto it (it opened it to move through) and no
-            // person stands in it. Closed doors leave the list; the rest stay.
-            // Closing any costs the step: set cooldown and stop for this
-            // tick. A door is closed on its own level, which may not be the
-            // crew's any more (down the stairs it lands on).
-            if !opened_doors.is_empty() {
-                let next = path.as_ref().and_then(|p| p.first().copied());
-                let mut still_open = Vec::new();
-                for door in opened_doors.iter().copied() {
-                    // Only a person in the doorway stops it closing; items
-                    // there are pushed out.
-                    if here == door || next == Some(door) || person_at(world, door) {
-                        still_open.push(door);
-                        continue;
-                    }
-                    if let Some(level) = grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z))
-                    {
-                        level.tile_map.close_door(door.x, door.y);
-                        push_items_off(world, door, &level.tile_map);
-                    }
-                }
-                if still_open.len() < opened_doors.len() {
-                    if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
-                        od.0 = still_open;
-                    }
-                    cooldown = move_speed.saturating_sub(1);
-                    if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                        c.0 = cooldown;
-                    }
-                    continue;
-                }
-            }
-
-            // 3. Empty path: nothing to do.
-            let Some(path) = path else { continue };
-            if path.is_empty() {
-                continue;
-            }
-
-            let next = path[0];
-
-            // A step onto another grid crosses a dock: allowed only from a
-            // docked port to the port across from it, when that one is open.
-            if next.grid != grid_id {
-                let link_side = grids
-                    .docks
-                    .link_at(here)
-                    .and_then(|l| l.sides(grid_id))
-                    .filter(|(_, there)| there.position() == next);
-                let enterable = grids
-                    .get(next.grid)
-                    .and_then(|g| g.level(next.z))
-                    .map(|l| {
-                        crate::game::pathfinding::crew_can_stand(defs(world), l, next.x, next.y)
-                    })
-                    .unwrap_or(false);
-                match link_side {
-                    Some((port, _)) if enterable => {
-                        let normal = Heading::from_offset(port.normal.0, port.normal.1);
-                        if let (Some(mut f), Some(normal)) =
-                            (world.get_mut::<Heading>(entity), normal)
-                        {
-                            *f = normal;
-                        }
-                        if let Some(mut pos) = world.get_mut::<Position>(entity) {
-                            *pos = next;
-                        }
-                        let mut new_path = path;
-                        new_path.remove(0);
-                        if let Some(mut p) = world.get_mut::<Path>(entity) {
-                            p.0 = new_path;
-                        }
-                        // A door it opened is still remembered: step 2
-                        // closes it on its own grid once nobody is in it
-                        // (a person in the doorway may have kept it open
-                        // until now).
-                    }
-                    _ => {
-                        if let Some(mut p) = world.get_mut::<Path>(entity) {
-                            p.0.clear();
-                        }
-                    }
-                }
-                cooldown = move_speed.saturating_sub(1);
-                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                    c.0 = cooldown;
-                }
-                continue;
-            }
-
-            // A step to another level: only up or down stairs or a ladder
-            // from here (`vertical_moves`); anything else is a stale path.
-            if next.z != here.z {
-                let defs = world.resource::<crate::game::defs::Defs>();
-                let way = crate::game::vertical::vertical_moves(grids, defs, here)
-                    .into_iter()
-                    .any(|(to, _)| to == next);
-                // Up the stairs into a closed door: open it and wait, as a
-                // step into one on the level does.
-                if way && grids.open_closed_door(next) {
-                    remember_door(world, entity, next);
-                    if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                        c.0 = move_speed.saturating_sub(1);
-                    }
-                    continue;
-                }
-                let mut crew = world.entity_mut(entity);
-                if way {
-                    crew.insert(next);
-                    if let Some(mut p) = crew.get_mut::<Path>() {
-                        p.0.remove(0);
-                    }
-                } else if let Some(mut p) = crew.get_mut::<Path>() {
-                    p.0.clear();
-                }
-                if let Some(mut c) = crew.get_mut::<StepCooldown>() {
-                    c.0 = move_speed.saturating_sub(1);
-                }
-                continue;
-            }
-            let next = next.xy();
-            let level = level_at(grids, here);
-
-            // Set facing toward next.
-            let crew_pos = here.xy();
-            if let Some(mut f) = world.get_mut::<Heading>(entity) {
-                let dx = i32::from(next.0) - i32::from(crew_pos.0);
-                let dy = i32::from(next.1) - i32::from(crew_pos.1);
-                *f = if dx.abs() > dy.abs() {
-                    if dx > 0 {
-                        Heading::E
-                    } else {
-                        Heading::W
-                    }
-                } else {
-                    if dy > 0 {
-                        Heading::S
-                    } else {
-                        Heading::N
-                    }
-                };
-            }
-
-            // Closed Door: open it, add it to OpenedDoor, set cooldown,
-            // stop. Don't move.
-            if level.tile_map.open_closed_door(next.0, next.1) {
-                remember_door(world, entity, here.with_xy(next.0, next.1));
-                cooldown = move_speed.saturating_sub(1);
-                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                    c.0 = cooldown;
-                }
-                continue;
-            }
-
-            // Not passable: clear path.
-            if !crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1) {
-                cooldown = move_speed.saturating_sub(1);
-                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                    c.0 = cooldown;
-                }
-                if let Some(mut p) = world.get_mut::<Path>(entity) {
-                    p.0.clear();
-                }
-                continue;
-            }
-
-            // Must be adjacent (4-neighbor); corrupt path -> clear.
-            if next.0.abs_diff(crew_pos.0) + next.1.abs_diff(crew_pos.1) != 1 {
-                cooldown = move_speed.saturating_sub(1);
-                if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                    c.0 = cooldown;
-                }
-                if let Some(mut p) = world.get_mut::<Path>(entity) {
-                    p.0.clear();
-                }
-                continue;
-            }
-
-            // Move to next, remove from path, set cooldown.
-            if let Some(mut pos) = world.get_mut::<Position>(entity) {
-                pos.x = next.0;
-                pos.y = next.1;
-            }
-            let mut new_path = path;
-            new_path.remove(0);
-            if let Some(mut p) = world.get_mut::<Path>(entity) {
-                p.0 = new_path;
-            }
-            // What it stepped onto may be slow to cross (a broken window).
-            let cross = super::movement::cross_ticks(world, grids, here.with_xy(next.0, next.1));
-            cooldown = move_speed.saturating_sub(1).saturating_add(cross);
-            if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
-                c.0 = cooldown;
+            let before = world.get::<Position>(entity).copied();
+            move_crew_member(world, grids, entity);
+            if world.get::<Position>(entity).copied() != before {
+                crate::game::medical::cuts::stepped(world, grids, entity);
             }
         }
     });
+}
+
+/// One crew member's tick of [`crew_move_system`]: wait, close a door
+/// behind, open one ahead, or take the next step of the path.
+fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
+    // A downed crew member (critical, dead, knocked down) can't move.
+    if crate::game::medical::is_downed(world, entity) {
+        return;
+    }
+    // Gather all reads into locals first (no &mut world held across
+    // other world accesses).
+    let mut cooldown = world.get::<StepCooldown>(entity).map(|c| c.0).unwrap_or(0);
+
+    // 1. Cooldown: decrement and do nothing else this tick.
+    if cooldown > 0 {
+        cooldown -= 1;
+        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+            c.0 = cooldown;
+        }
+        return;
+    }
+
+    let opened_doors = world
+        .get::<OpenedDoor>(entity)
+        .map(|o| o.0.clone())
+        .unwrap_or_default();
+    // A crew member walks the tiles of its own grid.
+    let Some(here) = world.get::<Position>(entity).copied() else {
+        return;
+    };
+    let grid_id = here.grid;
+    if grids.get(grid_id).and_then(|g| g.level(here.z)).is_none() {
+        return;
+    }
+    let path = world.get::<Path>(entity).map(|p| p.0.clone());
+    // Carried mass above the soft limit (`encumbrance.ron`) and
+    // injuries (`medical.ron`) slow every step; both are read fresh
+    // each step.
+    let move_speed = world
+        .get::<MoveSpeed>(entity)
+        .map(|m| m.ticks_per_step)
+        .unwrap_or(0)
+        .saturating_add(extra_step_ticks(world, entity))
+        .saturating_add(crate::game::medical::injury_step_ticks(world, entity));
+
+    // 2. Close behind: each door in OpenedDoor, in the order it was
+    // opened, closes when the crew member is not on it, its next
+    // step is not onto it (it opened it to move through) and no
+    // person stands in it. Closed doors leave the list; the rest stay.
+    // Closing any costs the step: set cooldown and stop for this
+    // tick. A door is closed on its own level, which may not be the
+    // crew's any more (down the stairs it lands on).
+    if !opened_doors.is_empty() {
+        let next = path.as_ref().and_then(|p| p.first().copied());
+        let mut still_open = Vec::new();
+        for door in opened_doors.iter().copied() {
+            // Only a person in the doorway stops it closing; items
+            // there are pushed out.
+            if here == door || next == Some(door) || person_at(world, door) {
+                still_open.push(door);
+                continue;
+            }
+            if let Some(level) = grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z)) {
+                level.tile_map.close_door(door.x, door.y);
+                push_items_off(world, door, &level.tile_map);
+            }
+        }
+        if still_open.len() < opened_doors.len() {
+            if let Some(mut od) = world.get_mut::<OpenedDoor>(entity) {
+                od.0 = still_open;
+            }
+            cooldown = move_speed.saturating_sub(1);
+            if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                c.0 = cooldown;
+            }
+            return;
+        }
+    }
+
+    // 3. Empty path: nothing to do.
+    let Some(path) = path else { return };
+    if path.is_empty() {
+        return;
+    }
+
+    let next = path[0];
+
+    // A step onto another grid crosses a dock: allowed only from a
+    // docked port to the port across from it, when that one is open.
+    if next.grid != grid_id {
+        let link_side = grids
+            .docks
+            .link_at(here)
+            .and_then(|l| l.sides(grid_id))
+            .filter(|(_, there)| there.position() == next);
+        let enterable = grids
+            .get(next.grid)
+            .and_then(|g| g.level(next.z))
+            .map(|l| crate::game::pathfinding::crew_can_stand(defs(world), l, next.x, next.y))
+            .unwrap_or(false);
+        match link_side {
+            Some((port, _)) if enterable => {
+                let normal = Heading::from_offset(port.normal.0, port.normal.1);
+                if let (Some(mut f), Some(normal)) = (world.get_mut::<Heading>(entity), normal) {
+                    *f = normal;
+                }
+                if let Some(mut pos) = world.get_mut::<Position>(entity) {
+                    *pos = next;
+                }
+                let mut new_path = path;
+                new_path.remove(0);
+                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                    p.0 = new_path;
+                }
+                // A door it opened is still remembered: step 2
+                // closes it on its own grid once nobody is in it
+                // (a person in the doorway may have kept it open
+                // until now).
+            }
+            _ => {
+                if let Some(mut p) = world.get_mut::<Path>(entity) {
+                    p.0.clear();
+                }
+            }
+        }
+        cooldown = move_speed.saturating_sub(1);
+        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+            c.0 = cooldown;
+        }
+        return;
+    }
+
+    // A step to another level: only up or down stairs or a ladder
+    // from here (`vertical_moves`); anything else is a stale path.
+    if next.z != here.z {
+        let defs = world.resource::<crate::game::defs::Defs>();
+        let way = crate::game::vertical::vertical_moves(grids, defs, here)
+            .into_iter()
+            .any(|(to, _)| to == next);
+        // Up the stairs into a closed door: open it and wait, as a
+        // step into one on the level does.
+        if way && grids.open_closed_door(next) {
+            remember_door(world, entity, next);
+            if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+                c.0 = move_speed.saturating_sub(1);
+            }
+            return;
+        }
+        let mut crew = world.entity_mut(entity);
+        if way {
+            crew.insert(next);
+            if let Some(mut p) = crew.get_mut::<Path>() {
+                p.0.remove(0);
+            }
+        } else if let Some(mut p) = crew.get_mut::<Path>() {
+            p.0.clear();
+        }
+        if let Some(mut c) = crew.get_mut::<StepCooldown>() {
+            c.0 = move_speed.saturating_sub(1);
+        }
+        return;
+    }
+    let next = next.xy();
+    let level = level_at(grids, here);
+
+    // Set facing toward next.
+    let crew_pos = here.xy();
+    if let Some(mut f) = world.get_mut::<Heading>(entity) {
+        let dx = i32::from(next.0) - i32::from(crew_pos.0);
+        let dy = i32::from(next.1) - i32::from(crew_pos.1);
+        *f = if dx.abs() > dy.abs() {
+            if dx > 0 {
+                Heading::E
+            } else {
+                Heading::W
+            }
+        } else {
+            if dy > 0 {
+                Heading::S
+            } else {
+                Heading::N
+            }
+        };
+    }
+
+    // Closed Door: open it, add it to OpenedDoor, set cooldown,
+    // stop. Don't move.
+    if level.tile_map.open_closed_door(next.0, next.1) {
+        remember_door(world, entity, here.with_xy(next.0, next.1));
+        cooldown = move_speed.saturating_sub(1);
+        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+            c.0 = cooldown;
+        }
+        return;
+    }
+
+    // Not passable: clear path.
+    if !crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1) {
+        cooldown = move_speed.saturating_sub(1);
+        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+            c.0 = cooldown;
+        }
+        if let Some(mut p) = world.get_mut::<Path>(entity) {
+            p.0.clear();
+        }
+        return;
+    }
+
+    // Must be adjacent (4-neighbor); corrupt path -> clear.
+    if next.0.abs_diff(crew_pos.0) + next.1.abs_diff(crew_pos.1) != 1 {
+        cooldown = move_speed.saturating_sub(1);
+        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+            c.0 = cooldown;
+        }
+        if let Some(mut p) = world.get_mut::<Path>(entity) {
+            p.0.clear();
+        }
+        return;
+    }
+
+    // Move to next, remove from path, set cooldown.
+    if let Some(mut pos) = world.get_mut::<Position>(entity) {
+        pos.x = next.0;
+        pos.y = next.1;
+    }
+    let mut new_path = path;
+    new_path.remove(0);
+    if let Some(mut p) = world.get_mut::<Path>(entity) {
+        p.0 = new_path;
+    }
+    // What it stepped onto may be slow to cross (a broken window).
+    let cross = super::movement::cross_ticks(world, grids, here.with_xy(next.0, next.1));
+    cooldown = move_speed.saturating_sub(1).saturating_add(cross);
+    if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+        c.0 = cooldown;
+    }
 }
 
 /// The tile map of the level `at` is on. The caller has checked it exists.

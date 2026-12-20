@@ -111,7 +111,8 @@ pub fn deconstruct_refund_at(world: &World, map: &TileMap, at: Position) -> Vec<
             .decoration(o.kind)
             .map_or(Vec::new(), |d| d.cost.clone()),
         None => map.tile(at.x, at.y).map_or(Vec::new(), |top| {
-            defs.tile_cost_of(top, map.material(at.x, at.y)).to_vec()
+            let cost = defs.tile_cost_of(top, map.material(at.x, at.y));
+            [cost, defs.salvage_at(map, at.x, at.y)].concat()
         }),
     }
 }

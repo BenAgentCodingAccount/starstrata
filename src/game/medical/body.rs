@@ -243,6 +243,15 @@ impl Body {
         *bleed = bleed.saturating_add(opened).min(b.max_per_part);
     }
 
+    /// Open a bleed of `amount` on `part`, up to `most` there. Nothing
+    /// opens on the dead.
+    pub fn open_bleed(&mut self, part: BodyPart, amount: u32, most: u32) {
+        if !self.dead {
+            let bleed = &mut self.bleeding[part.index()];
+            *bleed = bleed.saturating_add(amount).min(most.max(*bleed));
+        }
+    }
+
     /// Damage to one organ, up to its most.
     pub fn hurt_organ(&mut self, def: &MedicalDef, organ: Organ, amount: u32) {
         let max = def.organ(organ).max_damage;

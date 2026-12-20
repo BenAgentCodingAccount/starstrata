@@ -16,6 +16,7 @@ use super::outside;
 use super::place::Target;
 use super::{EquipSlot, Equipment, Hand, ItemPlace, Location, Refusal};
 use crate::game::defs::Defs;
+use crate::game::medical::cuts;
 use crate::game::world::{Item, Position};
 
 /// The slot or container `to` names for `who`: a container must be one
@@ -38,6 +39,13 @@ fn locate(world: &World, who: Entity, item: Entity) -> Option<(Location, bool)> 
     find(world, who, item)
         .map(|c| (c.at, true))
         .or_else(|| outside::find(world, who, item).map(|c| (c.at, false)))
+}
+
+/// The hand `target` is, if it is one.
+fn hand_of(target: Target) -> Option<Hand> {
+    [Hand::Left, Hand::Right]
+        .into_iter()
+        .find(|h| matches!(target, Target::Slot(slot) if slot == h.slot()))
 }
 
 /// Whether `target` is on `who`: a slot, or a container they carry.
@@ -86,7 +94,8 @@ pub fn can_move(world: &World, who: Entity, item: Entity, to: ItemPlace) -> Resu
 /// hand, store in a container or take out of one, carried or in reach
 /// ([`can_move`] says which items and how many). Part of a
 /// stack splits off as a new item; onto a stack of the same kind it
-/// merges. Emptying a worn slot drops what depended on it at `who`'s feet
+/// merges. Something sharp taken into a bare hand cuts it
+/// ([`cuts::handled`]). Emptying a worn slot drops what depended on it at `who`'s feet
 /// (the jumpsuit's ID, belt and pockets). Returns how many moved.
 pub fn move_item(
     world: &mut World,
@@ -113,8 +122,12 @@ pub fn move_item(
         }
         _ => None,
     };
+    let kind = world.get::<Item>(item).map(|i| i.item_type_id);
     let part = lift(world, who, item, Source::Carried(at), take);
     put(world, who, part, target);
+    if let (Some(hand), Some(kind)) = (hand_of(target), kind) {
+        cuts::handled(world, who, kind, hand);
+    }
     if let Some((slot, feet)) = dependents_at {
         drop_dependents(world, who, slot, feet);
     }
@@ -274,7 +287,8 @@ fn space_room(world: &World, who: Entity, item: Entity) -> u16 {
 /// turn. A whole stack keeps its entity (and `PersistId`); reach is the
 /// caller's to check. It never takes the carried mass past the hard limit:
 /// of a stack it takes the most that fit under it, and with room for none
-/// it is refused as [`Refusal::TooHeavy`]. Returns how many were taken.
+/// it is refused as [`Refusal::TooHeavy`]. Something sharp cuts the bare
+/// hand that takes it. Returns how many were taken.
 pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Result<u16, Refusal> {
     if count == 0 {
         return Err(Refusal::ZeroCount);
@@ -293,6 +307,8 @@ pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Resu
         });
     }
     let count = count.min(mass_room);
+    let kind = world.get::<Item>(item).map(|i| i.item_type_id);
+    let mut hand = None;
     let mut taken = 0u16;
     for target in pickup_targets(world, who) {
         let left = count - taken;
@@ -306,10 +322,16 @@ pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Resu
         let take = left.min(stack).min(room);
         let part = lift(world, who, item, Source::Ground, take);
         put(world, who, part, target);
+        hand = hand.or(hand_of(target));
         taken += take;
     }
     if taken == 0 {
         return Err(Refusal::NoRoom);
+    }
+    // What went straight into a bag passed through the active hand.
+    let active = world.get::<Equipment>(who).map(|e| e.active);
+    if let (Some(hand), Some(kind)) = (hand.or(active), kind) {
+        cuts::handled(world, who, kind, hand);
     }
     Ok(taken)
 }

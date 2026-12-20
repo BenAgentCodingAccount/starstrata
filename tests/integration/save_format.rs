@@ -358,6 +358,19 @@ fn sample_defs() -> starstrata::game::Defs {
             }),
         }],
         items: vec![ItemDef {
+            sharp: Some(starstrata::game::defs::SharpDef {
+                damage: 5,
+                bleed: 10,
+            }),
+            melee: Some(starstrata::game::defs::MeleeDef {
+                damage: 8,
+                kind: starstrata::game::medical::DamageKind::Brute,
+                cuts_user_pct: 50,
+            }),
+            thrown: Some(starstrata::game::defs::ThrownDef {
+                damage: 6,
+                kind: starstrata::game::medical::DamageKind::Brute,
+            }),
             id: 1,
             name: "Wrench".to_string(),
             max_stack: 1,
@@ -907,6 +920,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 53: wrecks (`tile_wrecks` on levels, tile kinds 27 and 28, `wreck`,
     // `salvage`, `cross_ticks` and `path_cost` in the definitions).
     (53, 0x1f90_0e82_4298_217c),
+    // 54: `sharp`, `melee` and `thrown` on item definitions.
+    (54, 0x84fc_c63d_664e_38e6),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
