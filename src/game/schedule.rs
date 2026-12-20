@@ -70,7 +70,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// The fixed-order schedule every engine runs:
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → board → dock → flight → tile_damage → work → power → atmosphere
-/// → light → item → projectile → gun → crew_plan → crew_move → medical → fall.
+/// → light → item → projectile → gun → recharge → crew_plan → crew_move → medical → fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
     // One thread: the chain fixes the order, and no system runs beside another.
@@ -109,6 +109,7 @@ pub(crate) fn default_schedule() -> Schedule {
                 item_system,
                 crate::game::guns::projectile_system,
                 crate::game::guns::gun_system,
+                crate::game::guns::recharge_system,
             )
                 .chain(),
             crew_plan_system,

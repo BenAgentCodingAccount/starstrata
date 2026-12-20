@@ -458,6 +458,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 max_item_ml: 25_000,
                 allows: vec!["food".to_string()],
             }),
+            recharge_ticks: 20,
             toughness: Some(starstrata::game::defs::Toughness {
                 integrity: 600,
                 threshold: 40,
@@ -852,6 +853,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // on tiles and decorations, `hitbox.ron`, the `Projectile` component,
     // the fire command).
     (49, 0x9493833d588e3903),
+    // 50: the recharger (`recharge_ticks` on tile definitions, tile kind
+    // `Recharger`, 26, and its structure, 33).
+    (50, 0xa0d698f36429121b),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

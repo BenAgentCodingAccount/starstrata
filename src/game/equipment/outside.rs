@@ -18,7 +18,8 @@ use super::carried::contents;
 use super::{Carried, Location, StorageUnit};
 use crate::game::defs::{Defs, StorageDef};
 use crate::game::read;
-use crate::game::world::{Item, PersistId, Position, TileKind};
+use crate::game::storage;
+use crate::game::world::{Item, PersistId, Position};
 
 /// How far, in tiles each way, a character reaches into an outside
 /// container.
@@ -27,11 +28,12 @@ pub const REACH: i32 = 1;
 /// What `container` holds, if it is a container: its item kind's
 /// `storage`, or for a storage unit its tile kind's.
 pub fn storage_def(world: &World, container: Entity) -> Option<&StorageDef> {
-    let defs = world.resource::<Defs>();
     if world.get::<StorageUnit>(container).is_some() {
-        return defs.tile(TileKind::Storage).storage.as_ref();
+        let at = *world.get::<Position>(container)?;
+        return storage::tile_def(world, at)?.storage.as_ref();
     }
     let it = world.get::<Item>(container)?;
+    let defs = world.resource::<Defs>();
     defs.item(it.item_type_id)?.storage.as_ref()
 }
 

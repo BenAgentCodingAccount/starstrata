@@ -33,11 +33,12 @@ pub enum Structure {
     IvStand,
     Sleeper,
     BodyScanner,
+    Recharger,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 22] = [
+    pub const ALL: [Structure; 23] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -60,6 +61,7 @@ impl Structure {
         Structure::IvStand,
         Structure::Sleeper,
         Structure::BodyScanner,
+        Structure::Recharger,
     ];
 }
 
@@ -98,8 +100,8 @@ impl SiteAction {
     /// `Window`, `Table`, `Bunk`, `Locker` and `Hydroponics` are 22..=26.
     /// `Lay(Cable)` is 7, the code of the old cable structure;
     /// `TakeUp(Cable)` is 27. The medbay's `OperatingTable`, `MedicalBed`,
-    /// `IvStand`, `Sleeper` and `BodyScanner` are 28..=32. Existing codes
-    /// are never renumbered.
+    /// `IvStand`, `Sleeper` and `BodyScanner` are 28..=32, and
+    /// `Recharger` is 33. Existing codes are never renumbered.
     pub fn as_u8(self) -> u8 {
         match self {
             SiteAction::Mount {
@@ -131,6 +133,7 @@ impl SiteAction {
             SiteAction::Build(Structure::IvStand) => 30,
             SiteAction::Build(Structure::Sleeper) => 31,
             SiteAction::Build(Structure::BodyScanner) => 32,
+            SiteAction::Build(Structure::Recharger) => 33,
             SiteAction::Deconstruct => 8,
         }
     }
@@ -169,6 +172,7 @@ impl SiteAction {
             30 => Some(SiteAction::Build(Structure::IvStand)),
             31 => Some(SiteAction::Build(Structure::Sleeper)),
             32 => Some(SiteAction::Build(Structure::BodyScanner)),
+            33 => Some(SiteAction::Build(Structure::Recharger)),
             _ => None,
         }
     }
@@ -529,6 +533,7 @@ mod tests {
                 SiteAction::Build(Structure::IvStand),
                 SiteAction::Build(Structure::Sleeper),
                 SiteAction::Build(Structure::BodyScanner),
+                SiteAction::Build(Structure::Recharger),
                 SiteAction::Deconstruct,
             ]
         );
@@ -667,7 +672,7 @@ mod tests {
             SiteAction::from_u8(32),
             Some(SiteAction::Build(Structure::BodyScanner))
         );
-        assert!(SiteAction::from_u8(33).is_none());
+        assert!(SiteAction::from_u8(34).is_none());
         assert!(SiteAction::from_u8(255).is_none());
     }
 
