@@ -95,7 +95,10 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
         | PlayerCommand::DebugHurt { .. }
         | PlayerCommand::DebugHeal
         | PlayerCommand::Treat { .. }
-        | PlayerCommand::TransferReagents { .. } => {}
+        | PlayerCommand::TransferReagents { .. }
+        | PlayerCommand::LoadAmmo { .. }
+        | PlayerCommand::Unload { .. }
+        | PlayerCommand::Reload => {}
     }
 }
 

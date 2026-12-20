@@ -121,6 +121,11 @@ pub enum ComponentRecord {
     Operation(crate::game::medical::Operation),
     /// `OrganDamage`: an organ item's damage. SAVE_VERSION 41+.
     OrganDamage(u32),
+    /// `Rounds`: what is in a magazine or power cell (one without is
+    /// full). SAVE_VERSION 47+.
+    Rounds(u32),
+    /// `GunLoad`: what is in a gun (one without is full). SAVE_VERSION 47+.
+    GunLoad(crate::game::guns::GunLoad),
 }
 
 /// Record of a character's `Equipment`.

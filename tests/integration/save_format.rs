@@ -234,6 +234,9 @@ fn sample_commands() -> Vec<PlayerCommand> {
             patient: Some(9),
         },
         PlayerCommand::TransferReagents { from: 4, to: 5 },
+        PlayerCommand::LoadAmmo { ammo: 4, into: 5 },
+        PlayerCommand::Unload { item: 5 },
+        PlayerCommand::Reload,
     ]
 }
 
@@ -363,6 +366,13 @@ fn sample_defs() -> starstrata::game::Defs {
                     threshold: 8,
                     pct: 50,
                 }],
+            }),
+            gun: Some(starstrata::game::defs::GunDef {
+                feed: starstrata::game::defs::GunFeed::Loose { item: 1, holds: 6 },
+            }),
+            clip: Some(starstrata::game::defs::ClipDef {
+                holds: 12,
+                round: Some(1),
             }),
             gas_capacity: 100,
             medicine: Some(starstrata::game::defs::MedicineDef {
@@ -675,6 +685,11 @@ fn sample_components() -> Vec<ComponentRecord> {
             done: 2,
         }),
         ComponentRecord::OrganDamage(450),
+        ComponentRecord::Rounds(7),
+        ComponentRecord::GunLoad(starstrata::game::guns::GunLoad {
+            fed: Some(5),
+            chambered: true,
+        }),
     ]
 }
 
@@ -777,6 +792,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (44, 0xc474260b25f1a632),
     (45, 0x6a9352ecd28c6ee7),
     (46, 0x4050fe8b9451f8a7),
+    // 47: guns and ammunition (`gun` and `clip` on item definitions, the
+    // `Rounds` and `GunLoad` components, the load, unload and reload
+    // commands).
+    (47, 0x302712728a98d131),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

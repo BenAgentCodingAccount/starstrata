@@ -109,6 +109,7 @@ starstrata/
 │   │   ├── structure_damage/  # `hit_tile`: the one rule for damaging tiles (thresholds, breaking; `toughness` in `tiles.ron`, damage kept in `world/tile_damage.rs`)
 │   │   ├── subfloor/    # The subfloor layer's rules: what can be laid or taken up where, and what a floor's removal bares (the sets live in each `TileMap`; kinds in `subfloor.ron`)
 │   │   ├── fixtures/    # Wall fixtures (wall lights): where they hang, building and taking them down, switching (the data is in `world/fixtures.rs`, kept by each `TileMap`)
+│   │   ├── guns/        # Guns (see docs/design/projectiles.md): what is loaded in guns, magazines and power cells, loading and reloading (`ammo.rs`), `gun_system`
 │   │   ├── pull/        # Pulling a person or loose item behind you (`Pulling`; `movement_system` takes the command and brings it along)
 │   │   ├── look/        # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)
@@ -118,7 +119,7 @@ starstrata/
 │   │   └── demo_scene/, demo_levels.rs, test_room.rs   # Starting scenes, drawn as text floor plans (`demo_scene/plan.rs`: the legend): the station's level 0 (`station.rs`), its reactor hall and lounge (`demo_levels.rs`), the shuttle (`shuttle.rs`), the outpost (`outpost/`)
 │   ├── render/          # Viewports: terminal, snapshots, UI (`ui/`, one file per screen: the death screen is `death.rs`), HUD readouts (`hud.rs`; the health doll and terminal health line: `health_hud.rs`; what the body does to sight: `vision.rs`; bodies in words, the analyzer's readout: `medical_text.rs`), mouse (`mouse/`: reach and clicks, the right-click menu, tooltip and look window); `graphics/` behind the feature
 │   │                    #   `sprite_registry/`: sprite ids from the defs' keys (`gear.rs`: worn and held pictures; `fixtures.rs`: wall lights lit and dark); `snapshot/layers/`: a character's sprite layers (body and gear, `layers.ron` order); `snapshot/laid.rs`: what is laid under each tile and where it shows; `snapshot/air.rs`: how the air looks (flow and thinness, from pressures); `snapshot/power.rs`: the power readout (unpowered machines, dark lights)
-│   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`), medicine rows and labels (`medicine.rs`)
+│   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`), medicine rows and labels (`medicine.rs`), ammunition rows and labels (`ammo.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
 ├── assets/defs/         # Human-editable definitions (items, structures, tiles, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery; `sprite` keys name the art)

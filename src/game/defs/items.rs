@@ -63,6 +63,12 @@ pub struct ItemDef {
     /// What it does against attacks while worn. Default: nothing.
     #[serde(default)]
     pub armor: Option<super::ArmorDef>,
+    /// For guns: what feeds it. Default: not a gun.
+    #[serde(default)]
+    pub gun: Option<super::GunDef>,
+    /// For magazines and power cells: what it holds. Default: neither.
+    #[serde(default)]
+    pub clip: Option<super::ClipDef>,
     /// For gas tanks: the gas it holds when full, in the atmosphere's
     /// units. Default 0: not a tank.
     #[serde(default)]

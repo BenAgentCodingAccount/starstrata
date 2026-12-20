@@ -25,6 +25,7 @@ pub mod engine;
 pub mod equipment;
 pub mod fixtures;
 pub mod grid;
+pub mod guns;
 pub mod heading;
 pub mod items;
 pub mod level;

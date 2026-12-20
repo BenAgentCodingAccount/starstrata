@@ -91,6 +91,9 @@ pub fn allowed_lying(command: &PlayerCommand) -> bool {
         | C::SwapHands
         | C::ToggleInternals
         | C::TransferReagents { .. }
+        | C::LoadAmmo { .. }
+        | C::Unload { .. }
+        | C::Reload
         | C::DebugHurt { .. }
         | C::DebugHeal => true,
         C::Treat { patient, .. } => patient.is_none(),

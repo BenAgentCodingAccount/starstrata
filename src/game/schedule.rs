@@ -70,7 +70,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// The fixed-order schedule every engine runs:
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → board → dock → flight → tile_damage → work → power → atmosphere
-/// → light → item → crew_plan → crew_move → medical → fall.
+/// → light → item → gun → crew_plan → crew_move → medical → fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
     // One thread: the chain fixes the order, and no system runs beside another.
@@ -102,7 +102,9 @@ pub(crate) fn default_schedule() -> Schedule {
             // Lighting runs after power and atmosphere. It caches the
             // derived light map and recomputes only when its inputs change.
             light_system,
-            item_system,
+            // Items, then guns: both on what the player carries. (Nested: a
+            // system tuple holds at most 20.)
+            (item_system, crate::game::guns::gun_system).chain(),
             crew_plan_system,
             crew_move_system,
             // Every body's tick: breathing, exposure, organs, healing.

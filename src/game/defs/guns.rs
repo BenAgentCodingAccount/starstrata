@@ -1,0 +1,119 @@
+//! Guns and what feeds them (`items.ron`'s `gun` and `clip`,
+//! `docs/design/projectiles.md`, decision 14).
+
+use serde::{Deserialize, Serialize};
+
+use super::{Defs, ItemDef};
+
+/// What makes an item a gun.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GunDef {
+    /// What it shoots from.
+    pub feed: GunFeed,
+}
+
+/// Where a gun's shots come from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GunFeed {
+    /// A magazine or power cell of kind `item` (an item with a `clip`)
+    /// that goes in whole.
+    Clip {
+        /// The magazine's or cell's kind.
+        item: u16,
+    },
+    /// Rounds of kind `item` loaded into the gun itself, up to `holds`.
+    Loose {
+        /// The round's kind.
+        item: u16,
+        /// Most it holds.
+        holds: u32,
+    },
+}
+
+impl GunFeed {
+    /// The item kind that loads it.
+    pub fn item(self) -> u16 {
+        match self {
+            GunFeed::Clip { item } | GunFeed::Loose { item, .. } => item,
+        }
+    }
+}
+
+/// What makes an item a magazine or a power cell. One is made full.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClipDef {
+    /// Most rounds (or shots' worth of charge) it holds.
+    pub holds: u32,
+    /// The round it holds, loaded by hand. Default: none, a power cell.
+    #[serde(default)]
+    pub round: Option<u16>,
+}
+
+impl Defs {
+    /// The magazine or cell that feeds gun `gun`, if one does.
+    pub fn clip_of(&self, gun: &GunDef) -> Option<&ClipDef> {
+        match gun.feed {
+            GunFeed::Clip { item } => self.item(item)?.clip.as_ref(),
+            GunFeed::Loose { .. } => None,
+        }
+    }
+
+    /// Check every gun, magazine and cell: one to a stack, holding
+    /// something, fed by what can feed it.
+    pub(super) fn validate_guns(&self) -> Result<(), String> {
+        for def in &self.items {
+            if let Some(fault) = self.gun_fault(def) {
+                return Err(format!("items.ron: {} {fault}", def.name));
+            }
+        }
+        Ok(())
+    }
+
+    fn gun_fault(&self, def: &ItemDef) -> Option<&'static str> {
+        if (def.gun.is_some() || def.clip.is_some()) && def.max_stack != 1 {
+            return Some("(a gun, magazine or cell) needs max_stack 1");
+        }
+        if def.gun.is_some() && def.clip.is_some() {
+            return Some("is both a gun and a magazine");
+        }
+        if let Some(clip) = &def.clip {
+            if clip.holds == 0 {
+                return Some("clip must hold something");
+            }
+            if clip.round.is_some_and(|r| self.item(r).is_none()) {
+                return Some("clip holds an unknown round");
+            }
+        }
+        match def.gun.as_ref()?.feed {
+            GunFeed::Clip { item } if self.item(item)?.clip.is_none() => {
+                Some("gun is fed by an item with no clip")
+            }
+            GunFeed::Loose { holds: 0, .. } => Some("gun must hold something"),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn check(name: &str, change: impl FnOnce(&mut ItemDef)) -> Result<(), String> {
+        let mut defs = Defs::builtin().clone();
+        let def = defs.items.iter_mut().find(|d| d.name == name).unwrap();
+        change(def);
+        defs.validate_guns()
+    }
+
+    #[test]
+    fn bad_guns_and_clips_are_refused() {
+        assert!(check("Pistol", |_| ()).is_ok());
+        assert!(check("Pistol", |d| d.max_stack = 2).is_err());
+        let fed_by = |item| GunFeed::Clip { item };
+        assert!(check("Pistol", |d| d.gun.as_mut().unwrap().feed = fed_by(1)).is_err());
+        let clip = |holds, round| Some(ClipDef { holds, round });
+        assert!(check("Pistol", |d| d.clip = clip(5, None)).is_err());
+        assert!(check("Pistol Magazine", |d| d.clip = clip(0, None)).is_err());
+        assert!(check("Pistol Magazine", |d| d.clip = clip(5, Some(9999))).is_err());
+    }
+}

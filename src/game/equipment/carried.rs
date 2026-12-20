@@ -72,7 +72,7 @@ pub fn is_within(world: &World, ancestor: Entity, target: Entity) -> bool {
 }
 
 /// Mass of `item` in grams: its stack's (per-unit mass times count) plus
-/// everything inside it. An unknown kind weighs nothing.
+/// everything inside it and loaded in it. An unknown kind weighs nothing.
 pub fn item_mass_g(world: &World, item: Entity) -> u64 {
     let own = world.get::<Item>(item).map_or(0, |i| {
         let unit = world
@@ -81,10 +81,11 @@ pub fn item_mass_g(world: &World, item: Entity) -> u64 {
             .map_or(0, |d| d.mass_g);
         u64::from(unit) * u64::from(i.stack_count)
     });
-    own + contents(world, item)
-        .iter()
-        .map(|&inner| item_mass_g(world, inner))
-        .sum::<u64>()
+    own + crate::game::guns::ammo::loaded_mass_g(world, item)
+        + contents(world, item)
+            .iter()
+            .map(|&inner| item_mass_g(world, inner))
+            .sum::<u64>()
 }
 
 /// Mass of everything `who` carries, in grams: hands, worn and nested.

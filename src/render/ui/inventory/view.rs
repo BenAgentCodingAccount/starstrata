@@ -13,6 +13,8 @@ use crate::game::GameEngine;
 pub struct ItemInfo {
     /// Its `PersistId` (what the commands take).
     pub id: u64,
+    /// Its kind (`items.ron` id).
+    pub kind: u16,
     /// Its kind's name.
     pub name: String,
     /// How many are in the stack.
@@ -27,6 +29,8 @@ pub struct ItemInfo {
     pub wear: Vec<EquipSlot>,
     /// What it is and holds, when it is medicine.
     pub medicine: Option<super::medicine::MedicineInfo>,
+    /// What is loaded in it, when it is a gun, magazine or power cell.
+    pub ammo: Option<crate::game::view::AmmoView>,
     /// Whether it is wound care (bandages and the like).
     pub wound_care: bool,
     /// Whether it is a health analyzer.
@@ -41,11 +45,13 @@ pub struct ItemInfo {
 }
 
 impl ItemInfo {
-    /// `Name`, `Name x3`, or for a bottle or syringe `Name (what it
-    /// holds)`.
+    /// `Name`, `Name x3`, or for a bottle, syringe, gun or magazine
+    /// `Name (what it holds)`.
     pub fn label(&self) -> String {
         if let Some(m) = self.medicine.as_ref().filter(|m| m.refillable()) {
             format!("{} ({})", self.name, m.summary)
+        } else if let Some(a) = &self.ammo {
+            format!("{} ({})", self.name, super::ammo::summary(a))
         } else if self.count > 1 {
             format!("{} x{}", self.name, self.count)
         } else {
@@ -227,6 +233,7 @@ impl InventoryView {
         };
         let info = |row: &CarriedRow| ItemInfo {
             id: row.id,
+            kind: row.kind,
             name: row.name.clone(),
             count: row.count,
             mass_g: row.mass_g,
@@ -234,6 +241,7 @@ impl InventoryView {
             storage: row.storage,
             wear: defs.item(row.kind).map_or(Vec::new(), |d| d.slots.clone()),
             medicine: row.medicine.as_ref().map(|m| MedicineInfo::of(defs, m)),
+            ammo: row.ammo,
             wound_care: row.wound_care,
             scans: row.scans,
             size: defs.size_class(row.kind),

@@ -16,6 +16,7 @@
 //! `PlayerCommand` the caller enqueues (AGENTS.md Rule #3).
 
 mod actions;
+mod ammo;
 mod cursor;
 mod elements;
 mod item_menu;
@@ -365,6 +366,10 @@ impl InventoryScreen {
                 }),
                 cx,
             ),
+            ItemChoice::Load { ammo, into } => {
+                self.act(Act::Enqueue(PlayerCommand::LoadAmmo { ammo, into }), cx)
+            }
+            ItemChoice::Unload => self.act(Act::Enqueue(PlayerCommand::Unload { item }), cx),
             ItemChoice::ScanSelf => InvEffect::ScanSelf,
             ItemChoice::Transfer { from, to } => self.act(
                 Act::Enqueue(PlayerCommand::TransferReagents { from, to }),

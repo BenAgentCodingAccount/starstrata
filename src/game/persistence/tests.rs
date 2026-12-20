@@ -909,6 +909,11 @@ fn every_saved_component_round_trips_in_codec_order() {
             done: 1,
         }),
         ComponentRecord::OrganDamage(7),
+        ComponentRecord::Rounds(3),
+        ComponentRecord::GunLoad(crate::game::guns::GunLoad {
+            fed: Some(3),
+            chambered: false,
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one
