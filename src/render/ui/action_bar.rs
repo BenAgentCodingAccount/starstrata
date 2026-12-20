@@ -9,6 +9,10 @@ pub const ACTION_BAR_WIDTH: u32 = 320;
 pub const ACTION_BAR_HEIGHT: u32 = 16;
 /// Gap between the bottom of the window and the bottom of the action bar.
 pub const ACTION_BAR_MARGIN: u32 = 24;
+/// The fill of building and other work, `#2ECC71`, here and on a site.
+pub const BUILD_FILL: (u8, u8, u8, u8) = (46, 204, 113, 255);
+/// The fill of taking something down, `#E67E22`, here and on a site.
+pub const DECONSTRUCT_FILL: (u8, u8, u8, u8) = (230, 126, 34, 255);
 /// Inset of the coloured fill inside the bar's track.
 const ACTION_BAR_INSET: u32 = 2;
 
@@ -39,9 +43,9 @@ pub fn action_bar_elements(
     let total = u32::from(action.total.max(1));
     let fill_w = inner_w * u32::from(action.progress.min(action.total)) / total;
     let fill = if action.deconstruct {
-        (230, 126, 34, 255)
+        DECONSTRUCT_FILL
     } else {
-        (46, 204, 113, 255)
+        BUILD_FILL
     };
     let mut elements = vec![UiElement::Panel {
         x: track_x,

@@ -1120,7 +1120,7 @@ fn write_test_sprite(dir: &std::path::Path, name: &str) {
     save_buffer(path, &pixels, 16, 16, image::ColorType::Rgba8).unwrap();
 }
 
-// --- Construction site overlay and progress bar tests ---
+// --- Construction site overlay tests ---
 
 const FLOOR_COLOR: Color = Color {
     r: 220,
@@ -1134,19 +1134,6 @@ const OUTLINE_COLOR: Color = Color {
     b: 15,
     a: 255,
 }; // #F1C40F
-const GREEN_BAR: Color = Color {
-    r: 46,
-    g: 204,
-    b: 113,
-    a: 255,
-}; // #2ECC71
-const ORANGE_BAR: Color = Color {
-    r: 230,
-    g: 126,
-    b: 34,
-    a: 255,
-}; // #E67E22
-
 fn overlay_camera() -> Camera {
     // Position the camera so world (0, 0) maps to screen (0, 0): tile
     // (0, 0) then covers [0, 16) x [0, 16) at zoom 16.
@@ -1160,48 +1147,13 @@ fn fill_floor(fb: &mut FrameBuffer) {
     let _ = fb.fill_rect(0, 0, 32, 32, FLOOR_COLOR);
 }
 
-fn test_site(progress: u16, deconstruct: bool) -> SiteView {
+fn test_site() -> SiteView {
     SiteView {
         x: 0,
         y: 0,
         label: "Wall".to_string(),
-        progress,
-        deconstruct,
-    }
-}
-
-#[test]
-fn draw_site_overlays_build_bar_is_green() {
-    // Zoom 16 -> a tile is 16 px. Progress 20/40 -> an 8-px-wide bar across
-    // the bottom-left half of the tile.
-    let mut fb = FrameBuffer::new(32, 32).unwrap();
-    fill_floor(&mut fb);
-    let cam = overlay_camera();
-    draw_site_overlays(&[test_site(20, false)], &cam, &mut fb, None).unwrap();
-
-    for y in 14..16 {
-        for x in 0..8 {
-            assert_eq!(fb.pixel(x, y), Some(GREEN_BAR), "green bar at ({x}, {y})");
-        }
-    }
-    // Floor colour shows above the bar.
-    assert_eq!(fb.pixel(4, 10), Some(FLOOR_COLOR));
-    // With no site.png, a #F1C40F outline is drawn around the tile.
-    assert_eq!(fb.pixel(0, 0), Some(OUTLINE_COLOR));
-    assert_eq!(fb.pixel(15, 15), Some(OUTLINE_COLOR));
-}
-
-#[test]
-fn draw_site_overlays_deconstruct_bar_is_orange() {
-    let mut fb = FrameBuffer::new(32, 32).unwrap();
-    fill_floor(&mut fb);
-    let cam = overlay_camera();
-    draw_site_overlays(&[test_site(20, true)], &cam, &mut fb, None).unwrap();
-
-    for y in 14..16 {
-        for x in 0..8 {
-            assert_eq!(fb.pixel(x, y), Some(ORANGE_BAR), "orange bar at ({x}, {y})");
-        }
+        progress: 0,
+        deconstruct: false,
     }
 }
 
@@ -1211,7 +1163,7 @@ fn draw_site_overlays_sprite_draws_opaque_pixels() {
     fill_floor(&mut fb);
     let cam = overlay_camera();
     let sprite = Sprite::new_test(16, 16, 255, 0, 0, 255); // opaque red
-    draw_site_overlays(&[test_site(0, false)], &cam, &mut fb, Some(&sprite)).unwrap();
+    draw_site_overlays(&[test_site()], &cam, &mut fb, Some(&sprite)).unwrap();
 
     // The opaque site.png sprite appears over the tile.
     assert_eq!(
@@ -1230,7 +1182,7 @@ fn draw_site_overlays_outline_when_no_sprite() {
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     fill_floor(&mut fb);
     let cam = overlay_camera();
-    draw_site_overlays(&[test_site(0, false)], &cam, &mut fb, None).unwrap();
+    draw_site_overlays(&[test_site()], &cam, &mut fb, None).unwrap();
 
     assert_eq!(fb.pixel(0, 0), Some(OUTLINE_COLOR));
     assert_eq!(fb.pixel(15, 0), Some(OUTLINE_COLOR));
@@ -1253,7 +1205,7 @@ fn draw_site_overlays_alpha_blends_transparent_centre() {
             [0, 0, 0, 0] // transparent centre
         }
     });
-    draw_site_overlays(&[test_site(0, false)], &cam, &mut fb, Some(&sprite)).unwrap();
+    draw_site_overlays(&[test_site()], &cam, &mut fb, Some(&sprite)).unwrap();
 
     // Centre pixel still shows the floor colour (alpha-0 blends through).
     assert_eq!(fb.pixel(8, 8), Some(FLOOR_COLOR));

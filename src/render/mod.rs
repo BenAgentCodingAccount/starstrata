@@ -28,9 +28,13 @@ pub mod input;
 #[cfg(test)]
 mod item_flow_tests;
 #[cfg(feature = "graphics")]
+pub mod job_bars;
+#[cfg(feature = "graphics")]
 pub mod lighting;
 pub mod medical_text;
 pub mod mouse;
+#[cfg(feature = "graphics")]
+pub mod order_lines;
 #[cfg(feature = "graphics")]
 pub mod reorient;
 #[cfg(feature = "graphics")]
@@ -39,6 +43,7 @@ pub mod selection;
 pub mod shots;
 pub mod sight;
 pub mod snapshot;
+pub mod speed_buttons;
 pub mod sprite_registry;
 pub mod terminal;
 pub mod ui;

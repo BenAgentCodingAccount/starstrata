@@ -18,6 +18,7 @@ mod screens;
 mod selection;
 mod state;
 mod time_control;
+mod top_hud;
 mod window_app;
 
 use std::io;
@@ -76,9 +77,9 @@ pub(crate) fn run_graphics_loop(
 }
 
 /// Send this frame's queued inputs to the open screen, or to the game when
-/// none is open. With no screen open, clicks on the inventory tab or panel
-/// are the panel's, and so are keys while its popup is open. Returns
-/// `true` to quit.
+/// none is open. With no screen open, clicks on the speed buttons are
+/// theirs, clicks on the inventory tab or panel are the panel's, and so are
+/// keys while its popup is open. Returns `true` to quit.
 fn route_inputs(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -88,7 +89,10 @@ fn route_inputs(
     use starstrata::render::ui::{route_input, Route};
     let mut quit = false;
     for input in std::mem::take(&mut handler.inputs) {
-        if !ui.screens.any_open() && to_inventory(input, engine, backend, handler, ui) {
+        if !ui.screens.any_open()
+            && (top_hud::click(input, backend, handler, &mut ui.time)
+                || to_inventory(input, engine, backend, handler, ui))
+        {
             continue;
         }
         match route_input(ui.screens.any_open(), input) {

@@ -121,7 +121,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|e| format!("Tilemap draw failed: {}", e))?;
 
     // Load the real site overlay sprite (tiles/site.png) and draw construction
-    // site overlays and progress bars on top of the tiles. The overlay is
+    // site overlays on top of the tiles. The overlay is
     // alpha-blended, so the mostly-transparent site.png leaves the floor
     // visible at its transparent centre instead of painting the tile black.
     let site_sprite = SpriteLoader::load_sprite(&sprite_dir.join("tiles").join("site.png"))
@@ -141,21 +141,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         csl.round() as u32,
         cst.round() as u32,
         centre_px
-    );
-
-    // Report a pixel from the demonstration site's progress bar.
-    let (sl, _) = cam.world_to_screen(90.0, 91.0);
-    let (sr, sb) = cam.world_to_screen(91.0, 92.0);
-    let left = sl.round() as u32;
-    let bottom = sb.round() as u32;
-    let full_w = (sr - sl).round() as u32;
-    let bar_w = full_w * 10 / 20;
-    let bar_px = fb.pixel(left + bar_w / 2, bottom - 1);
-    println!(
-        "Site progress bar pixel at ({}, {}): {:?} (expected green #2ECC71)",
-        left + bar_w / 2,
-        bottom - 1,
-        bar_px
     );
 
     // Report pixels along the corridor: next to the breach and far from it.

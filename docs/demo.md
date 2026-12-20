@@ -65,7 +65,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Zoom out | `-` | `-` |
 | Wait / skip turn | `Space` / `.` | — |
 | Pause / go on | — | `Space` |
-| Speed 1x / 2x / 3x (also unpauses) | — | `1` / `2` / `3` with no menu open |
+| Speed 1x / 2x / 3x (also unpauses) | — | `1` / `2` / `3` with no menu open, or the buttons in the top-right corner |
 | Close the open screen, else the escape menu (pauses: Resume, Save, Load, Help, Settings, Exit) | — | `Esc` |
 | Quit | `Esc` / `Ctrl+C` | Escape menu → Exit, `Alt+F4`, or the window's close button |
 | Subfloor view: show the cables under every floor (F2) | — | `F2` |
@@ -97,6 +97,9 @@ The table below lists every mapped action and its key bindings in each mode.
 - **Left click** otherwise does the thing's default use from `assets/defs/`: opens or closes a door, seals an airlock, switches a machine, takes a helm, picks up an item's whole stack. Crew open an inspect window (they are not disturbed); anything with no use (a wall, the floor, storage for now) opens the detailed look window. Using and picking up reach only the player's own tile and the three in front (straight ahead and both front diagonals). A near tile the player doesn't face turns them first (click again to act); a far tile turns them towards it and says "Too far". `E` still acts straight ahead only.
 - **Right click** opens a menu at the cursor for that tile: the use ("Open", "Seal", "Switch off", "Take the helm"), "Pick up" for each stack, "Inspect" for each crew member, "Deconstruct" or "Cancel ..." for a site, "Build..." (the build menu for that tile) and "Detailed look". Choosing a row turns the player if needed and acts at once; building and deconstructing need the tile straight ahead, as with `B`. Click a row or use the arrows and `Enter`; `Esc` or a click outside closes it.
 - **Orders (free camera, people selected):** a right click opens the orders for that tile, on docked ships too: "Move here" (everyone selected, each to a tile of their own), "Build...", "Repair", "Deconstruct", "Pick up", "Take from ..." a storage unit or box, and "Put down..." what the closest of them has. All but moving go to the closest of them who can do it; a grey row is one nobody can do now, and says what it takes. Choosing a row replaces that person's orders; with `Shift` held it is added after them, grey rows too when someone has orders (to fetch the materials first, say). With nobody selected a right click opens the detailed look window.
+- **The top of the window (graphics only):** the speed buttons on the right show how fast the game runs and take clicks ("Pause" reads "PAUSED" while it is). The middle says how you are playing: "RTS VIEW" with nobody possessed, else "CONTROLLING: Engineer [Tab to exit]".
+- **Progress bars (graphics only):** every building site work has begun on has one bar with its percentage, however many people work on it: green to build or repair, orange to take down. Someone treating a wound or giving medicine has a blue one above them.
+- **Orders at a glance (free camera):** faint lines run from each selected person through the tiles they are ordered to, in turn, with a dot on each. The lines are straight; people walk round walls.
 - Every open menu takes clicks: a click on a row chooses it (as `Enter`), a click outside closes the menu (as `Esc`). The detailed look window closes on `Esc`, `Enter` or any click.
 - **Pick up (`G`):** When there is more than one item on the player's tile, or a single stack larger than 1, `G` opens a pick-up list showing each stack (`"{name} x{count}"`) sorted by id. Choose a stack with Up/Down or a number key, then `Enter`: a single item is taken at once, and a larger stack opens a prompt asking how many to take (up to what fits; the default is the most that fits). `G` or `Esc` closes the list. With a single stack of 1 and room in the inventory, `G` picks it up immediately. If nothing fits, it shows "Inventory full".
 
@@ -120,7 +123,7 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Stairs** | Crew quarters at (70, 84), level 0 | Climb north to the **upper deck** (level +1); walk back south onto the stairwell to drop down onto them |
 | **Ladder** | Engineering at (112, 84), levels 0 and −1 | Climb down to the **lower deck** (level −1) and back up with `Page Down` / `Page Up` or the right-click menu on your own tile |
 
-The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner.
+The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
 
 ### Tile colors (graphics) / glyphs (terminal)
 
@@ -166,7 +169,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 **Opening the build menu:** Face the tile you want to build on and press **B**. A menu appears listing every valid action for that tile (build options first, then Deconstruct if allowed). Rows show the structure name and its cost, e.g. `Wall — 1 Steel Sheet`.
 
-**Placing a site:** Move the selection with **Up/Down** arrows or press a digit key (`1`–`9`) to jump to a row. Press **Enter** to confirm. If you can afford the cost, the site is placed **and work starts immediately** — you don't need to press **E**. A progress bar appears on the tile.
+**Placing a site:** Move the selection with **Up/Down** arrows or press a digit key (`1`–`9`) to jump to a row. Press **Enter** to confirm. If you can afford the cost, the site is placed **and work starts immediately** — you don't need to press **E**. A progress bar with its percentage appears on the tile.
 
 **Working:** While you stand still facing the site, the work goes on, and takes 20 ticks to finish. People nobody possesses work at half that speed (40 ticks); several on one site add up. Let go of someone mid-work and they finish that site (or the treatment they are giving) before going back to their routine. Moving (WASD), or turning away from the site with the arrow keys, stops the work and keeps the progress. Turning back doesn't resume it on its own: press **E** on the site to resume.
 

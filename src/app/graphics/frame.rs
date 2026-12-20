@@ -34,11 +34,17 @@ pub(super) fn compose_frame(
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
-        // Only the free camera selects: the rings wait while someone is
-        // possessed.
+        // Only the free camera selects: the rings and orders wait while
+        // someone is possessed.
         if engine.player().is_none() {
             let selected = ui.selection.ids();
             starstrata::render::selection::push_rings(&mut snapshot, engine, selected, cam.zoom());
+            starstrata::render::order_lines::push_order_lines(
+                &mut snapshot,
+                engine,
+                selected,
+                cam.zoom(),
+            );
         }
     }
     snapshot.atmos_overlay = ui.view.atmos;
@@ -46,6 +52,9 @@ pub(super) fn compose_frame(
     snapshot.laid.show_all = ui.view.subfloor;
     ui.sight = starstrata::render::sight::look_around(engine, &snapshot);
     snapshot.grids.sight = ui.sight.clone();
+    if let Some(cam) = camera(backend) {
+        starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);
+    }
     push_atmos_legend(&mut snapshot);
     // Path dots go first so they draw behind the overlay and menus.
     if ui.view.path_debug {
@@ -71,20 +80,8 @@ pub(super) fn compose_frame(
             starstrata::render::ui::action_bar_elements(action, backend.width(), backend.height());
         snapshot.ui.extend(bar);
     }
-    snapshot.ui.push(starstrata::render::hud::level_badge(
-        snapshot.level,
-        backend.width(),
-    ));
-    let speed = ui.time.speed().factor();
-    let badge = starstrata::render::hud::speed_badge(speed, backend.width());
-    snapshot.ui.extend(badge);
-    if let Some(player) = engine.player() {
-        let pulled = engine.pulled_by(player).map(|(_, name)| name);
-        let resting = engine.resting(player);
-        let width = backend.width();
-        let badge = starstrata::render::hud::doing_badge(resting, pulled.as_deref(), width);
-        snapshot.ui.extend(badge);
-    }
+    let top = super::top_hud::elements(snapshot.level, engine, backend, handler, ui);
+    snapshot.ui.extend(top);
     push_message(&mut snapshot, backend, ui);
     push_crosshair(&mut snapshot, engine, backend, handler, ui);
     snapshot
@@ -175,7 +172,7 @@ fn push_screens(
 
 /// Refresh the hovered tile's look when the cursor moved to another tile or
 /// the game ticked. Nothing is hovered while a screen is open, nor under
-/// the inventory panel or its tab.
+/// the inventory panel, its tab or the speed buttons.
 fn update_hover(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -187,7 +184,7 @@ fn update_hover(
         .filter(|_| !ui.screens.any_open())
         .filter(|&(x, y)| {
             let fb = window_to_fb(handler, backend, x as i32, y as i32);
-            !ui.inventory.covers(fb, engine, backend)
+            !ui.inventory.covers(fb, engine, backend) && !super::top_hud::covers(fb, backend)
         })
         .and_then(|cursor| tile_at_cursor(handler, backend, cursor))
         .filter(|&tile| ui.sees(tile));
@@ -223,7 +220,7 @@ fn push_crosshair(
         return;
     };
     let aim = window_to_fb(handler, backend, x as i32, y as i32);
-    if ui.inventory.covers(aim, engine, backend) {
+    if ui.inventory.covers(aim, engine, backend) || super::top_hud::covers(aim, backend) {
         return;
     }
     let Some(cam) = camera(backend) else {
