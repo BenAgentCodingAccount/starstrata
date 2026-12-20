@@ -61,7 +61,7 @@ fn lying_you_cannot_work_but_can_treat_yourself() {
     engine.tick();
     assert!(engine
         .ecs
-        .resource::<crate::game::schedule::TickCommands>()
+        .resource::<crate::game::orders::TickCommands>()
         .0
         .is_empty());
 }

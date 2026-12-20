@@ -255,7 +255,7 @@ pub struct SimState {
     /// state: hashed by `canonical_hash()` and preserved by save/load so runs
     /// replay identically.
     pub rng_state: u64,
-    /// PersistId of the designated player entity, if any.
+    /// PersistId of the person the player possesses, if any.
     pub player: Option<u64>,
     /// Every grid (station or ship), in id order.
     pub grids: Vec<GridRecord>,
@@ -263,8 +263,9 @@ pub struct SimState {
     pub docks: Vec<crate::game::dock::DockLink>,
     /// All entities with PersistId, sorted by id ascending.
     pub entities: Vec<EntityRecord>,
-    /// Queued player commands, oldest first. SAVE_VERSION 26+: each the
-    /// [`PlayerCommand`] itself, saved by serde, was a `(code, a, b)` tuple.
+    /// Queued commands: by actor, then oldest first. SAVE_VERSION 26+: each
+    /// the [`PlayerCommand`] itself, saved by serde, was a `(code, a, b)`
+    /// tuple; 56+: with its actor.
     /// Loading checks each one (`persistence::commands`).
     ///
     /// [`PlayerCommand`]: crate::game::world::PlayerCommand
@@ -343,12 +344,14 @@ mod tests {
                     ],
                 },
             ],
-            input_buffer: vec![
+            input_buffer: [
                 PlayerCommand::Move(MoveIntent::right()),
                 PlayerCommand::Interact,
                 PlayerCommand::PickUp { item: 0, count: 0 },
                 PlayerCommand::Drop { item: 0, count: 0 },
-            ],
+            ]
+            .map(|command| crate::game::persistence::CommandRecord { actor: 1, command })
+            .to_vec(),
         };
 
         let ron = ron::ser::to_string(&state).unwrap();

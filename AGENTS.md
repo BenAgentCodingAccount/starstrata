@@ -21,7 +21,7 @@ Code comments cite these as "AGENTS.md Rule #N".
 
 1. **The simulation knows nothing of rendering.** `src/game/` never imports graphics, windowing, UI or TUI crates and never names `crate::render`, tests included (`tests/integration/layering.rs` checks). It builds and runs headless; nothing in it needs the `graphics` feature, and the default build must compile without any graphics crate. Viewports read it through `src/game/view/` between or during ticks, read-only, and pick sprites themselves (`src/render/snapshot/entities.rs`). Don't assume one global state shared by viewports. Graphics code lives in `src/render/` behind `#[cfg(feature = "graphics")]`.
 2. **Discrete ticks only.** Every state change happens in a tick (`tick_count`); never pass a frame `dt` into the simulation. The same start state and inputs must give identical results.
-3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. The player gets one command per tick: a turn (`Face`) and the command after it count as one (`take_tick_commands` in `engine/mod.rs`).
+3. **Commands are queued.** Player input becomes `PlayerCommand`s (`Move`, `Interact`, `PlaceSite`, ...), and AI actions are queued intents too; both are resolved inside ticks. Every actor has their own queue and gets one command per tick: a turn (`Face`) and the command after it count as one. A system carries a command out for the actor it names (`take_commands` in `orders.rs`), never for `PossessedActor`, which only says where the player's input goes.
 4. **Fixed system order.** `default_schedule()` in `src/game/schedule.rs` registers every system in an order that is part of determinism: add new systems there, never reorder existing ones.
 5. **No iteration-order leaks.** `HashMap`/`HashSet` are for lookups only (iterating one in `src/game/` is a clippy error, `iter_over_hash_type`). `Query::iter` order changes across save and load: sort by `PersistId` (or position) before order can change a result, as the crew systems do.
 6. **ECS.** Entities are pure IDs with minimal, composable data components. Each tick system is a `bevy_ecs` system (`pub fn name_system(world: &mut World)`, reaching the `Grids` resource through `with_grids`; state kept between ticks goes in a `Local`) and does one well-defined transformation.
@@ -74,7 +74,8 @@ starstrata/
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
 │   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); `tests.rs`
-│   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `TickCommands`, `with_grids`
+│   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
+│   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
 │   │   │   ├── movement/        # face_system, movement_system; the encumbered player's step wait (`step_wait.rs`)
 │   │   │   ├── crew/            # crew_plan_system, crew_move_system

@@ -4,14 +4,14 @@
 //! load, never saved.
 
 use bevy_ecs::world::World;
-use commands::check_command;
 pub use commands::CommandRecord;
 
-use crate::game::engine::{DesignatedPlayer, GameEngine, NextPersistId};
+use crate::game::engine::{GameEngine, NextPersistId, PossessedActor};
 use crate::game::grid::Grids;
 use crate::game::lighting::LightState;
+use crate::game::orders::TickCommands;
 use crate::game::rng::SimRng;
-use crate::game::schedule::{default_schedule, with_grids, TickCommands, TickCount};
+use crate::game::schedule::{default_schedule, with_grids, TickCount};
 use crate::game::systems::PowerState;
 
 mod carried;
@@ -94,7 +94,11 @@ impl GameEngine {
             grids,
             docks: self.grids().docks.links().to_vec(),
             entities,
-            input_buffer: self.input_buffer.iter().copied().collect(),
+            input_buffer: self
+                .orders
+                .iter()
+                .map(|(actor, command)| CommandRecord { actor, command })
+                .collect(),
         }
     }
 
@@ -173,19 +177,15 @@ impl GameEngine {
         }
 
         crate::game::storage::note_kinds(&mut ecs, &grids);
-        ecs.insert_resource(DesignatedPlayer(player_entity));
+        ecs.insert_resource(PossessedActor(player_entity));
         ecs.insert_resource(grids);
         ecs.insert_resource(TickCount(state.tick_count));
         ecs.insert_resource(TickCommands::default());
-        let input_buffer = state
-            .input_buffer
-            .iter()
-            .map(check_command)
-            .collect::<Result<_, _>>()?;
+        let orders = commands::load_queues(&state.input_buffer, &ids)?;
 
         let mut engine = Self {
             ecs,
-            input_buffer,
+            orders,
             schedule,
             debug: false,
         };

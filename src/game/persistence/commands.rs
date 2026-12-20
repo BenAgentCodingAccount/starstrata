@@ -1,4 +1,4 @@
-//! Queued player commands in the save (see
+//! Queued commands in the save (see
 //! [`crate::game::state::SimState::input_buffer`]).
 //!
 //! SAVE_VERSION 26+: each one is the [`PlayerCommand`] itself, saved by serde
@@ -15,17 +15,53 @@
 //! [`MoveIntent::new`]: crate::game::world::MoveIntent::new
 //! [`Heading`]: crate::game::heading::Heading
 
+use std::collections::BTreeMap;
+
+use bevy_ecs::entity::Entity;
+use serde::{Deserialize, Serialize};
+
+use crate::game::orders::CommandQueues;
 use crate::game::world::PlayerCommand;
 
 use super::validate::{bad, LoadError};
 
-/// One saved command.
-pub type CommandRecord = PlayerCommand;
+/// One saved command and the `PersistId` of who carries it out.
+/// SAVE_VERSION 56+: was the command alone, the player's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CommandRecord {
+    /// Who does it.
+    pub actor: u64,
+    /// What they do.
+    pub command: PlayerCommand,
+}
+
+/// Everyone's queues from a save, whose entities are `ids`. Refused when an
+/// actor is not in the save, the records are not by actor (the order they
+/// are saved in), or a command is none the game queues ([`check_command`]).
+pub(super) fn load_queues(
+    records: &[CommandRecord],
+    ids: &BTreeMap<u64, Entity>,
+) -> Result<CommandQueues, LoadError> {
+    if records.windows(2).any(|w| w[0].actor > w[1].actor) {
+        return Err(bad("queued commands are out of actor order"));
+    }
+    let mut queues = CommandQueues::default();
+    for record in records {
+        let Some(&actor) = ids.get(&record.actor) else {
+            return Err(bad(format!(
+                "a queued command is entity {}'s, who is not in the save",
+                record.actor
+            )));
+        };
+        queues.push(record.actor, actor, check_command(&record.command)?);
+    }
+    Ok(queues)
+}
 
 /// The command a loaded record holds, if the game could have queued it:
 /// a `Helm` whose `forward`, `strafe` and `turn` are each -1, 0 or 1. Any
 /// other value fails, and the loader refuses the save.
-pub fn check_command(record: &CommandRecord) -> Result<PlayerCommand, LoadError> {
+fn check_command(record: &PlayerCommand) -> Result<PlayerCommand, LoadError> {
     match *record {
         PlayerCommand::Helm {
             forward,
@@ -51,7 +87,7 @@ mod tests {
 
     /// A record read from save text, as the loader reads it, then checked.
     fn load(text: &str) -> Result<PlayerCommand, String> {
-        let record: CommandRecord = ron::de::from_str(text).map_err(|e| e.to_string())?;
+        let record: PlayerCommand = ron::de::from_str(text).map_err(|e| e.to_string())?;
         check_command(&record).map_err(|e| e.to_string())
     }
 

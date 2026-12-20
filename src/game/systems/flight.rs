@@ -5,10 +5,11 @@ use bevy_ecs::world::World;
 
 use crate::game::collision::TileImpacts;
 use crate::game::defs::Defs;
-use crate::game::engine::DesignatedPlayer;
+use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridId, GridVelocity, Grids};
-use crate::game::schedule::with_grids_and_commands;
-use crate::game::systems::Notice;
+use crate::game::orders::take_commands;
+use crate::game::schedule::with_grids;
+use crate::game::systems::{notify, Notice};
 use crate::game::trig::rotate;
 use crate::game::world::{Piloting, PlayerCommand, Position, TileKind};
 
@@ -21,7 +22,7 @@ pub const TURN_RATE: i16 = 546;
 
 /// Flight system: runs the helm commands, then moves every flown grid.
 ///
-/// - `PlayerCommand::Helm` sets the controls of the player's `Piloting`;
+/// - `PlayerCommand::Helm` sets the controls of its actor's `Piloting`;
 ///   `PlayerCommand::LeaveHelm` removes it.
 /// - A pilot whose helm tile is no longer a helm, or who is no longer on
 ///   the grid they fly, stops piloting.
@@ -37,32 +38,13 @@ pub const TURN_RATE: i16 = 546;
 ///   notice. Then every docked grid's transform is rebuilt from its tree's
 ///   root.
 pub fn flight_system(world: &mut World) {
-    with_grids_and_commands(world, |world, grids, input_buffer| {
-        let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
-        match input_buffer.front().copied() {
-            Some(PlayerCommand::Helm {
-                forward,
-                strafe,
-                turn,
-            }) => {
-                input_buffer.pop_front();
-                if let Some(mut piloting) = player.and_then(|p| world.get_mut::<Piloting>(p)) {
-                    piloting.forward = forward.signum();
-                    piloting.strafe = strafe.signum();
-                    piloting.turn = turn.signum();
-                }
-            }
-            Some(PlayerCommand::LeaveHelm) => {
-                input_buffer.pop_front();
-                if let Some(player) = player {
-                    if world.entity_mut(player).take::<Piloting>().is_some() {
-                        world.insert_resource(Notice("Left the helm"));
-                    }
-                }
-            }
-            _ => {}
-        }
-
+    let orders = take_commands(world, |c| {
+        matches!(c, PlayerCommand::Helm { .. } | PlayerCommand::LeaveHelm)
+    });
+    for order in orders {
+        helm_command(world, order.actor, order.command);
+    }
+    with_grids(world, |world, grids| {
         // Pilots whose helm is gone, or who are not beside it (within one
         // tile, where they took it, on its grid and level), let go.
         let mut pilots: Vec<(Entity, Piloting)> = Vec::new();
@@ -110,7 +92,9 @@ pub fn flight_system(world: &mut World) {
         // Move, stopping at contact; the velocity becomes the move made.
         let collides = crate::game::collision::collides_by_kind(world.resource::<Defs>());
         let (impacts, stopped) = crate::game::collision::fly(grids, &collides);
-        let flown = player
+        let flown = world
+            .get_resource::<PossessedActor>()
+            .and_then(|d| d.0)
             .and_then(|p| world.get::<Piloting>(p))
             .map(|p| grids.docks.root(p.grid));
         if stopped.iter().any(|s| Some(s.root) == flown) {
@@ -122,6 +106,30 @@ pub fn flight_system(world: &mut World) {
             .extend(impacts);
         crate::game::dock::update_transforms(grids);
     });
+}
+
+/// Carry out `actor`'s helm command.
+fn helm_command(world: &mut World, actor: Entity, command: PlayerCommand) {
+    match command {
+        PlayerCommand::Helm {
+            forward,
+            strafe,
+            turn,
+        } => {
+            if let Some(mut piloting) = world.get_mut::<Piloting>(actor) {
+                piloting.forward = forward.signum();
+                piloting.strafe = strafe.signum();
+                piloting.turn = turn.signum();
+            }
+        }
+        PlayerCommand::LeaveHelm => {
+            let left = world.entity_mut(actor).take::<Piloting>();
+            if left.is_some() {
+                notify(world, actor, "Left the helm");
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Whether `grid` can move under its own helm: it is not docked to a

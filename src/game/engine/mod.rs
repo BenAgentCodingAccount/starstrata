@@ -10,8 +10,6 @@
 //! - `crate::game::systems`: the tick systems, one file per area.
 //! - `crate::game::persistence`: `sim_state()`, `from_sim_state()`, `canonical_hash()`.
 
-use std::collections::VecDeque;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
@@ -23,19 +21,23 @@ use crate::game::construction::{ConstructionSite, SiteAction, SITE_WORK_TICKS};
 use crate::game::grid::{Grid, GridId, GridTransform, Grids};
 use crate::game::level::{Level, Levels};
 use crate::game::lighting::LightMap;
+use crate::game::orders::{CommandQueues, TickCommands};
 use crate::game::power::PowerStatus;
 use crate::game::rng::SimRng;
-use crate::game::schedule::{default_schedule, CoreSystems, TickCommands, TickCount};
+use crate::game::schedule::{default_schedule, CoreSystems, TickCount};
 use crate::game::systems::Notice;
 use crate::game::world::{
-    Decoration, Heading, MoveIntent, PlayerCommand, Position, TileKind, TileMap, WorkingOn,
+    Decoration, Heading, MoveIntent, PersistId, PlayerCommand, Position, TileKind, TileMap,
+    WorkingOn,
 };
 
-/// The entity that player commands move: the one record of who the player
-/// is. Written only by `GameEngine::set_player()` (and loading), which also
-/// keeps the `Player` marker on this entity and no other.
+/// The person the player possesses, if any: whoever their input goes to
+/// ([`GameEngine::enqueue`]), and whose eyes the view is. Who carries a
+/// command out is up to the command ([`crate::game::orders`]), never to
+/// this. Written only by `GameEngine::set_player()` (and loading), which
+/// also keeps the `Player` marker on this entity and no other.
 #[derive(Resource, Default, Debug)]
-pub struct DesignatedPlayer(pub Option<Entity>);
+pub struct PossessedActor(pub Option<Entity>);
 
 /// Resource tracking the next PersistId to assign.
 /// Starts at 1 and increments on each spawn.
@@ -49,19 +51,14 @@ pub struct GameEngine {
     /// the resources: every grid ([`Grids`], see [`GameEngine::grids`]),
     /// the [`TickCount`], the defs and the RNG.
     pub ecs: World,
-    /// Buffered commands, resolved FIFO: one per tick (a turn and the
-    /// command after it count as one; see [`take_tick_commands`]).
-    pub(super) input_buffer: VecDeque<PlayerCommand>,
+    /// Everyone's queued commands: each person does one a tick, oldest
+    /// first (a turn and the command after it count as one).
+    pub(super) orders: CommandQueues,
     /// The fixed-order tick schedule (`default_schedule`).
     pub(super) schedule: bevy_ecs::schedule::Schedule,
     /// Debug flag for optional logging.
     pub(super) debug: bool,
 }
-
-/// Maximum number of commands that may be queued in `input_buffer`.
-/// Prevents unbounded memory growth from a fast input source
-/// outpacing the fixed tick rate.
-const MAX_QUEUED_INTENTS: usize = 1000;
 
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
@@ -77,8 +74,8 @@ impl GameEngine {
         let mut ecs = World::new();
         // The stats of every kind of thing, for this game.
         ecs.insert_resource(defs);
-        // Insert the DesignatedPlayer resource (initially None)
-        ecs.insert_resource(DesignatedPlayer(None));
+        // Insert the PossessedActor resource (initially None)
+        ecs.insert_resource(PossessedActor(None));
         // Insert the NextPersistId resource starting at 1
         ecs.insert_resource(NextPersistId(1));
         // Insert the simulation RNG with a fixed seed so runs are deterministic
@@ -94,7 +91,7 @@ impl GameEngine {
 
         let mut engine = Self {
             ecs,
-            input_buffer: VecDeque::new(),
+            orders: CommandQueues::default(),
             schedule,
             debug: false,
         };
@@ -298,7 +295,7 @@ impl GameEngine {
         self.ecs
             .entity_mut(entity)
             .insert(crate::game::test_room::Player);
-        self.ecs.insert_resource(DesignatedPlayer(Some(entity)));
+        self.ecs.insert_resource(PossessedActor(Some(entity)));
         // Ensure the player has a PersistId
         if self
             .ecs
@@ -322,7 +319,7 @@ impl GameEngine {
     }
 
     pub fn player(&self) -> Option<Entity> {
-        self.ecs.get_resource::<DesignatedPlayer>()?.0
+        self.ecs.get_resource::<PossessedActor>()?.0
     }
 
     pub fn tick_count(&self) -> u64 {
@@ -544,7 +541,7 @@ impl GameEngine {
     /// Queue a move command. Nothing is applied until the next `tick`, which takes
     /// exactly one queued command. Unconsumed commands remain queued across
     /// ticks (never lost). If the buffer is full, the oldest command is
-    /// dropped to prevent unbounded memory growth.
+    /// dropped ([`crate::game::orders::MAX_QUEUED_COMMANDS`]).
     pub fn enqueue_move(&mut self, intent: MoveIntent) {
         self.enqueue(PlayerCommand::Move(intent));
     }
@@ -567,22 +564,32 @@ impl GameEngine {
         self.enqueue(PlayerCommand::Face { dx, dy });
     }
 
-    /// Queue any player command.
+    /// Queue a command for whoever the player possesses; with nobody
+    /// possessed it goes nowhere.
     pub fn enqueue(&mut self, command: PlayerCommand) {
-        if self.input_buffer.len() >= MAX_QUEUED_INTENTS {
-            self.input_buffer.pop_front();
+        if let Some(actor) = self.player() {
+            self.enqueue_for(actor, command);
         }
-        self.input_buffer.push_back(command);
     }
 
-    /// Number of commands currently queued.
+    /// Queue a command for `actor`, possessed or not. It goes nowhere when
+    /// they have no `PersistId` (everyone spawned with one has).
+    pub fn enqueue_for(&mut self, actor: Entity, command: PlayerCommand) {
+        if let Some(id) = self.ecs.get::<PersistId>(actor) {
+            self.orders.push(id.0, actor, command);
+        }
+    }
+
+    /// Number of commands queued for whoever the player possesses.
     pub fn queued_intents(&self) -> usize {
-        self.input_buffer.len()
+        self.player()
+            .and_then(|actor| self.ecs.get::<PersistId>(actor))
+            .map_or(0, |id| self.orders.len(id.0))
     }
 
     /// Advance the simulation one discrete step. Always increments
-    /// `tick_count`, even with an empty buffer. At most one command is consumed
-    /// per tick; a blocked move or failed interact drops the command and leaves
+    /// `tick_count`, even with an empty buffer. At most one command of
+    /// each actor is consumed per tick; a blocked move or failed interact drops the command and leaves
     /// state unchanged (except for Heading updates on moves).
     pub fn tick(&mut self) {
         // Remember where every grid was, for drawing between ticks.
@@ -591,14 +598,12 @@ impl GameEngine {
         }
         // Run all systems in order via schedule, on this tick's commands
         // only. A command no system took (a schedule without its system)
-        // goes back to the front of the queue, so none is lost.
-        let commands = take_tick_commands(&mut self.input_buffer);
-        self.ecs.insert_resource(TickCommands(commands));
+        // goes back to the front of its queue, so none is lost.
+        let commands = self.orders.take_tick(&self.ecs);
+        self.ecs.insert_resource(commands);
         self.schedule.run(&mut self.ecs);
-        let mut left = std::mem::take(&mut self.ecs.resource_mut::<TickCommands>().0);
-        while let Some(command) = left.pop_back() {
-            self.input_buffer.push_front(command);
-        }
+        let left = std::mem::take(&mut *self.ecs.resource_mut::<TickCommands>());
+        self.orders.put_back(&self.ecs, left);
 
         self.ecs.resource_mut::<TickCount>().0 += 1;
 
@@ -623,28 +628,6 @@ impl GameEngine {
         self.schedule.add_systems(systems.after(CoreSystems));
         self
     }
-}
-
-/// The commands one tick resolves, taken off the front of `queue`: the next
-/// command, and when that is a turn (`Face`), the command after it too
-/// (unless it is another turn), so a turn and the move or action it sets up
-/// happen together.
-///
-/// Every other command waits for its own tick, whatever its kind. Each
-/// input system takes only its own kinds of command, so without this the
-/// schedule's order would decide how many a tick took: `[Move, PickUp]`
-/// in one tick but `[PickUp, Move]` in two.
-fn take_tick_commands(queue: &mut VecDeque<PlayerCommand>) -> VecDeque<PlayerCommand> {
-    let mut commands = VecDeque::new();
-    let Some(first) = queue.pop_front() else {
-        return commands;
-    };
-    let turn = matches!(first, PlayerCommand::Face { .. });
-    commands.push_back(first);
-    if turn && !matches!(queue.front(), None | Some(PlayerCommand::Face { .. })) {
-        commands.extend(queue.pop_front());
-    }
-    commands
 }
 
 #[cfg(test)]

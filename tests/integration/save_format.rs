@@ -715,7 +715,10 @@ fn sample_state() -> SimState {
             id: 1,
             components: sample_components(),
         }],
-        input_buffer: sample_commands(),
+        input_buffer: sample_commands()
+            .into_iter()
+            .map(|command| starstrata::game::persistence::CommandRecord { actor: 1, command })
+            .collect(),
     }
 }
 
@@ -941,6 +944,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (54, 0x84fc_c63d_664e_38e6),
     // 55: the `Repair` site action and `repair.ron`.
     (55, 0xe907_2173_16c8_21c0),
+    // 56: each queued command names its actor (commands per actor).
+    (56, 0xf8cc_4b7a_1382_6131),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

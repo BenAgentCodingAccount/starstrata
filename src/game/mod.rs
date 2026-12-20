@@ -33,6 +33,7 @@ pub mod lighting;
 pub mod look;
 pub mod medical;
 pub mod objects;
+pub mod orders;
 pub mod pathfinding;
 pub mod persistence;
 pub mod power;
@@ -67,7 +68,8 @@ pub use engine::GameEngine;
 pub use grid::{Grid, GridId, GridTransform, GridVelocity, Grids, TRANSFORM_UNITS_PER_TILE};
 pub use items::{item_kind, item_of_kind};
 pub use look::{LookCrew, LookDecoration, LookItem, LookNetwork, TileLook};
-pub use schedule::{TickCommands, TickCount};
+pub use orders::{ActorCommand, TickCommands};
+pub use schedule::TickCount;
 pub use state::{ComponentRecord, EntityRecord, ItemRecord, PlaceRecord, SimState};
 pub use test_room::{setup_test_room, Crew, Player};
 pub use world::{

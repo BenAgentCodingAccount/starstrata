@@ -104,7 +104,7 @@ impl LightState {
     pub(crate) fn run(&mut self, world: &mut bevy_ecs::world::World, grids: &mut Grids) {
         let all_decorations = crate::game::systems::decorations(world);
         let player = world
-            .get_resource::<crate::game::engine::DesignatedPlayer>()
+            .get_resource::<crate::game::engine::PossessedActor>()
             .and_then(|dp| dp.0)
             .and_then(|e| world.get::<Position>(e).copied());
         let defs: &Defs = match world.get_resource::<Defs>() {
@@ -214,7 +214,7 @@ pub fn light_system(world: &mut bevy_ecs::world::World, mut state: Local<LightSt
 mod tests {
     use super::super::Light;
     use super::*;
-    use crate::game::engine::DesignatedPlayer;
+    use crate::game::engine::PossessedActor;
     use crate::game::grid::GridTransform;
     use crate::game::world::{Decoration, TileKind, TileMap};
     use bevy_ecs::world::World;
@@ -290,7 +290,7 @@ mod tests {
         let mut grids = one_grid(empty_map(), Vec::new());
         let mut world = World::new();
         let player = world.spawn(Position::primary(20, 20)).id();
-        world.insert_resource(DesignatedPlayer(Some(player)));
+        world.insert_resource(PossessedActor(Some(player)));
         let mut sys = LightState::new();
         sys.run(&mut world, &mut grids);
         let after_first = sys.recompute_count;
@@ -313,7 +313,7 @@ mod tests {
         let mut world = World::new();
         // The player and a reactor stand on the second grid.
         let player = world.spawn(Position::new(other, 10, 10, 0)).id();
-        world.insert_resource(DesignatedPlayer(Some(player)));
+        world.insert_resource(PossessedActor(Some(player)));
         world.spawn((Position::new(other, 30, 30, 0), Decoration { kind: 1 }));
         let mut sys = LightState::new();
         sys.run(&mut world, &mut grids);

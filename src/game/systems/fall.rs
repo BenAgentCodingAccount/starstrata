@@ -6,12 +6,14 @@ use bevy_ecs::query::{Or, With};
 use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
-use crate::game::engine::DesignatedPlayer;
 use crate::game::medical::{BodyPart, DamageKind};
 use crate::game::schedule::with_grids;
-use crate::game::test_room::Crew;
+use crate::game::test_room::{Crew, Player};
 use crate::game::vertical::fall_target;
 use crate::game::world::{Item, Path, Position, WorkingOn};
+
+/// What falls: loose items and people.
+type Falls = Or<(With<Item>, With<Crew>, With<Player>)>;
 
 /// Moves every player, crew member and loose item whose floor lets a fall
 /// through ([`fall_target`]) one level down. One level per tick, so a deep
@@ -25,19 +27,13 @@ use crate::game::world::{Item, Path, Position, WorkingOn};
 /// so the order they are visited in never changes the result.
 pub fn fall_system(world: &mut World) {
     with_grids(world, |world, grids| {
-        let player = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0);
-        let mut query = world.query_filtered::<(Entity, &Position), Or<(With<Item>, With<Crew>)>>();
+        let mut query = world.query_filtered::<(Entity, &Position), Falls>();
         let defs = world.resource::<Defs>();
         let fall = |p: &Position| grids.get(p.grid).and_then(|g| fall_target(g, defs, *p));
-        let mut falls: Vec<(Entity, Position)> = query
+        let falls: Vec<(Entity, Position)> = query
             .iter(world)
             .filter_map(|(e, p)| fall(p).map(|to| (e, to)))
             .collect();
-        if let Some(player) = player {
-            if let Some(to) = world.get::<Position>(player).and_then(fall) {
-                falls.push((player, to));
-            }
-        }
         if falls.is_empty() {
             return;
         }

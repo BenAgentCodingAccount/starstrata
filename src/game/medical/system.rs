@@ -1,8 +1,6 @@
 //! The medical tick systems (`docs/design/medical.md`): `medical_system`
-//! (the player's medical commands, then every body's tick) and
-//! `downed_input_system` (a downed player's input goes nowhere).
-
-use std::collections::VecDeque;
+//! (medical commands, then every body's tick) and
+//! `downed_input_system` (a downed person's commands go nowhere).
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::{Or, QueryState, With, Without};
@@ -12,17 +10,18 @@ use super::exposure::{exposure, internals_tank};
 use super::gear::{take_breath, worn};
 use super::{life, medicine, treatment, Body, BodyPart, Treating};
 use crate::game::defs::Defs;
-use crate::game::engine::DesignatedPlayer;
 use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside;
 use crate::game::grid::Grids;
+use crate::game::orders::{take_commands, TickCommands};
+use crate::game::pull::Pulling;
 use crate::game::rng::SimRng;
-use crate::game::schedule::{with_grids_and_commands, TickCount};
+use crate::game::schedule::{with_grids, TickCount};
 use crate::game::test_room::{Crew, Player};
 use crate::game::world::{PersistId, Piloting, PlayerCommand, Position, WorkingOn};
 
 /// Medical system: gives every player and crew member without a body a
-/// whole one, resolves the player's medical commands (internals, the debug
+/// whole one, resolves everyone's medical commands (internals, the debug
 /// hurt and heal), then runs a tick of every body, in `PersistId` order.
 /// Runs just before `fall_system`, so a fall's damage lands next tick.
 pub fn medical_system(
@@ -32,7 +31,8 @@ pub fn medical_system(
     treating: &mut QueryState<(Entity, &PersistId, &Treating)>,
     iv_lines: &mut QueryState<(Entity, &PersistId, &super::IvLine)>,
 ) {
-    with_grids_and_commands(world, |world, grids, commands| {
+    let orders = take_commands(world, is_medical);
+    with_grids(world, |world, grids| {
         let missing: Vec<Entity> = missing.iter(world).collect();
         give_bodies_to(world, missing);
         let under_way: Vec<_> = treating
@@ -42,7 +42,9 @@ pub fn medical_system(
         if !under_way.is_empty() {
             treatment::progress(world, under_way, is_downed);
         }
-        take_command(world, grids, commands);
+        for order in orders {
+            resolve(world, grids, order.actor, order.command);
+        }
         let lines: Vec<_> = iv_lines
             .iter(world)
             .map(|(e, id, l)| (id.0, e, *l))
@@ -108,11 +110,11 @@ fn bodies(
     found.into_iter().map(|(_, e)| e).collect()
 }
 
-/// The player's medical command at the front of the queue, if any.
-fn take_command(world: &mut World, grids: &Grids, commands: &mut VecDeque<PlayerCommand>) {
-    let command = match commands.front() {
-        Some(
-            c @ (PlayerCommand::ToggleInternals
+/// Whether `command` is one `medical_system` carries out.
+fn is_medical(command: &PlayerCommand) -> bool {
+    matches!(
+        command,
+        PlayerCommand::ToggleInternals
             | PlayerCommand::DebugHurt { .. }
             | PlayerCommand::DebugHeal
             | PlayerCommand::Treat { .. }
@@ -121,14 +123,12 @@ fn take_command(world: &mut World, grids: &Grids, commands: &mut VecDeque<Player
             | PlayerCommand::HangIv { .. }
             | PlayerCommand::HookIv { .. }
             | PlayerCommand::SleeperInject { .. }
-            | PlayerCommand::Operate { .. }),
-        ) => *c,
-        _ => return,
-    };
-    commands.pop_front();
-    let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
-        return;
-    };
+            | PlayerCommand::Operate { .. }
+    )
+}
+
+/// Carry out one medical command for `player`.
+fn resolve(world: &mut World, grids: &Grids, player: Entity, command: PlayerCommand) {
     if medicine_command(world, player, command) {
         return;
     }
@@ -287,30 +287,29 @@ pub fn injury_step_ticks(world: &World, who: Entity) -> u16 {
     world.get::<Body>(who).map_or(0, |b| b.slow_ticks(def))
 }
 
-/// Downed input system: while the player is down, this tick's commands are
-/// dropped, all but the debug hurt and heal (so a test can bring them back).
-/// Runs right after `objects_system`, before any system takes input.
+/// Downed input system: this tick's commands of whoever is down are dropped,
+/// all but the debug hurt and heal (so a test can bring them back), and they
+/// let go of what they pulled. Someone lying by choice keeps only some
+/// ([`super::lying::allowed_lying`]). Runs right after `objects_system`,
+/// before any system takes input.
 pub fn downed_input_system(world: &mut World) {
-    let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
-        return;
-    };
-    if !is_downed(world, player) {
-        // Lying by choice, only some commands go ahead.
-        if world.get::<super::Lying>(player).is_some() {
-            let mut commands = world.resource_mut::<crate::game::schedule::TickCommands>();
-            commands.0.retain(super::lying::allowed_lying);
+    let mut pulling = world.query_filtered::<Entity, With<Pulling>>();
+    let pulling: Vec<Entity> = pulling.iter(world).collect();
+    for who in pulling {
+        if is_downed(world, who) {
+            world.entity_mut(who).remove::<Pulling>();
         }
-        return;
     }
-    // Down, they let go of what they pulled.
-    world
-        .entity_mut(player)
-        .remove::<crate::game::pull::Pulling>();
-    let mut commands = world.resource_mut::<crate::game::schedule::TickCommands>();
-    commands.0.retain(|c| {
-        matches!(
-            c,
-            PlayerCommand::DebugHurt { .. } | PlayerCommand::DebugHeal
-        )
+    let mut orders = std::mem::take(&mut world.resource_mut::<TickCommands>().0);
+    orders.retain(|order| {
+        if is_downed(world, order.actor) {
+            return matches!(
+                order.command,
+                PlayerCommand::DebugHurt { .. } | PlayerCommand::DebugHeal
+            );
+        }
+        let lying = world.get::<super::Lying>(order.actor).is_some();
+        !lying || super::lying::allowed_lying(&order.command)
     });
+    world.resource_mut::<TickCommands>().0 = orders;
 }
