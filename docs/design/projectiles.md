@@ -31,7 +31,11 @@ Space Station 13-style guns: held in a hand, raised into a two-handed stance, ai
 1. Size classes (`sizes.ron`, `Defs::size_class`).
 2. The shared damage-threshold rule for structures, with damage kept in saves and what breaking does.
 3. Armour on worn gear; the vest and helmet.
-4. The gun core: gun and ammo defs, the wield and fire commands, projectiles and their hits, spread from the sim's seeded random numbers, recoil and settling, casings and darts.
+4. The gun core: gun and ammo defs, the wield and fire commands, projectiles and their hits, spread from the sim's seeded random numbers, recoil and settling, casings and darts. In four PRs:
+   1. Guns and ammunition as items: magazines, cells, loading, unloading, reloading (F).
+   2. Wielding and handling: stance, spread, recoil, settling.
+   3. Firing: projectiles and what they hit, casings, darts.
+   4. The mouse: click to fire.
 5. The visuals.
 6. The recharger.
 

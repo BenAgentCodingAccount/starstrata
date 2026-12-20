@@ -60,6 +60,8 @@ pub enum StarstrataInput {
     /// Make the other hand the active one (X, as in tg), in the game and in
     /// the inventory.
     SwapHands,
+    /// Reload the gun or magazine in the active hand (F)
+    Reload,
     /// The inventory's item menu for the item under its cursor (M), as a
     /// right click opens it.
     ItemMenu,
@@ -202,6 +204,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::Char('b') | KeyCode::Char('B') => Some(StarstrataInput::Build),
         KeyCode::Char('i') | KeyCode::Char('I') => Some(StarstrataInput::ToggleInventory),
         KeyCode::Char('x') | KeyCode::Char('X') => Some(StarstrataInput::SwapHands),
+        KeyCode::Char('f') | KeyCode::Char('F') => Some(StarstrataInput::Reload),
         KeyCode::Char('m') | KeyCode::Char('M') => Some(StarstrataInput::ItemMenu),
         KeyCode::Char('1') => Some(StarstrataInput::Drop(0)),
         KeyCode::Char('2') => Some(StarstrataInput::Drop(1)),

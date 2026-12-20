@@ -11,6 +11,7 @@ pub const WIN: (u32, u32) = (1280, 720);
 pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
     ItemInfo {
         id,
+        kind: 0,
         name: name.to_string(),
         count,
         mass_g: 1000,
@@ -18,6 +19,7 @@ pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
         storage: None,
         wear: Vec::new(),
         medicine: None,
+        ammo: None,
         wound_care: false,
         scans: false,
         size: Some(crate::game::defs::SizeClass::Small),

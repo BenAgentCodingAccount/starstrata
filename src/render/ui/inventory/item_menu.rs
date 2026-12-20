@@ -28,6 +28,10 @@ pub enum ItemChoice {
     Treat,
     /// Move reagents from one bottle or syringe to another.
     Transfer { from: u64, to: u64 },
+    /// Load a magazine, cell or rounds into a gun or magazine.
+    Load { ammo: u64, into: u64 },
+    /// Take out the magazine, cell or rounds in it.
+    Unload,
     /// Read your own body with a health analyzer.
     ScanSelf,
 }
@@ -97,6 +101,7 @@ impl ItemMenu {
             rows.push(row("Put in hand".into(), ItemChoice::Move(to), refused));
         }
         rows.extend(super::medicine::rows(view, info));
+        rows.extend(super::ammo::rows(view, info));
         if info.storage.is_some() {
             rows.push(if view.is_open(item) {
                 row("Close".into(), ItemChoice::Close, None)

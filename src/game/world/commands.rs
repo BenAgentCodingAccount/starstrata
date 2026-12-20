@@ -132,6 +132,15 @@ pub enum PlayerCommand {
     /// as fits: draw a syringe from a bottle, or fill a bottle. Each is
     /// carried or in a container in reach. Consumed by `medical_system`.
     TransferReagents { from: u64, to: u64 },
+    /// Load the carried `ammo` into the carried `into`: a magazine or cell
+    /// into a gun, rounds into a magazine or a gun loaded loose. Consumed
+    /// by `gun_system` (`crate::game::guns`), as are the next two.
+    LoadAmmo { ammo: u64, into: u64 },
+    /// Take the magazine, cell or rounds out of the carried `item`.
+    Unload { item: u64 },
+    /// Reload the gun or magazine in the active hand with the best
+    /// ammunition carried.
+    Reload,
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

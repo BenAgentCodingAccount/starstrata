@@ -11,6 +11,7 @@ use crate::game::read::with;
 use crate::game::routine::{CrewRole, Phase};
 use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
+mod ammo;
 mod equipment;
 mod gear;
 mod health;
@@ -21,6 +22,7 @@ mod pull;
 mod rest;
 mod scan;
 mod surgery;
+pub use ammo::AmmoView;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};

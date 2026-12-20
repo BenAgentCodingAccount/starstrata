@@ -106,6 +106,7 @@ pub(super) fn handle_game_input(
         // `I` opens the inventory panel, or collapses it to its tab.
         I::ToggleInventory => ui.inventory.toggle(),
         I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
+        I::Reload => engine.enqueue(PlayerCommand::Reload),
         // The item menu is the inventory's.
         I::ItemMenu => {}
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
