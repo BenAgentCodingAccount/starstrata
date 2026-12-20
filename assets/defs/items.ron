@@ -42,6 +42,11 @@
 //                cold_pct / heat_pct: percent of cold or heat burn it keeps
 //                out, worn items adding up to 100,
 //                breath_mask: lets its wearer breathe from a tank)
+//   armor:       what it does against attacks while worn: Some((covers:
+//                [body parts], against: [(kind, threshold, pct)])). A hit
+//                of `kind` on a covered part is stopped outright at
+//                `threshold` points or less, else loses `pct` percent
+//                (default: nothing)
 //   gas_capacity: for tanks, the gas it holds when full, in the
 //                atmosphere's units (a tile of air is 1000000; default 0)
 //   wound_care:  for wound care, Some((heal: [(Brute or Burn, amount)],
@@ -73,12 +78,12 @@
     (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, sprite: "entities/items/cable_coil"),
     (id: 6, name: "Machine Parts", max_stack: 5, mass_g: 800, volume_ml: 500, sprite: "entities/items/machine_parts"),
     (id: 7, name: "Grey Jumpsuit", sprite: "entities/items/grey_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
-    (id: 8, name: "Armour Vest", sprite: "entities/items/armour_vest", max_stack: 1, mass_g: 3500, volume_ml: 4000, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tool", "light", "tank"]),
+    (id: 8, name: "Armour Vest", sprite: "entities/items/armour_vest", max_stack: 1, mass_g: 3500, volume_ml: 4000, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tool", "light", "tank"], armor: Some((covers: [Chest], against: [(kind: Brute, threshold: 8, pct: 50), (kind: Burn, threshold: 4, pct: 30)]))),
     (id: 9, name: "Insulated Gloves", max_stack: 1, mass_g: 150, volume_ml: 300, slots: [Gloves], tags: ["clothing"], sprite: "entities/items/insulated_gloves"),
     (id: 10, name: "Meson Goggles", sprite: "entities/items/meson_goggles", max_stack: 1, mass_g: 80, volume_ml: 150, slots: [Glasses]),
     (id: 11, name: "Headset", sprite: "entities/items/headset", max_stack: 1, mass_g: 100, volume_ml: 200, slots: [Ears]),
     (id: 12, name: "Gas Mask", max_stack: 1, mass_g: 600, volume_ml: 1200, slots: [Mask], protection: (breath_mask: true), sprite: "entities/items/gas_mask"),
-    (id: 13, name: "Hard Hat", sprite: "entities/items/hard_hat", max_stack: 1, mass_g: 400, volume_ml: 2500, slots: [Head], tags: ["clothing"]),
+    (id: 13, name: "Hard Hat", sprite: "entities/items/hard_hat", max_stack: 1, mass_g: 400, volume_ml: 2500, slots: [Head], tags: ["clothing"], armor: Some((covers: [Head], against: [(kind: Brute, threshold: 4, pct: 15)]))),
     (id: 14, name: "Work Boots", sprite: "entities/items/work_boots", max_stack: 1, mass_g: 1200, volume_ml: 2500, slots: [Shoes], tags: ["clothing"]),
     (id: 15, name: "Tie", sprite: "entities/items/tie", max_stack: 1, mass_g: 50, volume_ml: 100, slots: [Neck], tags: ["clothing"]),
     (id: 16, name: "ID Card", sprite: "entities/items/id_card", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
@@ -149,4 +154,5 @@
     (id: 81, name: "Stomach", max_stack: 1, mass_g: 150, volume_ml: 150, tags: ["medical", "organ"], organ: Some(Stomach), sprite: "entities/items/stomach"),
     (id: 82, name: "Crowbar", max_stack: 1, mass_g: 1200, volume_ml: 400, tags: ["tool"], sprite: "entities/items/crowbar"),
     (id: 83, name: "Welding Tool", max_stack: 1, mass_g: 900, volume_ml: 500, tags: ["tool"], sprite: "entities/items/welding_tool"),
+    (id: 84, name: "Security Helmet", max_stack: 1, mass_g: 1500, volume_ml: 3500, slots: [Head], tags: ["clothing"], armor: Some((covers: [Head], against: [(kind: Brute, threshold: 8, pct: 50), (kind: Burn, threshold: 4, pct: 30)]))),
 ]

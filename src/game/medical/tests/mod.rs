@@ -444,6 +444,7 @@ fn bodies_and_tanks_come_back_from_a_save() {
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
 }
 
+mod armor;
 mod blood;
 mod iv;
 mod lying;

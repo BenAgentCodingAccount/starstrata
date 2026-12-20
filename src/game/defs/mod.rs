@@ -28,6 +28,7 @@ use crate::game::lighting::Light;
 use crate::game::routine::RoutineDef;
 use crate::game::world::TileKind;
 
+mod armor;
 mod blood_bag;
 mod characters;
 mod encumbrance;
@@ -47,6 +48,7 @@ mod surgery;
 mod toughness;
 mod wound_care;
 
+pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
@@ -516,6 +518,7 @@ impl Defs {
         self.validate_encumbrance()?;
         self.validate_sizes()?;
         self.validate_toughness()?;
+        self.validate_armor()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

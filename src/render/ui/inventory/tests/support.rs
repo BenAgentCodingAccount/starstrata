@@ -21,6 +21,7 @@ pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
         wound_care: false,
         scans: false,
         size: Some(crate::game::defs::SizeClass::Small),
+        armor: String::new(),
         sprite: None,
     }
 }

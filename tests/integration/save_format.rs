@@ -356,6 +356,14 @@ fn sample_defs() -> starstrata::game::Defs {
                 heat_pct: 10,
                 breath_mask: true,
             },
+            armor: Some(starstrata::game::defs::ArmorDef {
+                covers: vec![starstrata::game::medical::BodyPart::Chest],
+                against: vec![starstrata::game::defs::ArmorRating {
+                    kind: starstrata::game::medical::DamageKind::Brute,
+                    threshold: 8,
+                    pct: 50,
+                }],
+            }),
             gas_capacity: 100,
             medicine: Some(starstrata::game::defs::MedicineDef {
                 kind: starstrata::game::defs::MedicineKind::Syringe,
@@ -768,6 +776,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (43, 0xbcf840d66cc37709),
     (44, 0xc474260b25f1a632),
     (45, 0x6a9352ecd28c6ee7),
+    (46, 0x4050fe8b9451f8a7),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

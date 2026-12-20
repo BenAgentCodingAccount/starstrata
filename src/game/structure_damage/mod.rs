@@ -14,33 +14,10 @@
 
 use bevy_ecs::world::World;
 
+use crate::game::attack::Attack;
 use crate::game::defs::{Defs, Toughness};
 use crate::game::grid::Grids;
-use crate::game::medical::DamageKind;
 use crate::game::world::{Position, TileKind};
-
-/// One hit on a structure.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Attack {
-    /// Damage it does.
-    pub damage: u32,
-    /// What kind of damage.
-    pub kind: DamageKind,
-    /// Percent its damage counts for against structures (100 is as it
-    /// is; a breaching round or a circular saw is far above).
-    pub demolition_pct: u32,
-}
-
-impl Attack {
-    /// `damage` of `kind`, at plain demolition (100 percent).
-    pub const fn new(damage: u32, kind: DamageKind) -> Self {
-        Self {
-            damage,
-            kind,
-            demolition_pct: 100,
-        }
-    }
-}
 
 /// What a hit did to a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

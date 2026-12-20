@@ -4,6 +4,7 @@
 //! ([`crate::game::defs::MedicalDef`]).
 //!
 //! - [`kinds`]: body parts, organs, damage kinds.
+//! - [`armor`]: attacks on a body, and the armour that takes its share.
 //! - [`body`]: the [`Body`] component and its damage rules.
 //! - [`gear`]: what worn gear does (seals, cold and heat, breath masks,
 //!   gas tanks).
@@ -15,6 +16,7 @@
 //!   [`treatment`]: treating as a timed action.
 //! - [`system`]: `medical_system` and `downed_input_system`.
 
+pub mod armor;
 pub mod body;
 pub mod chemistry;
 pub mod exposure;
