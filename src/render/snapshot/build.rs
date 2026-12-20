@@ -437,6 +437,8 @@ fn grid_layer_snapshot(
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid,
+        marks: Vec::new(),
+        shots: Vec::new(),
     }
 }
 

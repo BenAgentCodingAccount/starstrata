@@ -94,6 +94,8 @@ fn sprite_centered_on_tile_center() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -180,6 +182,8 @@ fn sprite_matches_tilemap_renderer_alignment() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -259,6 +263,8 @@ fn player_at_room_center_aligned() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -334,6 +340,8 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -434,6 +442,8 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -523,6 +533,8 @@ fn sprite_non_square_16x8_fits_one_tile() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -632,6 +644,8 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -710,6 +724,8 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
     fb
@@ -821,6 +837,8 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -906,6 +924,8 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     // Actually place entity at tile (-1, 0) by setting position to (0, 0) with camera at (-0.5, 0.5)
@@ -960,6 +980,8 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     renderer.draw(&snapshot, &camera, &mut fb).unwrap();
@@ -1023,6 +1045,8 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     // Camera at (-0.5, 0.5) so tile (-1, 0) center = (-1.5, 0.5) world
@@ -1077,6 +1101,8 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     // This is getting complex. Let's simplify: just test that drawing with
@@ -1167,6 +1193,8 @@ fn draw_order_y_sort_within_layer() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        marks: Vec::new(),
+        shots: Vec::new(),
     };
 
     // Just verify the draw completed without panic

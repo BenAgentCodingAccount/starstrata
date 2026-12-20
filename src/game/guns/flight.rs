@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 
 use super::figure::{people, Person};
 use super::path::{Path, Point, END};
+use super::trace::{self, ShotEnd, ShotTrace};
 use crate::game::defs::{Defs, ShotDef};
 use crate::game::dock::pose_under_root;
 use crate::game::equipment::stock;
@@ -221,10 +222,27 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
             first_on(defs, &targets, &shot, on, (start, end))
         })
         .min_by_key(|(t, _)| *t);
-    let (def, gun_done) = (def.clone(), shot.flown + go >= range);
+    let (def, spent) = (def.clone(), shot.flown + go >= range);
+    let t = stop.map_or(END, |(t, _)| t);
+    let on = |a: i64, b: i64| a + (i128::from(b - a) * i128::from(t) / i128::from(END)) as i64;
+    let flew = ShotTrace {
+        gun: shot.gun,
+        level: shot.level,
+        from: start,
+        to: (on(start.0, end.0), on(start.1, end.1)),
+        until: (i128::from(t) * 65536 / i128::from(END)) as u32,
+        drift: shot.drift,
+        fired: still.then_some(shot.from),
+        end: match stop {
+            Some((_, Obstacle::Person(person, _))) => Some(ShotEnd::Person(person.at)),
+            Some((_, Obstacle::Tile(at, _))) => Some(ShotEnd::Tile(at)),
+            None => spent.then_some(ShotEnd::Spent),
+        },
+    };
+    trace::keep(world, flew);
     let rests_at = match stop {
         Some((_, obstacle)) => land(world, grids, &def, obstacle),
-        None if gun_done => tile_under(grids, end, shot.level),
+        None if spent => tile_under(grids, end, shot.level),
         None => {
             shot.at = end;
             shot.flown += go;
@@ -303,6 +321,7 @@ pub fn projectile_system(
     world: &mut World,
     shots: &mut QueryState<(Entity, &PersistId), With<Projectile>>,
 ) {
+    trace::clear(world);
     let mut flying: Vec<(u64, Entity)> = shots.iter(world).map(|(e, id)| (id.0, e)).collect();
     if flying.is_empty() {
         return;

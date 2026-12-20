@@ -1,0 +1,89 @@
+//! What each gun's shots look like, worked out from what they do.
+
+use crate::game::medical::DamageKind;
+use crate::game::Defs;
+use crate::render::snapshot::Color;
+
+/// 1/32 of a tile: a pixel of the art.
+pub const PX: i64 = crate::game::TRANSFORM_UNITS_PER_TILE / 32;
+
+/// Light given off: its level (0 to 15) and colour.
+pub type Shine = (u8, [u8; 3]);
+
+/// How a kind of shot is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ShotLook {
+    /// The colour of the bolt.
+    pub bolt: Color,
+    /// Whether the bolt shines.
+    pub glow: bool,
+    /// What it and its tracer are edged with, to show on a bright floor.
+    pub edge: Option<Color>,
+    /// The bolt's length and width.
+    pub size: (i64, i64),
+    /// The longest its tracer trails behind it.
+    pub tracer: i64,
+    /// The light of the flash at the muzzle.
+    pub flash: Option<Shine>,
+    /// The light the bolt itself gives off.
+    pub light: Option<Shine>,
+    /// What a hit throws off.
+    pub hit: Hit,
+}
+
+/// What a shot throws off where it hits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    /// Sparks, dust and a hole in a wall; blood from a person.
+    Bullet,
+    /// Arcs of electricity.
+    Zap,
+    /// Nothing.
+    Soft,
+}
+
+const BULLET: ShotLook = ShotLook {
+    bolt: (255, 236, 170, 255),
+    glow: true,
+    edge: Some((130, 62, 10, 170)),
+    size: (6 * PX, PX + PX / 2),
+    tracer: 40 * PX,
+    flash: Some((10, [255, 214, 140])),
+    light: None,
+    hit: Hit::Bullet,
+};
+
+const ELECTRIC: ShotLook = ShotLook {
+    bolt: (130, 225, 255, 255),
+    glow: true,
+    edge: Some((16, 70, 130, 170)),
+    size: (9 * PX, 3 * PX),
+    tracer: 14 * PX,
+    flash: Some((7, [130, 210, 255])),
+    light: Some((6, [130, 210, 255])),
+    hit: Hit::Zap,
+};
+
+const DART: ShotLook = ShotLook {
+    bolt: (255, 140, 40, 255),
+    glow: false,
+    edge: None,
+    size: (7 * PX, 2 * PX),
+    tracer: 0,
+    flash: None,
+    light: None,
+    hit: Hit::Soft,
+};
+
+impl ShotLook {
+    /// The look of the shots of guns of kind `gun`: electric when they tire
+    /// people out, a plain dart when they do no damage, else a bullet.
+    pub fn of(defs: &Defs, gun: u16) -> Option<Self> {
+        let shot = &defs.item(gun)?.gun.as_ref()?.shot;
+        Some(match shot.kind {
+            DamageKind::Stamina => ELECTRIC,
+            _ if shot.damage == 0 => DART,
+            _ => BULLET,
+        })
+    }
+}

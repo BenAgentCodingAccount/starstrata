@@ -33,6 +33,8 @@ pub mod medical_text;
 pub mod mouse;
 #[cfg(feature = "graphics")]
 pub mod reorient;
+#[cfg(feature = "graphics")]
+pub mod shots;
 pub mod snapshot;
 pub mod sprite_registry;
 pub mod terminal;

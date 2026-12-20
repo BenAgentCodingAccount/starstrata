@@ -46,6 +46,9 @@ pub enum Space {
 pub enum ImageKey {
     /// A plain white block, for solid colour quads.
     White,
+    /// The same, shining: a solid colour quad that glows as a mask does
+    /// (a shot's bolt, a spark).
+    Glow,
     /// A tile visual's image for a heading, by
     /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
     Tile(u8, Heading),
@@ -70,7 +73,10 @@ pub enum ImageKey {
 impl ImageKey {
     /// Whether this is a glow mask, drawn unlit and bloomed.
     pub fn is_glow(self) -> bool {
-        matches!(self, ImageKey::TileGlow(..) | ImageKey::EntityGlow(..))
+        matches!(
+            self,
+            ImageKey::TileGlow(..) | ImageKey::EntityGlow(..) | ImageKey::Glow
+        )
     }
 
     /// Whether this is open space's image, over which `quad.wgsl` draws
@@ -226,7 +232,8 @@ pub(super) fn tinted(mul: [u8; 4], hue: [u8; 3]) -> [u8; 4] {
 /// 2. lit Space tiles (light crossing from a lamp) of every grid;
 /// 3. each other grid's tiles, sites and entities, at its pose;
 /// 4. the snapshot grid's tiles, sites and entities (no transform);
-/// 5. UI and debug text.
+/// 5. shots in the air ([`RenderSnapshot::shots`]);
+/// 6. UI and debug text.
 ///
 /// Each grid is drawn as its stack ([`stack_views`]): the levels seen
 /// through its holes, then its own level. All grids' layers are drawn
@@ -261,6 +268,7 @@ pub fn build_frame(
     for l in &layers {
         push_grid(assets, l, camera, quads);
     }
+    push_dabs(&snapshot.shots, Pose::IDENTITY, &mut batch.quads);
     batch.world_quads = batch.quads.len();
     if !assets.no_effects {
         batch.effects = Effects::of(&layers, camera);
@@ -498,6 +506,7 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
     batch.quads.iter().map(|q| q.image).collect()
 }
 
+mod dabs;
 mod effects;
 mod entities;
 pub mod glow;
@@ -505,6 +514,7 @@ mod layers;
 mod pose;
 mod tiles;
 
+pub use dabs::push_dabs;
 pub use effects::{Distortion, Effects, MAX_DISTORTIONS};
 pub use entities::{push_entities, Shine};
 pub use layers::{

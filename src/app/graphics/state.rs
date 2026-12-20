@@ -60,6 +60,10 @@ pub(super) struct UiState {
     pub start_tiles: u32,
     /// The name last saved or loaded: the save page starts with it.
     pub save_name: String,
+    /// Shots, what they throw off and the marks they leave.
+    pub shots: starstrata::render::shots::ShotEffects,
+    /// The crosshair stands in for the cursor.
+    pub aiming: bool,
     /// Grids swinging to a new up after a dock or an undock.
     pub reorient: starstrata::render::reorient::Reorient,
     /// The body part treatment is aimed at, picked on the health doll.

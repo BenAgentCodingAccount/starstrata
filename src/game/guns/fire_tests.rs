@@ -354,3 +354,20 @@ fn aboard_a_flying_ship_a_shot_goes_as_it_does_in_a_still_one() {
     assert_eq!(hits[0].len(), 1);
     assert_eq!(hits[0], hits[1]);
 }
+
+#[test]
+fn traces_tell_what_shots_did_last_tick_even_one_that_landed_at_once() {
+    use super::{ShotEnd, ShotTrace};
+    let mut engine = range(PISTOL);
+    set_tile(&mut engine, 7, 10, TileKind::Wall);
+    fire_at(&mut engine, 750, 1050);
+    assert_eq!(flying(&engine), 0);
+    let [trace]: [ShotTrace; 1] = engine.shot_traces().try_into().unwrap();
+    assert_eq!(trace.fired, Some(Position::primary(FROM.0, FROM.1)));
+    assert_eq!(trace.end, Some(ShotEnd::Tile(Position::primary(7, 10))));
+    assert_eq!(trace.to.0, 7 * TILE);
+    // 1.5 of the 3 tiles it flies a tick.
+    assert_eq!(trace.until, 32768);
+    engine.tick();
+    assert!(engine.shot_traces().is_empty());
+}

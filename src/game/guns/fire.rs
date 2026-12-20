@@ -10,6 +10,7 @@ use super::figure::pointed_at;
 use super::flight::{drift, fly, strike, tile_under, Projectile};
 use super::path::Point;
 use super::stance::{self, Stance};
+use super::trace::{self, ShotEnd, ShotTrace};
 use crate::game::defs::{GunDef, ShotDef, MAX_SPREAD};
 use crate::game::equipment::stock;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
@@ -80,6 +81,17 @@ pub fn fire(
     let on = aimed.unwrap_or(from);
     if let Some((person, part)) = pointed_at(world, aim, on, from, who) {
         strike(world, person.entity, part, &def.shot);
+        let flew = ShotTrace {
+            gun: kind,
+            level,
+            from: pose.to_parent(muzzle.0, muzzle.1),
+            to: world_aim,
+            until: 0,
+            drift: drift(grids, from.grid),
+            fired: Some(from),
+            end: Some(ShotEnd::Person(person.at)),
+        };
+        trace::keep(world, flew);
         if let Some(item) = def.shot.drops {
             stock::put_down(world, person.at, item, 1);
         }

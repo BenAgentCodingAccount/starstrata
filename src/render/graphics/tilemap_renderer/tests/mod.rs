@@ -130,6 +130,8 @@ fn blue_sprite() -> Sprite {
 
 fn floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Floor],
         width: 1,
@@ -168,6 +170,8 @@ fn floor_snapshot() -> RenderSnapshot {
 
 fn door_snapshot(open: bool) -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Door],
         width: 1,
@@ -237,6 +241,8 @@ fn floor_sprite_fills_tile_rect_at_zoom_16() {
 /// with the given tile kind and overlay mode.
 fn overlay_snapshot(kind: TileKind, mode: AtmosOverlayMode) -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         tiles: vec![kind],
         atmos: AtmosView {
             pressure_pa: vec![101_325],
@@ -324,6 +330,8 @@ fn overlay_leaves_wall_unchanged_and_lit() {
     let wall_full = draw_centre(
         &renderer,
         &RenderSnapshot {
+            marks: Vec::new(),
+            shots: Vec::new(),
             light: vec![15],
             light_hue: Vec::new(),
             ..off.clone()
@@ -357,6 +365,8 @@ fn overlay_off_draws_as_without_atmosphere_data() {
         .register(tile_slot(TileVisual::Floor, Heading::S), &red_sprite());
     let with_air = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Off);
     let without = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         light: vec![0],
         light_hue: Vec::new(),
         ..floor_snapshot()
@@ -382,6 +392,8 @@ fn overlay_real_floor_sprite_is_tinted_original() {
         .expect("floor.png loads");
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     let plain = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         light: vec![15],
         light_hue: Vec::new(),
         ..floor_snapshot()
@@ -401,6 +413,8 @@ fn overlay_real_floor_sprite_is_tinted_original() {
 fn floor_tile_level_0_draws_darkened() {
     // A floor tile at level 0 draws darkened (darken(floor base, 0)).
     let snapshot = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         light: vec![0],
         light_hue: Vec::new(),
         ..floor_snapshot()
@@ -491,6 +505,8 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
     let renderer = TilemapRenderer::new();
     // No tile sprites loaded: every visual falls back to its color style.
     let snapshot = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Wall],
         width: 1,
@@ -539,6 +555,8 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
 
 fn four_tile_floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Floor; 4],
         width: 4,
@@ -696,6 +714,8 @@ fn tile_sprite_partly_offscreen_samples_correct_columns() {
 /// A single-tile snapshot whose only tile is a `Machine` at (0, 0).
 fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Machine],
         width: 1,
@@ -820,6 +840,8 @@ fn space_ground_subfloor_draw_fallback_colors() {
     fn draw_tile(kind: TileKind) -> Color {
         let renderer = TilemapRenderer::new();
         let snapshot = RenderSnapshot {
+            marks: Vec::new(),
+            shots: Vec::new(),
             headings: Vec::new(),
             tiles: vec![kind],
             width: 1,
@@ -904,6 +926,8 @@ fn space_tile_draws_loaded_sprite() {
         Sprite::new_test(16, 16, 255, 0, 0, 255),
     ));
     let snapshot = RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: vec![TileKind::Space],
         width: 1,
@@ -1018,6 +1042,8 @@ fn tile_screen_center(cam: &Camera, tx: u32, ty: u32) -> (u32, u32) {
 
 fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: Vec::new(),
         tiles: tiles.to_vec(),
         width,
@@ -1244,6 +1270,8 @@ fn red_left_blue_right() -> Sprite {
 /// One machine tile at `heading`, powered.
 fn turned_machine(heading: Heading) -> RenderSnapshot {
     RenderSnapshot {
+        marks: Vec::new(),
+        shots: Vec::new(),
         headings: vec![heading],
         ..machine_snapshot(false)
     }

@@ -4,7 +4,9 @@
 
 use std::borrow::Cow;
 
-use super::{push_entities, push_sites, push_tiles, Pose, Quad, Shine, TilePass, TilesAt};
+use super::{
+    push_dabs, push_entities, push_sites, push_tiles, Pose, Quad, Shine, TilePass, TilesAt,
+};
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::gpu::light_field::LightRegion;
@@ -164,9 +166,10 @@ pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
         .collect()
 }
 
-/// One drawn layer's solid tiles, construction sites and entities.
+/// One drawn layer's solid tiles, the marks on them, construction sites and entities.
 pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
     push_layer_tiles(assets, l, camera, TilePass::Solid, quads);
+    push_dabs(&l.layer.marks, l.pose, quads);
     let first = quads.len();
     push_sites(assets, l.layer, camera, l.pose, l.up.tiles, quads);
     if let Some((from, alpha)) = l.up.fade {

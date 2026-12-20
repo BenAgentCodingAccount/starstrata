@@ -56,7 +56,7 @@ pub(super) fn pack_instances(
             continue;
         };
         let mut uv = spot.uv;
-        if q.image == ImageKey::White {
+        if matches!(q.image, ImageKey::White | ImageKey::Glow) {
             // Sample the middle of the white block only.
             let (u, v) = ((uv[0] + uv[2]) / 2.0, (uv[1] + uv[3]) / 2.0);
             uv = [u, v, u, v];

@@ -93,6 +93,9 @@ impl GraphicsApp {
         let mut ticked = false;
         while self.clock.take_tick() {
             self.engine.tick();
+            self.ui
+                .shots
+                .tick(&self.engine, Instant::now(), self.tick_duration);
             if let Some(notice) = self.engine.take_notice() {
                 self.ui.say(notice.to_string());
             }
@@ -119,6 +122,7 @@ impl GraphicsApp {
             &mut self.ui,
             blend,
         );
+        self.window.set_cursor_visible(!self.ui.aiming);
         self.backend.draw(&snapshot)
     }
 
@@ -159,10 +163,12 @@ impl ApplicationHandler for GraphicsApp {
             event_loop.exit();
             return;
         };
-        // A grid glides between ticks, or swings to a new up, or the
+        // A grid glides between ticks, or swings to a new up, or a shot
+        // flies, or the
         // picture moves on its own (the reactor's distortion).
         let gliding = self.engine.grids().iter().any(|g| g.moving())
             || self.ui.reorient.swinging()
+            || self.ui.shots.animating(Instant::now())
             || self.backend.animating();
         if self.stale || ticked || gliding {
             self.window.request_redraw();
