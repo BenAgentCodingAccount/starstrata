@@ -12,6 +12,7 @@ use starstrata::render::graphics::GraphicsRenderer;
 use starstrata::render::ui::UiElement;
 use starstrata::render::RenderBackend;
 
+use super::camera_mode;
 use crate::app::winit_input::WinitInputHandler;
 
 /// Load the font and sprites from the asset folder ([`AssetRoot`]:
@@ -59,26 +60,25 @@ pub(super) fn camera(backend: &mut RenderBackend) -> Option<&mut Camera> {
     graphics_renderer(backend).map(|r| r.camera_mut())
 }
 
-/// Move the camera by `(dx, dy)` tiles along the screen (up is the top
-/// of the screen however the view is turned).
-pub(super) fn pan(backend: &mut RenderBackend, dx: f32, dy: f32) {
-    if let Some(cam) = camera(backend) {
-        cam.pan_screen(dx, dy);
-    }
-}
-
-/// Set the zoom to `f(current zoom)`.
+/// Set the zoom to `f(current zoom)`; the update step then keeps it within
+/// the camera mode's limits.
 pub(super) fn zoom_with(backend: &mut RenderBackend, f: impl FnOnce(f32) -> f32) {
     if let Some(cam) = camera(backend) {
         cam.set_zoom(f(cam.zoom()));
     }
 }
 
-/// Centre the camera on the player's tile.
-pub(super) fn follow_player(backend: &mut RenderBackend, engine: &GameEngine) {
-    if let (Some(cam), Some(pos)) = (camera(backend), engine.player_position()) {
-        // Tile centre, matching the tilemap and sprite renderers.
-        cam.set_position(pos.x as f32 + 0.5, pos.y as f32 + 0.5);
+/// Start the camera for a game just begun or loaded ([`camera_mode::start`]).
+pub(super) fn start_camera(backend: &mut RenderBackend, engine: &GameEngine) {
+    if let Some(cam) = camera(backend) {
+        camera_mode::start(cam, engine);
+    }
+}
+
+/// Put the camera where its mode wants it ([`camera_mode::settle`]).
+pub(super) fn settle_camera(backend: &mut RenderBackend, engine: &GameEngine) {
+    if let Some(cam) = camera(backend) {
+        camera_mode::settle(cam, engine);
     }
 }
 

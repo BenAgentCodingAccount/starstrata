@@ -95,9 +95,8 @@ fn tile_of(pos: &Position) -> (u32, u32) {
 }
 
 impl GameEngine {
-    /// Every player, crew member, decoration and loose item on level `z`
-    /// of `grid`, in that order (players, crew, decorations, items), each
-    /// group in query order.
+    /// Every person, decoration and loose item on level `z` of `grid`, in
+    /// that order, each group in query order.
     ///
     /// This is how viewports see entities: they never query `engine.ecs`.
     pub fn things_on(&self, grid: GridId, z: i16) -> Vec<Thing> {
@@ -117,22 +116,15 @@ impl GameEngine {
                 .get::<crate::game::equipment::Equipment>()
                 .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded))
         };
-        for (entity, _) in with::<crate::game::test_room::Player>(&self.ecs) {
+        for entity in crate::game::people::people(&self.ecs) {
             if let Some((position, heading)) = on_here(&entity) {
-                let kind = ThingKind::Player;
-                things.push(Thing {
-                    kind,
-                    position,
-                    heading,
-                    gear: gear(&entity),
-                    lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
-                });
-            }
-        }
-        for (entity, _) in with::<crate::game::test_room::Crew>(&self.ecs) {
-            if let Some((position, heading)) = on_here(&entity) {
-                let role = entity.get::<crate::game::world::CrewRole>();
-                let kind = ThingKind::Crew(role.map(|r| r.0));
+                // Possessed or not, crew look like crew.
+                let kind = if entity.contains::<crate::game::test_room::Crew>() {
+                    let role = entity.get::<crate::game::world::CrewRole>();
+                    ThingKind::Crew(role.map(|r| r.0))
+                } else {
+                    ThingKind::Player
+                };
                 things.push(Thing {
                     kind,
                     position,

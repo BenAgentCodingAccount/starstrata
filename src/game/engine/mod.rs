@@ -10,6 +10,8 @@
 //! - `crate::game::systems`: the tick systems, one file per area.
 //! - `crate::game::persistence`: `sim_state()`, `from_sim_state()`, `canonical_hash()`.
 
+mod possess;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
@@ -58,6 +60,9 @@ pub struct GameEngine {
     pub(super) schedule: bevy_ecs::schedule::Schedule,
     /// Debug flag for optional logging.
     pub(super) debug: bool,
+    /// Where the view was left when the player let go of someone
+    /// (`possess.rs`). For viewports only: no tick reads it, no save has it.
+    pub(super) view: Option<(GridId, i16)>,
 }
 
 impl GameEngine {
@@ -94,6 +99,7 @@ impl GameEngine {
             orders: CommandQueues::default(),
             schedule,
             debug: false,
+            view: None,
         };
         engine.rebuild_power_status();
         engine.rebuild_light_map();
@@ -283,41 +289,6 @@ impl GameEngine {
         entity
     }
 
-    /// Designate the entity that player commands move. Moves the `Player`
-    /// marker from the old player to it, and gives it a PersistId and a
-    /// Heading if it has none.
-    pub fn set_player(&mut self, entity: Entity) {
-        if let Some(old) = self.player().filter(|&old| old != entity) {
-            if let Some(mut old) = self.ecs.get_entity_mut(old) {
-                old.remove::<crate::game::test_room::Player>();
-            }
-        }
-        self.ecs
-            .entity_mut(entity)
-            .insert(crate::game::test_room::Player);
-        self.ecs.insert_resource(PossessedActor(Some(entity)));
-        // Ensure the player has a PersistId
-        if self
-            .ecs
-            .get::<crate::game::world::PersistId>(entity)
-            .is_none()
-        {
-            let next_id = {
-                let mut next_id = self.ecs.get_resource_mut::<NextPersistId>().unwrap();
-                let id = next_id.0;
-                next_id.0 += 1;
-                id
-            };
-            self.ecs
-                .entity_mut(entity)
-                .insert(crate::game::world::PersistId(next_id));
-        }
-        // Ensure the player has a Heading (default down)
-        if self.ecs.get::<Heading>(entity).is_none() {
-            self.ecs.entity_mut(entity).insert(Heading::S);
-        }
-    }
-
     pub fn player(&self) -> Option<Entity> {
         self.ecs.get_resource::<PossessedActor>()?.0
     }
@@ -337,22 +308,22 @@ impl GameEngine {
         self.ecs.resource_mut::<Grids>().into_inner()
     }
 
-    /// The grid the player is on, or the primary grid when there is no
-    /// player. Renderers draw this grid.
+    /// The grid the possessed person is on; with nobody possessed, the one
+    /// the view was left on, or the primary grid. Renderers draw this grid.
     pub fn view_grid(&self) -> &Grid {
-        self.player_position()
-            .and_then(|p| self.grids().get(p.grid))
+        self.looking_at()
+            .and_then(|(grid, _)| self.grids().get(grid))
             .unwrap_or_else(|| self.grids().primary())
     }
 
-    /// The level of the view grid the player is on: the one renderers draw.
-    /// Without a player, the view grid's base level (or its lowest, when it
+    /// The level of the view grid in view, the one renderers draw: the
+    /// possessed person's, or where the view was left. Else the view grid's base level (or its lowest, when it
     /// has no level 0).
     pub fn view_z(&self) -> i16 {
         let grid = self.view_grid();
-        self.player_position()
-            .filter(|p| p.grid == grid.id && grid.levels.contains(p.z))
-            .map(|p| p.z)
+        self.looking_at()
+            .filter(|&(on, z)| on == grid.id && grid.levels.contains(z))
+            .map(|(_, z)| z)
             .unwrap_or_else(|| {
                 if grid.levels.contains(0) {
                     0

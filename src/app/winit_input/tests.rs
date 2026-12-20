@@ -287,3 +287,28 @@ fn shift_arrow_down_with_menu_open_pushes_down_not_pandown() {
     assert_eq!(handler.inputs, vec![StarstrataInput::Down]);
     assert!(handler.pressed_movement_keys.is_empty());
 }
+
+#[test]
+fn held_keys_point_along_the_screen_and_opposites_cancel() {
+    let mut handler = WinitInputHandler::default();
+    assert_eq!(handler.held_direction(), (0, 0));
+    handler
+        .held_keys
+        .extend([KeyCode::KeyW, KeyCode::ArrowRight]);
+    assert_eq!(handler.held_direction(), (1, -1));
+    handler.held_keys.insert(KeyCode::KeyA);
+    assert_eq!(handler.held_direction(), (0, -1));
+}
+
+#[test]
+fn the_cursor_drags_only_with_the_middle_button_down() {
+    let mut handler = WinitInputHandler {
+        cursor: Some((10.0, 10.0)),
+        ..Default::default()
+    };
+    handler.drag_to((15.0, 10.0));
+    assert_eq!(handler.dragged, (0.0, 0.0));
+    handler.middle_down = true;
+    handler.drag_to((15.0, 7.0));
+    assert_eq!(handler.dragged, (5.0, -3.0));
+}

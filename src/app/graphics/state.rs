@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 
 use super::inventory_panel::InventoryPanel;
+use super::possession::Possession;
 use super::screens::Screens;
 use super::time_control::{SimSpeed, TimeControl};
 
@@ -50,6 +51,8 @@ pub(super) struct UiState {
     pub view: ViewToggles,
     /// The speed the player picked (Space, 1 to 3).
     pub time: TimeControl,
+    /// Who was possessed last, and clicks on people.
+    pub possession: Possession,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The hovered tile's look, kept until the cursor moves to another tile

@@ -97,6 +97,9 @@ impl InventoryPanel {
         engine: &GameEngine,
         backend: &RenderBackend,
     ) -> bool {
+        if engine.player().is_none() {
+            return false;
+        }
         let (x, y) = (fx as i32, fy as i32);
         tab_rect(win(backend)).contains(x, y)
             || self.popup_open()
@@ -105,13 +108,17 @@ impl InventoryPanel {
                 .is_some_and(|l| l.panel.contains(x, y))
     }
 
-    /// The tab, then the open panel with its popup last.
+    /// The tab, then the open panel with its popup last; nothing with nobody
+    /// possessed.
     pub fn elements(
         &self,
         engine: &GameEngine,
         backend: &mut RenderBackend,
         cursor: Option<(f32, f32)>,
     ) -> Vec<UiElement> {
+        if engine.player().is_none() {
+            return Vec::new();
+        }
         let w = win(backend);
         let on_tab = cursor.is_some_and(|(fx, fy)| tab_rect(w).contains(fx as i32, fy as i32));
         let mut out = tab_elements(w, self.expanded, on_tab);

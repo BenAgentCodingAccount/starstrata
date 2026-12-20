@@ -9,13 +9,12 @@ use starstrata::render::ui::{pick_up_pressed, BuildScreen, HelmScreen, PickUpSta
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
-use super::glue::{camera, pan, player_at, tile_under, window_to_fb, zoom_with};
+use super::glue::{camera, player_at, tile_under, window_to_fb, zoom_with};
+use super::possession;
 use super::state::UiState;
 use super::time_control::{SimSpeed, TimeControl};
 use crate::app::winit_input::WinitInputHandler;
 
-/// Camera pan per key press, in tiles.
-pub(super) const PAN_STEP: f32 = 1.0;
 /// Zoom factor per `=`/`-` press.
 const ZOOM_FACTOR: f32 = 1.1;
 
@@ -28,6 +27,10 @@ pub(super) fn handle_game_input(
     ui: &mut UiState,
 ) {
     use StarstrataInput as I;
+    if engine.player().is_none() && !possession::needs_nobody(input) {
+        possession::handle_free_input(input, engine, backend, handler, ui);
+        return;
+    }
     // At a helm, WASD and the arrows fly the ship (read from the held keys
     // each frame): they neither walk nor turn the player.
     let piloting = engine.piloting().is_some();
@@ -85,10 +88,8 @@ pub(super) fn handle_game_input(
         I::Right => engine.enqueue_tree_move(MoveIntent::right()),
         I::ZoomIn => zoom_with(backend, |z| z * ZOOM_FACTOR),
         I::ZoomOut => zoom_with(backend, |z| z / ZOOM_FACTOR),
-        I::PanUp => pan(backend, 0.0, -PAN_STEP),
-        I::PanDown => pan(backend, 0.0, PAN_STEP),
-        I::PanLeft => pan(backend, -PAN_STEP, 0.0),
-        I::PanRight => pan(backend, PAN_STEP, 0.0),
+        // The camera stays on the possessed person.
+        I::PanUp | I::PanDown | I::PanLeft | I::PanRight => {}
         // Typing only means something in a text field.
         I::Skip | I::Confirm | I::TextChar(_) | I::TextBackspace => {}
         I::Build => {
@@ -111,6 +112,7 @@ pub(super) fn handle_game_input(
                 engine.enqueue(command);
             }
         }
+        I::TogglePossession => possession::toggle(engine, ui),
         I::TogglePause => ui.time.toggle_pause(),
         // 1 to 3 set the speed; the other number keys open the inventory
         // panel (they drop nothing).

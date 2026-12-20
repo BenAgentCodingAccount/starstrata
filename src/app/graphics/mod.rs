@@ -1,6 +1,7 @@
 //! The graphics game: a winit application ([`window_app::GraphicsApp`])
 //! that winit runs; each step it takes lives in its own module.
 
+mod camera_mode;
 mod click;
 mod clock;
 mod death_input;
@@ -12,6 +13,7 @@ mod held;
 mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
+mod possession;
 mod screens;
 mod state;
 mod time_control;
@@ -45,7 +47,7 @@ pub(crate) fn run_graphics_loop(
     glue::load_graphics_assets(&mut backend, engine.defs());
     engine.set_debug(options.debug);
     // The camera starts on the player, not on the world origin.
-    glue::follow_player(&mut backend, &engine);
+    glue::start_camera(&mut backend, &engine);
 
     let tick_rate = options.tick_rate.max(1);
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
@@ -110,6 +112,10 @@ fn to_inventory(
     ui: &mut UiState,
 ) -> bool {
     use starstrata::render::StarstrataInput as I;
+    // With nobody possessed there is no inventory and no health doll.
+    if engine.player().is_none() {
+        return false;
+    }
     match input {
         I::MouseLeft { x, y } | I::MouseRight { x, y } => {
             let fb = glue::window_to_fb(handler, backend, x, y);

@@ -188,6 +188,7 @@ impl GameEngine {
             orders,
             schedule,
             debug: false,
+            view: None,
         };
 
         engine.rebuild_power_status();

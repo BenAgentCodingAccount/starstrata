@@ -8,26 +8,55 @@ use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::{held_move_to_enqueue, RenderBackend, StarstrataInput};
 
-use super::game_input::PAN_STEP;
-use super::glue::{pan, zoom_with};
+use super::camera_mode::{self, CameraMode};
+use super::glue::{camera, window_to_fb, zoom_with};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
-/// Act on every held key for this frame.
+/// The longest step of held keys acted on at once: the loop may have slept
+/// before the key went down.
+const LONGEST_STEP: Duration = Duration::from_millis(50);
+
+/// Act on every held key for the `elapsed` time since the last update.
+/// Returns whether the camera is moving, so the next frame should come soon.
 pub(super) fn apply_held_keys(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
     handler: &mut WinitInputHandler,
     ui: &mut UiState,
-    tick_duration: Duration,
-) {
+    elapsed: Duration,
+) -> bool {
+    let dt = elapsed.min(LONGEST_STEP).as_secs_f32();
     send_helm_controls(engine, handler, ui);
+    let dragged = std::mem::take(&mut handler.dragged);
+    let mut moving = false;
     if !ui.screens.blocks_held_movement() {
-        held_movement(engine, backend, handler);
+        match CameraMode::of(engine) {
+            CameraMode::LockedFollow => held_movement(engine, handler),
+            CameraMode::GodPan => moving |= free_pan(backend, handler, dragged, dt),
+        }
     }
     if !ui.screens.blocks_held_zoom() {
-        held_zoom(backend, handler, tick_duration);
+        moving |= held_zoom(backend, handler, dt);
     }
+    moving
+}
+
+/// Pan the free camera: with the held keys, and by `dragged` window pixels,
+/// so what was under the cursor stays there. Returns whether the keys move
+/// it (a drag comes with its own events).
+fn free_pan(
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    dragged: (f64, f64),
+    dt: f32,
+) -> bool {
+    let (dx, dy) = window_to_fb(handler, backend, dragged.0 as i32, dragged.1 as i32);
+    let Some(cam) = camera(backend) else {
+        return false;
+    };
+    cam.pan_screen(-dx / cam.zoom(), -dy / cam.zoom());
+    camera_mode::steer(cam, handler.held_direction(), dt)
 }
 
 /// At a helm, the held keys are the helm controls: send them when they
@@ -55,35 +84,26 @@ fn send_helm_controls(engine: &mut GameEngine, handler: &WinitInputHandler, ui: 
     }
 }
 
-/// Held WASD walks (at most one queued step, so no backlog builds up);
-/// held Shift+direction pans the camera. Nothing walks at a helm.
-fn held_movement(
-    engine: &mut GameEngine,
-    backend: &mut RenderBackend,
-    handler: &mut WinitInputHandler,
-) {
+/// Held WASD walks (at most one queued step, so no backlog builds up).
+/// Nothing walks at a helm.
+fn held_movement(engine: &mut GameEngine, handler: &mut WinitInputHandler) {
     use StarstrataInput as I;
-    let piloting = engine.piloting().is_some();
+    if engine.piloting().is_some() {
+        return;
+    }
     for input in handler.take_held_movement() {
-        match input {
-            I::Up | I::Down | I::Left | I::Right if piloting => {}
-            I::Up | I::Down | I::Left | I::Right => {
-                if let Some(intent) = held_move_to_enqueue(engine.queued_intents(), Some(input)) {
-                    engine.enqueue_tree_move(intent);
-                }
-            }
-            I::PanUp => pan(backend, 0.0, -PAN_STEP),
-            I::PanDown => pan(backend, 0.0, PAN_STEP),
-            I::PanLeft => pan(backend, -PAN_STEP, 0.0),
-            I::PanRight => pan(backend, PAN_STEP, 0.0),
-            _ => {}
+        if !matches!(input, I::Up | I::Down | I::Left | I::Right) {
+            continue;
+        }
+        if let Some(intent) = held_move_to_enqueue(engine.queued_intents(), Some(input)) {
+            engine.enqueue_tree_move(intent);
         }
     }
 }
 
-/// Held `=`/`-` zooms at a steady rate per tick.
-fn held_zoom(backend: &mut RenderBackend, handler: &mut WinitInputHandler, tick: Duration) {
-    let dt = tick.as_secs_f32();
+/// Held `=`/`-` zooms at a steady rate. Returns whether one is held.
+fn held_zoom(backend: &mut RenderBackend, handler: &mut WinitInputHandler, dt: f32) -> bool {
+    let mut zooming = false;
     for input in handler.take_held_zoom() {
         let dir = match input {
             StarstrataInput::ZoomIn => 1,
@@ -91,5 +111,7 @@ fn held_zoom(backend: &mut RenderBackend, handler: &mut WinitInputHandler, tick:
             _ => continue,
         };
         zoom_with(backend, |z| Camera::zoom_step(z, dir, dt));
+        zooming = true;
     }
+    zooming
 }

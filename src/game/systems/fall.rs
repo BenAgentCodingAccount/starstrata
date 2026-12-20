@@ -7,13 +7,13 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::medical::{BodyPart, DamageKind};
+use crate::game::people::AnyPerson;
 use crate::game::schedule::with_grids;
-use crate::game::test_room::{Crew, Player};
 use crate::game::vertical::fall_target;
 use crate::game::world::{Item, Path, Position, WorkingOn};
 
 /// What falls: loose items and people.
-type Falls = Or<(With<Item>, With<Crew>, With<Player>)>;
+type Falls = Or<(With<Item>, AnyPerson)>;
 
 /// Moves every player, crew member and loose item whose floor lets a fall
 /// through ([`fall_target`]) one level down. One level per tick, so a deep

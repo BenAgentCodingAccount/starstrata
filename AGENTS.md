@@ -73,7 +73,8 @@ starstrata/
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
-│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); `tests.rs`
+│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed (`possess.rs`); `tests.rs`
+│   │   ├── people.rs    # Who counts as a person (crew, the possessed, anyone with a body), never only the possessed
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`

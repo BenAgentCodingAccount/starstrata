@@ -93,6 +93,9 @@ pub enum StarstrataInput {
     Rest,
     /// Pause the game, or go on (Space, graphics mode only)
     TogglePause,
+    /// Let go of the possessed person, or go back to them (Tab, graphics
+    /// mode only)
+    TogglePossession,
     /// Select inventory row by slot number (number keys 1-9, 0 while menu is
     /// open); with nothing open in graphics mode, 1 to 3 set the speed
     SlotKey(u8),
