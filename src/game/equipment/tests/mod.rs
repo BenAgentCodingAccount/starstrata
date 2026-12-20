@@ -12,9 +12,8 @@ use super::rules::{equip, pick_up};
 use super::{EquipSlot, Equipment};
 use crate::game::defs::Defs;
 use crate::game::engine::NextPersistId;
-use crate::game::grid::{GridTransform, Grids};
 use crate::game::spawn_with_id;
-use crate::game::world::{Item, PersistId, Position, TileKind, TileMap};
+use crate::game::world::{Item, PersistId, Position};
 
 mod carry;
 mod containers;
@@ -27,16 +26,12 @@ mod stacks;
 /// Where test characters stand.
 pub(super) const FEET: Position = Position::primary(5, 5);
 
-/// A world with the built-in defs, ids from 1 and a grid of nothing but
-/// Storage tiles, so a storage unit may stand anywhere on it.
+/// A world with the built-in defs and ids from 1, and no map: the rules
+/// never read it.
 pub(super) fn world() -> World {
     let mut w = World::new();
     w.insert_resource(Defs::builtin().clone());
     w.insert_resource(NextPersistId(1));
-    let mut grids = Grids::new();
-    let tiles = TileMap::filled(16, 16, TileKind::Storage);
-    grids.spawn_grid(tiles, GridTransform::default(), true);
-    w.insert_resource(grids);
     w
 }
 

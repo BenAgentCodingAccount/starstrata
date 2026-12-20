@@ -32,8 +32,8 @@ pub fn recharge_system(world: &mut World) {
     // Each item is charged on its own, so the order can't matter.
     let charging: Vec<Entity> = read::with::<StorageUnit>(world)
         .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
-        .filter(|&(_, at)| {
-            storage::tile_def(world, at).is_some_and(|t| beats(t.recharge_ticks))
+        .filter(|&(unit, at)| {
+            storage::unit_def(world, unit).is_some_and(|t| beats(t.recharge_ticks))
                 && powered(world.resource::<Grids>(), at)
         })
         .flat_map(|(unit, _)| contents(world, unit).iter().copied())

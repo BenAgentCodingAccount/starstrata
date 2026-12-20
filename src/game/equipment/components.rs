@@ -21,6 +21,7 @@ use bevy_ecs::entity::Entity;
 use serde::{Deserialize, Serialize};
 
 use super::EquipSlot;
+use crate::game::world::TileKind;
 
 /// One of the two hands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -98,5 +99,9 @@ pub struct Contents(pub Vec<Entity>);
 /// [`Contents`] are what the unit holds, hidden from the floor; its size is
 /// the tile kind's `storage` in `tiles.ron`. Made and removed with the tile
 /// ([`crate::game::storage`]).
+///
+/// It keeps the kind of the tile it is on, so nothing that moves items has
+/// to read the map, which most tick systems hold outside the world
+/// (`with_grids`). The kind is not saved: loading reads it off the tile.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct StorageUnit;
+pub struct StorageUnit(pub TileKind);

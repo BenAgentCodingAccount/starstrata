@@ -291,3 +291,63 @@ fn pickup_reaches_the_front_cone_only() {
     assert!(!wrench_pickup_from(70, 91, Heading::S), "behind");
     assert!(!wrench_pickup_from(70, 88, Heading::S), "two tiles away");
 }
+
+/// What storage units hold moves through a whole tick, both ways: their
+/// size comes from the tile they are on, so the map must be there to read.
+#[test]
+fn things_go_in_and_out_of_a_storage_unit_in_a_tick() {
+    use crate::game::equipment::carried::contents;
+    use crate::game::equipment::{EquipSlot, ItemPlace};
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    // A pistol, an EVA suit and a ration, in three of the storage room's.
+    for (x, y, kind) in [(85, 100, 85), (84, 100, 27), (70, 100, 2)] {
+        let at = Position::primary(x, y);
+        *engine.ecs.get_mut::<Position>(player).unwrap() = at;
+        let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
+        let pid = |e: &GameEngine, id| e.ecs.get::<PersistId>(id).unwrap().0;
+        let item = *contents(&engine.ecs, unit)
+            .iter()
+            .find(|&&i| engine.ecs.get::<Item>(i).unwrap().item_type_id == kind)
+            .expect("stocked");
+        let (id, store) = (pid(&engine, item), pid(&engine, unit));
+        let hand = EquipSlot::RightHand;
+        for (to, inside) in [
+            (ItemPlace::Slot(hand), false),
+            (ItemPlace::Container(store), true),
+        ] {
+            engine.enqueue(PlayerCommand::MoveItem {
+                item: id,
+                count: u16::MAX,
+                to,
+            });
+            engine.tick();
+            let held = contents(&engine.ecs, unit).contains(&item);
+            assert_eq!(held, inside, "item kind {kind}");
+        }
+    }
+}
+
+/// Medicine is used straight from a unit too, by the medical system.
+#[test]
+fn a_syringe_fills_from_a_bottle_inside_a_storage_unit() {
+    use crate::game::equipment::carried::contents;
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    let at = Position::primary(80, 100);
+    *engine.ecs.get_mut::<Position>(player).unwrap() = at;
+    let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
+    let find = |kind| {
+        let held = contents(&engine.ecs, unit).iter();
+        let mut of_kind =
+            held.filter(|&&i| engine.ecs.get::<Item>(i).unwrap().item_type_id == kind);
+        *of_kind.next().expect("stocked")
+    };
+    let (syringe, bottle) = (find(34), find(35));
+    let (from, to) = (pid(&engine, bottle), pid(&engine, syringe));
+    engine.enqueue(PlayerCommand::TransferReagents { from, to });
+    let filled = |e: &GameEngine| crate::game::medical::medicine::contents(&e.ecs, syringe);
+    let before = filled(&engine);
+    engine.tick();
+    assert_ne!(filled(&engine), before);
+}

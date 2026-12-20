@@ -535,7 +535,8 @@ impl ComponentRecord {
                 entity.insert(equipment);
             }
             Self::StorageUnit => {
-                entity.insert(StorageUnit);
+                // Its tile's kind is filled in once every unit is placed.
+                entity.insert(StorageUnit(crate::game::world::TileKind::Storage));
             }
             Self::Body(body) => {
                 if let Some(why) = body.over_limits(&ctx.defs.medical) {

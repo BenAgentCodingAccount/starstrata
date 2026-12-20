@@ -90,3 +90,19 @@ fn spawn_units_skips_tiles_that_have_one() {
     spawn_units(&mut engine.ecs);
     assert_eq!(read::with::<StorageUnit>(&engine.ecs).count(), before);
 }
+
+#[test]
+fn a_loaded_unit_knows_the_tile_it_is_on() {
+    let engine = GameEngine::new_demo_scene();
+    let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    let kinds = |e: &GameEngine| {
+        let mut v: Vec<_> = read::with::<StorageUnit>(&e.ecs)
+            .map(|(r, unit)| (r.get::<PersistId>().unwrap().0, unit.0))
+            .collect();
+        v.sort_unstable_by_key(|&(id, _)| id);
+        v
+    };
+    assert_eq!(kinds(&engine), kinds(&loaded));
+    let recharger = |&(_, kind): &(u64, TileKind)| kind == TileKind::Recharger;
+    assert!(kinds(&loaded).iter().any(recharger));
+}

@@ -172,6 +172,7 @@ impl GameEngine {
             }
         }
 
+        crate::game::storage::note_kinds(&mut ecs, &grids);
         ecs.insert_resource(DesignatedPlayer(player_entity));
         ecs.insert_resource(grids);
         ecs.insert_resource(TickCount(state.tick_count));
