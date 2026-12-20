@@ -46,6 +46,7 @@ mod medicine;
 mod outfits;
 mod protection;
 mod reagents;
+mod repair;
 mod sharp;
 mod sizes;
 mod slots;
@@ -78,6 +79,7 @@ pub use medicine::{MedicineDef, MedicineKind};
 pub use outfits::{OutfitDef, OutfitItem};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
+pub use repair::RepairDef;
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
 pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use slots::{SlotDef, SlotFit};
@@ -359,6 +361,8 @@ pub struct Defs {
     pub layers: LayersDef,
     /// How carried mass slows a character, and the most it carries.
     pub encumbrance: EncumbranceDef,
+    /// What repairing costs.
+    pub repair: RepairDef,
     /// What the player and crew (by role) start wearing and carrying.
     pub outfits: Vec<OutfitDef>,
     /// The body: parts, organs and every number of hurting and healing.
@@ -378,7 +382,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 19] = [
+const BUILTIN: [(&str, &str); 20] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -413,6 +417,10 @@ const BUILTIN: [(&str, &str); 19] = [
     (
         "encumbrance.ron",
         include_str!("../../../assets/defs/encumbrance.ron"),
+    ),
+    (
+        "repair.ron",
+        include_str!("../../../assets/defs/repair.ron"),
     ),
     (
         "outfits.ron",
@@ -464,7 +472,7 @@ impl Defs {
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `materials.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
-    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
+    /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`).
     /// The error names the file and what is wrong.
@@ -496,6 +504,7 @@ impl Defs {
             slots: one("slots.ron", &text)?,
             layers: one("layers.ron", &text)?,
             encumbrance: one("encumbrance.ron", &text)?,
+            repair: one("repair.ron", &text)?,
             outfits: one("outfits.ron", &text)?,
             medical: one("medical.ron", &text)?,
             reagents: one("reagents.ron", &text)?,
@@ -585,6 +594,7 @@ impl Defs {
         self.validate_slots()?;
         self.validate_layers()?;
         self.validate_encumbrance()?;
+        self.validate_repair()?;
         self.validate_sizes()?;
         self.validate_toughness()?;
         self.validate_wrecks()?;

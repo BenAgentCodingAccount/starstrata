@@ -241,6 +241,18 @@ fn sample_site_actions() -> Vec<SiteAction> {
             SiteAction::Unmount { side },
             SiteAction::Lay(SubfloorKind::Cable),
             SiteAction::TakeUp(SubfloorKind::Cable),
+            SiteAction::Repair(starstrata::game::repair::Repair {
+                of: TileKind::Window,
+                material: Some(starstrata::game::defs::MaterialId(1)),
+                harm: starstrata::game::repair::Harm::Damaged(
+                    starstrata::game::structure_damage::DamageStage::Light,
+                ),
+            }),
+            SiteAction::Repair(starstrata::game::repair::Repair {
+                of: TileKind::Helm,
+                material: None,
+                harm: starstrata::game::repair::Harm::Broken,
+            }),
         ])
         .collect()
 }
@@ -571,6 +583,11 @@ fn sample_defs() -> starstrata::game::Defs {
                 raise: vec![(Layer::Slot(EquipSlot::Back), Layer::Hair)],
                 swap_hands: true,
             }],
+        },
+        repair: starstrata::game::defs::RepairDef {
+            light_pct: 25,
+            medium_pct: 50,
+            heavy_pct: 75,
         },
         encumbrance: EncumbranceDef {
             soft_g: 20000,
@@ -922,6 +939,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (53, 0x1f90_0e82_4298_217c),
     // 54: `sharp`, `melee` and `thrown` on item definitions.
     (54, 0x84fc_c63d_664e_38e6),
+    // 55: the `Repair` site action and `repair.ron`.
+    (55, 0xe907_2173_16c8_21c0),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

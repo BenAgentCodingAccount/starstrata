@@ -104,7 +104,7 @@ starstrata/
 │   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), attacks and worn armour (`armor.rs`; the hit itself is `game/attack.rs`), what the tile does (`exposure.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), lying down (`lying.rs`), IV drips and blood bags (`iv.rs`), the sleeper (`sleeper.rs`), surgery (`surgery/`), reagents (`reagents.rs`) at work in a body (`chemistry.rs`), pills, bottles, syringes and medipens (`medicine.rs`), wound care on a part (`wound_care.rs`), cuts from sharp items (`cuts.rs`), treating as a timed action (`treatment.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
-│   │   ├── construction.rs, items.rs
+│   │   ├── construction.rs, repair.rs, items.rs   # building sites; mending damage and wrecks (`repair.ron`)
 │   │   ├── storage/     # Storage units: one hidden container per tile that stores things (Storage, Recharger) (`StorageUnit`), made and removed with the tile
 │   │   ├── structure_damage/  # `hit_tile`: the one rule for damaging tiles (thresholds, breaking; `toughness` in `tiles.ron`, damage kept in `world/tile_damage.rs`)
 │   │   ├── subfloor/    # The subfloor layer's rules: what can be laid or taken up where, and what a floor's removal bares (the sets live in each `TileMap`; kinds in `subfloor.ron`)
@@ -122,7 +122,7 @@ starstrata/
 │   │                    #   `ui/inventory/`: the paperdoll screen: view, layout (`layout.rs`, `paperdoll.rs`, `panes.rs`), clicks (`actions.rs`), item menu, cursor, drawing (`elements.rs`, `mass_bar.rs`), terminal text, refusal words, the window's tab (`tab.rs`), medicine rows and labels (`medicine.rs`), ammunition rows and labels (`ammo.rs`)
 │   ├── launcher/        # CLI, options, save system (`SAVE_VERSION`), named saves (`named_saves.rs`)
 │   └── assets/          # Embedded and on-disk assets
-├── assets/defs/         # Human-editable definitions (items, structures, tiles, materials, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery, sizes, handling, hitbox; `sprite` keys name the art)
+├── assets/defs/         # Human-editable definitions (items, structures, tiles, materials, repair, decorations, fixtures, routines, characters, slots, layers, encumbrance, outfits, medical, reagents, subfloor, surgery, sizes, handling, hitbox; `sprite` keys name the art)
 ├── tests/integration/   # All integration tests, one binary (`main.rs` lists the modules)
 ├── examples/            # Benchmarks and render tools
 └── docs/                # Design docs; `docs/archive/` holds old reports

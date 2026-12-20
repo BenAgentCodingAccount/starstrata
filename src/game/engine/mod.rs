@@ -497,6 +497,7 @@ impl GameEngine {
                     PlayerActionKind::Deconstruct(map.tile(site.x, site.y)?, material)
                 }
             },
+            SiteAction::Repair(r) => PlayerActionKind::Repair(r.of, r.material),
             SiteAction::Mount { kind, .. } => PlayerActionKind::Mount(kind),
             SiteAction::Unmount { side } => {
                 let at = crate::game::fixtures::on_side(site.x, site.y, side)?;

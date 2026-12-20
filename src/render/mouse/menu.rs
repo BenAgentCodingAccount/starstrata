@@ -149,6 +149,14 @@ impl ContextMenu {
                 {
                     builds = true
                 }
+                // A repair says what it takes, and when that is missing.
+                command @ PlayerCommand::PlaceSite {
+                    action: crate::game::SiteAction::Repair(_),
+                } => {
+                    let needs = if row.affordable { "" } else { "needs " };
+                    let label = format!("{} ({needs}{})", row.label, row.cost);
+                    rows.push((label, MenuChoice::Site(command)));
+                }
                 command => rows.push((row.label.clone(), MenuChoice::Site(command))),
             }
         }

@@ -97,7 +97,7 @@ mod tests {
         // A console lets shots by, whole or broken; a broken pane always.
         let stops = [0, 1, 2, 3].map(|x| defs.stops_shots_at(&map, x, 0));
         assert_eq!(stops, [false, true, false, false]);
-        assert_eq!(defs.salvage_at(&map, 0, 0), &[(4, 2)]);
+        assert_eq!(defs.salvage_at(&map, 0, 0), &[(4, 1)]);
         assert!(defs.salvage_at(&map, 3, 0).is_empty());
     }
 

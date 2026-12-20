@@ -507,6 +507,12 @@ impl ComponentRecord {
                         return Err(format!("a site of unknown material {}", id.0));
                     }
                 }
+                if let SiteAction::Repair(repair) = action {
+                    let fits = |id| ctx.defs.material(id).is_some_and(|m| m.of == repair.of);
+                    if !repair.material.is_none_or(fits) {
+                        return Err("a repair of an unknown material".to_string());
+                    }
+                }
                 entity.insert(ConstructionSite {
                     action: *action,
                     progress: *progress,

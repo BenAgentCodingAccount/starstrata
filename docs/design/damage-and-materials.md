@@ -1,6 +1,6 @@
 # Damaged structures and materials
 
-Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). Built so far: steps 1 to 4.
+Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). All five steps are built.
 
 ## Decisions
 
@@ -27,7 +27,7 @@ One PR each:
 2. Drawing (built, with the batch-5 art): the glass pane, each material's colours, the damage overlays (`TileCoat`, over a tile's own picture) and how damaged a thing is in its name.
 3. Breaking (built): `BrokenWindow` and `BrokenMachine`, the kinds a window and a machine (Machine, Helm, Sleeper, Body scanner, Recharger) leave (`wreck` in `tiles.ron`), and what each was (`TileMap::wreck`). Taking one away gives back its `salvage`, less than it cost *(default)*. A floor lamp breaks down like furniture, and the Storage unit still never breaks *(default)*.
 4. Glass shards and their cuts (built): `sharp` in `items.ron`, the rule in `medical/cuts.rs`. A cut is 5 brute and a small bleed that clots by itself *(default)*.
-5. Repair.
+5. Repair (built): a `Repair` site (`game/repair.rs`). A broken thing costs what it was built from less its salvage, a damaged one 25, 50 or 75 percent of that by stage (`repair.ron`), at least one item *(default)*. A broken plain window has no salvage, a reinforced one 1 steel *(default)*.
 
 ## Later
 

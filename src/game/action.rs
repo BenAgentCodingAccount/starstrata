@@ -28,6 +28,8 @@ pub enum PlayerActionKind {
     /// Deconstructing the object (decoration) of this kind covering the
     /// site's tile.
     DeconstructObject(u16),
+    /// Repairing a thing of this kind and material.
+    Repair(TileKind, Option<MaterialId>),
     /// Hanging a wall fixture of this kind.
     Mount(FixtureKind),
     /// Taking down a wall fixture of this kind.

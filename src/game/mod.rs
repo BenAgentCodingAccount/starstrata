@@ -38,6 +38,7 @@ pub mod persistence;
 pub mod power;
 pub mod pull;
 pub mod read;
+pub mod repair;
 pub mod rng;
 pub mod routine;
 pub mod schedule;
