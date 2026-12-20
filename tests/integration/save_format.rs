@@ -343,6 +343,11 @@ fn sample_defs() -> starstrata::game::Defs {
             id: starstrata::game::defs::MaterialId(1),
             of: TileKind::Window,
             name: "Reinforced window".to_string(),
+            frame: (1, 2, 3),
+            glass: Some(starstrata::game::defs::GlassDef {
+                color: (1, 2, 3),
+                opacity: 110,
+            }),
             cost: vec![(1, 4)],
             toughness: Some(starstrata::game::defs::Toughness {
                 integrity: 300,
@@ -446,6 +451,11 @@ fn sample_defs() -> starstrata::game::Defs {
             becomes: TileKind::Wall,
         }],
         tiles: vec![TileDef {
+            glass: Some(starstrata::game::defs::GlassDef {
+                color: (1, 2, 3),
+                opacity: 110,
+            }),
+            damage_art: starstrata::game::defs::DamageArt::Glass,
             stops_shots: true,
             kind: TileKind::Wall,
             name: "Wall".to_string(),
@@ -878,6 +888,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `BuildMaterial` site action); a site saves its action by name, not
     // as a number.
     (51, 0x780f4530d432f12a),
+    // 52: tiles and materials carry their glass, frame colour and damage art.
+    (52, 0xebb7_d9e6_ed84_d849),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

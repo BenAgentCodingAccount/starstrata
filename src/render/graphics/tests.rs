@@ -46,6 +46,7 @@ fn make_snapshot(
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     }
@@ -173,6 +174,7 @@ fn debug_overlay_text_crew_lines() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -249,6 +251,7 @@ fn debug_overlay_text_power_line() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -296,6 +299,7 @@ fn debug_overlay_text_power_no_machines() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -346,6 +350,7 @@ fn debug_overlay_text_air_line() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -398,6 +403,7 @@ fn debug_overlay_text_air_line_vacuum_and_sealed() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -445,6 +451,7 @@ fn debug_overlay_text_air_line_no_player() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -489,6 +496,7 @@ fn debug_overlay_text_f3_site_line() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -533,6 +541,7 @@ fn debug_overlay_text_f3_no_site_line_when_no_faced_site() {
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid: Default::default(),
+        coats: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };

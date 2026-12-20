@@ -258,6 +258,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.headings = Default::default();
     layer.power = PowerView::default();
     layer.laid = LaidView::default();
+    layer.coats.clear();
     layer
 }
 
@@ -437,6 +438,7 @@ fn grid_layer_snapshot(
         see_depth: Vec::new(),
         roofs: Vec::new(),
         laid,
+        coats: super::coats::tile_coats(engine.defs(), tile_map),
         marks: Vec::new(),
         shots: Vec::new(),
     }

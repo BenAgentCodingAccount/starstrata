@@ -11,7 +11,11 @@
 //               refunded when it is cancelled or deconstructed
 //   toughness:  how hard it is to break, as in tiles.ron; default: none, it
 //               never breaks
+//   frame:      (r, g, b) its kind's picture is multiplied by; default white,
+//               unchanged
+//   glass:      Some((color: (r, g, b), opacity: 0 to 255)), in place of its
+//               kind's glass; default: its kind's
 [
     // Pistol rounds (20) never hurt it; a breaching weapon will.
-    (id: 1, of: Window, name: "Reinforced window", cost: [(4, 4)], toughness: Some((integrity: 300, threshold: 30, resist: [(Burn, 80)]))),
+    (id: 1, of: Window, name: "Reinforced window", cost: [(4, 4)], toughness: Some((integrity: 300, threshold: 30, resist: [(Burn, 80)])), frame: (190, 200, 225), glass: Some((color: (95, 120, 160), opacity: 170))),
 ]

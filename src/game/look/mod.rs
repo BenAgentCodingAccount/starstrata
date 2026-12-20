@@ -7,6 +7,7 @@ use crate::game::defs::{Stat, StatOverrides, Use};
 use crate::game::engine::GameEngine;
 use crate::game::grid::GridId;
 use crate::game::sight::{SightDown, SightEnd};
+use crate::game::structure_damage::DamageStage;
 use crate::game::vertical::SEE_BELOW_LEVELS;
 use crate::game::world::{Item, PersistId, Position, TileKind, TileState};
 
@@ -111,6 +112,8 @@ pub struct TileLook {
     pub tile_use: Use,
     /// Door, airlock or machine state.
     pub state: Option<TileState>,
+    /// How damaged it is; `None` when whole.
+    pub damage: Option<DamageStage>,
     /// Power the tile draws while on; 0 when it uses none.
     pub power_draw: u32,
     /// Whether it has power this tick (only meaningful when it draws some).
@@ -163,8 +166,18 @@ impl TileLook {
         self.light == 0
     }
 
-    /// The tile's name with its state, e.g. "Door (open)" or "Machine (on)".
+    /// The tile's name with its state and damage, e.g. "Door (open)" or
+    /// "Window (badly damaged)".
     pub fn tile_label(&self) -> String {
+        let label = self.state_label();
+        match self.damage {
+            Some(stage) => format!("{label} ({})", stage.words()),
+            None => label,
+        }
+    }
+
+    /// The tile's name with its state.
+    fn state_label(&self) -> String {
         match self.state {
             Some(TileState::Door { open }) => {
                 format!(
@@ -322,6 +335,7 @@ impl GameEngine {
             tile_name,
             tile_use,
             state,
+            damage: DamageStage::at(defs, tile_map, x, y).filter(|_| !roof),
             power_draw,
             powered,
             decoration,

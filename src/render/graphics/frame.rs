@@ -16,8 +16,8 @@
 use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
-    layers_back_to_front, other_stacks, push_background, push_dabs, push_grid, push_layer_tiles,
-    stack_views, Pose, TilePass, Uprights,
+    layers_back_to_front, other_stacks, push_background, push_coats, push_dabs, push_grid,
+    push_layer_tiles, stack_views, Pose, TilePass, Uprights,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -182,6 +182,7 @@ pub fn draw_frame_cpu(
             assets
                 .tilemap
                 .draw_pass(l.layer, camera, fb, TilePass::Solid)?;
+            push_coats(assets, l, camera, &mut quads);
             push_dabs(&l.layer.marks, Pose::IDENTITY, &mut quads);
             draw_quads(assets, &quads, camera, fb);
             quads.clear();

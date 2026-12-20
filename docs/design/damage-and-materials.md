@@ -1,6 +1,6 @@
 # Damaged structures and materials
 
-Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). Built so far: step 1.
+Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). Built so far: steps 1 and 2.
 
 ## Decisions
 
@@ -14,7 +14,7 @@ Windows that crack and break under gunfire, machines that break down, and one wi
    - Stepping on one without shoes, where there is gravity, cuts a foot. Once per step onto the tile, not while standing there. Crew are cut by the same rule.
    - A cut is a little brute damage with a bleed, through the same hit rule as everything else.
    - The item's definition carries throwing and melee numbers (including the chance to cut the user's own bare hand), ready for those systems. Nothing reads them yet.
-7. **Materials.** There is one Window and one Wall, each made of a material from a new `assets/defs/materials.ron`. A material sets the name, toughness, build cost, whether it blocks light, and its look. A new variant is one line of data and needs no art.
+7. **Materials.** There is one Window and one Wall, each made of a material from a new `assets/defs/materials.ron`. A material sets the name, toughness, build cost and look. A new variant is one line of data and needs no art.
 8. **Colour.** A material tints the glass and the frame separately and sets how see-through the glass is. The overlays are shared by every material.
 9. **First material:** the reinforced window, darker blue-grey glass that pistol rounds never hurt. Heavier weapons can break it later. Its build menu entry is its own line, beside Window *(default)*.
 10. **Repair.** Right click, Repair: a timed job with the building system, for the player only at first. It costs part of what the thing was built from, more for worse damage, and nearly a full rebuild for a broken window or machine. No tool needed.
@@ -24,11 +24,11 @@ Windows that crack and break under gunfire, machines that break down, and one wi
 One PR each:
 
 1. Materials (built): `materials.ron`, a material per tile kept in saves (`TileMap::material`; a plain tile has none and keeps its kind's own numbers), reinforced windows in the build menu, the look window's names.
-2. Drawing: each material's colours and whether it blocks light, the glass pane, material tints, the damage overlays (needs the batch-5 art).
+2. Drawing (built, with the batch-5 art): the glass pane, each material's colours, the damage overlays (`TileCoat`, over a tile's own picture) and how damaged a thing is in its name.
 3. Breaking: broken windows and broken machines, what they block, the breach.
 4. Glass shards and their cuts.
 5. Repair.
 
 ## Later
 
-Melting shards into glass sheets, and windows costing glass; an improvised spear; throwing; melee; reinforced walls, plasma and tinted glass; crew repairing things; weapons that break reinforced glass.
+A material that blocks light (tinted glass); melting shards into glass sheets, and windows costing glass; an improvised spear; throwing; melee; reinforced walls, plasma and tinted glass; crew repairing things; weapons that break reinforced glass.

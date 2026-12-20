@@ -506,6 +506,7 @@ pub fn used_images(batch: &FrameBatch) -> HashSet<ImageKey> {
     batch.quads.iter().map(|q| q.image).collect()
 }
 
+mod coats;
 mod dabs;
 mod effects;
 mod entities;
@@ -514,6 +515,7 @@ mod layers;
 mod pose;
 mod tiles;
 
+pub use coats::push_coats;
 pub use dabs::push_dabs;
 pub use effects::{Distortion, Effects, MAX_DISTORTIONS};
 pub use entities::{push_entities, Shine};
