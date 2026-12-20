@@ -11,7 +11,7 @@
 //!   a new Storage tile gets a unit, and a tile that stops being one drops
 //!   what its unit held on the tile and loses the unit.
 //!
-//! Saves keep the units, so loading needs neither.
+//! Saves keep the units, so loading needs neither, only [`note_kinds`].
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -28,11 +28,22 @@ fn stores(world: &World, kind: Option<TileKind>) -> bool {
     kind.is_some_and(|k| world.resource::<Defs>().tile(k).storage.is_some())
 }
 
-/// The definition of the tile at `at`, if there is one.
-pub fn tile_def(world: &World, at: Position) -> Option<&TileDef> {
-    let level = world.resource::<Grids>().get(at.grid)?.level(at.z)?;
-    let kind = level.tile_map.tile(at.x, at.y)?;
+/// The definition of the tile kind storage unit `unit` is on; `None` for
+/// anything else.
+pub fn unit_def(world: &World, unit: Entity) -> Option<&TileDef> {
+    let StorageUnit(kind) = *world.get::<StorageUnit>(unit)?;
     Some(world.resource::<Defs>().tile(kind))
+}
+
+/// Tell every unit the kind of tile it is on, after loading a save.
+pub fn note_kinds(world: &mut World, grids: &Grids) {
+    let mut units = world.query::<(&Position, &mut StorageUnit)>();
+    for (at, mut unit) in units.iter_mut(world) {
+        let level = grids.get(at.grid).and_then(|g| g.level(at.z));
+        if let Some(kind) = level.and_then(|l| l.tile_map.tile(at.x, at.y)) {
+            unit.0 = kind;
+        }
+    }
 }
 
 /// The storage unit on tile `at`, if any.
@@ -47,11 +58,15 @@ pub fn unit_at(world: &World, at: Position) -> Option<Entity> {
 /// unit held drops on the tile).
 pub fn sync_tile(world: &mut World, at: Position, kind: Option<TileKind>) {
     let unit = unit_at(world, at);
-    match (stores(world, kind), unit) {
-        (true, None) => {
-            spawn_with_id(world, (at, StorageUnit));
+    let stores = kind.filter(|&k| stores(world, Some(k)));
+    match (stores, unit) {
+        (Some(kind), None) => {
+            spawn_with_id(world, (at, StorageUnit(kind)));
         }
-        (false, Some(unit)) => {
+        (Some(kind), Some(unit)) => {
+            world.entity_mut(unit).insert(StorageUnit(kind));
+        }
+        (None, Some(unit)) => {
             let held = world
                 .get::<Contents>(unit)
                 .map_or(Vec::new(), |c| c.0.clone());
@@ -60,7 +75,7 @@ pub fn sync_tile(world: &mut World, at: Position, kind: Option<TileKind>) {
             }
             world.entity_mut(unit).despawn();
         }
-        _ => {}
+        (None, None) => {}
     }
 }
 

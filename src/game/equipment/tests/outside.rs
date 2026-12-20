@@ -7,10 +7,17 @@ use super::*;
 use crate::game::equipment::carried::contents;
 use crate::game::equipment::rules::{can_move, move_item};
 use crate::game::equipment::{outside, ItemPlace, Refusal, StorageUnit};
+use crate::game::world::TileKind;
 
 /// A storage unit on the tile east of [`FEET`].
 fn unit(w: &mut World) -> Entity {
-    spawn_with_id(w, (FEET.with_xy(FEET.x + 1, FEET.y), StorageUnit))
+    spawn_with_id(
+        w,
+        (
+            FEET.with_xy(FEET.x + 1, FEET.y),
+            StorageUnit(TileKind::Storage),
+        ),
+    )
 }
 
 #[test]
@@ -48,7 +55,13 @@ fn a_box_on_the_floor_opens_where_it_lies() {
 fn a_container_two_tiles_away_is_out_of_reach() {
     let mut w = world();
     let me = person(&mut w);
-    let far = spawn_with_id(&mut w, (FEET.with_xy(FEET.x + 2, FEET.y), StorageUnit));
+    let far = spawn_with_id(
+        &mut w,
+        (
+            FEET.with_xy(FEET.x + 2, FEET.y),
+            StorageUnit(TileKind::Storage),
+        ),
+    );
     let food = hold(&mut w, me, 2, 1);
     let to = ItemPlace::Container(pid(&w, far));
     assert_eq!(can_move(&w, me, food, to), Err(Refusal::NoSuchItem));

@@ -9,9 +9,9 @@ use crate::game::engine::GameEngine;
 use crate::game::equipment::carried::{find_by_id, item_mass_g, used_ml};
 use crate::game::equipment::rules::can_move;
 use crate::game::equipment::{
-    carried, outside, EquipSlot, Equipment, ItemPlace, Location, Refusal, StorageUnit,
+    carried, outside, EquipSlot, Equipment, ItemPlace, Location, Refusal,
 };
-use crate::game::world::{Item, PersistId, Position};
+use crate::game::world::{Item, PersistId};
 
 /// One item as a viewport sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,11 +183,10 @@ impl GameEngine {
         let storage = outside::storage_def(&self.ecs, container)?;
         let name = match self.ecs.get::<Item>(container) {
             Some(it) => self.defs().item_name(it.item_type_id).to_string(),
-            None if self.ecs.get::<StorageUnit>(container).is_some() => {
-                let at = *self.ecs.get::<Position>(container)?;
-                crate::game::storage::tile_def(&self.ecs, at)?.name.clone()
+            None => {
+                let tile = crate::game::storage::unit_def(&self.ecs, container)?;
+                tile.name.clone()
             }
-            None => return None,
         };
         let rows = crate::game::equipment::carried::contents(&self.ecs, container)
             .iter()
