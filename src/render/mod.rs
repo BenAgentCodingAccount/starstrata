@@ -37,6 +37,7 @@ pub mod reorient;
 pub mod selection;
 #[cfg(feature = "graphics")]
 pub mod shots;
+pub mod sight;
 pub mod snapshot;
 pub mod sprite_registry;
 pub mod terminal;

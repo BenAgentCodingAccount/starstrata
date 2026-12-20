@@ -166,7 +166,7 @@ fn left_click(
         }
         return;
     }
-    let tile = tile_under(backend, fx, fy);
+    let tile = tile_under(backend, fx, fy).filter(|&tile| ui.sees(tile));
     let look = tile.and_then(|(tx, ty)| engine.look_at(tx, ty));
     let (Some(look), Some(player)) = (look, player_at(engine)) else {
         return;
@@ -188,7 +188,7 @@ fn right_click(
     backend: &mut RenderBackend,
     ui: &mut UiState,
 ) {
-    let Some((tx, ty)) = tile_under(backend, fx, fy) else {
+    let Some((tx, ty)) = tile_under(backend, fx, fy).filter(|&tile| ui.sees(tile)) else {
         return;
     };
     let Some(look) = engine.look_at(tx, ty) else {

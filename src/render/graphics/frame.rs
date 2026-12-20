@@ -17,7 +17,7 @@ use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
     layers_back_to_front, other_stacks, push_background, push_coats, push_dabs, push_grid,
-    push_layer_tiles, stack_views, Pose, TilePass, Uprights,
+    push_layer_tiles, push_sight, stack_views, Pose, TilePass, Uprights,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -134,7 +134,8 @@ impl RenderAssets {
 /// 2. lit Space tiles of every grid;
 /// 3. every grid's tiles, sites and entities, other grids at their pose;
 /// 4. shots in the air;
-/// 5. UI and debug text.
+/// 5. black over what the possessed person can't see;
+/// 6. UI and debug text.
 ///
 /// Each grid is drawn as its stack: the levels seen through its holes,
 /// then its own level. All grids' layers are drawn together by depth,
@@ -193,6 +194,9 @@ pub fn draw_frame_cpu(
         }
     }
     push_dabs(&snapshot.shots, Pose::IDENTITY, &mut quads);
+    if let Some(field) = &snapshot.grids.sight {
+        push_sight(field, camera, &mut quads);
+    }
     draw_quads(assets, &quads, camera, fb);
 
     if let Some(font) = &mut assets.font {

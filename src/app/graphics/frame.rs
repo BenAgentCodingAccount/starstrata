@@ -44,6 +44,8 @@ pub(super) fn compose_frame(
     snapshot.atmos_overlay = ui.view.atmos;
     snapshot.lighting_enabled = ui.view.lighting;
     snapshot.laid.show_all = ui.view.subfloor;
+    ui.sight = starstrata::render::sight::look_around(engine, &snapshot);
+    snapshot.grids.sight = ui.sight.clone();
     push_atmos_legend(&mut snapshot);
     // Path dots go first so they draw behind the overlay and menus.
     if ui.view.path_debug {
@@ -187,7 +189,8 @@ fn update_hover(
             let fb = window_to_fb(handler, backend, x as i32, y as i32);
             !ui.inventory.covers(fb, engine, backend)
         })
-        .and_then(|cursor| tile_at_cursor(handler, backend, cursor));
+        .and_then(|cursor| tile_at_cursor(handler, backend, cursor))
+        .filter(|&tile| ui.sees(tile));
     let Some(tile) = hovered else {
         ui.hover = None;
         return;

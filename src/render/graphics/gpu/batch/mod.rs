@@ -233,7 +233,8 @@ pub(super) fn tinted(mul: [u8; 4], hue: [u8; 3]) -> [u8; 4] {
 /// 3. each other grid's tiles, sites and entities, at its pose;
 /// 4. the snapshot grid's tiles, sites and entities (no transform);
 /// 5. shots in the air ([`RenderSnapshot::shots`]);
-/// 6. UI and debug text.
+/// 6. black over what the possessed person can't see ([`push_sight`]);
+/// 7. UI and debug text.
 ///
 /// Each grid is drawn as its stack ([`stack_views`]): the levels seen
 /// through its holes, then its own level. All grids' layers are drawn
@@ -269,6 +270,9 @@ pub fn build_frame(
         push_grid(assets, l, camera, quads);
     }
     push_dabs(&snapshot.shots, Pose::IDENTITY, &mut batch.quads);
+    if let Some(field) = &snapshot.grids.sight {
+        push_sight(field, camera, &mut batch.quads);
+    }
     batch.world_quads = batch.quads.len();
     if !assets.no_effects {
         batch.effects = Effects::of(&layers, camera);
@@ -513,6 +517,7 @@ mod entities;
 pub mod glow;
 mod layers;
 mod pose;
+mod sight;
 mod tiles;
 
 pub use coats::push_coats;
@@ -524,6 +529,7 @@ pub use layers::{
     OtherStack, Uprights,
 };
 pub use pose::Pose;
+pub use sight::push_sight;
 pub use tiles::{push_tiles, TilesAt};
 
 #[cfg(test)]
