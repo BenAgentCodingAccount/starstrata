@@ -203,6 +203,93 @@ fn an_item_is_fetched_and_put_down() {
 }
 
 #[test]
+fn storage_is_filled_and_taken_from() {
+    let (mut engine, who) = room();
+    let unit = Position::primary(6, 4);
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(6, 4, TileKind::Storage).unwrap();
+    crate::game::storage::spawn_units(&mut engine.ecs);
+    give(&mut engine, who, 4, 3);
+    let steel = carried_steel(&engine, who).unwrap();
+    engine.order(
+        who,
+        PawnOrder::Drop {
+            item: steel,
+            at: unit,
+        },
+    );
+    finish(&mut engine, who);
+    assert_eq!(held(&engine, who, 4), 0);
+    let lit = crate::game::lighting::LightMap::filled(10, 10, 15);
+    engine.base_level_mut().light = lit;
+    let seen = engine.order_tile(unit).unwrap();
+    assert_eq!(seen.stored[0].items[0].id, steel, "in the unit");
+    assert!(seen.items.is_empty(), "not on the floor");
+    let order = PawnOrder::PickUp {
+        item: steel,
+        from: unit,
+    };
+    assert!(can_do(&engine.ecs, who, order));
+    engine.order(who, order);
+    finish(&mut engine, who);
+    assert_eq!(held(&engine, who, 4), 3);
+    assert!(!can_do(&engine.ecs, who, order), "it is gone from there");
+}
+
+fn carried_steel(engine: &GameEngine, who: Entity) -> Option<u64> {
+    let row = engine.carried_list(who).into_iter().find(|r| r.count == 3);
+    row.map(|r| r.id)
+}
+
+#[test]
+fn the_closest_who_can_do_it_goes() {
+    let (mut engine, near) = room();
+    spawn_crew_at(&mut engine, 8, 8);
+    let far = crew_entity_at(&mut engine, 8, 8).unwrap();
+    let equipment = crate::game::equipment::Equipment::default();
+    engine.ecs.entity_mut(far).insert(equipment);
+    engine.tick();
+    let both = [near, far];
+    let wall = build(Structure::Wall, 3, 3);
+    assert_eq!(engine.order_closest(&both, wall, false), None);
+    give(&mut engine, far, 4, 10);
+    assert_eq!(engine.order_closest(&both, wall, false), Some(far));
+    // Queued after a job that may fetch the materials, it goes to them.
+    engine.clear_orders(far);
+    strip(&mut engine, far);
+    assert_eq!(engine.order_closest(&both, wall, true), None);
+    engine.order(near, PawnOrder::Move(Position::primary(2, 5)));
+    assert_eq!(engine.order_closest(&both, wall, true), Some(near));
+    assert_eq!(engine.ecs.get::<OrderQueue>(near).unwrap().orders.len(), 2);
+    let here = PawnOrder::Move(Position::primary(2, 2));
+    engine.order_closest(&[near], here, false);
+    assert_eq!(engine.ecs.get::<OrderQueue>(near).unwrap().orders, [here]);
+}
+
+#[test]
+fn a_group_spreads_out_inside_the_room() {
+    let (mut engine, who) = room();
+    spawn_crew_at(&mut engine, 3, 2);
+    let other = crew_entity_at(&mut engine, 3, 2).unwrap();
+    engine.tick();
+    let to = Position::primary(6, 6);
+    assert_eq!(engine.order_move(&[who, other], to, false), 2);
+    finish(&mut engine, who);
+    finish(&mut engine, other);
+    assert_eq!(at(&engine, other), to, "the closest");
+    let (x, y) = at(&engine, who).xy();
+    assert_eq!(x.abs_diff(6) + y.abs_diff(6), 1);
+    // Two tiles shut off by walls and a door: the third shares.
+    let map = &mut engine.base_level_mut().tile_map;
+    for (x, y) in [(2, 1), (2, 2), (1, 4)] {
+        map.set_tile(x, y, TileKind::Wall).unwrap();
+    }
+    map.set_tile(1, 3, TileKind::Door).unwrap();
+    let (a, b) = (Position::primary(1, 1), Position::primary(1, 2));
+    assert_eq!(spread(&engine.ecs, a, 3), [a, b, a]);
+}
+
+#[test]
 fn nowhere_to_go_is_dropped() {
     let (mut engine, who) = room();
     let here = at(&engine, who);

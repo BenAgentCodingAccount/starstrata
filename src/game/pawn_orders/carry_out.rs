@@ -10,7 +10,7 @@ use bevy_ecs::world::World;
 use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
-use crate::game::equipment::{carried, stock};
+use crate::game::equipment::{carried, outside, rules, stock, ItemPlace};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::medical::Lying;
@@ -18,8 +18,9 @@ use crate::game::orders::give_next_tick;
 use crate::game::pathfinding::{crew_can_stand, find_path_across};
 use crate::game::read;
 use crate::game::repair::Repair;
+use crate::game::storage;
 use crate::game::systems::person_at;
-use crate::game::world::{Path, Piloting, PlayerCommand, Position, WorkingOn};
+use crate::game::world::{Item, Path, PersistId, Piloting, PlayerCommand, Position, WorkingOn};
 
 /// A tile to do something from, and the way to face there if it matters.
 type Stand = (Position, Option<Heading>);
@@ -46,7 +47,7 @@ pub(crate) fn carry_out(world: &mut World, grids: &Grids, who: Entity) -> bool {
     if world.get::<Lying>(who).is_some() {
         give_next_tick(world, who, [PlayerCommand::Rest { down: false }]);
     }
-    let stands = stands(world.resource::<Defs>(), grids, &order);
+    let stands = stands(world, grids, &order);
     if let Some(&(_, face)) = stands.iter().find(|(at, _)| *at == here) {
         act(world, grids, who, order, face);
     } else if !is_walking_to(world, who, &stands) {
@@ -142,6 +143,12 @@ fn act(world: &mut World, grids: &Grids, who: Entity, order: PawnOrder, face: Op
     }
 }
 
+/// Whether `who` has what `order` takes right now: the materials, the item,
+/// room for it. Not whether they can get there.
+pub fn can_do(world: &World, who: Entity, order: PawnOrder) -> bool {
+    commands_for(world, world.resource::<Grids>(), who, order).is_some()
+}
+
 /// The command that does `order` once `who` is there: `Some(None)` when
 /// being there is enough, `None` when it can't be done as things are.
 fn commands_for(
@@ -152,17 +159,8 @@ fn commands_for(
 ) -> Option<Option<PlayerCommand>> {
     let command = match order {
         PawnOrder::Move(_) => return Some(None),
-        PawnOrder::PickUp { item, .. } => PlayerCommand::PickUp {
-            item,
-            count: u16::MAX,
-        },
-        PawnOrder::Drop { item, .. } => {
-            carried::find_by_id(world, who, item)?;
-            PlayerCommand::Drop {
-                item,
-                count: u16::MAX,
-            }
-        }
+        PawnOrder::PickUp { item, from } => pick_up_command(world, who, item, from)?,
+        PawnOrder::Drop { item, at } => put_down_command(world, who, item, at)?,
         PawnOrder::Build { action, at } => site_command(world, who, action, at)?,
         PawnOrder::Deconstruct(at) => site_command(world, who, SiteAction::Deconstruct, at)?,
         PawnOrder::Repair(at) => {
@@ -172,6 +170,38 @@ fn commands_for(
         }
     };
     Some(Some(command))
+}
+
+/// Take `item`, loose at `from` or inside a container there. `None` when it
+/// is gone or they have no room for it.
+fn pick_up_command(world: &World, who: Entity, item: u64, from: Position) -> Option<PlayerCommand> {
+    let count = u16::MAX;
+    let is_it = |e: Entity| world.get::<PersistId>(e).is_some_and(|id| id.0 == item);
+    let loose = read::with::<Item>(world)
+        .find(|(e, _)| e.get::<Position>() == Some(&from) && is_it(e.id()))
+        .map(|(e, _)| e.id());
+    if let Some(loose) = loose {
+        rules::pickup_place(world, who, loose)?;
+        return Some(PlayerCommand::PickUp { item, count });
+    }
+    let stored = outside::containers_at(world, from)
+        .into_iter()
+        .flat_map(|c| outside::inside(world, c))
+        .find(|c| is_it(c.item))?;
+    let to = rules::pickup_place(world, who, stored.item)?;
+    Some(PlayerCommand::MoveItem { item, count, to })
+}
+
+/// Put the carried `item` into the storage unit at `at`, or down there
+/// without one. `None` when they don't have it or it does not fit.
+fn put_down_command(world: &World, who: Entity, item: u64, at: Position) -> Option<PlayerCommand> {
+    let count = u16::MAX;
+    let carried = carried::find_by_id(world, who, item)?.item;
+    let Some(unit) = storage::unit_at(world, at) else {
+        return Some(PlayerCommand::Drop { item, count });
+    };
+    let to = ItemPlace::Container(world.get::<PersistId>(unit)?.0);
+    rules::fits_in(world, who, carried, unit).then_some(PlayerCommand::MoveItem { item, count, to })
 }
 
 /// Place a site for `action` at `at`, or work on the one that is there.
@@ -194,11 +224,16 @@ fn site_command(
 }
 
 /// Where `order` can be done from.
-fn stands(defs: &Defs, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
+fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
     let at = order.at();
+    let on_it = can_stand(world.resource::<Defs>(), grids, at);
     match *order {
-        PawnOrder::Move(_) | PawnOrder::Drop { .. } => vec![(at, None)],
-        PawnOrder::PickUp { .. } if can_stand(defs, grids, at) => vec![(at, None)],
+        PawnOrder::Move(_) => vec![(at, None)],
+        PawnOrder::PickUp { .. } if on_it => vec![(at, None)],
+        // Into a storage unit from beside it; on the floor only right there.
+        PawnOrder::Drop { .. } if on_it || storage::unit_at(world, at).is_none() => {
+            vec![(at, None)]
+        }
         // A fixture is on one side of its wall.
         PawnOrder::Build {
             action: SiteAction::Mount { side, .. } | SiteAction::Unmount { side },
@@ -218,7 +253,7 @@ fn beside(at: Position) -> impl Iterator<Item = Stand> {
     })
 }
 
-fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
+pub(super) fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
     grids
         .get(at.grid)
         .and_then(|g| g.level(at.z))

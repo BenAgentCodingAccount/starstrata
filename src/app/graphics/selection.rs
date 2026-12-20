@@ -5,6 +5,7 @@
 //! A press starts a [`Drag`]; what it was, a click or a box, is known when
 //! the button is up again ([`follow`]).
 
+use bevy_ecs::entity::Entity;
 use starstrata::game::grid::TRANSFORM_UNITS_PER_TILE;
 use starstrata::game::view::PersonInView;
 use starstrata::game::GameEngine;
@@ -46,6 +47,12 @@ impl SelectedPawns {
     /// The `PersistId`s of the selected, ascending.
     pub fn ids(&self) -> &[u64] {
         &self.ids
+    }
+
+    /// The selected, as entities.
+    pub fn people(&self, engine: &GameEngine) -> Vec<Entity> {
+        let found = self.ids.iter().filter_map(|&id| engine.body_by_id(id));
+        found.collect()
     }
 
     /// A click on `id`, or on nobody.
@@ -100,9 +107,13 @@ impl SelectedPawns {
     }
 }
 
+/// A length in tiles, in 1/65536 tiles.
+pub(super) fn units(tiles: f32) -> i64 {
+    (f64::from(tiles) * TRANSFORM_UNITS_PER_TILE as f64) as i64
+}
+
 /// Who stands at `(x, y)`, in tiles of the view grid.
 pub(super) fn person_under(engine: &GameEngine, (x, y): (f32, f32)) -> Option<PersonInView> {
-    let units = |tiles: f32| (f64::from(tiles) * TRANSFORM_UNITS_PER_TILE as f64) as i64;
     engine.person_at_point(units(x), units(y))
 }
 

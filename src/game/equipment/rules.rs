@@ -17,7 +17,7 @@ use super::place::Target;
 use super::{EquipSlot, Equipment, Hand, ItemPlace, Location, Refusal};
 use crate::game::defs::Defs;
 use crate::game::medical::cuts;
-use crate::game::world::{Item, Position};
+use crate::game::world::{Item, PersistId, Position};
 
 /// The slot or container `to` names for `who`: a container must be one
 /// they carry or one they can reach ([`outside::container_by_id`]).
@@ -280,6 +280,27 @@ fn space_room(world: &World, who: Entity, item: Entity) -> u16 {
         .map(u32::from)
         .sum();
     u16::try_from(total).unwrap_or(u16::MAX).min(stack)
+}
+
+/// The first place a pick-up of `item`, loose or out of a container, would
+/// put some of it; `None` with no room for any, or when it is too heavy.
+pub fn pickup_place(world: &World, who: Entity, item: Entity) -> Option<ItemPlace> {
+    if mass_room(world, who, item) == 0 {
+        return None;
+    }
+    let first = pickup_targets(world, who)
+        .into_iter()
+        .find(|&to| room(world, who, item, to).is_ok_and(|n| n > 0))?;
+    match first {
+        Target::Slot(slot) => Some(ItemPlace::Slot(slot)),
+        Target::Container(c) => Some(ItemPlace::Container(world.get::<PersistId>(c)?.0)),
+    }
+}
+
+/// Whether `container` takes at least one of `who`'s `item`, however far
+/// away it is.
+pub fn fits_in(world: &World, who: Entity, item: Entity, container: Entity) -> bool {
+    room(world, who, item, Target::Container(container)).is_ok_and(|n| n > 0)
 }
 
 /// Pick up to `count` of the ground `item`'s stack: into the active hand,

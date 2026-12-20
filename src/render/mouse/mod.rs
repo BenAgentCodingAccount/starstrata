@@ -288,9 +288,11 @@ pub mod aim;
 pub mod crosshair;
 mod look;
 mod menu;
+mod order_menu;
 
 pub use look::*;
 pub use menu::*;
+pub use order_menu::*;
 
 #[cfg(test)]
 mod people_tests;

@@ -1,0 +1,314 @@
+//! The menu of orders for the selected people at one tile ([`OrderMenu`]).
+//!
+//! Long lists (what can be built, what is in a storage unit, what someone
+//! carries) are pages of their own behind a "..." row. A row nobody can do
+//! now is grey and says what it takes.
+
+use bevy_ecs::entity::Entity;
+
+use super::{outline_element, LookScreen};
+use crate::game::construction::SiteAction;
+use crate::game::pawn_orders::{can_do, closest_first, PawnOrder};
+use crate::game::view::{OrderTile, TileItem};
+use crate::game::world::Position;
+use crate::game::GameEngine;
+use crate::render::input::StarstrataInput;
+use crate::render::ui::{Anchor, MenuAction, MenuState, UiElement};
+
+/// What a row does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OrderChoice {
+    /// Send everyone selected to the tile.
+    MoveHere,
+    /// An order for the closest who can do it.
+    Order(PawnOrder),
+    /// Show this page.
+    Page(usize),
+    /// The detailed look window.
+    Look(LookScreen),
+}
+
+/// One row.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderRow {
+    pub label: String,
+    /// Someone selected can do it as things are.
+    pub able: bool,
+    pub choice: OrderChoice,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Page {
+    title: String,
+    rows: Vec<OrderRow>,
+}
+
+/// What an input to the menu did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OrderEffect {
+    /// Nothing outside the menu.
+    None,
+    Close,
+    /// A row was chosen (not one that shows a page).
+    Choose(OrderRow),
+}
+
+/// The menu: a dropdown at the cursor for one tile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrderMenu {
+    /// The tile it is for, on its own grid.
+    pub at: Position,
+    /// The tile outlined, on the view grid.
+    outline: Option<(u16, u16)>,
+    /// Its top left corner, in framebuffer pixels.
+    pixel: (i32, i32),
+    /// The first is the menu itself, the others what its "..." rows show.
+    pages: Vec<Page>,
+    page: usize,
+    pub menu: MenuState,
+}
+
+/// Builds the rows: the engine and who could go, closest first.
+struct Rows<'a> {
+    engine: &'a GameEngine,
+    closest: Vec<Entity>,
+}
+
+impl OrderMenu {
+    /// Open the menu for `selected` at tile `at`, its corner at framebuffer
+    /// pixel `pixel`. `None` when there is nothing to offer.
+    pub fn open(
+        engine: &GameEngine,
+        selected: &[Entity],
+        at: Position,
+        pixel: (i32, i32),
+        outline: Option<(u16, u16)>,
+    ) -> Option<Self> {
+        let tile = engine.order_tile(at)?;
+        let rows = Rows {
+            engine,
+            closest: closest_first(&engine.ecs, selected, at),
+        };
+        let pages = rows.pages(&tile);
+        let len = pages[0].rows.len();
+        (len > 0).then(|| Self {
+            at,
+            outline,
+            pixel,
+            pages,
+            page: 0,
+            menu: MenuState::new(len),
+        })
+    }
+
+    /// The rows shown.
+    pub fn rows(&self) -> &[OrderRow] {
+        &self.pages[self.page].rows
+    }
+
+    /// A key: arrows move, Enter chooses, Esc goes back or closes.
+    pub fn handle(&mut self, input: StarstrataInput) -> OrderEffect {
+        match self.menu.handle(input) {
+            MenuAction::Activate(i) => self.choose(i),
+            MenuAction::Close if self.page != 0 => {
+                self.show(0);
+                OrderEffect::None
+            }
+            MenuAction::Close => OrderEffect::Close,
+            MenuAction::None => OrderEffect::None,
+        }
+    }
+
+    /// Choose row `i`.
+    pub fn choose(&mut self, i: usize) -> OrderEffect {
+        let Some(row) = self.rows().get(i).cloned() else {
+            return OrderEffect::None;
+        };
+        if let OrderChoice::Page(page) = row.choice {
+            self.show(page);
+            return OrderEffect::None;
+        }
+        OrderEffect::Choose(row)
+    }
+
+    fn show(&mut self, page: usize) {
+        self.page = page;
+        self.menu = MenuState::new(self.rows().len());
+    }
+
+    /// The dropdown (the game loop moves it to stay on screen).
+    pub fn element(&self) -> UiElement {
+        let rows = self.rows();
+        UiElement::Menu {
+            anchor: Anchor::TopLeft,
+            x: self.pixel.0,
+            y: self.pixel.1.max(0) as u32,
+            title: self.pages[self.page].title.clone(),
+            rows: rows.iter().map(|r| r.label.clone()).collect(),
+            dimmed: rows.iter().map(|r| !r.able).collect(),
+            selected: Some(self.menu.selected),
+            size: 1600,
+            closable: false,
+        }
+    }
+
+    /// The outline of its tile.
+    pub fn outline(&self) -> Option<UiElement> {
+        self.outline.map(|(x, y)| outline_element(x, y))
+    }
+}
+
+impl Rows<'_> {
+    fn pages(&self, tile: &OrderTile) -> Vec<Page> {
+        let mut pages = vec![Page {
+            title: tile.name.clone(),
+            rows: Vec::new(),
+        }];
+        if tile.standable {
+            pages[0].rows.push(OrderRow {
+                label: "Move here".to_string(),
+                able: !self.closest.is_empty(),
+                choice: OrderChoice::MoveHere,
+            });
+        }
+        self.site_rows(tile, &mut pages);
+        for item in &tile.items {
+            pages[0].rows.push(self.pick_up(tile.at, item, "Pick up "));
+        }
+        for stored in &tile.stored {
+            let rows = stored.items.iter().map(|i| self.pick_up(tile.at, i, ""));
+            let title = format!("Take from {}", stored.name.to_lowercase());
+            add_page(&mut pages, title, rows.collect());
+        }
+        let into = tile.unit.as_ref().map(|u| u.to_lowercase());
+        if tile.floor || into.is_some() {
+            let title = into.map_or("Put down".to_string(), |unit| format!("Put in {unit}"));
+            add_page(&mut pages, title, self.put_down(tile.at));
+        }
+        if let Some(look) = self.look(tile.at) {
+            pages[0].rows.push(look);
+        }
+        pages
+    }
+
+    /// The site there to finish; else what can be built, mended and taken
+    /// down.
+    fn site_rows(&self, tile: &OrderTile, pages: &mut Vec<Page>) {
+        let at = tile.at;
+        if let Some(action) = tile.site {
+            let label = format!("Finish: {}", action.label(self.engine.defs()));
+            let order = PawnOrder::Build { action, at };
+            pages[0].rows.push(self.row(label, "", order));
+            return;
+        }
+        let mut builds = Vec::new();
+        for &action in &tile.options {
+            let defs = self.engine.defs();
+            let cost = defs.cost_string(&action.cost(defs));
+            let order = match action {
+                SiteAction::Deconstruct => PawnOrder::Deconstruct(at),
+                SiteAction::Repair(_) => PawnOrder::Repair(at),
+                _ => PawnOrder::Build { action, at },
+            };
+            let row = self.row(action.label(defs), &cost, order);
+            if action.is_build() || matches!(action, SiteAction::Lay(_)) {
+                builds.push(row);
+            } else {
+                pages[0].rows.push(row);
+            }
+        }
+        add_page(pages, "Build".to_string(), builds);
+    }
+
+    fn pick_up(&self, from: Position, item: &TileItem, verb: &str) -> OrderRow {
+        let order = PawnOrder::PickUp {
+            item: item.id,
+            from,
+        };
+        let label = format!("{verb}{}", stack(&item.name, item.count));
+        self.row(label, "room to carry it", order)
+            .without_need_when_able()
+    }
+
+    /// What the closest of them holds or has in a bag; not what they wear.
+    fn put_down(&self, at: Position) -> Vec<OrderRow> {
+        let carried = self.closest.first().map(|&c| self.engine.carried_list(c));
+        carried
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|item| item.slot.is_none_or(|slot| slot.is_hand()))
+            .map(|item| {
+                let order = PawnOrder::Drop { item: item.id, at };
+                self.row(stack(&item.name, item.count), "room there", order)
+                    .without_need_when_able()
+            })
+            .collect()
+    }
+
+    fn look(&self, at: Position) -> Option<OrderRow> {
+        // Only the view grid can be looked at.
+        let here = at.grid == self.engine.view_grid().id;
+        let look = self.engine.look_at(at.x, at.y).filter(|_| here)?;
+        Some(OrderRow {
+            label: "Detailed look".to_string(),
+            able: true,
+            choice: OrderChoice::Look(LookScreen::detailed(&look)),
+        })
+    }
+
+    /// The row of `order`, with what it `takes` ("" for nothing).
+    fn row(&self, label: String, takes: &str, order: PawnOrder) -> OrderRow {
+        let mut who = self.closest.iter();
+        let able = who.any(|&who| can_do(&self.engine.ecs, who, order));
+        let label = match (takes, able) {
+            ("", _) => label,
+            (takes, true) => format!("{label} ({takes})"),
+            (takes, false) => format!("{label} (needs {takes})"),
+        };
+        let choice = OrderChoice::Order(order);
+        OrderRow {
+            label,
+            able,
+            choice,
+        }
+    }
+}
+
+impl OrderRow {
+    /// Say what it takes only when that is missing.
+    fn without_need_when_able(mut self) -> Self {
+        if self.able {
+            if let Some(end) = self.label.rfind(" (") {
+                self.label.truncate(end);
+            }
+        }
+        self
+    }
+}
+
+/// A page of `rows`, and the row of the first page that shows it; nothing
+/// without any.
+fn add_page(pages: &mut Vec<Page>, title: String, rows: Vec<OrderRow>) {
+    if rows.is_empty() {
+        return;
+    }
+    let row = OrderRow {
+        label: format!("{title}..."),
+        able: rows.iter().any(|r| r.able),
+        choice: OrderChoice::Page(pages.len()),
+    };
+    pages[0].rows.push(row);
+    pages.push(Page { title, rows });
+}
+
+fn stack(name: &str, count: u16) -> String {
+    if count > 1 {
+        format!("{name} x{count}")
+    } else {
+        name.to_string()
+    }
+}
+
+#[cfg(test)]
+#[path = "order_menu_tests.rs"]
+mod tests;

@@ -7,7 +7,7 @@ use bevy_ecs::entity::Entity;
 use starstrata::game::medical::Stage;
 use starstrata::game::world::PersistId;
 use starstrata::game::GameEngine;
-use starstrata::render::mouse::LookScreen;
+use starstrata::render::mouse::{LookScreen, OrderMenu};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::{camera, tile_under, window_to_fb};
@@ -113,9 +113,10 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
 }
 
 /// Act on `input` with nobody possessed: a click or a drag selects
-/// ([`selection`]), a double click possesses, a right click looks, and the
-/// climb keys change the level in view. The held keys pan (`held.rs`).
-/// Anything else needs a body, and says so.
+/// ([`selection`]), a double click possesses, a right click gives the selected
+/// orders (with nobody selected it looks), and the climb keys change the level
+/// in view. The held keys pan (`held.rs`). Anything else needs a body, and
+/// says so.
 pub(super) fn handle_free_input(
     input: StarstrataInput,
     engine: &mut GameEngine,
@@ -137,6 +138,10 @@ pub(super) fn handle_free_input(
         }
         I::MouseRight { x, y } => {
             let (fx, fy) = window_to_fb(handler, backend, x, y);
+            if !ui.selection.ids().is_empty() {
+                open_orders((fx, fy), engine, backend, ui);
+                return;
+            }
             let look = tile_under(backend, fx, fy).and_then(|(tx, ty)| engine.look_at(tx, ty));
             if let Some(look) = look {
                 ui.screens.push(LookScreen::detailed(&look));
@@ -169,6 +174,28 @@ pub(super) fn handle_free_input(
         | I::TextChar(_)
         | I::TextBackspace => {}
         _ => ui.say(HOW_TO_POSSESS),
+    }
+}
+
+/// Open the menu of orders the selected can be given for the tile at
+/// framebuffer pixel `(fx, fy)`, on any grid in view.
+fn open_orders(
+    (fx, fy): (f32, f32),
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) {
+    let Some(point) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {
+        return;
+    };
+    let Some(at) = engine.tile_at_point(selection::units(point.0), selection::units(point.1))
+    else {
+        return;
+    };
+    let outline = tile_under(backend, fx, fy);
+    let selected = ui.selection.people(engine);
+    if let Some(menu) = OrderMenu::open(engine, &selected, at, (fx as i32, fy as i32), outline) {
+        ui.screens.push(menu);
     }
 }
 

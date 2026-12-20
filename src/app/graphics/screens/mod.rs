@@ -15,6 +15,7 @@
 mod inventory;
 mod keyboard;
 mod mouse;
+mod orders;
 
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;

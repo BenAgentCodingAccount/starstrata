@@ -24,8 +24,9 @@ use serde::{Deserialize, Serialize};
 use crate::game::construction::SiteAction;
 use crate::game::world::Position;
 
+pub use carry_out::can_do;
 pub(crate) use carry_out::carry_out;
-pub use select::pick_closest_healthy;
+pub use select::{closest_first, pick_closest_healthy, spread};
 
 /// How long someone stays put after their last order, in ticks (1.5 s).
 pub const GRACE_TICKS: u16 = 15;
@@ -42,9 +43,9 @@ pub enum PawnOrder {
     Deconstruct(Position),
     /// Mend what is damaged at a tile, as it is when they get there.
     Repair(Position),
-    /// Fetch the loose item `item`, lying at `from`.
+    /// Fetch the item `item`, lying at `from` or inside a container there.
     PickUp { item: u64, from: Position },
-    /// Put the carried `item` down at `at`.
+    /// Put the carried `item` down at `at`, or into the storage unit there.
     Drop { item: u64, at: Position },
 }
 

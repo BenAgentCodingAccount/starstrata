@@ -100,6 +100,8 @@ fn extras(group: Group) -> &'static [&'static str] {
         Group::Camera => &[
             "Select (free camera): click, or drag a box",
             "Add to the selection: Shift + click or box",
+            "Give the selected orders: right click",
+            "Add an order to the list: Shift + click the row",
             "Possess someone (free camera): double click",
             "Pan (free camera): WASD, arrows, middle drag",
             "Change level (free camera): climb keys",
