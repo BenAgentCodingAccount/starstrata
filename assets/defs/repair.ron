@@ -1,0 +1,13 @@
+// What repairing a damaged thing costs. Read once when a new game starts
+// and stored in its save: editing this file changes new games only.
+//
+// Mending a broken one (a wreck) costs what it was built from, less the
+// salvage still in it. Mending a damaged one costs these percent of that,
+// each item rounded to the nearest, and always at least one item.
+//
+//   light_pct, medium_pct, heavy_pct: by how damaged it looks
+(
+    light_pct: 25,
+    medium_pct: 50,
+    heavy_pct: 75,
+)

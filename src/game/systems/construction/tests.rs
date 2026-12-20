@@ -1,6 +1,7 @@
 //! Unit tests for construction systems.
 
 use super::*;
+use crate::game::defs::Defs;
 use crate::game::test_support::*;
 
 #[test]
@@ -1283,4 +1284,61 @@ fn a_reinforced_window_is_built_named_and_refunded() {
     place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
     assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
     assert_eq!(held(&engine, player, 4), 4);
+}
+
+/// A broken window is mended through real ticks: it costs steel, blocks
+/// again, and waits for whoever stands in it.
+#[test]
+fn a_broken_window_is_repaired_into_a_whole_one() {
+    use crate::game::repair::Repair;
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let map = engine.tile_map_mut();
+    map.set_tile(5, 6, TileKind::Window).unwrap();
+    map.wreck_tile(5, 6, TileKind::BrokenWindow).unwrap();
+    let repair = Repair::needed_at(Defs::builtin(), engine.tile_map(), 5, 6).unwrap();
+    // Without the steel nothing starts.
+    let action = SiteAction::Repair(repair);
+    engine.enqueue(PlayerCommand::PlaceSite { action });
+    engine.tick();
+    assert!(engine.ecs.get::<WorkingOn>(player).is_none());
+    give(&mut engine, player, 4, 3);
+    place_and_work_site(&mut engine, player, 5, 6, action, 5);
+    let there = Position::primary(5, 6);
+    let crew = (crate::game::test_room::Crew, there);
+    let crew = crate::game::spawn_with_id(&mut engine.ecs, crew);
+    for _ in 0..30 {
+        engine.tick();
+    }
+    let top = engine.tile_map().tile(5, 6);
+    assert_eq!(top, Some(TileKind::BrokenWindow), "someone stands in it");
+    *engine.ecs.get_mut::<Position>(crew).unwrap() = Position::primary(1, 1);
+    engine.tick();
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Window));
+    assert!(engine.tile_map().is_blocked(5, 6));
+    assert_eq!(held(&engine, player, 4), 1, "two sheets went in");
+    assert_eq!(
+        Repair::needed_at(Defs::builtin(), engine.tile_map(), 5, 6),
+        None
+    );
+}
+
+/// Cancelling gives back what was paid, whatever happened to the wall since.
+#[test]
+fn a_cancelled_repair_gives_its_cost_back() {
+    use crate::game::repair::Repair;
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let map = engine.tile_map_mut();
+    map.set_tile(5, 6, TileKind::Door).unwrap();
+    map.set_damage(5, 6, 10).unwrap();
+    let repair = Repair::needed_at(Defs::builtin(), engine.tile_map(), 5, 6).unwrap();
+    give(&mut engine, player, 4, 2);
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Repair(repair), 3);
+    assert_eq!(held(&engine, player, 4), 1);
+    engine.tile_map_mut().set_damage(5, 6, 200).unwrap();
+    engine.enqueue(PlayerCommand::CancelSite);
+    engine.tick();
+    assert_eq!(held(&engine, player, 4), 2);
+    assert_eq!(engine.tile_map().damage(5, 6), 200, "still damaged");
 }

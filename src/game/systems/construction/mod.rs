@@ -265,6 +265,10 @@ pub fn work_system(world: &mut World) {
             SiteAction::BuildMaterial(id) => {
                 defs(world).material(id).is_some_and(|m| build_blocks(m.of))
             }
+            // A whole window blocks where a broken one did not.
+            SiteAction::Repair(repair) => {
+                tile_map.wreck(wx, wy).is_some() && build_blocks(repair.of)
+            }
             // Taking an object down never blocks a tile.
             SiteAction::Deconstruct if object.is_some() => false,
             SiteAction::Deconstruct => {
@@ -343,6 +347,9 @@ fn finish_site(
             let _ = apply_material(defs(world), tile_map, wx, wy, id);
             let _ =
                 crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
+        }
+        SiteAction::Repair(repair) => {
+            let _ = repair.finish(tile_map, wx, wy);
         }
         SiteAction::Deconstruct => {
             let result = deconstruct(defs(world), tile_map, wx, wy, below);

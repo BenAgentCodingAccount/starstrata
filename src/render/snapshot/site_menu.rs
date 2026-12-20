@@ -35,9 +35,9 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                 let cost = action.cost(defs);
                 SiteMenuRow {
                     label: action.label(defs),
-                    cost: defs.cost_string(cost),
+                    cost: defs.cost_string(&cost),
                     affordable: player.is_some_and(|p| {
-                        crate::game::equipment::stock::affords(&engine.ecs, p, cost)
+                        crate::game::equipment::stock::affords(&engine.ecs, p, &cost)
                     }),
                     command: PlayerCommand::PlaceSite { action },
                 }
@@ -62,7 +62,7 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
                     command: PlayerCommand::PlaceSite { action },
                 }
             }
-            // A fixture, or laying a subfloor thing: its cost.
+            // A fixture, a repair, or laying a subfloor thing: its cost.
             other => fixture_row(engine, tile_map, (x, y), other),
         })
         .chain(
@@ -92,7 +92,7 @@ fn builder_side(
 
 /// The menu row of a fixture action on the wall at `(x, y)`: hang one (its
 /// cost), or "Remove <name>" for the one there (its refund). Any other
-/// action (laying a cable) shows its label and cost.
+/// action (laying a cable, a repair) shows its label and cost.
 fn fixture_row(
     engine: &GameEngine,
     tile_map: &crate::game::world::TileMap,
@@ -118,10 +118,10 @@ fn fixture_row(
             let cost = action.cost(defs);
             (
                 action.label(defs),
-                defs.cost_string(cost),
+                defs.cost_string(&cost),
                 engine
                     .player()
-                    .is_some_and(|p| crate::game::equipment::stock::affords(&engine.ecs, p, cost)),
+                    .is_some_and(|p| crate::game::equipment::stock::affords(&engine.ecs, p, &cost)),
             )
         }
     };

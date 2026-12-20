@@ -105,10 +105,14 @@ fn a_broken_window_is_a_breach_nothing_can_be_built_on() {
     let options = |engine: &GameEngine| {
         crate::game::construction::site_options(defs, engine.tile_map(), SPOT.0, SPOT.1)
     };
-    assert_eq!(options(&engine), [SiteAction::Deconstruct]);
+    let options = options(&engine);
+    assert!(matches!(
+        options[..],
+        [SiteAction::Repair(_), SiteAction::Deconstruct]
+    ));
     let map = engine.tile_map_mut();
     let gone = crate::game::construction::deconstruct(defs, map, SPOT.0, SPOT.1, None);
-    assert_eq!((gone.kind, gone.refund), (TileKind::Floor, vec![(4, 1)]));
+    assert_eq!((gone.kind, gone.refund), (TileKind::Floor, vec![]));
 }
 
 #[test]

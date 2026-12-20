@@ -80,7 +80,7 @@
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true), sprite: "tiles/stairs"),
     (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true), sprite: "tiles/ladder"),
     (kind: CableRiser, name: "Cable riser", sprite: "tiles/cable_riser"),
-    (kind: Window, name: "Window", stops_shots: true, walkable: false, room: Bound, toughness: Some((integrity: 100, threshold: 10, resist: [(Burn, 80)], debris: [(94, 2)], salvage: [(4, 1)])), wreck: Some(BrokenWindow), damage_art: Glass, glass: Some((color: (200, 235, 245), opacity: 110)), sprite: "tiles/window"),
+    (kind: Window, name: "Window", stops_shots: true, walkable: false, room: Bound, toughness: Some((integrity: 100, threshold: 10, resist: [(Burn, 80)], debris: [(94, 2)])), wreck: Some(BrokenWindow), damage_art: Glass, glass: Some((color: (200, 235, 245), opacity: 110)), sprite: "tiles/window"),
     (kind: Table, name: "Table", toughness: Some((integrity: 100, threshold: 10, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/table"),
     (kind: Bunk, name: "Bunk", heading: (sprite_per_heading: true), toughness: Some((integrity: 80, threshold: 8, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/bunk"),
     (kind: Locker, name: "Locker", stops_shots: true, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/locker"),

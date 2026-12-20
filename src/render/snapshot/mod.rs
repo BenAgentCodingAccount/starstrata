@@ -118,6 +118,10 @@ impl PlayerActionView {
                 let name = defs.tile_name_of(kind, material);
                 (format!("Deconstructing {name}"), true)
             }
+            PlayerActionKind::Repair(kind, material) => {
+                let name = defs.tile_name_of(kind, material);
+                (format!("Repairing {name}"), false)
+            }
             PlayerActionKind::DeconstructObject(kind) => {
                 let name = defs.decoration(kind).map_or("Object", |d| d.name.as_str());
                 (format!("Deconstructing {name}"), true)

@@ -327,3 +327,22 @@ fn beside_a_wall_the_build_menu_hangs_a_light_or_takes_one_down() {
     );
     assert!(rows.iter().all(|r| r.label != "Remove wall light"));
 }
+
+/// Something damaged offers a repair that says what it takes.
+#[test]
+fn the_menu_offers_a_repair_with_its_cost() {
+    let mut engine = GameEngine::new_demo_scene();
+    let mut look = door_look(&engine);
+    look.light = 15;
+    let repairs = |engine: &GameEngine| -> Vec<String> {
+        let rows = crate::render::snapshot::site_menu_at(engine, 103, 93);
+        let menu = ContextMenu::open(&look, (5, 5), &rows);
+        let labels = menu.rows.into_iter().map(|(label, _)| label);
+        labels.filter(|l| l.starts_with("Repair")).collect()
+    };
+    assert!(repairs(&engine).is_empty(), "a whole door needs none");
+    engine.tile_map_mut().set_damage(103, 93, 1).unwrap();
+    let labels = repairs(&engine);
+    assert_eq!(labels.len(), 1);
+    assert!(labels[0].contains("1 Steel Sheet"), "{labels:?}");
+}

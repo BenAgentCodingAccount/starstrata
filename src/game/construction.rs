@@ -4,7 +4,10 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
+use std::borrow::Cow;
+
 use crate::game::defs::{Defs, MaterialId};
+use crate::game::repair::Repair;
 use crate::game::world::{FixtureKind, Heading, SubfloorKind, TileKind, TileMap, Underlay};
 
 /// A buildable structure.
@@ -91,6 +94,9 @@ pub enum SiteAction {
     /// Take up the thing of `kind` laid on the bare subfloor of the site's
     /// tile, refunding its cost.
     TakeUp(SubfloorKind),
+    /// Mend the damaged or broken thing on the tile
+    /// ([`crate::game::repair`]).
+    Repair(Repair),
 }
 
 impl SiteAction {
@@ -100,15 +106,17 @@ impl SiteAction {
     }
 
     /// What placing a site for this action costs: a build's or a mount's
-    /// cost; taking something down costs nothing.
-    pub fn cost(self, defs: &Defs) -> &[(u16, u16)] {
-        match self {
+    /// cost, a repair's share of one; taking something down costs nothing.
+    pub fn cost(self, defs: &Defs) -> Cow<'_, [(u16, u16)]> {
+        let cost: &[(u16, u16)] = match self {
+            SiteAction::Repair(repair) => return Cow::Owned(repair.cost(defs)),
             SiteAction::Build(structure) => defs.structure_cost(structure),
             SiteAction::BuildMaterial(id) => defs.material(id).map_or(&[], |m| &m.cost),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
             SiteAction::Lay(kind) => &defs.subfloor(kind).cost,
             SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => &[],
-        }
+        };
+        Cow::Borrowed(cost)
     }
 
     /// The name shown for this action: the structure, fixture or subfloor
@@ -121,6 +129,7 @@ impl SiteAction {
                 .map_or("Unknown", |m| m.name.as_str())
                 .to_string(),
             SiteAction::Deconstruct => "Deconstruct".to_string(),
+            SiteAction::Repair(_) => "Repair".to_string(),
             SiteAction::Mount { kind, .. } => defs.fixture(kind).name.clone(),
             SiteAction::Unmount { .. } => "Remove fixture".to_string(),
             SiteAction::Lay(kind) => defs.subfloor(kind).name.clone(),
@@ -346,7 +355,8 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 /// materials and occupants: the builds allowed on it in table order (each
 /// followed by the materials it can be made of), then
 /// laying or taking up subfloor things ([`crate::game::subfloor::options`]),
-/// then `Deconstruct` if allowed. Out of bounds returns an empty list.
+/// then `Repair` of something damaged or broken, then `Deconstruct` if
+/// allowed. Out of bounds returns an empty list.
 ///
 /// A build is allowed on the kinds its `builds_on` lists; anything a
 /// structure built (floors and subfloors too) and any wreck can be
@@ -368,6 +378,7 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
         })
         .collect();
     options.extend(crate::game::subfloor::options(defs, tile_map, x, y));
+    options.extend(Repair::needed_at(defs, tile_map, x, y).map(SiteAction::Repair));
     if (defs.structure_becoming(top).is_some() || defs.is_wreck(top))
         && !crate::game::subfloor::holds_subfloor(tile_map, x, y)
     {
@@ -595,7 +606,7 @@ mod tests {
         assert_eq!(map.tile(1, 1), Some(TileKind::Window));
         assert_eq!(map.material(1, 1), Some(id));
         let result = deconstruct(defs, &mut map, 1, 1, None);
-        assert_eq!(result.refund, action.cost(defs));
+        assert_eq!(result.refund, action.cost(defs).to_vec());
         assert_eq!(result.kind, TileKind::Floor);
         assert_eq!(map.material(1, 1), None);
     }

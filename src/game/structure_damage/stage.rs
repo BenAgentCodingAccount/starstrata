@@ -1,11 +1,13 @@
 //! How badly damaged a tile looks, for viewports: three stages over the
 //! integrity it has lost.
 
+use serde::{Deserialize, Serialize};
+
 use crate::game::defs::Defs;
 use crate::game::world::TileMap;
 
 /// A damaged tile's stage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum DamageStage {
     /// Any damage at all.
     Light,
