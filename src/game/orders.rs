@@ -50,6 +50,22 @@ pub fn take_commands(
     taken
 }
 
+/// Have `actor` do `commands` next tick, before what they have queued: a
+/// system that runs after the input systems leaves them in
+/// [`TickCommands`], and what no system takes goes to the front of its
+/// actor's queue. (Commands of `medical_system`, which runs later still,
+/// are done this tick.) The queue is saved, so they are never lost.
+pub(crate) fn give_next_tick(
+    world: &mut World,
+    actor: Entity,
+    commands: impl IntoIterator<Item = PlayerCommand>,
+) {
+    let orders = commands
+        .into_iter()
+        .map(|command| ActorCommand { actor, command });
+    world.resource_mut::<TickCommands>().0.extend(orders);
+}
+
 /// Everyone's queued commands, by the `PersistId` of the actor.
 #[derive(Debug, Default)]
 pub(crate) struct CommandQueues(BTreeMap<u64, Queue>);
@@ -68,6 +84,11 @@ impl CommandQueues {
             commands.pop_front();
         }
         commands.push_back(command);
+    }
+
+    /// Drop every command the actor `id` has queued.
+    pub(crate) fn forget(&mut self, id: u64) {
+        self.0.remove(&id);
     }
 
     /// How many commands the actor `id` has queued.

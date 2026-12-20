@@ -19,6 +19,7 @@ use crate::game::defs::{Defs, StatOverrides};
 use crate::game::equipment::{Contents, Equipment, StorageUnit};
 use crate::game::grid::{GridId, Grids};
 use crate::game::heading::Heading;
+use crate::game::pawn_orders::{GraceWait, OrderQueue, PawnOrder};
 use crate::game::routine::Phase;
 use crate::game::state::{
     ComponentRecord, EquipmentRecord, ItemRecord, PlaceRecord, RoutineRecord,
@@ -88,6 +89,8 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::guns::GunLoad>(),
     codec::<crate::game::guns::Stance>(),
     codec::<crate::game::guns::Projectile>(),
+    codec::<OrderQueue>(),
+    codec::<GraceWait>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -265,6 +268,18 @@ impl Persist for crate::game::guns::Projectile {
     }
 }
 
+impl Persist for OrderQueue {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Orders(self.orders.iter().copied().collect(), self.acted)
+    }
+}
+
+impl Persist for GraceWait {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::GraceWait(self.0)
+    }
+}
+
 impl Persist for crate::game::pull::Pulling {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Pulling(self.0)
@@ -372,6 +387,24 @@ impl LoadContext<'_> {
         }
     }
 
+    /// `Err` when `action` is of a material the save's definitions lack.
+    fn site_action(&self, action: &SiteAction) -> Result<(), String> {
+        match action {
+            SiteAction::BuildMaterial(id) if self.defs.material(*id).is_none() => {
+                Err(format!("a site of unknown material {}", id.0))
+            }
+            SiteAction::Repair(repair) => {
+                let fits = |id| self.defs.material(id).is_some_and(|m| m.of == repair.of);
+                if repair.material.is_none_or(fits) {
+                    Ok(())
+                } else {
+                    Err("a repair of an unknown material".to_string())
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// The entity with `PersistId` `id`; `Err` when the save has none.
     fn entity(&self, id: u64) -> Result<Entity, String> {
         self.ids
@@ -383,7 +416,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 32;
+    pub const KINDS: usize = 34;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -421,6 +454,8 @@ impl ComponentRecord {
             Self::GunLoad(_) => 29,
             Self::Stance(_) => 30,
             Self::Projectile(_) => 31,
+            Self::Orders(..) => 32,
+            Self::GraceWait(_) => 33,
         }
     }
 
@@ -502,21 +537,26 @@ impl ComponentRecord {
                 entity.insert(Decoration { kind: *kind });
             }
             Self::ConstructionSite(action, progress) => {
-                if let SiteAction::BuildMaterial(id) = action {
-                    if ctx.defs.material(*id).is_none() {
-                        return Err(format!("a site of unknown material {}", id.0));
-                    }
-                }
-                if let SiteAction::Repair(repair) = action {
-                    let fits = |id| ctx.defs.material(id).is_some_and(|m| m.of == repair.of);
-                    if !repair.material.is_none_or(fits) {
-                        return Err("a repair of an unknown material".to_string());
-                    }
-                }
+                ctx.site_action(action)?;
                 entity.insert(ConstructionSite {
                     action: *action,
                     progress: *progress,
                 });
+            }
+            Self::Orders(orders, acted) => {
+                for order in orders {
+                    ctx.place(place(order.at()), "an order's tile")?;
+                    if let PawnOrder::Build { action, .. } = order {
+                        ctx.site_action(action)?;
+                    }
+                }
+                entity.insert(OrderQueue {
+                    orders: orders.iter().copied().collect(),
+                    acted: *acted,
+                });
+            }
+            Self::GraceWait(ticks) => {
+                entity.insert(GraceWait(*ticks));
             }
             Self::WorkingOn(site) => {
                 entity.insert(WorkingOn(ctx.place(*site, "its work site")?));

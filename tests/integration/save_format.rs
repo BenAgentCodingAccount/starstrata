@@ -815,6 +815,26 @@ fn sample_components() -> Vec<ComponentRecord> {
             from: starstrata::game::world::Position::primary(1, 1),
             aimed: Some(starstrata::game::world::Position::primary(2, 1)),
         }),
+        ComponentRecord::Orders(sample_orders(), true),
+        ComponentRecord::GraceWait(15),
+    ]
+}
+
+/// One of each order.
+fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
+    use starstrata::game::construction::SiteAction;
+    use starstrata::game::pawn_orders::PawnOrder;
+    let at = starstrata::game::world::Position::primary(1, 1);
+    vec![
+        PawnOrder::Move(at),
+        PawnOrder::Build {
+            action: SiteAction::Deconstruct,
+            at,
+        },
+        PawnOrder::Deconstruct(at),
+        PawnOrder::Repair(at),
+        PawnOrder::PickUp { item: 1, from: at },
+        PawnOrder::Drop { item: 1, at },
     ]
 }
 
@@ -946,6 +966,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (55, 0xe907_2173_16c8_21c0),
     // 56: each queued command names its actor (commands per actor).
     (56, 0xf8cc_4b7a_1382_6131),
+    // 57: orders (`OrderQueue`) and the wait after them (`GraceWait`).
+    (57, 0xdab9_9e44_f73d_2e41),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

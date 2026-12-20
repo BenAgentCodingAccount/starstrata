@@ -129,6 +129,12 @@ pub enum ComponentRecord {
     Stance(crate::game::guns::Stance),
     /// `Projectile`: a shot in flight. SAVE_VERSION 49+.
     Projectile(crate::game::guns::Projectile),
+    /// `OrderQueue`: the orders, first to last, and whether the first was
+    /// acted on. SAVE_VERSION 57+.
+    Orders(Vec<crate::game::pawn_orders::PawnOrder>, bool),
+    /// `GraceWait`: ticks to stay put after the last order. SAVE_VERSION
+    /// 57+.
+    GraceWait(u16),
 }
 
 /// Record of a character's `Equipment`.

@@ -966,6 +966,13 @@ fn every_saved_component_round_trips_in_codec_order() {
             from: crate::game::world::Position::primary(1, 1),
             aimed: Some(crate::game::world::Position::primary(2, 1)),
         }),
+        ComponentRecord::Orders(
+            vec![crate::game::pawn_orders::PawnOrder::Repair(
+                crate::game::world::Position::primary(1, 1),
+            )],
+            true,
+        ),
+        ComponentRecord::GraceWait(15),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

@@ -1,7 +1,7 @@
 //! Crew systems: routine planning and path following.
 
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::{QueryState, With};
+use bevy_ecs::query::{Or, QueryFilter, QueryState, With};
 use bevy_ecs::world::World;
 
 use crate::game::equipment::load::extra_step_ticks;
@@ -12,12 +12,13 @@ use crate::game::systems::{person_at, push_items_off};
 use crate::game::test_room::Crew;
 use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown};
 
-/// Crew movement system: crew follow their `Path` one step every
+/// Crew movement system: crew, and anyone else given orders
+/// ([`crate::game::pawn_orders`]), follow their `Path` one step every
 /// `MoveSpeed::ticks_per_step` ticks (plus the extra ticks for what they
 /// carry, [`extra_step_ticks`]), opening closed doors in their way and
 /// closing doors they opened once they're past. Runs after the player's
 /// movement/interact/item systems.
-pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Crew>>) {
+pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Path>>) {
     with_grids(world, |world, grids| {
         for entity in crew_in_order(world, crew) {
             let before = world.get::<Position>(entity).copied();
@@ -68,7 +69,7 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
     let move_speed = world
         .get::<MoveSpeed>(entity)
         .map(|m| m.ticks_per_step)
-        .unwrap_or(0)
+        .unwrap_or(1)
         .saturating_add(extra_step_ticks(world, entity))
         .saturating_add(crate::game::medical::injury_step_ticks(world, entity));
 
@@ -285,11 +286,12 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
     }
 }
 
-/// Crew planning system: gives crew members paths to follow based on their
-/// shift routine. Runs before crew_move_system so crew always have a current
+/// Crew planning system: gives people paths to follow, for their orders
+/// ([`crate::game::pawn_orders`]) and else for their shift routine. Runs before crew_move_system so crew always have a current
 /// path to execute.
 ///
-/// Each tick, for each crew member with a Routine:
+/// Each tick, for each crew member with a Routine and no orders (its clock
+/// stands still while they have any, as it does while they are possessed):
 /// 1. Decrement phase_ticks_left. When it reaches 0, flip phase, reset to
 ///    SHIFT_TICKS, clear Path.
 /// 2. If replan_ticks_left > 0, decrement and skip.
@@ -300,7 +302,7 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 ///    - At or near spot: decrement idle_ticks_left. When 0, pick a wander
 ///      target with SimRng, path to it if it can, and reset
 ///      idle_ticks_left either way.
-pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, With<Crew>>) {
+pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
     let possessed = world
         .get_resource::<crate::game::engine::PossessedActor>()
         .and_then(|p| p.0);
@@ -309,6 +311,10 @@ pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, With<C
             // A downed crew member's routine stops (`docs/design/medical.md`, 20),
             // and so does a possessed one's: the player moves them.
             if possessed == Some(entity) || crate::game::medical::is_downed(world, entity) {
+                continue;
+            }
+            // Orders come before the routine.
+            if crate::game::pawn_orders::carry_out(world, grids, entity) {
                 continue;
             }
             // Read routine into locals to avoid holding &mut world across accesses.
@@ -505,10 +511,17 @@ fn retarget(
 /// What the crew systems' queries read: each crew member and its id.
 type CrewIds = (Entity, &'static crate::game::world::PersistId);
 
-/// The crew, in ascending `PersistId` order (never query order, AGENTS.md
+/// Who `crew_plan_system` plans for: crew, and anyone else with orders.
+type Planned = Or<(
+    With<Crew>,
+    With<crate::game::pawn_orders::OrderQueue>,
+    With<crate::game::pawn_orders::GraceWait>,
+)>;
+
+/// The people a crew system is for, in ascending `PersistId` order (never query order, AGENTS.md
 /// Rule #5). The query is the system's own, so it is built once and
 /// visits only crew, not every entity with an id (items included).
-fn crew_in_order(world: &World, crew: &mut QueryState<CrewIds, With<Crew>>) -> Vec<Entity> {
+fn crew_in_order<F: QueryFilter>(world: &World, crew: &mut QueryState<CrewIds, F>) -> Vec<Entity> {
     let mut found: Vec<(u64, Entity)> = crew.iter(world).map(|(e, id)| (id.0, e)).collect();
     found.sort_unstable_by_key(|(id, _)| *id);
     found.into_iter().map(|(_, e)| e).collect()

@@ -26,14 +26,14 @@ use bevy_ecs::world::World;
 use crate::game::defs::Defs;
 use crate::game::equipment::load::extra_step_ticks;
 use crate::game::grid::Grids;
-use crate::game::test_room::Crew;
-use crate::game::world::{MoveSpeed, Position, StepCooldown};
+use crate::game::world::{MoveSpeed, Path, Position, StepCooldown};
 
 /// Pass one tick of everyone's wait (the cooldown is removed once it reaches
-/// 0) and say who waited. The crew's waits are `crew_move_system`'s, which
-/// runs later in the tick ([`crew_waits`]).
+/// 0) and say who waited. The waits of those who walk paths (crew, and
+/// anyone given orders) are `crew_move_system`'s, which runs later in the
+/// tick ([`crew_waits`]).
 pub(super) fn pass_waits(world: &mut World) -> Vec<Entity> {
-    let mut query = world.query_filtered::<(Entity, &mut StepCooldown), Without<Crew>>();
+    let mut query = world.query_filtered::<(Entity, &mut StepCooldown), Without<Path>>();
     let mut waited = Vec::new();
     let mut over = Vec::new();
     for (who, mut left) in query.iter_mut(world) {
@@ -52,9 +52,9 @@ pub(super) fn pass_waits(world: &mut World) -> Vec<Entity> {
     waited
 }
 
-/// Whether `who` is crew still waiting out a step.
+/// Whether `who` walks paths and is still waiting out a step.
 pub(super) fn crew_waits(world: &World, who: Entity) -> bool {
-    world.get::<Crew>(who).is_some() && world.get::<StepCooldown>(who).is_some_and(|c| c.0 > 0)
+    world.get::<Path>(who).is_some() && world.get::<StepCooldown>(who).is_some_and(|c| c.0 > 0)
 }
 
 /// After `player` stepped: start the wait for what they carry (none when
@@ -68,10 +68,12 @@ pub(super) fn after_step(world: &mut World, grids: &Grids, player: Entity) {
         .saturating_add(crate::game::medical::injury_step_ticks(world, player))
         .saturating_add(crate::game::medical::lying::crawl_ticks(world, player))
         .saturating_add(cross_ticks(world, grids, at));
-    // Crew under orders walk at their own pace. `crew_move_system` takes the
-    // first tick of it off later this tick.
+    // Those who walk paths go at their own pace, a tile a tick without a
+    // `MoveSpeed`. `crew_move_system` takes the first tick of it off later
+    // this tick.
+    let walker = u16::from(world.get::<Path>(player).is_some());
     let pace = world.get::<MoveSpeed>(player).map(|m| m.ticks_per_step);
-    let extra = extra.saturating_add(pace.unwrap_or(0));
+    let extra = extra.saturating_add(pace.unwrap_or(walker));
     if extra > 0 {
         world.entity_mut(player).insert(StepCooldown(extra));
     }

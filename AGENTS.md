@@ -73,10 +73,11 @@ starstrata/
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
-│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed (`possess.rs`); `tests.rs`
+│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed (`possess.rs`); giving and taking back orders (`pawn_orders.rs`); `tests.rs`
 │   │   ├── people.rs    # Who counts as a person (crew, the possessed, anyone with a body), never only the possessed
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
+│   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`)
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
 │   │   │   ├── movement/        # face_system, movement_system; the encumbered player's step wait (`step_wait.rs`)
 │   │   │   ├── crew/            # crew_plan_system, crew_move_system
