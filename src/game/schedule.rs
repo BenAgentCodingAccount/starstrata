@@ -1,12 +1,11 @@
 //! The tick schedule: a `bevy_ecs` [`Schedule`] of every tick system in a
 //! fixed order (`default_schedule`), and the resources systems share within
-//! a tick (the grids, this tick's commands, the tick count).
+//! a tick (the grids, the tick count; its commands are in
+//! [`crate::game::orders`]).
 //!
 //! Every system is chained after the one before it and the schedule runs on
 //! one thread, so the order is exactly the registration order. That order is
 //! part of determinism: changing it changes results (AGENTS.md Rule #4).
-
-use std::collections::VecDeque;
 
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel};
@@ -19,7 +18,6 @@ use crate::game::systems::{
     dock_system, face_system, fall_system, flight_system, interact_system, item_system,
     movement_system, place_site_system, power_system, tile_damage_system, work_system,
 };
-use crate::game::world::PlayerCommand;
 
 /// The label of the tick schedule.
 #[derive(ScheduleLabel, Debug, Clone, PartialEq, Eq, Hash)]
@@ -35,27 +33,10 @@ pub struct CoreSystems;
 #[derive(Resource, Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TickCount(pub u64);
 
-/// The commands this tick resolves, front first. Each input system takes
-/// only its own kinds off the front; whatever no system took goes back to
-/// the engine's queue after the tick.
-#[derive(Resource, Debug, Default)]
-pub struct TickCommands(pub VecDeque<PlayerCommand>);
-
 /// Run `body` with the grids taken out of `world` for its length: the usual
 /// shape of a tick system, which needs both.
 pub fn with_grids<R>(world: &mut World, body: impl FnOnce(&mut World, &mut Grids) -> R) -> R {
     world.resource_scope(|world, mut grids: Mut<Grids>| body(world, &mut grids))
-}
-
-/// [`with_grids`], also with this tick's commands, for the systems that take
-/// player input.
-pub fn with_grids_and_commands<R>(
-    world: &mut World,
-    body: impl FnOnce(&mut World, &mut Grids, &mut VecDeque<PlayerCommand>) -> R,
-) -> R {
-    world.resource_scope(|world, mut commands: Mut<TickCommands>| {
-        with_grids(world, |world, grids| body(world, grids, &mut commands.0))
-    })
 }
 
 /// A run condition: true on the n-th tick, the 2n-th and so on, whenever
@@ -79,7 +60,7 @@ pub(crate) fn default_schedule() -> Schedule {
         (
             // The tiles objects cover, as of the start of the tick.
             crate::game::objects::objects_system,
-            // A downed player's input goes nowhere (before any takes it).
+            // A downed person's commands go nowhere (before any takes them).
             crate::game::medical::downed_input_system,
             face_system,
             place_site_system,

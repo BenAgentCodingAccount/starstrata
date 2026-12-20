@@ -1,17 +1,16 @@
-//! The item system: the player's pick-up, drop, move and swap-hands
+//! The item system: an actor's pick-up, drop, move and swap-hands
 //! commands, resolved through the shared equipment rules
-//! ([`crate::game::equipment::rules`]), so crew can use the same rules.
+//! ([`crate::game::equipment::rules`]).
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::engine::DesignatedPlayer;
 use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::{outside, rules};
-use crate::game::schedule::with_grids_and_commands;
+use crate::game::orders::take_commands;
 use crate::game::world::{Heading, Item, PersistId, PlayerCommand, Position};
 
-/// Item system: processes the designated player's `PickUp`, `Drop`,
+/// Item system: processes each actor's `PickUp`, `Drop`,
 /// `MoveItem` and `SwapHands` commands.
 ///
 /// - `PickUp { item, count }`: the ground item with `PersistId` `item` in
@@ -28,25 +27,18 @@ use crate::game::world::{Heading, Item, PersistId, PlayerCommand, Position};
 /// A refused command (a wrong id, no room, a slot that does not take it)
 /// changes nothing.
 pub fn item_system(world: &mut World) {
-    with_grids_and_commands(world, |world, _grids, input_buffer| {
-        let command = match input_buffer.pop_front() {
-            Some(
-                cmd @ (PlayerCommand::PickUp { .. }
+    let orders = take_commands(world, |c| {
+        matches!(
+            c,
+            PlayerCommand::PickUp { .. }
                 | PlayerCommand::Drop { .. }
                 | PlayerCommand::MoveItem { .. }
-                | PlayerCommand::SwapHands),
-            ) => cmd,
-            Some(other) => {
-                input_buffer.push_front(other);
-                return;
-            }
-            None => return,
-        };
-        let Some(player) = world.get_resource::<DesignatedPlayer>().and_then(|d| d.0) else {
-            return;
-        };
-        resolve(world, player, command);
+                | PlayerCommand::SwapHands
+        )
     });
+    for order in orders {
+        resolve(world, order.actor, order.command);
+    }
 }
 
 /// Carry out one item command for `player`; refusals are dropped.
@@ -73,34 +65,7 @@ fn resolve(world: &mut World, player: Entity, command: PlayerCommand) {
         PlayerCommand::SwapHands => {
             let _ = rules::swap_hands(world, player);
         }
-        PlayerCommand::Move(_)
-        | PlayerCommand::Operate { .. }
-        | PlayerCommand::SleeperInject { .. }
-        | PlayerCommand::HangIv { .. }
-        | PlayerCommand::HookIv { .. }
-        | PlayerCommand::Rest { .. }
-        | PlayerCommand::Pull { .. }
-        | PlayerCommand::Interact
-        | PlayerCommand::UseTile { .. }
-        | PlayerCommand::PlaceSite { .. }
-        | PlayerCommand::CancelSite
-        | PlayerCommand::Face { .. }
-        | PlayerCommand::DebugBoardNextGrid
-        | PlayerCommand::Dock
-        | PlayerCommand::Undock
-        | PlayerCommand::Helm { .. }
-        | PlayerCommand::LeaveHelm
-        | PlayerCommand::Climb { .. }
-        | PlayerCommand::ToggleInternals
-        | PlayerCommand::DebugHurt { .. }
-        | PlayerCommand::DebugHeal
-        | PlayerCommand::Treat { .. }
-        | PlayerCommand::TransferReagents { .. }
-        | PlayerCommand::Fire { .. }
-        | PlayerCommand::Wield
-        | PlayerCommand::LoadAmmo { .. }
-        | PlayerCommand::Unload { .. }
-        | PlayerCommand::Reload => {}
+        _ => {}
     }
 }
 

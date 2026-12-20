@@ -14,7 +14,7 @@ use std::time::Instant;
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel};
 use starstrata::game::atmosphere::ATMOS_TICK_INTERVAL;
-use starstrata::game::engine::DesignatedPlayer;
+use starstrata::game::engine::PossessedActor;
 use starstrata::game::lighting::light_system;
 use starstrata::game::objects::objects_system;
 use starstrata::game::routine::{CrewRole as RoutineCrewRole, Phase};
@@ -185,7 +185,7 @@ fn flying_demo() -> GameEngine {
     let (hx, hy) = helm.expect("the shuttle has a helm");
     let player = engine
         .ecs
-        .resource::<DesignatedPlayer>()
+        .resource::<PossessedActor>()
         .0
         .expect("the demo has a player");
     let mut piloting = Piloting::new(shuttle, 0, (hx, hy));

@@ -46,21 +46,6 @@ fn one_command_per_tick_whatever_the_order() {
 }
 
 #[test]
-fn a_turn_takes_the_next_command_with_it() {
-    let face = |dx| PlayerCommand::Face { dx, dy: 0 };
-    let walk = PlayerCommand::Move(MoveIntent::right());
-    let mut queue = VecDeque::from([face(1), walk, face(-1), face(1), walk]);
-    assert_eq!(take_tick_commands(&mut queue), [face(1), walk]);
-    assert_eq!(
-        take_tick_commands(&mut queue),
-        [face(-1)],
-        "two turns: one per tick"
-    );
-    assert_eq!(take_tick_commands(&mut queue), [face(1), walk]);
-    assert!(take_tick_commands(&mut queue).is_empty());
-}
-
-#[test]
 fn tick_count_increments() {
     let mut engine = engine_with_test_room();
     for expected in 1..=3 {

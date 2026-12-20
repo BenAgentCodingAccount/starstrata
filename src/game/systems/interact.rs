@@ -1,12 +1,14 @@
 //! The interact system: doors, airlocks, machines and wall lights.
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::construction::ConstructionSite;
 use crate::game::defs::Use;
-use crate::game::engine::DesignatedPlayer;
-use crate::game::schedule::with_grids_and_commands;
-use crate::game::systems::{person_at, push_items_off, Notice};
+use crate::game::grid::Grids;
+use crate::game::orders::take_commands;
+use crate::game::schedule::with_grids;
+use crate::game::systems::{notify, person_at, push_items_off};
 use crate::game::world::{
     Heading, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
 };
@@ -29,163 +31,163 @@ use crate::game::world::{
 ///
 /// Straight ahead out of a docked port, the target is the port across.
 pub fn interact_system(world: &mut World) {
-    with_grids_and_commands(world, |world, grids, input_buffer| {
-        let offset = match input_buffer.pop_front() {
-            Some(PlayerCommand::Interact) => None,
-            Some(PlayerCommand::UseTile { dx, dy }) => Some((dx, dy)),
-            Some(other) => {
-                input_buffer.push_front(other);
-                return;
-            }
-            None => return,
-        };
-
-        let designated_player = world.get_resource::<DesignatedPlayer>();
-        let Some(designated_player) = designated_player else {
-            return;
-        };
-        let Some(player_entity) = designated_player.0 else {
-            return;
-        };
-
-        let Some(player_pos) = world.get::<Position>(player_entity).copied() else {
-            return;
-        };
-        let Some(facing) = world.get::<Heading>(player_entity).copied() else {
-            return;
-        };
-
-        // The target: the faced tile (out of a docked port, the port
-        // across the dock), or a clicked tile in reach on the player's grid.
-        let ahead = match offset {
-            None => true,
-            Some(o) => o == facing.offset(),
-        };
-        let target = if ahead {
-            grids.docks.neighbour(player_pos, facing.offset())
-        } else {
-            let (dx, dy) = offset.unwrap_or_default();
-            if !facing.reaches(dx, dy) {
-                return;
-            }
-            let x = i32::from(player_pos.x) + i32::from(dx);
-            let y = i32::from(player_pos.y) + i32::from(dy);
-            match (u16::try_from(x), u16::try_from(y)) {
-                (Ok(x), Ok(y)) => Some(player_pos.with_xy(x, y)),
-                _ => None,
-            }
-        };
-        let Some(target) = target else {
-            return; // out of bounds
-        };
-        let (tx, ty) = target.xy();
-        let gid = target.grid;
-        let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
-            return;
-        };
-        let tile_map = &mut level.tile_map;
-
-        let Some(tile_kind) = tile_map.tile(tx, ty) else {
-            return;
-        };
-
-        // If there's a construction site on the faced tile, work on it
-        // instead of toggling a door or machine.
-        // (Work happens on the player's own grid only.)
-        let site_on_tile = ahead
-            && gid == player_pos.grid
-            && world
-                .query::<(&Position, &ConstructionSite)>()
-                .iter(world)
-                .any(|(pos, _)| *pos == target);
-        if site_on_tile {
-            world.entity_mut(player_entity).insert(WorkingOn(target));
-            return;
-        }
-
-        // The rest follows the tile's default use.
-        let default_use = world
-            .get_resource::<crate::game::defs::Defs>()
-            .map_or(Use::Nothing, |d| d.tile(tile_kind).default_use);
-
-        // On a tile with no use of its own (a wall, a floor), a wall light
-        // on the wall used (from below it) or over the tile used switches
-        // on or off.
-        if default_use == Use::Nothing {
-            if let Some(at) = crate::game::fixtures::use_target(tile_map, player_pos, target) {
-                if let Some(on) = crate::game::fixtures::toggle(tile_map, at) {
-                    world.insert_resource(Notice(if on { "Switched on" } else { "Switched off" }));
-                }
-                return;
-            }
-        }
-        if default_use == Use::Pilot {
-            // A helm on the player's own grid: take it.
-            if tile_kind == TileKind::Helm && gid == player_pos.grid {
-                world
-                    .entity_mut(player_entity)
-                    .insert(Piloting::new(gid, target.z, (tx, ty)));
-                world.insert_resource(Notice("At the helm"));
-            }
-            return;
-        }
-        if default_use != Use::Toggle {
-            return;
-        }
-
-        let Some(mut state) = tile_map.state(tx, ty) else {
-            // No state: a Machine with no state counts as on, so E switches
-            // it off. Other tile kinds do nothing.
-            if tile_kind == TileKind::Machine {
-                let _ = tile_map.set_state(tx, ty, TileState::Machine { on: false });
-            }
-            return;
-        };
-
-        // Only a person in the way keeps a door open or an airlock
-        // unsealed; items are pushed out when it shuts.
-        let person_in_way = person_at(world, target);
-
-        match tile_kind {
-            TileKind::Door => {
-                if let TileState::Door { open } = state {
-                    if open {
-                        // Try to close - fail if a person is in the way
-                        if !person_in_way {
-                            state = TileState::Door { open: false };
-                            let _ = tile_map.set_state(tx, ty, state);
-                            push_items_off(world, target, tile_map);
-                        }
-                    } else {
-                        // Open the door
-                        state = TileState::Door { open: true };
-                        let _ = tile_map.set_state(tx, ty, state);
-                    }
-                }
-            }
-            TileKind::Airlock => {
-                if let TileState::Airlock { sealed } = state {
-                    // Toggle sealed state
-                    let new_sealed = !sealed;
-                    // Cannot seal with a person in the way
-                    if new_sealed && person_in_way {
-                        return;
-                    }
-                    state = TileState::Airlock { sealed: new_sealed };
-                    let _ = tile_map.set_state(tx, ty, state);
-                    push_items_off(world, target, tile_map);
-                }
-            }
-            TileKind::Machine => {
-                let new_on = match state {
-                    TileState::Machine { on } => !on,
-                    _ => false,
-                };
-                let _ = tile_map.set_state(tx, ty, TileState::Machine { on: new_on });
-            }
-            _ => {}
-        }
+    let orders = take_commands(world, |c| {
+        matches!(c, PlayerCommand::Interact | PlayerCommand::UseTile { .. })
     });
+    for order in orders {
+        let offset = match order.command {
+            PlayerCommand::UseTile { dx, dy } => Some((dx, dy)),
+            _ => None,
+        };
+        with_grids(world, |world, grids| {
+            use_tile(world, grids, order.actor, offset)
+        });
+    }
+}
+
+/// `actor` uses the tile at `offset` from them, or straight ahead.
+fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<(i8, i8)>) {
+    let Some(actor_pos) = world.get::<Position>(actor).copied() else {
+        return;
+    };
+    let Some(facing) = world.get::<Heading>(actor).copied() else {
+        return;
+    };
+
+    // The target: the faced tile (out of a docked port, the port
+    // across the dock), or a clicked tile in reach on the player's grid.
+    let ahead = match offset {
+        None => true,
+        Some(o) => o == facing.offset(),
+    };
+    let target = if ahead {
+        grids.docks.neighbour(actor_pos, facing.offset())
+    } else {
+        let (dx, dy) = offset.unwrap_or_default();
+        if !facing.reaches(dx, dy) {
+            return;
+        }
+        let x = i32::from(actor_pos.x) + i32::from(dx);
+        let y = i32::from(actor_pos.y) + i32::from(dy);
+        match (u16::try_from(x), u16::try_from(y)) {
+            (Ok(x), Ok(y)) => Some(actor_pos.with_xy(x, y)),
+            _ => None,
+        }
+    };
+    let Some(target) = target else {
+        return; // out of bounds
+    };
+    let (tx, ty) = target.xy();
+    let gid = target.grid;
+    let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
+        return;
+    };
+    let tile_map = &mut level.tile_map;
+
+    let Some(tile_kind) = tile_map.tile(tx, ty) else {
+        return;
+    };
+
+    // If there's a construction site on the faced tile, work on it
+    // instead of toggling a door or machine.
+    // (Work happens on the player's own grid only.)
+    let site_on_tile = ahead
+        && gid == actor_pos.grid
+        && world
+            .query::<(&Position, &ConstructionSite)>()
+            .iter(world)
+            .any(|(pos, _)| *pos == target);
+    if site_on_tile {
+        world.entity_mut(actor).insert(WorkingOn(target));
+        return;
+    }
+
+    // The rest follows the tile's default use.
+    let default_use = world
+        .get_resource::<crate::game::defs::Defs>()
+        .map_or(Use::Nothing, |d| d.tile(tile_kind).default_use);
+
+    // On a tile with no use of its own (a wall, a floor), a wall light
+    // on the wall used (from below it) or over the tile used switches
+    // on or off.
+    if default_use == Use::Nothing {
+        if let Some(at) = crate::game::fixtures::use_target(tile_map, actor_pos, target) {
+            if let Some(on) = crate::game::fixtures::toggle(tile_map, at) {
+                notify(
+                    world,
+                    actor,
+                    if on { "Switched on" } else { "Switched off" },
+                );
+            }
+            return;
+        }
+    }
+    if default_use == Use::Pilot {
+        // A helm on the player's own grid: take it.
+        if tile_kind == TileKind::Helm && gid == actor_pos.grid {
+            world
+                .entity_mut(actor)
+                .insert(Piloting::new(gid, target.z, (tx, ty)));
+            notify(world, actor, "At the helm");
+        }
+        return;
+    }
+    if default_use != Use::Toggle {
+        return;
+    }
+
+    let Some(mut state) = tile_map.state(tx, ty) else {
+        // No state: a Machine with no state counts as on, so E switches
+        // it off. Other tile kinds do nothing.
+        if tile_kind == TileKind::Machine {
+            let _ = tile_map.set_state(tx, ty, TileState::Machine { on: false });
+        }
+        return;
+    };
+
+    // Only a person in the way keeps a door open or an airlock
+    // unsealed; items are pushed out when it shuts.
+    let person_in_way = person_at(world, target);
+
+    match tile_kind {
+        TileKind::Door => {
+            if let TileState::Door { open } = state {
+                if open {
+                    // Try to close - fail if a person is in the way
+                    if !person_in_way {
+                        state = TileState::Door { open: false };
+                        let _ = tile_map.set_state(tx, ty, state);
+                        push_items_off(world, target, tile_map);
+                    }
+                } else {
+                    // Open the door
+                    state = TileState::Door { open: true };
+                    let _ = tile_map.set_state(tx, ty, state);
+                }
+            }
+        }
+        TileKind::Airlock => {
+            if let TileState::Airlock { sealed } = state {
+                // Toggle sealed state
+                let new_sealed = !sealed;
+                // Cannot seal with a person in the way
+                if new_sealed && person_in_way {
+                    return;
+                }
+                state = TileState::Airlock { sealed: new_sealed };
+                let _ = tile_map.set_state(tx, ty, state);
+                push_items_off(world, target, tile_map);
+            }
+        }
+        TileKind::Machine => {
+            let new_on = match state {
+                TileState::Machine { on } => !on,
+                _ => false,
+            };
+            let _ = tile_map.set_state(tx, ty, TileState::Machine { on: new_on });
+        }
+        _ => {}
+    }
 }
 
 #[cfg(test)]

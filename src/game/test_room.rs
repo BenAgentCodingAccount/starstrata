@@ -11,7 +11,7 @@ use crate::game::defs::Who;
 use crate::game::spawn_with_id;
 
 /// Marks the player entity. `GameEngine::set_player` keeps it on the
-/// designated player (`DesignatedPlayer`) and no other entity.
+/// possessed person (`PossessedActor`) and no other entity.
 #[derive(bevy_ecs::component::Component)]
 pub struct Player;
 

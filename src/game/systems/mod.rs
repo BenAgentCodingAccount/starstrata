@@ -26,13 +26,25 @@ pub use items::item_system;
 pub use movement::{face_system, movement_system};
 pub use power::{power_system, PowerState};
 
+use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
+
+use crate::game::engine::PossessedActor;
 
 /// A short message for the player about what their last command did ("Docked",
 /// "At the helm", ...): a presentation resource, not saved or hashed. Taken
 /// by [`crate::game::GameEngine::take_notice`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::system::Resource)]
 pub struct Notice(pub &'static str);
+
+/// Tell the player what `actor`'s command did, when it is them they possess:
+/// what anyone else does under orders is not news.
+pub(crate) fn notify(world: &mut World, actor: Entity, text: &'static str) {
+    let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
+    if possessed == Some(actor) {
+        world.insert_resource(Notice(text));
+    }
+}
 
 /// The notice for a helm-menu command given away from the helm.
 pub const TAKE_THE_HELM: &str = "Take the helm first";

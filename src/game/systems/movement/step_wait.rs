@@ -20,42 +20,58 @@
 //! like the crew's, so a game saved mid-wait goes on the same after a load.
 
 use bevy_ecs::entity::Entity;
+use bevy_ecs::query::Without;
 use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::equipment::load::extra_step_ticks;
 use crate::game::grid::Grids;
-use crate::game::world::{Position, StepCooldown};
+use crate::game::test_room::Crew;
+use crate::game::world::{MoveSpeed, Position, StepCooldown};
 
-/// Whether `player` is waiting out a step this tick; if so, one tick of
-/// the wait passes (the cooldown is removed once it reaches 0).
-pub(super) fn waiting(world: &mut World, player: Entity) -> bool {
-    let Some(left) = world.get::<StepCooldown>(player).map(|c| c.0) else {
-        return false;
-    };
-    if left <= 1 {
-        world.entity_mut(player).remove::<StepCooldown>();
-    } else if let Some(mut c) = world.get_mut::<StepCooldown>(player) {
-        c.0 = left - 1;
+/// Pass one tick of everyone's wait (the cooldown is removed once it reaches
+/// 0) and say who waited. The crew's waits are `crew_move_system`'s, which
+/// runs later in the tick ([`crew_waits`]).
+pub(super) fn pass_waits(world: &mut World) -> Vec<Entity> {
+    let mut query = world.query_filtered::<(Entity, &mut StepCooldown), Without<Crew>>();
+    let mut waited = Vec::new();
+    let mut over = Vec::new();
+    for (who, mut left) in query.iter_mut(world) {
+        if left.0 > 0 {
+            waited.push(who);
+        }
+        if left.0 <= 1 {
+            over.push(who);
+        } else {
+            left.0 -= 1;
+        }
     }
-    left > 0
+    for who in over {
+        world.entity_mut(who).remove::<StepCooldown>();
+    }
+    waited
 }
 
-/// After this tick's move: when `player` no longer stands at `before`,
-/// start the wait for what they carry (none when unencumbered) and for
-/// what they stepped onto ([`cross_ticks`]).
-pub(super) fn after_move(world: &mut World, grids: &Grids, player: Entity, before: Position) {
+/// Whether `who` is crew still waiting out a step.
+pub(super) fn crew_waits(world: &World, who: Entity) -> bool {
+    world.get::<Crew>(who).is_some() && world.get::<StepCooldown>(who).is_some_and(|c| c.0 > 0)
+}
+
+/// After `player` stepped: start the wait for what they carry (none when
+/// unencumbered) and for what they stepped onto ([`cross_ticks`]).
+pub(super) fn after_step(world: &mut World, grids: &Grids, player: Entity) {
     let Some(at) = world.get::<Position>(player).copied() else {
         return;
     };
-    if at == before {
-        return;
-    }
     let extra = extra_step_ticks(world, player)
         .saturating_add(crate::game::guns::stance::wield_step_ticks(world, player))
         .saturating_add(crate::game::medical::injury_step_ticks(world, player))
         .saturating_add(crate::game::medical::lying::crawl_ticks(world, player))
         .saturating_add(cross_ticks(world, grids, at));
+    // Crew under orders walk at their own pace. `crew_move_system` takes the
+    // first tick of it off later this tick.
+    let pace = world.get::<MoveSpeed>(player).map(|m| m.ticks_per_step);
+    let extra = extra.saturating_add(pace.unwrap_or(0));
     if extra > 0 {
         world.entity_mut(player).insert(StepCooldown(extra));
     }

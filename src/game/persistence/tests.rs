@@ -480,15 +480,15 @@ fn input_buffer_round_trip_placesite_and_cancelsite() {
     };
     let state = engine.sim_state();
     let mut input = state.input_buffer.clone();
-    input.push(place);
-    input.push(PlayerCommand::CancelSite);
+    let actor = state.player.unwrap();
+    let orders = [place, PlayerCommand::CancelSite].map(|command| CommandRecord { actor, command });
+    input.extend(orders);
     let mut state2 = state;
     state2.input_buffer = input;
     let restored = GameEngine::from_sim_state(&state2).unwrap();
     // Read back.
     let cmds: Vec<CommandRecord> = restored.sim_state().input_buffer;
-    assert_eq!(cmds.last(), Some(&PlayerCommand::CancelSite));
-    assert_eq!(cmds[cmds.len() - 2], place);
+    assert_eq!(cmds, orders);
 }
 
 #[test]
@@ -507,7 +507,8 @@ fn a_queued_pick_up_keeps_an_item_id_past_i16_through_a_save() {
         loaded.sim_state().input_buffer,
         engine.sim_state().input_buffer
     );
-    assert_eq!(loaded.sim_state().input_buffer.last(), Some(&pick_up));
+    let saved = loaded.sim_state().input_buffer;
+    assert_eq!(saved.last().map(|r| r.command), Some(pick_up));
 }
 
 #[test]
@@ -646,7 +647,7 @@ fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::Leve
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 31] = [
+    let cases: [(&str, Break); 33] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -793,11 +794,24 @@ fn a_malformed_save_is_refused_not_a_panic() {
             s.grids[0].levels[0].atmos_energy.pop();
         }),
         ("a queued helm control past 1", |s| {
-            s.input_buffer.push(PlayerCommand::Helm {
+            let command = PlayerCommand::Helm {
                 forward: 2,
                 strafe: 0,
                 turn: 0,
-            })
+            };
+            let actor = s.player.unwrap();
+            s.input_buffer.push(CommandRecord { actor, command })
+        }),
+        ("a command for someone not in the save", |s| {
+            let command = PlayerCommand::Interact;
+            let actor = s.next_persist_id;
+            s.input_buffer.push(CommandRecord { actor, command })
+        }),
+        ("commands out of actor order", |s| {
+            let command = PlayerCommand::Interact;
+            let actors = [s.entities[1].id, s.entities[0].id];
+            let records = actors.map(|actor| CommandRecord { actor, command });
+            s.input_buffer.extend(records)
         }),
     ];
     let engine = GameEngine::new_demo_scene();

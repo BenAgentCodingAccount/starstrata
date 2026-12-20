@@ -182,11 +182,14 @@ fn walking_down_from_the_landing_steps_onto_the_stairs() {
         None,
         "only downhill"
     );
-    engine
+    let order = crate::game::orders::ActorCommand {
+        actor: engine.player().unwrap(),
+        command: PlayerCommand::Move(MoveIntent::down()),
+    };
+    let mut orders = engine
         .ecs
-        .resource_mut::<crate::game::schedule::TickCommands>()
-        .0
-        .push_back(PlayerCommand::Move(MoveIntent::down()));
+        .resource_mut::<crate::game::orders::TickCommands>();
+    orders.0.push(order);
     movement_system(&mut engine.ecs);
     assert_eq!(engine.player_position(), Some(stairs));
 }
