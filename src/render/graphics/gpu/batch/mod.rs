@@ -23,10 +23,8 @@ use crate::render::graphics::frame::{draw_debug_text, RenderAssets};
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::gpu::light_field::LightAtlas;
 pub use crate::render::graphics::tilemap_renderer::TilePass;
+use crate::render::graphics::tilemap_renderer::SITE_OUTLINE;
 use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
-use crate::render::graphics::tilemap_renderer::{
-    SITE_BAR_TICKS, SITE_BUILD_BAR, SITE_DECONSTRUCT_BAR, SITE_OUTLINE,
-};
 use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::brightness;
@@ -362,9 +360,8 @@ pub fn push_background(
     }
 }
 
-/// Construction sites: the site overlay (or an outline) and a progress bar,
-/// standing up along `up` like the tiles (the bar along the bottom as the
-/// player sees it).
+/// Construction sites: the site overlay (or an outline), standing up
+/// along `up` like the tiles.
 pub(super) fn push_sites(
     assets: &RenderAssets,
     snapshot: &RenderSnapshot,
@@ -375,8 +372,6 @@ pub(super) fn push_sites(
 ) {
     let turns = pose.turns_to(up);
     let px = 1.0 / camera.zoom();
-    let tile_px = camera.zoom().round() as u32;
-    let bar_h = if tile_px < 8 { 1.0 } else { 2.0 } * px;
     for site in &snapshot.sites {
         let first = quads.len();
         let (x, y) = (site.x as f32, site.y as f32);
@@ -399,20 +394,6 @@ pub(super) fn push_sites(
                     quads.push(Quad::solid(Space::World, rect, SITE_OUTLINE));
                 }
             }
-        }
-        let bar_px = tile_px.saturating_mul(site.progress as u32) / SITE_BAR_TICKS;
-        if bar_px > 0 {
-            let color = if site.deconstruct {
-                SITE_DECONSTRUCT_BAR
-            } else {
-                SITE_BUILD_BAR
-            };
-            let w = (bar_px as f32 * px).min(1.0);
-            quads.push(Quad::solid(
-                Space::World,
-                [x, y + 1.0 - bar_h, x + w, y + 1.0],
-                color,
-            ));
         }
         let site_pose = match turns {
             0 => pose,

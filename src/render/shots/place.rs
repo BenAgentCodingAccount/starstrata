@@ -23,6 +23,11 @@ pub(super) fn angle(trace: &ShotTrace) -> u16 {
     let part = |v: i64| v * i64::from(trace.until) / 65536;
     let x = trace.to.0 - trace.from.0 - part(trace.drift.0);
     let y = trace.to.1 - trace.from.1 - part(trace.drift.1);
+    angle_of(x, y)
+}
+
+/// Which way `(x, y)` points, as a binary angle (0 is east, clockwise).
+pub(in crate::render) fn angle_of(x: i64, y: i64) -> u16 {
     let turns = (y as f64).atan2(x as f64) / std::f64::consts::TAU;
     (turns * 65536.0).round() as i64 as u16
 }
