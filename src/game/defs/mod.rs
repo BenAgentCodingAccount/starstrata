@@ -169,6 +169,11 @@ pub struct TileDef {
     /// container ([`crate::game::storage`]). Default: none.
     #[serde(default)]
     pub storage: Option<StorageDef>,
+    /// A recharger: while it has power, every power cell in its storage
+    /// gains a shot each time this many ticks pass
+    /// ([`crate::game::guns::recharge`]). Default 0: it charges nothing.
+    #[serde(default)]
+    pub recharge_ticks: u32,
     /// How hard it is to break ([`Toughness`]). Default: none, it never
     /// breaks.
     #[serde(default)]

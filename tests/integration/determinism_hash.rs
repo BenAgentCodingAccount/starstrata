@@ -312,7 +312,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// stock, and machines drawing power.
 /// Updated when the stored definitions last changed (reagent colours and
 /// the medicine and gear sprite keys; drawing only).
-const DEMO_SCENE_HASH_1000: u64 = 9377886293014705990;
+/// Updated for the recharger (SAVE_VERSION 50): a new tile kind and demo
+/// machine, charging on the power grid.
+const DEMO_SCENE_HASH_1000: u64 = 15701401506413753593;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -480,7 +482,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// stock, and machines drawing power.
 /// Updated when the stored definitions last changed (reagent colours and
 /// the medicine and gear sprite keys; drawing only).
-const DEMO_CREW_HASH_3000: u64 = 13506142260091407576;
+/// Updated for the recharger (SAVE_VERSION 50): a new tile kind and demo
+/// machine, charging on the power grid.
+const DEMO_CREW_HASH_3000: u64 = 11420249324430288275;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

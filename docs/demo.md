@@ -159,6 +159,8 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 **Materials:** Steel Sheets (item type 4) are stored in the **Storage room** (south-west quadrant, along y=100). Machine Parts (item type 6) are also in Storage. Pick them up with **G** before building.
 
+**Recharging:** The recharger in the Storage room's north-east corner fills weapon cells and tasers. Click it, put one in, and it gains a shot every two seconds while the recharger has power.
+
 **Opening the build menu:** Face the tile you want to build on and press **B**. A menu appears listing every valid action for that tile (build options first, then Deconstruct if allowed). Rows show the structure name and its cost, e.g. `Wall — 1 Steel Sheet`.
 
 **Placing a site:** Move the selection with **Up/Down** arrows or press a digit key (`1`–`9`) to jump to a row. Press **Enter** to confirm. If you can afford the cost, the site is placed **and work starts immediately** — you don't need to press **E**. A progress bar appears on the tile.

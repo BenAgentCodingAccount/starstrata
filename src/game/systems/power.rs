@@ -329,10 +329,10 @@ mod tests {
         let net = &status.networks[0];
         assert_eq!(net.supply, 15 * 20);
         // 6 machines x 8, the medbay's sleeper (6) and body scanner (4),
-        // 64 wall lights here and 14 on the decks x 2.
-        assert_eq!(net.demand, 6 * 8 + 6 + 4 + (64 + 14) * 2);
-        assert_eq!((net.machines, net.powered_machines), (8, 8));
-        assert_eq!(status.powered.len(), 8);
+        // the storage room's recharger (4), 64 wall lights here and 14 on the decks x 2.
+        assert_eq!(net.demand, 6 * 8 + 6 + 4 + 4 + (64 + 14) * 2);
+        assert_eq!((net.machines, net.powered_machines), (9, 9));
+        assert_eq!(status.powered.len(), 9);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

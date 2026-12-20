@@ -1,5 +1,5 @@
 //! Storage units: every tile of a kind with `storage` in `tiles.ron` (the
-//! Storage tile) has one hidden container, a [`StorageUnit`] entity on
+//! Storage tile, the recharger) has one hidden container, a [`StorageUnit`] entity on
 //! that tile. What it holds is in its `Contents`, not on the floor; the
 //! equipment rules move items in and out ([`crate::game::equipment`]).
 //!
@@ -16,7 +16,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, TileDef};
 use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::grid::Grids;
 use crate::game::read;
@@ -26,6 +26,13 @@ use crate::game::world::{Position, TileKind};
 /// Whether a tile of `kind` has a storage unit.
 fn stores(world: &World, kind: Option<TileKind>) -> bool {
     kind.is_some_and(|k| world.resource::<Defs>().tile(k).storage.is_some())
+}
+
+/// The definition of the tile at `at`, if there is one.
+pub fn tile_def(world: &World, at: Position) -> Option<&TileDef> {
+    let level = world.resource::<Grids>().get(at.grid)?.level(at.z)?;
+    let kind = level.tile_map.tile(at.x, at.y)?;
+    Some(world.resource::<Defs>().tile(kind))
 }
 
 /// The storage unit on tile `at`, if any.

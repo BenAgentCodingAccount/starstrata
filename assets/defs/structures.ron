@@ -29,4 +29,5 @@
     (structure: IvStand, name: "IV stand", cost: [(4, 1)], builds_on: [Floor], becomes: IvStand),
     (structure: Sleeper, name: "Sleeper", cost: [(4, 3), (6, 2)], builds_on: [Floor], becomes: Sleeper),
     (structure: BodyScanner, name: "Body scanner", cost: [(4, 2), (6, 2)], builds_on: [Floor], becomes: BodyScanner),
+    (structure: Recharger, name: "Recharger", cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: Recharger),
 ]

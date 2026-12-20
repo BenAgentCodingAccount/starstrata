@@ -11,7 +11,7 @@ use crate::game::equipment::rules::can_move;
 use crate::game::equipment::{
     carried, outside, EquipSlot, Equipment, ItemPlace, Location, Refusal, StorageUnit,
 };
-use crate::game::world::{Item, PersistId, TileKind};
+use crate::game::world::{Item, PersistId, Position};
 
 /// One item as a viewport sees it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,7 +184,8 @@ impl GameEngine {
         let name = match self.ecs.get::<Item>(container) {
             Some(it) => self.defs().item_name(it.item_type_id).to_string(),
             None if self.ecs.get::<StorageUnit>(container).is_some() => {
-                self.defs().tile(TileKind::Storage).name.clone()
+                let at = *self.ecs.get::<Position>(container)?;
+                crate::game::storage::tile_def(&self.ecs, at)?.name.clone()
             }
             None => return None,
         };

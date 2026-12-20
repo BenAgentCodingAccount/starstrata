@@ -105,11 +105,11 @@ starstrata/
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, items.rs
-│   │   ├── storage/     # Storage units: one hidden container per Storage tile (`StorageUnit`), made and removed with the tile
+│   │   ├── storage/     # Storage units: one hidden container per tile that stores things (Storage, Recharger) (`StorageUnit`), made and removed with the tile
 │   │   ├── structure_damage/  # `hit_tile`: the one rule for damaging tiles (thresholds, breaking; `toughness` in `tiles.ron`, damage kept in `world/tile_damage.rs`)
 │   │   ├── subfloor/    # The subfloor layer's rules: what can be laid or taken up where, and what a floor's removal bares (the sets live in each `TileMap`; kinds in `subfloor.ron`)
 │   │   ├── fixtures/    # Wall fixtures (wall lights): where they hang, building and taking them down, switching (the data is in `world/fixtures.rs`, kept by each `TileMap`)
-│   │   ├── guns/        # Guns (see docs/design/projectiles.md): what is loaded in guns, magazines and power cells, loading and reloading (`ammo.rs`), how a gun is held and its spread (`stance.rs`; numbers in `handling.ron`), firing (`fire.rs`), shots in flight and what they hit (`flight.rs`, `path.rs`; people's shape: `figure.rs`, `hitbox.ron`), what shots did last tick for viewports (`trace.rs`), `projectile_system` and `gun_system`
+│   │   ├── guns/        # Guns (see docs/design/projectiles.md): what is loaded in guns, magazines and power cells, loading and reloading (`ammo.rs`), how a gun is held and its spread (`stance.rs`; numbers in `handling.ron`), firing (`fire.rs`), shots in flight and what they hit (`flight.rs`, `path.rs`; people's shape: `figure.rs`, `hitbox.ron`), what shots did last tick for viewports (`trace.rs`), power cells charging in a recharger (`recharge.rs`), `projectile_system`, `gun_system` and `recharge_system`
 │   │   ├── pull/        # Pulling a person or loose item behind you (`Pulling`; `movement_system` takes the command and brings it along)
 │   │   ├── look/        # `look_at`: what the player sees of a tile (mouse hover, clicks)
 │   │   ├── objects/     # Placed objects (decorations) and their footprints: `footprint`, `object_at`, `objects_system` (tiles they block)

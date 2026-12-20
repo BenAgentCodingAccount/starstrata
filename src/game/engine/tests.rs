@@ -165,7 +165,8 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::MedicalBed
                     | TileKind::IvStand
                     | TileKind::Sleeper
-                    | TileKind::BodyScanner => {}
+                    | TileKind::BodyScanner
+                    | TileKind::Recharger => {}
                 }
             }
         }

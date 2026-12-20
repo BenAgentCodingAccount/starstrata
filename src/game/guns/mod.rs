@@ -8,6 +8,7 @@
 //!   they hit, by the geometry in [`path`] and the shape of people in
 //!   [`figure`].
 //! - [`trace`]: what shots did last tick, for viewports.
+//! - [`recharge`]: power cells charging in a recharger.
 //! - [`gun_system`]: the player's gun commands, right after the item
 //!   system, and each tick of holding a gun.
 
@@ -16,6 +17,7 @@ pub mod figure;
 pub mod fire;
 pub mod flight;
 pub mod path;
+pub mod recharge;
 pub mod stance;
 pub mod trace;
 
@@ -28,6 +30,7 @@ use crate::game::world::PlayerCommand;
 
 pub use ammo::{GunLoad, LoadRefusal, Rounds};
 pub use flight::{projectile_system, Projectile};
+pub use recharge::recharge_system;
 pub use stance::Stance;
 pub use trace::{ShotEnd, ShotTrace};
 

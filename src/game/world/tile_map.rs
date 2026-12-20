@@ -84,21 +84,24 @@ pub enum TileKind {
     /// Body scanner: reads the body of whoever lies on it. Walkable and holds air.
     /// Built on Floor; deconstructs to Floor.
     BodyScanner,
+    /// Recharger: charges the power cells and tasers put in it; uses power. Walkable and holds air.
+    /// Built on Floor; deconstructs to Floor.
+    Recharger,
 }
 
 impl TileKind {
     /// Whether it is a machine on a power network: it draws its tile's
     /// `power_draw` while on. A plain `Machine` can be switched off (its
-    /// `TileState`); the medical machines are always on.
+    /// `TileState`); the medical machines and the recharger are always on.
     pub fn is_machine(self) -> bool {
         matches!(
             self,
-            TileKind::Machine | TileKind::Sleeper | TileKind::BodyScanner
+            TileKind::Machine | TileKind::Sleeper | TileKind::BodyScanner | TileKind::Recharger
         )
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 25] = [
+    pub const ALL: [TileKind; 26] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -124,6 +127,7 @@ impl TileKind {
         TileKind::IvStand,
         TileKind::Sleeper,
         TileKind::BodyScanner,
+        TileKind::Recharger,
     ];
 }
 
@@ -565,6 +569,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         23 => Ok(TileKind::IvStand),
         24 => Ok(TileKind::Sleeper),
         25 => Ok(TileKind::BodyScanner),
+        26 => Ok(TileKind::Recharger),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -599,5 +604,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::IvStand => 23,
         TileKind::Sleeper => 24,
         TileKind::BodyScanner => 25,
+        TileKind::Recharger => 26,
     }
 }

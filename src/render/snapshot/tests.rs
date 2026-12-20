@@ -259,6 +259,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "IV stand",
             "Sleeper",
             "Body scanner",
+            "Recharger",
             "Deconstruct"
         ]
     );

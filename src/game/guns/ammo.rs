@@ -104,6 +104,34 @@ pub(super) fn chamber(world: &mut World, item: Entity) {
     }
 }
 
+/// Put one shot back into the power cell `item`, or the one in the gun
+/// `item`. False for anything else, and when it is full or the gun has no
+/// cell in it.
+pub(super) fn recharge(world: &mut World, item: Entity) -> bool {
+    let defs = world.resource::<Defs>();
+    if let Some(clip) = clip_def(world, item) {
+        let (cell, holds) = (clip.round.is_none(), clip.holds);
+        let left = rounds(world, item).unwrap_or(holds);
+        if !cell || left >= holds {
+            return false;
+        }
+        world.entity_mut(item).insert(Rounds(left + 1));
+        return true;
+    }
+    let cell = gun_def(world, item)
+        .and_then(|g| defs.clip_of(g))
+        .filter(|c| c.round.is_none());
+    let (Some(holds), Some(mut load)) = (cell.map(|c| c.holds), gun_load(world, item)) else {
+        return false;
+    };
+    let Some(left) = load.fed.filter(|&left| left < holds) else {
+        return false;
+    };
+    load.fed = Some(left + 1);
+    world.entity_mut(item).insert(load);
+    true
+}
+
 /// Whether the gun `item` has a round (or shot) to shoot.
 pub fn can_shoot(world: &World, item: Entity) -> bool {
     let (Some(load), Some(gun)) = (gun_load(world, item), gun_def(world, item)) else {

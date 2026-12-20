@@ -16,7 +16,8 @@ fn every_demo_storage_tile_has_one_unit() {
             let map = &level.tile_map;
             for y in 0..map.height() {
                 for x in 0..map.width() {
-                    if map.tile(x, y) == Some(TileKind::Storage) {
+                    let kind = map.tile(x, y);
+                    if kind.is_some_and(|k| stores(w, Some(k))) {
                         tiles += 1;
                         let at = Position::new(grid.id, x, y, z);
                         assert!(unit_at(w, at).is_some(), "no unit at {at:?}");
