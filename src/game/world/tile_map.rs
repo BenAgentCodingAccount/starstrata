@@ -198,6 +198,9 @@ pub struct TileMap {
     /// Wall fixtures (wall lights), by where they hang
     /// ([`super::fixtures`]). Sparse.
     fixtures: std::collections::BTreeMap<super::FixtureAt, super::Fixture>,
+    /// Integrity each damaged tile has lost ([`super::tile_damage`]).
+    /// Sparse; cleared when a tile changes kind.
+    pub(super) damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// Incremented whenever a tile, its state, heading, what is laid on its
     /// subfloor or a fixture changes,
     /// so consumers (e.g. the power system) can avoid rescanning an
@@ -232,6 +235,7 @@ impl TileMap {
             laid: vec![super::SubfloorSet::EMPTY; size],
             headings: std::collections::BTreeMap::new(),
             fixtures: std::collections::BTreeMap::new(),
+            damage: std::collections::BTreeMap::new(),
             generation: 0,
         }
     }
@@ -414,8 +418,8 @@ impl TileMap {
     ///
     /// Setting a Door or Airlock initializes its state if not already present.
     /// Setting any other kind removes the state. Changing the kind resets
-    /// the tile's heading to the default: the heading belonged to the old
-    /// thing.
+    /// the tile's heading to the default and clears its damage: both
+    /// belonged to the old thing.
     pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
             return Err("set_tile out of bounds");
@@ -426,6 +430,7 @@ impl TileMap {
         // the default heading and its initial state, if it has one.
         if self.tiles[idx] != kind {
             self.headings.remove(&(x, y));
+            self.damage.remove(&(x, y));
             self.tiles[idx] = kind;
             self.states[idx] = initial_state(kind);
         }

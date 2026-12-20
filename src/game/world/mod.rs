@@ -13,6 +13,7 @@ mod commands;
 mod components;
 mod fixtures;
 mod subfloor;
+mod tile_damage;
 mod tile_map;
 
 pub use commands::*;

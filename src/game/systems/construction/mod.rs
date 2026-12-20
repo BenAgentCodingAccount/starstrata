@@ -10,7 +10,7 @@ use crate::game::engine::DesignatedPlayer;
 use crate::game::equipment::stock;
 use crate::game::schedule::{with_grids, with_grids_and_commands};
 use crate::game::spawn_with_id;
-use crate::game::systems::push_items_off;
+use crate::game::systems::settle_changed_tile;
 use crate::game::world::{Heading, PlayerCommand, Position, TileKind, TileMap, WorkingOn};
 
 /// `PlaceSite` system: places a construction site on the faced tile,
@@ -158,6 +158,22 @@ pub fn cancel_site_system(world: &mut World) {
         // Remove the site.
         world.entity_mut(site_entity).despawn();
     });
+}
+
+/// Remove the construction site at `at`, if any, because its tile broke
+/// under it. Returns the cost placing it took, for the caller to put down.
+/// Whoever worked on it stops on their next tick ([`work_system`]).
+pub(crate) fn clear_site(world: &mut World, at: Position) -> Vec<(u16, u16)> {
+    let mut query = world.query::<(Entity, &Position, &ConstructionSite)>();
+    let Some((entity, action)) = query
+        .iter(world)
+        .find(|(_, pos, _)| **pos == at)
+        .map(|(entity, _, site)| (entity, site.action))
+    else {
+        return Vec::new();
+    };
+    world.entity_mut(entity).despawn();
+    action.cost(defs(world)).to_vec()
 }
 
 /// `work_system`: each tick the player works on a faced site, raising progress
@@ -335,18 +351,9 @@ fn finish_site(
         }
     }
 
-    // Fixtures that lost their wall or the floor in front come down, and
-    // their cost comes back.
-    let refund = crate::game::fixtures::prune_around(defs(world), tile_map, wx, wy);
+    // Fixtures that came down give their cost back.
+    let refund = settle_changed_tile(world, tile_map, player_pos.with_xy(wx, wy));
     refund_items(world, player_entity, player_pos, &refund);
-
-    // A new storage tile gets its unit; one that went drops what its unit
-    // held on the tile, before anything is pushed off it.
-    crate::game::storage::sync_tile(world, player_pos.with_xy(wx, wy), tile_map.tile(wx, wy));
-
-    // A tile that now blocks (a wall, a closed door, a sealed airlock, Space)
-    // pushes its items out.
-    push_items_off(world, player_pos.with_xy(wx, wy), tile_map);
 
     // Remove the site entity.
     let mut site_entity = None;

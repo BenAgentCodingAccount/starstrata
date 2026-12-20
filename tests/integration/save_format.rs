@@ -414,6 +414,12 @@ fn sample_defs() -> starstrata::game::Defs {
                 max_item_ml: 25_000,
                 allows: vec!["food".to_string()],
             }),
+            toughness: Some(starstrata::game::defs::Toughness {
+                integrity: 600,
+                threshold: 40,
+                resist: vec![(starstrata::game::medical::DamageKind::Burn, 50)],
+                debris: vec![(4, 2)],
+            }),
             sprite: "tiles/wall".to_string(),
         }],
         decorations: vec![DecorationDef {
@@ -536,6 +542,7 @@ fn sample_state() -> SimState {
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
                     .collect(),
+                tile_damage: [((2, 4), 30)].into_iter().collect(),
                 fixtures: [(
                     (2, 4, starstrata::game::heading::Heading::N),
                     starstrata::game::world::Fixture {
@@ -760,6 +767,7 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // medicine labels; drawing only).
     (43, 0xbcf840d66cc37709),
     (44, 0xc474260b25f1a632),
+    (45, 0x6a9352ecd28c6ee7),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -34,35 +34,44 @@
 //                in items.ron: Some((capacity_ml, max_item_ml, allows)).
 //                Each tile of the kind gets a hidden container (default
 //                None)
+//   toughness:   how hard it is to break (docs/design/projectiles.md,
+//                decision 11): Some((integrity, threshold, resist, debris)).
+//                integrity: damage it takes to break; threshold: a hit
+//                whose damage (after the attack's demolition and the
+//                resistance) is at or below this does nothing, however
+//                often it lands; resist: [(damage kind, percent kept out)]
+//                (default none); debris: [(item id, count)] left where it
+//                broke (default none). It becomes what deconstructing it
+//                leaves. Default None: it never breaks
 //   sprite:      its picture under assets/sprites/, without the extension
 //                (default: none, drawn as a colour). A tile with states adds
 //                one: door _closed/_open, airlock _sealed/_open, machine
 //                _off when unpowered (optional), ladder _up/_down/_both.
 //                A kind drawn per heading adds _s/_n/_e after that.
 [
-    (kind: Wall, name: "Wall", blocks_light: true, walkable: false, room: Bound, sprite: "tiles/wall"),
+    (kind: Wall, name: "Wall", blocks_light: true, walkable: false, room: Bound, toughness: Some((integrity: 600, threshold: 40, resist: [(Burn, 50)], debris: [(4, 2)])), sprite: "tiles/wall"),
     (kind: Floor, name: "Floor", sprite: "tiles/floor"),
-    (kind: Door, name: "Door", default_use: Toggle, blocks_light: true, room: Bound, sprite: "tiles/door"),
-    (kind: Airlock, name: "Airlock", default_use: Toggle, blocks_light: true, room: Bound, sprite: "tiles/airlock"),
-    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6, light_color: (170, 205, 255), sprite: "tiles/machine"),
+    (kind: Door, name: "Door", default_use: Toggle, blocks_light: true, room: Bound, toughness: Some((integrity: 250, threshold: 25, debris: [(4, 1)])), sprite: "tiles/door"),
+    (kind: Airlock, name: "Airlock", default_use: Toggle, blocks_light: true, room: Bound, toughness: Some((integrity: 400, threshold: 35, resist: [(Burn, 30)], debris: [(4, 2)])), sprite: "tiles/airlock"),
+    (kind: Machine, name: "Machine", default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6, light_color: (170, 205, 255), toughness: Some((integrity: 150, threshold: 12, debris: [(6, 1), (5, 2)])), sprite: "tiles/machine"),
     (kind: Storage, name: "Storage", default_use: Browse, storage: Some((capacity_ml: 100000, max_item_ml: 25000)), sprite: "tiles/storage"),
     (kind: Ground, name: "Ground", room: Outside, sprite: "tiles/ground"),
     (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside, collides: false, sprite: "tiles/space"),
     (kind: Subfloor, name: "Subfloor", sprite: "tiles/subfloor"),
-    (kind: Lamp, name: "Lamp", power_draw: 2, light: 15, light_color: (255, 236, 205), sprite: "tiles/lamp"),
-    (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true), sprite: "tiles/helm"),
+    (kind: Lamp, name: "Lamp", power_draw: 2, light: 15, light_color: (255, 236, 205), toughness: Some((integrity: 40, threshold: 5, debris: [(5, 1)])), sprite: "tiles/lamp"),
+    (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true), toughness: Some((integrity: 200, threshold: 15, debris: [(6, 1)])), sprite: "tiles/helm"),
     (kind: Open, name: "Open space", walkable: false, vertical: (fall: true, air: true, light: true, sight: true), collides: false),
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true), sprite: "tiles/stairs"),
     (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true), sprite: "tiles/ladder"),
     (kind: CableRiser, name: "Cable riser", sprite: "tiles/cable_riser"),
-    (kind: Window, name: "Window", walkable: false, room: Bound, sprite: "tiles/window"),
-    (kind: Table, name: "Table", sprite: "tiles/table"),
-    (kind: Bunk, name: "Bunk", heading: (sprite_per_heading: true), sprite: "tiles/bunk"),
-    (kind: Locker, name: "Locker", heading: (sprite_per_heading: true), sprite: "tiles/locker"),
-    (kind: Hydroponics, name: "Hydroponics tray", sprite: "tiles/hydroponics"),
-    (kind: OperatingTable, name: "Operating table", sprite: "tiles/operating_table"),
-    (kind: MedicalBed, name: "Medical bed", heading: (sprite_per_heading: true), sprite: "tiles/medical_bed"),
-    (kind: IvStand, name: "IV stand", sprite: "tiles/iv_stand"),
-    (kind: Sleeper, name: "Sleeper", power_draw: 6, heading: (sprite_per_heading: true), sprite: "tiles/sleeper"),
-    (kind: BodyScanner, name: "Body scanner", default_use: Scan, power_draw: 4, heading: (sprite_per_heading: true), sprite: "tiles/body_scanner"),
+    (kind: Window, name: "Window", walkable: false, room: Bound, toughness: Some((integrity: 60, threshold: 10, resist: [(Burn, 80)])), sprite: "tiles/window"),
+    (kind: Table, name: "Table", toughness: Some((integrity: 100, threshold: 10, debris: [(4, 1)])), sprite: "tiles/table"),
+    (kind: Bunk, name: "Bunk", heading: (sprite_per_heading: true), toughness: Some((integrity: 80, threshold: 8, debris: [(4, 1)])), sprite: "tiles/bunk"),
+    (kind: Locker, name: "Locker", heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 15, debris: [(4, 1)])), sprite: "tiles/locker"),
+    (kind: Hydroponics, name: "Hydroponics tray", toughness: Some((integrity: 80, threshold: 8, debris: [(4, 1)])), sprite: "tiles/hydroponics"),
+    (kind: OperatingTable, name: "Operating table", toughness: Some((integrity: 120, threshold: 12, debris: [(4, 1)])), sprite: "tiles/operating_table"),
+    (kind: MedicalBed, name: "Medical bed", heading: (sprite_per_heading: true), toughness: Some((integrity: 100, threshold: 10, debris: [(4, 1)])), sprite: "tiles/medical_bed"),
+    (kind: IvStand, name: "IV stand", toughness: Some((integrity: 40, threshold: 6)), sprite: "tiles/iv_stand"),
+    (kind: Sleeper, name: "Sleeper", power_draw: 6, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 12, debris: [(6, 1)])), sprite: "tiles/sleeper"),
+    (kind: BodyScanner, name: "Body scanner", default_use: Scan, power_draw: 4, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 12, debris: [(6, 1)])), sprite: "tiles/body_scanner"),
 ]
