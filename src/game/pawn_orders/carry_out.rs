@@ -1,0 +1,249 @@
+//! A tick of someone's first order: walk to where it is done from, then give
+//! the commands that do it, then wait until it is done.
+//!
+//! An order that can't be done (no way there, no materials, nothing to
+//! mend) is dropped, and the next one begins.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
+use crate::game::construction::{ConstructionSite, SiteAction};
+use crate::game::defs::Defs;
+use crate::game::equipment::{carried, stock};
+use crate::game::grid::Grids;
+use crate::game::heading::Heading;
+use crate::game::medical::Lying;
+use crate::game::orders::give_next_tick;
+use crate::game::pathfinding::{crew_can_stand, find_path_across};
+use crate::game::read;
+use crate::game::repair::Repair;
+use crate::game::systems::person_at;
+use crate::game::world::{Path, Piloting, PlayerCommand, Position, WorkingOn};
+
+/// A tile to do something from, and the way to face there if it matters.
+type Stand = (Position, Option<Heading>);
+
+/// Carry on with `who`'s orders, or the wait after them. Returns whether
+/// they had either, so their routine stays out of it. Called for people who
+/// are not down and not possessed.
+pub(crate) fn carry_out(world: &mut World, grids: &Grids, who: Entity) -> bool {
+    let Some(queue) = world.get::<OrderQueue>(who) else {
+        return wait_out_grace(world, who);
+    };
+    let acted = queue.acted;
+    let (Some(&order), Some(&here)) = (queue.orders.front(), world.get::<Position>(who)) else {
+        next_order(world, who);
+        return true;
+    };
+    if acted {
+        // Only site work takes more than the tick it was commanded in.
+        if world.get::<WorkingOn>(who) != Some(&WorkingOn(order.at())) {
+            next_order(world, who);
+        }
+        return true;
+    }
+    if world.get::<Lying>(who).is_some() {
+        give_next_tick(world, who, [PlayerCommand::Rest { down: false }]);
+    }
+    let stands = stands(world.resource::<Defs>(), grids, &order);
+    if let Some(&(_, face)) = stands.iter().find(|(at, _)| *at == here) {
+        act(world, grids, who, order, face);
+    } else if !is_walking_to(world, who, &stands) {
+        set_out(world, grids, who, here, order, &stands);
+    }
+    true
+}
+
+/// A tick of the wait after the last order; whether there was one.
+fn wait_out_grace(world: &mut World, who: Entity) -> bool {
+    let Some(mut grace) = world.get_mut::<GraceWait>(who) else {
+        return false;
+    };
+    grace.0 = grace.0.saturating_sub(1);
+    if grace.0 == 0 {
+        world.entity_mut(who).remove::<GraceWait>();
+    }
+    true
+}
+
+/// The first order is over: on to the next, or the wait after the last.
+fn next_order(world: &mut World, who: Entity) {
+    if let Some(mut queue) = world.get_mut::<OrderQueue>(who) {
+        queue.acted = false;
+        queue.orders.pop_front();
+        if !queue.orders.is_empty() {
+            return;
+        }
+    }
+    let mut person = world.entity_mut(who);
+    person.remove::<OrderQueue>().insert(GraceWait(GRACE_TICKS));
+    if let Some(mut path) = person.get_mut::<Path>() {
+        path.0.clear();
+    }
+}
+
+/// Whether the path `who` is on ends at one of `stands`.
+fn is_walking_to(world: &World, who: Entity, stands: &[Stand]) -> bool {
+    let end = world.get::<Path>(who).and_then(|p| p.0.last());
+    end.is_some_and(|end| stands.iter().any(|(at, _)| at == end))
+}
+
+/// Start walking from `here` to the nearest of `stands`, or drop the order.
+fn set_out(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    here: Position,
+    order: PawnOrder,
+    stands: &[Stand],
+) {
+    let route = commands_for(world, grids, who, order).and_then(|_| {
+        let goals = stands.iter().map(|&(at, _)| at);
+        shortest_path(world.resource::<Defs>(), grids, here, goals)
+    });
+    let Some(route) = route else {
+        next_order(world, who);
+        return;
+    };
+    // Walking off stops work and leaves a helm, as a move does.
+    world
+        .entity_mut(who)
+        .remove::<(WorkingOn, Piloting)>()
+        .insert(Path(route));
+}
+
+/// `who` stands where the order is done from: do it.
+fn act(world: &mut World, grids: &Grids, who: Entity, order: PawnOrder, face: Option<Heading>) {
+    if let Some(mut path) = world.get_mut::<Path>(who) {
+        path.0.clear();
+    }
+    let Some(command) = commands_for(world, grids, who, order) else {
+        next_order(world, who);
+        return;
+    };
+    let Some(command) = command else {
+        next_order(world, who); // being there is all of it
+        return;
+    };
+    // A site can't be placed under someone: wait for them to walk on.
+    if matches!(command, PlayerCommand::PlaceSite { .. }) && person_at(world, order.at()) {
+        return;
+    }
+    let turn = face
+        .filter(|&h| world.get::<Heading>(who) != Some(&h))
+        .map(|h| PlayerCommand::Face {
+            dx: h.dx(),
+            dy: h.dy(),
+        });
+    give_next_tick(world, who, turn.into_iter().chain([command]));
+    if let Some(mut queue) = world.get_mut::<OrderQueue>(who) {
+        queue.acted = true;
+    }
+}
+
+/// The command that does `order` once `who` is there: `Some(None)` when
+/// being there is enough, `None` when it can't be done as things are.
+fn commands_for(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    order: PawnOrder,
+) -> Option<Option<PlayerCommand>> {
+    let command = match order {
+        PawnOrder::Move(_) => return Some(None),
+        PawnOrder::PickUp { item, .. } => PlayerCommand::PickUp {
+            item,
+            count: u16::MAX,
+        },
+        PawnOrder::Drop { item, .. } => {
+            carried::find_by_id(world, who, item)?;
+            PlayerCommand::Drop {
+                item,
+                count: u16::MAX,
+            }
+        }
+        PawnOrder::Build { action, at } => site_command(world, who, action, at)?,
+        PawnOrder::Deconstruct(at) => site_command(world, who, SiteAction::Deconstruct, at)?,
+        PawnOrder::Repair(at) => {
+            let map = &grids.get(at.grid)?.level(at.z)?.tile_map;
+            let repair = Repair::needed_at(world.resource::<Defs>(), map, at.x, at.y)?;
+            site_command(world, who, SiteAction::Repair(repair), at)?
+        }
+    };
+    Some(Some(command))
+}
+
+/// Place a site for `action` at `at`, or work on the one that is there.
+/// `None` when they lack the materials or a site for something else is there.
+fn site_command(
+    world: &World,
+    who: Entity,
+    action: SiteAction,
+    at: Position,
+) -> Option<PlayerCommand> {
+    let site = read::with::<ConstructionSite>(world)
+        .find(|(e, _)| e.get::<Position>() == Some(&at))
+        .map(|(_, site)| site.action);
+    match site {
+        Some(there) if there == action => Some(PlayerCommand::Interact),
+        Some(_) => None,
+        None => stock::affords(world, who, &action.cost(world.resource::<Defs>()))
+            .then_some(PlayerCommand::PlaceSite { action }),
+    }
+}
+
+/// Where `order` can be done from.
+fn stands(defs: &Defs, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
+    let at = order.at();
+    match *order {
+        PawnOrder::Move(_) | PawnOrder::Drop { .. } => vec![(at, None)],
+        PawnOrder::PickUp { .. } if can_stand(defs, grids, at) => vec![(at, None)],
+        // A fixture is on one side of its wall.
+        PawnOrder::Build {
+            action: SiteAction::Mount { side, .. } | SiteAction::Unmount { side },
+            ..
+        } => beside(at)
+            .filter(|s| s.1 == Some(side.opposite()))
+            .collect(),
+        _ => beside(at).collect(),
+    }
+}
+
+/// The tiles next to `at`, each with the way to face it.
+fn beside(at: Position) -> impl Iterator<Item = Stand> {
+    Heading::ALL.into_iter().filter_map(move |h| {
+        let (x, y) = at.faced(h)?;
+        Some((at.with_xy(x, y), Some(h.opposite())))
+    })
+}
+
+fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
+    grids
+        .get(at.grid)
+        .and_then(|g| g.level(at.z))
+        .is_some_and(|level| crew_can_stand(defs, level, at.x, at.y))
+}
+
+/// The shortest way from `from` to any of `goals`, the first of equals.
+fn shortest_path(
+    defs: &Defs,
+    grids: &Grids,
+    from: Position,
+    goals: impl Iterator<Item = Position>,
+) -> Option<Vec<Position>> {
+    goals
+        .filter_map(|goal| find_path_across(grids, defs, from, goal))
+        .min_by_key(Vec::len)
+}
+
+/// How many steps `from` is from `at`, or from beside it when nobody can
+/// stand there. `None` when there is no way.
+pub(super) fn steps_to(defs: &Defs, grids: &Grids, from: Position, at: Position) -> Option<usize> {
+    let path = if can_stand(defs, grids, at) {
+        find_path_across(grids, defs, from, at)
+    } else {
+        shortest_path(defs, grids, from, beside(at).map(|(tile, _)| tile))
+    };
+    path.map(|p| p.len())
+}

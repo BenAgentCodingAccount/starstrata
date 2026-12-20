@@ -1,0 +1,322 @@
+use super::*;
+use crate::game::construction::Structure;
+use crate::game::medical::DamageKind;
+use crate::game::test_support::*;
+use crate::game::world::{PlayerCommand, WorkingOn};
+use crate::game::GameEngine;
+
+/// The test room with a crew member at (2, 2) and nobody possessed.
+fn room() -> (GameEngine, Entity) {
+    let mut engine = engine_with_test_room();
+    spawn_crew_at(&mut engine, 2, 2);
+    let who = crew_entity_at(&mut engine, 2, 2).unwrap();
+    let equipment = crate::game::equipment::Equipment::default();
+    engine.ecs.entity_mut(who).insert(equipment);
+    engine.release_player();
+    engine.tick();
+    (engine, who)
+}
+
+fn at(engine: &GameEngine, who: Entity) -> Position {
+    *engine.ecs.get::<Position>(who).unwrap()
+}
+
+fn busy(engine: &GameEngine, who: Entity) -> bool {
+    engine.ecs.get::<OrderQueue>(who).is_some()
+}
+
+/// Tick until `who` has done all their orders.
+fn finish(engine: &mut GameEngine, who: Entity) {
+    for _ in 0..400 {
+        if !busy(engine, who) {
+            return;
+        }
+        engine.tick();
+    }
+    panic!("still at it: {:?}", engine.ecs.get::<OrderQueue>(who));
+}
+
+fn tile(engine: &GameEngine, x: u16, y: u16) -> TileKind {
+    engine.tile_map().tile(x, y).unwrap()
+}
+
+fn build(structure: Structure, x: u16, y: u16) -> PawnOrder {
+    PawnOrder::Build {
+        action: SiteAction::Build(structure),
+        at: Position::primary(x, y),
+    }
+}
+
+fn hurt(engine: &mut GameEngine, who: Entity) {
+    let command = PlayerCommand::DebugHurt {
+        kind: DamageKind::Toxin,
+        part: None,
+        amount: 20_000,
+    };
+    engine.enqueue_for(who, command);
+    engine.tick();
+}
+
+#[test]
+fn moves_are_walked_in_turn_then_they_stay_a_moment() {
+    let (mut engine, who) = room();
+    let (a, b) = (Position::primary(6, 2), Position::primary(6, 6));
+    assert!(engine.order(who, PawnOrder::Move(a)));
+    assert!(engine.order(who, PawnOrder::Move(b)));
+    let mut passed = false;
+    while busy(&engine, who) {
+        engine.tick();
+        passed |= at(&engine, who) == a;
+    }
+    assert!(passed);
+    assert_eq!(at(&engine, who), b);
+    assert_eq!(
+        engine.ecs.get::<GraceWait>(who),
+        Some(&GraceWait(GRACE_TICKS))
+    );
+    for _ in 0..GRACE_TICKS {
+        assert!(engine.ecs.get::<GraceWait>(who).is_some());
+        engine.tick();
+    }
+    assert!(engine.ecs.get::<GraceWait>(who).is_none());
+}
+
+#[test]
+fn the_routine_waits_for_the_orders_and_the_grace() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let crew = engine
+        .ecs
+        .query::<(Entity, &crate::game::world::Routine)>()
+        .iter(&engine.ecs)
+        .map(|(e, _)| e)
+        .min()
+        .unwrap();
+    let here = at(&engine, crew);
+    engine.order(crew, PawnOrder::Move(here));
+    for _ in 0..=GRACE_TICKS {
+        engine.tick();
+        assert_eq!(at(&engine, crew), here, "stays put");
+    }
+    let path = |engine: &GameEngine| engine.ecs.get::<Path>(crew).unwrap().0.len();
+    assert_eq!(path(&engine), 0);
+    engine.tick();
+    assert!(path(&engine) > 0, "off to work again");
+}
+
+#[test]
+fn building_takes_materials_and_is_done_from_beside() {
+    let (mut engine, who) = room();
+    let steel = 4;
+    give(&mut engine, who, steel, 10);
+    engine.order(who, build(Structure::Wall, 6, 4));
+    finish(&mut engine, who);
+    assert_eq!(tile(&engine, 6, 4), TileKind::Wall);
+    assert!(held(&engine, who, steel) < 10);
+    let (x, y) = at(&engine, who).xy();
+    assert_eq!(x.abs_diff(6) + y.abs_diff(4), 1);
+}
+
+#[test]
+fn without_materials_they_do_not_even_set_out() {
+    let (mut engine, who) = room();
+    engine.order(who, build(Structure::Wall, 6, 4));
+    engine.order(who, PawnOrder::Move(Position::primary(2, 3)));
+    finish(&mut engine, who);
+    assert_eq!(at(&engine, who), Position::primary(2, 3), "the next order");
+    assert_eq!(tile(&engine, 6, 4), TileKind::Floor);
+}
+
+#[test]
+fn a_deconstruct_takes_one_layer() {
+    let (mut engine, who) = room();
+    engine
+        .base_level_mut()
+        .tile_map
+        .set_tile(6, 4, TileKind::Wall)
+        .unwrap();
+    engine.order(who, PawnOrder::Deconstruct(Position::primary(6, 4)));
+    finish(&mut engine, who);
+    let left = tile(&engine, 6, 4);
+    assert_ne!(left, TileKind::Wall);
+    for _ in 0..60 {
+        engine.tick();
+    }
+    assert_eq!(tile(&engine, 6, 4), left, "and leaves the rest");
+}
+
+#[test]
+fn an_interrupted_site_is_taken_up_again() {
+    let (mut engine, who) = room();
+    give(&mut engine, who, 4, 10);
+    engine.order(who, build(Structure::Wall, 3, 3));
+    while engine.ecs.get::<WorkingOn>(who).is_none() {
+        engine.tick();
+    }
+    let steel = held(&engine, who, 4);
+    engine.order_now(who, PawnOrder::Move(Position::primary(7, 7)));
+    assert!(engine.ecs.get::<WorkingOn>(who).is_none());
+    finish(&mut engine, who);
+    assert_eq!(tile(&engine, 3, 3), TileKind::Floor);
+    engine.order(who, build(Structure::Wall, 3, 3));
+    finish(&mut engine, who);
+    assert_eq!(tile(&engine, 3, 3), TileKind::Wall);
+    assert_eq!(held(&engine, who, 4), steel, "paid for once");
+}
+
+#[test]
+fn a_repair_mends_and_whole_things_need_none() {
+    use crate::game::repair::Repair;
+    let (mut engine, who) = room();
+    let wall = Position::primary(6, 4);
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(6, 4, TileKind::Wall).unwrap();
+    engine.order(who, PawnOrder::Repair(wall));
+    engine.tick();
+    assert!(!busy(&engine, who), "nothing to mend");
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_damage(6, 4, 20).unwrap();
+    give(&mut engine, who, 4, 10);
+    let needed = |engine: &GameEngine| Repair::needed_at(engine.defs(), engine.tile_map(), 6, 4);
+    assert!(needed(&engine).is_some());
+    engine.order(who, PawnOrder::Repair(wall));
+    finish(&mut engine, who);
+    assert_eq!(needed(&engine), None);
+}
+
+#[test]
+fn an_item_is_fetched_and_put_down() {
+    let (mut engine, who) = room();
+    let from = Position::primary(5, 3);
+    let item = crate::game::items::item_of_kind(2, 1);
+    let item = engine.spawn_with_id((from, item));
+    let id = engine.ecs.get::<PersistId>(item).unwrap().0;
+    let to = Position::primary(2, 7);
+    engine.order(who, PawnOrder::PickUp { item: id, from });
+    engine.order(who, PawnOrder::Drop { item: id, at: to });
+    finish(&mut engine, who);
+    assert_eq!(engine.ecs.get::<Position>(item), Some(&to));
+    // They no longer have it: dropped at once.
+    engine.order(who, PawnOrder::Drop { item: id, at: from });
+    engine.tick();
+    assert!(!busy(&engine, who));
+}
+
+#[test]
+fn nowhere_to_go_is_dropped() {
+    let (mut engine, who) = room();
+    let here = at(&engine, who);
+    let nowhere = Position::new(GridId(99), 1, 1, 0);
+    for goal in [Position::primary(0, 0), nowhere] {
+        engine.order(who, PawnOrder::Move(goal));
+        engine.tick();
+        assert!(!busy(&engine, who));
+        assert_eq!(at(&engine, who), here);
+    }
+}
+
+#[test]
+fn orders_wait_while_possessed() {
+    let (mut engine, who) = room();
+    let goal = Position::primary(7, 2);
+    engine.order(who, PawnOrder::Move(goal));
+    engine.tick();
+    engine.set_player(who);
+    let here = at(&engine, who);
+    for _ in 0..20 {
+        engine.tick();
+    }
+    assert_eq!(at(&engine, who), here);
+    engine.release_player();
+    finish(&mut engine, who);
+    assert_eq!(at(&engine, who), goal);
+}
+
+#[test]
+fn the_starting_character_takes_orders_too() {
+    let mut engine = engine_with_test_room();
+    engine.tick();
+    let who = engine.player().unwrap();
+    assert!(engine.ecs.get::<Crew>(who).is_none());
+    engine.release_player();
+    engine.order(who, PawnOrder::Move(Position::primary(2, 5)));
+    let mut ticks = 0;
+    while at(&engine, who) != Position::primary(2, 5) {
+        engine.tick();
+        ticks += 1;
+        assert!(ticks < 20);
+    }
+    assert_eq!(ticks, 3, "a tile a tick, as when possessed");
+    // Their own pace again once possessed.
+    finish(&mut engine, who);
+    engine.set_player(who);
+    for _ in 0..3 {
+        engine.enqueue(PlayerCommand::Move(MoveIntent::right()));
+        engine.tick();
+    }
+    assert_eq!(at(&engine, who), Position::primary(5, 5));
+}
+
+#[test]
+fn the_dead_take_no_orders() {
+    let (mut engine, who) = room();
+    hurt(&mut engine, who);
+    assert!(!engine.order(who, PawnOrder::Move(Position::primary(5, 5))));
+    assert!(!busy(&engine, who));
+}
+
+#[test]
+fn cleared_orders_do_nothing_more() {
+    let (mut engine, who) = room();
+    give(&mut engine, who, 4, 10);
+    engine.order(who, build(Structure::Wall, 3, 2));
+    while !engine.ecs.get::<OrderQueue>(who).unwrap().acted {
+        engine.tick();
+    }
+    engine.clear_orders(who);
+    engine.tick();
+    assert_eq!(held(&engine, who, 4), 10, "the site was never placed");
+}
+
+/// Saved at every tick of a job, it goes on just the same.
+#[test]
+fn a_game_saved_mid_order_goes_on_the_same() {
+    let (mut engine, who) = room();
+    give(&mut engine, who, 4, 10);
+    engine.order(who, build(Structure::Wall, 4, 2));
+    engine.order(who, PawnOrder::Move(Position::primary(2, 6)));
+    for _ in 0..70 {
+        let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+        engine.tick();
+        loaded.tick();
+        assert_eq!(loaded.sim_state(), engine.sim_state());
+    }
+    assert!(!busy(&engine, who));
+    assert_eq!(tile(&engine, 4, 2), TileKind::Wall);
+}
+
+#[test]
+fn the_closest_is_the_shortest_walk_of_those_who_are_up() {
+    let (mut engine, near) = room();
+    spawn_crew_at(&mut engine, 2, 4);
+    spawn_crew_at(&mut engine, 8, 8);
+    let twin = crew_entity_at(&mut engine, 2, 4).unwrap();
+    let far = crew_entity_at(&mut engine, 8, 8).unwrap();
+    engine.tick();
+    let pick = |engine: &GameEngine, who: &[Entity], x, y| {
+        pick_closest_healthy(&engine.ecs, who, Position::primary(x, y))
+    };
+    let all = [far, twin, near];
+    assert_eq!(pick(&engine, &all, 2, 3), Some(near), "a tie: lowest id");
+    assert_eq!(pick(&engine, &all, 7, 8), Some(far));
+    assert_eq!(pick(&engine, &all, 0, 4), Some(twin), "beside a wall");
+    assert_eq!(pick(&engine, &[], 2, 3), None);
+    // Wall `near` off from the target next door.
+    let map = &mut engine.base_level_mut().tile_map;
+    for (x, y) in [(3, 2), (2, 3), (1, 3), (3, 1)] {
+        map.set_tile(x, y, TileKind::Wall).unwrap();
+    }
+    assert_eq!(pick(&engine, &all, 4, 2), Some(twin));
+    hurt(&mut engine, twin);
+    assert_eq!(pick(&engine, &all, 4, 2), Some(far));
+}

@@ -35,6 +35,7 @@ pub mod medical;
 pub mod objects;
 pub mod orders;
 pub mod pathfinding;
+pub mod pawn_orders;
 pub mod people;
 pub mod persistence;
 pub mod power;

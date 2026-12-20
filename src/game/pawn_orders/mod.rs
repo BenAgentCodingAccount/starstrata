@@ -1,0 +1,77 @@
+//! Orders for people nobody possesses: go there, build this, fetch that.
+//!
+//! An order ([`PawnOrder`]) is a whole job; a
+//! [`PlayerCommand`](crate::game::world::PlayerCommand) is one tick's act.
+//! `crew_plan_system` turns the first of each person's [`OrderQueue`] into a
+//! path, which `crew_move_system` walks, and then into commands for the
+//! next tick ([`carry_out`]), so orders obey every rule the player's own
+//! commands do. Orders come before the routine, bleeding included; once the
+//! last is done the person stays put for a moment ([`GraceWait`]) and then
+//! goes back to it. While they are possessed or down, their orders wait.
+//!
+//! Given by [`crate::game::GameEngine::order`] (`engine/pawn_orders.rs`).
+
+mod carry_out;
+mod select;
+#[cfg(test)]
+mod tests;
+
+use std::collections::VecDeque;
+
+use bevy_ecs::component::Component;
+use serde::{Deserialize, Serialize};
+
+use crate::game::construction::SiteAction;
+use crate::game::world::Position;
+
+pub(crate) use carry_out::carry_out;
+pub use select::pick_closest_healthy;
+
+/// How long someone stays put after their last order, in ticks (1.5 s).
+pub const GRACE_TICKS: u16 = 15;
+
+/// One job for one person. Items are named by `PersistId`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PawnOrder {
+    /// Go and stand at a tile.
+    Move(Position),
+    /// Do `action` at a tile from beside it, with materials they carry. A
+    /// site already there for it is worked on.
+    Build { action: SiteAction, at: Position },
+    /// Take down the top thing at a tile: one layer, however many there are.
+    Deconstruct(Position),
+    /// Mend what is damaged at a tile, as it is when they get there.
+    Repair(Position),
+    /// Fetch the loose item `item`, lying at `from`.
+    PickUp { item: u64, from: Position },
+    /// Put the carried `item` down at `at`.
+    Drop { item: u64, at: Position },
+}
+
+impl PawnOrder {
+    /// The tile it is about.
+    pub fn at(&self) -> Position {
+        match *self {
+            Self::Move(at)
+            | Self::Build { at, .. }
+            | Self::Deconstruct(at)
+            | Self::Repair(at)
+            | Self::PickUp { from: at, .. }
+            | Self::Drop { at, .. } => at,
+        }
+    }
+}
+
+/// What someone is to do, first to last. Gone once it is empty. Saved.
+#[derive(Component, Debug, Clone, PartialEq, Eq, Default)]
+pub struct OrderQueue {
+    pub orders: VecDeque<PawnOrder>,
+    /// The first order's commands were given: it is over once they no
+    /// longer work on its site. Without this a finished deconstruct would
+    /// look like one not begun, and take the next layer too.
+    pub acted: bool,
+}
+
+/// Ticks left to stay put after the last order. Saved.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GraceWait(pub u16);
