@@ -35,6 +35,7 @@ mod encumbrance;
 mod fixtures;
 mod guns;
 mod handling;
+mod hitbox;
 mod items;
 mod layers;
 mod light_color;
@@ -55,10 +56,11 @@ pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
 pub use fixtures::FixtureDef;
-pub use guns::{ClipDef, GunDef, GunFeed};
+pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
 pub use handling::{
     ClassHandling, HandlingChange, HandlingDef, HandlingTable, HoldChange, HoldDef, MAX_SPREAD,
 };
+pub use hitbox::{HitboxDef, PartBox};
 pub use items::{ItemDef, StartItem, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use light_color::LightColor;
@@ -159,6 +161,10 @@ pub struct TileDef {
     /// Open (nothing there to hit).
     #[serde(default = "yes")]
     pub collides: bool,
+    /// A shot that reaches it stops there ([`crate::game::guns`]); a kind
+    /// that opens only while closed. Default false: shots pass.
+    #[serde(default)]
+    pub stops_shots: bool,
     /// What a storage unit of this kind holds: each such tile has a hidden
     /// container ([`crate::game::storage`]). Default: none.
     #[serde(default)]
@@ -242,6 +248,9 @@ pub struct DecorationDef {
     /// The player and crew can walk through it. Default true.
     #[serde(default = "yes")]
     pub walkable: bool,
+    /// A shot that reaches one of its tiles stops there. Default false.
+    #[serde(default)]
+    pub stops_shots: bool,
     /// `(item id, count)` refunded when it is deconstructed. Default
     /// nothing.
     #[serde(default)]
@@ -330,10 +339,12 @@ pub struct Defs {
     pub sizes: SizesDef,
     /// How guns handle, by size class.
     pub handling: HandlingTable,
+    /// The shape of a person for shots.
+    pub hitbox: HitboxDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 17] = [
+const BUILTIN: [(&str, &str); 18] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -390,6 +401,10 @@ const BUILTIN: [(&str, &str); 17] = [
         "handling.ron",
         include_str!("../../../assets/defs/handling.ron"),
     ),
+    (
+        "hitbox.ron",
+        include_str!("../../../assets/defs/hitbox.ron"),
+    ),
 ];
 
 impl Defs {
@@ -412,7 +427,8 @@ impl Defs {
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
     /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
-    /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`).
+    /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
+    /// `hitbox.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -448,6 +464,7 @@ impl Defs {
             surgery: one("surgery.ron", &text)?,
             sizes: one("sizes.ron", &text)?,
             handling: one("handling.ron", &text)?,
+            hitbox: one("hitbox.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -534,6 +551,7 @@ impl Defs {
         self.validate_armor()?;
         self.validate_guns()?;
         self.validate_handling()?;
+        self.validate_hitbox()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

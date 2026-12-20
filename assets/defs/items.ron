@@ -53,6 +53,12 @@
 //                (default: not a gun). Also handling: what it changes of its
 //                size class's row in handling.ron, say
 //                handling: (one: (spread: Some(4000)), wield_ticks: Some(10))
+//                shot_ticks: fewest ticks between shots; shot: what it
+//                shoots: (speed: hundredths of a tile a tick, range: tiles,
+//                damage (0), kind, demolition_pct (100), stagger_ticks:
+//                ticks whoever it hits can't step (0), drops: Some(id) the
+//                item it leaves where it stops, casing: Some(id) the item
+//                left at the shooter's feet)
 //   clip:        for magazines and power cells: Some((holds, round)). round:
 //                Some(id of the round loaded into it); without one it is a
 //                power cell, and holds is its shots. Made full; its mass_g
@@ -165,12 +171,13 @@
     (id: 82, name: "Crowbar", max_stack: 1, mass_g: 1200, volume_ml: 400, tags: ["tool"], sprite: "entities/items/crowbar"),
     (id: 83, name: "Welding Tool", max_stack: 1, mass_g: 900, volume_ml: 500, tags: ["tool"], sprite: "entities/items/welding_tool"),
     (id: 84, name: "Security Helmet", max_stack: 1, mass_g: 1500, volume_ml: 3500, slots: [Head], tags: ["clothing"], armor: Some((covers: [Head], against: [(kind: Brute, threshold: 8, pct: 50), (kind: Burn, threshold: 4, pct: 30)]))),
-    (id: 85, name: "Pistol", max_stack: 1, mass_g: 700, volume_ml: 600, tags: ["weapon"], gun: Some((feed: Clip(item: 88)))),
-    (id: 86, name: "Taser", max_stack: 1, mass_g: 500, volume_ml: 600, tags: ["weapon"], gun: Some((feed: Clip(item: 89)))),
-    (id: 87, name: "Foam Dart Gun", max_stack: 1, mass_g: 400, volume_ml: 800, tags: ["weapon"], gun: Some((feed: Loose(item: 91, holds: 6)))),
+    (id: 85, name: "Pistol", max_stack: 1, mass_g: 700, volume_ml: 600, tags: ["weapon"], gun: Some((feed: Clip(item: 88), shot_ticks: 3, shot: (speed: 300, range: 30, damage: 20, kind: Brute, casing: Some(93))))),
+    (id: 86, name: "Taser", max_stack: 1, mass_g: 500, volume_ml: 600, tags: ["weapon"], gun: Some((feed: Clip(item: 89), handling: (one: (recoil: Some(0)), two: (recoil: Some(0))), shot_ticks: 10, shot: (speed: 100, range: 8, damage: 55, kind: Stamina, demolition_pct: 0, stagger_ticks: 8)))),
+    (id: 87, name: "Foam Dart Gun", max_stack: 1, mass_g: 400, volume_ml: 800, tags: ["weapon"], gun: Some((feed: Loose(item: 91, holds: 6), handling: (one: (recoil: Some(60)), two: (recoil: Some(40))), shot_ticks: 4, shot: (speed: 130, range: 10, kind: Brute, drops: Some(91))))),
     (id: 88, name: "Pistol Magazine", max_stack: 1, mass_g: 80, volume_ml: 60, tags: ["ammo"], clip: Some((holds: 12, round: Some(90)))),
     (id: 89, name: "Weapon Cell", max_stack: 1, mass_g: 200, volume_ml: 100, tags: ["ammo"], clip: Some((holds: 10))),
     (id: 90, name: "Pistol Round", max_stack: 30, mass_g: 12, volume_ml: 5, tags: ["ammo"]),
     (id: 91, name: "Foam Dart", max_stack: 20, mass_g: 2, volume_ml: 10, tags: ["ammo"]),
     (id: 92, name: "Ammo Box", max_stack: 1, mass_g: 100, volume_ml: 500, tags: ["ammo"], storage: Some((capacity_ml: 400, max_item_ml: 60, allows: ["ammo"])), starts_with: [(item: 90, count: 30), (item: 90, count: 30)]),
+    (id: 93, name: "Spent Casing", max_stack: 50, mass_g: 5, volume_ml: 2),
 ]

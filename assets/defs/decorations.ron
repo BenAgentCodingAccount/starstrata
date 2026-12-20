@@ -14,10 +14,12 @@
 //                 (looked at, deconstructed, blocking, power, light);
 //                 default (1, 1)
 //   walkable:     the player and crew can walk through it (default true)
+//   stops_shots:  a shot that reaches one of its tiles stops there
+//                 (default false)
 //   cost:         [(item id, count), ...] refunded when deconstructed
 //                 (default nothing)
 //   sprite:       its picture under assets/sprites/, without the extension
 //                 (default: none, not drawn)
 [
-    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, cost: [(4, 5), (6, 3)], sprite: "entities/reactor"),
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 5), (6, 3)], sprite: "entities/reactor"),
 ]

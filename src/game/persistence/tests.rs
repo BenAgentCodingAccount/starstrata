@@ -922,6 +922,18 @@ fn every_saved_component_round_trips_in_codec_order() {
             sway: 0,
             at: crate::game::world::Position::primary(1, 1),
         }),
+        ComponentRecord::Projectile(crate::game::guns::Projectile {
+            at: (1, 2),
+            level: 0,
+            step: (3, 4),
+            drift: (0, 0),
+            flown: 5,
+            aim: 6,
+            gun: 85,
+            shooter: 1,
+            from: crate::game::world::Position::primary(1, 1),
+            aimed: Some(crate::game::world::Position::primary(2, 1)),
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

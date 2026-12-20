@@ -132,8 +132,12 @@ pub enum PlayerCommand {
     /// as fits: draw a syringe from a bottle, or fill a bottle. Each is
     /// carried or in a container in reach. Consumed by `medical_system`.
     TransferReagents { from: u64, to: u64 },
+    /// Fire the gun in the active hand at the point `(x, y)` of the
+    /// player's grid's tile space, in 1/65536 tiles. Consumed by
+    /// `gun_system` (`crate::game::guns`), as are the ones after it.
+    Fire { x: i64, y: i64 },
     /// Use the gun in the active hand: raise it into both hands, or lower
-    /// it to one. Consumed by `gun_system` (`crate::game::guns`).
+    /// it to one.
     Wield,
     /// Load the carried `ammo` into the carried `into`: a magazine or cell
     /// into a gun, rounds into a magazine or a gun loaded loose. Consumed
