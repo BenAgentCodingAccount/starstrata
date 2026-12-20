@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{Defs, ItemDef};
+use crate::game::attack::Attack;
+use crate::game::medical::DamageKind;
 
 /// What makes an item a gun.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -14,6 +16,53 @@ pub struct GunDef {
     /// Default: nothing.
     #[serde(default)]
     pub handling: super::HandlingChange,
+    /// Fewest ticks from one shot to the next.
+    pub shot_ticks: u16,
+    /// What it shoots.
+    pub shot: ShotDef,
+}
+
+/// One shot, from the muzzle to what it hits.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShotDef {
+    /// How far it flies each tick, in hundredths of a tile.
+    pub speed: u32,
+    /// How far it flies in all, in tiles.
+    pub range: u16,
+    /// Damage of a hit, in whole points. Default 0.
+    #[serde(default)]
+    pub damage: u32,
+    /// What kind of damage.
+    pub kind: DamageKind,
+    /// Percent its damage counts for against structures. Default 100.
+    #[serde(default = "plain")]
+    pub demolition_pct: u32,
+    /// Ticks whoever it hits stands still before their next step. Default
+    /// 0.
+    #[serde(default)]
+    pub stagger_ticks: u16,
+    /// The item it is, left where it comes to rest (a foam dart). Default:
+    /// nothing.
+    #[serde(default)]
+    pub drops: Option<u16>,
+    /// The item each shot leaves at the shooter's feet. Default: nothing.
+    #[serde(default)]
+    pub casing: Option<u16>,
+}
+
+fn plain() -> u32 {
+    100
+}
+
+impl ShotDef {
+    /// What it does to what it hits.
+    pub fn attack(&self) -> Attack {
+        Attack {
+            damage: self.damage,
+            kind: self.kind,
+            demolition_pct: self.demolition_pct,
+        }
+    }
 }
 
 /// Where a gun's shots come from.
@@ -88,7 +137,15 @@ impl Defs {
                 return Some("clip holds an unknown round");
             }
         }
-        match def.gun.as_ref()?.feed {
+        let gun = def.gun.as_ref()?;
+        if gun.shot_ticks == 0 || gun.shot.speed == 0 || gun.shot.range == 0 {
+            return Some("gun needs shot_ticks, a speed and a range");
+        }
+        let left = [gun.shot.drops, gun.shot.casing];
+        if left.into_iter().flatten().any(|i| self.item(i).is_none()) {
+            return Some("shot leaves an unknown item");
+        }
+        match gun.feed {
             GunFeed::Clip { item } if self.item(item)?.clip.is_none() => {
                 Some("gun is fed by an item with no clip")
             }

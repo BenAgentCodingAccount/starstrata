@@ -1,0 +1,39 @@
+// The shape of a person for shots: a box per body part. It follows how a
+// person is drawn (a tile wide, a tile and a half high, the head over the
+// tile above), so a shot hits what it is seen to cross.
+// Read once when a new game starts and stored in its save: editing this
+// file changes new games only.
+//
+//   part:                     the body part (LeftArm is the person's own left)
+//   left, top, right, bottom: edges in hundredths of a tile from the top-left
+//                             of the tile they stand on, y down
+// Where boxes overlap the first listed wins.
+(
+    // Facing south, towards the viewer.
+    front: [
+        (part: Head, left: 31, top: -32, right: 69, bottom: 3),
+        (part: RightArm, left: 18, top: 3, right: 31, bottom: 50),
+        (part: LeftArm, left: 69, top: 3, right: 82, bottom: 50),
+        (part: Chest, left: 31, top: 3, right: 69, bottom: 50),
+        (part: RightLeg, left: 31, top: 50, right: 50, bottom: 100),
+        (part: LeftLeg, left: 50, top: 50, right: 69, bottom: 100),
+    ],
+    // Facing north.
+    back: [
+        (part: Head, left: 31, top: -32, right: 69, bottom: 3),
+        (part: LeftArm, left: 18, top: 3, right: 31, bottom: 50),
+        (part: RightArm, left: 69, top: 3, right: 82, bottom: 50),
+        (part: Chest, left: 31, top: 3, right: 69, bottom: 50),
+        (part: LeftLeg, left: 31, top: 50, right: 50, bottom: 100),
+        (part: RightLeg, left: 50, top: 50, right: 69, bottom: 100),
+    ],
+    // Facing east (west is this mirrored, with left and right swapped): the
+    // near arm hangs over the chest.
+    side: [
+        (part: Head, left: 34, top: -32, right: 66, bottom: 3),
+        (part: RightArm, left: 43, top: 12, right: 57, bottom: 48),
+        (part: Chest, left: 34, top: 3, right: 66, bottom: 50),
+        (part: LeftLeg, left: 50, top: 50, right: 66, bottom: 100),
+        (part: RightLeg, left: 34, top: 50, right: 50, bottom: 100),
+    ],
+)

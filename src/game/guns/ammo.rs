@@ -104,6 +104,25 @@ pub(super) fn chamber(world: &mut World, item: Entity) {
     }
 }
 
+/// Use up one round (or shot) of the gun `item`: the chambered one, with
+/// the next chambered after it, or one of what feeds it. False when there
+/// is none.
+pub(super) fn spend(world: &mut World, item: Entity) -> bool {
+    let Some(mut load) = gun_load(world, item) else {
+        return false;
+    };
+    let defs = world.resource::<Defs>();
+    let chambers = gun_def(world, item).is_some_and(|g| has_chamber(defs, g));
+    match load.fed {
+        _ if load.chambered => load.chambered = false,
+        Some(fed @ 1..) if !chambers => load.fed = Some(fed - 1),
+        _ => return false,
+    }
+    world.entity_mut(item).insert(load);
+    chamber(world, item);
+    true
+}
+
 /// `who` loads `ammo` into `into`, both carried: a magazine or cell into a
 /// gun (what was in it comes out), or as many rounds of a stack as fit into
 /// a magazine or a gun loaded loose. A gun with an empty chamber then

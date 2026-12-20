@@ -123,6 +123,18 @@ pub fn toggle_wield(world: &mut World, who: Entity) -> Result<(), Refusal> {
     Ok(())
 }
 
+/// `who` fired: their gun waits `ticks` for the next shot, and kicks.
+pub(super) fn shot(world: &mut World, who: Entity, ticks: u16) {
+    let Some(handling) = gun_in_hand(world, who).and_then(|gun| handling(world, gun)) else {
+        return;
+    };
+    if let Some(mut stance) = world.get_mut::<Stance>(who) {
+        let recoil = hold(&handling, &stance).recoil;
+        stance.wait = ticks;
+        stance.kick = stance.kick.saturating_add(recoil).min(MAX_SPREAD);
+    }
+}
+
 /// How far off the aim `who`'s next shot may go to either side now, in
 /// hundredths of a degree: the hold's spread, recoil and sway, up to
 /// [`MAX_SPREAD`]. `None` without a gun in the active hand.

@@ -1,0 +1,316 @@
+//! Shots in flight (`docs/design/projectiles.md`, decisions 7, 8 and 10).
+//!
+//! A [`Projectile`] is an entity in world space, on a world level, with no
+//! `Position`: it belongs to no grid. Each tick it moves its speed along
+//! its exact line and is checked against everything on that stretch, on
+//! every grid it crosses: people by their figure ([`super::figure`]), tiles
+//! and objects whose kind stops shots. The nearest one ends it; else it
+//! flies on until its range does.
+//!
+//! A shot keeps the motion of the ship it was fired from, and each grid is
+//! met as it moved over the tick, so aboard a flying ship shots go as they
+//! do in a still one.
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::query::{QueryState, With};
+use bevy_ecs::world::World;
+use serde::{Deserialize, Serialize};
+
+use super::figure::{people, Person};
+use super::path::{Path, Point, END};
+use crate::game::defs::{Defs, ShotDef};
+use crate::game::dock::pose_under_root;
+use crate::game::equipment::stock;
+use crate::game::grid::{Grid, GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::lighting::kind_blocks_light;
+use crate::game::medical::{armor::hit_body, BodyPart};
+use crate::game::objects::footprint;
+use crate::game::read;
+use crate::game::schedule::with_grids;
+use crate::game::structure_damage::hit_tile;
+use crate::game::world::{Decoration, PersistId, Position, StepCooldown};
+
+/// A shot in flight. Distances are in 1/65536 tiles.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Projectile {
+    /// Where it is in world space.
+    pub at: Point,
+    /// The world level it flies on.
+    pub level: i16,
+    /// How far it moves each tick, besides `drift`.
+    pub step: Point,
+    /// The motion it keeps of the grid it was fired from, each tick.
+    pub drift: Point,
+    /// How far it has flown.
+    pub flown: i64,
+    /// How far off the place it was aimed at is.
+    pub aim: i64,
+    /// The kind of gun it came from, whose `shot` it is.
+    pub gun: u16,
+    /// The `PersistId` of who fired it: it never hits them.
+    pub shooter: u64,
+    /// The tile it was fired from, which never stops it.
+    pub from: Position,
+    /// The tile it was aimed at: only people lying there are hit.
+    pub aimed: Option<Position>,
+}
+
+/// What can stop a shot besides tiles, gathered for each one: the shot
+/// before it may have dropped someone.
+struct Targets {
+    people: Vec<Person>,
+    /// Tiles under objects that stop shots.
+    objects: Vec<Position>,
+}
+
+impl Targets {
+    fn gather(world: &World) -> Self {
+        let defs = world.resource::<Defs>();
+        let objects = read::with::<Decoration>(world)
+            .filter(|(_, d)| defs.decoration(d.kind).is_some_and(|d| d.stops_shots))
+            .filter_map(|(e, d)| Some(footprint(defs, d.kind, *e.get::<Position>()?)))
+            .flatten()
+            .collect();
+        Self {
+            people: people(world),
+            objects,
+        }
+    }
+}
+
+/// What a shot ran into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Obstacle {
+    Person(Person, BodyPart),
+    /// A tile, or an object on it; with the tile before it on its grid.
+    Tile(Position, Option<Position>),
+}
+
+/// Where a grid was as the tick began and where it is now.
+fn poses(grids: &Grids, grid: &Grid, still: bool) -> (GridTransform, GridTransform) {
+    let now = grid.transform;
+    let root = grids.get(grids.docks.root(grid.id));
+    match root {
+        Some(root) if !still && root.velocity != Default::default() => {
+            let v = root.velocity;
+            let before = GridTransform {
+                x: root.transform.x - v.x,
+                y: root.transform.y - v.y,
+                angle: root.transform.angle.wrapping_sub(v.angle as u16),
+                level: root.transform.level,
+            };
+            (pose_under_root(grids, grid.id, &before), now)
+        }
+        _ => (now, now),
+    }
+}
+
+/// How far the grid's dock tree moved this tick.
+pub(super) fn drift(grids: &Grids, id: GridId) -> Point {
+    grids
+        .get(grids.docks.root(id))
+        .map_or((0, 0), |root| (root.velocity.x, root.velocity.y))
+}
+
+/// Whether the tile at `at` stops shots: its kind does and it is not open,
+/// or an object on it does.
+fn stops(defs: &Defs, grid: &Grid, objects: &[Position], at: Position) -> bool {
+    let Some(map) = grid.level(at.z).map(|l| &l.tile_map) else {
+        return false;
+    };
+    let kind_stops = map
+        .tile(at.x, at.y)
+        .is_some_and(|kind| defs.tile(kind).stops_shots);
+    // Open means open to light and shots alike.
+    kind_blocks_light(kind_stops, map.state(at.x, at.y)) || objects.contains(&at)
+}
+
+/// The first thing on `grid` a shot meets on the way from `start` to `end`
+/// (world space), and where.
+fn first_on(
+    defs: &Defs,
+    targets: &Targets,
+    shot: &Projectile,
+    (grid, before, now): (&Grid, GridTransform, GridTransform),
+    (start, end): (Point, Point),
+) -> Option<(i64, Obstacle)> {
+    let z = shot.level.checked_sub(now.level)?;
+    let map = &grid.level(z)?.tile_map;
+    let path = Path {
+        a: before.from_parent(start.0, start.1),
+        b: now.from_parent(end.0, end.1),
+    };
+    let (w, h) = (i64::from(map.width()), i64::from(map.height()));
+    // Nowhere near it (a figure reaches a tile past its own).
+    let (lo, hi) = ((-TILE, -TILE), ((w + 1) * TILE, (h + 1) * TILE));
+    path.inside(lo, hi)?;
+
+    let left = (shot.aim - shot.flown).max(-1);
+    let pace = shot.pace().max(1);
+    let aimed = i128::from(left) * i128::from(END) / i128::from(pace);
+    let aimed = aimed.min(i128::from(END) * 2) as i64;
+    let person = targets
+        .people
+        .iter()
+        .filter(|p| (p.at.grid, p.at.z) == (grid.id, z) && p.id != shot.shooter)
+        .filter(|p| !p.lying || shot.aimed == Some(p.at))
+        .filter_map(|p| Some((p.meet(&defs.hitbox, &path, aimed)?, *p)))
+        .min_by_key(|(meeting, p)| (meeting.t, p.id));
+
+    let mut last = None;
+    let mut tile = None;
+    for cell in path.cells() {
+        if !(0..w).contains(&cell.x) || !(0..h).contains(&cell.y) {
+            continue;
+        }
+        let at = Position::new(grid.id, cell.x as u16, cell.y as u16, z);
+        if at != shot.from && stops(defs, grid, &targets.objects, at) {
+            tile = Some((cell.t, at));
+            break;
+        }
+        last = Some(at);
+    }
+    match (person, tile) {
+        // Someone standing on the very tile (at a machine) is in front.
+        (Some((m, p)), tile) if tile.is_none_or(|(t, at)| m.t <= t || p.at == at) => {
+            Some((m.t, Obstacle::Person(p, m.part)))
+        }
+        (_, Some((t, at))) => Some((t, Obstacle::Tile(at, last))),
+        _ => None,
+    }
+}
+
+impl Projectile {
+    /// How far it flies each tick.
+    fn pace(&self) -> i64 {
+        let square = |v: i64| v.unsigned_abs().saturating_mul(v.unsigned_abs());
+        square(self.step.0)
+            .saturating_add(square(self.step.1))
+            .isqrt() as i64
+    }
+}
+
+/// Fly the shot `entity` for one tick; it despawns when it ends. `still`
+/// on the tick it is fired, after the grids have already moved.
+pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: bool) {
+    let Some(mut shot) = world.get::<Projectile>(entity).copied() else {
+        return;
+    };
+    let defs = world.resource::<Defs>();
+    let Some(def) = shot_def(defs, shot.gun) else {
+        world.despawn(entity);
+        return;
+    };
+    let range = i64::from(def.range) * TILE;
+    let pace = shot.pace().max(1);
+    let go = pace.min(range - shot.flown).max(0);
+    let part = |v: i64| (i128::from(v) * i128::from(go) / i128::from(pace)) as i64;
+    let drift = if still { (0, 0) } else { shot.drift };
+    let start = shot.at;
+    let end = (
+        start.0 + part(shot.step.0) + drift.0,
+        start.1 + part(shot.step.1) + drift.1,
+    );
+    let targets = Targets::gather(world);
+    let stop = grids
+        .iter()
+        .filter_map(|grid| {
+            let (before, now) = poses(grids, grid, still);
+            let on = (grid, before, now);
+            first_on(defs, &targets, &shot, on, (start, end))
+        })
+        .min_by_key(|(t, _)| *t);
+    let (def, gun_done) = (def.clone(), shot.flown + go >= range);
+    let rests_at = match stop {
+        Some((_, obstacle)) => land(world, grids, &def, obstacle),
+        None if gun_done => tile_under(grids, end, shot.level),
+        None => {
+            shot.at = end;
+            shot.flown += go;
+            world.entity_mut(entity).insert(shot);
+            return;
+        }
+    };
+    world.despawn(entity);
+    if let (Some(item), Some(at)) = (def.drops, rests_at) {
+        stock::put_down(world, at, item, 1);
+    }
+}
+
+/// The shot that guns of kind `gun` fire.
+fn shot_def(defs: &Defs, gun: u16) -> Option<&ShotDef> {
+    defs.item(gun)?.gun.as_ref().map(|g| &g.shot)
+}
+
+/// The shot hits `obstacle`. Returns where it comes to rest.
+fn land(
+    world: &mut World,
+    grids: &mut Grids,
+    def: &ShotDef,
+    obstacle: Obstacle,
+) -> Option<Position> {
+    match obstacle {
+        Obstacle::Person(person, part) => {
+            strike(world, person.entity, part, def);
+            Some(person.at)
+        }
+        Obstacle::Tile(at, before) => {
+            // An object on it takes the shot and is never harmed.
+            let under_object = grids
+                .get(at.grid)
+                .and_then(|g| g.level(at.z))
+                .and_then(|l| l.tile_map.tile(at.x, at.y))
+                .is_some_and(|kind| !world.resource::<Defs>().tile(kind).stops_shots);
+            if !under_object {
+                hit_tile(world, grids, at, def.attack());
+            }
+            before
+        }
+    }
+}
+
+/// A shot hits `who` on `part`: its damage, less armour, and its stagger,
+/// which makes their next step wait.
+pub(super) fn strike(world: &mut World, who: Entity, part: BodyPart, def: &ShotDef) {
+    if def.damage > 0 {
+        hit_body(world, who, part, &def.attack());
+    }
+    if def.stagger_ticks > 0 {
+        let waits = world.get::<StepCooldown>(who).map_or(0, |c| c.0);
+        let waits = waits.max(def.stagger_ticks);
+        world.entity_mut(who).insert(StepCooldown(waits));
+    }
+}
+
+/// The tile under world point `at` on world level `level` something can
+/// rest on: not a blocked one, and not space. The lowest grid id first.
+pub(super) fn tile_under(grids: &Grids, at: Point, level: i16) -> Option<Position> {
+    grids.iter().find_map(|grid| {
+        let z = level.checked_sub(grid.transform.level)?;
+        let (x, y) = grid.transform.from_parent(at.0, at.1);
+        let x = u16::try_from(x.div_euclid(TILE)).ok()?;
+        let y = u16::try_from(y.div_euclid(TILE)).ok()?;
+        let free = !grid.level(z)?.is_blocked(x, y);
+        free.then_some(Position::new(grid.id, x, y, z))
+    })
+}
+
+/// Projectile system: flies every shot in flight for a tick, in
+/// `PersistId` order. Runs before the gun system, which flies a new shot's
+/// first tick itself, so each flies once a tick.
+pub fn projectile_system(
+    world: &mut World,
+    shots: &mut QueryState<(Entity, &PersistId), With<Projectile>>,
+) {
+    let mut flying: Vec<(u64, Entity)> = shots.iter(world).map(|(e, id)| (id.0, e)).collect();
+    if flying.is_empty() {
+        return;
+    }
+    flying.sort_unstable();
+    with_grids(world, |world, grids| {
+        for (_, shot) in flying {
+            fly(world, grids, shot, false);
+        }
+    });
+}

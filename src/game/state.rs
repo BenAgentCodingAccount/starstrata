@@ -128,6 +128,8 @@ pub enum ComponentRecord {
     GunLoad(crate::game::guns::GunLoad),
     /// `Stance`: how the gun in the active hand is held. SAVE_VERSION 48+.
     Stance(crate::game::guns::Stance),
+    /// `Projectile`: a shot in flight. SAVE_VERSION 49+.
+    Projectile(crate::game::guns::Projectile),
 }
 
 /// Record of a character's `Equipment`.

@@ -234,6 +234,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
             patient: Some(9),
         },
         PlayerCommand::TransferReagents { from: 4, to: 5 },
+        PlayerCommand::Fire { x: 65536, y: -1 },
         PlayerCommand::Wield,
         PlayerCommand::LoadAmmo { ammo: 4, into: 5 },
         PlayerCommand::Unload { item: 5 },
@@ -382,6 +383,17 @@ fn sample_defs() -> starstrata::game::Defs {
                     wield_ticks: Some(2),
                     wield_step_ticks: Some(3),
                 },
+                shot_ticks: 3,
+                shot: starstrata::game::defs::ShotDef {
+                    speed: 300,
+                    range: 30,
+                    damage: 20,
+                    kind: starstrata::game::medical::DamageKind::Brute,
+                    demolition_pct: 100,
+                    stagger_ticks: 1,
+                    drops: Some(1),
+                    casing: Some(1),
+                },
             }),
             clip: Some(starstrata::game::defs::ClipDef {
                 holds: 12,
@@ -419,6 +431,7 @@ fn sample_defs() -> starstrata::game::Defs {
             becomes: TileKind::Wall,
         }],
         tiles: vec![TileDef {
+            stops_shots: true,
             kind: TileKind::Wall,
             name: "Wall".to_string(),
             default_use: starstrata::game::Use::Toggle,
@@ -454,6 +467,7 @@ fn sample_defs() -> starstrata::game::Defs {
             sprite: "tiles/wall".to_string(),
         }],
         decorations: vec![DecorationDef {
+            stops_shots: true,
             kind: 1,
             name: "Reactor".to_string(),
             default_use: starstrata::game::Use::Nothing,
@@ -544,6 +558,7 @@ fn sample_defs() -> starstrata::game::Defs {
         // Every band, as the game has them.
         sizes: starstrata::game::Defs::builtin().sizes.clone(),
         handling: starstrata::game::Defs::builtin().handling.clone(),
+        hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
     }
 }
 
@@ -712,6 +727,18 @@ fn sample_components() -> Vec<ComponentRecord> {
             sway: 50,
             at: starstrata::game::world::Position::primary(1, 1),
         }),
+        ComponentRecord::Projectile(starstrata::game::guns::Projectile {
+            at: (1, 2),
+            level: 0,
+            step: (3, 4),
+            drift: (0, 0),
+            flown: 5,
+            aim: 6,
+            gun: 85,
+            shooter: 1,
+            from: starstrata::game::world::Position::primary(1, 1),
+            aimed: Some(starstrata::game::world::Position::primary(2, 1)),
+        }),
     ]
 }
 
@@ -821,6 +848,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 48: how guns handle and are held (`handling.ron`, `handling` on gun
     // definitions, the `Stance` component, the wield command).
     (48, 0x87c0f16e8ff8441a),
+    // 49: firing (`shot_ticks` and `shot` on gun definitions, `stops_shots`
+    // on tiles and decorations, `hitbox.ron`, the `Projectile` component,
+    // the fire command).
+    (49, 0x9493833d588e3903),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
