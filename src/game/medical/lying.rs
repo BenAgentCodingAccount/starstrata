@@ -91,6 +91,7 @@ pub fn allowed_lying(command: &PlayerCommand) -> bool {
         | C::SwapHands
         | C::ToggleInternals
         | C::TransferReagents { .. }
+        | C::Wield
         | C::LoadAmmo { .. }
         | C::Unload { .. }
         | C::Reload

@@ -10,6 +10,10 @@ use super::{Defs, ItemDef};
 pub struct GunDef {
     /// What it shoots from.
     pub feed: GunFeed,
+    /// What it changes of how its size class handles (`handling.ron`).
+    /// Default: nothing.
+    #[serde(default)]
+    pub handling: super::HandlingChange,
 }
 
 /// Where a gun's shots come from.

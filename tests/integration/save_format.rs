@@ -234,6 +234,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
             patient: Some(9),
         },
         PlayerCommand::TransferReagents { from: 4, to: 5 },
+        PlayerCommand::Wield,
         PlayerCommand::LoadAmmo { ammo: 4, into: 5 },
         PlayerCommand::Unload { item: 5 },
         PlayerCommand::Reload,
@@ -369,6 +370,18 @@ fn sample_defs() -> starstrata::game::Defs {
             }),
             gun: Some(starstrata::game::defs::GunDef {
                 feed: starstrata::game::defs::GunFeed::Loose { item: 1, holds: 6 },
+                handling: starstrata::game::defs::HandlingChange {
+                    one: starstrata::game::defs::HoldChange {
+                        spread: Some(1),
+                        recoil: Some(2),
+                        recovery: Some(3),
+                        moving: Some(4),
+                    },
+                    two: starstrata::game::defs::HoldChange::default(),
+                    ready_ticks: Some(1),
+                    wield_ticks: Some(2),
+                    wield_step_ticks: Some(3),
+                },
             }),
             clip: Some(starstrata::game::defs::ClipDef {
                 holds: 12,
@@ -530,6 +543,7 @@ fn sample_defs() -> starstrata::game::Defs {
         surgery: starstrata::game::Defs::builtin().surgery.clone(),
         // Every band, as the game has them.
         sizes: starstrata::game::Defs::builtin().sizes.clone(),
+        handling: starstrata::game::Defs::builtin().handling.clone(),
     }
 }
 
@@ -690,6 +704,14 @@ fn sample_components() -> Vec<ComponentRecord> {
             fed: Some(5),
             chambered: true,
         }),
+        ComponentRecord::Stance(starstrata::game::guns::Stance {
+            gun: 3,
+            wielded: true,
+            wait: 2,
+            kick: 100,
+            sway: 50,
+            at: starstrata::game::world::Position::primary(1, 1),
+        }),
     ]
 }
 
@@ -796,6 +818,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `Rounds` and `GunLoad` components, the load, unload and reload
     // commands).
     (47, 0x302712728a98d131),
+    // 48: how guns handle and are held (`handling.ron`, `handling` on gun
+    // definitions, the `Stance` component, the wield command).
+    (48, 0x87c0f16e8ff8441a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -22,7 +22,7 @@ mod pull;
 mod rest;
 mod scan;
 mod surgery;
-pub use ammo::AmmoView;
+pub use ammo::{AmmoView, StanceView};
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
 pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};

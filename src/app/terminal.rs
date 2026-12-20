@@ -87,6 +87,7 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::Build => {} // No build menu in terminal mode
                 StarstrataInput::ToggleInventory => inventory.open(),
                 StarstrataInput::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
+                StarstrataInput::Wield => engine.enqueue(PlayerCommand::Wield),
                 StarstrataInput::Reload => engine.enqueue(PlayerCommand::Reload),
                 StarstrataInput::ItemMenu => {} // Only in the inventory
                 StarstrataInput::TogglePathDebug => {} // No path debug in terminal mode

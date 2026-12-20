@@ -89,3 +89,32 @@ fn rounds_load_into_a_magazine_with_room() {
     assert!(labels(rounds(), magazine(2, 12), 3).is_empty());
     assert_eq!(labels(rounds(), magazine(2, 12), 2), vec!["Unload"]);
 }
+
+#[test]
+fn clicking_the_gun_in_hand_wields_it_unless_the_other_hand_is_full() {
+    let mut view = empty_view();
+    let hand = Spot::Slot(EquipSlot::LeftHand);
+    wear(&mut view, EquipSlot::LeftHand, pistol(Some(3), true));
+    let wield = Act::Enqueue(PlayerCommand::Wield);
+    assert_eq!(left_click(&view, hand, &never), wield);
+    wear(&mut view, EquipSlot::RightHand, item(2, "Wrench", 1));
+    let refused = Act::Refused(Refusal::SlotTaken);
+    assert_eq!(left_click(&view, hand, &never), refused);
+
+    let menu = ItemMenu::new(&view, 1, (0, 0), &never).unwrap();
+    let row = menu.rows.iter().find(|r| r.choice == ItemChoice::Wield);
+    assert_eq!(row.unwrap().refused, Some(Refusal::SlotTaken));
+}
+
+#[test]
+fn the_other_hand_shows_its_grip_on_a_wielded_gun() {
+    let mut view = empty_view();
+    wear(&mut view, EquipSlot::LeftHand, pistol(Some(3), true));
+    let shows = |view: &InventoryView| {
+        let drawn = InventoryScreen::new().elements(view, (1280, 800));
+        format!("{drawn:?}").contains("(on the Pistol)")
+    };
+    assert!(!shows(&view));
+    view.wielded = true;
+    assert!(shows(&view));
+}

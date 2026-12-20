@@ -126,6 +126,8 @@ pub enum ComponentRecord {
     Rounds(u32),
     /// `GunLoad`: what is in a gun (one without is full). SAVE_VERSION 47+.
     GunLoad(crate::game::guns::GunLoad),
+    /// `Stance`: how the gun in the active hand is held. SAVE_VERSION 48+.
+    Stance(crate::game::guns::Stance),
 }
 
 /// Record of a character's `Equipment`.

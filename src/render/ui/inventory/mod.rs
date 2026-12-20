@@ -239,6 +239,8 @@ impl InventoryScreen {
         match (key, &mut self.popup) {
             (I::ToggleInventory, _) => InvEffect::Close,
             (I::SwapHands, _) => InvEffect::Enqueue(PlayerCommand::SwapHands),
+            (I::Wield, _) => InvEffect::Enqueue(PlayerCommand::Wield),
+            (I::Reload, _) => InvEffect::Enqueue(PlayerCommand::Reload),
             (I::Back | I::ItemMenu, Some(Popup::Menu(_))) => {
                 self.popup = None;
                 InvEffect::None
@@ -369,6 +371,7 @@ impl InventoryScreen {
             ItemChoice::Load { ammo, into } => {
                 self.act(Act::Enqueue(PlayerCommand::LoadAmmo { ammo, into }), cx)
             }
+            ItemChoice::Wield => self.act(Act::Enqueue(PlayerCommand::Wield), cx),
             ItemChoice::Unload => self.act(Act::Enqueue(PlayerCommand::Unload { item }), cx),
             ItemChoice::ScanSelf => InvEffect::ScanSelf,
             ItemChoice::Transfer { from, to } => self.act(

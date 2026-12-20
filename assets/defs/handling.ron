@@ -1,0 +1,47 @@
+// How guns handle, by size class (sizes.ron). A gun takes its class's row
+// and may change any part of it (items.ron gun: handling), so two guns of
+// one size can differ wildly: one is fine from the hip, another useless
+// unless held in both hands.
+// Read once when a new game starts and stored in its save: editing this
+// file changes new games only.
+//
+//   class:            one row per size class, in order
+//   one, two:         held in one hand, and wielded in two:
+//     spread:         how far off the aim a shot may go, to either side, in
+//                     hundredths of a degree (100 is one tile at 57 tiles)
+//     recoil:         spread each shot adds
+//     recovery:       added spread that fades each tick (10 ticks a second)
+//     moving:         spread a step adds, fading the same way; steps don't
+//                     add up
+//   ready_ticks:      ticks after taking it in hand before it can shoot
+//   wield_ticks:      ticks to raise it into both hands
+//   wield_step_ticks: extra ticks each step takes while wielded
+(
+    classes: [
+        (class: Tiny, handling: (
+            one: (spread: 250, recoil: 150, recovery: 70, moving: 200),
+            two: (spread: 180, recoil: 120, recovery: 90, moving: 180),
+            ready_ticks: 2, wield_ticks: 2, wield_step_ticks: 0,
+        )),
+        (class: Small, handling: (
+            one: (spread: 300, recoil: 250, recovery: 60, moving: 300),
+            two: (spread: 120, recoil: 150, recovery: 90, moving: 200),
+            ready_ticks: 3, wield_ticks: 3, wield_step_ticks: 0,
+        )),
+        (class: Normal, handling: (
+            one: (spread: 700, recoil: 500, recovery: 50, moving: 600),
+            two: (spread: 120, recoil: 200, recovery: 80, moving: 300),
+            ready_ticks: 4, wield_ticks: 5, wield_step_ticks: 1,
+        )),
+        (class: Bulky, handling: (
+            one: (spread: 1500, recoil: 900, recovery: 40, moving: 1200),
+            two: (spread: 80, recoil: 250, recovery: 70, moving: 500),
+            ready_ticks: 6, wield_ticks: 8, wield_step_ticks: 1,
+        )),
+        (class: Huge, handling: (
+            one: (spread: 3000, recoil: 1500, recovery: 30, moving: 2000),
+            two: (spread: 300, recoil: 400, recovery: 50, moving: 800),
+            ready_ticks: 8, wield_ticks: 12, wield_step_ticks: 2,
+        )),
+    ],
+)

@@ -28,6 +28,8 @@ pub enum ItemChoice {
     Treat,
     /// Move reagents from one bottle or syringe to another.
     Transfer { from: u64, to: u64 },
+    /// Take the gun in the active hand into both hands, or lower it.
+    Wield,
     /// Load a magazine, cell or rounds into a gun or magazine.
     Load { ammo: u64, into: u64 },
     /// Take out the magazine, cell or rounds in it.

@@ -188,6 +188,11 @@ impl InventoryScreen {
             };
             let shown = fit(&item.label(), room, NORMAL);
             out.push(text(r.x + 4, r.y + 19, NORMAL, color, shown));
+        } else if view.wielded && view.free_hand() == Some(b.slot) {
+            // The other hand has hold of the gun.
+            let gun = view.held().map_or("", |i| i.name.as_str());
+            let shown = fit(&format!("(on the {gun})"), r.w - 8, NORMAL);
+            out.push(text(r.x + 4, r.y + 19, NORMAL, TEXT_DIM, shown));
         }
     }
 
