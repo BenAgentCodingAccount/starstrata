@@ -284,6 +284,7 @@ pub fn window_to_framebuffer(wx: f64, wy: f64, win: (u32, u32), fb: (u32, u32)) 
     ((wx * sx) as f32, (wy * sy) as f32)
 }
 
+pub mod aim;
 mod look;
 mod menu;
 

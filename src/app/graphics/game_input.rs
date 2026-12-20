@@ -9,7 +9,7 @@ use starstrata::render::ui::{pick_up_pressed, BuildScreen, HelmScreen, PickUpSta
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
-use super::glue::{pan, player_at, tile_under, window_to_fb, zoom_with};
+use super::glue::{camera, pan, player_at, tile_under, window_to_fb, zoom_with};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -130,8 +130,9 @@ pub(super) fn handle_game_input(
     }
 }
 
-/// A left click at framebuffer pixel `fb`: act on the tile under it. At a
-/// helm the hands are busy, so a click only looks.
+/// A left click at framebuffer pixel `fb`: shoot at that point with a gun in
+/// the active hand, else act on the tile under it. At a helm the hands are
+/// busy, so a click only looks.
 fn left_click(
     (fx, fy): (f32, f32),
     piloting: bool,
@@ -139,6 +140,15 @@ fn left_click(
     backend: &mut RenderBackend,
     ui: &mut UiState,
 ) {
+    let held = engine.player().and_then(|p| engine.stance_of(p));
+    if let Some(gun) = held.filter(|_| !piloting) {
+        let point = camera(backend).map(|cam| cam.screen_to_world(fx, fy));
+        if let (Some(point), Some(at)) = (point, engine.player_position()) {
+            let effect = starstrata::render::mouse::aim::shoot(&gun, point);
+            apply_click(effect, engine, (at.x, at.y), ui);
+        }
+        return;
+    }
     let tile = tile_under(backend, fx, fy);
     let look = tile.and_then(|(tx, ty)| engine.look_at(tx, ty));
     let (Some(look), Some(player)) = (look, player_at(engine)) else {
