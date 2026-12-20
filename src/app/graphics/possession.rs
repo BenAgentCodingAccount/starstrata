@@ -69,6 +69,20 @@ fn possess(who: Entity, engine: &mut GameEngine, ui: &mut UiState) {
     ui.say(format!("Possessing: {}", engine.person_name(who)));
 }
 
+/// The possessed person died: the view goes free where they fell, and what
+/// was open on their behalf closes. Tab has nobody to go back to.
+pub(super) fn lost(engine: &mut GameEngine, ui: &mut UiState) {
+    let Some(who) = engine.player() else {
+        return;
+    };
+    let name = engine.person_name(who);
+    engine.release_player();
+    ui.screens.clear();
+    ui.possession.last = None;
+    forget_body(ui);
+    ui.say(format!("{name} died"));
+}
+
 /// Forget what the window keeps about the body the player had.
 fn forget_body(ui: &mut UiState) {
     ui.inventory.collapse();
