@@ -22,7 +22,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::defs::Defs;
 use crate::game::equipment::load::extra_step_ticks;
+use crate::game::grid::Grids;
 use crate::game::world::{Position, StepCooldown};
 
 /// Whether `player` is waiting out a step this tick; if so, one tick of
@@ -40,16 +42,31 @@ pub(super) fn waiting(world: &mut World, player: Entity) -> bool {
 }
 
 /// After this tick's move: when `player` no longer stands at `before`,
-/// start the wait for what they carry (none when unencumbered).
-pub(super) fn after_move(world: &mut World, player: Entity, before: Position) {
-    if world.get::<Position>(player) == Some(&before) {
+/// start the wait for what they carry (none when unencumbered) and for
+/// what they stepped onto ([`cross_ticks`]).
+pub(super) fn after_move(world: &mut World, grids: &Grids, player: Entity, before: Position) {
+    let Some(at) = world.get::<Position>(player).copied() else {
+        return;
+    };
+    if at == before {
         return;
     }
     let extra = extra_step_ticks(world, player)
         .saturating_add(crate::game::guns::stance::wield_step_ticks(world, player))
         .saturating_add(crate::game::medical::injury_step_ticks(world, player))
-        .saturating_add(crate::game::medical::lying::crawl_ticks(world, player));
+        .saturating_add(crate::game::medical::lying::crawl_ticks(world, player))
+        .saturating_add(cross_ticks(world, grids, at));
     if extra > 0 {
         world.entity_mut(player).insert(StepCooldown(extra));
     }
+}
+
+/// Extra ticks a step onto the tile at `at` takes (`cross_ticks` in
+/// `tiles.ron`): climbing through a broken window is slow.
+pub(crate) fn cross_ticks(world: &World, grids: &Grids, at: Position) -> u16 {
+    grids
+        .get(at.grid)
+        .and_then(|g| g.level(at.z))
+        .and_then(|l| l.tile_map.tile(at.x, at.y))
+        .map_or(0, |kind| world.resource::<Defs>().tile(kind).cross_ticks)
 }

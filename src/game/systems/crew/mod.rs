@@ -250,7 +250,9 @@ pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<C
             if let Some(mut p) = world.get_mut::<Path>(entity) {
                 p.0 = new_path;
             }
-            cooldown = move_speed.saturating_sub(1);
+            // What it stepped onto may be slow to cross (a broken window).
+            let cross = super::movement::cross_ticks(world, grids, here.with_xy(next.0, next.1));
+            cooldown = move_speed.saturating_sub(1).saturating_add(cross);
             if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
                 c.0 = cooldown;
             }

@@ -56,8 +56,8 @@ pub fn damage_against(toughness: &Toughness, attack: &Attack) -> u32 {
     }
 }
 
-/// Hit the tile at `at` with `attack`. A tile it breaks becomes what
-/// deconstructing it leaves; its debris, what lay on a subfloor that went
+/// Hit the tile at `at` with `attack`. A tile it breaks becomes its
+/// wreck or what deconstructing it leaves; its debris, what lay on a subfloor that went
 /// and the cost of wall fixtures that came down are left on the ground
 /// there with what a construction site on it cost, and items are pushed
 /// off it if it now blocks.

@@ -199,6 +199,8 @@ pub struct LevelRecord {
     /// What each tile that is not plain is made of, by `(x, y)`.
     /// SAVE_VERSION 51+.
     pub tile_materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
+    /// What each wreck was, by `(x, y)`. SAVE_VERSION 53+.
+    pub tile_wrecks: std::collections::BTreeMap<(u16, u16), crate::game::world::Wreck>,
     /// Wall fixtures, by where they hang (`(x, y, wall)`, see
     /// `crate::game::world::fixtures`). SAVE_VERSION 30+.
     pub fixtures:
@@ -295,6 +297,7 @@ mod tests {
                     tile_headings: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
+                    tile_wrecks: Default::default(),
                     fixtures: Default::default(),
                     map_width: 10,
                     map_height: 10,

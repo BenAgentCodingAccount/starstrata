@@ -156,7 +156,7 @@ fn every_tile_coat_picture_is_there() {
         .map(|e| e.key)
         .filter(|key| key.starts_with("tiles/"))
         .collect();
-    assert_eq!(coats.len(), 10);
+    assert_eq!(coats.len(), 11);
     let missing: Vec<_> = coats.iter().filter(|key| !resolves(key)).collect();
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }

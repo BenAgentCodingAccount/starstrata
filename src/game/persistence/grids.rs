@@ -51,6 +51,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tile_headings: map.headings().clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
+        tile_wrecks: map.wrecks().clone(),
         fixtures: map.fixtures().clone(),
         map_width: w,
         map_height: h,
@@ -188,10 +189,26 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         on_map(x, y, "tile damage")?;
         tile_map.set_damage(x, y, lost).map_err(set_failed)?;
     }
+    for (&(x, y), &wreck) in &record.tile_wrecks {
+        on_map(x, y, "a wreck")?;
+        let leaves = defs.tile(wreck.was).wreck;
+        if leaves.is_none() || leaves != tile_map.tile(x, y) {
+            return Err(bad(format!(
+                "the tile at ({x}, {y}) is no wreck of a {:?}",
+                wreck.was
+            )));
+        }
+        tile_map.set_wreck(x, y, wreck).map_err(set_failed)?;
+    }
     for (&(x, y), &material) in &record.tile_materials {
         on_map(x, y, "a tile material")?;
         let of = defs.material(material).map(|m| m.of);
-        if of.is_none() || of != tile_map.tile(x, y) {
+        // A wreck keeps the material of what it was.
+        let kind = match tile_map.wreck(x, y) {
+            Some(wreck) => Some(wreck.was),
+            None => tile_map.tile(x, y),
+        };
+        if of.is_none() || of != kind {
             return Err(bad(format!(
                 "material {} does not fit the tile at ({x}, {y})",
                 material.0

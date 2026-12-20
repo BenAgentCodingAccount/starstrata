@@ -354,6 +354,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 threshold: 30,
                 resist: vec![(starstrata::game::medical::DamageKind::Burn, 80)],
                 debris: vec![(1, 1)],
+                salvage: vec![(1, 2)],
             }),
         }],
         items: vec![ItemDef {
@@ -451,6 +452,9 @@ fn sample_defs() -> starstrata::game::Defs {
             becomes: TileKind::Wall,
         }],
         tiles: vec![TileDef {
+            wreck: Some(TileKind::BrokenWindow),
+            cross_ticks: 8,
+            path_cost: 30,
             glass: Some(starstrata::game::defs::GlassDef {
                 color: (1, 2, 3),
                 opacity: 110,
@@ -485,6 +489,7 @@ fn sample_defs() -> starstrata::game::Defs {
             }),
             recharge_ticks: 20,
             toughness: Some(starstrata::game::defs::Toughness {
+                salvage: vec![(1, 2)],
                 integrity: 600,
                 threshold: 40,
                 resist: vec![(starstrata::game::medical::DamageKind::Burn, 50)],
@@ -616,6 +621,15 @@ fn sample_state() -> SimState {
                     .into_iter()
                     .collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
+                tile_wrecks: [(
+                    (1, 4),
+                    starstrata::game::world::Wreck {
+                        was: TileKind::Window,
+                        heading: starstrata::game::heading::Heading::E,
+                    },
+                )]
+                .into_iter()
+                .collect(),
                 tile_materials: [((2, 4), starstrata::game::defs::MaterialId(1))]
                     .into_iter()
                     .collect(),
@@ -890,6 +904,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (51, 0x780f4530d432f12a),
     // 52: tiles and materials carry their glass, frame colour and damage art.
     (52, 0xebb7_d9e6_ed84_d849),
+    // 53: wrecks (`tile_wrecks` on levels, tile kinds 27 and 28, `wreck`,
+    // `salvage`, `cross_ticks` and `path_cost` in the definitions).
+    (53, 0x1f90_0e82_4298_217c),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

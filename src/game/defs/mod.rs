@@ -52,6 +52,7 @@ mod subfloor;
 mod surgery;
 mod toughness;
 mod wound_care;
+mod wrecks;
 
 pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
@@ -182,6 +183,18 @@ pub struct TileDef {
     /// breaks.
     #[serde(default)]
     pub toughness: Option<Toughness>,
+    /// The kind it stays on its tile as when it breaks, remembering what it
+    /// was ([`crate::game::world::Wreck`]), until it is repaired or taken
+    /// away. Default: none, it breaks down to what deconstructing it leaves.
+    #[serde(default)]
+    pub wreck: Option<TileKind>,
+    /// Ticks a step onto it takes on top of the usual. Default 0.
+    #[serde(default)]
+    pub cross_ticks: u16,
+    /// What a step onto it costs a crew member's path on top of 1 a tile:
+    /// how far they go round to avoid it. Default 0.
+    #[serde(default)]
+    pub path_cost: u32,
     /// Its glass, drawn over its picture. Only viewports read it. Default:
     /// none.
     #[serde(default)]
@@ -572,6 +585,7 @@ impl Defs {
         self.validate_encumbrance()?;
         self.validate_sizes()?;
         self.validate_toughness()?;
+        self.validate_wrecks()?;
         self.validate_materials()?;
         self.validate_armor()?;
         self.validate_guns()?;

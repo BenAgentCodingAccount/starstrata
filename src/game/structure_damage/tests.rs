@@ -50,6 +50,7 @@ fn a_hit_must_pass_the_threshold_after_demolition_and_resistance() {
         threshold: 20,
         resist: vec![(DamageKind::Burn, 50)],
         debris: Vec::new(),
+        salvage: Vec::new(),
     };
     let brute = |n| damage_against(&t, &Attack::new(n, DamageKind::Brute));
     assert_eq!(brute(20), 0, "at the threshold is nothing");
@@ -85,8 +86,54 @@ fn a_pistol_round_never_breaks_a_wall_but_breaks_a_window() {
     };
     assert_eq!(hit(&mut engine, ROUND), broken);
     let map = engine.tile_map();
-    assert_ne!(map.tile(SPOT.0, SPOT.1), Some(TileKind::Window));
+    assert_eq!(map.tile(SPOT.0, SPOT.1), Some(TileKind::BrokenWindow));
     assert_eq!(map.damage(SPOT.0, SPOT.1), 0);
+    // What is left takes no more harm.
+    assert_eq!(hit(&mut engine, BREACH), TileHit::Unbreakable);
+}
+
+#[test]
+fn a_broken_window_is_a_breach_nothing_can_be_built_on() {
+    let mut engine = room_with(TileKind::Window);
+    let holds =
+        |engine: &GameEngine| crate::game::atmosphere::holds_air(engine.tile_map(), SPOT.0, SPOT.1);
+    assert!(engine.tile_map().is_blocked(SPOT.0, SPOT.1) && !holds(&engine));
+    while !matches!(hit(&mut engine, BREACH), TileHit::Broken { .. }) {}
+    assert!(!engine.tile_map().is_blocked(SPOT.0, SPOT.1) && holds(&engine));
+    let defs = Defs::builtin();
+    let options = |engine: &GameEngine| {
+        crate::game::construction::site_options(defs, engine.tile_map(), SPOT.0, SPOT.1)
+    };
+    assert_eq!(options(&engine), [SiteAction::Deconstruct]);
+    let map = engine.tile_map_mut();
+    let gone = crate::game::construction::deconstruct(defs, map, SPOT.0, SPOT.1, None);
+    assert_eq!((gone.kind, gone.refund), (TileKind::Floor, vec![(4, 1)]));
+}
+
+#[test]
+fn a_broken_recharger_stays_spills_what_it_held_and_is_remembered() {
+    let mut engine = room_with(TileKind::Recharger);
+    let at = Position::primary(SPOT.0, SPOT.1);
+    let map = engine.tile_map_mut();
+    map.set_heading(SPOT.0, SPOT.1, Heading::E).unwrap();
+    crate::game::storage::sync_tile(&mut engine.ecs, at, Some(TileKind::Recharger));
+    let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
+    let cell = Defs::builtin().new_item(89, 1);
+    let cell = spawn_with_id(&mut engine.ecs, (cell,));
+    engine
+        .ecs
+        .entity_mut(unit)
+        .insert(crate::game::equipment::Contents(vec![cell]));
+    while !matches!(hit(&mut engine, BREACH), TileHit::Broken { .. }) {}
+    assert_eq!(crate::game::storage::unit_at(&engine.ecs, at), None);
+    assert_eq!(lying(&mut engine, 89), 1, "it fell out");
+    let map = engine.tile_map();
+    assert_eq!(map.tile(SPOT.0, SPOT.1), Some(TileKind::BrokenMachine));
+    let wreck = map.wreck(SPOT.0, SPOT.1).expect("a wreck");
+    assert_eq!(
+        (wreck.was, wreck.heading),
+        (TileKind::Recharger, Heading::E)
+    );
 }
 
 #[test]
@@ -99,7 +146,8 @@ fn rounds_never_hurt_a_reinforced_window_and_a_breach_does() {
         assert_eq!(hit(&mut engine, ROUND), TileHit::Deflected);
     }
     while !matches!(hit(&mut engine, BREACH), TileHit::Broken { .. }) {}
-    assert!(engine.tile_map().materials().is_empty());
+    let kept = engine.tile_map().material(SPOT.0, SPOT.1);
+    assert!(kept.is_some(), "its frame is still a reinforced one's");
 }
 
 #[test]

@@ -46,22 +46,16 @@ pub fn crew_can_stand(defs: &Defs, level: &Level, x: u16, y: u16) -> bool {
     crew_can_enter(defs, &level.tile_map, x, y) && !level.blocked_by_object(x, y)
 }
 
-/// Extra cost for entering tile `(x, y)`: `DOOR_EXTRA_COST` for a closed
-/// `Door`, otherwise `0`.
-fn door_enter_cost(map: &TileMap, x: u16, y: u16) -> u32 {
-    if map.tile(x, y) != Some(TileKind::Door) {
+/// Extra cost for entering tile `(x, y)`: its kind's `path_cost`
+/// (`tiles.ron`), and `DOOR_EXTRA_COST` for a closed `Door`.
+fn enter_cost(defs: &Defs, map: &TileMap, x: u16, y: u16) -> u32 {
+    let Some(kind) = map.tile(x, y) else {
         return 0;
-    }
-    match map.state(x, y) {
-        Some(TileState::Door { open }) => {
-            if open {
-                0
-            } else {
-                DOOR_EXTRA_COST
-            }
-        }
-        _ => 0,
-    }
+    };
+    let closed =
+        kind == TileKind::Door && matches!(map.state(x, y), Some(TileState::Door { open: false }));
+    let door = if closed { DOOR_EXTRA_COST } else { 0 };
+    defs.tile(kind).path_cost + door
 }
 
 /// A* open-set entry.
@@ -202,7 +196,8 @@ fn astar<N: Copy + Eq + Hash>(
 /// Find a path from `start` to `goal` over the tile map using A* with
 /// 4-directional moves and the Manhattan distance heuristic.
 ///
-/// - Step cost is 1, plus `DOOR_EXTRA_COST` when entering a closed `Door`.
+/// - Step cost is 1, plus the tile's `path_cost` and, for a closed `Door`,
+///   `DOOR_EXTRA_COST`.
 /// - The path **excludes** `start` and **includes** `goal`.
 /// - `start == goal` returns `Some(vec![])`.
 /// - A goal tile that cannot be entered, a goal walled off, or more than
@@ -232,7 +227,7 @@ pub fn find_path(
                     continue;
                 };
                 if crew_can_enter(defs, map, nx, ny) {
-                    out.push(((nx, ny), 1 + door_enter_cost(map, nx, ny)));
+                    out.push(((nx, ny), 1 + enter_cost(defs, map, nx, ny)));
                 }
             }
         },
@@ -290,7 +285,7 @@ pub fn find_path_across(
                     continue;
                 };
                 if crew_can_stand(defs, level, n.x, n.y) {
-                    out.push((n, 1 + door_enter_cost(&level.tile_map, n.x, n.y)));
+                    out.push((n, 1 + enter_cost(defs, &level.tile_map, n.x, n.y)));
                 }
             }
             for (n, way) in vertical::vertical_moves(grids, defs, p) {
@@ -321,6 +316,21 @@ mod tests {
         let path = find_path(crate::game::defs::Defs::builtin(), &map, (4, 5), (6, 5))
             .expect("a way round");
         assert!(!path.contains(&(5, 5)));
+    }
+
+    #[test]
+    fn crew_go_round_a_broken_window_unless_it_is_the_only_way() {
+        let defs = crate::game::defs::Defs::builtin();
+        let mut map = empty_10x10();
+        for y in 0..10 {
+            map.set_tile(5, y, TileKind::Wall).unwrap();
+        }
+        map.set_tile(5, 5, TileKind::BrokenWindow).unwrap();
+        let through = find_path(defs, &map, (4, 5), (6, 5)).expect("the only way");
+        assert!(through.contains(&(5, 5)));
+        map.set_tile(5, 0, TileKind::Floor).unwrap();
+        let round = find_path(defs, &map, (4, 5), (6, 5)).expect("a way round");
+        assert!(!round.contains(&(5, 5)));
     }
 
     #[test]
