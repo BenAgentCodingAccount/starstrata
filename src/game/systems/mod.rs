@@ -14,6 +14,7 @@ mod movement;
 mod power;
 
 pub use atmosphere::{atmosphere_system, AtmosphereState};
+pub(crate) use construction::clear_site;
 pub use construction::{cancel_site_system, place_site_system, work_system};
 pub use crew::{crew_move_system, crew_plan_system};
 pub use damage::tile_damage_system;
@@ -79,6 +80,25 @@ pub(crate) fn person_at(world: &mut World, at: Position) -> bool {
         bevy_ecs::query::With<crate::game::test_room::Crew>,
     )>>();
     query.iter(world).any(|p| *p == at)
+}
+
+/// What follows any change of the tile at `at` (its level's map is
+/// `tile_map`, already changed), built, taken down or broken: wall
+/// fixtures that lost their wall or the floor in front come down; a new
+/// storage tile gets its unit, one that went drops what its unit held on
+/// the tile; then a tile that now blocks pushes its items out
+/// ([`push_items_off`]). Returns the cost of the fixtures that came down,
+/// for the caller to hand back.
+pub(crate) fn settle_changed_tile(
+    world: &mut World,
+    tile_map: &mut TileMap,
+    at: Position,
+) -> Vec<(u16, u16)> {
+    let defs = world.resource::<crate::game::defs::Defs>();
+    let refund = crate::game::fixtures::prune_around(defs, tile_map, at.x, at.y);
+    crate::game::storage::sync_tile(world, at, tile_map.tile(at.x, at.y));
+    push_items_off(world, at, tile_map);
+    refund
 }
 
 /// Items never rest on a blocking tile. When `at` blocks (its level's map is

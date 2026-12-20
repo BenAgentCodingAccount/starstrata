@@ -349,16 +349,57 @@ pub fn deconstruct(
             }
         }
     };
+    let mut refund = deconstruct_refund(defs, top).to_vec();
+    let (kind, bared) = take_down(defs, tile_map, x, y, below);
+    refund.extend(bared);
+    DeconstructResult { refund, kind }
+}
+
+/// Break the tile at `(x, y)`, its integrity gone
+/// ([`crate::game::structure_damage`]): it becomes what deconstructing it
+/// leaves, and nothing of its cost comes back. Returns the items left on
+/// the tile: its kind's `debris`, and what lay on a subfloor that went.
+pub fn break_tile(
+    defs: &Defs,
+    tile_map: &mut TileMap,
+    x: u16,
+    y: u16,
+    below: Option<TileKind>,
+) -> Vec<(u16, u16)> {
+    let Some(top) = tile_map.tile(x, y) else {
+        return Vec::new();
+    };
+    let mut left = defs
+        .tile(top)
+        .toughness
+        .as_ref()
+        .map_or(Vec::new(), |t| t.debris.clone());
+    left.extend(take_down(defs, tile_map, x, y, below).1);
+    left
+}
+
+/// Take the top off the tile at `(x, y)` (a tile in bounds): set the kind
+/// deconstructing it leaves and clear a subfloor that went. Returns that
+/// kind and what lay on the bared subfloor.
+fn take_down(
+    defs: &Defs,
+    tile_map: &mut TileMap,
+    x: u16,
+    y: u16,
+    below: Option<TileKind>,
+) -> (TileKind, Vec<(u16, u16)>) {
+    let top = tile_map.tile(x, y).unwrap_or(TileKind::Floor);
     let bare = bare_tile(tile_map.underlay(), below);
     let kind = deconstruct_result_kind(defs, top, tile_map.has_subfloor(x, y), bare);
-    let mut refund = deconstruct_refund(defs, top).to_vec();
     if top == TileKind::Subfloor {
         let _ = tile_map.set_subfloor(x, y, false);
     }
     let _ = tile_map.set_tile(x, y, kind);
     // What lay on a subfloor that is gone goes with it.
-    refund.extend(crate::game::subfloor::clear_if_bare(defs, tile_map, x, y));
-    DeconstructResult { refund, kind }
+    (
+        kind,
+        crate::game::subfloor::clear_if_bare(defs, tile_map, x, y),
+    )
 }
 
 /// The bare tile a level's underlay leaves when its floor is taken up.

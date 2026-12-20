@@ -209,6 +209,20 @@ fn save_load_roundtrip_preserves_tile_headings() {
 }
 
 #[test]
+fn save_load_roundtrip_preserves_tile_damage() {
+    let mut engine = engine_with_test_room();
+    engine.tile_map_mut().set_damage(0, 0, 30).unwrap();
+    let mut state = engine.sim_state();
+    let loaded = GameEngine::from_sim_state(&state).unwrap();
+    assert_eq!(loaded.tile_map().damage(0, 0), 30);
+    assert_eq!(loaded.tile_map().damaged().len(), 1);
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    // Damage off the map is refused.
+    state.grids[0].levels[0].tile_damage.insert((999, 0), 1);
+    assert!(GameEngine::from_sim_state(&state).is_err());
+}
+
+#[test]
 fn save_load_roundtrip_preserves_facing() {
     let mut engine = engine_with_test_room();
 

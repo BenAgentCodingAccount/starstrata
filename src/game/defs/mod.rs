@@ -44,6 +44,7 @@ mod sizes;
 mod slots;
 mod subfloor;
 mod surgery;
+mod toughness;
 mod wound_care;
 
 pub use blood_bag::BloodBagDef;
@@ -65,6 +66,7 @@ pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use slots::{SlotDef, SlotFit};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
+pub use toughness::Toughness;
 pub use wound_care::WoundCareDef;
 
 /// What left-clicking a thing does by default.
@@ -153,6 +155,10 @@ pub struct TileDef {
     /// container ([`crate::game::storage`]). Default: none.
     #[serde(default)]
     pub storage: Option<StorageDef>,
+    /// How hard it is to break ([`Toughness`]). Default: none, it never
+    /// breaks.
+    #[serde(default)]
+    pub toughness: Option<Toughness>,
     /// Its picture: a path under `assets/sprites/` without the extension
     /// (`"tiles/door"`). A viewport adds a state suffix (`_open`) and a
     /// heading suffix (`_s`) where the tile has them. Default: none (the
@@ -509,6 +515,7 @@ impl Defs {
         self.validate_layers()?;
         self.validate_encumbrance()?;
         self.validate_sizes()?;
+        self.validate_toughness()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

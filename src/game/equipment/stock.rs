@@ -78,11 +78,20 @@ pub fn use_one(world: &mut World, who: Entity, item: Entity) -> Result<(), Refus
 /// hands or worn storage; what does not fit, or would carry them past the
 /// hard mass limit, stays there.
 pub fn give(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
+    for entity in put_down(world, at, kind, count) {
+        let _ = pick_up(world, who, entity, u16::MAX);
+    }
+}
+
+/// Make `count` new items of `kind` on the ground at `at`, in stacks of at
+/// most the kind's `max_stack`. Returns the stacks, in the order made.
+pub fn put_down(world: &mut World, at: Position, kind: u16, count: u16) -> Vec<Entity> {
     let mut left = count;
+    let mut made = Vec::new();
     while left > 0 {
         let item = world.resource::<Defs>().new_item(kind, left);
         left -= item.stack_count.max(1).min(left);
-        let entity = spawn_with_id(world, (at, item));
-        let _ = pick_up(world, who, entity, u16::MAX);
+        made.push(spawn_with_id(world, (at, item)));
     }
+    made
 }

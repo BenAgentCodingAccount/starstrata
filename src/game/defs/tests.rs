@@ -53,10 +53,10 @@ fn bad_files_say_what_is_wrong() {
     assert!(parse_with(&no_sheets, "")
         .unwrap_err()
         .contains("costs item id 4"));
-    let no_helm = BUILTIN[2].1.replace(
-        "(kind: Helm, name: \"Helm\", default_use: Pilot, heading: (sprite_per_heading: true), sprite: \"tiles/helm\"),",
-        "",
-    );
+    let no_helm: String = (BUILTIN[2].1.lines())
+        .filter(|line| !line.trim_start().starts_with("(kind: Helm,"))
+        .map(|line| format!("{line}\n"))
+        .collect();
     assert!(parse_with(items, &no_helm)
         .unwrap_err()
         .contains("Helm has 0 entries"));
