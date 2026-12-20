@@ -57,17 +57,16 @@ fn tile_visual_covers_all_nine_visuals() {
     assert_eq!(tile_visual(TileKind::Storage, None), TileVisual::Storage);
 
     // Every visual has a valid index, and every one with a picture a
-    // distinct sprite key (Open has none: it shows the level below; the
-    // recharger's art is still to come).
+    // distinct sprite key (Open has none: it shows the level below).
     let mut names = std::collections::HashSet::new();
     for (i, visual) in TileVisual::ALL.iter().enumerate() {
         assert_eq!(visual.index(), i, "index must match position in ALL");
         match visual.sprite_key(Defs::builtin()) {
             Some(key) => assert!(names.insert(key)),
-            None => assert!(matches!(visual, TileVisual::Open | TileVisual::Recharger)),
+            None => assert_eq!(*visual, TileVisual::Open),
         }
     }
-    assert_eq!(names.len(), TileVisual::ALL.len() - 2);
+    assert_eq!(names.len(), TileVisual::ALL.len() - 1);
 }
 
 #[test]
@@ -105,11 +104,11 @@ fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
-    // The unpowered machine and the roof are optional and Open and the
-    // recharger name no picture, so a missing directory warns once per other visual.
+    // The unpowered machine and the roof are optional and Open names no
+    // picture, so a missing directory warns once per other visual.
     assert_eq!(
         warnings.len(),
-        TileVisual::ALL.len() - 4,
+        TileVisual::ALL.len() - 3,
         "missing directory warns once per required visual"
     );
     // No sprite should be loaded; all tiles fall back to their color style.

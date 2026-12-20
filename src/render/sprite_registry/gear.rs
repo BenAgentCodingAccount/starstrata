@@ -1,7 +1,8 @@
 //! The sprites of gear on a character: each item kind's worn picture
 //! (`worn_sprite` in items.ron) and its held picture, one per hand
-//! (`held_sprite` plus [`HELD_SUFFIX`]). Their ids follow the decorations':
-//! every item's worn id, then every item's left and right held ids, so
+//! (`held_sprite` plus [`HELD_SUFFIX`]), and for a gun one with both hands
+//! on it ([`WIELDED_SUFFIX`]). Their ids follow the decorations': every
+//! item's worn id, then every item's left, right and wielded held ids, so
 //! the same `Defs` give the same ids with nothing stored.
 //!
 //! Gear is drawn over the body in the order of `layers.ron`
@@ -20,6 +21,12 @@ use crate::render::snapshot::SpriteId;
 /// `entities/held/wrench_l_{s,n,e}.png` for the left hand and
 /// `entities/held/wrench_r_{s,n,e}.png` for the right.
 pub const HELD_SUFFIX: [&str; 2] = ["_l", "_r"];
+
+/// What a gun's held picture's key gets when both hands are on it.
+pub const WIELDED_SUFFIX: &str = "_w";
+
+/// How many held ids each item has: one per hand and the wielded one.
+const HELD_IDS: usize = HELD_SUFFIX.len() + 1;
 
 /// Gear is drawn per heading, west mirrored, as characters are.
 const GEAR_HEADING: HeadingDef = HeadingDef {
@@ -45,6 +52,24 @@ impl<'a> SpriteRegistry<'a> {
         self.first_worn() + self.defs.items.len() as SpriteId
     }
 
+    pub(super) fn first_fixture(&self) -> SpriteId {
+        self.first_held() + (HELD_IDS * self.defs.items.len()) as SpriteId
+    }
+
+    /// The id of item number `i`'s held picture `which`: by
+    /// [`HELD_SUFFIX`]'s index, or past it the wielded one.
+    fn held(&self, i: usize, which: usize) -> SpriteId {
+        self.first_held() + (HELD_IDS * i + which) as SpriteId
+    }
+
+    /// The sprite gun kind `kind` is drawn with while both hands are on
+    /// it; `None` for anything else, or with no held picture.
+    pub fn wielded_gear(&self, kind: u16) -> Option<SpriteId> {
+        let i = self.defs.items.iter().position(|d| d.id == kind)?;
+        let def = &self.defs.items[i];
+        (def.gun.is_some() && !def.held_sprite.is_empty()).then(|| self.held(i, HELD_SUFFIX.len()))
+    }
+
     /// The sprite item kind `kind` is drawn with in `slot` on a character:
     /// in a hand its held picture for that hand, elsewhere its worn one.
     /// `None` when the kind names no such picture (or is unknown). A short
@@ -52,7 +77,6 @@ impl<'a> SpriteRegistry<'a> {
     pub fn gear(&self, kind: u16, slot: EquipSlot) -> Option<SpriteId> {
         let i = self.defs.items.iter().position(|d| d.id == kind)?;
         let def = &self.defs.items[i];
-        let i = i as SpriteId;
         match slot {
             EquipSlot::LeftHand | EquipSlot::RightHand => {
                 let hand = if slot == EquipSlot::LeftHand {
@@ -60,10 +84,9 @@ impl<'a> SpriteRegistry<'a> {
                 } else {
                     Hand::Right
                 };
-                (!def.held_sprite.is_empty())
-                    .then(|| self.first_held() + 2 * i + hand_index(hand) as SpriteId)
+                (!def.held_sprite.is_empty()).then(|| self.held(i, hand_index(hand)))
             }
-            _ => (!def.worn_sprite.is_empty()).then(|| self.first_worn() + i),
+            _ => (!def.worn_sprite.is_empty()).then(|| self.first_worn() + i as SpriteId),
         }
     }
 
@@ -85,8 +108,11 @@ impl<'a> SpriteRegistry<'a> {
         }
         for (i, d) in defs.items.iter().enumerate() {
             for (h, suffix) in HELD_SUFFIX.into_iter().enumerate() {
-                let id = self.first_held() + (2 * i + h) as SpriteId;
-                out.push(gear(id, &d.held_sprite, suffix));
+                out.push(gear(self.held(i, h), &d.held_sprite, suffix));
+            }
+            if d.gun.is_some() {
+                let id = self.held(i, HELD_SUFFIX.len());
+                out.push(gear(id, &d.held_sprite, WIELDED_SUFFIX));
             }
         }
     }
@@ -113,12 +139,19 @@ mod tests {
     }
 
     #[test]
-    fn the_builtin_items_have_no_gear_pictures_yet() {
-        let reg = SpriteRegistry::new(Defs::builtin());
-        for d in &Defs::builtin().items {
-            for slot in EquipSlot::ALL {
-                assert_eq!(reg.gear(d.id, slot), None, "{} {slot:?}", d.name);
-            }
+    fn only_guns_have_a_wielded_picture() {
+        let mut defs = defs();
+        for d in &mut defs.items {
+            d.held_sprite = format!("entities/held/{}", d.id);
+        }
+        let reg = SpriteRegistry::new(&defs);
+        let entries = reg.entries();
+        for d in &defs.items {
+            let id = reg.wielded_gear(d.id);
+            assert_eq!(id.is_some(), d.gun.is_some(), "{}", d.name);
+            let Some(id) = id else { continue };
+            let e = entries.iter().find(|e| e.id == id).expect("entry");
+            assert_eq!((e.key, e.suffix), (d.held_sprite.as_str(), "_w"));
         }
     }
 

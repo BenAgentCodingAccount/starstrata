@@ -314,7 +314,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the medicine and gear sprite keys; drawing only).
 /// Updated for the recharger (SAVE_VERSION 50): a new tile kind and demo
 /// machine, charging on the power grid.
-const DEMO_SCENE_HASH_1000: u64 = 15701401506413753593;
+/// Updated for the gun, armour and recharger art: the stored definitions
+/// name its sprites (drawing only).
+const DEMO_SCENE_HASH_1000: u64 = 12495109791557308145;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -484,7 +486,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the medicine and gear sprite keys; drawing only).
 /// Updated for the recharger (SAVE_VERSION 50): a new tile kind and demo
 /// machine, charging on the power grid.
-const DEMO_CREW_HASH_3000: u64 = 11420249324430288275;
+/// Updated for the gun, armour and recharger art: the stored definitions
+/// name its sprites (drawing only).
+const DEMO_CREW_HASH_3000: u64 = 2612687162881092859;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

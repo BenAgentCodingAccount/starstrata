@@ -27,7 +27,7 @@ Space Station 13-style guns: held in a hand, raised into a two-handed stance, ai
 
 ## Build order
 
-0. Batch-4 art prompt (`docs/art/gemini-prompt-batch4.md`); code draws placeholders until the art is in.
+0. Batch-4 art prompt (`docs/art/gemini-prompt-batch4.md`); the art is in (`art/batch4/`).
 1. Size classes (`sizes.ron`, `Defs::size_class`).
 2. The shared damage-threshold rule for structures, with damage kept in saves and what breaking does.
 3. Armour on worn gear; the vest and helmet.

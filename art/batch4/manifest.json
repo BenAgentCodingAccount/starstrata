@@ -69,6 +69,7 @@
     },
     {
      "path": "entities/effects/scorch.png",
+     "despill": true,
      "kind": "sprite",
      "what": "Scorch mark decal: a soft-edged (but still hard-pixel) blackened burn splash about 9 of the 32 pixels across, darkest in the middle, centred. Nothing else. Transparent background."
     },

@@ -5,8 +5,8 @@
 //! A [`SpriteId`] is a kind's place in the defs: [`GENERIC_ITEM`] first,
 //! then the characters, the items and the decorations in file order, then
 //! each item's worn and held pictures ([`gear`]), then each wall fixture
-//! lit and dark ([`fixtures`]). The
-//! snapshot ([`SpriteRegistry::id`]) and the loader
+//! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]).
+//! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
 //! Lookups are short scans of the def tables, with no allocation.
@@ -16,10 +16,12 @@ use crate::game::heading::HeadingDef;
 use crate::game::view::ThingKind;
 use crate::render::snapshot::SpriteId;
 
+mod effects;
 mod fixtures;
 mod gear;
+pub use effects::Effect;
 pub use fixtures::DARK_SUFFIX;
-pub use gear::HELD_SUFFIX;
+pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
 
 /// The sprite of an item whose def names none, or whose picture is
 /// missing.
@@ -49,7 +51,7 @@ pub struct SpriteEntry<'a> {
     /// Its picture under `assets/sprites/`, without the extension.
     pub key: &'a str,
     /// Added to `key` to name its file: `""` but for held pictures, one
-    /// per hand ([`HELD_SUFFIX`]).
+    /// per hand ([`HELD_SUFFIX`]) and a gun's in both.
     pub suffix: &'static str,
     /// How big it is drawn.
     pub shape: SpriteShape,
@@ -196,6 +198,7 @@ impl<'a> SpriteRegistry<'a> {
         }
         self.push_gear_entries(&mut out);
         self.push_fixture_entries(&mut out);
+        self.push_effect_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

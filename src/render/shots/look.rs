@@ -36,7 +36,7 @@ pub struct ShotLook {
 pub enum Hit {
     /// Sparks, dust and a hole in a wall; blood from a person.
     Bullet,
-    /// Arcs of electricity.
+    /// Arcs of electricity, and a scorch on a wall.
     Zap,
     /// Nothing.
     Soft,
@@ -65,7 +65,7 @@ const ELECTRIC: ShotLook = ShotLook {
 };
 
 const DART: ShotLook = ShotLook {
-    bolt: (255, 140, 40, 255),
+    bolt: (74, 112, 196, 255),
     glow: false,
     edge: None,
     size: (7 * PX, 2 * PX),

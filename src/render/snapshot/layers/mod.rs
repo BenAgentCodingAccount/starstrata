@@ -10,7 +10,9 @@
 //! - `Body`: the character's own sprite (as without layers);
 //! - `Hair`: none yet (no hair data; see [`hair_sprite`]);
 //! - `Slot(s)`: the item in `s`: its held picture for that hand in a hand,
-//!   its worn picture elsewhere ([`SpriteRegistry::gear`]).
+//!   its worn picture elsewhere ([`SpriteRegistry::gear`]). A gun held in
+//!   both hands has its own picture, and seen from behind it is held out
+//!   in front of the body: under every other layer.
 //!
 //! A layer with no sprite is left out. A sprite whose file failed to load
 //! is skipped by the renderer, so with no gear art the list draws exactly
@@ -101,10 +103,21 @@ impl LayerOrders {
         gear: &Gear,
     ) -> SpriteLayers {
         let mut out = SpriteLayers::NONE;
+        let wielded = gear.wielded().and_then(|slot| {
+            let id = sprites.wielded_gear(gear.get(slot)?)?;
+            Some((slot, id))
+        });
+        let behind = heading == Heading::N;
+        if let (true, Some((_, id))) = (behind, wielded) {
+            out.push(id);
+        }
         for &layer in &self.by_heading[usize::from(heading.quarter_turns() % 4)] {
             let id = match layer {
                 Layer::Body => Some(body),
                 Layer::Hair => hair_sprite(),
+                Layer::Slot(slot) if wielded.is_some_and(|(held, _)| held == slot) => {
+                    wielded.filter(|_| !behind).map(|(_, id)| id)
+                }
                 Layer::Slot(slot) => gear.get(slot).and_then(|kind| sprites.gear(kind, slot)),
             };
             if let Some(id) = id {

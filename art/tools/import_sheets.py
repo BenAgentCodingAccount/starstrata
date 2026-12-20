@@ -21,6 +21,8 @@ no grid lines. This script:
 6. writes each file to its path under `--out` (default `assets/sprites`),
    and a 4x preview of the whole batch to `art/batch3/preview.png`.
 
+A cell marked `despill` also loses the magenta cast of its soft edges.
+
 Usage (sheets named after the manifest, e.g. sheet1_medbay_machines.png):
 
     python -I art/tools/import_sheets.py art/batch3/manifest.json <sheet dir>
@@ -210,6 +212,18 @@ def check(img, kind):
     return None
 
 
+def despill(img):
+    """Take the magenta cast off the pixels where a soft dark edge blended
+    into the background: red and blue come down to just over the green.
+    Only for cells marked `despill`, which have no purple of their own."""
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = img.getpixel((x, y))
+            if a:
+                img.putpixel((x, y), (min(r, g + 8), g, min(b, g + 2), a))
+    return img
+
+
 def place(sprite, entry):
     """The sprite on its own canvas: an entry with `canvas` [w, h] and `at`
     [x, y] (a held or worn picture, the part of a 32 x 48 character the
@@ -259,6 +273,8 @@ def main():
                 sprite = align(sprite, *owner)
             elif kind != "glow":
                 owner = (sprite, drawn)
+            if entry.get("despill"):
+                sprite = despill(sprite)
             if palette and kind != "glow":
                 sprite = snap(sprite, palette)
             problem = check(sprite, entry["kind"])

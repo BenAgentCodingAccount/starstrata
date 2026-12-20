@@ -79,6 +79,5 @@
     (kind: IvStand, name: "IV stand", toughness: Some((integrity: 40, threshold: 6)), sprite: "tiles/iv_stand"),
     (kind: Sleeper, name: "Sleeper", stops_shots: true, power_draw: 6, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 12, debris: [(6, 1)])), sprite: "tiles/sleeper"),
     (kind: BodyScanner, name: "Body scanner", stops_shots: true, default_use: Scan, power_draw: 4, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 12, debris: [(6, 1)])), sprite: "tiles/body_scanner"),
-    // No picture until the batch-4 art is in: drawn as a colour.
-    (kind: Recharger, name: "Recharger", stops_shots: true, default_use: Browse, power_draw: 4, heading: (sprite_per_heading: true), light: 3, light_color: (150, 255, 170), storage: Some((capacity_ml: 700, max_item_ml: 600, allows: ["rechargeable"])), recharge_ticks: 20, toughness: Some((integrity: 120, threshold: 12, debris: [(6, 1)]))),
+    (kind: Recharger, name: "Recharger", stops_shots: true, default_use: Browse, power_draw: 4, heading: (sprite_per_heading: true), light: 3, light_color: (150, 255, 170), storage: Some((capacity_ml: 700, max_item_ml: 600, allows: ["rechargeable"])), recharge_ticks: 20, toughness: Some((integrity: 120, threshold: 12, debris: [(6, 1)])), sprite: "tiles/recharger"),
 ]

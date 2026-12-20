@@ -1302,6 +1302,17 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .iter()
         .filter(|d| !d.sprite.is_empty())
         .count();
+    // Worn gear misses one picture; held gear one per hand, and a gun one
+    // more for both.
+    let gear: usize = Defs::builtin()
+        .items
+        .iter()
+        .map(|d| {
+            let held = if d.gun.is_some() { 3 } else { 2 };
+            usize::from(!d.worn_sprite.is_empty()) + if d.held_sprite.is_empty() { 0 } else { held }
+        })
+        .sum();
+    let effects = crate::render::sprite_registry::Effect::ALL.len();
     // A wall light misses its lit and its dark picture.
     let fixtures = 2 * Defs::builtin()
         .fixtures
@@ -1310,7 +1321,7 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .count();
     assert_eq!(
         warnings.len(),
-        sprited + roles.len() + fixtures,
+        sprited + roles.len() + gear + fixtures + effects,
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {
