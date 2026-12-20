@@ -286,7 +286,58 @@ fn a_group_spreads_out_inside_the_room() {
     }
     map.set_tile(1, 3, TileKind::Door).unwrap();
     let (a, b) = (Position::primary(1, 1), Position::primary(1, 2));
-    assert_eq!(spread(&engine.ecs, a, 3), [a, b, a]);
+    assert_eq!(spread(&engine.ecs, a, &[who, other, who]), [a, b, a]);
+}
+
+/// The test room with crew at (2, 2), (3, 2) and (4, 2).
+fn three() -> (GameEngine, [Entity; 3]) {
+    let (mut engine, first) = room();
+    spawn_crew_at(&mut engine, 3, 2);
+    spawn_crew_at(&mut engine, 4, 2);
+    let others = [3, 4].map(|x| crew_entity_at(&mut engine, x, 2).unwrap());
+    engine.tick();
+    (engine, [first, others[0], others[1]])
+}
+
+fn last_order(engine: &GameEngine, who: Entity) -> Position {
+    let queue = engine.ecs.get::<OrderQueue>(who).unwrap();
+    queue.orders.back().unwrap().at()
+}
+
+#[test]
+fn people_sent_to_one_tile_one_by_one_do_not_share_it() {
+    let (mut engine, crew) = three();
+    let to = Position::primary(6, 6);
+    for who in crew {
+        assert_eq!(engine.order_move(&[who], to, false), 1);
+    }
+    let ends = crew.map(|who| last_order(&engine, who));
+    assert_eq!(ends[0], to, "the first has it");
+    assert!(ends[1] != to && ends[2] != to && ends[1] != ends[2]);
+    // Sent again, their own tile is free to them.
+    engine.order_move(&[crew[0]], to, false);
+    assert_eq!(last_order(&engine, crew[0]), to);
+    for who in crew {
+        finish(&mut engine, who);
+    }
+    assert_eq!(crew.map(|who| at(&engine, who)), ends);
+}
+
+#[test]
+fn a_tile_someone_stands_on_is_taken_until_they_are_sent_off() {
+    let (mut engine, [a, b, c]) = three();
+    let here = at(&engine, a);
+    engine.order_move(&[b], here, false);
+    assert_ne!(last_order(&engine, b), here);
+    let away = Position::primary(6, 6);
+    engine.order_move(&[a], away, false);
+    engine.order_move(&[c], here, false);
+    assert_eq!(last_order(&engine, c), here, "they are leaving");
+    // Moving as a group they make room for each other.
+    engine.order_move(&[a, b, c], here, false);
+    assert!([a, b, c]
+        .iter()
+        .any(|&who| last_order(&engine, who) == here));
 }
 
 #[test]

@@ -56,10 +56,11 @@ impl GameEngine {
     }
 
     /// Send those of `selected` who can get there to `to`, each to a tile of
-    /// their own. Returns how many went.
+    /// their own that nobody else stands on or is going to. Returns how many
+    /// went.
     pub fn order_move(&mut self, selected: &[Entity], to: Position, append: bool) -> usize {
         let going = closest_first(&self.ecs, selected, to);
-        let tiles = spread(&self.ecs, to, going.len());
+        let tiles = spread(&self.ecs, to, &going);
         going
             .into_iter()
             .zip(tiles)
