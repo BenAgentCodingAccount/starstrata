@@ -20,7 +20,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::construction::{deconstruct_refund, site_options, SiteAction};
+use crate::game::construction::{site_options, SiteAction};
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::world::{Decoration, Position, TileMap};
@@ -110,9 +110,9 @@ pub fn deconstruct_refund_at(world: &World, map: &TileMap, at: Position) -> Vec<
         Some(o) => defs
             .decoration(o.kind)
             .map_or(Vec::new(), |d| d.cost.clone()),
-        None => map
-            .tile(at.x, at.y)
-            .map_or(Vec::new(), |top| deconstruct_refund(defs, top).to_vec()),
+        None => map.tile(at.x, at.y).map_or(Vec::new(), |top| {
+            defs.tile_cost_of(top, map.material(at.x, at.y)).to_vec()
+        }),
     }
 }
 

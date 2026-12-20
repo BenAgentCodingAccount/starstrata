@@ -31,17 +31,15 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
     crate::game::objects::site_options_at(&engine.ecs, tile_map, here)
         .into_iter()
         .map(|action| match action {
-            SiteAction::Build(structure) => {
-                let cost = defs.structure_cost(structure);
+            SiteAction::Build(_) | SiteAction::BuildMaterial(_) => {
+                let cost = action.cost(defs);
                 SiteMenuRow {
-                    label: defs.structure_name(structure).to_string(),
+                    label: action.label(defs),
                     cost: defs.cost_string(cost),
                     affordable: player.is_some_and(|p| {
                         crate::game::equipment::stock::affords(&engine.ecs, p, cost)
                     }),
-                    command: PlayerCommand::PlaceSite {
-                        action: SiteAction::Build(structure),
-                    },
+                    command: PlayerCommand::PlaceSite { action },
                 }
             }
             SiteAction::Deconstruct => {

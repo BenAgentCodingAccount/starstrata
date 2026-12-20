@@ -58,9 +58,7 @@ fn open_build_at(
         .filter(|row| {
             matches!(
                 row.command,
-                PlayerCommand::PlaceSite {
-                    action: starstrata::game::SiteAction::Build(_)
-                }
+                PlayerCommand::PlaceSite { action } if action.is_build()
             )
         })
         .collect();

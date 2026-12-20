@@ -114,7 +114,7 @@ impl GameEngine {
         let mut grids = Grids::new();
         for record in &state.grids {
             grids
-                .insert(grid_from_record(record)?)
+                .insert(grid_from_record(record, &state.defs)?)
                 .map_err(|e| validate::bad(format!("{e} {}", record.id)))?;
         }
         if grids.is_empty() {

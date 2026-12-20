@@ -108,8 +108,13 @@ impl PlayerActionView {
                 format!("Building {}", defs.structure_name(structure)),
                 false,
             ),
-            PlayerActionKind::Deconstruct(kind) => {
-                (format!("Deconstructing {}", defs.tile_name(kind)), true)
+            PlayerActionKind::BuildMaterial(id) => {
+                let label = crate::game::SiteAction::BuildMaterial(id).label(defs);
+                (format!("Building {label}"), false)
+            }
+            PlayerActionKind::Deconstruct(kind, material) => {
+                let name = defs.tile_name_of(kind, material);
+                (format!("Deconstructing {name}"), true)
             }
             PlayerActionKind::DeconstructObject(kind) => {
                 let name = defs.decoration(kind).map_or("Object", |d| d.name.as_str());

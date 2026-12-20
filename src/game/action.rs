@@ -12,6 +12,7 @@
 //! reports on.
 
 use crate::game::construction::Structure;
+use crate::game::defs::MaterialId;
 use crate::game::world::{FixtureKind, SubfloorKind, TileKind};
 
 /// What the player's timed action is.
@@ -19,8 +20,11 @@ use crate::game::world::{FixtureKind, SubfloorKind, TileKind};
 pub enum PlayerActionKind {
     /// Building `Structure` on a construction site.
     Build(Structure),
-    /// Deconstructing the top layer of a tile, currently of this kind.
-    Deconstruct(TileKind),
+    /// Building something of this material on a construction site.
+    BuildMaterial(MaterialId),
+    /// Deconstructing the top layer of a tile, currently of this kind and
+    /// material.
+    Deconstruct(TileKind, Option<MaterialId>),
     /// Deconstructing the object (decoration) of this kind covering the
     /// site's tile.
     DeconstructObject(u16),

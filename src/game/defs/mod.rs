@@ -39,6 +39,7 @@ mod hitbox;
 mod items;
 mod layers;
 mod light_color;
+mod materials;
 mod medical;
 mod medicine;
 mod outfits;
@@ -64,6 +65,7 @@ pub use hitbox::{HitboxDef, PartBox};
 pub use items::{ItemDef, StartItem, StorageDef};
 pub use layers::{HeadingLayers, Layer, LayersDef};
 pub use light_color::LightColor;
+pub use materials::{MaterialDef, MaterialId};
 pub use medical::{
     BleedDef, BloodDef, BreathingDef, HealDef, MedicalDef, OrganDef, OrganStrainDef, PartDef,
     ReactionDef, SpillDef, StaminaDef, VacuumDef,
@@ -316,6 +318,8 @@ pub struct Defs {
     pub structures: Vec<StructureDef>,
     /// Tile kinds, one per `TileKind`.
     pub tiles: Vec<TileDef>,
+    /// Other makes of tile kinds, by `id`.
+    pub materials: Vec<MaterialDef>,
     /// Decoration kinds, by `kind`.
     pub decorations: Vec<DecorationDef>,
     /// Wall fixtures, one per `FixtureKind`.
@@ -349,13 +353,17 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 18] = [
+const BUILTIN: [(&str, &str); 19] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
         include_str!("../../../assets/defs/structures.ron"),
     ),
     ("tiles.ron", include_str!("../../../assets/defs/tiles.ron")),
+    (
+        "materials.ron",
+        include_str!("../../../assets/defs/materials.ron"),
+    ),
     (
         "decorations.ron",
         include_str!("../../../assets/defs/decorations.ron"),
@@ -430,7 +438,7 @@ impl Defs {
     }
 
     /// Read the files from `dir` (`items.ron`, `structures.ron`,
-    /// `tiles.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
+    /// `tiles.ron`, `materials.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`).
@@ -455,6 +463,7 @@ impl Defs {
             items: one("items.ron", &text)?,
             structures: one("structures.ron", &text)?,
             tiles: one("tiles.ron", &text)?,
+            materials: one("materials.ron", &text)?,
             decorations: one("decorations.ron", &text)?,
             fixtures: one("fixtures.ron", &text)?,
             routines: one("routines.ron", &text)?,
@@ -553,6 +562,7 @@ impl Defs {
         self.validate_encumbrance()?;
         self.validate_sizes()?;
         self.validate_toughness()?;
+        self.validate_materials()?;
         self.validate_armor()?;
         self.validate_guns()?;
         self.validate_handling()?;

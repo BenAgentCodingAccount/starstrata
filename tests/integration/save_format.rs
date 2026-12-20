@@ -92,8 +92,8 @@ fn feed_u8(hash: &mut u64, label: &[u8], value: u8) {
 ///
 /// Every encoding is read from the code itself — never hard-coded literals:
 ///   * one `tile_discriminant:` entry per `TileKind`, via `tile_to_discriminant`;
-///   * one `site_action:` entry per `SiteAction`, via `SiteAction::as_u8`
-///     (every `Structure`, plus `Deconstruct`);
+///   * the RON text of every `Structure`'s build and one example of every
+///     other `SiteAction`;
 ///   * the RON text of one example of every `PlayerCommand` and every
 ///     `TileState` variant, as a save writes them (variant and field names);
 ///   * every `underlay:` meaning, read from `sim_state()` of engines whose
@@ -117,25 +117,10 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
         table.push((b"tile_discriminant:", tile_to_discriminant(kind)));
     }
 
-    for structure in [
-        Structure::Subfloor,
-        Structure::Floor,
-        Structure::Wall,
-        Structure::Door,
-        Structure::Airlock,
-        Structure::Machine,
-        Structure::Storage,
-        Structure::Lamp,
-        Structure::Helm,
-    ] {
-        table.push((b"site_action:", SiteAction::Build(structure).as_u8()));
-    }
-    table.push((b"site_action:", SiteAction::Deconstruct.as_u8()));
     for kind in SubfloorKind::ALL {
-        table.push((b"site_action:", SiteAction::Lay(kind).as_u8()));
-        table.push((b"site_action:", SiteAction::TakeUp(kind).as_u8()));
         table.push((b"laid_bits:", SubfloorSet::only(kind).bits()));
     }
+    push_ron_texts(&mut table, "site_action", &sample_site_actions());
 
     // Every saved component's name and place in an entity's list: a RON
     // value keeps neither (`ron::Value` drops enum variant names).
@@ -242,6 +227,24 @@ fn sample_commands() -> Vec<PlayerCommand> {
     ]
 }
 
+/// Every structure's build, then one example of every other `SiteAction`
+/// variant, in declaration order (checked like [`sample_commands`]).
+fn sample_site_actions() -> Vec<SiteAction> {
+    let builds = Structure::ALL.into_iter().map(SiteAction::Build);
+    let side = starstrata::game::world::Heading::N;
+    let kind = starstrata::game::world::FixtureKind::WallLight;
+    builds
+        .chain([
+            SiteAction::BuildMaterial(starstrata::game::defs::MaterialId(1)),
+            SiteAction::Deconstruct,
+            SiteAction::Mount { kind, side },
+            SiteAction::Unmount { side },
+            SiteAction::Lay(SubfloorKind::Cable),
+            SiteAction::TakeUp(SubfloorKind::Cable),
+        ])
+        .collect()
+}
+
 /// One example of every `TileState` variant, in declaration order (checked
 /// like [`sample_commands`]).
 fn sample_tile_states() -> Vec<TileState> {
@@ -336,6 +339,18 @@ fn sample_defs() -> starstrata::game::Defs {
         },
     };
     starstrata::game::Defs {
+        materials: vec![starstrata::game::defs::MaterialDef {
+            id: starstrata::game::defs::MaterialId(1),
+            of: TileKind::Window,
+            name: "Reinforced window".to_string(),
+            cost: vec![(1, 4)],
+            toughness: Some(starstrata::game::defs::Toughness {
+                integrity: 300,
+                threshold: 30,
+                resist: vec![(starstrata::game::medical::DamageKind::Burn, 80)],
+                debris: vec![(1, 1)],
+            }),
+        }],
         items: vec![ItemDef {
             id: 1,
             name: "Wrench".to_string(),
@@ -591,6 +606,9 @@ fn sample_state() -> SimState {
                     .into_iter()
                     .collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
+                tile_materials: [((2, 4), starstrata::game::defs::MaterialId(1))]
+                    .into_iter()
+                    .collect(),
                 fixtures: [(
                     (2, 4, starstrata::game::heading::Heading::N),
                     starstrata::game::world::Fixture {
@@ -674,7 +692,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             replan_ticks_left: 1,
         }),
         ComponentRecord::Decoration(1),
-        ComponentRecord::ConstructionSite(0, 5),
+        ComponentRecord::ConstructionSite(SiteAction::Deconstruct, 5),
         ComponentRecord::WorkingOn((0, 5, 6, 0)),
         ComponentRecord::Piloting(1, 2, 3, 1, 1, -1, 0),
         ComponentRecord::StatOverrides(sample_overrides()),
@@ -856,6 +874,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 50: the recharger (`recharge_ticks` on tile definitions, tile kind
     // `Recharger`, 26, and its structure, 33).
     (50, 0xa0d698f36429121b),
+    // 51: materials (`materials.ron`, `tile_materials` on levels, the
+    // `BuildMaterial` site action); a site saves its action by name, not
+    // as a number.
+    (51, 0x780f4530d432f12a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
@@ -928,6 +950,13 @@ mod tests {
                 .collect::<Vec<_>>(),
             serde_variants::<TileState>(),
             "sample_tile_states needs one example of each TileState, in order"
+        );
+        let mut actions: Vec<_> = sample_site_actions().iter().map(variant_name).collect();
+        actions.dedup();
+        assert_eq!(
+            actions,
+            serde_variants::<SiteAction>(),
+            "sample_site_actions needs one example of each SiteAction, in order"
         );
     }
 

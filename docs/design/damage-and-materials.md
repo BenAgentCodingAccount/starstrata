@@ -1,6 +1,6 @@
 # Damaged structures and materials
 
-Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). Not built yet.
+Windows that crack and break under gunfire, machines that break down, and one window or wall in many materials. Settled with the maintainer on 2026-12-20, except the lines marked *(default)*, which are this document's own choices and can be changed. It builds on the damage rule in `projectiles.md` (decision 11). Built so far: step 1.
 
 ## Decisions
 
@@ -23,8 +23,8 @@ Windows that crack and break under gunfire, machines that break down, and one wi
 
 One PR each:
 
-1. Materials: the definitions, a material per tile kept in saves, reinforced windows in the build menu, the look window's names. The save version goes up.
-2. Drawing: the glass pane, material tints, the damage overlays (needs the batch-5 art).
+1. Materials (built): `materials.ron`, a material per tile kept in saves (`TileMap::material`; a plain tile has none and keeps its kind's own numbers), reinforced windows in the build menu, the look window's names.
+2. Drawing: each material's colours and whether it blocks light, the glass pane, material tints, the damage overlays (needs the batch-5 art).
 3. Breaking: broken windows and broken machines, what they block, the breach.
 4. Glass shards and their cuts.
 5. Repair.

@@ -4,7 +4,7 @@
 use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, MaterialId};
 use crate::game::world::{FixtureKind, Heading, SubfloorKind, TileKind, TileMap, Underlay};
 
 /// A buildable structure.
@@ -65,11 +65,14 @@ impl Structure {
     ];
 }
 
-/// The tile kind a finished build becomes, plus whether it sets the subfloor
-/// flag and whether it needs a dynamic `TileState`.
+/// What a construction site does to its tile when it finishes. Saves store
+/// it by name, so a renamed variant is a new save format.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SiteAction {
     Build(Structure),
+    /// Build the kind this material is a make of, of that material
+    /// (`materials.ron`).
+    BuildMaterial(MaterialId),
     Deconstruct,
     /// Hang a fixture of `kind` on side `side` of the wall the site is on
     /// (the side its builder stands on), over the tile there
@@ -91,90 +94,9 @@ pub enum SiteAction {
 }
 
 impl SiteAction {
-    /// Stable `u8` encoding for saves.
-    ///
-    /// `Build(Structure)` encodes as the structure's index (`Subfloor`..`Storage`
-    /// are 0..6, `Lamp` is 9, `Helm` is 10, `Stairs` 11, `Ladder` 12, `CableRiser` 13).
-    /// `Deconstruct` encodes as 8. `Mount` of a wall light is 14 + the
-    /// side (S, N, E, W: 14..=17), `Unmount` 18 + the side (18..=21).
-    /// `Window`, `Table`, `Bunk`, `Locker` and `Hydroponics` are 22..=26.
-    /// `Lay(Cable)` is 7, the code of the old cable structure;
-    /// `TakeUp(Cable)` is 27. The medbay's `OperatingTable`, `MedicalBed`,
-    /// `IvStand`, `Sleeper` and `BodyScanner` are 28..=32, and
-    /// `Recharger` is 33. Existing codes are never renumbered.
-    pub fn as_u8(self) -> u8 {
-        match self {
-            SiteAction::Mount {
-                kind: FixtureKind::WallLight,
-                side,
-            } => 14 + side_index(side),
-            SiteAction::Unmount { side } => 18 + side_index(side),
-            SiteAction::Build(Structure::Subfloor) => 0,
-            SiteAction::Build(Structure::Floor) => 1,
-            SiteAction::Build(Structure::Wall) => 2,
-            SiteAction::Build(Structure::Door) => 3,
-            SiteAction::Build(Structure::Airlock) => 4,
-            SiteAction::Build(Structure::Machine) => 5,
-            SiteAction::Build(Structure::Storage) => 6,
-            SiteAction::Lay(SubfloorKind::Cable) => 7,
-            SiteAction::TakeUp(SubfloorKind::Cable) => 27,
-            SiteAction::Build(Structure::Lamp) => 9,
-            SiteAction::Build(Structure::Helm) => 10,
-            SiteAction::Build(Structure::Stairs) => 11,
-            SiteAction::Build(Structure::Ladder) => 12,
-            SiteAction::Build(Structure::CableRiser) => 13,
-            SiteAction::Build(Structure::Window) => 22,
-            SiteAction::Build(Structure::Table) => 23,
-            SiteAction::Build(Structure::Bunk) => 24,
-            SiteAction::Build(Structure::Locker) => 25,
-            SiteAction::Build(Structure::Hydroponics) => 26,
-            SiteAction::Build(Structure::OperatingTable) => 28,
-            SiteAction::Build(Structure::MedicalBed) => 29,
-            SiteAction::Build(Structure::IvStand) => 30,
-            SiteAction::Build(Structure::Sleeper) => 31,
-            SiteAction::Build(Structure::BodyScanner) => 32,
-            SiteAction::Build(Structure::Recharger) => 33,
-            SiteAction::Deconstruct => 8,
-        }
-    }
-
-    pub fn from_u8(byte: u8) -> Option<Self> {
-        match byte {
-            0 => Some(SiteAction::Build(Structure::Subfloor)),
-            1 => Some(SiteAction::Build(Structure::Floor)),
-            2 => Some(SiteAction::Build(Structure::Wall)),
-            3 => Some(SiteAction::Build(Structure::Door)),
-            4 => Some(SiteAction::Build(Structure::Airlock)),
-            5 => Some(SiteAction::Build(Structure::Machine)),
-            6 => Some(SiteAction::Build(Structure::Storage)),
-            7 => Some(SiteAction::Lay(SubfloorKind::Cable)),
-            8 => Some(SiteAction::Deconstruct),
-            9 => Some(SiteAction::Build(Structure::Lamp)),
-            10 => Some(SiteAction::Build(Structure::Helm)),
-            11 => Some(SiteAction::Build(Structure::Stairs)),
-            12 => Some(SiteAction::Build(Structure::Ladder)),
-            13 => Some(SiteAction::Build(Structure::CableRiser)),
-            14..=17 => Some(SiteAction::Mount {
-                kind: FixtureKind::WallLight,
-                side: Heading::ALL[usize::from(byte - 14)],
-            }),
-            18..=21 => Some(SiteAction::Unmount {
-                side: Heading::ALL[usize::from(byte - 18)],
-            }),
-            22 => Some(SiteAction::Build(Structure::Window)),
-            23 => Some(SiteAction::Build(Structure::Table)),
-            24 => Some(SiteAction::Build(Structure::Bunk)),
-            25 => Some(SiteAction::Build(Structure::Locker)),
-            26 => Some(SiteAction::Build(Structure::Hydroponics)),
-            27 => Some(SiteAction::TakeUp(SubfloorKind::Cable)),
-            28 => Some(SiteAction::Build(Structure::OperatingTable)),
-            29 => Some(SiteAction::Build(Structure::MedicalBed)),
-            30 => Some(SiteAction::Build(Structure::IvStand)),
-            31 => Some(SiteAction::Build(Structure::Sleeper)),
-            32 => Some(SiteAction::Build(Structure::BodyScanner)),
-            33 => Some(SiteAction::Build(Structure::Recharger)),
-            _ => None,
-        }
+    /// Whether it builds a tile, plain or of a material.
+    pub fn is_build(self) -> bool {
+        matches!(self, SiteAction::Build(_) | SiteAction::BuildMaterial(_))
     }
 
     /// What placing a site for this action costs: a build's or a mount's
@@ -182,6 +104,7 @@ impl SiteAction {
     pub fn cost(self, defs: &Defs) -> &[(u16, u16)] {
         match self {
             SiteAction::Build(structure) => defs.structure_cost(structure),
+            SiteAction::BuildMaterial(id) => defs.material(id).map_or(&[], |m| &m.cost),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
             SiteAction::Lay(kind) => &defs.subfloor(kind).cost,
             SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => &[],
@@ -193,6 +116,10 @@ impl SiteAction {
     pub fn label(self, defs: &Defs) -> String {
         match self {
             SiteAction::Build(structure) => defs.structure_name(structure).to_string(),
+            SiteAction::BuildMaterial(id) => defs
+                .material(id)
+                .map_or("Unknown", |m| m.name.as_str())
+                .to_string(),
             SiteAction::Deconstruct => "Deconstruct".to_string(),
             SiteAction::Mount { kind, .. } => defs.fixture(kind).name.clone(),
             SiteAction::Unmount { .. } => "Remove fixture".to_string(),
@@ -201,16 +128,6 @@ impl SiteAction {
                 format!("Remove {}", defs.subfloor(kind).name.to_lowercase())
             }
         }
-    }
-}
-
-/// A side's place in [`Heading::ALL`] (S 0, N 1, E 2, W 3), for codes.
-fn side_index(side: Heading) -> u8 {
-    match side {
-        Heading::S => 0,
-        Heading::N => 1,
-        Heading::E => 2,
-        Heading::W => 3,
     }
 }
 
@@ -223,10 +140,9 @@ pub struct ConstructionSite {
     pub progress: u16,
 }
 
-/// Whether the finished tile of `structure` blocks movement: its kind in
-/// the state it starts in (a door closed, an airlock sealed).
-pub fn build_blocks(defs: &Defs, structure: Structure) -> bool {
-    let kind = defs.structure(structure).becomes;
+/// Whether a newly built `kind` tile blocks movement: in the state it
+/// starts in (a door closed, an airlock sealed).
+pub fn build_blocks(kind: TileKind) -> bool {
     crate::game::world::blocks_movement(kind, crate::game::world::initial_state(kind))
 }
 
@@ -245,6 +161,20 @@ pub fn apply_build(
     }
     tile_map.set_tile(x, y, kind)?;
     Ok(())
+}
+
+/// Apply a finished build of material `id`: the kind it is a make of, made
+/// of it. A material the definitions no longer name changes nothing.
+pub fn apply_material(
+    defs: &Defs,
+    tile_map: &mut TileMap,
+    x: u16,
+    y: u16,
+    id: MaterialId,
+) -> Result<(), &'static str> {
+    let material = defs.material(id).ok_or("unknown material")?;
+    tile_map.set_tile(x, y, material.of)?;
+    tile_map.set_material(x, y, Some(id))
 }
 
 /// Turn a just-built tile at `(x, y)` to face away from its builder (its
@@ -269,14 +199,6 @@ pub fn face_built_tile(
 
 /// Ticks of work a construction site needs to finish (build or deconstruct).
 pub const SITE_WORK_TICKS: u16 = 20;
-
-/// The refund for deconstructing a `top` tile: the full cost of the
-/// structure that built it (`becomes` in `structures.ron`; floors and
-/// subfloors too). Bare tiles (Ground, Space, Open) refund nothing.
-pub fn deconstruct_refund(defs: &Defs, top: TileKind) -> &[(u16, u16)] {
-    defs.structure_becoming(top)
-        .map_or(&[], |s| defs.structure_cost(s))
-}
 
 /// The tile kind a deconstruct produces, and whether it blocks movement.
 #[derive(Debug, Clone)]
@@ -353,7 +275,7 @@ pub fn deconstruct(
             }
         }
     };
-    let mut refund = deconstruct_refund(defs, top).to_vec();
+    let mut refund = defs.tile_cost_of(top, tile_map.material(x, y)).to_vec();
     let (kind, bared) = take_down(defs, tile_map, x, y, below);
     refund.extend(bared);
     DeconstructResult { refund, kind }
@@ -374,9 +296,7 @@ pub fn break_tile(
         return Vec::new();
     };
     let mut left = defs
-        .tile(top)
-        .toughness
-        .as_ref()
+        .toughness_of(top, tile_map.material(x, y))
         .map_or(Vec::new(), |t| t.debris.clone());
     left.extend(take_down(defs, tile_map, x, y, below).1);
     left
@@ -416,7 +336,8 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 }
 
 /// List every action valid for the tile at `(x, y)`'s top kind, ignoring
-/// materials and occupants: the builds allowed on it in table order, then
+/// materials and occupants: the builds allowed on it in table order (each
+/// followed by the materials it can be made of), then
 /// laying or taking up subfloor things ([`crate::game::subfloor::options`]),
 /// then `Deconstruct` if allowed. Out of bounds returns an empty list.
 ///
@@ -431,7 +352,12 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
     let mut options: Vec<SiteAction> = Structure::ALL
         .into_iter()
         .filter(|&s| defs.structure(s).builds_on.contains(&top))
-        .map(SiteAction::Build)
+        .flat_map(|s| {
+            let of = defs.structure(s).becomes;
+            let materials = defs.materials_for(of);
+            std::iter::once(SiteAction::Build(s))
+                .chain(materials.map(|m| SiteAction::BuildMaterial(m.id)))
+        })
         .collect();
     options.extend(crate::game::subfloor::options(defs, tile_map, x, y));
     if defs.structure_becoming(top).is_some()
@@ -524,6 +450,7 @@ mod tests {
                 SiteAction::Build(Structure::Ladder),
                 SiteAction::Build(Structure::CableRiser),
                 SiteAction::Build(Structure::Window),
+                SiteAction::BuildMaterial(MaterialId(1)),
                 SiteAction::Build(Structure::Table),
                 SiteAction::Build(Structure::Bunk),
                 SiteAction::Build(Structure::Locker),
@@ -647,33 +574,22 @@ mod tests {
         assert_eq!(structure_cost(Structure::Storage), &[(4, 2)]);
     }
 
+    /// A reinforced window is a window of its material, and taking it down
+    /// gives back what that material cost.
     #[test]
-    fn site_action_round_trip() {
-        for byte in 0..=27u8 {
-            assert_eq!(SiteAction::from_u8(byte).unwrap().as_u8(), byte);
-        }
-        assert_eq!(
-            SiteAction::from_u8(15),
-            Some(SiteAction::Mount {
-                kind: FixtureKind::WallLight,
-                side: Heading::N,
-            })
-        );
-        assert_eq!(
-            SiteAction::from_u8(21),
-            Some(SiteAction::Unmount { side: Heading::W })
-        );
-        assert_eq!(
-            SiteAction::from_u8(7),
-            Some(SiteAction::Lay(SubfloorKind::Cable)),
-            "the old cable structure's code lays a cable"
-        );
-        assert_eq!(
-            SiteAction::from_u8(32),
-            Some(SiteAction::Build(Structure::BodyScanner))
-        );
-        assert!(SiteAction::from_u8(34).is_none());
-        assert!(SiteAction::from_u8(255).is_none());
+    fn a_material_builds_its_kind_and_refunds_its_own_cost() {
+        let defs = Defs::builtin();
+        let mut map = TileMap::new(4, 4);
+        let id = defs.materials_for(TileKind::Window).next().unwrap().id;
+        let action = SiteAction::BuildMaterial(id);
+        assert_eq!(action.label(defs), "Reinforced window");
+        apply_material(defs, &mut map, 1, 1, id).unwrap();
+        assert_eq!(map.tile(1, 1), Some(TileKind::Window));
+        assert_eq!(map.material(1, 1), Some(id));
+        let result = deconstruct(defs, &mut map, 1, 1, None);
+        assert_eq!(result.refund, action.cost(defs));
+        assert_eq!(result.kind, TileKind::Floor);
+        assert_eq!(map.material(1, 1), None);
     }
 
     #[test]

@@ -4,7 +4,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::construction::{
-    apply_build, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK_TICKS,
+    apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction,
+    SITE_WORK_TICKS,
 };
 use crate::game::engine::DesignatedPlayer;
 use crate::game::equipment::stock;
@@ -260,7 +261,10 @@ pub fn work_system(world: &mut World) {
         // or a crew member stands on.
         let object = crate::game::objects::object_at(world, site_pos);
         let would_block = match action {
-            SiteAction::Build(structure) => build_blocks(defs(world), structure),
+            SiteAction::Build(structure) => build_blocks(defs(world).structure(structure).becomes),
+            SiteAction::BuildMaterial(id) => {
+                defs(world).material(id).is_some_and(|m| build_blocks(m.of))
+            }
             // Taking an object down never blocks a tile.
             SiteAction::Deconstruct if object.is_some() => false,
             SiteAction::Deconstruct => {
@@ -332,6 +336,11 @@ fn finish_site(
     match action {
         SiteAction::Build(structure) => {
             let _ = apply_build(defs(world), tile_map, wx, wy, structure);
+            let _ =
+                crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
+        }
+        SiteAction::BuildMaterial(id) => {
+            let _ = apply_material(defs(world), tile_map, wx, wy, id);
             let _ =
                 crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
         }

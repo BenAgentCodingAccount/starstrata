@@ -49,6 +49,7 @@ fn site_options_floor_variety() {
             crate::game::construction::SiteAction::Build(
                 crate::game::construction::Structure::Window
             ),
+            crate::game::construction::SiteAction::BuildMaterial(crate::game::defs::MaterialId(1)),
             crate::game::construction::SiteAction::Build(
                 crate::game::construction::Structure::Table
             ),
@@ -1263,4 +1264,23 @@ fn a_cable_is_laid_covered_bared_and_taken_up() {
     place_and_work_site(&mut engine, player, 5, 6, SiteAction::TakeUp(cable), 20);
     assert!(engine.tile_map().laid(5, 6).is_empty(), "taken up");
     assert_eq!(held(&engine, player, 5), 1, "the coil came back");
+}
+
+/// A reinforced window is built, looked at and taken down under its own
+/// name and cost, through real ticks.
+#[test]
+fn a_reinforced_window_is_built_named_and_refunded() {
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    let id = crate::game::defs::MaterialId(1);
+    give(&mut engine, player, 4, 4);
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::BuildMaterial(id), 20);
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Window));
+    assert_eq!(engine.tile_map().material(5, 6), Some(id));
+    assert_eq!(held(&engine, player, 4), 0, "it cost four sheets");
+    let look = engine.look_at(5, 6).expect("on the map");
+    assert_eq!(look.tile_name, "Reinforced window");
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 20);
+    assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
+    assert_eq!(held(&engine, player, 4), 4);
 }

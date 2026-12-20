@@ -15,6 +15,7 @@ mod fixtures;
 mod subfloor;
 mod tile_damage;
 mod tile_map;
+mod tile_material;
 
 pub use commands::*;
 pub use components::*;
