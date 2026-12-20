@@ -1172,12 +1172,12 @@ fn test_site(progress: u16, deconstruct: bool) -> SiteView {
 
 #[test]
 fn draw_site_overlays_build_bar_is_green() {
-    // Zoom 16 -> a tile is 16 px. Progress 10/20 -> an 8-px-wide bar across
+    // Zoom 16 -> a tile is 16 px. Progress 20/40 -> an 8-px-wide bar across
     // the bottom-left half of the tile.
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     fill_floor(&mut fb);
     let cam = overlay_camera();
-    draw_site_overlays(&[test_site(10, false)], &cam, &mut fb, None).unwrap();
+    draw_site_overlays(&[test_site(20, false)], &cam, &mut fb, None).unwrap();
 
     for y in 14..16 {
         for x in 0..8 {
@@ -1196,7 +1196,7 @@ fn draw_site_overlays_deconstruct_bar_is_orange() {
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     fill_floor(&mut fb);
     let cam = overlay_camera();
-    draw_site_overlays(&[test_site(10, true)], &cam, &mut fb, None).unwrap();
+    draw_site_overlays(&[test_site(20, true)], &cam, &mut fb, None).unwrap();
 
     for y in 14..16 {
         for x in 0..8 {

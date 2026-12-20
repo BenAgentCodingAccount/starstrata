@@ -183,8 +183,8 @@ fn player_action_reports_build_progress_until_done() {
         action,
         PlayerAction {
             kind: PlayerActionKind::Build(Structure::Wall),
-            progress: 13,
-            total: 20,
+            progress: 26,
+            total: 40,
         }
     );
     assert_eq!(action.percent(), 65);
@@ -214,7 +214,7 @@ fn player_action_reports_what_is_deconstructed() {
         action.kind,
         PlayerActionKind::Deconstruct(TileKind::Wall, None)
     );
-    assert_eq!(action.progress, 1);
+    assert_eq!(action.progress, 2);
 }
 
 #[test]

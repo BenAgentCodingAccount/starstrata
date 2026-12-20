@@ -6,8 +6,9 @@ use bevy_ecs::world::World;
 
 use crate::game::construction::{
     apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction,
-    SITE_WORK_TICKS,
+    POSSESSED_WORK_PER_TICK, SITE_WORK_TICKS, WORK_PER_TICK,
 };
+use crate::game::engine::PossessedActor;
 use crate::game::equipment::stock;
 use crate::game::grid::Grids;
 use crate::game::orders::take_commands;
@@ -164,9 +165,12 @@ pub(crate) fn clear_site(world: &mut World, at: Position) -> Vec<(u16, u16)> {
 }
 
 /// `work_system`: each tick everyone with a [`WorkingOn`] works on the site
-/// they face, in `PersistId` order, raising its progress by 1. At 20 the site finishes (unless the result blocks a tile the player
-/// or a crew member still stands on). A `Move` (handled by
-/// `movement_system`) removes `WorkingOn` and keeps progress.
+/// they face, in `PersistId` order, raising its progress by
+/// [`WORK_PER_TICK`], or [`POSSESSED_WORK_PER_TICK`] when they are the one
+/// possessed. Several on one site add up. At [`SITE_WORK_TICKS`] the site
+/// finishes, unless the result blocks a tile someone still stands on. A
+/// `Move` (handled by `movement_system`) removes `WorkingOn` and keeps
+/// progress.
 pub fn work_system(world: &mut World) {
     let mut query = world.query_filtered::<(Entity, &PersistId), With<WorkingOn>>();
     let mut working: Vec<(u64, Entity)> = query.iter(world).map(|(e, id)| (id.0, e)).collect();
@@ -234,9 +238,11 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
 
     let Some(action) = site_action else { return };
 
-    // Progress stops at 20: a finished site that must wait for its tile
-    // to clear stays at 20 instead of counting past it.
-    let new_progress = site_progress.saturating_add(1).min(SITE_WORK_TICKS);
+    // A finished site that must wait for its tile to clear stays at full
+    // progress instead of counting past it.
+    let new_progress = site_progress
+        .saturating_add(work_per_tick(world, actor))
+        .min(SITE_WORK_TICKS);
     if let Some(mut site) = world.get_mut::<ConstructionSite>(site_entity) {
         site.progress = new_progress;
     }
@@ -245,8 +251,8 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         return;
     }
 
-    // progress == 20: finish unless the result blocks a tile the player
-    // or a crew member stands on.
+    // Full progress: finish unless the result blocks a tile someone stands
+    // on.
     let object = crate::game::objects::object_at(world, site_pos);
     let would_block = match action {
         SiteAction::Build(structure) => build_blocks(defs(world).structure(structure).becomes),
@@ -276,14 +282,8 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         | SiteAction::TakeUp(_) => false,
     };
 
-    let occupied = player_pos == site_pos
-        || world
-            .query::<(Entity, &Position, &crate::game::test_room::Crew)>()
-            .iter(world)
-            .any(|(_, pos, _)| *pos == site_pos);
-
-    if would_block && occupied {
-        // Wait at 20; finishes on the first tick the tile is clear.
+    if would_block && crate::game::systems::person_at(world, site_pos) {
+        // Wait at full progress; finishes on the first tick the tile is clear.
         return;
     }
 
@@ -305,7 +305,16 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     let _ = world.entity_mut(actor).remove::<WorkingOn>();
 }
 
-/// Finish a site at progress 20: apply the tile change (a built thing with
+/// How much work `actor` does on a site in a tick.
+fn work_per_tick(world: &World, actor: Entity) -> u16 {
+    if world.resource::<PossessedActor>().0 == Some(actor) {
+        POSSESSED_WORK_PER_TICK
+    } else {
+        WORK_PER_TICK
+    }
+}
+
+/// Finish a site at full progress: apply the tile change (a built thing with
 /// a heading faces away from the builder), give a storage tile its unit or
 /// empty a removed one ([`crate::game::storage::sync_tile`]), move items
 /// off a tile that becomes Wall or Space, refund a deconstruct, then

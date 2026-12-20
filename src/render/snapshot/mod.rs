@@ -158,7 +158,7 @@ pub struct SiteView {
     pub y: u16,
     /// The build's name (e.g. "Wall") or "Deconstruct".
     pub label: String,
-    /// Progress ticks toward the 20-tick completion threshold.
+    /// Work done, out of [`crate::game::construction::SITE_WORK_TICKS`].
     pub progress: u16,
     /// True when the site is a deconstruct site.
     pub deconstruct: bool,

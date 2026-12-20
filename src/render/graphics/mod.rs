@@ -207,7 +207,8 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
 
     // F3: the faced construction site, if any.
     if let Some((label, progress)) = &snapshot.faced_site {
-        result.push_str(&format!("\nSite: {} {}/20", label, progress));
+        use crate::game::construction::SITE_WORK_TICKS;
+        result.push_str(&format!("\nSite: {label} {progress}/{SITE_WORK_TICKS}"));
     }
 
     // F3: atmosphere read-out for the player's tile and the faced tile.

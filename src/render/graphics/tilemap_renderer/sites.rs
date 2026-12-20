@@ -26,9 +26,9 @@ pub const SITE_DECONSTRUCT_BAR: Color = Color {
     b: 34,
     a: 255,
 };
-/// Ticks a site's progress bar counts to (a full bar).
+/// The work a site's progress bar counts to (a full bar).
 #[cfg(feature = "graphics")]
-pub const SITE_BAR_TICKS: u32 = 20;
+pub const SITE_BAR_TICKS: u32 = crate::game::construction::SITE_WORK_TICKS as u32;
 
 /// Draw construction site overlays and progress bars on top of the drawn
 /// tiles, before entities are drawn.
@@ -36,7 +36,7 @@ pub const SITE_BAR_TICKS: u32 = 20;
 /// Every site tile gets the optional `tiles/site.png` sprite, alpha-blended
 /// over the tile. When that sprite is missing, a 1-pixel `#F1C40F` outline is
 /// drawn around the tile instead. Along the bottom of each site tile a
-/// progress bar is drawn: `full_w * progress / 20` wide, green for builds and
+/// progress bar is drawn: its work done out of [`SITE_BAR_TICKS`] wide, green for builds and
 /// orange for deconstructs.
 ///
 /// Returns an error if any blit rejects a rectangle extending past the

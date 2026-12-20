@@ -320,8 +320,8 @@ fn snapshot_site_menu_cancel_row_when_site_present() {
     assert!(snapshot.site_menu[0].affordable);
     assert_eq!(snapshot.site_menu[0].command, PlayerCommand::CancelSite);
     // The faced site is reported for F3.
-    // Progress is 1 because PlaceSite now auto-starts work (work runs after place_site in the same tick).
-    assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 1)));
+    // Progress is a tick's work because PlaceSite now auto-starts work (work runs after place_site in the same tick).
+    assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 2)));
 }
 
 #[test]
@@ -374,10 +374,10 @@ fn snapshot_sites_and_faced_site() {
     assert_eq!(site.x, 5);
     assert_eq!(site.y, 6);
     assert_eq!(site.label, "Wall");
-    // Progress is 1 because PlaceSite now auto-starts work (work runs after place_site in the same tick).
-    assert_eq!(site.progress, 1);
+    // Progress is a tick's work because PlaceSite now auto-starts work (work runs after place_site in the same tick).
+    assert_eq!(site.progress, 2);
     assert!(!site.deconstruct);
-    assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 1)));
+    assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 2)));
 }
 
 #[test]
@@ -396,8 +396,8 @@ fn snapshot_deconstruct_site_flag_and_label() {
     let site = &snapshot.sites[0];
     assert_eq!(site.label, "Deconstruct");
     assert!(site.deconstruct);
-    // Progress is 1 because PlaceSite now auto-starts work (work runs after place_site in the same tick).
-    assert_eq!(snapshot.faced_site, Some(("Deconstruct".to_string(), 1)));
+    // Progress is a tick's work because PlaceSite now auto-starts work (work runs after place_site in the same tick).
+    assert_eq!(snapshot.faced_site, Some(("Deconstruct".to_string(), 2)));
 }
 
 #[test]
