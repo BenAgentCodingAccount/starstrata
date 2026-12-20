@@ -4,13 +4,13 @@
 use bevy_ecs::entity::Entity;
 
 use super::{GameEngine, NextPersistId, PossessedActor};
-use crate::game::grid::{GridId, TRANSFORM_UNITS_PER_TILE};
+use crate::game::grid::GridId;
 use crate::game::medical::{Body, Lying, Stage};
 use crate::game::people::people;
 use crate::game::pull::Pulling;
 use crate::game::routine::CrewRole;
 use crate::game::test_room::Player;
-use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Position, Routine};
+use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Routine};
 
 impl GameEngine {
     /// Possess `entity`: the player's input goes to them and the view is
@@ -95,31 +95,6 @@ impl GameEngine {
         true
     }
 
-    /// The person standing at point `(x, y)` of the view grid (in 1/65536
-    /// tiles), on any grid's level at the world level in view: the lowest
-    /// `PersistId` there.
-    pub fn person_at_point(&self, x: i64, y: i64) -> Option<Entity> {
-        let view = self.view_grid().transform;
-        let world_level = i32::from(view.level) + i32::from(self.view_z());
-        people(&self.ecs)
-            .filter_map(|who| {
-                let at = who.get::<Position>()?;
-                let grid = self.grids().get(at.grid)?;
-                if i32::from(grid.transform.level) + i32::from(at.z) != world_level {
-                    return None;
-                }
-                let (gx, gy) = grid.transform.relative_to(&view).from_parent(x, y);
-                let tile = (
-                    gx.div_euclid(TRANSFORM_UNITS_PER_TILE),
-                    gy.div_euclid(TRANSFORM_UNITS_PER_TILE),
-                );
-                let here = tile == (i64::from(at.x), i64::from(at.y));
-                here.then_some((who.get::<PersistId>()?.0, who.id()))
-            })
-            .min()
-            .map(|(_, who)| who)
-    }
-
     /// The person with the lowest `PersistId`.
     pub fn first_person(&self) -> Option<Entity> {
         people(&self.ecs)
@@ -152,6 +127,7 @@ impl GameEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::grid::TRANSFORM_UNITS_PER_TILE;
     use crate::game::test_support::*;
 
     /// The middle of tile `tile`, in 1/65536 tiles.
@@ -177,7 +153,8 @@ mod tests {
         assert_eq!(engine.player(), None);
         assert!(crate::game::systems::person_at(&mut engine.ecs, at));
         assert_eq!(engine.things_on(at.grid, at.z).len(), 1, "still drawn");
-        assert_eq!(engine.person_at_point(mid(at.x), mid(at.y)), Some(who));
+        let found = engine.person_at_point(mid(at.x), mid(at.y));
+        assert_eq!(found.map(|p| p.who), Some(who));
         engine.tick();
         engine.set_player(who);
         assert_eq!(engine.player_position(), Some(at));
@@ -248,22 +225,6 @@ mod tests {
             engine.look_at_next_level(true);
         }
         assert_eq!(engine.view_z(), engine.view_grid().levels.highest());
-    }
-
-    #[test]
-    fn someone_on_another_grid_is_found_where_they_are_drawn() {
-        let mut engine = GameEngine::new_demo_scene();
-        let who = crew_member(&engine);
-        let view = engine.view_grid().transform;
-        let ship = engine.grids().iter().nth(1).unwrap();
-        let z = view.level + engine.view_z() - ship.transform.level;
-        let (id, pose) = (ship.id, ship.transform.relative_to(&view));
-        engine
-            .ecs
-            .entity_mut(who)
-            .insert(Position::new(id, 2, 3, z));
-        let (x, y) = pose.to_parent(mid(2), mid(3));
-        assert_eq!(engine.person_at_point(x, y), Some(who));
     }
 
     #[test]

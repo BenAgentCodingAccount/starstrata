@@ -17,6 +17,7 @@ mod gear;
 mod health;
 mod load;
 mod medicine;
+mod people;
 mod power;
 mod pull;
 mod rest;
@@ -28,6 +29,7 @@ pub use gear::Gear;
 pub use health::{HealthStatus, HealthView, PartHealth};
 pub use load::LoadView;
 pub use medicine::MedicineView;
+pub use people::PersonInView;
 pub use power::{GeneratorView, LightLoad};
 pub use scan::{InjuryView, PartScan, ScanView};
 

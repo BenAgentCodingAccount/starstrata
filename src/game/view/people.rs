@@ -1,0 +1,123 @@
+//! Finding people from a viewport: who stands under a point, who is in
+//! view, and who the player can command.
+
+use bevy_ecs::entity::Entity;
+
+use crate::game::engine::GameEngine;
+use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::medical::Stage;
+use crate::game::people::people;
+use crate::game::world::{PersistId, Position};
+
+/// Someone standing at the world level in view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PersonInView {
+    /// Their `PersistId`.
+    pub id: u64,
+    pub who: Entity,
+    /// The middle of their tile in the view grid's tile space, in 1/65536
+    /// tiles.
+    pub middle: (i64, i64),
+    /// Where they stand, on their own grid.
+    at: Position,
+    /// Where their grid sits in the view grid's tile space.
+    pose: GridTransform,
+}
+
+impl GameEngine {
+    /// Everyone standing at the world level in view, on any grid, by
+    /// `PersistId`.
+    pub fn people_in_view(&self) -> Vec<PersonInView> {
+        let view = self.view_grid().transform;
+        let world_level = i32::from(view.level) + i32::from(self.view_z());
+        let mut found: Vec<PersonInView> = people(&self.ecs)
+            .filter_map(|who| {
+                let at = *who.get::<Position>()?;
+                let grid = self.grids().get(at.grid)?;
+                if i32::from(grid.transform.level) + i32::from(at.z) != world_level {
+                    return None;
+                }
+                let pose = grid.transform.relative_to(&view);
+                let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
+                Some(PersonInView {
+                    id: who.get::<PersistId>()?.0,
+                    who: who.id(),
+                    middle: pose.to_parent(middle(at.x), middle(at.y)),
+                    at,
+                    pose,
+                })
+            })
+            .collect();
+        found.sort_by_key(|p| p.id);
+        found
+    }
+
+    /// The person standing at point `(x, y)` of the view grid (in 1/65536
+    /// tiles), on any grid at the world level in view: the lowest
+    /// `PersistId` there.
+    pub fn person_at_point(&self, x: i64, y: i64) -> Option<PersonInView> {
+        self.people_in_view().into_iter().find(|p| {
+            let (gx, gy) = p.pose.from_parent(x, y);
+            let tile = (gx.div_euclid(TILE), gy.div_euclid(TILE));
+            tile == (i64::from(p.at.x), i64::from(p.at.y))
+        })
+    }
+
+    /// Where the person with `PersistId` `id` stands.
+    pub fn person_position(&self, id: u64) -> Option<Position> {
+        let who = self.body_by_id(id)?;
+        self.ecs.get::<Position>(who).copied()
+    }
+
+    /// Whether the player may select `who` and give them orders: anyone
+    /// alive. The one place that decides it, for when there are enemies.
+    pub fn can_command(&self, who: Entity) -> bool {
+        self.health_of(who).is_some_and(|h| h.stage != Stage::Dead)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn someone_on_another_grid_is_found_where_they_are_drawn() {
+        let mut engine = GameEngine::new_demo_scene();
+        let who = engine.first_person().unwrap();
+        let view = engine.view_grid().transform;
+        let z = engine.view_z();
+        let ship = engine.grids().iter().nth(1).unwrap();
+        let (id, pose) = (ship.id, ship.transform.relative_to(&view));
+        let at = Position::new(id, 2, 3, view.level + z - ship.transform.level);
+        let home = engine.player_position().unwrap();
+        engine.release_player();
+        engine.ecs.entity_mut(who).insert(at);
+        assert_eq!(engine.view_grid().id, home.grid, "the view stayed");
+        let (x, y) = pose.to_parent(2 * TILE + TILE / 2, 3 * TILE + TILE / 2);
+        let found = engine.person_at_point(x, y).expect("someone there");
+        assert_eq!((found.who, found.middle), (who, (x, y)));
+        assert_eq!(engine.person_position(found.id), Some(at));
+        // On another level they are not in view.
+        engine
+            .ecs
+            .entity_mut(who)
+            .insert(Position { z: at.z + 1, ..at });
+        assert!(engine.person_at_point(x, y).is_none());
+    }
+
+    #[test]
+    fn the_dead_take_no_orders() {
+        use crate::game::medical::DamageKind;
+        use crate::game::world::PlayerCommand;
+        let mut engine = GameEngine::new_demo_scene();
+        let who = engine.player().unwrap();
+        assert!(engine.can_command(who));
+        engine.enqueue(PlayerCommand::DebugHurt {
+            kind: DamageKind::Toxin,
+            part: None,
+            amount: 20_000,
+        });
+        engine.tick();
+        assert!(!engine.can_command(who));
+    }
+}

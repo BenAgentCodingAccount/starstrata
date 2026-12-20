@@ -8,7 +8,7 @@ use crate::render::lighting::{brightness, drawn_level};
 use crate::render::snapshot::{Dab, RenderSnapshot};
 
 /// The middle of tile `v` on one axis.
-pub(super) fn middle(v: u16) -> i64 {
+pub(in crate::render) fn middle(v: u16) -> i64 {
     i64::from(v) * TILE + TILE / 2
 }
 
@@ -56,7 +56,7 @@ pub(super) fn place(trace: &ShotTrace, blend: u32) -> Option<(i64, i64)> {
 
 /// The drawn layer of the grid and level of `tile`, if it is in view, with
 /// where its grid sits in the frame.
-pub(super) fn layer_of<'a>(
+pub(in crate::render) fn layer_of<'a>(
     snapshot: &'a mut RenderSnapshot,
     engine: &GameEngine,
     tile: Position,

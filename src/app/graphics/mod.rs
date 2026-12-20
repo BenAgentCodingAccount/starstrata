@@ -15,6 +15,7 @@ mod menu_input;
 mod menu_mouse;
 mod possession;
 mod screens;
+mod selection;
 mod state;
 mod time_control;
 mod window_app;

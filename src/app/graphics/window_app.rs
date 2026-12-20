@@ -27,7 +27,9 @@ use winit::window::{Window, WindowId};
 
 use super::clock::TickClock;
 use super::state::UiState;
-use super::{apply_resize, frame, glue, held, inventory_panel, menu_mouse, route_inputs};
+use super::{
+    apply_resize, frame, glue, held, inventory_panel, menu_mouse, route_inputs, selection,
+};
 use crate::app::winit_input::WinitInputHandler;
 use crate::app::SHUTDOWN;
 
@@ -77,6 +79,7 @@ impl GraphicsApp {
         if quit || self.handler.close {
             return UpdateResult::Quit;
         }
+        selection::follow(&self.engine, &mut self.backend, &self.handler, &mut self.ui);
         inventory_panel::follow_mouse(&self.engine, &mut self.backend, &self.handler, &mut self.ui);
         // Opened containers out of reach close.
         self.ui.inventory.prune(&self.engine);

@@ -34,6 +34,12 @@ pub(super) fn compose_frame(
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
+        // Only the free camera selects: the rings wait while someone is
+        // possessed.
+        if engine.player().is_none() {
+            let selected = ui.selection.ids();
+            starstrata::render::selection::push_rings(&mut snapshot, engine, selected, cam.zoom());
+        }
     }
     snapshot.atmos_overlay = ui.view.atmos;
     snapshot.lighting_enabled = ui.view.lighting;
@@ -56,6 +62,8 @@ pub(super) fn compose_frame(
     push_screens(&mut snapshot, engine, backend, ui);
     update_hover(engine, backend, handler, ui);
     push_hover(&mut snapshot, backend, ui);
+    let dragged = ui.selection.box_elements(handler, backend);
+    snapshot.ui.extend(dragged);
     if let Some(action) = &snapshot.player_action {
         let bar =
             starstrata::render::ui::action_bar_elements(action, backend.width(), backend.height());
