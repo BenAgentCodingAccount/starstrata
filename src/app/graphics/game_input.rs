@@ -11,6 +11,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::click::apply_click;
 use super::glue::{camera, pan, player_at, tile_under, window_to_fb, zoom_with};
 use super::state::UiState;
+use super::time_control::{SimSpeed, TimeControl};
 use crate::app::winit_input::WinitInputHandler;
 
 /// Camera pan per key press, in tiles.
@@ -30,6 +31,15 @@ pub(super) fn handle_game_input(
     // At a helm, WASD and the arrows fly the ship (read from the held keys
     // each frame): they neither walk nor turn the player.
     let piloting = engine.piloting().is_some();
+    // Paused, orders queue up to run once time goes on, but at most one step
+    // or turn: pressing keys at a still picture must not become a walk.
+    let walks = matches!(
+        input,
+        I::FaceUp | I::FaceDown | I::FaceLeft | I::FaceRight | I::Up | I::Down | I::Left | I::Right
+    );
+    if walks && ui.speed() == SimSpeed::Paused && engine.queued_intents() > 0 {
+        return;
+    }
     match input {
         I::Back => super::escape_input::open(handler, ui),
         I::Interact if piloting => {
@@ -101,8 +111,13 @@ pub(super) fn handle_game_input(
                 engine.enqueue(command);
             }
         }
-        // A number key opens the inventory panel; it drops nothing.
-        I::SlotKey(_) => ui.inventory.expanded = true,
+        I::TogglePause => ui.time.toggle_pause(),
+        // 1 to 3 set the speed; the other number keys open the inventory
+        // panel (they drop nothing).
+        I::SlotKey(n) => match TimeControl::of_key(n) {
+            Some(speed) => ui.time.set(speed),
+            None => ui.inventory.expanded = true,
+        },
         // `I` opens the inventory panel, or collapses it to its tab.
         I::ToggleInventory => ui.inventory.toggle(),
         I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),

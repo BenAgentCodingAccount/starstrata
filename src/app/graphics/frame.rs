@@ -65,6 +65,9 @@ pub(super) fn compose_frame(
         snapshot.level,
         backend.width(),
     ));
+    let speed = ui.time.speed().factor();
+    let badge = starstrata::render::hud::speed_badge(speed, backend.width());
+    snapshot.ui.extend(badge);
     if let Some(player) = engine.player() {
         let pulled = engine.pulled_by(player).map(|(_, name)| name);
         let resting = engine.resting(player);

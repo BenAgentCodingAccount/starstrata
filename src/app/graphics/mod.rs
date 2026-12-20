@@ -14,6 +14,7 @@ mod menu_input;
 mod menu_mouse;
 mod screens;
 mod state;
+mod time_control;
 mod window_app;
 
 use std::io;
@@ -117,7 +118,8 @@ fn to_inventory(
             }
             inventory_panel::click(input, fb, engine, backend, handler, ui)
         }
-        _ if ui.inventory.popup_open() => {
+        // Pausing works with the inventory open.
+        _ if ui.inventory.popup_open() && input != I::TogglePause => {
             inventory_panel::key(input, engine, backend, handler, ui);
             true
         }

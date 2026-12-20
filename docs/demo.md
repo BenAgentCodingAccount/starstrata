@@ -63,7 +63,9 @@ The table below lists every mapped action and its key bindings in each mode.
 | Pan camera right | — | `Shift + D` / `Shift + Right Arrow` |
 | Zoom in | `=` / `+` | `=` |
 | Zoom out | `-` | `-` |
-| Wait / skip turn | `Space` / `.` | `Space` / `.` |
+| Wait / skip turn | `Space` / `.` | — |
+| Pause / go on | — | `Space` |
+| Speed 1x / 2x / 3x (also unpauses) | — | `1` / `2` / `3` with no menu open |
 | Close the open screen, else the escape menu (pauses: Resume, Save, Load, Help, Settings, Exit) | — | `Esc` |
 | Quit | `Esc` / `Ctrl+C` | Escape menu → Exit, `Alt+F4`, or the window's close button |
 | Subfloor view: show the cables under every floor (F2) | — | `F2` |
@@ -75,7 +77,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |
-| Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `1`–`0` (open inventory on that item) |
+| Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
 | Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |

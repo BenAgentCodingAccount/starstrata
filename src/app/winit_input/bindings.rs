@@ -20,8 +20,7 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::ArrowDown, I::FaceDown),
         (K::ArrowLeft, I::FaceLeft),
         (K::ArrowRight, I::FaceRight),
-        (K::Space, I::Skip),
-        (K::Period, I::Skip),
+        (K::Space, I::TogglePause),
         (K::PageUp, I::ClimbUp),
         (K::PageDown, I::ClimbDown),
         (K::KeyR, I::Rest),
@@ -70,6 +69,7 @@ pub(crate) fn bound(code: KeyCode) -> Option<StarstrataInput> {
 /// Groups of the controls list, in order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Group {
+    Time,
     Moving,
     Actions,
     Menus,
@@ -77,7 +77,8 @@ enum Group {
     Debug,
 }
 
-const GROUPS: [(Group, &str); 5] = [
+const GROUPS: [(Group, &str); 6] = [
+    (Group::Time, "Time"),
     (Group::Moving, "Moving"),
     (Group::Actions, "Actions"),
     (Group::Menus, "Menus"),
@@ -88,6 +89,7 @@ const GROUPS: [(Group, &str); 5] = [
 /// Controls that are not a single key, listed after a group's keys.
 fn extras(group: Group) -> &'static [&'static str] {
     match group {
+        Group::Time => &["Speed 1x, 2x, 3x: 1 2 3 (with no menu open)"],
         Group::Actions => &["Use (near tiles): left click", "Actions menu: right click"],
         Group::Menus => &[
             "Pick a row: click, or hover and Enter",
@@ -105,7 +107,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
     Some(match input {
         I::Up | I::Down | I::Left | I::Right => (Group::Moving, "Walk"),
         I::FaceUp | I::FaceDown | I::FaceLeft | I::FaceRight => (Group::Moving, "Turn"),
-        I::Skip => (Group::Moving, "Wait a tick"),
+        I::TogglePause => (Group::Time, "Pause / go on"),
         I::ClimbUp => (Group::Moving, "Climb up"),
         I::ClimbDown => (Group::Moving, "Climb down"),
         I::Rest => (Group::Moving, "Lie down / get up"),
@@ -219,10 +221,10 @@ mod tests {
     #[test]
     fn the_list_merges_keys_of_one_action() {
         let lines = help_lines();
-        assert_eq!(lines[0], "Moving");
+        assert_eq!(lines[0], "Time");
         assert!(lines.contains(&"  Walk: W A S D".to_string()));
         assert!(lines.contains(&"  Turn: Arrows".to_string()));
-        assert!(lines.contains(&"  Wait a tick: Space .".to_string()));
+        assert!(lines.contains(&"  Pause / go on: Space".to_string()));
         assert!(lines.contains(&"  Inventory at a slot: 0-9".to_string()));
         assert!(lines.contains(&"  Close a screen, else the escape menu: Esc".to_string()));
         assert!(

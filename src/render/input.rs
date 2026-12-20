@@ -91,7 +91,10 @@ pub enum StarstrataInput {
     ClimbDown,
     /// Lie down, or get up (R)
     Rest,
-    /// Select inventory row by slot number (number keys 1-9, 0 while menu is open)
+    /// Pause the game, or go on (Space, graphics mode only)
+    TogglePause,
+    /// Select inventory row by slot number (number keys 1-9, 0 while menu is
+    /// open); with nothing open in graphics mode, 1 to 3 set the speed
     SlotKey(u8),
     /// Left mouse button pressed at window pixel `(x, y)` (graphics mode
     /// only): use, pick up, or look at the tile, or click a menu row.
