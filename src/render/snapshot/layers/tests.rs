@@ -155,3 +155,30 @@ fn crew_wear_their_outfits_gear_too() {
         assert!(e.layers.as_slice().contains(&hat), "{e:?}");
     }
 }
+
+#[test]
+fn a_gun_in_both_hands_has_its_own_picture_and_is_under_the_body_from_behind() {
+    const PISTOL: u16 = 85;
+    let defs = Defs::builtin();
+    let sprites = SpriteRegistry::new(defs);
+    let body = sprites.id(ThingKind::Player).unwrap();
+    let hand = EquipSlot::RightHand;
+    let one = Gear::NONE.with(hand, Some(PISTOL));
+    let both = one.with_wielded(hand);
+    let drawn = |gear: &Gear, heading| {
+        let orders = LayerOrders::new(defs);
+        orders
+            .layers(&sprites, body, heading, gear)
+            .as_slice()
+            .to_vec()
+    };
+    let (held, wielded) = (
+        sprites.gear(PISTOL, hand).unwrap(),
+        sprites.wielded_gear(PISTOL).unwrap(),
+    );
+    assert_eq!(drawn(&one, Heading::N), [body, held]);
+    for heading in [Heading::S, Heading::E, Heading::W] {
+        assert_eq!(drawn(&both, heading), [body, wielded], "{heading:?}");
+    }
+    assert_eq!(drawn(&both, Heading::N), [wielded, body]);
+}

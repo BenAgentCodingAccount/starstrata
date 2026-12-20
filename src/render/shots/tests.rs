@@ -7,7 +7,8 @@ use crate::game::guns::trace::ShotTraces;
 use crate::game::guns::{ShotEnd, ShotTrace};
 use crate::game::world::{Position, TileKind, TileMap};
 use crate::game::{GameEngine, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
-use crate::render::snapshot::{build_snapshot, Dab, RenderSnapshot};
+use crate::render::snapshot::{build_snapshot, Dab, RenderSnapshot, SpriteId};
+use crate::render::sprite_registry::{Effect, SpriteRegistry};
 
 const PISTOL: u16 = 85;
 const TASER: u16 = 86;
@@ -73,6 +74,10 @@ fn light(snapshot: &RenderSnapshot, x: usize, y: usize) -> u8 {
     snapshot.light[y * snapshot.width as usize + x]
 }
 
+fn picture(engine: &GameEngine, effect: Effect) -> Option<SpriteId> {
+    Some(SpriteRegistry::new(engine.defs()).effect(effect))
+}
+
 /// The bolt: the last thing drawn.
 fn bolt(snapshot: &RenderSnapshot) -> Dab {
     *snapshot.shots.last().expect("a shot shows")
@@ -127,11 +132,19 @@ fn a_bullet_leaves_a_hole_in_the_wall_that_goes_with_the_wall_or_time() {
     let hit = now + TICK / 2;
     let shown = frame(&effects, &engine, HALF, hit + Duration::from_millis(50));
     let hole = shown.marks.last().expect("a hole");
+    assert_eq!(hole.picture, picture(&engine, Effect::BulletHole));
     assert_eq!(
         (hole.at.0.div_euclid(TILE), hole.at.1.div_euclid(TILE)),
         (12, 5)
     );
     assert!(shown.shots.iter().any(|d| d.glow), "sparks");
+    for effect in [Effect::Sparks, Effect::Dust] {
+        let wanted = picture(&engine, effect);
+        assert!(
+            shown.shots.iter().any(|d| d.picture == wanted),
+            "{effect:?}"
+        );
+    }
     assert!(
         shown.shots.iter().all(|d| d.at.0 <= 12 * TILE),
         "thrown back"
@@ -145,6 +158,19 @@ fn a_bullet_leaves_a_hole_in_the_wall_that_goes_with_the_wall_or_time() {
     map.set_tile(12, 5, TileKind::Floor).unwrap();
     let broken = frame(&effects, &engine, 65536, hit + TICK);
     assert!(broken.marks.is_empty());
+}
+
+#[test]
+fn a_taser_scorches_a_wall_and_a_dart_leaves_nothing() {
+    for (gun, left) in [(TASER, true), (DART_GUN, false)] {
+        let mut engine = room();
+        let now = Instant::now();
+        let effects = after(&mut engine, vec![at_the_wall(gun)], now);
+        let shown = frame(&effects, &engine, 65536, now + TICK);
+        let marks: Vec<_> = shown.marks.iter().map(|m| m.picture).collect();
+        let scorch = picture(&engine, Effect::Scorch);
+        assert_eq!(marks, if left { vec![scorch] } else { vec![] });
+    }
 }
 
 #[test]

@@ -109,3 +109,38 @@ fn every_subfloor_kind_has_its_sixteen_images() {
     }
     assert!(missing.is_empty(), "subfloor images missing: {missing:?}");
 }
+
+/// Every worn and held picture an item names is there for each heading,
+/// hand and, for a gun, both hands; and so is every effect of a shot.
+#[test]
+fn every_gear_and_effect_picture_is_there() {
+    use starstrata::render::sprite_registry::{Effect, SpriteRegistry, SpriteShape};
+    let defs = defs();
+    let mut missing = Vec::new();
+    let mut gear = 0;
+    let items = defs.items.iter();
+    let named: Vec<&str> = items
+        .flat_map(|d| [d.worn_sprite.as_str(), d.held_sprite.as_str()])
+        .filter(|key| !key.is_empty())
+        .collect();
+    for e in SpriteRegistry::new(&defs).entries() {
+        if e.shape != SpriteShape::Character || !named.contains(&e.key) {
+            continue;
+        }
+        gear += 1;
+        for heading in ["s", "n", "e"] {
+            let file = format!("{}{}_{heading}.png", e.key, e.suffix);
+            if !root().join("sprites").join(&file).is_file() {
+                missing.push(file);
+            }
+        }
+    }
+    assert!(gear > 0, "some items are drawn on their wearer");
+    missing.extend(
+        Effect::ALL
+            .iter()
+            .filter(|e| !resolves(e.key()))
+            .map(|e| e.key().to_string()),
+    );
+    assert!(missing.is_empty(), "pictures missing: {missing:?}");
+}

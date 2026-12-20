@@ -1,7 +1,8 @@
 //! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`,
 //! `docs/art/z-levels-art-prompt.md` for the level art and
 //! `docs/art/next-art-prompt.md` for wall fixtures, `art/batch3/manifest.json`
-//! for the medbay, medicine and gear art): every file is
+//! for the medbay, medicine and gear art, `art/batch4/manifest.json` for
+//! guns, ammunition, worn armour and impacts): every file is
 //! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
 //! overlays, subfloor things (cables) are transparent over the subfloor, and
 //! cable and pipe pieces join up at the tile edges.
@@ -61,6 +62,7 @@ const HEADING_TILES: &[&str] = &[
     "medical_bed",
     "sleeper",
     "body_scanner",
+    "recharger",
     "stairs",
     "ramp",
 ];
@@ -75,6 +77,32 @@ const CHARACTERS: &[&str] = &[
     "cyborg",
     "cyborg_utility",
     "cyborg_drone",
+];
+
+/// Gear on a character, drawn per heading on its 1×1.5 tiles: guns in the
+/// left, the right and both hands (`entities/held/`), and worn things
+/// (`entities/worn/`).
+const GEAR: &[&str] = &[
+    "held/pistol_l",
+    "held/pistol_r",
+    "held/pistol_w",
+    "held/taser_l",
+    "held/taser_r",
+    "held/taser_w",
+    "held/dart_gun_l",
+    "held/dart_gun_r",
+    "held/dart_gun_w",
+    "worn/armour_vest",
+    "worn/security_helmet",
+];
+
+/// What shots do to things (`entities/effects/`), one tile.
+const EFFECTS: &[&str] = &[
+    "bullet_hole",
+    "scorch",
+    "blood_spatter",
+    "sparks",
+    "dust_puff",
 ];
 
 /// Wall fixtures (`entities/fixtures/`), drawn per heading, one tile,
@@ -99,7 +127,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 91;
+const ITEM_COUNT: usize = 101;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
@@ -132,10 +160,13 @@ fn expected() -> Vec<(String, (u32, u32))> {
             files.push((format!("tiles/{t}_{h}.png"), (TILE, TILE)));
         }
     }
-    for c in CHARACTERS {
+    for c in CHARACTERS.iter().chain(GEAR) {
         for h in HEADINGS {
             files.push((format!("entities/{c}_{h}.png"), (TILE, TILE * 3 / 2)));
         }
+    }
+    for e in EFFECTS {
+        files.push((format!("entities/effects/{e}.png"), (TILE, TILE)));
     }
     for f in FIXTURES {
         for h in HEADINGS {

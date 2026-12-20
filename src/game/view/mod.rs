@@ -111,9 +111,11 @@ impl GameEngine {
             Some((tile_of(pos), heading))
         };
         let gear = |entity: &EntityRef| {
+            let stance = entity.get::<crate::game::guns::Stance>();
+            let wielded = stance.is_some_and(|s| s.wielded);
             entity
                 .get::<crate::game::equipment::Equipment>()
-                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e))
+                .map_or(Gear::NONE, |e| Gear::of(&self.ecs, e, wielded))
         };
         for (entity, _) in with::<crate::game::test_room::Player>(&self.ecs) {
             if let Some((position, heading)) = on_here(&entity) {

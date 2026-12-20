@@ -1,7 +1,7 @@
 //! Shots on screen (`docs/design/projectiles.md`, decision 15): bolts with
 //! their tracers ([`bolt`]), muzzle flashes that light the room ([`light`]),
-//! what hits throw off ([`burst`]), and the bullet holes and blood they
-//! leave for a while ([`marks`]).
+//! what hits throw off ([`burst`]), and the holes, scorches and blood
+//! they leave for a while ([`marks`]).
 //!
 //! The window tells [`ShotEffects`] of every tick ([`ShotEffects::tick`]),
 //! which reads the simulation's [`ShotTrace`]s, and puts what shows now on
@@ -29,6 +29,7 @@ use crate::game::trig::rotate;
 use crate::game::world::Position;
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::snapshot::{Dab, RenderSnapshot};
+use crate::render::sprite_registry::SpriteRegistry;
 
 /// How long a muzzle flash lasts.
 const FLASH_TIME: Duration = Duration::from_millis(90);
@@ -140,7 +141,7 @@ impl ShotEffects {
         self.bursts.push(burst);
         if look.hit == Hit::Bullet {
             // On the floor by their feet, a little past them.
-            let (dx, dy) = rotate(TILE / 5, 0, way);
+            let (dx, dy) = rotate(TILE / 2, 0, way);
             let at = (middle(tile.x) + dx, middle(tile.y) + TILE / 4 + dy);
             let stain = self.placed(Mark::Blood, tile, at, way, when);
             self.marks.push(stain);
@@ -173,16 +174,21 @@ impl ShotEffects {
             .and_then(|g| g.level(tile.z))
             .and_then(|l| l.tile_map.tile(tile.x, tile.y))
             .filter(|&kind| engine.defs().tile(kind).stops_shots);
-        if let (Hit::Bullet, Some(kind)) = (look.hit, kind) {
+        let mark = match (look.hit, kind) {
+            (Hit::Bullet, Some(kind)) => Some(Mark::Hole(kind)),
+            (Hit::Zap, Some(kind)) => Some(Mark::Scorch(kind)),
+            _ => None,
+        };
+        if let Some(mark) = mark {
             // A little way into the tile, and whole on it.
             let (dx, dy) = rotate(TILE / 6, 0, way);
             let on = |v: i64, t: u16| {
                 let low = i64::from(t) * TILE;
-                v.clamp(low + 3 * PX, low + TILE - 3 * PX)
+                v.clamp(low + 5 * PX, low + TILE - 5 * PX)
             };
             let at = (on(at.0 + dx, tile.x), on(at.1 + dy, tile.y));
-            let hole = self.placed(Mark::Hole(kind), tile, at, 0, when);
-            self.marks.push(hole);
+            let mark = self.placed(mark, tile, at, 0, when);
+            self.marks.push(mark);
         }
     }
 
@@ -202,13 +208,14 @@ impl ShotEffects {
         blend: u32,
         now: Instant,
     ) {
+        let sprites = &SpriteRegistry::new(engine.defs());
         self.shine(snapshot, engine, blend, now);
         for mark in &self.marks {
             let Some(age) = mark.age(now, MARK_TIME) else {
                 continue;
             };
             if let Some((layer, _)) = layer_of(snapshot, engine, mark.tile) {
-                marks::push_mark(layer, mark, age);
+                marks::push_mark(layer, mark, age, sprites);
             }
         }
         let mut shown = Vec::new();
@@ -221,7 +228,9 @@ impl ShotEffects {
             };
             let light = light_at(layer, burst.tile);
             let pieces = burst::pieces(burst.what, burst.at, burst.angle, burst.seed, age);
-            shown.extend(pieces.map(|dab| seen_from(pose, lit(dab, light))));
+            let heart = burst::heart(burst.what, burst.at, age, sprites);
+            let dabs = heart.into_iter().chain(pieces);
+            shown.extend(dabs.map(|dab| seen_from(pose, lit(dab, light))));
         }
         for flash in &self.flashes {
             let Some(age) = flash.age(now, FLASH_TIME) else {
@@ -297,6 +306,7 @@ fn flash_dabs(flash: &Placed<ShotLook>, age: Duration) -> impl Iterator<Item = D
             at,
             size,
             angle,
+            picture: None,
             color,
             glow: true,
         })

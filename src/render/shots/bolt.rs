@@ -31,6 +31,7 @@ pub(super) fn dabs(trace: &ShotTrace, look: &ShotLook, blend: u32) -> Vec<Dab> {
         at,
         size,
         angle,
+        picture: None,
         color,
         glow,
     };

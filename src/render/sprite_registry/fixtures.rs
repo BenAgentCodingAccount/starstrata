@@ -25,8 +25,8 @@ const FIXTURE_HEADING: HeadingDef = HeadingDef {
 };
 
 impl<'a> SpriteRegistry<'a> {
-    fn first_fixture(&self) -> SpriteId {
-        self.first_held() + 2 * self.defs.items.len() as SpriteId
+    pub(super) fn first_effect(&self) -> SpriteId {
+        self.first_fixture() + 2 * self.defs.fixtures.len() as SpriteId
     }
 
     /// The sprite a fixture of `kind` is drawn with, `lit` or dark. `None`
@@ -69,7 +69,7 @@ mod tests {
     use crate::render::sprite_registry::SpriteRegistry;
 
     #[test]
-    fn a_wall_light_has_a_lit_and_a_dark_picture_after_everything_else() {
+    fn a_wall_light_has_a_lit_and_a_dark_picture_before_the_effects() {
         let reg = SpriteRegistry::new(Defs::builtin());
         let entries = reg.entries();
         let lit = reg.fixture(FixtureKind::WallLight, true).unwrap();
@@ -78,6 +78,6 @@ mod tests {
         assert_eq!(entry(lit).file(), "entities/fixtures/wall_light.png");
         assert_eq!(entry(dark).file(), "entities/fixtures/wall_light_off.png");
         assert_eq!(entry(dark).fallback, Some(lit));
-        assert!(entries.iter().all(|e| e.id <= dark), "fixtures come last");
+        assert!(dark < reg.first_effect(), "only the effects come after");
     }
 }

@@ -7,6 +7,7 @@ use super::look::PX;
 use crate::game::trig::rotate;
 use crate::game::TRANSFORM_UNITS_PER_TILE as TILE;
 use crate::render::snapshot::{Color, Dab};
+use crate::render::sprite_registry::{Effect, SpriteRegistry};
 
 /// A kind of burst.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,6 +84,41 @@ impl BurstKind {
     }
 }
 
+/// How long the picture of sparks shows, at the start of their burst.
+const SPARKS_TIME: Duration = Duration::from_millis(110);
+
+/// The picture at the heart of a burst of `kind` at `at`, when it is `age`
+/// old: sparks for a moment, dust spreading as it thins. `None` for a kind
+/// that is only its pieces.
+pub fn heart(
+    kind: BurstKind,
+    at: (i64, i64),
+    age: Duration,
+    sprites: &SpriteRegistry,
+) -> Option<Dab> {
+    let (effect, life, glow) = match kind {
+        BurstKind::Sparks => (Effect::Sparks, SPARKS_TIME, true),
+        BurstKind::Dust => (Effect::Dust, kind.life(), false),
+        BurstKind::Zap | BurstKind::Blood => return None,
+    };
+    let t = age.as_secs_f32() / life.as_secs_f32();
+    if t >= 1.0 {
+        return None;
+    }
+    let size = match kind {
+        BurstKind::Dust => (TILE as f32 * (0.6 + 0.6 * t)) as i64,
+        _ => TILE,
+    };
+    Some(Dab {
+        at,
+        size: (size, size),
+        angle: 0,
+        picture: Some(sprites.effect(effect)),
+        color: (255, 255, 255, (255.0 * (1.0 - t)) as u8),
+        glow,
+    })
+}
+
 /// A well-mixed number from `seed` and `n`.
 pub fn mix(seed: u32, n: u32) -> u32 {
     let mut h = seed ^ n.wrapping_mul(0x9E37_79B9);
@@ -116,6 +152,7 @@ pub fn pieces(
             at: (at.0 + dx, at.1 + dy),
             size: (spray.size, spray.size),
             angle: way,
+            picture: None,
             color: (r, g, b, (f32::from(a) * (1.0 - t)) as u8),
             glow: spray.glow,
         }
