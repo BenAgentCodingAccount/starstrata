@@ -166,7 +166,9 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::IvStand
                     | TileKind::Sleeper
                     | TileKind::BodyScanner
-                    | TileKind::Recharger => {}
+                    | TileKind::Recharger
+                    | TileKind::BrokenWindow
+                    | TileKind::BrokenMachine => {}
                 }
             }
         }

@@ -337,6 +337,18 @@ impl TilemapRenderer {
                     b: 140,
                     a: 255,
                 }), // Recharger #78828C
+                TileStyle::Solid(Color {
+                    r: 60,
+                    g: 70,
+                    b: 90,
+                    a: 255,
+                }), // BrokenWindow #3C465A
+                TileStyle::Solid(Color {
+                    r: 70,
+                    g: 70,
+                    b: 70,
+                    a: 255,
+                }), // BrokenMachine #464646
             ],
             // Additional styles for door/airlock states
             door_open_style: TileStyle::Solid(Color {

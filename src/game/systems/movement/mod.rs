@@ -12,6 +12,7 @@ use crate::game::vertical;
 use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, WorkingOn};
 
 mod step_wait;
+pub(super) use step_wait::cross_ticks;
 
 /// Face system: processes `PlayerCommand::Face`, turning the player in place.
 ///
@@ -84,7 +85,7 @@ pub fn movement_system(world: &mut World) {
         let before = player.and_then(|p| world.get::<Position>(p).copied());
         take_move(world, grids, input_buffer);
         if let (Some(player), Some(before)) = (player, before) {
-            step_wait::after_move(world, player, before);
+            step_wait::after_move(world, grids, player, before);
             crate::game::pull::follow(world, player, before);
         }
     });

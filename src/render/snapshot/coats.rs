@@ -51,7 +51,11 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
         }
         let tile = defs.tile(kind);
         if let Some(glass) = material.and_then(|m| m.glass).or(tile.glass) {
-            push(Some(sprites.glass()), glass.color, glass.opacity);
+            let picture = match kind {
+                TileKind::BrokenWindow => sprites.jagged_glass(),
+                _ => sprites.glass(),
+            };
+            push(Some(picture), glass.color, glass.opacity);
         }
         let stage = DamageStage::at(defs, map, x, y);
         if let Some(id) = stage.and_then(|s| sprites.damage(tile.damage_art, s)) {
@@ -87,6 +91,22 @@ mod tests {
         let cracks = sprites.damage(DamageArt::Glass, DamageStage::Medium);
         assert_eq!(pictures, [None, Some(sprites.glass()), cracks]);
         assert_ne!(at(2)[1].color, plain[0].color, "its own glass");
+    }
+
+    #[test]
+    fn a_broken_window_keeps_jagged_glass_of_its_colour() {
+        let defs = Defs::builtin();
+        let mut map = TileMap::filled(1, 1, TileKind::Window);
+        let reinforced = defs.materials_for(TileKind::Window).next().unwrap();
+        map.set_material(0, 0, Some(reinforced.id)).unwrap();
+        map.wreck_tile(0, 0, TileKind::BrokenWindow).unwrap();
+        let coats = tile_coats(defs, &map);
+        assert_eq!(coats.len(), 2, "its frame and its glass");
+        assert_eq!(coats[0].picture, None);
+        let jagged = SpriteRegistry::new(defs).jagged_glass();
+        assert_eq!(coats[1].picture, Some(jagged));
+        let (r, g, b, _) = coats[1].color;
+        assert_eq!((r, g, b), reinforced.glass.unwrap().color);
     }
 
     #[test]

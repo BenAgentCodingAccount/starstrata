@@ -86,6 +86,8 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Sleeper => 'Z',
                     TileKind::BodyScanner => 'Q',
                     TileKind::Recharger => 'C',
+                    TileKind::BrokenWindow => '\'',
+                    TileKind::BrokenMachine => 'w',
                 };
                 // A cable that shows (on bare subfloor) draws over its tile.
                 if snapshot

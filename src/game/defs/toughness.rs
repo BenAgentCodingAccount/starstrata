@@ -24,6 +24,10 @@ pub struct Toughness {
     /// Default: none.
     #[serde(default)]
     pub debris: Vec<(u16, u16)>,
+    /// For a kind that leaves a wreck, what taking the wreck away gives
+    /// back: `(item id, count)`. Default: none.
+    #[serde(default)]
+    pub salvage: Vec<(u16, u16)>,
 }
 
 impl Toughness {
@@ -48,7 +52,8 @@ impl Defs {
     }
 
     /// Check the toughness of `what`: integrity above 0, resistances at
-    /// most 100 percent and named once each, debris of known items.
+    /// most 100 percent and named once each, debris and salvage of known
+    /// items.
     pub(super) fn check_toughness(&self, t: &Toughness, what: &str) -> Result<(), String> {
         if t.integrity == 0 {
             return Err(format!("{what} toughness: integrity must be above 0"));
@@ -60,9 +65,10 @@ impl Defs {
                 ));
             }
         }
-        if let Some(&(item, _)) = t.debris.iter().find(|(id, _)| self.item(*id).is_none()) {
+        let mut left = t.debris.iter().chain(&t.salvage);
+        if let Some(&(item, _)) = left.find(|(id, _)| self.item(*id).is_none()) {
             return Err(format!(
-                "{what} toughness: debris names unknown item {item}"
+                "{what} toughness: debris or salvage names unknown item {item}"
             ));
         }
         Ok(())
@@ -93,5 +99,6 @@ mod tests {
         assert!(check(|t| t.resist = vec![(DamageKind::Burn, 101)]).is_err());
         assert!(check(|t| t.resist = vec![(DamageKind::Burn, 1); 2]).is_err());
         assert!(check(|t| t.debris = vec![(9999, 1)]).is_err());
+        assert!(check(|t| t.salvage = vec![(9999, 1)]).is_err());
     }
 }

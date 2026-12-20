@@ -117,3 +117,26 @@ fn a_game_saved_mid_wait_goes_on_the_same_after_a_load() {
     assert_eq!(a, b);
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
 }
+
+#[test]
+fn climbing_through_a_broken_window_takes_longer_than_floor() {
+    use crate::game::world::TileKind;
+    let mut engine = crate::game::test_support::engine_with_test_room();
+    engine
+        .tile_map_mut()
+        .set_tile(6, 5, TileKind::BrokenWindow)
+        .unwrap();
+    for _ in 0..2 {
+        engine.enqueue_move(MoveIntent::right());
+    }
+    engine.tick();
+    assert_eq!(engine.player_position(), Some(Position::primary(6, 5)));
+    let mut ticks = 0;
+    while engine.player_position() == Some(Position::primary(6, 5)) {
+        engine.tick();
+        ticks += 1;
+        assert!(ticks < 100, "it ends");
+    }
+    let kind = engine.defs().tile(TileKind::BrokenWindow);
+    assert_eq!(ticks, kind.cross_ticks + 1);
+}

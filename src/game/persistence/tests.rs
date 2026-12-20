@@ -646,7 +646,7 @@ fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::Leve
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 30] = [
+    let cases: [(&str, Break); 31] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -689,6 +689,15 @@ fn a_malformed_save_is_refused_not_a_panic() {
             level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Floor);
             let id = crate::game::defs::MaterialId(1);
             level.tile_materials.insert((0, 0), id);
+        }),
+        ("a wreck on a whole tile", |s| {
+            let level = &mut s.grids[0].levels[0];
+            level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Window);
+            let wreck = crate::game::world::Wreck {
+                was: TileKind::Window,
+                heading: Default::default(),
+            };
+            level.tile_wrecks.insert((0, 0), wreck);
         }),
         ("an unknown routine", |s| {
             let e = s
@@ -1071,13 +1080,17 @@ fn an_overfull_saved_stack_loads_at_its_size() {
 }
 
 #[test]
-fn save_load_keeps_tile_materials_and_sites_of_them() {
+fn save_load_keeps_tile_materials_wrecks_and_sites_of_them() {
     use crate::game::defs::MaterialId;
     let id = MaterialId(1);
     let mut engine = GameEngine::new_with_test_room();
     let map = engine.tile_map_mut();
     map.set_tile(3, 3, TileKind::Window).unwrap();
     map.set_material(3, 3, Some(id)).unwrap();
+    map.set_tile(2, 2, TileKind::Window).unwrap();
+    map.set_material(2, 2, Some(id)).unwrap();
+    map.wreck_tile(2, 2, TileKind::BrokenWindow).unwrap();
+    let wreck = map.wreck(2, 2);
     let site = crate::game::construction::ConstructionSite {
         action: SiteAction::BuildMaterial(id),
         progress: 7,
@@ -1086,6 +1099,9 @@ fn save_load_keeps_tile_materials_and_sites_of_them() {
     engine.spawn_with_id((at, site));
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
     assert_eq!(loaded.tile_map().material(3, 3), Some(id));
+    assert_eq!(loaded.tile_map().wreck(2, 2), wreck);
+    assert_eq!(loaded.tile_map().material(2, 2), Some(id));
+    assert!(wreck.is_some());
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
     let sites = loaded.construction_sites_on(at.grid, at.z);
     assert_eq!(sites, vec![(4, 4, site.action, 7)]);

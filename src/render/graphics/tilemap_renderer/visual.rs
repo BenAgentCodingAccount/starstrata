@@ -67,11 +67,15 @@ pub enum TileVisual {
     BodyScanner,
     /// A recharger.
     Recharger,
+    /// A window's empty frame.
+    BrokenWindow,
+    /// What is left of a machine, any of them.
+    BrokenMachine,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 32] = [
+    pub const ALL: [TileVisual; 34] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -104,6 +108,8 @@ impl TileVisual {
         TileVisual::Sleeper,
         TileVisual::BodyScanner,
         TileVisual::Recharger,
+        TileVisual::BrokenWindow,
+        TileVisual::BrokenMachine,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -172,6 +178,8 @@ impl TileVisual {
             TileVisual::Sleeper => TileKind::Sleeper,
             TileVisual::BodyScanner => TileKind::BodyScanner,
             TileVisual::Recharger => TileKind::Recharger,
+            TileVisual::BrokenWindow => TileKind::BrokenWindow,
+            TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
         })
     }
@@ -211,6 +219,8 @@ impl TileVisual {
             TileVisual::Sleeper => 29,
             TileVisual::BodyScanner => 30,
             TileVisual::Recharger => 31,
+            TileVisual::BrokenWindow => 32,
+            TileVisual::BrokenMachine => 33,
         }
     }
 }
@@ -250,6 +260,8 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Sleeper, _) => TileVisual::Sleeper,
         (TileKind::BodyScanner, _) => TileVisual::BodyScanner,
         (TileKind::Recharger, _) => TileVisual::Recharger,
+        (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
+        (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }
 }
 

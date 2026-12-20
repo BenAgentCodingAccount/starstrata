@@ -120,9 +120,7 @@ fn stops(defs: &Defs, grid: &Grid, objects: &[Position], at: Position) -> bool {
     let Some(map) = grid.level(at.z).map(|l| &l.tile_map) else {
         return false;
     };
-    let kind_stops = map
-        .tile(at.x, at.y)
-        .is_some_and(|kind| defs.tile(kind).stops_shots);
+    let kind_stops = defs.stops_shots_at(map, at.x, at.y);
     // Open means open to light and shots alike.
     kind_blocks_light(kind_stops, map.state(at.x, at.y)) || objects.contains(&at)
 }
@@ -278,8 +276,10 @@ fn land(
             let under_object = grids
                 .get(at.grid)
                 .and_then(|g| g.level(at.z))
-                .and_then(|l| l.tile_map.tile(at.x, at.y))
-                .is_some_and(|kind| !world.resource::<Defs>().tile(kind).stops_shots);
+                .is_some_and(|l| {
+                    let defs = world.resource::<Defs>();
+                    !defs.stops_shots_at(&l.tile_map, at.x, at.y)
+                });
             if !under_object {
                 hit_tile(world, grids, at, def.attack());
             }

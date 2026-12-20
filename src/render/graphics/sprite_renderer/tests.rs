@@ -1326,8 +1326,8 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
             usize::from(!d.worn_sprite.is_empty()) + if d.held_sprite.is_empty() { 0 } else { held }
         })
         .sum();
-    // The effects of shots, and the glass and nine damage pictures.
-    let effects = crate::render::sprite_registry::Effect::ALL.len() + 10;
+    // The effects of shots, and the two glass and nine damage pictures.
+    let effects = crate::render::sprite_registry::Effect::ALL.len() + 11;
     // A wall light misses its lit and its dark picture.
     let fixtures = 2 * Defs::builtin()
         .fixtures

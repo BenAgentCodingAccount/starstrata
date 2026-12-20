@@ -9,8 +9,9 @@ use crate::game::structure_damage::DamageStage;
 use crate::render::snapshot::SpriteId;
 
 /// Every picture, in id order.
-const KEYS: [&str; 10] = [
+const KEYS: [&str; 11] = [
     "tiles/window_glass",
+    "tiles/window_broken_glass",
     "tiles/damage/glass_light",
     "tiles/damage/glass_medium",
     "tiles/damage/glass_heavy",
@@ -32,13 +33,18 @@ impl<'a> SpriteRegistry<'a> {
         self.first_coat()
     }
 
+    /// What is left of a broken window's glass.
+    pub fn jagged_glass(&self) -> SpriteId {
+        self.first_coat() + 1
+    }
+
     /// The picture of damage at `stage` from the set `art`, if it has one.
     pub fn damage(&self, art: DamageArt, stage: DamageStage) -> Option<SpriteId> {
         let set = match art {
             DamageArt::None => return None,
-            DamageArt::Glass => 1,
-            DamageArt::Structure => 4,
-            DamageArt::Machine => 7,
+            DamageArt::Glass => 2,
+            DamageArt::Structure => 5,
+            DamageArt::Machine => 8,
         };
         Some(self.first_coat() + set + stage as SpriteId)
     }
@@ -77,6 +83,7 @@ mod tests {
             key
         };
         assert_eq!(key(reg.glass()), "tiles/window_glass");
+        assert_eq!(key(reg.jagged_glass()), "tiles/window_broken_glass");
         let sets = [
             (DamageArt::Glass, "glass"),
             (DamageArt::Structure, "structure"),

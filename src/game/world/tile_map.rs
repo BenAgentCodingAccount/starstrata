@@ -87,6 +87,13 @@ pub enum TileKind {
     /// Recharger: charges the power cells and tasers put in it; uses power. Walkable and holds air.
     /// Built on Floor; deconstructs to Floor.
     Recharger,
+    /// Broken window: the empty frame a window leaves, with jagged glass.
+    /// Slow to climb through, and lets air and shots pass. What it was is
+    /// in [`TileMap::wreck`]; it deconstructs to Floor.
+    BrokenWindow,
+    /// Broken machine: what is left of a machine. It does nothing. What it
+    /// was is in [`TileMap::wreck`]; it deconstructs to Floor.
+    BrokenMachine,
 }
 
 impl TileKind {
@@ -101,7 +108,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 26] = [
+    pub const ALL: [TileKind; 28] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -128,6 +135,8 @@ impl TileKind {
         TileKind::Sleeper,
         TileKind::BodyScanner,
         TileKind::Recharger,
+        TileKind::BrokenWindow,
+        TileKind::BrokenMachine,
     ];
 }
 
@@ -208,6 +217,9 @@ pub struct TileMap {
     /// What each tile that is not plain is made of
     /// ([`super::tile_material`]). Sparse; cleared when a tile changes kind.
     pub(super) materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
+    /// What each wreck was ([`super::tile_wreck`]). Sparse; cleared when a
+    /// tile changes kind.
+    pub(super) wrecks: std::collections::BTreeMap<(u16, u16), super::Wreck>,
     /// Incremented whenever a tile, its state, heading, what is laid on its
     /// subfloor or a fixture changes,
     /// so consumers (e.g. the power system) can avoid rescanning an
@@ -244,6 +256,7 @@ impl TileMap {
             fixtures: std::collections::BTreeMap::new(),
             damage: std::collections::BTreeMap::new(),
             materials: std::collections::BTreeMap::new(),
+            wrecks: std::collections::BTreeMap::new(),
             generation: 0,
         }
     }
@@ -431,7 +444,7 @@ impl TileMap {
     ///
     /// Setting a Door or Airlock initializes its state if not already present.
     /// Setting any other kind removes the state. Changing the kind resets
-    /// the tile's heading to the default and clears its damage and material:
+    /// the tile's heading to the default and clears its damage, material and wreck:
     /// they belonged to the old thing.
     pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
@@ -445,6 +458,7 @@ impl TileMap {
             self.headings.remove(&(x, y));
             self.damage.remove(&(x, y));
             self.materials.remove(&(x, y));
+            self.wrecks.remove(&(x, y));
             self.tiles[idx] = kind;
             self.states[idx] = initial_state(kind);
         }
@@ -580,6 +594,8 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         24 => Ok(TileKind::Sleeper),
         25 => Ok(TileKind::BodyScanner),
         26 => Ok(TileKind::Recharger),
+        27 => Ok(TileKind::BrokenWindow),
+        28 => Ok(TileKind::BrokenMachine),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -615,5 +631,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Sleeper => 24,
         TileKind::BodyScanner => 25,
         TileKind::Recharger => 26,
+        TileKind::BrokenWindow => 27,
+        TileKind::BrokenMachine => 28,
     }
 }

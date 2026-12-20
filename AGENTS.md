@@ -89,7 +89,7 @@ starstrata/
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
 │   │   ├── test_support.rs # Shared helpers for the unit tests
-│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `fixtures.rs` (wall fixtures a `TileMap` keeps), `subfloor.rs` (`SubfloorKind`, `SubfloorSet`: what is laid under a tile), `tile_damage.rs` and `tile_material.rs` (what a tile has lost, and what it is made of when not plain), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
+│   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `fixtures.rs` (wall fixtures a `TileMap` keeps), `subfloor.rs` (`SubfloorKind`, `SubfloorSet`: what is laid under a tile), `tile_damage.rs`, `tile_material.rs` and `tile_wreck.rs` (what a tile has lost, what it is made of when not plain, and what a wreck was), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
 │   │   ├── state.rs     # `SimState` save records
 │   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)

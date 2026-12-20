@@ -57,9 +57,15 @@ impl Defs {
         self.materials.iter().filter(move |d| d.of == kind)
     }
 
+    /// The material `id` when it is a make of `kind`: a broken window keeps
+    /// the material of the whole one, whose numbers are not its own.
+    fn make_of(&self, kind: TileKind, id: Option<MaterialId>) -> Option<&MaterialDef> {
+        id.and_then(|id| self.material(id)).filter(|d| d.of == kind)
+    }
+
     /// The name of a `kind` tile made of `material`.
     pub fn tile_name_of(&self, kind: TileKind, material: Option<MaterialId>) -> &str {
-        match material.and_then(|id| self.material(id)) {
+        match self.make_of(kind, material) {
             Some(def) => &def.name,
             None => self.tile_name(kind),
         }
@@ -67,7 +73,7 @@ impl Defs {
 
     /// The toughness of a `kind` tile made of `material`.
     pub fn toughness_of(&self, kind: TileKind, material: Option<MaterialId>) -> Option<&Toughness> {
-        match material.and_then(|id| self.material(id)) {
+        match self.make_of(kind, material) {
             Some(def) => def.toughness.as_ref(),
             None => self.tile(kind).toughness.as_ref(),
         }
@@ -76,7 +82,7 @@ impl Defs {
     /// What a `kind` tile made of `material` cost to build; nothing for a
     /// kind no structure builds.
     pub fn tile_cost_of(&self, kind: TileKind, material: Option<MaterialId>) -> &[(u16, u16)] {
-        match material.and_then(|id| self.material(id)) {
+        match self.make_of(kind, material) {
             Some(def) => &def.cost,
             None => self
                 .structure_becoming(kind)

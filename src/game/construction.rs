@@ -224,7 +224,7 @@ pub fn deconstruct_result_kind(
     bare: TileKind,
 ) -> TileKind {
     match top {
-        _ if defs.structure_becoming(top).is_none() => top,
+        _ if defs.structure_becoming(top).is_none() && !defs.is_wreck(top) => top,
         TileKind::Floor if has_subfloor => TileKind::Subfloor,
         TileKind::Floor | TileKind::Subfloor => bare,
         _ => TileKind::Floor,
@@ -253,7 +253,7 @@ pub fn bare_tile(underlay: Underlay, below: Option<TileKind>) -> TileKind {
 }
 
 /// Apply a deconstruct to the tile, mutating it, and return the refund plus
-/// resulting kind. `below` is the same tile on the level beneath, if there
+/// resulting kind. A wreck gives back only its salvage. `below` is the same tile on the level beneath, if there
 /// is one ([`bare_tile`]). Bare tiles (Ground, Space, Open) cannot be
 /// deconstructed (refund empty, kind unchanged). Taking a floor up leaves
 /// what is laid under it on the bared subfloor; anything left laid where
@@ -276,14 +276,16 @@ pub fn deconstruct(
         }
     };
     let mut refund = defs.tile_cost_of(top, tile_map.material(x, y)).to_vec();
+    refund.extend_from_slice(defs.salvage_at(tile_map, x, y));
     let (kind, bared) = take_down(defs, tile_map, x, y, below);
     refund.extend(bared);
     DeconstructResult { refund, kind }
 }
 
 /// Break the tile at `(x, y)`, its integrity gone
-/// ([`crate::game::structure_damage`]): it becomes what deconstructing it
-/// leaves, and nothing of its cost comes back. Returns the items left on
+/// ([`crate::game::structure_damage`]): it becomes its kind's `wreck`, or
+/// without one what deconstructing it leaves, and nothing of its cost comes
+/// back. Returns the items left on
 /// the tile: its kind's `debris`, and what lay on a subfloor that went.
 pub fn break_tile(
     defs: &Defs,
@@ -298,7 +300,12 @@ pub fn break_tile(
     let mut left = defs
         .toughness_of(top, tile_map.material(x, y))
         .map_or(Vec::new(), |t| t.debris.clone());
-    left.extend(take_down(defs, tile_map, x, y, below).1);
+    match defs.tile(top).wreck {
+        Some(wreck) => {
+            let _ = tile_map.wreck_tile(x, y, wreck);
+        }
+        None => left.extend(take_down(defs, tile_map, x, y, below).1),
+    }
     left
 }
 
@@ -342,7 +349,8 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 /// then `Deconstruct` if allowed. Out of bounds returns an empty list.
 ///
 /// A build is allowed on the kinds its `builds_on` lists; anything a
-/// structure built (floors and subfloors too) can be deconstructed, except
+/// structure built (floors and subfloors too) and any wreck can be
+/// deconstructed, except
 /// a bare subfloor with something laid on it.
 pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
     let Some(top) = tile_map.tile(x, y) else {
@@ -360,7 +368,7 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
         })
         .collect();
     options.extend(crate::game::subfloor::options(defs, tile_map, x, y));
-    if defs.structure_becoming(top).is_some()
+    if (defs.structure_becoming(top).is_some() || defs.is_wreck(top))
         && !crate::game::subfloor::holds_subfloor(tile_map, x, y)
     {
         options.push(SiteAction::Deconstruct);
