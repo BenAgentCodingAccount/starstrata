@@ -3,6 +3,7 @@
 //! data, so layout, drawing and actions are tested without an engine.
 
 use super::medicine::MedicineInfo;
+use crate::game::defs::Defs;
 use crate::game::equipment::{EquipSlot, Hand};
 use crate::game::view::{CarriedRow, LoadView, StorageUse};
 use crate::game::GameEngine;
@@ -32,6 +33,9 @@ pub struct ItemInfo {
     pub scans: bool,
     /// How big one is (`sizes.ron`).
     pub size: Option<crate::game::defs::SizeClass>,
+    /// What it does against attacks while worn, in words ([`armor_words`]);
+    /// empty when it is not armour.
+    pub armor: String,
     /// Its kind's picture, when its kind names one (drawn as its icon).
     pub sprite: Option<crate::render::snapshot::SpriteId>,
 }
@@ -68,8 +72,26 @@ impl ItemInfo {
                 kilo(u64::from(s.capacity_ml))
             );
         }
+        if !self.armor.is_empty() {
+            line += &format!(", {}", self.armor);
+        }
         line
     }
+}
+
+/// What worn armour covers and takes off, in words: "armour (chest): brute
+/// 50%, burn 30%". Empty for an item that is not armour.
+pub(super) fn armor_words(defs: &Defs, kind: u16) -> String {
+    let Some(armor) = defs.item(kind).and_then(|d| d.armor.as_ref()) else {
+        return String::new();
+    };
+    let parts: Vec<&str> = (armor.covers.iter())
+        .map(|&p| defs.medical.part(p).name.as_str())
+        .collect();
+    let against: Vec<String> = (armor.against.iter())
+        .map(|r| format!("{:?} {}%", r.kind, r.pct).to_lowercase())
+        .collect();
+    format!("armour ({}): {}", parts.join(", "), against.join(", "))
 }
 
 /// Thousandths as a decimal with one place (`1250` is `1.2`, grams to kg
@@ -215,6 +237,7 @@ impl InventoryView {
             wound_care: row.wound_care,
             scans: row.scans,
             size: defs.size_class(row.kind),
+            armor: armor_words(defs, row.kind),
             sprite: icon(row.kind),
         };
         let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));

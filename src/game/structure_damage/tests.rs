@@ -3,6 +3,7 @@
 use super::*;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::GameEngine;
+use crate::game::medical::DamageKind;
 use crate::game::schedule::with_grids;
 use crate::game::spawn_with_id;
 use crate::game::test_support::engine_with_test_room;

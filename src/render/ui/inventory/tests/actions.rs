@@ -385,3 +385,17 @@ fn an_item_with_a_picture_shows_its_icon_in_its_slot_and_pane_row() {
     // Items without a picture show none.
     assert_eq!(icons.len(), 2);
 }
+
+#[test]
+fn the_info_line_says_what_armour_covers() {
+    let defs = crate::game::Defs::builtin();
+    let vest = ItemInfo {
+        armor: super::super::view::armor_words(defs, 8),
+        ..item(8, "Armour Vest", 1)
+    };
+    assert_eq!(
+        vest.info_line(),
+        "Armour Vest - small, 1.0 kg, 0.5 L, armour (chest): brute 50%, burn 30%"
+    );
+    assert_eq!(super::super::view::armor_words(defs, 1), "");
+}

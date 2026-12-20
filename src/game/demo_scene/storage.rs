@@ -17,7 +17,7 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 67] = [
+pub const STOCK: [(u16, u16, u16, u16); 69] = [
     (70, 100, 2, 3), // Ration x3
     (75, 100, 2, 2), // Ration x2
     (80, 100, 3, 1), // Battery x1
@@ -31,6 +31,9 @@ pub const STOCK: [(u16, u16, u16, u16); 67] = [
     (86, 100, 28, 1),
     (86, 100, 22, 1),
     (86, 100, 12, 1),
+    // Security gear.
+    (85, 100, 8, 1),  // Armour Vest
+    (85, 100, 84, 1), // Security Helmet
     // Medicine: pills, syringes, bottles and medipens.
     (80, 100, 29, 5), // Bicaridine Pill x5
     (80, 100, 30, 5), // Kelotane Pill x5

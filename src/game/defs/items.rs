@@ -60,6 +60,9 @@ pub struct ItemDef {
     /// What it does for its wearer's body. Default: nothing.
     #[serde(default)]
     pub protection: super::Protection,
+    /// What it does against attacks while worn. Default: nothing.
+    #[serde(default)]
+    pub armor: Option<super::ArmorDef>,
     /// For gas tanks: the gas it holds when full, in the atmosphere's
     /// units. Default 0: not a tank.
     #[serde(default)]
