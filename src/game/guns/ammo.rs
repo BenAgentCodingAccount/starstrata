@@ -104,6 +104,15 @@ pub(super) fn chamber(world: &mut World, item: Entity) {
     }
 }
 
+/// Whether the gun `item` has a round (or shot) to shoot.
+pub fn can_shoot(world: &World, item: Entity) -> bool {
+    let (Some(load), Some(gun)) = (gun_load(world, item), gun_def(world, item)) else {
+        return false;
+    };
+    let chambers = has_chamber(world.resource::<Defs>(), gun);
+    load.chambered || (!chambers && load.fed.is_some_and(|fed| fed > 0))
+}
+
 /// Use up one round (or shot) of the gun `item`: the chambered one, with
 /// the next chambered after it, or one of what feeds it. False when there
 /// is none.

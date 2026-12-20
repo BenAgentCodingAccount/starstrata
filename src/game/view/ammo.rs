@@ -6,7 +6,7 @@ use bevy_ecs::entity::Entity;
 use crate::game::defs::GunFeed;
 use crate::game::engine::GameEngine;
 use crate::game::guns::ammo;
-use crate::game::guns::stance::{spread, Stance};
+use crate::game::guns::stance::{gun_in_hand, spread, Stance};
 
 /// A gun, magazine or power cell as a viewport sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,8 +33,10 @@ pub struct StanceView {
     pub gun: u64,
     /// Held in both hands.
     pub wielded: bool,
-    /// It could shoot now.
+    /// Nothing holds it up now (being raised, just fired).
     pub ready: bool,
+    /// There is something in it to shoot.
+    pub loaded: bool,
     /// How far off the aim a shot may go to either side, in hundredths of
     /// a degree.
     pub spread: u32,
@@ -44,10 +46,12 @@ impl GameEngine {
     /// How `who` holds the gun in their active hand, if there is one.
     pub fn stance_of(&self, who: Entity) -> Option<StanceView> {
         let stance = self.ecs.get::<Stance>(who)?;
+        let gun = gun_in_hand(&self.ecs, who)?;
         Some(StanceView {
             gun: stance.gun,
             wielded: stance.wielded,
             ready: stance.wait == 0,
+            loaded: ammo::can_shoot(&self.ecs, gun),
             spread: spread(&self.ecs, who)?,
         })
     }
