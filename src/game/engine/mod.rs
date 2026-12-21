@@ -10,6 +10,7 @@
 //! - `crate::game::systems`: the tick systems, one file per area.
 //! - `crate::game::persistence`: `sim_state()`, `from_sim_state()`, `canonical_hash()`.
 
+mod designate;
 mod pawn_orders;
 mod possess;
 

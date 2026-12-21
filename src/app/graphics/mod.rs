@@ -1,6 +1,7 @@
 //! The graphics game: a winit application ([`window_app::GraphicsApp`])
 //! that winit runs; each step it takes lives in its own module.
 
+mod build_mode;
 mod camera_mode;
 mod click;
 mod clock;

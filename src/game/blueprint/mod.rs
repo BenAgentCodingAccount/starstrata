@@ -70,7 +70,7 @@ pub fn place_blueprint(
 }
 
 /// Whether `action` can be done at `at` as the tile is now.
-fn can_be_done(world: &World, grids: &Grids, at: Position, action: SiteAction) -> bool {
+pub(crate) fn can_be_done(world: &World, grids: &Grids, at: Position, action: SiteAction) -> bool {
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
     };
@@ -272,6 +272,8 @@ fn blueprint_of(world: &World, bp: Entity) -> Option<(u64, Position, Blueprint)>
         blueprint,
     ))
 }
+
+pub mod designate;
 
 #[cfg(test)]
 mod tests;

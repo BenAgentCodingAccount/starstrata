@@ -19,6 +19,8 @@
 
 pub mod atmos_colors;
 #[cfg(feature = "graphics")]
+pub mod build_preview;
+#[cfg(feature = "graphics")]
 pub mod graphics;
 pub mod graphics_context;
 pub mod graphics_errors;
