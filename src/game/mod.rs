@@ -53,6 +53,7 @@ pub mod routine;
 pub mod schedule;
 pub mod sight;
 pub mod skills;
+pub mod spacewalk;
 pub mod state;
 pub mod storage;
 pub mod structure_damage;

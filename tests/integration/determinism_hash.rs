@@ -341,7 +341,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for batteries and reactor faults (SAVE_VERSION 68): the saved
 /// definitions and levels gained fields, and faults roll the `SimRng`.
 /// Updated for more reactor fuel in the storage room.
-const DEMO_SCENE_HASH_1000: u64 = 1535623851956775707;
+/// Updated for spacewalks: the shuttle's map has space round its hull, and
+/// it and the station have an airlock chamber.
+const DEMO_SCENE_HASH_1000: u64 = 10479792210599093672;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -527,7 +529,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for batteries and reactor faults (SAVE_VERSION 68): crew leave
 /// reactors until they are all but out, and faults roll the `SimRng`.
 /// Updated for more reactor fuel in the storage room.
-const DEMO_CREW_HASH_3000: u64 = 253227262904422398;
+/// Updated for spacewalks: the shuttle's map has space round its hull, and
+/// it and the station have an airlock chamber.
+const DEMO_CREW_HASH_3000: u64 = 13412559957621566795;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

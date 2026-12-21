@@ -170,7 +170,7 @@ fn other_grids_draw_at_their_pose_behind_the_player_grid() {
     let pose = Pose::from_transform(&layer.pose);
     assert!(pose.sin > 0.3 && pose.sin < 0.36, "about 20 degrees");
     // Look at the shuttle's centre, zoomed out enough to see all of it.
-    let (cx, cy) = pose.apply(5.5, 7.5);
+    let (cx, cy) = pose.apply(7.5, 9.5);
     let batch = build_frame(&mut assets, &snapshot, &camera(12.0, cx, cy), &no_glyphs).unwrap();
     let first_posed = batch.quads.iter().position(|q| q.pose == pose);
     let first_station_solid = batch
@@ -178,13 +178,15 @@ fn other_grids_draw_at_their_pose_behind_the_player_grid() {
         .iter()
         .position(|q| q.pose == Pose::IDENTITY && q.space == Space::World);
     let first_posed = first_posed.expect("shuttle quads in view");
-    // The shuttle's 15 x 11 tiles are all on screen, once each.
+    // The shuttle's 15 x 11 tiles are all on screen, once each (the lit
+    // space round its hull is drawn too: not counted).
     let shuttle: HashSet<(i32, i32)> = batch
         .quads
         .iter()
         .filter(|q| q.pose == pose)
         .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[1].fract() == 0.0)
         .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
+        .filter(|(x, y)| (2..13).contains(x) && (2..17).contains(y))
         .collect();
     assert_eq!(shuttle.len(), 15 * 11);
     // Grids the player is not on draw first.

@@ -246,8 +246,10 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
         return;
     }
 
-    // Not passable: clear path.
-    if !crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1) {
+    // Not passable, nor a way along the hull outside: clear path.
+    let standable = crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1);
+    let to = here.with_xy(next.0, next.1);
+    if !standable && !crate::game::spacewalk::can_step(grids, defs(world), here, to) {
         cooldown = move_speed.saturating_sub(1);
         if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
             c.0 = cooldown;

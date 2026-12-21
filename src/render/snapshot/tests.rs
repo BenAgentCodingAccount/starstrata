@@ -676,7 +676,7 @@ fn sprites_stand_up_along_their_dock_root() {
     // Seen from aboard the turned shuttle, the station's sprites stand up
     // along the station: turned back by the shuttle's angle.
     let player = engine.player().unwrap();
-    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(ship, 4, 6, 0);
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(ship, 6, 9, 0);
     let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.grids.sprite_up, 0, "the shuttle is its own root");
     assert_eq!(snapshot.grids.others[0].sprite_up, turned.wrapping_neg());
