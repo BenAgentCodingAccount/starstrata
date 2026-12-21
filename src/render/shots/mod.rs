@@ -250,13 +250,15 @@ impl ShotEffects {
         snapshot.shots = shown;
     }
 
-    /// The shots on the world level the player sees.
+    /// The shots in the sector and on the world level the player sees.
     fn flying_here<'a>(
         &'a self,
         engine: &GameEngine,
     ) -> impl Iterator<Item = &'a (ShotTrace, ShotLook)> {
         let level = place::view_level(engine);
-        self.flying.iter().filter(move |(t, _)| t.level == level)
+        let sector = engine.view_grid().sector;
+        let here = move |t: &ShotTrace| (t.sector, t.level) == (sector, level);
+        self.flying.iter().filter(move |(t, _)| here(t))
     }
 
     /// Light the drawn layers with the flashes and shining bolts.

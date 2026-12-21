@@ -58,7 +58,7 @@ pub fn find_dock(grids: &Grids, ship: GridId) -> Result<DockLink, &'static str> 
 
     let mut candidates: Vec<(DockRank, DockLink)> = Vec::new();
     let ship_ports = grid_ports(ship_grid);
-    for other in grids.iter() {
+    for other in grids.in_sector(ship_grid.sector) {
         if ship_tree.contains(&other.id) {
             continue;
         }

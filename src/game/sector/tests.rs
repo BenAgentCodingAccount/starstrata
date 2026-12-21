@@ -1,0 +1,350 @@
+//! Tests of sectors: grids of different ones never meet, the belt, and a
+//! ship's transit with everything aboard.
+
+use super::belt::{asteroid_belt, ASTEROIDS, BELT_SEED};
+use super::*;
+use crate::game::dock::{find_dock, undock};
+use crate::game::grid::{GridOwner, GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::power::fuel::ReactorFuel;
+use crate::game::test_support::*;
+use crate::game::world::{Decoration, Piloting, PlayerCommand};
+use crate::game::{demo_scene::SHUTTLE_HELM, read};
+
+const SHIP: GridId = GridId(1);
+const BELT: SectorId = SectorId::ASTEROID_BELT;
+
+/// The demo with the player at the undocked shuttle's helm, its corner at
+/// tile `at` of its sector.
+fn flown(at: (i64, i64)) -> GameEngine {
+    let mut engine = GameEngine::new_demo_scene();
+    undock(engine.grids_mut(), SHIP, |_| false).unwrap();
+    place(&mut engine, at);
+    let (hx, hy) = SHUTTLE_HELM;
+    let player = engine.player().unwrap();
+    engine.ecs.entity_mut(player).insert((
+        Position::new(SHIP, hx, hy + 1, 0),
+        Heading::N,
+        Piloting::new(SHIP, 0, SHUTTLE_HELM),
+    ));
+    engine
+}
+
+fn place(engine: &mut GameEngine, (x, y): (i64, i64)) {
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.transform = GridTransform::at_tile(x, y, 0);
+    ship.previous_transform = ship.transform;
+}
+
+/// Out past the home sector's exit distance.
+const FAR: (i64, i64) = (70, -40);
+
+fn check(engine: &GameEngine, to: SectorId) -> Result<(), &'static str> {
+    transit_check(&engine.ecs, engine.grids(), SHIP, to)
+}
+
+fn go(engine: &mut GameEngine, to: SectorId) -> Option<&'static str> {
+    engine.enqueue(PlayerCommand::Transit { to });
+    engine.tick();
+    engine.take_notice()
+}
+
+fn sector(engine: &GameEngine) -> SectorId {
+    engine.grids().sector_of(SHIP)
+}
+
+/// What is left in the shuttle's reactor.
+fn fuel(engine: &GameEngine) -> u32 {
+    reactor(engine).1
+}
+
+fn reactor(engine: &GameEngine) -> (Entity, u32) {
+    let aboard = |e: &bevy_ecs::world::EntityRef| e.get::<Position>().unwrap().grid == SHIP;
+    let (e, _) = read::with::<Decoration>(&engine.ecs)
+        .find(|(e, d)| d.kind == 1 && aboard(e))
+        .unwrap();
+    let left = crate::game::power::fuel::fuel_of(&engine.ecs, e.id());
+    (e.id(), left.unwrap().0)
+}
+
+/// Everything on the shuttle: its id and tile.
+fn aboard(engine: &GameEngine) -> Vec<(u64, Position)> {
+    let mut found: Vec<_> = read::with::<PersistId>(&engine.ecs)
+        .filter_map(|(e, id)| Some((id.0, *e.get::<Position>()?)))
+        .filter(|(_, at)| at.grid == SHIP)
+        .collect();
+    found.sort_unstable_by_key(|f| f.0);
+    found
+}
+
+#[test]
+fn the_same_seed_makes_the_same_belt_clear_in_the_middle() {
+    let belt = asteroid_belt(BELT_SEED);
+    let tiles = |b: &[(TileMap, GridTransform)]| -> Vec<_> {
+        b.iter().map(|(m, t)| (m.cells().0.to_vec(), *t)).collect()
+    };
+    assert_eq!(tiles(&belt), tiles(&asteroid_belt(BELT_SEED)));
+    assert_ne!(tiles(&belt), tiles(&asteroid_belt(BELT_SEED + 1)));
+    for seed in 0..40 {
+        let belt = asteroid_belt(seed);
+        assert_eq!(belt.len(), usize::from(ASTEROIDS));
+        for (map, at) in &belt {
+            let count = |kind| map.cells().0.iter().filter(|&&k| k == kind).count();
+            assert!(count(TileKind::AsteroidRock) > 30, "seed {seed}");
+            assert!(count(TileKind::RareOreVein) > 3, "seed {seed}");
+            let half = i64::from(map.width()) * TILE / 2;
+            let (x, y) = ((at.x + half) / TILE, (at.y + half) / TILE);
+            assert!(x * x + y * y >= 24 * 24, "seed {seed}: ({x}, {y})");
+        }
+        // No two overlap, by their maps' squares.
+        for (i, (a, ta)) in belt.iter().enumerate() {
+            for (b, tb) in &belt[i + 1..] {
+                let apart = |p: i64, q: i64, w: u16, v: u16| {
+                    p + i64::from(w) * TILE <= q || q + i64::from(v) * TILE <= p
+                };
+                let (w, v) = (a.width(), b.width());
+                assert!(
+                    apart(ta.x, tb.x, w, v) || apart(ta.y, tb.y, w, v),
+                    "seed {seed}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn grids_of_different_sectors_pass_through_each_other() {
+    // On a course north into the outpost.
+    let run = |sector: SectorId| {
+        let mut engine = flown((158, 108));
+        engine.grids_mut().get_mut(SHIP).unwrap().sector = sector;
+        let start = engine.grids().get(SHIP).unwrap().transform.y;
+        for _ in 0..200 {
+            engine.enqueue(PlayerCommand::Helm {
+                forward: 1,
+                strafe: 0,
+                turn: 0,
+            });
+            engine.tick();
+        }
+        (start - engine.grids().get(SHIP).unwrap().transform.y) / TILE
+    };
+    assert!(run(SectorId::HOME) < 20, "stopped by the outpost");
+    assert!(run(SectorId(1)) >= 20, "there is no outpost there");
+}
+
+#[test]
+fn a_ship_docks_and_is_seen_only_in_its_own_sector() {
+    let mut engine = GameEngine::new_demo_scene();
+    undock(engine.grids_mut(), SHIP, |_| false).unwrap();
+    assert!(find_dock(engine.grids(), SHIP).is_ok());
+    engine.grids_mut().get_mut(SHIP).unwrap().sector = BELT;
+    assert!(find_dock(engine.grids(), SHIP).is_err());
+    // The view shows one sector's tiles and people.
+    engine.release_player();
+    engine.look_at_grid(GridId::PRIMARY);
+    let ids = |e: &GameEngine| e.grids_to_look_at();
+    assert_eq!(ids(&engine), [0, 2, 3, 1].map(GridId));
+    let ship = engine.grids().get(SHIP).unwrap().transform;
+    let (x, y) = ship.to_parent(7 * TILE + 1, 9 * TILE + 1);
+    let under = engine.tile_at_point(x, y).map(|p| p.grid);
+    assert_ne!(under, Some(SHIP));
+    engine.look_at_grid(SHIP);
+    assert!(engine.people_in_view().iter().all(|p| {
+        let at = *engine.ecs.get::<Position>(p.who).unwrap();
+        at.grid == SHIP
+    }));
+}
+
+#[test]
+fn a_shot_hits_only_what_is_in_its_sector() {
+    use crate::game::guns::Projectile;
+    // Westward along the station's corridor row, from outside its hull.
+    let flies_on = |sector: SectorId| {
+        let mut engine = GameEngine::new_demo_scene();
+        undock(engine.grids_mut(), SHIP, |_| false).unwrap();
+        place(&mut engine, (300, 300));
+        let gun = engine.defs().items.iter().find(|i| i.gun.is_some());
+        let shot = Projectile {
+            sector,
+            at: (120 * TILE, 90 * TILE + TILE / 2),
+            level: 0,
+            step: (-6 * TILE, 0),
+            drift: (0, 0),
+            flown: 0,
+            aim: 30 * TILE,
+            gun: gun.unwrap().id,
+            shooter: 0,
+            from: Position::new(SHIP, 7, 9, 0),
+            aimed: None,
+        };
+        let shot = crate::game::spawn_with_id(&mut engine.ecs, shot);
+        engine.tick();
+        engine.ecs.get::<Projectile>(shot).is_some()
+    };
+    assert!(!flies_on(SectorId::HOME), "the sealed airlock stops it");
+    assert!(flies_on(BELT), "there is no station there");
+}
+
+#[test]
+fn the_drive_needs_distance_fuel_and_an_undocked_ship_of_the_players() {
+    let mut engine = flown((122, 60));
+    assert_eq!(check(&engine, BELT), Err("Too close in: fly farther out"));
+    assert_eq!(check(&engine, SectorId::HOME), Err("Already there"));
+    assert_eq!(check(&engine, SectorId(9)), Err("Already there"));
+    assert_eq!(go(&mut engine, BELT), Some("Too close in: fly farther out"));
+    assert_eq!(sector(&engine), SectorId::HOME);
+    place(&mut engine, FAR);
+    assert_eq!(check(&engine, BELT), Ok(()));
+    let checks = engine.transit_checks();
+    assert_eq!(checks, [(BELT, "Asteroid Belt".to_string(), Ok(()))]);
+
+    let cost = engine.defs().sectors.transit_fuel;
+    let (tank, _) = reactor(&engine);
+    engine.ecs.entity_mut(tank).insert(ReactorFuel(cost - 1));
+    assert_eq!(check(&engine, BELT), Err("Not enough reactor fuel"));
+    engine.ecs.entity_mut(tank).insert(ReactorFuel(cost));
+    assert_eq!(check(&engine, BELT), Ok(()));
+
+    engine.grids_mut().get_mut(SHIP).unwrap().owner = GridOwner::Neutral;
+    assert_eq!(check(&engine, BELT), Err("Not your ship"));
+
+    let docked = GameEngine::new_demo_scene();
+    assert_eq!(check(&docked, BELT), Err("Undock first"));
+    let mut nobody = GameEngine::new_demo_scene();
+    let notice = go(&mut nobody, BELT);
+    assert_eq!(notice, Some(crate::game::systems::TAKE_THE_HELM));
+}
+
+#[test]
+fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
+    let mut engine = flown(FAR);
+    // A crew member and a stack of ore ride along.
+    let crew = read::with::<Crew>(&engine.ecs).next().unwrap().0.id();
+    engine
+        .ecs
+        .entity_mut(crew)
+        .insert(Position::new(SHIP, 7, 9, 0));
+    let ore = engine.defs().new_item(97, 4);
+    crate::game::spawn_with_id(&mut engine.ecs, (Position::new(SHIP, 6, 9, 0), ore));
+    let (before, cargo) = (fuel(&engine), aboard(&engine));
+    let station = engine.grids().primary().transform;
+
+    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(sector(&engine), BELT);
+    assert_eq!(engine.view_grid().id, SHIP, "the pilot sees where they are");
+    let after = aboard(&engine);
+    let ids = |v: &[(u64, Position)]| v.iter().map(|f| f.0).collect::<Vec<_>>();
+    assert_eq!(
+        ids(&after),
+        ids(&cargo),
+        "the same things with the same ids"
+    );
+    assert!(engine.piloting().is_some());
+    assert_eq!(engine.grids().primary().transform, station);
+    assert_eq!(engine.grids().sector_of(GridId::PRIMARY), SectorId::HOME);
+    // The drive's fuel, and the tick's own burn.
+    let cost = engine.defs().sectors.transit_fuel;
+    assert_eq!(before - fuel(&engine), cost + 1);
+    // It is there at once: nothing slides across the screen.
+    let ship = engine.grids().get(SHIP).unwrap();
+    assert_eq!(ship.drawn_transform(0), ship.transform);
+    // Square in the middle, touching nothing.
+    let map = &ship.level(0).unwrap().tile_map;
+    let middle = (
+        ship.transform.x + i64::from(map.width()) * TILE / 2,
+        ship.transform.y + i64::from(map.height()) * TILE / 2,
+    );
+    assert_eq!((middle, ship.transform.angle), ((0, 0), 0));
+    assert_eq!(
+        check(&engine, SectorId::HOME),
+        Err("Too close in: fly farther out")
+    );
+}
+
+#[test]
+fn an_arrival_that_is_taken_moves_over() {
+    let mut engine = flown(FAR);
+    let rock = TileMap::filled(6, 6, TileKind::AsteroidRock);
+    let blocker = GridTransform::at_tile(-3, -3, 0);
+    let grids = engine.grids_mut();
+    let id = grids.spawn_grid(rock, blocker, true);
+    grids.get_mut(id).unwrap().sector = BELT;
+    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    let ship = engine.grids().get(SHIP).unwrap().transform;
+    let far = (ship.x + 7 * TILE).abs().max((ship.y + 9 * TILE).abs());
+    assert!((8 * TILE..40 * TILE).contains(&far), "{ship:?}");
+    // Free to fly off, whichever way.
+    let before = ship.y;
+    engine.enqueue(PlayerCommand::Helm {
+        forward: 1,
+        strafe: 0,
+        turn: 0,
+    });
+    engine.tick();
+    assert!(engine.grids().get(SHIP).unwrap().transform.y < before);
+}
+
+#[test]
+fn a_ship_docked_to_it_goes_too() {
+    let mut engine = flown(FAR);
+    // A copy of the shuttle, on the port of the first.
+    let map = crate::game::demo_scene::build_demo_shuttle();
+    let pod = engine
+        .grids_mut()
+        .spawn_grid(map, GridTransform::IDENTITY, false);
+    let port = crate::game::demo_scene::SHUTTLE_PORT;
+    let link = crate::game::dock::find_dock;
+    let ship = engine.grids().get(SHIP).unwrap().transform;
+    // Turned about, its port faces the shuttle's from the west.
+    let twin = engine.grids_mut().get_mut(pod).unwrap();
+    twin.transform = GridTransform {
+        x: ship.x + (2 * i64::from(port.0)) * TILE,
+        y: ship.y + (2 * i64::from(port.1) + 1) * TILE,
+        angle: 32768,
+        level: 0,
+    };
+    let found = link(engine.grids(), pod).expect("port to port");
+    assert_eq!(found.parent.grid, SHIP);
+    crate::game::dock::dock(engine.grids_mut(), pod).unwrap();
+    assert_eq!(go(&mut engine, BELT), Some("Transit complete"));
+    assert_eq!(engine.grids().sector_of(pod), BELT);
+    assert!(engine.grids().docks.parent_link(pod).is_some());
+    let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn a_transit_replays_and_saves_the_same() {
+    let run = || {
+        let mut engine = flown(FAR);
+        go(&mut engine, BELT);
+        engine
+    };
+    let (mut a, b) = (run(), run());
+    assert_eq!(a.canonical_hash(), b.canonical_hash());
+    let mut loaded = GameEngine::from_sim_state(&a.sim_state()).expect("loads");
+    assert_eq!(loaded.canonical_hash(), a.canonical_hash());
+    // Looking elsewhere changes nothing: every sector ticks.
+    a.release_player();
+    loaded.release_player();
+    a.look_at_grid(GridId::PRIMARY);
+    loaded.look_at_grid(SHIP);
+    for _ in 0..100 {
+        a.tick();
+        loaded.tick();
+    }
+    assert_ne!(a.view_grid().sector, loaded.view_grid().sector);
+    assert_eq!(loaded.canonical_hash(), a.canonical_hash());
+}
+
+#[test]
+fn a_save_with_a_wrong_sector_is_refused() {
+    let state = GameEngine::new_demo_scene().sim_state();
+    let load = |state| GameEngine::from_sim_state(&state).err().map(|e| e.0);
+    let mut nowhere = state.clone();
+    nowhere.grids[2].sector = SectorId(7);
+    assert!(load(nowhere).unwrap().contains("sector 7"));
+    let mut split = state;
+    split.grids[1].sector = BELT;
+    assert!(load(split).unwrap().contains("different sectors"));
+}

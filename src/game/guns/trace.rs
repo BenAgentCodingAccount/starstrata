@@ -8,6 +8,7 @@ use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
 use super::path::Point;
+use crate::game::sector::SectorId;
 use crate::game::world::Position;
 
 /// The last tick's [`ShotTrace`]s, in the order the shots flew.
@@ -19,6 +20,8 @@ pub struct ShotTraces(pub Vec<ShotTrace>);
 pub struct ShotTrace {
     /// The kind of gun it came from.
     pub gun: u16,
+    /// The sector it is in.
+    pub sector: SectorId,
     /// The world level it is on.
     pub level: i16,
     /// Where it was as the tick began.

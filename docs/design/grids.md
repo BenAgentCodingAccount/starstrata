@@ -300,8 +300,9 @@ data cables through ports.
 
 `src/game/mining/`:
 
-- **An asteroid is a grid**, anchored and nobody's, of `Rock` tiles on Space.
-  Rock collides and nothing breaks it but mining. It glows a little (`glow`),
+- **An asteroid is a grid**, anchored and nobody's, of `AsteroidRock` and
+  `RareOreVein` tiles on Space, in the belt's sector. Rock collides, and it
+  takes a lot to break it but by mining (breaking gives no ore). It glows a little (`glow`),
   or it could not be seen.
 - **A module hangs outside**: a Space tile with a hull wall behind it, open
   floor behind that, and Space in front. It faces away from the hull whoever
@@ -313,6 +314,34 @@ data cables through ports.
 - **A cycle** takes one rock tile and leaves one of its ores (by share, from
   `SimRng`) behind the hull, on the piles there. Work done is kept while it
   waits (`Level::mining`, saved).
+
+### Sectors as built
+
+`src/game/sector/`, `sectors.ron`:
+
+- **A sector is a separate space.** Every grid has a `SectorId`
+  (`Grid::sector`, saved): 0 is home, 1 the asteroid belt. Transforms are only
+  comparable inside one sector. Collision, docking, shots, mining, spacewalks,
+  drawing and picking tiles all go through `Grids::in_sector`; anything new that
+  compares places in space must too. A dock tree is always in one sector (a
+  save that says otherwise is refused).
+- **Every sector ticks in full**, looked at or not, on the same schedule. The
+  simulation doesn't know which one is in view, so looking can't change a
+  result. The demo with its belt takes about 0.07 ms a tick of the 100 ms there
+  are (`examples/bench_tick.rs`); if that ever has to be cut, cut it by a rule
+  of the simulation (who is there), never by the view.
+- **The view** is of the viewed grid's sector. The grid tabs, and `[` and `]`,
+  list that sector's grids, then the player's own elsewhere.
+- **Transit** (`PlayerCommand::Transit`, `transit_system`, right after flight):
+  a flown, undocked ship of the player's whose middle is past its sector's
+  `exit_distance` pays `transit_fuel` from its reactors and moves at once, with
+  all docked to it. Only the grids change; people, items and objects are at
+  tiles of their grid, so they keep their ids and places.
+- **Arriving**: square, at world level 0, with its middle at the sector's
+  `arrival`, or the nearest place round it with `clearance` tiles free. None
+  within the exit distance: the drive refuses.
+- **The belt** is made from a seed (`belt.rs`) when a game starts, and saved as
+  any grids are.
 
 ### Flight as built (phase 4)
 

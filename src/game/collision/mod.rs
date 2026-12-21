@@ -21,6 +21,7 @@ pub mod motion;
 
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE};
+use crate::game::sector::SectorId;
 use crate::game::world::{TileKind, TileMap};
 
 pub use motion::{fly, Flown};
@@ -119,11 +120,12 @@ fn solid_tiles(map: &TileMap, collides: &Collides) -> Vec<(u16, u16)> {
         .collect()
 }
 
-/// How deep the moving tree overlaps every other grid with its root at
-/// `root_pose`, and, when `contacts` is given, every colliding pair.
+/// How deep the moving tree overlaps every other grid of `sector` with its
+/// root at `root_pose`, and, when `contacts` is given, every colliding pair.
 /// `tree` is every grid of the moving tree; `solids` its colliding tiles.
 pub(crate) fn overlap_at(
     grids: &Grids,
+    sector: SectorId,
     tree: &[GridId],
     solids: &[SolidLevel],
     root_pose: &GridTransform,
@@ -134,7 +136,7 @@ pub(crate) fn overlap_at(
     for solid in solids {
         let pose = crate::game::dock::pose_under_root(grids, solid.grid, root_pose);
         let world_z = i32::from(pose.level) + i32::from(solid.z);
-        for other in grids.iter().filter(|g| !tree.contains(&g.id)) {
+        for other in grids.in_sector(sector).filter(|g| !tree.contains(&g.id)) {
             let Ok(oz) = i16::try_from(world_z - i32::from(other.transform.level)) else {
                 continue;
             };

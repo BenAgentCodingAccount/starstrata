@@ -34,6 +34,7 @@ fn mid(x: i64, y: i64) -> (i64, i64) {
 fn fired(gun: u16) -> ShotTrace {
     ShotTrace {
         gun,
+        sector: crate::game::sector::SectorId::HOME,
         level: 0,
         from: mid(5, 5),
         to: mid(9, 5),
@@ -179,6 +180,7 @@ fn a_bullet_draws_blood_and_a_taser_or_dart_does_not() {
         let mut engine = room();
         let now = Instant::now();
         let hit = ShotTrace {
+            sector: crate::game::sector::SectorId::HOME,
             end: Some(ShotEnd::Person(Position::primary(9, 5))),
             ..fired(gun)
         };
@@ -193,6 +195,7 @@ fn a_shot_on_another_level_does_not_show() {
     let mut engine = room();
     let now = Instant::now();
     let above = ShotTrace {
+        sector: crate::game::sector::SectorId::HOME,
         level: 1,
         fired: None,
         ..fired(PISTOL)

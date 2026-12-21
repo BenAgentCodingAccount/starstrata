@@ -126,7 +126,7 @@ fn the_free_camera_looks_at_the_derelict_and_back_moving_nobody() {
     engine.release_player();
     let before = engine.canonical_hash();
     let mut seen = Vec::new();
-    for _ in 0..engine.grids().len() {
+    for _ in 0..engine.grids_to_look_at().len() {
         assert!(engine.look_at_next_grid(true));
         seen.push((engine.view_grid().id, engine.view_z()));
     }
@@ -137,8 +137,7 @@ fn the_free_camera_looks_at_the_derelict_and_back_moving_nobody() {
         "round to the station"
     );
     assert!(engine.look_at_next_grid(false));
-    assert!(engine.look_at_next_grid(false));
-    assert_eq!(engine.view_grid().id, d, "back two: past the asteroid");
+    assert_eq!(engine.view_grid().id, d, "back one: no asteroid here");
     assert_eq!(engine.canonical_hash(), before, "nobody moved");
 }
 

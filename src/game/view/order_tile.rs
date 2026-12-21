@@ -60,7 +60,8 @@ impl GameEngine {
     pub fn tile_at_point(&self, x: i64, y: i64) -> Option<Position> {
         let view = self.view_grid();
         let world_level = view.transform.level + self.view_z();
-        let others = self.grids().iter().filter(|g| g.id != view.id);
+        let others = self.grids().in_sector(view.sector);
+        let others = others.filter(|g| g.id != view.id);
         let mut empty = None;
         for grid in std::iter::once(view).chain(others) {
             let z = world_level - grid.transform.level;

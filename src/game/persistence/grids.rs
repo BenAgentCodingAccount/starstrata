@@ -19,6 +19,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
     GridRecord {
         id: grid.id.0,
         transform: (t.x, t.y, t.angle, t.level),
+        sector: grid.sector,
         anchored: grid.anchored,
         velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
         lowest: grid.levels.lowest(),
@@ -98,6 +99,13 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
         GridTransform { x, y, angle, level },
         record.anchored,
     );
+    if defs.sector(record.sector).is_none() {
+        return Err(bad(format!(
+            "grid {} is in sector {}, which there is not",
+            record.id, record.sector.0
+        )));
+    }
+    grid.sector = record.sector;
     grid.owner = record.owner;
     grid.name.clone_from(&record.name);
     let (vx, vy, vangle) = record.velocity;

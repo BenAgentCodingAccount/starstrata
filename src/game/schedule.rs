@@ -75,8 +75,9 @@ pub(crate) fn default_schedule() -> Schedule {
             // Dock and Undock, then every docked grid's transform from its root.
             dock_system,
             // Helm controls and flight: moves flown grids, then rebuilds
-            // docked transforms again.
-            flight_system,
+            // docked transforms again. Then ships whose drive is engaged
+            // change sector. (Nested: at most 20 a tuple.)
+            (flight_system, crate::game::sector::transit_system).chain(),
             // What this tick's collisions did to the tiles they hit.
             tile_damage_system,
             work_system,

@@ -116,8 +116,18 @@ impl GameEngine {
         true
     }
 
+    /// The grids to choose from when looking elsewhere: those of the sector
+    /// in view, then the player's own in other sectors, each in id order.
+    pub fn grids_to_look_at(&self) -> Vec<GridId> {
+        let here = self.view_grid().sector;
+        let elsewhere = self.grids().iter();
+        let elsewhere = elsewhere.filter(|g| g.sector != here && g.owner.is_player());
+        let near = self.grids().in_sector(here);
+        near.chain(elsewhere).map(|g| g.id).collect()
+    }
+
     /// With nobody possessed, look at the next grid (`forward`) or the one
-    /// before, in id order, round from the last to the first: the level
+    /// before, of [`Self::grids_to_look_at`], round from the last to the first: the level
     /// of it at the world level in view, else its level 0, else its
     /// lowest. Nobody moves. Returns whether the view moved (not with
     /// someone possessed, or only one grid).
@@ -125,7 +135,7 @@ impl GameEngine {
         if self.player().is_some() {
             return false;
         }
-        let ids: Vec<GridId> = self.grids().iter().map(|g| g.id).collect();
+        let ids = self.grids_to_look_at();
         let here = self.view_grid();
         let Some(at) = ids.iter().position(|&id| id == here.id) else {
             return false;

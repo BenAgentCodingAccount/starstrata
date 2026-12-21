@@ -132,14 +132,12 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     DemoScene { player, entities }
 }
 
-mod asteroid;
 mod derelict;
 mod outpost;
 pub mod plan;
 mod shuttle;
 mod station;
 mod storage;
-pub use asteroid::{build_asteroid, ASTEROID_PLAN, ASTEROID_TRANSFORM};
 pub use derelict::{
     build_derelict, DERELICT_BREACH, DERELICT_HEIGHT, DERELICT_LOOT, DERELICT_PLAN, DERELICT_PORT,
     DERELICT_RAIDER, DERELICT_REACTOR, DERELICT_STORE, DERELICT_TRANSFORM, DERELICT_WIDTH,

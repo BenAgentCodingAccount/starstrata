@@ -78,10 +78,31 @@ fn a_grid_tab_moves_the_view_and_nobody() {
     assert_eq!(engine.view_grid().id, GridId::PRIMARY);
     assert_eq!(engine.canonical_hash(), before, "nobody moved");
     let names: Vec<String> = model(&engine, &ui).grids.into_iter().map(|g| g.1).collect();
+    assert_eq!(names, ["Station", "Shuttle", "Outpost", "Derelict"]);
+}
+
+#[test]
+fn the_grid_tabs_are_the_sectors_and_the_players_grids_elsewhere() {
+    use starstrata::game::sector::SectorId;
+    let (mut engine, mut backend, handler, mut ui) = setup();
+    let ship = GridId(1);
+    starstrata::game::dock::undock(engine.grids_mut(), ship, |_| false).unwrap();
+    engine.grids_mut().get_mut(ship).unwrap().sector = SectorId::ASTEROID_BELT;
+    let names = |engine: &GameEngine, ui: &UiState| -> Vec<String> {
+        model(engine, ui).grids.into_iter().map(|g| g.1).collect()
+    };
     assert_eq!(
-        names,
-        ["Station", "Shuttle", "Outpost", "Derelict", "Asteroid"]
+        names(&engine, &ui),
+        ["Station", "Outpost", "Derelict", "Shuttle (Asteroid Belt)"]
     );
+    // Its tab looks into the other sector, and the station's leads back.
+    let tab = BarButton::Grid(ship);
+    assert!(press_on(tab, &mut engine, &mut backend, &handler, &mut ui));
+    assert_eq!(engine.view_grid().id, ship);
+    let there = names(&engine, &ui);
+    assert_eq!(there.first().unwrap(), "Shuttle");
+    assert!(there.contains(&"Asteroid 1".to_string()), "{there:?}");
+    assert_eq!(there.last().unwrap(), "Station (Home)");
 }
 
 #[test]

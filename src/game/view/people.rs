@@ -52,13 +52,14 @@ impl GameEngine {
     /// Everyone standing at the world level in view, on any grid, by
     /// `PersistId`.
     pub fn people_in_view(&self) -> Vec<PersonInView> {
-        let view = self.view_grid().transform;
+        let (view, sector) = (self.view_grid().transform, self.view_grid().sector);
         let world_level = i32::from(view.level) + i32::from(self.view_z());
         let mut found: Vec<PersonInView> = people(&self.ecs)
             .filter_map(|who| {
                 let at = *who.get::<Position>()?;
                 let grid = self.grids().get(at.grid)?;
-                if i32::from(grid.transform.level) + i32::from(at.z) != world_level {
+                let level = i32::from(grid.transform.level) + i32::from(at.z);
+                if grid.sector != sector || level != world_level {
                     return None;
                 }
                 let pose = grid.transform.relative_to(&view);

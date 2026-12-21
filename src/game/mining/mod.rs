@@ -75,7 +75,7 @@ pub fn hull_behind(map: &TileMap, at: (u16, u16)) -> Option<(u16, u16)> {
 
 /// The rock tile a module at `at` works on: the nearest one with ore within
 /// `range_tiles`, middle to middle, in the quarter in front of it, on any
-/// grid at its world level. Ties go to the lowest grid, then `(y, x)`.
+/// grid of its sector at its world level. Ties go to the lowest grid, then `(y, x)`.
 pub fn target(grids: &Grids, defs: &Defs, at: Position) -> Option<Position> {
     let grid = grids.get(at.grid)?;
     let facing = grid.level(at.z)?.tile_map.heading(at.x, at.y);
@@ -89,7 +89,7 @@ pub fn target(grids: &Grids, defs: &Defs, at: Position) -> Option<Position> {
     );
     let world_level = i32::from(grid.transform.level) + i32::from(at.z);
     let mut best: Option<(i64, Position)> = None;
-    for other in grids.iter() {
+    for other in grids.in_sector(grid.sector) {
         let z = i16::try_from(world_level - i32::from(other.transform.level)).ok();
         let Some((z, level)) = z.and_then(|z| Some((z, other.level(z)?))) else {
             continue;

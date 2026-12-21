@@ -99,7 +99,9 @@ pub enum TileKind {
     Battery,
     /// Asteroid rock, with ore in it for a mining module to take
     /// ([`crate::game::mining`]). Blocks movement.
-    Rock,
+    AsteroidRock,
+    /// A vein of rare ore in an asteroid: rock with better ore in it.
+    RareOreVein,
     /// Mining module: hangs on the outside of a hull, drills the rock in
     /// front of it and passes the ore inside ([`crate::game::mining`]).
     /// Blocks movement.
@@ -132,7 +134,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 33] = [
+    pub const ALL: [TileKind; 34] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -162,7 +164,8 @@ impl TileKind {
         TileKind::Scrubber,
         TileKind::OxygenGenerator,
         TileKind::Battery,
-        TileKind::Rock,
+        TileKind::AsteroidRock,
+        TileKind::RareOreVein,
         TileKind::MiningModule,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
@@ -603,7 +606,8 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         TileKind::Wall
         | TileKind::Window
         | TileKind::Space
-        | TileKind::Rock
+        | TileKind::AsteroidRock
+        | TileKind::RareOreVein
         | TileKind::MiningModule => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
@@ -647,8 +651,9 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         29 => Ok(TileKind::Scrubber),
         30 => Ok(TileKind::OxygenGenerator),
         31 => Ok(TileKind::Battery),
-        32 => Ok(TileKind::Rock),
+        32 => Ok(TileKind::AsteroidRock),
         33 => Ok(TileKind::MiningModule),
+        34 => Ok(TileKind::RareOreVein),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -689,7 +694,8 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Scrubber => 29,
         TileKind::OxygenGenerator => 30,
         TileKind::Battery => 31,
-        TileKind::Rock => 32,
+        TileKind::AsteroidRock => 32,
         TileKind::MiningModule => 33,
+        TileKind::RareOreVein => 34,
     }
 }

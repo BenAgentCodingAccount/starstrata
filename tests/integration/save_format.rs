@@ -176,6 +176,9 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::DebugBoardNextGrid,
         PlayerCommand::Dock,
         PlayerCommand::Undock,
+        PlayerCommand::Transit {
+            to: starstrata::game::sector::SectorId(1),
+        },
         PlayerCommand::Helm {
             forward: 1,
             strafe: -1,
@@ -676,6 +679,7 @@ fn sample_defs() -> starstrata::game::Defs {
         },
         stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
         skills: starstrata::game::Defs::builtin().skills.clone(),
+        sectors: starstrata::game::Defs::builtin().sectors.clone(),
     }
 }
 
@@ -699,6 +703,7 @@ fn sample_state() -> SimState {
         grids: vec![starstrata::game::state::GridRecord {
             id: 0,
             transform: (1, -2, 3, -4),
+            sector: starstrata::game::sector::SectorId(1),
             anchored: true,
             velocity: (4, -5, 6),
             lowest: -1,
@@ -868,6 +873,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             at: starstrata::game::world::Position::primary(1, 1),
         }),
         ComponentRecord::Projectile(starstrata::game::guns::Projectile {
+            sector: starstrata::game::sector::SectorId(1),
             at: (1, 2),
             level: 0,
             step: (3, 4),
@@ -1100,6 +1106,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // structure, tile definitions' `mining`, `ores` and `glow`,
     // `LevelRecord::mining`).
     (69, 0x71ed_6ad3_72f1_ac1d),
+    // 70: sectors (`sectors.ron`, `GridRecord::sector`, `Projectile::sector`,
+    // `PlayerCommand::Transit`), tile kinds `AsteroidRock` (32, was `Rock`)
+    // and `RareOreVein` (34).
+    (70, 0xe940_c074_d850_c341),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

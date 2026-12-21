@@ -955,6 +955,7 @@ fn every_saved_component_round_trips_in_codec_order() {
             at: crate::game::world::Position::primary(1, 1),
         }),
         ComponentRecord::Projectile(crate::game::guns::Projectile {
+            sector: crate::game::sector::SectorId::ASTEROID_BELT,
             at: (1, 2),
             level: 0,
             step: (3, 4),
@@ -1157,17 +1158,11 @@ fn grid_owners_are_saved_and_hashed() {
     use crate::game::grid::{GridId, GridOwner};
     let mut engine = GameEngine::new_demo_scene();
     let owners = |engine: &GameEngine| engine.grids().iter().map(|g| g.owner).collect::<Vec<_>>();
-    assert_eq!(
-        owners(&engine),
-        vec![
-            GridOwner::Player,
-            GridOwner::Player,
-            GridOwner::Neutral,
-            GridOwner::Neutral,
-            GridOwner::Neutral
-        ],
-        "station, shuttle, outpost, derelict, asteroid"
-    );
+    let all = owners(&engine);
+    let (ours, rest) = all.split_at(2);
+    assert_eq!(ours, [GridOwner::Player; 2], "station and shuttle");
+    let nobodys = |o: &GridOwner| *o == GridOwner::Neutral;
+    assert!(rest.iter().all(nobodys), "outpost, derelict, asteroids");
     let before = engine.canonical_hash();
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
     assert_eq!(owners(&loaded), owners(&engine));

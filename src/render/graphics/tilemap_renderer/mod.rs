@@ -368,6 +368,12 @@ impl TilemapRenderer {
                     a: 255,
                 }), // MiningModule #C48C30
                 TileStyle::Solid(Color {
+                    r: 122,
+                    g: 92,
+                    b: 170,
+                    a: 255,
+                }), // RareOreVein #7A5CAA
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

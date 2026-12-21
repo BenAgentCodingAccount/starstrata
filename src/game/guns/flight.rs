@@ -29,13 +29,16 @@ use crate::game::medical::{armor::hit_body, BodyPart};
 use crate::game::objects::footprint;
 use crate::game::read;
 use crate::game::schedule::with_grids;
+use crate::game::sector::SectorId;
 use crate::game::structure_damage::hit_tile;
 use crate::game::world::{Decoration, PersistId, Position, StepCooldown};
 
 /// A shot in flight. Distances are in 1/65536 tiles.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Projectile {
-    /// Where it is in world space.
+    /// The sector it flies in, whatever becomes of the grid it came from.
+    pub sector: SectorId,
+    /// Where it is in that sector's space.
     pub at: Point,
     /// The world level it flies on.
     pub level: i16,
@@ -213,7 +216,7 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
     );
     let targets = Targets::gather(world);
     let stop = grids
-        .iter()
+        .in_sector(shot.sector)
         .filter_map(|grid| {
             let (before, now) = poses(grids, grid, still);
             let on = (grid, before, now);
@@ -225,6 +228,7 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
     let on = |a: i64, b: i64| a + (i128::from(b - a) * i128::from(t) / i128::from(END)) as i64;
     let flew = ShotTrace {
         gun: shot.gun,
+        sector: shot.sector,
         level: shot.level,
         from: start,
         to: (on(start.0, end.0), on(start.1, end.1)),
@@ -240,7 +244,7 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
     trace::keep(world, flew);
     let rests_at = match stop {
         Some((_, obstacle)) => land(world, grids, &def, obstacle),
-        None if spent => tile_under(grids, end, shot.level),
+        None if spent => tile_under(grids, shot.sector, end, shot.level),
         None => {
             shot.at = end;
             shot.flown += go;
@@ -301,10 +305,15 @@ pub(super) fn strike(world: &mut World, who: Entity, part: BodyPart, def: &ShotD
     }
 }
 
-/// The tile under world point `at` on world level `level` something can
+/// The tile under point `at` of `sector` on world level `level` something can
 /// rest on: not a blocked one, and not space. The lowest grid id first.
-pub(super) fn tile_under(grids: &Grids, at: Point, level: i16) -> Option<Position> {
-    grids.iter().find_map(|grid| {
+pub(super) fn tile_under(
+    grids: &Grids,
+    sector: SectorId,
+    at: Point,
+    level: i16,
+) -> Option<Position> {
+    grids.in_sector(sector).find_map(|grid| {
         let z = level.checked_sub(grid.transform.level)?;
         let (x, y) = grid.transform.from_parent(at.0, at.1);
         let x = u16::try_from(x.div_euclid(TILE)).ok()?;

@@ -16,4 +16,5 @@ mod levels;
 mod render;
 mod renderer_headless;
 mod save_format;
+mod sectors;
 mod turned_docks;

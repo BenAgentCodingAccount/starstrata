@@ -76,7 +76,8 @@ fn covered(grids: &Grids, defs: &Defs, at: Position) -> bool {
     let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
     let (x, y) = grid.transform.to_parent(middle(at.x), middle(at.y));
     let world_level = i32::from(grid.transform.level) + i32::from(at.z);
-    grids.iter().filter(|g| g.id != at.grid).any(|other| {
+    let mut others = grids.in_sector(grid.sector).filter(|g| g.id != at.grid);
+    others.any(|other| {
         let z = i16::try_from(world_level - i32::from(other.transform.level));
         let Some(level) = z.ok().and_then(|z| other.level(z)) else {
             return false;
