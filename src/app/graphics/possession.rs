@@ -114,8 +114,8 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
 
 /// Act on `input` with nobody possessed: a click or a drag selects
 /// ([`selection`]), a double click possesses, a right click gives the selected
-/// orders (with nobody selected it looks), and the climb keys change the level
-/// in view. B opens the build palette; with a build tool in hand, a press
+/// orders (with nobody selected it looks), the climb keys change the level
+/// in view, and `[` and `]` the grid. B opens the build palette; with a build tool in hand, a press
 /// plans with it (`build_mode.rs`). The held keys pan (`held.rs`). Anything else needs a body, and
 /// says so.
 pub(super) fn handle_free_input(
@@ -163,6 +163,14 @@ pub(super) fn handle_free_input(
         I::ClimbDown => {
             if !engine.look_at_next_level(false) {
                 ui.say("No level below");
+            }
+        }
+        // Another grid in view: the camera starts over on its middle.
+        I::LookAtGrid { forward } => {
+            if engine.look_at_next_grid(forward) {
+                super::glue::start_camera(backend, engine);
+            } else {
+                ui.say("No other grid");
             }
         }
         I::Up

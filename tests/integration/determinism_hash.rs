@@ -327,7 +327,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// and the raider character are in the saved definitions.
 /// Updated for fire (SAVE_VERSION 64): what burns and `fire.ron` are in
 /// the saved definitions; nothing in the demo burns.
-const DEMO_SCENE_HASH_1000: u64 = 11744148196130465259;
+/// Updated for the derelict (RTS-P3-05): a fourth grid, its reactor out of
+/// fuel, its raider and its stocked storage.
+const DEMO_SCENE_HASH_1000: u64 = 5604572774582870858;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -506,7 +508,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the gases and life support (SAVE_VERSION 62).
 /// Updated for sides and the combat AI's definitions (SAVE_VERSION 63).
 /// Updated for fire's definitions (SAVE_VERSION 64).
-const DEMO_CREW_HASH_3000: u64 = 15824436906107352072;
+/// Updated for the derelict (RTS-P3-05).
+const DEMO_CREW_HASH_3000: u64 = 5105141154426246704;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -577,9 +580,9 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     assert!(units > 0, "the storage room has storage units");
     assert_eq!(
         ids.len(),
-        27 + units + carried,
-        "demo scene has 1 player + 4 crew + 5 ground items + 17 reactors, its \
-         storage units, and the outfits and stock they hold"
+        29 + units + carried,
+        "demo scene has 1 player + 4 crew + 5 ground items + 18 reactors + the \
+         derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
         assert_eq!(
@@ -712,8 +715,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     assert_eq!(crew_count, 4, "exactly 4 crew");
     assert_eq!(item_count, 5, "exactly 5 items on the ground");
     assert_eq!(
-        reactor_count, 17,
-        "15 reactors on the station (engineering and the hall below), one on the shuttle and one on the outpost"
+        reactor_count, 18,
+        "15 reactors on the station (engineering and the hall below), one on the shuttle, one on the outpost and one on the derelict"
     );
 
     // Verify hash matches

@@ -72,6 +72,12 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("fire", alone(starstrata::game::fire::fire_system)),
         ("light", alone(light_system)),
         ("item", alone(item_system)),
+        (
+            "projectile",
+            alone(starstrata::game::guns::projectile_system),
+        ),
+        ("gun", alone(starstrata::game::guns::gun_system)),
+        ("recharge", alone(starstrata::game::guns::recharge_system)),
         ("combat", alone(starstrata::game::ai::combat_system)),
         ("crew_plan", alone(crew_plan_system)),
         ("crew_move", alone(crew_move_system)),

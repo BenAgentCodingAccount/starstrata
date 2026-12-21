@@ -1,4 +1,5 @@
-//! The demo's grids are fully lit and have power to spare.
+//! The demo's grids are fully lit and have power to spare: all but the
+//! derelict, dark until someone refuels its reactor.
 
 use crate::game::objects::object_at;
 use crate::game::world::{Position, TileKind};
@@ -13,7 +14,8 @@ fn every_walkable_tile_of_every_grid_is_lit() {
     engine.tick();
     let defs = engine.defs().clone();
     let mut dark = Vec::new();
-    for grid in engine.grids().iter() {
+    let derelict = super::derelict::derelict(&engine);
+    for grid in engine.grids().iter().filter(|g| g.id != derelict) {
         for (z, level) in grid.levels.iter() {
             let map = &level.tile_map;
             for y in 0..map.height() {
@@ -45,7 +47,8 @@ fn every_walkable_tile_of_every_grid_is_lit() {
 fn every_light_and_machine_is_powered_with_power_to_spare() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    for grid in engine.grids().iter() {
+    let derelict = super::derelict::derelict(&engine);
+    for grid in engine.grids().iter().filter(|g| g.id != derelict) {
         for (z, level) in grid.levels.iter() {
             let power = &level.power;
             for &(x, y, wall) in level.tile_map.fixtures().keys() {

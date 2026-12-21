@@ -85,12 +85,19 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
         for door in opened_doors.iter().copied() {
             // Only a person in the doorway stops it closing; items
             // there are pushed out.
-            if here == door || next == Some(door) || person_at(world, door) {
+            // A docked port stays unsealed while they go through the
+            // port across from it too.
+            let across = grids.docks.across(door).map(|p| p.position());
+            let passing = across.is_some_and(|a| here == a || next == Some(a));
+            if here == door || next == Some(door) || passing || person_at(world, door) {
                 still_open.push(door);
                 continue;
             }
             if let Some(level) = grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z)) {
-                level.tile_map.close_door(door.x, door.y);
+                // A door closes; a docked port's airlock seals again.
+                if !level.tile_map.close_door(door.x, door.y) {
+                    level.tile_map.seal_airlock(door.x, door.y);
+                }
                 push_items_off(world, door, &level.tile_map);
             }
         }
@@ -113,6 +120,20 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
     }
 
     let next = path[0];
+
+    // Into a docked port's airlock with either side sealed: unseal both,
+    // as a door is opened, and wait; they are sealed again behind
+    // (`crate::game::dock::open_docked_airlocks`).
+    let unsealed = crate::game::dock::open_docked_airlocks(grids, next);
+    if !unsealed.is_empty() {
+        for port in unsealed {
+            remember_door(world, entity, port);
+        }
+        if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
+            c.0 = move_speed.saturating_sub(1);
+        }
+        return;
+    }
 
     // A step onto another grid crosses a dock: allowed only from a
     // docked port to the port across from it, when that one is open.

@@ -1041,10 +1041,13 @@ fn every_component_of_a_saved_entity_has_a_codec() {
     }
     let saved: Vec<&str> = components::CODECS.iter().map(|c| (c.type_name)()).collect();
     // Saved apart from the component list: the id itself, and the player
-    // marker (`SimState::player`).
+    // marker (`SimState::player`). Never saved: the combat AI's mark,
+    // set anew each tick before anyone reads it (the derelict's raider
+    // has it).
     let elsewhere = [
         std::any::type_name::<PersistId>(),
         std::any::type_name::<crate::game::test_room::Player>(),
+        std::any::type_name::<crate::game::ai::Engaged>(),
     ];
     let entities: Vec<bevy_ecs::entity::Entity> = engine
         .ecs
@@ -1154,8 +1157,13 @@ fn grid_owners_are_saved_and_hashed() {
     let owners = |engine: &GameEngine| engine.grids().iter().map(|g| g.owner).collect::<Vec<_>>();
     assert_eq!(
         owners(&engine),
-        vec![GridOwner::Player, GridOwner::Player, GridOwner::Neutral],
-        "station, shuttle, outpost"
+        vec![
+            GridOwner::Player,
+            GridOwner::Player,
+            GridOwner::Neutral,
+            GridOwner::Neutral
+        ],
+        "station, shuttle, outpost, derelict"
     );
     let before = engine.canonical_hash();
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");

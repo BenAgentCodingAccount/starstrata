@@ -146,6 +146,8 @@ pub(super) fn handle_game_input(
         I::DebugStartFire => {
             engine.debug_start_fire();
         }
+        // The view is the possessed person's own grid.
+        I::LookAtGrid { .. } => {}
         I::ToggleInternals | I::DebugHurt | I::DebugHeal => {
             if let Some(command) = starstrata::render::input::medical_command(input) {
                 engine.enqueue(command);

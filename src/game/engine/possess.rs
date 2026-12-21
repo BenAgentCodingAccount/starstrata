@@ -116,6 +116,42 @@ impl GameEngine {
         true
     }
 
+    /// With nobody possessed, look at the next grid (`forward`) or the one
+    /// before, in id order, round from the last to the first: the level
+    /// of it at the world level in view, else its level 0, else its
+    /// lowest. Nobody moves. Returns whether the view moved (not with
+    /// someone possessed, or only one grid).
+    pub fn look_at_next_grid(&mut self, forward: bool) -> bool {
+        if self.player().is_some() {
+            return false;
+        }
+        let ids: Vec<GridId> = self.grids().iter().map(|g| g.id).collect();
+        let here = self.view_grid();
+        let world_level = i32::from(here.transform.level) + i32::from(self.view_z());
+        let Some(at) = ids.iter().position(|&id| id == here.id) else {
+            return false;
+        };
+        let n = ids.len();
+        let next = if forward {
+            (at + 1) % n
+        } else {
+            (at + n - 1) % n
+        };
+        if next == at {
+            return false;
+        }
+        let Some(grid) = self.grids().get(ids[next]) else {
+            return false;
+        };
+        let same = i16::try_from(world_level - i32::from(grid.transform.level)).ok();
+        let z = same
+            .filter(|&z| grid.levels.contains(z))
+            .or_else(|| grid.levels.contains(0).then_some(0))
+            .unwrap_or(grid.levels.lowest());
+        self.view = Some((grid.id, z));
+        true
+    }
+
     /// The player's person ([`crate::game::allegiance`]) with the lowest
     /// `PersistId`.
     pub fn first_person(&self) -> Option<Entity> {

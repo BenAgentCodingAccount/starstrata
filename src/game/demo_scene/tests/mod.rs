@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod derelict;
 mod medbay;
 mod power;
 use crate::game::world::{TileKind, Underlay};
@@ -162,7 +163,11 @@ fn demo_validate_demo_routines_passes() {
 fn demo_shuttle_starts_docked_with_air_and_power() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    assert_eq!(engine.grids().len(), 3, "station, shuttle and outpost");
+    assert_eq!(
+        engine.grids().len(),
+        4,
+        "station, shuttle, outpost and derelict"
+    );
     let ship = engine.grids().get(crate::game::GridId(1)).expect("shuttle");
     assert!(!ship.anchored);
     assert_eq!(ship.transform, SHUTTLE_TRANSFORM);
@@ -304,10 +309,13 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
             }
         }
     }
+    // The derelict's breached store leaks by design: not counted.
+    let derelict = derelict::derelict(&engine);
     let total = |engine: &GameEngine| -> u64 {
         engine
             .grids()
             .iter()
+            .filter(|g| g.id != derelict)
             .map(|g| {
                 let mut sum = 0;
                 for y in 0..g.level(0).unwrap().tile_map.height() {
@@ -565,6 +573,13 @@ fn debug_boarding_moves_the_player_between_grids() {
     engine.tick();
     let on_outpost = engine.player_position().unwrap();
     assert_eq!((on_outpost.grid, on_outpost.z), (crate::game::GridId(2), 0));
+    // ...then the derelict...
+    engine.enqueue(PlayerCommand::DebugBoardNextGrid);
+    engine.tick();
+    assert_eq!(
+        engine.player_position().unwrap().grid,
+        derelict::derelict(&engine)
+    );
     // ...and boarding again wraps round to the station.
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
     engine.tick();

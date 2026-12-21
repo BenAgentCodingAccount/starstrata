@@ -110,6 +110,9 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::DebugStartFire => {
                     engine.debug_start_fire();
                 }
+                StarstrataInput::LookAtGrid { forward } => {
+                    engine.look_at_next_grid(forward);
+                }
                 StarstrataInput::ToggleInternals
                 | StarstrataInput::DebugHurt
                 | StarstrataInput::DebugHeal => {

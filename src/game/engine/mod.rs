@@ -240,13 +240,56 @@ impl GameEngine {
         }
         let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
         let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
+        let derelict = engine.spawn_derelict();
         // Every storage tile of every grid gets its hidden container, and
-        // the station's are stocked.
+        // the station's and the derelict's are stocked.
         crate::game::storage::spawn_units(&mut engine.ecs);
         crate::game::demo_scene::stock_storage(&mut engine.ecs);
+        crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
+    }
+
+    /// The demo derelict (`crate::game::demo_scene::build_derelict`): a
+    /// neutral grid, still, with air but for its breached store (vacuum
+    /// from the start), a reactor
+    /// out of fuel and a raider waiting. Its storage is stocked later, once
+    /// every grid has its units. Returns its id.
+    fn spawn_derelict(&mut self) -> crate::game::GridId {
+        use crate::game::demo_scene::{
+            build_derelict, DERELICT_RAIDER, DERELICT_REACTOR, DERELICT_TRANSFORM,
+        };
+        let derelict = self.grids_mut().spawn_grid(
+            Levels::single(Level::new(build_derelict())),
+            DERELICT_TRANSFORM,
+            false,
+        );
+        let ship = self.grids_mut().get_mut(derelict).expect("just spawned");
+        ship.owner = crate::game::grid::GridOwner::Neutral;
+        for (_, level) in ship.levels.iter_mut() {
+            // Air, but none in the breached store: it went long ago.
+            level.atmos = Atmosphere::new_filled(&level.tile_map);
+            let ((x0, y0), (x1, y1)) = crate::game::demo_scene::DERELICT_STORE;
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let _ = level
+                        .atmos
+                        .set_mix(x, y, crate::game::atmosphere::GasMix::empty());
+                }
+            }
+        }
+        let (rx, ry) = DERELICT_REACTOR;
+        let reactor = Position::new(derelict, rx, ry, 0);
+        let empty = crate::game::power::fuel::ReactorFuel(0);
+        let _ = self.spawn_with_id((reactor, Decoration { kind: 1 }, empty));
+        let (x, y) = DERELICT_RAIDER;
+        crate::game::ai::raiders::spawn_raider(
+            &mut self.ecs,
+            Position::new(derelict, x, y, 0),
+            crate::game::ai::raiders::RAIDER_FACTION,
+        );
+        derelict
     }
 
     /// The primary grid's base level (level 0), for scene setup and tests.

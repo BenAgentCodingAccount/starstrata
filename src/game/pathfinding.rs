@@ -293,6 +293,10 @@ fn steps_across(grids: &Grids, defs: &Defs, p: Position, out: &mut Vec<(Position
         };
         if crew_can_stand(defs, level, n.x, n.y) {
             out.push((n, 1 + enter_cost(defs, &level.tile_map, n.x, n.y)));
+        } else if crate::game::dock::sealed_docked_airlock(grids, defs, n) {
+            // Crew cycle a docked port's airlock as they open a door.
+            let cost = enter_cost(defs, &level.tile_map, n.x, n.y) + DOOR_EXTRA_COST;
+            out.push((n, 1 + cost));
         }
     }
     for (n, way) in vertical::vertical_moves(grids, defs, p) {

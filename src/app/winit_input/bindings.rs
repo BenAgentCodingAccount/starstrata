@@ -58,6 +58,8 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::F9, I::DebugHeal),
         (K::F10, I::DebugSpawnRaiders),
         (K::F11, I::DebugStartFire),
+        (K::BracketLeft, I::LookAtGrid { forward: false }),
+        (K::BracketRight, I::LookAtGrid { forward: true }),
     ]
 };
 
@@ -147,6 +149,10 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::DebugHeal => (Group::Debug, "Heal yourself"),
         I::DebugSpawnRaiders => (Group::Debug, "Bring in armed raiders"),
         I::DebugStartFire => (Group::Debug, "Set a box alight ahead"),
+        I::LookAtGrid { forward: false } => {
+            (Group::Camera, "Look at the grid before (free camera)")
+        }
+        I::LookAtGrid { forward: true } => (Group::Camera, "Look at the next grid (free camera)"),
         _ => return None,
     })
 }

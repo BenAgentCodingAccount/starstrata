@@ -247,8 +247,11 @@ mod tests {
         assert_eq!(boxed((195.0, 195.0), (150.0, 150.0)), 1);
         assert_eq!(boxed((150.0, 150.0), (185.0, 250.0)), 0);
         cam.set_zoom(2.0);
+        // Everyone of ours: not the derelict's raider, also in view.
         let everyone = people_in_box(&engine, &cam, (0.0, 0.0), (400.0, 400.0));
-        assert_eq!(everyone.len(), engine.people_in_view().len());
+        let ours = engine.people_in_view().into_iter();
+        let ours = ours.filter(|p| engine.can_command(p.who)).count();
+        assert_eq!(everyone.len(), ours);
         assert!(everyone.len() > 1);
     }
 

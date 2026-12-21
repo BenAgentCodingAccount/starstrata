@@ -442,6 +442,21 @@ impl TileMap {
                 .is_ok()
     }
 
+    /// Seal the airlock at (x, y) if it is an unsealed airlock; any other
+    /// tile is left as it is. Returns `true` when it sealed one.
+    pub fn seal_airlock(&mut self, x: u16, y: u16) -> bool {
+        let open = matches!(
+            (self.tile(x, y), self.state(x, y)),
+            (
+                Some(TileKind::Airlock),
+                Some(TileState::Airlock { sealed: false })
+            )
+        );
+        open && self
+            .set_state(x, y, TileState::Airlock { sealed: true })
+            .is_ok()
+    }
+
     /// Set the dynamic state for a tile.
     pub fn set_state(&mut self, x: u16, y: u16, state: TileState) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
