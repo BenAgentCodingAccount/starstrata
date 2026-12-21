@@ -33,7 +33,7 @@ pub(super) struct Possession {
 
 impl Possession {
     /// A click on person `id` at `now`: whether it makes a double click.
-    fn clicked(&mut self, id: u64, now: Instant) -> bool {
+    pub(super) fn clicked(&mut self, id: u64, now: Instant) -> bool {
         let double = self
             .click
             .is_some_and(|(who, when)| who == id && now.duration_since(when) <= DOUBLE_CLICK);
@@ -58,7 +58,7 @@ pub(super) fn toggle(engine: &mut GameEngine, ui: &mut UiState) {
 }
 
 /// Possess `who`, unless they are dead.
-fn possess(who: Entity, engine: &mut GameEngine, ui: &mut UiState) {
+pub(super) fn possess(who: Entity, engine: &mut GameEngine, ui: &mut UiState) {
     let health = engine.health_of(who);
     if health.is_some_and(|h| h.stage == Stage::Dead) {
         ui.say("They are dead");

@@ -1,0 +1,150 @@
+//! Alerts for the free camera's bar: what is going wrong on the player's
+//! side right now, each with where to look. Worked out afresh from the
+//! world when asked (`GameEngine::alerts`), never kept; one of each kind at
+//! most, the first found (grids by id, levels upward, tiles row by row,
+//! people by `PersistId`).
+//!
+//! - Low fuel: a reactor on the player's grids below the line where crew
+//!   are sent to refuel it (`refuel_below`, `decorations.ron`).
+//! - Vacuum: a tile that holds air on the player's grids, below the
+//!   pressure that hurts an unsealed body (`medical.ron` `vacuum`).
+//! - High CO2: such a tile with enough carbon dioxide to hurt a breath
+//!   (`medical.ron` `breathing.hypercapnia`).
+//! - Hostiles: someone hostile to the player, up and about, on a grid
+//!   docked together with (the same dock tree as) one of the player's
+//!   people still alive. A hostile alone on a derelict is no alert.
+//! - Crew down: one of the player's people down (critical or knocked
+//!   down) but alive.
+
+use bevy_ecs::entity::Entity;
+
+use super::super::engine::GameEngine;
+use crate::game::allegiance::allegiance_of;
+use crate::game::atmosphere::{holds_air, Gas};
+use crate::game::grid::{GridId, GridOwner};
+use crate::game::medical::{Body, Stage};
+use crate::game::people::people;
+use crate::game::power::fuel::fuel_of;
+use crate::game::read;
+use crate::game::world::{Decoration, PersistId, Position};
+
+/// What an alert is about.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AlertKind {
+    LowFuel,
+    Vacuum,
+    HighCo2,
+    Hostiles,
+    CrewDown,
+}
+
+/// An alert and where to look for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Alert {
+    pub kind: AlertKind,
+    pub at: Position,
+}
+
+impl GameEngine {
+    /// What is going wrong on the player's side now, in [`AlertKind`]
+    /// order (see the module docs).
+    pub fn alerts(&self) -> Vec<Alert> {
+        let found = [
+            (AlertKind::LowFuel, self.low_fuel()),
+            (AlertKind::Vacuum, self.bad_air(AlertKind::Vacuum)),
+            (AlertKind::HighCo2, self.bad_air(AlertKind::HighCo2)),
+            (AlertKind::Hostiles, self.hostile_near()),
+            (AlertKind::CrewDown, self.crew_down()),
+        ];
+        let found = found.into_iter();
+        found
+            .filter_map(|(kind, at)| Some(Alert { kind, at: at? }))
+            .collect()
+    }
+
+    fn players(&self, grid: GridId) -> bool {
+        self.grids().get(grid).is_some_and(|g| g.owner.is_player())
+    }
+
+    fn low_fuel(&self) -> Option<Position> {
+        let mut low: Vec<(u64, Position)> = read::with::<Decoration>(&self.ecs)
+            .filter_map(|(e, _)| Some((e.id(), e.get::<PersistId>()?.0, *e.get::<Position>()?)))
+            .filter(|&(_, _, at)| self.players(at.grid))
+            .filter(|&(e, ..)| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.refuel_below))
+            .map(|(_, id, at)| (id, at))
+            .collect();
+        low.sort_unstable_by_key(|&(id, _)| id);
+        low.first().map(|&(_, at)| at)
+    }
+
+    /// The first tile that holds air on the player's grids whose air is
+    /// `kind` (vacuum or too much carbon dioxide).
+    fn bad_air(&self, kind: AlertKind) -> Option<Position> {
+        let medical = &self.defs().medical;
+        let bad = |air: crate::game::atmosphere::GasMix| match kind {
+            AlertKind::Vacuum => air.pressure_pa() < medical.vacuum.below_pa,
+            _ => {
+                medical
+                    .breathing
+                    .hypercapnia_per_tick(air.partial_pa(Gas::CO2))
+                    > 0
+            }
+        };
+        for grid in self.grids().iter().filter(|g| g.owner.is_player()) {
+            for (z, level) in grid.levels.iter() {
+                let map = &level.tile_map;
+                for y in 0..map.height() {
+                    for x in 0..map.width() {
+                        if holds_air(map, x, y) && bad(level.atmos.mix(x, y)) {
+                            return Some(Position::new(grid.id, x, y, z));
+                        }
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Everyone with a body, by `PersistId`: `(entity, where, side, stage,
+    /// down)`.
+    fn bodies(&self) -> Vec<(Entity, Position, GridOwner, Stage, bool)> {
+        let def = &self.defs().medical;
+        let mut all: Vec<(u64, Entity, Position, GridOwner, Stage, bool)> = people(&self.ecs)
+            .filter_map(|e| {
+                let body = e.get::<Body>()?;
+                let side = allegiance_of(&self.ecs, e.id());
+                let at = *e.get::<Position>()?;
+                let id = e.get::<PersistId>()?.0;
+                Some((id, e.id(), at, side, body.stage(def), body.downed(def)))
+            })
+            .collect();
+        all.sort_unstable_by_key(|&(id, ..)| id);
+        all.into_iter()
+            .map(|(_, e, at, side, stage, down)| (e, at, side, stage, down))
+            .collect()
+    }
+
+    fn hostile_near(&self) -> Option<Position> {
+        let docks = &self.grids().docks;
+        let bodies = self.bodies();
+        let ours: Vec<GridId> = bodies
+            .iter()
+            .filter(|b| b.2.is_player() && b.3 != Stage::Dead)
+            .map(|b| docks.root(b.1.grid))
+            .collect();
+        bodies
+            .iter()
+            .filter(|b| b.2.is_hostile_to(GridOwner::Player) && !b.4)
+            .find(|b| ours.contains(&docks.root(b.1.grid)))
+            .map(|b| b.1)
+    }
+
+    fn crew_down(&self) -> Option<Position> {
+        let bodies = self.bodies().into_iter();
+        let mut down = bodies.filter(|b| b.2.is_player() && b.4 && b.3 != Stage::Dead);
+        down.next().map(|b| b.1)
+    }
+}
+
+#[cfg(test)]
+mod tests;

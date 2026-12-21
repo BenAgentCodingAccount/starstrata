@@ -56,7 +56,7 @@ impl SelectedPawns {
     }
 
     /// A click on `id`, or on nobody.
-    fn click(&mut self, id: Option<u64>, shift: bool) {
+    pub(super) fn click(&mut self, id: Option<u64>, shift: bool) {
         match (id, shift) {
             (Some(id), true) => match self.ids.binary_search(&id) {
                 Ok(i) => {

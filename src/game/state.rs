@@ -211,6 +211,8 @@ pub struct GridRecord {
     pub levels: Vec<LevelRecord>,
     /// Whose grid it is (`GridOwner`). SAVE_VERSION 58+.
     pub owner: crate::game::grid::GridOwner,
+    /// What it is called, empty for none. SAVE_VERSION 65+.
+    pub name: String,
 }
 
 /// One level of a grid in a save: its tiles and air.
@@ -323,6 +325,7 @@ mod tests {
                 velocity: (0, 0, 0),
                 lowest: 0,
                 owner: crate::game::grid::GridOwner::Player,
+                name: String::new(),
                 levels: vec![LevelRecord {
                     tile_overrides: Default::default(),
                     tile_headings: Default::default(),

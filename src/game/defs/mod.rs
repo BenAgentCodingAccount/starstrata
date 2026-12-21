@@ -113,6 +113,19 @@ fn yes() -> bool {
     true
 }
 
+/// Which tab of the free camera's build palette a buildable kind is
+/// listed under (materials have a tab of their own, as do the tools).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum PaletteTab {
+    /// Dragged out in lines: walls, windows, floor, subfloor, cables.
+    Linear,
+    /// Ways through and machines: doors, airlocks, stairs, power and life
+    /// support, lights.
+    DoorsPower,
+    /// Furniture, storage and medical equipment.
+    FurnitureMed,
+}
+
 /// One buildable structure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StructureDef {
@@ -120,6 +133,8 @@ pub struct StructureDef {
     pub structure: Structure,
     /// Shown in the build menu and on sites.
     pub name: String,
+    /// The build palette's tab it is listed under.
+    pub palette: PaletteTab,
     /// `(item id, count)` taken when a site is placed, refunded when it is
     /// cancelled or deconstructed.
     pub cost: Vec<(u16, u16)>,

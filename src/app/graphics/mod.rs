@@ -15,6 +15,7 @@ mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
 mod possession;
+mod rts_bar;
 mod screens;
 mod selection;
 mod state;
@@ -79,8 +80,9 @@ pub(crate) fn run_graphics_loop(
 
 /// Send this frame's queued inputs to the open screen, or to the game when
 /// none is open. With no screen open, clicks on the speed buttons are
-/// theirs, clicks on the inventory tab or panel are the panel's, and so are
-/// keys while its popup is open. Returns `true` to quit.
+/// theirs, clicks on the free camera's bar are the bar's, clicks on the
+/// inventory tab or panel are the panel's, and so are keys while its popup
+/// is open. Returns `true` to quit.
 fn route_inputs(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -92,6 +94,7 @@ fn route_inputs(
     for input in std::mem::take(&mut handler.inputs) {
         if !ui.screens.any_open()
             && (top_hud::click(input, backend, handler, &mut ui.time)
+                || rts_bar::click(input, engine, backend, handler, ui)
                 || to_inventory(input, engine, backend, handler, ui))
         {
             continue;

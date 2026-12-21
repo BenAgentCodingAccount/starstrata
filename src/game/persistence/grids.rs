@@ -24,6 +24,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         lowest: grid.levels.lowest(),
         levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
         owner: grid.owner,
+        name: grid.name.clone(),
     }
 }
 
@@ -95,6 +96,7 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
         record.anchored,
     );
     grid.owner = record.owner;
+    grid.name.clone_from(&record.name);
     let (vx, vy, vangle) = record.velocity;
     grid.velocity = GridVelocity {
         x: vx,

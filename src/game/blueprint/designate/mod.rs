@@ -1,6 +1,6 @@
 //! Planning many blueprints at once, as the free camera's build mode does:
 //! a straight line of one build, taking down the top layer of everything
-//! in a rectangle, and cancelling every blueprint in one.
+//! in a rectangle, and cancelling every blueprint and site in one.
 //!
 //! Lines and rectangles are on one level of one grid: the start's.
 
@@ -8,6 +8,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{can_be_done, cancel_blueprint, planned, Blueprint};
+use crate::game::construction::ConstructionSite;
 use crate::game::construction::SiteAction;
 use crate::game::grid::Grids;
 use crate::game::objects::{object_at, site_options_at};
@@ -142,12 +143,28 @@ fn takes_down(world: &World, grids: &Grids, at: Position) -> Option<SiteAction> 
 
 /// The blueprints in the rectangle `a`..`b`, in `PersistId` order.
 pub fn blueprints_in(world: &World, a: Position, b: Position) -> Vec<(Entity, Position)> {
+    with_in::<Blueprint>(world, a, b)
+}
+
+/// The construction sites (builds, mounts, repairs, taking down) in the
+/// rectangle `a`..`b`, in `PersistId` order.
+pub fn sites_in(world: &World, a: Position, b: Position) -> Vec<(Entity, Position)> {
+    with_in::<ConstructionSite>(world, a, b)
+}
+
+/// The entities with a `C` in the rectangle `a`..`b` (on `a`'s grid and
+/// level), in `PersistId` order.
+fn with_in<C: bevy_ecs::component::Component>(
+    world: &World,
+    a: Position,
+    b: Position,
+) -> Vec<(Entity, Position)> {
     let inside = |p: &Position| {
         (p.grid, p.z) == (a.grid, a.z)
             && (a.x.min(b.x)..=a.x.max(b.x)).contains(&p.x)
             && (a.y.min(b.y)..=a.y.max(b.y)).contains(&p.y)
     };
-    let mut found: Vec<(u64, Entity, Position)> = read::with::<Blueprint>(world)
+    let mut found: Vec<(u64, Entity, Position)> = read::with::<C>(world)
         .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
         .filter(|(_, _, p)| inside(p))
         .collect();
@@ -155,14 +172,25 @@ pub fn blueprints_in(world: &World, a: Position, b: Position) -> Vec<(Entity, Po
     found.into_iter().map(|(_, e, p)| (e, p)).collect()
 }
 
-/// Cancel every blueprint in the rectangle `a`..`b`, freeing what was set
-/// aside for them where it lies. Returns how many.
-pub fn cancel_in(world: &mut World, a: Position, b: Position) -> usize {
-    let found = blueprints_in(world, a, b);
-    for &(bp, _) in &found {
+/// Cancel every blueprint and construction site in the rectangle `a`..`b`.
+/// A blueprint frees what was set aside for it where it lies
+/// ([`cancel_blueprint`]); a site gives back what placing it cost, put
+/// down on its tile, or beside it where that blocks (a wall being taken
+/// down), as a broken tile's site does. Whoever worked on a site stops on
+/// their next tick. Returns how many were cancelled.
+pub fn cancel_in(world: &mut World, grids: &Grids, a: Position, b: Position) -> usize {
+    let blueprints = blueprints_in(world, a, b);
+    for &(bp, _) in &blueprints {
         cancel_blueprint(world, bp);
     }
-    found.len()
+    let sites = sites_in(world, a, b);
+    for &(_, at) in &sites {
+        let cost = crate::game::systems::clear_site(world, at);
+        if let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) {
+            crate::game::systems::put_down_near(world, &level.tile_map, at, cost);
+        }
+    }
+    blueprints.len() + sites.len()
 }
 
 #[cfg(test)]

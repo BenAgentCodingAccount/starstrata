@@ -51,6 +51,18 @@ pub fn mode_badge(role: Option<&str>, win_w: u32) -> UiElement {
     }
 }
 
+/// The tool in hand in the free camera's build mode (`text`), under the
+/// mode badge at the top of a window `win_w` wide, for as long as it is.
+pub fn tool_badge(text: String, win_w: u32) -> UiElement {
+    UiElement::TextBlock {
+        anchor: Anchor::Center,
+        x: (win_w / 2) as i32,
+        y: LEVEL_MARGIN + ONE_LINE_HEIGHT + ONE_LINE_HEIGHT / 2,
+        lines: vec![text],
+        size: 1400,
+    }
+}
+
 /// What the player is doing, under the level badge in a window `win_w`
 /// wide: "Lying down" while they rest, "Pulling <name>" (`pulling`).
 /// `None` when neither.

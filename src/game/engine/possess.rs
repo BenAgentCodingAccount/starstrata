@@ -12,7 +12,7 @@ use crate::game::people::people;
 use crate::game::pull::Pulling;
 use crate::game::routine::CrewRole;
 use crate::game::test_room::Player;
-use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Routine};
+use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Position, Routine};
 
 impl GameEngine {
     /// Possess `entity`: the player's input goes to them and the view is
@@ -127,7 +127,6 @@ impl GameEngine {
         }
         let ids: Vec<GridId> = self.grids().iter().map(|g| g.id).collect();
         let here = self.view_grid();
-        let world_level = i32::from(here.transform.level) + i32::from(self.view_z());
         let Some(at) = ids.iter().position(|&id| id == here.id) else {
             return false;
         };
@@ -137,10 +136,20 @@ impl GameEngine {
         } else {
             (at + n - 1) % n
         };
-        if next == at {
+        next != at && self.look_at_grid(ids[next])
+    }
+
+    /// With nobody possessed, look at `grid` (a grid tab): its level at the
+    /// world level in view, else its level 0, else its lowest. Nobody
+    /// moves. Returns whether the view is on it now (not with someone
+    /// possessed, or no such grid).
+    pub fn look_at_grid(&mut self, grid: GridId) -> bool {
+        if self.player().is_some() {
             return false;
         }
-        let Some(grid) = self.grids().get(ids[next]) else {
+        let here = self.view_grid();
+        let world_level = i32::from(here.transform.level) + i32::from(self.view_z());
+        let Some(grid) = self.grids().get(grid) else {
             return false;
         };
         let same = i16::try_from(world_level - i32::from(grid.transform.level)).ok();
@@ -149,6 +158,20 @@ impl GameEngine {
             .or_else(|| grid.levels.contains(0).then_some(0))
             .unwrap_or(grid.levels.lowest());
         self.view = Some((grid.id, z));
+        true
+    }
+
+    /// With nobody possessed, look at the level `at` is on (an alert's
+    /// place). Nobody moves. Returns whether the view is there now.
+    pub fn look_at_place(&mut self, at: Position) -> bool {
+        let there = self
+            .grids()
+            .get(at.grid)
+            .is_some_and(|g| g.levels.contains(at.z));
+        if self.player().is_some() || !there {
+            return false;
+        }
+        self.view = Some((at.grid, at.z));
         true
     }
 

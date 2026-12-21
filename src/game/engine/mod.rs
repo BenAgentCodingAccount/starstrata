@@ -198,6 +198,7 @@ impl GameEngine {
         }
         let demo = setup_demo_scene(&mut engine.ecs);
         engine.set_player(demo.player);
+        engine.grids_mut().primary_mut().name = "Station".to_string();
         // The reactor hall on the lower deck.
         for (x, y) in crate::game::demo_levels::HALL_REACTORS {
             let _ = engine.spawn_with_id((
@@ -216,6 +217,7 @@ impl GameEngine {
             .get_mut(shuttle)
             .expect("shuttle just spawned");
         ship.owner = crate::game::grid::GridOwner::Player;
+        ship.name = "Shuttle".to_string();
         for (_, level) in ship.levels.iter_mut() {
             level.atmos = Atmosphere::new_filled(&level.tile_map);
         }
@@ -235,6 +237,7 @@ impl GameEngine {
             .get_mut(outpost)
             .expect("outpost just spawned");
         station.owner = crate::game::grid::GridOwner::Neutral;
+        station.name = "Outpost".to_string();
         for (_, level) in station.levels.iter_mut() {
             level.atmos = Atmosphere::new_filled(&level.tile_map);
         }
@@ -267,6 +270,7 @@ impl GameEngine {
         );
         let ship = self.grids_mut().get_mut(derelict).expect("just spawned");
         ship.owner = crate::game::grid::GridOwner::Neutral;
+        ship.name = "Derelict".to_string();
         for (_, level) in ship.levels.iter_mut() {
             // Air, but none in the breached store: it went long ago.
             level.atmos = Atmosphere::new_filled(&level.tile_map);

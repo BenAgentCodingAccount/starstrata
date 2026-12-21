@@ -1,5 +1,6 @@
 //! Finding people from a viewport: who stands under a point, who is in
-//! view, and who the player can command.
+//! view, who the player can command, and the roster of the player's
+//! people with how each is.
 
 use bevy_ecs::entity::Entity;
 
@@ -7,7 +8,30 @@ use crate::game::engine::GameEngine;
 use crate::game::grid::{GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::medical::Stage;
 use crate::game::people::people;
+use crate::game::view::HealthStatus;
 use crate::game::world::{PersistId, Position};
+
+/// How one of the player's people is, at a glance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Condition {
+    /// Unhurt, or hurt too little to slow down, and not bleeding.
+    Well,
+    /// Hurt enough to slow down, or bleeding.
+    Hurt,
+    /// Down: critical or knocked down.
+    Down,
+}
+
+/// One of the player's people, alive, on the roster.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RosterEntry {
+    /// Their `PersistId`.
+    pub id: u64,
+    pub who: Entity,
+    /// What to call them ([`GameEngine::person_name`]).
+    pub name: &'static str,
+    pub condition: Condition,
+}
 
 /// Someone standing at the world level in view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +93,37 @@ impl GameEngine {
         self.ecs.get::<Position>(who).copied()
     }
 
+    /// The player's people still alive, wherever they are, by
+    /// `PersistId`, each with how they are.
+    pub fn roster(&self) -> Vec<RosterEntry> {
+        let mut all: Vec<RosterEntry> = people(&self.ecs)
+            .filter(|e| self.can_command(e.id()))
+            .filter_map(|e| {
+                let health = self.health_of(e.id())?;
+                let bleeding = health.statuses.contains(&HealthStatus::Bleeding);
+                let down = health
+                    .statuses
+                    .iter()
+                    .any(|s| matches!(s, HealthStatus::Critical | HealthStatus::KnockedDown));
+                let condition = if down || health.stage >= Stage::Critical {
+                    Condition::Down
+                } else if bleeding || health.stage == Stage::Hurt {
+                    Condition::Hurt
+                } else {
+                    Condition::Well
+                };
+                Some(RosterEntry {
+                    id: e.get::<PersistId>()?.0,
+                    who: e.id(),
+                    name: self.person_name(e.id()),
+                    condition,
+                })
+            })
+            .collect();
+        all.sort_unstable_by_key(|r| r.id);
+        all
+    }
+
     /// Whether the player may select `who` and give them orders: their
     /// own people ([`crate::game::allegiance`]), alive. The one place that
     /// decides it.
@@ -121,5 +176,21 @@ mod tests {
         });
         engine.tick();
         assert!(!engine.can_command(who));
+    }
+
+    #[test]
+    fn the_roster_is_the_player_s_living_people_and_how_they_are() {
+        let mut engine = GameEngine::new_demo_scene();
+        let roster = engine.roster();
+        assert_eq!(roster.len(), 5, "the player and four crew, not the raider");
+        assert!(roster.iter().all(|r| r.condition == Condition::Well));
+        assert!(roster.windows(2).all(|w| w[0].id < w[1].id));
+        let who = roster[1].who;
+        use crate::game::medical::Body;
+        engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 30;
+        assert_eq!(engine.roster()[1].condition, Condition::Down);
+        engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 0;
+        engine.ecs.get_mut::<Body>(who).unwrap().dead = true;
+        assert_eq!(engine.roster().len(), 4, "the dead are off it");
     }
 }

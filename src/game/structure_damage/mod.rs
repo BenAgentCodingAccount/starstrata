@@ -106,16 +106,7 @@ fn harm_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Attack)
     left_behind.extend(crate::game::systems::settle_changed_tile(world, map, at));
     left_behind.extend(crate::game::systems::clear_site(world, at));
     // Ground under the broken tile: it may now block (taken down to Space).
-    let ground = if map.is_blocked(at.x, at.y) {
-        crate::game::systems::nearest_walkable(map, at.x, at.y).map(|(x, y)| at.with_xy(x, y))
-    } else {
-        Some(at)
-    };
-    if let Some(ground) = ground {
-        for (item, count) in left_behind {
-            crate::game::equipment::stock::put_down(world, ground, item, count);
-        }
-    }
+    crate::game::systems::put_down_near(world, map, at, left_behind);
     TileHit::Broken { was: kind }
 }
 

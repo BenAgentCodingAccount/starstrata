@@ -74,7 +74,7 @@ pub(super) fn compose_frame(
     push_inventory(&mut snapshot, engine, backend, handler, ui);
     push_screens(&mut snapshot, engine, backend, ui);
     update_hover(engine, backend, handler, ui);
-    push_hover(&mut snapshot, backend, ui);
+    push_hover(&mut snapshot, engine, backend, ui);
     let dragged = ui.selection.box_elements(handler, backend);
     snapshot.ui.extend(dragged);
     if let Some(action) = &snapshot.player_action {
@@ -84,7 +84,16 @@ pub(super) fn compose_frame(
     }
     let top = super::top_hud::elements(snapshot.level, engine, backend, handler, ui);
     snapshot.ui.extend(top);
-    push_message(&mut snapshot, backend, ui);
+    if engine.player().is_none() {
+        ui.alerts.refresh(engine);
+    }
+    let bar = super::rts_bar::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(bar);
+    if let Some(text) = super::build_mode::badge(engine.defs(), ui.build.tool) {
+        let badge = starstrata::render::hud::tool_badge(text, backend.width());
+        snapshot.ui.push(badge);
+    }
+    push_message(&mut snapshot, engine, backend, ui);
     push_crosshair(&mut snapshot, engine, backend, handler, ui);
     snapshot
 }
@@ -186,7 +195,9 @@ fn update_hover(
         .filter(|_| !ui.screens.any_open())
         .filter(|&(x, y)| {
             let fb = window_to_fb(handler, backend, x as i32, y as i32);
-            !ui.inventory.covers(fb, engine, backend) && !super::top_hud::covers(fb, backend)
+            !ui.inventory.covers(fb, engine, backend)
+                && !super::top_hud::covers(fb, backend)
+                && !super::rts_bar::covers(fb, engine, backend, ui)
         })
         .and_then(|cursor| tile_at_cursor(handler, backend, cursor))
         .filter(|&tile| ui.sees(tile));
@@ -222,7 +233,10 @@ fn push_crosshair(
         return;
     };
     let aim = window_to_fb(handler, backend, x as i32, y as i32);
-    if ui.inventory.covers(aim, engine, backend) || super::top_hud::covers(aim, backend) {
+    if ui.inventory.covers(aim, engine, backend)
+        || super::top_hud::covers(aim, backend)
+        || super::rts_bar::covers(aim, engine, backend, ui)
+    {
         return;
     }
     let Some(cam) = camera(backend) else {
@@ -235,7 +249,12 @@ fn push_crosshair(
 }
 
 /// The hovered tile's outline (not while aiming), and its description in the bottom-right.
-fn push_hover(snapshot: &mut RenderSnapshot, backend: &RenderBackend, ui: &UiState) {
+fn push_hover(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) {
     let Some((_, _, look)) = &ui.hover else {
         return;
     };
@@ -248,16 +267,24 @@ fn push_hover(snapshot: &mut RenderSnapshot, backend: &RenderBackend, ui: &UiSta
         ui.view.debug_overlay,
         !snapshot.lighting_enabled,
     );
+    // Over the free camera's bar, if it shows.
+    let bottom = super::rts_bar::top(engine, backend, ui).unwrap_or(backend.height());
     snapshot.ui.push(starstrata::render::mouse::tooltip_element(
         lines,
         backend.width(),
-        backend.height(),
+        bottom,
     ));
 }
 
-/// The transient message, centred near the bottom (above the action bar
-/// while it shows).
-fn push_message(snapshot: &mut RenderSnapshot, backend: &RenderBackend, ui: &mut UiState) {
+/// The transient message, centred near the bottom (above the action bar or
+/// the free camera's bar while one shows).
+fn push_message(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &mut UiState,
+) {
+    let bar = super::rts_bar::top(engine, backend, ui);
     let Some(text) = ui.current_message() else {
         return;
     };
@@ -266,7 +293,7 @@ fn push_message(snapshot: &mut RenderSnapshot, backend: &RenderBackend, ui: &mut
     let y = if snapshot.player_action.is_some() {
         starstrata::render::ui::action_bar_top(backend.height()).saturating_sub(64)
     } else {
-        backend.height().saturating_sub(48)
+        bar.unwrap_or(backend.height()).saturating_sub(48)
     };
     snapshot.ui.push(UiElement::TextBlock {
         anchor: Anchor::Center,
