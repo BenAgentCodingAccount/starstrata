@@ -94,6 +94,12 @@ fn give(
                 None => refusal(order).to_string(),
             })
         }
+        OrderChoice::CancelOrders => {
+            for &who in selected {
+                engine.clear_orders(who);
+            }
+            Some("Orders cancelled".to_string())
+        }
         OrderChoice::Page(_) | OrderChoice::Look(_) => None,
     }
 }
@@ -106,7 +112,9 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Build { .. } | PawnOrder::Repair(_) => "Nobody selected has the materials",
         PawnOrder::PickUp { .. } => "Nobody selected has room for it",
         PawnOrder::Drop { .. } => "No room for it there",
-        PawnOrder::Move(_) | PawnOrder::Deconstruct(_) => "That can't be done now",
+        PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {
+            "That can't be done now"
+        }
     }
 }
 
@@ -168,6 +176,23 @@ mod tests {
         assert_eq!(said, "Nobody selected has room for it");
         let nobody = give(&mut engine, &[], at, &deconstruct, false).unwrap();
         assert_eq!(nobody, NO_WAY);
+    }
+
+    #[test]
+    fn cancel_orders_takes_back_everyones() {
+        let (mut engine, everyone) = scene();
+        let at = engine.person_position(id(&engine, everyone[0])).unwrap();
+        give(
+            &mut engine,
+            &everyone,
+            at,
+            &row(OrderChoice::MoveHere),
+            false,
+        );
+        let cancel = row(OrderChoice::CancelOrders);
+        let said = give(&mut engine, &everyone, at, &cancel, false);
+        assert_eq!(said.as_deref(), Some("Orders cancelled"));
+        assert!(everyone.iter().all(|&w| orders(&engine, w) == 0));
     }
 
     fn id(engine: &GameEngine, who: Entity) -> u64 {

@@ -384,15 +384,22 @@ fn the_starting_character_takes_orders_too() {
         ticks += 1;
         assert!(ticks < 20);
     }
-    assert_eq!(ticks, 3, "a tile a tick, as when possessed");
-    // Their own pace again once possessed.
+    assert_eq!(ticks, crew_walk(3), "at crew pace");
+    // Possessed, held keys take them along at the same pace.
     finish(&mut engine, who);
     engine.set_player(who);
-    for _ in 0..3 {
+    let to = Position::primary(5, 5);
+    let mut held_ticks = 0;
+    while at(&engine, who) != to {
         engine.enqueue(PlayerCommand::Move(MoveIntent::right()));
         engine.tick();
+        held_ticks += 1;
+        assert!(held_ticks < 100);
     }
-    assert_eq!(at(&engine, who), Position::primary(5, 5));
+    assert!(
+        held_ticks >= 3 * 2,
+        "{held_ticks} ticks: crew pace, not a tile a tick"
+    );
 }
 
 #[test]
@@ -593,4 +600,87 @@ fn work_they_turned_away_from_does_not_hold_them() {
     engine.release_player();
     engine.tick();
     assert!(engine.ecs.get::<WorkingOn>(who).is_none());
+}
+
+/// How many ticks a crew member of the test room takes to walk `tiles`
+/// tiles in a straight line on an order.
+fn crew_walk(tiles: u16) -> usize {
+    let (mut engine, who) = room();
+    let to = Position::primary(2, 2 + tiles);
+    engine.order(who, PawnOrder::Move(to));
+    let mut ticks = 0;
+    while at(&engine, who) != to {
+        engine.tick();
+        ticks += 1;
+        assert!(ticks < 100);
+    }
+    ticks
+}
+
+#[test]
+fn the_demo_starter_is_let_go_like_any_crew_member() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let who = engine.player().unwrap();
+    engine.release_player();
+    assert_eq!(
+        engine.ecs.get::<crate::game::world::MoveSpeed>(who),
+        Some(&crate::game::world::MoveSpeed::CREW)
+    );
+    assert_eq!(engine.person_name(who), "Engineer");
+    assert!(engine.ecs.get::<crate::game::world::Routine>(who).is_none());
+    let here = at(&engine, who);
+    let to = here.with_xy(here.x + 3, here.y);
+    engine.order(who, PawnOrder::Move(to));
+    let mut ticks = 0;
+    while at(&engine, who) != to {
+        engine.tick();
+        ticks += 1;
+        assert!(ticks < 100);
+    }
+    assert_eq!(ticks, crew_walk(3));
+}
+
+#[test]
+fn commands_an_order_gave_do_not_act_for_the_player() {
+    let (mut engine, who) = room();
+    give(&mut engine, who, 4, 10);
+    engine.order(who, build(Structure::Wall, 3, 2));
+    engine.tick();
+    assert!(
+        engine.ecs.get::<OrderQueue>(who).unwrap().acted,
+        "commands given"
+    );
+    engine.set_player(who);
+    engine.tick();
+    assert_eq!(
+        sites_at(&mut engine, 3, 2),
+        0,
+        "not placed under the player"
+    );
+    assert!(busy(&engine, who), "the order waits");
+    engine.release_player();
+    finish(&mut engine, who);
+    assert_eq!(tile(&engine, 3, 2), TileKind::Wall, "done after all");
+}
+
+#[test]
+fn a_site_is_cancelled_from_beside_it_and_its_cost_comes_back() {
+    let (mut engine, who) = room();
+    let spot = Position::primary(6, 4);
+    let site = crate::game::construction::ConstructionSite {
+        action: SiteAction::Build(Structure::Wall),
+        progress: 5,
+    };
+    engine.spawn_with_id((spot, site));
+    assert!(engine.order(who, PawnOrder::CancelSite(spot)));
+    finish(&mut engine, who);
+    assert_eq!(sites_at(&mut engine, 6, 4), 0);
+    assert_eq!(tile(&engine, 6, 4), TileKind::Floor);
+    assert!(held(&engine, who, 4) > 0, "the wall's steel comes back");
+    // Nothing left to cancel: the order is dropped.
+    engine.order(who, PawnOrder::CancelSite(spot));
+    engine.order(who, PawnOrder::Move(Position::primary(2, 3)));
+    finish(&mut engine, who);
+    assert_eq!(at(&engine, who), Position::primary(2, 3));
 }

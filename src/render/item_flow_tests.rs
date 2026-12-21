@@ -121,9 +121,12 @@ fn pickup_last_stack_failed_keeps_screen_needed() {
 fn inventory_menu_headless_flow_test() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Walk onto the Wrench at (70, 90): 20 steps left along the corridor.
+    // Walk onto the Wrench at (70, 90): 20 steps left along the corridor,
+    // at crew pace (a queued step waits out the one before).
     for _ in 0..20 {
         engine.enqueue_move(MoveIntent::left());
+    }
+    for _ in 0..20 * 3 {
         engine.tick();
     }
     assert_eq!(

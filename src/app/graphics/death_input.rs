@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(engine.player(), None);
         assert_eq!((engine.view_grid().id, engine.view_z()), place);
         assert!(!ui.screens.any_open() && !ui.inventory.expanded);
-        assert_eq!(ui.current_message(), Some("Crew died"));
+        assert_eq!(ui.current_message(), Some("Engineer died"));
         // Tab does not go back to the dead.
         crate::app::graphics::possession::toggle(&mut engine, &mut ui);
         assert_eq!(engine.player(), None);

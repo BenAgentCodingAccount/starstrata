@@ -110,7 +110,7 @@ fn items_on_the_floor_and_in_a_unit_are_offered() {
 }
 
 #[test]
-fn a_site_is_only_finished() {
+fn a_site_is_finished_or_cancelled() {
     use crate::game::construction::{ConstructionSite, Structure};
     let (mut engine, who) = room();
     let action = SiteAction::Build(Structure::Wall);
@@ -124,7 +124,26 @@ fn a_site_is_only_finished() {
     let row = &menu.rows()[1];
     assert_eq!(row.label, "Finish: Wall");
     assert!(row.able, "its materials are paid");
+    let cancel = &menu.rows()[2];
+    assert_eq!(cancel.label, "Cancel: Wall");
+    assert_eq!(cancel.choice, OrderChoice::Order(PawnOrder::CancelSite(at)));
+    assert!(cancel.able);
     assert!(!labels(&menu).contains(&"Build..."));
+}
+
+#[test]
+fn cancel_orders_shows_while_anyone_selected_has_orders() {
+    let (mut engine, who) = room();
+    assert!(!labels(&open(&engine, who, 5, 4)).contains(&"Cancel orders"));
+    engine.order(who, PawnOrder::Move(Position::primary(6, 6)));
+    let mut menu = open(&engine, who, 5, 4);
+    assert!(matches!(
+        choose(&mut menu, "Cancel orders"),
+        OrderEffect::Choose(OrderRow {
+            choice: OrderChoice::CancelOrders,
+            ..
+        })
+    ));
 }
 
 #[test]

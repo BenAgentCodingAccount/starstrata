@@ -190,6 +190,9 @@ fn commands_for(
         PawnOrder::Drop { item, at } => put_down_command(world, who, item, at)?,
         PawnOrder::Build { action, at } => site_command(world, who, action, at)?,
         PawnOrder::Deconstruct(at) => site_command(world, who, SiteAction::Deconstruct, at)?,
+        PawnOrder::CancelSite(at) => read::with::<ConstructionSite>(world)
+            .any(|(e, _)| e.get::<Position>() == Some(&at))
+            .then_some(PlayerCommand::CancelSite)?,
         PawnOrder::Repair(at) => {
             let map = &grids.get(at.grid)?.level(at.z)?.tile_map;
             let repair = Repair::needed_at(world.resource::<Defs>(), map, at.x, at.y)?;

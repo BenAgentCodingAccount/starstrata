@@ -41,7 +41,8 @@ pub struct OrderTile {
     pub floor: bool,
     /// The name of its storage unit, if it has one.
     pub unit: Option<String>,
-    /// Loose items, by id. None are seen in the dark, nor anything stored.
+    /// Loose items, by id. Someone possessed sees none in the dark, nor
+    /// anything stored; the free camera sees them all.
     pub items: Vec<TileItem>,
     /// Its containers with something in them: the storage unit, boxes.
     pub stored: Vec<StoredItems>,
@@ -90,7 +91,9 @@ impl GameEngine {
         let map = &level.tile_map;
         let kind = map.tile(at.x, at.y)?;
         let standable = crew_can_stand(defs, level, at.x, at.y);
-        let dark = level.light.light(at.x, at.y).level == 0;
+        // Someone possessed doesn't see things in the dark; the free
+        // camera sees everything.
+        let dark = self.player().is_some() && level.light.light(at.x, at.y).level == 0;
         let (items, stored) = if dark {
             (Vec::new(), Vec::new())
         } else {
@@ -196,5 +199,14 @@ mod tests {
         assert_eq!(seen(&engine), 0);
         engine.base_level_mut().light = crate::game::lighting::LightMap::filled(10, 10, 15);
         assert_eq!(seen(&engine), 1);
+    }
+
+    #[test]
+    fn the_free_camera_sees_items_in_the_dark() {
+        let mut engine = GameEngine::new_with_test_room();
+        let at = Position::primary(3, 3);
+        engine.spawn_with_id((at, crate::game::items::item_of_kind(2, 1)));
+        engine.release_player();
+        assert_eq!(engine.order_tile(at).unwrap().items.len(), 1);
     }
 }

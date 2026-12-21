@@ -51,6 +51,9 @@ pub enum PawnOrder {
     PickUp { item: u64, from: Position },
     /// Put the carried `item` down at `at`, or into the storage unit there.
     Drop { item: u64, at: Position },
+    /// Take away the site at a tile, from beside it, getting back what was
+    /// spent on it.
+    CancelSite(Position),
 }
 
 impl PawnOrder {
@@ -62,7 +65,8 @@ impl PawnOrder {
             | Self::Deconstruct(at)
             | Self::Repair(at)
             | Self::PickUp { from: at, .. }
-            | Self::Drop { at, .. } => at,
+            | Self::Drop { at, .. }
+            | Self::CancelSite(at) => at,
         }
     }
 }

@@ -228,28 +228,43 @@ fn player_at(engine: &GameEngine) -> Position {
     engine.player_position().expect("the demo has a player")
 }
 
+/// The player's `command`, then the wait after a step (crew pace) waited
+/// out.
+fn step(engine: &mut GameEngine, command: PlayerCommand) {
+    engine.enqueue(command);
+    engine.tick();
+    let player = engine.player().expect("the demo has a player");
+    for _ in 0..10 {
+        let waiting = engine
+            .ecs
+            .get::<starstrata::game::world::StepCooldown>(player)
+            .is_some_and(|c| c.0 > 0);
+        if !waiting {
+            break;
+        }
+        engine.tick();
+    }
+}
+
 #[test]
 fn the_player_walks_up_the_stairs_and_drops_back_down_the_stairwell() {
     let (sx, sy) = STAIRWELL;
     // On the stairs, which climb north.
     let mut engine = demo_with_player_at(sx, sy, 0, Heading::N);
-    engine.enqueue_move(MoveIntent::up());
-    engine.tick();
+    step(&mut engine, PlayerCommand::Move(MoveIntent::up()));
     assert_eq!(
         player_at(&engine),
         Position::new(GridId::PRIMARY, sx, sy - 1, 1),
         "up on the landing"
     );
     // Back south from the landing: straight down onto the stairs.
-    engine.enqueue_move(MoveIntent::down());
-    engine.tick();
+    step(&mut engine, PlayerCommand::Move(MoveIntent::down()));
     assert_eq!(
         player_at(&engine),
         Position::new(GridId::PRIMARY, sx, sy, 0)
     );
     // Walking off the stairs downhill stays on level 0.
-    engine.enqueue_move(MoveIntent::down());
-    engine.tick();
+    step(&mut engine, PlayerCommand::Move(MoveIntent::down()));
     assert_eq!(
         player_at(&engine),
         Position::new(GridId::PRIMARY, sx, sy + 1, 0)
@@ -263,11 +278,9 @@ fn the_player_climbs_the_ladder_both_ways_and_the_menu_offers_it() {
     let look = engine.look_at(lx, ly).unwrap();
     assert_eq!(look.climb, (false, true), "the top end only goes down");
     // Climbing up from the top end goes nowhere.
-    engine.enqueue(PlayerCommand::Climb { up: true });
-    engine.tick();
+    step(&mut engine, PlayerCommand::Climb { up: true });
     assert_eq!(player_at(&engine).z, 0);
-    engine.enqueue(PlayerCommand::Climb { up: false });
-    engine.tick();
+    step(&mut engine, PlayerCommand::Climb { up: false });
     assert_eq!(
         player_at(&engine),
         Position::new(GridId::PRIMARY, lx, ly, -1)
@@ -276,8 +289,7 @@ fn the_player_climbs_the_ladder_both_ways_and_the_menu_offers_it() {
     assert_eq!(look.climb, (true, false));
     let menu = starstrata::render::mouse::ContextMenu::open(&look, (0, 0), &[]);
     assert!(menu.rows.iter().any(|(label, _)| label == "Climb up"));
-    engine.enqueue(PlayerCommand::Climb { up: true });
-    engine.tick();
+    step(&mut engine, PlayerCommand::Climb { up: true });
     assert_eq!(
         player_at(&engine),
         Position::new(GridId::PRIMARY, lx, ly, 0)
