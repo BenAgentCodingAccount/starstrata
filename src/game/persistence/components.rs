@@ -96,6 +96,8 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::jobs::JobAssignment>(),
     codec::<crate::game::power::fuel::ReactorFuel>(),
     codec::<crate::game::allegiance::Allegiance>(),
+    codec::<crate::game::fire::ItemCondition>(),
+    codec::<crate::game::fire::Burning>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -297,6 +299,18 @@ impl Persist for crate::game::allegiance::Allegiance {
     }
 }
 
+impl Persist for crate::game::fire::ItemCondition {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::ItemCondition(self.burn_left)
+    }
+}
+
+impl Persist for crate::game::fire::Burning {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Burning
+    }
+}
+
 impl Persist for crate::game::jobs::JobAssignment {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::JobAssignment(*self)
@@ -451,7 +465,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 39;
+    pub const KINDS: usize = 41;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -496,6 +510,8 @@ impl ComponentRecord {
             Self::JobAssignment(_) => 36,
             Self::ReactorFuel(_) => 37,
             Self::Allegiance(_) => 38,
+            Self::ItemCondition(_) => 39,
+            Self::Burning => 40,
         }
     }
 
@@ -613,6 +629,14 @@ impl ComponentRecord {
             }
             Self::Allegiance(side) => {
                 entity.insert(crate::game::allegiance::Allegiance(*side));
+            }
+            Self::ItemCondition(burn_left) => {
+                entity.insert(crate::game::fire::ItemCondition {
+                    burn_left: *burn_left,
+                });
+            }
+            Self::Burning => {
+                entity.insert(crate::game::fire::Burning);
             }
             Self::WorkingOn(site) => {
                 entity.insert(WorkingOn(ctx.place(*site, "its work site")?));

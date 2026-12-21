@@ -325,7 +325,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// carbon dioxide, people breathe, and the station has life support.
 /// Updated for sides and the combat AI (SAVE_VERSION 63): the AI's aim
 /// and the raider character are in the saved definitions.
-const DEMO_SCENE_HASH_1000: u64 = 7175508972104671787;
+/// Updated for fire (SAVE_VERSION 64): what burns and `fire.ron` are in
+/// the saved definitions; nothing in the demo burns.
+const DEMO_SCENE_HASH_1000: u64 = 11744148196130465259;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -503,7 +505,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for reactor fuel (SAVE_VERSION 61).
 /// Updated for the gases and life support (SAVE_VERSION 62).
 /// Updated for sides and the combat AI's definitions (SAVE_VERSION 63).
-const DEMO_CREW_HASH_3000: u64 = 14913926821537619144;
+/// Updated for fire's definitions (SAVE_VERSION 64).
+const DEMO_CREW_HASH_3000: u64 = 15824436906107352072;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

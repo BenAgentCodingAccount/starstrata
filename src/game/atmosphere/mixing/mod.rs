@@ -157,6 +157,7 @@ pub fn mix_across(
         atmos.temperatures[idx] = energy[side].checked_div(total).unwrap_or(0) as u32;
         atmos.mix_at(idx);
     }
+    super::heat::share_unsettled(a, b);
     true
 }
 

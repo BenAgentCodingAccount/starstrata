@@ -148,6 +148,11 @@ pub enum ComponentRecord {
     ReactorFuel(u32),
     /// `Allegiance`: whose side a person is on. SAVE_VERSION 63+.
     Allegiance(crate::game::grid::GridOwner),
+    /// `ItemCondition`: the ticks of burning an item has left.
+    /// SAVE_VERSION 64+.
+    ItemCondition(u16),
+    /// `Burning`: an item on fire. SAVE_VERSION 64+.
+    Burning,
 }
 
 /// Record of a character's `Equipment`.

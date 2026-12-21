@@ -2,16 +2,19 @@
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 //!
 //! The types live here; one step's maths in `step.rs`; each gas mixing on
-//! its own, a slower pass, in `mixing/`; scrubbers and oxygen
+//! its own, a slower pass, in `mixing/`; heat made (fires) and lost (the
+//! hull's pull toward room temperature) in `heat.rs`; scrubbers and oxygen
 //! generators in `life_support/`; tests in `tests.rs`.
 
 use crate::game::world::{TileKind, TileMap};
 use serde::{Deserialize, Serialize};
 
+mod heat;
 pub mod life_support;
 mod mixing;
 mod step;
 
+pub use heat::{COOL_EVERY, COOL_SHARE};
 use mixing::MixArea;
 pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
 pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
@@ -146,7 +149,9 @@ pub struct Atmosphere {
     height: u16,
     /// Per-gas amounts: one Vec per gas, each `width * height` long.
     pub amounts: Vec<Vec<u32>>,
-    /// Temperatures: one Vec of `width * height` u32 values.
+    /// Temperatures: one Vec of `width * height` u32 values. Change them
+    /// through [`Self::set_mix`] or [`Self::add_heat`], never directly,
+    /// or the hull may never cool them (`heat_unsettled`).
     pub temperatures: Vec<u32>,
     /// Back buffers for amounts (same shape as `amounts`).
     back_amounts: Vec<Vec<u32>>,
@@ -184,6 +189,18 @@ pub struct Atmosphere {
     air_mask: Vec<bool>,
     #[serde(skip)]
     air_mask_gen: Option<u64>,
+    /// Whether some tile may be far enough from room temperature for the
+    /// hull to cool it (`heat.rs`): set by heat made here or crossing in,
+    /// and on load; cleared when a cooling finds every tile close. Tiles
+    /// only leave room temperature that way, so while it is clear cooling
+    /// can skip the level and change nothing. Never saved.
+    #[serde(skip, default = "unsettled")]
+    heat_unsettled: bool,
+}
+
+/// [`Atmosphere::heat_unsettled`] for one read from a save: not known.
+fn unsettled() -> bool {
+    true
 }
 
 impl Atmosphere {
@@ -205,6 +222,7 @@ impl Atmosphere {
             mix_gen: 0,
             air_mask: Vec::new(),
             air_mask_gen: None,
+            heat_unsettled: false,
         }
     }
 
@@ -372,6 +390,7 @@ impl Atmosphere {
             mix_gen: 0,
             air_mask: Vec::new(),
             air_mask_gen: None,
+            heat_unsettled: true,
         }
     }
 
@@ -454,8 +473,10 @@ impl Atmosphere {
         } else {
             self.back_energy[idx] = 0;
         }
-        // The air changed, so a settled atmosphere must step again.
+        // The air changed, so a settled atmosphere must step again, and
+        // may now be away from room temperature.
         self.dirty = true;
+        self.heat_unsettled = true;
         self.mix_at(idx);
         Ok(())
     }

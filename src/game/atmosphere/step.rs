@@ -1,6 +1,7 @@
 //! One atmosphere step: air flow, leaks to space and heat between tiles,
 //! all in integer maths that makes and loses no gas or energy.
 
+use super::heat::share_unsettled;
 use super::*;
 
 /// One atmosphere step: equalise between neighbours, leak to space, move temperature with air, and exchange heat.
@@ -27,7 +28,8 @@ use super::*;
 ///    - Moving `x` from `a` to `b` moves `x × TA` of energy.
 ///    - At end, `T = E / n` for tiles with `n > 0`, else `T = 0`.
 /// 6. Temperature recomputed from energy at end of step.
-/// 7. Nothing else changes temperature (no conduction, no expansion cooling, no heaters).
+/// 7. Nothing else in the step changes temperature (no conduction, no expansion cooling);
+///    fires warm tiles and the hull cools them outside it (`heat.rs`).
 pub fn atmosphere_step(atmos: &mut Atmosphere, tile_map: &TileMap) {
     atmosphere_step_covered(atmos, tile_map, &[]);
 }
@@ -303,6 +305,7 @@ pub fn exchange_across(
         atmos.dirty = true;
         atmos.mix_at(idx);
     }
+    share_unsettled(a, b);
     true
 }
 
