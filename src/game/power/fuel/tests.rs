@@ -20,6 +20,9 @@ fn powered_room() -> (GameEngine, Entity) {
     }
     map.set_tile(3, 4, TileKind::Machine).unwrap();
     let mut engine = GameEngine::new(map);
+    // Air to breathe: crew keep out of a room without.
+    let level = engine.base_level_mut();
+    level.atmos = crate::game::atmosphere::Atmosphere::new_filled(&level.tile_map);
     let reactor = engine.spawn_with_id((Position::primary(4, 7), Decoration { kind: 1 }));
     engine.tick();
     assert_eq!(engine.power_status().powered.len(), 1, "it runs");

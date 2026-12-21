@@ -268,31 +268,89 @@ pub fn find_path_across(
         start,
         goal,
         |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y)),
-        |p, out| {
-            let grid = grids.get(p.grid);
-            for (dx, dy) in NEIGHBORS {
-                let uphill = grid.is_some_and(|g| {
-                    Heading::from_offset(dx as i8, dy as i8)
-                        .is_some_and(|h| vertical::climbs_stairs(g, p, h))
-                });
-                if uphill {
-                    continue;
-                }
-                let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
-                    continue;
-                };
-                let Some(level) = grids.get(n.grid).and_then(|g| g.level(n.z)) else {
-                    continue;
-                };
-                if crew_can_stand(defs, level, n.x, n.y) {
-                    out.push((n, 1 + enter_cost(defs, &level.tile_map, n.x, n.y)));
-                }
-            }
-            for (n, way) in vertical::vertical_moves(grids, defs, p) {
-                out.push((n, way.path_cost()));
-            }
-        },
+        |p, out| steps_across(grids, defs, p, out),
     )
+}
+
+/// The places crew can step to from `p`, with each step's cost, in a fixed
+/// order: across dock links and levels, as [`find_path_across`] walks.
+fn steps_across(grids: &Grids, defs: &Defs, p: Position, out: &mut Vec<(Position, u32)>) {
+    let docks = &grids.docks;
+    let grid = grids.get(p.grid);
+    for (dx, dy) in NEIGHBORS {
+        let uphill = grid.is_some_and(|g| {
+            Heading::from_offset(dx as i8, dy as i8)
+                .is_some_and(|h| vertical::climbs_stairs(g, p, h))
+        });
+        if uphill {
+            continue;
+        }
+        let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
+            continue;
+        };
+        let Some(level) = grids.get(n.grid).and_then(|g| g.level(n.z)) else {
+            continue;
+        };
+        if crew_can_stand(defs, level, n.x, n.y) {
+            out.push((n, 1 + enter_cost(defs, &level.tile_map, n.x, n.y)));
+        }
+    }
+    for (n, way) in vertical::vertical_moves(grids, defs, p) {
+        out.push((n, way.path_cost()));
+    }
+}
+
+/// The path to the nearest place, by step cost, where `is_goal` holds,
+/// walked as [`find_path_across`] walks: excludes `start`, includes the
+/// place found; empty if `start` is one. Gives up (`None`) when none is
+/// found within `max_nodes` places looked at, so a search from a big
+/// hazard stays cheap. Ties go to the place reached first (steps are
+/// tried in a fixed order), so the result is deterministic.
+pub fn find_nearest_across(
+    grids: &Grids,
+    defs: &Defs,
+    start: Position,
+    max_nodes: usize,
+    mut is_goal: impl FnMut(Position) -> bool,
+) -> Option<Vec<Position>> {
+    use std::cmp::Reverse;
+    // Each place reached: where it is and the index it came from.
+    let mut nodes: Vec<(Position, usize)> = vec![(start, 0)];
+    let mut best: HashMap<Position, u32> = HashMap::from([(start, 0)]);
+    let mut done: HashSet<Position> = HashSet::new();
+    let mut open: BinaryHeap<Reverse<(u32, usize)>> = BinaryHeap::from([Reverse((0, 0))]);
+    let mut next: Vec<(Position, u32)> = Vec::with_capacity(5);
+    while let Some(Reverse((cost, i))) = open.pop() {
+        let p = nodes[i].0;
+        if !done.insert(p) {
+            continue;
+        }
+        if is_goal(p) {
+            let mut path = Vec::new();
+            let mut at = i;
+            while at != 0 {
+                path.push(nodes[at].0);
+                at = nodes[at].1;
+            }
+            path.reverse();
+            return Some(path);
+        }
+        if done.len() >= max_nodes {
+            return None;
+        }
+        next.clear();
+        steps_across(grids, defs, p, &mut next);
+        for &(n, step) in &next {
+            let to = cost + step;
+            if best.get(&n).is_some_and(|&b| b <= to) {
+                continue;
+            }
+            best.insert(n, to);
+            nodes.push((n, i));
+            open.push(Reverse((to, nodes.len() - 1)));
+        }
+    }
+    None
 }
 
 #[cfg(test)]
@@ -301,6 +359,32 @@ mod tests {
 
     fn empty_10x10() -> TileMap {
         TileMap::filled(10, 10, TileKind::Floor)
+    }
+
+    #[test]
+    fn the_nearest_place_found_is_the_closest_by_steps_and_the_search_is_capped() {
+        let defs = crate::game::defs::Defs::builtin();
+        let mut engine = crate::game::GameEngine::new_with_test_room();
+        let map = &mut engine.base_level_mut().tile_map;
+        // A wall between (2, 4) and the goal at (4, 4): the way round is longer.
+        for y in 2..=6 {
+            map.set_tile(3, y, TileKind::Wall).unwrap();
+        }
+        let grids = engine.grids();
+        let start = Position::primary(2, 4);
+        let goals = [Position::primary(4, 4), Position::primary(2, 8)];
+        let way = find_nearest_across(grids, defs, start, 1000, |p| goals.contains(&p))
+            .expect("one is in reach");
+        assert_eq!(
+            way.last(),
+            Some(&Position::primary(2, 8)),
+            "four steps, not six"
+        );
+        assert_eq!(way.len(), 4);
+        let here = find_nearest_across(grids, defs, start, 1000, |p| p == start);
+        assert_eq!(here, Some(vec![]));
+        let capped = find_nearest_across(grids, defs, start, 3, |p| goals.contains(&p));
+        assert_eq!(capped, None, "gave up");
     }
 
     #[test]

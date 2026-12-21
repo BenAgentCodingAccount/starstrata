@@ -292,7 +292,9 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 /// path to execute.
 ///
 /// Free crew are first given jobs off the board ([`crate::game::jobs`]);
-/// a job comes after orders and before the routine.
+/// a job comes after orders and before the routine. Before both, crew
+/// keep out of air that would hurt them ([`flee`]); orders come before
+/// that, and the possessed are never moved.
 ///
 /// Each tick, for each crew member with a Routine and no orders (its clock
 /// stands still while they have any, as it does while they are possessed):
@@ -322,13 +324,18 @@ pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, Planne
                 crate::game::jobs::abort(world, entity);
                 continue;
             }
-            // Orders come first and drop the job; then the job.
+            // Anyone else breathes from their tank where the air is bad.
+            flee::mind_internals(world, grids, entity);
+            // Orders come first and drop the job; then keeping out of air
+            // that hurts (`flee`); then the job.
             if world
                 .get::<crate::game::pawn_orders::OrderQueue>(entity)
                 .is_some()
             {
                 crate::game::jobs::abort(world, entity);
-            } else if crate::game::jobs::work(world, grids, entity) {
+            } else if flee::flee(world, grids, entity)
+                || crate::game::jobs::work(world, grids, entity)
+            {
                 continue;
             }
             // Orders, or the wait after them, come before the routine.
@@ -558,6 +565,10 @@ fn rng_range(world: &mut World, lo: u32, hi_inclusive: u32) -> u32 {
         .range(lo, hi_inclusive)
 }
 
+pub mod flee;
+
+#[cfg(test)]
+mod flee_tests;
 #[cfg(test)]
 mod load_tests;
 #[cfg(test)]

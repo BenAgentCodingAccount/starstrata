@@ -118,7 +118,8 @@ impl GameEngine {
         self.debug
     }
 
-    /// Construct a test engine with a 10x10 enclosed room and a player at the center.
+    /// Construct a test engine with a 10x10 enclosed room of standard air
+    /// and a player at the center.
     pub fn new_with_test_room() -> Self {
         let mut tile_map = TileMap::filled(
             TileMap::TEST_ROOM_WIDTH,
@@ -143,6 +144,8 @@ impl GameEngine {
                 .expect("wall tile in bounds");
         }
         let mut engine = GameEngine::new(tile_map);
+        let level = engine.base_level_mut();
+        level.atmos = crate::game::atmosphere::Atmosphere::new_filled(&level.tile_map);
         let player = setup_test_room(&mut engine.ecs);
         engine.set_player(player);
         engine
