@@ -124,7 +124,8 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::Space,
             TileKind::Open,
             TileKind::Window,
-            TileKind::Rock,
+            TileKind::AsteroidRock,
+            TileKind::RareOreVein,
             TileKind::MiningModule
         ]
     );

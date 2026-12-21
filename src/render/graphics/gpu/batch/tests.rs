@@ -469,9 +469,9 @@ fn ui_text_becomes_screen_glyph_quads_and_new_glyphs_are_collected_once() {
 
 #[test]
 fn all_grids_layers_draw_together_deepest_first() {
-    // From the upper deck: the station's, the shuttle's, the outpost's, the
-    // derelict's and the asteroid's level 0 are all one level down, so they come before
-    // the upper deck itself.
+    // From the upper deck: the station's, the shuttle's, the outpost's and
+    // the derelict's level 0 are all one level down, so they come before the
+    // upper deck itself.
     let (snapshot, _) = from_the_upper_deck();
     let others = other_stacks(&snapshot);
     let own = stack_views(&snapshot, &snapshot);
@@ -484,8 +484,8 @@ fn all_grids_layers_draw_together_deepest_first() {
     let depth_one: Vec<bool> = order.iter().filter(|o| o.0 == 1).map(|o| o.1).collect();
     assert_eq!(
         depth_one,
-        [false, false, false, false, true],
-        "the shuttle, the outpost, the derelict, the asteroid, then the station"
+        [false, false, false, true],
+        "the shuttle, the outpost, the derelict, then the station"
     );
     assert_eq!(order.last(), Some(&(0, true)), "the upper deck last");
 }

@@ -138,6 +138,9 @@ mod tests {
             PlayerCommand::DebugBoardNextGrid,
             PlayerCommand::Dock,
             PlayerCommand::Undock,
+            PlayerCommand::Transit {
+                to: crate::game::sector::SectorId::ASTEROID_BELT,
+            },
             PlayerCommand::Helm {
                 forward: -1,
                 strafe: 1,

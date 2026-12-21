@@ -58,6 +58,9 @@ pub enum PlayerCommand {
     /// Undock the grid the player is piloting from its parent: the helm
     /// menu's Undock. Consumed by `dock_system`.
     Undock,
+    /// Take the grid the player is piloting, and all docked to it, to sector
+    /// `to`: the helm menu's Engage drive. Consumed by `transit_system`.
+    Transit { to: crate::game::sector::SectorId },
     /// Set the helm controls of the grid the player is piloting, each -1, 0
     /// or 1: `forward` (+1 thrusts towards the nose, local -y), `strafe` (+1
     /// slides right, local +x) and `turn` (+1 turns clockwise). They hold

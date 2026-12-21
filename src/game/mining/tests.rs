@@ -6,12 +6,14 @@ use bevy_ecs::entity::Entity;
 use super::*;
 use crate::game::blueprint::{place_blueprint, Blueprint};
 use crate::game::construction::{site_options, ConstructionSite, SiteAction, Structure};
-use crate::game::demo_scene::{ASTEROID_TRANSFORM, SHUTTLE_HELM};
+use crate::game::demo_scene::SHUTTLE_HELM;
 use crate::game::dock::undock;
 use crate::game::equipment::carried::count_kind;
 use crate::game::equipment::stock::put_down;
+use crate::game::grid::GridTransform;
+use crate::game::sector::SectorId;
 use crate::game::test_support::*;
-use crate::game::world::{Item, PlayerCommand};
+use crate::game::world::{Item, PlayerCommand, Underlay};
 use crate::game::{read, GridId};
 
 const SHIP: GridId = GridId(1);
@@ -19,6 +21,40 @@ const SHIP: GridId = GridId(1);
 const SPOT: (u16, u16) = (13, 4);
 const BUILD: SiteAction = SiteAction::Build(Structure::MiningModule);
 const ORES: [u16; 3] = [96, 97, 98];
+
+/// Where the tests' asteroid lies, clear of the belt's.
+const ASTEROID_TRANSFORM: GridTransform = GridTransform::at_tile(500, 500, 0);
+/// It from the top: `*` is rock, `.` Space.
+const ASTEROID_PLAN: [&str; 11] = [
+    "....****.....",
+    "..********...",
+    ".**********..",
+    ".***********.",
+    "*************",
+    "*************",
+    "************.",
+    ".***********.",
+    ".*********...",
+    "...*******...",
+    ".....***.....",
+];
+
+/// Add the tests' asteroid to the belt's sector.
+fn spawn_asteroid(engine: &mut GameEngine) {
+    let (w, h) = (ASTEROID_PLAN[0].len() as u16, ASTEROID_PLAN.len() as u16);
+    let mut map = TileMap::filled(w, h, TileKind::Space);
+    map.set_underlay(Underlay::Space);
+    for (y, row) in (0..).zip(ASTEROID_PLAN) {
+        for (x, _) in (0..).zip(row.chars()).filter(|(_, c)| *c == '*') {
+            map.set_tile(x, y, TileKind::AsteroidRock).unwrap();
+        }
+    }
+    let grids = engine.grids_mut();
+    let id = grids.spawn_grid(map, ASTEROID_TRANSFORM, true);
+    let rock = grids.get_mut(id).unwrap();
+    rock.name = "Asteroid".to_string();
+    rock.sector = SectorId::ASTEROID_BELT;
+}
 
 fn spot() -> Position {
     Position::new(SHIP, SPOT.0, SPOT.1, 0)
@@ -32,7 +68,10 @@ fn asteroid(engine: &GameEngine) -> GridId {
 fn rocks(engine: &GameEngine) -> usize {
     let grid = engine.grids().get(asteroid(engine)).unwrap();
     let (tiles, _) = grid.level(0).unwrap().tile_map.cells();
-    tiles.iter().filter(|&&k| k == TileKind::Rock).count()
+    tiles
+        .iter()
+        .filter(|&&k| k == TileKind::AsteroidRock)
+        .count()
 }
 
 /// Every ore stack lying about: `(where, kind, count)`.
@@ -53,8 +92,10 @@ fn ore_count(engine: &GameEngine) -> u16 {
 /// [`SPOT`] and the asteroid's west tip, everyone else left to it.
 fn beside_the_asteroid(gap: i64) -> GameEngine {
     let mut engine = GameEngine::new_demo_scene();
+    spawn_asteroid(&mut engine);
     undock(engine.grids_mut(), SHIP, |_| false).unwrap();
     let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.sector = SectorId::ASTEROID_BELT;
     // The asteroid's rows 4 and 5 reach its west edge.
     ship.transform.x = ASTEROID_TRANSFORM.x - (i64::from(SPOT.0) + 1 + gap) * TILE;
     ship.transform.y = ASTEROID_TRANSFORM.y + (4 - i64::from(SPOT.1)) * TILE;
@@ -237,6 +278,14 @@ fn out_of_reach_behind_it_or_walled_in_it_does_nothing() {
         ticks(engine, 150);
         assert_eq!((rocks(engine), ore_count(engine)), (before, 0));
     }
+}
+
+#[test]
+fn rock_in_another_sector_is_out_of_reach() {
+    let mut engine = mining(3);
+    assert!(target(engine.grids(), engine.defs(), spot()).is_some());
+    engine.grids_mut().get_mut(SHIP).unwrap().sector = SectorId::HOME;
+    assert_eq!(target(engine.grids(), engine.defs(), spot()), None);
 }
 
 #[test]

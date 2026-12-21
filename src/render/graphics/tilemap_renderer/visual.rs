@@ -74,7 +74,9 @@ pub enum TileVisual {
     /// A battery bank.
     Battery,
     /// Asteroid rock.
-    Rock,
+    AsteroidRock,
+    /// A vein of rare ore.
+    RareOreVein,
     /// A mining module.
     MiningModule,
     /// A window's empty frame.
@@ -85,7 +87,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 39] = [
+    pub const ALL: [TileVisual; 40] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -123,8 +125,9 @@ impl TileVisual {
         TileVisual::Scrubber,
         TileVisual::OxygenGenerator,
         TileVisual::Battery,
-        TileVisual::Rock,
+        TileVisual::AsteroidRock,
         TileVisual::MiningModule,
+        TileVisual::RareOreVein,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -196,7 +199,8 @@ impl TileVisual {
             TileVisual::Scrubber => TileKind::Scrubber,
             TileVisual::OxygenGenerator => TileKind::OxygenGenerator,
             TileVisual::Battery => TileKind::Battery,
-            TileVisual::Rock => TileKind::Rock,
+            TileVisual::AsteroidRock => TileKind::AsteroidRock,
+            TileVisual::RareOreVein => TileKind::RareOreVein,
             TileVisual::MiningModule => TileKind::MiningModule,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
@@ -244,8 +248,9 @@ impl TileVisual {
             TileVisual::Scrubber => 34,
             TileVisual::OxygenGenerator => 35,
             TileVisual::Battery => 36,
-            TileVisual::Rock => 37,
+            TileVisual::AsteroidRock => 37,
             TileVisual::MiningModule => 38,
+            TileVisual::RareOreVein => 39,
         }
     }
 }
@@ -288,7 +293,8 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Scrubber, _) => TileVisual::Scrubber,
         (TileKind::OxygenGenerator, _) => TileVisual::OxygenGenerator,
         (TileKind::Battery, _) => TileVisual::Battery,
-        (TileKind::Rock, _) => TileVisual::Rock,
+        (TileKind::AsteroidRock, _) => TileVisual::AsteroidRock,
+        (TileKind::RareOreVein, _) => TileVisual::RareOreVein,
         (TileKind::MiningModule, _) => TileVisual::MiningModule,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,

@@ -1,0 +1,21 @@
+// Sectors: the parts of space there are, and flying between them. In id
+// order: 0 is the home sector, where a game starts; 1 the asteroid belt.
+//
+//   transit_fuel:  fuel one transit takes from the ship's reactors
+//   clearance:     tiles an arriving ship keeps from everything
+//   sectors:
+//     name:          shown on the helm menu and the grid tabs
+//     origin:        its middle, in tiles of its own space
+//     exit_distance: how far from the origin, in tiles, a ship's middle must
+//                    be before its drive can take it to another sector
+//     arrival:       where an arriving ship's middle goes, or as near there
+//                    as is clear
+(
+    transit_fuel: 1200,
+    clearance: 3,
+    sectors: [
+        // The origin is the station's middle; ships arrive north-east of it.
+        (name: "Home", origin: (76, 90), exit_distance: 100, arrival: (138, 60)),
+        (name: "Asteroid Belt", origin: (0, 0), exit_distance: 70, arrival: (0, 0)),
+    ],
+)

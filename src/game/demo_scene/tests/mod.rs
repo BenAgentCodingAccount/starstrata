@@ -165,8 +165,8 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
     engine.tick();
     assert_eq!(
         engine.grids().len(),
-        5,
-        "station, shuttle, outpost, derelict and asteroid"
+        4 + usize::from(crate::game::sector::belt::ASTEROIDS),
+        "station, shuttle, outpost and derelict, and the belt"
     );
     let ship = engine.grids().get(crate::game::GridId(1)).expect("shuttle");
     assert!(!ship.anchored);
@@ -581,7 +581,7 @@ fn debug_boarding_moves_the_player_between_grids() {
         engine.player_position().unwrap().grid,
         derelict::derelict(&engine)
     );
-    // ...and boarding again passes the asteroid, where there is nowhere to
+    // ...and boarding again passes the asteroids, where there is nowhere to
     // stand, and wraps round to the station.
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
     engine.tick();

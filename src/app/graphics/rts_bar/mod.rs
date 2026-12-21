@@ -46,11 +46,18 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         let on = selected.contains(&r.id);
         (r.id, r.name.to_string(), r.condition, on)
     });
-    let view = engine.view_grid().id;
-    let grids = engine
-        .grids()
-        .iter()
-        .map(|g| (g.id, g.label(), g.id == view));
+    let view = engine.view_grid();
+    let ids = engine.grids_to_look_at().into_iter();
+    let grids = ids.filter_map(|id| {
+        let grid = engine.grids().get(id)?;
+        // A grid in another sector says which.
+        let elsewhere = (grid.sector != view.sector).then(|| engine.defs().sector(grid.sector));
+        let label = match elsewhere.flatten() {
+            Some(sector) => format!("{} ({})", grid.label(), sector.name),
+            None => grid.label(),
+        };
+        Some((id, label, id == view.id))
+    });
     BarModel {
         tool,
         crew: crew.collect(),

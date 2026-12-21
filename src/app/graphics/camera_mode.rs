@@ -88,12 +88,12 @@ pub(super) fn steer(cam: &mut Camera, (dx, dy): (i8, i8), dt: f32) -> bool {
     true
 }
 
-/// The rectangle around every grid, in the view grid's tiles:
+/// The rectangle around every grid of the sector in view, in the view grid's tiles:
 /// `(left, top, right, bottom)`. The view grid itself is always in it.
 fn bounds(engine: &GameEngine) -> (f32, f32, f32, f32) {
     let view = engine.view_grid().transform;
     let mut out = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for grid in engine.grids().iter() {
+    for grid in engine.grids().in_sector(engine.view_grid().sector) {
         let Some(level) = grid.level(grid.levels.lowest()) else {
             continue;
         };

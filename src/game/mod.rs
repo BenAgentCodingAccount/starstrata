@@ -52,6 +52,7 @@ pub mod reservations;
 pub mod rng;
 pub mod routine;
 pub mod schedule;
+pub mod sector;
 pub mod sight;
 pub mod skills;
 pub mod spacewalk;

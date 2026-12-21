@@ -16,6 +16,7 @@
 
 use crate::game::dock::Docks;
 use crate::game::level::{Level, Levels};
+use crate::game::sector::SectorId;
 use crate::game::trig::{angle_delta, rotate};
 use crate::game::world::TileKind;
 
@@ -165,7 +166,10 @@ pub struct Grid {
     pub id: GridId,
     /// The grid's levels: tiles, air, light, power and overrides, by `z`.
     pub levels: Levels,
-    /// Where the grid is in space.
+    /// Which sector it is in: only grids of one sector meet
+    /// ([`crate::game::sector`]). Saved.
+    pub sector: SectorId,
+    /// Where the grid is in space, in its sector.
     pub transform: GridTransform,
     /// An anchored grid never moves (a station).
     pub anchored: bool,
@@ -246,6 +250,7 @@ impl Grid {
         Grid {
             id,
             levels: levels.into(),
+            sector: SectorId::HOME,
             transform,
             anchored,
             velocity: GridVelocity::default(),
@@ -360,7 +365,8 @@ impl Grids {
         self.grids.first_mut().expect("the game has no grids")
     }
 
-    /// Every grid, in id order.
+    /// Every grid of every sector, in id order. To compare places in space
+    /// use [`Grids::in_sector`].
     pub fn iter(&self) -> impl Iterator<Item = &Grid> {
         self.grids.iter()
     }

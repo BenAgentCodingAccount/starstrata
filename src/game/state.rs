@@ -205,6 +205,8 @@ pub struct GridRecord {
     /// `GridTransform` as `(x, y, angle, world level)`. SAVE_VERSION 16+:
     /// holds the world level.
     pub transform: (i64, i64, u16, i16),
+    /// Which sector it is in. SAVE_VERSION 70+.
+    pub sector: crate::game::sector::SectorId,
     /// Whether the grid is anchored (cannot move).
     pub anchored: bool,
     /// `GridVelocity` as `(x, y, angle)`. SAVE_VERSION 12+.
@@ -334,6 +336,7 @@ mod tests {
             grids: vec![GridRecord {
                 id: 0,
                 transform: (0, 0, 0, 0),
+                sector: crate::game::sector::SectorId::HOME,
                 anchored: true,
                 velocity: (0, 0, 0),
                 lowest: 0,

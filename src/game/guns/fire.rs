@@ -52,7 +52,8 @@ pub fn fire(
     let def = ammo::gun_def(world, gun)
         .cloned()
         .ok_or(FireRefusal::NoGun)?;
-    let pose = grids.get(from.grid).ok_or(FireRefusal::NoGun)?.transform;
+    let grid = grids.get(from.grid).ok_or(FireRefusal::NoGun)?;
+    let (pose, sector) = (grid.transform, grid.sector);
 
     let muzzle = (centre(from.x), centre(from.y));
     let reach = |v: i64, m: i64| v.clamp(m - FARTHEST, m + FARTHEST);
@@ -77,12 +78,13 @@ pub fn fire(
 
     let world_aim = pose.to_parent(aim.0, aim.1);
     let level = pose.level.saturating_add(from.z);
-    let aimed = own_tile(grids, from, tile).or_else(|| tile_under(grids, world_aim, level));
+    let aimed = own_tile(grids, from, tile).or_else(|| tile_under(grids, sector, world_aim, level));
     let on = aimed.unwrap_or(from);
     if let Some((person, part)) = pointed_at(world, aim, on, from, who) {
         strike(world, person.entity, part, &def.shot);
         let flew = ShotTrace {
             gun: kind,
+            sector,
             level,
             from: pose.to_parent(muzzle.0, muzzle.1),
             to: world_aim,
@@ -100,6 +102,7 @@ pub fn fire(
 
     let turn = pose.angle.wrapping_add(stray(world, spread));
     let shot = Projectile {
+        sector,
         at: pose.to_parent(muzzle.0, muzzle.1),
         level,
         step: step(off, &def, turn),

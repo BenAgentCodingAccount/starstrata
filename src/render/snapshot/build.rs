@@ -18,7 +18,7 @@ use crate::game::{GameEngine, GridId};
 /// This is the canonical constructor for [`RenderSnapshot`]. The snapshot
 /// describes the level the player is on ([`GameEngine::view_grid`] at
 /// [`GameEngine::view_z`]) in that grid's own tile coordinates; every other
-/// grid with a level at the same world level comes in
+/// grid of its sector with a level at the same world level comes in
 /// [`RenderSnapshot::grids`] with its pose in those coordinates.
 pub fn build_snapshot(engine: &GameEngine) -> RenderSnapshot {
     build_snapshot_blended(engine, 65536)
@@ -53,7 +53,7 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
     let world_level = i32::from(view_transform.level) + i32::from(view_z);
     let others: Vec<(GridId, i16)> = engine
         .grids()
-        .iter()
+        .in_sector(engine.view_grid().sector)
         .filter(|g| g.id != view)
         .filter_map(|g| {
             let z = i16::try_from(world_level - i32::from(g.transform.level)).ok()?;

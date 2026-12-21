@@ -68,6 +68,14 @@ pub struct GameEngine {
     pub(super) view: Option<(GridId, i16)>,
 }
 
+/// A sector to fly to: its id, its name, and whether the drive can engage
+/// for it now, or why not.
+pub type TransitCheck = (
+    crate::game::sector::SectorId,
+    String,
+    Result<(), &'static str>,
+);
+
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
         Self::new_with_defs(tile_map, crate::game::defs::Defs::builtin().clone())
@@ -244,18 +252,7 @@ impl GameEngine {
         let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
         let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
         let derelict = engine.spawn_derelict();
-        // The demo asteroid: rock with ore in it, nobody's, fixed in place.
-        let asteroid = engine.grids_mut().spawn_grid(
-            Levels::single(Level::new(crate::game::demo_scene::build_asteroid())),
-            crate::game::demo_scene::ASTEROID_TRANSFORM,
-            true,
-        );
-        let rock = engine
-            .grids_mut()
-            .get_mut(asteroid)
-            .expect("asteroid just spawned");
-        rock.owner = crate::game::grid::GridOwner::Neutral;
-        rock.name = "Asteroid".to_string();
+        engine.spawn_belt();
         // Every storage tile of every grid gets its hidden container, and
         // the station's and the derelict's are stocked.
         crate::game::storage::spawn_units(&mut engine.ecs);
@@ -264,6 +261,20 @@ impl GameEngine {
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
+    }
+
+    /// The asteroid belt, a sector of its own: rocks with ore in them,
+    /// nobody's, fixed in place.
+    fn spawn_belt(&mut self) {
+        use crate::game::sector::{belt, SectorId};
+        let rocks = belt::asteroid_belt(belt::BELT_SEED);
+        for (n, (map, transform)) in (1..).zip(rocks) {
+            let id = self.grids_mut().spawn_grid(map, transform, true);
+            let rock = self.grids_mut().get_mut(id).expect("just spawned");
+            rock.sector = SectorId::ASTEROID_BELT;
+            rock.owner = crate::game::grid::GridOwner::Neutral;
+            rock.name = format!("Asteroid {n}");
+        }
     }
 
     /// The demo derelict (`crate::game::demo_scene::build_derelict`): a
@@ -458,6 +469,23 @@ impl GameEngine {
             return Err(crate::game::systems::TAKE_THE_HELM);
         };
         crate::game::dock::find_dock(self.grids(), piloting.grid).map(|_| ())
+    }
+
+    /// Every sector the ship the player is piloting could be taken to, by
+    /// name, and whether its drive can engage now (`Err` says why not). For
+    /// the helm menu; empty away from a helm.
+    pub fn transit_checks(&self) -> Vec<TransitCheck> {
+        let Some(ship) = self.piloting().map(|p| p.grid) else {
+            return Vec::new();
+        };
+        let here = self.grids().sector_of(ship);
+        let others = self.defs().sector_ids().filter(|(id, _)| *id != here);
+        others
+            .map(|(id, def)| {
+                let check = crate::game::sector::transit_check(&self.ecs, self.grids(), ship, id);
+                (id, def.name.clone(), check)
+            })
+            .collect()
     }
 
     /// Whether the grid the player is piloting is docked to another.

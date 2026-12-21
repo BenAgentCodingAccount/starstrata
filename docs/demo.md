@@ -74,10 +74,10 @@ The table below lists every mapped action and its key bindings in each mode.
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
-| Free camera: look at the grid before / after (station, shuttle, outpost, derelict, asteroid) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
+| Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
 | Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Linear, Doors/Power, Furniture/Med, Materials, Tools; `A`/`D` or the tab row switch tabs, each row shows its cost; Tools has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (REACTOR FAULT, LOW FUEL, VACUUM, HIGH CO2, HOSTILES, CREW DOWN) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
-| At a helm: helm menu | — | `E` |
+| At a helm: helm menu (dock, undock, engage the drive, leave) | — | `E` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
@@ -139,16 +139,18 @@ Someone you possess can walk along the outside of a hull, and build there.
 
 The shuttle has a chamber behind its port too: undock it first, since docked, its port leads into the station. Outside, you move with the ship.
 
-### Mining the asteroid
+### Mining in the asteroid belt
 
-North-east of the station, at tile (134, 58), lies an asteroid (13×11, `src/game/demo_scene/asteroid.rs`). Its rock holds titanium ore, rare alloy and, now and then, flux crystals: none of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
+The rock with ore in it is in another **sector**, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly titanium ore; the purple **rare ore veins** hold rare alloy and flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
 3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode shows green where one can go; the same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
-4. Fly up to the asteroid with the module facing it, within 6 tiles. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull.
+4. Fly north, away from the station, for about 40 seconds. 100 tiles from the station's middle, the helm menu (`E`) offers **Engage drive: Asteroid Belt**; until then it says why not. It takes 1200 of the ship's reactor fuel (two minutes' burn), and the ship and all aboard are there at once.
+5. Fly up to an asteroid with the module facing it, within 6 tiles. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
+6. Fly 70 tiles out from the middle of the belt (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. With a stockpile marked for materials, idle crew carry the ore in, and the resource readout counts it.
 
-Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rock's `ores`).
+Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the sectors, distances and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
 
 ### The derelict
 

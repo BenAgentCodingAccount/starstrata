@@ -100,9 +100,11 @@ fn closing_speed(a: GridVelocity, b: GridVelocity) -> u32 {
 /// Move the tree rooted at `root` toward `target`, stopping at contact.
 pub fn move_tree(grids: &Grids, root: GridId, target: GridTransform, collides: &Collides) -> Flown {
     let tree = grids.docks.tree(root);
+    let sector = grids.sector_of(root);
     let from = grids.get(root).map_or(target, |g| g.transform);
     let solids = solid_levels(grids, &tree, collides);
-    let depth = |pose: &GridTransform| overlap_at(grids, &tree, &solids, pose, collides, None);
+    let depth =
+        |pose: &GridTransform| overlap_at(grids, sector, &tree, &solids, pose, collides, None);
     let pose = |t: u32| from.lerp(&target, t);
 
     let steps = sub_steps(grids, &tree, &from, &target);
@@ -131,6 +133,7 @@ pub fn move_tree(grids: &Grids, root: GridId, target: GridTransform, collides: &
         let mut contacts = Vec::new();
         overlap_at(
             grids,
+            sector,
             &tree,
             &solids,
             &pose(hi),

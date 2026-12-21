@@ -107,16 +107,18 @@ fn stop_at_the_edge(world: &mut World, grids: &Grids, who: Entity) -> bool {
     true
 }
 
-/// Whether `at` is a door, open or closed: a way through, where nobody
-/// stays.
+/// Whether `at` is a door, open or closed, or a docked port's airlock: a way
+/// through, where nobody stays. (A port just unsealed has no air of its own
+/// either; it fills from both sides.)
 fn is_door(grids: &Grids, at: Position) -> bool {
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
     };
-    matches!(
-        level.tile_map.state(at.x, at.y),
-        Some(TileState::Door { .. })
-    )
+    match level.tile_map.state(at.x, at.y) {
+        Some(TileState::Door { .. }) => true,
+        Some(TileState::Airlock { .. }) => grids.docks.link_at(at).is_some(),
+        _ => false,
+    }
 }
 
 fn set_path(world: &mut World, who: Entity, way: Vec<Position>) {

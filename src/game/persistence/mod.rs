@@ -132,6 +132,12 @@ impl GameEngine {
                     parent.0, child.0
                 )));
             }
+            if grids.sector_of(parent) != grids.sector_of(child) {
+                return Err(validate::bad(format!(
+                    "grids {} and {} are docked, but in different sectors",
+                    parent.0, child.0
+                )));
+            }
             grids.docks.add(*link).map_err(|why| {
                 validate::bad(format!("dock of grid {} to {}: {why}", child.0, parent.0))
             })?;
