@@ -67,7 +67,7 @@ fn main() -> io::Result<()> {
     // Default action: run game loop with the (new or loaded) engine.
     match resolved {
         ResolvedRenderer::Terminal { backend } => {
-            app::terminal::run_terminal_loop(options, options.debug, backend, engine)
+            app::terminal::run_terminal_loop(options, backend, engine)
         }
         #[cfg(feature = "graphics")]
         ResolvedRenderer::Graphics {

@@ -108,7 +108,7 @@ fn an_alert_pill_points_the_view_where_it_is() {
     let at = Position::new(GridId::PRIMARY, 110, 84, -1);
     let deck = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
     deck.atmos.set_mix(at.x, at.y, GasMix::empty()).unwrap();
-    ui.alerts.refresh(&engine);
+    refresh_alerts(&engine, &mut ui);
     assert_eq!(model(&engine, &ui).alerts, [AlertKind::Vacuum]);
     assert_eq!(engine.view_z(), 0);
     let pill = BarButton::Alert(0);
@@ -119,16 +119,16 @@ fn an_alert_pill_points_the_view_where_it_is() {
 #[test]
 fn alerts_are_looked_for_again_only_every_few_ticks() {
     let (mut engine, _, _, mut ui) = setup();
-    ui.alerts.refresh(&engine);
+    refresh_alerts(&engine, &mut ui);
     // One of ours knocked down for a while.
     let who = engine.roster()[1].who;
     let body = engine.ecs.get_mut::<starstrata::game::medical::Body>(who);
     body.unwrap().knocked_ticks = 500;
-    ui.alerts.refresh(&engine);
+    refresh_alerts(&engine, &mut ui);
     assert!(model(&engine, &ui).alerts.is_empty(), "kept");
     for _ in 0..ALERT_EVERY {
         engine.tick();
     }
-    ui.alerts.refresh(&engine);
+    refresh_alerts(&engine, &mut ui);
     assert_eq!(model(&engine, &ui).alerts, [AlertKind::CrewDown]);
 }

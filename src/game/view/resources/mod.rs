@@ -1,0 +1,229 @@
+//! What the player has, by kind of item, for the resource readout: what
+//! lies in stockpiles and everything they own, each with how much of it is
+//! spoken for. Worked out afresh when asked ([`GameEngine::resources`]),
+//! never kept, saved or hashed.
+//!
+//! - Stockpiled: on a stockpile tile of one of the player's grids
+//!   ([`crate::game::storage::stockpile`]), whatever the tile takes: loose,
+//!   in its storage unit, or in a box there.
+//! - Owned: that, everything else on the player's grids, and what the
+//!   player's people hold and wear, wherever they stand. Never what lies on
+//!   anyone else's grid (a derelict, docked or not), nor what a raider
+//!   aboard carries.
+//! - Reserved: claimed ([`ReservedFor`]) for a blueprint or a reactor, or
+//!   what someone is on their way to fetch for one (a hauler claims a stack
+//!   only once beside it). Being tidied onto a stockpile reserves nothing.
+//!
+//! Kinds are grouped by the stockpile filter that takes them
+//! ([`crate::game::Defs::resource_category`]).
+
+use std::collections::HashMap;
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use crate::game::allegiance::allegiance_of;
+use crate::game::defs::StockpileFilter;
+use crate::game::engine::GameEngine;
+use crate::game::equipment::{carried, outside, Contents};
+use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
+use crate::game::jobs::{JobAssignment, JobStage, STOCKPILE_OWNER};
+use crate::game::people::people;
+use crate::game::read;
+use crate::game::reservations::ReservedFor;
+use crate::game::storage::stockpile::{filter_at, order};
+use crate::game::world::{Item, PersistId, Position};
+
+/// How many of a kind there are, and how many of those are spoken for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Amount {
+    pub total: u32,
+    /// Never more than `total`.
+    pub reserved: u32,
+}
+
+impl Amount {
+    /// How many are free to use.
+    pub fn available(self) -> u32 {
+        self.total - self.reserved
+    }
+
+    fn add(&mut self, count: u32, reserved: u32) {
+        self.total += count;
+        self.reserved += reserved;
+    }
+}
+
+/// One kind of item and how much of it there is (none at all, too).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceRow {
+    /// The item kind's id.
+    pub item: u16,
+    pub name: String,
+    pub stockpiled: Amount,
+    pub owned: Amount,
+}
+
+/// A group of kinds: those one stockpile filter takes, by id.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ResourceCategory {
+    /// The filter; [`StockpileFilter::All`] for what no other takes.
+    pub filter: StockpileFilter,
+    pub name: String,
+    pub rows: Vec<ResourceRow>,
+}
+
+/// A stack the player owns, and where it is (its container's or its
+/// carrier's tile).
+struct Stack {
+    item: Entity,
+    at: Position,
+    stockpiled: bool,
+}
+
+/// Call `f` with every stack the player owns, in no fixed order: only sums
+/// and minimums over them are the same after a load (AGENTS.md Rule #5).
+fn each_stack(engine: &GameEngine, mut f: impl FnMut(Stack)) {
+    let (world, grids) = (&engine.ecs, engine.grids());
+    let players = |at: &Position| grids.get(at.grid).is_some_and(|g| g.owner.is_player());
+    let lying = |item, at| Stack {
+        item,
+        at,
+        stockpiled: filter_at(grids, at).is_some(),
+    };
+    for (e, _) in read::with::<Item>(world) {
+        if let Some(&at) = e.get::<Position>().filter(|p| players(p)) {
+            f(lying(e.id(), at));
+        }
+    }
+    // Storage units and boxes standing somewhere: what is in them.
+    for (e, _) in read::with::<Contents>(world) {
+        if let Some(&at) = e.get::<Position>().filter(|p| players(p)) {
+            for inner in outside::inside(world, e.id()) {
+                f(lying(inner.item, at));
+            }
+        }
+    }
+    for who in people(world).filter(|e| allegiance_of(world, e.id()).is_player()) {
+        if let Some(&at) = who.get::<Position>() {
+            for held in carried(world, who.id()) {
+                f(Stack {
+                    item: held.item,
+                    at,
+                    stockpiled: false,
+                });
+            }
+        }
+    }
+}
+
+/// How many of each stack (by `PersistId`) someone is on their way to
+/// fetch for a blueprint or a reactor. Lookups only.
+fn being_fetched(world: &World) -> HashMap<u64, u32> {
+    let mut fetched = HashMap::new();
+    for (_, a) in read::with::<JobAssignment>(world) {
+        let wanted = a
+            .job
+            .fetches()
+            .filter(|&(owner, _)| owner != STOCKPILE_OWNER);
+        if let Some((_, stack)) = wanted.filter(|_| a.stage == JobStage::Fetch) {
+            *fetched.entry(stack).or_default() += u32::from(a.job.count());
+        }
+    }
+    fetched
+}
+
+/// How many of the stack `item`, `count` strong, are spoken for.
+fn reserved(world: &World, item: Entity, count: u32, fetched: &HashMap<u64, u32>) -> u32 {
+    match world.get::<ReservedFor>(item) {
+        Some(claim) if claim.owner != STOCKPILE_OWNER => count,
+        Some(_) => 0,
+        None => world
+            .get::<PersistId>(item)
+            .and_then(|id| fetched.get(&id.0))
+            .map_or(0, |&n| n.min(count)),
+    }
+}
+
+impl GameEngine {
+    /// What the player has of every kind of item there is, by category
+    /// ([`StockpileFilter`] order, the rest last), then item id.
+    pub fn resources(&self) -> Vec<ResourceCategory> {
+        let world = &self.ecs;
+        let fetched = being_fetched(world);
+        // By item kind. Looked up, never iterated.
+        let mut amounts: HashMap<u16, (Amount, Amount)> = HashMap::new();
+        each_stack(self, |stack| {
+            let Some(item) = world.get::<Item>(stack.item) else {
+                return;
+            };
+            let count = u32::from(item.stack_count);
+            let taken = reserved(world, stack.item, count, &fetched);
+            let (stockpiled, owned) = amounts.entry(item.item_type_id).or_default();
+            owned.add(count, taken);
+            if stack.stockpiled {
+                stockpiled.add(count, taken);
+            }
+        });
+        let defs = self.defs();
+        let mut categories: Vec<ResourceCategory> = defs
+            .resource_categories()
+            .map(|(filter, name)| ResourceCategory {
+                filter,
+                name: name.to_string(),
+                rows: Vec::new(),
+            })
+            .collect();
+        for def in &defs.items {
+            let filter = defs.resource_category(def.id);
+            let (stockpiled, owned) = amounts.get(&def.id).copied().unwrap_or_default();
+            if let Some(category) = categories.iter_mut().find(|c| c.filter == filter) {
+                category.rows.push(ResourceRow {
+                    item: def.id,
+                    name: def.name.clone(),
+                    stockpiled,
+                    owned,
+                });
+            }
+        }
+        for category in &mut categories {
+            category.rows.sort_by_key(|r| r.item);
+        }
+        categories
+    }
+
+    /// Where the nearest stack of `item` is to the point `from` of the view
+    /// grid (in 1/65536 tiles): of those in stockpiles, or of all the player
+    /// owns with `owned`. Levels nearer the one in view come first, then
+    /// tiles in a straight line, then `(grid, z, y, x)`.
+    pub fn nearest_resource(&self, item: u16, owned: bool, from: (i64, i64)) -> Option<Position> {
+        let view = self.view_grid().transform;
+        let view_level = i32::from(view.level) + i32::from(self.view_z());
+        let far = |at: Position| {
+            let grid = self.grids().get(at.grid)?;
+            let level = i32::from(grid.transform.level) + i32::from(at.z);
+            let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
+            let pose = grid.transform.relative_to(&view);
+            let (x, y) = pose.to_parent(middle(at.x), middle(at.y));
+            let (dx, dy) = (i128::from(x - from.0), i128::from(y - from.1));
+            Some((level.abs_diff(view_level), dx * dx + dy * dy, order(at)))
+        };
+        let mut nearest = None;
+        each_stack(self, |stack| {
+            let kind = self.ecs.get::<Item>(stack.item).map(|i| i.item_type_id);
+            if kind != Some(item) || !(owned || stack.stockpiled) {
+                return;
+            }
+            let Some(key) = far(stack.at) else {
+                return;
+            };
+            if nearest.is_none_or(|(best, _)| key < best) {
+                nearest = Some((key, stack.at));
+            }
+        });
+        nearest.map(|(_, at)| at)
+    }
+}
+
+#[cfg(test)]
+mod tests;

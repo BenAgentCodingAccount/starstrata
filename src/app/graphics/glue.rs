@@ -3,6 +3,7 @@
 //! menu hit tests.
 
 use starstrata::assets::{embedded_bytes, AssetRoot};
+use starstrata::game::world::Position;
 use starstrata::game::{Defs, GameEngine};
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::gpu::WgpuRenderer;
@@ -73,6 +74,16 @@ pub(super) fn start_camera(backend: &mut RenderBackend, engine: &GameEngine) {
     if let Some(cam) = camera(backend) {
         camera_mode::start(cam, engine);
     }
+}
+
+/// With nobody possessed, point the view at the tile `at`: its grid, its
+/// level, the camera on it. Returns whether the view went there.
+pub(super) fn look_at(at: Position, engine: &mut GameEngine, backend: &mut RenderBackend) -> bool {
+    let there = engine.look_at_place(at);
+    if let Some(cam) = camera(backend).filter(|_| there) {
+        cam.set_position(f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
+    }
+    there
 }
 
 /// Put the camera where its mode wants it ([`camera_mode::settle`]).

@@ -108,6 +108,16 @@ impl JobKind {
         }
     }
 
+    /// How many it fetches; 0 for a job that fetches nothing.
+    pub fn count(&self) -> u16 {
+        match *self {
+            Self::HaulToBlueprint { count, .. }
+            | Self::RefuelReactor { count, .. }
+            | Self::HaulToStockpile { count, .. } => count,
+            Self::WorkSite { .. } => 0,
+        }
+    }
+
     /// The stage it starts at.
     fn first_stage(&self) -> JobStage {
         match self {

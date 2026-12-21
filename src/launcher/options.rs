@@ -7,6 +7,8 @@ use std::path::Path;
 use clap::ValueEnum;
 use serde::{Deserialize, Serialize};
 
+use crate::render::ui::ResourcePrefs;
+
 /// Default options filename, searched in the current directory.
 pub const OPTIONS_FILE_NAME: &str = "starstrata.toml";
 
@@ -28,7 +30,7 @@ pub fn default_renderer() -> RendererChoice {
 }
 
 /// Resolved game options.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Options {
     /// Simulation ticks per second (fixed-interval tick, no frame delta-time).
     #[serde(default = "default_tick_rate")]
@@ -54,6 +56,9 @@ pub struct Options {
     /// Settings).
     #[serde(default = "default_start_tiles_each_way")]
     pub start_tiles_each_way: u32,
+    /// What the resource readout shows (set in its menu). A table: last.
+    #[serde(default)]
+    pub resources: ResourcePrefs,
 }
 
 fn default_start_tiles_each_way() -> u32 {
@@ -82,6 +87,7 @@ impl Default for Options {
             tile_size_px: default_tile_size_px(),
             software_render: false,
             start_tiles_each_way: default_start_tiles_each_way(),
+            resources: ResourcePrefs::default(),
         }
     }
 }
@@ -148,10 +154,18 @@ impl Options {
     /// options as written there (not as overridden on the command line).
     /// A missing file is created with the defaults.
     pub fn save_start_tiles(path: &Path, tiles: u32) -> std::io::Result<()> {
-        let options = Options {
-            start_tiles_each_way: tiles,
-            ..Options::load_or_create(path)?
-        };
+        Self::change(path, |options| options.start_tiles_each_way = tiles)
+    }
+
+    /// Set what the resource readout shows, the same way.
+    pub fn save_resources(path: &Path, resources: &ResourcePrefs) -> std::io::Result<()> {
+        Self::change(path, |options| options.resources = resources.clone())
+    }
+
+    /// Change the options file at `path`.
+    fn change(path: &Path, change: impl FnOnce(&mut Options)) -> std::io::Result<()> {
+        let mut options = Options::load_or_create(path)?;
+        change(&mut options);
         options.save(path)
     }
 
@@ -191,6 +205,7 @@ mod tests {
             tile_size_px: 64,
             software_render: true,
             start_tiles_each_way: 20,
+            resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
 
@@ -230,6 +245,7 @@ mod tests {
             tile_size_px: 128,
             software_render: false,
             start_tiles_each_way: 12,
+            resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
         let loaded = Options::load_or_create(&path).unwrap();
@@ -248,6 +264,25 @@ mod tests {
         // An old file without the setting gets the default.
         std::fs::write(&path, "tick_rate = 30\n").unwrap();
         assert_eq!(Options::load_from(&path).unwrap().start_tiles_each_way, 12);
+    }
+
+    #[test]
+    fn save_resources_round_trips_and_keeps_the_rest() {
+        use crate::game::defs::StockpileFilter;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("starstrata.toml");
+        std::fs::write(&path, "tick_rate = 30\n").unwrap();
+        let mut resources = ResourcePrefs {
+            count_owned: true,
+            ..Default::default()
+        };
+        resources.toggle_category(StockpileFilter::Medical);
+        resources.cycle_item(4);
+        Options::save_resources(&path, &resources).unwrap();
+        Options::save_start_tiles(&path, 8).unwrap();
+        let loaded = Options::load_from(&path).unwrap();
+        assert_eq!(loaded.resources, resources);
+        assert_eq!((loaded.tick_rate, loaded.start_tiles_each_way), (30, 8));
     }
 
     #[test]

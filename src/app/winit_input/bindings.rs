@@ -110,6 +110,7 @@ fn extras(group: Group) -> &'static [&'static str] {
             "Possess someone (free camera): double click",
             "Pan (free camera): WASD, arrows, middle drag",
             "Change level (free camera): climb keys",
+            "What the resource list shows (free camera): R",
         ],
         Group::Moving | Group::Debug => &[],
     }

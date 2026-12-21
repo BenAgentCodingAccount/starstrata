@@ -18,6 +18,7 @@ mod inventory;
 mod menu;
 mod pickup;
 mod prompt;
+mod resource_counter;
 mod skills;
 
 pub use action_bar::*;
@@ -29,9 +30,37 @@ pub use inventory::*;
 pub use menu::*;
 pub use pickup::*;
 pub use prompt::*;
+pub use resource_counter::*;
 pub use skills::*;
 
 use crate::render::input::StarstrataInput;
+
+/// A filled box; one above the window's top edge starts at it.
+pub(crate) fn filled(r: Rect, fill: (u8, u8, u8, u8)) -> UiElement {
+    UiElement::Panel {
+        x: r.x,
+        y: r.y.max(0) as u32,
+        w: r.w,
+        h: r.h,
+        fill,
+    }
+}
+
+/// One line of text with its top-left at `(x, y)`.
+pub(crate) fn line(
+    (x, y): (i32, i32),
+    size: u32,
+    color: (u8, u8, u8, u8),
+    text: &str,
+) -> UiElement {
+    UiElement::Text {
+        x,
+        y: y.max(0) as u32,
+        size,
+        color,
+        text: text.to_string(),
+    }
+}
 
 /// Anchor point for positioning UI elements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

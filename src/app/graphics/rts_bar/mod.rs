@@ -13,14 +13,13 @@
 
 use std::time::Instant;
 
-use starstrata::game::view::Alert;
 use starstrata::game::GameEngine;
 use starstrata::render::rts_bar::{bar_elements, bar_top, button_at, BarButton, BarModel, BarTool};
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::build_mode::{BuildMode, BuildPalette, BuildTool};
-use super::glue::{camera, start_camera, window_to_fb};
+use super::glue::{look_at, start_camera, window_to_fb};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -28,26 +27,10 @@ use crate::app::winit_input::WinitInputHandler;
 /// the air's are found tile by tile.
 const ALERT_EVERY: u64 = 10;
 
-/// The alerts last found, and the tick they were found on. Never saved.
-#[derive(Debug, Default)]
-pub(super) struct AlertCache {
-    found_at: Option<u64>,
-    alerts: Vec<Alert>,
-}
-
-impl AlertCache {
-    /// Look for the alerts again if they are [`ALERT_EVERY`] ticks old
-    /// (or from another game: the tick went back).
-    pub fn refresh(&mut self, engine: &GameEngine) {
-        let now = engine.tick_count();
-        let stale = self
-            .found_at
-            .is_none_or(|at| now < at || now >= at + ALERT_EVERY);
-        if stale {
-            self.alerts = engine.alerts();
-            self.found_at = Some(now);
-        }
-    }
+/// Look for the alerts again when those kept are old.
+pub(super) fn refresh_alerts(engine: &GameEngine, ui: &mut UiState) {
+    let now = engine.tick_count();
+    ui.alerts.refresh(now, ALERT_EVERY, || engine.alerts());
 }
 
 /// What the bar shows now.
@@ -72,8 +55,9 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         tool,
         crew: crew.collect(),
         grids: grids.collect(),
-        alerts: ui.alerts.alerts.iter().map(|a| a.kind).collect(),
+        alerts: ui.alerts.get().iter().map(|a| a.kind).collect(),
         skills_open: ui.skills.open,
+        resources_open: ui.resources.menu.open,
     }
 }
 
@@ -163,6 +147,7 @@ fn press(
 ) {
     match button {
         BarButton::Skills => ui.skills.toggle(),
+        BarButton::Resources => ui.resources.toggle_menu(),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();
             ui.screens.push(BuildPalette::open(engine.defs()));
@@ -192,15 +177,10 @@ fn press(
             }
         }
         BarButton::Alert(i) => {
-            let Some(alert) = ui.alerts.alerts.get(i).copied() else {
+            let Some(alert) = ui.alerts.get().get(i).copied() else {
                 return;
             };
-            if engine.look_at_place(alert.at) {
-                if let Some(cam) = camera(backend) {
-                    let (x, y) = (f32::from(alert.at.x), f32::from(alert.at.y));
-                    cam.set_position(x + 0.5, y + 0.5);
-                }
-            }
+            look_at(alert.at, engine, backend);
         }
     }
 }

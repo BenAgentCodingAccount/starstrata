@@ -47,6 +47,8 @@ pub enum BarButton {
     Alert(usize),
     /// Opens or closes the skills panel (K).
     Skills,
+    /// Opens or closes the resource readout's menu (R).
+    Resources,
 }
 
 /// What the bar shows.
@@ -61,6 +63,8 @@ pub struct BarModel {
     pub alerts: Vec<AlertKind>,
     /// Whether the skills panel is open (its button lit).
     pub skills_open: bool,
+    /// Whether the resource readout's menu is open (its button lit).
+    pub resources_open: bool,
 }
 
 /// The text on an alert's pill.
@@ -118,6 +122,12 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         fill: lit(model.skills_open),
         dot: None,
     };
+    let resources = Item {
+        button: BarButton::Resources,
+        text: "Resources (R)".to_string(),
+        fill: lit(model.resources_open),
+        dot: None,
+    };
     let tabs = model.grids.iter().map(|(id, name, on)| Item {
         button: BarButton::Grid(*id),
         text: name.clone(),
@@ -137,7 +147,11 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         dot: None,
     });
     vec![
-        tools.into_iter().chain([skills]).chain(tabs).collect(),
+        tools
+            .into_iter()
+            .chain([skills, resources])
+            .chain(tabs)
+            .collect(),
         crew.collect(),
         alerts.collect(),
     ]

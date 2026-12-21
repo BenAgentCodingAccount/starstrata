@@ -356,6 +356,8 @@ pub(super) fn follow(
             if engine.mark_stockpile(from, to, filter) == 0 {
                 ui.say("No stockpile can go there");
             }
+            // Paused, no tick would have the readout count again.
+            ui.resources.tally.forget();
             return;
         }
     };

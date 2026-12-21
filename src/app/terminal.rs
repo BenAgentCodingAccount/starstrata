@@ -20,7 +20,6 @@ use super::SHUTDOWN;
 /// guard (owned for the lifetime of the loop).
 pub(crate) fn run_terminal_loop(
     options: Options,
-    debug: bool,
     mut backend: RenderBackend,
     mut engine: GameEngine,
 ) -> io::Result<()> {
@@ -28,7 +27,7 @@ pub(crate) fn run_terminal_loop(
     // Renderer is constructed above (before raw mode) and owned by this loop.
     let _graphics = GraphicsContext::new(Arc::clone(&SHUTDOWN))?;
 
-    engine.set_debug(debug);
+    engine.set_debug(options.debug);
     // The terminal has no free camera: someone is always possessed (a game
     // saved in the window may have nobody).
     if engine.player().is_none() {
