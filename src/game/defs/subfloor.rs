@@ -14,6 +14,8 @@ pub struct SubfloorDef {
     pub kind: SubfloorKind,
     /// Shown in the build menu, on sites and in tooltips.
     pub name: String,
+    /// The build palette's tab it is listed under.
+    pub palette: super::PaletteTab,
     /// `(item id, count)` taken when its site is placed, refunded when it
     /// is taken up.
     #[serde(default)]

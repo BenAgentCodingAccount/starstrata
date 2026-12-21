@@ -11,6 +11,7 @@ use crate::game::read::with;
 use crate::game::routine::{CrewRole, Phase};
 use crate::game::world::{Heading, Item, Path, PersistId, Position};
 
+mod alerts;
 mod ammo;
 mod blueprints;
 mod equipment;
@@ -25,6 +26,7 @@ mod pull;
 mod rest;
 mod scan;
 mod surgery;
+pub use alerts::{Alert, AlertKind};
 pub use ammo::{AmmoView, StanceView};
 pub use blueprints::BlueprintView;
 pub use equipment::{CarriedRow, ReachedContainer, SlotView, StorageUse};
@@ -33,7 +35,7 @@ pub use health::{HealthStatus, HealthView, PartHealth};
 pub use load::LoadView;
 pub use medicine::MedicineView;
 pub use order_tile::{OrderTile, StoredItems, TileItem};
-pub use people::PersonInView;
+pub use people::{Condition, PersonInView, RosterEntry};
 pub use power::{GeneratorView, LightLoad};
 pub use scan::{InjuryView, PartScan, ScanView};
 

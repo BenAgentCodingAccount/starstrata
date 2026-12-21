@@ -485,6 +485,7 @@ fn sample_defs() -> starstrata::game::Defs {
         structures: vec![StructureDef {
             structure: Structure::Wall,
             name: "Wall".to_string(),
+            palette: starstrata::game::defs::PaletteTab::Linear,
             cost: vec![(1, 1)],
             builds_on: vec![TileKind::Floor],
             becomes: TileKind::Wall,
@@ -568,6 +569,7 @@ fn sample_defs() -> starstrata::game::Defs {
         fixtures: vec![starstrata::game::defs::FixtureDef {
             kind: starstrata::game::world::FixtureKind::WallLight,
             name: "Wall light".to_string(),
+            palette: starstrata::game::defs::PaletteTab::DoorsPower,
             mounts_on: vec![TileKind::Wall],
             power_draw: 2,
             light: 15,
@@ -633,6 +635,7 @@ fn sample_defs() -> starstrata::game::Defs {
         subfloor: vec![starstrata::game::defs::SubfloorDef {
             kind: SubfloorKind::Cable,
             name: "Cable".to_string(),
+            palette: starstrata::game::defs::PaletteTab::Linear,
             cost: vec![(1, 1)],
             lays_on: vec![TileKind::Subfloor],
             joins: vec![TileKind::Machine],
@@ -674,6 +677,7 @@ fn sample_state() -> SimState {
             velocity: (4, -5, 6),
             lowest: -1,
             owner: starstrata::game::grid::GridOwner::Faction(2),
+            name: "Grid with a name".to_string(),
             levels: vec![starstrata::game::state::LevelRecord {
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
@@ -1045,6 +1049,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 64: fire (`ItemCondition`, `Burning` on items, the items' `burns`
     // and `explodes`, `fire.ron`).
     (64, 0xd843_47f8_ed53_f8b3),
+    // 65: grid names (`GridRecord::name`) and each buildable kind's build
+    // palette tab (`palette` on structures, subfloor and fixtures).
+    (65, 0x4727_452a_4161_ecb2),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

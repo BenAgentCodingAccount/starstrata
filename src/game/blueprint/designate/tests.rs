@@ -128,10 +128,64 @@ fn cancelling_a_rectangle_frees_what_was_set_aside() {
     let steel = engine.defs().new_item(4, 1);
     let steel = engine.spawn_with_id((at(3, 7), steel));
     assert!(reserve(&mut engine.ecs, steel, owner, None));
-    assert_eq!(engine.cancel_blueprints_in(at(3, 5), at(4, 7)), 2);
+    assert_eq!(engine.cancel_in(at(3, 5), at(4, 7)), 2);
     assert_eq!(
         xy(&engine.blueprints_in(at(0, 0), at(9, 9))),
         [(2, 6), (5, 6), (6, 6)]
     );
     assert!(engine.ecs.get::<ReservedFor>(steel).is_none());
+}
+
+#[test]
+fn one_drag_cancels_blueprints_and_sites_and_gives_back_what_sites_cost() {
+    use crate::game::construction::ConstructionSite;
+    use crate::game::reservations::reserve;
+    let mut engine = engine_with_test_room();
+    // A blueprint with steel set aside for it.
+    let wall = SiteAction::Build(Structure::Wall);
+    engine.place_line(at(2, 6), at(2, 6), wall);
+    let (bp, _) = blueprints_in(&engine.ecs, at(2, 6), at(2, 6))[0];
+    let owner = engine.ecs.get::<PersistId>(bp).unwrap().0;
+    let steel = engine.defs().new_item(4, 1);
+    let steel = engine.spawn_with_id((at(1, 7), steel));
+    assert!(reserve(&mut engine.ecs, steel, owner, None));
+    // A build site, its cost spent; a site taking a wall down, on the wall.
+    let door = SiteAction::Build(Structure::Door);
+    engine.spawn_with_id((
+        at(4, 6),
+        ConstructionSite {
+            action: door,
+            progress: 0,
+        },
+    ));
+    engine
+        .base_level_mut()
+        .tile_map
+        .set_tile(6, 6, TileKind::Wall)
+        .unwrap();
+    let down = SiteAction::Deconstruct;
+    engine.spawn_with_id((
+        at(6, 6),
+        ConstructionSite {
+            action: down,
+            progress: 0,
+        },
+    ));
+    assert_eq!(
+        engine.cancellable_in(at(1, 5), at(7, 7)),
+        [at(2, 6), at(4, 6), at(6, 6)]
+    );
+    assert_eq!(engine.cancel_in(at(1, 5), at(7, 7)), 3);
+    assert!(engine.cancellable_in(at(0, 0), at(9, 9)).is_empty());
+    assert!(engine.ecs.get::<ReservedFor>(steel).is_none(), "freed");
+    // The door's two steel lie on its tile; taking down cost nothing.
+    let steel_at = |engine: &mut GameEngine, p: Position| -> u16 {
+        let mut q = engine.ecs.query::<(&Position, &crate::game::world::Item)>();
+        q.iter(&engine.ecs)
+            .filter(|(pos, item)| **pos == p && item.item_type_id == 4)
+            .map(|(_, item)| item.stack_count)
+            .sum()
+    };
+    assert_eq!(steel_at(&mut engine, at(4, 6)), 2);
+    assert_eq!(steel_at(&mut engine, at(6, 6)), 0, "nothing on the wall");
 }

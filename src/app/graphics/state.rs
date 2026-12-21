@@ -58,6 +58,8 @@ pub(super) struct UiState {
     pub selection: SelectedPawns,
     /// The free camera's build tool, if one is in hand.
     pub build: super::build_mode::BuildMode,
+    /// The alerts on the free camera's bar, kept a few ticks.
+    pub alerts: super::rts_bar::AlertCache,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The hovered tile's look, kept until the cursor moves to another tile

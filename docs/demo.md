@@ -74,7 +74,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
-| Free camera: look at the grid before / after (station, shuttle, outpost, derelict) | `[` / `]` | `[` / `]` |
+| Free camera: look at the grid before / after (station, shuttle, outpost, derelict) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
+| Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Linear, Doors/Power, Furniture/Med, Materials, Tools; `A`/`D` or the tab row switch tabs, each row shows its cost); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (LOW FUEL, VACUUM, HIGH CO2, HOSTILES, CREW DOWN) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |

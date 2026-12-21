@@ -51,6 +51,27 @@ pub const TAKE_THE_HELM: &str = "Take the helm first";
 
 use crate::game::world::{Decoration, Item, Position, TileMap};
 
+/// Put `items` (`(item kind, count)`) down at `at`, on `map` (its level's),
+/// or, where `at` blocks, on the nearest tile that does not
+/// ([`nearest_walkable`]): what a broken tile or a cancelled site leaves.
+pub(crate) fn put_down_near(
+    world: &mut bevy_ecs::world::World,
+    map: &TileMap,
+    at: Position,
+    items: Vec<(u16, u16)>,
+) {
+    let ground = if map.is_blocked(at.x, at.y) {
+        nearest_walkable(map, at.x, at.y).map(|(x, y)| at.with_xy(x, y))
+    } else {
+        Some(at)
+    };
+    if let Some(ground) = ground {
+        for (item, count) in items {
+            crate::game::equipment::stock::put_down(world, ground, item, count);
+        }
+    }
+}
+
 /// Nearest walkable (not blocked) tile to `(sx, sy)`, searching outward ring
 /// by ring with a fixed tie order of (y, x). `None` on a map with no tiles.
 pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(u16, u16)> {

@@ -329,7 +329,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the saved definitions; nothing in the demo burns.
 /// Updated for the derelict (RTS-P3-05): a fourth grid, its reactor out of
 /// fuel, its raider and its stocked storage.
-const DEMO_SCENE_HASH_1000: u64 = 5604572774582870858;
+/// Updated for grid names and palette tabs (SAVE_VERSION 65): each grid's
+/// name is saved, and the saved definitions say each buildable kind's tab.
+const DEMO_SCENE_HASH_1000: u64 = 17586964176277492494;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -509,7 +511,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for sides and the combat AI's definitions (SAVE_VERSION 63).
 /// Updated for fire's definitions (SAVE_VERSION 64).
 /// Updated for the derelict (RTS-P3-05).
-const DEMO_CREW_HASH_3000: u64 = 5105141154426246704;
+/// Updated for grid names and palette tabs (SAVE_VERSION 65).
+const DEMO_CREW_HASH_3000: u64 = 3061417203928024722;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

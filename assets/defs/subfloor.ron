@@ -5,6 +5,7 @@
 //
 //   kind:     which kind (fixed list in code)
 //   name:     shown in the build menu, on sites and in tooltips
+//   palette:  the free camera's build palette tab it is under
 //   cost:     [(item id, count), ...] taken when its site is placed and
 //             refunded when it is taken up (default nothing)
 //   lays_on:  [tile kind, ...] the tiles it can be laid on
@@ -14,5 +15,5 @@
 //             of sides it joins: <name>_<nesw>.png (letters in the order
 //             n, e, s, w) and <name>_none.png (default: none)
 [
-    (kind: Cable, name: "Cable", cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable"),
+    (kind: Cable, name: "Cable", palette: Linear, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable"),
 ]

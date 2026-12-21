@@ -177,6 +177,9 @@ pub struct Grid {
     pub previous_transform: GridTransform,
     /// Whose grid it is. Saved.
     pub owner: GridOwner,
+    /// What it is called ("Station", "Shuttle"); empty when it has no name
+    /// ([`Grid::label`]). Saved.
+    pub name: String,
 }
 
 /// Whose a grid, or a person ([`crate::game::allegiance::Allegiance`]),
@@ -254,6 +257,16 @@ impl Grid {
             } else {
                 GridOwner::Neutral
             },
+            name: String::new(),
+        }
+    }
+
+    /// Its name, or "Grid <id>" when it has none.
+    pub fn label(&self) -> String {
+        if self.name.is_empty() {
+            format!("Grid {}", self.id.0)
+        } else {
+            self.name.clone()
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Planning blueprints from the free camera, between ticks: a line of one
-//! build, a rectangle taken down a layer, a rectangle's blueprints
-//! cancelled ([`crate::game::blueprint::designate`]). The blueprints are
+//! build, a rectangle taken down a layer, a rectangle's blueprints and
+//! sites cancelled ([`crate::game::blueprint::designate`]). The blueprints are
 //! the player's (`auto` off), and cost nothing until crew bring materials.
 
 use super::GameEngine;
@@ -62,10 +62,20 @@ impl GameEngine {
             .collect()
     }
 
-    /// Cancel the blueprints in the rectangle `a`..`b`, freeing what was set
-    /// aside for them. Returns how many.
-    pub fn cancel_blueprints_in(&mut self, a: Position, b: Position) -> usize {
-        designate::cancel_in(&mut self.ecs, a, b)
+    /// Where the blueprints and construction sites in the rectangle
+    /// `a`..`b` are: what [`Self::cancel_in`] would cancel.
+    pub fn cancellable_in(&self, a: Position, b: Position) -> Vec<Position> {
+        let sites = designate::sites_in(&self.ecs, a, b).into_iter();
+        let mut all = self.blueprints_in(a, b);
+        all.extend(sites.map(|(_, at)| at));
+        all
+    }
+
+    /// Cancel the blueprints and construction sites in the rectangle
+    /// `a`..`b` ([`designate::cancel_in`]): what was set aside for a
+    /// blueprint is freed, what a site cost is put down. Returns how many.
+    pub fn cancel_in(&mut self, a: Position, b: Position) -> usize {
+        self.with_grids(|world, grids| designate::cancel_in(world, grids, a, b))
     }
 
     /// The tile of level `z` of `grid` under point `(x, y)` of the view grid
