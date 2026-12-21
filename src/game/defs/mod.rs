@@ -64,7 +64,8 @@ pub use fixtures::FixtureDef;
 pub use glass::{DamageArt, GlassDef};
 pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
 pub use handling::{
-    ClassHandling, HandlingChange, HandlingDef, HandlingTable, HoldChange, HoldDef, MAX_SPREAD,
+    AiAimDef, ClassHandling, HandlingChange, HandlingDef, HandlingTable, HoldChange, HoldDef,
+    MAX_SPREAD,
 };
 pub use hitbox::{HitboxDef, PartBox};
 pub use items::{ItemDef, StartItem, StorageDef};

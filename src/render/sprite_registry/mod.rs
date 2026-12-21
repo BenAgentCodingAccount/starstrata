@@ -116,6 +116,7 @@ impl<'a> SpriteRegistry<'a> {
         match kind {
             ThingKind::Player => self.character(Who::Player, None),
             ThingKind::Crew(role) => self.character(Who::Crew, role),
+            ThingKind::Hostile => self.character(Who::Hostile, None),
             ThingKind::Item(id) => Some(
                 defs.items
                     .iter()

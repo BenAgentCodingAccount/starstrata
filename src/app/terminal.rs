@@ -104,6 +104,9 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::ToggleLighting => {} // No lighting toggle in terminal mode
                 StarstrataInput::ToggleSubfloorView => {} // Graphics mode only
                 StarstrataInput::DebugBoardNextGrid => {} // Graphics mode only
+                StarstrataInput::DebugSpawnRaiders => {
+                    engine.debug_spawn_raiders();
+                }
                 StarstrataInput::ToggleInternals
                 | StarstrataInput::DebugHurt
                 | StarstrataInput::DebugHeal => {

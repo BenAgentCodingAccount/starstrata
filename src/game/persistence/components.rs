@@ -95,6 +95,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::blueprint::Blueprint>(),
     codec::<crate::game::jobs::JobAssignment>(),
     codec::<crate::game::power::fuel::ReactorFuel>(),
+    codec::<crate::game::allegiance::Allegiance>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -290,6 +291,12 @@ impl Persist for crate::game::power::fuel::ReactorFuel {
     }
 }
 
+impl Persist for crate::game::allegiance::Allegiance {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Allegiance(self.0)
+    }
+}
+
 impl Persist for crate::game::jobs::JobAssignment {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::JobAssignment(*self)
@@ -444,7 +451,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 38;
+    pub const KINDS: usize = 39;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -488,6 +495,7 @@ impl ComponentRecord {
             Self::Blueprint(_) => 35,
             Self::JobAssignment(_) => 36,
             Self::ReactorFuel(_) => 37,
+            Self::Allegiance(_) => 38,
         }
     }
 
@@ -602,6 +610,9 @@ impl ComponentRecord {
             }
             Self::ReactorFuel(left) => {
                 entity.insert(crate::game::power::fuel::ReactorFuel(*left));
+            }
+            Self::Allegiance(side) => {
+                entity.insert(crate::game::allegiance::Allegiance(*side));
             }
             Self::WorkingOn(site) => {
                 entity.insert(WorkingOn(ctx.place(*site, "its work site")?));

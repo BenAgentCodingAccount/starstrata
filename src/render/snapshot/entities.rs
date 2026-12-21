@@ -16,17 +16,19 @@ use crate::render::RenderEntity;
 pub fn thing_layer(kind: ThingKind) -> u8 {
     match kind {
         ThingKind::Item(_) => 0,
-        ThingKind::Crew(_) | ThingKind::Decoration(_) => 1,
+        ThingKind::Crew(_) | ThingKind::Hostile | ThingKind::Decoration(_) => 1,
         ThingKind::Player => 2,
     }
 }
 
-/// The terminal glyph of a thing: `@` the player, `c` crew, `!` items, and
+/// The terminal glyph of a thing: `@` the player, `c` crew, `h` another
+/// side's people, `!` items, and
 /// an object the first letter of its name (`R` the reactor; `?` unknown).
 pub fn thing_glyph(defs: &Defs, kind: ThingKind) -> char {
     match kind {
         ThingKind::Player => '@',
         ThingKind::Crew(_) => 'c',
+        ThingKind::Hostile => 'h',
         ThingKind::Item(_) => '!',
         ThingKind::Decoration(k) => defs
             .decoration(k)
@@ -102,7 +104,7 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
                     _ => (1, 1),
                 },
                 layers: match kind {
-                    ThingKind::Player | ThingKind::Crew(_) => {
+                    ThingKind::Player | ThingKind::Crew(_) | ThingKind::Hostile => {
                         orders.layers(&sprites, sprite, heading, &gear)
                     }
                     _ => SpriteLayers::NONE,

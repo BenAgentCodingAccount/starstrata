@@ -9,7 +9,7 @@
 /// Distances are in sixteenths of a tile.
 pub const UNIT: i32 = 16;
 /// A cell nothing is seen through.
-pub const OPAQUE: u8 = 255;
+pub const OPAQUE: u8 = crate::game::sight::OPAQUE;
 
 /// A slope as `(across, along)`, `along` above 0.
 type Slope = (i32, i32);

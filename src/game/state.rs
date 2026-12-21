@@ -146,6 +146,8 @@ pub enum ComponentRecord {
     JobAssignment(crate::game::jobs::JobAssignment),
     /// `ReactorFuel`: the fuel left in a reactor. SAVE_VERSION 61+.
     ReactorFuel(u32),
+    /// `Allegiance`: whose side a person is on. SAVE_VERSION 63+.
+    Allegiance(crate::game::grid::GridOwner),
 }
 
 /// Record of a character's `Equipment`.

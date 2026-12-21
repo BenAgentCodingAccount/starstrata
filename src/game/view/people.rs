@@ -69,10 +69,12 @@ impl GameEngine {
         self.ecs.get::<Position>(who).copied()
     }
 
-    /// Whether the player may select `who` and give them orders: anyone
-    /// alive. The one place that decides it, for when there are enemies.
+    /// Whether the player may select `who` and give them orders: their
+    /// own people ([`crate::game::allegiance`]), alive. The one place that
+    /// decides it.
     pub fn can_command(&self, who: Entity) -> bool {
-        self.health_of(who).is_some_and(|h| h.stage != Stage::Dead)
+        crate::game::allegiance::allegiance_of(&self.ecs, who).is_player()
+            && self.health_of(who).is_some_and(|h| h.stage != Stage::Dead)
     }
 }
 

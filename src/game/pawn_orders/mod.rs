@@ -29,7 +29,9 @@ use crate::game::construction::SiteAction;
 use crate::game::world::Position;
 
 pub use carry_out::can_do;
-pub(crate) use carry_out::{at_stand, beside, can_stand, carry_out, run, steps_to, Holder};
+pub(crate) use carry_out::{
+    at_stand, beside, can_stand, carry_out, path_to, run, steps_to, Holder,
+};
 pub use select::{closest_first, pick_closest_healthy, spread};
 
 /// How long someone stays put after their last order, in ticks (1.5 s).

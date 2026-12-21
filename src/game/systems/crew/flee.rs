@@ -128,7 +128,7 @@ fn set_path(world: &mut World, who: Entity, way: Vec<Position>) {
 /// Whether `who` may search for a way now. Someone with a routine waits
 /// out its replan delay (counting it down); anyone else searches every
 /// [`REPLAN_DELAY_TICKS`] ticks, at a tick their `PersistId` picks.
-fn may_search(world: &mut World, who: Entity) -> bool {
+pub(crate) fn may_search(world: &mut World, who: Entity) -> bool {
     if let Some(mut routine) = world.get_mut::<Routine>(who) {
         if routine.replan_ticks_left > 0 {
             routine.replan_ticks_left -= 1;
@@ -142,7 +142,7 @@ fn may_search(world: &mut World, who: Entity) -> bool {
 }
 
 /// Make `who` wait `ticks` before searching or planning again.
-fn wait_to_search(world: &mut World, who: Entity, ticks: u32) {
+pub(crate) fn wait_to_search(world: &mut World, who: Entity, ticks: u32) {
     if let Some(mut routine) = world.get_mut::<Routine>(who) {
         routine.replan_ticks_left = ticks;
     }

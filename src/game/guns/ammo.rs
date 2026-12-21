@@ -303,6 +303,25 @@ pub fn reload(world: &mut World, who: Entity) -> Result<(), LoadRefusal> {
     done
 }
 
+/// Whether `who` can shoot the gun `gun` now or after a reload: it has a
+/// round (or shot) in it ([`can_shoot`]), or they carry a magazine or
+/// cell of its kind with something in it, or loose rounds it takes.
+pub fn has_ammo_for(world: &World, who: Entity, gun: Entity) -> bool {
+    if can_shoot(world, gun) {
+        return true;
+    }
+    let Some(def) = gun_def(world, gun) else {
+        return false;
+    };
+    let feeds = |item: Entity| match def.feed {
+        GunFeed::Clip { item: clip } => {
+            kind(world, item) == Some(clip) && rounds(world, item).is_some_and(|n| n > 0)
+        }
+        GunFeed::Loose { item: round, .. } => kind(world, item) == Some(round),
+    };
+    carried(world, who).into_iter().any(|c| feeds(c.item))
+}
+
 /// Give `who` a magazine or cell of kind `clip` with `left` in it.
 fn give_clip(world: &mut World, who: Entity, clip: u16, left: u32) {
     let Some(at) = world.get::<Position>(who).copied() else {

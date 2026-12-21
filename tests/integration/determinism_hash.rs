@@ -323,7 +323,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// which is saved, and the storage room holds fuel canisters.
 /// Updated for the gases (SAVE_VERSION 62): air is oxygen, nitrogen and
 /// carbon dioxide, people breathe, and the station has life support.
-const DEMO_SCENE_HASH_1000: u64 = 523805073451552464;
+/// Updated for sides and the combat AI (SAVE_VERSION 63): the AI's aim
+/// and the raider character are in the saved definitions.
+const DEMO_SCENE_HASH_1000: u64 = 7175508972104671787;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -500,7 +502,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for grid owners (SAVE_VERSION 58).
 /// Updated for reactor fuel (SAVE_VERSION 61).
 /// Updated for the gases and life support (SAVE_VERSION 62).
-const DEMO_CREW_HASH_3000: u64 = 15994640889040897003;
+/// Updated for sides and the combat AI's definitions (SAVE_VERSION 63).
+const DEMO_CREW_HASH_3000: u64 = 14913926821537619144;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

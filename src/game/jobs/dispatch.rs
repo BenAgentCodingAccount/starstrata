@@ -44,8 +44,8 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
 }
 
 /// Whether `who` is crew free to take a job: up, not possessed, with no
-/// orders or wait after them, no job, and not busy at a site, a patient or
-/// a helm.
+/// orders or wait after them, no job, and not busy at a site, a patient, a
+/// helm or a fight.
 pub(crate) fn is_free(world: &World, who: Entity) -> bool {
     let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
     let Some(person) = world.get_entity(who) else {
@@ -60,4 +60,5 @@ pub(crate) fn is_free(world: &World, who: Entity) -> bool {
         && !person.contains::<WorkingOn>()
         && !person.contains::<Treating>()
         && !person.contains::<Piloting>()
+        && !person.contains::<crate::game::ai::Engaged>()
 }

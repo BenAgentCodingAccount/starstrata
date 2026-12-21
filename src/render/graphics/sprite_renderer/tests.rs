@@ -1336,7 +1336,8 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .count();
     assert_eq!(
         warnings.len(),
-        sprited + roles.len() + gear + fixtures + effects,
+        // And the raider, another side's people (`Who::Hostile`).
+        sprited + roles.len() + 1 + gear + fixtures + effects,
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {
