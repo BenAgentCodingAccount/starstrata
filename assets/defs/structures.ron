@@ -34,4 +34,5 @@
     (structure: Recharger, name: "Recharger", palette: DoorsPower, cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: Recharger),
     (structure: Scrubber, name: "Scrubber", palette: DoorsPower, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: Scrubber),
     (structure: OxygenGenerator, name: "Oxygen generator", palette: DoorsPower, cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: OxygenGenerator),
+    (structure: Battery, name: "Battery bank", palette: DoorsPower, cost: [(4, 2), (3, 2), (6, 1)], builds_on: [Floor], becomes: Battery),
 ]

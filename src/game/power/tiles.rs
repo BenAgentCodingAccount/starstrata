@@ -3,8 +3,8 @@
 
 use super::{GridNetworks, Producer};
 
-/// The network of every tile that has one on a level: its cables and
-/// consumers, and each producer's tile (a producer counts on the first
+/// The network of every tile that has one on a level: its cables,
+/// batteries and consumers, and each producer's tile (a producer counts on the first
 /// network beside it). Network numbers index the level's
 /// [`super::PowerStatus::networks`].
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -22,6 +22,7 @@ impl TileNetworks {
             let i = u16::try_from(i).unwrap_or(u16::MAX);
             tiles.extend(net.cables.iter().map(|&(x, y)| ((y, x), i)));
             tiles.extend(net.consumers.iter().map(|c| ((c.y, c.x), i)));
+            tiles.extend(net.batteries.iter().map(|&(x, y)| ((y, x), i)));
         }
         // Cables and consumers first: a producer standing on one keeps
         // that tile's network.

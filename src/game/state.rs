@@ -155,6 +155,9 @@ pub enum ComponentRecord {
     Burning,
     /// `Skills`: a person's skill levels. SAVE_VERSION 67+.
     Skills(crate::game::skills::Skills),
+    /// The `ReactorFault` marker: a reactor leaking heat until it is
+    /// repaired. SAVE_VERSION 68+.
+    ReactorFault,
 }
 
 /// Record of a character's `Equipment`.
@@ -226,6 +229,9 @@ pub struct LevelRecord {
     pub tile_headings: std::collections::BTreeMap<(u16, u16), crate::game::heading::Heading>,
     /// Stockpile tiles and what each takes, by `(x, y)`. SAVE_VERSION 66+.
     pub stockpiles: std::collections::BTreeMap<(u16, u16), crate::game::defs::StockpileFilter>,
+    /// What each battery tile that is not empty holds, by `(x, y)`.
+    /// SAVE_VERSION 68+.
+    pub batteries: crate::game::power::battery::Charges,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -334,6 +340,7 @@ mod tests {
                     tile_overrides: Default::default(),
                     tile_headings: Default::default(),
                     stockpiles: Default::default(),
+                    batteries: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_wrecks: Default::default(),

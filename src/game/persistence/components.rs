@@ -99,6 +99,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::fire::ItemCondition>(),
     codec::<crate::game::fire::Burning>(),
     codec::<crate::game::skills::Skills>(),
+    codec::<crate::game::power::fault::ReactorFault>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -294,6 +295,12 @@ impl Persist for crate::game::power::fuel::ReactorFuel {
     }
 }
 
+impl Persist for crate::game::power::fault::ReactorFault {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::ReactorFault
+    }
+}
+
 impl Persist for crate::game::allegiance::Allegiance {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::Allegiance(self.0)
@@ -449,6 +456,9 @@ impl LoadContext<'_> {
             SiteAction::BuildMaterial(id) if self.defs.material(*id).is_none() => {
                 Err(format!("a site of unknown material {}", id.0))
             }
+            SiteAction::RepairObject(kind) if self.defs.decoration(*kind).is_none() => {
+                Err(format!("a repair of unknown object kind {kind}"))
+            }
             SiteAction::Repair(repair) => {
                 let fits = |id| self.defs.material(id).is_some_and(|m| m.of == repair.of);
                 if repair.material.is_none_or(fits) {
@@ -472,7 +482,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 42;
+    pub const KINDS: usize = 43;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -520,6 +530,7 @@ impl ComponentRecord {
             Self::ItemCondition(_) => 39,
             Self::Burning => 40,
             Self::Skills(_) => 41,
+            Self::ReactorFault => 42,
         }
     }
 
@@ -651,6 +662,9 @@ impl ComponentRecord {
                     return Err(format!("a skill level over the most: {skills:?}"));
                 }
                 entity.insert(*skills);
+            }
+            Self::ReactorFault => {
+                entity.insert(crate::game::power::fault::ReactorFault);
             }
             Self::WorkingOn(site) => {
                 entity.insert(WorkingOn(ctx.place(*site, "its work site")?));

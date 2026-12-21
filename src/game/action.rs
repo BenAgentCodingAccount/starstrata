@@ -30,6 +30,8 @@ pub enum PlayerActionKind {
     DeconstructObject(u16),
     /// Repairing a thing of this kind and material.
     Repair(TileKind, Option<MaterialId>),
+    /// Repairing the faulty object (decoration) of this kind.
+    RepairObject(u16),
     /// Hanging a wall fixture of this kind.
     Mount(FixtureKind),
     /// Taking down a wall fixture of this kind.

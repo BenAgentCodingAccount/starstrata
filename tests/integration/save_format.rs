@@ -254,6 +254,7 @@ fn sample_site_actions() -> Vec<SiteAction> {
                 material: None,
                 harm: starstrata::game::repair::Harm::Broken,
             }),
+            SiteAction::RepairObject(1),
         ])
         .collect()
 }
@@ -526,6 +527,11 @@ fn sample_defs() -> starstrata::game::Defs {
                 max_item_ml: 25_000,
                 allows: vec!["food".to_string()],
             }),
+            battery: Some(starstrata::game::defs::BatteryDef {
+                capacity: 100,
+                max_charge_rate: 2,
+                max_discharge_rate: 3,
+            }),
             recharge_ticks: 20,
             life_support: Some(starstrata::game::defs::LifeSupport::Scrub {
                 per_tick: 600,
@@ -564,6 +570,15 @@ fn sample_defs() -> starstrata::game::Defs {
                 capacity: 200,
                 burn_per_tick: 1,
                 refuel_below: 100,
+                warn_below: 150,
+            }),
+            fault: Some(starstrata::game::defs::FaultDef {
+                every: 600,
+                chance_ppm: 10,
+                crew_reach: 8,
+                surge_heat: 9000,
+                leak_heat: 300,
+                repair: vec![(6, 1)],
             }),
         }],
         fixtures: vec![starstrata::game::defs::FixtureDef {
@@ -687,6 +702,7 @@ fn sample_state() -> SimState {
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
                     .collect(),
+                batteries: [((1, 2), 50)].into_iter().collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
                 tile_wrecks: [(
                     (1, 4),
@@ -881,6 +897,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::ItemCondition(40),
         ComponentRecord::Burning,
         ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5])),
+        ComponentRecord::ReactorFault,
     ]
 }
 
@@ -1064,6 +1081,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 67: skills (`ComponentRecord::Skills`, `skills.ron`); site progress
     // counted to 4000.
     (67, 0xdea0_198c_c04c_51c3),
+    // 68: battery banks (tile kind `Battery`, 31, and its structure, tile
+    // definitions' `battery`, `LevelRecord::batteries`), when a reactor's
+    // low fuel is told (`warn_below`), reactor faults (decorations' `fault`,
+    // the `ReactorFault` component, the `RepairObject` site action).
+    (68, 0xda88_d563_9194_0390),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

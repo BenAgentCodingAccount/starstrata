@@ -230,6 +230,7 @@ fn debug_overlay_text_power_line() {
                 demand: 24,
                 machines: 3,
                 powered_machines: 2,
+                ..NetworkPower::default()
             }],
             ..PowerView::default()
         },

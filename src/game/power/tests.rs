@@ -264,6 +264,7 @@ fn join_all_pairs_every_network_on_both_sides() {
 /// drawing `draws`.
 fn net(x: u16, supply: u32, draws: &[u32]) -> Network {
     Network {
+        batteries: Vec::new(),
         cables: vec![(x, 0)],
         supply,
         consumers: draws
@@ -301,7 +302,11 @@ fn share_across_pools_joined_networks_along_a_chain_of_grids() {
         ((1, 5), (2, 0)),
         ((7, 0), (0, 0)),
     ];
-    let out = share_across(&[&g0, &g1, &g2], &joins);
+    let none = Banks {
+        def: BatteryDef::default(),
+        charges: &[],
+    };
+    let out = share_across(&[&g0, &g1, &g2], &joins, &none).statuses;
     assert_eq!(out.len(), 3);
     assert_eq!(out[0].networks[0].supply, 7, "the unjoined network");
     assert_eq!(out[0].networks[0].demand, 3);

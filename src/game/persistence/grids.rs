@@ -52,6 +52,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tile_overrides: level.tile_overrides().clone(),
         tile_headings: map.headings().clone(),
         stockpiles: level.stockpiles.clone(),
+        batteries: level.batteries.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_wrecks: map.wrecks().clone(),
@@ -114,8 +115,8 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
 /// cell. That also bounds the map's
 /// size by the save's: a small save can't ask for a huge map. Fails too
 /// when a tile state, heading, damage, wall fixture, override or stockpile
-/// tile is off the map, or a door's or
-/// an airlock's state sits on another kind of tile, or a tile is of a
+/// tile is off the map, a battery's charge is on no battery or over what it
+/// holds, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
 /// material `defs` has none of for its kind.
 fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
@@ -240,6 +241,16 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         on_map(x, y, "a stockpile tile")?;
     }
     level.stockpiles.clone_from(&record.stockpiles);
+    let most = defs.battery().capacity;
+    for (&(x, y), &charge) in &record.batteries {
+        on_map(x, y, "a battery's charge")?;
+        if level.tile_map.tile(x, y) != Some(TileKind::Battery) || charge > most {
+            return Err(bad(format!(
+                "the tile at ({x}, {y}) is no battery holding {charge}"
+            )));
+        }
+    }
+    level.batteries.clone_from(&record.batteries);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

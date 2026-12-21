@@ -35,6 +35,9 @@ pub struct Level {
     /// Stockpile tiles and what each takes, by `(x, y)`
     /// ([`crate::game::storage::stockpile`]). Saved.
     pub stockpiles: BTreeMap<(u16, u16), crate::game::defs::StockpileFilter>,
+    /// What each battery tile holds, by `(x, y)`; one without an entry is
+    /// empty ([`crate::game::power::battery`]). Saved.
+    pub batteries: crate::game::power::battery::Charges,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
     /// tile goes back to its definition. Changed only through the methods
@@ -76,6 +79,7 @@ impl Level {
             light: LightMap::new(w, h),
             power: PowerStatus::new(),
             stockpiles: BTreeMap::new(),
+            batteries: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),

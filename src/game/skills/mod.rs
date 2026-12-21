@@ -74,7 +74,7 @@ pub fn work_of(defs: &Defs, action: SiteAction) -> Work {
         SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => {
             Work::Deconstruct
         }
-        SiteAction::Repair(_) => Work::Repair,
+        SiteAction::Repair(_) | SiteAction::RepairObject(_) => Work::Repair,
     }
 }
 

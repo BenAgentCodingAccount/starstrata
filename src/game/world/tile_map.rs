@@ -93,6 +93,10 @@ pub enum TileKind {
     /// Oxygen generator: makes oxygen while it has power, until the air
     /// on it has enough. Walkable and holds air.
     OxygenGenerator,
+    /// Battery bank: stores its network's spare power and gives it back
+    /// when it runs short ([`crate::game::power::battery`]). Walkable and
+    /// holds air.
+    Battery,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -119,7 +123,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 30] = [
+    pub const ALL: [TileKind; 31] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -148,6 +152,7 @@ impl TileKind {
         TileKind::Recharger,
         TileKind::Scrubber,
         TileKind::OxygenGenerator,
+        TileKind::Battery,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -626,6 +631,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         28 => Ok(TileKind::BrokenMachine),
         29 => Ok(TileKind::Scrubber),
         30 => Ok(TileKind::OxygenGenerator),
+        31 => Ok(TileKind::Battery),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -665,5 +671,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::BrokenMachine => 28,
         TileKind::Scrubber => 29,
         TileKind::OxygenGenerator => 30,
+        TileKind::Battery => 31,
     }
 }

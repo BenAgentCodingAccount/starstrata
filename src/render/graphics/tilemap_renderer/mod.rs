@@ -350,6 +350,12 @@ impl TilemapRenderer {
                     a: 255,
                 }), // OxygenGenerator #5A82BE
                 TileStyle::Solid(Color {
+                    r: 80,
+                    g: 140,
+                    b: 90,
+                    a: 255,
+                }), // Battery #508C5A
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

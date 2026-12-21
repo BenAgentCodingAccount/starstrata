@@ -45,6 +45,7 @@ mod materials;
 mod medical;
 mod medicine;
 mod outfits;
+mod power;
 mod protection;
 mod reagents;
 mod repair;
@@ -82,6 +83,7 @@ pub use medical::{
 };
 pub use medicine::{MedicineDef, MedicineKind};
 pub use outfits::{OutfitDef, OutfitItem};
+pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
 pub use repair::RepairDef;
@@ -210,6 +212,10 @@ pub struct TileDef {
     /// nothing.
     #[serde(default)]
     pub life_support: Option<LifeSupport>,
+    /// A battery bank: what it stores for its network
+    /// ([`crate::game::power::battery`]). Default: none.
+    #[serde(default)]
+    pub battery: Option<BatteryDef>,
     /// How hard it is to break ([`Toughness`]). Default: none, it never
     /// breaks.
     #[serde(default)]
@@ -324,9 +330,12 @@ pub struct DecorationDef {
     /// ([`crate::game::power::fuel`]). Default: none, it runs for ever.
     #[serde(default)]
     pub fuel: Option<FuelDef>,
+    /// How it goes wrong while it runs, if it does
+    /// ([`crate::game::power::fault`]). Default: it never does.
+    #[serde(default)]
+    pub fault: Option<FaultDef>,
 }
 
-/// What a decoration burns to put out power.
 /// What a life-support tile does to the air round it each tick it has
 /// power: on the tiles its fans reach, `reach` steps through air from it
 /// (never through a wall), nearest first.
@@ -343,6 +352,7 @@ pub enum LifeSupport {
     },
 }
 
+/// What a decoration burns to put out power.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FuelDef {
     /// The item kind it is loaded with.
@@ -356,6 +366,9 @@ pub struct FuelDef {
     pub burn_per_tick: u32,
     /// Below this, crew are sent to refuel it.
     pub refuel_below: u32,
+    /// Below this, the player is warned it runs low: at least
+    /// `refuel_below`, so there is time to refuel it before crew go.
+    pub warn_below: u32,
 }
 
 fn one_tile() -> (u8, u8) {
@@ -661,18 +674,6 @@ impl Defs {
                     def.kind
                 ));
             }
-            if let Some(fuel) = def.fuel {
-                let bad = self.item(fuel.item).is_none()
-                    || fuel.per_item == 0
-                    || fuel.capacity < fuel.per_item;
-                if bad {
-                    return Err(format!(
-                        "decorations.ron: {}'s fuel needs an item kind there is, \
-                         and room for one",
-                        def.name
-                    ));
-                }
-            }
             if def.light > Light::MAX_LIGHT {
                 return Err(format!(
                     "decorations.ron: {} has light {}, over {}",
@@ -682,6 +683,7 @@ impl Defs {
                 ));
             }
         }
+        self.validate_power()?;
         self.validate_fixtures()?;
         self.validate_characters()?;
         self.validate_slots()?;
