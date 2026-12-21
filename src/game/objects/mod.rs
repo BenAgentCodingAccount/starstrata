@@ -102,6 +102,16 @@ pub fn site_options_at(world: &World, map: &TileMap, at: Position) -> Vec<SiteAc
     site_options(defs_of(world), map, at.x, at.y)
 }
 
+/// The tiles one site at `at` stands for: every tile of the object covering
+/// it (taking it down is one job, whichever of its tiles it was ordered
+/// on), or `at` alone.
+pub fn site_tiles(world: &World, at: Position) -> Vec<Position> {
+    match object_at(world, at) {
+        Some(o) => footprint(defs_of(world), o.kind, o.anchor),
+        None => vec![at],
+    }
+}
+
 /// What deconstructing at `at` gives back: the covering object's `cost`,
 /// or the tile's refund.
 pub fn deconstruct_refund_at(world: &World, map: &TileMap, at: Position) -> Vec<(u16, u16)> {

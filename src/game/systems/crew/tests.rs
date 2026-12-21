@@ -1107,3 +1107,57 @@ fn crew_remember_and_close_two_doors() {
     assert!(!open(&engine, b), "closed once its doorway is clear");
     assert!(engine.ecs.get::<OpenedDoor>(crew).unwrap().0.is_empty());
 }
+
+/// Crossing a dock to a grid turned to this one, a crew member faces in
+/// from the far port, in the far grid's frame.
+#[test]
+fn crossing_a_turned_dock_faces_in_from_the_far_port() {
+    use crate::game::demo_scene::{SHUTTLE_PORT, STATION_PORT};
+    use crate::game::dock::DockLink;
+    let mut engine = GameEngine::new_demo_scene();
+    let station = crate::game::GridId::PRIMARY;
+    let ship = crate::game::GridId(1);
+    let port = Position::new(station, STATION_PORT.0, STATION_PORT.1, 0);
+    let across = Position::new(ship, SHUTTLE_PORT.0, SHUTTLE_PORT.1, 0);
+    // Turn the shuttle's side of the link: its port now opens north.
+    let link = *engine.grids().docks.link_at(port).expect("docked");
+    let (mut parent, mut child) = (link.parent, link.child);
+    for side in [&mut parent, &mut child] {
+        if side.grid == ship {
+            side.normal = (0, -1);
+        }
+    }
+    let docks = &mut engine.grids_mut().docks;
+    docks.remove(link.child.grid);
+    docks.add(DockLink::new(parent, child)).unwrap();
+    for (g, (x, y)) in [(station, STATION_PORT), (ship, SHUTTLE_PORT)] {
+        engine
+            .grids_mut()
+            .get_mut(g)
+            .unwrap()
+            .level_mut(0)
+            .unwrap()
+            .tile_map
+            .set_state(x, y, TileState::Airlock { sealed: false })
+            .unwrap();
+    }
+    let crew = engine
+        .ecs
+        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
+        .iter(&engine.ecs)
+        .next()
+        .unwrap();
+    let mut c = engine.ecs.entity_mut(crew);
+    c.remove::<Routine>();
+    c.insert((port, Path(vec![across]), StepCooldown(0)));
+    for _ in 0..10 {
+        // Only the walking: a whole tick would see the turned shuttle
+        // overlapping the station and undock it.
+        bevy_ecs::system::RunSystemOnce::run_system_once(&mut engine.ecs, crew_move_system);
+        if engine.ecs.get::<Position>(crew).unwrap().grid == ship {
+            break;
+        }
+    }
+    assert_eq!(engine.ecs.get::<Position>(crew).unwrap().grid, ship);
+    assert_eq!(engine.ecs.get::<Heading>(crew), Some(&Heading::S));
+}

@@ -359,3 +359,26 @@ fn the_first_aid_and_advanced_kits_hold_an_analyzer() {
         assert!(analyzer, "{}", def.name);
     }
 }
+
+#[test]
+fn the_analyzer_reads_whole_organs_as_undamaged_and_hurt_ones_by_their_damage() {
+    let mut engine = GameEngine::new_demo_scene();
+    let player = engine.player().unwrap();
+    let scan = engine.scan_of(player).unwrap();
+    assert!(
+        scan.organs.iter().all(|&(_, p)| p == 0),
+        "{:?}",
+        scan.organs
+    );
+    let mut body = player_body(&engine);
+    let max = def().organ(Organ::Liver).max_damage;
+    body.organs[Organ::Liver.index()] = max / 4;
+    engine.ecs.entity_mut(player).insert(body);
+    let scan = engine.scan_of(player).unwrap();
+    let liver = scan
+        .organs
+        .iter()
+        .find(|(o, _)| *o == Organ::Liver)
+        .unwrap();
+    assert_eq!(liver.1, 250);
+}

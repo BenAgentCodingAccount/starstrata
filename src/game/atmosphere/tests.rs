@@ -567,12 +567,17 @@ fn atmosphere_construction_wall() {
     atmosphere_step(&mut atmos, &map);
 
     assert_eq!(atmos.mix(1, 0).total(), 0, "wall empties tile");
+    let total = GasMix::standard().total();
+    assert_eq!(
+        atmos.mix(0, 0).total() + atmos.mix(2, 0).total(),
+        total,
+        "its air went to its neighbours"
+    );
 
     // Deconstruct wall to floor -> starts empty, fills from neighbours
     map.set_tile(1, 0, TileKind::Floor).unwrap();
     atmosphere_step(&mut atmos, &map);
-    // Still empty (no neighbours with air in this test)
-    assert_eq!(atmos.mix(1, 0).total(), 0);
+    assert!(atmos.mix(1, 0).total() > 0, "air flows back in");
 }
 
 #[test]
@@ -748,4 +753,60 @@ fn atmosphere_save_load_mid_flow_mixed_temperatures() {
             );
         }
     }
+}
+
+/// A 3x1 room of standard air, each tile at the standard temperature.
+fn three_full() -> (TileMap, Atmosphere) {
+    let mut map = TileMap::filled(5, 3, TileKind::Wall);
+    let mut atmos = Atmosphere::new(5, 3);
+    for x in 1..=3 {
+        map.set_tile(x, 1, TileKind::Floor).unwrap();
+        atmos.set_mix(x, 1, GasMix::standard()).unwrap();
+    }
+    (map, atmos)
+}
+
+fn room_total(atmos: &Atmosphere) -> u64 {
+    (1..=3).map(|x| atmos.mix(x, 1).total()).sum()
+}
+
+#[test]
+fn a_wall_built_in_air_pushes_it_out_to_its_neighbours() {
+    let (mut map, mut atmos) = three_full();
+    let before = room_total(&atmos);
+    map.set_tile(2, 1, TileKind::Wall).unwrap();
+    atmosphere_step(&mut atmos, &map);
+    assert_eq!(atmos.mix(2, 1).total(), 0);
+    assert_eq!(room_total(&atmos), before, "no air lost");
+    let t = atmos.temperatures[5 + 1];
+    assert_eq!(atmos.temperatures[5 + 3], t, "pushed out at its own heat");
+    assert!(atmos.mix(1, 1).total() > GasMix::standard().total());
+}
+
+#[test]
+fn a_door_closing_on_air_pushes_it_out_and_it_settles_after() {
+    let (mut map, mut atmos) = three_full();
+    let before = room_total(&atmos);
+    map.set_tile(2, 1, TileKind::Door).unwrap();
+    map.set_state(2, 1, crate::game::world::TileState::Door { open: false })
+        .unwrap();
+    for _ in 0..50 {
+        atmosphere_step(&mut atmos, &map);
+    }
+    assert_eq!(room_total(&atmos), before, "no air lost");
+    map.set_state(2, 1, crate::game::world::TileState::Door { open: true })
+        .unwrap();
+    for _ in 0..500 {
+        atmosphere_step(&mut atmos, &map);
+    }
+    assert_eq!(room_total(&atmos), before, "cycling the door loses nothing");
+}
+
+#[test]
+fn air_on_a_tile_that_becomes_space_is_gone() {
+    let (mut map, mut atmos) = three_full();
+    let before = room_total(&atmos);
+    map.set_tile(2, 1, TileKind::Space).unwrap();
+    atmosphere_step(&mut atmos, &map);
+    assert!(room_total(&atmos) < before);
 }

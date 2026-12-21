@@ -122,3 +122,23 @@ fn a_carried_bag_hangs_on_a_stand_within_reach() {
     let look = engine.look_at(BED.0, BED.1).unwrap();
     assert_eq!(look.iv, Some(false), "ready to hook up");
 }
+
+#[test]
+fn the_dead_get_no_drip() {
+    let (mut engine, patient, id) = ward();
+    let bag = hang_new(&mut engine, BLOOD_BAG_O_NEG);
+    let mut body = body_of(&engine, patient);
+    body.dead = true;
+    engine.ecs.entity_mut(patient).insert(body);
+    hook(&mut engine, id, true);
+    assert!(engine.ecs.get::<IvLine>(patient).is_none(), "not hooked up");
+    // A line put in before they died comes out without a drop.
+    let bag_id = engine.ecs.get::<PersistId>(bag).unwrap().0;
+    engine.ecs.entity_mut(patient).insert(IvLine {
+        stand: Position::primary(STAND.0, STAND.1),
+        bag: bag_id,
+    });
+    ticks(&mut engine, 3);
+    assert!(engine.ecs.get::<IvLine>(patient).is_none());
+    assert_eq!(engine.ecs.get::<BloodLeft>(bag).map(|b| b.0), None);
+}

@@ -1412,3 +1412,50 @@ fn a_wall_waits_for_the_possessed_to_step_off_it() {
         .insert(Position::primary(5, 8));
     assert_eq!(ticks_to_wall(&mut engine), 1);
 }
+
+/// A 2x2 reactor whose tiles the player faces (5, 6) and the one beside it
+/// (6, 6) are both on.
+fn reactor_in_front(engine: &mut GameEngine) {
+    crate::game::spawn_with_id(
+        &mut engine.ecs,
+        (
+            Position::primary(5, 7),
+            crate::game::world::Decoration { kind: 1 },
+        ),
+    );
+}
+
+#[test]
+fn an_object_takes_one_deconstruct_site_whichever_tile_it_is_on() {
+    use crate::game::construction::{ConstructionSite, SiteAction};
+    let mut engine = GameEngine::new_with_test_room();
+    reactor_in_front(&mut engine);
+    crate::game::spawn_with_id(
+        &mut engine.ecs,
+        (
+            Position::primary(6, 6),
+            ConstructionSite {
+                action: SiteAction::Deconstruct,
+                progress: 0,
+            },
+        ),
+    );
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Deconstruct,
+    });
+    engine.tick();
+    assert_eq!(sites_at(&mut engine, 5, 6), 0, "the reactor has its site");
+}
+
+#[test]
+fn a_reactor_taken_down_leaves_its_floor() {
+    use crate::game::construction::SiteAction;
+    let mut engine = GameEngine::new_with_test_room();
+    let player = engine.player().unwrap();
+    reactor_in_front(&mut engine);
+    let floor = engine.tile_map().tile(5, 6);
+    place_and_work_site(&mut engine, player, 5, 6, SiteAction::Deconstruct, 25);
+    assert!(crate::game::objects::object_at(&engine.ecs, Position::primary(5, 6)).is_none());
+    assert_eq!(engine.tile_map().tile(5, 6), floor);
+    assert_eq!(sites_at(&mut engine, 5, 6) + sites_at(&mut engine, 6, 6), 0);
+}

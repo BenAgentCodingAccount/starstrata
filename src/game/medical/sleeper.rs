@@ -22,6 +22,8 @@ pub enum SleeperRefusal {
     Unpowered,
     /// Nobody lies in it.
     Empty,
+    /// The one in it is dead.
+    Dead,
     /// The sleeper doesn't hold that reagent.
     NotStocked,
     /// The occupant already has as much as the sleeper gives.
@@ -70,6 +72,9 @@ pub fn inject(
     let mut body = world
         .get_mut::<Body>(occupant)
         .ok_or(SleeperRefusal::Empty)?;
+    if body.dead {
+        return Err(SleeperRefusal::Dead);
+    }
     let room = def.most.saturating_sub(body.reagents.get(reagent));
     let dose = def.dose.min(room);
     if dose == 0 {

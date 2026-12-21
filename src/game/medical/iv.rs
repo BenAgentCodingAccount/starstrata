@@ -50,6 +50,8 @@ pub enum IvRefusal {
     NotLying,
     /// No stand with something hanging on it beside the patient.
     NothingHung,
+    /// The patient is dead.
+    Dead,
 }
 
 /// Whether `item` can hang on a stand: a blood bag or a bottle.
@@ -173,6 +175,9 @@ pub fn hook(
         world.entity_mut(patient).remove::<IvLine>();
         return Ok(());
     }
+    if is_dead(world, patient) {
+        return Err(IvRefusal::Dead);
+    }
     if !is_lying(world, patient) {
         return Err(IvRefusal::NotLying);
     }
@@ -181,15 +186,24 @@ pub fn hook(
     Ok(())
 }
 
-/// Whether `patient`'s line still holds: they lie beside the stand, and
-/// the bag still hangs on it.
+/// Whether `who`'s body is dead.
+fn is_dead(world: &World, who: Entity) -> bool {
+    world.get::<Body>(who).is_some_and(|b| b.dead)
+}
+
+/// Whether `patient`'s line still holds: they are alive and lie beside the
+/// stand, and the bag still hangs on it.
 fn line_holds(world: &World, grids: &Grids, patient: Entity, line: IvLine) -> Option<Entity> {
     let at = world.get::<Position>(patient)?;
     let beside = at.grid == line.stand.grid
         && at.z == line.stand.z
         && at.x.abs_diff(line.stand.x) <= 1
         && at.y.abs_diff(line.stand.y) <= 1;
-    if !beside || !is_lying(world, patient) || !is_stand(grids, line.stand) {
+    if !beside
+        || is_dead(world, patient)
+        || !is_lying(world, patient)
+        || !is_stand(grids, line.stand)
+    {
         return None;
     }
     let (bag, _) = read::with::<PersistId>(world).find(|(_, p)| p.0 == line.bag)?;

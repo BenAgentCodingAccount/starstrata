@@ -97,7 +97,7 @@ impl GameEngine {
             oxy: body.oxy,
             organs: Organ::ALL
                 .into_iter()
-                .map(|o| (o, body.organ_permille(def, o)))
+                .map(|o| (o, 1000 - body.organ_permille(def, o)))
                 .collect(),
             blood: body.blood(def),
             blood_normal: def.blood.normal,
