@@ -77,18 +77,68 @@ pub fn internals_tank(world: &World, gear: &Worn) -> Option<Entity> {
 /// Their gear is read only when it matters (internals on, low pressure, a
 /// hurtful temperature), so a body in good air costs little.
 pub fn exposure(world: &World, grids: &Grids, who: Entity, body: &Body) -> Exposure {
-    let def = &world.resource::<Defs>().medical;
     let Some(at) = world.get::<Position>(who).copied() else {
         return Exposure::default();
     };
+    Exposure {
+        stabilised: super::sleeper::holds(world, grids, who),
+        ..exposure_at(world, grids, who, body, at)
+    }
+}
+
+/// What the tile `at` would do to `body`, `who` wearing what they wear: as
+/// [`exposure`], wherever they stand, and never in a sleeper.
+pub fn exposure_at(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    body: &Body,
+    at: Position,
+) -> Exposure {
+    let def = &world.resource::<Defs>().medical;
     let air = air_at(grids, at);
-    let pressure = air.pressure_pa();
+    let dressed = gear_matters(def, &air, body).then(|| dressed(world, who));
+    exposure_dressed(def, &air, body, &dressed.unwrap_or_default())
+}
+
+/// Whether what someone wears changes what `air` does to `body`: they
+/// breathe from a tank, or the pressure is low, or the cold or heat burns.
+pub fn gear_matters(def: &MedicalDef, air: &GasMix, body: &Body) -> bool {
+    body.internals
+        || air.pressure_pa() < def.vacuum.below_pa
+        || def.temperature_burn(air.temperature) > 0
+}
+
+/// What someone wears, read once: what their gear does, and the tank they
+/// could breathe from ([`internals_tank`]) with the gas in it.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Dressed {
+    pub gear: Worn,
+    pub tank: Option<(Entity, GasMix)>,
+}
+
+/// What `who` wears now.
+pub fn dressed(world: &World, who: Entity) -> Dressed {
+    let gear = worn(world, who);
+    let tank = internals_tank(world, &gear).map(|t| (t, tank_gas(world, t)));
+    Dressed { gear, tank }
+}
+
+/// What `air` does to `body`, dressed as `dressed`: the maths of
+/// [`exposure_at`], with nothing read from the world.
+pub fn exposure_dressed(
+    def: &MedicalDef,
+    air: &GasMix,
+    body: &Body,
+    dressed: &Dressed,
+) -> Exposure {
+    let air = *air;
+    let gear = dressed.gear;
     let raw = def.temperature_burn(air.temperature);
-    let low = pressure < def.vacuum.below_pa;
-    let gear = (body.internals || low || raw > 0).then(|| worn(world, who));
-    let gear = gear.unwrap_or_default();
-    let from_tank = internals_tank(world, &gear).filter(|_| body.internals);
-    let tank = from_tank.map(|t| tank_gas(world, t));
+    let low = air.pressure_pa() < def.vacuum.below_pa;
+    let on_tank = dressed.tank.filter(|_| body.internals);
+    let from_tank = on_tank.map(|(t, _)| t);
+    let tank = on_tank.map(|(_, gas)| gas);
     let breath_ok = good_breath(def, body, breathed_pa(&air, tank, Gas::O2));
     let co2_oxy_per_tick = def
         .breathing
@@ -108,6 +158,14 @@ pub fn exposure(world: &World, grids: &Grids, who: Entity, body: &Body) -> Expos
         burn_per_tick: raw * (100 - kept_out) / 100,
         cold,
         hot: raw > 0 && !cold,
-        stabilised: super::sleeper::holds(world, grids, who),
+        stabilised: false,
+    }
+}
+
+impl Exposure {
+    /// Nothing here hurts: a good breath, no carbon dioxide to speak of,
+    /// no vacuum and no burn.
+    pub fn harmless(&self) -> bool {
+        self.breath_ok && !self.hypercapnia && !self.vacuum && self.burn_per_tick == 0
     }
 }

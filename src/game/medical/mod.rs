@@ -24,6 +24,7 @@ pub mod cuts;
 pub mod exhale;
 pub mod exposure;
 pub mod gear;
+pub mod hazard;
 pub mod iv;
 pub mod kinds;
 pub mod life;

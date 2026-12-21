@@ -1,0 +1,110 @@
+//! Whether a tile would hurt someone: the air there and what they wear,
+//! judged by [`exposure_dressed`] (no pressure or gas maths of its own).
+//! The crew keep out of such tiles (`crate::game::systems::crew::flee`)
+//! and don't take jobs in them (`crate::game::jobs::can_take_job`).
+
+use std::cell::OnceCell;
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::exposure::{air_at, dressed, exposure_dressed, gear_matters, Dressed, Exposure};
+use super::Body;
+use crate::game::defs::{Defs, MedicalDef};
+use crate::game::grid::Grids;
+use crate::game::world::Position;
+
+/// Judges tiles for one person, reading what they wear at most once, so a
+/// search over many tiles costs little more than the air on each.
+pub struct HazardCheck<'w> {
+    world: &'w World,
+    who: Entity,
+    def: &'w MedicalDef,
+    /// A whole body of theirs, breathing the air (internals off).
+    body: Body,
+    dressed: OnceCell<Dressed>,
+}
+
+impl<'w> HazardCheck<'w> {
+    /// Tiles judged for `who`.
+    pub fn new(world: &'w World, who: Entity) -> Self {
+        let blood = world.get::<Body>(who).map(|b| b.blood_type);
+        Self {
+            world,
+            who,
+            def: &world.resource::<Defs>().medical,
+            body: Body::whole(blood.unwrap_or_default()),
+            dressed: OnceCell::new(),
+        }
+    }
+
+    /// Whether standing at `at` would hurt them, as they are dressed: too
+    /// little oxygen, too much carbon dioxide, vacuum, or a burning cold
+    /// or heat. A breath mask and a tank with gas in it count as on:
+    /// someone who can breathe from their tank is safe where only the air
+    /// is bad. Judged for whole lungs, so a hurt body doesn't find every
+    /// tile a hazard.
+    pub fn at(&self, grids: &Grids, at: Position) -> bool {
+        if self.breathing(grids, at).harmless() {
+            return false;
+        }
+        let dressed = self.dressed();
+        if dressed.tank.is_none() {
+            return true;
+        }
+        let on_tank = Body {
+            internals: true,
+            ..self.body
+        };
+        let air = air_at(grids, at);
+        !exposure_dressed(self.def, &air, &on_tank, dressed).harmless()
+    }
+
+    /// What the air at `at` does to them breathing it, in what they wear.
+    fn breathing(&self, grids: &Grids, at: Position) -> Exposure {
+        let air = air_at(grids, at);
+        if gear_matters(self.def, &air, &self.body) {
+            exposure_dressed(self.def, &air, &self.body, self.dressed())
+        } else {
+            exposure_dressed(self.def, &air, &self.body, &Dressed::default())
+        }
+    }
+
+    fn dressed(&self) -> &Dressed {
+        self.dressed.get_or_init(|| dressed(self.world, self.who))
+    }
+}
+
+/// Whether standing at `at` would hurt `who` ([`HazardCheck::at`]).
+pub fn is_hazard_tile(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
+    HazardCheck::new(world, who).at(grids, at)
+}
+
+/// Whether `who` should breathe from their tank at `at`: they can (a
+/// breath mask and a tank with gas), they aren't, and the air there would
+/// not give them a good breath (too little oxygen, too much carbon
+/// dioxide, or none at all). In vacuum it helps them breathe while they
+/// get out, even if it can't keep the cold or the low pressure off.
+pub fn wants_internals(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
+    let Some(body) = world.get::<Body>(who) else {
+        return false;
+    };
+    if body.internals || body.dead {
+        return false;
+    }
+    let check = HazardCheck::new(world, who);
+    let here = check.breathing(grids, at);
+    (!here.breath_ok || here.hypercapnia) && check.dressed().tank.is_some()
+}
+
+/// Whether `who` breathes from a tank they no longer need: the air at
+/// `at` does them no harm without it.
+pub fn done_with_internals(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
+    let Some(body) = world.get::<Body>(who) else {
+        return false;
+    };
+    if !body.internals || body.dead {
+        return false;
+    }
+    HazardCheck::new(world, who).breathing(grids, at).harmless()
+}

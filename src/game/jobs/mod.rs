@@ -17,7 +17,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::blueprint::{is_in_staging_range, Blueprint};
 use crate::game::grid::Grids;
-use crate::game::pawn_orders::steps_to;
+use crate::game::medical::hazard::is_hazard_tile;
+use crate::game::pawn_orders::{beside, can_stand, steps_to};
 use crate::game::reservations::{delivered, ReservedFor};
 use crate::game::world::{Path, PersistId, Position};
 use crate::game::{equipment::rules, read, Defs};
@@ -131,7 +132,9 @@ impl JobAssignment {
 /// Whether `who` may take `job`: the one hook every rule about who does what
 /// goes through (later, skills). They must be up, not possessed, free of
 /// orders, able to get there, and for a haul have room for some of the
-/// stack.
+/// stack; and neither where they stand nor where the job is may be air
+/// that would hurt them ([`is_hazard_tile`]: a suited engineer takes the
+/// work at a breach, nobody else).
 pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> bool {
     job_cost(world, grids, who, job).is_some()
 }
@@ -149,7 +152,27 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
         }
     }
     let here = *world.get::<Position>(who)?;
+    if in_hazard(world, grids, who, here, job.start()) {
+        return None;
+    }
     steps_to(world.resource::<Defs>(), grids, here, job.start())
+}
+
+/// Whether `who` standing at `here`, or working at `at`, would be in air
+/// that hurts them. Where they can't stand on `at` (a site in a wall),
+/// they work from beside it: the job is safe if any side is.
+fn in_hazard(world: &World, grids: &Grids, who: Entity, here: Position, at: Position) -> bool {
+    if world.get::<crate::game::medical::Body>(who).is_none() {
+        return false;
+    }
+    if is_hazard_tile(world, grids, who, here) {
+        return true;
+    }
+    let defs = world.resource::<Defs>();
+    if can_stand(defs, grids, at) {
+        return is_hazard_tile(world, grids, who, at);
+    }
+    beside(at).all(|(side, _)| is_hazard_tile(world, grids, who, side))
 }
 
 /// Let go of `who`'s job, if any, and stop them walking to it. A stack
