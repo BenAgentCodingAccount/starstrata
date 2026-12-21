@@ -18,15 +18,16 @@ use crate::game::world::{Piloting, WorkingOn};
 /// Give jobs to the free among `people` (in `PersistId` order).
 pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     promote_ready(world, grids);
-    let jobs = open_jobs(world, grids);
-    if jobs.is_empty() {
-        return;
-    }
     let mut free: Vec<Entity> = people
         .iter()
         .copied()
         .filter(|&who| is_free(world, who))
         .collect();
+    // The board's searches are for nothing with nobody to take a job.
+    if free.is_empty() {
+        return;
+    }
+    let jobs = open_jobs(world, grids);
     for job in jobs {
         let best = free
             .iter()
