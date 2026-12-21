@@ -13,7 +13,7 @@ mod build;
 mod coats;
 mod dabs;
 mod entities;
-mod ghosts;
+pub(crate) mod ghosts;
 mod laid;
 mod layers;
 mod power;

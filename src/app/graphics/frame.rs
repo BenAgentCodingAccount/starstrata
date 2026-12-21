@@ -31,6 +31,8 @@ pub(super) fn compose_frame(
     let now = std::time::Instant::now();
     ui.reorient.apply(&mut snapshot, now);
     ui.shots.apply(&mut snapshot, engine, blend, now);
+    let preview = super::build_mode::preview(engine, backend, handler, ui);
+    starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview);
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());

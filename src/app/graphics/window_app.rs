@@ -80,6 +80,12 @@ impl GraphicsApp {
             return UpdateResult::Quit;
         }
         selection::follow(&self.engine, &mut self.backend, &self.handler, &mut self.ui);
+        super::build_mode::follow(
+            &mut self.engine,
+            &mut self.backend,
+            &self.handler,
+            &mut self.ui,
+        );
         inventory_panel::follow_mouse(&self.engine, &mut self.backend, &self.handler, &mut self.ui);
         // Opened containers out of reach close.
         self.ui.inventory.prune(&self.engine);

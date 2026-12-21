@@ -1,0 +1,92 @@
+//! Planning blueprints from the free camera, between ticks: a line of one
+//! build, a rectangle taken down a layer, a rectangle's blueprints
+//! cancelled ([`crate::game::blueprint::designate`]). The blueprints are
+//! the player's (`auto` off), and cost nothing until crew bring materials.
+
+use super::GameEngine;
+use crate::game::blueprint::designate::{self, line_tiles};
+use crate::game::blueprint::place_blueprint;
+use crate::game::construction::SiteAction;
+use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
+use crate::game::world::Position;
+
+impl GameEngine {
+    /// The tiles of a line of `action` from `from` towards `to`, each with
+    /// what would be planned there (`None` where it can't be).
+    pub fn plan_line(
+        &self,
+        from: Position,
+        to: Position,
+        action: SiteAction,
+    ) -> Vec<(Position, Option<SiteAction>)> {
+        let grids = self.grids();
+        line_tiles(from, to)
+            .into_iter()
+            .map(|at| (at, designate::resolve(&self.ecs, grids, at, action)))
+            .collect()
+    }
+
+    /// Plan `action` on every tile of the line from `from` towards `to`
+    /// where it can be. Returns how many were planned.
+    pub fn place_line(&mut self, from: Position, to: Position, action: SiteAction) -> usize {
+        let plan = self.plan_line(from, to, action);
+        self.with_grids(|world, grids| {
+            plan.into_iter()
+                .filter_map(|(at, action)| place_blueprint(world, grids, at, action?, false))
+                .count()
+        })
+    }
+
+    /// What taking down the rectangle `a`..`b` would plan: the top layer
+    /// there is, on each tile that has it.
+    pub fn plan_deconstruct(&self, a: Position, b: Position) -> Vec<(Position, SiteAction)> {
+        designate::deconstruct_plan(&self.ecs, self.grids(), a, b)
+    }
+
+    /// Take down the top layer in the rectangle `a`..`b`. Returns how many
+    /// tiles were planned.
+    pub fn deconstruct_rect(&mut self, a: Position, b: Position) -> usize {
+        let plan = self.plan_deconstruct(a, b);
+        self.with_grids(|world, grids| {
+            plan.into_iter()
+                .filter_map(|(at, action)| place_blueprint(world, grids, at, action, false))
+                .count()
+        })
+    }
+
+    /// Where the blueprints in the rectangle `a`..`b` are.
+    pub fn blueprints_in(&self, a: Position, b: Position) -> Vec<Position> {
+        designate::blueprints_in(&self.ecs, a, b)
+            .into_iter()
+            .map(|(_, at)| at)
+            .collect()
+    }
+
+    /// Cancel the blueprints in the rectangle `a`..`b`, freeing what was set
+    /// aside for them. Returns how many.
+    pub fn cancel_blueprints_in(&mut self, a: Position, b: Position) -> usize {
+        designate::cancel_in(&mut self.ecs, a, b)
+    }
+
+    /// The tile of level `z` of `grid` under point `(x, y)` of the view grid
+    /// (in 1/65536 tiles), if that grid has that level and the point is on
+    /// its tiles.
+    pub fn tile_on_grid(&self, grid: GridId, z: i16, x: i64, y: i64) -> Option<Position> {
+        let view = self.view_grid();
+        let it = self.grids().get(grid)?;
+        let map = &it.level(z)?.tile_map;
+        let (gx, gy) = it.transform.relative_to(&view.transform).from_parent(x, y);
+        let tile = |v: i64| u16::try_from(v.div_euclid(TRANSFORM_UNITS_PER_TILE)).ok();
+        let (tx, ty) = (tile(gx)?, tile(gy)?);
+        map.tile(tx, ty)?;
+        Some(Position::new(grid, tx, ty, z))
+    }
+
+    /// Run `f` with the world and the grids apart.
+    fn with_grids<R>(&mut self, f: impl FnOnce(&mut bevy_ecs::world::World, &Grids) -> R) -> R {
+        let grids = std::mem::take(self.grids_mut());
+        let out = f(&mut self.ecs, &grids);
+        *self.grids_mut() = grids;
+        out
+    }
+}

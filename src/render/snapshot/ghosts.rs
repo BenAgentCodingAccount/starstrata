@@ -21,25 +21,27 @@ pub(super) fn ghosts(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Dab> {
     engine
         .blueprints_on(grid, z)
         .iter()
-        .flat_map(|b| ghost(b.at.x, b.at.y))
+        .flat_map(|b| square(b.at.x, b.at.y, GHOST_FILL, GHOST_EDGE))
         .collect()
 }
 
-/// A ghost on tile `(x, y)`: its fill, then its four edges.
-fn ghost(x: u16, y: u16) -> impl Iterator<Item = Dab> {
+/// A see-through square on tile `(x, y)`, as bright in the dark: its
+/// fill, then its four edges. Also the build mode's preview
+/// (`render::build_preview`).
+pub(crate) fn square(x: u16, y: u16, fill: Color, edge: Color) -> impl Iterator<Item = Dab> {
     let (cx, cy) = (
         i64::from(x) * TILE + TILE / 2,
         i64::from(y) * TILE + TILE / 2,
     );
     let half = TILE / 2 - EDGE / 2;
-    let fill = dab((cx, cy), (TILE, TILE), GHOST_FILL);
+    let fill = dab((cx, cy), (TILE, TILE), fill);
     let edges = [
         ((cx, cy - half), (TILE, EDGE)),
         ((cx, cy + half), (TILE, EDGE)),
         ((cx - half, cy), (EDGE, TILE)),
         ((cx + half, cy), (EDGE, TILE)),
     ]
-    .map(|(at, size)| dab(at, size, GHOST_EDGE));
+    .map(|(at, size)| dab(at, size, edge));
     std::iter::once(fill).chain(edges)
 }
 

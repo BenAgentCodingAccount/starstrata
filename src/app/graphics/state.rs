@@ -56,6 +56,8 @@ pub(super) struct UiState {
     pub possession: Possession,
     /// Who is selected in the free camera.
     pub selection: SelectedPawns,
+    /// The free camera's build tool, if one is in hand.
+    pub build: super::build_mode::BuildMode,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The hovered tile's look, kept until the cursor moves to another tile

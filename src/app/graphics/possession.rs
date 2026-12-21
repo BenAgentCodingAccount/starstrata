@@ -115,7 +115,8 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
 /// Act on `input` with nobody possessed: a click or a drag selects
 /// ([`selection`]), a double click possesses, a right click gives the selected
 /// orders (with nobody selected it looks), and the climb keys change the level
-/// in view. The held keys pan (`held.rs`). Anything else needs a body, and
+/// in view. B opens the build palette; with a build tool in hand, a press
+/// plans with it (`build_mode.rs`). The held keys pan (`held.rs`). Anything else needs a body, and
 /// says so.
 pub(super) fn handle_free_input(
     input: StarstrataInput,
@@ -126,6 +127,13 @@ pub(super) fn handle_free_input(
 ) {
     use StarstrataInput as I;
     match input {
+        I::MouseLeft { x, y } if ui.build.active() => {
+            let fb = window_to_fb(handler, backend, x, y);
+            super::build_mode::press(fb, engine, backend, ui);
+        }
+        I::Build => ui
+            .screens
+            .push(super::build_mode::BuildPalette::open(engine.defs())),
         I::MouseLeft { x, y } => {
             let (fx, fy) = window_to_fb(handler, backend, x, y);
             let Some(at) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {
