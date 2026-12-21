@@ -179,8 +179,8 @@ pub struct Grid {
     pub owner: GridOwner,
 }
 
-/// Whose a grid is: the player's, nobody's, or a faction's (by number).
-/// Nothing reads it to decide anything yet.
+/// Whose a grid, or a person ([`crate::game::allegiance::Allegiance`]),
+/// is: the player's, nobody's, or a faction's (by number).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum GridOwner {
     Player,
@@ -198,6 +198,14 @@ impl GridOwner {
     /// itself (no diplomacy yet; neutral grids are friendly to no one).
     pub fn is_friendly_to(self, other: GridOwner) -> bool {
         self == other && self != GridOwner::Neutral
+    }
+
+    /// Whether `self` and `other` fight: either is a faction, and they
+    /// are not the same one. The player and the neutral never fight each
+    /// other. (Later, a reputation table.)
+    pub fn is_hostile_to(self, other: GridOwner) -> bool {
+        let faction = |o: GridOwner| matches!(o, GridOwner::Faction(_));
+        self != other && (faction(self) || faction(other))
     }
 }
 

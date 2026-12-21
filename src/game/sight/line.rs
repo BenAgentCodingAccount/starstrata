@@ -1,0 +1,107 @@
+//! Seeing across a level: how hard each tile is to see through, and
+//! whether one tile is in sight of another. The window's view of the
+//! possessed person (`render/sight/`) and the combat AI read the same
+//! rule, so nobody sees what the player could not.
+
+use crate::game::defs::Defs;
+use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
+use crate::game::guns::path::Path;
+use crate::game::level::Level;
+use crate::game::lighting::kind_blocks_light;
+use crate::game::world::TileMap;
+
+/// A tile nothing is seen through.
+pub const OPAQUE: u8 = 255;
+
+/// How hard tile `(x, y)` of `map` is to see through, 0 (clear) to
+/// [`OPAQUE`]: what stops light stops sight, and a whole pane takes its
+/// glass's share. (A broken one can be walked through, and seen through.)
+/// Off the map is opaque.
+pub fn tile_opacity(defs: &Defs, map: &TileMap, x: u16, y: u16) -> u8 {
+    let Some(kind) = map.tile(x, y) else {
+        return OPAQUE;
+    };
+    let def = defs.tile(kind);
+    if kind_blocks_light(def.blocks_light, map.state(x, y)) {
+        return OPAQUE;
+    }
+    if def.walkable {
+        return 0;
+    }
+    defs.glass_of(kind, map.material(x, y))
+        .map_or(0, |glass| glass.opacity)
+}
+
+/// Whether tile `b` is in sight of tile `a` on `level`: a straight line
+/// between their middles passes no opaque tile (glass doesn't stop it).
+/// The same both ways: where the line runs exactly through a corner it is
+/// tried from either end.
+pub fn in_sight(defs: &Defs, level: &Level, a: (u16, u16), b: (u16, u16)) -> bool {
+    clear(defs, level, a, b) || clear(defs, level, b, a)
+}
+
+/// The line from `a`'s middle to `b`'s passes only tiles that can be seen
+/// through, between the two.
+fn clear(defs: &Defs, level: &Level, a: (u16, u16), b: (u16, u16)) -> bool {
+    let middle = |(x, y): (u16, u16)| {
+        (
+            i64::from(x) * TILE + TILE / 2,
+            i64::from(y) * TILE + TILE / 2,
+        )
+    };
+    let line = Path {
+        a: middle(a),
+        b: middle(b),
+    };
+    let cells = line.cells();
+    let between = cells.iter().skip(1).take(cells.len().saturating_sub(2));
+    between.into_iter().all(|cell| {
+        let (Ok(x), Ok(y)) = (u16::try_from(cell.x), u16::try_from(cell.y)) else {
+            return false;
+        };
+        tile_opacity(defs, &level.tile_map, x, y) < OPAQUE
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::world::{TileKind, TileState};
+
+    fn hall() -> Level {
+        Level::new(TileMap::filled(12, 7, TileKind::Floor))
+    }
+
+    #[test]
+    fn a_wall_hides_what_is_behind_it_and_glass_does_not() {
+        let defs = Defs::builtin();
+        let mut level = hall();
+        assert!(in_sight(defs, &level, (1, 3), (10, 3)));
+        level.tile_map.set_tile(5, 3, TileKind::Wall).unwrap();
+        assert!(!in_sight(defs, &level, (1, 3), (10, 3)));
+        assert!(!in_sight(defs, &level, (10, 3), (1, 3)), "both ways");
+        assert!(in_sight(defs, &level, (1, 3), (5, 2)), "past its corner");
+        level.tile_map.set_tile(5, 3, TileKind::Window).unwrap();
+        assert!(in_sight(defs, &level, (1, 3), (10, 3)), "through glass");
+    }
+
+    #[test]
+    fn a_closed_door_hides_and_an_open_one_does_not() {
+        let defs = Defs::builtin();
+        let mut level = hall();
+        level.tile_map.set_tile(5, 3, TileKind::Door).unwrap();
+        let door = |open| Some(TileState::Door { open });
+        assert_eq!(level.tile_map.state(5, 3), door(false));
+        assert!(!in_sight(defs, &level, (1, 3), (10, 3)));
+        level.tile_map.set_state(5, 3, door(true).unwrap()).unwrap();
+        assert!(in_sight(defs, &level, (1, 3), (10, 3)));
+    }
+
+    #[test]
+    fn neighbours_and_oneself_are_always_in_sight() {
+        let defs = Defs::builtin();
+        let level = hall();
+        assert!(in_sight(defs, &level, (3, 3), (3, 3)));
+        assert!(in_sight(defs, &level, (3, 3), (4, 4)));
+    }
+}

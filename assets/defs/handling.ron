@@ -16,6 +16,13 @@
 //   ready_ticks:      ticks after taking it in hand before it can shoot
 //   wield_ticks:      ticks to raise it into both hands
 //   wield_step_ticks: extra ticks each step takes while wielded
+//
+//   ai: how people nobody possesses aim and shoot (the combat AI), so the
+//       player's own aim is the better one:
+//     aim_error:   how far off the target the AI aims, to either side, in
+//                  hundredths of a degree, on top of the gun's spread
+//     shot_every:  the AI pulls the trigger at most once in this many ticks
+//     sight_tiles: how far the AI looks for someone to fight
 (
     classes: [
         (class: Tiny, handling: (
@@ -44,4 +51,5 @@
             ready_ticks: 8, wield_ticks: 12, wield_step_ticks: 2,
         )),
     ],
+    ai: (aim_error: 400, shot_every: 6, sight_tiles: 20),
 )

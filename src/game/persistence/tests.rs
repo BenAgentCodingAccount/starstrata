@@ -989,6 +989,7 @@ fn every_saved_component_round_trips_in_codec_order() {
             },
         )),
         ComponentRecord::ReactorFuel(1234),
+        ComponentRecord::Allegiance(crate::game::grid::GridOwner::Faction(7)),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

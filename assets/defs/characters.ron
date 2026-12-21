@@ -1,7 +1,7 @@
 // Characters: how the player and crew are drawn. Read once when a new game
 // starts and stored in its save: editing this file changes new games only.
 //
-//   who:     Player or Crew
+//   who:     Player, Crew or Hostile (another side's people: raiders)
 //   role:    for crew, the role it is for: Some(Engineer), ...; None
 //            (default) is crew with no role, and any role with no entry
 //   heading: as in tiles.ron (default: no heading)
@@ -12,4 +12,5 @@
     (who: Crew, heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew"),
     (who: Crew, role: Some(Engineer), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_engineer"),
     (who: Crew, role: Some(Quartermaster), heading: (oriented: true, sprite_per_heading: true), sprite: "entities/crew_quartermaster"),
+    (who: Hostile, heading: (oriented: true, sprite_per_heading: true), sprite: "entities/raider"),
 ]

@@ -52,6 +52,22 @@ pub struct ClassHandling {
 pub struct HandlingTable {
     /// One row per class, in class order.
     pub classes: Vec<ClassHandling>,
+    /// How people nobody possesses aim and shoot.
+    pub ai: AiAimDef,
+}
+
+/// How the combat AI aims and shoots (`crate::game::ai::combat`), so a
+/// possessed person, aimed by the player, shoots far better: the gun and
+/// the person are the same, the hand on the mouse is not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AiAimDef {
+    /// How far off the target the AI's aim may be, to either side, in
+    /// hundredths of a degree: on top of the gun's own spread.
+    pub aim_error: u32,
+    /// The AI pulls the trigger at most once in this many ticks.
+    pub shot_every: u16,
+    /// How far the AI looks for someone to fight, in tiles.
+    pub sight_tiles: u16,
 }
 
 /// What one gun changes of a [`HoldDef`].
@@ -130,6 +146,12 @@ impl Defs {
             let handling = self.handling(d.id)?;
             Some((format!("items.ron: {}", d.name), handling))
         });
+        let ai = self.handling.ai;
+        if ai.aim_error > MAX_SPREAD || ai.shot_every == 0 || ai.sight_tiles == 0 {
+            return Err(format!(
+                "handling.ron: ai: aim_error up to {MAX_SPREAD}, shot_every and sight_tiles above 0"
+            ));
+        }
         for (what, h) in rows.chain(guns) {
             for hold in [h.one, h.two] {
                 if hold.spread > MAX_SPREAD {

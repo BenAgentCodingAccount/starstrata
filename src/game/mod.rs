@@ -13,6 +13,8 @@
 #![deny(clippy::iter_over_hash_type)]
 
 pub mod action;
+pub mod ai;
+pub mod allegiance;
 pub mod atmosphere;
 pub mod attack;
 pub mod blueprint;

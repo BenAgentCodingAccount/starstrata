@@ -394,10 +394,20 @@ fn shortest_path(
 /// How many steps `from` is from `at`, or from beside it when nobody can
 /// stand there. `None` when there is no way.
 pub(crate) fn steps_to(defs: &Defs, grids: &Grids, from: Position, at: Position) -> Option<usize> {
-    let path = if can_stand(defs, grids, at) {
+    path_to(defs, grids, from, at).map(|p| p.len())
+}
+
+/// The way from `from` to `at`, or to beside it when nobody can stand
+/// there. `None` when there is none.
+pub(crate) fn path_to(
+    defs: &Defs,
+    grids: &Grids,
+    from: Position,
+    at: Position,
+) -> Option<Vec<Position>> {
+    if can_stand(defs, grids, at) {
         find_path_across(grids, defs, from, at)
     } else {
         shortest_path(defs, grids, from, beside(at).map(|(tile, _)| tile))
-    };
-    path.map(|p| p.len())
+    }
 }

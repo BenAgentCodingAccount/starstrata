@@ -15,6 +15,8 @@ pub enum Who {
     Player,
     /// A crew member (of the def's `role`, or with none).
     Crew,
+    /// Someone of another side than the player's: a raider.
+    Hostile,
 }
 
 /// One kind of character: the player, plain crew, or crew of one role.

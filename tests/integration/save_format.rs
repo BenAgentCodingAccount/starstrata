@@ -853,6 +853,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             acted: false,
         }),
         ComponentRecord::ReactorFuel(5000),
+        ComponentRecord::Allegiance(starstrata::game::grid::GridOwner::Faction(2)),
     ]
 }
 
@@ -1021,6 +1022,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // definitions, breathing out in `medical.ron`, tile kinds `Scrubber`
     // (29) and `OxygenGenerator` (30) and their structures.
     (62, 0x130c_05ef_8e1f_af81),
+    // 63: sides (`Allegiance` on people), the combat AI's aim
+    // (`handling.ron` `ai`) and the raider character (`Who::Hostile`).
+    (63, 0x8eae_a08b_e7eb_98ce),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

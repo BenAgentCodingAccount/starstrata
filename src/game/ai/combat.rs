@@ -1,0 +1,100 @@
+//! The combat AI's tick: for everyone alive nobody possesses, in
+//! `PersistId` order, when two sides that fight are about.
+//!
+//! - Someone who sees an enemy ([`foes_in_sight`]) and has a gun in hand
+//!   with ammunition ([`ammo::has_ammo_for`]) stops and shoots the
+//!   nearest ([`shoot::engage`]); the unarmed of the player's side get
+//!   out of sight ([`hide`]), and a faction's close in anyway.
+//! - A faction's people who see no enemy close in ([`advance`]).
+//! - Orders come first: someone with orders is never moved, and shoots
+//!   back only while standing still with a gun.
+//!
+//! Anyone it moves, stops or keeps shooting is [`Engaged`] for the tick,
+//! so `crew_plan_system`, which runs next, leaves them to it (no job, no
+//! routine). Runs after the gun systems: what it fires goes off next tick.
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::query::With;
+use bevy_ecs::world::World;
+
+use super::advance::advance;
+use super::foes::{any_hostile, everyone, foes_in_sight, Fighter};
+use super::hide::hide;
+use super::shoot;
+use crate::game::defs::Defs;
+use crate::game::engine::PossessedActor;
+use crate::game::grid::{GridOwner, Grids};
+use crate::game::guns::{ammo, stance};
+use crate::game::medical::is_downed;
+use crate::game::pawn_orders::OrderQueue;
+use crate::game::schedule::with_grids;
+use crate::game::world::Path;
+
+/// Someone the combat AI is moving, holding still or shooting with this
+/// tick: `crew_plan_system` gives them no job and no routine. Set anew
+/// each tick before anyone reads it, so never saved.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Engaged;
+
+/// Combat AI system: see the module docs. Does nothing (but forget last
+/// tick's [`Engaged`]) unless two sides that fight have people about.
+pub fn combat_system(world: &mut World) {
+    let mut engaged = world.query_filtered::<Entity, With<Engaged>>();
+    let last: Vec<Entity> = engaged.iter(world).collect();
+    for who in last {
+        world.entity_mut(who).remove::<Engaged>();
+    }
+    let fighters = everyone(world);
+    if !any_hostile(&fighters) {
+        return;
+    }
+    let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
+    with_grids(world, |world, grids| {
+        for me in &fighters {
+            if possessed == Some(me.who) || is_downed(world, me.who) {
+                continue;
+            }
+            decide(world, grids, &fighters, me);
+        }
+    });
+}
+
+/// What `me` does this tick.
+fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) {
+    let defs = world.resource::<Defs>();
+    let seen: Vec<Fighter> = foes_in_sight(defs, grids, fighters, me)
+        .into_iter()
+        .copied()
+        .collect();
+    let ordered = world.get::<OrderQueue>(me.who).is_some();
+    let armed = stance::gun_in_hand(world, me.who)
+        .is_some_and(|gun| ammo::has_ammo_for(world, me.who, gun));
+    let faction = matches!(me.side, GridOwner::Faction(_));
+    let Some(target) = seen.first() else {
+        if faction && !ordered {
+            advance(world, grids, fighters, me);
+            world.entity_mut(me.who).insert(Engaged);
+        }
+        return;
+    };
+    if ordered {
+        let still = world.get::<Path>(me.who).is_none_or(|p| p.0.is_empty());
+        if armed && still {
+            shoot::engage(world, me.who, target.at);
+        }
+        return;
+    }
+    crate::game::jobs::abort(world, me.who);
+    world.entity_mut(me.who).insert(Engaged);
+    if armed {
+        if let Some(mut path) = world.get_mut::<Path>(me.who) {
+            path.0.clear();
+        }
+        shoot::engage(world, me.who, target.at);
+    } else if faction {
+        advance(world, grids, fighters, me);
+    } else {
+        hide(world, grids, me.who, &seen);
+    }
+}

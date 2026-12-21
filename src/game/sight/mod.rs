@@ -22,6 +22,9 @@
 
 use std::collections::BTreeMap;
 
+pub mod line;
+pub use line::{in_sight, tile_opacity, OPAQUE};
+
 use crate::game::defs::{Defs, RoomPart};
 use crate::game::grid::Grid;
 use crate::game::vertical::SEE_BELOW_LEVELS;

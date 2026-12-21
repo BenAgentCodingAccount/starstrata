@@ -140,6 +140,9 @@ pub(super) fn handle_game_input(
         I::ToggleLighting => ui.view.lighting = !ui.view.lighting,
         I::ToggleSubfloorView => ui.view.subfloor = !ui.view.subfloor,
         I::DebugBoardNextGrid => engine.enqueue(PlayerCommand::DebugBoardNextGrid),
+        I::DebugSpawnRaiders => {
+            engine.debug_spawn_raiders();
+        }
         I::ToggleInternals | I::DebugHurt | I::DebugHeal => {
             if let Some(command) = starstrata::render::input::medical_command(input) {
                 engine.enqueue(command);

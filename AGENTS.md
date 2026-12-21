@@ -73,8 +73,10 @@ starstrata/
 │   ├── lib.rs
 │   ├── game/            # Pure simulation (no rendering deps, no dt)
 │   │   ├── mod.rs       # Re-exports and `spawn_with_id`
-│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed (`possess.rs`); giving and taking back orders (`pawn_orders.rs`); planning blueprints from the free camera (`designate.rs`); `tests.rs`
+│   │   ├── engine/      # `GameEngine`: constructors, `tick()`, read-only accessors (`mod.rs`); possessing and letting go of people, the view with nobody possessed (`possess.rs`); the debug key's raiders (`raiders.rs`); giving and taking back orders (`pawn_orders.rs`); planning blueprints from the free camera (`designate.rs`); `tests.rs`
 │   │   ├── people.rs    # Who counts as a person (crew, the possessed, anyone with a body), never only the possessed
+│   │   ├── allegiance.rs # `Allegiance`: whose side a person is on (a `GridOwner`; the player's by default); who fights whom (`are_hostile`)
+│   │   ├── ai/          # The combat AI for everyone nobody possesses: `combat_system`, before crew_plan (`combat.rs`, marks the `Engaged`); who sees which enemy (`foes.rs`); aiming off by `handling.ron` `ai` through `Fire` (`shoot.rs`); the unarmed out of sight (`hide.rs`); a faction closing in (`advance.rs`); raiders for scenes, tests and the debug key (`raiders.rs`)
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
 │   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them, for jobs too (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`)
@@ -97,7 +99,7 @@ starstrata/
 │   │   ├── grid.rs      # `Grids` (a World resource): stations and ships, transforms, whose each is (`GridOwner`)
 │   │   ├── level.rs     # `Levels`, `Level`: a grid's stack of tile layers by `z` (see docs/design/z-levels.md)
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
-│   │   ├── sight/       # Seeing down through floors: `SightDown` (where the view stops, roofs), `inside_rooms` (rooms vs the outside), `roofed_tiles` (what a sealed roof covers)
+│   │   ├── sight/       # Seeing down through floors: `SightDown` (where the view stops, roofs), `inside_rooms` (rooms vs the outside), `roofed_tiles` (what a sealed roof covers); line of sight on a level, and what blocks it, shared with the renderer (`line.rs`)
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
 │   │   ├── collision/   # Grids colliding: what collides and overlap depth (`mod.rs`), the square test (`geometry.rs`), moving with sub-steps (`motion.rs`)
 │   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`); the overlap check (`overlap.rs`)

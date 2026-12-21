@@ -44,6 +44,9 @@ pub enum ThingKind {
     Player,
     /// A crew member, by role when they have one.
     Crew(Option<CrewRole>),
+    /// Someone of another side than the player's
+    /// ([`crate::game::allegiance`]): a raider.
+    Hostile,
     /// A decoration (a placed object), by kind (1 is the reactor).
     Decoration(u16),
     /// A loose item stack, by item type.
@@ -124,8 +127,12 @@ impl GameEngine {
         };
         for entity in crate::game::people::people(&self.ecs) {
             if let Some((position, heading)) = on_here(&entity) {
-                // Possessed or not, crew look like crew.
-                let kind = if entity.contains::<crate::game::test_room::Crew>() {
+                // Possessed or not, crew look like crew; another side's
+                // people look like theirs.
+                let side = crate::game::allegiance::allegiance_of(&self.ecs, entity.id());
+                let kind = if !side.is_player() {
+                    ThingKind::Hostile
+                } else if entity.contains::<crate::game::test_room::Crew>() {
                     let role = entity.get::<crate::game::world::CrewRole>();
                     ThingKind::Crew(role.map(|r| r.0))
                 } else {

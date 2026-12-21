@@ -293,8 +293,9 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 ///
 /// Free crew are first given jobs off the board ([`crate::game::jobs`]);
 /// a job comes after orders and before the routine. Before both, crew
-/// keep out of air that would hurt them ([`flee`]); orders come before
-/// that, and the possessed are never moved.
+/// keep out of air that would hurt them ([`flee`]), and then the combat AI
+/// has those it engaged ([`crate::game::ai::Engaged`]); orders come
+/// before that, and the possessed are never moved.
 ///
 /// Each tick, for each crew member with a Routine and no orders (its clock
 /// stands still while they have any, as it does while they are possessed):
@@ -334,6 +335,7 @@ pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, Planne
             {
                 crate::game::jobs::abort(world, entity);
             } else if flee::flee(world, grids, entity)
+                || world.get::<crate::game::ai::Engaged>(entity).is_some()
                 || crate::game::jobs::work(world, grids, entity)
             {
                 continue;

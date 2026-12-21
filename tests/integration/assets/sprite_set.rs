@@ -98,6 +98,7 @@ const CHARACTERS: &[&str] = &[
     "cyborg",
     "cyborg_utility",
     "cyborg_drone",
+    "raider",
 ];
 
 /// Gear on a character, drawn per heading on its 1×1.5 tiles: guns in the

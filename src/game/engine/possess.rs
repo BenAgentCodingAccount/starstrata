@@ -4,6 +4,7 @@
 use bevy_ecs::entity::Entity;
 
 use super::{GameEngine, NextPersistId, PossessedActor};
+use crate::game::allegiance::allegiance_of;
 use crate::game::grid::GridId;
 use crate::game::medical::{Body, Lying, Stage};
 use crate::game::pawn_orders::OrderQueue;
@@ -22,7 +23,13 @@ impl GameEngine {
     /// Their orders wait for them to be let go; the commands an order already
     /// gave for the next tick are dropped (they would act under the
     /// player's control) and that order begins again after.
+    ///
+    /// Someone of another side ([`crate::game::allegiance`]) can't be
+    /// possessed: nothing changes.
     pub fn set_player(&mut self, entity: Entity) {
+        if !crate::game::allegiance::allegiance_of(&self.ecs, entity).is_player() {
+            return;
+        }
         if self.player() != Some(entity) {
             self.release_player();
         }
@@ -109,18 +116,21 @@ impl GameEngine {
         true
     }
 
-    /// The person with the lowest `PersistId`.
+    /// The player's person ([`crate::game::allegiance`]) with the lowest
+    /// `PersistId`.
     pub fn first_person(&self) -> Option<Entity> {
         people(&self.ecs)
+            .filter(|e| allegiance_of(&self.ecs, e.id()).is_player())
             .filter_map(|e| Some((e.get::<PersistId>()?.0, e.id())))
             .min()
             .map(|(_, who)| who)
     }
 
-    /// Whether anyone is left alive to possess.
+    /// Whether anyone is left alive to possess: one of the player's people.
     pub fn anyone_alive(&self) -> bool {
         let defs = &self.defs().medical;
-        people(&self.ecs).any(|who| {
+        let ours = |e: &bevy_ecs::world::EntityRef| allegiance_of(&self.ecs, e.id()).is_player();
+        people(&self.ecs).filter(ours).any(|who| {
             who.get::<Body>()
                 .is_none_or(|body| body.stage(defs) != Stage::Dead)
         })

@@ -14,11 +14,10 @@ mod cast;
 #[cfg(test)]
 mod tests;
 
-use crate::game::lighting::kind_blocks_light;
 use crate::game::world::{TileKind, TileMap};
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::snapshot::RenderSnapshot;
-use cast::{cast, OPAQUE, UNIT};
+use cast::{cast, UNIT};
 
 /// How far one can see, in tiles: just past the edge of the window at the
 /// least zoom there is while possessing someone.
@@ -177,18 +176,9 @@ fn cell_at(engine: &GameEngine, decks: &[Deck], x: i32, y: i32) -> Cell {
     }
 }
 
-/// How hard the `kind` tile at `(x, y)` of `map` is to see through: what
-/// stops light stops sight, and a whole pane takes its glass's share. (A
-/// broken one can be walked through, and seen through.)
-fn opacity(engine: &GameEngine, map: &TileMap, kind: TileKind, (x, y): (u16, u16)) -> u8 {
-    let defs = engine.defs();
-    let def = defs.tile(kind);
-    if kind_blocks_light(def.blocks_light, map.state(x, y)) {
-        return OPAQUE;
-    }
-    if def.walkable {
-        return 0;
-    }
-    defs.glass_of(kind, map.material(x, y))
-        .map_or(0, |glass| glass.opacity)
+/// How hard tile `(x, y)` of `map` is to see through: the simulation's
+/// rule ([`crate::game::sight::tile_opacity`]), which the combat AI's sight
+/// reads too.
+fn opacity(engine: &GameEngine, map: &TileMap, _kind: TileKind, (x, y): (u16, u16)) -> u8 {
+    crate::game::sight::tile_opacity(engine.defs(), map, x, y)
 }
