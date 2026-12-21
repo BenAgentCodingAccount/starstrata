@@ -577,8 +577,8 @@ fn a_ship_below_is_seen_from_the_upper_deck_under_its_roof() {
     let snapshot = build_snapshot(&engine);
     assert_eq!(
         snapshot.grids.others.len(),
-        2,
-        "the shuttle and the outpost are drawn"
+        3,
+        "the shuttle, the outpost and the derelict are drawn"
     );
     let ship = &snapshot.grids.others[0].snapshot;
     assert!(

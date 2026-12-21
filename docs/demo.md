@@ -74,6 +74,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
+| Free camera: look at the grid before / after (station, shuttle, outpost, derelict) | `[` / `]` | `[` / `]` |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |
@@ -122,6 +123,16 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Airlock** | East hull at (116, 90) | **Airlock** tile — **blocks movement** |
 | **Stairs** | Crew quarters at (70, 84), level 0 | Climb north to the **upper deck** (level +1); walk back south onto the stairwell to drop down onto them |
 | **Ladder** | Engineering at (112, 84), levels 0 and −1 | Climb down to the **lower deck** (level −1) and back up with `Page Down` / `Page Up` or the right-click menu on your own tile |
+
+### The derelict
+
+South-east of the station, at tile (128, 118), drifts a dead ship nobody owns (16×11, one level; `src/game/demo_scene/derelict.rs`). Its reactor has no fuel, so it is dark. From west to east:
+
+- **The breached store**, behind a closed door: a hole in its hull has let all its air out. Its storage holds the best salvage: two fuel canisters, machine parts, a taser and its cell. Go in with a suit on.
+- **The engine room**, with the empty reactor and an **armed raider**. It waits there until a dock joins its ship to people of another side, then comes for them.
+- **The hold**, with storage holding two EVA suits, helmets and oxygen tanks, and the **port** (airlock) on the east hull at (15, 5).
+
+Fly the shuttle over, dock it at the port, and send crew across with orders: they cycle a docked port's airlocks themselves. Pick-up and deconstruct orders work on it, but nothing on it is mended or rebuilt by itself (only the player's grids are). With nobody possessed, `[` and `]` point the camera at each grid in turn.
 
 The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
 

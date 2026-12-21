@@ -243,9 +243,14 @@ fn temperature_burns_cold_and_hot_by_tier() {
 fn nobody_in_the_demo_gets_hurt_going_about_their_day() {
     let mut engine = GameEngine::new_demo_scene();
     ticks(&mut engine, 3000);
+    // The derelict's raider too: it waits there, out of everyone's way.
     let mut query = engine.ecs.query::<&Body>();
     let bodies: Vec<&Body> = query.iter(&engine.ecs).collect();
-    assert_eq!(bodies.len(), 5, "the player and four crew");
+    assert_eq!(
+        bodies.len(),
+        6,
+        "the player, four crew and the derelict's raider"
+    );
     for body in bodies {
         assert!(body.is_unhurt(), "{body:?}");
     }

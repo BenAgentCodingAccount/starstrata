@@ -129,7 +129,9 @@ mod tests {
         let mut engine = GameEngine::new_demo_scene();
         engine.tick();
         engine.release_player();
-        let everyone = engine.people_in_view().iter().map(|p| p.who).collect();
+        // Everyone of ours in view (not the derelict's raider).
+        let everyone = engine.people_in_view().into_iter().map(|p| p.who);
+        let everyone = everyone.filter(|&w| engine.can_command(w)).collect();
         (engine, everyone)
     }
 

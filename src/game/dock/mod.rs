@@ -432,9 +432,11 @@ pub fn pose_under_root(grids: &Grids, id: GridId, root: &GridTransform) -> GridT
     chain.iter().rev().fold(*root, |t, rel| compose(&t, rel))
 }
 
+mod airlocks;
 mod find;
 mod overlap;
 
+pub use airlocks::{open_docked_airlocks, sealed_docked_airlock};
 pub use find::{dock, drop_broken_links, find_dock, undock};
 
 #[cfg(test)]

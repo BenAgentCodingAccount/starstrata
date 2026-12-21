@@ -89,6 +89,9 @@ pub enum StarstrataInput {
     DebugSpawnRaiders,
     /// Debug: set a box alight ahead of the player (F11)
     DebugStartFire,
+    /// With nobody possessed, look at the grid before (`[`) or after
+    /// (`]`) the one in view
+    LookAtGrid { forward: bool },
     /// Climb up the ladder the player stands on (Page Up)
     ClimbUp,
     /// Climb down the ladder the player stands on (Page Down)
@@ -235,6 +238,8 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::F(9) => Some(StarstrataInput::DebugHeal),
         KeyCode::F(10) => Some(StarstrataInput::DebugSpawnRaiders),
         KeyCode::F(11) => Some(StarstrataInput::DebugStartFire),
+        KeyCode::Char('[') => Some(StarstrataInput::LookAtGrid { forward: false }),
+        KeyCode::Char(']') => Some(StarstrataInput::LookAtGrid { forward: true }),
         _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
     }
 }

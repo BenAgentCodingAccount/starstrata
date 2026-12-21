@@ -130,11 +130,16 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     DemoScene { player, entities }
 }
 
+mod derelict;
 mod outpost;
 pub mod plan;
 mod shuttle;
 mod station;
 mod storage;
+pub use derelict::{
+    build_derelict, DERELICT_BREACH, DERELICT_HEIGHT, DERELICT_LOOT, DERELICT_PLAN, DERELICT_PORT,
+    DERELICT_RAIDER, DERELICT_REACTOR, DERELICT_STORE, DERELICT_TRANSFORM, DERELICT_WIDTH,
+};
 pub use outpost::{
     outpost_levels, OUTPOST_HEIGHT, OUTPOST_LADDER, OUTPOST_PORTS, OUTPOST_REACTOR, OUTPOST_RISER,
     OUTPOST_TRANSFORM, OUTPOST_WIDTH,
@@ -147,7 +152,7 @@ pub use station::{
     build_demo_station, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y, STATION_PLAN,
     STATION_REACTOR,
 };
-pub use storage::{stock_storage, STOCK};
+pub use storage::{stock_derelict, stock_storage, STOCK};
 
 #[cfg(test)]
 mod tests;

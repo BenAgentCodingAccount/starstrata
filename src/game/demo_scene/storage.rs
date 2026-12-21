@@ -130,6 +130,13 @@ fn first_aid_elsewhere(world: &mut World) {
     }
 }
 
+/// Stock the derelict (the grid `derelict`) with [`super::DERELICT_LOOT`].
+pub fn stock_derelict(world: &mut World, derelict: crate::game::grid::GridId) {
+    for (x, y, kind, count) in super::DERELICT_LOOT {
+        put_in(world, Position::new(derelict, x, y, 0), kind, count);
+    }
+}
+
 /// The first-aid kit's item id.
 const FIRST_AID_KIT: u16 = 54;
 
