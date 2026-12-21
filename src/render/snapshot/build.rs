@@ -4,7 +4,7 @@
 
 use super::site_menu::{site_label, site_menu_at};
 use super::*;
-use crate::game::atmosphere::holds_air;
+use crate::game::atmosphere::{holds_air, Gas};
 use crate::game::construction::SiteAction;
 use crate::game::sight::SightDown;
 use crate::game::vertical::ladder_ends;
@@ -365,6 +365,7 @@ fn grid_layer_snapshot(
     let mut tile_states = vec![None; cells];
     let mut pressure_pa = vec![0; cells];
     let mut temperature_ck = vec![0; cells];
+    let mut breath_pa = vec![(0, 0); cells];
     let mut light = vec![0; cells];
     let mut ladders = std::collections::BTreeMap::new();
     let map_width = usize::from(tile_map.width());
@@ -388,6 +389,10 @@ fn grid_layer_snapshot(
             let mix = level.atmos.mix(x, y);
             pressure_pa[idx] = mix.pressure_pa() as u32;
             temperature_ck[idx] = mix.temperature;
+            breath_pa[idx] = (
+                mix.partial_pa(Gas::O2) as u32,
+                mix.partial_pa(Gas::CO2) as u32,
+            );
         }
         light[idx] = level.light.light(x, y).level;
     }
@@ -431,6 +436,7 @@ fn grid_layer_snapshot(
             heat,
             pressure_pa,
             temperature_ck,
+            breath_pa,
         },
         atmos_overlay: AtmosOverlayMode::default(),
         light,

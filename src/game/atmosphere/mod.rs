@@ -1,26 +1,39 @@
 //! Atmosphere simulation: per-tile air and temperature, gas-mix shaped.
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 //!
-//! The types live here; one step's maths in `step.rs`; tests in `tests.rs`.
+//! The types live here; one step's maths in `step.rs`; each gas mixing on
+//! its own, a slower pass, in `mixing.rs`; scrubbers and oxygen
+//! generators in `life_support.rs`; tests in `tests.rs`.
 
 use crate::game::world::{TileKind, TileMap};
 use serde::{Deserialize, Serialize};
 
+pub mod life_support;
+mod mixing;
 mod step;
 
+pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
 pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
 
-/// A gas species. Currently only Air, but shaped for O2/N2/CO2 later.
+/// A gas. Air is oxygen and nitrogen; people breathe oxygen out as carbon
+/// dioxide (`crate::game::medical`), and life support scrubs it and makes
+/// oxygen again ([`life_support`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Gas {
-    Air,
+    O2,
+    N2,
+    CO2,
 }
 
-/// All gas variants in a fixed order.
-pub const GAS_ALL: [Gas; GAS_COUNT] = [Gas::Air];
+/// All gas variants in a fixed order: the order of [`GasMix::amounts`]
+/// and [`Atmosphere::amounts`].
+pub const GAS_ALL: [Gas; GAS_COUNT] = [Gas::O2, Gas::N2, Gas::CO2];
 
 /// Number of gas species.
-pub const GAS_COUNT: usize = 1;
+pub const GAS_COUNT: usize = 3;
+
+/// Oxygen in standard air, in the same units as [`STANDARD_AMOUNT`]: 21%.
+pub const STANDARD_O2: u32 = 210_000;
 
 /// Atmosphere tick interval: how many game ticks between atmosphere steps.
 /// Default is 1 (every tick). Changing this constant is the only edit needed
@@ -30,7 +43,20 @@ pub const ATMOS_TICK_INTERVAL: u64 = 1;
 impl Gas {
     /// All gas variants for iteration.
     pub const ALL: &'static [Gas] = &GAS_ALL;
+
+    /// Its place in [`GAS_ALL`] and in every per-gas array.
+    pub const fn index(self) -> usize {
+        match self {
+            Gas::O2 => 0,
+            Gas::N2 => 1,
+            Gas::CO2 => 2,
+        }
+    }
 }
+
+/// Room temperature, in hundredths of a kelvin: what gas made on an empty
+/// tile comes out at.
+pub const ROOM_TEMPERATURE: u32 = 29_315;
 
 /// One tile's gas mixture and temperature.
 ///
@@ -75,12 +101,31 @@ impl GasMix {
         }
     }
 
-    /// Create a standard air mix at 20 °C.
+    /// Create a standard air mix at 20 °C: [`STANDARD_AMOUNT`] in all,
+    /// 21% oxygen and the rest nitrogen.
     pub fn standard() -> Self {
+        let mut amounts = [0; GAS_COUNT];
+        amounts[Gas::O2.index()] = STANDARD_O2;
+        amounts[Gas::N2.index()] = STANDARD_AMOUNT - STANDARD_O2;
         Self {
-            amounts: [STANDARD_AMOUNT; GAS_COUNT],
-            temperature: 29_315,
+            amounts,
+            temperature: ROOM_TEMPERATURE,
         }
+    }
+
+    /// How much of `gas` there is.
+    pub fn amount(&self, gas: Gas) -> u32 {
+        self.amounts[gas.index()]
+    }
+
+    /// The pressure of `gas` alone, in pascals: its share of
+    /// [`Self::pressure_pa`]. Empty mix gives 0.
+    pub fn partial_pa(&self, gas: Gas) -> u64 {
+        let total = self.total();
+        if total == 0 {
+            return 0;
+        }
+        (u128::from(self.pressure_pa()) * u128::from(self.amount(gas)) / u128::from(total)) as u64
     }
 }
 
@@ -120,6 +165,22 @@ pub struct Atmosphere {
     /// benchmarks).
     #[serde(skip)]
     disable_early_exit: bool,
+    /// The gases may not be evenly mixed: something changed the air since
+    /// the last mixing pass moved nothing ([`mix_step`]). Breathing and
+    /// life support set only this, not `dirty`, so they don't wake the
+    /// pressure step. Never saved: a loaded atmosphere mixes once, which
+    /// moves nothing if the gases were already even.
+    #[serde(skip)]
+    mixing: bool,
+    /// The tile map generation the last mixing pass saw.
+    #[serde(skip)]
+    mix_gen: u64,
+    /// Which tiles hold air, row-major, for the mixing pass: found again
+    /// when the tile map's generation is not `air_mask_gen`.
+    #[serde(skip)]
+    air_mask: Vec<bool>,
+    #[serde(skip)]
+    air_mask_gen: Option<u64>,
 }
 
 impl Atmosphere {
@@ -137,6 +198,10 @@ impl Atmosphere {
             tile_map_gen: 0,
             dirty: false,
             disable_early_exit: false,
+            mixing: false,
+            mix_gen: 0,
+            air_mask: Vec::new(),
+            air_mask_gen: None,
         }
     }
 
@@ -151,10 +216,7 @@ impl Atmosphere {
         for y in usize::from(min.1)..=usize::from(max.1) {
             for x in usize::from(min.0)..=usize::from(max.0) {
                 if (x < width) && (y < height) && holds_air(tile_map, x as u16, y as u16) {
-                    let idx = y * width + x;
-                    atmos.amounts[0][idx] = STANDARD_AMOUNT;
-                    atmos.temperatures[idx] = 29_315;
-                    atmos.back_energy[idx] = (STANDARD_AMOUNT as u64) * 29_315;
+                    atmos.fill_standard(y * width + x);
                 }
             }
         }
@@ -170,15 +232,80 @@ impl Atmosphere {
         for y in 0..tile_map.height() {
             for x in 0..tile_map.width() {
                 if holds_air(tile_map, x, y) {
-                    let idx = y as usize * width + x as usize;
-                    atmos.amounts[0][idx] = STANDARD_AMOUNT;
-                    atmos.temperatures[idx] = 29_315;
-                    atmos.back_energy[idx] = (STANDARD_AMOUNT as u64) * 29_315;
+                    atmos.fill_standard(y as usize * width + x as usize);
                 }
             }
         }
         atmos.dirty = true;
         atmos
+    }
+
+    /// Standard air on tile `idx`.
+    fn fill_standard(&mut self, idx: usize) {
+        let air = GasMix::standard();
+        for (row, amount) in self.amounts.iter_mut().zip(air.amounts) {
+            row[idx] = amount;
+        }
+        self.temperatures[idx] = air.temperature;
+        self.back_energy[idx] = air.total() * u64::from(air.temperature);
+    }
+
+    /// Turn up to `want` of `from` on tile (x, y) into as much `to`, as
+    /// breathing does: the amount and the energy stay as they were. This
+    /// and [`Self::add_gas`] and [`Self::take_gas`] leave the spreading to
+    /// the mixing pass ([`mix_step`]), not the pressure step.
+    /// Returns how much was turned.
+    pub fn convert_gas(&mut self, x: u16, y: u16, from: Gas, to: Gas, want: u32) -> u32 {
+        let Some(idx) = self.idx(x, y) else {
+            return 0;
+        };
+        let room = u32::MAX - self.amounts[to.index()][idx];
+        let n = want.min(self.amounts[from.index()][idx]).min(room);
+        self.amounts[from.index()][idx] -= n;
+        self.amounts[to.index()][idx] += n;
+        self.mixing |= n > 0;
+        n
+    }
+
+    /// Add up to `want` of `gas` to tile (x, y), at the tile's temperature
+    /// (room temperature on an empty tile). Returns how much was added.
+    pub fn add_gas(&mut self, x: u16, y: u16, gas: Gas, want: u32) -> u32 {
+        let Some(idx) = self.idx(x, y) else {
+            return 0;
+        };
+        let n = want.min(u32::MAX - self.amounts[gas.index()][idx]);
+        if n == 0 {
+            return 0;
+        }
+        if self.mix(x, y).total() == 0 {
+            self.temperatures[idx] = ROOM_TEMPERATURE;
+        }
+        self.amounts[gas.index()][idx] += n;
+        let heat = u64::from(n) * u64::from(self.temperatures[idx]);
+        self.back_energy[idx] = self.back_energy[idx].saturating_add(heat);
+        self.mixing = true;
+        n
+    }
+
+    /// Take up to `want` of `gas` from tile (x, y), with its share of the
+    /// tile's energy. Returns how much was taken.
+    pub fn take_gas(&mut self, x: u16, y: u16, gas: Gas, want: u32) -> u32 {
+        let Some(idx) = self.idx(x, y) else {
+            return 0;
+        };
+        let n = want.min(self.amounts[gas.index()][idx]);
+        if n == 0 {
+            return 0;
+        }
+        self.amounts[gas.index()][idx] -= n;
+        let heat = u64::from(n) * u64::from(self.temperatures[idx]);
+        self.back_energy[idx] = self.back_energy[idx].saturating_sub(heat);
+        if self.mix(x, y).total() == 0 {
+            self.temperatures[idx] = 0;
+            self.back_energy[idx] = 0;
+        }
+        self.mixing = true;
+        n
     }
 
     /// Mark the atmosphere as dirty so the next step will process it.
@@ -236,7 +363,31 @@ impl Atmosphere {
             tile_map_gen: 0,
             dirty: true,
             disable_early_exit: false,
+            mixing: true,
+            mix_gen: 0,
+            air_mask: Vec::new(),
+            air_mask_gen: None,
         }
+    }
+
+    /// What is still to do over `tile_map`, for a save: whether the
+    /// pressure step would move anything (not [`Self::settled`]), and
+    /// whether the gases may need mixing. Breathing, life support and the
+    /// mixing pass leave small pressure differences the pressure step only
+    /// evens out when something wakes it, so a load must wake exactly what
+    /// was awake ([`Self::resume`]).
+    pub fn pending(&self, tile_map: &TileMap) -> (bool, bool) {
+        let mixing = self.mixing || self.mix_gen != tile_map.generation();
+        (!self.settled(tile_map), mixing)
+    }
+
+    /// After a load: the steps still to do, as [`Self::pending`] gave them,
+    /// over `tile_map` as it is now.
+    pub fn resume(&mut self, tile_map: &TileMap, moving: bool, mixing: bool) {
+        self.tile_map_gen = tile_map.generation();
+        self.mix_gen = tile_map.generation();
+        self.dirty = moving;
+        self.mixing = mixing;
     }
 
     /// Whether the air over `tile_map` is settled: the last step moved no
@@ -284,6 +435,7 @@ impl Atmosphere {
         }
         // The air changed, so a settled atmosphere must step again.
         self.dirty = true;
+        self.mixing = true;
         Ok(())
     }
 

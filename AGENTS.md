@@ -85,7 +85,7 @@ starstrata/
 │   │   │   ├── items/           # item_system
 │   │   │   ├── construction/    # place_site_system, cancel_site_system, work_system
 │   │   │   ├── power.rs         # power_system
-│   │   │   ├── atmosphere.rs    # atmosphere_system
+│   │   │   ├── atmosphere.rs    # atmosphere_system (the pressure step, then the mixing pass on its ticks)
 │   │   │   ├── dock.rs          # board_system, dock_system
 │   │   │   ├── flight.rs        # flight_system (helm controls, grid motion)
 │   │   │   ├── damage.rs        # tile_damage_system (collision impacts; a no-op hook for now)
@@ -104,8 +104,8 @@ starstrata/
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
 │   │   ├── equipment/   # `EquipSlot`, `Equipment`, `Contents`; carried order, the rules (`rules.rs`), encumbrance (`load.rs`), costs (`stock.rs`), containers in reach (`outside.rs`), outfits, containers made full (`kit.rs`, medkits) (see docs/design/inventory-equipment.md)
 │   │   ├── lighting/    # `LightMap`; `compute.rs` (light across all levels, and its sources), `hue.rs` (the colour each tile's light is drawn in, from the sources' `light_color`), `system.rs` (`light_system`, cached)
-│   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), attacks and worn armour (`armor.rs`; the hit itself is `game/attack.rs`), what the tile does (`exposure.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), lying down (`lying.rs`), IV drips and blood bags (`iv.rs`), the sleeper (`sleeper.rs`), surgery (`surgery/`), reagents (`reagents.rs`) at work in a body (`chemistry.rs`), pills, bottles, syringes and medipens (`medicine.rs`), wound care on a part (`wound_care.rs`), cuts from sharp items (`cuts.rs`), treating as a timed action (`treatment.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
-│   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
+│   │   ├── medical/     # Bodies (see docs/design/medical.md): kinds (`kinds.rs`), `Body` and its damage rules (`body.rs`), worn protection and gas tanks (`gear.rs`), attacks and worn armour (`armor.rs`; the hit itself is `game/attack.rs`), what the tile does (`exposure.rs`), breathing out onto the tile (`exhale.rs`), a tick of life: breathing, bleeding, the wrong-blood reaction (`life.rs`), lying down (`lying.rs`), IV drips and blood bags (`iv.rs`), the sleeper (`sleeper.rs`), surgery (`surgery/`), reagents (`reagents.rs`) at work in a body (`chemistry.rs`), pills, bottles, syringes and medipens (`medicine.rs`), wound care on a part (`wound_care.rs`), cuts from sharp items (`cuts.rs`), treating as a timed action (`treatment.rs`), `medical_system` and `downed_input_system` (`system.rs`); tests in `tests/`
+│   │   ├── atmosphere/  # Air (oxygen, nitrogen, carbon dioxide) and heat per tile: types (`mod.rs`), one pressure step's maths (`step.rs`), each gas mixing on its own, a slower pass (`mixing/`), scrubbers and oxygen generators, `life_support_system` (`life_support/`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`); reactor fuel: burning, loading, `refuel_system` (`fuel/`)
 │   │   ├── construction.rs, repair.rs, items.rs   # building sites; mending damage and wrecks (`repair.ron`); item kinds and splitting a stack in place (`split_item_stack`)
 │   │   ├── reservations.rs  # `ReservedFor`: an item stack claimed for a job and its hauler; handling it takes the claim off

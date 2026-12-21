@@ -46,7 +46,8 @@ fn recover_stamina(def: &MedicalDef, body: &mut Body) {
     body.heal(DamageKind::Stamina, BodyPart::Chest, regen);
 }
 
-/// Suffocation: recovered with a good breath, gained without one, and
+/// Suffocation: recovered with a good breath (one without too much carbon
+/// dioxide in it), gained without one or with that carbon dioxide, and
 /// gained anyway while critical or with a failed heart (unless a reagent
 /// stabilises the body or supports the heart). A critical body breathes
 /// too shallowly to recover.
@@ -55,9 +56,10 @@ fn breathe(def: &MedicalDef, body: &mut Body, exposure: &Exposure, effects: Effe
     let critical = body.stage(def) == Stage::Critical;
     if !exposure.breath_ok {
         body.hurt(def, DamageKind::Oxy, None, b.suffocate_per_tick);
-    } else if !critical {
+    } else if !critical && !exposure.hypercapnia {
         body.heal(DamageKind::Oxy, BodyPart::Chest, b.recover_per_tick);
     }
+    body.hurt(def, DamageKind::Oxy, None, exposure.co2_oxy_per_tick);
     if body.failed(def, Organ::Heart) && !effects.heart_supported {
         body.hurt(def, DamageKind::Oxy, None, def.heart_failure_oxy_per_tick);
     }

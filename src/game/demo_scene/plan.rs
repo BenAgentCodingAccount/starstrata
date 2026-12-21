@@ -14,6 +14,7 @@
 //! | `B` | Medical bed | `X` | Operating table |
 //! | `i` | IV stand | `Z` | Sleeper |
 //! | `Q` | Body scanner | `C` | Recharger |
+//! | `V` | Scrubber | `G` | Oxygen generator |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -62,6 +63,8 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'Z' => TileKind::Sleeper,
         'Q' => TileKind::BodyScanner,
         'C' => TileKind::Recharger,
+        'V' => TileKind::Scrubber,
+        'G' => TileKind::OxygenGenerator,
         '_' => TileKind::Open,
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),

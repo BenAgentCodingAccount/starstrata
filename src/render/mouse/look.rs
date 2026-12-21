@@ -52,6 +52,15 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
         return vec!["Roof".to_string()];
     }
     let mut lines = vec![look.tile_label()];
+    match look.bad_air {
+        Some(crate::game::look::BadAir::TooLittleOxygen) => {
+            lines.push("Too little oxygen to breathe".to_string());
+        }
+        Some(crate::game::look::BadAir::TooMuchCarbonDioxide) => {
+            lines.push("Stale air: too much carbon dioxide".to_string());
+        }
+        None => {}
+    }
     let switched_off = matches!(look.state, Some(TileState::Machine { on: false }));
     if look.power_draw > 0 && !switched_off {
         lines.push(if look.powered { "Powered" } else { "No power" }.to_string());
@@ -85,11 +94,20 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
 fn debug_lines(look: &TileLook) -> Vec<String> {
     let mut lines = Vec::new();
     match (look.pressure_pa, look.temperature_ck) {
-        (Some(pa), Some(ck)) => lines.push(format!(
-            "Air {:.1} kPa, {:.1} K",
-            pa as f64 / 1000.0,
-            f64::from(ck) / 100.0
-        )),
+        (Some(pa), Some(ck)) => {
+            lines.push(format!(
+                "Air {:.1} kPa, {:.1} K",
+                pa as f64 / 1000.0,
+                f64::from(ck) / 100.0
+            ));
+            if let Some((o2, co2)) = look.breath_pa {
+                lines.push(format!(
+                    "O2 {:.1} kPa, CO2 {:.2} kPa",
+                    o2 as f64 / 1000.0,
+                    co2 as f64 / 1000.0
+                ));
+            }
+        }
         _ => lines.push("No air".to_string()),
     }
     lines.push(format!("Light {}/15", look.light));

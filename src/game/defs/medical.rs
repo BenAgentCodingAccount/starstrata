@@ -35,8 +35,6 @@ pub struct OrganDef {
 /// Breathing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BreathingDef {
-    /// Oxygen's share of air, in thousandths.
-    pub oxygen_permille: u32,
     /// Least oxygen pressure, in pascals, a breath needs.
     pub min_oxygen_pa: u32,
     /// Suffocation each tick without a good breath.
@@ -45,6 +43,28 @@ pub struct BreathingDef {
     pub recover_per_tick: u32,
     /// Gas taken from a tank each tick on internals.
     pub breath_amount: u32,
+    /// Every this many ticks a living body breathes out: `exhale_amount`
+    /// of the oxygen on its tile becomes carbon dioxide (on internals, the
+    /// tank gives the oxygen and only the carbon dioxide goes to the tile).
+    pub exhale_every: u32,
+    /// Oxygen turned into carbon dioxide each time a body breathes out.
+    pub exhale_amount: u32,
+    /// Too much carbon dioxide: `(pascals, suffocation per tick)`, rising.
+    /// From the first tier's pressure on, a breath is no good for
+    /// recovering and the highest tier reached adds its suffocation.
+    pub hypercapnia: Vec<(u32, u32)>,
+}
+
+impl BreathingDef {
+    /// Suffocation each tick from `co2_pa` of carbon dioxide: the highest
+    /// tier reached, 0 below them all.
+    pub fn hypercapnia_per_tick(&self, co2_pa: u64) -> u32 {
+        self.hypercapnia
+            .iter()
+            .rev()
+            .find(|&&(from, _)| co2_pa >= u64::from(from))
+            .map_or(0, |&(_, per_tick)| per_tick)
+    }
 }
 
 /// Low pressure.

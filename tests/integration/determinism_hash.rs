@@ -321,7 +321,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for grid owners (SAVE_VERSION 58): each grid's owner is saved.
 /// Updated for reactor fuel (SAVE_VERSION 61): the reactor burns fuel,
 /// which is saved, and the storage room holds fuel canisters.
-const DEMO_SCENE_HASH_1000: u64 = 6708371515682256176;
+/// Updated for the gases (SAVE_VERSION 62): air is oxygen, nitrogen and
+/// carbon dioxide, people breathe, and the station has life support.
+const DEMO_SCENE_HASH_1000: u64 = 523805073451552464;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -497,7 +499,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// (RTS-P0-01).
 /// Updated for grid owners (SAVE_VERSION 58).
 /// Updated for reactor fuel (SAVE_VERSION 61).
-const DEMO_CREW_HASH_3000: u64 = 10386414725057487982;
+/// Updated for the gases and life support (SAVE_VERSION 62).
+const DEMO_CREW_HASH_3000: u64 = 15994640889040897003;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -800,7 +803,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
                 70,
                 90,
                 GasMix {
-                    amounts: [3_000_000],
+                    amounts: [3_000_000, 0, 0],
                     temperature: 30_001,
                 },
             )
@@ -810,7 +813,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
                 90,
                 90,
                 GasMix {
-                    amounts: [2_000_000],
+                    amounts: [2_000_000, 0, 0],
                     temperature: 28_001,
                 },
             )
@@ -820,7 +823,7 @@ fn engine_save_load_mid_flow_mixed_temperatures() {
                 110,
                 90,
                 GasMix {
-                    amounts: [5_000_000],
+                    amounts: [5_000_000, 0, 0],
                     temperature: 31_001,
                 },
             )
@@ -885,7 +888,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
                 70,
                 90,
                 GasMix {
-                    amounts: [3_000_000],
+                    amounts: [3_000_000, 0, 0],
                     temperature: 30_001,
                 },
             )
@@ -895,7 +898,7 @@ fn engine_save_load_mid_flow_mixed_temperatures_detects_energy_zeroing() {
                 90,
                 90,
                 GasMix {
-                    amounts: [2_000_000],
+                    amounts: [2_000_000, 0, 0],
                     temperature: 28_001,
                 },
             )

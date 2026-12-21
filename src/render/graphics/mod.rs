@@ -231,6 +231,11 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
             .map(|(tx, ty)| air_readout(snapshot, tx, ty))
             .unwrap_or_else(|| "–".to_string());
         result.push_str(&format!("\nAir: here {here} | ahead {ahead}"));
+        let idx = py as usize * snapshot.width as usize + px as usize;
+        if let Some(&(o2, co2)) = snapshot.atmos.breath_pa.get(idx) {
+            let (o2, co2) = (o2 as f32 / 1000.0, co2 as f32 / 1000.0);
+            result.push_str(&format!("\nBreath: O2 {o2:.1} kPa, CO2 {co2:.2} kPa"));
+        }
     }
     result
 }

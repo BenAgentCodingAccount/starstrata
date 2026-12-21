@@ -514,6 +514,10 @@ fn sample_defs() -> starstrata::game::Defs {
                 allows: vec!["food".to_string()],
             }),
             recharge_ticks: 20,
+            life_support: Some(starstrata::game::defs::LifeSupport::Scrub {
+                per_tick: 600,
+                reach: 3,
+            }),
             toughness: Some(starstrata::game::defs::Toughness {
                 salvage: vec![(1, 2)],
                 integrity: 600,
@@ -699,6 +703,7 @@ fn sample_state() -> SimState {
                 atmos_amounts: vec![vec![0; 16]; starstrata::game::atmosphere::GAS_COUNT],
                 atmos_temperatures: vec![0; 16],
                 atmos_energy: vec![0; 16],
+                atmos_pending: (true, false),
                 tile_states: vec![TileStateRecord {
                     x: 0,
                     y: 0,
@@ -1011,6 +1016,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 61: reactor fuel (`ReactorFuel`, the decorations' `fuel`, the
     // `Refuel` command and order).
     (61, 0xa2e3_3852_fdbb_6de7),
+    // 62: the gases (oxygen, nitrogen, carbon dioxide in every mix), what
+    // the air still has to do (`atmos_pending`), life support on tile
+    // definitions, breathing out in `medical.ron`, tile kinds `Scrubber`
+    // (29) and `OxygenGenerator` (30) and their structures.
+    (62, 0x130c_05ef_8e1f_af81),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

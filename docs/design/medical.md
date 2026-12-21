@@ -142,7 +142,8 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
 
 1. **The body.** Done:
    - The body, organs and damage types, the stages from slowed to dead, and natural healing (`src/game/medical/`, `assets/defs/medical.ron`). Health and damage are in hundredths of a point, so slow rates stay whole numbers per tick.
-   - Breathing (the tile, or internals from a tank) and EVA suits. The atmosphere simulates only air so far, so oxygen is read as 21% of it (`breathing.oxygen_permille`), and breaths don't take air from tiles yet. A tank holds air and drains as it is breathed. Internals: `T`.
+   - Breathing (the tile, or internals from a tank) and EVA suits. The air is oxygen, nitrogen and carbon dioxide; a breath is good with enough oxygen pressure (`breathing.min_oxygen_pa`). Every living body breathes out on its tile (`exhale_every`, `exhale_amount`): oxygen becomes carbon dioxide, or, on internals, the tank's oxygen goes and only the carbon dioxide reaches the tile. Too much carbon dioxide (`hypercapnia` tiers) stops recovery and adds suffocation. A tank holds oxygen and drains as it is breathed. Internals: `T`.
+   - Life support (`life_support` in `tiles.ron`): powered scrubbers take carbon dioxide out and oxygen generators top the oxygen up, on the tiles their fans reach. Without power, the air goes bad.
    - The damage sources: vacuum, heat and cold, falls, and the debug keys (`F8`: 10 brute on a random part; `F9`: heal whole).
    - The health doll in the HUD (display only), with status words; one line in the terminal.
    - Not yet: eyes blurring the view (the doll shows BLURRED and BLIND), and a body's own temperature (the tile's counts).

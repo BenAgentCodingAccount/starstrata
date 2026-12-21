@@ -188,13 +188,16 @@ fn tile_kind_discriminants_round_trip() {
         TileKind::BrokenMachine,
     ];
     // 6 was Cable, now laid on the subfloor: never reused.
-    let expected: Vec<u8> = (0..=28).filter(|&d| d != 6).collect();
+    let expected: Vec<u8> = (0..=28)
+        .filter(|&d| d != 6)
+        .chain([29, 30]) // Scrubber, OxygenGenerator
+        .collect();
     for (i, kind) in kinds.iter().enumerate() {
         assert_eq!(tile_to_discriminant(*kind), expected[i]);
         assert_eq!(discriminant_to_tile(expected[i]).unwrap(), *kind);
     }
     assert!(discriminant_to_tile(6).is_err());
-    assert!(discriminant_to_tile(29).is_err());
+    assert!(discriminant_to_tile(31).is_err());
     assert!(discriminant_to_tile(255).is_err());
 }
 

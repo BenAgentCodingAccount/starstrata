@@ -79,6 +79,35 @@ pub struct LookDecoration {
     pub power_output: u32,
 }
 
+/// Air a person couldn't breathe well, by the `breathing` rules of
+/// `medical.ron` (for healthy lungs).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BadAir {
+    /// Too little oxygen for a good breath (`min_oxygen_pa`).
+    TooLittleOxygen,
+    /// Carbon dioxide at a `hypercapnia` tier.
+    TooMuchCarbonDioxide,
+}
+
+impl BadAir {
+    /// What is wrong with `mix` to breathe, if anything: too little oxygen
+    /// first. `None` for a tile with no air (that is vacuum, not bad air).
+    pub fn of(
+        defs: &crate::game::defs::Defs,
+        mix: &crate::game::atmosphere::GasMix,
+    ) -> Option<Self> {
+        use crate::game::atmosphere::Gas;
+        let b = &defs.medical.breathing;
+        if mix.total() == 0 {
+            return None;
+        }
+        if mix.partial_pa(Gas::O2) < u64::from(b.min_oxygen_pa) {
+            return Some(Self::TooLittleOxygen);
+        }
+        (b.hypercapnia_per_tick(mix.partial_pa(Gas::CO2)) > 0).then_some(Self::TooMuchCarbonDioxide)
+    }
+}
+
 /// A power network as seen from a looked-at tile (for the F3 extras).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LookNetwork {
@@ -148,6 +177,11 @@ pub struct TileLook {
     pub pressure_pa: Option<u64>,
     /// Air temperature in hundredths of a kelvin, `None` with no air.
     pub temperature_ck: Option<u32>,
+    /// The pressures of oxygen and carbon dioxide in the air, in pascals,
+    /// `None` with no air.
+    pub breath_pa: Option<(u64, u64)>,
+    /// What is wrong with the air to breathe, if anything.
+    pub bad_air: Option<BadAir>,
     /// The power network the tile is part of or touches (cables, machines,
     /// lamps and producers).
     pub network: Option<LookNetwork>,
@@ -353,6 +387,11 @@ impl GameEngine {
             light,
             pressure_pa: has_air.then(|| mix.pressure_pa()),
             temperature_ck: has_air.then_some(mix.temperature),
+            breath_pa: has_air.then(|| {
+                use crate::game::atmosphere::Gas;
+                (mix.partial_pa(Gas::O2), mix.partial_pa(Gas::CO2))
+            }),
+            bad_air: has_air.then(|| BadAir::of(defs, &mix)).flatten(),
             network,
             below,
             roof,

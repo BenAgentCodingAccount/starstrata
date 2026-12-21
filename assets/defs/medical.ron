@@ -15,10 +15,16 @@
 //   critical_oxy_per_tick: suffocation each tick while critical
 //   max_whole_body: most toxin, and most suffocation, a body holds
 //   stamina:     max (knocked down here), knockdown_ticks, regen_per_tick
-//   breathing:   oxygen_permille (oxygen's share of air), min_oxygen_pa
-//                (least oxygen pressure a breath needs), suffocate_per_tick
-//                (without one), recover_per_tick (with one), breath_amount
-//                (gas taken from a tank each tick on internals)
+//   breathing:   min_oxygen_pa (least oxygen pressure a breath needs),
+//                suffocate_per_tick (without one), recover_per_tick (with
+//                one), breath_amount (gas taken from a tank each tick on
+//                internals), exhale_every and exhale_amount (every this
+//                many ticks a body turns this much of its tile's oxygen
+//                into carbon dioxide), hypercapnia: [(carbon dioxide
+//                pressure in pascals, suffocation per tick)], rising: from
+//                the first, breaths don't help recovery. One person alone
+//                in a sealed room of 20 tiles reaches the first in about
+//                ten minutes.
 //   vacuum:      below_pa: below this pressure an unsealed body takes
 //                brute_per_tick, spread over every part
 //   cold, heat:  [(temperature in hundredths of a kelvin, burn per tick)]:
@@ -80,11 +86,13 @@
     max_whole_body: 20000,
     stamina: (max: 10000, knockdown_ticks: 60, regen_per_tick: 30),
     breathing: (
-        oxygen_permille: 210,
         min_oxygen_pa: 16000,
         suffocate_per_tick: 15,
         recover_per_tick: 20,
         breath_amount: 10,
+        exhale_every: 10,
+        exhale_amount: 1700,
+        hypercapnia: [(5000, 2), (8000, 8), (12000, 20)],
     ),
     vacuum: (below_pa: 20000, brute_per_tick: 20),
     cold: [(26000, 5), (20000, 10), (12000, 20)],
