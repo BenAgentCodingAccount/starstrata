@@ -45,9 +45,9 @@ fn shuttle_at(transform: GridTransform) -> GameEngine {
 
 #[test]
 fn the_shuttle_docks_at_the_east_port_unturned() {
-    // The shuttle's port (0, 6) on the tile just east of the outpost's
+    // The shuttle's port (2, 8) on the tile just east of the outpost's
     // east port (13, 5): world (156 + 14, 85 + 5).
-    let mut engine = shuttle_at(GridTransform::at_tile(170, 84, 0));
+    let mut engine = shuttle_at(GridTransform::at_tile(168, 82, 0));
     let link = dock(engine.grids_mut(), SHIP).expect("docks");
     assert_eq!(link.parent.grid, OUTPOST);
     assert_eq!(link.parent.tile, OUTPOST_PORTS[1]);
@@ -56,10 +56,10 @@ fn the_shuttle_docks_at_the_east_port_unturned() {
 
 #[test]
 fn the_shuttle_docks_at_the_west_port_turned_half_round() {
-    // Turned half round, the shuttle's tile (0, 6) has its centre at its
-    // origin minus (0.5, 6.5): put it on world (155, 90), just west of the
+    // Turned half round, the shuttle's tile (2, 8) has its centre at its
+    // origin minus (2.5, 8.5): put it on world (155, 90), just west of the
     // west port.
-    let mut engine = shuttle_at(GridTransform::at_tile(156, 97, 0x8000));
+    let mut engine = shuttle_at(GridTransform::at_tile(158, 99, 0x8000));
     let link = dock(engine.grids_mut(), SHIP).expect("docks");
     assert_eq!(link.parent.grid, OUTPOST);
     assert_eq!(link.parent.tile, OUTPOST_PORTS[0]);
@@ -70,6 +70,7 @@ fn the_shuttle_docks_at_the_west_port_turned_half_round() {
 
 #[test]
 fn flying_east_the_shuttle_stops_against_the_outpost() {
+    use crate::game::demo_scene::{SHUTTLE_MARGIN, SHUTTLE_WIDTH};
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
     let (hx, hy) = crate::game::demo_scene::SHUTTLE_HELM;
@@ -97,7 +98,7 @@ fn flying_east_the_shuttle_stops_against_the_outpost() {
     }
     assert!(hit, "it ran into the outpost");
     let east_edge = engine.grids().get(SHIP).unwrap().transform.x
-        + i64::from(crate::game::demo_scene::SHUTTLE_WIDTH) * 65536;
+        + i64::from(SHUTTLE_WIDTH - SHUTTLE_MARGIN) * 65536;
     let outpost_west = OUTPOST_TRANSFORM.x;
     assert!(east_edge <= outpost_west, "never inside the outpost");
     assert!(outpost_west - east_edge < 65536 / 50, "stopped at its hull");

@@ -172,7 +172,7 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
     assert!(!ship.anchored);
     assert_eq!(ship.transform, SHUTTLE_TRANSFORM);
     assert_eq!(
-        ship.level(0).unwrap().tile_map.tile(0, 6),
+        ship.level(0).unwrap().tile_map.tile(2, 8),
         Some(TileKind::Airlock)
     );
     assert_eq!(
@@ -191,14 +191,14 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
     // The cockpit's and the cabin's wall lights are on the reactor's
     // network and powered.
     let power = &ship.level(0).unwrap().power;
-    assert!(power.fixture_powered(2, 1, crate::game::world::Heading::N));
-    assert!(power.fixture_powered(3, 9, crate::game::world::Heading::S));
+    assert!(power.fixture_powered(4, 3, crate::game::world::Heading::N));
+    assert!(power.fixture_powered(5, 11, crate::game::world::Heading::S));
     assert!(
-        ship.level(0).unwrap().light.light(5, 4).level > 0,
+        ship.level(0).unwrap().light.light(7, 6).level > 0,
         "the cabin is lit"
     );
     // The cabin holds air.
-    assert!(ship.level(0).unwrap().atmos.mix(5, 4).pressure_pa() > 90_000);
+    assert!(ship.level(0).unwrap().atmos.mix(7, 6).pressure_pa() > 90_000);
 }
 
 /// Put the player on `pos`, facing `facing`.
@@ -260,18 +260,18 @@ fn the_player_walks_through_the_dock_both_ways() {
         .level(0)
         .unwrap()
         .tile_map
-        .state(0, 6);
+        .state(2, 8);
     assert_eq!(ship_port, Some(TileState::Airlock { sealed: false }));
     step(&mut engine, east());
     assert_eq!(
         engine.player_position().unwrap(),
-        Position::new(ship, 0, 6, 0)
+        Position::new(ship, 2, 8, 0)
     );
     assert_eq!(engine.player_facing(), Some(Heading::E));
     step(&mut engine, east());
     assert_eq!(
         engine.player_position().unwrap(),
-        Position::new(ship, 1, 6, 0)
+        Position::new(ship, 3, 8, 0)
     );
     // And back.
     step(&mut engine, west());
@@ -339,16 +339,17 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
     for _ in 0..200 {
         engine.tick();
     }
-    let cabin = engine
+    // The port's chamber: the door to the cabin is shut.
+    let chamber = engine
         .grids()
         .get(ship)
         .unwrap()
         .level(0)
         .unwrap()
         .atmos
-        .mix(5, 4)
+        .mix(3, 8)
         .total();
-    assert!(cabin > 0, "air reached the cabin");
+    assert!(chamber > 0, "air reached the ship");
     // Nothing leaked out of the open station port into space.
     assert_eq!(total(&engine), before);
 }
@@ -432,7 +433,7 @@ fn undock_and_dock_again_from_the_helm() {
     let mut engine = GameEngine::new_demo_scene();
     let ship = crate::game::GridId(1);
     // Away from the helm, the helm commands are refused.
-    place_player(&mut engine, Position::new(ship, 5, 4, 0), Heading::E);
+    place_player(&mut engine, Position::new(ship, 7, 6, 0), Heading::E);
     step(&mut engine, PlayerCommand::Undock);
     assert_eq!(engine.take_notice(), Some("Take the helm first"));
     assert!(engine.grids().docks.parent_link(ship).is_some());
@@ -455,7 +456,7 @@ fn undock_and_dock_again_from_the_helm() {
     engine
         .ecs
         .entity_mut(crew)
-        .insert(Position::new(ship, 5, 8, 0));
+        .insert(Position::new(ship, 7, 10, 0));
     step(&mut engine, PlayerCommand::Undock);
     assert_eq!(engine.take_notice(), Some("Undocked"));
     assert!(engine.grids().docks.links().is_empty());
@@ -530,7 +531,7 @@ fn crew_on_the_shuttle_walk_home_across_the_dock() {
         .next()
         .expect("demo crew");
     engine.ecs.entity_mut(crew).insert((
-        Position::new(ship, 5, 4, 0),
+        Position::new(ship, 7, 6, 0),
         crate::game::world::Path(vec![]),
     ));
     let mut crossed = false;
@@ -562,12 +563,12 @@ fn debug_boarding_moves_the_player_between_grids() {
     engine.tick();
     let on_ship = engine.player_position().expect("player");
     assert_eq!(on_ship.grid, crate::game::GridId(1));
-    assert_eq!(on_ship.xy(), (5, 7), "the shuttle's centre tile");
+    assert_eq!(on_ship.xy(), (7, 9), "the shuttle's centre tile");
     assert_eq!(engine.view_grid().id, crate::game::GridId(1));
     // The player walks on the shuttle's tiles now.
     engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::right()));
     engine.tick();
-    assert_eq!(engine.player_position().unwrap().xy(), (6, 7));
+    assert_eq!(engine.player_position().unwrap().xy(), (8, 9));
     // Then the outpost, on its base level (0)...
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
     engine.tick();

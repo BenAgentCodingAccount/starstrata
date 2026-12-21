@@ -16,6 +16,7 @@ use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::level::Level;
+use crate::game::spacewalk;
 use crate::game::vertical;
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
@@ -240,7 +241,9 @@ pub fn find_path(
 ///
 /// Moves between levels come from [`vertical::vertical_moves`] (stairs and
 /// ladders), each at its way's cost; a step uphill off stairs only ever goes
-/// up them. Nobody chooses to fall, and Open can't be entered.
+/// up them. Nobody chooses to fall, and Open can't be entered. Nobody inside
+/// chooses to go out into space either; from a start out there the way may
+/// go along the hull ([`spacewalk`]).
 ///
 /// The heuristic and tie-breaks use each tile's place in its dock tree's
 /// root frame, ignoring the level (every vertical move costs at least 1, so
@@ -264,17 +267,25 @@ pub fn find_path_across(
     if !crew_can_stand(defs, goal_level, goal.x, goal.y) {
         return None;
     }
+    let outside = spacewalk::is_outside(grids, start);
     astar(
         start,
         goal,
         |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y)),
-        |p, out| steps_across(grids, defs, p, out),
+        |p, out| steps_across(grids, defs, outside, p, out),
     )
 }
 
 /// The places crew can step to from `p`, with each step's cost, in a fixed
-/// order: across dock links and levels, as [`find_path_across`] walks.
-fn steps_across(grids: &Grids, defs: &Defs, p: Position, out: &mut Vec<(Position, u32)>) {
+/// order: across dock links and levels, as [`find_path_across`] walks;
+/// along the hull too when `outside`.
+fn steps_across(
+    grids: &Grids,
+    defs: &Defs,
+    outside: bool,
+    p: Position,
+    out: &mut Vec<(Position, u32)>,
+) {
     let docks = &grids.docks;
     let grid = grids.get(p.grid);
     for (dx, dy) in NEIGHBORS {
@@ -297,6 +308,8 @@ fn steps_across(grids: &Grids, defs: &Defs, p: Position, out: &mut Vec<(Position
             // Crew cycle a docked port's airlock as they open a door.
             let cost = enter_cost(defs, &level.tile_map, n.x, n.y) + DOOR_EXTRA_COST;
             out.push((n, 1 + cost));
+        } else if outside && spacewalk::can_step(grids, defs, p, n) {
+            out.push((n, 1));
         }
     }
     for (n, way) in vertical::vertical_moves(grids, defs, p) {
@@ -318,6 +331,7 @@ pub fn find_nearest_across(
     mut is_goal: impl FnMut(Position) -> bool,
 ) -> Option<Vec<Position>> {
     use std::cmp::Reverse;
+    let outside = spacewalk::is_outside(grids, start);
     // Each place reached: where it is and the index it came from.
     let mut nodes: Vec<(Position, usize)> = vec![(start, 0)];
     let mut best: HashMap<Position, u32> = HashMap::from([(start, 0)]);
@@ -343,7 +357,7 @@ pub fn find_nearest_across(
             return None;
         }
         next.clear();
-        steps_across(grids, defs, p, &mut next);
+        steps_across(grids, defs, outside, p, &mut next);
         for &(n, step) in &next {
             let to = cost + step;
             if best.get(&n).is_some_and(|&b| b <= to) {

@@ -375,9 +375,9 @@ mod tests {
         assert_eq!(net.supply, 15 * 20);
         // 6 machines x 8, the medbay's sleeper (6) and body scanner (4),
         // the storage room's recharger (4), 8 scrubbers x 1 and 6 oxygen
-        // generators x 2 (the decks' too), 64 wall lights here and 14 on
+        // generators x 2 (the decks' too), 65 wall lights here and 14 on
         // the decks x 2.
-        assert_eq!(net.demand, 6 * 8 + 6 + 4 + 4 + 8 + 6 * 2 + (64 + 14) * 2);
+        assert_eq!(net.demand, 6 * 8 + 6 + 4 + 4 + 8 + 6 * 2 + (65 + 14) * 2);
         assert_eq!((net.machines, net.powered_machines), (23, 23));
         assert_eq!(status.powered.len(), 19);
         assert_eq!(

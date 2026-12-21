@@ -227,10 +227,10 @@ mod tests {
         helm(&mut engine, 0, 1, 0);
         let t = ship_transform(&engine);
         assert_eq!((t.x - start.x, t.y), (FLIGHT_SPEED, start.y));
-        // Clear of the station (a grid turns about its corner, so its
+        // Clear of the station (a grid turns about its map's corner, so its
         // length swings west), then turn a quarter turn clockwise: the
         // nose points right.
-        for _ in 0..80 {
+        for _ in 0..100 {
             engine.tick();
         }
         helm(&mut engine, 0, 0, 1);

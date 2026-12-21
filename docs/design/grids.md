@@ -22,7 +22,7 @@ move.
 | Flying | A pilot stands at a **Helm** and flies directly. No inertia yet, but motion is stored as a velocity so inertia can be added later. |
 | Helm controls | W/S thrust forward and back. A/D strafe left and right. Left and right arrows turn. A helm menu has **Undock**, and **Dock** when a port is in range. Richer menus and sub-menus come later. |
 | Rotation | Free rotation. |
-| EVA | Not yet. The only way between grids is a docked connection. |
+| EVA | On foot, holding on to the hull (*Spacewalks as built* below). The only way between grids is still a docked connection. |
 | Collisions | A moving ship that would overlap another grid stops. Each hit is reported to a tile-damage framework. No damage effects yet: walls are indestructible. |
 | Camera | Turns with the grid you are on; on a docked grid, keeps the root's up at the top of the screen. |
 | Sprites | Rotate with their grid. When grids are docked, the **root grid** sets "up" for everything on all of them: sprites, tile images and the screen. |
@@ -273,8 +273,28 @@ Each phase is one or more pull requests with the full gate green.
 5. **Collisions (done)** and the tile-damage framework. See *Collisions as
    built* below.
 
-Later: inertia, EVA, player-built ships, grid splitting, light through ports,
+Later: inertia, letting go of the hull (jetpacks), player-built ships, grid splitting, light through ports,
 data cables through ports.
+
+### Spacewalks as built
+
+`src/game/spacewalk/`:
+
+- **Holding on.** A person can step onto a Space tile of their grid that
+  touches its structure, corners included, and along the hull from there.
+  They stay on the grid, so a flying ship takes them along.
+- **Not** away from the hull, into another grid's structure, or from one grid
+  to another. Someone whose hold is taken down drifts a tile at a time until
+  they have one again.
+- **Room outside.** A grid's map must have Space tiles round its hull. The
+  station's has; the shuttle's has two all round (`SHUTTLE_MARGIN`). The
+  outpost's and the derelict's maps end at their hulls, so nobody can walk
+  round them yet.
+- **Airlocks.** An airlock opened to Space lets its room's air out. The demo's
+  two stand in a chamber behind a door.
+- **Crew** never plan a way outside. Those already out there find their way in
+  along the hull, through an open airlock; they don't open sealed ones.
+- **Air.** Space tiles hold none: without a suit, helmet and tank it hurts.
 
 ### Flight as built (phase 4)
 

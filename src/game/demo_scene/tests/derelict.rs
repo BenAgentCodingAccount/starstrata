@@ -28,7 +28,7 @@ const EVA_HELMET: u16 = 28;
 const FUEL: u16 = 95;
 /// The shuttle, docked at the derelict's port: its own port on the tile
 /// just east of it, unturned, as at the station.
-const AT_THE_DERELICT: GridTransform = GridTransform::at_tile(144, 117, 0);
+const AT_THE_DERELICT: GridTransform = GridTransform::at_tile(142, 115, 0);
 
 /// The derelict's grid.
 pub(super) fn derelict(engine: &GameEngine) -> GridId {
@@ -149,7 +149,7 @@ fn docked_at_the_derelict_crew_carry_salvage_home() {
         engine.ecs.despawn(raider);
     }
     fly_shuttle(&mut engine, AT_THE_DERELICT);
-    let cabin = on(shuttle(), (5, 7));
+    let cabin = on(shuttle(), (7, 9));
     let hold = on(d, (12, 6));
     assert!(find_path_across(engine.grids(), engine.defs(), cabin, hold).is_some());
     // A crew member aboard the shuttle fetches a helmet from the hold.
@@ -203,7 +203,10 @@ fn docked_at_the_derelict_crew_carry_salvage_home() {
         &engine,
         on(d, crate::game::demo_scene::DERELICT_PORT)
     ));
-    assert!(sealed(&engine, on(shuttle(), (0, 6))));
+    assert!(sealed(
+        &engine,
+        on(shuttle(), crate::game::demo_scene::SHUTTLE_PORT)
+    ));
     // Back aboard, the shuttle flies home and docks; they put it down on
     // the station.
     engine.ecs.entity_mut(who).insert(cabin);
@@ -262,7 +265,7 @@ fn the_raider_waits_until_a_dock_joins_it_to_someone() {
     engine
         .ecs
         .entity_mut(crew[0].1)
-        .insert(on(shuttle(), (5, 7)));
+        .insert(on(shuttle(), (7, 9)));
     let mut left = false;
     for _ in 0..200 {
         engine.tick();

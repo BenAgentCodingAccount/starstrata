@@ -293,7 +293,7 @@ fn aboard_the_shuttle_docked_upside_down() -> GameEngine {
     dock(engine.grids_mut(), shuttle).expect("the ports are face to face");
     let player = engine.player().unwrap();
     engine.ecs.entity_mut(player).insert((
-        Position::new(shuttle, 3, 2, 0),
+        Position::new(shuttle, 5, 4, 0),
         starstrata::game::world::Heading::N,
     ));
     engine

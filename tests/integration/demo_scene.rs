@@ -75,7 +75,7 @@ fn demo_scene_render_entities_with_correct_layers() {
     // On the player's level: 1 player, 4 crew, 5 items, engineering's
     // reactor (the storage room's rations and batteries are inside its
     // storage units) and every wall light
-    assert_eq!(lights, 64);
+    assert_eq!(lights, 65);
     assert_eq!(entities.len(), 11 + lights);
 
     // Count by sprite/layer
@@ -144,14 +144,14 @@ fn demo_power_snapshot_unpowered_machines() {
 
     // Fifteen reactors supply 300; six machines draw 8 each, the medbay's
     // sleeper 6 and body scanner 4, the recharger 4, eight scrubbers 1 and
-    // six oxygen generators 2, and 78 wall lights 2 each (demand 238):
+    // six oxygen generators 2, and 79 wall lights 2 each (demand 240):
     // nothing is shed.
     assert!(snapshot.power.unpowered_machines.is_empty());
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 300);
-    assert_eq!(net.demand, 238);
+    assert_eq!(net.demand, 240);
     assert_eq!(net.machines, 23, "the wall lights are not machines");
     assert_eq!(net.powered_machines, 23);
 }

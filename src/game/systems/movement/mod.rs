@@ -9,6 +9,7 @@ use crate::game::grid::Grids;
 use crate::game::level::Level;
 use crate::game::orders::{take_commands, ActorCommand, TickCommands};
 use crate::game::schedule::with_grids;
+use crate::game::spacewalk;
 use crate::game::vertical;
 use crate::game::world::{Heading, MoveIntent, PlayerCommand, Position, WorkingOn};
 
@@ -62,6 +63,7 @@ fn face(world: &mut World, actor: Entity, (dx, dy): (i8, i8)) {
 /// intent is silently dropped. If the target is a closed Door, it opens
 /// instead of moving. If the target is a sealed Airlock, nothing happens. In
 /// all cases, the player's `Heading` is updated to the move direction.
+/// Space blocks too, but for a tile beside the hull ([`spacewalk`]).
 ///
 /// A move uphill off stairs goes up them to the level above
 /// ([`vertical::stairs_up`]), or nowhere when they lead nowhere. A move
@@ -175,6 +177,16 @@ fn step(world: &mut World, grids: &mut Grids, actor: Entity, command: MoveIntent
         .and_then(|_| vertical::stairs_down(grids, world.resource::<Defs>(), here, dir));
     if let Some(stairs) = down_stairs {
         world.entity_mut(actor).insert(stairs);
+        return;
+    }
+
+    // Out of the hull, or along it, holding on.
+    let out = grids
+        .docks
+        .neighbour(here, dir.offset())
+        .filter(|&to| spacewalk::can_step(grids, world.resource::<Defs>(), here, to));
+    if let Some(out) = out {
+        world.entity_mut(actor).insert(out);
         return;
     }
 
