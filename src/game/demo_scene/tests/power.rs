@@ -150,3 +150,24 @@ fn the_stations_air_stays_good() {
         assert_eq!(body.oxy, 0, "short of breath");
     }
 }
+
+/// The station's reactors all run low together: its stores hold two
+/// canisters for each, a full load.
+#[test]
+fn the_station_holds_a_full_load_of_fuel_for_every_reactor() {
+    use crate::game::power::fuel::fuel_def;
+    use crate::game::world::Decoration;
+    let engine = GameEngine::new_demo_scene();
+    let reactors: Vec<_> = crate::game::read::with::<Decoration>(&engine.ecs)
+        .filter(|(e, _)| e.get::<Position>().is_some_and(|p| p.grid.0 == 0))
+        .filter_map(|(_, d)| fuel_def(engine.defs(), d.kind))
+        .collect();
+    assert_eq!(reactors.len(), 15);
+    let stock = crate::game::demo_scene::STOCK;
+    let held = |kind: u16| -> u32 {
+        let of_kind = stock.iter().filter(|s| s.2 == kind);
+        of_kind.map(|s| u32::from(s.3)).sum()
+    };
+    let needed: u32 = reactors.iter().map(|f| f.capacity / f.per_item).sum();
+    assert!(held(reactors[0].item) >= needed);
+}
