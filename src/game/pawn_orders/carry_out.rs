@@ -259,6 +259,7 @@ fn commands_for(
             let repair = Repair::needed_at(world.resource::<Defs>(), map, at.x, at.y)?;
             site_command(world, who, SiteAction::Repair(repair), at)?
         }
+        PawnOrder::Refuel { item, at } => refuel_command(world, who, item, at)?,
     };
     Some(Some(command))
 }
@@ -281,6 +282,15 @@ fn pick_up_command(world: &World, who: Entity, item: u64, from: Position) -> Opt
         .find(|c| is_it(c.item))?;
     let to = rules::pickup_place(world, who, stored.item)?;
     Some(PlayerCommand::MoveItem { item, count, to })
+}
+
+/// Load the fuelled object at `at` with the carried `item`. `None` when
+/// they don't carry it or it takes none of it.
+fn refuel_command(world: &World, who: Entity, item: u64, at: Position) -> Option<PlayerCommand> {
+    let stack = carried::find_by_id(world, who, item)?.item;
+    let object = crate::game::objects::object_at(world, at)?.entity;
+    (crate::game::power::fuel::takes(world, object, stack) > 0)
+        .then_some(PlayerCommand::Refuel { item })
 }
 
 /// Put the carried `item` into the storage unit at `at`, or down there
@@ -333,6 +343,15 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
         // Into a storage unit from beside it; on the floor only right there.
         PawnOrder::Drop { .. } if on_it || storage::unit_at(world, at).is_none() => {
             vec![(at, None)]
+        }
+        // Beside any tile of the object, facing it.
+        PawnOrder::Refuel { .. } => {
+            let tiles = crate::game::objects::site_tiles(world, at);
+            tiles
+                .iter()
+                .flat_map(|&t| beside(t))
+                .filter(|(p, _)| !tiles.contains(p))
+                .collect()
         }
         // A fixture is on one side of its wall.
         PawnOrder::Build {

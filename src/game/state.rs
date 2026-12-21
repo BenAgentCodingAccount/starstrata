@@ -144,6 +144,8 @@ pub enum ComponentRecord {
     /// `JobAssignment`: the job someone took off the board, and how far
     /// they are. SAVE_VERSION 60+.
     JobAssignment(crate::game::jobs::JobAssignment),
+    /// `ReactorFuel`: the fuel left in a reactor. SAVE_VERSION 61+.
+    ReactorFuel(u32),
 }
 
 /// Record of a character's `Equipment`.

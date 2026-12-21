@@ -195,6 +195,8 @@ impl PowerState {
 /// The power system: `PowerState::run` each tick, its caches kept
 /// between ticks.
 pub fn power_system(world: &mut World, mut state: Local<PowerState>) {
+    // Fuel burns first: a reactor that runs dry puts out nothing this tick.
+    crate::game::power::fuel::burn(world);
     with_grids(world, |world, grids| state.run(world, grids));
 }
 

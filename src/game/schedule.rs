@@ -50,7 +50,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 
 /// The fixed-order schedule every engine runs:
 /// objects → downed_input → face → place_site → cancel_site → movement →
-/// interact → board → dock → flight → tile_damage → work → power → atmosphere
+/// interact → refuel → board → dock → flight → tile_damage → work → power → atmosphere
 /// → light → item → projectile → gun → recharge → crew_plan → crew_move → medical → fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -66,7 +66,8 @@ pub(crate) fn default_schedule() -> Schedule {
             place_site_system,
             cancel_site_system,
             movement_system,
-            interact_system,
+            // Using what is ahead, then loading fuel into it.
+            (interact_system, crate::game::power::fuel::refuel_system).chain(),
             // Debug boarding (F7) runs right after movement, before work.
             board_system,
             // Dock and Undock, then every docked grid's transform from its root.

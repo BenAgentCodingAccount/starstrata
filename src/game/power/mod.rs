@@ -10,6 +10,7 @@ use crate::game::world::{
     wall_of, FixtureKind, Heading, Position, SubfloorKind, TileKind, TileMap, TileState,
 };
 
+pub mod fuel;
 mod tiles;
 
 pub use tiles::TileNetworks;

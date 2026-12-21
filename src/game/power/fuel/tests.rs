@@ -1,0 +1,167 @@
+//! Tests of reactor fuel: burning, running dry, loading, and crew
+//! refuelling a reactor unasked.
+
+use super::*;
+use crate::game::equipment::{Contents, Equipment};
+use crate::game::jobs::{JobAssignment, JobKind};
+use crate::game::test_support::*;
+use crate::game::world::{SubfloorKind, TileKind, TileMap};
+use crate::game::GameEngine;
+
+const CANISTER: u16 = 95;
+
+/// A cable along y = 5 (x 2..=6), a machine on it at (3, 4) and a reactor
+/// below it at (4, 6), on the 2 x 2 tiles (4..=5, 5..=6)... its anchor's
+/// footprint goes up from (4, 6).
+fn powered_room() -> (GameEngine, Entity) {
+    let mut map = TileMap::filled(12, 12, TileKind::Floor);
+    for x in 2..=6 {
+        map.lay(x, 5, SubfloorKind::Cable).unwrap();
+    }
+    map.set_tile(3, 4, TileKind::Machine).unwrap();
+    let mut engine = GameEngine::new(map);
+    let reactor = engine.spawn_with_id((Position::primary(4, 7), Decoration { kind: 1 }));
+    engine.tick();
+    assert_eq!(engine.power_status().powered.len(), 1, "it runs");
+    (engine, reactor)
+}
+
+/// Someone able to carry, at `(x, y)`.
+fn person(engine: &mut GameEngine, x: u16, y: u16) -> Entity {
+    spawn_crew_at(engine, x, y);
+    let who = crew_entity_at(engine, x, y).unwrap();
+    engine.ecs.entity_mut(who).insert(Equipment::default());
+    who
+}
+
+fn def(engine: &GameEngine) -> FuelDef {
+    fuel_def(engine.defs(), 1).expect("the reactor burns fuel")
+}
+
+fn left(engine: &GameEngine, reactor: Entity) -> u32 {
+    engine.ecs.get::<ReactorFuel>(reactor).unwrap().0
+}
+
+fn powered(engine: &GameEngine) -> bool {
+    !engine.power_status().powered.is_empty()
+}
+
+#[test]
+fn a_reactor_starts_full_and_burns_its_rate_each_tick() {
+    let (mut engine, reactor) = powered_room();
+    let def = def(&engine);
+    assert_eq!(left(&engine, reactor), def.capacity - def.burn_per_tick);
+    for _ in 0..9 {
+        engine.tick();
+    }
+    assert_eq!(
+        left(&engine, reactor),
+        def.capacity - 10 * def.burn_per_tick
+    );
+    let (mut again, other) = powered_room();
+    for _ in 0..9 {
+        again.tick();
+    }
+    assert_eq!(
+        left(&again, other),
+        left(&engine, reactor),
+        "the same every run"
+    );
+    assert_eq!(again.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn a_reactor_out_of_fuel_puts_out_nothing() {
+    let (mut engine, reactor) = powered_room();
+    let burn = def(&engine).burn_per_tick;
+    engine.ecs.entity_mut(reactor).insert(ReactorFuel(2 * burn));
+    engine.tick();
+    assert!(powered(&engine), "the last of it still burns");
+    engine.tick();
+    assert_eq!(left(&engine, reactor), 0);
+    assert!(!powered(&engine), "dry");
+    assert_eq!(engine.power_status().networks[0].supply, 0);
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+    loaded.tick();
+    assert!(!powered(&loaded), "still dry after a load");
+}
+
+#[test]
+fn only_whole_canisters_that_fit_go_in() {
+    let (mut engine, reactor) = powered_room();
+    let def = def(&engine);
+    let player = person(&mut engine, 1, 1);
+    let room = def.capacity - def.per_item - 100;
+    engine.ecs.entity_mut(reactor).insert(ReactorFuel(room));
+    give(&mut engine, player, CANISTER, 3);
+    let stack = crate::game::equipment::carried(&engine.ecs, player)
+        .into_iter()
+        .find(|c| {
+            engine
+                .ecs
+                .get::<Item>(c.item)
+                .is_some_and(|i| i.item_type_id == CANISTER)
+        })
+        .unwrap()
+        .item;
+    assert_eq!(takes(&engine.ecs, reactor, stack), 1);
+    assert_eq!(load(&mut engine.ecs, player, reactor, stack), 1);
+    assert_eq!(left(&engine, reactor), room + def.per_item);
+    assert_eq!(held(&engine, player, CANISTER), 2);
+    assert_eq!(takes(&engine.ecs, reactor, stack), 0, "full but for a part");
+}
+
+#[test]
+fn idle_crew_bring_fuel_and_the_power_comes_back() {
+    let (mut engine, reactor) = powered_room();
+    engine.release_player();
+    let def = def(&engine);
+    engine.ecs.entity_mut(reactor).insert(ReactorFuel(0));
+    engine.tick();
+    assert!(!powered(&engine));
+    // Two canisters in storage at (9, 9), a crew member at (1, 9).
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(9, 9, TileKind::Storage).unwrap();
+    crate::game::storage::spawn_units(&mut engine.ecs);
+    let unit = crate::game::storage::unit_at(&engine.ecs, Position::primary(9, 9)).unwrap();
+    let fuel = engine.defs().new_item(CANISTER, 4);
+    let fuel = engine.spawn_with_id(fuel);
+    engine.ecs.entity_mut(unit).insert(Contents(vec![fuel]));
+    let who = person(&mut engine, 1, 9);
+    engine.tick();
+    let job = engine.ecs.get::<JobAssignment>(who).map(|a| a.job);
+    assert!(
+        matches!(job, Some(JobKind::RefuelReactor { count: 2, .. })),
+        "{job:?}"
+    );
+    for _ in 0..600 {
+        if powered(&engine) {
+            break;
+        }
+        engine.tick();
+    }
+    assert!(powered(&engine), "refuelled");
+    assert!(left(&engine, reactor) > def.capacity - 2 * def.burn_per_tick - 1000);
+    assert_eq!(engine.ecs.get::<Item>(fuel).map(|i| i.stack_count), Some(2));
+    assert_eq!(held(&engine, who, CANISTER), 0);
+    engine.tick();
+    assert!(engine.ecs.get::<JobAssignment>(who).is_none(), "done");
+}
+
+#[test]
+fn e_with_fuel_in_hand_loads_the_reactor_ahead() {
+    let (mut engine, reactor) = powered_room();
+    engine.ecs.entity_mut(reactor).insert(ReactorFuel(0));
+    let player = person(&mut engine, 1, 1);
+    engine.set_player(player);
+    give(&mut engine, player, CANISTER, 1);
+    // Stand west of the reactor's footprint, facing it.
+    let at = Position::primary(3, 7);
+    engine.ecs.entity_mut(player).insert((at, Heading::E));
+    engine.enqueue(PlayerCommand::Interact);
+    engine.tick();
+    assert_eq!(held(&engine, player, CANISTER), 0);
+    assert!(left(&engine, reactor) > 0);
+    engine.tick();
+    assert!(powered(&engine));
+}

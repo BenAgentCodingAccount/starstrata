@@ -148,6 +148,10 @@ pub enum PlayerCommand {
     /// Reload the gun or magazine in the active hand with the best
     /// ammunition carried.
     Reload,
+    /// Load the fuelled object faced (the reactor) from the carried stack
+    /// with `PersistId` `item`: as many whole items as fit
+    /// (`crate::game::power::fuel`).
+    Refuel { item: u64 },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.
