@@ -15,7 +15,9 @@
 //                      max_item_ml: volume of the largest one item,
 //                      allows: tags an item needs one of; default any))
 //   tags:        kinds it belongs to, matched by storage allows, slot
-//                allows and suit storage: ["tool"], ... (default: none)
+//                allows, suit storage and stockpiles (stockpiles.ron;
+//                "material": what things are built of): ["tool"], ...
+//                (default: none)
 //   suit_storage_allows: for outer suits, the tags an item needs one of to
 //                go in suit storage while it is worn (default: none)
 //   sprite:      its picture under assets/sprites/, without the extension
@@ -116,9 +118,9 @@
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
     (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration", burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
     (id: 3, name: "Battery", max_stack: 5, mass_g: 450, volume_ml: 250, tags: ["cell"], sprite: "entities/items/battery"),
-    (id: 4, name: "Steel Sheet", max_stack: 20, mass_g: 1000, volume_ml: 130, sprite: "entities/items/steel_sheet"),
-    (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, sprite: "entities/items/cable_coil", burns: Some((ignite_temp: 70000, burn_ticks: 250, heat: 1500, oxygen: 450))),
-    (id: 6, name: "Machine Parts", max_stack: 5, mass_g: 800, volume_ml: 500, sprite: "entities/items/machine_parts"),
+    (id: 4, name: "Steel Sheet", max_stack: 20, mass_g: 1000, volume_ml: 130, tags: ["material"], sprite: "entities/items/steel_sheet"),
+    (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, tags: ["material"], sprite: "entities/items/cable_coil", burns: Some((ignite_temp: 70000, burn_ticks: 250, heat: 1500, oxygen: 450))),
+    (id: 6, name: "Machine Parts", max_stack: 5, mass_g: 800, volume_ml: 500, tags: ["material"], sprite: "entities/items/machine_parts"),
     (id: 7, name: "Grey Jumpsuit", sprite: "entities/items/grey_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
     (id: 8, name: "Armour Vest", worn_sprite: "entities/worn/armour_vest", sprite: "entities/items/armour_vest", max_stack: 1, mass_g: 3500, volume_ml: 4000, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tool", "light", "tank", "weapon"], armor: Some((covers: [Chest], against: [(kind: Brute, threshold: 8, pct: 50), (kind: Burn, threshold: 4, pct: 30)]))),
     (id: 9, name: "Insulated Gloves", max_stack: 1, mass_g: 150, volume_ml: 300, slots: [Gloves], tags: ["clothing"], sprite: "entities/items/insulated_gloves"),

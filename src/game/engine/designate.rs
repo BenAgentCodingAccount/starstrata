@@ -8,6 +8,7 @@ use crate::game::blueprint::designate::{self, line_tiles};
 use crate::game::blueprint::place_blueprint;
 use crate::game::construction::SiteAction;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
+use crate::game::storage::stockpile::{self, StockpileFilter};
 use crate::game::world::Position;
 
 impl GameEngine {
@@ -76,6 +77,42 @@ impl GameEngine {
     /// blueprint is freed, what a site cost is put down. Returns how many.
     pub fn cancel_in(&mut self, a: Position, b: Position) -> usize {
         self.with_grids(|world, grids| designate::cancel_in(world, grids, a, b))
+    }
+
+    /// The tiles in the rectangle `a`..`b` that marking them a stockpile
+    /// of `filter` would change, or with `None` the stockpile tiles there
+    /// ([`stockpile::plan`]).
+    pub fn plan_stockpile(
+        &self,
+        a: Position,
+        b: Position,
+        filter: Option<StockpileFilter>,
+    ) -> Vec<Position> {
+        stockpile::plan(&self.ecs, self.grids(), a, b, filter)
+    }
+
+    /// Mark the tiles in the rectangle `a`..`b` a stockpile of `filter`,
+    /// or take the stockpiles there away with `None`. Returns how many
+    /// tiles changed.
+    pub fn mark_stockpile(
+        &mut self,
+        a: Position,
+        b: Position,
+        filter: Option<StockpileFilter>,
+    ) -> usize {
+        let tiles = self.plan_stockpile(a, b, filter);
+        stockpile::mark(self.grids_mut(), &tiles, filter)
+    }
+
+    /// The stockpile tiles on level `z` of `grid` and what each takes, by
+    /// `(y, x)`.
+    pub fn stockpiles_on(&self, grid: GridId, z: i16) -> Vec<((u16, u16), StockpileFilter)> {
+        let level = self.grids().get(grid).and_then(|g| g.level(z));
+        let mut tiles: Vec<_> = level
+            .map(|l| l.stockpiles.iter().map(|(&at, &f)| (at, f)).collect())
+            .unwrap_or_default();
+        tiles.sort_unstable_by_key(|&((x, y), _)| (y, x));
+        tiles
     }
 
     /// The tile of level `z` of `grid` under point `(x, y)` of the view grid

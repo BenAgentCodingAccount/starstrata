@@ -1,5 +1,6 @@
 //! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
-//! the player's grids (materials to bring to blueprints, sites to work on),
+//! the player's grids (fuel for reactors, materials to bring to blueprints,
+//! sites to work on, and, last, loose items to tidy onto stockpiles),
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
 //! free to take it, and [`steps`] carries it out a tick at a time, through
 //! the same walking and acting as pawn orders
@@ -26,6 +27,7 @@ use crate::game::{equipment::rules, read, Defs};
 pub mod board;
 pub mod dispatch;
 mod steps;
+pub mod tidy;
 
 pub(crate) use steps::{mark_acted, step_done, work};
 
@@ -60,13 +62,28 @@ pub enum JobKind {
         source_item: u64,
         count: u16,
     },
+    /// Carry `count` of the loose stack `item` lying at `source` to the
+    /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
+    /// into its storage unit, or onto the floor.
+    HaulToStockpile {
+        item: u64,
+        count: u16,
+        source: Position,
+        target: Position,
+    },
 }
+
+/// The claim's owner on a stack carried to a stockpile: no thing, so no
+/// `PersistId` (they start at 1).
+pub const STOCKPILE_OWNER: u64 = 0;
 
 impl JobKind {
     /// Where the job starts: where the first walk goes.
     pub fn start(&self) -> Position {
         match *self {
-            Self::HaulToBlueprint { source, .. } | Self::RefuelReactor { source, .. } => source,
+            Self::HaulToBlueprint { source, .. }
+            | Self::RefuelReactor { source, .. }
+            | Self::HaulToStockpile { source, .. } => source,
             Self::WorkSite { at, .. } => at,
         }
     }
@@ -85,6 +102,7 @@ impl JobKind {
                 source_item,
                 ..
             } => Some((reactor, source_item)),
+            Self::HaulToStockpile { item, .. } => Some((STOCKPILE_OWNER, item)),
             Self::WorkSite { .. } => None,
         }
     }
@@ -92,7 +110,9 @@ impl JobKind {
     /// The stage it starts at.
     fn first_stage(&self) -> JobStage {
         match self {
-            Self::HaulToBlueprint { .. } | Self::RefuelReactor { .. } => JobStage::Fetch,
+            Self::HaulToBlueprint { .. }
+            | Self::RefuelReactor { .. }
+            | Self::HaulToStockpile { .. } => JobStage::Fetch,
             Self::WorkSite { .. } => JobStage::Work,
         }
     }

@@ -1,0 +1,181 @@
+//! Tidying: loose items on the player's grids carried to stockpiles
+//! ([`JobKind::HaulToStockpile`]), the last of jobs. Listed only for crew
+//! left free once every other job is handed out ([`tidy_jobs`]), and only
+//! a few stacks looked at a tick, so a tidy station costs little.
+//!
+//! A stack goes when it lies loose (not in a container), on one of the
+//! player's grids, claimed by nobody and named by no job, not burning,
+//! and not on a stockpile tile that takes it. Where it goes is
+//! [`Stockpiles::target`]. The hauler claims what they lift
+//! ([`STOCKPILE_OWNER`]), so nobody else goes for it, and anyone may
+//! still take it from them. Put down where it was going, it is nobody's.
+//! A delivery that fails (the unit filled up meanwhile) puts it down where
+//! the hauler stands, to be tidied again.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::{abort, by_id, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER};
+use crate::game::equipment::carried::{contents, find_by_id};
+use crate::game::fire::Burning;
+use crate::game::grid::Grids;
+use crate::game::pawn_orders::PawnOrder;
+use crate::game::read;
+use crate::game::reservations::ReservedFor;
+use crate::game::schedule::TickCount;
+use crate::game::storage::stockpile::{filter_at, Stockpiles};
+use crate::game::storage::unit_at;
+use crate::game::world::{Item, PersistId, Position};
+use crate::game::Defs;
+
+/// How many loose stacks are looked at a tick, at most: each look is a
+/// search for where it goes. Which come first turns with the tick, so a
+/// stack nobody can reach never keeps the rest waiting.
+pub const TIDY_LOOKS: usize = 8;
+
+/// The stacks that could be tidied, by `PersistId`: `(entity, where)`.
+pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
+    let defs = world.resource::<Defs>();
+    let named: Vec<u64> = read::with::<JobAssignment>(world)
+        .filter_map(|(_, a)| a.job.fetches().map(|(_, item)| item))
+        .collect();
+    let mut found: Vec<(u64, Entity, Position)> = read::with::<Item>(world)
+        .filter(|(e, _)| !e.contains::<ReservedFor>() && !e.contains::<Burning>())
+        .filter_map(|(e, item)| {
+            let at = *e.get::<Position>()?;
+            let id = e.get::<PersistId>()?.0;
+            let players = grids.get(at.grid).is_some_and(|g| g.owner.is_player());
+            let kept =
+                filter_at(grids, at).is_some_and(|f| defs.stockpile_takes(f, item.item_type_id));
+            (players && !kept && !named.contains(&id)).then_some((id, e.id(), at))
+        })
+        .collect();
+    found.sort_unstable_by_key(|&(id, ..)| id);
+    found.into_iter().map(|(_, e, at)| (e, at)).collect()
+}
+
+/// Tidy jobs for at most `wanted` haulers, from at most [`TIDY_LOOKS`]
+/// stacks, those taken by other jobs left alone. Empty without
+/// stockpiles.
+pub(crate) fn tidy_jobs(world: &World, grids: &Grids, wanted: usize) -> Vec<JobKind> {
+    let any = grids
+        .iter()
+        .any(|g| g.owner.is_player() && g.levels.iter().any(|(_, l)| !l.stockpiles.is_empty()));
+    if !any || wanted == 0 {
+        return Vec::new();
+    }
+    let stacks = untidy(world, grids);
+    if stacks.is_empty() {
+        return Vec::new();
+    }
+    let mut piles = Stockpiles::survey(world, grids);
+    for (_, job) in read::with::<JobAssignment>(world) {
+        if let JobKind::HaulToStockpile {
+            item,
+            count,
+            target,
+            ..
+        } = job.job
+        {
+            if let Some(item) = by_id(world, item) {
+                piles.bring(world, item, target, count);
+            }
+        }
+    }
+    let turn = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+    let start = usize::try_from(turn).unwrap_or(0) % stacks.len().max(1);
+    let looked = stacks
+        .iter()
+        .cycle()
+        .skip(start)
+        .take(stacks.len().min(TIDY_LOOKS));
+    let mut jobs = Vec::new();
+    for &(item, source) in looked {
+        if jobs.len() == wanted {
+            break;
+        }
+        let Some(target) = piles.target(world, grids, item, source) else {
+            continue;
+        };
+        let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
+        let count = Stockpiles::unit_room(world, item, target).map_or(stack, |n| n.min(stack));
+        let Some(id) = world.get::<PersistId>(item).map(|p| p.0) else {
+            continue;
+        };
+        piles.bring(world, item, target, count);
+        jobs.push(JobKind::HaulToStockpile {
+            item: id,
+            count,
+            source,
+            target,
+        });
+    }
+    jobs
+}
+
+/// The pawn order for a tidy job's `stage`: pick the stack up while it is
+/// free or theirs, then put it down at `target`.
+pub(super) fn order(
+    world: &World,
+    who: Entity,
+    (item, source, target): (u64, Position, Position),
+    stage: JobStage,
+) -> Option<PawnOrder> {
+    let stack = by_id(world, item)?;
+    if stage != JobStage::Fetch {
+        return Some(PawnOrder::Drop { item, at: target });
+    }
+    let me = world.get::<PersistId>(who).map(|p| p.0);
+    let claim = world.get::<ReservedFor>(stack);
+    let free = claim.is_none_or(|c| c.owner == STOCKPILE_OWNER && c.hauler == me);
+    free.then_some(PawnOrder::PickUp { item, from: source })
+}
+
+/// How many of `item` the job still wants lifted: what the unit on
+/// `target` takes, or the whole stack.
+pub(super) fn wanted(world: &World, item: u64, target: Position) -> u16 {
+    by_id(world, item).map_or(0, |stack| {
+        Stockpiles::unit_room(world, stack, target).unwrap_or(u16::MAX)
+    })
+}
+
+/// `who` tried to put the stack down: done if it lies at the target or is
+/// in its unit (nobody's any more); still in hand, put it down where they
+/// stand instead; else the job is let go of.
+pub(super) fn delivered(world: &mut World, who: Entity, assignment: JobAssignment) {
+    let JobKind::HaulToStockpile { item, target, .. } = assignment.job else {
+        return;
+    };
+    let stack = by_id(world, item);
+    let lies = stack.and_then(|s| world.get::<Position>(s)) == Some(&target);
+    let unit = unit_at(world, target);
+    let stored = stack
+        .zip(unit)
+        .is_some_and(|(s, u)| contents(world, u).contains(&s));
+    if let (Some(stack), true) = (stack, lies || stored) {
+        world.entity_mut(stack).remove::<ReservedFor>();
+        world.entity_mut(who).remove::<JobAssignment>();
+        return;
+    }
+    let here = world.get::<Position>(who).copied();
+    let held = find_by_id(world, who, item).is_some();
+    match here.filter(|&h| held && h != target) {
+        Some(here) => {
+            let JobKind::HaulToStockpile { count, source, .. } = assignment.job else {
+                return;
+            };
+            let job = JobKind::HaulToStockpile {
+                item,
+                count,
+                source,
+                target: here,
+            };
+            world.entity_mut(who).insert(JobAssignment {
+                job,
+                stage: JobStage::Deliver,
+                acted: false,
+            });
+        }
+        None => abort(world, who),
+    }
+}

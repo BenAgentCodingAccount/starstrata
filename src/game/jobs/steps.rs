@@ -80,6 +80,15 @@ fn order_for(world: &World, who: Entity, assignment: &JobAssignment) -> Option<P
                 at: target,
             })
         }
+        (
+            JobKind::HaulToStockpile {
+                item,
+                source,
+                target,
+                ..
+            },
+            stage,
+        ) => super::tidy::order(world, who, (item, source, target), stage),
         (JobKind::WorkSite { site, at }, _) => {
             let site = world.get::<ConstructionSite>(by_id(world, site)?)?;
             Some(PawnOrder::Build {
@@ -144,6 +153,7 @@ fn wanted(world: &World, job: &JobKind) -> u16 {
                 let room = def.capacity.saturating_sub(left) / def.per_item;
                 u16::try_from(room).unwrap_or(u16::MAX)
             }),
+        JobKind::HaulToStockpile { item, target, .. } => super::tidy::wanted(world, item, target),
         JobKind::WorkSite { .. } => 0,
     }
 }
@@ -171,6 +181,11 @@ fn claim_part(world: &mut World, who: Entity) -> bool {
             ref mut source_item,
             ..
         } => (reactor, (count, source_item)),
+        JobKind::HaulToStockpile {
+            item: ref mut source_item,
+            ref mut count,
+            ..
+        } => (super::STOCKPILE_OWNER, (count, source_item)),
         JobKind::WorkSite { .. } => return false,
     };
     let (Some(item), Some(me)) = (
@@ -225,7 +240,10 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
     match (assignment.job, assignment.stage) {
         (
             JobKind::HaulToBlueprint { source_item, .. }
-            | JobKind::RefuelReactor { source_item, .. },
+            | JobKind::RefuelReactor { source_item, .. }
+            | JobKind::HaulToStockpile {
+                item: source_item, ..
+            },
             JobStage::Fetch,
         ) => {
             if carried::find_by_id(world, who, source_item).is_some() {
@@ -260,6 +278,7 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         (JobKind::WorkSite { .. }, _) => {
             world.entity_mut(who).remove::<JobAssignment>();
         }
+        (JobKind::HaulToStockpile { .. }, _) => super::tidy::delivered(world, who, assignment),
         // Loaded, it is gone from their hands; still carried, it wasn't.
         (JobKind::RefuelReactor { source_item, .. }, _) => {
             if carried::find_by_id(world, who, source_item).is_some() {

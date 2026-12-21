@@ -23,6 +23,8 @@ use crate::game::read;
 use crate::game::spawn_with_id;
 use crate::game::world::{Position, TileKind};
 
+pub mod stockpile;
+
 /// Whether a tile of `kind` has a storage unit.
 fn stores(world: &World, kind: Option<TileKind>) -> bool {
     kind.is_some_and(|k| world.resource::<Defs>().tile(k).storage.is_some())

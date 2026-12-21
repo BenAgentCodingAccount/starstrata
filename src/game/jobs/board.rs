@@ -1,7 +1,9 @@
 //! The job board: what needs doing on the player's grids, worked out afresh
 //! each tick from the world (reactors' fuel, blueprints, claimed stacks,
 //! sites, who is on what), never kept. Jobs come reactors running low
-//! first, then blueprints, then sites, each in `PersistId` order.
+//! first, then blueprints, then sites, each in `PersistId` order. Tidying
+//! loose items onto stockpiles comes after all of them, for whoever is
+//! left free ([`super::tidy`]).
 
 use std::collections::HashMap;
 

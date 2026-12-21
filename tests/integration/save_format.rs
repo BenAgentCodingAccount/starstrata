@@ -650,6 +650,7 @@ fn sample_defs() -> starstrata::game::Defs {
         fire: starstrata::game::defs::FireDef {
             min_oxygen_pa: 15_000,
         },
+        stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
     }
 }
 
@@ -679,6 +680,9 @@ fn sample_state() -> SimState {
             owner: starstrata::game::grid::GridOwner::Faction(2),
             name: "Grid with a name".to_string(),
             levels: vec![starstrata::game::state::LevelRecord {
+                stockpiles: [((3, 3), starstrata::game::defs::StockpileFilter::Materials)]
+                    .into_iter()
+                    .collect(),
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
                     .collect(),
@@ -1052,6 +1056,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 65: grid names (`GridRecord::name`) and each buildable kind's build
     // palette tab (`palette` on structures, subfloor and fixtures).
     (65, 0x4727_452a_4161_ecb2),
+    // 66: stockpiles (`LevelRecord::stockpiles`, `stockpiles.ron`, the
+    // `HaulToStockpile` job).
+    (66, 0xc641_4365_d35c_668c),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

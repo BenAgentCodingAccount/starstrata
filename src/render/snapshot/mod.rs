@@ -18,6 +18,7 @@ mod laid;
 mod layers;
 mod power;
 mod site_menu;
+mod stockpiles;
 #[cfg(test)]
 mod tests;
 mod text;
