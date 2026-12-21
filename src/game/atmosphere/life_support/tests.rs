@@ -184,3 +184,47 @@ fn a_save_mid_breath_loads_the_same() {
     ticks(&mut loaded, 200);
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
 }
+
+#[test]
+fn the_generator_fills_a_room_patched_after_a_breach() {
+    let (mut engine, who) = room(true);
+    // Out of the way of the air: this is about the machine.
+    engine.ecs.entity_mut(who).despawn();
+    // The breach is patched: not a breath of air is left.
+    let level = engine.base_level_mut();
+    for y in 2..=7 {
+        for x in 2..=7 {
+            level.atmos.set_mix(x, y, GasMix::empty()).unwrap();
+        }
+    }
+    let pressure = |engine: &GameEngine| engine.base_level().atmos.mix(3, 3).pressure_pa();
+    assert_eq!(pressure(&engine), 0);
+    ticks(&mut engine, 200);
+    let air = engine.base_level().atmos.mix(3, 3);
+    assert!(air.pressure_pa() > 0, "it fills again");
+    assert_eq!(u64::from(air.amount(Gas::O2)), air.total(), "with oxygen");
+    let warm = crate::game::atmosphere::ROOM_TEMPERATURE;
+    assert!(
+        air.temperature.abs_diff(warm) < 500,
+        "near room temperature: {}",
+        air.temperature
+    );
+    let was = pressure(&engine);
+    ticks(&mut engine, 2000);
+    assert!(pressure(&engine) > was, "and keeps filling");
+    // Until there is enough to breathe beside it: past the medical
+    // minimum, and past where an unsealed body is hurt by low pressure.
+    let def = engine.defs().medical.clone();
+    let mut thick = 0;
+    for _ in 0..200 {
+        ticks(&mut engine, 200);
+        let next = engine.base_level().atmos.mix(3, 3);
+        thick += 1;
+        if next.partial_pa(Gas::O2) >= u64::from(def.breathing.min_oxygen_pa)
+            && next.pressure_pa() >= def.vacuum.below_pa
+        {
+            return;
+        }
+    }
+    panic!("never breathable after {thick} rounds");
+}

@@ -3,6 +3,8 @@
 //! sites, who is on what), never kept. Jobs come reactors running low
 //! first, then blueprints, then sites, each in `PersistId` order.
 
+use std::collections::HashMap;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
@@ -11,6 +13,7 @@ use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, B
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::Contents;
 use crate::game::grid::Grids;
+use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand};
 use crate::game::power::fuel::fuel_of;
 use crate::game::reservations::ReservedFor;
@@ -41,8 +44,8 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
                 matches!(*job, JobKind::HaulToBlueprint { blueprint, item_type, .. }
                     if blueprint == bp_id && item_type == kind)
             });
-            let Some((source, source_item)) = (!hauled).then(|| source(world, kind, at)).flatten()
-            else {
+            let found = (!hauled).then(|| source(world, grids, kind, target));
+            let Some((source, source_item)) = found.flatten() else {
                 continue;
             };
             jobs.push(JobKind::HaulToBlueprint {
@@ -78,7 +81,7 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
             if left >= def.refuel_below || room == 0 || fuelling {
                 return None;
             }
-            let (source, source_item) = source(world, def.item, at)?;
+            let (source, source_item) = source(world, grids, def.item, at)?;
             Some(JobKind::RefuelReactor {
                 reactor: id,
                 at,
@@ -140,11 +143,16 @@ fn drop_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Option
         .find(|&p| fits(p))
 }
 
-/// The unclaimed stack of `kind` to fetch for a blueprint at `at`: lying
-/// loose, or in a container that lies somewhere. The nearest (the same
-/// level first, then by steps as the crow flies), the lowest `PersistId`
-/// of equals. `(where it is, its PersistId)`.
-fn source(world: &World, kind: u16, at: Position) -> Option<(Position, u64)> {
+/// The unclaimed stack of `kind` to bring to `to` (where a hauler drops it
+/// for a blueprint, or a reactor): lying loose, or in a container that
+/// lies somewhere, on the player's grids only (never a derelict's, docked
+/// or not: salvage is by order), and that crew can walk to from `to`
+/// (across docks; picked up from its tile, or from beside it where nobody
+/// can stand, as [`crate::game::pawn_orders::path_to`] goes). The nearest
+/// by steps, found by one search out from `to`; the lowest `PersistId` of
+/// those on the first tile reached. `(where it is, its PersistId)`; `None`
+/// when no stack is within reach, so the job is not on the board at all.
+fn source(world: &World, grids: &Grids, kind: u16, to: Position) -> Option<(Position, u64)> {
     let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
         .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
         .collect();
@@ -157,12 +165,29 @@ fn source(world: &World, kind: u16, at: Position) -> Option<(Position, u64)> {
                 .map(|&(_, p)| p)
         })
     };
-    read::with::<Item>(world)
+    // Each tile's lowest-id stack: looked up, never iterated.
+    let mut stacks: HashMap<Position, u64> = HashMap::new();
+    let found = read::with::<Item>(world)
         .filter(|(e, item)| item.item_type_id == kind && !e.contains::<ReservedFor>())
-        .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)))
-        .min_by_key(|&(p, id)| {
-            let other_level = (p.grid, p.z) != (at.grid, at.z);
-            let far = p.x.abs_diff(at.x) + p.y.abs_diff(at.y);
-            (other_level, far, id)
-        })
+        .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)));
+    for (p, id) in found.filter(|&(p, _)| is_players(grids, p)) {
+        stacks
+            .entry(p)
+            .and_modify(|b| *b = (*b).min(id))
+            .or_insert(id);
+    }
+    if stacks.is_empty() {
+        return None;
+    }
+    let defs = world.resource::<Defs>();
+    let mut nearest = None;
+    find_nearest_across(grids, defs, to, MAX_SEARCH_NODES, |p| {
+        let beside_it = beside(p)
+            .filter_map(|(q, _)| Some((q, *stacks.get(&q)?)))
+            .filter(|&(q, _)| !can_stand(defs, grids, q))
+            .min_by_key(|&(_, id)| id);
+        nearest = stacks.get(&p).map(|&id| (p, id)).or(beside_it);
+        nearest.is_some()
+    })?;
+    nearest
 }

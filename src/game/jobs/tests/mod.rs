@@ -3,6 +3,8 @@
 //! and it all runs the same after a save.
 
 use super::*;
+
+mod sources;
 use crate::game::blueprint::{cancel_blueprint, place_blueprint, unclaimed_missing};
 use crate::game::construction::{SiteAction, Structure};
 use crate::game::equipment::{Contents, Equipment};
