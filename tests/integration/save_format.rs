@@ -822,6 +822,11 @@ fn sample_components() -> Vec<ComponentRecord> {
             owner: 2,
             hauler: Some(1),
         }),
+        ComponentRecord::Blueprint(starstrata::game::blueprint::Blueprint {
+            action: SiteAction::Deconstruct,
+            required: vec![(4, 2)],
+            auto: true,
+        }),
     ]
 }
 
@@ -976,6 +981,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 58: whose each grid is (`owner` on grid records, `GridOwner`) and
     // claims on item stacks (`ReservedFor`).
     (58, 0xc4f7_c07b_428e_69d9),
+    // 59: blueprints (`Blueprint`: a job planned on a tile, waiting for
+    // its materials).
+    (59, 0xa2d7_7222_f5e1_316c),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

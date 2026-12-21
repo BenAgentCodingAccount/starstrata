@@ -92,6 +92,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<OrderQueue>(),
     codec::<GraceWait>(),
     codec::<crate::game::reservations::ReservedFor>(),
+    codec::<crate::game::blueprint::Blueprint>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -281,6 +282,12 @@ impl Persist for GraceWait {
     }
 }
 
+impl Persist for crate::game::blueprint::Blueprint {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Blueprint(self.clone())
+    }
+}
+
 impl Persist for crate::game::reservations::ReservedFor {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::ReservedFor(*self)
@@ -423,7 +430,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 35;
+    pub const KINDS: usize = 36;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -464,6 +471,7 @@ impl ComponentRecord {
             Self::Orders(..) => 32,
             Self::GraceWait(_) => 33,
             Self::ReservedFor(_) => 34,
+            Self::Blueprint(_) => 35,
         }
     }
 
@@ -568,6 +576,10 @@ impl ComponentRecord {
             }
             Self::ReservedFor(claim) => {
                 entity.insert(*claim);
+            }
+            Self::Blueprint(blueprint) => {
+                ctx.site_action(&blueprint.action)?;
+                entity.insert(blueprint.clone());
             }
             Self::WorkingOn(site) => {
                 entity.insert(WorkingOn(ctx.place(*site, "its work site")?));

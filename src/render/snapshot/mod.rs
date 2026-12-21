@@ -13,6 +13,7 @@ mod build;
 mod coats;
 mod dabs;
 mod entities;
+mod ghosts;
 mod laid;
 mod layers;
 mod power;
@@ -309,7 +310,8 @@ pub struct RenderSnapshot {
     /// What is laid over this layer's tiles, under the marks: glass,
     /// damage, a material's colour.
     pub coats: Vec<TileCoat>,
-    /// Marks on this layer's tiles, drawn under people and things: bullet
+    /// Marks on this layer's tiles, drawn under people and things:
+    /// blueprints' ghosts (`ghosts.rs`, made with the snapshot), bullet
     /// holes, blood (`render::shots`, put on by the window each frame).
     pub marks: Vec<Dab>,
     /// Shots in the air and what they throw off, over every grid, in this

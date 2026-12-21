@@ -15,6 +15,7 @@
 pub mod action;
 pub mod atmosphere;
 pub mod attack;
+pub mod blueprint;
 pub mod collision;
 pub mod construction;
 pub mod defs;
