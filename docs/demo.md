@@ -74,7 +74,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
-| Free camera: look at the grid before / after (station, shuttle, outpost, derelict) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
+| Free camera: look at the grid before / after (station, shuttle, outpost, derelict, asteroid) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
 | Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Linear, Doors/Power, Furniture/Med, Materials, Tools; `A`/`D` or the tab row switch tabs, each row shows its cost; Tools has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (REACTOR FAULT, LOW FUEL, VACUUM, HIGH CO2, HOSTILES, CREW DOWN) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | At a helm: helm menu | — | `E` |
@@ -138,6 +138,17 @@ Someone you possess can walk along the outside of a hull, and build there.
 4. Come back the same way: seal the airlock before you open the door.
 
 The shuttle has a chamber behind its port too: undock it first, since docked, its port leads into the station. Outside, you move with the ship.
+
+### Mining the asteroid
+
+North-east of the station, at tile (134, 58), lies an asteroid (13×11, `src/game/demo_scene/asteroid.rs`). Its rock holds titanium ore, rare alloy and, now and then, flux crystals: none of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
+
+1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
+2. Undock, and take the shuttle clear of the station.
+3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode shows green where one can go; the same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
+4. Fly up to the asteroid with the module facing it, within 6 tiles. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull.
+
+Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rock's `ores`).
 
 ### The derelict
 

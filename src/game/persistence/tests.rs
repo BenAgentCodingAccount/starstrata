@@ -1163,9 +1163,10 @@ fn grid_owners_are_saved_and_hashed() {
             GridOwner::Player,
             GridOwner::Player,
             GridOwner::Neutral,
+            GridOwner::Neutral,
             GridOwner::Neutral
         ],
-        "station, shuttle, outpost, derelict"
+        "station, shuttle, outpost, derelict, asteroid"
     );
     let before = engine.canonical_hash();
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");

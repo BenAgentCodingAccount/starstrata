@@ -78,7 +78,10 @@ fn a_grid_tab_moves_the_view_and_nobody() {
     assert_eq!(engine.view_grid().id, GridId::PRIMARY);
     assert_eq!(engine.canonical_hash(), before, "nobody moved");
     let names: Vec<String> = model(&engine, &ui).grids.into_iter().map(|g| g.1).collect();
-    assert_eq!(names, ["Station", "Shuttle", "Outpost", "Derelict"]);
+    assert_eq!(
+        names,
+        ["Station", "Shuttle", "Outpost", "Derelict", "Asteroid"]
+    );
 }
 
 #[test]

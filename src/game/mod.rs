@@ -37,6 +37,7 @@ pub mod level;
 pub mod lighting;
 pub mod look;
 pub mod medical;
+pub mod mining;
 pub mod objects;
 pub mod orders;
 pub mod pathfinding;

@@ -145,7 +145,8 @@ impl PowerStatus {
 /// gives the draw of the machine or lamp at `(x, y)` of kind `kind`, and
 /// `fixture_draw` the draw of a wall fixture of a kind. A wall fixture
 /// joins the networks of the cables beside its wall or the tile in front,
-/// or lying on that tile.
+/// or lying on that tile; a mining module also joins those in or beside the
+/// hull tile it is fixed to.
 pub fn grid_networks(
     tile_map: &TileMap,
     producers: &[Producer],
@@ -282,7 +283,20 @@ pub fn grid_networks(
     let mut consumers: Vec<Consumer> = Vec::new();
     let mut consumer_touched: Vec<Vec<usize>> = Vec::new();
     for (mx, my, kind, on) in machine_cells {
-        let touched = touched_nets(tile_map, &cable_index, &cable_net, mx, my);
+        let mut touched = touched_nets(tile_map, &cable_index, &cable_net, mx, my);
+        if kind == TileKind::MiningModule {
+            // Outside the hull it is fixed to: its power comes through that.
+            let hull = crate::game::mining::hull_behind(tile_map, (mx, my));
+            if let Some((hx, hy)) = hull {
+                let inside = touched_nets(tile_map, &cable_index, &cable_net, hx, hy);
+                let under = cable_index.get(&(hx, hy)).and_then(|&j| cable_net[j]);
+                for net in inside.into_iter().chain(under) {
+                    if !touched.contains(&net) {
+                        touched.push(net);
+                    }
+                }
+            }
+        }
         if touched.is_empty() {
             continue;
         }

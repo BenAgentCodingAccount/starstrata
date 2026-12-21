@@ -37,6 +37,7 @@ const TILES: &[&str] = &[
     "vent",
     "oxygen_generator",
     "battery",
+    "rock",
     "window",
     "site",
     "ladder_up",
@@ -85,6 +86,7 @@ const HEADING_TILES: &[&str] = &[
     "sleeper",
     "body_scanner",
     "recharger",
+    "mining_module",
     "stairs",
     "ramp",
 ];
@@ -150,7 +152,7 @@ const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 102;
+const ITEM_COUNT: usize = 105;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")

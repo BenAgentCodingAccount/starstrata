@@ -210,18 +210,29 @@ fn a_wall_waits_for_its_tile_to_clear() {
 }
 
 #[test]
-fn a_site_is_not_placed_on_a_blueprint() {
+fn a_site_takes_the_place_of_a_blueprint_for_the_same_job_only() {
     let mut engine = engine_with_test_room();
     let player = engine.player().unwrap();
     give(&mut engine, player, STEEL, 5);
     // The player faces (5, 6).
-    place(&mut engine, 5, 6, SiteAction::Build(Structure::Wall)).unwrap();
+    give(&mut engine, player, CABLE, 5);
+    // Part of what the lamp needs is there, so nobody starts it yet.
+    let bp = place(&mut engine, 5, 6, lamp()).unwrap();
+    stage(&mut engine, bp, (STEEL, 1), (5, 6), None);
     engine.enqueue(PlayerCommand::PlaceSite {
-        action: SiteAction::Build(Structure::Wall),
+        action: SiteAction::Build(Structure::Table),
     });
     engine.tick();
     assert_eq!(sites_at(&mut engine, 5, 6), 0);
     assert_eq!(held(&engine, player, STEEL), 5, "nothing taken");
+    // The planned job itself, paid for by whoever does it.
+    engine.enqueue(PlayerCommand::PlaceSite { action: lamp() });
+    engine.tick();
+    assert_eq!(sites_at(&mut engine, 5, 6), 1);
+    assert!(engine.ecs.get_entity(bp).is_none(), "the blueprint is gone");
+    assert!(held(&engine, player, STEEL) < 5, "paid");
+    let claims = crate::game::read::with::<ReservedFor>(&engine.ecs).count();
+    assert_eq!(claims, 0, "what was staged is free again");
 }
 
 #[test]

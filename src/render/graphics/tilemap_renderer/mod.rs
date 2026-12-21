@@ -356,6 +356,18 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Battery #508C5A
                 TileStyle::Solid(Color {
+                    r: 74,
+                    g: 66,
+                    b: 62,
+                    a: 255,
+                }), // Rock #4A423E
+                TileStyle::Solid(Color {
+                    r: 196,
+                    g: 140,
+                    b: 48,
+                    a: 255,
+                }), // MiningModule #C48C30
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

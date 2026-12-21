@@ -35,4 +35,6 @@
     (structure: Scrubber, name: "Scrubber", palette: DoorsPower, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: Scrubber),
     (structure: OxygenGenerator, name: "Oxygen generator", palette: DoorsPower, cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: OxygenGenerator),
     (structure: Battery, name: "Battery bank", palette: DoorsPower, cost: [(4, 2), (3, 2), (6, 1)], builds_on: [Floor], becomes: Battery),
+    // Hangs on the outside of a hull wall with floor behind it (src/game/mining).
+    (structure: MiningModule, name: "Mining module", palette: DoorsPower, cost: [(4, 8), (5, 4), (6, 1)], builds_on: [Space], becomes: MiningModule),
 ]

@@ -4,7 +4,7 @@
 use super::{blocks_light, Light, LightMap, LightSource};
 use crate::game::defs::{Defs, LightColor};
 use crate::game::power::PowerStatus;
-use crate::game::world::{Position, TileMap, TileState};
+use crate::game::world::{Position, TileKind, TileMap, TileState};
 
 /// The light the player carries.
 pub const PLAYER_LIGHT: u8 = 5;
@@ -36,6 +36,7 @@ pub struct LevelLight<'a> {
 /// * a powered tile (a lamp, a machine), unless switched off;
 /// * a powered wall fixture (a wall light), on the tile in front of its
 ///   wall (a fixture switched off draws no power, so it is never powered);
+/// * a tile that glows (`glow`), always;
 /// * a decoration (the reactor), always;
 /// * the player, [`PLAYER_LIGHT`], always.
 ///
@@ -167,6 +168,19 @@ fn sources(level: &LevelLight) -> Vec<LightSource> {
             add(x, y, def.light, def.light_color);
         }
     }
+    let glows: Vec<TileKind> = defs
+        .tiles
+        .iter()
+        .filter(|d| d.glow > 0)
+        .map(|d| d.kind)
+        .collect();
+    for (i, kind) in map.cells().0.iter().enumerate() {
+        if glows.contains(kind) {
+            let (x, y) = (i % usize::from(map.width()), i / usize::from(map.width()));
+            let def = defs.tile(*kind);
+            add(x as u16, y as u16, def.glow, def.light_color);
+        }
+    }
     for &(x, y, wall) in &level.power.powered_fixtures {
         let Some(fixture) = map.fixture((x, y, wall)) else {
             continue;
@@ -191,7 +205,6 @@ fn sources(level: &LevelLight) -> Vec<LightSource> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::world::TileKind;
 
     fn empty_map() -> TileMap {
         TileMap::filled(40, 40, TileKind::Floor)

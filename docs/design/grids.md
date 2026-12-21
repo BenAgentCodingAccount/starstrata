@@ -296,6 +296,24 @@ data cables through ports.
   along the hull, through an open airlock; they don't open sealed ones.
 - **Air.** Space tiles hold none: without a suit, helmet and tank it hurts.
 
+### Mining as built
+
+`src/game/mining/`:
+
+- **An asteroid is a grid**, anchored and nobody's, of `Rock` tiles on Space.
+  Rock collides and nothing breaks it but mining. It glows a little (`glow`),
+  or it could not be seen.
+- **A module hangs outside**: a Space tile with a hull wall behind it, open
+  floor behind that, and Space in front. It faces away from the hull whoever
+  builds it, and leaves Space when it is taken down.
+- **Power** comes through the hull: it joins the cables in or beside its wall.
+- **Reach.** It drills the nearest rock in the quarter in front of it, up to
+  `range_tiles`, wherever the ship is turned. Other hulls in between don't stop
+  it yet.
+- **A cycle** takes one rock tile and leaves one of its ores (by share, from
+  `SimRng`) behind the hull, on the piles there. Work done is kept while it
+  waits (`Level::mining`, saved).
+
 ### Flight as built (phase 4)
 
 - **Helm.** `TileKind::Helm` / `Structure::Helm`: a console built on floor

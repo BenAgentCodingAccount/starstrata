@@ -83,6 +83,13 @@ impl Heading {
         self.offset().1
     }
 
+    /// The tile one step this way from `(x, y)`; `None` past 0 or the
+    /// largest coordinate.
+    pub fn step(self, x: u16, y: u16) -> Option<(u16, u16)> {
+        let to = |v: u16, d: i8| v.checked_add_signed(i16::from(d));
+        Some((to(x, self.dx())?, to(y, self.dy())?))
+    }
+
     /// The opposite direction.
     pub const fn opposite(self) -> Heading {
         match self {

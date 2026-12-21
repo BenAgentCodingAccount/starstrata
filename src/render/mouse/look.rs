@@ -68,6 +68,7 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
     if let Some(battery) = &look.battery {
         lines.push(battery.label());
     }
+    lines.extend(look.mining.and_then(|m| m.label()));
     if let Some(site) = &look.site {
         lines.push(format!("Construction: {site}"));
     }

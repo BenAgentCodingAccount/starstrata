@@ -1,0 +1,322 @@
+//! Tests of mining: where a module hangs, building one from outside, what
+//! it drills and when it stops, and saving.
+
+use bevy_ecs::entity::Entity;
+
+use super::*;
+use crate::game::blueprint::{place_blueprint, Blueprint};
+use crate::game::construction::{site_options, ConstructionSite, SiteAction, Structure};
+use crate::game::demo_scene::{ASTEROID_TRANSFORM, SHUTTLE_HELM};
+use crate::game::dock::undock;
+use crate::game::equipment::carried::count_kind;
+use crate::game::equipment::stock::put_down;
+use crate::game::test_support::*;
+use crate::game::world::{Item, PlayerCommand};
+use crate::game::{read, GridId};
+
+const SHIP: GridId = GridId(1);
+/// A Space tile against the shuttle's east side, by the cockpit.
+const SPOT: (u16, u16) = (13, 4);
+const BUILD: SiteAction = SiteAction::Build(Structure::MiningModule);
+const ORES: [u16; 3] = [96, 97, 98];
+
+fn spot() -> Position {
+    Position::new(SHIP, SPOT.0, SPOT.1, 0)
+}
+
+fn asteroid(engine: &GameEngine) -> GridId {
+    let rock = engine.grids().iter().find(|g| g.name == "Asteroid");
+    rock.unwrap().id
+}
+
+fn rocks(engine: &GameEngine) -> usize {
+    let grid = engine.grids().get(asteroid(engine)).unwrap();
+    let (tiles, _) = grid.level(0).unwrap().tile_map.cells();
+    tiles.iter().filter(|&&k| k == TileKind::Rock).count()
+}
+
+/// Every ore stack lying about: `(where, kind, count)`.
+fn ore(engine: &GameEngine) -> Vec<(Position, u16, u16)> {
+    let mut found: Vec<_> = read::with::<Item>(&engine.ecs)
+        .filter(|(_, i)| ORES.contains(&i.item_type_id))
+        .filter_map(|(e, i)| Some((*e.get::<Position>()?, i.item_type_id, i.stack_count)))
+        .collect();
+    found.sort_unstable_by_key(|&(p, k, n)| (p.grid, p.y, p.x, k, n));
+    found
+}
+
+fn ore_count(engine: &GameEngine) -> u16 {
+    ore(engine).iter().map(|&(_, _, n)| n).sum()
+}
+
+/// The shuttle undocked, `gap` tiles of space between its east side's
+/// [`SPOT`] and the asteroid's west tip, everyone else left to it.
+fn beside_the_asteroid(gap: i64) -> GameEngine {
+    let mut engine = GameEngine::new_demo_scene();
+    undock(engine.grids_mut(), SHIP, |_| false).unwrap();
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    // The asteroid's rows 4 and 5 reach its west edge.
+    ship.transform.x = ASTEROID_TRANSFORM.x - (i64::from(SPOT.0) + 1 + gap) * TILE;
+    ship.transform.y = ASTEROID_TRANSFORM.y + (4 - i64::from(SPOT.1)) * TILE;
+    ship.previous_transform = ship.transform;
+    engine
+}
+
+/// Put a module on [`SPOT`], as building it does.
+fn fit_module(engine: &mut GameEngine) {
+    let defs = engine.defs().clone();
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    let map = &mut ship.level_mut(0).unwrap().tile_map;
+    let found = mount(&defs, map, SPOT.0, SPOT.1).expect("a hull to hang on");
+    map.set_tile(SPOT.0, SPOT.1, TileKind::MiningModule)
+        .unwrap();
+    map.set_heading(SPOT.0, SPOT.1, found.facing).unwrap();
+}
+
+fn mining(gap: i64) -> GameEngine {
+    let mut engine = beside_the_asteroid(gap);
+    fit_module(&mut engine);
+    engine
+}
+
+fn ticks(engine: &mut GameEngine, n: u32) {
+    for _ in 0..n {
+        engine.tick();
+    }
+}
+
+fn cut_power(engine: &mut GameEngine) {
+    let reactors: Vec<Entity> = read::with::<crate::game::world::Decoration>(&engine.ecs)
+        .filter(|(e, _)| e.get::<Position>().is_some_and(|p| p.grid == SHIP))
+        .map(|(e, _)| e.id())
+        .collect();
+    assert!(!reactors.is_empty());
+    for reactor in reactors {
+        engine.ecs.despawn(reactor);
+    }
+}
+
+#[test]
+fn a_module_hangs_only_on_the_outside_of_a_hull_wall_with_floor_behind() {
+    let defs = Defs::builtin();
+    // Row 3: Space, Space, Wall, Floor ... Floor, Wall, Space.
+    let mut map = TileMap::filled(9, 7, TileKind::Space);
+    for (x, y) in (2..=6).flat_map(|x| (1..=5).map(move |y| (x, y))) {
+        let inside = (3..=5).contains(&x) && (2..=4).contains(&y);
+        let kind = if inside {
+            TileKind::Floor
+        } else {
+            TileKind::Wall
+        };
+        map.set_tile(x, y, kind).unwrap();
+    }
+    let west = mount(defs, &map, 1, 3).unwrap();
+    assert_eq!(
+        (west.facing, west.hull, west.bay),
+        (Heading::W, (2, 3), (3, 3))
+    );
+    assert_eq!(mount(defs, &map, 4, 0).unwrap().facing, Heading::N);
+    assert!(site_options(defs, &map, 1, 3).contains(&BUILD));
+    for (x, y, why) in [
+        (0, 3, "out in space, off the hull"),
+        (1, 1, "behind the corner is wall, not floor"),
+        (3, 3, "indoors"),
+        (2, 3, "in the wall"),
+    ] {
+        assert!(!site_options(defs, &map, x, y).contains(&BUILD), "{why}");
+    }
+    // Something in front, or no wall to hang on.
+    map.set_tile(0, 3, TileKind::Wall).unwrap();
+    assert_eq!(mount(defs, &map, 1, 3), None, "it must face space");
+    map.set_tile(0, 3, TileKind::Space).unwrap();
+    map.set_tile(2, 3, TileKind::Airlock).unwrap();
+    assert_eq!(mount(defs, &map, 1, 3), None, "not over an airlock");
+}
+
+#[test]
+fn someone_outside_builds_a_planned_module_and_takes_it_down_again() {
+    let mut engine = beside_the_asteroid(3);
+    let at = spot();
+    engine
+        .ecs
+        .resource_scope(|world, grids: bevy_ecs::world::Mut<Grids>| {
+            place_blueprint(world, &grids, at, BUILD, false).expect("planned");
+        });
+    // Below the spot, holding on to the hull, facing up at it.
+    let player = engine.player().unwrap();
+    let here = at.with_xy(at.x, at.y + 1);
+    engine.ecs.entity_mut(player).insert((here, Heading::N));
+    let cost = engine.defs().structure_cost(Structure::MiningModule);
+    let cost = cost.to_vec();
+    for &(kind, count) in &cost {
+        crate::game::equipment::stock::give(&mut engine.ecs, player, here, kind, count);
+    }
+    let held = |engine: &GameEngine, kind| count_kind(&engine.ecs, player, kind);
+    let before: Vec<_> = cost.iter().map(|&(k, _)| held(&engine, k)).collect();
+    engine.enqueue(PlayerCommand::PlaceSite { action: BUILD });
+    engine.tick();
+    assert_eq!(read::with::<Blueprint>(&engine.ecs).count(), 0);
+    assert_eq!(read::with::<ConstructionSite>(&engine.ecs).count(), 1);
+    for (&(kind, count), had) in cost.iter().zip(before) {
+        assert_eq!(held(&engine, kind), had - u32::from(count), "paid");
+    }
+    ticks(&mut engine, 60);
+    let ship = engine.grids().get(SHIP).unwrap();
+    let map = &ship.level(0).unwrap().tile_map;
+    assert_eq!(map.tile(at.x, at.y), Some(TileKind::MiningModule));
+    assert_eq!(map.heading(at.x, at.y), Heading::E, "away from the hull");
+
+    engine.enqueue(PlayerCommand::PlaceSite {
+        action: SiteAction::Deconstruct,
+    });
+    ticks(&mut engine, 60);
+    let ship = engine.grids().get(SHIP).unwrap();
+    let map = &ship.level(0).unwrap().tile_map;
+    assert_eq!(map.tile(at.x, at.y), Some(TileKind::Space), "no floor left");
+}
+
+#[test]
+fn a_powered_module_in_reach_piles_ore_up_inside_the_same_every_run() {
+    let run = || {
+        let mut engine = mining(3);
+        assert_eq!(ore_count(&engine), 0);
+        let before = rocks(&engine);
+        ticks(&mut engine, 450);
+        (before - rocks(&engine), ore(&engine), engine)
+    };
+    let (gone, found, engine) = run();
+    assert_eq!(gone, 4, "one rock each 100 ticks");
+    assert_eq!(ore_count(&engine), 8, "two ore a rock");
+    let again = run();
+    assert_eq!((gone, &found), (again.0, &again.1));
+    assert_eq!(engine.canonical_hash(), again.2.canonical_hash());
+}
+
+#[test]
+fn the_ore_comes_out_on_the_floor_behind_the_hull() {
+    let mut engine = mining(3);
+    let bay = spot().with_xy(SPOT.0 - 2, SPOT.1);
+    assert_eq!(bay_of(engine.grids(), engine.defs(), spot()), Some(bay));
+    // Nobody about to tidy it away.
+    while ore_count(&engine) == 0 {
+        engine.tick();
+    }
+    assert!(ore(&engine).iter().all(|&(at, _, _)| at == bay));
+}
+
+#[test]
+fn it_stops_without_power_and_goes_on_where_it_was() {
+    let mut engine = mining(3);
+    ticks(&mut engine, 50);
+    let done = |e: &GameEngine| {
+        let ship = e.grids().get(SHIP).unwrap();
+        ship.level(0).unwrap().mining.get(&SPOT).copied()
+    };
+    let half = done(&engine).expect("some work done");
+    cut_power(&mut engine);
+    let before = rocks(&engine);
+    ticks(&mut engine, 300);
+    assert_eq!((rocks(&engine), ore_count(&engine)), (before, 0));
+    assert_eq!(done(&engine), Some(half));
+}
+
+#[test]
+fn out_of_reach_behind_it_or_walled_in_it_does_nothing() {
+    let mut far = mining(8);
+    let mut blocked = mining(3);
+    let ship = blocked.grids_mut().get_mut(SHIP).unwrap();
+    let map = &mut ship.level_mut(0).unwrap().tile_map;
+    map.set_tile(SPOT.0 - 2, SPOT.1, TileKind::Wall).unwrap();
+    // Turned about: the rock is behind the module.
+    let mut behind = mining(3);
+    let ship = behind.grids_mut().get_mut(SHIP).unwrap();
+    let map = &mut ship.level_mut(0).unwrap().tile_map;
+    map.set_heading(SPOT.0, SPOT.1, Heading::W).unwrap();
+    for engine in [&mut far, &mut blocked, &mut behind] {
+        let before = rocks(engine);
+        ticks(engine, 150);
+        assert_eq!((rocks(engine), ore_count(engine)), (before, 0));
+    }
+}
+
+#[test]
+fn a_turned_ship_mines_what_it_faces() {
+    // Nose down: its east side, and the module, face west.
+    let mut engine = beside_the_asteroid(3);
+    let rock = asteroid(&engine);
+    fit_module(&mut engine);
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.transform.angle = 32768;
+    ship.transform.x = ASTEROID_TRANSFORM.x + (13 + 4 + i64::from(SPOT.0)) * TILE;
+    ship.transform.y = ASTEROID_TRANSFORM.y + (5 + i64::from(SPOT.1)) * TILE;
+    let found = target(engine.grids(), engine.defs(), spot()).expect("in reach");
+    assert_eq!((found.grid, found.x), (rock, 12), "the east tip");
+}
+
+#[test]
+fn someone_at_the_helm_makes_it_faster() {
+    let mut engine = mining(3);
+    let pilot = engine.player().unwrap();
+    let helm = SHUTTLE_HELM;
+    let seat = Position::new(SHIP, helm.0, helm.1 + 1, 0);
+    engine.ecs.entity_mut(pilot).insert((
+        seat,
+        Heading::N,
+        Piloting {
+            grid: SHIP,
+            z: 0,
+            helm,
+            forward: 0,
+            strafe: 0,
+            turn: 0,
+        },
+    ));
+    let before = rocks(&engine);
+    ticks(&mut engine, 205);
+    assert_eq!(before - rocks(&engine), 4);
+}
+
+#[test]
+fn a_loaded_game_goes_on_mining_with_its_ore() {
+    let mut engine = mining(3);
+    ticks(&mut engine, 150);
+    assert!(ore_count(&engine) > 0);
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    assert_eq!(ore(&loaded), ore(&engine));
+    ticks(&mut engine, 120);
+    ticks(&mut loaded, 120);
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+}
+
+#[test]
+fn a_pile_tops_up_its_stacks_before_starting_another() {
+    let mut engine = GameEngine::new_demo_scene();
+    let at = Position::new(SHIP, 6, 4, 0);
+    put_down(&mut engine.ecs, at, 98, 9); // stacks of 10
+    pile_up(&mut engine.ecs, at, 98, 3);
+    pile_up(&mut engine.ecs, at, 96, 2);
+    let found = ore(&engine);
+    assert_eq!(found, [(at, 96, 2), (at, 98, 2), (at, 98, 10)]);
+}
+
+#[test]
+fn the_demo_can_build_a_module_or_two_and_has_no_ore() {
+    let engine = GameEngine::new_demo_scene();
+    let all = |kind| -> u32 {
+        read::with::<Item>(&engine.ecs)
+            .filter(|(_, i)| i.item_type_id == kind)
+            .map(|(_, i)| u32::from(i.stack_count))
+            .sum()
+    };
+    let floor = |kind| -> u32 {
+        read::with::<Item>(&engine.ecs)
+            .filter(|(e, i)| i.item_type_id == kind && e.contains::<Position>())
+            .map(|(_, i)| u32::from(i.stack_count))
+            .sum()
+    };
+    let cost = engine.defs().structure_cost(Structure::MiningModule);
+    let affords = cost.iter().map(|&(k, n)| floor(k) / u32::from(n)).min();
+    assert!((1..=2).contains(&affords.unwrap()), "{affords:?}");
+    assert!(ORES.iter().all(|&k| all(k) == 0));
+}
