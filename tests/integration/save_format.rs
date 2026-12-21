@@ -646,6 +646,7 @@ fn sample_state() -> SimState {
             anchored: true,
             velocity: (4, -5, 6),
             lowest: -1,
+            owner: starstrata::game::grid::GridOwner::Faction(2),
             levels: vec![starstrata::game::state::LevelRecord {
                 tile_headings: [((2, 3), starstrata::game::heading::Heading::W)]
                     .into_iter()
@@ -817,6 +818,10 @@ fn sample_components() -> Vec<ComponentRecord> {
         }),
         ComponentRecord::Orders(sample_orders(), true),
         ComponentRecord::GraceWait(15),
+        ComponentRecord::ReservedFor(starstrata::game::reservations::ReservedFor {
+            owner: 2,
+            hauler: Some(1),
+        }),
     ]
 }
 
@@ -968,6 +973,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (56, 0xf8cc_4b7a_1382_6131),
     // 57: orders (`OrderQueue`) and the wait after them (`GraceWait`).
     (57, 0xdab9_9e44_f73d_2e41),
+    // 58: whose each grid is (`owner` on grid records, `GridOwner`) and
+    // claims on item stacks (`ReservedFor`).
+    (58, 0xc4f7_c07b_428e_69d9),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

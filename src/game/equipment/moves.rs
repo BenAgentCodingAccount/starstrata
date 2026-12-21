@@ -35,8 +35,13 @@ pub(crate) fn lift(
 ) -> Entity {
     let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
     if take < stack {
+        // The part taken is a new stack, claimed by nobody; what is left
+        // keeps any claim.
         return split(world, item, take);
     }
+    // Moving the whole stack takes off any claim on it, but for its
+    // hauler's.
+    crate::game::reservations::handled(world, who, item);
     match source {
         Source::Ground => {
             world.entity_mut(item).remove::<Position>();

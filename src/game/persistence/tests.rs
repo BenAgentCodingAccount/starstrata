@@ -973,6 +973,10 @@ fn every_saved_component_round_trips_in_codec_order() {
             true,
         ),
         ComponentRecord::GraceWait(15),
+        ComponentRecord::ReservedFor(crate::game::reservations::ReservedFor {
+            owner: 9,
+            hauler: Some(1),
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one
@@ -1126,4 +1130,22 @@ fn save_load_keeps_tile_materials_wrecks_and_sites_of_them() {
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
     let sites = loaded.construction_sites_on(at.grid, at.z);
     assert_eq!(sites, vec![(4, 4, site.action, 7)]);
+}
+
+#[test]
+fn grid_owners_are_saved_and_hashed() {
+    use crate::game::grid::{GridId, GridOwner};
+    let mut engine = GameEngine::new_demo_scene();
+    let owners = |engine: &GameEngine| engine.grids().iter().map(|g| g.owner).collect::<Vec<_>>();
+    assert_eq!(
+        owners(&engine),
+        vec![GridOwner::Player, GridOwner::Player, GridOwner::Neutral],
+        "station, shuttle, outpost"
+    );
+    let before = engine.canonical_hash();
+    let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    assert_eq!(owners(&loaded), owners(&engine));
+    assert_eq!(loaded.canonical_hash(), before);
+    engine.grids_mut().get_mut(GridId(2)).unwrap().owner = GridOwner::Faction(3);
+    assert_ne!(engine.canonical_hash(), before, "the owner is hashed");
 }

@@ -318,7 +318,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// name its sprites (drawing only).
 /// Updated when the demo's starting character got crew pace and a role
 /// (RTS-P0-01): let go of, they walk like crew.
-const DEMO_SCENE_HASH_1000: u64 = 16083467950621669962;
+/// Updated for grid owners (SAVE_VERSION 58): each grid's owner is saved.
+const DEMO_SCENE_HASH_1000: u64 = 1185765372036920335;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -492,7 +493,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// name its sprites (drawing only).
 /// Updated when the demo's starting character got crew pace and a role
 /// (RTS-P0-01).
-const DEMO_CREW_HASH_3000: u64 = 17615315576927357465;
+/// Updated for grid owners (SAVE_VERSION 58).
+const DEMO_CREW_HASH_3000: u64 = 6687262090972653044;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

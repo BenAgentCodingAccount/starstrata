@@ -210,6 +210,7 @@ impl GameEngine {
             .grids_mut()
             .get_mut(shuttle)
             .expect("shuttle just spawned");
+        ship.owner = crate::game::grid::GridOwner::Player;
         for (_, level) in ship.levels.iter_mut() {
             level.atmos = Atmosphere::new_filled(&level.tile_map);
         }
@@ -228,6 +229,7 @@ impl GameEngine {
             .grids_mut()
             .get_mut(outpost)
             .expect("outpost just spawned");
+        station.owner = crate::game::grid::GridOwner::Neutral;
         for (_, level) in station.levels.iter_mut() {
             level.atmos = Atmosphere::new_filled(&level.tile_map);
         }
