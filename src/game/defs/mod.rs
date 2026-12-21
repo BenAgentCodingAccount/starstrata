@@ -50,6 +50,7 @@ mod reagents;
 mod repair;
 mod sharp;
 mod sizes;
+mod skills;
 mod slots;
 mod stockpiles;
 mod subfloor;
@@ -86,6 +87,7 @@ pub use reagents::ReagentDef;
 pub use repair::RepairDef;
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
 pub use sizes::{SizeBand, SizeClass, SizesDef};
+pub use skills::{Scale, Skill, SkillProfile, SkillsDef, Work, WorkDef, MAX_SKILL, SKILL_COUNT};
 pub use slots::{SlotDef, SlotFit};
 pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
@@ -444,10 +446,12 @@ pub struct Defs {
     pub fire: FireDef,
     /// What each kind of stockpile takes, one per `StockpileFilter`.
     pub stockpiles: Vec<StockpileDef>,
+    /// Starting skill levels and the rules of skilled work.
+    pub skills: SkillsDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 22] = [
+const BUILTIN: [(&str, &str); 23] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -521,6 +525,10 @@ const BUILTIN: [(&str, &str); 22] = [
         "stockpiles.ron",
         include_str!("../../../assets/defs/stockpiles.ron"),
     ),
+    (
+        "skills.ron",
+        include_str!("../../../assets/defs/skills.ron"),
+    ),
 ];
 
 impl Defs {
@@ -544,7 +552,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`).
+    /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -585,6 +593,7 @@ impl Defs {
             hitbox: one("hitbox.ron", &text)?,
             fire: one("fire.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
+            skills: one("skills.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -697,6 +706,7 @@ impl Defs {
         self.validate_starts_with()?;
         self.validate_subfloor()?;
         self.validate_stockpiles()?;
+        self.validate_skills()?;
         self.validate_outfits()
     }
 

@@ -106,7 +106,8 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
         | I::TogglePathDebug
         | I::CycleAtmosOverlay
         | I::ToggleLighting
-        | I::ToggleSubfloorView => true,
+        | I::ToggleSubfloorView
+        | I::ToggleSkills => true,
         I::SlotKey(n) => TimeControl::of_key(n).is_some(),
         _ => false,
     }

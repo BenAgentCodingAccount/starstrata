@@ -334,7 +334,11 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for stockpiles (SAVE_VERSION 66): the saved definitions gained
 /// `stockpiles.ron` and the `material` tag. The demo has no stockpiles, so
 /// nobody tidies.
-const DEMO_SCENE_HASH_1000: u64 = 7267103195156764754;
+/// Updated for skills (SAVE_VERSION 67): everyone has a `Skills` component
+/// and the saved definitions gained `skills.ron`; work goes at each
+/// person's skill (progress counted to 4000, not 40), finishing it can fail,
+/// and AI aim and surgery odds go by Combat and Medicine.
+const DEMO_SCENE_HASH_1000: u64 = 10718759040321517301;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -516,7 +520,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the derelict (RTS-P3-05).
 /// Updated for grid names and palette tabs (SAVE_VERSION 65).
 /// Updated for stockpiles (SAVE_VERSION 66; saved definitions only).
-const DEMO_CREW_HASH_3000: u64 = 13092627072447503782;
+/// Updated for skills (SAVE_VERSION 67): skill-paced work that can fail.
+const DEMO_CREW_HASH_3000: u64 = 5859144232804939469;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

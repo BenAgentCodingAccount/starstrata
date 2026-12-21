@@ -17,12 +17,13 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::blueprint::{is_in_staging_range, Blueprint};
+use crate::game::construction::ConstructionSite;
 use crate::game::grid::Grids;
 use crate::game::medical::hazard::is_hazard_tile;
 use crate::game::pawn_orders::{beside, can_stand, steps_to};
 use crate::game::reservations::{delivered, ReservedFor};
 use crate::game::world::{Path, PersistId, Position};
-use crate::game::{equipment::rules, read, Defs};
+use crate::game::{equipment::rules, read, skills, Defs};
 
 pub mod board;
 pub mod dispatch;
@@ -154,7 +155,8 @@ impl JobAssignment {
 /// orders, able to get there, and for a haul have room for some of the
 /// stack; and neither where they stand nor where the job is may be air
 /// that would hurt them ([`is_hazard_tile`]: a suited engineer takes the
-/// work at a breach, nobody else).
+/// work at a breach, nobody else); and skilled enough for the work
+/// ([`skills::may_take`]: the work's `min_level` in `skills.ron`).
 pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> bool {
     job_cost(world, grids, who, job).is_some()
 }
@@ -163,6 +165,9 @@ pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) ->
 /// take it ([`can_take_job`]).
 pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option<usize> {
     if !dispatch::is_free(world, who) {
+        return None;
+    }
+    if job_work(world, job).is_some_and(|w| !skills::may_take(world, who, w)) {
         return None;
     }
     if let Some((_, source_item)) = job.fetches() {
@@ -176,6 +181,19 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
         return None;
     }
     steps_to(world.resource::<Defs>(), grids, here, job.start())
+}
+
+/// The skilled work `job` is, if any (hauling is anyone's): the site's
+/// kind of work, or refuelling.
+pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
+    match *job {
+        JobKind::WorkSite { site, .. } => {
+            let action = world.get::<ConstructionSite>(by_id(world, site)?)?.action;
+            Some(skills::work_of(world.resource::<Defs>(), action))
+        }
+        JobKind::RefuelReactor { .. } => Some(skills::Work::Refuel),
+        JobKind::HaulToBlueprint { .. } | JobKind::HaulToStockpile { .. } => None,
+    }
 }
 
 /// Whether `who` standing at `here`, or working at `at`, would be in air

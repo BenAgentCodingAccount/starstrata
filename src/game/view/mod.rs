@@ -25,6 +25,7 @@ mod power;
 mod pull;
 mod rest;
 mod scan;
+mod skills;
 mod surgery;
 pub use alerts::{Alert, AlertKind};
 pub use ammo::{AmmoView, StanceView};
@@ -38,6 +39,7 @@ pub use order_tile::{OrderTile, StoredItems, TileItem};
 pub use people::{Condition, PersonInView, RosterEntry};
 pub use power::{GeneratorView, LightLoad};
 pub use scan::{InjuryView, PartScan, ScanView};
+pub use skills::{SkillRow, SkillSheet};
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

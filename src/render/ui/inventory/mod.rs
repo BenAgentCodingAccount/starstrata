@@ -32,12 +32,14 @@ mod view;
 
 pub use actions::{item_at, left_click, move_all, place_for, Act, EngineRules, Rules};
 pub use item_menu::{ItemChoice, ItemMenu, ItemRow};
+pub(crate) use layout::MARGIN;
 pub use layout::{clamp_origin, Layout, Rect};
 pub use mass_bar::{mass_line, slowdown_line};
 pub use medicine::{summary, units, MedicineInfo};
 pub use panes::PaneLayout;
 pub use refusal_text::refusal_text;
 pub use tab::{tab_elements, tab_rect};
+pub(crate) use tab::{TAB_H, TAB_W};
 pub use view::{kilo, InventoryView, ItemInfo, OpenPanes, Pane, SlotBox};
 
 use crate::game::equipment::EquipSlot;

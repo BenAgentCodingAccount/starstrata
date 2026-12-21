@@ -310,6 +310,7 @@ fn snapshot_site_menu_affordable_after_pickup() {
 #[test]
 fn snapshot_site_menu_cancel_row_when_site_present() {
     let mut engine = test_room_engine();
+    crate::game::test_support::plain_work(&mut engine);
     give_player_item(&mut engine, 4, 1);
     engine.enqueue(PlayerCommand::PlaceSite {
         action: SiteAction::Build(Structure::Wall),
@@ -323,7 +324,13 @@ fn snapshot_site_menu_cancel_row_when_site_present() {
     assert_eq!(snapshot.site_menu[0].command, PlayerCommand::CancelSite);
     // The faced site is reported for F3.
     // Progress is a tick's work because PlaceSite now auto-starts work (work runs after place_site in the same tick).
-    assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 2)));
+    assert_eq!(
+        snapshot.faced_site,
+        Some((
+            "Wall".to_string(),
+            2 * crate::game::construction::WORK_PER_TICK
+        ))
+    );
 }
 
 #[test]
@@ -365,6 +372,7 @@ fn snapshot_site_menu_on_a_reactor_tile_offers_only_deconstruct() {
 #[test]
 fn snapshot_sites_and_faced_site() {
     let mut engine = test_room_engine();
+    crate::game::test_support::plain_work(&mut engine);
     give_player_item(&mut engine, 4, 1);
     engine.enqueue(PlayerCommand::PlaceSite {
         action: SiteAction::Build(Structure::Wall),
@@ -377,14 +385,21 @@ fn snapshot_sites_and_faced_site() {
     assert_eq!(site.y, 6);
     assert_eq!(site.label, "Wall");
     // Progress is a tick's work because PlaceSite now auto-starts work (work runs after place_site in the same tick).
-    assert_eq!(site.progress, 2);
+    assert_eq!(site.progress, 2 * crate::game::construction::WORK_PER_TICK);
     assert!(!site.deconstruct);
-    assert_eq!(snapshot.faced_site, Some(("Wall".to_string(), 2)));
+    assert_eq!(
+        snapshot.faced_site,
+        Some((
+            "Wall".to_string(),
+            2 * crate::game::construction::WORK_PER_TICK
+        ))
+    );
 }
 
 #[test]
 fn snapshot_deconstruct_site_flag_and_label() {
     let mut engine = test_room_engine();
+    crate::game::test_support::plain_work(&mut engine);
     engine
         .tile_map_mut()
         .set_tile(5, 6, TileKind::Wall)
@@ -399,7 +414,13 @@ fn snapshot_deconstruct_site_flag_and_label() {
     assert_eq!(site.label, "Deconstruct");
     assert!(site.deconstruct);
     // Progress is a tick's work because PlaceSite now auto-starts work (work runs after place_site in the same tick).
-    assert_eq!(snapshot.faced_site, Some(("Deconstruct".to_string(), 2)));
+    assert_eq!(
+        snapshot.faced_site,
+        Some((
+            "Deconstruct".to_string(),
+            2 * crate::game::construction::WORK_PER_TICK
+        ))
+    );
 }
 
 #[test]

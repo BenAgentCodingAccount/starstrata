@@ -160,7 +160,7 @@ pub struct SiteView {
     pub y: u16,
     /// The build's name (e.g. "Wall") or "Deconstruct".
     pub label: String,
-    /// Work done, out of [`crate::game::construction::SITE_WORK_TICKS`].
+    /// Work done, out of [`crate::game::construction::SITE_WORK`].
     pub progress: u16,
     /// True when the site is a deconstruct site.
     pub deconstruct: bool,

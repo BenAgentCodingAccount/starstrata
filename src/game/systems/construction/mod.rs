@@ -5,14 +5,13 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 
 use crate::game::construction::{
-    apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction,
-    POSSESSED_WORK_PER_TICK, SITE_WORK_TICKS, WORK_PER_TICK,
+    apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK,
 };
-use crate::game::engine::PossessedActor;
 use crate::game::equipment::stock;
 use crate::game::grid::Grids;
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
+use crate::game::skills;
 use crate::game::spawn_with_id;
 use crate::game::systems::settle_changed_tile;
 use crate::game::world::{
@@ -164,12 +163,14 @@ pub(crate) fn clear_site(world: &mut World, at: Position) -> Vec<(u16, u16)> {
 }
 
 /// `work_system`: each tick everyone with a [`WorkingOn`] works on the site
-/// they face, in `PersistId` order, raising its progress by
-/// [`WORK_PER_TICK`], or [`POSSESSED_WORK_PER_TICK`] when they are the one
-/// possessed. Several on one site add up. At [`SITE_WORK_TICKS`] the site
-/// finishes, unless the result blocks a tile someone still stands on. A
-/// `Move` (handled by `movement_system`) removes `WorkingOn` and keeps
-/// progress.
+/// they face, in `PersistId` order, raising its progress by their rate at
+/// that kind of work ([`skills::rate`]: higher for the one possessed).
+/// Several on one site add up. The one whose work brings it to
+/// [`SITE_WORK`] rolls for failure ([`skills::fails`]): failed, it loses
+/// `fail_loses_pct` of its work (`skills.ron`) and the player is told.
+/// Else the site finishes, unless the result blocks a tile someone still
+/// stands on. A `Move` (handled by `movement_system`) removes `WorkingOn`
+/// and keeps progress.
 pub fn work_system(world: &mut World) {
     let mut query = world.query_filtered::<(Entity, &PersistId), With<WorkingOn>>();
     let mut working: Vec<(u64, Entity)> = query.iter(world).map(|(e, id)| (id.0, e)).collect();
@@ -239,14 +240,22 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
 
     // A finished site that must wait for its tile to clear stays at full
     // progress instead of counting past it.
-    let new_progress = site_progress
-        .saturating_add(work_per_tick(world, actor))
-        .min(SITE_WORK_TICKS);
+    let work = skills::work_of(defs(world), action);
+    let mut new_progress = site_progress
+        .saturating_add(work_per_tick(world, actor, work))
+        .min(SITE_WORK);
+    let reached = site_progress < SITE_WORK && new_progress == SITE_WORK;
+    let failed = reached && skills::fails(world, actor, work);
+    if failed {
+        let kept = 100 - u32::from(defs(world).skills.fail_loses_pct);
+        new_progress = u16::try_from(u32::from(SITE_WORK) * kept / 100).unwrap_or(0);
+        world.insert_resource(crate::game::systems::Notice(WORK_FAILED));
+    }
     if let Some(mut site) = world.get_mut::<ConstructionSite>(site_entity) {
         site.progress = new_progress;
     }
 
-    if new_progress < SITE_WORK_TICKS {
+    if new_progress < SITE_WORK {
         return;
     }
 
@@ -304,13 +313,14 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     let _ = world.entity_mut(actor).remove::<WorkingOn>();
 }
 
-/// How much work `actor` does on a site in a tick.
-fn work_per_tick(world: &World, actor: Entity) -> u16 {
-    if world.resource::<PossessedActor>().0 == Some(actor) {
-        POSSESSED_WORK_PER_TICK
-    } else {
-        WORK_PER_TICK
-    }
+/// What the player is told when finishing a site fails.
+pub const WORK_FAILED: &str = "The work failed: some of it is lost";
+
+/// How much work `actor` does on a site of `work` in a tick (at least 1).
+fn work_per_tick(world: &World, actor: Entity, work: skills::Work) -> u16 {
+    u16::try_from(skills::rate(world, actor, work))
+        .unwrap_or(u16::MAX)
+        .max(1)
 }
 
 /// Finish a site at full progress: apply the tile change (a built thing with

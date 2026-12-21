@@ -195,3 +195,18 @@ pub(crate) fn add_second_grid(engine: &mut GameEngine) -> GridId {
         false,
     )
 }
+
+/// Work as it was before skills, for tests of something else: everyone at
+/// a plain worker's rate, the possessed at twice it on sites (surgery and
+/// aim as their tables say), nothing ever fails.
+pub(crate) fn plain_work(engine: &mut GameEngine) {
+    use crate::game::defs::{Scale, Work};
+    let flat = |base| Scale { base, per_level: 0 };
+    let mut defs = engine.ecs.resource_mut::<crate::game::Defs>();
+    for work in &mut defs.skills.work {
+        let site = !matches!(work.work, Work::Surgery | Work::Shooting);
+        work.rate = flat(100);
+        work.possessed = flat(if site { 200 } else { 100 });
+        work.fail_permille = flat(0);
+    }
+}

@@ -57,6 +57,8 @@ pub enum StarstrataInput {
     Drop(u8),
     /// Toggle inventory screen (I)
     ToggleInventory,
+    /// Open or close the skills panel (K).
+    ToggleSkills,
     /// Make the other hand the active one (X, as in tg), in the game and in
     /// the inventory.
     SwapHands,

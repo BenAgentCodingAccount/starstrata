@@ -18,6 +18,7 @@ mod inventory;
 mod menu;
 mod pickup;
 mod prompt;
+mod skills;
 
 pub use action_bar::*;
 pub use build::*;
@@ -28,6 +29,7 @@ pub use inventory::*;
 pub use menu::*;
 pub use pickup::*;
 pub use prompt::*;
+pub use skills::*;
 
 use crate::render::input::StarstrataInput;
 

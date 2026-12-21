@@ -149,7 +149,7 @@ impl SiteAction {
 pub struct ConstructionSite {
     /// The action the site will carry out when it finishes.
     pub action: SiteAction,
-    /// Work done, out of [`SITE_WORK_TICKS`].
+    /// Work done, out of [`SITE_WORK`].
     pub progress: u16,
 }
 
@@ -210,15 +210,13 @@ pub fn face_built_tile(
     Ok(())
 }
 
-/// Work a construction site needs to finish, whatever it is for: the ticks
-/// it takes one person working on their own account ([`WORK_PER_TICK`]).
-pub const SITE_WORK_TICKS: u16 = 40;
+/// Work a construction site needs to finish, whatever it is for: 40 ticks
+/// of a plain worker ([`WORK_PER_TICK`]).
+pub const SITE_WORK: u16 = 40 * WORK_PER_TICK;
 
-/// Work a person does on a site each tick.
-pub const WORK_PER_TICK: u16 = 1;
-
-/// Work the possessed person does on a site each tick.
-pub const POSSESSED_WORK_PER_TICK: u16 = 2;
+/// Work a plain worker does on a site each tick: 100%, so a skill's rate
+/// in percent is the work a tick ([`crate::game::skills::rate`]).
+pub const WORK_PER_TICK: u16 = 100;
 
 /// The tile kind a deconstruct produces, and whether it blocks movement.
 #[derive(Debug, Clone)]

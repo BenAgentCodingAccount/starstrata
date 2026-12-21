@@ -89,6 +89,8 @@ pub(super) fn compose_frame(
     }
     let bar = super::rts_bar::elements(engine, backend, handler, ui);
     snapshot.ui.extend(bar);
+    let skills = super::skills_panel::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(skills);
     if let Some(text) = super::build_mode::badge(engine.defs(), ui.build.tool) {
         let badge = starstrata::render::hud::tool_badge(text, backend.width());
         snapshot.ui.push(badge);
@@ -198,6 +200,7 @@ fn update_hover(
             !ui.inventory.covers(fb, engine, backend)
                 && !super::top_hud::covers(fb, backend)
                 && !super::rts_bar::covers(fb, engine, backend, ui)
+                && !super::skills_panel::covers(fb, engine, backend, ui)
         })
         .and_then(|cursor| tile_at_cursor(handler, backend, cursor))
         .filter(|&tile| ui.sees(tile));
@@ -236,6 +239,7 @@ fn push_crosshair(
     if ui.inventory.covers(aim, engine, backend)
         || super::top_hud::covers(aim, backend)
         || super::rts_bar::covers(aim, engine, backend, ui)
+        || super::skills_panel::covers(aim, engine, backend, ui)
     {
         return;
     }

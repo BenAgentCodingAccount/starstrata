@@ -129,6 +129,8 @@ pub(super) fn handle_game_input(
         },
         // `I` opens the inventory panel, or collapses it to its tab.
         I::ToggleInventory => ui.inventory.toggle(),
+        // `K` opens or closes the skills panel, possessed or not.
+        I::ToggleSkills => ui.skills.toggle(),
         I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
         I::Wield => engine.enqueue(PlayerCommand::Wield),
         I::Reload => engine.enqueue(PlayerCommand::Reload),

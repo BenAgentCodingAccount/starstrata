@@ -52,6 +52,7 @@ pub mod rng;
 pub mod routine;
 pub mod schedule;
 pub mod sight;
+pub mod skills;
 pub mod state;
 pub mod storage;
 pub mod structure_damage;
