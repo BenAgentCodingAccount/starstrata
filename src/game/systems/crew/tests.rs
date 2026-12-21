@@ -771,15 +771,17 @@ fn sealed_door_stays_closed_3000_ticks() {
     }
 }
 
-/// 3000 ticks of the demo stay fast (about 0.8 s on a desktop, debug
-/// build).
+/// 3000 ticks of the demo stay fast (about 1.7 s on a desktop, debug
+/// build, since the air has had gases; CI's runners, busy with the tests
+/// beside this one, take about twice that). A guard against big
+/// slowdowns; `examples/bench_tick.rs` (release) is the close watch.
 ///
 /// The clock also counts time lost to the tests running beside this one
 /// and to a busy CI machine, so one slow try proves nothing: it fails only
 /// when every try is over the limit.
 #[test]
-fn crew_3000_ticks_under_3_seconds() {
-    const LIMIT: std::time::Duration = std::time::Duration::from_secs(3);
+fn crew_3000_ticks_under_5_seconds() {
+    const LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
     const TRIES: usize = 3;
     let mut took = Vec::new();
     for _ in 0..TRIES {
