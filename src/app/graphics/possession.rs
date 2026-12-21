@@ -117,7 +117,7 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
 /// ([`selection`]), a double click possesses, a right click gives the selected
 /// orders (with nobody selected it looks), the climb keys change the level
 /// in view, and `[` and `]` the grid. B opens the build palette; with a build tool in hand, a press
-/// plans with it (`build_mode.rs`). The held keys pan (`held.rs`). Anything else needs a body, and
+/// plans with it (`build_mode.rs`). R opens the resource menu. The held keys pan (`held.rs`). Anything else needs a body, and
 /// says so.
 pub(super) fn handle_free_input(
     input: StarstrataInput,
@@ -156,6 +156,8 @@ pub(super) fn handle_free_input(
                 ui.screens.push(LookScreen::detailed(&look));
             }
         }
+        // Nobody to lie down: the key is free for the resource menu.
+        I::Rest => ui.resources.toggle_menu(),
         I::ClimbUp => {
             if !engine.look_at_next_level(true) {
                 ui.say("No level above");

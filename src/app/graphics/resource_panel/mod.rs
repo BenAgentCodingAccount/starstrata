@@ -1,0 +1,201 @@
+//! The resource readout and its menu in the window
+//! ([`starstrata::render::ui::readout_elements`]): what is shown now, and
+//! what clicks do. It shows in the free camera, and with someone possessed
+//! if its menu says so; the F3 text takes its corner while that is on.
+//!
+//! - The header, R in the free camera, or the bar's Resources button opens
+//!   and closes the menu; the header's button collapses the readout.
+//! - A kind of item points the view at the nearest stack of it.
+//! - Every choice is written to the options file at once, never to a save.
+
+use starstrata::game::view::ResourceCategory;
+use starstrata::game::GameEngine;
+use starstrata::launcher::options::Options;
+use starstrata::render::ui::{
+    menu_elements, menu_hit, readout_elements, readout_hit, ReadoutHit, ReadoutRow, ResourceMenu,
+    ResourceMenuRow, ResourcePrefs, UiElement,
+};
+use starstrata::render::{RenderBackend, StarstrataInput};
+
+use super::glue::{camera, look_at, window_to_fb};
+use super::selection::units;
+use super::state::UiState;
+use super::tick_cache::TickCache;
+use crate::app::winit_input::WinitInputHandler;
+
+/// How many ticks the tally is kept before it is counted again.
+const COUNT_EVERY: u64 = 10;
+/// Space kept free under the readout with someone possessed: their tabs.
+const TABS_ROOM: u32 = 50;
+
+/// The panel's state between frames.
+#[derive(Debug, Default)]
+pub(super) struct ResourcePanel {
+    /// What shows; kept in the options file.
+    pub prefs: ResourcePrefs,
+    pub menu: ResourceMenu,
+    pub tally: TickCache<Vec<ResourceCategory>>,
+}
+
+impl ResourcePanel {
+    /// Open the menu, or close it when open.
+    pub fn toggle_menu(&mut self) {
+        self.menu.open = !self.menu.open;
+    }
+}
+
+/// Whether the readout shows now.
+fn shown(engine: &GameEngine, ui: &UiState) -> bool {
+    let wanted = engine.player().is_none() || ui.resources.prefs.show_possessed;
+    wanted && !ui.view.debug_overlay
+}
+
+/// Count again when the last count is old, while the readout shows.
+pub(super) fn refresh(engine: &GameEngine, ui: &mut UiState) {
+    if shown(engine, ui) {
+        let tally = &mut ui.resources.tally;
+        tally.refresh(engine.tick_count(), COUNT_EVERY, || engine.resources());
+    }
+}
+
+/// How low the readout may go: down to the free camera's bar, or the
+/// possessed person's tabs.
+fn bottom(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> u32 {
+    super::rts_bar::top(engine, backend, ui)
+        .map(|top| top.saturating_sub(8))
+        .unwrap_or(backend.height().saturating_sub(TABS_ROOM))
+}
+
+/// The readout, then its open menu.
+pub(super) fn elements(
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &UiState,
+) -> Vec<UiElement> {
+    if !shown(engine, ui) {
+        return Vec::new();
+    }
+    let cursor = handler.cursor.filter(|_| !ui.screens.any_open());
+    let cursor = cursor.map(|(x, y)| {
+        let (fx, fy) = window_to_fb(handler, backend, x as i32, y as i32);
+        (fx as i32, fy as i32)
+    });
+    let ResourcePanel { prefs, menu, tally } = &ui.resources;
+    let bottom = bottom(engine, backend, ui);
+    let mut out = readout_elements(tally.get(), prefs, bottom, cursor);
+    out.extend(menu_elements(tally.get(), prefs, menu, cursor));
+    out
+}
+
+/// What of the panel is under a pixel.
+enum Under {
+    Readout(ReadoutHit),
+    Menu(ResourceMenuRow),
+}
+
+fn under(
+    (fx, fy): (f32, f32),
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) -> Option<Under> {
+    if !shown(engine, ui) {
+        return None;
+    }
+    let at = (fx as i32, fy as i32);
+    let ResourcePanel { prefs, menu, tally } = &ui.resources;
+    let bottom = bottom(engine, backend, ui);
+    menu_hit(tally.get(), menu, at)
+        .map(Under::Menu)
+        .or_else(|| readout_hit(tally.get(), prefs, bottom, at).map(Under::Readout))
+}
+
+/// Whether framebuffer pixel `fb` is on the readout or its open menu.
+pub(super) fn covers(
+    fb: (f32, f32),
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) -> bool {
+    under(fb, engine, backend, ui).is_some()
+}
+
+/// Take `input` if it is a click on the readout or its menu (a right click
+/// there does nothing). Returns whether it was taken.
+pub(super) fn click(
+    input: StarstrataInput,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) -> bool {
+    use StarstrataInput as I;
+    let (I::MouseLeft { x, y } | I::MouseRight { x, y }) = input else {
+        return false;
+    };
+    let fb = window_to_fb(handler, backend, x, y);
+    let Some(under) = under(fb, engine, backend, ui) else {
+        return false;
+    };
+    if !matches!(input, I::MouseLeft { .. }) {
+        return true;
+    }
+    let before = ui.resources.prefs.clone();
+    match under {
+        Under::Readout(ReadoutHit::Header) => ui.resources.toggle_menu(),
+        Under::Readout(ReadoutHit::Collapse) => {
+            let collapsed = &mut ui.resources.prefs.collapsed;
+            *collapsed = !*collapsed;
+        }
+        Under::Readout(ReadoutHit::Row(ReadoutRow::Item(item))) => {
+            jump_to(item, engine, backend, ui);
+        }
+        Under::Readout(ReadoutHit::Row(_)) => {}
+        Under::Menu(row) => pick(row, &mut ui.resources),
+    }
+    if ui.resources.prefs != before {
+        if let Err(e) = Options::save_resources(&ui.options_path, &ui.resources.prefs) {
+            ui.say(format!("Could not save settings: {e}"));
+        }
+    }
+    true
+}
+
+/// A left click on a row of the menu.
+fn pick(row: ResourceMenuRow, panel: &mut ResourcePanel) {
+    use ResourceMenuRow as R;
+    let ResourcePanel { prefs, menu, .. } = panel;
+    match row {
+        R::Title => menu.open = false,
+        R::Count => prefs.count_owned = !prefs.count_owned,
+        R::Possessed => prefs.show_possessed = !prefs.show_possessed,
+        R::Check(filter) => prefs.toggle_category(filter),
+        R::Category(filter) => {
+            menu.expanded = (menu.expanded != Some(filter)).then_some(filter);
+            menu.page = 0;
+        }
+        R::Item(item) => prefs.cycle_item(item),
+        R::Page(pages) => menu.page = (menu.page + 1) % pages.max(1),
+    }
+}
+
+/// Point the free camera at the stack of `item` nearest its middle, of
+/// those the readout counts.
+fn jump_to(item: u16, engine: &mut GameEngine, backend: &mut RenderBackend, ui: &mut UiState) {
+    if engine.player().is_some() {
+        ui.say("Free the camera to look there");
+        return;
+    }
+    let (x, y) = camera(backend).map_or((0.0, 0.0), |cam| cam.position());
+    let owned = ui.resources.prefs.count_owned;
+    match engine.nearest_resource(item, owned, (units(x), units(y))) {
+        Some(at) => {
+            look_at(at, engine, backend);
+        }
+        None => ui.say("None left"),
+    }
+}
+
+#[cfg(test)]
+mod tests;

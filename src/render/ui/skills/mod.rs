@@ -6,7 +6,7 @@
 //! bar's Skills button, or K.
 
 use super::inventory::{tab_rect, Rect, MARGIN, TAB_H, TAB_W};
-use super::UiElement;
+use super::{filled, line, UiElement};
 use crate::game::defs::Work;
 use crate::game::view::{SkillRow, SkillSheet};
 
@@ -100,26 +100,6 @@ pub fn effect_text(row: &SkillRow) -> String {
     }
 }
 
-fn panel(r: Rect, fill: (u8, u8, u8, u8)) -> UiElement {
-    UiElement::Panel {
-        x: r.x,
-        y: r.y.max(0) as u32,
-        w: r.w,
-        h: r.h,
-        fill,
-    }
-}
-
-fn text(x: i32, y: i32, size: u32, color: (u8, u8, u8, u8), s: String) -> UiElement {
-    UiElement::Text {
-        x,
-        y: y.max(0) as u32,
-        size,
-        color,
-        text: s,
-    }
-}
-
 /// The panel drawn; the name under `cursor` brighter.
 pub fn skills_elements(
     view: &SkillsPanelView,
@@ -127,12 +107,12 @@ pub fn skills_elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let r = panel_rect(view, win);
-    let mut out = vec![panel(r, (18, 22, 34, 235))];
+    let mut out = vec![filled(r, (18, 22, 34, 235))];
     let title = match &view.sheet {
         Some(sheet) => format!("Skills: {}  (K)", sheet.name),
         None => "Skills  (K)".to_string(),
     };
-    out.push(text(r.x + PAD, r.y + 8, 1400, TEXT, title));
+    out.push(line((r.x + PAD, r.y + 8), 1400, TEXT, &title));
     let shown = view.sheet.as_ref().map(|s| s.id);
     for (id, chip) in chooser_rects(view, win) {
         let on = cursor.is_some_and(|(x, y)| chip.contains(x, y));
@@ -141,20 +121,19 @@ pub fn skills_elements(
             (false, true) => (58, 64, 86, 240),
             (false, false) => (32, 36, 52, 240),
         };
-        out.push(panel(chip, fill));
+        out.push(filled(chip, fill));
         let name = view.people.iter().find(|p| p.0 == id).map(|p| p.1.clone());
-        out.push(text(
-            chip.x + 7,
-            chip.y + 4,
+        out.push(line(
+            (chip.x + 7, chip.y + 4),
             1200,
             TEXT,
-            name.unwrap_or_default(),
+            &name.unwrap_or_default(),
         ));
     }
     let top = r.y + TITLE_H + if view.chooses() { CHOOSER_H } else { 0 };
     let Some(sheet) = &view.sheet else {
-        let hint = "Select someone to see their skills".to_string();
-        out.push(text(r.x + PAD, top + 8, 1200, DIM, hint));
+        let hint = "Select someone to see their skills";
+        out.push(line((r.x + PAD, top + 8), 1200, DIM, hint));
         return out;
     };
     for (i, row) in sheet.rows.iter().enumerate() {
@@ -169,8 +148,8 @@ fn row_elements(row: &SkillRow, x: i32, y: i32) -> Vec<UiElement> {
     let level = format!("{} / {}", row.level, row.max);
     let level_x = x + PAD + width - level.len() as i32 * CHAR_W;
     let mut out = vec![
-        text(x + PAD, y, 1300, TEXT, format!("{:?}", row.skill)),
-        text(level_x, y, 1300, TEXT, level),
+        line((x + PAD, y), 1300, TEXT, &format!("{:?}", row.skill)),
+        line((level_x, y), 1300, TEXT, &level),
     ];
     let segments = i32::from(row.max.max(1));
     let seg_w = (width - (segments - 1) * SEGMENT_GAP) / segments;
@@ -186,9 +165,9 @@ fn row_elements(row: &SkillRow, x: i32, y: i32) -> Vec<UiElement> {
             w: seg_w as u32,
             h: 7,
         };
-        out.push(panel(seg, fill));
+        out.push(filled(seg, fill));
     }
-    out.push(text(x + PAD, y + 29, 1100, DIM, effect_text(row)));
+    out.push(line((x + PAD, y + 29), 1100, DIM, &effect_text(row)));
     out
 }
 
@@ -217,8 +196,8 @@ pub fn skills_tab_elements(win: (u32, u32), open: bool, hovered: bool) -> Vec<Ui
         "Skills (K)  +"
     };
     vec![
-        panel(r, fill),
-        text(r.x + 10, r.y + 5, 1300, TEXT, label.to_string()),
+        filled(r, fill),
+        line((r.x + 10, r.y + 5), 1300, TEXT, label),
     ]
 }
 

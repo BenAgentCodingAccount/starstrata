@@ -23,6 +23,7 @@ mod order_tile;
 mod people;
 mod power;
 mod pull;
+mod resources;
 mod rest;
 mod scan;
 mod skills;
@@ -38,6 +39,7 @@ pub use medicine::MedicineView;
 pub use order_tile::{OrderTile, StoredItems, TileItem};
 pub use people::{Condition, PersonInView, RosterEntry};
 pub use power::{GeneratorView, LightLoad};
+pub use resources::{Amount, ResourceCategory, ResourceRow};
 pub use scan::{InjuryView, PartScan, ScanView};
 pub use skills::{SkillRow, SkillSheet};
 

@@ -15,11 +15,13 @@ mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
 mod possession;
+mod resource_panel;
 mod rts_bar;
 mod screens;
 mod selection;
 mod skills_panel;
 mod state;
+mod tick_cache;
 mod time_control;
 mod top_hud;
 mod window_app;
@@ -64,6 +66,10 @@ pub(crate) fn run_graphics_loop(
         ui: UiState {
             options_path,
             start_tiles: options.start_tiles_each_way,
+            resources: resource_panel::ResourcePanel {
+                prefs: options.resources,
+                ..Default::default()
+            },
             ..UiState::default()
         },
         viewport: Viewport::new(options.resolution.0 as u32, options.resolution.1 as u32),
@@ -84,7 +90,8 @@ pub(crate) fn run_graphics_loop(
 /// theirs, clicks on the skills panel or its tab are the panel's, clicks
 /// on the free camera's bar are the bar's, clicks on the
 /// inventory tab or panel are the panel's, and so are keys while its popup
-/// is open. Returns `true` to quit.
+/// is open; clicks on the resource readout or its menu (under the
+/// inventory) are the readout's. Returns `true` to quit.
 fn route_inputs(
     engine: &mut GameEngine,
     backend: &mut RenderBackend,
@@ -98,7 +105,8 @@ fn route_inputs(
             && (top_hud::click(input, backend, handler, &mut ui.time)
                 || skills_panel::click(input, engine, backend, handler, ui)
                 || rts_bar::click(input, engine, backend, handler, ui)
-                || to_inventory(input, engine, backend, handler, ui))
+                || to_inventory(input, engine, backend, handler, ui)
+                || resource_panel::click(input, engine, backend, handler, ui))
         {
             continue;
         }

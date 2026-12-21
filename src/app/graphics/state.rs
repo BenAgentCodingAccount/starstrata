@@ -59,9 +59,11 @@ pub(super) struct UiState {
     /// The free camera's build tool, if one is in hand.
     pub build: super::build_mode::BuildMode,
     /// The alerts on the free camera's bar, kept a few ticks.
-    pub alerts: super::rts_bar::AlertCache,
+    pub alerts: super::tick_cache::TickCache<Vec<starstrata::game::view::Alert>>,
     /// The skills panel (K).
     pub skills: super::skills_panel::SkillsPanel,
+    /// The resource readout and its menu (R in the free camera).
+    pub resources: super::resource_panel::ResourcePanel,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The hovered tile's look, kept until the cursor moves to another tile

@@ -55,6 +55,26 @@ impl Defs {
         tags.is_empty() || self.item(item_type).is_some_and(|d| d.has_any_tag(tags))
     }
 
+    /// The group item kind `item_type` counts in among the player's
+    /// resources: the first filter with tags that takes it, else `All`.
+    pub fn resource_category(&self, item_type: u16) -> StockpileFilter {
+        StockpileFilter::ALL
+            .into_iter()
+            .filter(|&f| !self.stockpile(f).tags.is_empty())
+            .find(|&f| self.stockpile_takes(f, item_type))
+            .unwrap_or(StockpileFilter::All)
+    }
+
+    /// The groups of [`Defs::resource_category`] and what each is called,
+    /// what no filter takes ("Other") last.
+    pub fn resource_categories(&self) -> impl Iterator<Item = (StockpileFilter, &str)> {
+        let named = StockpileFilter::ALL
+            .into_iter()
+            .filter(|&f| f != StockpileFilter::All)
+            .map(|f| (f, self.stockpile(f).name.as_str()));
+        named.chain([(StockpileFilter::All, "Other")])
+    }
+
     /// `stockpiles.ron` has exactly one entry per filter.
     pub(super) fn validate_stockpiles(&self) -> Result<(), String> {
         for filter in StockpileFilter::ALL {

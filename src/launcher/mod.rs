@@ -64,6 +64,7 @@ pub fn run() -> Result<LauncherAction, String> {
         software_render: options.software_render || cli.software_render,
         ..options
     };
+    let renderer = cli.renderer.unwrap_or(options.renderer);
 
     match cli.action() {
         Action::Benchmark => {
@@ -82,7 +83,6 @@ pub fn run() -> Result<LauncherAction, String> {
                 options.resolution.0, options.resolution.1
             );
             println!("  debug     : {}", options.debug);
-            let renderer = cli.renderer.unwrap_or(options.renderer);
             Ok(LauncherAction::NewGame(Launch {
                 options,
                 options_path,
@@ -97,7 +97,7 @@ pub fn run() -> Result<LauncherAction, String> {
             Launch {
                 options,
                 options_path,
-                renderer: cli.renderer.unwrap_or(options.renderer),
+                renderer,
             },
         )),
     }

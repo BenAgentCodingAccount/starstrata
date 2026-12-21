@@ -16,6 +16,7 @@ fn model() -> BarModel {
         ],
         alerts: vec![AlertKind::LowFuel, AlertKind::CrewDown],
         skills_open: false,
+        resources_open: false,
     }
 }
 
@@ -82,6 +83,7 @@ fn the_pills_and_dots_say_what_is_wrong() {
         "Build (B)",
         "Deconstruct",
         "Cancel",
+        "Resources (R)",
         "Station",
         "Derelict",
         "Engineer",

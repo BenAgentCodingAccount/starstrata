@@ -71,6 +71,10 @@ pub(super) fn compose_frame(
         let doll = starstrata::render::health_hud::health_doll(&view, size, ui.target);
         snapshot.ui.extend(doll);
     }
+    // The resource readout, under the inventory too.
+    super::resource_panel::refresh(engine, ui);
+    let resources = super::resource_panel::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(resources);
     push_inventory(&mut snapshot, engine, backend, handler, ui);
     push_screens(&mut snapshot, engine, backend, ui);
     update_hover(engine, backend, handler, ui);
@@ -85,7 +89,7 @@ pub(super) fn compose_frame(
     let top = super::top_hud::elements(snapshot.level, engine, backend, handler, ui);
     snapshot.ui.extend(top);
     if engine.player().is_none() {
-        ui.alerts.refresh(engine);
+        super::rts_bar::refresh_alerts(engine, ui);
     }
     let bar = super::rts_bar::elements(engine, backend, handler, ui);
     snapshot.ui.extend(bar);
@@ -201,6 +205,7 @@ fn update_hover(
                 && !super::top_hud::covers(fb, backend)
                 && !super::rts_bar::covers(fb, engine, backend, ui)
                 && !super::skills_panel::covers(fb, engine, backend, ui)
+                && !super::resource_panel::covers(fb, engine, backend, ui)
         })
         .and_then(|cursor| tile_at_cursor(handler, backend, cursor))
         .filter(|&tile| ui.sees(tile));
@@ -240,6 +245,7 @@ fn push_crosshair(
         || super::top_hud::covers(aim, backend)
         || super::rts_bar::covers(aim, engine, backend, ui)
         || super::skills_panel::covers(aim, engine, backend, ui)
+        || super::resource_panel::covers(aim, engine, backend, ui)
     {
         return;
     }
