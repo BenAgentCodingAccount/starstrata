@@ -253,7 +253,9 @@ pub fn atmosphere_step_covered(
     };
 
     atmos.dirty = any_activity;
-    atmos.mixing |= any_activity;
+    if any_activity {
+        atmos.mix_everywhere();
+    }
 }
 
 /// Flow and heat between two tiles on different grids that touch across a
@@ -299,7 +301,7 @@ pub fn exchange_across(
         atmos.back_energy[idx] = energy[side];
         atmos.temperatures[idx] = energy[side].checked_div(total).unwrap_or(0) as u32;
         atmos.dirty = true;
-        atmos.mixing = true;
+        atmos.mix_at(idx);
     }
     true
 }

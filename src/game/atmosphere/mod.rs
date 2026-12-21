@@ -2,8 +2,8 @@
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 //!
 //! The types live here; one step's maths in `step.rs`; each gas mixing on
-//! its own, a slower pass, in `mixing.rs`; scrubbers and oxygen
-//! generators in `life_support.rs`; tests in `tests.rs`.
+//! its own, a slower pass, in `mixing/`; scrubbers and oxygen
+//! generators in `life_support/`; tests in `tests.rs`.
 
 use crate::game::world::{TileKind, TileMap};
 use serde::{Deserialize, Serialize};
@@ -12,6 +12,7 @@ pub mod life_support;
 mod mixing;
 mod step;
 
+use mixing::MixArea;
 pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
 pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
 
@@ -165,13 +166,15 @@ pub struct Atmosphere {
     /// benchmarks).
     #[serde(skip)]
     disable_early_exit: bool,
-    /// The gases may not be evenly mixed: something changed the air since
-    /// the last mixing pass moved nothing ([`mix_step`]). Breathing and
-    /// life support set only this, not `dirty`, so they don't wake the
-    /// pressure step. Never saved: a loaded atmosphere mixes once, which
-    /// moves nothing if the gases were already even.
+    /// Where the gases may not be evenly mixed, if anywhere: the tiles
+    /// something changed since the last mixing pass, and those the pass
+    /// moved gas on ([`mix_step`]). Everywhere else, no two neighbours
+    /// differ enough for a pass to move anything. Breathing and life
+    /// support set only this, not `dirty`, so they don't wake the pressure
+    /// step. Never saved: a loaded atmosphere mixes everywhere once, which
+    /// moves nothing where the gases were already even.
     #[serde(skip)]
-    mixing: bool,
+    mix_area: Option<MixArea>,
     /// The tile map generation the last mixing pass saw.
     #[serde(skip)]
     mix_gen: u64,
@@ -198,7 +201,7 @@ impl Atmosphere {
             tile_map_gen: 0,
             dirty: false,
             disable_early_exit: false,
-            mixing: false,
+            mix_area: None,
             mix_gen: 0,
             air_mask: Vec::new(),
             air_mask_gen: None,
@@ -263,7 +266,9 @@ impl Atmosphere {
         let n = want.min(self.amounts[from.index()][idx]).min(room);
         self.amounts[from.index()][idx] -= n;
         self.amounts[to.index()][idx] += n;
-        self.mixing |= n > 0;
+        if n > 0 {
+            self.mix_at(idx);
+        }
         n
     }
 
@@ -283,7 +288,7 @@ impl Atmosphere {
         self.amounts[gas.index()][idx] += n;
         let heat = u64::from(n) * u64::from(self.temperatures[idx]);
         self.back_energy[idx] = self.back_energy[idx].saturating_add(heat);
-        self.mixing = true;
+        self.mix_at(idx);
         n
     }
 
@@ -304,7 +309,7 @@ impl Atmosphere {
             self.temperatures[idx] = 0;
             self.back_energy[idx] = 0;
         }
-        self.mixing = true;
+        self.mix_at(idx);
         n
     }
 
@@ -363,7 +368,7 @@ impl Atmosphere {
             tile_map_gen: 0,
             dirty: true,
             disable_early_exit: false,
-            mixing: true,
+            mix_area: Some(MixArea::all(width, height)),
             mix_gen: 0,
             air_mask: Vec::new(),
             air_mask_gen: None,
@@ -377,7 +382,7 @@ impl Atmosphere {
     /// evens out when something wakes it, so a load must wake exactly what
     /// was awake ([`Self::resume`]).
     pub fn pending(&self, tile_map: &TileMap) -> (bool, bool) {
-        let mixing = self.mixing || self.mix_gen != tile_map.generation();
+        let mixing = self.mix_area.is_some() || self.mix_gen != tile_map.generation();
         (!self.settled(tile_map), mixing)
     }
 
@@ -387,7 +392,23 @@ impl Atmosphere {
         self.tile_map_gen = tile_map.generation();
         self.mix_gen = tile_map.generation();
         self.dirty = moving;
-        self.mixing = mixing;
+        self.mix_area = mixing.then(|| MixArea::all(self.width, self.height));
+    }
+
+    /// Tile `idx` may differ from its neighbours now: the next mixing pass
+    /// looks there.
+    fn mix_at(&mut self, idx: usize) {
+        let width = usize::from(self.width).max(1);
+        let (x, y) = ((idx % width) as u16, (idx / width) as u16);
+        self.mix_area = Some(match self.mix_area {
+            Some(area) => area.grow(x, y),
+            None => MixArea::tile(x, y),
+        });
+    }
+
+    /// Anywhere may differ now: the next mixing pass looks everywhere.
+    fn mix_everywhere(&mut self) {
+        self.mix_area = Some(MixArea::all(self.width, self.height));
     }
 
     /// Whether the air over `tile_map` is settled: the last step moved no
@@ -435,7 +456,7 @@ impl Atmosphere {
         }
         // The air changed, so a settled atmosphere must step again.
         self.dirty = true;
-        self.mixing = true;
+        self.mix_at(idx);
         Ok(())
     }
 

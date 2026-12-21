@@ -79,3 +79,39 @@ fn gases_mix_across_two_atmospheres() {
     assert_eq!(a.mix(0, 0).amount(Gas::CO2) + moved, 80_000);
     assert_eq!(a.mix(0, 0).total() + b.mix(0, 0).total(), 2 * 1_000_000);
 }
+
+/// The pass looks only where the air changed and where it last moved gas,
+/// and gives exactly what passes over the whole level give.
+#[test]
+fn a_pass_near_the_changes_matches_a_pass_everywhere() {
+    let map = TileMap::filled(12, 9, TileKind::Floor);
+    let mut near = Atmosphere::new_filled(&map);
+    mix_step(&mut near, &map);
+    let mut everywhere = near.clone();
+    for pass in 0..60u16 {
+        if pass % 7 == 0 {
+            for atmos in [&mut near, &mut everywhere] {
+                atmos.convert_gas(pass % 12, pass % 9, Gas::O2, Gas::CO2, 20_000);
+                atmos.take_gas(11 - pass % 12, 8 - pass % 9, Gas::N2, 9_000);
+            }
+        }
+        everywhere.mix_everywhere();
+        assert_eq!(mix_step(&mut near, &map), mix_step(&mut everywhere, &map));
+        assert_eq!(near.amounts, everywhere.amounts, "pass {pass}");
+        assert_eq!(near.temperatures, everywhere.temperatures, "pass {pass}");
+    }
+}
+
+/// On even air, one breath out makes the next pass look only round it.
+#[test]
+fn a_change_on_even_air_is_mixed_where_it_happened() {
+    let map = TileMap::filled(12, 9, TileKind::Floor);
+    let mut atmos = Atmosphere::new_filled(&map);
+    mix_step(&mut atmos, &map);
+    assert_eq!(atmos.mix_area, None, "even air: nothing to look at");
+    atmos.convert_gas(5, 4, Gas::O2, Gas::CO2, 20_000);
+    assert_eq!(atmos.mix_area, Some(MixArea::tile(5, 4)));
+    assert!(mix_step(&mut atmos, &map));
+    let spread = MixArea::tile(5, 4).widened(12, 9);
+    assert_eq!(atmos.mix_area, Some(spread), "the tile and its neighbours");
+}

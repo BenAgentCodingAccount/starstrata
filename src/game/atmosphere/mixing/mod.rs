@@ -10,13 +10,18 @@
 //! without waking the pressure step. All integer maths; no gas or energy
 //! is made or lost.
 //!
-//! A pass is skipped while nothing has changed the air since the last one
-//! moved nothing ([`super::Atmosphere`]'s `mixing`), which it would do
-//! again.
+//! A pass looks only where the gases may be uneven ([`MixArea`]): the
+//! tiles changed since the last pass and those it moved gas on, and their
+//! neighbours. Everywhere else no pair of neighbours differs enough to
+//! move anything, so the pass gives exactly what a pass over the whole
+//! level would. With nothing changed and nothing moved, it is skipped.
 
 use super::step::{move_energy, move_gas};
 use super::{holds_air, Atmosphere};
 use crate::game::world::TileMap;
+
+mod area;
+pub use area::MixArea;
 
 /// Ticks between mixing passes.
 pub const MIX_INTERVAL: u64 = 10;
@@ -30,10 +35,14 @@ const MIX_DIVISOR: i64 = 4;
 /// then down), from the amounts at its start. Returns whether any gas
 /// moved.
 pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
-    if !atmos.mixing && atmos.mix_gen == tile_map.generation() {
-        return false;
+    if atmos.mix_gen != tile_map.generation() {
+        atmos.mix_everywhere();
     }
+    let Some(area) = atmos.mix_area.take() else {
+        return false;
+    };
     atmos.mix_gen = tile_map.generation();
+    let area = area.widened(atmos.width, atmos.height);
     let width = usize::from(atmos.width);
     let height = usize::from(atmos.height);
     if atmos.air_mask_gen != Some(tile_map.generation()) {
@@ -58,14 +67,16 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
     } = &mut *atmos;
     // The tiles whose gas moved, for their temperatures after.
     let mut touched: Vec<usize> = Vec::new();
-    for y in 0..height {
+    let (x0, x1) = (usize::from(area.x0), usize::from(area.x1));
+    let (y0, y1) = (usize::from(area.y0), usize::from(area.y1));
+    for y in y0..=y1 {
         let row = y * width;
-        for x in 0..width {
+        for x in x0..=x1 {
             let idx = row + x;
             if !air[idx] {
                 continue;
             }
-            if x + 1 < width && air[idx + 1] {
+            if x < x1 && air[idx + 1] {
                 let b = idx + 1;
                 if mix_pair(
                     amounts,
@@ -79,7 +90,7 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
                     touched.push(b);
                 }
             }
-            if y + 1 < height && air[idx + width] {
+            if y < y1 && air[idx + width] {
                 let b = idx + width;
                 if mix_pair(
                     amounts,
@@ -99,9 +110,10 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
         let total: u64 = amounts.iter().map(|row| u64::from(row[idx])).sum();
         temperatures[idx] = back_energy[idx].checked_div(total).unwrap_or(0) as u32;
     }
-    let moved = !touched.is_empty();
-    atmos.mixing = moved;
-    moved
+    for &idx in &touched {
+        atmos.mix_at(idx);
+    }
+    !touched.is_empty()
 }
 
 /// The gases mixing between two tiles on different levels or grids that
@@ -143,7 +155,7 @@ pub fn mix_across(
         }
         atmos.back_energy[idx] = energy[side];
         atmos.temperatures[idx] = energy[side].checked_div(total).unwrap_or(0) as u32;
-        atmos.mixing = true;
+        atmos.mix_at(idx);
     }
     true
 }
