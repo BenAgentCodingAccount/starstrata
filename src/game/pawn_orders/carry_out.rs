@@ -232,7 +232,8 @@ fn put_down_command(world: &World, who: Entity, item: u64, at: Position) -> Opti
 }
 
 /// Place a site for `action` at `at`, or work on the one that is there.
-/// `None` when they lack the materials or a site for something else is there.
+/// `None` when they lack the materials, a site for something else is
+/// there, or the object there already has a site on another of its tiles.
 fn site_command(
     world: &World,
     who: Entity,
@@ -242,9 +243,17 @@ fn site_command(
     let site = read::with::<ConstructionSite>(world)
         .find(|(e, _)| e.get::<Position>() == Some(&at))
         .map(|(_, site)| site.action);
+    let tiles = crate::game::objects::site_tiles(world, at);
+    let elsewhere = || {
+        read::with::<ConstructionSite>(world).any(|(e, _)| {
+            e.get::<Position>()
+                .is_some_and(|p| *p != at && tiles.contains(p))
+        })
+    };
     match site {
         Some(there) if there == action => Some(PlayerCommand::Interact),
         Some(_) => None,
+        None if elsewhere() => None,
         None => stock::affords(world, who, &action.cost(world.resource::<Defs>()))
             .then_some(PlayerCommand::PlaceSite { action }),
     }

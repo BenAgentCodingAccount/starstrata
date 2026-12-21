@@ -117,3 +117,21 @@ fn the_command_injects_whoever_lies_in_it_from_beside_it() {
     let dose = def().sleeper.dose;
     assert!(given > dose * 9 / 10 && given <= dose, "{given}");
 }
+
+#[test]
+fn it_injects_nothing_into_the_dead() {
+    let (mut engine, at) = in_sleeper();
+    let player = engine.player().unwrap();
+    let mut body = player_body(&engine);
+    body.dead = true;
+    engine.ecs.entity_mut(player).insert(body);
+    let reagent = def().sleeper.reagents[0];
+    let grids = std::mem::take(engine.grids_mut());
+    let done = crate::game::medical::sleeper::inject(&mut engine.ecs, &grids, player, at, reagent);
+    *engine.grids_mut() = grids;
+    assert_eq!(
+        done,
+        Err(crate::game::medical::sleeper::SleeperRefusal::Dead)
+    );
+    assert_eq!(player_body(&engine).reagents.get(reagent), 0);
+}

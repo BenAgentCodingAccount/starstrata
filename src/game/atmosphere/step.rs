@@ -8,6 +8,9 @@ use super::*;
 /// All integer maths. Runs in place using back buffers.
 ///
 /// 1. Tiles that don't hold air are set to empty first (newly built wall, closed door, new Space).
+///    A wall or a closed door pushes its air and energy out to its neighbours that hold air,
+///    shared evenly (remainders to the first, in the order left, right, up, down); only
+///    with no such neighbour is it lost. Air on a tile that became Space is gone.
 /// 2. For each pair of horizontal/vertical neighbours that both hold air, in fixed row-major order
 ///    (right and down neighbour of each tile), work from values at the **start** of the step:
 ///    - Let `a` be the side with higher `total × temperature`, `b` the other.
@@ -72,12 +75,20 @@ pub fn atmosphere_step_covered(
             ..
         } = &mut *atmos;
 
-        // 1. Tiles that don't hold air are set to empty first.
+        // 1. Tiles that don't hold air are set to empty first, a wall's or
+        // a closed door's air pushed out to its neighbours.
         // Also zero their energy.
+        let mut displaced = false;
         for y in 0..height {
             for x in 0..width {
                 if !holds_air(tile_map, x as u16, y as u16) {
                     let idx = y * width + x;
+                    if tile_map.tile(x as u16, y as u16) != Some(TileKind::Space)
+                        && total_amount(amounts, idx) > 0
+                    {
+                        let to = air_neighbours(tile_map, x, y, width, height);
+                        displaced |= displace(amounts, back_energy, idx, &to);
+                    }
                     amounts.iter_mut().for_each(|a| a[idx] = 0);
                     temperatures[idx] = 0;
                     back_energy[idx] = 0;
@@ -238,7 +249,7 @@ pub fn atmosphere_step_covered(
             }
         }
 
-        any_air_moved || any_heat_moved
+        displaced || any_air_moved || any_heat_moved
     };
 
     atmos.dirty = any_activity;
@@ -297,6 +308,61 @@ fn total_amount(amounts: &[Vec<u32>], idx: usize) -> u64 {
 /// Flow between two adjacent tiles that both hold air.
 ///
 /// Returns `true` if any air moved.
+/// The indices of the tiles beside `(x, y)` that hold air, in the order
+/// left, right, up, down.
+fn air_neighbours(
+    tile_map: &TileMap,
+    x: usize,
+    y: usize,
+    width: usize,
+    height: usize,
+) -> Vec<usize> {
+    let mut out = Vec::with_capacity(4);
+    let mut add = |nx: usize, ny: usize| {
+        if holds_air(tile_map, nx as u16, ny as u16) {
+            out.push(ny * width + nx);
+        }
+    };
+    if x > 0 {
+        add(x - 1, y);
+    }
+    if x + 1 < width {
+        add(x + 1, y);
+    }
+    if y > 0 {
+        add(x, y - 1);
+    }
+    if y + 1 < height {
+        add(x, y + 1);
+    }
+    out
+}
+
+/// Push all of tile `from`'s gas and energy out to the tiles `to`, shared
+/// evenly, remainders to the first ones. What doesn't fit (a `u32` or
+/// `u64` already full) stays and is cleared with the tile. Returns whether
+/// anything moved.
+fn displace(amounts: &mut [Vec<u32>], energy: &mut [u64], from: usize, to: &[usize]) -> bool {
+    let k = to.len() as u64;
+    if k == 0 {
+        return false;
+    }
+    let mut moved = false;
+    for row in amounts.iter_mut() {
+        let all = u64::from(row[from]);
+        for (i, &dst) in to.iter().enumerate() {
+            let share = all / k + u64::from((i as u64) < all % k);
+            moved |= move_gas(row, from, dst, share) > 0;
+        }
+    }
+    let all = energy[from];
+    for (i, &dst) in to.iter().enumerate() {
+        let share = all / k + u64::from((i as u64) < all % k);
+        move_energy(energy, from, dst, share);
+    }
+    moved
+}
+
 fn flow_between(
     amounts: &mut [Vec<u32>],
     start_amounts: &[Vec<u32>],

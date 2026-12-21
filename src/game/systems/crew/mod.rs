@@ -129,10 +129,12 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
             .map(|l| crate::game::pathfinding::crew_can_stand(defs(world), l, next.x, next.y))
             .unwrap_or(false);
         match link_side {
-            Some((port, _)) if enterable => {
-                let normal = Heading::from_offset(port.normal.0, port.normal.1);
-                if let (Some(mut f), Some(normal)) = (world.get_mut::<Heading>(entity), normal) {
-                    *f = normal;
+            Some((_, there)) if enterable => {
+                // Facing in the new grid's frame: in from its port, against
+                // that port's normal (the grids may be turned to each other).
+                let inward = Heading::from_offset(-there.normal.0, -there.normal.1);
+                if let (Some(mut f), Some(inward)) = (world.get_mut::<Heading>(entity), inward) {
+                    *f = inward;
                 }
                 if let Some(mut pos) = world.get_mut::<Position>(entity) {
                     *pos = next;

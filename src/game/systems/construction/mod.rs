@@ -58,11 +58,14 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
         return;
     }
 
-    // A site is already there.
+    // A site is already there, or on another tile of the object there
+    // (one object, one job: a second site would take down the floor
+    // under it once the first had taken it away).
+    let tiles = crate::game::objects::site_tiles(world, here);
     let site_exists = world
         .query::<(&Position, &ConstructionSite)>()
         .iter(world)
-        .any(|(pos, _)| *pos == here);
+        .any(|(pos, _)| tiles.contains(pos));
     if site_exists {
         return;
     }
