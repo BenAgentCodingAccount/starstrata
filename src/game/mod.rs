@@ -42,6 +42,7 @@ pub mod power;
 pub mod pull;
 pub mod read;
 pub mod repair;
+pub mod reservations;
 pub mod rng;
 pub mod routine;
 pub mod schedule;

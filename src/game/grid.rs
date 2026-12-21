@@ -175,6 +175,30 @@ pub struct Grid {
     /// ([`Grid::drawn_transform`]). Presentation only: not saved or
     /// hashed, and the simulation never reads it.
     pub previous_transform: GridTransform,
+    /// Whose grid it is. Saved.
+    pub owner: GridOwner,
+}
+
+/// Whose a grid is: the player's, nobody's, or a faction's (by number).
+/// Nothing reads it to decide anything yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum GridOwner {
+    Player,
+    Neutral,
+    Faction(u16),
+}
+
+impl GridOwner {
+    /// Whether it is the player's.
+    pub fn is_player(self) -> bool {
+        self == GridOwner::Player
+    }
+
+    /// Whether `self` is friendly to `other`. For now only an owner to
+    /// itself (no diplomacy yet; neutral grids are friendly to no one).
+    pub fn is_friendly_to(self, other: GridOwner) -> bool {
+        self == other && self != GridOwner::Neutral
+    }
 }
 
 impl Grid {
@@ -215,6 +239,13 @@ impl Grid {
             anchored,
             velocity: GridVelocity::default(),
             previous_transform: transform,
+            // The first grid (the station a game starts on) is the
+            // player's; any other is nobody's until said otherwise.
+            owner: if id == GridId::PRIMARY {
+                GridOwner::Player
+            } else {
+                GridOwner::Neutral
+            },
         }
     }
 }

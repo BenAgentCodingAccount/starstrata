@@ -87,6 +87,7 @@ pub fn follow(world: &mut World, who: Entity, left: Position) {
         return;
     }
     world.entity_mut(thing).insert(left);
+    crate::game::reservations::handled(world, who, thing);
     if let Some(mut path) = world.get_mut::<Path>(thing) {
         path.0.clear();
     }

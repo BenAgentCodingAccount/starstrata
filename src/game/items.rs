@@ -6,7 +6,12 @@
 //! code uses that; these helpers read the built-in copy, for tests and for
 //! code with no world at hand.
 
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
 use crate::game::defs::{Defs, ItemDef};
+use crate::game::equipment::Contents;
+use crate::game::world::{Item, Position};
 
 /// The built-in definition of item kind `id`, if any.
 pub fn item_kind(id: u16) -> Option<&'static ItemDef> {
@@ -19,9 +24,126 @@ pub fn item_of_kind(id: u16, count: u16) -> crate::game::world::Item {
     Defs::builtin().new_item(id, count)
 }
 
+/// Split `take_count` off `item`'s stack, as a stack of its own in the same
+/// place: on the same tile, or in the same container just after it.
+/// `None` for 0, or when the stack is held in a hand or slot (a slot holds
+/// one stack) or is nowhere; `item` itself when that is the whole stack.
+/// The new stack gets a new `PersistId`; any claim on `item`
+/// ([`crate::game::reservations::ReservedFor`]) stays on it alone.
+pub fn split_item_stack(world: &mut World, item: Entity, take_count: u16) -> Option<Entity> {
+    if take_count == 0 {
+        return None;
+    }
+    let stack = *world.get::<Item>(item)?;
+    if stack.stack_count <= take_count {
+        return Some(item);
+    }
+    let at = world.get::<Position>(item).copied();
+    let holder = match at {
+        Some(_) => None,
+        None => Some(container_holding(world, item)?),
+    };
+    world.get_mut::<Item>(item)?.stack_count -= take_count;
+    let part = Item {
+        stack_count: take_count,
+        ..stack
+    };
+    let part = crate::game::spawn_with_id(world, part);
+    match (at, holder) {
+        (Some(at), _) => {
+            world.entity_mut(part).insert(at);
+        }
+        (None, Some(holder)) => {
+            if let Some(mut contents) = world.get_mut::<Contents>(holder) {
+                let after = contents
+                    .0
+                    .iter()
+                    .position(|&e| e == item)
+                    .map_or(0, |i| i + 1);
+                contents.0.insert(after, part);
+            }
+        }
+        (None, None) => {}
+    }
+    Some(part)
+}
+
+/// The container `item` is in, if any.
+fn container_holding(world: &World, item: Entity) -> Option<Entity> {
+    crate::game::read::with::<Contents>(world)
+        .find(|(_, c)| c.0.contains(&item))
+        .map(|(e, _)| e.id())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::reservations::{reserve, ReservedFor};
+    use crate::game::world::PersistId;
+    use crate::game::GameEngine;
+
+    fn steel_at(engine: &mut GameEngine, count: u16) -> Entity {
+        let item = engine.defs().new_item(4, count);
+        engine.spawn_with_id((Position::primary(3, 3), item))
+    }
+
+    fn count(engine: &GameEngine, item: Entity) -> u16 {
+        engine.ecs.get::<Item>(item).unwrap().stack_count
+    }
+
+    #[test]
+    fn nothing_or_the_whole_stack_splits_nothing_off() {
+        let mut engine = GameEngine::new_with_test_room();
+        let item = steel_at(&mut engine, 5);
+        assert_eq!(split_item_stack(&mut engine.ecs, item, 0), None);
+        assert_eq!(split_item_stack(&mut engine.ecs, item, 5), Some(item));
+        assert_eq!(split_item_stack(&mut engine.ecs, item, 9), Some(item));
+        assert_eq!(count(&engine, item), 5);
+    }
+
+    #[test]
+    fn part_of_a_stack_on_the_floor_is_a_new_stack_there_unclaimed() {
+        let mut engine = GameEngine::new_with_test_room();
+        let item = steel_at(&mut engine, 5);
+        reserve(&mut engine.ecs, item, 7, None);
+        let part = split_item_stack(&mut engine.ecs, item, 2).unwrap();
+        assert_ne!(part, item);
+        assert_eq!((count(&engine, item), count(&engine, part)), (3, 2));
+        assert_eq!(
+            engine.ecs.get::<Position>(part),
+            Some(&Position::primary(3, 3))
+        );
+        assert!(engine.ecs.get::<PersistId>(part).is_some());
+        assert!(engine.ecs.get::<ReservedFor>(part).is_none());
+        assert!(engine.ecs.get::<ReservedFor>(item).is_some(), "kept");
+    }
+
+    #[test]
+    fn part_of_a_stack_in_a_container_goes_in_just_after_it() {
+        let mut engine = GameEngine::new_with_test_room();
+        let item = engine.spawn_with_id(engine.defs().new_item(4, 5));
+        let other = engine.spawn_with_id(engine.defs().new_item(2, 1));
+        let bag = engine.spawn_with_id((
+            Position::primary(3, 3),
+            engine.defs().new_item(4, 1),
+            Contents(vec![item, other]),
+        ));
+        let part = split_item_stack(&mut engine.ecs, item, 1).unwrap();
+        assert_eq!(
+            engine.ecs.get::<Contents>(bag).unwrap().0,
+            vec![item, part, other]
+        );
+        assert!(engine.ecs.get::<Position>(part).is_none());
+        assert_eq!((count(&engine, item), count(&engine, part)), (4, 1));
+    }
+
+    #[test]
+    fn a_stack_held_in_a_slot_is_not_split() {
+        let mut engine = GameEngine::new_with_test_room();
+        let item = engine.spawn_with_id(engine.defs().new_item(4, 5));
+        assert_eq!(split_item_stack(&mut engine.ecs, item, 2), None);
+        assert_eq!(count(&engine, item), 5);
+    }
 
     #[test]
     fn item_kind_known() {

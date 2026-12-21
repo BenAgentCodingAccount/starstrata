@@ -23,6 +23,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         velocity: (grid.velocity.x, grid.velocity.y, grid.velocity.angle),
         lowest: grid.levels.lowest(),
         levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
+        owner: grid.owner,
     }
 }
 
@@ -92,6 +93,7 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
         GridTransform { x, y, angle, level },
         record.anchored,
     );
+    grid.owner = record.owner;
     let (vx, vy, vangle) = record.velocity;
     grid.velocity = GridVelocity {
         x: vx,

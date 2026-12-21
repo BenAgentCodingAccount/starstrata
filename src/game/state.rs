@@ -135,6 +135,9 @@ pub enum ComponentRecord {
     /// `GraceWait`: ticks to stay put after the last order. SAVE_VERSION
     /// 57+.
     GraceWait(u16),
+    /// `ReservedFor`: who claimed an item stack, and its hauler.
+    /// SAVE_VERSION 58+.
+    ReservedFor(crate::game::reservations::ReservedFor),
 }
 
 /// Record of a character's `Equipment`.
@@ -191,6 +194,8 @@ pub struct GridRecord {
     /// Every level, lowest first, all the same size. SAVE_VERSION 16+: the
     /// tile fields below were on the grid record before.
     pub levels: Vec<LevelRecord>,
+    /// Whose grid it is (`GridOwner`). SAVE_VERSION 58+.
+    pub owner: crate::game::grid::GridOwner,
 }
 
 /// One level of a grid in a save: its tiles and air.
@@ -299,6 +304,7 @@ mod tests {
                 anchored: true,
                 velocity: (0, 0, 0),
                 lowest: 0,
+                owner: crate::game::grid::GridOwner::Player,
                 levels: vec![LevelRecord {
                     tile_overrides: Default::default(),
                     tile_headings: Default::default(),
