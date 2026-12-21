@@ -346,9 +346,14 @@ fn grid_layer_snapshot(
             deconstruct: matches!(action, SiteAction::Deconstruct),
         })
         .collect();
-    // Nor blueprints: they are ghosts among the marks.
+    // Nor blueprints: they are ghosts among the marks, over the
+    // stockpiles' tints.
     let ghosts = match shown {
-        None => super::ghosts::ghosts(engine, grid, z),
+        None => {
+            let mut marks = super::stockpiles::tints(engine, grid, z);
+            marks.extend(super::ghosts::ghosts(engine, grid, z));
+            marks
+        }
         Some(_) => Vec::new(),
     };
     let entities = render_entities_on(engine, grid, z);

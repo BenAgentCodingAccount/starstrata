@@ -32,6 +32,9 @@ pub struct Level {
     pub light: LightMap,
     /// Which machines are powered, rebuilt by the power system.
     pub power: PowerStatus,
+    /// Stockpile tiles and what each takes, by `(x, y)`
+    /// ([`crate::game::storage::stockpile`]). Saved.
+    pub stockpiles: BTreeMap<(u16, u16), crate::game::defs::StockpileFilter>,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
     /// tile goes back to its definition. Changed only through the methods
@@ -72,6 +75,7 @@ impl Level {
             atmos: Atmosphere::new(w, h),
             light: LightMap::new(w, h),
             power: PowerStatus::new(),
+            stockpiles: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),

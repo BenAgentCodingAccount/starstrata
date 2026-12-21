@@ -47,7 +47,7 @@ fn bad_files_say_what_is_wrong() {
         .unwrap_err()
         .contains("item id 1 is used twice"));
     let no_sheets = items.replace(
-        "(id: 4, name: \"Steel Sheet\", max_stack: 20, mass_g: 1000, volume_ml: 130, sprite: \"entities/items/steel_sheet\"),",
+        "(id: 4, name: \"Steel Sheet\", max_stack: 20, mass_g: 1000, volume_ml: 130, tags: [\"material\"], sprite: \"entities/items/steel_sheet\"),",
         "",
     );
     assert!(parse_with(&no_sheets, "")
@@ -63,6 +63,39 @@ fn bad_files_say_what_is_wrong() {
     assert!(parse_with("[(id: 1,", "")
         .unwrap_err()
         .starts_with("items.ron:"));
+    let no_food: String = BUILTIN
+        .iter()
+        .find(|(file, _)| *file == "stockpiles.ron")
+        .unwrap()
+        .1
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("(filter: Food,"))
+        .map(|line| format!("{line}\n"))
+        .collect();
+    let parsed = Defs::parse(|name| {
+        Ok(match name {
+            "stockpiles.ron" => no_food.clone(),
+            _ => BUILTIN
+                .iter()
+                .find(|(f, _)| *f == name)
+                .unwrap()
+                .1
+                .to_string(),
+        })
+    });
+    assert!(parsed.unwrap_err().contains("Food has 0 entries"));
+}
+
+#[test]
+fn a_stockpile_takes_what_has_its_tags() {
+    let defs = Defs::builtin();
+    let takes = |f, kind| defs.stockpile_takes(f, kind);
+    assert!(takes(StockpileFilter::Materials, 4), "steel");
+    assert!(!takes(StockpileFilter::Materials, 2), "a ration");
+    assert!(takes(StockpileFilter::Food, 2));
+    assert!(takes(StockpileFilter::Fuel, 95), "a fuel canister");
+    assert!(takes(StockpileFilter::All, 1) && takes(StockpileFilter::All, 999));
+    assert!(!takes(StockpileFilter::Weapons, 999), "an unknown kind");
 }
 
 #[test]

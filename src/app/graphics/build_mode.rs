@@ -14,7 +14,7 @@
 //! The build screen of the possessed (B with someone possessed) is apart.
 
 use starstrata::game::construction::{SiteAction, Structure};
-use starstrata::game::defs::{Defs, PaletteTab};
+use starstrata::game::defs::{Defs, PaletteTab, StockpileFilter};
 use starstrata::game::world::{Heading, Position, TileKind};
 use starstrata::game::GameEngine;
 use starstrata::render::build_preview::PreviewTile;
@@ -37,8 +37,11 @@ pub(super) enum BuildTool {
     Place(SiteAction),
     /// Take down the top layer in a rectangle.
     DeconstructRect,
-    /// Cancel the blueprints in a rectangle.
+    /// Cancel the blueprints and sites in a rectangle.
     CancelRect,
+    /// Mark a rectangle a stockpile of this kind, or with `None` take the
+    /// stockpiles in it away.
+    StockpileRect(Option<StockpileFilter>),
 }
 
 /// The tool in hand and where the left button went down with it.
@@ -166,6 +169,12 @@ pub(super) fn palette(defs: &Defs) -> Vec<(Tab, Vec<(String, BuildTool)>)> {
             if tab == Tab::Tools {
                 rows.push(("Mass deconstruct".to_string(), BuildTool::DeconstructRect));
                 rows.push(("Cancel (drag)".to_string(), BuildTool::CancelRect));
+                for filter in StockpileFilter::ALL {
+                    let tool = BuildTool::StockpileRect(Some(filter));
+                    rows.push((tool_name(defs, tool), tool));
+                }
+                let remove = BuildTool::StockpileRect(None);
+                rows.push((tool_name(defs, remove), remove));
             }
             (tab, rows)
         })
@@ -174,13 +183,25 @@ pub(super) fn palette(defs: &Defs) -> Vec<(Tab, Vec<(String, BuildTool)>)> {
 
 /// What the badge says while `tool` is in hand; `None` without one.
 pub(super) fn badge(defs: &Defs, tool: BuildTool) -> Option<String> {
-    let name = match tool {
-        BuildTool::None => return None,
+    if tool == BuildTool::None {
+        return None;
+    }
+    let name = tool_name(defs, tool);
+    Some(format!("TOOL: {name} [right-click or Esc to stop]"))
+}
+
+/// What `tool` is called.
+fn tool_name(defs: &Defs, tool: BuildTool) -> String {
+    match tool {
+        BuildTool::None => String::new(),
         BuildTool::Place(action) => action.label(defs),
         BuildTool::DeconstructRect => "Mass deconstruct".to_string(),
         BuildTool::CancelRect => "Cancel (drag)".to_string(),
-    };
-    Some(format!("TOOL: {name} [right-click or Esc to stop]"))
+        BuildTool::StockpileRect(Some(filter)) => {
+            format!("Stockpile: {} (drag)", defs.stockpile(filter).name)
+        }
+        BuildTool::StockpileRect(None) => "Remove stockpile (drag)".to_string(),
+    }
 }
 
 /// The palette: tabs of tools; picking one takes it in hand. Its first
@@ -331,6 +352,12 @@ pub(super) fn follow(
             ui.say(format!("Cancelled {n}"));
             return;
         }
+        BuildTool::StockpileRect(filter) => {
+            if engine.mark_stockpile(from, to, filter) == 0 {
+                ui.say("No stockpile can go there");
+            }
+            return;
+        }
     };
     if planned == 0 {
         ui.say("Nothing can be planned there");
@@ -377,6 +404,15 @@ pub(super) fn preview(
             .into_iter()
             .map(|at| (at, PreviewTile::Remove))
             .collect(),
+        BuildTool::StockpileRect(filter) => {
+            let shown = if filter.is_some() {
+                PreviewTile::Ok
+            } else {
+                PreviewTile::Remove
+            };
+            let tiles = engine.plan_stockpile(from, to, filter).into_iter();
+            tiles.map(|at| (at, shown)).collect()
+        }
     }
 }
 
@@ -479,12 +515,18 @@ mod tests {
             .filter(|r| r.0 == Tab::Tools)
             .map(|r| (r.1, r.2))
             .collect();
-        assert_eq!(tools.len(), 2);
+        // The drag tools, a stockpile of each kind, taking them away.
+        assert_eq!(tools.len(), 2 + StockpileFilter::ALL.len() + 1);
         assert_eq!(tools[0].1, BuildTool::DeconstructRect);
         assert_eq!(
             (tools[1].0.as_str(), tools[1].1),
             ("Cancel (drag)", BuildTool::CancelRect)
         );
+        let food = BuildTool::StockpileRect(Some(StockpileFilter::Food));
+        assert!(tools.contains(&(&"Stockpile: Food (drag)".to_string(), food)));
+        let remove = tools.last().unwrap();
+        assert_eq!(remove.0, "Remove stockpile (drag)");
+        assert_eq!(remove.1, BuildTool::StockpileRect(None));
     }
 
     #[test]
@@ -525,5 +567,29 @@ mod tests {
         ui.build.tool = BuildTool::DeconstructRect;
         follow(&mut engine, &mut backend, &handler, &mut ui);
         assert!(!ui.build.active());
+    }
+
+    #[test]
+    fn the_stockpile_tool_marks_where_it_is_let_go_and_takes_away() {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.release_player();
+        let mut backend = RenderBackend::new(Box::new(
+            starstrata::render::terminal::TerminalRenderer::new(),
+        ));
+        let handler = WinitInputHandler::default();
+        let mut ui = UiState::default();
+        let at = Position::primary(80, 90);
+        let grid = starstrata::game::grid::GridId::PRIMARY;
+        for filter in [Some(StockpileFilter::Medical), None] {
+            ui.build = BuildMode::with(BuildTool::StockpileRect(filter));
+            ui.build.from = Some(at);
+            follow(&mut engine, &mut backend, &handler, &mut ui);
+            let marked: Vec<_> = engine
+                .stockpiles_on(grid, 0)
+                .into_iter()
+                .map(|t| t.1)
+                .collect();
+            assert_eq!(marked, filter.into_iter().collect::<Vec<_>>());
+        }
     }
 }

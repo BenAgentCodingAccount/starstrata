@@ -22,6 +22,7 @@
 pub mod carried;
 mod components;
 mod fit;
+pub(crate) use fit::room_ahead;
 pub mod kit;
 pub mod load;
 mod moves;

@@ -35,8 +35,18 @@ pub(crate) fn room(
     let (it, def) = item_and_def(world, item)?;
     match target {
         Target::Slot(slot) => slot_room(world, who, item, it, def, slot),
-        Target::Container(container) => container_room(world, item, it, def, container),
+        Target::Container(container) => container_room(world, item, it, def, container, 0),
     }
+}
+
+/// How many of `item`'s stack the container `container` (a storage unit)
+/// would take with `incoming_ml` more already on its way there, by its
+/// rules and the volume left; 0 for none. Nobody's reach counts: a
+/// hauler's job looks ahead ([`crate::game::storage::stockpile`]).
+pub(crate) fn room_ahead(world: &World, item: Entity, container: Entity, incoming_ml: u64) -> u16 {
+    item_and_def(world, item)
+        .and_then(|(it, def)| container_room(world, item, it, def, container, incoming_ml))
+        .unwrap_or(0)
 }
 
 /// [`room`] in a slot: its required slot worn (by something else), the
@@ -81,13 +91,14 @@ fn stack_room(world: &World, held: Entity, it: Item) -> Option<u16> {
 
 /// [`room`] in a container (an item, or a storage unit): it is one, it is
 /// not the item or inside it, it takes the item's size and tags, and has
-/// volume left.
+/// volume left once `incoming_ml` more is in.
 fn container_room(
     world: &World,
     item: Entity,
     it: Item,
     def: &ItemDef,
     container: Entity,
+    incoming_ml: u64,
 ) -> Result<u16, Refusal> {
     let storage = storage_def(world, container).ok_or(Refusal::NotAContainer)?;
     if is_within(world, item, container) {
@@ -102,7 +113,8 @@ fn container_room(
     if !def.has_any_tag(&storage.allows) {
         return Err(Refusal::NotAllowed);
     }
-    let free = u64::from(storage.capacity_ml).saturating_sub(used_ml(world, container));
+    let used = used_ml(world, container) + incoming_ml;
+    let free = u64::from(storage.capacity_ml).saturating_sub(used);
     let units = free / u64::from(def.volume_ml.max(1));
     match u16::try_from(units).unwrap_or(u16::MAX).min(it.stack_count) {
         0 => Err(Refusal::Full),

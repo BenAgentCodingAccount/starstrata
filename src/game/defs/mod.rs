@@ -51,6 +51,7 @@ mod repair;
 mod sharp;
 mod sizes;
 mod slots;
+mod stockpiles;
 mod subfloor;
 mod surgery;
 mod toughness;
@@ -86,6 +87,7 @@ pub use repair::RepairDef;
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
 pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use slots::{SlotDef, SlotFit};
+pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
 pub use toughness::Toughness;
@@ -440,10 +442,12 @@ pub struct Defs {
     pub hitbox: HitboxDef,
     /// The rules of fire.
     pub fire: FireDef,
+    /// What each kind of stockpile takes, one per `StockpileFilter`.
+    pub stockpiles: Vec<StockpileDef>,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 21] = [
+const BUILTIN: [(&str, &str); 22] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -513,6 +517,10 @@ const BUILTIN: [(&str, &str); 21] = [
         include_str!("../../../assets/defs/hitbox.ron"),
     ),
     ("fire.ron", include_str!("../../../assets/defs/fire.ron")),
+    (
+        "stockpiles.ron",
+        include_str!("../../../assets/defs/stockpiles.ron"),
+    ),
 ];
 
 impl Defs {
@@ -536,7 +544,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`, `fire.ron`).
+    /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -576,6 +584,7 @@ impl Defs {
             handling: one("handling.ron", &text)?,
             hitbox: one("hitbox.ron", &text)?,
             fire: one("fire.ron", &text)?,
+            stockpiles: one("stockpiles.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -687,6 +696,7 @@ impl Defs {
         self.validate_surgery()?;
         self.validate_starts_with()?;
         self.validate_subfloor()?;
+        self.validate_stockpiles()?;
         self.validate_outfits()
     }
 

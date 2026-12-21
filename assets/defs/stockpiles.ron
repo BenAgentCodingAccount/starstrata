@@ -1,0 +1,18 @@
+// What each kind of stockpile takes. Crew carry loose items on the
+// player's grids to stockpile tiles that take them (src/game/storage/
+// stockpile): into a storage unit on one, else onto the floor.
+//
+//   filter: the kind (All, Materials, Fuel, Medical, Weapons, Food), one
+//           entry each.
+//   name:   shown in the build palette.
+//   tags:   an item goes there when it has one of these tags (items.ron);
+//           empty: any item.
+//   color:  the tint its tiles are drawn with.
+[
+    (filter: All, name: "All", tags: [], color: (200, 200, 200)),
+    (filter: Materials, name: "Materials", tags: ["material"], color: (210, 160, 90)),
+    (filter: Fuel, name: "Fuel", tags: ["fuel", "cell"], color: (230, 120, 60)),
+    (filter: Medical, name: "Medical", tags: ["medical"], color: (110, 200, 230)),
+    (filter: Weapons, name: "Weapons", tags: ["weapon", "ammo"], color: (220, 80, 80)),
+    (filter: Food, name: "Food", tags: ["food"], color: (130, 210, 110)),
+]

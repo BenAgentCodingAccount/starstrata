@@ -5,6 +5,7 @@
 use super::*;
 
 mod sources;
+mod tidy;
 use crate::game::blueprint::{cancel_blueprint, place_blueprint, unclaimed_missing};
 use crate::game::construction::{SiteAction, Structure};
 use crate::game::equipment::{Contents, Equipment};
@@ -159,7 +160,9 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
             .filter(|j| j.stage == JobStage::Deliver)
             .filter_map(|j| match j.job {
                 JobKind::HaulToBlueprint { source_item, .. } => Some(source_item),
-                JobKind::WorkSite { .. } | JobKind::RefuelReactor { .. } => None,
+                JobKind::WorkSite { .. }
+                | JobKind::RefuelReactor { .. }
+                | JobKind::HaulToStockpile { .. } => None,
             })
             .collect();
         assert!(fetching.len() < 2, "one stack, one hauler");

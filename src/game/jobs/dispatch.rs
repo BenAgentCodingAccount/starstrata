@@ -1,7 +1,8 @@
 //! The dispatcher: at the start of `crew_plan_system`, blueprints that have
 //! all they need become sites, then each open job on the board goes to the
 //! free crew member closest to where it starts (by steps; the lowest
-//! `PersistId` of equals).
+//! `PersistId` of equals). Whoever is still free then gets tidying
+//! ([`super::tidy`]).
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -40,6 +41,18 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
         }
         if free.is_empty() {
             break;
+        }
+    }
+    // Last, tidying, for whoever is still free.
+    for job in super::tidy::tidy_jobs(world, grids, free.len()) {
+        let best = free
+            .iter()
+            .enumerate()
+            .filter_map(|(i, &who)| Some((job_cost(world, grids, who, &job)?, i)))
+            .min();
+        if let Some((_, i)) = best {
+            let who = free.remove(i);
+            world.entity_mut(who).insert(JobAssignment::new(job));
         }
     }
 }

@@ -51,6 +51,7 @@ fn level_record(level: &Level) -> LevelRecord {
     LevelRecord {
         tile_overrides: level.tile_overrides().clone(),
         tile_headings: map.headings().clone(),
+        stockpiles: level.stockpiles.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_wrecks: map.wrecks().clone(),
@@ -112,7 +113,8 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
 /// known tile, one subfloor flag and one known set of laid things per
 /// cell. That also bounds the map's
 /// size by the save's: a small save can't ask for a huge map. Fails too
-/// when a tile state, heading, damage, wall fixture or override is off the map, or a door's or
+/// when a tile state, heading, damage, wall fixture, override or stockpile
+/// tile is off the map, or a door's or
 /// an airlock's state sits on another kind of tile, or a tile is of a
 /// material `defs` has none of for its kind.
 fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
@@ -234,6 +236,10 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         on_map(x, y, "a tile override")?;
         level.set_tile_override(x, y, tile_override.clone());
     }
+    for &(x, y) in record.stockpiles.keys() {
+        on_map(x, y, "a stockpile tile")?;
+    }
+    level.stockpiles.clone_from(&record.stockpiles);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

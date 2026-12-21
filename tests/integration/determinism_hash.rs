@@ -331,7 +331,10 @@ fn determinism_hash_rng_state_sensitivity() {
 /// fuel, its raider and its stocked storage.
 /// Updated for grid names and palette tabs (SAVE_VERSION 65): each grid's
 /// name is saved, and the saved definitions say each buildable kind's tab.
-const DEMO_SCENE_HASH_1000: u64 = 17586964176277492494;
+/// Updated for stockpiles (SAVE_VERSION 66): the saved definitions gained
+/// `stockpiles.ron` and the `material` tag. The demo has no stockpiles, so
+/// nobody tidies.
+const DEMO_SCENE_HASH_1000: u64 = 7267103195156764754;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -512,7 +515,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for fire's definitions (SAVE_VERSION 64).
 /// Updated for the derelict (RTS-P3-05).
 /// Updated for grid names and palette tabs (SAVE_VERSION 65).
-const DEMO_CREW_HASH_3000: u64 = 3061417203928024722;
+/// Updated for stockpiles (SAVE_VERSION 66; saved definitions only).
+const DEMO_CREW_HASH_3000: u64 = 13092627072447503782;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
