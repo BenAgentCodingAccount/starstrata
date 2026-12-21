@@ -94,6 +94,13 @@ pub fn planned(world: &World, at: Position) -> bool {
         || read::with::<ConstructionSite>(world).any(|(e, _)| on(&e))
 }
 
+/// The blueprint for `action` on the very tile `at`, if there is one.
+pub fn waiting_for(world: &World, at: Position, action: SiteAction) -> Option<Entity> {
+    read::with::<Blueprint>(world)
+        .find(|(e, b)| b.action == action && e.get::<Position>() == Some(&at))
+        .map(|(e, _)| e.id())
+}
+
 /// Whether an item at `item_pos` is staged for a blueprint at `bp_pos`:
 /// on the same grid and level, at most one step away (not diagonally).
 pub fn is_in_staging_range(item_pos: Position, bp_pos: Position) -> bool {

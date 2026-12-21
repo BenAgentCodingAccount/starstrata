@@ -53,6 +53,7 @@ fn level_record(level: &Level) -> LevelRecord {
         tile_headings: map.headings().clone(),
         stockpiles: level.stockpiles.clone(),
         batteries: level.batteries.clone(),
+        mining: level.mining.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_wrecks: map.wrecks().clone(),
@@ -116,7 +117,7 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
 /// size by the save's: a small save can't ask for a huge map. Fails too
 /// when a tile state, heading, damage, wall fixture, override or stockpile
 /// tile is off the map, a battery's charge is on no battery or over what it
-/// holds, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
+/// holds, a mining module's work is on no module or already enough, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
 /// material `defs` has none of for its kind.
 fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
@@ -251,6 +252,16 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.batteries.clone_from(&record.batteries);
+    let cycle = defs.mining().mine_ticks * 100;
+    for (&(x, y), &done) in &record.mining {
+        on_map(x, y, "a mining module's work")?;
+        if level.tile_map.tile(x, y) != Some(TileKind::MiningModule) || done >= cycle {
+            return Err(bad(format!(
+                "the tile at ({x}, {y}) is no mining module with {done} work done"
+            )));
+        }
+    }
+    level.mining.clone_from(&record.mining);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

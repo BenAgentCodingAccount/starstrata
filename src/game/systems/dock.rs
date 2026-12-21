@@ -17,22 +17,18 @@ pub fn board_system(world: &mut World) {
     }
 }
 
-/// Put `player` on the next grid.
+/// Put `player` on the next grid with somewhere to stand (an asteroid has
+/// nowhere).
 fn board(world: &mut World, grids: &Grids, player: Entity) {
     let Some(here) = world.get::<Position>(player).copied() else {
         return;
     };
-    let target = grids
-        .iter()
-        .map(|g| g.id)
-        .find(|id| *id > here.grid)
-        .unwrap_or_else(|| grids.primary().id);
-    if target == here.grid {
-        return;
-    }
-    let Some((z, arrival)) = grids.get(target).and_then(|g| {
+    // The grids after this one, then round from the first.
+    let after = grids.iter().filter(|g| g.id > here.grid);
+    let before = grids.iter().filter(|g| g.id < here.grid);
+    let Some((target, z, arrival)) = after.chain(before).find_map(|g| {
         let z = g.levels.base_z();
-        Some((z, arrival_tile(&g.level(z)?.tile_map)?))
+        Some((g.id, z, arrival_tile(&g.level(z)?.tile_map)?))
     }) else {
         return;
     };

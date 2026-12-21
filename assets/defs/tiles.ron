@@ -15,7 +15,9 @@
 //                from whoever builds it (its south side toward them).
 //   light:        light it gives off while powered and not switched off,
 //                 0 to 15 (default 0)
-//   light_color:  (r, g, b) its light is drawn in; drawing only, the game
+//   glow:         light it gives off always, power or not, 0 to 15
+//                 (default 0)
+//   light_color:  (r, g, b) its light and glow are drawn in; drawing only, the game
 //                 spreads light by level alone (default white)
 //   blocks_light: stops light spreading across the level; a door or
 //                 airlock only while closed (default false)
@@ -44,6 +46,17 @@
 //                 what its network has over, up to capacity, and gives up
 //                 to max_discharge_rate a tick when it falls short (only,
 //                 and always, on the Battery tile)
+//   mining:       Some((range_tiles, mine_ticks, yield_per_cycle, helm_pct,
+//                 mounts_on)): a mining module (only, and always, on the
+//                 MiningModule tile). While powered it drills the nearest
+//                 rock with ores in the quarter in front of it, up to
+//                 range_tiles off: each mine_ticks one rock tile goes and
+//                 yield_per_cycle of one of its ores comes out behind the
+//                 hull. helm_pct: percent of that speed while someone flies
+//                 the ship. mounts_on: the hull tiles it can hang on
+//   ores:         [(item id, share)] what a rock holds: mining it gives one
+//                 of them, as likely as its share (default none: it can't
+//                 be mined)
 //   life_support: while powered, each tick, on the tiles reach steps
 //                through air from it (not through walls), nearest first:
 //                Some(Scrub(per_tick, reach)) takes that much carbon
@@ -106,6 +119,9 @@
     (kind: OxygenGenerator, name: "Oxygen generator", stops_shots: true, power_draw: 2, light: 2, light_color: (140, 190, 255), life_support: Some(Oxygen(per_tick: 600, up_to_pa: 21000, reach: 3)), toughness: Some((integrity: 120, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/oxygen_generator"),
     // Wrecks. A broken machine stops shots only where the whole one did.
     (kind: Battery, name: "Battery bank", stops_shots: true, battery: Some((capacity: 12000, max_charge_rate: 10, max_discharge_rate: 20)), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/battery"),
+    // The asteroid, and what mines it. Ores: titanium, rare alloy, flux crystal.
+    (kind: Rock, name: "Asteroid rock", stops_shots: true, walkable: false, glow: 11, light_color: (190, 200, 230), ores: [(96, 6), (97, 3), (98, 1)], sprite: "tiles/rock"),
+    (kind: MiningModule, name: "Mining module", stops_shots: true, walkable: false, power_draw: 12, heading: (oriented: true, sprite_per_heading: true), light: 6, light_color: (255, 200, 120), mining: Some((range_tiles: 6, mine_ticks: 100, yield_per_cycle: 2, helm_pct: 200, mounts_on: [Wall])), toughness: Some((integrity: 200, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/mining_module"),
     (kind: BrokenWindow, name: "Broken window", room: Bound, cross_ticks: 8, path_cost: 30, glass: Some((color: (200, 235, 245), opacity: 200)), sprite: "tiles/window_broken"),
     (kind: BrokenMachine, name: "Broken machine", stops_shots: true, sprite: "tiles/machine_broken"),
 ]

@@ -244,6 +244,18 @@ impl GameEngine {
         let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
         let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
         let derelict = engine.spawn_derelict();
+        // The demo asteroid: rock with ore in it, nobody's, fixed in place.
+        let asteroid = engine.grids_mut().spawn_grid(
+            Levels::single(Level::new(crate::game::demo_scene::build_asteroid())),
+            crate::game::demo_scene::ASTEROID_TRANSFORM,
+            true,
+        );
+        let rock = engine
+            .grids_mut()
+            .get_mut(asteroid)
+            .expect("asteroid just spawned");
+        rock.owner = crate::game::grid::GridOwner::Neutral;
+        rock.name = "Asteroid".to_string();
         // Every storage tile of every grid gets its hidden container, and
         // the station's and the derelict's are stocked.
         crate::game::storage::spawn_units(&mut engine.ecs);

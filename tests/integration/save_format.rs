@@ -532,6 +532,15 @@ fn sample_defs() -> starstrata::game::Defs {
                 max_charge_rate: 2,
                 max_discharge_rate: 3,
             }),
+            mining: Some(starstrata::game::defs::MiningDef {
+                range_tiles: 6,
+                mine_ticks: 100,
+                yield_per_cycle: 2,
+                helm_pct: 200,
+                mounts_on: vec![TileKind::Wall],
+            }),
+            ores: vec![(4, 3)],
+            glow: 2,
             recharge_ticks: 20,
             life_support: Some(starstrata::game::defs::LifeSupport::Scrub {
                 per_tick: 600,
@@ -703,6 +712,7 @@ fn sample_state() -> SimState {
                     .into_iter()
                     .collect(),
                 batteries: [((1, 2), 50)].into_iter().collect(),
+                mining: [((1, 3), 700)].into_iter().collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
                 tile_wrecks: [(
                     (1, 4),
@@ -1086,6 +1096,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // low fuel is told (`warn_below`), reactor faults (decorations' `fault`,
     // the `ReactorFault` component, the `RepairObject` site action).
     (68, 0xda88_d563_9194_0390),
+    // 69: mining (tile kinds `Rock`, 32, and `MiningModule`, 33, and its
+    // structure, tile definitions' `mining`, `ores` and `glow`,
+    // `LevelRecord::mining`).
+    (69, 0x71ed_6ad3_72f1_ac1d),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

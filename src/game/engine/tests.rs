@@ -150,6 +150,8 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::Scrubber
                     | TileKind::OxygenGenerator
                     | TileKind::Battery
+                    | TileKind::Rock
+                    | TileKind::MiningModule
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

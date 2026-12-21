@@ -137,7 +137,8 @@ fn the_free_camera_looks_at_the_derelict_and_back_moving_nobody() {
         "round to the station"
     );
     assert!(engine.look_at_next_grid(false));
-    assert_eq!(engine.view_grid().id, d, "back one: the last grid");
+    assert!(engine.look_at_next_grid(false));
+    assert_eq!(engine.view_grid().id, d, "back two: past the asteroid");
     assert_eq!(engine.canonical_hash(), before, "nobody moved");
 }
 

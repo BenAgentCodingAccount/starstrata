@@ -343,7 +343,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for more reactor fuel in the storage room.
 /// Updated for spacewalks: the shuttle's map has space round its hull, and
 /// it and the station have an airlock chamber.
-const DEMO_SCENE_HASH_1000: u64 = 10479792210599093672;
+/// Updated for mining (SAVE_VERSION 69): the asteroid and the ores.
+const DEMO_SCENE_HASH_1000: u64 = 13294041944613850541;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -531,7 +532,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for more reactor fuel in the storage room.
 /// Updated for spacewalks: the shuttle's map has space round its hull, and
 /// it and the station have an airlock chamber.
-const DEMO_CREW_HASH_3000: u64 = 13412559957621566795;
+/// Updated for mining (SAVE_VERSION 69): the asteroid and the ores.
+const DEMO_CREW_HASH_3000: u64 = 8077397595466809306;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

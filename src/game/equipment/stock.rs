@@ -11,7 +11,7 @@ use super::rules::pick_up;
 use super::{Location, Refusal};
 use crate::game::defs::Defs;
 use crate::game::spawn_with_id;
-use crate::game::world::{Item, Position};
+use crate::game::world::{Item, PersistId, Position};
 
 /// Whether `who` carries at least `count` of each `(kind, count)` in
 /// `cost`.
@@ -81,6 +81,32 @@ pub fn give(world: &mut World, who: Entity, at: Position, kind: u16, count: u16)
     for entity in put_down(world, at, kind, count) {
         let _ = pick_up(world, who, entity, u16::MAX);
     }
+}
+
+/// Put `count` new items of `kind` on the ground at `at`, onto the stacks of
+/// it lying there first (lowest `PersistId` first; none claimed for a job,
+/// burning or scorched), then in new ones.
+pub fn pile_up(world: &mut World, at: Position, kind: u16, count: u16) {
+    let mut stacks: Vec<(u64, Entity)> = crate::game::read::with::<Item>(world)
+        .filter(|(e, item)| {
+            item.item_type_id == kind
+                && e.get::<Position>() == Some(&at)
+                && !e.contains::<crate::game::reservations::ReservedFor>()
+                && !e.contains::<crate::game::fire::Burning>()
+                && !e.contains::<crate::game::fire::ItemCondition>()
+        })
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
+        .collect();
+    stacks.sort_unstable();
+    let mut left = count;
+    for (_, stack) in stacks {
+        if let Some(mut item) = world.get_mut::<Item>(stack) {
+            let more = left.min(item.space_remaining());
+            item.stack_count += more;
+            left -= more;
+        }
+    }
+    put_down(world, at, kind, left);
 }
 
 /// Make `count` new items of `kind` on the ground at `at`, in stacks of at

@@ -61,7 +61,10 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
     // object there (one object, one job: a second site would take down the
     // floor under it once the first had taken it away). Carrying the whole
     // cost, a person places the site at once, with no blueprint first.
-    if crate::game::blueprint::planned(world, here) {
+    // Nor does a blueprint for this very job stand in the way: it gives way
+    // to the site.
+    let waiting = crate::game::blueprint::waiting_for(world, here, command);
+    if waiting.is_none() && crate::game::blueprint::planned(world, here) {
         return;
     }
 
@@ -79,6 +82,9 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
     }
     for &(item_type_id, count) in &cost {
         take_from_inventory(world, actor, item_type_id, count);
+    }
+    if let Some(blueprint) = waiting {
+        crate::game::blueprint::cancel_blueprint(world, blueprint);
     }
 
     // Spawn the site with progress 0.

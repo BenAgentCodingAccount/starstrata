@@ -44,6 +44,7 @@ mod light_color;
 mod materials;
 mod medical;
 mod medicine;
+mod mining;
 mod outfits;
 mod power;
 mod protection;
@@ -82,6 +83,7 @@ pub use medical::{
     ReactionDef, SpillDef, StaminaDef, VacuumDef,
 };
 pub use medicine::{MedicineDef, MedicineKind};
+pub use mining::MiningDef;
 pub use outfits::{OutfitDef, OutfitItem};
 pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
@@ -171,7 +173,11 @@ pub struct TileDef {
     /// [`Light::MAX_LIGHT`]. Default 0.
     #[serde(default)]
     pub light: u8,
-    /// The colour its light is drawn in. Default white.
+    /// Light it gives off always, power or not, up to
+    /// [`Light::MAX_LIGHT`]. Default 0.
+    #[serde(default)]
+    pub glow: u8,
+    /// The colour its light and glow are drawn in. Default white.
     #[serde(default)]
     pub light_color: LightColor,
     /// It stops light spreading across the level; a kind that opens (a
@@ -216,6 +222,14 @@ pub struct TileDef {
     /// ([`crate::game::power::battery`]). Default: none.
     #[serde(default)]
     pub battery: Option<BatteryDef>,
+    /// A mining module: how it drills rock ([`crate::game::mining`]).
+    /// Default: none.
+    #[serde(default)]
+    pub mining: Option<MiningDef>,
+    /// The ores a rock holds, `(item id, share)`: one of them, as likely as
+    /// its share, comes out when it is mined. Default: none, no mining it.
+    #[serde(default)]
+    pub ores: Vec<(u16, u32)>,
     /// How hard it is to break ([`Toughness`]). Default: none, it never
     /// breaks.
     #[serde(default)]
@@ -684,6 +698,7 @@ impl Defs {
             }
         }
         self.validate_power()?;
+        self.validate_mining()?;
         self.validate_fixtures()?;
         self.validate_characters()?;
         self.validate_slots()?;
