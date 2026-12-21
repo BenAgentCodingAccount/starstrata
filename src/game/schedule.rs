@@ -51,7 +51,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// The fixed-order schedule every engine runs:
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → refuel → board → dock → flight → tile_damage → work → power → life_support →
-/// atmosphere
+/// atmosphere → fire
 /// → light → item → projectile → gun → recharge → combat → crew_plan → crew_move → medical →
 /// fall.
 pub(crate) fn default_schedule() -> Schedule {
@@ -86,8 +86,14 @@ pub(crate) fn default_schedule() -> Schedule {
                 crate::game::atmosphere::life_support::life_support_system,
             )
                 .chain(),
-            // Atmosphere runs after power, on a configurable interval.
-            atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL)),
+            // Atmosphere runs after power, on a configurable interval; then
+            // loose items catch fire and burn in the air it left
+            // (`crate::game::fire`). (Nested: at most 20 a tuple.)
+            (
+                atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL)),
+                crate::game::fire::fire_system,
+            )
+                .chain(),
             // Lighting runs after power and atmosphere. It caches the
             // derived light map and recomputes only when its inputs change.
             light_system,

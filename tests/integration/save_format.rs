@@ -384,6 +384,18 @@ fn sample_defs() -> starstrata::game::Defs {
                 damage: 6,
                 kind: starstrata::game::medical::DamageKind::Brute,
             }),
+            burns: Some(starstrata::game::defs::BurnDef {
+                ignite_temp: 60_000,
+                burn_ticks: 200,
+                heat: 1500,
+                oxygen: 450,
+            }),
+            explodes: Some(starstrata::game::defs::ExplosionDef {
+                radius: 3,
+                damage: 120,
+                demolition_pct: 200,
+                heat: 30_000,
+            }),
             id: 1,
             name: "Wrench".to_string(),
             max_stack: 1,
@@ -632,6 +644,9 @@ fn sample_defs() -> starstrata::game::Defs {
         sizes: starstrata::game::Defs::builtin().sizes.clone(),
         handling: starstrata::game::Defs::builtin().handling.clone(),
         hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
+        fire: starstrata::game::defs::FireDef {
+            min_oxygen_pa: 15_000,
+        },
     }
 }
 
@@ -854,6 +869,8 @@ fn sample_components() -> Vec<ComponentRecord> {
         }),
         ComponentRecord::ReactorFuel(5000),
         ComponentRecord::Allegiance(starstrata::game::grid::GridOwner::Faction(2)),
+        ComponentRecord::ItemCondition(40),
+        ComponentRecord::Burning,
     ]
 }
 
@@ -1025,6 +1042,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 63: sides (`Allegiance` on people), the combat AI's aim
     // (`handling.ron` `ai`) and the raider character (`Who::Hostile`).
     (63, 0x8eae_a08b_e7eb_98ce),
+    // 64: fire (`ItemCondition`, `Burning` on items, the items' `burns`
+    // and `explodes`, `fire.ron`).
+    (64, 0xd843_47f8_ed53_f8b3),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

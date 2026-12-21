@@ -32,6 +32,7 @@ mod armor;
 mod blood_bag;
 mod characters;
 mod encumbrance;
+mod fire;
 mod fixtures;
 mod glass;
 mod guns;
@@ -60,6 +61,7 @@ pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
+pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
 pub use fixtures::FixtureDef;
 pub use glass::{DamageArt, GlassDef};
 pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
@@ -421,10 +423,12 @@ pub struct Defs {
     pub handling: HandlingTable,
     /// The shape of a person for shots.
     pub hitbox: HitboxDef,
+    /// The rules of fire.
+    pub fire: FireDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 20] = [
+const BUILTIN: [(&str, &str); 21] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -493,6 +497,7 @@ const BUILTIN: [(&str, &str); 20] = [
         "hitbox.ron",
         include_str!("../../../assets/defs/hitbox.ron"),
     ),
+    ("fire.ron", include_str!("../../../assets/defs/fire.ron")),
 ];
 
 impl Defs {
@@ -516,7 +521,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`).
+    /// `hitbox.ron`, `fire.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -555,6 +560,7 @@ impl Defs {
             sizes: one("sizes.ron", &text)?,
             handling: one("handling.ron", &text)?,
             hitbox: one("hitbox.ron", &text)?,
+            fire: one("fire.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -657,6 +663,7 @@ impl Defs {
         self.validate_guns()?;
         self.validate_handling()?;
         self.validate_hitbox()?;
+        self.validate_fire()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

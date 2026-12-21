@@ -1,0 +1,10 @@
+// The rules of fire. What burns, and how, is each item's `burns` and
+// `explodes` in items.ron; the burning is src/game/fire.
+//
+//   min_oxygen_pa: the least partial pressure of oxygen, in pascals, a
+//               fire catches and keeps burning in. Standard air has
+//               21278 (21% of 101325); fires choke out below about 15%
+//               of an atmosphere.
+(
+    min_oxygen_pa: 15000,
+)

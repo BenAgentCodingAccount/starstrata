@@ -6,7 +6,7 @@ use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
 use crate::game::atmosphere::{
-    atmosphere_step_covered, exchange_across, mix_across, mix_step, MIX_INTERVAL,
+    atmosphere_step_covered, exchange_across, mix_across, mix_step, COOL_EVERY, MIX_INTERVAL,
 };
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
@@ -30,7 +30,8 @@ use crate::game::vertical::{openings, Through};
 ///
 /// Every [`MIX_INTERVAL`] ticks, after those, the gases mix ([`mix_step`]):
 /// each level on its own, then across the same openings and docks
-/// ([`mix_across`]).
+/// ([`mix_across`]). Every [`COOL_EVERY`] ticks, last, every tile is pulled
+/// toward room temperature (`Atmosphere::cool`).
 /// Air openings between a level and the one above, with the upper level's
 /// generation they were found from.
 type Openings = (u64, Vec<(u16, u16)>);
@@ -136,6 +137,15 @@ impl AtmosphereState {
         let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
         if tick.is_multiple_of(MIX_INTERVAL) {
             self.mix(world, grids);
+        }
+        // 4. Every `COOL_EVERY` ticks, the hull pulls each tile toward
+        // room temperature.
+        if tick.is_multiple_of(COOL_EVERY) {
+            for grid in grids.iter_mut() {
+                for (_, level) in grid.levels.iter_mut() {
+                    level.atmos.cool();
+                }
+            }
         }
     }
 

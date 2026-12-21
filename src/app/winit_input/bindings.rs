@@ -57,6 +57,7 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::F8, I::DebugHurt),
         (K::F9, I::DebugHeal),
         (K::F10, I::DebugSpawnRaiders),
+        (K::F11, I::DebugStartFire),
     ]
 };
 
@@ -145,6 +146,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::DebugHurt => (Group::Debug, "Hurt yourself"),
         I::DebugHeal => (Group::Debug, "Heal yourself"),
         I::DebugSpawnRaiders => (Group::Debug, "Bring in armed raiders"),
+        I::DebugStartFire => (Group::Debug, "Set a box alight ahead"),
         _ => return None,
     })
 }

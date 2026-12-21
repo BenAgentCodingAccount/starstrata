@@ -87,6 +87,8 @@ pub enum StarstrataInput {
     DebugHeal,
     /// Debug: bring in three armed raiders near the player's people (F10)
     DebugSpawnRaiders,
+    /// Debug: set a box alight ahead of the player (F11)
+    DebugStartFire,
     /// Climb up the ladder the player stands on (Page Up)
     ClimbUp,
     /// Climb down the ladder the player stands on (Page Down)
@@ -232,6 +234,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::F(8) => Some(StarstrataInput::DebugHurt),
         KeyCode::F(9) => Some(StarstrataInput::DebugHeal),
         KeyCode::F(10) => Some(StarstrataInput::DebugSpawnRaiders),
+        KeyCode::F(11) => Some(StarstrataInput::DebugStartFire),
         _ => Some(StarstrataInput::Skip), // Unknown keys map to Skip
     }
 }

@@ -35,6 +35,21 @@
 //                Gear stacks in layers.ron's order. A picture whose file
 //                is missing is not drawn (one warning when sprites load).
 //                See docs/design/inventory-equipment.md, "Sprite layers".
+//   burns:       how it catches fire and burns (default: it doesn't):
+//                Some((ignite_temp: the air temperature it catches at, in
+//                      hundredths of a kelvin (20 C is 29315),
+//                      burn_ticks: how long it burns before it is gone (a
+//                      stack burns as one),
+//                      heat: how much each tick burning warms a tile of
+//                      standard air, in hundredths of a kelvin,
+//                      oxygen: the oxygen it burns a tick into as much
+//                      carbon dioxide; standard air holds 210000 a tile))
+//                It burns only while the oxygen lasts (fire.ron)
+//   explodes:    how it blows up when burnt through; only what burns
+//                (default: it doesn't): Some((radius: tiles it reaches,
+//                up to 8, damage: at the middle, falling off outward,
+//                demolition_pct: its damage's worth against structures,
+//                heat: as burns' heat, on the middle tile))
 //   size:        its size class (Tiny, Small, Normal, Bulky, Huge), when it
 //                is not the one its mass and volume give in sizes.ron
 //                (default: by mass and volume)
@@ -99,12 +114,12 @@
 //                (default None)
 [
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench"),
-    (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration"),
+    (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration", burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
     (id: 3, name: "Battery", max_stack: 5, mass_g: 450, volume_ml: 250, tags: ["cell"], sprite: "entities/items/battery"),
     (id: 4, name: "Steel Sheet", max_stack: 20, mass_g: 1000, volume_ml: 130, sprite: "entities/items/steel_sheet"),
-    (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, sprite: "entities/items/cable_coil"),
+    (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, sprite: "entities/items/cable_coil", burns: Some((ignite_temp: 70000, burn_ticks: 250, heat: 1500, oxygen: 450))),
     (id: 6, name: "Machine Parts", max_stack: 5, mass_g: 800, volume_ml: 500, sprite: "entities/items/machine_parts"),
-    (id: 7, name: "Grey Jumpsuit", sprite: "entities/items/grey_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
+    (id: 7, name: "Grey Jumpsuit", sprite: "entities/items/grey_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
     (id: 8, name: "Armour Vest", worn_sprite: "entities/worn/armour_vest", sprite: "entities/items/armour_vest", max_stack: 1, mass_g: 3500, volume_ml: 4000, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tool", "light", "tank", "weapon"], armor: Some((covers: [Chest], against: [(kind: Brute, threshold: 8, pct: 50), (kind: Burn, threshold: 4, pct: 30)]))),
     (id: 9, name: "Insulated Gloves", max_stack: 1, mass_g: 150, volume_ml: 300, slots: [Gloves], tags: ["clothing"], sprite: "entities/items/insulated_gloves"),
     (id: 10, name: "Meson Goggles", sprite: "entities/items/meson_goggles", max_stack: 1, mass_g: 80, volume_ml: 150, slots: [Glasses]),
@@ -112,18 +127,18 @@
     (id: 12, name: "Gas Mask", max_stack: 1, mass_g: 600, volume_ml: 1200, slots: [Mask], protection: (breath_mask: true), sprite: "entities/items/gas_mask"),
     (id: 13, name: "Hard Hat", sprite: "entities/items/hard_hat", max_stack: 1, mass_g: 400, volume_ml: 2500, slots: [Head], tags: ["clothing"], armor: Some((covers: [Head], against: [(kind: Brute, threshold: 4, pct: 15)]))),
     (id: 14, name: "Work Boots", sprite: "entities/items/work_boots", max_stack: 1, mass_g: 1200, volume_ml: 2500, slots: [Shoes], tags: ["clothing"]),
-    (id: 15, name: "Tie", sprite: "entities/items/tie", max_stack: 1, mass_g: 50, volume_ml: 100, slots: [Neck], tags: ["clothing"]),
+    (id: 15, name: "Tie", sprite: "entities/items/tie", max_stack: 1, mass_g: 50, volume_ml: 100, slots: [Neck], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 80, heat: 800, oxygen: 250))),
     (id: 16, name: "ID Card", sprite: "entities/items/id_card", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 17, name: "Toolbelt", sprite: "entities/items/toolbelt", max_stack: 1, mass_g: 500, volume_ml: 1500, slots: [Belt], storage: Some((capacity_ml: 4000, max_item_ml: 1000, allows: ["tool"]))),
-    (id: 18, name: "Backpack", sprite: "entities/items/backpack", max_stack: 1, mass_g: 1200, volume_ml: 8000, slots: [Back], storage: Some((capacity_ml: 25000, max_item_ml: 5000))),
-    (id: 19, name: "Box", sprite: "entities/items/box", max_stack: 1, mass_g: 300, volume_ml: 3500, storage: Some((capacity_ml: 3000, max_item_ml: 500))),
+    (id: 18, name: "Backpack", sprite: "entities/items/backpack", max_stack: 1, mass_g: 1200, volume_ml: 8000, slots: [Back], storage: Some((capacity_ml: 25000, max_item_ml: 5000)), burns: Some((ignite_temp: 65000, burn_ticks: 200, heat: 1800, oxygen: 550))),
+    (id: 19, name: "Box", sprite: "entities/items/box", max_stack: 1, mass_g: 300, volume_ml: 3500, storage: Some((capacity_ml: 3000, max_item_ml: 500)), burns: Some((ignite_temp: 50000, burn_ticks: 150, heat: 2000, oxygen: 600))),
     (id: 20, name: "Handcuffs", max_stack: 1, mass_g: 300, volume_ml: 200, slots: [Handcuffs], tags: ["restraint"], sprite: "entities/items/handcuffs"),
     (id: 21, name: "Leg Cuffs", sprite: "entities/items/leg_cuffs", max_stack: 1, mass_g: 600, volume_ml: 400, slots: [Legcuffs], tags: ["legcuff"]),
     (id: 22, name: "Oxygen Tank", max_stack: 1, mass_g: 3000, volume_ml: 3000, slots: [Back], tags: ["tank"], gas_capacity: 120000, sprite: "entities/items/oxygen_tank"),
     (id: 23, name: "Flashlight", max_stack: 1, mass_g: 200, volume_ml: 250, slots: [Belt], tags: ["tool", "light"], sprite: "entities/items/flashlight"),
     (id: 24, name: "Screwdriver", max_stack: 1, mass_g: 80, volume_ml: 60, tags: ["tool"], sprite: "entities/items/screwdriver"),
-    (id: 25, name: "Engineering Jumpsuit", sprite: "entities/items/engineering_jumpsuit", max_stack: 1, mass_g: 500, volume_ml: 1300, slots: [Jumpsuit], tags: ["clothing"]),
-    (id: 26, name: "Cargo Jumpsuit", sprite: "entities/items/cargo_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"]),
+    (id: 25, name: "Engineering Jumpsuit", sprite: "entities/items/engineering_jumpsuit", max_stack: 1, mass_g: 500, volume_ml: 1300, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
+    (id: 26, name: "Cargo Jumpsuit", sprite: "entities/items/cargo_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
     (id: 27, name: "EVA Suit", sprite: "entities/items/eva_suit", max_stack: 1, mass_g: 9000, volume_ml: 9500, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tank", "tool", "light"], protection: (seals: true, cold_pct: 85, heat_pct: 40)),
     (id: 28, name: "EVA Helmet", max_stack: 1, mass_g: 2500, volume_ml: 3800, slots: [Head], tags: ["clothing"], protection: (seals: true, cold_pct: 15, heat_pct: 10, breath_mask: true), sprite: "entities/items/eva_helmet"),
     (id: 29, name: "Bicaridine Pill", max_stack: 10, mass_g: 5, volume_ml: 2, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Bicaridine, 1000)])), sprite: "entities/items/pill_bottle"),
@@ -146,11 +161,11 @@
     (id: 46, name: "Peridaxon Bottle", max_stack: 1, mass_g: 60, volume_ml: 50, tags: ["medical"], medicine: Some((kind: Bottle, capacity: 3000, contents: [(Peridaxon, 3000)])), sprite: "entities/items/bottle"),
     (id: 47, name: "Epinephrine Medipen", sprite: "entities/items/medipen", max_stack: 1, mass_g: 40, volume_ml: 30, tags: ["medical"], medicine: Some((kind: Medipen, ticks: 5, contents: [(Epinephrine, 1000)]))),
     (id: 48, name: "Inaprovaline Medipen", sprite: "entities/items/medipen", max_stack: 1, mass_g: 40, volume_ml: 30, tags: ["medical"], medicine: Some((kind: Medipen, ticks: 5, contents: [(Inaprovaline, 1500)]))),
-    (id: 49, name: "Bruise Pack", sprite: "entities/items/bruise_pack", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Brute, 2000)], ticks: 30))),
+    (id: 49, name: "Bruise Pack", sprite: "entities/items/bruise_pack", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Brute, 2000)], ticks: 30)), burns: Some((ignite_temp: 60000, burn_ticks: 80, heat: 800, oxygen: 250))),
     (id: 50, name: "Suture", sprite: "entities/items/suture", max_stack: 10, mass_g: 10, volume_ml: 20, tags: ["medical"], wound_care: Some((heal: [(Brute, 3000)], stops_bleeding: true, ticks: 50))),
     (id: 51, name: "Ointment", sprite: "entities/items/ointment", max_stack: 6, mass_g: 30, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 2000)], ticks: 30))),
-    (id: 52, name: "Burn Mesh", sprite: "entities/items/burn_mesh", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 3000)], ticks: 50))),
-    (id: 53, name: "Gauze", sprite: "entities/items/gauze", max_stack: 10, mass_g: 10, volume_ml: 30, tags: ["medical"], wound_care: Some((stops_bleeding: true, ticks: 30))),
+    (id: 52, name: "Burn Mesh", sprite: "entities/items/burn_mesh", max_stack: 6, mass_g: 20, volume_ml: 40, tags: ["medical"], wound_care: Some((heal: [(Burn, 3000)], ticks: 50)), burns: Some((ignite_temp: 60000, burn_ticks: 80, heat: 800, oxygen: 250))),
+    (id: 53, name: "Gauze", sprite: "entities/items/gauze", max_stack: 10, mass_g: 10, volume_ml: 30, tags: ["medical"], wound_care: Some((stops_bleeding: true, ticks: 30)), burns: Some((ignite_temp: 60000, burn_ticks: 80, heat: 800, oxygen: 250))),
     (id: 54, name: "First-Aid Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/first_aid_kit", starts_with: [(item: 49, count: 2), (item: 51, count: 2), (item: 53), (item: 47), (item: 61)]),
     (id: 55, name: "Brute Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/brute_kit", starts_with: [(item: 49, count: 3), (item: 53, count: 2), (item: 29, count: 4)]),
     (id: 56, name: "Burn Kit", max_stack: 1, mass_g: 500, volume_ml: 3000, tags: ["medical"], storage: Some((capacity_ml: 2000, max_item_ml: 500, allows: ["medical"])), sprite: "entities/items/burn_kit", starts_with: [(item: 51, count: 3), (item: 52), (item: 30, count: 4)]),
@@ -192,5 +207,5 @@
     (id: 92, name: "Ammo Box", sprite: "entities/items/ammo_box", max_stack: 1, mass_g: 100, volume_ml: 500, tags: ["ammo"], storage: Some((capacity_ml: 400, max_item_ml: 60, allows: ["ammo"])), starts_with: [(item: 90, count: 30), (item: 90, count: 30)]),
     (id: 93, name: "Spent Casing", sprite: "entities/items/casing", max_stack: 50, mass_g: 5, volume_ml: 2),
     (id: 94, name: "Glass Shard", sprite: "entities/items/glass_shard", max_stack: 10, mass_g: 60, volume_ml: 40, tags: ["glass"], sharp: Some((damage: 5, bleed: 10)), melee: Some((damage: 8, kind: Brute, cuts_user_pct: 50)), thrown: Some((damage: 6, kind: Brute))),
-    (id: 95, name: "Fuel Canister", sprite: "entities/items/fuel_canister", max_stack: 4, mass_g: 2000, volume_ml: 1000, tags: ["fuel"]),
+    (id: 95, name: "Fuel Canister", sprite: "entities/items/fuel_canister", max_stack: 4, mass_g: 2000, volume_ml: 1000, tags: ["fuel"], burns: Some((ignite_temp: 52000, burn_ticks: 40, heat: 6000, oxygen: 1800)), explodes: Some((radius: 3, damage: 120, demolition_pct: 200, heat: 30000))),
 ]

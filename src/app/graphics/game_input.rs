@@ -143,6 +143,9 @@ pub(super) fn handle_game_input(
         I::DebugSpawnRaiders => {
             engine.debug_spawn_raiders();
         }
+        I::DebugStartFire => {
+            engine.debug_start_fire();
+        }
         I::ToggleInternals | I::DebugHurt | I::DebugHeal => {
             if let Some(command) = starstrata::render::input::medical_command(input) {
                 engine.enqueue(command);

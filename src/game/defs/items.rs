@@ -105,6 +105,14 @@ pub struct ItemDef {
     /// Throwing it at someone. Nothing reads it yet. Default: none.
     #[serde(default)]
     pub thrown: Option<super::ThrownDef>,
+    /// How it catches fire and burns (`crate::game::fire`). Default: it
+    /// doesn't burn.
+    #[serde(default)]
+    pub burns: Option<super::BurnDef>,
+    /// How it blows up when it has burnt through. Only what burns.
+    /// Default: it doesn't.
+    #[serde(default)]
+    pub explodes: Option<super::ExplosionDef>,
 }
 
 /// One stack a container starts with.

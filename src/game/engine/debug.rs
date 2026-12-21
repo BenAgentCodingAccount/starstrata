@@ -1,0 +1,62 @@
+//! Debug keys acting on the simulation between ticks: bringing raiders
+//! in (until ships bring them), and starting a fire (until something in
+//! the game does).
+
+use super::GameEngine;
+use crate::game::ai::raiders::{places_round, spawn_raider, RAIDER_FACTION};
+use crate::game::equipment::stock;
+use crate::game::fire::set_alight;
+use crate::game::heading::Heading;
+use crate::game::pathfinding::crew_can_stand;
+use crate::game::world::Position;
+
+/// How many raiders the debug key brings.
+const RAIDERS: usize = 3;
+/// How far from the player's people they turn up, in tiles.
+const AWAY: (u16, u16) = (8, 14);
+/// What the debug fire is: a box (`items.ron`), set alight.
+const KINDLING: u16 = 19;
+
+impl GameEngine {
+    /// Debug: bring [`RAIDERS`] armed raiders of [`RAIDER_FACTION`] onto
+    /// the level of the possessed person (else the first of the player's
+    /// people), between 8 and 14 tiles from them. Between ticks, like
+    /// setting a scene. Returns how many came.
+    pub fn debug_spawn_raiders(&mut self) -> usize {
+        let near = self.player().or_else(|| self.first_person());
+        let Some(near) = near.and_then(|who| self.ecs.get::<Position>(who).copied()) else {
+            return 0;
+        };
+        let places = places_round(self.grids(), self.defs(), near, AWAY, RAIDERS);
+        for &at in &places {
+            spawn_raider(&mut self.ecs, at, RAIDER_FACTION);
+        }
+        places.len()
+    }
+
+    /// Debug: a burning box on the tile ahead of the possessed person
+    /// (else the first of the player's people), or under them when
+    /// nobody can stand ahead. Returns where, if anyone was there.
+    pub fn debug_start_fire(&mut self) -> Option<Position> {
+        let who = self.player().or_else(|| self.first_person())?;
+        let here = *self.ecs.get::<Position>(who)?;
+        let (dx, dy) = self
+            .ecs
+            .get::<Heading>(who)
+            .copied()
+            .unwrap_or_default()
+            .offset();
+        let ahead = here
+            .x
+            .checked_add_signed(dx.into())
+            .zip(here.y.checked_add_signed(dy.into()));
+        let level = self.grids().get(here.grid).and_then(|g| g.level(here.z));
+        let at = ahead
+            .filter(|&(x, y)| level.is_some_and(|l| crew_can_stand(self.defs(), l, x, y)))
+            .map_or(here, |(x, y)| here.with_xy(x, y));
+        for item in stock::put_down(&mut self.ecs, at, KINDLING, 1) {
+            set_alight(&mut self.ecs, item);
+        }
+        Some(at)
+    }
+}
