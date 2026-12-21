@@ -827,6 +827,18 @@ fn sample_components() -> Vec<ComponentRecord> {
             required: vec![(4, 2)],
             auto: true,
         }),
+        ComponentRecord::JobAssignment(starstrata::game::jobs::JobAssignment {
+            job: starstrata::game::jobs::JobKind::HaulToBlueprint {
+                blueprint: 3,
+                item_type: 4,
+                count: 2,
+                source: starstrata::game::world::Position::primary(1, 1),
+                source_item: 4,
+                target: starstrata::game::world::Position::primary(2, 2),
+            },
+            stage: starstrata::game::jobs::JobStage::Deliver,
+            acted: false,
+        }),
     ]
 }
 
@@ -984,6 +996,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 59: blueprints (`Blueprint`: a job planned on a tile, waiting for
     // its materials).
     (59, 0xa2d7_7222_f5e1_316c),
+    // 60: jobs (`JobAssignment`: the job someone took off the board, and
+    // how far they are).
+    (60, 0x2346_ccd6_953e_7fbc),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

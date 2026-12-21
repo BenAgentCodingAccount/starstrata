@@ -1,0 +1,136 @@
+//! The job board: what needs doing on the player's grids, worked out afresh
+//! each tick from the world (blueprints, claimed stacks, sites, who is on
+//! what), never kept. Jobs come blueprints first, then sites, each in
+//! `PersistId` order.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::{JobAssignment, JobKind};
+use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
+use crate::game::construction::ConstructionSite;
+use crate::game::equipment::Contents;
+use crate::game::grid::Grids;
+use crate::game::pawn_orders::{beside, can_stand};
+use crate::game::reservations::ReservedFor;
+use crate::game::storage;
+use crate::game::world::{Item, PersistId, Position, WorkingOn};
+use crate::game::{read, Defs};
+
+/// Turn every blueprint on the player's grids that has all it needs into a
+/// site, in `PersistId` order.
+pub fn promote_ready(world: &mut World, grids: &Grids) {
+    for (_, bp, _) in blueprints(world, grids) {
+        try_promote_blueprint(world, grids, bp);
+    }
+}
+
+/// The jobs nobody has taken, in the order they are handed out.
+pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
+    let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
+        .map(|(_, a)| a.job)
+        .collect();
+    let mut jobs = Vec::new();
+    for (bp_id, bp, at) in blueprints(world, grids) {
+        let Some(target) = drop_target(world, grids, bp, at) else {
+            continue;
+        };
+        for (kind, count) in unclaimed_missing(world, bp) {
+            let hauled = taken.iter().any(|job| {
+                matches!(*job, JobKind::HaulToBlueprint { blueprint, item_type, .. }
+                    if blueprint == bp_id && item_type == kind)
+            });
+            let Some((source, source_item)) = (!hauled).then(|| source(world, kind, at)).flatten()
+            else {
+                continue;
+            };
+            jobs.push(JobKind::HaulToBlueprint {
+                blueprint: bp_id,
+                item_type: kind,
+                count,
+                source,
+                source_item,
+                target,
+            });
+        }
+    }
+    jobs.extend(open_sites(world, grids, &taken));
+    jobs
+}
+
+/// The blueprints on the player's grids: `(PersistId, entity, where)`.
+fn blueprints(world: &World, grids: &Grids) -> Vec<(u64, Entity, Position)> {
+    let mut found: Vec<_> = read::with::<Blueprint>(world)
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
+        .filter(|&(_, _, at)| is_players(grids, at))
+        .collect();
+    found.sort_unstable_by_key(|&(id, ..)| id);
+    found
+}
+
+/// Sites on the player's grids that nobody works on or has the job for.
+fn open_sites(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+    let worked: Vec<Position> = read::with::<WorkingOn>(world).map(|(_, w)| w.0).collect();
+    let mut sites: Vec<(u64, Position)> = read::with::<ConstructionSite>(world)
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, *e.get::<Position>()?)))
+        .filter(|&(id, at)| {
+            is_players(grids, at)
+                && !worked.contains(&at)
+                && !taken.contains(&JobKind::WorkSite { site: id, at })
+        })
+        .collect();
+    sites.sort_unstable_by_key(|&(id, _)| id);
+    sites
+        .into_iter()
+        .map(|(site, at)| JobKind::WorkSite { site, at })
+        .collect()
+}
+
+fn is_players(grids: &Grids, at: Position) -> bool {
+    grids.get(at.grid).is_some_and(|g| g.owner.is_player())
+}
+
+/// Where a hauler puts things down for the blueprint `bp` at `at`: on its
+/// tile, or beside it when what it builds would block the tile (so the
+/// hauler does not stand where it is to go up), nobody can stand there (a
+/// wall to take down) or a storage unit would take them in. `None` with
+/// nowhere to put them.
+fn drop_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Option<Position> {
+    let defs = world.resource::<Defs>();
+    let blocking = world
+        .get::<Blueprint>(bp)
+        .is_some_and(|b| blocks(defs, b.action));
+    let fits = |p: Position| can_stand(defs, grids, p) && storage::unit_at(world, p).is_none();
+    (!blocking)
+        .then_some(at)
+        .into_iter()
+        .chain(beside(at).map(|(p, _)| p))
+        .find(|&p| fits(p))
+}
+
+/// The unclaimed stack of `kind` to fetch for a blueprint at `at`: lying
+/// loose, or in a container that lies somewhere. The nearest (the same
+/// level first, then by steps as the crow flies), the lowest `PersistId`
+/// of equals. `(where it is, its PersistId)`.
+fn source(world: &World, kind: u16, at: Position) -> Option<(Position, u64)> {
+    let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
+        .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
+        .collect();
+    let contents = |container: Entity| world.get::<Contents>(container);
+    let place = |item: Entity| {
+        world.get::<Position>(item).copied().or_else(|| {
+            holders
+                .iter()
+                .find(|&&(c, _)| contents(c).is_some_and(|c| c.0.contains(&item)))
+                .map(|&(_, p)| p)
+        })
+    };
+    read::with::<Item>(world)
+        .filter(|(e, item)| item.item_type_id == kind && !e.contains::<ReservedFor>())
+        .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)))
+        .min_by_key(|&(p, id)| {
+            let other_level = (p.grid, p.z) != (at.grid, at.z);
+            let far = p.x.abs_diff(at.x) + p.y.abs_diff(at.y);
+            (other_level, far, id)
+        })
+}

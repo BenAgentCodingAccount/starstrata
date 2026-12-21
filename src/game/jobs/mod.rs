@@ -1,0 +1,181 @@
+//! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
+//! the player's grids (materials to bring to blueprints, sites to work on),
+//! the dispatcher ([`dispatch`]) gives each job to the closest crew member
+//! free to take it, and [`steps`] carries it out a tick at a time, through
+//! the same walking and acting as pawn orders
+//! ([`crate::game::pawn_orders::run`]).
+//!
+//! In `crew_plan_system`, for each person in `PersistId` order: the
+//! possessed and the downed lose their job; orders drop it and come first;
+//! then the wait after orders; then the job; then the shift routine. Free
+//! crew are given jobs at the start of the system, before anyone moves.
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+use serde::{Deserialize, Serialize};
+
+use crate::game::blueprint::{is_in_staging_range, Blueprint};
+use crate::game::grid::Grids;
+use crate::game::pawn_orders::steps_to;
+use crate::game::reservations::{delivered, ReservedFor};
+use crate::game::world::{Path, PersistId, Position};
+use crate::game::{equipment::rules, read, Defs};
+
+pub mod board;
+pub mod dispatch;
+mod steps;
+
+pub(crate) use steps::{mark_acted, step_done, work};
+
+#[cfg(test)]
+mod tests;
+
+/// A job on the board. Things are named by `PersistId`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum JobKind {
+    /// Fetch `count` of `item_type` from the stack `source_item` (lying at
+    /// `source`, or in a container there) and put it down at `target`, in
+    /// staging range of `blueprint`.
+    HaulToBlueprint {
+        blueprint: u64,
+        item_type: u16,
+        count: u16,
+        source: Position,
+        source_item: u64,
+        target: Position,
+    },
+    /// Work on the site `site` at `at` until it is done. Any site: a build,
+    /// a deconstruct or a repair (a blueprint with nothing to bring becomes
+    /// a site at once).
+    WorkSite { site: u64, at: Position },
+}
+
+impl JobKind {
+    /// Where the job starts: where the first walk goes.
+    pub fn start(&self) -> Position {
+        match *self {
+            Self::HaulToBlueprint { source, .. } => source,
+            Self::WorkSite { at, .. } => at,
+        }
+    }
+
+    /// The stage it starts at.
+    fn first_stage(&self) -> JobStage {
+        match self {
+            Self::HaulToBlueprint { .. } => JobStage::Fetch,
+            Self::WorkSite { .. } => JobStage::Work,
+        }
+    }
+}
+
+/// Where in its job someone is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum JobStage {
+    /// Going for the stack and picking it up.
+    Fetch,
+    /// Carrying it to the target and putting it down.
+    Deliver,
+    /// Working on the site.
+    Work,
+}
+
+/// The job someone took from the board, and how far they are. Saved.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobAssignment {
+    pub job: JobKind,
+    pub stage: JobStage,
+    /// The stage's commands were given: it is over once they no longer
+    /// work on its site (as [`crate::game::pawn_orders::OrderQueue`]'s).
+    pub acted: bool,
+}
+
+impl JobAssignment {
+    pub fn new(job: JobKind) -> Self {
+        Self {
+            job,
+            stage: job.first_stage(),
+            acted: false,
+        }
+    }
+}
+
+/// Whether `who` may take `job`: the one hook every rule about who does what
+/// goes through (later, skills). They must be up, not possessed, free of
+/// orders, able to get there, and for a haul have room for some of the
+/// stack.
+pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> bool {
+    job_cost(world, grids, who, job).is_some()
+}
+
+/// How far `who` is from starting `job`, in steps; `None` when they can't
+/// take it ([`can_take_job`]).
+pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option<usize> {
+    if !dispatch::is_free(world, who) {
+        return None;
+    }
+    if let JobKind::HaulToBlueprint { source_item, .. } = *job {
+        let item = by_id(world, source_item)?;
+        if rules::pickup_room(world, who, item) == 0 {
+            return None;
+        }
+    }
+    let here = *world.get::<Position>(who)?;
+    steps_to(world.resource::<Defs>(), grids, here, job.start())
+}
+
+/// Let go of `who`'s job, if any, and stop them walking to it. A stack
+/// they were bringing is set aside no longer, unless it already lies where
+/// it was going: then it stays the blueprint's, carried by nobody.
+pub(crate) fn abort(world: &mut World, who: Entity) {
+    let Some(assignment) = world.entity_mut(who).take::<JobAssignment>() else {
+        return;
+    };
+    if let JobKind::HaulToBlueprint {
+        blueprint,
+        source_item,
+        ..
+    } = assignment.job
+    {
+        let me = world.get::<PersistId>(who).map(|p| p.0);
+        free_haul(world, me, source_item, blueprint);
+    }
+    if let Some(mut path) = world.get_mut::<Path>(who) {
+        path.0.clear();
+    }
+}
+
+/// The stack `item` that `hauler` was bringing to `blueprint`.
+fn free_haul(world: &mut World, hauler: Option<u64>, item: u64, blueprint: u64) {
+    let Some(item) = by_id(world, item) else {
+        return;
+    };
+    let ours = world
+        .get::<ReservedFor>(item)
+        .is_some_and(|c| c.owner == blueprint && c.hauler.is_some() && c.hauler == hauler);
+    if !ours {
+        return;
+    }
+    let bp_at = by_id(world, blueprint).and_then(|bp| world.get::<Position>(bp).copied());
+    let at = world.get::<Position>(item).copied();
+    match (at, bp_at) {
+        (Some(at), Some(bp_at)) if is_in_staging_range(at, bp_at) => delivered(world, item),
+        _ => {
+            world.entity_mut(item).remove::<ReservedFor>();
+        }
+    }
+}
+
+/// The entity with `PersistId` `id`.
+pub(crate) fn by_id(world: &World, id: u64) -> Option<Entity> {
+    read::with::<PersistId>(world)
+        .find(|(_, p)| p.0 == id)
+        .map(|(e, _)| e.id())
+}
+
+/// The blueprint with `PersistId` `id`, and where it is.
+pub(crate) fn blueprint_by_id(world: &World, id: u64) -> Option<(Entity, Position)> {
+    let bp = by_id(world, id)?;
+    world.get::<Blueprint>(bp)?;
+    Some((bp, *world.get::<Position>(bp)?))
+}
