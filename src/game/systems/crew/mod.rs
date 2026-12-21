@@ -291,6 +291,9 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 /// ([`crate::game::pawn_orders`]) and else for their shift routine. Runs before crew_move_system so crew always have a current
 /// path to execute.
 ///
+/// Free crew are first given jobs off the board ([`crate::game::jobs`]);
+/// a job comes after orders and before the routine.
+///
 /// Each tick, for each crew member with a Routine and no orders (its clock
 /// stands still while they have any, as it does while they are possessed):
 /// 1. Decrement phase_ticks_left. When it reaches 0, flip phase, reset to
@@ -308,13 +311,27 @@ pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, Planne
         .get_resource::<crate::game::engine::PossessedActor>()
         .and_then(|p| p.0);
     with_grids(world, |world, grids| {
-        for entity in crew_in_order(world, crew) {
+        let people = crew_in_order(world, crew);
+        // Free crew take jobs off the board (`crate::game::jobs`).
+        crate::game::jobs::dispatch::assign(world, grids, &people);
+        for entity in people {
             // A downed crew member's routine stops (`docs/design/medical.md`, 20),
-            // and so does a possessed one's: the player moves them.
+            // and so does a possessed one's: the player moves them. Both
+            // let go of their job.
             if possessed == Some(entity) || crate::game::medical::is_downed(world, entity) {
+                crate::game::jobs::abort(world, entity);
                 continue;
             }
-            // Orders come before the routine.
+            // Orders come first and drop the job; then the job.
+            if world
+                .get::<crate::game::pawn_orders::OrderQueue>(entity)
+                .is_some()
+            {
+                crate::game::jobs::abort(world, entity);
+            } else if crate::game::jobs::work(world, grids, entity) {
+                continue;
+            }
+            // Orders, or the wait after them, come before the routine.
             if crate::game::pawn_orders::carry_out(world, grids, entity) {
                 continue;
             }

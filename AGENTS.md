@@ -77,7 +77,7 @@ starstrata/
 │   │   ├── people.rs    # Who counts as a person (crew, the possessed, anyone with a body), never only the possessed
 │   │   ├── schedule.rs  # `default_schedule()` (chained bevy `Schedule`, fixed order); `TickCount`, `with_grids`
 │   │   ├── orders.rs    # Commands per actor: `ActorCommand`, everyone's queues, `TickCommands`, `take_commands`
-│   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`)
+│   │   ├── pawn_orders/ # Whole jobs for people nobody possesses: `PawnOrder`, `OrderQueue`, `GraceWait`; walking and acting on them, for jobs too (`carry_out.rs`, run by `crew_plan_system`); who of several should go (`select.rs`)
 │   │   ├── systems/     # Tick systems, one module per area; big ones are `name/mod.rs` + `name/tests.rs`
 │   │   │   ├── movement/        # face_system, movement_system; the encumbered player's step wait (`step_wait.rs`)
 │   │   │   ├── crew/            # crew_plan_system, crew_move_system
@@ -108,8 +108,9 @@ starstrata/
 │   │   ├── atmosphere/  # Air and heat per tile: types (`mod.rs`), one step's maths (`step.rs`)
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`)
 │   │   ├── construction.rs, repair.rs, items.rs   # building sites; mending damage and wrecks (`repair.ron`); item kinds and splitting a stack in place (`split_item_stack`)
-│   │   ├── reservations.rs  # `ReservedFor`: an item stack claimed for a job and its hauler; handling it takes the claim off (nothing claims items yet)
-│   │   ├── blueprint/   # `Blueprint`: a job planned on a tile before it is a site; staged, in transit and missing materials worked out from claimed stacks, promoting to a site, cancelling (nothing places or promotes them from play yet)
+│   │   ├── reservations.rs  # `ReservedFor`: an item stack claimed for a job and its hauler; handling it takes the claim off
+│   │   ├── blueprint/   # `Blueprint`: a job planned on a tile before it is a site; staged, in transit and missing materials worked out from claimed stacks, promoting to a site, cancelling (nothing places them from play yet)
+│   │   ├── jobs/        # Jobs nobody ordered: `JobKind`, `JobAssignment`, `can_take_job` (`mod.rs`); the board, worked out each tick (`board.rs`); handing jobs to the closest free crew (`dispatch.rs`); carrying a job out through the pawn-order runner (`steps.rs`); run by `crew_plan_system`
 │   │   ├── storage/     # Storage units: one hidden container per tile that stores things (Storage, Recharger) (`StorageUnit`), made and removed with the tile
 │   │   ├── structure_damage/  # `hit_tile`: the one rule for damaging tiles (thresholds, breaking; `toughness` in `tiles.ron`, damage kept in `world/tile_damage.rs`)
 │   │   ├── subfloor/    # The subfloor layer's rules: what can be laid or taken up where, and what a floor's removal bares (the sets live in each `TileMap`; kinds in `subfloor.ron`)

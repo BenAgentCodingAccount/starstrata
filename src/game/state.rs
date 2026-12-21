@@ -141,6 +141,9 @@ pub enum ComponentRecord {
     /// `Blueprint`: a job planned on a tile, waiting for its materials.
     /// SAVE_VERSION 59+.
     Blueprint(crate::game::blueprint::Blueprint),
+    /// `JobAssignment`: the job someone took off the board, and how far
+    /// they are. SAVE_VERSION 60+.
+    JobAssignment(crate::game::jobs::JobAssignment),
 }
 
 /// Record of a character's `Equipment`.

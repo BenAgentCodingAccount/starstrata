@@ -10,7 +10,7 @@
 //! going. An item destroyed takes its reservation with it.
 //!
 //! An item has at most one reservation: [`reserve`] refuses a second.
-//! Nothing hands out reservations yet: hauling, when it comes, will.
+//! Haulers claim what they fetch for a blueprint ([`crate::game::jobs`]).
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;

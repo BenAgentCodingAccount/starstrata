@@ -37,27 +37,82 @@ pub(crate) fn carry_out(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(queue) = world.get::<OrderQueue>(who) else {
         return wait_out_grace(world, who);
     };
-    let (Some(&order), Some(&here)) = (queue.orders.front(), world.get::<Position>(who)) else {
+    let Some(&order) = queue.orders.front() else {
         next_order(world, who);
         return true;
+    };
+    run(world, grids, who, order, acted, Holder::Orders);
+    true
+}
+
+/// Whose `order` is carried out: their orders' first, or their job's step
+/// ([`crate::game::jobs`]). Says what to do once it is over or can't be
+/// done, and where to note that its commands were given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Holder {
+    Orders,
+    Job,
+}
+
+/// A tick of carrying out `order` (its commands already given when
+/// `acted`): walk to where it is done from, give its commands there, then
+/// wait for them; tell the holder once it is over or can't be done.
+pub(crate) fn run(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    order: PawnOrder,
+    acted: bool,
+    holder: Holder,
+) {
+    let Some(&here) = world.get::<Position>(who) else {
+        done(world, who, holder);
+        return;
     };
     if acted {
         // Only site work takes more than the tick it was commanded in.
         if world.get::<WorkingOn>(who) != Some(&WorkingOn(order.at())) {
-            next_order(world, who);
+            done(world, who, holder);
         }
-        return true;
+        return;
     }
     if world.get::<Lying>(who).is_some() {
         give_next_tick(world, who, [PlayerCommand::Rest { down: false }]);
     }
     let stands = stands(world, grids, &order);
     if let Some(&(_, face)) = stands.iter().find(|(at, _)| *at == here) {
-        act(world, grids, who, order, face);
+        act(world, grids, who, order, face, holder);
     } else if !is_walking_to(world, who, &stands) {
-        set_out(world, grids, who, here, order, &stands);
+        set_out(world, grids, who, here, order, &stands, holder);
     }
-    true
+}
+
+/// Whether `who` stands where `order` is done from.
+pub(crate) fn at_stand(world: &World, grids: &Grids, who: Entity, order: &PawnOrder) -> bool {
+    let here = world.get::<Position>(who);
+    stands(world, grids, order)
+        .iter()
+        .any(|(at, _)| Some(at) == here)
+}
+
+/// The holder's order is over, or can't be done.
+fn done(world: &mut World, who: Entity, holder: Holder) {
+    match holder {
+        Holder::Orders => next_order(world, who),
+        Holder::Job => crate::game::jobs::step_done(world, who),
+    }
+}
+
+/// The holder's order has had its commands given.
+fn mark_acted(world: &mut World, who: Entity, holder: Holder) {
+    match holder {
+        Holder::Orders => {
+            if let Some(mut queue) = world.get_mut::<OrderQueue>(who) {
+                queue.acted = true;
+            }
+        }
+        Holder::Job => crate::game::jobs::mark_acted(world, who),
+    }
 }
 
 /// Whether `who` is at something no order of theirs began: the site or the
@@ -125,13 +180,14 @@ fn set_out(
     here: Position,
     order: PawnOrder,
     stands: &[Stand],
+    holder: Holder,
 ) {
     let route = commands_for(world, grids, who, order).and_then(|_| {
         let goals = stands.iter().map(|&(at, _)| at);
         shortest_path(world.resource::<Defs>(), grids, here, goals)
     });
     let Some(route) = route else {
-        next_order(world, who);
+        done(world, who, holder);
         return;
     };
     // Walking off stops work and leaves a helm, as a move does.
@@ -142,16 +198,23 @@ fn set_out(
 }
 
 /// `who` stands where the order is done from: do it.
-fn act(world: &mut World, grids: &Grids, who: Entity, order: PawnOrder, face: Option<Heading>) {
+fn act(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    order: PawnOrder,
+    face: Option<Heading>,
+    holder: Holder,
+) {
     if let Some(mut path) = world.get_mut::<Path>(who) {
         path.0.clear();
     }
     let Some(command) = commands_for(world, grids, who, order) else {
-        next_order(world, who);
+        done(world, who, holder);
         return;
     };
     let Some(command) = command else {
-        next_order(world, who); // being there is all of it
+        done(world, who, holder); // being there is all of it
         return;
     };
     // A site can't be placed under someone: wait for them to walk on.
@@ -165,9 +228,7 @@ fn act(world: &mut World, grids: &Grids, who: Entity, order: PawnOrder, face: Op
             dy: h.dy(),
         });
     give_next_tick(world, who, turn.into_iter().chain([command]));
-    if let Some(mut queue) = world.get_mut::<OrderQueue>(who) {
-        queue.acted = true;
-    }
+    mark_acted(world, who, holder);
 }
 
 /// Whether `who` has what `order` takes right now: the materials, the item,
@@ -285,14 +346,14 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
 }
 
 /// The tiles next to `at`, each with the way to face it.
-fn beside(at: Position) -> impl Iterator<Item = Stand> {
+pub(crate) fn beside(at: Position) -> impl Iterator<Item = Stand> {
     Heading::ALL.into_iter().filter_map(move |h| {
         let (x, y) = at.faced(h)?;
         Some((at.with_xy(x, y), Some(h.opposite())))
     })
 }
 
-pub(super) fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
+pub(crate) fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
     grids
         .get(at.grid)
         .and_then(|g| g.level(at.z))
@@ -313,7 +374,7 @@ fn shortest_path(
 
 /// How many steps `from` is from `at`, or from beside it when nobody can
 /// stand there. `None` when there is no way.
-pub(super) fn steps_to(defs: &Defs, grids: &Grids, from: Position, at: Position) -> Option<usize> {
+pub(crate) fn steps_to(defs: &Defs, grids: &Grids, from: Position, at: Position) -> Option<usize> {
     let path = if can_stand(defs, grids, at) {
         find_path_across(grids, defs, from, at)
     } else {

@@ -29,6 +29,7 @@ pub mod grid;
 pub mod guns;
 pub mod heading;
 pub mod items;
+pub mod jobs;
 pub mod level;
 pub mod lighting;
 pub mod look;

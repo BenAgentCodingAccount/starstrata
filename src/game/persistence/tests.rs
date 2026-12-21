@@ -982,6 +982,12 @@ fn every_saved_component_round_trips_in_codec_order() {
             required: vec![(4, 2)],
             auto: false,
         }),
+        ComponentRecord::JobAssignment(crate::game::jobs::JobAssignment::new(
+            crate::game::jobs::JobKind::WorkSite {
+                site: 3,
+                at: Position::primary(1, 1),
+            },
+        )),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

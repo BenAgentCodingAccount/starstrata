@@ -173,7 +173,7 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
 }
 
 /// Whether what `action` builds blocks its tile when done.
-fn blocks(defs: &Defs, action: SiteAction) -> bool {
+pub(crate) fn blocks(defs: &Defs, action: SiteAction) -> bool {
     match action {
         SiteAction::Build(structure) => build_blocks(defs.structure(structure).becomes),
         SiteAction::BuildMaterial(id) => defs.material(id).is_some_and(|m| build_blocks(m.of)),
