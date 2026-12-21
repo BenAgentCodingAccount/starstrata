@@ -651,6 +651,7 @@ fn sample_defs() -> starstrata::game::Defs {
             min_oxygen_pa: 15_000,
         },
         stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
+        skills: starstrata::game::Defs::builtin().skills.clone(),
     }
 }
 
@@ -879,6 +880,7 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Allegiance(starstrata::game::grid::GridOwner::Faction(2)),
         ComponentRecord::ItemCondition(40),
         ComponentRecord::Burning,
+        ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5])),
     ]
 }
 
@@ -1059,6 +1061,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 66: stockpiles (`LevelRecord::stockpiles`, `stockpiles.ron`, the
     // `HaulToStockpile` job).
     (66, 0xc641_4365_d35c_668c),
+    // 67: skills (`ComponentRecord::Skills`, `skills.ron`); site progress
+    // counted to 4000.
+    (67, 0xdea0_198c_c04c_51c3),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

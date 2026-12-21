@@ -34,6 +34,7 @@ pub fn setup_test_room(world: &mut World) -> Entity {
 
     let player = spawn_with_id(world, (player_pos, Player));
     crate::game::equipment::outfit::dress(world, player, Who::Player, None);
+    crate::game::skills::give(world, player, Who::Player, None);
     player
 }
 

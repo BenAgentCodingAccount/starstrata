@@ -1,5 +1,6 @@
 use super::*;
 use crate::game::construction::Structure;
+use crate::game::construction::WORK_PER_TICK;
 use crate::game::medical::DamageKind;
 use crate::game::test_support::*;
 use crate::game::world::{PlayerCommand, WorkingOn};
@@ -427,6 +428,7 @@ fn cleared_orders_do_nothing_more() {
 #[test]
 fn a_game_saved_mid_order_goes_on_the_same() {
     let (mut engine, who) = room();
+    plain_work(&mut engine);
     give(&mut engine, who, 4, 10);
     engine.order(who, build(Structure::Wall, 4, 2));
     engine.order(who, PawnOrder::Move(Position::primary(2, 6)));
@@ -522,16 +524,23 @@ fn waits_then_leaves(engine: &mut GameEngine, who: Entity) {
 #[test]
 fn let_go_mid_build_they_finish_it_at_their_own_pace() {
     let (mut engine, who, site) = possessed_crew();
+    plain_work(&mut engine);
     let here = at(&engine, who);
     start_table(&mut engine, who, site);
     for _ in 0..10 {
         engine.tick();
     }
-    assert_eq!(site_progress(&mut engine, site.x, site.y), Some(20));
+    assert_eq!(
+        site_progress(&mut engine, site.x, site.y),
+        Some(20 * WORK_PER_TICK)
+    );
     engine.release_player();
     for done in 21..40 {
         engine.tick();
-        assert_eq!(site_progress(&mut engine, site.x, site.y), Some(done));
+        assert_eq!(
+            site_progress(&mut engine, site.x, site.y),
+            Some(done * WORK_PER_TICK)
+        );
         assert_eq!(at(&engine, who), here, "stays at it");
     }
     engine.tick();

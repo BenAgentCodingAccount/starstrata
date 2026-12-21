@@ -73,6 +73,7 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         crew: crew.collect(),
         grids: grids.collect(),
         alerts: ui.alerts.alerts.iter().map(|a| a.kind).collect(),
+        skills_open: ui.skills.open,
     }
 }
 
@@ -161,6 +162,7 @@ fn press(
     ui: &mut UiState,
 ) {
     match button {
+        BarButton::Skills => ui.skills.toggle(),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();
             ui.screens.push(BuildPalette::open(engine.defs()));

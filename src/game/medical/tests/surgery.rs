@@ -18,6 +18,8 @@ const TABLE: (u16, u16) = (80, 90);
 /// player beside them; the patient and their `PersistId`.
 fn theatre(surface: TileKind) -> (GameEngine, Entity, u64) {
     let mut engine = GameEngine::new_demo_scene();
+    // Steps go by the surface and the tool here; skill is tested apart.
+    crate::game::test_support::plain_work(&mut engine);
     let mut crew: Vec<(u64, Entity)> =
         crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
             .map(|(e, _)| (e.get::<PersistId>().unwrap().0, e.id()))

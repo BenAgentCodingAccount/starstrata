@@ -1,0 +1,114 @@
+//! Skills: how good each person is at each kind of work, 0 to 10
+//! ([`Skills`], saved). The rules are `skills.ron`
+//! ([`crate::game::defs::SkillsDef`]); this module is what the rest of
+//! the simulation asks:
+//!
+//! - who may take a job ([`may_take`]: the work's `min_level`; orders are
+//!   not held to it), and who of equals goes first (the higher [`level`]);
+//! - how fast a site goes ([`rate`]: the possessed person's own, higher);
+//! - whether finishing fails ([`fails`]: a roll of the `SimRng`, made
+//!   only when the chance is above 0);
+//! - a surgery step's chance and the AI's aim error ([`rate`] too).
+//!
+//! Someone without `Skills` (spawned before skills, or by a test) has the
+//! levels of plain crew.
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+use serde::{Deserialize, Serialize};
+
+use crate::game::construction::SiteAction;
+use crate::game::defs::{Defs, Who};
+pub use crate::game::defs::{Skill, Work, MAX_SKILL, SKILL_COUNT};
+use crate::game::engine::PossessedActor;
+use crate::game::rng::SimRng;
+use crate::game::routine::CrewRole;
+
+#[cfg(test)]
+mod tests;
+
+/// A person's level in each skill, by [`Skill::index`]. Saved.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Skills(pub [u8; SKILL_COUNT]);
+
+impl Skills {
+    /// The level in `skill`.
+    pub fn level(&self, skill: Skill) -> u8 {
+        self.0[skill.index()]
+    }
+}
+
+/// Give `who`, a new person of kind `kind` and `role`, their starting
+/// levels (`skills.ron`); nothing in a world without the `Defs`.
+pub fn give(world: &mut World, who: Entity, kind: Who, role: Option<CrewRole>) {
+    let Some(defs) = world.get_resource::<Defs>() else {
+        return;
+    };
+    let levels = defs.skills.starting(kind, role);
+    world.entity_mut(who).insert(Skills(levels));
+}
+
+/// `who`'s level in `skill`.
+pub fn level(world: &World, who: Entity, skill: Skill) -> u8 {
+    match world.get::<Skills>(who) {
+        Some(skills) => skills.level(skill),
+        None => world.resource::<Defs>().skills.starting(Who::Crew, None)[skill.index()],
+    }
+}
+
+/// `who`'s level in the skill `work` goes by.
+pub fn work_level(world: &World, who: Entity, work: Work) -> u8 {
+    let skill = world.resource::<Defs>().skills.work(work).skill;
+    level(world, who, skill)
+}
+
+/// The kind of work a site for `action` is.
+pub fn work_of(defs: &Defs, action: SiteAction) -> Work {
+    match action {
+        SiteAction::Build(s) if defs.skills.machines.contains(&s) => Work::Machines,
+        SiteAction::Build(_)
+        | SiteAction::BuildMaterial(_)
+        | SiteAction::Mount { .. }
+        | SiteAction::Lay(_) => Work::Build,
+        SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => {
+            Work::Deconstruct
+        }
+        SiteAction::Repair(_) => Work::Repair,
+    }
+}
+
+/// Whether `who` is skilled enough to take `work` as a job.
+pub fn may_take(world: &World, who: Entity, work: Work) -> bool {
+    let min = world.resource::<Defs>().skills.work(work).min_level;
+    work_level(world, who, work) >= min
+}
+
+/// How well `who` does `work`, in percent of a plain worker: the
+/// possessed person's rate when they are the one possessed.
+pub fn rate(world: &World, who: Entity, work: Work) -> u32 {
+    let def = world.resource::<Defs>().skills.work(work);
+    let level = work_level(world, who, work);
+    let possessed = world
+        .get_resource::<PossessedActor>()
+        .is_some_and(|p| p.0 == Some(who));
+    if possessed {
+        def.possessed.at(level)
+    } else {
+        def.rate.at(level)
+    }
+}
+
+/// The chance, in 1/1000, that `who` finishing `work` fails.
+pub fn fail_permille(world: &World, who: Entity, work: Work) -> u32 {
+    let def = world.resource::<Defs>().skills.work(work);
+    def.fail_permille.at(work_level(world, who, work)).min(1000)
+}
+
+/// Whether `who` finishing `work` fails: a roll of the `SimRng`, made
+/// only when the chance is above 0 (so work that never fails draws
+/// nothing).
+pub fn fails(world: &mut World, who: Entity, work: Work) -> bool {
+    let chance = fail_permille(world, who, work);
+    chance > 0 && world.resource_mut::<SimRng>().range(1, 1000) <= chance
+}

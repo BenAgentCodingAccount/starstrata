@@ -13,6 +13,7 @@ use crate::game::guns::{ammo, stance, Stance};
 use crate::game::orders::give_next_tick;
 use crate::game::rng::SimRng;
 use crate::game::schedule::TickCount;
+use crate::game::skills;
 use crate::game::trig::rotate;
 use crate::game::world::{PersistId, PlayerCommand, Position};
 
@@ -31,7 +32,8 @@ pub fn engage(world: &mut World, who: Entity, target: Position) -> Option<Player
             return None;
         }
         let from = *world.get::<Position>(who)?;
-        let (x, y) = aim(world, from, target);
+        let error = aim_error(world, who);
+        let (x, y) = aim(world, from, target, error);
         PlayerCommand::Fire { x, y }
     } else {
         PlayerCommand::Reload
@@ -49,14 +51,22 @@ fn shooting_tick(world: &World, who: Entity) -> bool {
     (tick + id).is_multiple_of(every)
 }
 
+/// How far off `who` aims, in 1/100 degree: `handling.ron`'s `aim_error`
+/// divided by their Shooting rate ([`skills::rate`], Combat): a better
+/// shot misses by less.
+pub fn aim_error(world: &World, who: Entity) -> u32 {
+    let base = world.resource::<Defs>().handling.ai.aim_error;
+    let rate = skills::rate(world, who, skills::Work::Shooting).max(1);
+    base * 100 / rate
+}
+
 /// The point the AI aims at, standing at `from`, for someone at `target`:
-/// their middle, turned about the shooter by up to `aim_error` either way
+/// their middle, turned about the shooter by up to `error` either way
 /// (two draws, so near the middle more often than not).
-pub fn aim(world: &mut World, from: Position, target: Position) -> (i64, i64) {
+pub fn aim(world: &mut World, from: Position, target: Position, error: u32) -> (i64, i64) {
     let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
     let muzzle = (middle(from.x), middle(from.y));
     let off = (middle(target.x) - muzzle.0, middle(target.y) - muzzle.1);
-    let error = world.resource::<Defs>().handling.ai.aim_error;
     let mut rng = world.resource_mut::<SimRng>();
     let sum = i64::from(rng.range(0, error)) + i64::from(rng.range(0, error));
     let turn = ((sum - i64::from(error)) * 65536 / 36000) as u16;

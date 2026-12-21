@@ -5,7 +5,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::allegiance::Allegiance;
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, Who};
 use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::medical::{BloodType, Body};
@@ -28,6 +28,7 @@ pub fn spawn_raider(world: &mut World, at: Position, side: GridOwner) -> Entity 
     let defs = world.resource::<Defs>();
     let pistol = defs.new_item(PISTOL, 1);
     let magazine = defs.new_item(PISTOL_MAGAZINE, 1);
+    let skills = crate::game::skills::Skills(defs.skills.starting(Who::Hostile, None));
     let pistol = spawn_with_id(world, pistol);
     let magazine = spawn_with_id(world, magazine);
     let mut equipment = Equipment::default();
@@ -38,6 +39,7 @@ pub fn spawn_raider(world: &mut World, at: Position, side: GridOwner) -> Entity 
         (
             at,
             Allegiance(side),
+            skills,
             Body::whole(BloodType::default()),
             equipment,
             Path(Vec::new()),

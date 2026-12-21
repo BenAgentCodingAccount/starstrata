@@ -15,6 +15,7 @@ fn model() -> BarModel {
             (GridId(3), "Derelict".to_string(), false),
         ],
         alerts: vec![AlertKind::LowFuel, AlertKind::CrewDown],
+        skills_open: false,
     }
 }
 

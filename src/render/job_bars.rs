@@ -3,7 +3,7 @@
 //! above each person treating someone. Screen-sized and never darkened, so
 //! they read at any zoom; none where the possessed person can't see.
 
-use crate::game::construction::SITE_WORK_TICKS;
+use crate::game::construction::SITE_WORK;
 use crate::game::medical::Treating;
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::graphics::camera::Camera;
@@ -55,7 +55,7 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
     let site = |s: &SiteView, at| Job {
         at,
         done: s.progress,
-        total: SITE_WORK_TICKS,
+        total: SITE_WORK,
         fill: if s.deconstruct {
             DECONSTRUCT_FILL
         } else {
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn a_begun_site_has_one_bar_filled_as_far_as_the_work() {
         let (engine, mut snapshot, camera, (x, y)) = scene(40.0);
-        snapshot.sites = vec![site(x, y, SITE_WORK_TICKS / 2), site(x + 1, y, 0)];
+        snapshot.sites = vec![site(x, y, SITE_WORK / 2), site(x + 1, y, 0)];
         push_job_bars(&mut snapshot, &engine, &camera);
         assert_eq!(texts(&snapshot), ["50%"], "nothing on one not begun");
         let widths: Vec<_> = snapshot
@@ -198,7 +198,7 @@ mod tests {
     #[test]
     fn zoomed_out_there_is_a_bar_and_no_number() {
         let (engine, mut snapshot, camera, (x, y)) = scene(6.0);
-        snapshot.sites = vec![site(x, y, SITE_WORK_TICKS)];
+        snapshot.sites = vec![site(x, y, SITE_WORK)];
         push_job_bars(&mut snapshot, &engine, &camera);
         assert_eq!(snapshot.ui.len(), 2);
     }
@@ -242,7 +242,7 @@ mod tests {
     #[test]
     fn jobs_out_of_sight_show_no_bar() {
         let (engine, mut snapshot, camera, (x, y)) = scene(40.0);
-        snapshot.sites = vec![site(x, y, 5), site(x + 1, y, 5)];
+        snapshot.sites = vec![site(x, y, SITE_WORK / 8), site(x + 1, y, SITE_WORK / 8)];
         snapshot.grids.sight = Some(SightField {
             origin: (i32::from(x), i32::from(y)),
             side: 1,

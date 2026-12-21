@@ -237,6 +237,7 @@ mod tests {
     fn work_goes_on_for_someone_no_longer_possessed() {
         use crate::game::construction::{SiteAction, Structure};
         let mut engine = engine_with_test_room();
+        plain_work(&mut engine);
         let player = engine.player().unwrap();
         let other = person(&mut engine, 2, 2);
         give(&mut engine, player, 4, 10);

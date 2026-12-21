@@ -177,7 +177,7 @@ fn armed_crew_shoot_back_and_the_ai_aims_off_by_up_to_its_error() {
     let middle = (25 * TILE + TILE / 2, 5 * TILE + TILE / 2);
     let mut widest = 0.0f64;
     for _ in 0..200 {
-        let (x, y) = aim(&mut engine.ecs, from, to);
+        let (x, y) = aim(&mut engine.ecs, from, to, error);
         let (dx, dy) = ((x - (5 * TILE + TILE / 2)) as f64, (y - middle.1) as f64);
         widest = widest.max(dy.atan2(dx).abs().to_degrees());
         assert!((x - middle.0).abs() < TILE, "about as far away");

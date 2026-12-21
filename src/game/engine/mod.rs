@@ -22,7 +22,7 @@ use bevy_ecs::world::World;
 use super::demo_scene::setup_demo_scene;
 use super::test_room::setup_test_room;
 use crate::game::atmosphere::Atmosphere;
-use crate::game::construction::{ConstructionSite, SiteAction, SITE_WORK_TICKS};
+use crate::game::construction::{ConstructionSite, SiteAction, SITE_WORK};
 use crate::game::grid::{Grid, GridId, GridTransform, Grids};
 use crate::game::level::{Level, Levels};
 use crate::game::lighting::LightMap;
@@ -480,7 +480,7 @@ impl GameEngine {
     /// A treatment under way (`Treating`) reports first, with its item
     /// kind. Otherwise it is work on a construction site: the
     /// player has `WorkingOn` for a tile they face that holds a site. The
-    /// progress is the site's, out of [`SITE_WORK_TICKS`]. A site waiting at
+    /// progress is the site's, out of [`SITE_WORK`]. A site waiting at
     /// full progress for its tile to clear still reports, at 100%.
     pub fn player_action(&self) -> Option<crate::game::PlayerAction> {
         use crate::game::{PlayerAction, PlayerActionKind};
@@ -533,7 +533,7 @@ impl GameEngine {
         Some(PlayerAction {
             kind,
             progress,
-            total: SITE_WORK_TICKS,
+            total: SITE_WORK,
         })
     }
 

@@ -1,14 +1,14 @@
 //! The dispatcher: at the start of `crew_plan_system`, blueprints that have
 //! all they need become sites, then each open job on the board goes to the
-//! free crew member closest to where it starts (by steps; the lowest
-//! `PersistId` of equals). Whoever is still free then gets tidying
+//! free crew member closest to where it starts (by steps; of equals the
+//! most skilled at the work, then the lowest `PersistId`). Whoever is still free then gets tidying
 //! ([`super::tidy`]).
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::board::{open_jobs, promote_ready};
-use super::{job_cost, JobAssignment};
+use super::{job_cost, JobAssignment, JobKind};
 use crate::game::engine::PossessedActor;
 use crate::game::grid::Grids;
 use crate::game::medical::{is_downed, Treating};
@@ -30,12 +30,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     }
     let jobs = open_jobs(world, grids);
     for job in jobs {
-        let best = free
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &who)| Some((job_cost(world, grids, who, &job)?, i)))
-            .min();
-        if let Some((_, i)) = best {
+        if let Some(i) = best_for(world, grids, &free, &job) {
             let who = free.remove(i);
             world.entity_mut(who).insert(JobAssignment::new(job));
         }
@@ -45,16 +40,27 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     }
     // Last, tidying, for whoever is still free.
     for job in super::tidy::tidy_jobs(world, grids, free.len()) {
-        let best = free
-            .iter()
-            .enumerate()
-            .filter_map(|(i, &who)| Some((job_cost(world, grids, who, &job)?, i)))
-            .min();
-        if let Some((_, i)) = best {
+        if let Some(i) = best_for(world, grids, &free, &job) {
             let who = free.remove(i);
             world.entity_mut(who).insert(JobAssignment::new(job));
         }
     }
+}
+
+/// Of `free`, the one to take `job`: the closest by steps, then the most
+/// skilled at its work ([`super::job_work`]), then the lowest `PersistId`
+/// (`free` is in that order). Its index in `free`.
+fn best_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind) -> Option<usize> {
+    let work = super::job_work(world, job);
+    free.iter()
+        .enumerate()
+        .filter_map(|(i, &who)| {
+            let cost = job_cost(world, grids, who, job)?;
+            let skill = work.map_or(0, |w| crate::game::skills::work_level(world, who, w));
+            Some((cost, std::cmp::Reverse(skill), i))
+        })
+        .min()
+        .map(|(.., i)| i)
 }
 
 /// Whether `who` is crew free to take a job: up, not possessed, with no

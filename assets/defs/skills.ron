@@ -1,0 +1,41 @@
+// Skills: each kind of person's starting levels, and the rules of the work
+// each skill governs (src/game/skills). Levels go from 0 to 10.
+//
+//   profiles: starting levels by who (Player, Crew, Hostile) and, for
+//             crew, role (Some(Engineer), ...; None: anyone of that who
+//             without an entry of their own). A skill not listed is 0.
+//   work:     one entry per kind of work:
+//     skill:          the skill it goes by
+//     min_level:      the least level to take it as a job (default 0);
+//                     orders given to someone are not held to it
+//     rate:           how well it goes, in percent of a plain worker's,
+//                     (base, per_level): speed on a site; for Surgery, a
+//                     step's chance is scaled by it (at most certain); for
+//                     Shooting, the AI's aim error is divided by it
+//                     (default 100)
+//     possessed:      the rate of the possessed person, in its place
+//                     (default 200)
+//     fail_permille:  the chance in 1/1000 that finishing the work fails
+//                     (default 0); a failed site loses fail_loses_pct of
+//                     its work
+//   machines:  the structures whose building is Machines work, not Build.
+(
+    profiles: [
+        (who: Player, levels: {Engineering: 2, Construction: 2, Medicine: 2, Combat: 2}),
+        (who: Crew, levels: {Engineering: 1, Construction: 1, Medicine: 1, Combat: 1}),
+        (who: Crew, role: Some(Engineer), levels: {Engineering: 4, Construction: 3, Medicine: 1, Combat: 1}),
+        (who: Crew, role: Some(Quartermaster), levels: {Engineering: 1, Construction: 2, Medicine: 1, Combat: 2}),
+        (who: Hostile, levels: {Combat: 3}),
+    ],
+    work: [
+        (work: Build, skill: Construction, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 100, per_level: -15)),
+        (work: Machines, skill: Engineering, min_level: 2, rate: (base: 70, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 150, per_level: -20)),
+        (work: Deconstruct, skill: Construction, rate: (base: 90, per_level: 10), possessed: (base: 200, per_level: 10)),
+        (work: Repair, skill: Engineering, min_level: 1, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 100, per_level: -15)),
+        (work: Refuel, skill: Engineering, min_level: 1),
+        (work: Surgery, skill: Medicine, rate: (base: 70, per_level: 6), possessed: (base: 70, per_level: 6)),
+        (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10)),
+    ],
+    machines: [Airlock, Machine, Helm, CableRiser, Recharger, Scrubber, OxygenGenerator, Sleeper, BodyScanner],
+    fail_loses_pct: 50,
+)

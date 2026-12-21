@@ -55,6 +55,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
         ),
     );
     dress(world, player, Who::Player, None);
+    crate::game::skills::give(world, player, Who::Player, None);
     entities.push(player);
 
     // Crew: spawn at home bunks with roles and routines per #87.
@@ -91,6 +92,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
             ),
         );
         dress(world, entity, Who::Crew, Some(*role));
+        crate::game::skills::give(world, entity, Who::Crew, Some(*role));
         entities.push(entity);
     }
 

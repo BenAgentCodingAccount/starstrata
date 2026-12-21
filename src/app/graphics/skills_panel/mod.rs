@@ -1,0 +1,131 @@
+//! The skills panel ([`starstrata::render::ui::skills_elements`]), the
+//! same with someone possessed and in the free camera, open beside the
+//! game as the inventory panel is. K, its tab (beside the inventory's,
+//! with someone possessed) or the free camera bar's Skills button open
+//! and close it.
+//!
+//! It shows the possessed person; with nobody possessed, the selected:
+//! one sheet, and with several a row of their names along its top to pick
+//! whose (the pick is kept while they stay selected, else the first).
+//! Clicks on it are its own.
+
+use starstrata::game::GameEngine;
+use starstrata::render::ui::{
+    chooser_at, panel_rect, skills_elements, skills_tab_elements, skills_tab_rect, SkillsPanelView,
+    UiElement,
+};
+use starstrata::render::{RenderBackend, StarstrataInput};
+
+use super::glue::window_to_fb;
+use super::state::UiState;
+use crate::app::winit_input::WinitInputHandler;
+
+/// The panel's state between frames.
+#[derive(Debug, Default)]
+pub(super) struct SkillsPanel {
+    pub open: bool,
+    /// Whose sheet was picked from the row of names.
+    pick: Option<u64>,
+}
+
+impl SkillsPanel {
+    /// Open it, or close it when open.
+    pub fn toggle(&mut self) {
+        self.open = !self.open;
+    }
+}
+
+/// What the panel shows now.
+pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
+    let ids = match engine.player_id() {
+        Some(id) => vec![id],
+        None => ui.selection.ids().to_vec(),
+    };
+    let people: Vec<(u64, String)> = ids
+        .into_iter()
+        .filter_map(|id| Some((id, engine.skill_sheet(id)?.name.to_string())))
+        .collect();
+    let picked = ui.skills.pick.filter(|p| people.iter().any(|q| q.0 == *p));
+    let shown = picked.or(people.first().map(|p| p.0));
+    SkillsPanelView {
+        sheet: shown.and_then(|id| engine.skill_sheet(id)),
+        people,
+    }
+}
+
+fn win(backend: &RenderBackend) -> (u32, u32) {
+    (backend.width(), backend.height())
+}
+
+/// The tab (with someone possessed), then the open panel.
+pub(super) fn elements(
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &UiState,
+) -> Vec<UiElement> {
+    let w = win(backend);
+    let cursor = handler
+        .cursor
+        .filter(|_| !ui.screens.any_open())
+        .map(|(x, y)| {
+            let (fx, fy) = window_to_fb(handler, backend, x as i32, y as i32);
+            (fx as i32, fy as i32)
+        });
+    let mut out = Vec::new();
+    if engine.player().is_some() {
+        let on = cursor.is_some_and(|(x, y)| skills_tab_rect(w).contains(x, y));
+        out.extend(skills_tab_elements(w, ui.skills.open, on));
+    }
+    if ui.skills.open {
+        out.extend(skills_elements(&view(engine, ui), w, cursor));
+    }
+    out
+}
+
+/// Whether framebuffer pixel `fb` is on the tab or the open panel.
+pub(super) fn covers(
+    (fx, fy): (f32, f32),
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) -> bool {
+    let (x, y) = (fx as i32, fy as i32);
+    let w = win(backend);
+    let on_tab = engine.player().is_some() && skills_tab_rect(w).contains(x, y);
+    on_tab || (ui.skills.open && panel_rect(&view(engine, ui), w).contains(x, y))
+}
+
+/// Take `input` if it is a click on the tab or the open panel: the tab
+/// opens or closes it, a name in the row picks whose sheet shows.
+/// Returns whether it was taken.
+pub(super) fn click(
+    input: StarstrataInput,
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) -> bool {
+    use StarstrataInput as I;
+    let (I::MouseLeft { x, y } | I::MouseRight { x, y }) = input else {
+        return false;
+    };
+    let fb = window_to_fb(handler, backend, x, y);
+    if !covers(fb, engine, backend, ui) {
+        return false;
+    }
+    if !matches!(input, I::MouseLeft { .. }) {
+        return true;
+    }
+    let (px, py) = (fb.0 as i32, fb.1 as i32);
+    let w = win(backend);
+    if engine.player().is_some() && skills_tab_rect(w).contains(px, py) {
+        ui.skills.toggle();
+    } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
+        ui.skills.pick = Some(id);
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests;

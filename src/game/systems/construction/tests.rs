@@ -1,6 +1,7 @@
 //! Unit tests for construction systems.
 
 use super::*;
+use crate::game::construction::WORK_PER_TICK;
 use crate::game::defs::Defs;
 use crate::game::test_support::*;
 
@@ -486,6 +487,7 @@ fn full_inventory_refund_drops_overflow_on_player_tile() {
 #[test]
 fn wall_site_waits_when_done_while_crew_on_tile_then_finishes() {
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     // Player at (5,5) facing down; Wall site at (5,6) (empty).
     give(&mut engine, player, 4, 1);
@@ -908,6 +910,7 @@ fn place_site_ignored_when_crew_or_reactor_on_tile() {
 fn waiting_site_stays_at_full_progress() {
     use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     give(&mut engine, player, 4, 1);
     spawn_crew_at(&mut engine, 4, 6);
@@ -926,7 +929,7 @@ fn waiting_site_stays_at_full_progress() {
         engine.tick();
     }
     assert_eq!(engine.tile_map().tile(5, 6), Some(TileKind::Floor));
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(40));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(40 * WORK_PER_TICK));
 }
 
 #[test]
@@ -960,6 +963,7 @@ fn end_to_end_pickup_place_and_finish_wall() {
 fn place_site_starts_work_without_interact() {
     use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     // Give the player a Steel Sheet (kind 4, count 1).
     give(&mut engine, player, 4, 1);
@@ -969,7 +973,7 @@ fn place_site_starts_work_without_interact() {
     });
     engine.tick();
     // Site placed and work auto-started (a tick's work on the placement tick).
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(2));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(2 * WORK_PER_TICK));
     assert!(engine.ecs.get::<WorkingOn>(player).is_some());
     // No Interact enqueued - just keep ticking.
     for _ in 0..19 {
@@ -987,6 +991,7 @@ fn place_site_starts_work_without_interact() {
 fn face_away_stops_work_and_turning_back_does_not_resume() {
     use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     give(&mut engine, player, 4, 1);
     // Player at (5,5) facing down: Wall site at (5,6), work auto-starts.
@@ -996,19 +1001,19 @@ fn face_away_stops_work_and_turning_back_does_not_resume() {
     for _ in 0..5 {
         engine.tick();
     }
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(10));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(10 * WORK_PER_TICK));
 
     // Turning to the direction already faced keeps working.
     engine.enqueue(PlayerCommand::Face { dx: 0, dy: 1 });
     engine.tick();
     assert!(engine.ecs.get::<WorkingOn>(player).is_some());
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(12));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(12 * WORK_PER_TICK));
 
     // Turning away stops the work; the site keeps its progress.
     engine.enqueue(PlayerCommand::Face { dx: 1, dy: 0 });
     engine.tick();
     assert!(engine.ecs.get::<WorkingOn>(player).is_none());
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(12));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(12 * WORK_PER_TICK));
 
     // Turning back doesn't resume by itself...
     engine.enqueue(PlayerCommand::Face { dx: 0, dy: 1 });
@@ -1016,19 +1021,20 @@ fn face_away_stops_work_and_turning_back_does_not_resume() {
         engine.tick();
     }
     assert!(engine.ecs.get::<WorkingOn>(player).is_none());
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(12));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(12 * WORK_PER_TICK));
 
     // ...E (Interact) does.
     engine.enqueue(PlayerCommand::Interact);
     engine.tick();
     assert!(engine.ecs.get::<WorkingOn>(player).is_some());
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(14));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(14 * WORK_PER_TICK));
 }
 
 #[test]
 fn place_deconstruct_site_starts_work_without_interact() {
     use crate::game::construction::SiteAction;
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     // Turn (5,6) into a Wall with subfloor so deconstruct gives Floor + refund.
     let _ = engine.tile_map_mut().set_subfloor(5, 6, true);
@@ -1039,7 +1045,7 @@ fn place_deconstruct_site_starts_work_without_interact() {
     });
     engine.tick();
     // Site placed and work auto-started (a tick's work on the placement tick).
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(2));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(2 * WORK_PER_TICK));
     assert!(engine.ecs.get::<WorkingOn>(player).is_some());
     // No Interact enqueued - just keep ticking.
     for _ in 0..19 {
@@ -1058,6 +1064,7 @@ fn place_deconstruct_site_starts_work_without_interact() {
 fn rejected_place_site_keeps_existing_work() {
     use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     // Give Steel Sheet for the first Wall site.
     give(&mut engine, player, 4, 1);
@@ -1069,7 +1076,7 @@ fn rejected_place_site_keeps_existing_work() {
     for _ in 0..3 {
         engine.tick(); // 3 work ticks
     }
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(8));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(8 * WORK_PER_TICK));
     assert!(engine.ecs.get::<WorkingOn>(player).is_some());
     // Now enqueue a failing PlaceSite (Build Machine with no Machine Parts).
     engine.enqueue(PlayerCommand::PlaceSite {
@@ -1080,7 +1087,7 @@ fn rejected_place_site_keeps_existing_work() {
     let working_on = engine.ecs.get::<WorkingOn>(player).expect("WorkingOn kept");
     assert_eq!(working_on.0.xy(), (5, 6));
     // Progress should have continued.
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(10));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(10 * WORK_PER_TICK));
     // No new Machine site should exist.
     assert_eq!(sites_at(&mut engine, 5, 6), 1); // Only the Wall site
                                                 // Machine site not placed at all (invalid action for Floor anyway, but also rejected due to missing materials)
@@ -1092,6 +1099,7 @@ fn rejected_place_site_keeps_existing_work() {
 fn move_pauses_auto_work_and_e_resumes() {
     use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     // Give Steel Sheet for Wall site.
     give(&mut engine, player, 4, 1);
@@ -1104,13 +1112,13 @@ fn move_pauses_auto_work_and_e_resumes() {
     for _ in 0..4 {
         engine.tick();
     }
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(10));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(10 * WORK_PER_TICK));
     // Move right (away from site) - this pauses work, keeps progress.
     engine.enqueue_move(MoveIntent::right());
     engine.tick();
     // WorkingOn removed, progress stays.
     assert!(engine.ecs.get::<WorkingOn>(player).is_none());
-    assert_eq!(site_progress(&mut engine, 5, 6), Some(10));
+    assert_eq!(site_progress(&mut engine, 5, 6), Some(10 * WORK_PER_TICK));
     // Move back to (5,5) and face down toward the site.
     // (MoveIntent::left would set facing left; we need facing down.)
     if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
@@ -1239,6 +1247,7 @@ fn a_refund_to_a_player_without_equipment_lands_on_its_tile() {
 fn a_cable_is_laid_covered_bared_and_taken_up() {
     use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     engine
         .tile_map_mut()
@@ -1381,6 +1390,7 @@ fn ticks_to_wall(engine: &mut GameEngine) -> u16 {
 fn the_possessed_work_twice_as_fast_and_work_adds_up() {
     let start = || {
         let mut engine = engine_with_test_room();
+        plain_work(&mut engine);
         engine.release_player();
         wall_site(&mut engine);
         let who = work_on_wall(&mut engine, (4, 6), Heading::E);
@@ -1401,6 +1411,7 @@ fn the_possessed_work_twice_as_fast_and_work_adds_up() {
 #[test]
 fn a_wall_waits_for_the_possessed_to_step_off_it() {
     let mut engine = engine_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     engine
         .ecs

@@ -153,6 +153,8 @@ pub enum ComponentRecord {
     ItemCondition(u16),
     /// `Burning`: an item on fire. SAVE_VERSION 64+.
     Burning,
+    /// `Skills`: a person's skill levels. SAVE_VERSION 67+.
+    Skills(crate::game::skills::Skills),
 }
 
 /// Record of a character's `Equipment`.

@@ -75,7 +75,10 @@ pub fn operate(
         },
         None => open.ok_or(SurgeryRefusal::WrongTool)?,
     };
-    let chance = chance(world, grids, held_item.map(|i| i.item_type_id), at);
+    // Scaled by the surgeon's Medicine, never past certain.
+    let skill = crate::game::skills::rate(world, who, crate::game::skills::Work::Surgery);
+    let chance =
+        (chance(world, grids, held_item.map(|i| i.item_type_id), at) * skill / 100).min(100);
     let roll = world.resource_mut::<SimRng>().range(1, 100);
     if roll > chance {
         fail(world, patient, op.organ);

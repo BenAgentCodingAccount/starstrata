@@ -1,6 +1,7 @@
 //! Unit tests for `GameEngine`: construction, ticks, queued commands and accessors.
 
 use super::*;
+use crate::game::construction::{SITE_WORK, WORK_PER_TICK};
 use crate::game::test_support::*;
 
 #[test]
@@ -171,6 +172,7 @@ fn player_action_reports_build_progress_until_done() {
     use crate::game::construction::{SiteAction, Structure};
     use crate::game::{PlayerAction, PlayerActionKind};
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let player = engine.player().unwrap();
     assert_eq!(engine.player_action(), None, "idle player has no action");
     give(&mut engine, player, 4, 1);
@@ -185,8 +187,8 @@ fn player_action_reports_build_progress_until_done() {
         action,
         PlayerAction {
             kind: PlayerActionKind::Build(Structure::Wall),
-            progress: 26,
-            total: 40,
+            progress: 26 * WORK_PER_TICK,
+            total: SITE_WORK,
         }
     );
     assert_eq!(action.percent(), 65);
@@ -206,6 +208,7 @@ fn player_action_reports_what_is_deconstructed() {
     use crate::game::construction::SiteAction;
     use crate::game::PlayerActionKind;
     let mut engine = GameEngine::new_with_test_room();
+    plain_work(&mut engine);
     let _ = engine.tile_map_mut().set_tile(5, 6, TileKind::Wall);
     engine.enqueue(PlayerCommand::PlaceSite {
         action: SiteAction::Deconstruct,
@@ -216,7 +219,7 @@ fn player_action_reports_what_is_deconstructed() {
         action.kind,
         PlayerActionKind::Deconstruct(TileKind::Wall, None)
     );
-    assert_eq!(action.progress, 2);
+    assert_eq!(action.progress, 2 * WORK_PER_TICK);
 }
 
 #[test]

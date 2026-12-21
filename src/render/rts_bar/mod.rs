@@ -45,6 +45,8 @@ pub enum BarButton {
     Grid(GridId),
     /// An alert pill, by its place in [`BarModel::alerts`].
     Alert(usize),
+    /// Opens or closes the skills panel (K).
+    Skills,
 }
 
 /// What the bar shows.
@@ -57,6 +59,8 @@ pub struct BarModel {
     /// `(grid, name, in view)`.
     pub grids: Vec<(GridId, String, bool)>,
     pub alerts: Vec<AlertKind>,
+    /// Whether the skills panel is open (its button lit).
+    pub skills_open: bool,
 }
 
 /// The text on an alert's pill.
@@ -108,6 +112,12 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         fill: lit(model.tool == Some(t)),
         dot: None,
     });
+    let skills = Item {
+        button: BarButton::Skills,
+        text: "Skills (K)".to_string(),
+        fill: lit(model.skills_open),
+        dot: None,
+    };
     let tabs = model.grids.iter().map(|(id, name, on)| Item {
         button: BarButton::Grid(*id),
         text: name.clone(),
@@ -127,7 +137,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         dot: None,
     });
     vec![
-        tools.into_iter().chain(tabs).collect(),
+        tools.into_iter().chain([skills]).chain(tabs).collect(),
         crew.collect(),
         alerts.collect(),
     ]
