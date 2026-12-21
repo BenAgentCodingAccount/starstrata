@@ -1,0 +1,277 @@
+//! Blueprints: a job planned on a tile, waiting for its materials, before
+//! it becomes a [`ConstructionSite`] anyone can work on.
+//!
+//! A blueprint costs nothing to place. Its materials are brought to it and
+//! left lying on or beside its tile (in **staging range**: same grid and
+//! level, at most one step away), each stack claimed for it by a
+//! [`ReservedFor`] naming the blueprint's `PersistId`. Nothing about them is
+//! counted on the blueprint: what is staged, on its way and still missing is
+//! worked out from the items themselves each time it is asked
+//! ([`staged_counts`], [`in_transit_counts`], [`missing_materials`],
+//! [`unclaimed_missing`]), so a stack taken away (which takes its claim off)
+//! is missing again at once. Two blueprints side by side never count each
+//! other's stacks: a claim names one.
+//!
+//! Once nothing is missing, [`try_promote_blueprint`] uses up exactly what
+//! it needs, frees what is left over, and puts a site where it was. A
+//! recipe may need more than one person can carry: several trips stage it.
+//! [`cancel_blueprint`] frees its materials where they lie.
+//!
+//! Nothing places blueprints from play yet, nor promotes them: hauling will.
+//! A person who carries the whole cost still places a site straight away
+//! (`PlayerCommand::PlaceSite`).
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+use serde::{Deserialize, Serialize};
+
+use crate::game::construction::{build_blocks, ConstructionSite, SiteAction};
+use crate::game::defs::Defs;
+use crate::game::grid::Grids;
+use crate::game::read;
+use crate::game::reservations::ReservedFor;
+use crate::game::world::{Item, PersistId, Position};
+
+/// A planned job on the tile it stands on (its `Position`). Saved.
+#[derive(Component, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Blueprint {
+    /// What the site it becomes will do.
+    pub action: SiteAction,
+    /// What it takes, `(item kind, count)`: the action's cost when it was
+    /// placed.
+    pub required: Vec<(u16, u16)>,
+    /// Whether people bring its materials on their own, unasked (for
+    /// hauling; nothing reads it yet).
+    pub auto: bool,
+}
+
+/// Plan `action` at `at`. `None` (nothing placed) when the action can't be
+/// done there (as for a site, [`crate::game::objects::site_options_at`] or
+/// the wall fixture options of its side) or a blueprint or site is already
+/// on the tile or on another tile of the object there.
+pub fn place_blueprint(
+    world: &mut World,
+    grids: &Grids,
+    at: Position,
+    action: SiteAction,
+    auto: bool,
+) -> Option<Entity> {
+    if !can_be_done(world, grids, at, action) || planned(world, at) {
+        return None;
+    }
+    let required = action.cost(world.resource::<Defs>()).into_owned();
+    let blueprint = Blueprint {
+        action,
+        required,
+        auto,
+    };
+    Some(crate::game::spawn_with_id(world, (at, blueprint)))
+}
+
+/// Whether `action` can be done at `at` as the tile is now.
+fn can_be_done(world: &World, grids: &Grids, at: Position, action: SiteAction) -> bool {
+    let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
+        return false;
+    };
+    let map = &level.tile_map;
+    match action {
+        SiteAction::Mount { side, .. } | SiteAction::Unmount { side } => {
+            let defs = world.resource::<Defs>();
+            crate::game::fixtures::options(defs, map, at.x, at.y, side).contains(&action)
+        }
+        _ => crate::game::objects::site_options_at(world, map, at).contains(&action),
+    }
+}
+
+/// Whether a blueprint or a site is on `at`, or on another tile of the
+/// object there.
+pub fn planned(world: &World, at: Position) -> bool {
+    let tiles = crate::game::objects::site_tiles(world, at);
+    let on =
+        |e: &bevy_ecs::world::EntityRef| e.get::<Position>().is_some_and(|p| tiles.contains(p));
+    read::with::<Blueprint>(world).any(|(e, _)| on(&e))
+        || read::with::<ConstructionSite>(world).any(|(e, _)| on(&e))
+}
+
+/// Whether an item at `item_pos` is staged for a blueprint at `bp_pos`:
+/// on the same grid and level, at most one step away (not diagonally).
+pub fn is_in_staging_range(item_pos: Position, bp_pos: Position) -> bool {
+    (item_pos.grid, item_pos.z) == (bp_pos.grid, bp_pos.z)
+        && item_pos.x.abs_diff(bp_pos.x) + item_pos.y.abs_diff(bp_pos.y) <= 1
+}
+
+/// What has been brought for the blueprint `bp_id` at `bp_pos` and left
+/// there: stacks claimed for it, carried by nobody, lying in staging range.
+/// `(kind, count)` by kind.
+pub fn staged_counts(world: &World, bp_id: u64, bp_pos: Position) -> Vec<(u16, u16)> {
+    tally(claimed(world, bp_id).filter(|c| {
+        c.claim.hauler.is_none() && c.at.is_some_and(|at| is_in_staging_range(at, bp_pos))
+    }))
+}
+
+/// What is on its way to the blueprint `bp_id`: stacks claimed for it that
+/// someone carries. `(kind, count)` by kind.
+pub fn in_transit_counts(world: &World, bp_id: u64) -> Vec<(u16, u16)> {
+    tally(claimed(world, bp_id).filter(|c| c.claim.hauler.is_some()))
+}
+
+/// What the blueprint `bp` still needs staged before it can become a site.
+/// Empty when nothing is missing, or `bp` is no blueprint.
+pub fn missing_materials(world: &World, bp: Entity) -> Vec<(u16, u16)> {
+    let Some((id, at, blueprint)) = blueprint_of(world, bp) else {
+        return Vec::new();
+    };
+    less(&blueprint.required, &staged_counts(world, id, at))
+}
+
+/// What the blueprint `bp` still needs that nobody has brought or is
+/// bringing: what a hauler should go and fetch.
+pub fn unclaimed_missing(world: &World, bp: Entity) -> Vec<(u16, u16)> {
+    let Some((id, at, blueprint)) = blueprint_of(world, bp) else {
+        return Vec::new();
+    };
+    let staged = less(&blueprint.required, &staged_counts(world, id, at));
+    less(&staged, &in_transit_counts(world, id))
+}
+
+/// Take the blueprint `bp` away: every stack claimed for it is freed where
+/// it is, nothing is lost.
+pub fn cancel_blueprint(world: &mut World, bp: Entity) {
+    if let Some(id) = world.get::<PersistId>(bp).map(|p| p.0) {
+        free_claims(world, id);
+    }
+    if world.get::<Blueprint>(bp).is_some() {
+        world.despawn(bp);
+    }
+}
+
+/// Turn the blueprint `bp` into a site once nothing is missing, the job
+/// can still be done there, and nobody stands where what it builds would
+/// block: its staged materials are used up (exactly what it needs, the
+/// lowest `PersistId` stacks first; the rest freed where they lie), and a
+/// site with no progress takes its place. Returns the site.
+pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Option<Entity> {
+    let (id, at, blueprint) = blueprint_of(world, bp)?;
+    if !missing_materials(world, bp).is_empty() || !can_be_done(world, grids, at, blueprint.action)
+    {
+        return None;
+    }
+    if blocks(world.resource::<Defs>(), blueprint.action)
+        && crate::game::systems::person_at(world, at)
+    {
+        return None;
+    }
+    use_up(world, id, at, &blueprint.required);
+    free_claims(world, id);
+    world.despawn(bp);
+    let site = ConstructionSite {
+        action: blueprint.action,
+        progress: 0,
+    };
+    Some(crate::game::spawn_with_id(world, (at, site)))
+}
+
+/// Whether what `action` builds blocks its tile when done.
+fn blocks(defs: &Defs, action: SiteAction) -> bool {
+    match action {
+        SiteAction::Build(structure) => build_blocks(defs.structure(structure).becomes),
+        SiteAction::BuildMaterial(id) => defs.material(id).is_some_and(|m| build_blocks(m.of)),
+        SiteAction::Repair(repair) => build_blocks(repair.of),
+        _ => false,
+    }
+}
+
+/// Use up `required` from the stacks staged for `id` at `at`, lowest
+/// `PersistId` first, splitting the last stack of a kind when it has more.
+fn use_up(world: &mut World, id: u64, at: Position, required: &[(u16, u16)]) {
+    let mut staged: Vec<Claimed> = claimed(world, id)
+        .filter(|c| c.claim.hauler.is_none() && c.at.is_some_and(|p| is_in_staging_range(p, at)))
+        .collect();
+    staged.sort_by_key(|c| c.id);
+    for &(kind, count) in required {
+        let mut need = count;
+        for stack in staged.iter().filter(|c| c.kind == kind) {
+            if need == 0 {
+                break;
+            }
+            let take = need.min(stack.count);
+            if let Some(part) = crate::game::items::split_item_stack(world, stack.item, take) {
+                crate::game::equipment::despawn_tree(world, part);
+            }
+            need -= take;
+        }
+    }
+}
+
+/// Free every stack claimed for `id`.
+fn free_claims(world: &mut World, id: u64) {
+    let items: Vec<Entity> = claimed(world, id).map(|c| c.item).collect();
+    for item in items {
+        world.entity_mut(item).remove::<ReservedFor>();
+    }
+}
+
+/// An item stack claimed for a blueprint.
+struct Claimed {
+    item: Entity,
+    id: u64,
+    kind: u16,
+    count: u16,
+    at: Option<Position>,
+    claim: ReservedFor,
+}
+
+/// Every item stack claimed for `id`.
+fn claimed(world: &World, id: u64) -> impl Iterator<Item = Claimed> + '_ {
+    read::with::<ReservedFor>(world)
+        .filter(move |(_, c)| c.owner == id)
+        .filter_map(|(e, &claim)| {
+            let item = e.get::<Item>()?;
+            Some(Claimed {
+                item: e.id(),
+                id: e.get::<PersistId>().map_or(u64::MAX, |p| p.0),
+                kind: item.item_type_id,
+                count: item.stack_count,
+                at: e.get::<Position>().copied(),
+                claim,
+            })
+        })
+}
+
+/// The counts of `stacks`, summed by kind.
+fn tally(stacks: impl Iterator<Item = Claimed>) -> Vec<(u16, u16)> {
+    let mut out: Vec<(u16, u16)> = Vec::new();
+    for c in stacks {
+        match out.iter_mut().find(|(k, _)| *k == c.kind) {
+            Some((_, n)) => *n = n.saturating_add(c.count),
+            None => out.push((c.kind, c.count)),
+        }
+    }
+    out.sort_unstable();
+    out
+}
+
+/// `want` less `have`, kind by kind; what is left over, in `want`'s order.
+fn less(want: &[(u16, u16)], have: &[(u16, u16)]) -> Vec<(u16, u16)> {
+    want.iter()
+        .filter_map(|&(kind, n)| {
+            let got = have.iter().find(|(k, _)| *k == kind).map_or(0, |(_, g)| *g);
+            let left = n.saturating_sub(got);
+            (left > 0).then_some((kind, left))
+        })
+        .collect()
+}
+
+/// The blueprint `bp`: its `PersistId`, its tile and itself.
+fn blueprint_of(world: &World, bp: Entity) -> Option<(u64, Position, Blueprint)> {
+    let blueprint = world.get::<Blueprint>(bp)?.clone();
+    Some((
+        world.get::<PersistId>(bp)?.0,
+        *world.get::<Position>(bp)?,
+        blueprint,
+    ))
+}
+
+#[cfg(test)]
+mod tests;

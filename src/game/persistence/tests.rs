@@ -977,6 +977,11 @@ fn every_saved_component_round_trips_in_codec_order() {
             owner: 9,
             hauler: Some(1),
         }),
+        ComponentRecord::Blueprint(crate::game::blueprint::Blueprint {
+            action: SiteAction::Deconstruct,
+            required: vec![(4, 2)],
+            auto: false,
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

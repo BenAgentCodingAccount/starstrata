@@ -138,6 +138,9 @@ pub enum ComponentRecord {
     /// `ReservedFor`: who claimed an item stack, and its hauler.
     /// SAVE_VERSION 58+.
     ReservedFor(crate::game::reservations::ReservedFor),
+    /// `Blueprint`: a job planned on a tile, waiting for its materials.
+    /// SAVE_VERSION 59+.
+    Blueprint(crate::game::blueprint::Blueprint),
 }
 
 /// Record of a character's `Equipment`.

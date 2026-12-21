@@ -346,6 +346,11 @@ fn grid_layer_snapshot(
             deconstruct: matches!(action, SiteAction::Deconstruct),
         })
         .collect();
+    // Nor blueprints: they are ghosts among the marks.
+    let ghosts = match shown {
+        None => super::ghosts::ghosts(engine, grid, z),
+        Some(_) => Vec::new(),
+    };
     let entities = render_entities_on(engine, grid, z);
 
     let the_grid = engine.grids().get(grid).expect("the grid exists");
@@ -440,7 +445,7 @@ fn grid_layer_snapshot(
         roofs: Vec::new(),
         laid,
         coats: super::coats::tile_coats(engine.defs(), tile_map),
-        marks: Vec::new(),
+        marks: ghosts,
         shots: Vec::new(),
     }
 }

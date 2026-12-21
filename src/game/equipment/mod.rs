@@ -35,6 +35,7 @@ pub mod stock;
 
 pub use carried::{carried, carried_mass_g, Carried};
 pub use components::{Contents, Equipment, Hand, StorageUnit};
+pub(crate) use moves::despawn_tree;
 pub use place::{ItemPlace, Location};
 pub use refusal::Refusal;
 pub use slot::EquipSlot;
