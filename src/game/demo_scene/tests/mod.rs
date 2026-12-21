@@ -202,7 +202,20 @@ fn place_player(engine: &mut GameEngine, pos: Position, facing: Heading) {
     engine.ecs.entity_mut(player).insert((pos, facing));
 }
 
+/// The player's `command`, once the wait after their last step (crew
+/// pace) is over.
 fn step(engine: &mut GameEngine, command: PlayerCommand) {
+    let player = engine.player().expect("player");
+    for _ in 0..10 {
+        let waiting = engine
+            .ecs
+            .get::<crate::game::world::StepCooldown>(player)
+            .is_some_and(|c| c.0 > 0);
+        if !waiting {
+            break;
+        }
+        engine.tick();
+    }
     engine.enqueue(command);
     engine.tick();
 }

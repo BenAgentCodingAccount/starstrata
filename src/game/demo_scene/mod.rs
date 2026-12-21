@@ -39,7 +39,21 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     // Player at the center of the corridor (90, 90) - unchanged from issue
     let player_pos = Position::primary(width / 2, height / 2);
-    let player = spawn_with_id(world, (player_pos, Player));
+    // Everything a crew member walks with, and a role, but no routine: let
+    // go of, they take orders and walk at crew pace like anyone else.
+    let player = spawn_with_id(
+        world,
+        (
+            player_pos,
+            Player,
+            CrewRole(RoutineCrewRole::Engineer),
+            Path(vec![]),
+            MoveSpeed::CREW,
+            StepCooldown(0),
+            OpenedDoor(Vec::new()),
+            Heading::S,
+        ),
+    );
     dress(world, player, Who::Player, None);
     entities.push(player);
 
@@ -63,7 +77,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
                 Crew,
                 CrewRole(*role),
                 Path(vec![]),
-                MoveSpeed { ticks_per_step: 3 },
+                MoveSpeed::CREW,
                 StepCooldown(0),
                 OpenedDoor(Vec::new()),
                 Heading::S,

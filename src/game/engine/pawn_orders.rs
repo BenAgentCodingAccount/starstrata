@@ -5,7 +5,9 @@ use bevy_ecs::entity::Entity;
 use super::GameEngine;
 use crate::game::medical::Treating;
 use crate::game::pawn_orders::{can_do, closest_first, spread, GraceWait, OrderQueue, PawnOrder};
-use crate::game::world::{OpenedDoor, Path, PersistId, Position, StepCooldown, WorkingOn};
+use crate::game::world::{
+    MoveSpeed, OpenedDoor, Path, PersistId, Position, StepCooldown, WorkingOn,
+};
 
 impl GameEngine {
     /// Give `who` an order, after those they have. Returns whether they
@@ -16,7 +18,7 @@ impl GameEngine {
         }
         let mut person = self.ecs.entity_mut(who);
         person.remove::<GraceWait>();
-        // What walking a path takes; only crew are made with it.
+        // What walking a path takes, at crew pace.
         if !person.contains::<Path>() {
             person.insert(Path(Vec::new()));
         }
@@ -25,6 +27,9 @@ impl GameEngine {
         }
         if !person.contains::<OpenedDoor>() {
             person.insert(OpenedDoor(Vec::new()));
+        }
+        if !person.contains::<MoveSpeed>() {
+            person.insert(MoveSpeed::CREW);
         }
         let mut queue = person.take::<OrderQueue>().unwrap_or_default();
         queue.orders.push_back(order);

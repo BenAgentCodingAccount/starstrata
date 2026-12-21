@@ -6,6 +6,7 @@ use bevy_ecs::entity::Entity;
 use super::{GameEngine, NextPersistId, PossessedActor};
 use crate::game::grid::GridId;
 use crate::game::medical::{Body, Lying, Stage};
+use crate::game::pawn_orders::OrderQueue;
 use crate::game::people::people;
 use crate::game::pull::Pulling;
 use crate::game::routine::CrewRole;
@@ -16,8 +17,11 @@ impl GameEngine {
     /// Possess `entity`: the player's input goes to them and the view is
     /// theirs. Whoever was possessed is let go ([`Self::release_player`]).
     /// Moves the `Player` marker, and gives `entity` a PersistId and a
-    /// Heading if it has none. Their routine stops while they are possessed
-    /// (`crew_plan_system`), so the path they were on is dropped.
+    /// Heading if it has none. Their routine and orders stop while they are
+    /// possessed (`crew_plan_system`), so the path they were on is dropped.
+    /// Their orders wait for them to be let go; the commands an order already
+    /// gave for the next tick are dropped (they would act under the
+    /// player's control) and that order begins again after.
     pub fn set_player(&mut self, entity: Entity) {
         if self.player() != Some(entity) {
             self.release_player();
@@ -35,6 +39,15 @@ impl GameEngine {
         }
         if let Some(mut path) = self.ecs.get_mut::<Path>(entity) {
             path.0.clear();
+        }
+        let acted = self.ecs.get::<OrderQueue>(entity).is_some_and(|q| q.acted);
+        if acted {
+            if let Some(id) = self.ecs.get::<PersistId>(entity) {
+                self.orders.forget(id.0);
+            }
+            if let Some(mut queue) = self.ecs.get_mut::<OrderQueue>(entity) {
+                queue.acted = false;
+            }
         }
     }
 

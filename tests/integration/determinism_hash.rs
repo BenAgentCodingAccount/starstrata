@@ -316,7 +316,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// machine, charging on the power grid.
 /// Updated for the gun, armour and recharger art: the stored definitions
 /// name its sprites (drawing only).
-const DEMO_SCENE_HASH_1000: u64 = 9194423642248890184;
+/// Updated when the demo's starting character got crew pace and a role
+/// (RTS-P0-01): let go of, they walk like crew.
+const DEMO_SCENE_HASH_1000: u64 = 16083467950621669962;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -488,7 +490,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// machine, charging on the power grid.
 /// Updated for the gun, armour and recharger art: the stored definitions
 /// name its sprites (drawing only).
-const DEMO_CREW_HASH_3000: u64 = 5540158646851150466;
+/// Updated when the demo's starting character got crew pace and a role
+/// (RTS-P0-01).
+const DEMO_CREW_HASH_3000: u64 = 17615315576927357465;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

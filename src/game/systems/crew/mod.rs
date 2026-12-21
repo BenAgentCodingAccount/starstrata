@@ -68,8 +68,7 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
     // each step.
     let move_speed = world
         .get::<MoveSpeed>(entity)
-        .map(|m| m.ticks_per_step)
-        .unwrap_or(1)
+        .map_or(MoveSpeed::CREW.ticks_per_step, |m| m.ticks_per_step)
         .saturating_add(extra_step_ticks(world, entity))
         .saturating_add(crate::game::medical::injury_step_ticks(world, entity));
 

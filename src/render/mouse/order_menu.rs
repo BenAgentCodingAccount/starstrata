@@ -8,7 +8,7 @@ use bevy_ecs::entity::Entity;
 
 use super::{outline_element, LookScreen};
 use crate::game::construction::SiteAction;
-use crate::game::pawn_orders::{can_do, closest_first, PawnOrder};
+use crate::game::pawn_orders::{can_do, closest_first, OrderQueue, PawnOrder};
 use crate::game::view::{OrderTile, TileItem};
 use crate::game::world::Position;
 use crate::game::GameEngine;
@@ -26,6 +26,8 @@ pub enum OrderChoice {
     Page(usize),
     /// The detailed look window.
     Look(LookScreen),
+    /// Take back the orders of everyone selected.
+    CancelOrders,
 }
 
 /// One row.
@@ -68,10 +70,12 @@ pub struct OrderMenu {
     pub menu: MenuState,
 }
 
-/// Builds the rows: the engine and who could go, closest first.
+/// Builds the rows: the engine, who could go, closest first, and whether
+/// anyone selected has orders.
 struct Rows<'a> {
     engine: &'a GameEngine,
     closest: Vec<Entity>,
+    busy: bool,
 }
 
 impl OrderMenu {
@@ -88,6 +92,9 @@ impl OrderMenu {
         let rows = Rows {
             engine,
             closest: closest_first(&engine.ecs, selected, at),
+            busy: selected
+                .iter()
+                .any(|&who| engine.ecs.get::<OrderQueue>(who).is_some()),
         };
         let pages = rows.pages(&tile);
         let len = pages[0].rows.len();
@@ -185,20 +192,33 @@ impl Rows<'_> {
             let title = into.map_or("Put down".to_string(), |unit| format!("Put in {unit}"));
             add_page(&mut pages, title, self.put_down(tile.at));
         }
+        if self.busy {
+            pages[0].rows.push(OrderRow {
+                label: "Cancel orders".to_string(),
+                able: true,
+                choice: OrderChoice::CancelOrders,
+            });
+        }
         if let Some(look) = self.look(tile.at) {
             pages[0].rows.push(look);
         }
         pages
     }
 
-    /// The site there to finish; else what can be built, mended and taken
-    /// down.
+    /// The site there to finish or cancel; else what can be built, mended
+    /// and taken down.
     fn site_rows(&self, tile: &OrderTile, pages: &mut Vec<Page>) {
         let at = tile.at;
         if let Some(action) = tile.site {
-            let label = format!("Finish: {}", action.label(self.engine.defs()));
+            let name = action.label(self.engine.defs());
             let order = PawnOrder::Build { action, at };
-            pages[0].rows.push(self.row(label, "", order));
+            pages[0]
+                .rows
+                .push(self.row(format!("Finish: {name}"), "", order));
+            let cancel = PawnOrder::CancelSite(at);
+            pages[0]
+                .rows
+                .push(self.row(format!("Cancel: {name}"), "", cancel));
             return;
         }
         let mut builds = Vec::new();

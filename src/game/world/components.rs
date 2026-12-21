@@ -95,6 +95,12 @@ pub struct MoveSpeed {
     pub ticks_per_step: u16,
 }
 
+impl MoveSpeed {
+    /// Everyone's pace walking on their own (crew, and anyone given
+    /// orders), and what someone without a `MoveSpeed` walks at.
+    pub const CREW: MoveSpeed = MoveSpeed { ticks_per_step: 3 };
+}
+
 /// Ticks remaining until the crew member's next step is allowed.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component, Serialize, Deserialize,
