@@ -36,6 +36,6 @@
         (work: Surgery, skill: Medicine, rate: (base: 70, per_level: 6), possessed: (base: 70, per_level: 6)),
         (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10)),
     ],
-    machines: [Airlock, Machine, Helm, CableRiser, Recharger, Scrubber, OxygenGenerator, Sleeper, BodyScanner],
+    machines: [Airlock, Machine, Helm, CableRiser, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
     fail_loses_pct: 50,
 )

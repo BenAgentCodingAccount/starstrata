@@ -151,7 +151,8 @@ impl ContextMenu {
                 }
                 // A repair says what it takes, and when that is missing.
                 command @ PlayerCommand::PlaceSite {
-                    action: crate::game::SiteAction::Repair(_),
+                    action:
+                        crate::game::SiteAction::Repair(_) | crate::game::SiteAction::RepairObject(_),
                 } => {
                     let needs = if row.affordable { "" } else { "needs " };
                     let label = format!("{} ({needs}{})", row.label, row.cost);

@@ -521,6 +521,7 @@ impl GameEngine {
                 }
             },
             SiteAction::Repair(r) => PlayerActionKind::Repair(r.of, r.material),
+            SiteAction::RepairObject(kind) => PlayerActionKind::RepairObject(kind),
             SiteAction::Mount { kind, .. } => PlayerActionKind::Mount(kind),
             SiteAction::Unmount { side } => {
                 let at = crate::game::fixtures::on_side(site.x, site.y, side)?;

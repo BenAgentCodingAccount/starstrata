@@ -65,6 +65,9 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
     if look.power_draw > 0 && !switched_off {
         lines.push(if look.powered { "Powered" } else { "No power" }.to_string());
     }
+    if let Some(battery) = &look.battery {
+        lines.push(battery.label());
+    }
     if let Some(site) = &look.site {
         lines.push(format!("Construction: {site}"));
     }
@@ -72,7 +75,12 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
         lines.push(fixture.label());
     }
     if let Some(deco) = &look.decoration {
-        lines.push(deco.name.clone());
+        let faulty = if deco.faulty {
+            " (faulty, leaking heat)"
+        } else {
+            ""
+        };
+        lines.push(format!("{}{faulty}", deco.name));
     }
     if look.player {
         lines.push("You".to_string());
@@ -112,8 +120,12 @@ fn debug_lines(look: &TileLook) -> Vec<String> {
     }
     lines.push(format!("Light {}/15", look.light));
     if let Some(net) = look.network {
+        let stored = match net.storage {
+            0 => String::new(),
+            most => format!(", stored {}/{most}", net.stored),
+        };
         lines.push(format!(
-            "Power network {}: supply {}, demand {}",
+            "Power network {}: supply {}, demand {}{stored}",
             net.index + 1,
             net.supply,
             net.demand

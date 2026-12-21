@@ -202,6 +202,9 @@ pub fn debug_overlay_text(snapshot: &RenderSnapshot, camera: &Camera) -> String 
                 "\nPower: {}/{} ({} of {} machines powered)",
                 net.supply, net.demand, net.powered_machines, net.machines
             ));
+            if net.storage > 0 {
+                result.push_str(&format!(", stored {}/{}", net.stored, net.storage));
+            }
         }
     }
 

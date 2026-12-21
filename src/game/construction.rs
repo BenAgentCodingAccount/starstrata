@@ -39,11 +39,12 @@ pub enum Structure {
     Recharger,
     Scrubber,
     OxygenGenerator,
+    Battery,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 25] = [
+    pub const ALL: [Structure; 26] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -69,6 +70,7 @@ impl Structure {
         Structure::Recharger,
         Structure::Scrubber,
         Structure::OxygenGenerator,
+        Structure::Battery,
     ];
 }
 
@@ -101,6 +103,9 @@ pub enum SiteAction {
     /// Mend the damaged or broken thing on the tile
     /// ([`crate::game::repair`]).
     Repair(Repair),
+    /// Repair the faulty object (reactor) of this decoration kind covering
+    /// the tile ([`crate::game::power::fault`]).
+    RepairObject(u16),
 }
 
 impl SiteAction {
@@ -114,6 +119,10 @@ impl SiteAction {
     pub fn cost(self, defs: &Defs) -> Cow<'_, [(u16, u16)]> {
         let cost: &[(u16, u16)] = match self {
             SiteAction::Repair(repair) => return Cow::Owned(repair.cost(defs)),
+            SiteAction::RepairObject(kind) => defs
+                .decoration(kind)
+                .and_then(|d| d.fault.as_ref())
+                .map_or(&[], |f| &f.repair),
             SiteAction::Build(structure) => defs.structure_cost(structure),
             SiteAction::BuildMaterial(id) => defs.material(id).map_or(&[], |m| &m.cost),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
@@ -133,7 +142,7 @@ impl SiteAction {
                 .map_or("Unknown", |m| m.name.as_str())
                 .to_string(),
             SiteAction::Deconstruct => "Deconstruct".to_string(),
-            SiteAction::Repair(_) => "Repair".to_string(),
+            SiteAction::Repair(_) | SiteAction::RepairObject(_) => "Repair".to_string(),
             SiteAction::Mount { kind, .. } => defs.fixture(kind).name.clone(),
             SiteAction::Unmount { .. } => "Remove fixture".to_string(),
             SiteAction::Lay(kind) => defs.subfloor(kind).name.clone(),
@@ -491,6 +500,7 @@ mod tests {
                 SiteAction::Build(Structure::Recharger),
                 SiteAction::Build(Structure::Scrubber),
                 SiteAction::Build(Structure::OxygenGenerator),
+                SiteAction::Build(Structure::Battery),
                 SiteAction::Deconstruct,
             ]
         );

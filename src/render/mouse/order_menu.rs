@@ -227,7 +227,7 @@ impl Rows<'_> {
             let cost = defs.cost_string(&action.cost(defs));
             let order = match action {
                 SiteAction::Deconstruct => PawnOrder::Deconstruct(at),
-                SiteAction::Repair(_) => PawnOrder::Repair(at),
+                SiteAction::Repair(_) | SiteAction::RepairObject(_) => PawnOrder::Repair(at),
                 _ => PawnOrder::Build { action, at },
             };
             let row = self.row(action.label(defs), &cost, order);

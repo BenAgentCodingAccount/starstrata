@@ -77,6 +77,8 @@ pub struct LookDecoration {
     pub default_use: Use,
     /// Power it puts out each tick (0 for none).
     pub power_output: u32,
+    /// It went wrong and leaks heat ([`crate::game::power::fault`]).
+    pub faulty: bool,
 }
 
 /// Air a person couldn't breathe well, by the `breathing` rules of
@@ -118,6 +120,35 @@ pub struct LookNetwork {
     pub supply: u32,
     /// What its switched-on consumers ask for, likewise pooled.
     pub demand: u32,
+    /// What its batteries hold, likewise pooled.
+    pub stored: u32,
+    /// The most its batteries hold; 0 with none.
+    pub storage: u32,
+}
+
+/// A battery bank on a looked-at tile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LookBattery {
+    /// What it holds.
+    pub charge: u32,
+    /// The most it holds.
+    pub capacity: u32,
+    /// What its network's batteries together took last tick, or below 0
+    /// what they gave.
+    pub flow: i64,
+}
+
+impl LookBattery {
+    /// "Charge 40%, filling", "Charge 40%, in use" or "Charge 40%".
+    pub fn label(&self) -> String {
+        let pct = u64::from(self.charge) * 100 / u64::from(self.capacity.max(1));
+        let doing = match self.flow.signum() {
+            1 => ", filling",
+            -1 => ", in use",
+            _ => "",
+        };
+        format!("Charge {pct}%{doing}")
+    }
 }
 
 /// Everything the player can see of one tile of the view grid, plus the
@@ -147,6 +178,8 @@ pub struct TileLook {
     pub power_draw: u32,
     /// Whether it has power this tick (only meaningful when it draws some).
     pub powered: bool,
+    /// The battery bank on the tile, if it is one.
+    pub battery: Option<LookBattery>,
     /// The decoration on the tile, if any.
     pub decoration: Option<LookDecoration>,
     /// Item stacks on the tile, by ascending id.
@@ -280,6 +313,10 @@ impl GameEngine {
                 let o = self.ecs.get::<StatOverrides>(found.entity);
                 let def = defs.decoration(found.kind);
                 LookDecoration {
+                    faulty: self
+                        .ecs
+                        .get::<crate::game::power::fault::ReactorFault>(found.entity)
+                        .is_some(),
                     name: def.map_or("Object", |d| d.name.as_str()).to_string(),
                     default_use: def.map_or(Use::Nothing, |d| d.default_use),
                     power_output: StatOverrides::u32_or(
@@ -315,6 +352,11 @@ impl GameEngine {
         let has_air = crate::game::atmosphere::holds_air(tile_map, x, y);
         let mix = level.atmos.mix(x, y);
         let network = network_at(level, x, y);
+        let battery = (tile == TileKind::Battery).then(|| LookBattery {
+            charge: level.batteries.get(&(x, y)).copied().unwrap_or(0),
+            capacity: defs.battery().capacity,
+            flow: network.map_or(0, |n| level.power.networks[n.index].flow),
+        });
         let state = tile_map.state(x, y);
         let powered = level.power.powered.binary_search(&(x, y)).is_ok();
         let light = level.light.light(x, y).level;
@@ -374,6 +416,7 @@ impl GameEngine {
             damage: DamageStage::at(defs, tile_map, x, y).filter(|_| !roof),
             power_draw,
             powered,
+            battery: battery.filter(|_| !roof),
             decoration,
             items,
             storage,
@@ -476,6 +519,8 @@ fn network_at(level: &crate::game::level::Level, x: u16, y: u16) -> Option<LookN
         index,
         supply: net.supply,
         demand: net.demand,
+        stored: net.stored,
+        storage: net.storage,
     })
 }
 

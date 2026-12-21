@@ -287,7 +287,8 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         SiteAction::Mount { .. }
         | SiteAction::Unmount { .. }
         | SiteAction::Lay(_)
-        | SiteAction::TakeUp(_) => false,
+        | SiteAction::TakeUp(_)
+        | SiteAction::RepairObject(_) => false,
     };
 
     if would_block && crate::game::systems::person_at(world, site_pos) {
@@ -353,6 +354,9 @@ fn finish_site(
         }
         SiteAction::Repair(repair) => {
             let _ = repair.finish(tile_map, wx, wy);
+        }
+        SiteAction::RepairObject(_) => {
+            crate::game::power::fault::mend_at(world, player_pos.with_xy(wx, wy));
         }
         SiteAction::Deconstruct => {
             let result = deconstruct(defs(world), tile_map, wx, wy, below);

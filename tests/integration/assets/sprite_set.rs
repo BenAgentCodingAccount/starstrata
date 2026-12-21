@@ -36,6 +36,7 @@ const TILES: &[&str] = &[
     "hydroponics",
     "vent",
     "oxygen_generator",
+    "battery",
     "window",
     "site",
     "ladder_up",

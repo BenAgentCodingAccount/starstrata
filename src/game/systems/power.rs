@@ -3,11 +3,14 @@
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
+use crate::game::defs::BatteryDef;
 use crate::game::defs::{Defs, Stat, StatOverrides};
 use crate::game::grid::{GridId, Grids};
-use crate::game::power::{join_all, NetRef};
+use crate::game::power::battery::{Banks, Charges};
+use crate::game::power::{join_all, NetRef, Shared};
 use crate::game::schedule::with_grids;
 use crate::game::systems::producers;
+use crate::game::world::TileKind;
 
 /// Power system: sets every level's `PowerStatus` each tick from its tiles
 /// and producers (decorations), sharing power across docks.
@@ -15,7 +18,8 @@ use crate::game::systems::producers;
 /// Each level's networks depend only on its tiles, their states, the
 /// producers (position and output) and the draws (definitions and tile
 /// overrides), so they are cached and found again only when one of those
-/// changes. Sharing power out is cheap and runs every tick.
+/// changes. Sharing power out is cheap, and done again only when they, the
+/// joins or what a battery holds change.
 ///
 /// A dock joins two networks when each port has a cable beside it (the
 /// port's connector): the joined network pools its supply. Nothing else
@@ -39,8 +43,13 @@ struct SharedCache {
     ids: Vec<(GridId, i16)>,
     /// The joins across docks and riser pairs.
     joins: Vec<(NetRef, NetRef)>,
-    /// Each level's status, in `ids` order.
-    statuses: Vec<crate::game::power::PowerStatus>,
+    /// What a battery holds and passes.
+    battery: BatteryDef,
+    /// What each level's batteries held, in `ids` order.
+    charges: Vec<Charges>,
+    /// Each level's status, in `ids` order, and what the batteries hold
+    /// after it.
+    result: Shared,
 }
 
 /// The inputs and result of a level's last network search.
@@ -74,7 +83,31 @@ impl Default for PowerState {
 }
 
 impl PowerState {
-    /// One tick's update, keeping the caches for the next.
+    /// One tick's update: every level's status, then its batteries filled
+    /// or emptied by what was over or short.
+    pub(crate) fn tick(&mut self, world: &mut World, grids: &mut Grids) {
+        for grid in grids.iter_mut() {
+            for (_, level) in grid.levels.iter_mut() {
+                let map = &level.tile_map;
+                // A battery that broke or was taken down loses its charge.
+                level
+                    .batteries
+                    .retain(|&(x, y), _| map.tile(x, y) == Some(TileKind::Battery));
+            }
+        }
+        self.run(world, grids);
+        let Some(shared) = &self.shared else { return };
+        for &(i, at, charge) in &shared.result.charges {
+            let (grid, z) = shared.ids[i];
+            if let Some(level) = grids.get_mut(grid).and_then(|g| g.level_mut(z)) {
+                level.batteries.insert(at, charge);
+            }
+        }
+    }
+
+    /// Set every level's status from the world as it is, keeping the
+    /// caches for the next time. Batteries keep their charge, so a loaded
+    /// game can call it before its first tick.
     pub(crate) fn run(&mut self, world: &mut World, grids: &mut Grids) {
         let all_producers = producers(world);
         let defs = world.resource::<Defs>();
@@ -165,22 +198,32 @@ impl PowerState {
                 }
             }
         }
+        let battery = defs.battery();
+        let charges: Vec<Charges> = grids
+            .iter()
+            .flat_map(|g| g.levels.iter().map(|(_, l)| l.batteries.clone()))
+            .collect();
         let reuse = !rebuilt
-            && self
-                .shared
-                .as_ref()
-                .is_some_and(|s| s.ids == ids && s.joins == joins);
+            && self.shared.as_ref().is_some_and(|s| {
+                s.ids == ids && s.joins == joins && s.battery == battery && s.charges == charges
+            });
         if reuse {
             // Every level still holds the status written when it was shared.
             return;
         }
-        let statuses = crate::game::power::share_across(&nets, &joins);
+        let banks = Banks {
+            def: battery,
+            charges: &charges,
+        };
+        let result = crate::game::power::share_across(&nets, &joins, &banks);
         let shared = self.shared.insert(SharedCache {
             ids: ids.clone(),
             joins,
-            statuses,
+            battery,
+            charges,
+            result,
         });
-        let mut statuses = shared.statuses.iter().cloned();
+        let mut statuses = shared.result.statuses.iter().cloned();
         for grid in grids.iter_mut() {
             for (z, level) in grid.levels.iter_mut() {
                 if let Some(mut status) = statuses.next() {
@@ -192,12 +235,12 @@ impl PowerState {
     }
 }
 
-/// The power system: `PowerState::run` each tick, its caches kept
+/// The power system: `PowerState::tick` each tick, its caches kept
 /// between ticks.
 pub fn power_system(world: &mut World, mut state: Local<PowerState>) {
     // Fuel burns first: a reactor that runs dry puts out nothing this tick.
     crate::game::power::fuel::burn(world);
-    with_grids(world, |world, grids| state.run(world, grids));
+    with_grids(world, |world, grids| state.tick(world, grids));
 }
 
 #[cfg(test)]

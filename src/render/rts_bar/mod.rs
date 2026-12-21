@@ -70,6 +70,7 @@ pub struct BarModel {
 /// The text on an alert's pill.
 pub fn alert_label(kind: AlertKind) -> &'static str {
     match kind {
+        AlertKind::ReactorFault => "REACTOR FAULT",
         AlertKind::LowFuel => "LOW FUEL",
         AlertKind::Vacuum => "VACUUM",
         AlertKind::HighCo2 => "HIGH CO2",

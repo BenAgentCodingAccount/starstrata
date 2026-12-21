@@ -92,12 +92,17 @@ pub fn object_at(world: &World, at: Position) -> Option<ObjectAt> {
         .min_by_key(|o| (o.anchor.y, o.anchor.x, o.kind))
 }
 
-/// Every site action valid at `at`: on a tile an object covers, only
-/// Deconstruct (which takes the whole object down); elsewhere the tile's
+/// Every site action valid at `at`: on a tile an object covers, repairing
+/// it if it is faulty and Deconstruct (which takes the whole object down);
+/// elsewhere the tile's
 /// own ([`crate::game::construction::site_options`]).
 pub fn site_options_at(world: &World, map: &TileMap, at: Position) -> Vec<SiteAction> {
     if object_at(world, at).is_some() {
-        return vec![SiteAction::Deconstruct];
+        let repair = crate::game::power::fault::repair_at(world, at);
+        return repair
+            .into_iter()
+            .chain([SiteAction::Deconstruct])
+            .collect();
     }
     site_options(defs_of(world), map, at.x, at.y)
 }

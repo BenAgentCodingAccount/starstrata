@@ -256,8 +256,10 @@ fn commands_for(
             .then_some(PlayerCommand::CancelSite)?,
         PawnOrder::Repair(at) => {
             let map = &grids.get(at.grid)?.level(at.z)?.tile_map;
-            let repair = Repair::needed_at(world.resource::<Defs>(), map, at.x, at.y)?;
-            site_command(world, who, SiteAction::Repair(repair), at)?
+            let of_tile = || Repair::needed_at(world.resource::<Defs>(), map, at.x, at.y);
+            let repair = crate::game::power::fault::repair_at(world, at)
+                .or_else(|| of_tile().map(SiteAction::Repair))?;
+            site_command(world, who, repair, at)?
         }
         PawnOrder::Refuel { item, at } => refuel_command(world, who, item, at)?,
     };

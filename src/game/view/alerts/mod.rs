@@ -4,8 +4,11 @@
 //! most, the first found (grids by id, levels upward, tiles row by row,
 //! people by `PersistId`).
 //!
-//! - Low fuel: a reactor on the player's grids below the line where crew
-//!   are sent to refuel it (`refuel_below`, `decorations.ron`).
+//! - Reactor fault: a reactor on the player's grids that went wrong and
+//!   leaks heat until repaired ([`crate::game::power::fault`]).
+//! - Low fuel: a reactor on the player's grids with little left
+//!   (`warn_below`, `decorations.ron`), some time before crew are sent to
+//!   refuel it (`refuel_below`).
 //! - Vacuum: a tile that holds air on the player's grids, below the
 //!   pressure that hurts an unsealed body (`medical.ron` `vacuum`).
 //! - High CO2: such a tile with enough carbon dioxide to hurt a breath
@@ -24,6 +27,7 @@ use crate::game::atmosphere::{holds_air, Gas};
 use crate::game::grid::{GridId, GridOwner};
 use crate::game::medical::{Body, Stage};
 use crate::game::people::people;
+use crate::game::power::fault::ReactorFault;
 use crate::game::power::fuel::fuel_of;
 use crate::game::read;
 use crate::game::world::{Decoration, PersistId, Position};
@@ -31,6 +35,7 @@ use crate::game::world::{Decoration, PersistId, Position};
 /// What an alert is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AlertKind {
+    ReactorFault,
     LowFuel,
     Vacuum,
     HighCo2,
@@ -50,6 +55,7 @@ impl GameEngine {
     /// order (see the module docs).
     pub fn alerts(&self) -> Vec<Alert> {
         let found = [
+            (AlertKind::ReactorFault, self.reactor_fault()),
             (AlertKind::LowFuel, self.low_fuel()),
             (AlertKind::Vacuum, self.bad_air(AlertKind::Vacuum)),
             (AlertKind::HighCo2, self.bad_air(AlertKind::HighCo2)),
@@ -67,14 +73,23 @@ impl GameEngine {
     }
 
     fn low_fuel(&self) -> Option<Position> {
-        let mut low: Vec<(u64, Position)> = read::with::<Decoration>(&self.ecs)
+        self.first_object(|e| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.warn_below))
+    }
+
+    fn reactor_fault(&self) -> Option<Position> {
+        self.first_object(|e| self.ecs.get::<ReactorFault>(e).is_some())
+    }
+
+    /// The first placed object on the player's grids that `is` so.
+    fn first_object(&self, is: impl Fn(Entity) -> bool) -> Option<Position> {
+        let mut found: Vec<(u64, Position)> = read::with::<Decoration>(&self.ecs)
             .filter_map(|(e, _)| Some((e.id(), e.get::<PersistId>()?.0, *e.get::<Position>()?)))
             .filter(|&(_, _, at)| self.players(at.grid))
-            .filter(|&(e, ..)| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.refuel_below))
+            .filter(|&(e, ..)| is(e))
             .map(|(_, id, at)| (id, at))
             .collect();
-        low.sort_unstable_by_key(|&(id, _)| id);
-        low.first().map(|&(_, at)| at)
+        found.sort_unstable_by_key(|&(id, _)| id);
+        found.first().map(|&(_, at)| at)
     }
 
     /// The first tile that holds air on the player's grids whose air is

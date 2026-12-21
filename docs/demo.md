@@ -75,7 +75,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | Free camera: look at the grid before / after (station, shuttle, outpost, derelict) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
-| Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Linear, Doors/Power, Furniture/Med, Materials, Tools; `A`/`D` or the tab row switch tabs, each row shows its cost; Tools has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (LOW FUEL, VACUUM, HIGH CO2, HOSTILES, CREW DOWN) point the view where it is |
+| Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Linear, Doors/Power, Furniture/Med, Materials, Tools; `A`/`D` or the tab row switch tabs, each row shows its cost; Tools has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (REACTOR FAULT, LOW FUEL, VACUUM, HIGH CO2, HOSTILES, CREW DOWN) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | At a helm: helm menu | — | `E` |
 | Pick up | `G` | `G` |
@@ -178,6 +178,12 @@ the subfloor can't be deconstructed while a cable lies on it.
 Construction lets you place walls, doors, machines and other structures, or deconstruct existing ones.
 
 **Materials:** Steel Sheets (item type 4) are stored in the **Storage room** (south-west quadrant, along y=100). Machine Parts (item type 6) are also in Storage. Pick them up with **G** before building.
+
+**Battery banks:** Build one from the Doors/Power tab (2 Steel Sheet, 2 Battery, 1 Machine Parts) on a floor tile beside a cable. It fills from what the reactors put out over what is drawn (10 a tick), holds a reactor's full output for a minute, and gives up to 20 a tick when they fall short, so machines, lights and life support stay on until it is empty. Hover it to see its charge. With F3 on, the power lines and the tooltip add what the network has stored.
+
+**Reactor fuel:** Crew left to themselves refuel a reactor only once it is all but out (12 seconds left), so its power dips while they walk. The LOW FUEL alert comes four minutes before it runs dry: order the refuelling yourself, or build batteries, to ride it out.
+
+**Reactor faults:** Now and then a reactor under load goes wrong: a burst of heat on the tiles beside it, then a steady leak of heat until someone repairs it with a Machine Parts, which crew do unasked if there are any. It keeps putting out power meanwhile. The more it is loaded the likelier, and the less likely the better the engineer within 8 tiles of it.
 
 **Recharging:** The recharger in the Storage room's north-east corner fills weapon cells and tasers. Click it, put one in, and it gains a shot every two seconds while the recharger has power.
 

@@ -71,6 +71,8 @@ pub enum TileVisual {
     Scrubber,
     /// An oxygen generator.
     OxygenGenerator,
+    /// A battery bank.
+    Battery,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -79,7 +81,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 36] = [
+    pub const ALL: [TileVisual; 37] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -116,6 +118,7 @@ impl TileVisual {
         TileVisual::BrokenMachine,
         TileVisual::Scrubber,
         TileVisual::OxygenGenerator,
+        TileVisual::Battery,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -186,6 +189,7 @@ impl TileVisual {
             TileVisual::Recharger => TileKind::Recharger,
             TileVisual::Scrubber => TileKind::Scrubber,
             TileVisual::OxygenGenerator => TileKind::OxygenGenerator,
+            TileVisual::Battery => TileKind::Battery,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
@@ -231,6 +235,7 @@ impl TileVisual {
             TileVisual::BrokenMachine => 33,
             TileVisual::Scrubber => 34,
             TileVisual::OxygenGenerator => 35,
+            TileVisual::Battery => 36,
         }
     }
 }
@@ -272,6 +277,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Recharger, _) => TileVisual::Recharger,
         (TileKind::Scrubber, _) => TileVisual::Scrubber,
         (TileKind::OxygenGenerator, _) => TileVisual::OxygenGenerator,
+        (TileKind::Battery, _) => TileVisual::Battery,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

@@ -41,10 +41,7 @@ pub struct LightLoad {
 /// 0 when it supplies nothing.
 fn load_of(power: &crate::game::power::PowerStatus, n: Option<usize>) -> u16 {
     n.and_then(|n| power.networks.get(n))
-        .filter(|n| n.supply > 0)
-        .map_or(0, |n| {
-            (u64::from(n.demand) * 1000 / u64::from(n.supply)).min(1000) as u16
-        })
+        .map_or(0, crate::game::power::NetworkPower::load_permille)
 }
 
 impl GameEngine {

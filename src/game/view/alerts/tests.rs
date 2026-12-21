@@ -53,7 +53,7 @@ fn a_reactor_low_on_fuel_is_an_alert_until_refuelled() {
     engine
         .ecs
         .entity_mut(reactor)
-        .insert(ReactorFuel(def.refuel_below));
+        .insert(ReactorFuel(def.warn_below));
     assert_eq!(
         alert(&engine, AlertKind::LowFuel),
         None,
@@ -62,7 +62,7 @@ fn a_reactor_low_on_fuel_is_an_alert_until_refuelled() {
     engine
         .ecs
         .entity_mut(reactor)
-        .insert(ReactorFuel(def.refuel_below - 1));
+        .insert(ReactorFuel(def.warn_below - 1));
     assert_eq!(alert(&engine, AlertKind::LowFuel), Some(at));
     // The derelict's empty reactor is not the player's: no alert of its own.
     engine

@@ -338,7 +338,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// and the saved definitions gained `skills.ron`; work goes at each
 /// person's skill (progress counted to 4000, not 40), finishing it can fail,
 /// and AI aim and surgery odds go by Combat and Medicine.
-const DEMO_SCENE_HASH_1000: u64 = 10718759040321517301;
+/// Updated for batteries and reactor faults (SAVE_VERSION 68): the saved
+/// definitions and levels gained fields, and faults roll the `SimRng`.
+const DEMO_SCENE_HASH_1000: u64 = 14688536938008968361;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -521,7 +523,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for grid names and palette tabs (SAVE_VERSION 65).
 /// Updated for stockpiles (SAVE_VERSION 66; saved definitions only).
 /// Updated for skills (SAVE_VERSION 67): skill-paced work that can fail.
-const DEMO_CREW_HASH_3000: u64 = 5859144232804939469;
+/// Updated for batteries and reactor faults (SAVE_VERSION 68): crew leave
+/// reactors until they are all but out, and faults roll the `SimRng`.
+const DEMO_CREW_HASH_3000: u64 = 7887305643816931548;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

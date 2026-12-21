@@ -168,3 +168,33 @@ fn e_with_fuel_in_hand_loads_the_reactor_ahead() {
     engine.tick();
     assert!(powered(&engine));
 }
+
+#[test]
+fn the_player_is_warned_before_crew_go_and_they_go_only_near_empty() {
+    use crate::game::view::AlertKind;
+    let (mut engine, reactor) = powered_room();
+    engine.release_player();
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(9, 9, TileKind::Storage).unwrap();
+    crate::game::storage::spawn_units(&mut engine.ecs);
+    let unit = crate::game::storage::unit_at(&engine.ecs, Position::primary(9, 9)).unwrap();
+    let fuel = engine.defs().new_item(CANISTER, 4);
+    let fuel = engine.spawn_with_id(fuel);
+    engine.ecs.entity_mut(unit).insert(Contents(vec![fuel]));
+    let who = person(&mut engine, 1, 9);
+    let def = def(&engine);
+    assert!(
+        def.refuel_below * 10 <= def.capacity,
+        "a real risk of a gap"
+    );
+    let warned = |e: &GameEngine| e.alerts().iter().any(|a| a.kind == AlertKind::LowFuel);
+    let going = |e: &GameEngine| e.ecs.get::<JobAssignment>(who).is_some();
+    let mut at = |fuel: u32| {
+        engine.ecs.entity_mut(reactor).insert(ReactorFuel(fuel));
+        engine.tick();
+        (warned(&engine), going(&engine))
+    };
+    assert_eq!(at(def.warn_below + 1), (false, false));
+    assert_eq!(at(def.warn_below), (true, false), "time to act on it");
+    assert_eq!(at(def.refuel_below), (true, true));
+}

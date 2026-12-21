@@ -10,10 +10,15 @@ use crate::game::world::{
     wall_of, FixtureKind, Heading, Position, SubfloorKind, TileKind, TileMap, TileState,
 };
 
+pub mod battery;
+pub mod fault;
 pub mod fuel;
 mod tiles;
 
 pub use tiles::TileNetworks;
+
+use crate::game::defs::BatteryDef;
+use battery::Banks;
 
 // Power numbers (each machine's and lamp's draw, each reactor's output)
 // come from the game's definitions (`crate::game::defs`) and per-instance
@@ -56,7 +61,7 @@ const NEIGHBORS: [(i16, i16); 4] = [(0, -1), (0, 1), (-1, 0), (1, 0)];
 
 /// A power network: the set of cable tiles reachable from one another through
 /// 4-side adjacency, plus the machines/producers touching them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NetworkPower {
     /// Sum of the power output of connected producers.
     pub supply: u32,
@@ -67,6 +72,23 @@ pub struct NetworkPower {
     pub machines: u16,
     /// Connected machines that are on and receiving power this tick.
     pub powered_machines: u16,
+    /// What its batteries hold after this tick ([`battery`]).
+    pub stored: u32,
+    /// The most its batteries hold; 0 with none.
+    pub storage: u32,
+    /// What its batteries took this tick, or below 0 what they gave.
+    pub flow: i64,
+}
+
+impl NetworkPower {
+    /// How much of its supply is drawn, in thousandths (0 to 1000): 0 when
+    /// it supplies nothing, 1000 while its batteries make up the rest.
+    pub fn load_permille(&self) -> u16 {
+        if self.supply == 0 && self.flow >= 0 {
+            return 0;
+        }
+        (u64::from(self.demand) * 1000 / u64::from(self.supply.max(1))).min(1000) as u16
+    }
 }
 
 /// Per-tick power result: rebuilt every tick, not saved or hashed.
@@ -137,6 +159,7 @@ pub fn grid_networks(
     let mut cable_cells: Vec<(u16, u16)> = Vec::new();
     let mut machine_cells: Vec<(u16, u16, TileKind, bool)> = Vec::new(); // (x, y, kind, on)
     let mut lamp_cells: Vec<(u16, u16)> = Vec::new();
+    let mut battery_cells: Vec<(u16, u16)> = Vec::new();
     let (tiles, states) = tile_map.cells();
     let laid = tile_map.laid_cells();
     for y in 0..height {
@@ -155,6 +178,7 @@ pub fn grid_networks(
                     machine_cells.push((x, y, kind, on));
                 }
                 TileKind::Lamp => lamp_cells.push((x, y)),
+                TileKind::Battery => battery_cells.push((x, y)),
                 _ => {}
             }
         }
@@ -316,8 +340,19 @@ pub fn grid_networks(
         consumer_touched.push(touched);
     }
 
-    // Merge all nets touched by the same consumer into one network.
-    for touched in &consumer_touched {
+    // Batteries join what they touch as machines do.
+    let batteries: Vec<((u16, u16), Vec<usize>)> = battery_cells
+        .into_iter()
+        .map(|(x, y)| {
+            let touched = touched_nets(tile_map, &cable_index, &cable_net, x, y);
+            ((x, y), touched)
+        })
+        .collect();
+
+    // Merge all nets touched by the same consumer or battery into one
+    // network.
+    let battery_touched = batteries.iter().map(|(_, touched)| touched);
+    for touched in consumer_touched.iter().chain(battery_touched) {
         for &n in touched {
             for &m in touched {
                 union(&mut parent, n, m);
@@ -397,6 +432,11 @@ pub fn grid_networks(
             cables,
             supply,
             consumers: members,
+            batteries: batteries
+                .iter()
+                .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
+                .map(|&(at, _)| at)
+                .collect(),
         });
     }
     nets.sort_by_key(|n| n.cables.first().map(|&(x, y)| (y, x)));
@@ -432,6 +472,8 @@ pub struct Network {
     pub supply: u32,
     /// Connected machines and lamps, in (y, x) order.
     pub consumers: Vec<Consumer>,
+    /// Connected battery tiles, in (y, x) order.
+    pub batteries: Vec<(u16, u16)>,
 }
 
 /// A grid's power networks, in order of each one's smallest (y, x) cable.
@@ -477,12 +519,20 @@ pub fn join_all(a: (usize, &[usize]), b: (usize, &[usize])) -> Vec<(NetRef, NetR
 type PoweredConsumer = (usize, u16, u16, Option<Heading>);
 
 /// Share power out over one group of networks joined together: supply is
-/// pooled, and the consumers that are on get power in order (grid, then
-/// y, then x) while the running total fits the supply.
+/// pooled, with what the group's batteries can give, and the consumers that
+/// are on get power in order (grid, then y, then x) while the running total
+/// fits it. `charges` is what each battery holds.
 ///
-/// Returns the group's totals and every powered consumer.
-fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<PoweredConsumer>) {
+/// Returns the group's totals, every powered consumer and what each battery
+/// holds afterwards ([`battery::settle`]).
+fn allocate(
+    parts: &[&Network],
+    def: BatteryDef,
+    charges: &[u32],
+) -> (NetworkPower, Vec<PoweredConsumer>, Vec<u32>) {
     let supply: u32 = parts.iter().map(|n| n.supply).sum();
+    let ready: u32 = charges.iter().map(|&c| battery::can_give(def, c)).sum();
+    let budget = supply.saturating_add(ready);
     let mut running: u32 = 0;
     let mut demand: u32 = 0;
     let mut machines: u16 = 0;
@@ -492,7 +542,7 @@ fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<PoweredConsumer>) {
         machines += net.consumers.iter().filter(|c| c.machine).count() as u16;
         for c in net.consumers.iter().filter(|c| c.on) {
             demand += c.draw;
-            if running + c.draw <= supply {
+            if running + c.draw <= budget {
                 running += c.draw;
                 if c.machine {
                     powered_machines += 1;
@@ -501,22 +551,27 @@ fn allocate(parts: &[&Network]) -> (NetworkPower, Vec<PoweredConsumer>) {
             }
         }
     }
-    (
-        NetworkPower {
-            supply,
-            demand,
-            machines,
-            powered_machines,
-        },
-        powered,
-    )
+    let after = battery::settle(def, charges, supply, demand, running);
+    let sum = |list: &[u32]| list.iter().map(|&c| u64::from(c)).sum::<u64>();
+    let (before, stored) = (sum(charges), sum(&after));
+    let whole = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+    let totals = NetworkPower {
+        supply,
+        demand,
+        machines,
+        powered_machines,
+        stored: whole(stored),
+        storage: whole(u64::from(def.capacity) * charges.len() as u64),
+        flow: stored as i64 - before as i64,
+    };
+    (totals, powered, after)
 }
 
-/// The power status of one grid on its own.
+/// The power status of one grid on its own, any batteries left out.
 pub fn status_of(networks: &GridNetworks) -> PowerStatus {
     let mut status = PowerStatus::new();
     for net in &networks.nets {
-        let (totals, powered) = allocate(&[net]);
+        let (totals, powered, _) = allocate(&[net], BatteryDef::default(), &[]);
         status.networks.push(totals);
         for (_, x, y, wall) in powered {
             status.record(x, y, wall);
@@ -567,14 +622,23 @@ pub fn risers(tile_map: &TileMap) -> Vec<(u16, u16)> {
 /// A network of one grid in [`share_across`]: `(grid index, network index)`.
 pub type NetRef = (usize, usize);
 
+/// What [`share_across`] works out.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Shared {
+    /// Each grid's status.
+    pub statuses: Vec<PowerStatus>,
+    /// The batteries whose charge changes: `(grid index, tile, charge)`.
+    pub charges: Vec<(usize, (u16, u16), u32)>,
+}
+
 /// Power for several grids whose networks may be joined across docks.
 ///
 /// `grids` lists each grid's networks; `joins` pairs networks
 /// `(grid index, network index)` that a dock connects. Joined networks pool
 /// their supply and share it in grid order, then (y, x). Each grid's status
 /// lists its own networks in order, a joined one with the whole group's
-/// totals.
-pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<PowerStatus> {
+/// totals. `banks` is what the grids' batteries hold.
+pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)], banks: &Banks) -> Shared {
     // Union-find over every (grid, network), numbered grid by grid: grid
     // `g`'s networks start at `starts[g]`.
     let mut ids: Vec<(usize, usize)> = Vec::new();
@@ -611,6 +675,7 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<
         members[root].push(i);
     }
 
+    let mut charges = Vec::new();
     let mut out: Vec<PowerStatus> = grids.iter().map(|_| PowerStatus::new()).collect();
     // Allocate each group once, in order of its first member; remember its
     // totals for every member.
@@ -624,7 +689,25 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<
             .iter()
             .map(|&j| &grids[ids[j].0].nets[ids[j].1])
             .collect();
-        let (totals, powered) = allocate(&parts);
+        // The group's batteries, `(grid, tile)`, and what each holds.
+        let cells: Vec<(usize, (u16, u16))> = group
+            .iter()
+            .zip(&parts)
+            .flat_map(|(&j, net)| net.batteries.iter().map(move |&at| (j, at)))
+            .map(|(j, at)| (ids[j].0, at))
+            .collect();
+        let held: Vec<u32> = cells
+            .iter()
+            .map(|&(g, at)| banks.charges.get(g).and_then(|c| c.get(&at)).copied())
+            .map(Option::unwrap_or_default)
+            .collect();
+        let (totals, powered, after) = allocate(&parts, banks.def, &held);
+        let changed = cells.iter().zip(held.iter().zip(&after));
+        charges.extend(
+            changed
+                .filter(|(_, (was, now))| was != now)
+                .map(|(&(g, at), (_, &now))| (g, at, now)),
+        );
         for (part, x, y, wall) in powered {
             out[ids[group[part]].0].record(x, y, wall);
         }
@@ -638,7 +721,10 @@ pub fn share_across(grids: &[&GridNetworks], joins: &[(NetRef, NetRef)]) -> Vec<
     for status in &mut out {
         status.sort();
     }
-    out
+    Shared {
+        statuses: out,
+        charges,
+    }
 }
 
 #[cfg(test)]
