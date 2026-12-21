@@ -15,6 +15,9 @@ pub struct BlueprintView {
     pub action: SiteAction,
     /// `(item kind, count)` still missing; empty when it can become a site.
     pub missing: Vec<(u16, u16)>,
+    /// Planned by the game (a repair or rebuild after a hit), not the
+    /// player.
+    pub auto: bool,
 }
 
 impl GameEngine {
@@ -27,6 +30,7 @@ impl GameEngine {
                     at,
                     action: blueprint.action,
                     missing: missing_materials(&self.ecs, e.id()),
+                    auto: blueprint.auto,
                 })
             })
             .collect();

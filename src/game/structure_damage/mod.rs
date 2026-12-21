@@ -12,6 +12,7 @@
 //! ([`crate::game::construction::break_tile`]). A kind with no toughness
 //! never breaks.
 
+pub mod auto;
 mod stage;
 
 pub use stage::DamageStage;
@@ -60,8 +61,20 @@ pub fn damage_against(toughness: &Toughness, attack: &Attack) -> u32 {
 /// wreck or what deconstructing it leaves; its debris, what lay on a subfloor that went
 /// and the cost of wall fixtures that came down are left on the ground
 /// there with what a construction site on it cost, and items are pushed
-/// off it if it now blocks.
+/// off it if it now blocks. On the player's grid its mending is planned
+/// ([`auto`]).
 pub fn hit_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Attack) -> TileHit {
+    let material = grids
+        .get(at.grid)
+        .and_then(|g| g.level(at.z))
+        .and_then(|l| l.tile_map.material(at.x, at.y));
+    let hit = harm_tile(world, grids, at, attack);
+    auto::plan_mending(world, grids, at, hit, material);
+    hit
+}
+
+/// [`hit_tile`]'s harm to the tile.
+fn harm_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Attack) -> TileHit {
     let Some(grid) = grids.get_mut(at.grid) else {
         return TileHit::Unbreakable;
     };
