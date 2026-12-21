@@ -1,0 +1,133 @@
+//! Fuel: a decoration with a [`FuelDef`] (the reactor) burns it each tick
+//! and puts out nothing once it has none. It is loaded with its fuel item,
+//! a whole item at a time, by whoever faces it with one
+//! ([`PlayerCommand::Refuel`], or E with one in the active hand); crew are
+//! sent to when it runs low ([`crate::game::jobs`]).
+//!
+//! A fuelled decoration with no [`ReactorFuel`] yet (a scene just made, a
+//! test's reactor) is full: [`burn`] gives it one on its first tick.
+
+use bevy_ecs::component::Component;
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+use serde::{Deserialize, Serialize};
+
+use crate::game::defs::{Defs, FuelDef};
+use crate::game::equipment::{carried, stock};
+use crate::game::objects::object_at;
+use crate::game::orders::take_commands;
+use crate::game::read;
+use crate::game::systems::notify;
+use crate::game::world::{Decoration, Heading, Item, PlayerCommand, Position};
+
+/// The fuel left in a decoration that burns it. Saved.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReactorFuel(pub u32);
+
+/// The fuel `kind` burns, if any.
+pub fn fuel_def(defs: &Defs, kind: u16) -> Option<FuelDef> {
+    defs.decoration(kind)?.fuel
+}
+
+/// The fuel left in `object` and what it burns; `None` for an object that
+/// burns none.
+pub fn fuel_of(world: &World, object: Entity) -> Option<(u32, FuelDef)> {
+    let kind = world.get::<Decoration>(object)?.kind;
+    let def = fuel_def(world.resource::<Defs>(), kind)?;
+    let left = world
+        .get::<ReactorFuel>(object)
+        .map_or(def.capacity, |f| f.0);
+    Some((left, def))
+}
+
+/// Whether `object` burns fuel and has none left: it puts out nothing.
+pub fn is_out(world: &World, object: Entity) -> bool {
+    fuel_of(world, object).is_some_and(|(left, _)| left == 0)
+}
+
+/// A tick of burning: every fuelled decoration loses its burn, down to
+/// none; one without [`ReactorFuel`] gets it, full, first.
+pub fn burn(world: &mut World) {
+    let defs = world.resource::<Defs>();
+    let fuelled: Vec<(Entity, FuelDef, Option<u32>)> = read::with::<Decoration>(world)
+        .filter_map(|(e, d)| {
+            let def = fuel_def(defs, d.kind)?;
+            Some((e.id(), def, e.get::<ReactorFuel>().map(|f| f.0)))
+        })
+        .collect();
+    for (object, def, left) in fuelled {
+        let left = left.unwrap_or(def.capacity);
+        world
+            .entity_mut(object)
+            .insert(ReactorFuel(left.saturating_sub(def.burn_per_tick)));
+    }
+}
+
+/// How many of `item`'s stack `object` takes: whole items of its fuel that
+/// fit.
+pub fn takes(world: &World, object: Entity, item: Entity) -> u16 {
+    let (Some((left, def)), Some(stack)) = (fuel_of(world, object), world.get::<Item>(item)) else {
+        return 0;
+    };
+    if stack.item_type_id != def.item {
+        return 0;
+    }
+    let room = (def.capacity - left.min(def.capacity)) / def.per_item;
+    u16::try_from(room)
+        .unwrap_or(u16::MAX)
+        .min(stack.stack_count)
+}
+
+/// `who` loads `object` from the stack `item` they carry: as many whole
+/// items as fit. Returns how many.
+pub fn load(world: &mut World, who: Entity, object: Entity, item: Entity) -> u16 {
+    let n = takes(world, object, item);
+    let Some((left, def)) = fuel_of(world, object) else {
+        return 0;
+    };
+    let mut loaded = 0;
+    while loaded < n && stock::use_one(world, who, item).is_ok() {
+        loaded += 1;
+    }
+    let fuel = left + def.per_item * u32::from(loaded);
+    world.entity_mut(object).insert(ReactorFuel(fuel));
+    loaded
+}
+
+/// The fuelled object on the tile `who` faces, if any.
+pub fn faced_fuelled(world: &World, who: Entity) -> Option<Entity> {
+    let at = *world.get::<Position>(who)?;
+    let heading = *world.get::<Heading>(who)?;
+    let (x, y) = at.faced(heading)?;
+    let object = object_at(world, at.with_xy(x, y))?.entity;
+    fuel_of(world, object).map(|_| object)
+}
+
+/// Refuel system: carries out [`PlayerCommand::Refuel`]: the actor loads
+/// the object they face from the stack they name.
+pub fn refuel_system(world: &mut World) {
+    let orders = take_commands(world, |c| matches!(c, PlayerCommand::Refuel { .. }));
+    for order in orders {
+        let PlayerCommand::Refuel { item } = order.command else {
+            continue;
+        };
+        let who = order.actor;
+        let stack = carried::find_by_id(world, who, item).map(|c| c.item);
+        let (Some(stack), Some(object)) = (stack, faced_fuelled(world, who)) else {
+            continue;
+        };
+        refuel(world, who, object, stack);
+    }
+}
+
+/// `who` loads `object` from `stack`, and is told how it went.
+pub fn refuel(world: &mut World, who: Entity, object: Entity, stack: Entity) {
+    let text = match load(world, who, object, stack) {
+        0 => "It takes no more of that",
+        _ => "Refuelled",
+    };
+    notify(world, who, text);
+}
+
+#[cfg(test)]
+mod tests;

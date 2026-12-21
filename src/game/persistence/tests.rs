@@ -988,6 +988,7 @@ fn every_saved_component_round_trips_in_codec_order() {
                 at: Position::primary(1, 1),
             },
         )),
+        ComponentRecord::ReactorFuel(1234),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

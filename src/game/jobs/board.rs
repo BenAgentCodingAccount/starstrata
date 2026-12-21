@@ -1,7 +1,7 @@
 //! The job board: what needs doing on the player's grids, worked out afresh
-//! each tick from the world (blueprints, claimed stacks, sites, who is on
-//! what), never kept. Jobs come blueprints first, then sites, each in
-//! `PersistId` order.
+//! each tick from the world (reactors' fuel, blueprints, claimed stacks,
+//! sites, who is on what), never kept. Jobs come reactors running low
+//! first, then blueprints, then sites, each in `PersistId` order.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -12,9 +12,10 @@ use crate::game::construction::ConstructionSite;
 use crate::game::equipment::Contents;
 use crate::game::grid::Grids;
 use crate::game::pawn_orders::{beside, can_stand};
+use crate::game::power::fuel::fuel_of;
 use crate::game::reservations::ReservedFor;
 use crate::game::storage;
-use crate::game::world::{Item, PersistId, Position, WorkingOn};
+use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
 use crate::game::{read, Defs};
 
 /// Turn every blueprint on the player's grids that has all it needs into a
@@ -30,7 +31,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
         .map(|(_, a)| a.job)
         .collect();
-    let mut jobs = Vec::new();
+    let mut jobs = refuel_jobs(world, grids, &taken);
     for (bp_id, bp, at) in blueprints(world, grids) {
         let Some(target) = drop_target(world, grids, bp, at) else {
             continue;
@@ -56,6 +57,37 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     }
     jobs.extend(open_sites(world, grids, &taken));
     jobs
+}
+
+/// Fuel for the reactors on the player's grids running low that nobody is
+/// bringing fuel to: as many whole items as each has room for.
+fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+    let mut reactors: Vec<(u64, Entity, Position)> = read::with::<Decoration>(world)
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
+        .filter(|&(_, _, at)| is_players(grids, at))
+        .collect();
+    reactors.sort_unstable_by_key(|&(id, ..)| id);
+    reactors
+        .into_iter()
+        .filter_map(|(id, reactor, at)| {
+            let (left, def) = fuel_of(world, reactor)?;
+            let room = u16::try_from(def.capacity.saturating_sub(left) / def.per_item).ok()?;
+            let fuelling = taken
+                .iter()
+                .any(|job| matches!(*job, JobKind::RefuelReactor { reactor: r, .. } if r == id));
+            if left >= def.refuel_below || room == 0 || fuelling {
+                return None;
+            }
+            let (source, source_item) = source(world, def.item, at)?;
+            Some(JobKind::RefuelReactor {
+                reactor: id,
+                at,
+                source,
+                source_item,
+                count: room,
+            })
+        })
+        .collect()
 }
 
 /// The blueprints on the player's grids: `(PersistId, entity, where)`.

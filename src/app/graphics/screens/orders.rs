@@ -112,6 +112,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Build { .. } | PawnOrder::Repair(_) => "Nobody selected has the materials",
         PawnOrder::PickUp { .. } => "Nobody selected has room for it",
         PawnOrder::Drop { .. } => "No room for it there",
+        PawnOrder::Refuel { .. } => "It takes no more of that",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {
             "That can't be done now"
         }

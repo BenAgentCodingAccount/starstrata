@@ -293,6 +293,26 @@ pub struct DecorationDef {
     /// (`"entities/reactor"`; none is not drawn). Only viewports read it. Default: none.
     #[serde(default)]
     pub sprite: String,
+    /// The fuel it burns to put out power, if any
+    /// ([`crate::game::power::fuel`]). Default: none, it runs for ever.
+    #[serde(default)]
+    pub fuel: Option<FuelDef>,
+}
+
+/// What a decoration burns to put out power.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FuelDef {
+    /// The item kind it is loaded with.
+    pub item: u16,
+    /// Fuel one item of it holds.
+    pub per_item: u32,
+    /// The most fuel it holds (it starts full).
+    pub capacity: u32,
+    /// Fuel burnt each tick while it has any; with none it puts out
+    /// nothing.
+    pub burn_per_tick: u32,
+    /// Below this, crew are sent to refuel it.
+    pub refuel_below: u32,
 }
 
 fn one_tile() -> (u8, u8) {
@@ -579,6 +599,18 @@ impl Defs {
                     "decorations.ron: decoration kind {} is used twice",
                     def.kind
                 ));
+            }
+            if let Some(fuel) = def.fuel {
+                let bad = self.item(fuel.item).is_none()
+                    || fuel.per_item == 0
+                    || fuel.capacity < fuel.per_item;
+                if bad {
+                    return Err(format!(
+                        "decorations.ron: {}'s fuel needs an item kind there is, \
+                         and room for one",
+                        def.name
+                    ));
+                }
             }
             if def.light > Light::MAX_LIGHT {
                 return Err(format!(

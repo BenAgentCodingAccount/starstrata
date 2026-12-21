@@ -20,6 +20,13 @@
 //                 (default nothing)
 //   sprite:       its picture under assets/sprites/, without the extension
 //                 (default: none, not drawn)
+//   fuel:         Some((item, per_item, capacity, burn_per_tick,
+//                 refuel_below)): it burns burn_per_tick of its fuel each
+//                 tick and puts out nothing once it has none; it holds up
+//                 to capacity (starting full), each item of kind item
+//                 loaded adds per_item, and below refuel_below crew go to
+//                 refuel it (default None: it runs for ever)
 [
-    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 5), (6, 3)], sprite: "entities/reactor"),
+    // A canister lasts 12000 ticks (20 minutes); it holds two.
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 5), (6, 3)], sprite: "entities/reactor", fuel: Some((item: 95, per_item: 12000, capacity: 24000, burn_per_tick: 1, refuel_below: 12000))),
 ]

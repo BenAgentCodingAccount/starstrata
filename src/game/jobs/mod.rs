@@ -49,21 +49,49 @@ pub enum JobKind {
     /// a deconstruct or a repair (a blueprint with nothing to bring becomes
     /// a site at once).
     WorkSite { site: u64, at: Position },
+    /// Fetch `count` of the fuel the object `reactor` (anchored at `at`)
+    /// burns from the stack `source_item` at `source`, and load it in
+    /// ([`crate::game::power::fuel`]).
+    RefuelReactor {
+        reactor: u64,
+        at: Position,
+        source: Position,
+        source_item: u64,
+        count: u16,
+    },
 }
 
 impl JobKind {
     /// Where the job starts: where the first walk goes.
     pub fn start(&self) -> Position {
         match *self {
-            Self::HaulToBlueprint { source, .. } => source,
+            Self::HaulToBlueprint { source, .. } | Self::RefuelReactor { source, .. } => source,
             Self::WorkSite { at, .. } => at,
+        }
+    }
+
+    /// For a job that fetches a stack: what it is fetched for (the claim's
+    /// owner) and the stack, by `PersistId`.
+    pub fn fetches(&self) -> Option<(u64, u64)> {
+        match *self {
+            Self::HaulToBlueprint {
+                blueprint,
+                source_item,
+                ..
+            } => Some((blueprint, source_item)),
+            Self::RefuelReactor {
+                reactor,
+                source_item,
+                ..
+            } => Some((reactor, source_item)),
+            Self::WorkSite { .. } => None,
         }
     }
 
     /// The stage it starts at.
     fn first_stage(&self) -> JobStage {
         match self {
-            Self::HaulToBlueprint { .. } => JobStage::Fetch,
+            Self::HaulToBlueprint { .. } | Self::RefuelReactor { .. } => JobStage::Fetch,
             Self::WorkSite { .. } => JobStage::Work,
         }
     }
@@ -74,7 +102,7 @@ impl JobKind {
 pub enum JobStage {
     /// Going for the stack and picking it up.
     Fetch,
-    /// Carrying it to the target and putting it down.
+    /// Carrying it to the target and putting it down (or loading it in).
     Deliver,
     /// Working on the site.
     Work,
@@ -114,7 +142,7 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
     if !dispatch::is_free(world, who) {
         return None;
     }
-    if let JobKind::HaulToBlueprint { source_item, .. } = *job {
+    if let Some((_, source_item)) = job.fetches() {
         let item = by_id(world, source_item)?;
         if rules::pickup_room(world, who, item) == 0 {
             return None;
@@ -131,21 +159,17 @@ pub(crate) fn abort(world: &mut World, who: Entity) {
     let Some(assignment) = world.entity_mut(who).take::<JobAssignment>() else {
         return;
     };
-    if let JobKind::HaulToBlueprint {
-        blueprint,
-        source_item,
-        ..
-    } = assignment.job
-    {
+    if let Some((owner, source_item)) = assignment.job.fetches() {
         let me = world.get::<PersistId>(who).map(|p| p.0);
-        free_haul(world, me, source_item, blueprint);
+        free_haul(world, me, source_item, owner);
     }
     if let Some(mut path) = world.get_mut::<Path>(who) {
         path.0.clear();
     }
 }
 
-/// The stack `item` that `hauler` was bringing to `blueprint`.
+/// The stack `item` that `hauler` was bringing to `blueprint` (or another
+/// owner: a reactor).
 fn free_haul(world: &mut World, hauler: Option<u64>, item: u64, blueprint: u64) {
     let Some(item) = by_id(world, item) else {
         return;

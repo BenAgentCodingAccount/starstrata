@@ -54,6 +54,9 @@ pub enum PawnOrder {
     /// Take away the site at a tile, from beside it, getting back what was
     /// spent on it.
     CancelSite(Position),
+    /// Load the fuelled object at `at` (the reactor) with the carried
+    /// `item`, from beside it.
+    Refuel { item: u64, at: Position },
 }
 
 impl PawnOrder {
@@ -66,7 +69,8 @@ impl PawnOrder {
             | Self::Repair(at)
             | Self::PickUp { from: at, .. }
             | Self::Drop { at, .. }
-            | Self::CancelSite(at) => at,
+            | Self::CancelSite(at)
+            | Self::Refuel { at, .. } => at,
         }
     }
 }

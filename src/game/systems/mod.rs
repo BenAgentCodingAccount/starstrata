@@ -144,6 +144,12 @@ pub(crate) fn producers(world: &World) -> Vec<crate::game::power::Producer> {
                 crate::game::defs::Stat::PowerOutput,
                 defs.power_output(d.kind),
             );
+            // Out of fuel, it puts out nothing.
+            let output = if crate::game::power::fuel::is_out(world, entity.id()) {
+                0
+            } else {
+                output
+            };
             Some((*entity.get::<Position>()?, d.kind, output))
         })
         .filter(|(_, _, output)| *output > 0)

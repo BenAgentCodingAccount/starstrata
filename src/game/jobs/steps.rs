@@ -12,6 +12,7 @@ use crate::game::equipment::{carried, rules};
 use crate::game::grid::Grids;
 use crate::game::items::split_item_stack;
 use crate::game::pawn_orders::{at_stand, run, Holder, PawnOrder};
+use crate::game::power::fuel::fuel_of;
 use crate::game::reservations::{delivered, reserve, ReservedFor};
 use crate::game::world::{Item, PersistId, Position};
 
@@ -86,6 +87,64 @@ fn order_for(world: &World, who: Entity, assignment: &JobAssignment) -> Option<P
                 at,
             })
         }
+        (
+            JobKind::RefuelReactor {
+                reactor,
+                source,
+                source_item,
+                ..
+            },
+            JobStage::Fetch,
+        ) => {
+            fuel_of(world, by_id(world, reactor)?)?;
+            let claim = world.get::<ReservedFor>(by_id(world, source_item)?);
+            let me = world.get::<PersistId>(who).map(|p| p.0);
+            let free = claim.is_none_or(|c| c.owner == reactor && c.hauler == me);
+            free.then_some(PawnOrder::PickUp {
+                item: source_item,
+                from: source,
+            })
+        }
+        (
+            JobKind::RefuelReactor {
+                reactor,
+                at,
+                source_item,
+                ..
+            },
+            _,
+        ) => {
+            fuel_of(world, by_id(world, reactor)?)?;
+            Some(PawnOrder::Refuel {
+                item: source_item,
+                at,
+            })
+        }
+    }
+}
+
+/// How many of `item_type` the job's owner still wants fetched: what its
+/// blueprint lacks that nobody brings, or the whole items of fuel the
+/// reactor has room for.
+fn wanted(world: &World, job: &JobKind) -> u16 {
+    match *job {
+        JobKind::HaulToBlueprint {
+            blueprint,
+            item_type,
+            ..
+        } => blueprint_by_id(world, blueprint).map_or(0, |(bp, _)| {
+            unclaimed_missing(world, bp)
+                .into_iter()
+                .find(|&(kind, _)| kind == item_type)
+                .map_or(0, |(_, n)| n)
+        }),
+        JobKind::RefuelReactor { reactor, .. } => by_id(world, reactor)
+            .and_then(|r| fuel_of(world, r))
+            .map_or(0, |(left, def)| {
+                let room = def.capacity.saturating_sub(left) / def.per_item;
+                u16::try_from(room).unwrap_or(u16::MAX)
+            }),
+        JobKind::WorkSite { .. } => 0,
     }
 }
 
@@ -98,15 +157,21 @@ fn claim_part(world: &mut World, who: Entity) -> bool {
     let Some(mut assignment) = world.get::<JobAssignment>(who).copied() else {
         return false;
     };
-    let JobKind::HaulToBlueprint {
-        blueprint,
-        item_type,
-        ref mut count,
-        ref mut source_item,
-        ..
-    } = assignment.job
-    else {
-        return false;
+    let wanted = wanted(world, &assignment.job);
+    let (owner, (count, source_item)) = match assignment.job {
+        JobKind::HaulToBlueprint {
+            blueprint,
+            ref mut count,
+            ref mut source_item,
+            ..
+        } => (blueprint, (count, source_item)),
+        JobKind::RefuelReactor {
+            reactor,
+            ref mut count,
+            ref mut source_item,
+            ..
+        } => (reactor, (count, source_item)),
+        JobKind::WorkSite { .. } => return false,
     };
     let (Some(item), Some(me)) = (
         by_id(world, *source_item),
@@ -117,19 +182,12 @@ fn claim_part(world: &mut World, who: Entity) -> bool {
     if world.get::<ReservedFor>(item).is_some() {
         return world.get::<ReservedFor>(item).and_then(|c| c.hauler) == Some(me);
     }
-    let Some((bp, _)) = blueprint_by_id(world, blueprint) else {
-        return false;
-    };
-    let wanted = unclaimed_missing(world, bp)
-        .into_iter()
-        .find(|&(kind, _)| kind == item_type)
-        .map_or(0, |(_, n)| n);
     let stack = world.get::<Item>(item).map_or(0, |i| i.stack_count);
     let take = wanted.min(stack).min(carry_room(world, who, item));
     let Some(part) = split_item_stack(world, item, take) else {
         return false;
     };
-    if !reserve(world, part, blueprint, Some(me)) {
+    if !reserve(world, part, owner, Some(me)) {
         return false;
     }
     let Some(part_id) = world.get::<PersistId>(part).map(|p| p.0) else {
@@ -165,7 +223,11 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         return;
     };
     match (assignment.job, assignment.stage) {
-        (JobKind::HaulToBlueprint { source_item, .. }, JobStage::Fetch) => {
+        (
+            JobKind::HaulToBlueprint { source_item, .. }
+            | JobKind::RefuelReactor { source_item, .. },
+            JobStage::Fetch,
+        ) => {
             if carried::find_by_id(world, who, source_item).is_some() {
                 world.entity_mut(who).insert(JobAssignment {
                     stage: JobStage::Deliver,
@@ -197,6 +259,14 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         }
         (JobKind::WorkSite { .. }, _) => {
             world.entity_mut(who).remove::<JobAssignment>();
+        }
+        // Loaded, it is gone from their hands; still carried, it wasn't.
+        (JobKind::RefuelReactor { source_item, .. }, _) => {
+            if carried::find_by_id(world, who, source_item).is_some() {
+                abort(world, who);
+            } else {
+                world.entity_mut(who).remove::<JobAssignment>();
+            }
         }
     }
 }

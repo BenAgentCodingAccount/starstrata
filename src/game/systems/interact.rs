@@ -88,6 +88,19 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         return;
     };
 
+    // Fuel in the active hand goes into a fuelled object ahead.
+    if ahead {
+        if let (Some(object), Some(stack)) = (
+            crate::game::power::fuel::faced_fuelled(world, actor),
+            active_stack(world, actor),
+        ) {
+            if crate::game::power::fuel::takes(world, object, stack) > 0 {
+                crate::game::power::fuel::refuel(world, actor, object, stack);
+                return;
+            }
+        }
+    }
+
     // If there's a construction site on the faced tile, work on it
     // instead of toggling a door or machine.
     // (Work happens on the player's own grid only.)
@@ -188,6 +201,18 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         }
         _ => {}
     }
+}
+
+/// The stack in `who`'s active hand, if any.
+fn active_stack(world: &World, who: Entity) -> Option<Entity> {
+    let hand = world
+        .get::<crate::game::equipment::Equipment>(who)?
+        .active
+        .slot();
+    crate::game::equipment::carried(world, who)
+        .into_iter()
+        .find(|c| c.at == crate::game::equipment::Location::Worn(hand))
+        .map(|c| c.item)
 }
 
 #[cfg(test)]

@@ -157,7 +157,7 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
             .filter(|j| j.stage == JobStage::Deliver)
             .filter_map(|j| match j.job {
                 JobKind::HaulToBlueprint { source_item, .. } => Some(source_item),
-                JobKind::WorkSite { .. } => None,
+                JobKind::WorkSite { .. } | JobKind::RefuelReactor { .. } => None,
             })
             .collect();
         assert!(fetching.len() < 2, "one stack, one hauler");

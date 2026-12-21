@@ -319,7 +319,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated when the demo's starting character got crew pace and a role
 /// (RTS-P0-01): let go of, they walk like crew.
 /// Updated for grid owners (SAVE_VERSION 58): each grid's owner is saved.
-const DEMO_SCENE_HASH_1000: u64 = 1185765372036920335;
+/// Updated for reactor fuel (SAVE_VERSION 61): the reactor burns fuel,
+/// which is saved, and the storage room holds fuel canisters.
+const DEMO_SCENE_HASH_1000: u64 = 6708371515682256176;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -494,7 +496,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated when the demo's starting character got crew pace and a role
 /// (RTS-P0-01).
 /// Updated for grid owners (SAVE_VERSION 58).
-const DEMO_CREW_HASH_3000: u64 = 6687262090972653044;
+/// Updated for reactor fuel (SAVE_VERSION 61).
+const DEMO_CREW_HASH_3000: u64 = 10386414725057487982;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

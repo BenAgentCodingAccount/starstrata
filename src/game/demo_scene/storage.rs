@@ -1,4 +1,4 @@
-//! The demo's stocked storage units: rations, batteries, two sets of EVA
+//! The demo's stocked storage units: rations, batteries, reactor fuel, two sets of EVA
 //! gear and a first stock of medicine start inside the storage room's
 //! units (y = 100), not on its floor. The medbay's three units (x = 38)
 //! hold two of each medkit, a bottle of every reagent, empty syringes,
@@ -17,11 +17,14 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 77] = [
+pub const STOCK: [(u16, u16, u16, u16); 79] = [
     (70, 100, 2, 3), // Ration x3
     (75, 100, 2, 2), // Ration x2
     (80, 100, 3, 1), // Battery x1
     (85, 100, 3, 2), // Battery x2
+    // Reactor fuel: eight canisters, 160 minutes of power.
+    (70, 100, 95, 4), // Fuel Canister x4
+    (75, 100, 95, 4), // Fuel Canister x4
     // Two sets of EVA gear: suit, helmet, oxygen tank and gas mask.
     (84, 100, 27, 1),
     (84, 100, 28, 1),

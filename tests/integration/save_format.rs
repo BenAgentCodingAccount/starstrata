@@ -224,6 +224,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::LoadAmmo { ammo: 4, into: 5 },
         PlayerCommand::Unload { item: 5 },
         PlayerCommand::Reload,
+        PlayerCommand::Refuel { item: 6 },
     ]
 }
 
@@ -540,6 +541,13 @@ fn sample_defs() -> starstrata::game::Defs {
             walkable: false,
             cost: vec![(4, 5), (6, 3)],
             sprite: "entities/reactor".to_string(),
+            fuel: Some(starstrata::game::defs::FuelDef {
+                item: 95,
+                per_item: 100,
+                capacity: 200,
+                burn_per_tick: 1,
+                refuel_below: 100,
+            }),
         }],
         fixtures: vec![starstrata::game::defs::FixtureDef {
             kind: starstrata::game::world::FixtureKind::WallLight,
@@ -839,6 +847,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             stage: starstrata::game::jobs::JobStage::Deliver,
             acted: false,
         }),
+        ComponentRecord::ReactorFuel(5000),
     ]
 }
 
@@ -999,6 +1008,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 60: jobs (`JobAssignment`: the job someone took off the board, and
     // how far they are).
     (60, 0x2346_ccd6_953e_7fbc),
+    // 61: reactor fuel (`ReactorFuel`, the decorations' `fuel`, the
+    // `Refuel` command and order).
+    (61, 0xa2e3_3852_fdbb_6de7),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
