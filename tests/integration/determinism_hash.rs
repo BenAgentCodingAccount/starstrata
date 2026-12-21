@@ -340,7 +340,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// and AI aim and surgery odds go by Combat and Medicine.
 /// Updated for batteries and reactor faults (SAVE_VERSION 68): the saved
 /// definitions and levels gained fields, and faults roll the `SimRng`.
-const DEMO_SCENE_HASH_1000: u64 = 14688536938008968361;
+/// Updated for more reactor fuel in the storage room.
+const DEMO_SCENE_HASH_1000: u64 = 1535623851956775707;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -525,7 +526,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for skills (SAVE_VERSION 67): skill-paced work that can fail.
 /// Updated for batteries and reactor faults (SAVE_VERSION 68): crew leave
 /// reactors until they are all but out, and faults roll the `SimRng`.
-const DEMO_CREW_HASH_3000: u64 = 7887305643816931548;
+/// Updated for more reactor fuel in the storage room.
+const DEMO_CREW_HASH_3000: u64 = 253227262904422398;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
