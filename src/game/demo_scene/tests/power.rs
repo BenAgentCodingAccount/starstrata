@@ -84,3 +84,66 @@ fn every_light_and_machine_is_powered_with_power_to_spare() {
         }
     }
 }
+
+/// Every scrubber and oxygen generator in the demo has power, and there are
+/// some on each level of the station that people use.
+#[test]
+fn every_life_support_tile_has_power() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let mut levels = Vec::new();
+    for g in engine.grids().iter() {
+        for (z, level) in g.levels.iter() {
+            for y in 0..level.tile_map.height() {
+                for x in 0..level.tile_map.width() {
+                    let kind = level.tile_map.tile(x, y).unwrap();
+                    if engine.defs().tile(kind).life_support.is_none() {
+                        continue;
+                    }
+                    let powered = level.power.powered.binary_search(&(x, y)).is_ok();
+                    assert!(
+                        powered,
+                        "grid {:?} level {z}: {kind:?} at ({x}, {y}) has no power",
+                        g.id
+                    );
+                    levels.push((g.id, z));
+                }
+            }
+        }
+    }
+    levels.dedup();
+    let station = engine.grids().primary().id;
+    for z in [-1, 0, 1] {
+        assert!(levels.contains(&(station, z)), "level {z} has life support");
+    }
+}
+
+/// The demo's life support keeps the station's air good for its crew: five
+/// minutes in, nobody is short of breath, nowhere on the station is the
+/// air bad, and the carbon dioxide where it is worst (the busy main
+/// corridor) is far below what hurts. (Over the first 40 minutes, while
+/// the reactors have fuel, the worst stays about 1.5 kPa.)
+#[test]
+fn the_stations_air_stays_good() {
+    let mut engine = GameEngine::new_demo_scene();
+    for _ in 0..3000 {
+        engine.tick();
+    }
+    let defs = engine.defs().clone();
+    let first_tier = u64::from(defs.medical.breathing.hypercapnia[0].0);
+    for (z, level) in engine.grids().primary().levels.iter() {
+        for y in 0..level.tile_map.height() {
+            for x in 0..level.tile_map.width() {
+                let mix = level.atmos.mix(x, y);
+                let bad = crate::game::look::BadAir::of(&defs, &mix);
+                assert_eq!(bad, None, "level {z} ({x}, {y}): {mix:?}");
+                let co2 = mix.partial_pa(crate::game::atmosphere::Gas::CO2);
+                assert!(co2 < first_tier / 2, "level {z} ({x}, {y}): {co2} Pa");
+            }
+        }
+    }
+    let mut bodies = engine.ecs.query::<&crate::game::medical::Body>();
+    for body in bodies.iter(&engine.ecs) {
+        assert_eq!(body.oxy, 0, "short of breath");
+    }
+}

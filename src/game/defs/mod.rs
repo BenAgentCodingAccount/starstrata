@@ -183,6 +183,11 @@ pub struct TileDef {
     /// ([`crate::game::guns::recharge`]). Default 0: it charges nothing.
     #[serde(default)]
     pub recharge_ticks: u32,
+    /// Life support: what it does to the air on its tile each tick while
+    /// it has power ([`crate::game::atmosphere::life_support`]). Default:
+    /// nothing.
+    #[serde(default)]
+    pub life_support: Option<LifeSupport>,
     /// How hard it is to break ([`Toughness`]). Default: none, it never
     /// breaks.
     #[serde(default)]
@@ -300,6 +305,22 @@ pub struct DecorationDef {
 }
 
 /// What a decoration burns to put out power.
+/// What a life-support tile does to the air round it each tick it has
+/// power: on the tiles its fans reach, `reach` steps through air from it
+/// (never through a wall), nearest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LifeSupport {
+    /// A scrubber: takes up to `per_tick` carbon dioxide out of the air.
+    Scrub { per_tick: u32, reach: u8 },
+    /// An oxygen generator: makes up to `per_tick` oxygen on tiles with
+    /// less than `up_to_pa` of it, so it tops the air up and stops.
+    Oxygen {
+        per_tick: u32,
+        up_to_pa: u32,
+        reach: u8,
+    },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FuelDef {
     /// The item kind it is loaded with.

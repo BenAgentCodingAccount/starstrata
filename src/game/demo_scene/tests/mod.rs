@@ -312,7 +312,15 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
                 let mut sum = 0;
                 for y in 0..g.level(0).unwrap().tile_map.height() {
                     for x in 0..g.level(0).unwrap().tile_map.width() {
-                        sum += g.level(0).unwrap().atmos.mix(x, y).total();
+                        // Nitrogen: breathing and life support make
+                        // and take only the others.
+                        sum += u64::from(
+                            g.level(0)
+                                .unwrap()
+                                .atmos
+                                .mix(x, y)
+                                .amount(crate::game::atmosphere::Gas::N2),
+                        );
                     }
                 }
                 sum

@@ -37,11 +37,13 @@ pub enum Structure {
     Sleeper,
     BodyScanner,
     Recharger,
+    Scrubber,
+    OxygenGenerator,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 23] = [
+    pub const ALL: [Structure; 25] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -65,6 +67,8 @@ impl Structure {
         Structure::Sleeper,
         Structure::BodyScanner,
         Structure::Recharger,
+        Structure::Scrubber,
+        Structure::OxygenGenerator,
     ];
 }
 
@@ -487,6 +491,8 @@ mod tests {
                 SiteAction::Build(Structure::Sleeper),
                 SiteAction::Build(Structure::BodyScanner),
                 SiteAction::Build(Structure::Recharger),
+                SiteAction::Build(Structure::Scrubber),
+                SiteAction::Build(Structure::OxygenGenerator),
                 SiteAction::Deconstruct,
             ]
         );

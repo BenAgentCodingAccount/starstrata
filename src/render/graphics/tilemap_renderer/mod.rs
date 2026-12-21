@@ -338,6 +338,18 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Recharger #78828C
                 TileStyle::Solid(Color {
+                    r: 110,
+                    g: 120,
+                    b: 125,
+                    a: 255,
+                }), // Scrubber #6E787D
+                TileStyle::Solid(Color {
+                    r: 90,
+                    g: 130,
+                    b: 190,
+                    a: 255,
+                }), // OxygenGenerator #5A82BE
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

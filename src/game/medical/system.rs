@@ -52,13 +52,15 @@ pub fn medical_system(
         if !lines.is_empty() {
             super::iv::drip_all(world, grids, lines);
         }
-        let ticked: Vec<Ticked> = bodies(world, with_body)
-            .into_iter()
-            .filter_map(|who| tick_body(world, grids, who))
+        let everyone = bodies(world, with_body);
+        let ticked: Vec<Ticked> = everyone
+            .iter()
+            .filter_map(|&who| tick_body(world, grids, who))
             .collect();
         for t in ticked {
             apply(world, t);
         }
+        super::exhale::exhale_all(world, grids, &everyone);
     });
 }
 
@@ -231,7 +233,10 @@ fn tick_body(world: &World, grids: &Grids, who: Entity) -> Option<Ticked> {
     let def = &world.resource::<Defs>().medical;
     let exposure = exposure(world, grids, who, now);
     // Unhurt in good air with nothing to breathe from: nothing changes.
-    let harmless = exposure.breath_ok && !exposure.vacuum && exposure.burn_per_tick == 0;
+    let harmless = exposure.breath_ok
+        && !exposure.hypercapnia
+        && !exposure.vacuum
+        && exposure.burn_per_tick == 0;
     if harmless && now.is_unhurt() {
         return None;
     }

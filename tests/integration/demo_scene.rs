@@ -143,16 +143,17 @@ fn demo_power_snapshot_unpowered_machines() {
     let snapshot = build_snapshot(&engine);
 
     // Fifteen reactors supply 300; six machines draw 8 each, the medbay's
-    // sleeper 6 and body scanner 4, the recharger 4, and 78 wall lights 2
-    // each (demand 218): nothing is shed.
+    // sleeper 6 and body scanner 4, the recharger 4, eight scrubbers 1 and
+    // six oxygen generators 2, and 78 wall lights 2 each (demand 238):
+    // nothing is shed.
     assert!(snapshot.power.unpowered_machines.is_empty());
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 300);
-    assert_eq!(net.demand, 218);
-    assert_eq!(net.machines, 9, "the wall lights are not machines");
-    assert_eq!(net.powered_machines, 9);
+    assert_eq!(net.demand, 238);
+    assert_eq!(net.machines, 23, "the wall lights are not machines");
+    assert_eq!(net.powered_machines, 23);
 }
 
 #[test]

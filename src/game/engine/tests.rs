@@ -146,6 +146,8 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::Bunk
                     | TileKind::Locker
                     | TileKind::Hydroponics
+                    | TileKind::Scrubber
+                    | TileKind::OxygenGenerator
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

@@ -63,6 +63,7 @@ fn level_record(level: &Level) -> LevelRecord {
         atmos_amounts: level.atmos.amounts.to_vec(),
         atmos_temperatures: level.atmos.temperatures.clone(),
         atmos_energy: level.atmos.energy().to_vec(),
+        atmos_pending: level.atmos.pending(map),
         tile_states,
     }
 }
@@ -246,6 +247,8 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         record.atmos_temperatures.clone(),
         record.atmos_energy.clone(),
     );
+    let (moving, mixing) = record.atmos_pending;
+    level.atmos.resume(&level.tile_map, moving, mixing);
     Ok(level)
 }
 

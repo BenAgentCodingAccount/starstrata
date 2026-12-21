@@ -174,7 +174,7 @@ fn atmosphere_temperature_mixing() {
             1,
             1,
             GasMix {
-                amounts: [STANDARD_AMOUNT],
+                amounts: [STANDARD_AMOUNT, 0, 0],
                 temperature: 30_000,
             },
         )
@@ -184,7 +184,7 @@ fn atmosphere_temperature_mixing() {
             2,
             1,
             GasMix {
-                amounts: [STANDARD_AMOUNT],
+                amounts: [STANDARD_AMOUNT, 0, 0],
                 temperature: 28_000,
             },
         )
@@ -196,15 +196,11 @@ fn atmosphere_temperature_mixing() {
 
     let t0 = atmos.mix(1, 1).temperature;
     let t1 = atmos.mix(2, 1).temperature;
-    // Should settle at 29000 ± 2 (with heat exchange).
-    assert!(
-        (28_998..=29_002).contains(&t0),
-        "hot tile should be ~29000: t0={t0}"
-    );
-    assert!(
-        (28_998..=29_002).contains(&t1),
-        "cold tile should be ~29000: t1={t1}"
-    );
+    // Should settle at 29000: the step sleeps once neighbours are within
+    // `WAKE_HEAT_CK` of each other, so each is within half of that.
+    let near = 29_000 - 5..=29_000 + 5;
+    assert!(near.contains(&t0), "hot tile should be ~29000: t0={t0}");
+    assert!(near.contains(&t1), "cold tile should be ~29000: t1={t1}");
 }
 
 #[test]
@@ -222,7 +218,7 @@ fn atmosphere_heat_mixes_at_equal_pressure() {
             1,
             1,
             GasMix {
-                amounts: [2_000_000],
+                amounts: [2_000_000, 0, 0],
                 temperature: 30_000,
             },
         )
@@ -232,7 +228,7 @@ fn atmosphere_heat_mixes_at_equal_pressure() {
             2,
             1,
             GasMix {
-                amounts: [1_000_000],
+                amounts: [1_000_000, 0, 0],
                 temperature: 60_000,
             },
         )
@@ -283,7 +279,7 @@ fn atmosphere_heat_exchange_conserves_amount() {
             1,
             1,
             GasMix {
-                amounts: [2_000_000],
+                amounts: [2_000_000, 0, 0],
                 temperature: 30_000,
             },
         )
@@ -293,7 +289,7 @@ fn atmosphere_heat_exchange_conserves_amount() {
             2,
             1,
             GasMix {
-                amounts: [1_000_000],
+                amounts: [1_000_000, 0, 0],
                 temperature: 60_000,
             },
         )
@@ -421,7 +417,7 @@ fn atmosphere_hot_air_pushes() {
             1,
             1,
             GasMix {
-                amounts: [STANDARD_AMOUNT],
+                amounts: [STANDARD_AMOUNT, 0, 0],
                 temperature: 30_000,
             },
         )
@@ -431,7 +427,7 @@ fn atmosphere_hot_air_pushes() {
             2,
             1,
             GasMix {
-                amounts: [STANDARD_AMOUNT],
+                amounts: [STANDARD_AMOUNT, 0, 0],
                 temperature: 28_000,
             },
         )
@@ -668,16 +664,16 @@ fn atmosphere_interval() {
 }
 
 #[test]
-fn atmosphere_gas_agnostic() {
-    // The flow code loops over GAS_COUNT and doesn't assume GAS_COUNT == 1
-    // This is verified by the fact that all arithmetic uses GAS_COUNT
-    // and nothing indexes [0] outside Gas::Air constants.
-    // Adding a second gas would work by:
-    // 1. Adding Gas variant to enum
-    // 2. Increasing GAS_COUNT
-    // 3. Adding starting amounts for the new gas
-    // 4. The flow math already loops over GAS_COUNT
-    assert_eq!(GAS_COUNT, 1);
+fn the_gases_are_oxygen_nitrogen_and_carbon_dioxide() {
+    assert_eq!(GAS_COUNT, 3);
+    for (i, gas) in GAS_ALL.iter().enumerate() {
+        assert_eq!(gas.index(), i);
+    }
+    // Standard air: 21% oxygen, the rest nitrogen, no carbon dioxide.
+    let air = GasMix::standard();
+    assert_eq!(air.total(), u64::from(STANDARD_AMOUNT));
+    assert_eq!(air.amount(Gas::CO2), 0);
+    assert_eq!(air.partial_pa(Gas::O2), 101_325 * 21 / 100);
 }
 
 #[test]
@@ -701,7 +697,7 @@ fn atmosphere_save_load_mid_flow_mixed_temperatures() {
             1,
             1,
             GasMix {
-                amounts: [3_000_000],
+                amounts: [3_000_000, 0, 0],
                 temperature: 30_001,
             },
         )
@@ -711,7 +707,7 @@ fn atmosphere_save_load_mid_flow_mixed_temperatures() {
             2,
             1,
             GasMix {
-                amounts: [2_000_000],
+                amounts: [2_000_000, 0, 0],
                 temperature: 28_001,
             },
         )

@@ -87,6 +87,12 @@ pub enum TileKind {
     /// Recharger: charges the power cells and tasers put in it; uses power. Walkable and holds air.
     /// Built on Floor; deconstructs to Floor.
     Recharger,
+    /// Scrubber: a floor vent that takes carbon dioxide out of the air
+    /// while it has power. Walkable and holds air.
+    Scrubber,
+    /// Oxygen generator: makes oxygen while it has power, until the air
+    /// on it has enough. Walkable and holds air.
+    OxygenGenerator,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -103,12 +109,17 @@ impl TileKind {
     pub fn is_machine(self) -> bool {
         matches!(
             self,
-            TileKind::Machine | TileKind::Sleeper | TileKind::BodyScanner | TileKind::Recharger
+            TileKind::Machine
+                | TileKind::Sleeper
+                | TileKind::BodyScanner
+                | TileKind::Recharger
+                | TileKind::Scrubber
+                | TileKind::OxygenGenerator
         )
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 28] = [
+    pub const ALL: [TileKind; 30] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -135,6 +146,8 @@ impl TileKind {
         TileKind::Sleeper,
         TileKind::BodyScanner,
         TileKind::Recharger,
+        TileKind::Scrubber,
+        TileKind::OxygenGenerator,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -596,6 +609,8 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         26 => Ok(TileKind::Recharger),
         27 => Ok(TileKind::BrokenWindow),
         28 => Ok(TileKind::BrokenMachine),
+        29 => Ok(TileKind::Scrubber),
+        30 => Ok(TileKind::OxygenGenerator),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -633,5 +648,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::Recharger => 26,
         TileKind::BrokenWindow => 27,
         TileKind::BrokenMachine => 28,
+        TileKind::Scrubber => 29,
+        TileKind::OxygenGenerator => 30,
     }
 }

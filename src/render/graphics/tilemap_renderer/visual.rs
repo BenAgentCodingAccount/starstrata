@@ -67,6 +67,10 @@ pub enum TileVisual {
     BodyScanner,
     /// A recharger.
     Recharger,
+    /// A scrubber's floor vent.
+    Scrubber,
+    /// An oxygen generator.
+    OxygenGenerator,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -75,7 +79,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 34] = [
+    pub const ALL: [TileVisual; 36] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -110,6 +114,8 @@ impl TileVisual {
         TileVisual::Recharger,
         TileVisual::BrokenWindow,
         TileVisual::BrokenMachine,
+        TileVisual::Scrubber,
+        TileVisual::OxygenGenerator,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -178,6 +184,8 @@ impl TileVisual {
             TileVisual::Sleeper => TileKind::Sleeper,
             TileVisual::BodyScanner => TileKind::BodyScanner,
             TileVisual::Recharger => TileKind::Recharger,
+            TileVisual::Scrubber => TileKind::Scrubber,
+            TileVisual::OxygenGenerator => TileKind::OxygenGenerator,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
@@ -221,6 +229,8 @@ impl TileVisual {
             TileVisual::Recharger => 31,
             TileVisual::BrokenWindow => 32,
             TileVisual::BrokenMachine => 33,
+            TileVisual::Scrubber => 34,
+            TileVisual::OxygenGenerator => 35,
         }
     }
 }
@@ -260,6 +270,8 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::Sleeper, _) => TileVisual::Sleeper,
         (TileKind::BodyScanner, _) => TileVisual::BodyScanner,
         (TileKind::Recharger, _) => TileVisual::Recharger,
+        (TileKind::Scrubber, _) => TileVisual::Scrubber,
+        (TileKind::OxygenGenerator, _) => TileVisual::OxygenGenerator,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

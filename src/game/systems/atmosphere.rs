@@ -5,10 +5,12 @@ use std::collections::BTreeMap;
 use bevy_ecs::system::Local;
 use bevy_ecs::world::World;
 
-use crate::game::atmosphere::{atmosphere_step_covered, exchange_across};
+use crate::game::atmosphere::{
+    atmosphere_step_covered, exchange_across, mix_across, mix_step, MIX_INTERVAL,
+};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
-use crate::game::schedule::with_grids;
+use crate::game::schedule::{with_grids, TickCount};
 use crate::game::vertical::{openings, Through};
 
 /// Atmosphere system: runs the atmosphere simulation step.
@@ -25,6 +27,10 @@ use crate::game::vertical::{openings, Through};
 ///
 /// Both crossings use [`exchange_across`]: the same rules as neighbours on
 /// one level.
+///
+/// Every [`MIX_INTERVAL`] ticks, after those, the gases mix ([`mix_step`]):
+/// each level on its own, then across the same openings and docks
+/// ([`mix_across`]).
 /// Air openings between a level and the one above, with the upper level's
 /// generation they were found from.
 type Openings = (u64, Vec<(u16, u16)>);
@@ -122,6 +128,52 @@ impl AtmosphereState {
                     &p.tile_map,
                     link.parent.tile,
                     &mut c.atmos,
+                    &c.tile_map,
+                    link.child.tile,
+                );
+            }
+        }
+        let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+        if tick.is_multiple_of(MIX_INTERVAL) {
+            self.mix(world, grids);
+        }
+    }
+
+    /// The gases mixing: each level on its own, lowest first, then across
+    /// the openings between levels and the docks, as the air flows.
+    fn mix(&mut self, world: &World, grids: &mut Grids) {
+        for grid in grids.iter_mut() {
+            for (_, level) in grid.levels.iter_mut() {
+                mix_step(&mut level.atmos, &level.tile_map);
+            }
+        }
+        let defs = world.resource::<Defs>();
+        for grid in grids.iter_mut() {
+            let (lowest, highest) = (grid.levels.lowest(), grid.levels.highest());
+            for lower_z in lowest..highest {
+                let tiles = self.air_openings(grid, defs, lower_z).to_vec();
+                let Some((low, high)) = grid.levels.pair_mut(lower_z) else {
+                    continue;
+                };
+                for tile in tiles {
+                    let (a, b) = (&mut low.atmos, &mut high.atmos);
+                    mix_across(a, &low.tile_map, tile, b, &high.tile_map, tile);
+                }
+            }
+        }
+        let links = grids.docks.links().to_vec();
+        for link in links {
+            if let Some((p, c)) = grids.pair_mut(link.parent.grid, link.child.grid) {
+                let (Some(p), Some(c)) = (p.level_mut(link.parent.z), c.level_mut(link.child.z))
+                else {
+                    continue;
+                };
+                let (a, b) = (&mut p.atmos, &mut c.atmos);
+                mix_across(
+                    a,
+                    &p.tile_map,
+                    link.parent.tile,
+                    b,
                     &c.tile_map,
                     link.child.tile,
                 );

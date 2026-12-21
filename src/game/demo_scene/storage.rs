@@ -22,7 +22,7 @@ pub const STOCK: [(u16, u16, u16, u16); 79] = [
     (75, 100, 2, 2), // Ration x2
     (80, 100, 3, 1), // Battery x1
     (85, 100, 3, 2), // Battery x2
-    // Reactor fuel: eight canisters, 160 minutes of power.
+    // Reactor fuel: eight canisters, each a reactor's refill for 20 minutes.
     (70, 100, 95, 4), // Fuel Canister x4
     (75, 100, 95, 4), // Fuel Canister x4
     // Two sets of EVA gear: suit, helmet, oxygen tank and gas mask.

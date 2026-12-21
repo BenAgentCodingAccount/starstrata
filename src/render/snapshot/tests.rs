@@ -264,6 +264,8 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Sleeper",
             "Body scanner",
             "Recharger",
+            "Scrubber",
+            "Oxygen generator",
             "Deconstruct"
         ]
     );

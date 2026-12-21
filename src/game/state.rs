@@ -248,6 +248,9 @@ pub struct LevelRecord {
     /// This is the stored quantity that makes save/load deterministic for mixed temperatures.
     /// SAVE_VERSION 6+.
     pub atmos_energy: Vec<u64>,
+    /// Atmosphere: whether the pressure step and the mixing pass still
+    /// have work (`Atmosphere::pending`). SAVE_VERSION 62+.
+    pub atmos_pending: (bool, bool),
     /// Door and airlock states (sorted by y, then x).
     pub tile_states: Vec<TileStateRecord>,
 }
@@ -329,6 +332,7 @@ mod tests {
                     atmos_amounts: vec![vec![0; 100]; crate::game::atmosphere::GAS_COUNT],
                     atmos_temperatures: vec![0; 100],
                     atmos_energy: vec![0; 100],
+                    atmos_pending: (false, false),
                     tile_states: vec![TileStateRecord {
                         x: 3,
                         y: 4,

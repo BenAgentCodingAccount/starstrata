@@ -253,13 +253,18 @@ pub fn atmosphere_step_covered(
     };
 
     atmos.dirty = any_activity;
+    if any_activity {
+        atmos.mix_everywhere();
+    }
 }
 
 /// Flow and heat between two tiles on different grids that touch across a
 /// dock (the two port tiles), with the same rules as neighbours on one grid
 /// (steps 2 and 4 of [`atmosphere_step`]), from the values at the start of
-/// the exchange. Does nothing unless both tiles hold air. Amounts and energy
-/// are conserved. Returns whether anything moved; if so, both sides are
+/// the exchange. Does nothing unless both tiles hold air, or when the flow
+/// and heat would be too small to wake a step ([`WAKE_FLOW`]: the mixing
+/// pass evens out such small differences). Amounts and energy are
+/// conserved. Returns whether anything moved; if so, both sides are
 /// marked to step again.
 pub fn exchange_across(
     a: &mut Atmosphere,
@@ -296,6 +301,7 @@ pub fn exchange_across(
         atmos.back_energy[idx] = energy[side];
         atmos.temperatures[idx] = energy[side].checked_div(total).unwrap_or(0) as u32;
         atmos.dirty = true;
+        atmos.mix_at(idx);
     }
     true
 }
@@ -307,7 +313,7 @@ fn total_amount(amounts: &[Vec<u32>], idx: usize) -> u64 {
 
 /// Flow between two adjacent tiles that both hold air.
 ///
-/// Returns `true` if any air moved.
+/// Returns `true` if at least [`WAKE_FLOW`] moved.
 /// The indices of the tiles beside `(x, y)` that hold air, in the order
 /// left, right, up, down.
 fn air_neighbours(
@@ -445,8 +451,20 @@ fn flow_between(
     // Energy moves with the air that actually went, at src's temperature.
     move_energy(energy, src_idx, dst_idx, moved.saturating_mul(t_src));
 
-    moved > 0
+    moved >= WAKE_FLOW
 }
+
+/// The least air one flow moves for the step to count as still moving.
+/// Smaller flows still happen while the step runs, but don't keep it
+/// awake: what is left (under a thousandth of a tile's air) evens out in
+/// the mixing pass (`super::mixing`). Without this, breathing and life
+/// support, which always leave such small differences, would keep every
+/// level stepping every tick.
+pub const WAKE_FLOW: u64 = 64;
+
+/// The least temperature difference, in hundredths of a kelvin, between
+/// neighbours for heat moving between them to keep the step awake.
+pub const WAKE_HEAT_CK: u64 = 10;
 
 /// `flow`'s share for a gas with `amount` of the tile's `total`, rounded
 /// down (`u128`, so it cannot overflow).
@@ -460,7 +478,7 @@ fn share_of(flow: u64, amount: u32, total: u64) -> u64 {
 /// Move up to `want` of one gas from tile `from` to tile `to` of `row`,
 /// capped by what `from` holds and by the room left in `to`. Returns how
 /// much moved: gas is never made or lost.
-fn move_gas(row: &mut [u32], from: usize, to: usize, want: u64) -> u64 {
+pub(super) fn move_gas(row: &mut [u32], from: usize, to: usize, want: u64) -> u64 {
     let room = u32::MAX - row[to];
     let take = want.min(u64::from(row[from])).min(u64::from(room)) as u32;
     row[from] -= take;
@@ -471,7 +489,7 @@ fn move_gas(row: &mut [u32], from: usize, to: usize, want: u64) -> u64 {
 /// Move up to `want` energy from tile `from` to tile `to`, capped by what
 /// `from` holds and by the room left in `to`: what one tile loses the other
 /// gains, so energy is never made or lost.
-fn move_energy(energy: &mut [u64], from: usize, to: usize, want: u64) {
+pub(super) fn move_energy(energy: &mut [u64], from: usize, to: usize, want: u64) {
     let q = want.min(energy[from]).min(u64::MAX - energy[to]);
     energy[from] -= q;
     energy[to] += q;
@@ -479,7 +497,7 @@ fn move_energy(energy: &mut [u64], from: usize, to: usize, want: u64) {
 
 /// Heat exchange between two adjacent tiles that both hold air.
 ///
-/// Returns `true` if any heat was transferred.
+/// Returns `true` if heat moved across at least [`WAKE_HEAT_CK`].
 /// Moves no air, conserves both amount and total energy.
 /// `q = min(nA, nB) × (T_hot − T_cold) / (2 × FLOW_DIVISOR)` in `u64`, rounded toward zero.
 fn heat_exchange(
@@ -522,7 +540,7 @@ fn heat_exchange(
     // Move heat energy from hot to cold, never more than the hot tile has.
     move_energy(energy, hot_idx, cold_idx, q);
 
-    true
+    temp_diff >= WAKE_HEAT_CK
 }
 
 /// Total amount at index from start-of-step arrays.
@@ -615,14 +633,10 @@ mod tests {
         let start = vec![vec![1_000, 0]];
         let mut amounts = start.clone();
         let mut energy = [100, 0];
-        assert!(flow_between(
-            &mut amounts,
-            &start,
-            &[30_000, 0],
-            &mut energy,
-            0,
-            1
-        ));
+        // Too little moves to keep a step awake (`WAKE_FLOW`), but it moves.
+        let woke = flow_between(&mut amounts, &start, &[30_000, 0], &mut energy, 0, 1);
+        assert!(!woke);
+        assert!(amounts[0][1] > 0, "some went");
         assert_eq!(energy[0] + energy[1], 100, "no energy made");
     }
 
@@ -632,14 +646,9 @@ mod tests {
         let mut amounts = start.clone();
         let mut energy = [4_000_000_000_000, u64::from(u32::MAX - 10)];
         let before = energy[0] + energy[1];
-        assert!(flow_between(
-            &mut amounts,
-            &start,
-            &[4_000_000_000, 1],
-            &mut energy,
-            0,
-            1
-        ));
+        // Ten move: too few to keep a step awake (`WAKE_FLOW`).
+        let woke = flow_between(&mut amounts, &start, &[4_000_000_000, 1], &mut energy, 0, 1);
+        assert!(!woke);
         assert_eq!(amounts[0], vec![990, u32::MAX], "only the room left moves");
         assert_eq!(energy[0] + energy[1], before);
     }

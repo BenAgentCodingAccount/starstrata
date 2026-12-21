@@ -86,6 +86,8 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::Sleeper => 'Z',
                     TileKind::BodyScanner => 'Q',
                     TileKind::Recharger => 'C',
+                    TileKind::Scrubber => 'V',
+                    TileKind::OxygenGenerator => 'G',
                     TileKind::BrokenWindow => '\'',
                     TileKind::BrokenMachine => 'w',
                 };

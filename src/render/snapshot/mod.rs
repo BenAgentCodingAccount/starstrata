@@ -438,6 +438,10 @@ pub struct AtmosView {
     /// Temperature in hundredths of a kelvin per tile, row-major,
     /// `width * height` cells.
     pub temperature_ck: Vec<u32>,
+    /// The pressure of oxygen, then of carbon dioxide, in pascals per
+    /// tile, row-major, `width * height` cells (0 with no air). Empty
+    /// when not filled in (a test's snapshot).
+    pub breath_pa: Vec<(u32, u32)>,
     /// Where the air moves, per tile, row-major ([`air::air_look`]); empty
     /// when it is still everywhere. Drawing only.
     pub flow: Vec<[i8; 2]>,

@@ -50,7 +50,8 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 
 /// The fixed-order schedule every engine runs:
 /// objects → downed_input → face → place_site → cancel_site → movement →
-/// interact → refuel → board → dock → flight → tile_damage → work → power → atmosphere
+/// interact → refuel → board → dock → flight → tile_damage → work → power → life_support →
+/// atmosphere
 /// → light → item → projectile → gun → recharge → crew_plan → crew_move → medical → fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -78,7 +79,12 @@ pub(crate) fn default_schedule() -> Schedule {
             // What this tick's collisions did to the tiles they hit.
             tile_damage_system,
             work_system,
-            power_system,
+            // Power, then life support on the tiles that got it.
+            (
+                power_system,
+                crate::game::atmosphere::life_support::life_support_system,
+            )
+                .chain(),
             // Atmosphere runs after power, on a configurable interval.
             atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL)),
             // Lighting runs after power and atmosphere. It caches the

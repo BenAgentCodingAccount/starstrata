@@ -21,6 +21,7 @@ pub mod armor;
 pub mod body;
 pub mod chemistry;
 pub mod cuts;
+pub mod exhale;
 pub mod exposure;
 pub mod gear;
 pub mod iv;

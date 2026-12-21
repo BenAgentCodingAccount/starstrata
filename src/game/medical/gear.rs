@@ -70,14 +70,15 @@ pub fn worn(world: &World, who: Entity) -> Worn {
     worn
 }
 
-/// The gas in `tank` now: its `GasTank`, or full.
+/// The gas in `tank` now: its `GasTank`, or full (of oxygen).
 pub fn tank_gas(world: &World, tank: Entity) -> GasMix {
     if let Some(GasTank(mix)) = world.get::<GasTank>(tank) {
         return *mix;
     }
     let capacity = kind(world, world.resource::<Defs>(), tank).map_or(0, |d| d.gas_capacity);
     let mut mix = GasMix::standard();
-    mix.amounts = [capacity; crate::game::atmosphere::GAS_COUNT];
+    mix.amounts = [0; crate::game::atmosphere::GAS_COUNT];
+    mix.amounts[crate::game::atmosphere::Gas::O2.index()] = capacity;
     mix
 }
 
