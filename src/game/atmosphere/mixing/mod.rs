@@ -31,6 +31,9 @@ pub const MIX_INTERVAL: u64 = 5;
 /// its four neighbours, so the pass never overshoots.
 const MIX_DIVISOR: i64 = 4;
 
+/// The least difference between neighbours that moves any gas.
+const MIX_LEAST: u32 = 2 * MIX_DIVISOR as u32;
+
 /// One mixing pass over `atmos`, neighbours in row-major order (right,
 /// then down), from the amounts at its start. Returns whether any gas
 /// moved.
@@ -56,27 +59,32 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
         mix_marks,
         ..
     } = &mut *atmos;
+    // The pairs to look at, found once for all the gases.
+    let mut pairs: Vec<(usize, usize)> = Vec::new();
+    for tile in &air.tiles {
+        if mix_marks.at(tile.idx) {
+            if tile.right {
+                pairs.push((tile.idx, tile.idx + 1));
+            }
+            if tile.down {
+                pairs.push((tile.idx, tile.idx + width));
+            }
+        }
+    }
     // The tiles whose gas moved, once each, for their temperatures after.
     let mut touched: Vec<usize> = Vec::new();
     let mut seen = vec![false; temperatures.len()];
-    for tile in &air.tiles {
-        let idx = tile.idx;
-        if !mix_marks.at(idx) {
-            continue;
-        }
-        for (joined, beside) in [(tile.right, idx + 1), (tile.down, idx + width)] {
-            if joined
-                && mix_pair(
-                    amounts,
-                    back_amounts,
-                    back_temperatures,
-                    back_energy,
-                    idx,
-                    beside,
-                )
-            {
-                for moved in [idx, beside] {
-                    if !std::mem::replace(&mut seen[moved], true) {
+    for (row, start) in amounts.iter_mut().zip(back_amounts.iter()) {
+        let (row, start) = (row.as_mut_slice(), start.as_slice());
+        for &(a, b) in &pairs {
+            // Most pairs are even, or as good as: past those quickly.
+            if start[a].abs_diff(start[b]) < MIX_LEAST {
+                continue;
+            }
+            if mix_gas(row, start, back_temperatures, back_energy, a, b) {
+                for moved in [a, b] {
+                    if !seen[moved] {
+                        seen[moved] = true;
                         touched.push(moved);
                     }
                 }
@@ -151,20 +159,29 @@ fn mix_pair(
 ) -> bool {
     let mut moved = false;
     for (row, start_row) in amounts.iter_mut().zip(start) {
-        let (at_a, at_b) = (start_row[a], start_row[b]);
-        if at_a == at_b {
-            continue;
-        }
-        let d = (i64::from(at_a) - i64::from(at_b)) / (2 * MIX_DIVISOR);
-        if d == 0 {
-            continue;
-        }
-        let (from, to) = if d > 0 { (a, b) } else { (b, a) };
-        let took = move_gas(row, from, to, d.unsigned_abs());
-        move_energy(energy, from, to, took * u64::from(start_temps[from]));
-        moved |= took > 0;
+        moved |= mix_gas(row, start_row, start_temps, energy, a, b);
     }
     moved
+}
+
+/// One gas moving between tiles `a` and `b`, from its start amounts.
+/// Returns whether any did.
+fn mix_gas(
+    row: &mut [u32],
+    start: &[u32],
+    start_temps: &[u32],
+    energy: &mut [u64],
+    a: usize,
+    b: usize,
+) -> bool {
+    let d = (i64::from(start[a]) - i64::from(start[b])) / (2 * MIX_DIVISOR);
+    if d == 0 {
+        return false;
+    }
+    let (from, to) = if d > 0 { (a, b) } else { (b, a) };
+    let took = move_gas(row, from, to, d.unsigned_abs());
+    move_energy(energy, from, to, took * u64::from(start_temps[from]));
+    took > 0
 }
 
 #[cfg(test)]
