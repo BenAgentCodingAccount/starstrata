@@ -26,7 +26,6 @@ use std::collections::BTreeMap;
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 
 use crate::game::ai::Engaged;
@@ -125,24 +124,40 @@ pub fn is_taken(world: &World, who: Entity, at: Position) -> bool {
     })
 }
 
+/// Who made room last tick, and whether any two people share a tile or one
+/// is about to step onto another's: on most ticks none, and this quick look
+/// is all the system costs.
+fn glance(world: &World) -> (Vec<Entity>, bool) {
+    let (mut last, mut at, mut next) = (Vec::new(), Vec::new(), Vec::new());
+    for e in people(world) {
+        if e.contains::<MakingRoom>() {
+            last.push(e.id());
+        }
+        at.extend(e.get::<Position>().copied());
+        // Only a step that is due matters.
+        if e.get::<StepCooldown>().is_none_or(|c| c.0 == 0) {
+            next.extend(e.get::<Path>().and_then(|p| p.0.first().copied()));
+        }
+    }
+    at.sort_unstable();
+    let shared = at.windows(2).any(|two| two[0] == two[1]);
+    let close = shared || next.iter().any(|n| at.binary_search(n).is_ok());
+    (last, close)
+}
+
 /// Spacing system: see the module docs.
 pub fn spacing_system(world: &mut World) {
-    let mut last = world.query_filtered::<Entity, With<MakingRoom>>();
-    let last: Vec<Entity> = last.iter(world).collect();
+    let (last, close) = glance(world);
     for who in last {
         world.entity_mut(who).remove::<MakingRoom>();
+    }
+    if !close {
+        return;
     }
     let all = standing(world);
     let mut tiles: BTreeMap<Position, Vec<Standing>> = BTreeMap::new();
     for s in &all {
         tiles.entry(s.at).or_default().push(*s);
-    }
-    // Nobody shares a tile, or is about to: nothing to do.
-    let close = all
-        .iter()
-        .any(|s| s.next.is_some_and(|n| tiles.contains_key(&n)));
-    if !close && tiles.values().all(|on| on.len() == 1) {
-        return;
     }
     // Where people stay, or are going to: nobody else picks one of these.
     let mut kept: Vec<Position> = all.iter().filter(|s| s.settled()).map(|s| s.at).collect();
