@@ -237,19 +237,20 @@ fn atmosphere_heat_mixes_at_equal_pressure() {
     let energy_before = atmos.mix(1, 1).total() * atmos.mix(1, 1).temperature as u64
         + atmos.mix(2, 1).total() * atmos.mix(2, 1).temperature as u64;
 
-    for _ in 0..200 {
+    for _ in 0..200 * STEPS_PER_RUN {
         atmosphere_step(&mut atmos, &map);
     }
 
     let t0 = atmos.mix(1, 1).temperature;
     let t1 = atmos.mix(2, 1).temperature;
-    // Should converge to same temperature (weighted by n: (2*30000 + 1*60000) / 3 = 40000)
+    // Should converge to same temperature (weighted by n: (2*30000 + 1*60000) / 3 = 40000),
+    // but the step sleeps once they are within `WAKE_HEAT_CK` of each other.
     assert!(
-        (39_998..=40_002).contains(&t0),
+        (39_990..=40_010).contains(&t0),
         "tile A should be ~40000: t0={t0}"
     );
     assert!(
-        (39_998..=40_002).contains(&t1),
+        (39_990..=40_010).contains(&t1),
         "tile B should be ~40000: t1={t1}"
     );
 

@@ -347,8 +347,8 @@ A small shuttle is docked to the station's airlock at the east end of the corrid
 
 ### Watching a breach
 To see the atmosphere in action, make a breach in the hull and watch the room drain:
-- Deconstruct the hull wall at the west end of the corridor (tile (64, 90)), or open the airlock at the east end of the corridor (tile (116, 90)), then stand still.
-- Air flows out through the breach and the pressure near it drops, which you can see as the pressure overlay shifting from blue toward red, and eventually dark near the leak.
+- Deconstruct the hull wall at the west end of the corridor (tile (36, 89)), or open the airlock at the east end of the corridor (tile (116, 90)), then stand still.
+- Air flows out through the breach and the pressure near it drops, which you can see as the pressure overlay shifting from blue toward red, and eventually dark near the leak. One open tile takes a 7 by 7 room down to half its air in about 20 seconds and to a tenth in two minutes; a room behind an open door follows, and a long corridor takes much longer.
 - With the F3 read-out, watch the corridor tile's pressure fall as the room equalises with space.
 
 ---

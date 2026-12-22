@@ -1,7 +1,8 @@
 //! Atmosphere simulation: per-tile air and temperature, gas-mix shaped.
 //! Pure simulation, no rendering (AGENTS.md Rule #1).
 //!
-//! The types live here; one step's maths in `step.rs`; each gas mixing on
+//! The types live here; one step's maths in `step.rs`, over the tiles that
+//! hold air (`air_tiles.rs`); each gas mixing on
 //! its own, a slower pass, in `mixing/`; heat made (fires) and lost (the
 //! hull's pull toward room temperature) in `heat.rs`; scrubbers and oxygen
 //! generators in `life_support/`; tests in `tests.rs`.
@@ -9,11 +10,13 @@
 use crate::game::world::{TileKind, TileMap};
 use serde::{Deserialize, Serialize};
 
+mod air_tiles;
 mod heat;
 pub mod life_support;
 mod mixing;
 mod step;
 
+use air_tiles::AirTiles;
 pub use heat::{COOL_EVERY, COOL_SHARE};
 use mixing::MixArea;
 pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
@@ -136,8 +139,24 @@ impl GasMix {
 /// Standard amount: one tile of air at 101.325 kPa and 293.15 K.
 pub const STANDARD_AMOUNT: u32 = 1_000_000;
 
-/// Flow divisor: each step moves 1/FLOW_DIVISOR of the equalising amount.
-pub const FLOW_DIVISOR: u64 = 8;
+/// Steps the air takes each time the atmosphere runs. One step can only
+/// carry air to the next tile, and moving more in one would overshoot, so
+/// faster air takes more steps.
+pub const STEPS_PER_RUN: u64 = 4;
+
+/// Flow divisor: each step moves 1/FLOW_DIVISOR of the equalising amount,
+/// so at most 1/8 of a tile's air to each neighbour. At 4 the air of a
+/// checkerboard evens out in one step; any lower it would overshoot.
+pub const FLOW_DIVISOR: u64 = 4;
+
+/// Each step a tile loses 1 in this of its air to each Space neighbour. At
+/// 4, a tile with Space on every side loses it all and never more.
+pub const LEAK_DIVISOR: u64 = 4;
+
+/// Each step moves 1 in this of the heat between two neighbours: a
+/// sixteenth in all each run. Heat through still air is slow; moving air
+/// carries most of it.
+pub const HEAT_DIVISOR: u64 = 16 * STEPS_PER_RUN;
 
 /// Atmosphere resource: structure-of-arrays for per-tile gas amounts and temperature.
 ///
@@ -183,23 +202,27 @@ pub struct Atmosphere {
     /// The tile map generation the last mixing pass saw.
     #[serde(skip)]
     mix_gen: u64,
-    /// Which tiles hold air, row-major, for the mixing pass: found again
-    /// when the tile map's generation is not `air_mask_gen`.
+    /// Which tiles hold air and what each touches, found again when the
+    /// tiles change.
     #[serde(skip)]
-    air_mask: Vec<bool>,
-    #[serde(skip)]
-    air_mask_gen: Option<u64>,
+    air: AirTiles,
+    /// Air may have been put on a tile that holds none: the next step
+    /// clears those. Set by whatever puts air on a tile not known to hold
+    /// it, and on load.
+    #[serde(skip, default = "not_known")]
+    stray_air: bool,
     /// Whether some tile may be far enough from room temperature for the
     /// hull to cool it (`heat.rs`): set by heat made here or crossing in,
     /// and on load; cleared when a cooling finds every tile close. Tiles
     /// only leave room temperature that way, so while it is clear cooling
     /// can skip the level and change nothing. Never saved.
-    #[serde(skip, default = "unsettled")]
+    #[serde(skip, default = "not_known")]
     heat_unsettled: bool,
 }
 
-/// [`Atmosphere::heat_unsettled`] for one read from a save: not known.
-fn unsettled() -> bool {
+/// [`Atmosphere::heat_unsettled`] and [`Atmosphere::stray_air`] for one
+/// read from a save: not known, so they may be.
+fn not_known() -> bool {
     true
 }
 
@@ -220,8 +243,8 @@ impl Atmosphere {
             disable_early_exit: false,
             mix_area: None,
             mix_gen: 0,
-            air_mask: Vec::new(),
-            air_mask_gen: None,
+            air: AirTiles::default(),
+            stray_air: false,
             heat_unsettled: false,
         }
     }
@@ -306,6 +329,7 @@ impl Atmosphere {
         self.amounts[gas.index()][idx] += n;
         let heat = u64::from(n) * u64::from(self.temperatures[idx]);
         self.back_energy[idx] = self.back_energy[idx].saturating_add(heat);
+        self.stray_air |= self.air.may_be_solid(idx);
         self.mix_at(idx);
         n
     }
@@ -388,8 +412,8 @@ impl Atmosphere {
             disable_early_exit: false,
             mix_area: Some(MixArea::all(width, height)),
             mix_gen: 0,
-            air_mask: Vec::new(),
-            air_mask_gen: None,
+            air: AirTiles::default(),
+            stray_air: true,
             heat_unsettled: true,
         }
     }
@@ -412,6 +436,15 @@ impl Atmosphere {
         self.mix_gen = tile_map.generation();
         self.dirty = moving;
         self.mix_area = mixing.then(|| MixArea::all(self.width, self.height));
+    }
+
+    /// Copy the amounts and temperatures in `span` to the back buffers:
+    /// what a pass reads as the state at its start.
+    fn snapshot(&mut self, span: std::ops::Range<usize>) {
+        for (back, now) in self.back_amounts.iter_mut().zip(&self.amounts) {
+            back[span.clone()].copy_from_slice(&now[span.clone()]);
+        }
+        self.back_temperatures[span.clone()].copy_from_slice(&self.temperatures[span]);
     }
 
     /// Tile `idx` may differ from its neighbours now: the next mixing pass
@@ -477,6 +510,7 @@ impl Atmosphere {
         // may now be away from room temperature.
         self.dirty = true;
         self.heat_unsettled = true;
+        self.stray_air |= self.air.may_be_solid(idx);
         self.mix_at(idx);
         Ok(())
     }
