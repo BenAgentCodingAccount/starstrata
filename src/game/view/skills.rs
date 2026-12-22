@@ -14,6 +14,11 @@ pub struct SkillRow {
     pub level: u8,
     /// The highest level.
     pub max: u8,
+    /// Experience towards the next level, and what it costs; `None` at the
+    /// highest.
+    pub progress: Option<(u32, u32)>,
+    /// Whether they earned some just now.
+    pub growing: bool,
     /// The work the row's effect is about: the first in `Work::ALL` that
     /// goes by the skill.
     pub work: Work,
@@ -46,10 +51,13 @@ impl GameEngine {
                     .into_iter()
                     .find(|&w| def.work(w).skill == skill)
                     .unwrap_or(Work::Build);
+                let (xp, cost) = skills::progress(&self.ecs, who, skill);
                 SkillRow {
                     skill,
                     level: skills::level(&self.ecs, who, skill),
                     max: MAX_SKILL,
+                    progress: cost.map(|cost| (xp, cost)),
+                    growing: skills::is_growing(&self.ecs, who, skill),
                     work,
                     rate_pct: skills::rate(&self.ecs, who, work),
                     fail_permille: skills::fail_permille(&self.ecs, who, work),

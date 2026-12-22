@@ -57,12 +57,14 @@ pub enum Work {
     Refine,
     /// A surgery step: `rate` scales its chance.
     Surgery,
+    /// Caring for someone otherwise: wounds, medicine, a drip.
+    Treat,
     /// Shooting, for people nobody possesses: `rate` shrinks the aim error.
     Shooting,
 }
 
 impl Work {
-    pub const ALL: [Work; 8] = [
+    pub const ALL: [Work; 9] = [
         Self::Build,
         Self::Machines,
         Self::Deconstruct,
@@ -70,6 +72,7 @@ impl Work {
         Self::Refuel,
         Self::Refine,
         Self::Surgery,
+        Self::Treat,
         Self::Shooting,
     ];
 }
@@ -112,6 +115,18 @@ const fn twice() -> Scale {
     }
 }
 
+/// The experience a kind of work earns in its skill.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct PracticeDef {
+    /// For each tick of it; for Shooting, each shot; for Surgery, a step
+    /// that failed.
+    #[serde(default)]
+    pub tick: u32,
+    /// For each time it is finished; for Shooting, an enemy hit.
+    #[serde(default)]
+    pub done: u32,
+}
+
 /// The rules of one kind of work.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkDef {
@@ -132,6 +147,9 @@ pub struct WorkDef {
     /// The chance, in 1/1000, that finishing it fails.
     #[serde(default = "never")]
     pub fail_permille: Scale,
+    /// What doing it teaches.
+    #[serde(default)]
+    pub practice: PracticeDef,
 }
 
 /// The starting levels of one kind of person.
@@ -156,9 +174,19 @@ pub struct SkillsDef {
     pub machines: Vec<Structure>,
     /// The share of a site's work a failure loses, in percent.
     pub fail_loses_pct: u8,
+    /// The experience each level costs, from 0 up: `MAX_SKILL` of them.
+    pub levels: Vec<u32>,
+    /// How many ticks after earning experience a skill counts as growing.
+    pub growing_ticks: u32,
 }
 
 impl SkillsDef {
+    /// The experience it takes to go up from `level`; `None` from the
+    /// highest.
+    pub fn level_cost(&self, level: u8) -> Option<u32> {
+        self.levels.get(usize::from(level)).copied()
+    }
+
     /// The rules of `work`.
     pub fn work(&self, work: Work) -> &WorkDef {
         self.work
@@ -187,7 +215,8 @@ impl SkillsDef {
 
 impl Defs {
     /// `skills.ron`: one entry per work, a profile for each kind of
-    /// person, no level over [`MAX_SKILL`], a share lost of at most 100.
+    /// person, no level over [`MAX_SKILL`], a share lost of at most 100, a cost
+    /// above 0 for every level.
     pub(super) fn validate_skills(&self) -> Result<(), String> {
         let def = &self.skills;
         for work in Work::ALL {
@@ -211,6 +240,11 @@ impl Defs {
         let mins = def.work.iter().map(|d| &d.min_level);
         if levels.chain(mins).any(|&l| l > MAX_SKILL) {
             return Err(format!("skills.ron: a level over {MAX_SKILL}"));
+        }
+        if def.levels.len() != usize::from(MAX_SKILL) || def.levels.contains(&0) {
+            return Err(format!(
+                "skills.ron: levels needs {MAX_SKILL} costs, all above 0"
+            ));
         }
         if def.fail_loses_pct > 100 {
             return Err("skills.ron: fail_loses_pct over 100".to_string());

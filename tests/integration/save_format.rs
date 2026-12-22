@@ -961,6 +961,10 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Burning,
         ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5])),
         ComponentRecord::ReactorFault,
+        ComponentRecord::Practice(starstrata::game::skills::Practice {
+            xp: [1, 20, 300, 0],
+            grew: [None, Some(7), Some(900), None],
+        }),
     ]
 }
 
@@ -1199,6 +1203,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (79, 0x5565_8f15_e38d_af26),
     // 80: the crew role `Assistant` (2) and its routine, outfit and profile.
     (80, 0x3025_fabd_0d74_a4b4),
+    // 81: `Practice` (43), what people learn towards their next levels.
+    (81, 0x53b9_1baa_0c96_0fb3),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

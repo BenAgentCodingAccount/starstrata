@@ -18,6 +18,12 @@
 //     fail_permille:  the chance in 1/1000 that finishing the work fails
 //                     (default 0); a failed site loses fail_loses_pct of
 //                     its work
+//     practice:       the experience it earns (default none): tick for each
+//                     tick of it (for Shooting each shot, for Surgery a
+//                     step that failed), done for each time it is finished
+//                     (for Shooting an enemy hit)
+//   levels:         the experience each level costs, from 0 to 1 first
+//   growing_ticks:  how long after earning some a skill shows as growing
 //   machines:  the structures whose building is Machines work, not Build.
 (
     profiles: [
@@ -29,15 +35,18 @@
         (who: Hostile, levels: {Combat: 3}),
     ],
     work: [
-        (work: Build, skill: Construction, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 100, per_level: -15)),
-        (work: Machines, skill: Engineering, min_level: 2, rate: (base: 70, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 150, per_level: -20)),
-        (work: Deconstruct, skill: Construction, rate: (base: 90, per_level: 10), possessed: (base: 200, per_level: 10)),
-        (work: Repair, skill: Engineering, min_level: 1, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 100, per_level: -15)),
-        (work: Refuel, skill: Engineering, min_level: 1),
-        (work: Refine, skill: Engineering, min_level: 1, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10)),
-        (work: Surgery, skill: Medicine, rate: (base: 70, per_level: 6), possessed: (base: 70, per_level: 6)),
-        (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10)),
+        (work: Build, skill: Construction, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 100, per_level: -15), practice: (tick: 1, done: 20)),
+        (work: Machines, skill: Engineering, min_level: 2, rate: (base: 70, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 150, per_level: -20), practice: (tick: 1, done: 20)),
+        (work: Deconstruct, skill: Construction, rate: (base: 90, per_level: 10), possessed: (base: 200, per_level: 10), practice: (tick: 1, done: 20)),
+        (work: Repair, skill: Engineering, min_level: 1, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), fail_permille: (base: 100, per_level: -15), practice: (tick: 1, done: 20)),
+        (work: Refuel, skill: Engineering, min_level: 1, practice: (done: 100)),
+        (work: Refine, skill: Engineering, min_level: 1, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), practice: (tick: 1, done: 20)),
+        (work: Surgery, skill: Medicine, rate: (base: 70, per_level: 6), possessed: (base: 70, per_level: 6), practice: (tick: 50, done: 150)),
+        (work: Treat, skill: Medicine, practice: (done: 150)),
+        (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10), practice: (tick: 8, done: 25)),
     ],
     machines: [Airlock, Machine, Helm, CableRiser, Refinery, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
     fail_loses_pct: 50,
+    levels: [150, 300, 500, 800, 1200, 1700, 2300, 3000, 3800, 4700],
+    growing_ticks: 100,
 )

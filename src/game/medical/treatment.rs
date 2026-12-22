@@ -17,6 +17,7 @@ use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside;
 use crate::game::equipment::stock::use_one;
 use crate::game::read;
+use crate::game::skills::{practise, Amount, Work};
 use crate::game::world::{Item, PersistId, Position};
 
 /// A treatment under way, on the one giving it.
@@ -183,6 +184,7 @@ fn finish(
     let Some(care) = wound_care_def(world, item).cloned() else {
         medicine::take(world, who, patient, item)?;
         treated(world, who, patient, &name, None);
+        practise(world, who, Work::Treat, Amount::Done);
         return Ok(());
     };
     let mut body = world
@@ -197,5 +199,6 @@ fn finish(
     let part = &world.resource::<Defs>().medical.part(part).name;
     let part = part.clone();
     treated(world, who, patient, &name, Some(&part));
+    practise(world, who, Work::Treat, Amount::Done);
     Ok(())
 }

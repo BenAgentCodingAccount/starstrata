@@ -360,7 +360,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// four of them face another way, and crew stand before a unit, not on it.
 /// Updated for refineries (SAVE_VERSION 79): the station has one in place of
 /// the lab, and three more reactors for it.
-const DEMO_SCENE_HASH_1000: u64 = 9322036131779751377;
+const DEMO_SCENE_HASH_1000: u64 = 8166612450466235260;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -565,7 +565,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// four of them face another way, and crew stand before a unit, not on it.
 /// Updated for refineries (SAVE_VERSION 79): the station has one in place of
 /// the lab, and three more reactors for it.
-const DEMO_CREW_HASH_3000: u64 = 8367527423634078060;
+const DEMO_CREW_HASH_3000: u64 = 3788116674533465221;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

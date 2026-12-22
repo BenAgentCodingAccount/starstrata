@@ -10,6 +10,8 @@ fn sheet(id: u64) -> SkillSheet {
         skill,
         level,
         max: 10,
+        progress: Some((0, 100)),
+        growing: false,
         work,
         rate_pct,
         fail_permille,
@@ -105,4 +107,35 @@ fn nobody_to_show_says_so_and_the_tab_sits_beside_the_inventory_s() {
     let inventory = tab_rect(WIN);
     assert_eq!(tab.y, inventory.y);
     assert!(tab.x > inventory.x + inventory.w as i32);
+}
+
+#[test]
+fn experience_fills_the_next_segment_and_learning_shows_an_arrow() {
+    let arrows = |view: &SkillsPanelView| {
+        let all = skills_elements(view, WIN, None);
+        all.iter().filter(|e| e.text() == Some(GROWING)).count()
+    };
+    let mut view = SkillsPanelView {
+        people: vec![(7, "Engineer".into())],
+        sheet: Some(sheet(7)),
+    };
+    assert_eq!(arrows(&view), 0);
+    let before = skills_elements(&view, WIN, None).len();
+    let rows = &mut view.sheet.as_mut().unwrap().rows;
+    rows[0].progress = Some((50, 100));
+    rows[0].growing = true;
+    rows[1].progress = None;
+    rows[1].level = 10;
+    assert_eq!(arrows(&view), 1);
+    let all = skills_elements(&view, WIN, None);
+    // One arrow and one part more; the full skill has no experience line.
+    assert_eq!(all.len(), before + 2 - 1);
+    assert!(all.iter().any(|e| e.text() == Some("50 / 100 xp")));
+    let r = panel_rect(&view, WIN).inset(PAD, 0);
+    let bar = Rect::new(r.x, 0, r.w as i32, 10);
+    let next = bar_segment(bar, 4, 10);
+    let part = all
+        .iter()
+        .any(|e| matches!(e, UiElement::Panel { x, w, .. } if *x == next.x && *w == next.w / 2));
+    assert!(part, "half of the fifth segment");
 }

@@ -11,6 +11,7 @@ use crate::game::grid::Grids;
 use crate::game::medical::{is_lying, Body, DamageKind, Organ};
 use crate::game::read;
 use crate::game::rng::SimRng;
+use crate::game::skills;
 use crate::game::world::{Item, PersistId, Position};
 
 /// Why a surgery step did nothing.
@@ -76,7 +77,7 @@ pub fn operate(
         None => open.ok_or(SurgeryRefusal::WrongTool)?,
     };
     // Scaled by the surgeon's Medicine, never past certain.
-    let skill = crate::game::skills::rate(world, who, crate::game::skills::Work::Surgery);
+    let skill = skills::rate(world, who, skills::Work::Surgery);
     let chance =
         (chance(world, grids, held_item.map(|i| i.item_type_id), at) * skill / 100).min(100);
     let roll = world.resource_mut::<SimRng>().range(1, 100);
@@ -87,6 +88,11 @@ pub fn operate(
         .name
         .clone();
     let well = roll <= chance;
+    let taught = match well {
+        true => skills::Amount::Done,
+        false => skills::Amount::Tick,
+    };
+    skills::practise(world, who, skills::Work::Surgery, taught);
     crate::game::activity::other::operated(world, who, patient, (option.step, &organ), well);
     if !well {
         fail(world, patient, op.organ);

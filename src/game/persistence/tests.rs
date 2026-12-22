@@ -996,6 +996,10 @@ fn every_saved_component_round_trips_in_codec_order() {
         ComponentRecord::Burning,
         ComponentRecord::Skills(crate::game::skills::Skills([4, 3, 1, 0])),
         ComponentRecord::ReactorFault,
+        ComponentRecord::Practice(crate::game::skills::Practice {
+            xp: [1, 20, 300, 0],
+            grew: [None, Some(7), Some(900), None],
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

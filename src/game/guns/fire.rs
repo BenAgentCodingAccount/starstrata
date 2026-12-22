@@ -16,6 +16,7 @@ use crate::game::defs::{Defs, ShotDef, MAX_SPREAD};
 use crate::game::equipment::stock;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::rng::SimRng;
+use crate::game::skills::{practise, Amount, Work};
 use crate::game::spawn_with_id;
 use crate::game::trig::rotate;
 use crate::game::world::{Heading, Item, PersistId, Position};
@@ -71,6 +72,7 @@ pub fn fire(
         return Err(FireRefusal::Empty);
     }
     stance::shot(world, who, def.shot_ticks);
+    practise(world, who, Work::Shooting, Amount::Tick);
     let off = (aim.0 - muzzle.0, aim.1 - muzzle.1);
     face(world, who, off);
     if let Some(casing) = def.shot.casing {

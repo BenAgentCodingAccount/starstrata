@@ -1,13 +1,16 @@
 //! The skills panel, the same with someone possessed and in the free
 //! camera: one row per skill (its name, `level / 10`, a bar of ten
-//! segments and what it does for them now), for one person. With several
+//! segments, the next one filling with experience, what the level does for
+//! them now, and an arrow while they are learning), for one person. With several
 //! selected, a row of their names along the top picks whose sheet shows.
 //! Opened by its tab beside the inventory's (possessed), the free camera
 //! bar's Skills button, or K.
 
 use super::inventory::{tab_rect, TAB_GAP_X, TAB_H, TAB_W};
-use super::widgets::{self, bar_segments, button, label, titled_window, Look};
-use super::{theme, Align, Rect, UiElement};
+use super::widgets::{
+    self, bar_segment, bar_segments, button, label, text_width, titled_window, Look,
+};
+use super::{filled, theme, Align, Rect, UiElement};
 use crate::game::defs::Work;
 use crate::game::view::{SkillRow, SkillSheet};
 
@@ -17,6 +20,8 @@ const PAD: i32 = theme::PAD;
 /// From the panel's top to what is in it.
 const TOP: i32 = theme::TITLE_H + 12;
 const ROW_H: i32 = 68;
+/// The mark beside a skill they learn at just now.
+pub const GROWING: &str = "▲";
 /// The tab's width.
 const SKILLS_TAB_W: u32 = 130;
 
@@ -155,6 +160,23 @@ fn row_elements(row: &SkillRow, r: Rect) -> Vec<UiElement> {
     ];
     let of = (u32::from(row.level), u32::from(row.max.max(1)));
     out.extend(bar_segments(line(25, 10), of, theme::GOOD));
+    let Some((xp, cost)) = row.progress else {
+        return out;
+    };
+    // What they have of the next level, inside its segment.
+    let next = bar_segment(line(25, 10), of.0, of.1);
+    let part = u64::from(next.w) * u64::from(xp) / u64::from(cost.max(1));
+    if part > 0 {
+        let part = Rect::new(next.x, next.y, part as i32, next.h as i32);
+        out.push(filled(part, theme::ACCENT_EDGE));
+    }
+    let xp = format!("{xp} / {cost} xp");
+    out.push(label(line(38, 20), Align::Right, small, dim, xp));
+    if row.growing {
+        let x = text_width(&format!("{:?}", row.skill), theme::BODY) as i32 + 8;
+        let r = Rect::new(r.x + x, r.y, 20, 22);
+        out.push(label(r, Align::Left, theme::BODY, theme::GOOD, GROWING));
+    }
     out
 }
 

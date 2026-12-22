@@ -36,10 +36,11 @@ const BAR_W: i32 = 5;
 const SIZE: u32 = theme::SMALL;
 
 /// The tabs, in order: `None` shows every topic.
-pub const TABS: [(Option<Topic>, &str); 4] = [
+pub const TABS: [(Option<Topic>, &str); 5] = [
     (None, "All"),
     (Some(Topic::Construction), "Construction"),
     (Some(Topic::Combat), "Combat"),
+    (Some(Topic::Skills), "Skill Ups"),
     (Some(Topic::Other), "Other"),
 ];
 
@@ -412,6 +413,7 @@ fn mark(topic: Topic, r: Rect) -> UiElement {
         Topic::Construction => theme::WARN,
         Topic::Combat => theme::BAD,
         Topic::Other => theme::ACCENT_EDGE,
+        Topic::Skills => theme::GOOD,
     };
     filled(r, color)
 }
