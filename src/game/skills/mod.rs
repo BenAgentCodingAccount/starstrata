@@ -8,6 +8,7 @@
 //! - how fast a site goes ([`rate`]: the possessed person's own, higher);
 //! - whether finishing fails ([`fails`]: a roll of the `SimRng`, made
 //!   only when the chance is above 0);
+//! - what doing work teaches, and when a level is gained ([`practise`]);
 //! - a surgery step's chance and the AI's aim error ([`rate`] too).
 //!
 //! Someone without `Skills` (spawned before skills, or by a test) has the
@@ -25,8 +26,13 @@ use crate::game::engine::PossessedActor;
 use crate::game::rng::SimRng;
 use crate::game::routine::CrewRole;
 
+mod practice;
+#[cfg(test)]
+mod practice_tests;
 #[cfg(test)]
 mod tests;
+
+pub use practice::{is_growing, practise, progress, Amount, Practice};
 
 /// A person's level in each skill, by [`Skill::index`]. Saved.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

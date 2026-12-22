@@ -270,15 +270,19 @@ pub fn bar(r: Rect, (done, total): (u64, u64), fill: Rgba) -> Vec<UiElement> {
     out
 }
 
-/// A bar in `r` of `total` segments, the first `done` filled.
-pub fn bar_segments(r: Rect, (done, total): (u32, u32), fill: Rgba) -> Vec<UiElement> {
+/// The box of segment `i` (from 0) of a bar in `r` of `total`.
+pub fn bar_segment(r: Rect, i: u32, total: u32) -> Rect {
     const BETWEEN: i32 = 4;
     let each = (r.w as i32 + BETWEEN) / total.max(1) as i32 - BETWEEN;
+    Rect::new(r.x + i as i32 * (each + BETWEEN), r.y, each, r.h as i32)
+}
+
+/// A bar in `r` of `total` segments, the first `done` filled.
+pub fn bar_segments(r: Rect, (done, total): (u32, u32), fill: Rgba) -> Vec<UiElement> {
     let segment = |i: u32| {
-        let x = r.x + i as i32 * (each + BETWEEN);
         let color = if i < done { fill } else { theme::TRACK };
         UiElement::Frame {
-            rect: Rect::new(x, r.y, each, r.h as i32),
+            rect: bar_segment(r, i, total),
             fill: color,
             edge: color,
             radius: 3,

@@ -217,6 +217,7 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
     foul(level, at, &recipe);
     for &who in &workers {
         load.done += skills::rate(world, who, Work::Refine);
+        skills::practise(world, who, Work::Refine, skills::Amount::Tick);
     }
     if load.done < load.work(&recipe) {
         level.refining.insert(at.xy(), load);
@@ -232,6 +233,7 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
     stock::pile_up(world, at.with_xy(x, y), recipe.output.0, made);
     other::refined(world, workers[0], recipe.output.0, made);
     for who in workers {
+        skills::practise(world, who, Work::Refine, skills::Amount::Done);
         world.entity_mut(who).remove::<WorkingOn>();
     }
 }

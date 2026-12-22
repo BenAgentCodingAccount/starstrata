@@ -17,6 +17,7 @@ use crate::game::equipment::{carried, stock};
 use crate::game::objects::object_at;
 use crate::game::orders::take_commands;
 use crate::game::read;
+use crate::game::skills;
 use crate::game::systems::notify;
 use crate::game::world::{Decoration, Heading, Item, PlayerCommand, Position};
 
@@ -140,6 +141,7 @@ pub fn refuel(world: &mut World, who: Entity, object: Entity, stack: Entity) {
         let object = def.map_or("reactor".to_string(), |d| d.name.clone());
         let item = defs.item_name(item).to_string();
         crate::game::activity::other::refuelled(world, who, &object, loaded, &item);
+        skills::practise(world, who, skills::Work::Refuel, skills::Amount::Done);
     }
     notify(world, who, text);
 }

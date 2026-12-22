@@ -100,6 +100,7 @@ pub(crate) const CODECS: [Codec; ComponentRecord::KINDS] = [
     codec::<crate::game::fire::Burning>(),
     codec::<crate::game::skills::Skills>(),
     codec::<crate::game::power::fault::ReactorFault>(),
+    codec::<crate::game::skills::Practice>(),
 ];
 
 /// Every saved component of `entity`, in [`CODECS`] order.
@@ -337,6 +338,12 @@ impl Persist for crate::game::skills::Skills {
     }
 }
 
+impl Persist for crate::game::skills::Practice {
+    fn record(&self, _: &World) -> ComponentRecord {
+        ComponentRecord::Practice(*self)
+    }
+}
+
 impl Persist for crate::game::reservations::ReservedFor {
     fn record(&self, _: &World) -> ComponentRecord {
         ComponentRecord::ReservedFor(*self)
@@ -482,7 +489,7 @@ impl LoadContext<'_> {
 
 impl ComponentRecord {
     /// How many kinds of component a save keeps: the length of `CODECS`.
-    pub const KINDS: usize = 43;
+    pub const KINDS: usize = 44;
 
     /// The variant's place in declaration order, which is its place in
     /// `CODECS` and in an entity's list of records.
@@ -531,6 +538,7 @@ impl ComponentRecord {
             Self::Burning => 40,
             Self::Skills(_) => 41,
             Self::ReactorFault => 42,
+            Self::Practice(_) => 43,
         }
     }
 
@@ -657,6 +665,9 @@ impl ComponentRecord {
             }
             Self::Burning => {
                 entity.insert(crate::game::fire::Burning);
+            }
+            Self::Practice(practice) => {
+                entity.insert(*practice);
             }
             Self::Skills(skills) => {
                 if skills.0.iter().any(|&l| l > crate::game::skills::MAX_SKILL) {

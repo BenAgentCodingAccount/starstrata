@@ -299,8 +299,15 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         site.progress = new_progress;
     }
 
+    // Work teaches, but standing by a site that waits doesn't.
+    if site_progress < SITE_WORK {
+        skills::practise(world, actor, work, skills::Amount::Tick);
+    }
     if new_progress < SITE_WORK {
         return;
+    }
+    if reached {
+        skills::practise(world, actor, work, skills::Amount::Done);
     }
 
     // Full progress: finish unless the result blocks a tile someone stands

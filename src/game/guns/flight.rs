@@ -22,6 +22,7 @@ use super::path::{Path, Point, END};
 use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
 use crate::game::activity::combat::{self as log, Miss};
+use crate::game::allegiance::are_hostile;
 use crate::game::defs::{Defs, ShotDef};
 use crate::game::dock::pose_under_root;
 use crate::game::equipment::stock;
@@ -32,6 +33,7 @@ use crate::game::objects::footprint;
 use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
+use crate::game::skills::{practise, Amount, Work};
 use crate::game::structure_damage::hit_tile;
 use crate::game::world::{Decoration, PersistId, Position, StepCooldown};
 
@@ -359,7 +361,7 @@ fn tile_name(world: &World, grids: &Grids, at: Position) -> String {
 
 /// A shot hits `who` on `part`: its damage, less armour, and its stagger,
 /// which makes their next step wait.
-pub(super) fn strike(
+pub(in crate::game) fn strike(
     world: &mut World,
     shot: &log::Shot,
     who: Entity,
@@ -369,6 +371,10 @@ pub(super) fn strike(
     if def.damage > 0 {
         let landed = hit_body(world, who, part, &def.attack());
         log::hit(world, shot, who, part, &landed);
+        let by = crate::game::jobs::by_id(world, shot.shooter);
+        if let Some(by) = by.filter(|&by| are_hostile(world, by, who)) {
+            practise(world, by, Work::Shooting, Amount::Done);
+        }
     }
     if def.stagger_ticks > 0 {
         let waits = world.get::<StepCooldown>(who).map_or(0, |c| c.0);

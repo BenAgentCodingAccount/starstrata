@@ -22,6 +22,7 @@ use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside::in_reach;
 use crate::game::grid::Grids;
 use crate::game::read;
+use crate::game::skills::{practise, Amount, Work};
 use crate::game::world::{Item, PersistId, Position, TileKind};
 
 /// What is left in a blood bag, in hundredths of a unit. Saved; a bag
@@ -183,7 +184,11 @@ pub fn hook(
         return Err(IvRefusal::NotLying);
     }
     let (stand, bag) = stand_beside(world, grids, patient).ok_or(IvRefusal::NothingHung)?;
-    world.entity_mut(patient).insert(IvLine { stand, bag });
+    let line = IvLine { stand, bag };
+    if world.get::<IvLine>(patient) != Some(&line) {
+        world.entity_mut(patient).insert(line);
+        practise(world, who, Work::Treat, Amount::Done);
+    }
     Ok(())
 }
 

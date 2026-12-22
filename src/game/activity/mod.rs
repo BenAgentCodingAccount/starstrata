@@ -14,6 +14,7 @@ pub mod build;
 pub mod combat;
 mod condition;
 pub mod other;
+pub mod skills;
 mod witness;
 
 #[cfg(test)]
@@ -47,6 +48,8 @@ pub enum Topic {
     Construction,
     Combat,
     Other,
+    /// Levels gained.
+    Skills,
 }
 
 /// How an entry should catch the eye.

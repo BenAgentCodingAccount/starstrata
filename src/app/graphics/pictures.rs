@@ -119,6 +119,7 @@ impl Shown {
             (Topic::Combat, Tone::Bad, "Edith Dorn (Raider) collapsed unconscious, in critical condition from their wounds"),
             (Topic::Construction, Tone::Bad, "A Window on Station was destroyed"),
             (Topic::Other, Tone::Good, "Ines Hale (Quartermaster) treated Ravi Falk (Engineer) on the left arm with a Gauze"),
+            (Topic::Skills, Tone::Good, "Ravi Falk (Engineer) got better at Construction: level 2 → 3"),
         ];
         let at = self.engine.view_grid().id;
         let mut log = self.engine.ecs.resource_mut::<ActivityLog>();
@@ -450,6 +451,13 @@ const SCENES: [Scene; 36] = [
     ("skills", |s| {
         s.free();
         s.send(&[I::ToggleSkills]);
+        let shown = s.ui.selection.ids()[0];
+        let who = s.engine.body_by_id(shown).unwrap();
+        let learnt = starstrata::game::skills::Practice {
+            xp: [350, 40, 0, 499],
+            grew: [Some(s.engine.tick_count()), None, None, None],
+        };
+        s.engine.ecs.entity_mut(who).insert(learnt);
     }),
     ("log", |s| {
         s.free();

@@ -130,6 +130,24 @@ fn tabs_and_words_pick_the_entries() {
 }
 
 #[test]
+fn the_skill_ups_tab_shows_only_levels_gained() {
+    let mut w = Window::new(9);
+    let mut log = w
+        .engine
+        .ecs
+        .resource_mut::<starstrata::game::activity::ActivityLog>();
+    for i in [2, 5] {
+        log.entries[i].topic = Topic::Skills;
+    }
+    w.give(StarstrataInput::ToggleActivityLog);
+    w.click(LogHit::Tab(Some(Topic::Skills)));
+    let shown: Vec<u64> = w.ui.activity.lines.iter().map(|l| l.number).collect();
+    assert_eq!(shown, [2, 5]);
+    w.click(LogHit::Tab(None));
+    assert_eq!(w.ui.activity.lines.len(), 9);
+}
+
+#[test]
 fn it_follows_the_newest_until_scrolled_back() {
     let mut w = Window::new(200);
     w.give(StarstrataInput::ToggleActivityLog);
