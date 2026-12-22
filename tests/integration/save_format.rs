@@ -1123,6 +1123,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // definitions' `turret`, `LevelRecord::turrets`), `Projectile::weapon`
     // (was `gun`, an item id).
     (71, 0x11d0_d8c3_04fb_ee66),
+    // 72: when the combat AI holds its fire (`handling.ron` `ai`:
+    // `friend_gap` and on). A save of 71 still loads, with defaults.
+    (72, 0x4b56_32de_5399_aabd),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -314,7 +314,8 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 /// ([`crate::game::pawn_orders`]) and else for their shift routine. Runs before crew_move_system so crew always have a current
 /// path to execute.
 ///
-/// Free crew are first given jobs off the board ([`crate::game::jobs`]);
+/// Someone stepping off a shared tile ([`crate::game::spacing`]) is left to
+/// it. Free crew are first given jobs off the board ([`crate::game::jobs`]);
 /// a job comes after orders and before the routine. Before both, crew
 /// keep out of air that would hurt them ([`flee`]), and then the combat AI
 /// has those it engaged ([`crate::game::ai::Engaged`]); orders come
@@ -350,6 +351,13 @@ pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, Planne
             }
             // Anyone else breathes from their tank where the air is bad.
             flee::mind_internals(world, grids, entity);
+            // Making room on a shared tile comes before all of these.
+            if world
+                .get::<crate::game::spacing::MakingRoom>(entity)
+                .is_some()
+            {
+                continue;
+            }
             // Orders come first and drop the job; then keeping out of air
             // that hurts (`flee`); then the job.
             if world

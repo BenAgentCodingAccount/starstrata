@@ -19,6 +19,8 @@ use crate::game::heading::Heading;
     Eq,
     Hash,
     Default,
+    PartialOrd,
+    Ord,
     bevy_ecs::component::Component,
     Serialize,
     Deserialize,

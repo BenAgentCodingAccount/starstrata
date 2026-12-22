@@ -328,6 +328,18 @@ pub fn find_nearest_across(
     defs: &Defs,
     start: Position,
     max_nodes: usize,
+    is_goal: impl FnMut(Position) -> bool,
+) -> Option<Vec<Position>> {
+    find_nearest_avoiding(grids, defs, start, max_nodes, |_| false, is_goal)
+}
+
+/// As [`find_nearest_across`], never over a place `avoid` holds for.
+pub fn find_nearest_avoiding(
+    grids: &Grids,
+    defs: &Defs,
+    start: Position,
+    max_nodes: usize,
+    avoid: impl Fn(Position) -> bool,
     mut is_goal: impl FnMut(Position) -> bool,
 ) -> Option<Vec<Position>> {
     use std::cmp::Reverse;
@@ -360,7 +372,7 @@ pub fn find_nearest_across(
         steps_across(grids, defs, outside, p, &mut next);
         for &(n, step) in &next {
             let to = cost + step;
-            if best.get(&n).is_some_and(|&b| b <= to) {
+            if best.get(&n).is_some_and(|&b| b <= to) || avoid(n) {
                 continue;
             }
             best.insert(n, to);

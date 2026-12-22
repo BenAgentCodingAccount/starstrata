@@ -6,27 +6,27 @@ use crate::game::test_support::*;
 use crate::game::GameEngine;
 
 /// The tick numbers (from 1) on which the crew member at the start of a
-/// three-step path right from (3, 5) stood somewhere new, carrying
+/// three-step path right from (3, 4), clear of the player, stood somewhere new, carrying
 /// `steel` Steel Sheets (1 kg each) in their hands.
 fn crew_step_ticks(steel: u16) -> Vec<u64> {
     let mut engine = GameEngine::new_with_test_room();
-    spawn_crew_at(&mut engine, 3, 5);
-    let crew = crew_entity_at(&mut engine, 3, 5).unwrap();
+    spawn_crew_at(&mut engine, 3, 4);
+    let crew = crew_entity_at(&mut engine, 3, 4).unwrap();
     engine.ecs.entity_mut(crew).insert(Equipment::default());
     let mut left = steel;
     while left > 0 {
         let item = engine.defs().new_item(4, left);
         left -= item.stack_count;
-        let at = crate::game::world::Position::primary(3, 5);
+        let at = crate::game::world::Position::primary(3, 4);
         let e = crate::game::spawn_with_id(&mut engine.ecs, (at, item));
         pick_up(&mut engine.ecs, crew, e, u16::MAX).unwrap();
     }
-    set_crew_path(&mut engine, 3, 5, vec![(4, 5), (5, 5), (6, 5)]);
+    set_crew_path(&mut engine, 3, 4, vec![(4, 4), (5, 4), (6, 4)]);
     let mut steps = Vec::new();
     let mut x = 3;
     for t in 1..=12 {
         engine.tick();
-        if crew_at(&mut engine, x + 1, 5) {
+        if crew_at(&mut engine, x + 1, 4) {
             x += 1;
             steps.push(t);
         }

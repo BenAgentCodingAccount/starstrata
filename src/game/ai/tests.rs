@@ -270,3 +270,114 @@ fn a_fight_goes_the_same_saved_or_not() {
     let hurt = bodies.iter(&a.ecs).filter(|b| b.damage() > 0).count();
     assert!(hurt > 0, "they fought");
 }
+
+/// Whether `shooter` has shot in `n` ticks.
+fn shoots_within(engine: &mut GameEngine, shooter: Entity, n: u32) -> bool {
+    let before = rounds(engine, shooter);
+    ticks(engine, n);
+    rounds(engine, shooter) < before
+}
+
+#[test]
+fn nobody_shoots_through_a_friend_but_steps_aside_and_shoots() {
+    let mut engine = hall();
+    crew(&mut engine, 18, 5);
+    let front = raider(&mut engine, 9, 5, false);
+    engine
+        .ecs
+        .entity_mut(front)
+        .insert(crate::game::world::MoveSpeed {
+            ticks_per_step: 1000,
+        })
+        .insert(crate::game::world::StepCooldown(1000));
+    let behind = raider(&mut engine, 6, 5, true);
+    ticks(&mut engine, 1);
+    assert_ne!(at(&engine, behind).y, 99);
+    let start = at(&engine, behind);
+    assert!(shoots_within(&mut engine, behind, 60), "from a clear spot");
+    assert_ne!(at(&engine, behind), start, "it moved first");
+    let hurt = engine.ecs.get::<Body>(front).unwrap().damage();
+    assert_eq!(hurt, 0, "its friend is unhurt");
+}
+
+#[test]
+fn a_line_is_risky_near_a_friend_and_only_right_through_a_bystander() {
+    use super::foes::everyone;
+    use super::line_of_fire::{risk, Line, Risk};
+    let risk_with = |side: GridOwner, x: u16, y: u16, spread: u32| {
+        let mut engine = hall();
+        let other = raider(&mut engine, x, y, false);
+        engine
+            .ecs
+            .entity_mut(other)
+            .insert(crate::game::allegiance::Allegiance(side));
+        let line = Line {
+            shooter: 0,
+            side: GridOwner::Player,
+            from: Position::primary(5, 5),
+            to: Position::primary(15, 5),
+            spread,
+        };
+        risk(&engine.ecs, engine.grids(), &everyone(&engine.ecs), &line)
+    };
+    use GridOwner::{Neutral, Player};
+    assert_eq!(risk_with(Player, 10, 5, 0), Risk::Friend, "in the line");
+    assert_eq!(risk_with(Player, 5, 5, 0), Risk::Friend, "on the same tile");
+    assert_eq!(risk_with(Player, 17, 5, 0), Risk::Friend, "just behind it");
+    assert_eq!(risk_with(Player, 10, 6, 0), Risk::Clear, "a tile beside");
+    assert_eq!(risk_with(Player, 14, 6, 800), Risk::Friend, "a wild shot");
+    assert_eq!(risk_with(Player, 3, 5, 0), Risk::Clear, "behind the gun");
+    assert_eq!(risk_with(Player, 25, 5, 0), Risk::Clear, "far past it");
+    assert_eq!(risk_with(Neutral, 10, 5, 0), Risk::Neutral);
+    assert_eq!(risk_with(Neutral, 14, 6, 800), Risk::Clear);
+    assert_eq!(risk_with(RAIDER_FACTION, 10, 5, 0), Risk::Clear, "an enemy");
+}
+
+/// Shots four raiders in a row fire at someone who won't fall, over six
+/// fights, and how many hit one of their own.
+fn a_brawl(change: impl Fn(&mut GameEngine)) -> (u32, u32) {
+    let (mut fired, mut friendly) = (0, 0);
+    for row in 2..8 {
+        let mut engine = hall();
+        change(&mut engine);
+        let target = crew(&mut engine, 30, row);
+        engine.set_player(target);
+        let all: Vec<Entity> = (0..4)
+            .map(|i| raider(&mut engine, 4 + i, 5, true))
+            .collect();
+        for _ in 0..150 {
+            let before: Vec<u32> = all.iter().map(|&r| rounds(&engine, r)).collect();
+            engine.tick();
+            for (&r, before) in all.iter().zip(before) {
+                fired += before.saturating_sub(rounds(&engine, r));
+                friendly += u32::from(engine.ecs.get::<Body>(r).unwrap().damage() > 0);
+            }
+            for &who in all.iter().chain([&target]) {
+                let whole = Body::whole(BloodType::default());
+                engine.ecs.entity_mut(who).insert(whole);
+            }
+        }
+    }
+    (fired, friendly)
+}
+
+#[test]
+fn raiders_in_a_fight_hardly_ever_hit_each_other() {
+    let (fired, friendly) = a_brawl(|_| ());
+    assert!(fired > 100, "they fight: {fired} shots");
+    assert!(
+        friendly * 25 <= fired,
+        "{friendly} of {fired} hit their own"
+    );
+    // Always taking the risk, as they once did, is far worse.
+    let (reckless_fired, reckless) = a_brawl(|engine| {
+        let ai = &mut engine
+            .ecs
+            .resource_mut::<crate::game::defs::Defs>()
+            .handling
+            .ai;
+        (ai.close_tiles, ai.friend_risk_pct) = (100, 100);
+    });
+    eprintln!("careful {friendly}/{fired}, reckless {reckless}/{reckless_fired}");
+    assert!(reckless * fired > 5 * friendly * reckless_fired);
+}

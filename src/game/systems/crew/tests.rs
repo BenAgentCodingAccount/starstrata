@@ -7,7 +7,7 @@ use crate::game::test_support::*;
 fn crew_moves_along_path_at_speed_3() {
     let mut engine = GameEngine::new_with_test_room();
     let crew_x = 3;
-    let crew_y = 5;
+    let crew_y = 4; // clear of the player, on row 5
     spawn_crew_at(&mut engine, crew_x, crew_y);
 
     // Path: two steps to the right.
@@ -45,7 +45,7 @@ fn crew_moves_along_path_at_speed_3() {
 fn crew_moves_every_tick_at_speed_1() {
     let mut engine = GameEngine::new_with_test_room();
     let crew_x = 3;
-    let crew_y = 5;
+    let crew_y = 4; // clear of the player, on row 5
 
     // Spawn crew with speed 1 (ticks_per_step = 1).
     crate::game::spawn_with_id(

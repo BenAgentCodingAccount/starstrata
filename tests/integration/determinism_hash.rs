@@ -349,7 +349,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// ticks they wait, none in the demo.
 /// Updated for faster air: more steps a tick, and the gases mix twice as
 /// often.
-const DEMO_SCENE_HASH_1000: u64 = 455878051875325333;
+/// Updated for spacing: crew keep off each other's tiles (and the AI's rules
+/// for holding fire joined the definitions).
+const DEMO_SCENE_HASH_1000: u64 = 5968831675752995831;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -543,7 +545,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// ticks they wait, none in the demo.
 /// Updated for faster air: more steps a tick, and the gases mix twice as
 /// often.
-const DEMO_CREW_HASH_3000: u64 = 15410192684196959975;
+/// Updated for spacing: crew keep off each other's tiles (and the AI's rules
+/// for holding fire joined the definitions).
+const DEMO_CREW_HASH_3000: u64 = 8153463717017050777;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

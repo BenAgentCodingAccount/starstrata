@@ -76,10 +76,15 @@ pub(crate) fn run(
         }
         return;
     }
+    // Someone stands where they were sent: beside them is close enough.
+    if matches!(order, PawnOrder::Move(to) if beside_taken(world, who, here, to)) {
+        done(world, who, holder);
+        return;
+    }
     if world.get::<Lying>(who).is_some() {
         give_next_tick(world, who, [PlayerCommand::Rest { down: false }]);
     }
-    let stands = stands(world, grids, &order);
+    let stands = free_stands(world, grids, who, here, stands(world, grids, &order));
     if let Some(&(_, face)) = stands.iter().find(|(at, _)| *at == here) {
         act(world, grids, who, order, face, holder);
     } else if !is_walking_to(world, who, &stands) {
@@ -332,6 +337,38 @@ fn site_command(
         None if elsewhere() => None,
         None => stock::affords(world, who, &action.cost(world.resource::<Defs>()))
             .then_some(PlayerCommand::PlaceSite { action }),
+    }
+}
+
+/// Whether `here` is within two steps of `to`, where someone else stays.
+fn beside_taken(world: &World, who: Entity, here: Position, to: Position) -> bool {
+    let away = here.x.abs_diff(to.x) + here.y.abs_diff(to.y);
+    (here.grid, here.z) == (to.grid, to.z)
+        && (1..=2).contains(&away)
+        && crate::game::spacing::is_taken(world, who, to)
+}
+
+/// Those of `stands` nobody else stays on ([`crate::game::spacing`]), or
+/// all of them when each is taken. Where `who` stands already is theirs;
+/// so is a place to do something right there, which takes but a moment.
+fn free_stands(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    here: Position,
+    stands: Vec<Stand>,
+) -> Vec<Stand> {
+    let defs = world.resource::<Defs>();
+    let free = |at: Position| at == here || !crate::game::spacing::is_taken(world, who, at);
+    let some: Vec<Stand> = stands
+        .iter()
+        .copied()
+        .filter(|&(at, _)| free(at) && can_stand(defs, grids, at))
+        .collect();
+    if some.is_empty() {
+        stands
+    } else {
+        some
     }
 }
 

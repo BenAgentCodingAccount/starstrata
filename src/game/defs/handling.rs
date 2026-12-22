@@ -68,6 +68,47 @@ pub struct AiAimDef {
     pub shot_every: u16,
     /// How far the AI looks for someone to fight, in tiles.
     pub sight_tiles: u16,
+    /// How close beside the line of fire a friend may be, in hundredths of
+    /// a tile, before the AI holds its fire (more further out, by its aim).
+    #[serde(default = "AiAimDef::friend_gap")]
+    pub friend_gap: u32,
+    /// The same for someone on neither side.
+    #[serde(default = "AiAimDef::neutral_gap")]
+    pub neutral_gap: u32,
+    /// How far past the target someone is still at risk, in tiles.
+    #[serde(default = "AiAimDef::beyond_tiles")]
+    pub beyond_tiles: u16,
+    /// With an enemy this close, in tiles, the AI may take the risk.
+    #[serde(default = "AiAimDef::close_tiles")]
+    pub close_tiles: u16,
+    /// How often it does, in percent, with a friend at risk.
+    #[serde(default = "AiAimDef::friend_risk_pct")]
+    pub friend_risk_pct: u8,
+    /// And with someone on neither side at risk.
+    #[serde(default = "AiAimDef::neutral_risk_pct")]
+    pub neutral_risk_pct: u8,
+}
+
+/// What a save from before these numbers (SAVE_VERSION 71) plays with.
+impl AiAimDef {
+    fn friend_gap() -> u32 {
+        75
+    }
+    fn neutral_gap() -> u32 {
+        40
+    }
+    fn beyond_tiles() -> u16 {
+        3
+    }
+    fn close_tiles() -> u16 {
+        2
+    }
+    fn friend_risk_pct() -> u8 {
+        10
+    }
+    fn neutral_risk_pct() -> u8 {
+        30
+    }
 }
 
 /// What one gun changes of a [`HoldDef`].

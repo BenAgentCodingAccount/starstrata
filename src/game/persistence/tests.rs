@@ -1051,6 +1051,7 @@ fn every_component_of_a_saved_entity_has_a_codec() {
         std::any::type_name::<PersistId>(),
         std::any::type_name::<crate::game::test_room::Player>(),
         std::any::type_name::<crate::game::ai::Engaged>(),
+        std::any::type_name::<crate::game::spacing::MakingRoom>(),
     ];
     let entities: Vec<bevy_ecs::entity::Entity> = engine
         .ecs
