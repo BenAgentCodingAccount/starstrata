@@ -317,21 +317,14 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
             .iter()
             .filter(|g| g.id != derelict)
             .map(|g| {
-                let mut sum = 0;
-                for y in 0..g.level(0).unwrap().tile_map.height() {
-                    for x in 0..g.level(0).unwrap().tile_map.width() {
-                        // Nitrogen: breathing and life support make
-                        // and take only the others.
-                        sum += u64::from(
-                            g.level(0)
-                                .unwrap()
-                                .atmos
-                                .mix(x, y)
-                                .amount(crate::game::atmosphere::Gas::N2),
-                        );
-                    }
-                }
-                sum
+                // Nitrogen: breathing and life support make and take only
+                // the others. Every level: air moves between them too.
+                let n2 = crate::game::atmosphere::Gas::N2.index();
+                let levels = g.levels.iter();
+                levels
+                    .flat_map(|(_, l)| &l.atmos.amounts[n2])
+                    .map(|&n| u64::from(n))
+                    .sum::<u64>()
             })
             .sum()
     };

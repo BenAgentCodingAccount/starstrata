@@ -127,7 +127,9 @@ fn unsuited_crew_drop_their_job_and_get_out_of_bad_air() {
         "nobody brings the stack"
     );
     ticks(&mut engine, 30);
-    assert_eq!(at(&engine, who).x, 4, "the nearest good air");
+    // The bad air spreads a tile or so, and they keep ahead of it.
+    let x = at(&engine, who).x;
+    assert!((3..=4).contains(&x), "the nearest good air: {x}");
     // In good air they go on, keeping out of the bad.
     for _ in 0..300 {
         engine.tick();

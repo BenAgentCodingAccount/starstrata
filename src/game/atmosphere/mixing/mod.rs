@@ -10,9 +10,9 @@
 //! without waking the pressure step. All integer maths; no gas or energy
 //! is made or lost.
 //!
-//! A pass looks only where the gases may be uneven ([`MixArea`]): the
-//! tiles changed since the last pass and those it moved gas on, and their
-//! neighbours. Everywhere else no pair of neighbours differs enough to
+//! A pass looks only where the gases may be uneven ([`MixMarks`]):
+//! the tiles changed since the last pass and those it moved gas on, and
+//! their neighbours. Everywhere else no pair of neighbours differs enough to
 //! move anything, so the pass gives exactly what a pass over the whole
 //! level would. With nothing changed and nothing moved, it is skipped.
 
@@ -20,11 +20,11 @@ use super::step::{move_energy, move_gas};
 use super::{holds_air, Atmosphere};
 use crate::game::world::TileMap;
 
-mod area;
-pub use area::MixArea;
+mod marks;
+pub(super) use marks::MixMarks;
 
 /// Ticks between mixing passes.
-pub const MIX_INTERVAL: u64 = 10;
+pub const MIX_INTERVAL: u64 = 5;
 
 /// Each pass moves `1 / (2 × MIX_DIVISOR)` of a gas's difference between
 /// neighbours. At 4, a tile gives at most half of what it has more than
@@ -38,74 +38,52 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
     if atmos.mix_gen != tile_map.generation() {
         atmos.mix_everywhere();
     }
-    let Some(area) = atmos.mix_area.take() else {
+    if !atmos.mix_marks.any() {
         return false;
-    };
+    }
     atmos.mix_gen = tile_map.generation();
-    let area = area.widened(atmos.width, atmos.height);
     let width = usize::from(atmos.width);
-    let height = usize::from(atmos.height);
-    if atmos.air_mask_gen != Some(tile_map.generation()) {
-        atmos.air_mask = (0..height)
-            .flat_map(|y| (0..width).map(move |x| (x, y)))
-            .map(|(x, y)| holds_air(tile_map, x as u16, y as u16))
-            .collect();
-        atmos.air_mask_gen = Some(tile_map.generation());
-    }
-    for (back, now) in atmos.back_amounts.iter_mut().zip(&atmos.amounts) {
-        back.copy_from_slice(now);
-    }
-    atmos.back_temperatures.copy_from_slice(&atmos.temperatures);
+    // New walls since the last step: that step must still clear them.
+    atmos.stray_air |= atmos.air.refresh(tile_map);
+    atmos.snapshot(atmos.air.span());
     let Atmosphere {
         amounts,
         temperatures,
         back_amounts,
         back_temperatures,
         back_energy,
-        air_mask: air,
+        air,
+        mix_marks,
         ..
     } = &mut *atmos;
-    // The tiles whose gas moved, for their temperatures after.
+    // The tiles whose gas moved, once each, for their temperatures after.
     let mut touched: Vec<usize> = Vec::new();
-    let (x0, x1) = (usize::from(area.x0), usize::from(area.x1));
-    let (y0, y1) = (usize::from(area.y0), usize::from(area.y1));
-    for y in y0..=y1 {
-        let row = y * width;
-        for x in x0..=x1 {
-            let idx = row + x;
-            if !air[idx] {
-                continue;
-            }
-            if x < x1 && air[idx + 1] {
-                let b = idx + 1;
-                if mix_pair(
+    let mut seen = vec![false; temperatures.len()];
+    for tile in &air.tiles {
+        let idx = tile.idx;
+        if !mix_marks.at(idx) {
+            continue;
+        }
+        for (joined, beside) in [(tile.right, idx + 1), (tile.down, idx + width)] {
+            if joined
+                && mix_pair(
                     amounts,
                     back_amounts,
                     back_temperatures,
                     back_energy,
                     idx,
-                    b,
-                ) {
-                    touched.push(idx);
-                    touched.push(b);
-                }
-            }
-            if y < y1 && air[idx + width] {
-                let b = idx + width;
-                if mix_pair(
-                    amounts,
-                    back_amounts,
-                    back_temperatures,
-                    back_energy,
-                    idx,
-                    b,
-                ) {
-                    touched.push(idx);
-                    touched.push(b);
+                    beside,
+                )
+            {
+                for moved in [idx, beside] {
+                    if !std::mem::replace(&mut seen[moved], true) {
+                        touched.push(moved);
+                    }
                 }
             }
         }
     }
+    mix_marks.clear();
     for &idx in &touched {
         let total: u64 = amounts.iter().map(|row| u64::from(row[idx])).sum();
         temperatures[idx] = back_energy[idx].checked_div(total).unwrap_or(0) as u32;
@@ -173,7 +151,11 @@ fn mix_pair(
 ) -> bool {
     let mut moved = false;
     for (row, start_row) in amounts.iter_mut().zip(start) {
-        let d = (i64::from(start_row[a]) - i64::from(start_row[b])) / (2 * MIX_DIVISOR);
+        let (at_a, at_b) = (start_row[a], start_row[b]);
+        if at_a == at_b {
+            continue;
+        }
+        let d = (i64::from(at_a) - i64::from(at_b)) / (2 * MIX_DIVISOR);
         if d == 0 {
             continue;
         }

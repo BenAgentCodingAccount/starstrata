@@ -347,7 +347,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for sectors (SAVE_VERSION 70): the belt in its own sector.
 /// Updated for laser turrets (SAVE_VERSION 71): their definitions and the
 /// ticks they wait, none in the demo.
-const DEMO_SCENE_HASH_1000: u64 = 14539294704177935709;
+/// Updated for faster air: more steps a tick, and the gases mix twice as
+/// often.
+const DEMO_SCENE_HASH_1000: u64 = 455878051875325333;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -539,7 +541,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for sectors (SAVE_VERSION 70): the belt in its own sector.
 /// Updated for laser turrets (SAVE_VERSION 71): their definitions and the
 /// ticks they wait, none in the demo.
-const DEMO_CREW_HASH_3000: u64 = 6160721370042537934;
+/// Updated for faster air: more steps a tick, and the gases mix twice as
+/// often.
+const DEMO_CREW_HASH_3000: u64 = 15410192684196959975;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
