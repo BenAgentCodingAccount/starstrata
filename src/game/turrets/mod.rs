@@ -24,6 +24,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::ai::foes::{everyone, Fighter};
+use crate::game::ai::line_of_fire::{offset, risk, Line, Risk};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridOwner, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::guns::fire::{leaving, let_fly, stray};
@@ -113,8 +114,19 @@ fn cool(grids: &mut Grids) -> Vec<Position> {
 fn aim(world: &World, grids: &Grids, at: Position) -> Option<Projectile> {
     let side = grids.get(at.grid)?.owner;
     let defs = world.resource::<Defs>();
+    let all = everyone(world);
     targets(world, grids, at, side).into_iter().find_map(|foe| {
         if !in_sight_across(defs, grids, at, foe.at) {
+            return None;
+        }
+        let line = Line {
+            shooter: NOBODY,
+            side,
+            from: at,
+            to: foe.at,
+            spread: defs.turret().spread,
+        };
+        if risk(world, grids, &all, &line) != Risk::Clear {
             return None;
         }
         let shot = shot_at(defs, grids, at, foe.at, 0)?;
@@ -153,15 +165,6 @@ fn targets(world: &World, grids: &Grids, at: Position, side: GridOwner) -> Vec<F
         .collect();
     found.sort_unstable_by_key(|&(down, away, f)| (down, away, f.id));
     found.into_iter().map(|(_, _, f)| f).collect()
-}
-
-/// The way from the middle of tile `from` to the middle of tile `to`, in the
-/// tile space of `from`'s grid.
-fn offset(grids: &Grids, from: Position, to: Position) -> Option<Point> {
-    let (x, y) = grids.middle_of(to)?;
-    let (x, y) = grids.get(from.grid)?.transform.from_parent(x, y);
-    let middle = |v: u16| i64::from(v) * TILE + TILE / 2;
-    Some((x - middle(from.x), y - middle(from.y)))
 }
 
 /// Whether `(x, y)` is within `arc` degrees about `facing`, half to a side.

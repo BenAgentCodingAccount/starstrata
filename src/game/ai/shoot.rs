@@ -44,7 +44,7 @@ pub fn engage(world: &mut World, who: Entity, target: Position) -> Option<Player
 
 /// Whether `who` may pull the trigger this tick: one tick in
 /// `shot_every`, which one picked by their `PersistId`.
-fn shooting_tick(world: &World, who: Entity) -> bool {
+pub(super) fn shooting_tick(world: &World, who: Entity) -> bool {
     let every = u64::from(world.resource::<Defs>().handling.ai.shot_every.max(1));
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let id = world.get::<PersistId>(who).map_or(0, |p| p.0);

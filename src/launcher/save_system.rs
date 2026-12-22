@@ -16,7 +16,10 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 71;
+pub const SAVE_VERSION: u32 = 72;
+
+/// The oldest save format still read: what later ones added has defaults.
+const OLDEST_READ: u32 = 71;
 
 /// Directory (relative to CWD) holding all save files.
 pub(super) const SAVES_DIR: &str = "saves";
@@ -143,11 +146,11 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
     let save_data: SaveData = from_str(&ron_text)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("ron deserialize: {e}")))?;
 
-    if save_data.version != SaveData::VERSION {
+    if !(OLDEST_READ..=SaveData::VERSION).contains(&save_data.version) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "unsupported save version {} (expected {})",
+                "unsupported save version {} (expected {OLDEST_READ} to {})",
                 save_data.version,
                 SaveData::VERSION
             ),
@@ -175,7 +178,35 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 71);
+        assert_eq!(SaveData::VERSION, 72);
+    }
+
+    /// A save of [`OLDEST_READ`], which has none of what came later, loads
+    /// and plays on.
+    #[test]
+    fn a_save_of_the_oldest_format_read_loads() {
+        let engine = GameEngine::new_with_test_room();
+        let state = engine.sim_state();
+        let text = to_string(&SaveData {
+            version: OLDEST_READ,
+            state,
+        })
+        .unwrap();
+        // 72: when the AI holds its fire.
+        let from = text.find(",friend_gap:").unwrap();
+        let to = from + text[from..].find(')').unwrap();
+        let old = format!("{}{}", &text[..from], &text[to..]);
+        assert!(!old.contains("friend_risk_pct"));
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("old.ssave");
+        fs::write(&path, zstd::bulk::compress(old.as_bytes(), 0).unwrap()).unwrap();
+        let mut loaded = load_game(&path).unwrap();
+        assert_eq!(loaded.defs().handling.ai.friend_gap, 75);
+        loaded.tick();
+
+        let future = old.replacen("version:71", "version:9999", 1);
+        fs::write(&path, zstd::bulk::compress(future.as_bytes(), 0).unwrap()).unwrap();
+        assert!(load_game(&path).is_err());
     }
 
     #[test]

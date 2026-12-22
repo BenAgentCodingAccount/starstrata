@@ -5,6 +5,8 @@
 //! - [`foes`]: who is on whose side, alive, and in sight of whom.
 //! - [`shoot`]: aiming, worse than the player's own hand
 //!   (`handling.ron` `ai`), through the same `Fire` command.
+//! - [`angle`]: whom to shoot without hitting a friend, and stepping
+//!   aside for a clear shot; [`line_of_fire`]: whom a shot puts at risk.
 //! - [`hide`]: the unarmed get out of their enemies' sight.
 //! - [`advance`]: a faction's people close in on their enemies, or on the
 //!   power that keeps them alive.
@@ -12,9 +14,11 @@
 //!   debug key).
 
 pub mod advance;
+pub mod angle;
 pub mod combat;
 pub mod foes;
 pub mod hide;
+pub mod line_of_fire;
 pub mod raiders;
 pub mod shoot;
 

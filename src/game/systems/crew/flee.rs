@@ -110,7 +110,7 @@ fn stop_at_the_edge(world: &mut World, grids: &Grids, who: Entity) -> bool {
 /// Whether `at` is a door, open or closed, or a docked port's airlock: a way
 /// through, where nobody stays. (A port just unsealed has no air of its own
 /// either; it fills from both sides.)
-fn is_door(grids: &Grids, at: Position) -> bool {
+pub(crate) fn is_door(grids: &Grids, at: Position) -> bool {
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
     };

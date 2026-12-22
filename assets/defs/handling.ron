@@ -23,6 +23,12 @@
 //                  hundredths of a degree, on top of the gun's spread
 //     shot_every:  the AI pulls the trigger at most once in this many ticks
 //     sight_tiles: how far the AI looks for someone to fight
+//     friend_gap:  the AI holds its fire with a friend this close beside the
+//                  line of fire, in hundredths of a tile (more further out)
+//     neutral_gap: the same for someone on neither side
+//     beyond_tiles: how far past the target someone is still at risk
+//     close_tiles: with an enemy this close the AI may take the risk:
+//     friend_risk_pct, neutral_risk_pct: how often, on a tick it could shoot
 (
     classes: [
         (class: Tiny, handling: (
@@ -51,5 +57,15 @@
             ready_ticks: 8, wield_ticks: 12, wield_step_ticks: 2,
         )),
     ],
-    ai: (aim_error: 400, shot_every: 6, sight_tiles: 20),
+    ai: (
+        aim_error: 400,
+        shot_every: 6,
+        sight_tiles: 20,
+        friend_gap: 75,
+        neutral_gap: 40,
+        beyond_tiles: 3,
+        close_tiles: 2,
+        friend_risk_pct: 10,
+        neutral_risk_pct: 30,
+    ),
 )

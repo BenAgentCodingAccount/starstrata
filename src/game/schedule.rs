@@ -52,7 +52,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → refuel → board → dock → flight → tile_damage → work → power → mining → life_support →
 /// fault → atmosphere → fire
-/// → light → item → projectile → turret → gun → recharge → combat → crew_plan → crew_move → medical →
+/// → light → item → projectile → turret → gun → recharge → combat → spacing → crew_plan → crew_move → medical →
 /// fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -115,7 +115,12 @@ pub(crate) fn default_schedule() -> Schedule {
             // The combat AI decides before crew plan, so those it engages
             // get no job or routine this tick; what it fires goes off next
             // tick (`crate::game::ai`). (Nested: at most 20 a tuple.)
-            (crate::game::ai::combat_system, crew_plan_system).chain(),
+            (
+                crate::game::ai::combat_system,
+                crate::game::spacing::spacing_system,
+                crew_plan_system,
+            )
+                .chain(),
             crew_move_system,
             // Every body's tick: breathing, exposure, organs, healing.
             crate::game::medical::medical_system,

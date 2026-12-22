@@ -3,7 +3,8 @@
 //!
 //! - Someone who sees an enemy ([`foes_in_sight`]) and has a gun in hand
 //!   with ammunition ([`ammo::has_ammo_for`]) stops and shoots the
-//!   nearest ([`shoot::engage`]); the unarmed of the player's side get
+//!   nearest they can without hitting a friend, stepping aside for a
+//!   clear shot if they must ([`fight`]); the unarmed of the player's side get
 //!   out of sight ([`hide`]), and a faction's close in anyway.
 //! - A faction's people who see no enemy close in ([`advance`]).
 //! - Orders come first: someone with orders is never moved, and shoots
@@ -19,9 +20,9 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 
 use super::advance::advance;
+use super::angle::fight;
 use super::foes::{any_hostile, everyone, foes_in_sight, Fighter};
 use super::hide::hide;
-use super::shoot;
 use crate::game::defs::Defs;
 use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridOwner, Grids};
@@ -35,7 +36,10 @@ use crate::game::world::Path;
 /// tick: `crew_plan_system` gives them no job and no routine. Set anew
 /// each tick before anyone reads it, so never saved.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Engaged;
+pub struct Engaged {
+    /// Whether they have an enemy in sight.
+    pub foe_seen: bool,
+}
 
 /// Combat AI system: see the module docs. Does nothing (but forget last
 /// tick's [`Engaged`]) unless two sides that fight have people about.
@@ -71,27 +75,24 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
     let armed = stance::gun_in_hand(world, me.who)
         .is_some_and(|gun| ammo::has_ammo_for(world, me.who, gun));
     let faction = matches!(me.side, GridOwner::Faction(_));
-    let Some(target) = seen.first() else {
+    if seen.is_empty() {
         if faction && !ordered {
             advance(world, grids, fighters, me);
-            world.entity_mut(me.who).insert(Engaged);
+            world.entity_mut(me.who).insert(Engaged { foe_seen: false });
         }
         return;
-    };
+    }
     if ordered {
         let still = world.get::<Path>(me.who).is_none_or(|p| p.0.is_empty());
         if armed && still {
-            shoot::engage(world, me.who, target.at);
+            fight(world, grids, fighters, me, &seen, false);
         }
         return;
     }
     crate::game::jobs::abort(world, me.who);
-    world.entity_mut(me.who).insert(Engaged);
+    world.entity_mut(me.who).insert(Engaged { foe_seen: true });
     if armed {
-        if let Some(mut path) = world.get_mut::<Path>(me.who) {
-            path.0.clear();
-        }
-        shoot::engage(world, me.who, target.at);
+        fight(world, grids, fighters, me, &seen, true);
     } else if faction {
         advance(world, grids, fighters, me);
     } else {

@@ -164,6 +164,10 @@ A **laser turret** (build palette, Doors & Power: 6 steel sheets, 4 cable coils,
 
 Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` brings in raiders, who make good targets.
 
+**Holding fire:** nobody you don't control shoots with a friend in the line of fire or close beside it; they step aside for a clear shot, and a turret waits for one. With an enemy within 2 tiles they sometimes risk it. Someone on neither side only counts when right in the line. Strays still hurt whoever they hit. The numbers are in `assets/defs/handling.ron` (`ai`).
+
+**Room to stand:** people walk past each other but don't stay on one tile: one steps off at once, before orders and jobs, unless an enemy is in sight or the air is bad. Three or more always spread out. An order to a taken tile ends beside it.
+
 ### The derelict
 
 South-east of the station, at tile (128, 118), drifts a dead ship nobody owns (16×11, one level; `src/game/demo_scene/derelict.rs`). Its reactor has no fuel, so it is dark. From west to east:
