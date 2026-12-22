@@ -8,7 +8,7 @@
 //! | `A` | Airlock | `M` | Machine |
 //! | `S` | Storage | `=` | Floor with a cable under it |
 //! | `T` | Table | `b` | Bunk |
-//! | `k` | Locker | `p` | Hydroponics tray |
+//! | `k`, `K`, `<` | Locker facing south, north, west | `p` | Hydroponics tray |
 //! | `H` | Helm | `h` | Ladder |
 //! | `R` | Cable riser | `_` | Open (a hole: no subfloor) |
 //! | `B` | Medical bed | `X` | Operating table |
@@ -19,7 +19,8 @@
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
-//! (`crate::game::fixtures`). Every tile but `_` gets a subfloor; a cable
+//! (`crate::game::fixtures`). Lockers stand against a wall, on the cable run
+//! along it. Every tile but `_` gets a subfloor; a cable
 //! is laid on it ([`crate::game::world::subfloor`]).
 
 use crate::game::world::{
@@ -54,7 +55,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         '=' => return Some((TileKind::Floor, cable, None)),
         'T' => TileKind::Table,
         'b' => TileKind::Bunk,
-        'k' => TileKind::Locker,
+        'k' | 'K' | '<' => return Some((TileKind::Locker, cable, None)),
         'p' => TileKind::Hydroponics,
         'H' => TileKind::Helm,
         'h' => TileKind::Ladder,
@@ -75,6 +76,15 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         _ => return None,
     };
     Some((kind, SubfloorSet::EMPTY, None))
+}
+
+/// The way what a plan character stands for faces.
+fn facing(c: char) -> Heading {
+    match c {
+        'K' => Heading::N,
+        '<' => Heading::W,
+        _ => Heading::S,
+    }
 }
 
 impl Plan {
@@ -98,6 +108,7 @@ impl Plan {
                 glyph(c).unwrap_or_else(|| panic!("plan character {c:?} at ({x}, {y})"));
             map.set_tile(x, y, kind)
                 .unwrap_or_else(|_| panic!("plan tile ({x}, {y}) is off the map"));
+            let _ = map.set_heading(x, y, facing(c));
             let _ = map.set_subfloor(x, y, kind != TileKind::Open);
             let _ = map.set_laid(x, y, laid);
             if let Some(wall) = light {

@@ -121,12 +121,13 @@ pub fn stock_storage(world: &mut World) {
     first_aid_elsewhere(world);
 }
 
-/// A first-aid kit in the first unit (by place) of every level of every
+/// A first-aid kit in the first Storage tile (by place) of every level of every
 /// grid but the station's level 0 (stocked by [`STOCK`]).
 fn first_aid_elsewhere(world: &mut World) {
     let station = Position::primary(0, 0);
     let mut units: Vec<Position> =
         crate::game::read::with::<crate::game::equipment::StorageUnit>(world)
+            .filter(|(_, unit)| unit.kind == crate::game::world::TileKind::Storage)
             .filter_map(|(e, _)| e.get::<Position>().copied())
             .filter(|p| (p.grid, p.z) != (station.grid, station.z))
             .collect();

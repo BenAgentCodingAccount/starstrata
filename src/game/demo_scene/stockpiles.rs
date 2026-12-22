@@ -1,7 +1,8 @@
 //! The stockpiles the station and the shuttle start with: under every pile
 //! that starts on a floor, and on every storage unit, each for
 //! what it holds ([`super::STOCK`]). So crew know from the first tick where
-//! things go. The outpost and the derelict are not the player's: none there. (A locker, the furniture, holds nothing, so it gets none.)
+//! things go. The outpost and the derelict are not the player's: none there. The
+//! lockers start empty, each for whatever someone puts in, so they get none.
 
 use crate::game::defs::StockpileFilter::{self, All, Food, Fuel, Materials, Medical, Weapons};
 

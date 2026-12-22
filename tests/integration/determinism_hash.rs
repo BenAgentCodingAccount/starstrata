@@ -358,7 +358,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// are part of the state.
 /// Updated for storage and machines used from the front only (SAVE_VERSION 77):
 /// four of them face another way, and crew stand before a unit, not on it.
-const DEMO_SCENE_HASH_1000: u64 = 7721037459492229210;
+/// Updated for the sides things are used from (SAVE_VERSION 78): the
+/// lockers moved to the walls and hold things.
+const DEMO_SCENE_HASH_1000: u64 = 5035147696865799430;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -561,7 +563,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// are part of the state.
 /// Updated for storage and machines used from the front only (SAVE_VERSION 77):
 /// four of them face another way, and crew stand before a unit, not on it.
-const DEMO_CREW_HASH_3000: u64 = 17581557925753491170;
+/// Updated for the sides things are used from (SAVE_VERSION 78): the
+/// lockers moved to the walls and hold things.
+const DEMO_CREW_HASH_3000: u64 = 5659252221406170418;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

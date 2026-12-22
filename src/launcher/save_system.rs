@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 77;
+pub const SAVE_VERSION: u32 = 78;
 
 /// The oldest save format still read: what later ones added has defaults.
 const OLDEST_READ: u32 = 71;
@@ -164,19 +164,28 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
     if save_data.version < 77 {
         engine.turn_to_open_sides();
     }
+    // Up to 77 lockers held nothing.
+    if save_data.version < 78 {
+        engine.give_units();
+    }
     Ok(engine)
 }
 
 /// Bring what an older save says up to the game's own ways, where a default
 /// is not enough.
 fn bring_up_to_date(save: &mut SaveData) {
-    // Up to 75 only some furniture had a front, and up to 76 nothing was used
-    // from it only. A save keeps the definitions it was made with, so it is
+    // Up to 75 only some furniture had a front, up to 77 which sides a thing
+    // is used from was otherwise, and lockers held nothing. A save keeps the definitions it was made with, so it is
     // told how they are now.
-    if save.version < 77 {
+    if save.version < 78 {
         let now = crate::game::defs::Defs::builtin();
         for tile in &mut save.state.defs.tiles {
-            tile.heading = now.tile(tile.kind).heading;
+            let now = now.tile(tile.kind);
+            tile.heading = now.heading;
+            if tile.kind == crate::game::world::TileKind::Locker {
+                tile.default_use = now.default_use;
+                tile.storage = now.storage.clone();
+            }
         }
     }
 }
@@ -198,7 +207,7 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 77);
+        assert_eq!(SaveData::VERSION, 78);
     }
 
     /// A save of [`OLDEST_READ`], which has none of what came later, loads
@@ -207,13 +216,21 @@ mod tests {
     fn a_save_of_the_oldest_format_read_loads() {
         use crate::game::world::{Heading, TileKind};
         let mut engine = GameEngine::new_with_test_room();
-        // Storage facing a wall, in a time when only a few kinds turned.
-        for (y, kind) in [(5, TileKind::Storage), (6, TileKind::Wall)] {
+        // A machine facing a wall and a locker, in a time when only a few
+        // kinds turned and lockers held nothing.
+        for (y, kind) in [
+            (5, TileKind::Machine),
+            (6, TileKind::Wall),
+            (8, TileKind::Locker),
+        ] {
             engine.tile_map_mut().set_tile(5, y, kind).unwrap();
         }
         let mut state = engine.sim_state();
         for tile in &mut state.defs.tiles {
             tile.heading = Default::default();
+            if tile.kind == TileKind::Locker {
+                tile.storage = None;
+            }
         }
         let text = to_string(&SaveData {
             version: OLDEST_READ,
@@ -235,6 +252,8 @@ mod tests {
         assert!(storage.heading.has_heading());
         // Used from its front only now, it was turned to an open side.
         assert_eq!(loaded.tile_map().heading(5, 5), Heading::N);
+        let locker = crate::game::world::Position::primary(5, 8);
+        assert!(crate::game::storage::unit_at(&loaded.ecs, locker).is_some());
         loaded.tick();
 
         let future = old.replacen("version:71", "version:9999", 1);

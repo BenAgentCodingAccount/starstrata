@@ -331,7 +331,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
         }
         MenuChoice::Use => {
             let used = act(player, x, y, Span::Cone, use_tile(player, x, y), true);
-            super::from_the_front(look, player, used)
+            super::from_its_side(look, player, used)
         }
         MenuChoice::PickUp(id) => act(
             player,
@@ -346,9 +346,9 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
         ),
         MenuChoice::Open(id) => {
             let open = open_container(player, x, y, *id);
-            // A box on the floor there has no front.
+            // A box on the floor there has no sides.
             if look.storage == Some(*id) {
-                return super::from_the_front(look, player, open);
+                return super::from_its_side(look, player, open);
             }
             open
         }

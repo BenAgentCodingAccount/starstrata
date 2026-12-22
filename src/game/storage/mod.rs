@@ -37,7 +37,7 @@ pub fn unit_def(world: &World, unit: Entity) -> Option<&TileDef> {
     Some(world.resource::<Defs>().tile(kind))
 }
 
-/// Tell every unit the kind of tile it is on and its front, after loading a
+/// Tell every unit the kind of tile it is on and its sides, after loading a
 /// save or turning them.
 pub fn note_kinds(world: &mut World, grids: &Grids) {
     let defs = world.resource::<Defs>().clone();
@@ -57,7 +57,7 @@ pub fn can_be_used(world: &World, grids: &Grids, unit: Entity) -> bool {
     };
     let level = grids.get(at.grid).and_then(|g| g.level(at.z));
     let defs = world.resource::<Defs>();
-    level.is_some_and(|l| crate::game::front::can_be_used(defs, l, at.xy(), it.front))
+    level.is_some_and(|l| !it.access.stands(defs, l, at.xy()).is_empty())
 }
 
 /// The storage unit on tile `at`, if any.
@@ -81,7 +81,7 @@ impl Stands {
     fn unit(self, defs: &Defs) -> StorageUnit {
         StorageUnit {
             kind: self.0,
-            front: crate::game::front::of(defs, self.0, self.1),
+            access: crate::game::front::Access::of(defs, self.0, self.1),
         }
     }
 }

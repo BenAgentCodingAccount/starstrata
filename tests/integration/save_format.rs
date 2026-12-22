@@ -516,7 +516,7 @@ fn sample_defs() -> starstrata::game::Defs {
             heading: starstrata::game::heading::HeadingDef {
                 oriented: true,
                 sprite_per_heading: true,
-                front_only: false,
+                used_from: starstrata::game::heading::UsedFrom::Any,
                 mirror_west: false,
             },
             vertical: starstrata::game::defs::Vertical {
@@ -581,7 +581,7 @@ fn sample_defs() -> starstrata::game::Defs {
             heading: starstrata::game::heading::HeadingDef {
                 oriented: true,
                 sprite_per_heading: true,
-                front_only: false,
+                used_from: starstrata::game::heading::UsedFrom::Any,
                 mirror_west: false,
             },
             light: 10,
@@ -631,7 +631,7 @@ fn sample_defs() -> starstrata::game::Defs {
             heading: starstrata::game::heading::HeadingDef {
                 oriented: true,
                 sprite_per_heading: true,
-                front_only: false,
+                used_from: starstrata::game::heading::UsedFrom::Any,
                 mirror_west: false,
             },
             sprite: "entities/crew_engineer".to_string(),
@@ -1174,6 +1174,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // what faces a wall in an older save is turned to an open side
     // as it loads. Saves of 71 to 76 still load.
     (77, 0x1ef6_6fca_35a6_51bd),
+    // 78: `front_only` became `used_from` (storage is used from all sides,
+    // lockers from all but the back), and lockers hold things; an older
+    // save's definitions are brought up to date and its lockers get their
+    // containers as it loads. Saves of 71 to 77 still load.
+    (78, 0x2889_8180_668d_5a25),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

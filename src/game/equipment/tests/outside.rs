@@ -17,7 +17,7 @@ fn unit(w: &mut World) -> Entity {
             FEET.with_xy(FEET.x + 1, FEET.y),
             StorageUnit {
                 kind: TileKind::Storage,
-                front: None,
+                access: Default::default(),
             },
         ),
     )
@@ -64,7 +64,7 @@ fn a_container_two_tiles_away_is_out_of_reach() {
             FEET.with_xy(FEET.x + 2, FEET.y),
             StorageUnit {
                 kind: TileKind::Storage,
-                front: None,
+                access: Default::default(),
             },
         ),
     );

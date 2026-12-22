@@ -10,7 +10,7 @@ use bevy_ecs::world::World;
 use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
-use crate::game::equipment::{carried, outside, rules, stock, ItemPlace};
+use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, StorageUnit};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::medical::{Lying, Treating};
@@ -372,34 +372,34 @@ fn free_stands(
     }
 }
 
-/// The side of the storage unit that `order` takes from or puts into, if it
-/// is used from one side only.
-fn unit_front(world: &World, order: &PawnOrder) -> Option<Heading> {
-    let unit = storage::unit_at(world, order.at())?;
+/// Where the storage unit that `order` takes from or puts into is used
+/// from; `None` when it uses none.
+fn unit_stands(world: &World, grids: &Grids, order: &PawnOrder) -> Option<Vec<Stand>> {
+    let at = order.at();
+    let unit = storage::unit_at(world, at)?;
+    let is_it = |e: Entity, item: u64| world.get::<PersistId>(e).is_some_and(|id| id.0 == item);
     let uses_it = match *order {
-        PawnOrder::PickUp { item, .. } => outside::inside(world, unit).iter().any(|c| {
-            world
-                .get::<PersistId>(c.item)
-                .is_some_and(|id| id.0 == item)
-        }),
+        PawnOrder::PickUp { item, .. } => outside::inside(world, unit)
+            .iter()
+            .any(|c| is_it(c.item, item)),
         PawnOrder::Drop { .. } => true,
         _ => false,
     };
-    let front = world
-        .get::<crate::game::equipment::StorageUnit>(unit)?
-        .front;
-    front.filter(|_| uses_it)
+    if !uses_it {
+        return None;
+    }
+    let access = world.get::<StorageUnit>(unit)?.access;
+    let level = grids.get(at.grid)?.level(at.z)?;
+    let stands = access.stands(world.resource::<Defs>(), level, at.xy());
+    let stand = |((x, y), side): ((u16, u16), Heading)| (at.with_xy(x, y), Some(side.opposite()));
+    Some(stands.into_iter().map(stand).collect())
 }
 
 /// Where `order` can be done from.
 fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
     let at = order.at();
-    if let Some(front) = unit_front(world, order) {
-        let before = at.faced(front).map(|(x, y)| at.with_xy(x, y));
-        return before
-            .map(|p| (p, Some(front.opposite())))
-            .into_iter()
-            .collect();
+    if let Some(stands) = unit_stands(world, grids, order) {
+        return stands;
     }
     let on_it = can_stand(world.resource::<Defs>(), grids, at);
     match *order {

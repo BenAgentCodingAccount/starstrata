@@ -112,7 +112,7 @@ starstrata/
 │   │   ├── power/       # Networks and sharing (`mod.rs`); each tile's network (`tiles.rs`); battery banks filling and emptying (`battery/`; what each holds is kept on its `Level`); reactor fuel: burning, loading, `refuel_system` (`fuel/`); reactors going wrong and leaking heat until repaired, `fault_system` (`fault/`)
 │   │   ├── construction.rs, repair.rs, items.rs   # building sites; mending damage and wrecks (`repair.ron`); item kinds and splitting a stack in place (`split_item_stack`)
 │   │   ├── facing.rs    # Which way a building faces: what turns, how a plan sits by itself, whether it can stand turned that way
-│   │   ├── front.rs     # What is used from its front only (machine, helm, storage, recharger, body scanner), whether a front is open, turning blocked ones
+│   │   ├── front.rs     # The sides things are used from (`Access`: front only, all but the back, all round), whether one is open, turning blocked ones
 │   │   ├── fire/        # Loose items catching fire, burning on oxygen into carbon dioxide and heat, burning away (`burn.rs`, `fire_system`, after the atmosphere); blowing up (`blast.rs`, `explode_at`); `ItemCondition`, `Burning`; what burns in `items.ron`, the rules in `fire.ron`
 │   │   ├── reservations.rs  # `ReservedFor`: an item stack claimed for a job and its hauler; handling it takes the claim off
 │   │   ├── blueprint/   # `Blueprint`: a job planned on a tile before it is a site; staged, in transit and missing materials worked out from claimed stacks, promoting to a site, cancelling; planning many at once: lines, a mass deconstruct's layers, cancelling blueprints and sites in a rectangle (`designate/`)

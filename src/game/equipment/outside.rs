@@ -6,8 +6,8 @@
 //! one of the eight around it, whichever way they face: an opened
 //! container stays open while its opener turns, and closes once they walk
 //! away. Picking a container itself up keeps the narrower pick-up reach
-//! (the tile and the three in front). A storage unit with a front is reached
-//! into from that side only ([`crate::game::front`]).
+//! (the tile and the three in front). A locker is not reached
+//! into from behind, a recharger only from its front ([`crate::game::front`]).
 //!
 //! The rules ([`super::rules`]) move items into and out of these as into
 //! carried containers; what is inside one has no `Position` and is named
@@ -49,12 +49,11 @@ pub fn in_reach(world: &World, who: Entity, at: &Position) -> bool {
 }
 
 /// Whether `who`, within reach of the container `it` on `at`, is on the
-/// side it is used from.
-fn from_its_front(world: &World, who: Entity, it: Entity, at: &Position) -> bool {
-    let front = world.get::<StorageUnit>(it).and_then(|u| u.front);
-    world
-        .get::<Position>(who)
-        .is_some_and(|me| crate::game::front::reaches(front, at.xy(), me.xy()))
+/// side it is used from ([`crate::game::front`]).
+fn from_its_side(world: &World, who: Entity, it: Entity, at: &Position) -> bool {
+    let access = world.get::<StorageUnit>(it).map(|u| u.access);
+    let me = world.get::<Position>(who);
+    me.is_some_and(|me| access.is_none_or(|a| a.reaches(at.xy(), me.xy())))
 }
 
 /// The outside containers `who` can reach into, by `PersistId`: each
@@ -62,7 +61,7 @@ fn from_its_front(world: &World, who: Entity, it: Entity, at: &Position) -> bool
 pub fn reachable(world: &World, who: Entity) -> Vec<Entity> {
     let mut found: Vec<(u64, Entity)> = read::with::<Position>(world)
         .filter(|(e, pos)| in_reach(world, who, pos) && storage_def(world, e.id()).is_some())
-        .filter(|(e, pos)| from_its_front(world, who, e.id(), pos))
+        .filter(|(e, pos)| from_its_side(world, who, e.id(), pos))
         .filter_map(|(e, _)| e.get::<PersistId>().map(|p| (p.0, e.id())))
         .collect();
     found.sort_unstable();

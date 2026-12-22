@@ -165,6 +165,18 @@ impl Heading {
     }
 }
 
+/// The sides a kind of thing is used from, by the way it faces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum UsedFrom {
+    /// All round.
+    #[default]
+    Any,
+    /// The side it faces and no other.
+    Front,
+    /// Every side but its back.
+    NotBack,
+}
+
 /// How a kind of thing uses headings, read from its definition
 /// (`heading: (...)` in `assets/defs/*.ron`). The flags are independent:
 /// every combination is valid.
@@ -175,9 +187,8 @@ pub struct HeadingDef {
     pub oriented: bool,
     /// It is drawn differently per heading (`_s`, `_n`, `_e` images).
     pub sprite_per_heading: bool,
-    /// It is used from the side it faces and no other
-    /// ([`crate::game::front`]).
-    pub front_only: bool,
+    /// The sides it is used from ([`crate::game::front`]).
+    pub used_from: UsedFrom,
     /// West is drawn as the mirrored east image. `false` loads its own
     /// `_w` image.
     pub mirror_west: bool,
@@ -188,7 +199,7 @@ impl Default for HeadingDef {
         HeadingDef {
             oriented: false,
             sprite_per_heading: false,
-            front_only: false,
+            used_from: UsedFrom::Any,
             mirror_west: true,
         }
     }

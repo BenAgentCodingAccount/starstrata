@@ -110,7 +110,8 @@ pub const LOWER_DECK_PLAN: Plan = Plan {
     ],
 };
 
-/// The upper deck, a lounge: windows north, tables, lockers, the hole and
+/// The upper deck, a lounge: windows north, tables, lockers on
+/// the wall farthest from the stairs, the hole and
 /// the stairwell (`_`), and the riser up from the quarters at (87, 85).
 pub const UPPER_DECK_PLAN: Plan = Plan {
     origin: UPPER_DECK.min,
@@ -123,9 +124,9 @@ pub const UPPER_DECK_PLAN: Plan = Plan {
         "#=........___........=#",
         "#=........___........=#",
         "#[...................]#",
-        "#=...................=#",
-        "#=.............k.k.k.=#",
-        "#=.._................=#",
+        "#=...................<#",
+        "#=...................<#",
+        "#=.._................<#",
         "#=====v=======v======R#",
         "#######################",
     ],

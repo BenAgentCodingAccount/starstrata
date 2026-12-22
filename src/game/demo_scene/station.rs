@@ -30,11 +30,12 @@ pub const STATION_REACTOR: (u16, u16) = (103, 83);
 /// - **North, west to east:** medbay (two medical beds with an IV stand
 ///   between them, a sleeper and a body scanner on its north wall's
 ///   cable run, an operating table, stocked storage units), galley, crew quarters (bunks at the
-///   crew's homes, a mess table, the stairs up at (70, 84) set by
+///   crew's homes, lockers on the north wall, a mess table, the stairs up at (70, 84) set by
 ///   `demo_levels`), engineering (three machines on one line, the reactor,
 ///   the riser down to the reactor hall, the ladder at (112, 84)).
 /// - **South, west to east:** hydroponics, command (behind its door),
-///   storage (a rack of storage units, a recharger in the corner), the lab (sealed behind its door).
+///   storage (a rack of storage units, a recharger in the corner), the lab (sealed behind its door,
+///   lockers on its south wall).
 ///
 /// Every room has a cable run round its walls, fed from the corridor's two
 /// cable runs through its doorway (the doors' rooms through the lights on
@@ -45,8 +46,8 @@ pub const STATION_PLAN: Plan = Plan {
     origin: (STATION_MIN_X, STATION_MIN_Y),
     rows: &[
         "####oooo###ooo######oooooo##################oooooooo#############################",
-        "#==^=====^=======#=^=======^#==^======^====^==========#==^======^======^========#",
-        "#[.......Z..Q..M=#[.SSSSSS.=#[.bk..bk..bk..bk..bk....=#[.......................]#",
+        "#==^=====^=======#=^=======^#==^k=k=k=^=k=k^==========#==^======^======^========#",
+        "#[.......Z..Q..M=#[.SSSSSS.=#[.b...b...b...b...b.....=#[.......................]#",
         "#=.BiB.........V=#=........=#=.......................=#=.......................=#",
         "o=.............G=#=........=#=.......................=#=...M.......M.......M...=#",
         "o=..............]#=.TTTTTT.=#=.......................=#=...=================...=#",
@@ -77,9 +78,9 @@ pub const STATION_PLAN: Plan = Plan {
         "o=..............=#[........=#=.......................=#[.......................]#",
         "o=.pppppppppppp.=#=........=#=.......................=#=.......................=#",
         "o=..............=#=........]#=.......................=#=.......................=#",
-        "#=..............=#=........=#=.......................=#=...k.k.k.......k.k.k...=#",
+        "#=..............=#=........=#=.......................=#=.......................=#",
         "#=..............=#=.M...M..=#=.......................=#=.......................=#",
-        "#=====v======v===#==========#=====v======v======v=====#============v============#",
+        "#=====v======v===#==========#=====v======v======v=====#KK=========KvK=========KK#",
         "###################oooooooo###############################oooooooo####oooooooo###",
     ],
 };

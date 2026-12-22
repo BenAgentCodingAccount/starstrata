@@ -5,6 +5,7 @@ use bevy_ecs::world::World;
 
 use crate::game::construction::ConstructionSite;
 use crate::game::defs::Use;
+use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
@@ -138,9 +139,9 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         }
     }
     let defs = world.resource::<crate::game::defs::Defs>();
-    let front = crate::game::front::at(defs, tile_map, tx, ty);
-    if !crate::game::front::reaches(front, (tx, ty), actor_pos.xy()) {
-        notify(world, actor, crate::game::front::WRONG_SIDE);
+    let access = Access::of(defs, tile_kind, tile_map.heading(tx, ty));
+    if !access.reaches((tx, ty), actor_pos.xy()) {
+        notify(world, actor, access.wrong_side());
         return;
     }
     if default_use == Use::Pilot {

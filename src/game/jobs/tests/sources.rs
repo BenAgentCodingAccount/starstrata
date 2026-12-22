@@ -87,16 +87,26 @@ fn a_stack_walled_off_is_passed_over_for_one_crew_can_reach() {
     assert!(matches!(taken.job, JobKind::HaulToBlueprint { source, .. } if source == reachable));
 }
 
-/// Storage facing the room's wall can't be used: what is in it is no
+/// A locker reached only from behind can't be used: what is in it is no
 /// source, and nothing waits on it.
 #[test]
-fn steel_in_storage_with_its_front_blocked_is_not_fetched() {
+fn steel_in_a_locker_with_only_its_back_open_is_not_fetched() {
+    use crate::game::heading::Heading;
     let (mut engine, who) = room();
     stored_steel(&mut engine, (8, 8), 5);
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(8, 7, TileKind::Wall).unwrap();
+    map.set_tile(8, 8, TileKind::Locker).unwrap();
+    let locker = |facing| Some(crate::game::storage::Stands(TileKind::Locker, facing));
+    let at = Position::primary(8, 8);
+    crate::game::storage::sync_tile(&mut engine.ecs, at, locker(Heading::E));
     blueprint(&mut engine, (3, 6), wall());
     assert_eq!(haul_sources(&mut engine), []);
     engine.tick();
     assert!(job(&engine, who).is_none());
+    // Turned round, it is.
+    crate::game::storage::sync_tile(&mut engine.ecs, at, locker(Heading::W));
+    assert_eq!(haul_sources(&mut engine), [at]);
 }
 
 #[test]
