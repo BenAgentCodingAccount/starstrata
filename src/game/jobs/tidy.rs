@@ -5,7 +5,7 @@
 //!
 //! A stack goes when it lies loose (not in a container), on one of the
 //! player's grids, claimed by nobody and named by no job, not burning,
-//! and not on a stockpile tile that takes it. Where it goes is
+//! not hung on an IV stand, and not on a stockpile tile that takes it. Where it goes is
 //! [`Stockpiles::target`]. The hauler claims what they lift
 //! ([`STOCKPILE_OWNER`]), so nobody else goes for it, and anyone may
 //! still take it from them. Put down where it was going, it is nobody's.
@@ -47,11 +47,31 @@ pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
             let players = grids.get(at.grid).is_some_and(|g| g.owner.is_player());
             let kept =
                 filter_at(grids, at).is_some_and(|f| defs.stockpile_takes(f, item.item_type_id));
-            (players && !kept && !named.contains(&id)).then_some((id, e.id(), at))
+            let hung = crate::game::medical::iv::is_stand(grids, at);
+            (players && !kept && !hung && !named.contains(&id)).then_some((id, e.id(), at))
         })
         .collect();
     found.sort_unstable_by_key(|&(id, ..)| id);
     found.into_iter().map(|(_, e, at)| (e, at)).collect()
+}
+
+/// The stockpiles as they are now, with what crew are bringing to them.
+pub(super) fn surveyed(world: &World, grids: &Grids) -> Stockpiles {
+    let mut piles = Stockpiles::survey(world, grids);
+    for (_, job) in read::with::<JobAssignment>(world) {
+        if let JobKind::HaulToStockpile {
+            item,
+            count,
+            target,
+            ..
+        } = job.job
+        {
+            if let Some(item) = by_id(world, item) {
+                piles.bring(world, item, target, count);
+            }
+        }
+    }
+    piles
 }
 
 /// Tidy jobs for at most `wanted` haulers, from at most [`TIDY_LOOKS`]
@@ -68,20 +88,7 @@ pub(crate) fn tidy_jobs(world: &World, grids: &Grids, wanted: usize) -> Vec<JobK
     if stacks.is_empty() {
         return Vec::new();
     }
-    let mut piles = Stockpiles::survey(world, grids);
-    for (_, job) in read::with::<JobAssignment>(world) {
-        if let JobKind::HaulToStockpile {
-            item,
-            count,
-            target,
-            ..
-        } = job.job
-        {
-            if let Some(item) = by_id(world, item) {
-                piles.bring(world, item, target, count);
-            }
-        }
-    }
+    let mut piles = surveyed(world, grids);
     let turn = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let start = usize::try_from(turn).unwrap_or(0) % stacks.len().max(1);
     let looked = stacks

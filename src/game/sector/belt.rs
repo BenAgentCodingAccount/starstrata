@@ -13,7 +13,7 @@ pub const BELT_SEED: u64 = 0x5EC7_0001;
 pub const ASTEROIDS: u16 = 5;
 
 /// How far their middles lie from the sector's zero point, in tiles: past
-/// the ship arriving there, and inside the sector's exit distance.
+/// the ship arriving there, and near enough to fly to.
 const RING: (u32, u32) = (26, 36);
 
 /// The radius of an asteroid's body, in tiles.

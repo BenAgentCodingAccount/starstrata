@@ -588,3 +588,44 @@ fn debug_boarding_moves_the_player_between_grids() {
     assert_eq!(loaded.player_position(), engine.player_position());
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
 }
+
+#[test]
+fn every_starting_pile_and_storage_unit_is_on_a_stockpile_that_suits_it() {
+    use crate::game::equipment::{Contents, StorageUnit};
+    use crate::game::read;
+    use crate::game::storage::stockpile::{filter_at, zones};
+    let engine = crate::game::GameEngine::new_demo_scene();
+    let (grids, defs) = (engine.grids(), engine.defs());
+    let ours = |p: &Position| grids.get(p.grid).unwrap().owner.is_player();
+    let kind = |e| engine.ecs.get::<Item>(e).unwrap().item_type_id;
+    let filter =
+        |p: &Position| filter_at(grids, *p).unwrap_or_else(|| panic!("{p:?}: no stockpile"));
+    let mut piles = 0;
+    for (e, item) in read::with::<Item>(&engine.ecs) {
+        if let Some(at) = e.get::<Position>().filter(|p| ours(p)) {
+            assert!(
+                defs.stockpile_takes(filter(at), item.item_type_id),
+                "{at:?}"
+            );
+            piles += 1;
+        }
+    }
+    assert_eq!(piles, 5);
+    let mut units = 0;
+    for (e, unit) in read::with::<StorageUnit>(&engine.ecs) {
+        let at = e.get::<Position>().unwrap();
+        // A recharger only holds what it charges: nothing is kept in it.
+        if !ours(at) || unit.0 != TileKind::Storage {
+            continue;
+        }
+        let takes = filter(at);
+        let held = e.get::<Contents>().map_or(&[][..], |c| &c.0);
+        let suits = held.iter().any(|&i| defs.stockpile_takes(takes, kind(i)));
+        assert!(held.is_empty() || suits, "{at:?}: {takes:?}");
+        units += 1;
+    }
+    assert_eq!(units, 19 + 3 + 6 + 5 + 1);
+    // Crew have nothing to tidy when the game starts.
+    assert!(crate::game::jobs::tidy::untidy(&engine.ecs, grids).is_empty());
+    assert!(zones(grids).iter().all(|(p, _)| ours(p)));
+}

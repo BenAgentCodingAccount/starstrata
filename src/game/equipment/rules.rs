@@ -311,6 +311,27 @@ pub fn fits_in(world: &World, who: Entity, item: Entity, container: Entity) -> b
 /// it is refused as [`Refusal::TooHeavy`]. Something sharp cuts the bare
 /// hand that takes it. Returns how many were taken.
 pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Result<u16, Refusal> {
+    pick_up_to(world, who, item, count, |_| true)
+}
+
+/// [`pick_up`], into the hands alone.
+pub(super) fn pick_up_in_hand(
+    world: &mut World,
+    who: Entity,
+    item: Entity,
+    count: u16,
+) -> Result<u16, Refusal> {
+    pick_up_to(world, who, item, count, |to| hand_of(to).is_some())
+}
+
+/// [`pick_up`], into those places that `may` allows.
+fn pick_up_to(
+    world: &mut World,
+    who: Entity,
+    item: Entity,
+    count: u16,
+    may: impl Fn(Target) -> bool,
+) -> Result<u16, Refusal> {
     if count == 0 {
         return Err(Refusal::ZeroCount);
     }
@@ -331,7 +352,8 @@ pub fn pick_up(world: &mut World, who: Entity, item: Entity, count: u16) -> Resu
     let kind = world.get::<Item>(item).map(|i| i.item_type_id);
     let mut hand = None;
     let mut taken = 0u16;
-    for target in pickup_targets(world, who) {
+    let places = pickup_targets(world, who);
+    for target in places.into_iter().filter(|&t| may(t)) {
         let left = count - taken;
         if left == 0 || world.get::<Position>(item).is_none() {
             break;

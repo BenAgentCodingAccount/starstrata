@@ -4,7 +4,8 @@
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
 //! free to take it, and [`steps`] carries it out a tick at a time, through
 //! the same walking and acting as pawn orders
-//! ([`crate::game::pawn_orders::run`]).
+//! ([`crate::game::pawn_orders::run`]). Materials already in someone's hands
+//! go to a blueprint or a stockpile first ([`carried`]).
 //!
 //! In `crew_plan_system`, for each person in `PersistId` order: the
 //! possessed and the downed lose their job; orders drop it and come first;
@@ -26,6 +27,7 @@ use crate::game::world::{Path, PersistId, Position};
 use crate::game::{equipment::rules, read, skills, Defs};
 
 pub mod board;
+mod carried;
 pub mod dispatch;
 mod steps;
 pub mod tidy;

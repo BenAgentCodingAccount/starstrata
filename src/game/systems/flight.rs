@@ -13,8 +13,8 @@ use crate::game::systems::{notify, Notice};
 use crate::game::trig::rotate;
 use crate::game::world::{Piloting, PlayerCommand, Position, TileKind};
 
-/// How far full thrust moves a grid each tick: 0.2 tiles, in 1/65536 tiles.
-pub const FLIGHT_SPEED: i64 = 13_107;
+/// How far full thrust moves a grid each tick: 0.4 tiles, in 1/65536 tiles.
+pub const FLIGHT_SPEED: i64 = 26_214;
 
 /// How far a full turn of the helm turns a grid each tick: about 3 degrees,
 /// in binary-angle steps.

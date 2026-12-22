@@ -28,18 +28,18 @@ impl TilemapRenderer {
         camera: &Camera,
         fb: &mut FrameBuffer,
     ) -> Result<(), GraphicsError> {
-        self.draw_tiles(snapshot, camera, fb, None)
+        self.draw_tiles(snapshot, camera, fb, false)
     }
 
-    /// Draw only the tiles of one [`TilePass`] (see [`Self::draw`]).
-    pub fn draw_pass(
+    /// Draw the tiles a frame draws over the space background
+    /// ([`is_drawn`]; see [`Self::draw`]).
+    pub fn draw_solid(
         &self,
         snapshot: &RenderSnapshot,
         camera: &Camera,
         fb: &mut FrameBuffer,
-        pass: TilePass,
     ) -> Result<(), GraphicsError> {
-        self.draw_tiles(snapshot, camera, fb, Some(pass))
+        self.draw_tiles(snapshot, camera, fb, true)
     }
 
     fn draw_tiles(
@@ -47,7 +47,7 @@ impl TilemapRenderer {
         snapshot: &RenderSnapshot,
         camera: &Camera,
         fb: &mut FrameBuffer,
-        pass: Option<TilePass>,
+        solid_only: bool,
     ) -> Result<(), GraphicsError> {
         if snapshot.width == 0 || snapshot.height == 0 {
             return Ok(());
@@ -118,7 +118,7 @@ impl TilemapRenderer {
                 let full_h = (bottom_y - y) as u32;
 
                 let look = self.tile_look(snapshot, tx, ty, &unpowered);
-                if pass.is_some_and(|p| !p.wants(snapshot, tx, ty, &look)) {
+                if solid_only && !is_drawn(snapshot, tx, ty, &look) {
                     continue;
                 }
                 let mode = snapshot.atmos_overlay;

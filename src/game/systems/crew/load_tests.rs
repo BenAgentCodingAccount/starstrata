@@ -21,6 +21,10 @@ fn crew_step_ticks(steel: u16) -> Vec<u64> {
         let e = crate::game::spawn_with_id(&mut engine.ecs, (at, item));
         pick_up(&mut engine.ecs, crew, e, u16::MAX).unwrap();
     }
+    // Claimed for some work, or they would put it down.
+    for held in crate::game::equipment::carried::carried(&engine.ecs, crew) {
+        crate::game::reservations::reserve(&mut engine.ecs, held.item, 999, None);
+    }
     set_crew_path(&mut engine, 3, 4, vec![(4, 4), (5, 4), (6, 4)]);
     let mut steps = Vec::new();
     let mut x = 3;

@@ -7,7 +7,7 @@ use bevy_ecs::world::World;
 
 use super::carried::{carried, count_kind, find};
 use super::moves::{despawn_tree, drop_dependents, lift, Source};
-use super::rules::pick_up;
+use super::rules::{pick_up, pick_up_in_hand};
 use super::{Location, Refusal};
 use crate::game::defs::Defs;
 use crate::game::spawn_with_id;
@@ -80,6 +80,16 @@ pub fn use_one(world: &mut World, who: Entity, item: Entity) -> Result<(), Refus
 pub fn give(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
     for entity in put_down(world, at, kind, count) {
         let _ = pick_up(world, who, entity, u16::MAX);
+    }
+}
+
+/// Give `who` `count` new items of `kind`, into their hands only: what they
+/// can't hold stays on the ground at `at`. For crew nobody plays, who put
+/// away what is in their hands but never look in their bags for it
+/// ([`crate::game::jobs`]).
+pub fn hand(world: &mut World, who: Entity, at: Position, kind: u16, count: u16) {
+    for entity in put_down(world, at, kind, count) {
+        let _ = pick_up_in_hand(world, who, entity, u16::MAX);
     }
 }
 

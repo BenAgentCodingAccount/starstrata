@@ -2,6 +2,7 @@
 //! ship's transit with everything aboard.
 
 use super::belt::{asteroid_belt, ASTEROIDS, BELT_SEED};
+use super::transit::TOO_CLOSE;
 use super::*;
 use crate::game::dock::{find_dock, undock};
 use crate::game::grid::{GridOwner, GridTransform, TRANSFORM_UNITS_PER_TILE as TILE};
@@ -35,7 +36,7 @@ fn place(engine: &mut GameEngine, (x, y): (i64, i64)) {
     ship.previous_transform = ship.transform;
 }
 
-/// Out past the home sector's exit distance.
+/// Clear of everything in the home sector.
 const FAR: (i64, i64) = (70, -40);
 
 fn check(engine: &GameEngine, to: SectorId) -> Result<(), &'static str> {
@@ -189,10 +190,10 @@ fn a_shot_hits_only_what_is_in_its_sector() {
 #[test]
 fn the_drive_needs_distance_fuel_and_an_undocked_ship_of_the_players() {
     let mut engine = flown((122, 60));
-    assert_eq!(check(&engine, BELT), Err("Too close in: fly farther out"));
+    assert_eq!(check(&engine, BELT), Err(TOO_CLOSE));
     assert_eq!(check(&engine, SectorId::HOME), Err("Already there"));
     assert_eq!(check(&engine, SectorId(9)), Err("Already there"));
-    assert_eq!(go(&mut engine, BELT), Some("Too close in: fly farther out"));
+    assert_eq!(go(&mut engine, BELT), Some(TOO_CLOSE));
     assert_eq!(sector(&engine), SectorId::HOME);
     place(&mut engine, FAR);
     assert_eq!(check(&engine, BELT), Ok(()));
@@ -214,6 +215,36 @@ fn the_drive_needs_distance_fuel_and_an_undocked_ship_of_the_players() {
     let mut nobody = GameEngine::new_demo_scene();
     let notice = go(&mut nobody, BELT);
     assert_eq!(notice, Some(crate::game::systems::TAKE_THE_HELM));
+}
+
+#[test]
+fn the_drive_works_anywhere_twenty_tiles_clear_of_every_other_grid() {
+    // The shuttle's hull is columns 2 to 12 of its map. A lone rock, a tile
+    // wide, off its east side in the empty part of the sector.
+    let ready = |gap: i64, turn: u16| {
+        let mut engine = flown((1000, 1000));
+        let rock = TileMap::filled(1, 1, TileKind::AsteroidRock);
+        let at = GridTransform::at_tile(1012 + gap, 1009, turn);
+        engine.grids_mut().spawn_grid(rock, at, true);
+        check(&engine, BELT)
+    };
+    assert_eq!(ready(20, 0), Ok(()));
+    assert_eq!(ready(19, 0), Err(TOO_CLOSE));
+    assert_eq!(ready(2, 0), Err(TOO_CLOSE));
+    // Its own empty margin and theirs don't count, and nor does a turn.
+    let mut engine = flown((1000, 1000));
+    let mut map = TileMap::filled(9, 9, TileKind::Space);
+    map.set_tile(4, 4, TileKind::AsteroidRock).unwrap();
+    let at = GridTransform::at_tile(1012 + 20 - 4, 1005, 0);
+    engine.grids_mut().spawn_grid(map, at, true);
+    assert_eq!(check(&engine, BELT), Ok(()));
+    engine.grids_mut().get_mut(SHIP).unwrap().transform.x += TILE;
+    assert_eq!(check(&engine, BELT), Err(TOO_CLOSE));
+    // Close to the station's middle or far off, only the gap matters.
+    let mut engine = flown((82, 20));
+    assert_eq!(check(&engine, BELT), Ok(()), "just north of the station");
+    place(&mut engine, (100_000, 0));
+    assert_eq!(check(&engine, BELT), Ok(()));
 }
 
 #[test]
@@ -256,10 +287,7 @@ fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
         ship.transform.y + i64::from(map.height()) * TILE / 2,
     );
     assert_eq!((middle, ship.transform.angle), ((0, 0), 0));
-    assert_eq!(
-        check(&engine, SectorId::HOME),
-        Err("Too close in: fly farther out")
-    );
+    assert_eq!(check(&engine, SectorId::HOME), Err(TOO_CLOSE));
 }
 
 #[test]

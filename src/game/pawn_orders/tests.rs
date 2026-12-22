@@ -421,7 +421,12 @@ fn cleared_orders_do_nothing_more() {
     }
     engine.clear_orders(who);
     engine.tick();
-    assert_eq!(held(&engine, who, 4), 10, "the site was never placed");
+    assert_eq!(sites_at(&mut engine, 3, 2), 0, "the site was never placed");
+    // Free again, they put the steel down: there is no stockpile for it.
+    let down = crate::game::read::with::<crate::game::world::Item>(&engine.ecs)
+        .find(|(e, i)| i.item_type_id == 4 && e.contains::<Position>())
+        .map(|(_, i)| i.stack_count);
+    assert_eq!(down, Some(10));
 }
 
 /// Saved at every tick of a job, it goes on just the same.

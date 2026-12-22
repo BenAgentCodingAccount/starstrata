@@ -276,7 +276,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 31] = [
+const SCENES: [Scene; 32] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("fire", |s| {
@@ -284,6 +284,22 @@ const SCENES: [Scene; 31] = [
         for _ in 0..20 {
             s.engine.tick();
         }
+    }),
+    // Flying, turned: only its hull hides the stars, which stay put.
+    ("ship-flying", |s| {
+        use starstrata::game::grid::{GridId, GridTransform};
+        let ship = GridId(1);
+        let grids = s.engine.grids_mut();
+        starstrata::game::dock::undock(grids, ship, |_| false).unwrap();
+        let grid = grids.get_mut(ship).unwrap();
+        grid.transform = GridTransform::at_tile(130, 80, 0x0E39);
+        grid.previous_transform = grid.transform;
+        s.engine.tick();
+        s.engine.release_player();
+        s.engine.look_at_grid(ship);
+        s.compose();
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_position(7.5, 9.5);
     }),
     ("free-tooltip", |s| {
         s.free();

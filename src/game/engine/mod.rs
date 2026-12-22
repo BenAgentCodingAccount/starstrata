@@ -259,9 +259,25 @@ impl GameEngine {
         crate::game::storage::spawn_units(&mut engine.ecs);
         crate::game::demo_scene::stock_storage(&mut engine.ecs);
         crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
+        engine.mark_demo_stockpiles(shuttle);
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
+    }
+
+    /// Mark the stockpiles the station and the `shuttle` start with
+    /// ([`crate::game::demo_scene::STATION_STOCKPILES`]).
+    fn mark_demo_stockpiles(&mut self, shuttle: crate::game::GridId) {
+        use crate::game::demo_scene::{SHUTTLE_STOCKPILES, STATION_STOCKPILES};
+        let station = STATION_STOCKPILES
+            .iter()
+            .flat_map(|&(z, zones)| zones.iter().map(move |&zone| (z, zone)))
+            .map(|(z, zone)| (crate::game::GridId::PRIMARY, z, zone));
+        let aboard = SHUTTLE_STOCKPILES.iter().map(|&zone| (shuttle, 0, zone));
+        for (grid, z, (a, b, filter)) in station.chain(aboard) {
+            let at = |(x, y): (u16, u16)| Position::new(grid, x, y, z);
+            self.mark_stockpile(at(a), at(b), Some(filter));
+        }
     }
 
     /// The asteroid belt, a sector of its own: rocks with ore in them,

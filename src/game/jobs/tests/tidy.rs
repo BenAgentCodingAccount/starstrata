@@ -78,6 +78,34 @@ fn two_haulers_never_go_for_one_stack() {
 }
 
 #[test]
+fn a_hung_bag_stays_on_its_stand_and_the_lying_stay_down() {
+    let (mut engine, who) = room();
+    mark(&mut engine, (8, 8), (8, 8), StockpileFilter::All);
+    let map = &mut engine.base_level_mut().tile_map;
+    map.set_tile(5, 5, TileKind::IvStand).unwrap();
+    let bag = loose(&mut engine, 62, 1, (5, 5));
+    for _ in 0..20 {
+        engine.tick();
+        assert_eq!(job(&engine, who), None);
+    }
+    assert_eq!(lies_at(&engine, bag), Some((5, 5)));
+    // Someone lying down (at rest, or on a table) doesn't get up to tidy.
+    loose(&mut engine, STEEL, 2, (6, 6));
+    engine
+        .ecs
+        .entity_mut(who)
+        .insert(crate::game::medical::Lying);
+    engine.tick();
+    assert_eq!(job(&engine, who), None);
+    engine
+        .ecs
+        .entity_mut(who)
+        .remove::<crate::game::medical::Lying>();
+    engine.tick();
+    assert!(job(&engine, who).is_some());
+}
+
+#[test]
 fn someone_taking_the_stack_ends_the_haul() {
     let (mut engine, who) = room();
     mark(&mut engine, (8, 8), (8, 8), StockpileFilter::All);
@@ -89,6 +117,8 @@ fn someone_taking_the_stack_ends_the_haul() {
     engine.ecs.entity_mut(steel).remove::<Position>();
     let mut held = engine.ecs.get_mut::<Equipment>(other).unwrap();
     held.set(crate::game::equipment::EquipSlot::LeftHand, Some(steel));
+    // Played, so they keep it.
+    engine.set_player(other);
     let gone = |e: &mut GameEngine| job(e, who).is_none();
     assert!(until(&mut engine, 200, gone), "the job is let go of");
     assert!(claims(&mut engine).is_empty());

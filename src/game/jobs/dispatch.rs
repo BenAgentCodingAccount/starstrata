@@ -11,7 +11,7 @@ use super::board::{open_jobs, promote_ready};
 use super::{job_cost, JobAssignment, JobKind};
 use crate::game::engine::PossessedActor;
 use crate::game::grid::Grids;
-use crate::game::medical::{is_downed, Treating};
+use crate::game::medical::Treating;
 use crate::game::pawn_orders::{GraceWait, OrderQueue};
 use crate::game::test_room::Crew;
 use crate::game::world::{Piloting, WorkingOn};
@@ -24,6 +24,9 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
         .copied()
         .filter(|&who| is_free(world, who))
         .collect();
+    // Materials in their hands go to what lacks them before anyone fetches
+    // more.
+    super::carried::supply(world, grids, &mut free);
     // The board's searches are for nothing with nobody to take a job.
     if free.is_empty() {
         return;
@@ -38,6 +41,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
             break;
         }
     }
+    super::carried::stow(world, grids, &mut free);
     // Last, tidying, for whoever is still free.
     for job in super::tidy::tidy_jobs(world, grids, free.len()) {
         if let Some(i) = best_for(world, grids, &free, &job) {
@@ -63,7 +67,8 @@ fn best_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind) -> Opt
         .map(|(.., i)| i)
 }
 
-/// Whether `who` is crew free to take a job: up, not possessed, with no
+/// Whether `who` is crew free to take a job: up (nobody at rest, or on a
+/// table or a drip, gets up for one), not possessed, with no
 /// orders or wait after them, no job, and not busy at a site, a patient, a
 /// helm or a fight.
 pub(crate) fn is_free(world: &World, who: Entity) -> bool {
@@ -73,7 +78,7 @@ pub(crate) fn is_free(world: &World, who: Entity) -> bool {
     };
     person.contains::<Crew>()
         && possessed != Some(who)
-        && !is_downed(world, who)
+        && !crate::game::medical::is_lying(world, who)
         && !person.contains::<OrderQueue>()
         && !person.contains::<GraceWait>()
         && !person.contains::<JobAssignment>()

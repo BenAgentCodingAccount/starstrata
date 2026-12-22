@@ -95,6 +95,7 @@ mod tests {
     fn brackets_go_on_the_layer_the_person_is_on() {
         let mut engine = GameEngine::new_demo_scene();
         engine.release_player();
+        crate::game::test_support::clear_stockpiles(&mut engine);
         let id = id_of(&engine);
         let mut shown = build_snapshot(&engine);
         push_rings(&mut shown, &engine, &[id], 32.0);

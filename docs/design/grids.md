@@ -233,9 +233,8 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
   matrix in the shader, so a grid's transform and the camera's rotation are
   one more matrix each.
 - Space becomes a world background layer, fixed to the world so it turns
-  when the camera does. Unlit Space tiles of every grid are not drawn; lit
-  ones (light crossing from a lamp) are drawn over the background, before
-  any grid's solid tiles.
+  when the camera does. No grid draws its own Space tiles, lit or not: a
+  ship is see-through round its hull, and carries no stars along.
 - Every grid is drawn in the frame of the grid you are on: that grid needs
   no transform, and each other grid gets its transform relative to it.
 - Camera: when docked, the root grid's angle; aboard an undocked ship, that
@@ -333,13 +332,13 @@ data cables through ports.
 - **The view** is of the viewed grid's sector. The grid tabs, and `[` and `]`,
   list that sector's grids, then the player's own elsewhere.
 - **Transit** (`PlayerCommand::Transit`, `transit_system`, right after flight):
-  a flown, undocked ship of the player's whose middle is past its sector's
-  `exit_distance` pays `transit_fuel` from its reactors and moves at once, with
+  a flown, undocked ship of the player's with no tile of another grid within
+  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector) pays `transit_fuel` from its reactors and moves at once, with
   all docked to it. Only the grids change; people, items and objects are at
   tiles of their grid, so they keep their ids and places.
 - **Arriving**: square, at world level 0, with its middle at the sector's
   `arrival`, or the nearest place round it with `clearance` tiles free. None
-  within the exit distance: the drive refuses.
+  within `arrival_reach` of it: the drive refuses.
 - **The belt** is made from a seed (`belt.rs`) when a game starts, and saved as
   any grids are.
 
@@ -375,7 +374,7 @@ data cables through ports.
   `PlayerCommand::LeaveHelm` steps away. Dock and Undock need a pilot.
 - **Motion.** `flight_system` (registered after `dock`) sets each grid's
   `GridVelocity` every tick: the local thrust `(strafe, -forward)` times
-  `FLIGHT_SPEED` (0.2 tiles per tick) turned by the grid's angle, and
+  `FLIGHT_SPEED` (0.4 tiles per tick) turned by the grid's angle, and
   `turn` times `TURN_RATE` (546 binary-angle steps, about 3 degrees). Only
   a grid with no parent and nothing anchored in its dock tree moves. The
   velocity is added to the transform, then docked transforms are rebuilt.

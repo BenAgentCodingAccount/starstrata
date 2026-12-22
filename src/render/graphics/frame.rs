@@ -17,7 +17,7 @@ use std::path::Path;
 
 use crate::render::graphics::gpu::batch::{
     layers_back_to_front, other_stacks, push_background, push_coats, push_dabs, push_grid,
-    push_layer_tiles, push_sight, stack_views, Pose, TilePass, Uprights,
+    push_sight, stack_views, Pose, Uprights,
 };
 use crate::render::graphics::raster::draw_quads;
 
@@ -131,11 +131,11 @@ impl RenderAssets {
 /// Layers, back to front, as in the GPU renderer
 /// ([`crate::render::graphics::gpu::batch::build_frame`]):
 /// 1. the space background, fixed to the world;
-/// 2. lit Space tiles of every grid;
-/// 3. every grid's tiles, sites and entities, other grids at their pose;
-/// 4. shots in the air;
-/// 5. black over what the possessed person can't see;
-/// 6. UI and debug text.
+/// 2. every grid's tiles but Space, sites and entities, other grids at
+///    their pose;
+/// 3. shots in the air;
+/// 4. black over what the possessed person can't see;
+/// 5. UI and debug text.
 ///
 /// Each grid is drawn as its stack: the levels seen through its holes,
 /// then its own level. All grids' layers are drawn together by depth,
@@ -169,20 +169,7 @@ pub fn draw_frame_cpu(
         if l.own && fast_own {
             draw_quads(assets, &quads, camera, fb);
             quads.clear();
-            assets
-                .tilemap
-                .draw_pass(l.layer, camera, fb, TilePass::LitSpace)?;
-        } else {
-            push_layer_tiles(assets, l, camera, TilePass::LitSpace, &mut quads);
-        }
-    }
-    for l in &layers {
-        if l.own && fast_own {
-            draw_quads(assets, &quads, camera, fb);
-            quads.clear();
-            assets
-                .tilemap
-                .draw_pass(l.layer, camera, fb, TilePass::Solid)?;
+            assets.tilemap.draw_solid(l.layer, camera, fb)?;
             push_coats(assets, l, camera, &mut quads);
             push_dabs(&l.layer.marks, Pose::IDENTITY, &mut quads);
             draw_quads(assets, &quads, camera, fb);

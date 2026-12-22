@@ -178,17 +178,23 @@ fn other_grids_draw_at_their_pose_behind_the_player_grid() {
         .iter()
         .position(|q| q.pose == Pose::IDENTITY && q.space == Space::World);
     let first_posed = first_posed.expect("shuttle quads in view");
-    // The shuttle's 15 x 11 tiles are all on screen, once each (the lit
-    // space round its hull is drawn too: not counted).
+    // The shuttle's 15 x 11 tiles are all on screen. The space round its
+    // hull, though light from its windows falls there, is not drawn: it
+    // would fly along with the ship.
+    let space = |i: usize| layer.snapshot.tiles[i] == crate::game::world::TileKind::Space;
+    let lit = |i: usize| layer.snapshot.light[i] > 0;
+    assert!((0..layer.snapshot.tiles.len()).any(|i| space(i) && lit(i)));
     let shuttle: HashSet<(i32, i32)> = batch
         .quads
         .iter()
         .filter(|q| q.pose == pose)
         .filter(|q| q.rect[2] - q.rect[0] == 1.0 && q.rect[1].fract() == 0.0)
         .map(|q| (q.rect[0] as i32, q.rect[1] as i32))
-        .filter(|(x, y)| (2..13).contains(x) && (2..17).contains(y))
         .collect();
     assert_eq!(shuttle.len(), 15 * 11);
+    assert!(shuttle
+        .iter()
+        .all(|(x, y)| (2..13).contains(x) && (2..17).contains(y)));
     // Grids the player is not on draw first.
     if let Some(station) = first_station_solid {
         assert!(first_posed < station);

@@ -293,6 +293,7 @@ mod tests {
         let mut ui = UiState::default();
         let at = Position::primary(80, 90);
         let grid = starstrata::game::grid::GridId::PRIMARY;
+        let started = engine.stockpiles_on(grid, 0);
         for filter in [Some(StockpileFilter::Medical), None] {
             ui.build = BuildMode::with(BuildTool::StockpileRect(filter));
             ui.build.from = Some(at);
@@ -300,6 +301,7 @@ mod tests {
             let marked: Vec<_> = engine
                 .stockpiles_on(grid, 0)
                 .into_iter()
+                .filter(|t| !started.contains(t))
                 .map(|t| t.1)
                 .collect();
             assert_eq!(marked, filter.into_iter().collect::<Vec<_>>());

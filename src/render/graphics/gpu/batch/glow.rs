@@ -73,6 +73,8 @@ mod tests {
         edit: impl FnOnce(&mut crate::render::snapshot::RenderSnapshot),
     ) -> super::super::FrameBatch {
         let mut engine = crate::game::GameEngine::new_demo_scene();
+        // Their tints are not what is looked at here.
+        crate::game::test_support::clear_stockpiles(&mut engine);
         engine.tick();
         let r = engine.generators(crate::game::GridId::PRIMARY, 0)[0];
         let mut snapshot = crate::render::snapshot::build_snapshot(&engine);
