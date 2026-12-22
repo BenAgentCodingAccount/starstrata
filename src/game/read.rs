@@ -29,6 +29,25 @@ pub fn with<C: Component>(world: &World) -> impl Iterator<Item = (EntityRef<'_>,
         })
 }
 
+/// Every entity that has a `C` and a `D`, with both: [`with`] that skips
+/// whole archetypes without a `D` (loose items, say, and not the many in
+/// containers).
+pub fn with_both<C: Component, D: Component>(
+    world: &World,
+) -> impl Iterator<Item = (EntityRef<'_>, &C, &D)> {
+    let c = world.components().component_id::<C>();
+    let d = world.components().component_id::<D>();
+    world
+        .archetypes()
+        .iter()
+        .filter(move |a| [c, d].iter().all(|id| id.is_some_and(|id| a.contains(id))))
+        .flat_map(|archetype| archetype.entities())
+        .filter_map(move |entity| {
+            let entity = world.entity(entity.id());
+            Some((entity, entity.get::<C>()?, entity.get::<D>()?))
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -48,6 +67,10 @@ mod tests {
             .collect();
         found.sort_by_key(|f| f.1);
         assert_eq!(found, [(a, 1, Some(at)), (b, 2, None)]);
+        let both: Vec<_> = with_both::<Item, Position>(&world)
+            .map(|(e, item, p)| (e.id(), item.item_type_id, *p))
+            .collect();
+        assert_eq!(both, [(a, 1, at)]);
     }
 
     #[test]

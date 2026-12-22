@@ -23,7 +23,7 @@ use crate::game::pawn_orders::PawnOrder;
 use crate::game::read;
 use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
-use crate::game::storage::stockpile::{filter_at, Stockpiles};
+use crate::game::storage::stockpile::Stockpiles;
 use crate::game::storage::unit_at;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::Defs;
@@ -36,21 +36,24 @@ pub const TIDY_LOOKS: usize = 8;
 /// The stacks that could be tidied, by `PersistId`: `(entity, where)`.
 pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
     let defs = world.resource::<Defs>();
+    let mut found: Vec<(u64, Entity, Position)> = read::with_both::<Item, Position>(world)
+        .filter_map(|(e, item, &at)| {
+            let grid = grids.get(at.grid).filter(|g| g.owner.is_player())?;
+            let filter = grid.level(at.z)?.stockpiles.get(&at.xy());
+            let kept = filter.is_some_and(|&f| defs.stockpile_takes(f, item.item_type_id));
+            let taken = e.contains::<ReservedFor>() || e.contains::<Burning>();
+            let hung = || crate::game::medical::iv::is_stand(grids, at);
+            (!kept && !taken && !hung()).then_some((e.get::<PersistId>()?.0, e.id(), at))
+        })
+        .collect();
+    // Nearly always, all is in its place.
+    if found.is_empty() {
+        return Vec::new();
+    }
     let named: Vec<u64> = read::with::<JobAssignment>(world)
         .filter_map(|(_, a)| a.job.fetches().map(|(_, item)| item))
         .collect();
-    let mut found: Vec<(u64, Entity, Position)> = read::with::<Item>(world)
-        .filter(|(e, _)| !e.contains::<ReservedFor>() && !e.contains::<Burning>())
-        .filter_map(|(e, item)| {
-            let at = *e.get::<Position>()?;
-            let id = e.get::<PersistId>()?.0;
-            let players = grids.get(at.grid).is_some_and(|g| g.owner.is_player());
-            let kept =
-                filter_at(grids, at).is_some_and(|f| defs.stockpile_takes(f, item.item_type_id));
-            let hung = crate::game::medical::iv::is_stand(grids, at);
-            (players && !kept && !hung && !named.contains(&id)).then_some((id, e.id(), at))
-        })
-        .collect();
+    found.retain(|(id, ..)| !named.contains(id));
     found.sort_unstable_by_key(|&(id, ..)| id);
     found.into_iter().map(|(_, e, at)| (e, at)).collect()
 }
