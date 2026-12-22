@@ -217,6 +217,29 @@ fn on_key_menu_closed_wasd_tracks_as_held_movement() {
 }
 
 #[test]
+fn a_press_let_go_before_the_next_update_is_still_a_tap() {
+    let mut handler = WinitInputHandler::default();
+    press(&mut handler, KeyCode::KeyD, false, ModifiersState::empty());
+    handler.on_key_inner(
+        winit::keyboard::PhysicalKey::Code(KeyCode::KeyD),
+        winit::event::ElementState::Released,
+        false,
+        ModifiersState::empty(),
+    );
+    assert!(handler.take_held_movement().is_empty());
+    assert_eq!(handler.take_walk_tap(), Some(StarstrataInput::Right));
+    assert_eq!(handler.take_walk_tap(), None, "once per press");
+}
+
+#[test]
+fn key_repeats_and_pans_are_no_taps() {
+    let mut handler = WinitInputHandler::default();
+    press(&mut handler, KeyCode::KeyD, true, ModifiersState::empty());
+    press(&mut handler, KeyCode::KeyD, false, ModifiersState::SHIFT);
+    assert_eq!(handler.take_walk_tap(), None);
+}
+
+#[test]
 fn on_key_menu_closed_shift_arrow_pans() {
     let mut handler = WinitInputHandler {
         menu_open: false,

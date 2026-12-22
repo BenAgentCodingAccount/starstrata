@@ -29,6 +29,7 @@ mod state;
 mod tick_cache;
 mod time_control;
 mod top_hud;
+mod walk;
 mod window_app;
 
 use std::io;

@@ -70,6 +70,8 @@ pub(super) struct UiState {
     pub resources: super::resource_panel::ResourcePanel,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
+    /// The WASD walk of the possessed person.
+    pub walk: super::walk::Walk,
     /// The hovered tile's look, kept until the cursor moves to another tile
     /// or the game ticks: `(tile, tick, look)`.
     pub hover: Option<((u16, u16), u64, starstrata::game::TileLook)>,
