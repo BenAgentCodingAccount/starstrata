@@ -53,6 +53,8 @@ pub enum Work {
     Repair,
     /// Loading fuel into a reactor.
     Refuel,
+    /// Working at a refinery.
+    Refine,
     /// A surgery step: `rate` scales its chance.
     Surgery,
     /// Shooting, for people nobody possesses: `rate` shrinks the aim error.
@@ -60,12 +62,13 @@ pub enum Work {
 }
 
 impl Work {
-    pub const ALL: [Work; 7] = [
+    pub const ALL: [Work; 8] = [
         Self::Build,
         Self::Machines,
         Self::Deconstruct,
         Self::Repair,
         Self::Refuel,
+        Self::Refine,
         Self::Surgery,
         Self::Shooting,
     ];

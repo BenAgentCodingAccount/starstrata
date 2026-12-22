@@ -210,8 +210,13 @@
     (id: 93, name: "Spent Casing", sprite: "entities/items/casing", max_stack: 50, mass_g: 5, volume_ml: 2),
     (id: 94, name: "Glass Shard", sprite: "entities/items/glass_shard", max_stack: 10, mass_g: 60, volume_ml: 40, tags: ["glass"], sharp: Some((damage: 5, bleed: 10)), melee: Some((damage: 8, kind: Brute, cuts_user_pct: 50)), thrown: Some((damage: 6, kind: Brute))),
     (id: 95, name: "Fuel Canister", sprite: "entities/items/fuel_canister", max_stack: 4, mass_g: 2000, volume_ml: 1000, tags: ["fuel"], burns: Some((ignite_temp: 52000, burn_ticks: 40, heat: 6000, oxygen: 1800)), explodes: Some((radius: 3, damage: 120, demolition_pct: 200, heat: 30000))),
-    // Ores, only from asteroids (tiles.ron, the rocks' ores).
+    // Ores, only from asteroids (tiles.ron, the rocks' ores), and what a
+    // refinery makes of them (refining.ron), which is what things are built
+    // with.
     (id: 96, name: "Titanium Ore", sprite: "entities/items/titanium_ore", max_stack: 20, mass_g: 900, volume_ml: 200, tags: ["material", "ore"]),
-    (id: 97, name: "Rare Alloy", sprite: "entities/items/rare_alloy", max_stack: 20, mass_g: 1200, volume_ml: 150, tags: ["material", "ore"]),
-    (id: 98, name: "Flux Crystal", sprite: "entities/items/flux_crystal", max_stack: 10, mass_g: 300, volume_ml: 120, tags: ["material", "ore"]),
+    (id: 97, name: "Rare Alloy Ore", sprite: "entities/items/rare_alloy", max_stack: 20, mass_g: 1200, volume_ml: 150, tags: ["material", "ore"]),
+    (id: 98, name: "Raw Flux Crystal", sprite: "entities/items/flux_crystal", max_stack: 10, mass_g: 300, volume_ml: 120, tags: ["material", "ore"]),
+    (id: 99, name: "Refined Titanium", sprite: "entities/items/refined_titanium", max_stack: 20, mass_g: 700, volume_ml: 120, tags: ["material", "refined"]),
+    (id: 100, name: "Refined Alloy", sprite: "entities/items/refined_alloy", max_stack: 20, mass_g: 900, volume_ml: 100, tags: ["material", "refined"]),
+    (id: 101, name: "Cut Flux Crystal", sprite: "entities/items/cut_flux_crystal", max_stack: 10, mass_g: 200, volume_ml: 80, tags: ["material", "refined"]),
 ]

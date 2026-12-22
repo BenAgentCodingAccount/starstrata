@@ -274,7 +274,7 @@ mod tests {
 
     #[test]
     fn unknown_items_are_generic_and_unknown_decorations_undrawn() {
-        assert_eq!(reg().id(ThingKind::Item(99)), Some(GENERIC_ITEM));
+        assert_eq!(reg().id(ThingKind::Item(9999)), Some(GENERIC_ITEM));
         assert_eq!(reg().id(ThingKind::Decoration(99)), None);
     }
 

@@ -23,6 +23,7 @@ mod order_tile;
 mod people;
 mod power;
 mod pull;
+mod refineries;
 mod resources;
 mod rest;
 mod scan;

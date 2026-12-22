@@ -63,7 +63,6 @@ pub struct Projectile {
     pub aimed: Option<Position>,
     /// The `PersistId` of whoever stood there: whom it is meant for. Only
     /// the activity log reads it. SAVE_VERSION 73+.
-    #[serde(default)]
     pub meant: Option<u64>,
 }
 

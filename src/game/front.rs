@@ -118,8 +118,7 @@ pub fn would_be_blocked(
 
 /// Turn everything used from some sides only, none of them open, to the
 /// first way that opens one (south, north, east, then west); with none it
-/// stays as it is. For the starting world and for saves from before sides
-/// mattered.
+/// stays as it is. For the starting world.
 pub fn turn_to_open(defs: &Defs, grids: &mut Grids) {
     for grid in grids.iter_mut() {
         for (_, level) in grid.levels.iter_mut() {

@@ -47,6 +47,9 @@ pub struct OrderTile {
     pub items: Vec<TileItem>,
     /// Its containers with something in them: the storage unit, boxes.
     pub stored: Vec<StoredItems>,
+    /// Whether the machine there is on, on the player's grid; `None` for
+    /// what has no switch.
+    pub switch: Option<bool>,
     /// The construction site there.
     pub site: Option<SiteAction>,
     /// What can be built, mended or taken down there.
@@ -147,6 +150,7 @@ impl GameEngine {
             unit: storage::unit_at(&self.ecs, at).map(|unit| self.container_name(unit)),
             items,
             stored,
+            switch: self.switch_at(at),
             site,
             options: crate::game::objects::site_options_at(&self.ecs, map, at),
         })

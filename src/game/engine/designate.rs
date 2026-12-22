@@ -10,7 +10,7 @@ use crate::game::construction::SiteAction;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
 use crate::game::heading::Heading;
 use crate::game::storage::stockpile::{self, StockpileFilter};
-use crate::game::world::Position;
+use crate::game::world::{Position, TileState};
 
 impl GameEngine {
     /// The tiles of a line of `action` from `from` towards `to`, each with
@@ -128,6 +128,28 @@ impl GameEngine {
     ) -> usize {
         let tiles = self.plan_stockpile(a, b, filter);
         stockpile::mark(self.grids_mut(), &tiles, filter)
+    }
+
+    /// Whether the machine at `at` is switched on, for the free camera:
+    /// `None` where there is nothing to switch or the grid is not the
+    /// player's.
+    pub fn switch_at(&self, at: Position) -> Option<bool> {
+        let grid = self.grids().get(at.grid).filter(|g| g.owner.is_player())?;
+        let map = &grid.level(at.z)?.tile_map;
+        let kind = map.tile(at.x, at.y).filter(|k| k.is_switched());
+        kind.map(|_| map.state(at.x, at.y) != Some(TileState::Machine { on: false }))
+    }
+
+    /// Switch the machine at `at` on or off, if [`Self::switch_at`] has one.
+    pub fn switch_machine(&mut self, at: Position, on: bool) {
+        if self.switch_at(at).is_none() {
+            return;
+        }
+        let grid = self.grids_mut().get_mut(at.grid);
+        if let Some(level) = grid.and_then(|g| g.level_mut(at.z)) {
+            let state = TileState::Machine { on };
+            let _ = level.tile_map.set_state(at.x, at.y, state);
+        }
     }
 
     /// The stockpile tiles on level `z` of `grid` and what each takes, by

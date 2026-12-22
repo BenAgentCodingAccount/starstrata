@@ -343,12 +343,8 @@ fn the_demo_has_no_rare_metals_to_build_one() {
         .filter(|&&(kind, count)| stock(kind) < u32::from(count))
         .map(|&(kind, _)| kind)
         .collect();
-    assert_eq!(
-        short,
-        [97, 98],
-        "rare alloy and flux crystals, nothing else"
-    );
-    assert_eq!((stock(97), stock(98)), (0, 0));
+    assert_eq!(short, [99, 100, 101], "refined ore, nothing else");
+    assert!((96..=101).all(|kind| stock(kind) == 0));
 }
 
 #[test]
@@ -373,7 +369,7 @@ fn a_broken_one_is_planned_again_with_its_whole_recipe() {
         .unwrap();
     let recipe = engine.defs().structure_cost(Structure::LaserTurret);
     assert_eq!(plan.required, recipe);
-    assert!(recipe.iter().any(|&(kind, _)| kind == 97));
+    assert!(recipe.iter().any(|&(kind, _)| kind == 100));
 }
 
 #[test]

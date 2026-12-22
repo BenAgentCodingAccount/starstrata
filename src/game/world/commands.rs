@@ -164,6 +164,10 @@ pub enum PlayerCommand {
     /// with `PersistId` `item`: as many whole items as fit
     /// (`crate::game::power::fuel`).
     Refuel { item: u64 },
+    /// See to the refinery faced: load it from the carried stack with
+    /// `PersistId` `item`, if any, and work at it
+    /// (`crate::game::refining`).
+    Refine { item: Option<u64> },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

@@ -268,6 +268,10 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     }
 
     let Some(site_entity) = site_entity else {
+        // At a refinery, which sees to its own work.
+        if tile_map.tile(wx, wy) == Some(TileKind::Refinery) {
+            return;
+        }
         // Site is gone: stop working, keep no progress on a missing site.
         let _ = world.entity_mut(actor).remove::<WorkingOn>();
         return;

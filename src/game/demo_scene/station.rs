@@ -34,8 +34,9 @@ pub const STATION_REACTOR: (u16, u16) = (103, 83);
 ///   `demo_levels`), engineering (three machines on one line, the reactor,
 ///   the riser down to the reactor hall, the ladder at (112, 84)).
 /// - **South, west to east:** hydroponics, command (behind its door),
-///   storage (a rack of storage units, a recharger in the corner), the lab (sealed behind its door,
-///   lockers on its south wall).
+///   storage (a rack of storage units, a recharger in the corner), the
+///   refinery (sealed behind its door, six scrubbers round the refinery to
+///   take in its fumes, lockers on its south wall).
 ///
 /// Every room has a cable run round its walls, fed from the corridor's two
 /// cable runs through its doorway (the doors' rooms through the lights on
@@ -68,12 +69,12 @@ pub const STATION_PLAN: Plan = Plan {
         "#==%===============v=========v=========v=========v=========v=========v=======v..#",
         "#########=############=##################=#########################+#############",
         "#==^======^====^=#==^=======#==^======^======^========#==^======^======^========#",
-        "#[..............=#=........=#[......................C]#=.......................=#",
-        "#=..............=#=........=#=V......................=#=.......................=#",
-        "o=.pppppppppppp.=#=........=#=G......................=#=.......................=#",
-        "o=..............=#=........=#=.......................=#=.......................=#",
-        "o=..............=#=..TTTT..=#=.......................=#=....TTTTT.....TTTTT....=#",
-        "o=.pppppppppppp.=#=..TTTT..=#=..SSSSSSSSSSSSSSSSSSS..=#=....TTTTT.....TTTTT....=#",
+        "#[..............=#=........=#[......................C]#=...........=...........=#",
+        "#=..............=#=........=#=V......................=#=.........V.=.V.........=#",
+        "o=.pppppppppppp.=#=........=#=G......................=#=.......=========.......=#",
+        "o=..............=#=........=#=.......................=#=.......V.V.N.V.V.......=#",
+        "o=..............=#=..TTTT..=#=.......................=#=.......................=#",
+        "o=.pppppppppppp.=#=..TTTT..=#=..SSSSSSSSSSSSSSSSSSS..=#=.......................=#",
         "o=..............=#=........=#=.......................=#=.......................=#",
         "o=..............=#[........=#=.......................=#[.......................]#",
         "o=.pppppppppppp.=#=........=#=.......................=#=.......................=#",

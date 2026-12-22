@@ -1,6 +1,7 @@
 use super::*;
 use crate::game::lighting::LightMap;
 use crate::game::test_support::*;
+use crate::game::world::TileKind;
 
 /// The test room, lit, with a crew member at (2, 2) and nobody possessed.
 fn room() -> (GameEngine, Entity) {
@@ -157,4 +158,28 @@ fn with_no_way_there_everything_but_looking_is_grey() {
     let able: Vec<_> = menu.rows().iter().filter(|r| r.able).collect();
     assert_eq!(able.len(), 1);
     assert_eq!(able[0].label, "Detailed look");
+}
+
+#[test]
+fn a_refinery_offers_its_switch_and_the_ore_left_in_it() {
+    let (mut engine, who) = room();
+    let level = engine.base_level_mut();
+    level.tile_map.set_tile(5, 4, TileKind::Refinery).unwrap();
+    assert!(labels(&open(&engine, who, 5, 4)).contains(&"Switch off"));
+    engine.switch_machine(Position::primary(5, 4), false);
+    let menu = open(&engine, who, 5, 4);
+    let on = |r: &&OrderRow| r.label == "Switch on";
+    let row = menu.rows().iter().find(on).expect("a switch");
+    assert_eq!(row.choice, OrderChoice::Switch(true));
+    let refine = "Refine the ore in it";
+    assert!(!labels(&menu).contains(&refine));
+    let load = refining::Refining {
+        ore: 96,
+        count: 1,
+        done: 0,
+    };
+    engine.base_level_mut().refining.insert((5, 4), load);
+    let menu = open(&engine, who, 5, 4);
+    let row = menu.rows().iter().find(|r| r.label == refine).unwrap();
+    assert!(!row.able, "it is off");
 }

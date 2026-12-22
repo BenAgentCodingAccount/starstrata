@@ -110,6 +110,10 @@ pub enum TileKind {
     /// ([`crate::game::turrets`]). Built on Floor, or outside on Space
     /// against a hull. Blocks movement.
     LaserTurret,
+    /// Refinery: turns ore into what is built with while someone works at
+    /// it, fouling the air ([`crate::game::refining`]). Used from its front,
+    /// switched on and off. Built on Floor. Blocks movement.
+    Refinery,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -121,8 +125,8 @@ pub enum TileKind {
 
 impl TileKind {
     /// Whether it is a machine on a power network: it draws its tile's
-    /// `power_draw` while on. A plain `Machine` can be switched off (its
-    /// `TileState`); the medical machines, the recharger, life support, the
+    /// `power_draw` while on. A plain `Machine` and a refinery can be
+    /// switched off ([`TileKind::is_switched`]); the medical machines, the recharger, life support, the
     /// mining module and the laser turret are always on.
     pub fn is_machine(self) -> bool {
         matches!(
@@ -135,11 +139,18 @@ impl TileKind {
                 | TileKind::OxygenGenerator
                 | TileKind::MiningModule
                 | TileKind::LaserTurret
+                | TileKind::Refinery
         )
     }
 
+    /// Whether it is switched on and off by hand
+    /// ([`TileState::Machine`]); with no state it is on.
+    pub fn is_switched(self) -> bool {
+        matches!(self, TileKind::Machine | TileKind::Refinery)
+    }
+
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 35] = [
+    pub const ALL: [TileKind; 36] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -173,6 +184,7 @@ impl TileKind {
         TileKind::RareOreVein,
         TileKind::MiningModule,
         TileKind::LaserTurret,
+        TileKind::Refinery,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -204,7 +216,8 @@ pub enum TileState {
     Airlock { sealed: bool },
     /// Machine state: `true` = on (can receive power), `false` = off.
     ///
-    /// A `Machine` tile with no `TileState` counts as on.
+    /// For every kind that [`TileKind::is_switched`]; one with no
+    /// `TileState` counts as on.
     Machine { on: bool },
 }
 
@@ -606,8 +619,7 @@ pub fn initial_state(kind: TileKind) -> Option<TileState> {
 }
 
 /// Whether a tile of `kind` in `state` blocks movement: a wall, a window,
-/// space, rock, a mining module and a
-/// turret always, a door or airlock while closed (or with no state), nothing else.
+/// space, rock, a mining module, a turret and a refinery always, a door or airlock while closed (or with no state), nothing else.
 pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
     match kind {
         TileKind::Wall
@@ -616,7 +628,8 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::AsteroidRock
         | TileKind::RareOreVein
         | TileKind::MiningModule
-        | TileKind::LaserTurret => true,
+        | TileKind::LaserTurret
+        | TileKind::Refinery => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -663,6 +676,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         33 => Ok(TileKind::MiningModule),
         34 => Ok(TileKind::RareOreVein),
         35 => Ok(TileKind::LaserTurret),
+        36 => Ok(TileKind::Refinery),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -707,5 +721,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::MiningModule => 33,
         TileKind::RareOreVein => 34,
         TileKind::LaserTurret => 35,
+        TileKind::Refinery => 36,
     }
 }

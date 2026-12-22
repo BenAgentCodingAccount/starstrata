@@ -380,6 +380,12 @@ impl TilemapRenderer {
                     a: 255,
                 }), // LaserTurret #963C3C
                 TileStyle::Solid(Color {
+                    r: 92,
+                    g: 99,
+                    b: 120,
+                    a: 255,
+                }), // Refinery #5C6378
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

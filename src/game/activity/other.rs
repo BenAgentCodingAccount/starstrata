@@ -27,7 +27,7 @@ pub fn supplied(world: &mut World, who: Entity, stack: Entity, label: &str) {
 }
 
 /// `who` lifted `stack` off the grid of `source`, to take it to another's
-/// stockpile: said aloud, or a cargo would seem to vanish.
+/// stockpile or refinery: said aloud, or a cargo would seem to vanish.
 pub fn unloading(world: &mut World, who: Entity, stack: Entity, source: Position) {
     let (name, what) = (full_name(world, who), stack_name(world, stack));
     let news = News {
@@ -63,6 +63,22 @@ pub fn stored(world: &mut World, who: Entity, stack: Entity, source: Option<Posi
 pub fn refuelled(world: &mut World, who: Entity, object: &str, count: u16, item: &str) {
     let name = full_name(world, who);
     let text = format!("{name} loaded {count} {item} into {}{PLACE}", a(object));
+    did(world, who, Topic::Other, text);
+}
+
+/// `who` put `count` of the ore `kind` into a refinery.
+pub fn loaded_ore(world: &mut World, who: Entity, kind: u16, count: u16) {
+    let name = full_name(world, who);
+    let ore = world.resource::<Defs>().item_name(kind);
+    let text = format!("{name} loaded {count} {ore} into a Refinery{PLACE}");
+    did(world, who, Topic::Other, text);
+}
+
+/// `who` finished refining `count` of `kind`.
+pub fn refined(world: &mut World, who: Entity, kind: u16, count: u16) {
+    let name = full_name(world, who);
+    let made = world.resource::<Defs>().item_name(kind);
+    let text = format!("{name} refined {count} {made}{PLACE}");
     did(world, who, Topic::Other, text);
 }
 

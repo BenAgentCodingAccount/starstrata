@@ -59,6 +59,9 @@ pub enum PawnOrder {
     /// Load the fuelled object at `at` (the reactor) with the carried
     /// `item`, from beside it.
     Refuel { item: u64, at: Position },
+    /// Load the refinery at `at` with the carried `item`, if any, and work
+    /// at it until its ore is done, from its front.
+    Refine { item: Option<u64>, at: Position },
 }
 
 impl PawnOrder {
@@ -72,7 +75,8 @@ impl PawnOrder {
             | Self::PickUp { from: at, .. }
             | Self::Drop { at, .. }
             | Self::CancelSite(at)
-            | Self::Refuel { at, .. } => at,
+            | Self::Refuel { at, .. }
+            | Self::Refine { at, .. } => at,
         }
     }
 }

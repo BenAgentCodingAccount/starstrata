@@ -11,12 +11,14 @@ use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, StorageUnit};
+use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::medical::{Lying, Treating};
 use crate::game::orders::give_next_tick;
 use crate::game::pathfinding::{crew_can_stand, find_path_across};
 use crate::game::read;
+use crate::game::refining;
 use crate::game::repair::Repair;
 use crate::game::storage;
 use crate::game::systems::person_at;
@@ -70,7 +72,7 @@ pub(crate) fn run(
         return;
     };
     if acted {
-        // Only site work takes more than the tick it was commanded in.
+        // Only work on a site or a refinery takes more than the tick it was commanded in.
         if world.get::<WorkingOn>(who) != Some(&WorkingOn(order.at())) {
             done(world, who, holder);
         }
@@ -267,6 +269,7 @@ fn commands_for(
             site_command(world, who, repair, at)?
         }
         PawnOrder::Refuel { item, at } => refuel_command(world, who, item, at)?,
+        PawnOrder::Refine { item, at } => refine_command(world, grids, who, item, at)?,
     };
     Some(Some(command))
 }
@@ -298,6 +301,20 @@ fn refuel_command(world: &World, who: Entity, item: u64, at: Position) -> Option
     let object = crate::game::objects::object_at(world, at)?.entity;
     (crate::game::power::fuel::takes(world, object, stack) > 0)
         .then_some(PlayerCommand::Refuel { item })
+}
+
+/// Load the refinery at `at` with the carried `item` and work at it. `None`
+/// when it does not run, or has no ore in it and takes none of that.
+fn refine_command(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    item: Option<u64>,
+    at: Position,
+) -> Option<PlayerCommand> {
+    let stack = item.and_then(|id| carried::find_by_id(world, who, id));
+    let loads = stack.is_some_and(|c| refining::takes(world, grids, at, c.item) > 0);
+    (loads || refining::is_ready(grids, at)).then_some(PlayerCommand::Refine { item })
 }
 
 /// Put the carried `item` into the storage unit at `at`, or down there
@@ -416,6 +433,16 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
                 .iter()
                 .flat_map(|&t| beside(t))
                 .filter(|(p, _)| !tiles.contains(p))
+                .collect()
+        }
+        PawnOrder::Refine { .. } => {
+            let defs = world.resource::<Defs>();
+            let level = grids.get(at.grid).and_then(|g| g.level(at.z));
+            let access = level.and_then(|l| Access::at(defs, &l.tile_map, at.x, at.y));
+            let stands = level.zip(access).map(|(l, a)| a.stands(defs, l, at.xy()));
+            let stands = stands.into_iter().flatten();
+            stands
+                .map(|((x, y), side)| (at.with_xy(x, y), Some(side.opposite())))
                 .collect()
         }
         // A fixture is on one side of its wall.

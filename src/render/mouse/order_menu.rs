@@ -9,6 +9,7 @@ use bevy_ecs::entity::Entity;
 use super::{outline_element, LookScreen};
 use crate::game::construction::SiteAction;
 use crate::game::pawn_orders::{can_do, closest_first, OrderQueue, PawnOrder};
+use crate::game::refining;
 use crate::game::view::{OrderTile, TileItem};
 use crate::game::world::Position;
 use crate::game::GameEngine;
@@ -26,6 +27,8 @@ pub enum OrderChoice {
     Page(usize),
     /// The detailed look window.
     Look(LookScreen),
+    /// Switch the machine there on or off, at once.
+    Switch(bool),
     /// Take back the orders of everyone selected.
     CancelOrders,
 }
@@ -180,6 +183,14 @@ impl Rows<'_> {
                 choice: OrderChoice::MoveHere,
             });
         }
+        if let Some(on) = tile.switch {
+            pages[0].rows.push(OrderRow {
+                label: if on { "Switch off" } else { "Switch on" }.to_string(),
+                able: true,
+                choice: OrderChoice::Switch(!on),
+            });
+        }
+        self.refine_row(tile, &mut pages);
         self.site_rows(tile, &mut pages);
         for item in &tile.items {
             pages[0].rows.push(self.pick_up(tile.at, item, "Pick up "));
@@ -205,6 +216,19 @@ impl Rows<'_> {
             pages[0].rows.push(look);
         }
         pages
+    }
+
+    /// A refinery with ore in it: to work it off.
+    fn refine_row(&self, tile: &OrderTile, pages: &mut [Page]) {
+        let status = refining::status(self.engine.grids(), self.engine.defs(), tile.at);
+        if matches!(status, Some(refining::Status::Loaded { .. })) {
+            let order = PawnOrder::Refine {
+                item: None,
+                at: tile.at,
+            };
+            let row = self.row("Refine the ore in it".to_string(), "", order);
+            pages[0].rows.push(row);
+        }
     }
 
     /// The site there to finish or cancel; else what can be built, mended

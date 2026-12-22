@@ -1,7 +1,8 @@
 //! The job board: what needs doing on the player's grids, worked out afresh
 //! each tick from the world (reactors' fuel, blueprints, claimed stacks,
 //! sites, who is on what), never kept. Jobs come reactors running low
-//! first, then blueprints, then sites, each in `PersistId` order. Tidying
+//! first, then blueprints, then sites, each in `PersistId` order, then
+//! refineries with nothing or nobody at them. Tidying
 //! loose items onto stockpiles comes after all of them, for whoever is
 //! left free ([`super::tidy`]).
 
@@ -10,7 +11,7 @@ use std::collections::HashMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{JobAssignment, JobKind};
+use super::{JobAssignment, JobKind, OreLoad};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::{Contents, StorageUnit};
@@ -18,6 +19,7 @@ use crate::game::grid::Grids;
 use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand};
 use crate::game::power::fuel::fuel_of;
+use crate::game::refining;
 use crate::game::reservations::ReservedFor;
 use crate::game::storage;
 use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
@@ -61,6 +63,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         }
     }
     jobs.extend(open_sites(world, grids, &taken));
+    jobs.extend(refine_jobs(world, grids, &taken));
     jobs
 }
 
@@ -93,6 +96,57 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
             })
         })
         .collect()
+}
+
+/// Refineries on the player's grids that run and nobody is at or has the
+/// job for, by grid, level and tile: one with ore in it to work off, an
+/// empty one to load with the first ore there is, as `refining.ron` lists
+/// them.
+fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+    let mut idle: Vec<Position> = Vec::new();
+    for grid in grids.iter().filter(|g| g.owner.is_player()) {
+        for (z, level) in grid.levels.iter() {
+            let powered = level.power.powered.iter();
+            let running = powered.filter(|&&at| refining::runs(level, at));
+            idle.extend(running.map(|&(x, y)| Position::new(grid.id, x, y, z)));
+        }
+    }
+    if idle.is_empty() {
+        return Vec::new();
+    }
+    let worked: Vec<Position> = read::with::<WorkingOn>(world).map(|(_, w)| w.0).collect();
+    let has_job = |at: Position| {
+        let its =
+            |job: &JobKind| matches!(*job, JobKind::RefineOre { refinery, .. } if refinery == at);
+        taken.iter().any(its)
+    };
+    idle.retain(|&at| !worked.contains(&at) && !has_job(at) && !refining::has_site(world, at));
+    idle.sort_unstable_by_key(|at| (at.grid, at.z, at.y, at.x));
+    let def = &world.resource::<Defs>().refining;
+    // Which ores there are at all: most of the time none, and no search.
+    let ores = read::with::<Item>(world).map(|(_, item)| item.item_type_id);
+    let kinds: Vec<u16> = ores.filter(|&kind| def.recipe(kind).is_some()).collect();
+    let job = |refinery: Position| {
+        if refining::is_ready(grids, refinery) {
+            let load = None;
+            return Some(JobKind::RefineOre { refinery, load });
+        }
+        let mut there = def.recipes.iter().filter(|r| kinds.contains(&r.input.0));
+        there.find_map(|recipe| {
+            let (source, item) = source(world, grids, recipe.input.0, refinery)?;
+            let count = def.takes(recipe, def.load);
+            let load = OreLoad {
+                source,
+                item,
+                count,
+            };
+            Some(JobKind::RefineOre {
+                refinery,
+                load: Some(load),
+            })
+        })
+    };
+    idle.into_iter().filter_map(job).collect()
 }
 
 /// The blueprints on the player's grids: `(PersistId, entity, where)`.

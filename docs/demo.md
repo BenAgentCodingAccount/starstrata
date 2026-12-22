@@ -151,7 +151,7 @@ The shuttle has a chamber behind its port too: undock it first, since docked, it
 
 ### Mining in the asteroid belt
 
-The rock with ore in it is in another **sector**, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly titanium ore; the purple **rare ore veins** hold rare alloy and flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
+The rock with ore in it is in another **sector**, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly titanium ore; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
@@ -162,9 +162,21 @@ The rock with ore in it is in another **sector**, the asteroid belt: five astero
 
 Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the sectors, distances and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
 
+### Refining ore
+
+Nothing is built with raw ore. A **refinery** turns it into refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its south-east room, behind the door at (103, 93), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
+
+- **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, rare alloy first, then flux, then titanium. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
+- **By hand:** possess someone, take ore in the active hand, face its front and press **E**. **E** again goes on with a load left inside.
+- **On and off:** **E** with nothing to refine, or right-click and "Switch off". From the free camera, select someone and right-click it. Off, it draws no power and nobody works at it.
+- **Power:** it draws 40 while it is on. A shuttle's one reactor puts out 20.
+- **Fumes:** at work it lets out as much carbon dioxide as 14 people. In a room without scrubbers the air is soon bad and crew leave it; three or four powered scrubbers within 3 tiles keep up.
+
+Its numbers are in `assets/defs/refining.ron`.
+
 ### Laser turrets
 
-A **laser turret** (build palette, Doors & Power: 6 steel sheets, 4 cable coils, 1 machine parts, 4 rare alloy and 2 flux crystals) shoots raiders by itself. The demo starts without the alloy and the crystals: mine them in the asteroid belt first.
+A **laser turret** (build palette, Doors & Power: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
 
 1. Build it on a floor tile next to a cable. It fills its tile: nobody walks through it. Or possess someone in EVA gear and build it from outside, on a Space tile against a hull wall, where it takes its power from a cable in or beside that wall. Both work on the station and the shuttle; crew don't go outside unasked.
 2. While it has power (6), from a reactor or a battery bank, it shoots the nearest enemy in sight up to 14 tiles off, all round, on any grid beside it too. Its head turns to whoever it aims at. Enemies who are down are left alone until nobody who is up is in range or in sight. It holds its fire while a crew mate, a window or a machine is in the way.
