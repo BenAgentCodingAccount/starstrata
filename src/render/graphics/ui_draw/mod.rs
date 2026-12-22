@@ -9,6 +9,7 @@ use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::sprite_renderer::SpriteRenderer;
 use crate::render::graphics_errors::GraphicsError;
+use crate::render::ui::widgets::Rich;
 use crate::render::ui::{theme, Rect, UiElement};
 
 mod frame;
@@ -145,7 +146,7 @@ fn draw_text_block<C: Canvas + ?Sized>(
     anchor: crate::render::ui::Anchor,
     x: i32,
     y: u32,
-    lines: &[String],
+    lines: &[Rich],
     size: f32,
     font: &mut FontRenderer,
     fb: &mut C,
@@ -185,7 +186,8 @@ fn draw_text_block<C: Canvas + ?Sized>(
     let mut current_y = panel_y + pad_y as i32;
     for line in lines {
         let text_x = panel_x + pad_x as i32;
-        font.rasterize_text(line, text_x, current_y, size, color, fb)?;
+        let ink = |at| frame::ink(line, at, color);
+        font.rasterize_inked(line, (text_x, current_y), size, ink, fb)?;
         current_y += line_h as i32 + style::LINE_SPACING as i32;
     }
 

@@ -94,6 +94,11 @@ pub fn name_of(id: u64) -> String {
     format!("{first} {last}")
 }
 
+/// Whether someone can be called `first` `last`.
+pub fn is_name(first: &str, last: &str) -> bool {
+    FIRST.contains(&first) && LAST.contains(&last)
+}
+
 /// What `who` does, in a word.
 pub fn role_name(world: &World, who: Entity) -> &'static str {
     match (
@@ -124,12 +129,18 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
 
+    fn own((a, b): (&str, &str)) -> (String, String) {
+        (a.to_string(), b.to_string())
+    }
+
     #[test]
     fn everyone_has_a_name_of_their_own() {
         let all = (FIRST.len() * LAST.len()) as u64;
         let names: HashSet<String> = (0..all).map(name_of).collect();
         assert_eq!(names.len() as u64, all);
         assert_eq!(name_of(7), name_of(7));
+        let (first, last) = name_of(7).split_once(' ').map(own).unwrap();
+        assert!(is_name(&first, &last) && !is_name(&last, &first));
         // People come one after the other: neighbours share neither name.
         for id in 1..200 {
             let (a, b) = (name_of(id), name_of(id + 1));

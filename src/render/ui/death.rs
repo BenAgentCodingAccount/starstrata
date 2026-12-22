@@ -51,7 +51,7 @@ impl DeathScreen {
             x: (win_w / 2) as i32,
             y: win_h / 2,
             title: "Everyone is dead".to_string(),
-            rows: DEATH_ROWS.iter().map(|r| r.to_string()).collect(),
+            rows: DEATH_ROWS.iter().map(|r| (*r).into()).collect(),
             dimmed: vec![false; DEATH_ROWS.len()],
             selected: Some(self.menu.selected),
             size: 1800,

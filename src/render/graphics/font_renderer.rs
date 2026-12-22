@@ -76,6 +76,20 @@ impl FontRenderer {
         color: Color,
         canvas: &mut C,
     ) -> Result<(), GraphicsError> {
+        self.rasterize_inked(text, (x, y), size, |_| color, canvas)
+    }
+
+    /// [`Self::rasterize_text`] with the character at each byte of `text`
+    /// in the colour `color` gives for it: one line, spaced as if it were
+    /// all one colour.
+    pub fn rasterize_inked<C: Canvas + ?Sized>(
+        &mut self,
+        text: &str,
+        (x, y): (i32, i32),
+        size: f32,
+        color: impl Fn(usize) -> Color,
+        canvas: &mut C,
+    ) -> Result<(), GraphicsError> {
         let FontRenderer { font, cache } = self;
 
         // Line metrics for baseline alignment
@@ -87,7 +101,7 @@ impl FontRenderer {
 
         let mut cursor_x: f32 = x as f32;
 
-        for ch in text.chars() {
+        for (at, ch) in text.char_indices() {
             let key = ((ch as u64) << 32) | (size.to_bits() as u64);
             let metrics = font.metrics(ch, size);
             let glyph_w = metrics.width as u32;
@@ -131,7 +145,7 @@ impl FontRenderer {
                 glyph_w,
                 glyph_h,
                 &pixels,
-                color,
+                color(at),
             )?;
 
             cursor_x += advance;
@@ -330,7 +344,7 @@ mod tests {
         let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
         let mut font = FontRenderer::new(font_bytes).unwrap();
 
-        let lines = vec!["AAAA".to_string(), "....".to_string(), "AAAA".to_string()];
+        let lines = ["AAAA", "....", "AAAA"].map(Into::into).to_vec();
         let ui_element = UiElement::TextBlock {
             anchor: crate::render::ui::Anchor::TopLeft,
             x: 10,

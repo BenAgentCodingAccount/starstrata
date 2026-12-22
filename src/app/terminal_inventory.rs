@@ -3,6 +3,7 @@
 
 use starstrata::game::GameEngine;
 use starstrata::render::snapshot::RenderSnapshot;
+use starstrata::render::ui::widgets::{plain_lines, Rich};
 use starstrata::render::ui::{
     Anchor, EngineRules, InvCx, InvEffect, InvInput, InventoryScreen, InventoryView, UiElement,
 };
@@ -11,7 +12,7 @@ use starstrata::render::StarstrataInput;
 /// The open inventory screen, if any, and a health analyzer readout shown
 /// under it until the next key.
 #[derive(Default)]
-pub(crate) struct TerminalInventory(Option<InventoryScreen>, Vec<String>);
+pub(crate) struct TerminalInventory(Option<InventoryScreen>, Vec<Rich>);
 
 impl TerminalInventory {
     /// Whether it is open (keys then go to it).
@@ -58,7 +59,7 @@ impl TerminalInventory {
         let Some(view) = InventoryView::of_player(engine, &screen.open) else {
             return;
         };
-        let mut lines = screen.text_lines(&view);
+        let mut lines = plain_lines(screen.text_lines(&view));
         lines.extend(self.1.iter().cloned());
         snapshot.ui.push(UiElement::TextBlock {
             anchor: Anchor::TopLeft,
@@ -71,11 +72,11 @@ impl TerminalInventory {
 }
 
 /// The player's health analyzer readout, under a heading.
-fn scan_lines(engine: &GameEngine) -> Vec<String> {
+fn scan_lines(engine: &GameEngine) -> Vec<Rich> {
     let Some(scan) = engine.player().and_then(|p| engine.scan_of(p)) else {
         return Vec::new();
     };
-    let mut lines = vec![String::new(), "Health analyzer:".to_string()];
+    let mut lines = vec![Rich::default(), "Health analyzer:".into()];
     lines.extend(starstrata::render::medical_text::scan_lines(
         engine.defs(),
         &scan,

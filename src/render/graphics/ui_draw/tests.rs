@@ -137,7 +137,7 @@ fn menu_of(rows: &[&str], look: MenuLook, closable: bool) -> UiElement {
         x: 10,
         y: 10,
         title: "Test Menu".to_string(),
-        rows: rows.iter().map(|r| r.to_string()).collect(),
+        rows: rows.iter().map(|r| (*r).into()).collect(),
         dimmed: vec![false; rows.len()],
         selected: Some(1),
         size: 1600,
@@ -225,7 +225,7 @@ fn a_label_is_cut_to_its_box() {
         align,
         size: 1600,
         color: (255, 255, 255, 255),
-        text: "Far too long for that box".to_string(),
+        text: "Far too long for that box".into(),
     };
     for align in [Align::Left, Align::Centre, Align::Right] {
         let element = [label(align)];
@@ -234,6 +234,33 @@ fn a_label_is_cut_to_its_box() {
     let inked = |x: u32| (0..30).any(|y| fb.pixel(x, y) != blank);
     assert!((50..110).any(inked));
     assert!(!(0..49).chain(111..200).any(inked));
+}
+
+#[test]
+fn marked_words_are_drawn_in_their_colour_and_the_rest_in_the_labels() {
+    use crate::render::ui::widgets::{label, Ink, Rich};
+    let mut fb = FrameBuffer::new(240, 30).unwrap();
+    let words = Rich::from("lllll ").ink(Ink::Bad, "lllll");
+    let element = [label(
+        Rect::new(0, 0, 240, 30),
+        Align::Left,
+        1600,
+        (255, 255, 255, 255),
+        words,
+    )];
+    draw_ui(&element, &Camera::new(240, 30), &mut font(), &mut fb, None).unwrap();
+    let (mut plain, mut marked) = (Vec::new(), Vec::new());
+    for (x, y) in (0..240).flat_map(|x| (0..30).map(move |y| (x, y))) {
+        let p = fb.pixel(x, y).unwrap();
+        // White has as much blue as red; what is marked has less.
+        match (p.r > 100, p.r > p.b.saturating_add(60)) {
+            (true, false) => plain.push(x),
+            (true, true) => marked.push(x),
+            _ => {}
+        }
+    }
+    assert!(!plain.is_empty() && !marked.is_empty());
+    assert!(plain.iter().max() < marked.iter().min());
 }
 
 #[test]
@@ -250,7 +277,7 @@ fn draw_centered_inventory_menu_text_visible() {
         x: 400,
         y: 300,
         title: "Inventory".to_string(),
-        rows: rows.clone(),
+        rows: crate::render::ui::widgets::plain_lines(rows.clone()),
         dimmed: vec![false; rows.len()],
         selected: Some(0),
         size: 1800, // 18.0 * 100
@@ -334,7 +361,7 @@ fn menu_title_above_divider() {
         x: 10,
         y: 10,
         title: "Inventory (Enter: drop, I/Esc: close)".to_string(),
-        rows: rows.clone(),
+        rows: crate::render::ui::widgets::plain_lines(rows.clone()),
         dimmed: vec![false; rows.len()],
         selected: None,
         size: 1800, // 18.0 * 100
@@ -463,7 +490,7 @@ fn menu_hit_finds_rows_title_and_outside() {
         x: 20,
         y: 20,
         title: "Door (closed)".to_string(),
-        rows: rows.clone(),
+        rows: crate::render::ui::widgets::plain_lines(rows.clone()),
         dimmed: vec![false; 2],
         selected: Some(0),
         size: 1600,
@@ -526,7 +553,7 @@ fn a_closable_menu_has_a_close_button_at_its_title_right() {
         x: 20,
         y: 20,
         title: "Inventory".to_string(),
-        rows: vec!["Wrench".to_string()],
+        rows: vec!["Wrench".into()],
         dimmed: vec![false],
         selected: Some(0),
         size: 1600,

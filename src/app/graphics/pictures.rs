@@ -113,8 +113,8 @@ impl Shown {
         let lines = [
             (Topic::Construction, Tone::Plain, "Ravi Falk (Engineer) built a Wall on Station"),
             (Topic::Other, Tone::Plain, "Ines Hale (Quartermaster) hauled 20 Steel Sheet to storage on Station"),
-            (Topic::Combat, Tone::Plain, "Ravi Falk (Engineer) missed Edith Dorn (Raider) with a Laser Pistol: the shot hit a Wall, which has 82 integrity left"),
-            (Topic::Combat, Tone::Bad, "Edith Dorn (Raider) hit Ravi Falk (Engineer) in the left arm with a Ballistic Pistol, aiming at Ines Hale (Quartermaster): 12.5 brute damage, now gashed (Ballistic Vest stopped 7.5)"),
+            (Topic::Combat, Tone::Plain, "Ravi Falk (Engineer) missed Edith Dorn (Raider) with a Taser: the shot hit a Wall, which has 82 integrity left"),
+            (Topic::Combat, Tone::Bad, "Edith Dorn (Raider) hit Ravi Falk (Engineer) in the left arm with a Pistol, aiming at Ines Hale (Quartermaster): 12.5 brute damage, now gashed (Armour Vest stopped 7.5)"),
             (Topic::Combat, Tone::Warning, "Ravi Falk (Engineer) is bleeding from the left arm"),
             (Topic::Combat, Tone::Bad, "Edith Dorn (Raider) collapsed unconscious, in critical condition from their wounds"),
             (Topic::Construction, Tone::Bad, "A Window on Station was destroyed"),
@@ -308,9 +308,32 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 36] = [
+const SCENES: [Scene; 37] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
+    ("alerts", |s| {
+        use bevy_ecs::entity::Entity;
+        use starstrata::game::medical::{Body, BodyPart};
+        use starstrata::game::power::fuel::{fuel_of, ReactorFuel};
+        use starstrata::game::world::Decoration;
+        s.free();
+        // One hurt, one down; the fuel almost gone.
+        let ids = s.ui.selection.ids().to_vec();
+        for (id, brute, knocked) in [(ids[1], 5500, 0), (ids[2], 0, 900)] {
+            let who = s.engine.body_by_id(id).unwrap();
+            let mut body = s.engine.ecs.get_mut::<Body>(who).unwrap();
+            body.parts[BodyPart::Chest.index()].brute = brute;
+            body.knocked_ticks = knocked;
+        }
+        let mut objects = s.engine.ecs.query::<(Entity, &Decoration)>();
+        let all: Vec<Entity> = objects.iter(&s.engine.ecs).map(|(e, _)| e).collect();
+        for e in all {
+            if fuel_of(&s.engine.ecs, e).is_some() {
+                s.engine.ecs.entity_mut(e).insert(ReactorFuel(900));
+            }
+        }
+        s.engine.tick();
+    }),
     ("fire", |s| {
         s.engine.debug_start_fire();
         for _ in 0..20 {
@@ -526,6 +549,19 @@ const SCENES: [Scene; 36] = [
         s.ui.screens.push(LookScreen::detailed(&look));
     }),
     ("scan", |s| {
+        use starstrata::game::medical::{BodyPart, DamageKind};
+        for (kind, part, amount) in [
+            (DamageKind::Brute, BodyPart::LeftArm, 4000),
+            (DamageKind::Burn, BodyPart::Chest, 1500),
+        ] {
+            s.engine
+                .enqueue(starstrata::game::world::PlayerCommand::DebugHurt {
+                    kind,
+                    part: Some(part),
+                    amount,
+                });
+            s.engine.tick();
+        }
         let player = s.engine.player().unwrap();
         let scan = s.engine.scan_of(player).unwrap();
         let title = "Health analyzer: you".to_string();

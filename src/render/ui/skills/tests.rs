@@ -58,6 +58,34 @@ fn each_row_says_its_level_and_what_it_does() {
 }
 
 #[test]
+fn each_skill_has_its_own_colour_in_its_name_and_bar() {
+    let mut own = sheet(7);
+    own.rows[0].progress = Some((50, 100));
+    own.rows[0].growing = true;
+    let view = SkillsPanelView {
+        people: vec![(7, "Engineer".into())],
+        sheet: Some(own),
+    };
+    let drawn = skills_elements(&view, WIN, None);
+    let said: Vec<_> = drawn.iter().flat_map(UiElement::inked).collect();
+    let want = Skill::ALL.map(|s| (Ink::Skill(s), format!("{s:?}")));
+    let said: Vec<_> = said.iter().map(|(i, w)| (*i, w.to_string())).collect();
+    assert_eq!(said, want);
+    for (skill, filled) in Skill::ALL.into_iter().zip([4, 3, 1, 1]) {
+        let color = Ink::Skill(skill).color();
+        let bars = drawn
+            .iter()
+            .filter(|e| matches!(e, UiElement::Frame { fill, .. } if *fill == color));
+        assert_eq!(bars.count(), filled, "{skill:?}");
+    }
+    let part = theme::faint(Ink::Skill(Skill::Engineering).color());
+    let begun = |e: &UiElement| matches!(e, UiElement::Panel { fill, .. } if *fill == part);
+    assert!(drawn.iter().any(begun), "half of the next level");
+    let arrow = drawn.iter().find(|e| e.text() == Some(GROWING));
+    assert!(matches!(arrow, Some(UiElement::Label { color, .. }) if *color == theme::GOOD));
+}
+
+#[test]
 fn with_several_a_row_of_names_picks_whose_sheet() {
     let view = SkillsPanelView {
         people: vec![(7, "Engineer".into()), (9, "Quartermaster".into())],

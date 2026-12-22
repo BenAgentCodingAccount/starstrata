@@ -136,7 +136,7 @@ pub(super) fn handle_free_input(
         }
         I::Build => ui
             .screens
-            .push(super::build_palette::BuildPalette::open(engine.defs())),
+            .push(super::build_palette::BuildPalette::open(engine)),
         I::MouseLeft { x, y } => {
             let (fx, fy) = window_to_fb(handler, backend, x, y);
             let Some(at) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {

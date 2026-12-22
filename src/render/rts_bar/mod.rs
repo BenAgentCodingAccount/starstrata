@@ -76,6 +76,17 @@ pub fn alert_label(kind: AlertKind) -> &'static str {
     }
 }
 
+/// How an alert's pill looks: red for what kills now, amber for what will
+/// if nobody sees to it.
+pub fn alert_look(kind: AlertKind) -> Look {
+    match kind {
+        AlertKind::ReactorFault | AlertKind::Vacuum | AlertKind::Hostiles | AlertKind::CrewDown => {
+            Look::Danger
+        }
+        AlertKind::LowFuel | AlertKind::HighCo2 => Look::Caution,
+    }
+}
+
 /// A tool's name and its key.
 fn tool_label(tool: BarTool) -> (&'static str, &'static str) {
     match tool {
@@ -146,8 +157,8 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
         ..Item::new(BarButton::Crew(*id), name, Look::on(*on))
     });
     let alerts = model.alerts.iter().enumerate();
-    let alerts =
-        alerts.map(|(i, &kind)| Item::new(BarButton::Alert(i), alert_label(kind), Look::Danger));
+    let alerts = alerts
+        .map(|(i, &kind)| Item::new(BarButton::Alert(i), alert_label(kind), alert_look(kind)));
     vec![
         tools
             .into_iter()
@@ -249,6 +260,8 @@ pub fn bar_elements(
             continue;
         };
         let (fill, edge, color) = item.look.colors(hovered);
+        // Someone hurt or down has the line round their chip say so too.
+        let edge = if dot == theme::GOOD { edge } else { dot };
         out.push(boxed(r, fill, edge));
         let inner = r.inset(12, 0);
         let across = DOT as i32;

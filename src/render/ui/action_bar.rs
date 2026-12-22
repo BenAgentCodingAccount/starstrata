@@ -76,7 +76,7 @@ pub fn action_bar_elements(
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
         y: track_y.saturating_sub(26),
-        lines: vec![format!("{}: {}%", action.label, action.percent)],
+        lines: vec![format!("{}: {}%", action.label, action.percent).into()],
         size: theme::BODY,
     });
     elements
@@ -135,7 +135,7 @@ mod tests {
         });
         assert_eq!(
             label,
-            Some((vec!["Building Wall: 65%".to_string()], Anchor::Center, 400))
+            Some((vec!["Building Wall: 65%".into()], Anchor::Center, 400))
         );
     }
 

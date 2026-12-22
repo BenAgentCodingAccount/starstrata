@@ -1,6 +1,7 @@
 //! Small HUD readouts drawn every frame, outside menus.
 
 use crate::render::speed_buttons;
+use crate::render::ui::widgets::plain_lines;
 use crate::render::ui::{theme, Anchor, UiElement};
 
 /// Gap between the readouts and the window's edges, and the level readout
@@ -29,7 +30,7 @@ pub fn level_badge(z: i16, win_w: u32) -> UiElement {
         anchor: Anchor::BottomRight,
         x: win_w.saturating_sub(LEVEL_MARGIN) as i32,
         y: LEVEL_BOTTOM,
-        lines: vec![level_label(z)],
+        lines: vec![level_label(z).into()],
         size: theme::BODY,
     }
 }
@@ -46,7 +47,7 @@ pub fn mode_badge(role: Option<&str>, win_w: u32) -> UiElement {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
         y: LEVEL_MARGIN + ONE_LINE_HEIGHT / 2,
-        lines: vec![text],
+        lines: vec![text.into()],
         size: theme::BODY,
     }
 }
@@ -58,7 +59,7 @@ pub fn tool_badge(text: String, win_w: u32) -> UiElement {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
         y: LEVEL_MARGIN + ONE_LINE_HEIGHT + 6 + ONE_LINE_HEIGHT / 2,
-        lines: vec![text],
+        lines: vec![text.into()],
         size: theme::BODY,
     }
 }
@@ -70,7 +71,7 @@ pub fn overlay_badge(text: String, win_w: u32) -> UiElement {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
         y: LEVEL_MARGIN + 2 * (ONE_LINE_HEIGHT + 6) + ONE_LINE_HEIGHT / 2,
-        lines: vec![text],
+        lines: vec![text.into()],
         size: theme::BODY,
     }
 }
@@ -97,7 +98,7 @@ pub fn doing_badge(
         anchor: Anchor::BottomRight,
         x: win_w.saturating_sub(LEVEL_MARGIN) as i32,
         y: LEVEL_BOTTOM + 6 + count * ONE_LINE_HEIGHT,
-        lines,
+        lines: plain_lines(lines),
         size: theme::BODY,
     })
 }

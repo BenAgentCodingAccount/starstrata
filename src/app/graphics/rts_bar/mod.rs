@@ -172,7 +172,7 @@ fn press(
         BarButton::Resources => ui.resources.toggle_menu(),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();
-            ui.screens.push(BuildPalette::open(engine.defs()));
+            ui.screens.push(BuildPalette::open(engine));
         }
         BarButton::Tool(tool) => {
             let tool = if tool == BarTool::Deconstruct {

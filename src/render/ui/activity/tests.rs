@@ -91,6 +91,62 @@ fn every_part_is_hit_where_it_is_drawn() {
 }
 
 #[test]
+fn only_the_words_that_matter_are_coloured() {
+    use crate::game::defs::Defs;
+    use crate::render::ui::widgets::Ink;
+    let words = Lexicon::new(Defs::builtin());
+    let (raider, crew) = (
+        crate::game::names::name_of(900),
+        crate::game::names::name_of(3),
+    );
+    let mut all = lines(1);
+    all[0].text = format!(
+        "{raider} (Raider) hit {crew} (Engineer) in the left arm with a Pistol: \
+         12.5 brute damage, now gashed (Armour Vest stopped 7.5)"
+    );
+    all[0].tone = Tone::Bad;
+    let mut v = view(&all);
+    for open in [true, false] {
+        v.open = open;
+        let drawn = activity_elements(&v, &words, ROOM, None);
+        let said: Vec<_> = drawn.iter().flat_map(UiElement::inked).collect();
+        let raider = format!("{raider} (Raider)");
+        assert_eq!(said[..2], [(Ink::Foe, &*raider), (Ink::Person, &*crew)]);
+        let has = |ink, word| said.contains(&(ink, word));
+        // It wraps inside the damage: both ends stay marked.
+        assert!(has(Ink::Damage, "12.5 brute") || !open, "{said:?}");
+        assert!(has(Ink::Damage, "damage") || !open, "{said:?}");
+        // The rest of the line is plain, however bad the news.
+        let plain = |e: &UiElement| match e {
+            UiElement::Label { color, text, .. } if text.contains(" hit ") => {
+                Some(*color == theme::TEXT)
+            }
+            _ => None,
+        };
+        assert_eq!(drawn.iter().find_map(plain), Some(true));
+    }
+}
+
+#[test]
+fn a_tab_with_nothing_in_it_says_what_it_is_for() {
+    let none = lines(0);
+    let mut said = Vec::new();
+    for (tab, _) in TABS {
+        let v = ActivityView { tab, ..view(&none) };
+        said.push(nothing(&v));
+    }
+    let all = said.len();
+    said.sort();
+    said.dedup();
+    assert_eq!(said.len(), all);
+    let v = ActivityView {
+        search: "vest",
+        ..view(&none)
+    };
+    assert_eq!(nothing(&v), "Nothing matches \"vest\"");
+}
+
+#[test]
 fn text_wraps_between_words_and_is_cut_with_dots() {
     let text = "one two three four five six seven";
     let wrapped = wrap(text, SIZE, 90);

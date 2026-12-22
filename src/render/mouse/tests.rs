@@ -251,7 +251,7 @@ fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
     assert!(
         LookScreen::detailed(&look)
             .lines
-            .contains(&"Wall light (on)".to_string()),
+            .contains(&"Wall light (on)".into()),
         "the look window lists it"
     );
     let menu = ContextMenu::open(&look, (5, 5), &[]);

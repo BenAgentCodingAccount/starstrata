@@ -309,7 +309,7 @@ impl ContextMenu {
             x: self.at.0,
             y: self.at.1.max(0) as u32,
             title: self.look.tile_label(),
-            rows: self.rows.iter().map(|(l, _)| l.clone()).collect(),
+            rows: self.rows.iter().map(|(l, _)| l.into()).collect(),
             dimmed: vec![false; self.rows.len()],
             selected: Some(self.menu.selected),
             size: 1600,

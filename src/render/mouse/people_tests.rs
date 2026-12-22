@@ -101,8 +101,8 @@ fn inspecting_a_hurt_crew_member_names_their_injuries() {
     });
     let id = look.crew[0].id;
     let lines = LookScreen::inspect(&look, id).lines;
-    assert!(lines.contains(&"Is badly bruised".to_string()), "{lines:?}");
-    assert!(lines.contains(&"Is bleeding".to_string()));
+    assert!(lines.contains(&"Is badly bruised".into()), "{lines:?}");
+    assert!(lines.contains(&"Is bleeding".into()));
 }
 
 #[test]

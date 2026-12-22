@@ -3,6 +3,10 @@
 //! tooltips, in the colours of [`super::theme`]. A window lays its boxes
 //! out itself and hit-tests the same boxes.
 
+pub mod rich;
+
+pub use rich::{plain_lines, Ink, Rich, Span};
+
 use super::theme::{self, Rgba};
 use super::{Align, Rect, UiElement};
 
@@ -14,6 +18,8 @@ pub enum Look {
     On,
     /// Something wrong, or that destroys.
     Danger,
+    /// Something to see to before it is.
+    Caution,
     /// Nothing to do now.
     Off,
 }
@@ -38,6 +44,8 @@ impl Look {
             (Look::On, true) => (ACCENT_HOVER, ACCENT_EDGE, TEXT),
             (Look::Danger, false) => (DANGER, DANGER_EDGE, TEXT),
             (Look::Danger, true) => (DANGER_HOVER, DANGER_EDGE, TEXT),
+            (Look::Caution, false) => (CAUTION, CAUTION_EDGE, TEXT),
+            (Look::Caution, true) => (CAUTION_HOVER, CAUTION_EDGE, TEXT),
             (Look::Off, _) => (SURFACE_OFF, EDGE, TEXT_OFF),
         }
     }
@@ -67,13 +75,7 @@ pub fn text_width(text: &str, size: u32) -> i32 {
 }
 
 /// One line of text along `rect`, in the middle of its height.
-pub fn label(
-    rect: Rect,
-    align: Align,
-    size: u32,
-    color: Rgba,
-    text: impl Into<String>,
-) -> UiElement {
+pub fn label(rect: Rect, align: Align, size: u32, color: Rgba, text: impl Into<Rich>) -> UiElement {
     UiElement::Label {
         rect,
         align,
@@ -296,8 +298,8 @@ pub fn bar_segments(r: Rect, (done, total): (u32, u32), fill: Rgba) -> Vec<UiEle
 /// under them.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Tooltip {
-    pub title: String,
-    pub rows: Vec<(String, String)>,
+    pub title: Rich,
+    pub rows: Vec<(Rich, Rich)>,
     pub note: String,
 }
 
@@ -310,7 +312,7 @@ impl Tooltip {
 
     /// Its size, and how wide each column is.
     fn size(&self) -> (i32, i32, i32) {
-        let row = |(name, amount): &(String, String)| {
+        let row = |(name, amount): &(Rich, Rich)| {
             text_width(name, theme::BODY) + 28 + text_width(amount, theme::BODY)
         };
         let columns = self.rows.len().div_ceil(Self::COLUMN).max(1) as i32;

@@ -107,7 +107,7 @@ impl QuantityPrompt {
             x: (win_w / 2) as i32,
             y: win_h / 2,
             title: self.label.clone(),
-            rows,
+            rows: super::widgets::plain_lines(rows),
             dimmed: vec![false; n],
             selected: Some(self.selected),
             size: 1800,

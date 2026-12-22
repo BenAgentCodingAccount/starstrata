@@ -10,8 +10,8 @@ mod tests;
 
 pub use text::{shorten, wrap};
 
-use super::widgets::{self, boxed, label, text_width, Look};
-use super::{filled, theme, Align, Rect, UiElement};
+use super::widgets::{self, boxed, label, text_width, Look, Rich};
+use super::{filled, theme, Align, Lexicon, Rect, UiElement};
 use crate::game::activity::{Tone, Topic};
 
 /// How wide the panel is, open and closed: less in a narrow window.
@@ -29,7 +29,7 @@ const TAB_H: i32 = 30;
 const SEARCH_W: i32 = 230;
 const LINE_H: i32 = 19;
 /// Space between two entries.
-const BETWEEN: i32 = 6;
+const BETWEEN: i32 = 8;
 /// Where an entry's text starts: after its topic's mark and its time.
 const TEXT_X: i32 = 66;
 const BAR_W: i32 = 5;
@@ -223,16 +223,18 @@ pub fn activity_hit(view: &ActivityView, room: Room, (x, y): (i32, i32)) -> Opti
     Some(entry.map_or(LogHit::Panel, |(i, ..)| LogHit::Entry(view.lines[i].number)))
 }
 
-/// The panel drawn, what is under `cursor` brighter.
+/// The panel drawn, what is under `cursor` brighter; `words` finds what
+/// matters in an entry.
 pub fn activity_elements(
     view: &ActivityView,
+    words: &Lexicon,
     room: Room,
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let under = cursor.and_then(|at| activity_hit(view, room, at));
     let r = activity_rect(view.open, room);
     if !view.open {
-        return closed(view, r, under.is_some());
+        return closed(view, words, r, under.is_some());
     }
     let mut out = widgets::plain_titled_window(r, "Activity log");
     out.extend(search_box(view, r, under));
@@ -252,6 +254,14 @@ pub fn activity_elements(
             Look::on(view.tab == tab),
             hovered,
         ));
+        // The strip its entries have.
+        if let Some(topic) = tab {
+            let along = rect.inset(theme::RADIUS as i32, 0);
+            out.push(mark(
+                topic,
+                Rect::new(along.x, rect.bottom() - 3, along.w as i32, 2),
+            ));
+        }
     }
     let count = match view.lines.len() {
         1 => "1 entry".to_string(),
@@ -260,12 +270,12 @@ pub fn activity_elements(
     let tabs = tab_rects(r)[0].2;
     let right = Rect::new(r.right() - PAD - 124, tabs.y, 120, TAB_H);
     out.push(label(right, Align::Right, SIZE, theme::TEXT_DIM, count));
-    out.extend(list(view, r, under));
+    out.extend(list(view, words, r, under));
     out
 }
 
 /// The bar while it is closed: the newest line.
-fn closed(view: &ActivityView, r: Rect, hovered: bool) -> Vec<UiElement> {
+fn closed(view: &ActivityView, lexicon: &Lexicon, r: Rect, hovered: bool) -> Vec<UiElement> {
     let mut out = vec![widgets::window(r)];
     if hovered {
         out.push(boxed(r.inset(1, 1), theme::SURFACE_HOVER, theme::EDGE));
@@ -274,18 +284,18 @@ fn closed(view: &ActivityView, r: Rect, hovered: bool) -> Vec<UiElement> {
     let key = Rect::new(inner.right() - 26, r.y, 26, r.h as i32);
     out.push(label(key, Align::Right, SIZE, theme::TEXT_DIM, "L ▲"));
     let words = Rect::new(inner.x + 12, r.y, key.x - inner.x - 20, r.h as i32);
-    let (text, color) = match view.newest {
+    let (text, tone) = match view.newest {
         Some(line) => {
             out.push(mark(
                 line.topic,
                 Rect::new(inner.x, r.y + 10, 3, r.h as i32 - 20),
             ));
-            (line.text.as_str(), tone_color(line.tone))
+            (lexicon.tag(&line.text), theme::TEXT)
         }
-        None => ("Activity log: nothing yet", theme::TEXT_DIM),
+        None => ("Activity log: nothing yet".into(), theme::TEXT_DIM),
     };
-    let text = shorten(text, SIZE, words.w as i32);
-    out.push(label(words, Align::Left, SIZE, color, text));
+    let text = shortened(&text, words.w as i32);
+    out.push(label(words, Align::Left, SIZE, tone, text));
     out
 }
 
@@ -329,21 +339,39 @@ fn search_box(view: &ActivityView, r: Rect, under: Option<LogHit>) -> Vec<UiElem
     out
 }
 
+/// `text`, cut short with "…" if it is wider than `room` pixels.
+fn shortened(text: &Rich, room: i32) -> Rich {
+    let short = shorten(text, SIZE, room);
+    match short.strip_suffix('…').filter(|_| text != &short) {
+        Some(kept) => text.slice(0..kept.len()).plain("…"),
+        None => text.clone(),
+    }
+}
+
+/// What a tab with no entries says.
+fn nothing(view: &ActivityView) -> String {
+    let what = match view.tab {
+        _ if !view.search.is_empty() => return format!("Nothing matches \"{}\"", view.search),
+        None => "Nothing has happened yet",
+        Some(Topic::Construction) => "Nothing built, repaired or taken apart yet",
+        Some(Topic::Combat) => "No fighting and nobody hurt yet",
+        Some(Topic::Skills) => "Nobody has gained a level yet",
+        Some(Topic::Other) => "Nothing else has happened yet",
+    };
+    what.to_string()
+}
+
 /// The entries in their well, with a bar for how far it is scrolled.
-fn list(view: &ActivityView, r: Rect, under: Option<LogHit>) -> Vec<UiElement> {
+fn list(view: &ActivityView, lexicon: &Lexicon, r: Rect, under: Option<LogHit>) -> Vec<UiElement> {
     let well = list_rect(r);
     let mut out = vec![boxed(well, theme::WELL, theme::EDGE)];
     if view.lines.is_empty() {
-        let text = match view.search {
-            "" => "Nothing here yet",
-            _ => "Nothing matches",
-        };
         out.push(label(
-            well,
+            well.inset(10, 0),
             Align::Centre,
             theme::BODY,
-            theme::TEXT_OFF,
-            text,
+            theme::TEXT_DIM,
+            nothing(view),
         ));
         return out;
     }
@@ -362,10 +390,10 @@ fn list(view: &ActivityView, r: Rect, under: Option<LogHit>) -> Vec<UiElement> {
             time,
             Align::Left,
             1200,
-            theme::TEXT_OFF,
+            tone_color(line.tone),
             clock(line.tick),
         ));
-        let color = tone_color(line.tone);
+        let text = lexicon.tag(&line.text).broken(&text);
         for (n, words) in text.into_iter().enumerate() {
             let y = y + n as i32 * LINE_H;
             let across = Rect::new(
@@ -374,7 +402,7 @@ fn list(view: &ActivityView, r: Rect, under: Option<LogHit>) -> Vec<UiElement> {
                 row.right() - row.x - TEXT_X + 4,
                 LINE_H,
             );
-            out.push(label(across, Align::Left, SIZE, color, words));
+            out.push(label(across, Align::Left, SIZE, theme::TEXT, words));
         }
     }
     let all = view.lines.len();
@@ -407,20 +435,21 @@ fn list(view: &ActivityView, r: Rect, under: Option<LogHit>) -> Vec<UiElement> {
     out
 }
 
-/// The strip of a topic's colour in front of its entries.
+/// The strip of a topic's colour in front of its entries and under its tab.
 fn mark(topic: Topic, r: Rect) -> UiElement {
     let color = match topic {
-        Topic::Construction => theme::WARN,
-        Topic::Combat => theme::BAD,
+        Topic::Construction => theme::MATERIAL,
+        Topic::Combat => theme::DAMAGE,
         Topic::Other => theme::ACCENT_EDGE,
         Topic::Skills => theme::GOOD,
     };
     filled(r, color)
 }
 
+/// An entry's time, by how good or bad the news is.
 fn tone_color(tone: Tone) -> theme::Rgba {
     match tone {
-        Tone::Plain => theme::TEXT,
+        Tone::Plain => theme::TEXT_OFF,
         Tone::Good => theme::GOOD,
         Tone::Warning => theme::WARN,
         Tone::Bad => theme::BAD,

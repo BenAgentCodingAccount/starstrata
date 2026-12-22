@@ -140,7 +140,7 @@ impl ItemMenu {
             x: self.at.0,
             y: self.at.1.max(0) as u32,
             title: self.title.clone(),
-            rows: self.rows.iter().map(|r| r.label.clone()).collect(),
+            rows: self.rows.iter().map(|r| (&r.label).into()).collect(),
             dimmed: self.rows.iter().map(|r| r.refused.is_some()).collect(),
             selected: Some(self.menu.selected),
             size: 1600,

@@ -2,6 +2,7 @@
 //! window ([`LookScreen`]) and the hover outline.
 
 use super::*;
+use crate::render::ui::widgets::{plain_lines, Rich};
 use crate::render::ui::{theme, Anchor, MenuLook, UiElement};
 
 /// The hover tooltip's lines for `look`. A dark tile shows only "Too dark
@@ -158,7 +159,7 @@ pub struct LookScreen {
     /// The window's title.
     pub title: String,
     /// Its lines.
-    pub lines: Vec<String>,
+    pub lines: Vec<Rich>,
 }
 
 impl LookScreen {
@@ -168,7 +169,7 @@ impl LookScreen {
         if look.dark() {
             return Self {
                 title: "Detailed look".to_string(),
-                lines: vec!["Too dark to see".to_string()],
+                lines: vec!["Too dark to see".into()],
             };
         }
         let mut lines = seen_lines(look, false);
@@ -179,7 +180,10 @@ impl LookScreen {
         if lines.is_empty() {
             lines.push("Nothing else to see".to_string());
         }
-        Self { title, lines }
+        Self {
+            title,
+            lines: plain_lines(lines),
+        }
     }
 
     /// Inspect the crew member `id` on the tile: passive, they are not
@@ -199,11 +203,12 @@ impl LookScreen {
                         .flat_map(crate::render::medical_text::injury_lines),
                 )
                 .chain(gear_lines(&crew.gear))
+                .map(Rich::from)
                 .collect(),
             },
             Some(_) => Self {
                 title: "Inspect".to_string(),
-                lines: vec!["Too dark to see".to_string()],
+                lines: vec!["Too dark to see".into()],
             },
             None => Self::detailed(look),
         }
@@ -265,7 +270,7 @@ pub fn tooltip_element(lines: Vec<String>, win_w: u32, win_h: u32) -> UiElement 
         anchor: Anchor::BottomRight,
         x: win_w.saturating_sub(theme::SCREEN_MARGIN as u32) as i32,
         y: win_h.saturating_sub(10),
-        lines,
+        lines: plain_lines(lines),
         size: 1600,
     }
 }

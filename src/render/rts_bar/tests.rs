@@ -87,6 +87,15 @@ fn the_pills_and_dots_say_what_is_wrong() {
         assert!(texts.contains(&want), "{want} in {texts:?}");
     }
     let red = condition_color(Condition::Down);
+    let edged = |e: &&UiElement| matches!(e, UiElement::Frame { edge, fill, .. } if *edge == red && *fill != red);
+    assert_eq!(drawn.iter().filter(edged).count(), 1, "the medic's chip");
+    // What kills now is red, what will is amber.
+    let backs = |look: Look| {
+        let (fill, ..) = look.colors(false);
+        let is = |e: &&UiElement| matches!(e, UiElement::Frame { fill: f, .. } if *f == fill);
+        drawn.iter().filter(is).count()
+    };
+    assert_eq!((backs(Look::Danger), backs(Look::Caution)), (1, 1));
     assert!(drawn.iter().any(
         |e| matches!(e, UiElement::Frame { fill, rect, .. } if *fill == red && rect.w == DOT)
     ));

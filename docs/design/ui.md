@@ -11,6 +11,10 @@ look and act alike. Change the look in one place, not per screen.
 - **`widgets.rs`:** windows with a title and a close button, buttons
   (plain, on, hovered, disabled), headings, rows, bars and tooltips. Screens
   use these, never their own boxes.
+- **Colour in text:** a line is plain light text; only the words that matter
+  have a colour, by what they are. `Ink` (`widgets/rich.rs`) lists what a word
+  can be, `theme.rs` has its colour, and `Rich` is a line with some words
+  marked. See "What the colours mean".
 - **`UiElement::Menu`:** lists to pick from (the Escape menu, a right-click
   menu, the helm). `MenuLook` says how it looks; `ui_draw/menu.rs` lays it out,
   and the clicks read the same layout, so what is drawn is what is clicked.
@@ -29,6 +33,36 @@ look and act alike. Change the look in one place, not per screen.
   Add a scene there for each new window.
 - **Keys:** `W`/`S` move in a menu and `A`/`D` turn its pages or change a value,
   but the build palette takes only the arrow keys and the mouse.
+
+## What the colours mean
+
+| Words | `Ink` | Colour |
+| --- | --- | --- |
+| One of your people, or a bystander | `Person` | light blue |
+| An enemy | `Foe` | pink |
+| How much something hurt | `Damage` | orange |
+| A body part or organ | `BodyPart` | tan |
+| Weapons, ammunition; Combat | `Weapon` | lavender |
+| Medicine; Medicine the skill | `Medicine` | teal |
+| Ore, until it is refined | `Ore` | brown |
+| Building materials, refined or not needing it | `Material` | pale blue-grey |
+| Fuel and batteries | `Fuel` | yellow |
+| Any other item | `Item` | pale violet |
+| Engineering, Construction | `Skill` | gold, olive |
+| Air and what carries it; heat; cold | `Air`, `Hot`, `Cold` | cyan, bright orange, blue-violet |
+| Went well; take care; real danger | `Good`, `Warn`, `Bad` | green, amber, red |
+
+- Red is only for real danger. A warning is amber, an alert's pill too.
+- A screen that knows what a word is marks it (`Rich::ink`): the health
+  display, the analyzer, the skills panel, the resource readout.
+- Lines the simulation wrote (the log, messages, tooltips, menus) are plain
+  text, since it knows nothing of colours. `Lexicon` (`lexicon.rs`) finds the
+  names of things in them from the defs, people's names, damage, and words for
+  how things went. A new item is known at once; a new way to say something went
+  wrong goes in its `STATES`.
+- What is off is grey all over, and what is chosen, on its bright back, is
+  plain.
+- In a list of one group only what differs from the group is coloured.
 
 ## The resource readout
 
@@ -63,6 +97,6 @@ same. Anything is built, mended and taken apart from any side
 
 - Closed it is one slim bar with the newest line, so it never takes the screen; open it is at most 680 x 560.
 - It sits bottom right: above the free camera's bar where that reaches under it, and with someone possessed above their health display and clear of the middle of the window, where they are.
-- The strip before an entry says its topic; the text's colour says how good or bad it is. Plain entries are white.
+- The strip before an entry says its topic, as the strip under its tab does; the colour of its time says how good or bad it is. The text is plain but for the words that matter.
 - It follows the newest entry until scrolled back; then it stays put and offers a button back.
 - An entry is written whole, wrapped rather than cut. Only the closed bar cuts its line short.

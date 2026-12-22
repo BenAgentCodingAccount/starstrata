@@ -112,7 +112,7 @@ fn the_mouse_on_a_line_shows_what_is_in_it() {
     let prefs = ResourcePrefs::default();
     let on = |row| {
         let at = readout_rect(&all, &prefs, LOW, row).unwrap().centre();
-        readout_tooltip(&all, &prefs, LOW, Some(at), WIN)
+        readout_tooltip(&all, &prefs, &ItemIcons::default(), LOW, Some(at), WIN)
     };
     let tip = on(ReadoutRow::Category(ResourceGroup::Medical));
     let said = texts(&tip);
@@ -123,7 +123,7 @@ fn the_mouse_on_a_line_shows_what_is_in_it() {
     for want in ["Steel Sheet", "In stockpiles", "42", "Owned in all", "50"] {
         assert!(said.contains(&want), "{want} in {said:?}");
     }
-    assert!(readout_tooltip(&all, &prefs, LOW, None, WIN).is_empty());
+    assert!(readout_tooltip(&all, &prefs, &ItemIcons::default(), LOW, None, WIN).is_empty());
 }
 
 #[test]
@@ -166,6 +166,37 @@ fn rows_say_how_many_and_how_many_are_free() {
         .len(),
         3
     );
+}
+
+#[test]
+fn ore_fuel_and_what_is_spoken_for_look_different() {
+    const ORE: u16 = 96;
+    let mut all = all();
+    all[0].rows.push(row(ORE, "Titanium Ore", (5, 5), (5, 5)));
+    let icons = ItemIcons::of(crate::game::defs::Defs::builtin());
+    let drawn = readout_elements(&all, &ResourcePrefs::default(), &icons, LOW, None);
+    let said: Vec<_> = drawn.iter().flat_map(UiElement::inked).collect();
+    let want = [
+        (Ink::Material, "Steel Sheet"),
+        (Ink::Good, "(30 free)"),
+        (Ink::Ore, "Titanium Ore"),
+        (Ink::Warn, "(0 free)"),
+        (Ink::Fuel, "Fuel Canister"),
+    ];
+    assert_eq!(said, want);
+    // In its category's own tooltip only the ore stands out.
+    let prefs = ResourcePrefs::default();
+    let row = ReadoutRow::Category(ResourceGroup::Materials);
+    let at = readout_rect(&all, &prefs, LOW, row).unwrap().centre();
+    let tip = readout_tooltip(&all, &prefs, &icons, LOW, Some(at), WIN);
+    let said: Vec<_> = tip.iter().flat_map(UiElement::inked).collect();
+    let want = [
+        (Ink::Material, "Materials"),
+        (Ink::Good, "(30 free)"),
+        (Ink::Ore, "Titanium Ore"),
+        (Ink::Warn, "(0 free)"),
+    ];
+    assert_eq!(said, want);
 }
 
 #[test]

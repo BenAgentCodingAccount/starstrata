@@ -4,8 +4,10 @@
 
 use crate::game::defs::Defs;
 use crate::game::medical::{BodyPart, Organ, Stage};
-use crate::game::view::{InjuryView, ScanView};
+use crate::game::view::{InjuryView, PartScan, ScanView};
+use crate::render::health_hud::share_ink;
 use crate::render::ui::units;
+use crate::render::ui::widgets::{Ink, Rich};
 
 /// A part's name in a sentence.
 pub fn part_name(part: BodyPart) -> &'static str {
@@ -61,76 +63,101 @@ fn points(hundredths: u32) -> u32 {
     hundredths.div_ceil(100)
 }
 
+/// `hundredths` of damage as whole points, marked unless there is none.
+fn harm(line: Rich, hundredths: u32) -> Rich {
+    let n = points(hundredths).to_string();
+    match hundredths {
+        0 => line.plain(&n),
+        _ => line.ink(Ink::Damage, &n),
+    }
+}
+
 /// The analyzer's readout, one line each: health and state, the damage
 /// kinds, each hurt part, hurt organs, blood, and what is in the blood.
-pub fn scan_lines(defs: &Defs, scan: &ScanView) -> Vec<String> {
-    let state = match scan.stage {
-        Stage::Dead => "DEAD",
-        Stage::Critical => "CRITICAL",
-        Stage::Hurt => "hurt",
-        Stage::Fine => "fine",
+pub fn scan_lines(defs: &Defs, scan: &ScanView) -> Vec<Rich> {
+    let (state, ink) = match scan.stage {
+        Stage::Dead => ("DEAD", Ink::Bad),
+        Stage::Critical => ("CRITICAL", Ink::Bad),
+        Stage::Hurt => ("hurt", Ink::Warn),
+        Stage::Fine => ("fine", Ink::Good),
     };
     let (brute, burn): (u32, u32) = scan
         .parts
         .iter()
         .fold((0, 0), |(b, u), p| (b + p.brute, u + p.burn));
+    let health = scan.health * 100 / scan.max.max(1) as i32;
+    let mut kinds = Rich::default();
+    for (name, amount) in [
+        ("Brute ", brute),
+        (" | Burn ", burn),
+        (" | Toxin ", scan.toxin),
+        (" | Oxygen ", scan.oxy),
+    ] {
+        kinds = harm(kinds.plain(name), amount);
+    }
     let mut lines = vec![
-        format!(
-            "Health {}% ({state})",
-            scan.health * 100 / scan.max.max(1) as i32
-        ),
-        format!(
-            "Brute {} | Burn {} | Toxin {} | Oxygen {}",
-            points(brute),
-            points(burn),
-            points(scan.toxin),
-            points(scan.oxy)
-        ),
+        Rich::from("Health ")
+            .ink(share_ink(health.into()), &format!("{health}%"))
+            .plain(" (")
+            .ink(ink, state)
+            .plain(")"),
+        kinds,
     ];
-    for p in scan
-        .parts
-        .iter()
-        .filter(|p| p.brute + p.burn + p.bleeding > 0)
-    {
-        let mut line = format!(
-            "  {}: brute {}, burn {}",
-            part_name(p.part),
-            points(p.brute),
-            points(p.burn)
-        );
-        if p.bleeding > 0 {
-            line.push_str(", bleeding");
-        }
-        lines.push(line);
-    }
-    for &(organ, permille) in scan.organs.iter().filter(|(_, p)| *p > 0) {
-        lines.push(format!(
-            "  {}: {}% damaged",
-            organ_name(organ),
-            permille / 10
-        ));
-    }
-    lines.push(format!(
-        "Blood {}% ({}u), type {}",
-        scan.blood as u64 * 100 / u64::from(scan.blood_normal.max(1)),
-        units(scan.blood),
-        scan.blood_type.label()
-    ));
+    let hurt = |p: &&PartScan| p.brute + p.burn + p.bleeding > 0;
+    lines.extend(scan.parts.iter().filter(hurt).map(part_line));
+    let organs = scan.organs.iter().filter(|(_, p)| *p > 0);
+    lines.extend(organs.map(|&(organ, permille)| organ_line(organ, permille)));
+    let blood = i64::from(scan.blood) * 100 / i64::from(scan.blood_normal.max(1));
+    lines.push(
+        Rich::from("Blood ")
+            .ink(share_ink(blood), &format!("{blood}%"))
+            .plain(&format!(
+                " ({}u), type {}",
+                units(scan.blood),
+                scan.blood_type.label()
+            )),
+    );
     if scan.reagents.is_empty() {
-        lines.push("No reagents in the blood".to_string());
-    } else {
-        for &(reagent, amount) in &scan.reagents {
-            lines.push(format!(
-                "  {} {}u",
-                defs.reagent(reagent).name,
-                units(amount)
-            ));
-        }
+        lines.push("No reagents in the blood".into());
+    }
+    for &(reagent, amount) in &scan.reagents {
+        lines.push(
+            Rich::from("  ")
+                .ink(Ink::Medicine, &defs.reagent(reagent).name)
+                .plain(&format!(" {}u", units(amount))),
+        );
     }
     if scan.overdosed {
-        lines.push("OVERDOSE".to_string());
+        lines.push(Rich::inked("OVERDOSE", Ink::Bad));
     }
     lines
+}
+
+/// "  left arm: brute 12, burn 0, bleeding".
+fn part_line(p: &PartScan) -> Rich {
+    let line = Rich::from("  ")
+        .ink(Ink::BodyPart, part_name(p.part))
+        .plain(": brute ");
+    let line = harm(harm(line, p.brute).plain(", burn "), p.burn);
+    match p.bleeding {
+        0 => line,
+        _ => line.plain(", ").ink(Ink::Warn, "bleeding"),
+    }
+}
+
+/// "  Heart: 40% damaged", worse the redder: at 100% it has failed.
+fn organ_line(organ: Organ, permille: u32) -> Rich {
+    let left = 100 - i64::from(permille / 10).min(100);
+    Rich::from("  ")
+        .ink(Ink::BodyPart, organ_name(organ))
+        .plain(": ")
+        .ink(
+            match share_ink(left) {
+                Ink::Good => Ink::Damage,
+                worse => worse,
+            },
+            &format!("{}% damaged", permille / 10),
+        )
 }
 
 /// What anyone sees of `injuries`, a line each; nothing when unhurt.
@@ -175,6 +202,48 @@ mod tests {
             not_breathing: false,
             dead: false,
         }
+    }
+
+    #[test]
+    fn a_readout_marks_parts_damage_and_how_bad_it_is() {
+        let part = |part, brute, bleeding| PartScan {
+            part,
+            brute,
+            burn: 0,
+            bleeding,
+        };
+        let scan = ScanView {
+            health: 3000,
+            max: 10000,
+            stage: Stage::Hurt,
+            parts: vec![part(BodyPart::LeftArm, 1200, 5), part(BodyPart::Head, 0, 0)],
+            toxin: 0,
+            oxy: 0,
+            organs: vec![(Organ::Heart, 700), (Organ::Liver, 100), (Organ::Eyes, 0)],
+            blood: 30000,
+            blood_normal: 50000,
+            blood_type: crate::game::medical::BloodType::OPos,
+            reagents: vec![(crate::game::medical::Reagent::Bicaridine, 500)],
+            overdosed: true,
+        };
+        let lines = scan_lines(Defs::builtin(), &scan);
+        let said: Vec<_> = lines.iter().flat_map(Rich::words).collect();
+        let want = [
+            (Ink::Bad, "30%"),
+            (Ink::Warn, "hurt"),
+            (Ink::Damage, "12"),
+            (Ink::BodyPart, "left arm"),
+            (Ink::Damage, "12"),
+            (Ink::Warn, "bleeding"),
+            (Ink::BodyPart, "Heart"),
+            (Ink::Bad, "70% damaged"),
+            (Ink::BodyPart, "Liver"),
+            (Ink::Damage, "10% damaged"),
+            (Ink::Warn, "60%"),
+            (Ink::Medicine, "Bicaridine"),
+            (Ink::Bad, "OVERDOSE"),
+        ];
+        assert_eq!(said, want);
     }
 
     #[test]

@@ -7,6 +7,7 @@ use crate::game::defs::Defs;
 use crate::game::equipment::{EquipSlot, Hand};
 use crate::game::view::{CarriedRow, LoadView, StorageUse};
 use crate::game::GameEngine;
+use crate::render::ui::widgets::{Ink, Rich};
 
 /// One carried item as the screen shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,6 +43,8 @@ pub struct ItemInfo {
     pub armor: String,
     /// Its kind's picture, when its kind names one (drawn as its icon).
     pub sprite: Option<crate::render::snapshot::SpriteId>,
+    /// What it is: a weapon, medicine, ore.
+    pub ink: Ink,
 }
 
 impl ItemInfo {
@@ -57,6 +60,13 @@ impl ItemInfo {
         } else {
             self.name.clone()
         }
+    }
+
+    /// [`Self::label`] with the name marked as what it is.
+    pub fn rich_label(&self) -> Rich {
+        let label = self.label();
+        let rest = label.strip_prefix(&self.name).unwrap_or("");
+        Rich::inked(&*self.name, self.ink).plain(rest)
     }
 
     /// The hover line: name, size class, mass in kg and volume in L (and
@@ -260,6 +270,7 @@ impl InventoryView {
             size: defs.size_class(row.kind),
             armor: armor_words(defs, row.kind),
             sprite: icon(row.kind),
+            ink: Ink::of_item(defs, row.kind),
         };
         let in_slot = |slot: EquipSlot| carried.iter().find(|r| r.slot == Some(slot));
         let slots: Vec<SlotBox> = EquipSlot::ALL

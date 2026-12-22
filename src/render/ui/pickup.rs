@@ -151,9 +151,9 @@ impl PickUpScreen {
         win_w: u32,
         win_h: u32,
     ) -> Vec<UiElement> {
-        let formatted_rows: Vec<String> = rows
+        let formatted_rows: Vec<super::widgets::Rich> = rows
             .iter()
-            .map(|row| format!("{}\tx{}", row.name, row.count))
+            .map(|row| format!("{}\tx{}", row.name, row.count).into())
             .collect();
         let selected = if rows.is_empty() {
             None

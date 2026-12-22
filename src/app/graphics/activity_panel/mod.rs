@@ -186,7 +186,9 @@ pub(super) fn elements(
     ui: &UiState,
 ) -> Vec<UiElement> {
     let cursor = cursor(handler, backend, ui);
-    activity_elements(&ui.activity.view(), room(engine, backend, ui), cursor)
+    let words = super::frame::words(engine, ui);
+    let room = room(engine, backend, ui);
+    activity_elements(&ui.activity.view(), words, room, cursor)
 }
 
 /// Whether framebuffer pixel `fb` is on the panel.
