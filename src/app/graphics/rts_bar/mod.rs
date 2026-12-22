@@ -6,6 +6,7 @@
 //! - Build (B) opens the build palette; Deconstruct and Cancel take the
 //!   mass deconstruct and the drag-cancel tool in hand (a second click
 //!   puts it away).
+//! - Map (M) opens the system map.
 //! - A crew chip selects its person (Shift adds or takes them off); two
 //!   quick clicks possess them.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
@@ -24,6 +25,7 @@ use super::build_mode::{BuildMode, BuildTool};
 use super::build_palette::BuildPalette;
 use super::glue::{look_at, start_camera, window_to_fb};
 use super::state::UiState;
+use super::system_map::SystemMapScreen;
 use crate::app::winit_input::WinitInputHandler;
 
 /// How many ticks the alerts are kept before they are looked for again:
@@ -170,6 +172,7 @@ fn press(
     match button {
         BarButton::Skills => ui.skills.toggle(),
         BarButton::Resources => ui.resources.toggle_menu(),
+        BarButton::Map => ui.screens.push(SystemMapScreen::open(engine, false)),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();
             ui.screens.push(BuildPalette::open(engine));

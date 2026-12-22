@@ -114,7 +114,7 @@ fn every_subfloor_kind_has_its_sixteen_images() {
 /// hand and, for a gun, both hands; and so is every effect of a shot.
 #[test]
 fn every_gear_and_effect_picture_is_there() {
-    use starstrata::render::sprite_registry::{Effect, SpriteRegistry, SpriteShape};
+    use starstrata::render::sprite_registry::{Effect, MapIcon, SpriteRegistry, SpriteShape};
     let defs = defs();
     let mut missing = Vec::new();
     let mut gear = 0;
@@ -142,6 +142,8 @@ fn every_gear_and_effect_picture_is_there() {
             .filter(|e| !resolves(e.key()))
             .map(|e| e.key().to_string()),
     );
+    let icons = MapIcon::ALL.iter().map(|i| i.key());
+    missing.extend(icons.filter(|k| !resolves(k)).map(str::to_string));
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }
 

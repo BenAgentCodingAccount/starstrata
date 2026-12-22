@@ -5,12 +5,13 @@ use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::facing;
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{
-    build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, HelmScreen, PickUpEffect,
-    PickUpScreen, UiElement,
+    build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, HelmEffect, HelmScreen,
+    PickUpEffect, PickUpScreen, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::{as_key, Cx, Outcome, Screen};
+use crate::app::graphics::system_map::SystemMapScreen;
 
 impl Screen for PickUpScreen {
     fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
@@ -155,13 +156,18 @@ impl Screen for HelmScreen {
             return Outcome::Stay;
         };
         match HelmScreen::handle(self, input) {
-            BuildEffect::None => {}
-            BuildEffect::Close => return Outcome::Close,
-            BuildEffect::Enqueue(cmd) => {
+            HelmEffect::None => {}
+            HelmEffect::Close => return Outcome::Close,
+            HelmEffect::Enqueue(cmd) => {
                 cx.engine.enqueue(cmd);
                 return Outcome::Close;
             }
-            BuildEffect::Message(text) => cx.ui.say(text),
+            HelmEffect::PickDestination => {
+                let map = SystemMapScreen::open(cx.engine, true);
+                cx.ui.screens.push(map);
+                return Outcome::Close;
+            }
+            HelmEffect::Message(text) => cx.ui.say(text),
         }
         Outcome::Stay
     }

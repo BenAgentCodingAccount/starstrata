@@ -10,6 +10,7 @@ use super::widgets::{Ink, Rich};
 use super::{MenuLook, UiElement};
 use crate::game::defs::Defs;
 use crate::game::names::is_name;
+use crate::game::sector::SiteKind;
 use crate::game::skills::Skill;
 
 /// Words for how things are and went, longest first where one starts
@@ -105,6 +106,7 @@ impl Lexicon {
         for organ in &defs.medical.organs {
             out.add(&organ.name, Some(Ink::BodyPart));
         }
+        out.add_sites(defs);
         let things = defs.structures.iter().map(|d| &d.name);
         let things = things
             .chain(defs.tiles.iter().map(|d| &d.name))
@@ -119,6 +121,20 @@ impl Lexicon {
             phrases.sort_by_key(|(phrase, _)| std::cmp::Reverse(phrase.len()));
         }
         out
+    }
+
+    /// The kinds of sites of the system map and what each can be called.
+    fn add_sites(&mut self, defs: &Defs) {
+        self.add("unknown contact", Some(Ink::Site));
+        let field = Ink::of_site(SiteKind::AsteroidField);
+        self.add(&defs.sectors.first_field.name, Some(field));
+        for kind in &defs.sectors.kinds {
+            let ink = Some(Ink::of_site(kind.kind));
+            self.add(kind.kind.words(), ink);
+            for name in &kind.names {
+                self.add(name, ink);
+            }
+        }
     }
 
     /// Know `phrase`, unless it is known already.
@@ -272,6 +288,22 @@ mod tests {
                 (Ink::Bad, "mangled"),
                 (Ink::Item, "Armour Vest"),
             ],
+        );
+    }
+
+    #[test]
+    fn a_site_is_what_is_to_be_had_or_met_there() {
+        expect(
+            "Sensors identified Ashfall: an asteroid field",
+            &[(Ink::Ore, "Ashfall"), (Ink::Ore, "asteroid field")],
+        );
+        expect(
+            "Sensors: a contact looks like a hostile outpost",
+            &[(Ink::Foe, "hostile outpost")],
+        );
+        expect(
+            "Sensors picked up an unknown contact",
+            &[(Ink::Site, "unknown contact")],
         );
     }
 

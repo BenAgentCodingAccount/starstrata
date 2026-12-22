@@ -13,6 +13,7 @@ use super::glue::{camera, player_at, tile_under, window_to_fb, zoom_with};
 use super::possession;
 use super::screens::FabricatorScreen;
 use super::state::UiState;
+use super::system_map::SystemMapScreen;
 use super::time_control::{SimSpeed, TimeControl};
 use crate::app::winit_input::WinitInputHandler;
 
@@ -58,13 +59,18 @@ pub(super) fn handle_game_input(
                 engine.piloted_grid_docked(),
                 engine.dock_check(),
                 engine.mining_switch(),
-                engine.transit_checks(),
             ));
         }
         // A fabricator with nothing for them to do now says what it makes.
+        // A sensor console shows the system map to who sits down at it.
         I::Interact => match engine.faced_idle_fabricator() {
             Some(at) => ui.screens.open(FabricatorScreen::open(engine, at)),
-            None => engine.enqueue(PlayerCommand::Interact),
+            None => {
+                engine.enqueue(PlayerCommand::Interact);
+                if engine.faced_console().is_some() {
+                    ui.screens.push(SystemMapScreen::open(engine, false));
+                }
+            }
         },
         I::MouseLeft { x, y } => left_click(
             window_to_fb(handler, backend, x, y),
@@ -141,8 +147,7 @@ pub(super) fn handle_game_input(
         I::SwapHands => engine.enqueue(PlayerCommand::SwapHands),
         I::Wield => engine.enqueue(PlayerCommand::Wield),
         I::Reload => engine.enqueue(PlayerCommand::Reload),
-        // The item menu is the inventory's.
-        I::ItemMenu => {}
+        I::ItemMenu => ui.screens.push(SystemMapScreen::open(engine, false)),
         // Taken before this (`debug_menu::click`).
         I::ToggleDebugMenu | I::ToggleActivityLog => {}
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
@@ -203,12 +208,20 @@ fn left_click(
         ui.screens.push(screen);
         return;
     }
+    // A sensor console in reach is used too; one farther off shows the map.
+    let console = clicked.is_some_and(|at| engine.is_players_console(at)) && !piloting;
     let effect = if piloting {
         ClickEffect::Look(LookScreen::detailed(&look))
     } else {
         starstrata::render::mouse::left_click(&look, player)
     };
-    apply_click(effect, engine, (look.x, look.y), ui);
+    match effect {
+        ClickEffect::Look(_) if console => {}
+        effect => apply_click(effect, engine, (look.x, look.y), ui),
+    }
+    if console {
+        ui.screens.push(SystemMapScreen::open(engine, false));
+    }
 }
 
 /// A right click at framebuffer pixel `fb`: open the menu for the tile

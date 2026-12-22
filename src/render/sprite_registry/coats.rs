@@ -1,8 +1,8 @@
 //! The pictures laid over a tile's own: a window's glass and the damage of
 //! every stage (`docs/design/damage-and-materials.md`). Their ids follow
-//! the effects'.
+//! the map icons'.
 
-use super::{Effect, SpriteEntry, SpriteRegistry, SpriteShape};
+use super::{Effect, MapIcon, SpriteEntry, SpriteRegistry, SpriteShape};
 use crate::game::defs::DamageArt;
 use crate::game::heading::HeadingDef;
 use crate::game::structure_damage::DamageStage;
@@ -25,7 +25,7 @@ const KEYS: [&str; 11] = [
 
 impl<'a> SpriteRegistry<'a> {
     fn first_coat(&self) -> SpriteId {
-        self.first_effect() + Effect::ALL.len() as SpriteId
+        self.first_effect() + (Effect::ALL.len() + MapIcon::ALL.len()) as SpriteId
     }
 
     pub(super) fn first_ghost(&self) -> SpriteId {

@@ -95,12 +95,22 @@ pub fn transit_check(
     if !is_clear(grids, &tree, defs.sectors.drive_gap) {
         return Err(TOO_CLOSE);
     }
-    let left: u64 = reactors(world, &tree).iter().map(|r| u64::from(r.2)).sum();
     let cost = map.fuel(&defs.sectors, grid.sector, to);
-    if left < u64::from(cost.ok_or("No such place")?) {
+    if drive_fuel(world, grids, ship) < u64::from(cost.ok_or("No such place")?) {
         return Err("Not enough reactor fuel");
     }
     Ok(())
+}
+
+/// The fuel `ship`'s drive could use: what is in the reactors of it and of
+/// everything that would come along; not of what it is docked to itself.
+pub fn drive_fuel(world: &World, grids: &Grids, ship: GridId) -> u64 {
+    let tree = match grids.docks.parent_link(ship) {
+        Some(_) => vec![ship],
+        None => grids.docks.tree(ship),
+    };
+    let reactors = reactors(world, &tree);
+    reactors.iter().map(|r| u64::from(r.2)).sum()
 }
 
 /// The middle of `grid`, in its own tile space.

@@ -11,6 +11,7 @@ use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::{Cx, FabricatorScreen, Outcome, Screen};
+use crate::app::graphics::system_map::SystemMapScreen;
 
 impl Screen for OrderMenu {
     fn elements(&self, _engine: &GameEngine, _backend: &mut RenderBackend) -> Vec<UiElement> {
@@ -64,6 +65,13 @@ impl Screen for OrderMenu {
                     .open(FabricatorScreen::open(cx.engine, self.at));
                 Outcome::Close
             }
+            OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::SystemMap,
+                ..
+            }) => {
+                cx.ui.screens.push(SystemMapScreen::open(cx.engine, false));
+                Outcome::Close
+            }
             OrderEffect::Choose(row) => {
                 let selected = cx.ui.selection.people(cx.engine);
                 let append = cx.handler.modifiers.shift_key();
@@ -113,7 +121,10 @@ fn give(
             engine.switch_machine(at, on);
             None
         }
-        OrderChoice::Page(_) | OrderChoice::Look(_) | OrderChoice::Fabricator => None,
+        OrderChoice::Page(_)
+        | OrderChoice::Look(_)
+        | OrderChoice::Fabricator
+        | OrderChoice::SystemMap => None,
     }
 }
 

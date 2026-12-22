@@ -21,6 +21,9 @@ any art change.
 flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
 `art/flames/make_flames.py`: change it and run it again, or replace the files.
 
+`map/` holds the system map's icons: what is at a site by its kind, and a ship.
+`art/system_map/make_icons.py` draws them.
+
 A **refinery** (`tiles/refinery_*.png`, `refinery_off_*.png` without power) and
 what it makes are drawn by `art/refinery/make_refinery.py`. A **fabricator**
 (`tiles/fabricator_*.png`, `fabricator_off_*.png`) and iron ore are drawn by

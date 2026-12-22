@@ -215,6 +215,20 @@ impl Shown {
         glue::start_camera(&mut self.backend, &self.engine);
     }
 
+    /// Of the sites of the system map every other one resolved, the others
+    /// known by kind or as blips.
+    fn know_the_map(&mut self) {
+        use starstrata::game::sector::IntelLevel;
+        let mut map = self.engine.sector_map_mut();
+        for (i, site) in map.sites.iter_mut().enumerate().skip(2) {
+            match i % 4 {
+                1 => (site.intel, site.scan_progress) = (IntelLevel::Blip, 340),
+                3 => (site.intel, site.scan_progress) = (IntelLevel::RoughType, 710),
+                _ => site.resolve(),
+            }
+        }
+    }
+
     fn send(&mut self, inputs: &[I]) {
         self.handler.inputs.extend_from_slice(inputs);
         route_inputs(
@@ -308,7 +322,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 39] = [
+const SCENES: [Scene; 41] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -360,6 +374,16 @@ const SCENES: [Scene; 39] = [
     ("helm", |s| {
         s.mine();
         s.send(&[I::Interact]);
+    }),
+    ("system-map", |s| {
+        s.free();
+        s.know_the_map();
+        s.send(&[I::ItemMenu]);
+    }),
+    ("system-map-helm", |s| {
+        s.mine();
+        s.know_the_map();
+        s.send(&[I::Interact, I::Down, I::Down, I::Confirm]);
     }),
     ("fabricator", |s| {
         use starstrata::game::demo_scene::STATION_FABRICATOR as AT;
@@ -597,7 +621,6 @@ const SCENES: [Scene; 39] = [
             false,
             Err("Too far from a port"),
             Some(false),
-            s.engine.transit_checks(),
         );
         if !s.ui.screens.any_open() {
             s.ui.screens.push(helm);

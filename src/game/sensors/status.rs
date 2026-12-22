@@ -5,13 +5,29 @@ use bevy_ecs::world::World;
 use super::{has_work, NO_POWER};
 use crate::game::grid::Grids;
 use crate::game::sector::SectorMap;
-use crate::game::workplace::{level_of, workers};
+use crate::game::workplace::{faced, level_of, workers};
 use crate::game::world::{Position, TileKind};
 
 impl crate::game::GameEngine {
     /// Whether someone could work at the sensor console at `at` now.
     pub fn console_is_ready(&self, at: Position) -> bool {
         super::is_ready(&self.ecs, self.grids(), at)
+    }
+
+    /// Whether there is a sensor console of the player's at `at`, with power
+    /// or without.
+    pub fn is_players_console(&self, at: Position) -> bool {
+        let ours = self.grids().get(at.grid);
+        ours.is_some_and(|g| g.owner.is_player())
+            && level_of(self.grids(), at)
+                .is_some_and(|l| l.tile_map.tile(at.x, at.y) == Some(TileKind::SensorConsole))
+    }
+
+    /// The player's sensor console the possessed person faces.
+    pub fn faced_console(&self) -> Option<Position> {
+        let who = self.player()?;
+        let at = faced(&self.ecs, self.grids(), who, TileKind::SensorConsole)?;
+        self.is_players_console(at).then_some(at)
     }
 }
 

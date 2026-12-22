@@ -58,6 +58,9 @@ fn the_tool_buttons_take_a_tool_in_hand_and_put_it_away() {
     assert!(!ui.build.active(), "a second click puts it away");
     press(BarButton::Tool(BarTool::Build), &mut ui);
     assert!(ui.screens.any_open(), "the palette");
+    ui.screens.clear();
+    press(BarButton::Map, &mut ui);
+    assert!(ui.screens.any_open(), "the system map");
 }
 
 #[test]

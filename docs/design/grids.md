@@ -359,6 +359,11 @@ data cables through ports.
   site's seed alone, so when someone goes there changes nothing about what they
   find: asteroids (`belt.rs`), or a hull from a floor plan (`hulks.rs`). It
   stays, and ticks, from then on.
+- **The map's window** draws `GameEngine::system_map_view`
+  (`src/game/view/system_map/`), which leaves out what the player's side does
+  not know: an unknown site altogether, a blip's kind. Only a map opened at a
+  helm has the drive's answer for each site, so that with more than one ship
+  each is sent from its own helm.
 
 ### Hull sensors as built
 
