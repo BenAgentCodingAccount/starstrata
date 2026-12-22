@@ -56,8 +56,9 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
         mix_marks,
         ..
     } = &mut *atmos;
-    // The tiles whose gas moved, for their temperatures after.
+    // The tiles whose gas moved, once each, for their temperatures after.
     let mut touched: Vec<usize> = Vec::new();
+    let mut seen = vec![false; temperatures.len()];
     for tile in &air.tiles {
         let idx = tile.idx;
         if !mix_marks.at(idx) {
@@ -74,8 +75,11 @@ pub fn mix_step(atmos: &mut Atmosphere, tile_map: &TileMap) -> bool {
                     beside,
                 )
             {
-                touched.push(idx);
-                touched.push(beside);
+                for moved in [idx, beside] {
+                    if !std::mem::replace(&mut seen[moved], true) {
+                        touched.push(moved);
+                    }
+                }
             }
         }
     }
@@ -147,7 +151,11 @@ fn mix_pair(
 ) -> bool {
     let mut moved = false;
     for (row, start_row) in amounts.iter_mut().zip(start) {
-        let d = (i64::from(start_row[a]) - i64::from(start_row[b])) / (2 * MIX_DIVISOR);
+        let (at_a, at_b) = (start_row[a], start_row[b]);
+        if at_a == at_b {
+            continue;
+        }
+        let d = (i64::from(at_a) - i64::from(at_b)) / (2 * MIX_DIVISOR);
         if d == 0 {
             continue;
         }

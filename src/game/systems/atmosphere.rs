@@ -88,6 +88,12 @@ impl AtmosphereState {
             .collect();
         for _ in 0..STEPS_PER_RUN {
             self.step(world, grids, &covered);
+            // Air that crossed an opening or a dock woke both its levels:
+            // with every level settled, another step would move nothing.
+            let mut levels = grids.iter().flat_map(|g| g.levels.iter());
+            if levels.all(|(_, l)| l.atmos.settled(&l.tile_map)) {
+                break;
+            }
         }
         let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
         if tick.is_multiple_of(MIX_INTERVAL) {
