@@ -2,7 +2,8 @@
 //! all they need become sites, then each open job on the board goes to the
 //! free crew member closest to where it starts (by steps; of equals the
 //! most skilled at the work, then the lowest `PersistId`). Whoever is still free then gets tidying
-//! ([`super::tidy`]), and then the sensor consoles nobody is at.
+//! ([`super::tidy`]), and then the sensor consoles nobody is at, for which
+//! skill counts before distance.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -45,12 +46,34 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     // Then tidying, for whoever is still free, and last of all a sensor
     // console to sit at.
     let tidying = super::tidy::tidy_jobs(world, grids, free.len());
-    for job in tidying.into_iter().chain(sensor_jobs(world, grids)) {
+    for job in tidying {
         if let Some(i) = best_for(world, grids, &free, &job) {
             let who = free.remove(i);
             world.entity_mut(who).insert(JobAssignment::new(job));
         }
     }
+    if free.is_empty() {
+        return;
+    }
+    for job in sensor_jobs(world, grids) {
+        if let Some(i) = most_skilled_for(world, grids, &free, &job) {
+            let who = free.remove(i);
+            world.entity_mut(who).insert(JobAssignment::new(job));
+        }
+    }
+}
+
+/// Of `free`, the most skilled at `job` who can take it, then the lowest
+/// `PersistId`. Its index in `free`. For work that goes on for long, where
+/// skill counts for more than the walk; and it finds the way for one person,
+/// not for each of them as [`best_for`] must.
+fn most_skilled_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind) -> Option<usize> {
+    let work = super::job_work(world, job);
+    let level = |who| work.map_or(0, |w| crate::game::skills::work_level(world, who, w));
+    let mut order: Vec<usize> = (0..free.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(level(free[i])));
+    let able = |&i: &usize| job_cost(world, grids, free[i], job).is_some();
+    order.into_iter().find(able)
 }
 
 /// Of `free`, the one to take `job`: the closest by steps, then the most

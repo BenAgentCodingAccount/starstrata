@@ -304,6 +304,24 @@ fn crew_man_the_console_learn_and_make_the_sensors_better() {
 }
 
 #[test]
+fn the_most_skilled_goes_to_the_console_not_the_nearest() {
+    let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
+    let skilled = crew(&mut engine, 4);
+    // Right in front of it.
+    spawn_crew_at(&mut engine, CONSOLE.0, CONSOLE.1 + 1);
+    let near = crew_entity_at(&mut engine, CONSOLE.0, CONSOLE.1 + 1).unwrap();
+    let skills = Skills([1; crate::game::defs::SKILL_COUNT]);
+    engine.ecs.entity_mut(near).insert(skills);
+    for _ in 0..20 {
+        engine.tick();
+    }
+    assert!(engine.ecs.get::<JobAssignment>(near).is_none());
+    let job = engine.ecs.get::<JobAssignment>(skilled).map(|j| j.job);
+    let console = Position::primary(CONSOLE.0, CONSOLE.1);
+    assert_eq!(job, Some(JobKind::ManSensors { console }));
+}
+
+#[test]
 fn a_shift_ends_and_other_work_comes_first() {
     let mut engine = room(&[TileKind::Telescope], 2, HOT, 30);
     let who = crew(&mut engine, 4);

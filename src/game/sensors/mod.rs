@@ -126,7 +126,12 @@ pub fn sensor_system(world: &mut World) {
             .remove_resource::<SectorMap>()
             .expect("every game has a system map");
         let mut found = Vec::new();
+        // With every site known only a ping still does anything: it is heard.
+        let left = map.sites.iter().any(|s| s.intel < IntelLevel::Resolved);
         for grid in grids.iter().filter(|g| g.owner.is_player()) {
+            if !left && !pings(grid) {
+                continue;
+            }
             let on: Vec<Powered> = powered(grid).collect();
             if on.is_empty() {
                 continue;
@@ -155,6 +160,12 @@ pub fn sensor_system(world: &mut World) {
             }
         }
     });
+}
+
+/// Whether a radar of `grid` was told to ping.
+fn pings(grid: &Grid) -> bool {
+    let mut levels = grid.levels.iter();
+    levels.any(|(_, level)| level.radars.values().any(|r| r.pinging))
 }
 
 /// Every radar one tick nearer its next ping; one taken down is forgotten.

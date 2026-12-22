@@ -548,6 +548,7 @@ fn crew_2_reaches_storage() {
 #[test]
 fn crew_0_work_then_home_cycle() {
     let mut engine = GameEngine::new_demo_scene();
+    crate::game::test_support::know_every_site(&mut engine);
     // Crew 0: def_index=0, home (67, 74), work (95, 79), phase Work, 300 ticks
     let crew_entity = engine
         .ecs
@@ -657,6 +658,7 @@ fn crew_0_work_then_home_cycle() {
 #[test]
 fn crew_0_passes_engineering_doorway() {
     let mut engine = GameEngine::new_demo_scene();
+    crate::game::test_support::know_every_site(&mut engine);
     let crew_entity = engine
         .ecs
         .query::<(Entity, &Position, &Crew, &Routine)>()
@@ -861,6 +863,7 @@ fn crew_close_their_door_on_items_and_push_them_out() {
 #[test]
 fn a_routine_spot_on_another_level_is_reached() {
     let mut engine = GameEngine::new_demo_scene();
+    crate::game::test_support::know_every_site(&mut engine);
     let defs = engine.defs().clone();
     let station = engine.grids().primary();
     let base = &station.level(0).unwrap().tile_map;

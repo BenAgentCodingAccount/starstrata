@@ -364,7 +364,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// holds iron.
 /// Updated for hull sensors (SAVE_VERSION 84): the station has a telescope
 /// and a console crew sit at in place of a machine.
-const DEMO_SCENE_HASH_1000: u64 = 16077772795035961802;
+/// Updated for the most skilled going to that console, not the nearest.
+const DEMO_SCENE_HASH_1000: u64 = 6652459047956332263;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -573,7 +574,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// holds iron.
 /// Updated for hull sensors (SAVE_VERSION 84): the station has a telescope
 /// and a console crew sit at in place of a machine.
-const DEMO_CREW_HASH_3000: u64 = 13247505531403098513;
+/// Updated for the most skilled going to that console, not the nearest.
+const DEMO_CREW_HASH_3000: u64 = 6399333730158502632;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
