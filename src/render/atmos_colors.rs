@@ -24,6 +24,15 @@ impl AtmosOverlayMode {
             AtmosOverlayMode::Temperature => AtmosOverlayMode::Off,
         };
     }
+
+    /// Show `mode`, or nothing when it already shows.
+    pub fn toggle(&mut self, mode: AtmosOverlayMode) {
+        *self = if *self == mode {
+            AtmosOverlayMode::Off
+        } else {
+            mode
+        };
+    }
 }
 
 /// Alpha used for the atmosphere overlay tint, as an 8-bit value (110/255).

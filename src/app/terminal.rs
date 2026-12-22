@@ -80,7 +80,7 @@ pub(crate) fn run_terminal_loop(
                 | StarstrataInput::PanDown
                 | StarstrataInput::PanLeft
                 | StarstrataInput::PanRight => {} // No camera pan in terminal mode
-                StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
+                StarstrataInput::ToggleDebugMenu | StarstrataInput::ToggleDebugOverlay => {} // No debug overlay in terminal mode
                 // Dead: Enter starts a new game (the death screen's line).
                 StarstrataInput::Confirm if player_dead(&engine) => match super::new_game_defs() {
                     Ok(defs) => {

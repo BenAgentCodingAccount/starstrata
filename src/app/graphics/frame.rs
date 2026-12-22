@@ -99,6 +99,9 @@ pub(super) fn compose_frame(
         let badge = starstrata::render::hud::tool_badge(text, backend.width());
         snapshot.ui.push(badge);
     }
+    // Over every other panel.
+    let debug = super::debug_menu::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(debug);
     push_message(&mut snapshot, engine, backend, ui);
     push_crosshair(&mut snapshot, engine, backend, handler, ui);
     snapshot
@@ -202,6 +205,7 @@ fn update_hover(
         .filter(|&(x, y)| {
             let fb = window_to_fb(handler, backend, x as i32, y as i32);
             !ui.inventory.covers(fb, engine, backend)
+                && !super::debug_menu::covers(fb, backend, ui)
                 && !super::top_hud::covers(fb, backend)
                 && !super::rts_bar::covers(fb, engine, backend, ui)
                 && !super::skills_panel::covers(fb, engine, backend, ui)
@@ -242,6 +246,7 @@ fn push_crosshair(
     };
     let aim = window_to_fb(handler, backend, x as i32, y as i32);
     if ui.inventory.covers(aim, engine, backend)
+        || super::debug_menu::covers(aim, backend, ui)
         || super::top_hud::covers(aim, backend)
         || super::rts_bar::covers(aim, engine, backend, ui)
         || super::skills_panel::covers(aim, engine, backend, ui)
