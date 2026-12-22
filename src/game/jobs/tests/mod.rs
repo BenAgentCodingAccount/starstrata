@@ -163,6 +163,7 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
                 JobKind::HaulToBlueprint { source_item, .. } => Some(source_item),
                 JobKind::WorkSite { .. }
                 | JobKind::RefuelReactor { .. }
+                | JobKind::RefineOre { .. }
                 | JobKind::HaulToStockpile { .. } => None,
             })
             .collect();

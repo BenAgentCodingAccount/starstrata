@@ -49,6 +49,7 @@ mod outfits;
 mod power;
 mod protection;
 mod reagents;
+mod refining;
 mod repair;
 mod sectors;
 mod sharp;
@@ -90,6 +91,7 @@ pub use outfits::{OutfitDef, OutfitItem};
 pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
+pub use refining::{RecipeDef, RefiningDef};
 pub use repair::RepairDef;
 pub use sectors::{SectorDef, SectorsDef};
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
@@ -483,12 +485,14 @@ pub struct Defs {
     pub stockpiles: Vec<StockpileDef>,
     /// Starting skill levels and the rules of skilled work.
     pub skills: SkillsDef,
+    /// What a refinery makes of each ore.
+    pub refining: RefiningDef,
     /// The sectors and the rules of transit between them.
     pub sectors: SectorsDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 24] = [
+const BUILTIN: [(&str, &str); 25] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -567,6 +571,10 @@ const BUILTIN: [(&str, &str); 24] = [
         include_str!("../../../assets/defs/skills.ron"),
     ),
     (
+        "refining.ron",
+        include_str!("../../../assets/defs/refining.ron"),
+    ),
+    (
         "sectors.ron",
         include_str!("../../../assets/defs/sectors.ron"),
     ),
@@ -594,7 +602,7 @@ impl Defs {
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`,
-    /// `sectors.ron`).
+    /// `refining.ron`, `sectors.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -636,6 +644,7 @@ impl Defs {
             fire: one("fire.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
+            refining: one("refining.ron", &text)?,
             sectors: one("sectors.ron", &text)?,
         };
         defs.validate()?;
@@ -717,6 +726,7 @@ impl Defs {
         self.validate_mining()?;
         self.validate_turret()?;
         self.validate_sectors()?;
+        self.validate_refining()?;
         self.validate_fixtures()?;
         self.validate_characters()?;
         self.validate_slots()?;

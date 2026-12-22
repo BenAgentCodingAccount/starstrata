@@ -68,8 +68,13 @@ pub(crate) fn default_schedule() -> Schedule {
             place_site_system,
             cancel_site_system,
             movement_system,
-            // Using what is ahead, then loading fuel into it.
-            (interact_system, crate::game::power::fuel::refuel_system).chain(),
+            // Using what is ahead, then loading fuel or ore into it.
+            (
+                interact_system,
+                crate::game::power::fuel::refuel_system,
+                crate::game::refining::tend_system,
+            )
+                .chain(),
             // Debug boarding (F7) runs right after movement, before work.
             board_system,
             // Dock and Undock, then every docked grid's transform from its root.
@@ -81,11 +86,12 @@ pub(crate) fn default_schedule() -> Schedule {
             // What this tick's collisions did to the tiles they hit.
             tile_damage_system,
             work_system,
-            // Power, then mining modules and life support on the tiles that got it, then what
+            // Power, then mining modules, refineries and life support on the tiles that got it, then what
             // goes wrong with a reactor under load.
             (
                 power_system,
                 crate::game::mining::mining_system,
+                crate::game::refining::refining_system,
                 crate::game::atmosphere::life_support::life_support_system,
                 crate::game::power::fault::fault_system,
             )

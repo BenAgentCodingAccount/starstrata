@@ -246,7 +246,7 @@ mod tests {
             .get::<Position>(player)
             .copied()
             .expect("player position");
-        engine.spawn_with_id((pos, crate::game::Item::new(99, 1, 1)));
+        engine.spawn_with_id((pos, crate::game::Item::new(9999, 1, 1)));
         let sprites: Vec<u32> = render_entities(&engine)
             .iter()
             .filter(|e| e.layer == 0)

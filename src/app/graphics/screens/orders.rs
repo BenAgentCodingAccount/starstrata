@@ -100,6 +100,10 @@ fn give(
             }
             Some("Orders cancelled".to_string())
         }
+        OrderChoice::Switch(on) => {
+            engine.switch_machine(at, on);
+            None
+        }
         OrderChoice::Page(_) | OrderChoice::Look(_) => None,
     }
 }
@@ -113,6 +117,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::PickUp { .. } => "Nobody selected has room for it",
         PawnOrder::Drop { .. } => "No room for it there",
         PawnOrder::Refuel { .. } => "It takes no more of that",
+        PawnOrder::Refine { .. } => "It is off, or has no ore",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {
             "That can't be done now"
         }

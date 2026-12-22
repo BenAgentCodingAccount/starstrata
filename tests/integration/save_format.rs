@@ -233,6 +233,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Unload { item: 5 },
         PlayerCommand::Reload,
         PlayerCommand::Refuel { item: 6 },
+        PlayerCommand::Refine { item: Some(6) },
     ]
 }
 
@@ -696,6 +697,7 @@ fn sample_defs() -> starstrata::game::Defs {
         stockpiles: starstrata::game::Defs::builtin().stockpiles.clone(),
         skills: starstrata::game::Defs::builtin().skills.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
+        refining: starstrata::game::Defs::builtin().refining.clone(),
     }
 }
 
@@ -751,6 +753,16 @@ fn sample_state() -> SimState {
                 batteries: [((1, 2), 50)].into_iter().collect(),
                 mining: [((1, 3), 700)].into_iter().collect(),
                 turrets: [((1, 5), 7)].into_iter().collect(),
+                refining: [(
+                    (2, 5),
+                    starstrata::game::refining::Refining {
+                        ore: 97,
+                        count: 4,
+                        done: 100,
+                    },
+                )]
+                .into_iter()
+                .collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
                 tile_wrecks: [(
                     (1, 4),
@@ -967,6 +979,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Repair(at),
         PawnOrder::PickUp { item: 1, from: at },
         PawnOrder::Drop { item: 1, at },
+        PawnOrder::Refine { item: None, at },
     ]
 }
 
@@ -1179,6 +1192,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // save's definitions are brought up to date and its lockers get their
     // containers as it loads. Saves of 71 to 77 still load.
     (78, 0x2889_8180_668d_5a25),
+    // 79: refineries (tile kind `Refinery`, 36, and its structure,
+    // `refining.ron`, `LevelRecord::refining`, the `Refine` command and
+    // order, the `RefineOre` job, `Work::Refine`). Only this format is read
+    // from here on: saves of 78 and older no longer load.
+    (79, 0x5565_8f15_e38d_af26),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

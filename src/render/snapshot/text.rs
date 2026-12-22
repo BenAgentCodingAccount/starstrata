@@ -93,6 +93,7 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::RareOreVein => '$',
                     TileKind::MiningModule => 'D',
                     TileKind::LaserTurret => 'Y',
+                    TileKind::Refinery => 'N',
                     TileKind::BrokenWindow => '\'',
                     TileKind::BrokenMachine => 'w',
                 };

@@ -24,6 +24,8 @@ use crate::game::world::{
 /// use, or one over the tile they use
 /// (`crate::game::fixtures::use_target`). Otherwise the tile's
 /// `default_use` from the definitions decides:
+/// - A refinery ahead is loaded and worked at first, with E only
+///   ([`crate::game::refining::tend`]);
 /// - `Toggle`: a door opens or closes (not onto an occupant), an airlock
 ///   seals or unseals (not onto an occupant), a machine switches on or off;
 /// - `Pilot`: a helm on the player's own grid is taken (`Piloting`);
@@ -104,6 +106,23 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         }
     }
 
+    // Likewise a refinery: ore in the active hand goes in, and one with ore
+    // in it is worked at. Clicked, it is switched like any machine.
+    let faces_site = |world: &mut World| {
+        let mut sites = world.query::<(&Position, &ConstructionSite)>();
+        sites.iter(world).any(|(pos, _)| *pos == target)
+    };
+    if tile_kind == TileKind::Refinery && offset.is_none() && !faces_site(world) {
+        let stack = active_stack(world, actor);
+        if crate::game::refining::tend(world, grids, actor, stack) {
+            return;
+        }
+    }
+    let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
+        return;
+    };
+    let tile_map = &mut level.tile_map;
+
     // If there's a construction site on the faced tile, work on it
     // instead of toggling a door or machine.
     // (Work happens on the player's own grid only.)
@@ -159,9 +178,9 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
     }
 
     let Some(mut state) = tile_map.state(tx, ty) else {
-        // No state: a Machine with no state counts as on, so E switches
+        // No state: a machine with no state counts as on, so E switches
         // it off. Other tile kinds do nothing.
-        if tile_kind == TileKind::Machine {
+        if tile_kind.is_switched() {
             let _ = tile_map.set_state(tx, ty, TileState::Machine { on: false });
         }
         return;
@@ -201,7 +220,7 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
                 push_items_off(world, target, tile_map);
             }
         }
-        TileKind::Machine => {
+        TileKind::Machine | TileKind::Refinery => {
             let new_on = match state {
                 TileState::Machine { on } => !on,
                 _ => false,

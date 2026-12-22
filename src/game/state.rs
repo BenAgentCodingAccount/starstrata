@@ -218,9 +218,7 @@ pub struct GridRecord {
     pub levels: Vec<LevelRecord>,
     /// Whose grid it is (`GridOwner`). SAVE_VERSION 58+.
     pub owner: crate::game::grid::GridOwner,
-    /// Whether its mining modules are switched on. SAVE_VERSION 75+: off
-    /// in an older save.
-    #[serde(default)]
+    /// Whether its mining modules are switched on. SAVE_VERSION 75+.
     pub mining_on: bool,
     /// What it is called, empty for none. SAVE_VERSION 65+.
     pub name: String,
@@ -244,6 +242,9 @@ pub struct LevelRecord {
     /// The ticks each laser turret waits before its next shot, by `(x, y)`.
     /// SAVE_VERSION 71+.
     pub turrets: crate::game::turrets::Cooling,
+    /// The ore in each loaded refinery and how far it is, by `(x, y)`.
+    /// SAVE_VERSION 79+.
+    pub refining: crate::game::refining::Loads,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -323,8 +324,7 @@ pub struct SimState {
     ///
     /// [`PlayerCommand`]: crate::game::world::PlayerCommand
     pub input_buffer: Vec<crate::game::persistence::CommandRecord>,
-    /// The activity log. SAVE_VERSION 73+; empty in older saves.
-    #[serde(default)]
+    /// The activity log. SAVE_VERSION 73+.
     pub activity: crate::game::activity::ActivityLog,
 }
 
@@ -360,6 +360,7 @@ mod tests {
                     batteries: Default::default(),
                     mining: Default::default(),
                     turrets: Default::default(),
+                    refining: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_wrecks: Default::default(),

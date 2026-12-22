@@ -25,6 +25,8 @@ pub const STATION_STOCKPILES: [(i16, &[Zone]); 2] = [
             ((86, 100), (86, 100), All), // EVA gear
             // The piles on its floor: steel, cable and machine parts.
             ((69, 105), (81, 106), Materials),
+            // The refinery room: ore coming in and what is made of it.
+            ((96, 103), (110, 104), Materials),
             // The wrench and the ration left in the corridor.
             ((70, 90), (70, 90), All),
             ((110, 90), (110, 90), Food),

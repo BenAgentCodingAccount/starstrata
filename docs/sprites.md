@@ -21,6 +21,9 @@ any art change.
 flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
 `art/flames/make_flames.py`: change it and run it again, or replace the files.
 
+A **refinery** (`tiles/refinery_*.png`, `refinery_off_*.png` without power) and
+what it makes are drawn by `art/refinery/make_refinery.py`.
+
 A **laser turret** is drawn as `tiles/laser_turret_base_s.png` with its head,
 `entities/effects/laser_turret_head.png` (pointing east, turning about the
 middle of the picture), over it at any angle. Both are cut out of

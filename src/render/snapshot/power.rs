@@ -21,7 +21,7 @@ pub fn power_view(level: &Level) -> PowerView {
         .0
         .iter()
         .enumerate()
-        .filter(|&(_, &kind)| kind == TileKind::Machine)
+        .filter(|&(_, &kind)| kind.is_switched())
         .map(|(idx, _)| ((idx % width) as u16, (idx / width) as u16))
         .filter(|at| !powered.contains(at))
         .collect();

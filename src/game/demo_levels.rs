@@ -70,8 +70,8 @@ pub const LADDER: (u16, u16) = (112, 84);
 
 /// The reactors (entities) in the reactor hall on level −1: two rows of
 /// seven, either side of the cable run at y 79 that takes their power to
-/// the riser at (113, 79).
-pub const HALL_REACTORS: [(u16, u16); 14] = [
+/// the riser at (113, 79), and three on the run along the south wall.
+pub const HALL_REACTORS: [(u16, u16); 17] = [
     (93, 78),
     (96, 78),
     (99, 78),
@@ -86,6 +86,9 @@ pub const HALL_REACTORS: [(u16, u16); 14] = [
     (105, 81),
     (108, 81),
     (111, 81),
+    (96, 84),
+    (102, 84),
+    (108, 84),
 ];
 
 /// The lower deck, the reactor hall (the plan legend is in

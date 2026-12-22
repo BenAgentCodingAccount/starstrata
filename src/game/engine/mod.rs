@@ -266,12 +266,6 @@ impl GameEngine {
         engine
     }
 
-    /// Give every tile that stores things its hidden container, if it has
-    /// none.
-    pub fn give_units(&mut self) {
-        crate::game::storage::spawn_units(&mut self.ecs);
-    }
-
     /// Turn what none of its sides can be used from to where one can be ([`crate::game::front`]).
     pub fn turn_to_open_sides(&mut self) {
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
@@ -605,11 +599,22 @@ impl GameEngine {
         if pos.faced(facing).map(|(x, y)| pos.with_xy(x, y)) != Some(site) {
             return None;
         }
-        let (action, progress) = self
+        let begun = self
             .construction_sites_on(site.grid, site.z)
             .into_iter()
             .find(|(x, y, _, _)| (*x, *y) == site.xy())
-            .map(|(_, _, action, progress)| (action, progress))?;
+            .map(|(_, _, action, progress)| (action, progress));
+        let Some((action, progress)) = begun else {
+            use crate::game::refining::{status, Status};
+            let Status::Loaded { ore, pct, .. } = status(self.grids(), self.defs(), site)? else {
+                return None;
+            };
+            return Some(PlayerAction {
+                kind: PlayerActionKind::Refine(ore),
+                progress: pct as u16,
+                total: 100,
+            });
+        };
         let kind = match action {
             SiteAction::Build(structure) => PlayerActionKind::Build(structure),
             SiteAction::BuildMaterial(id) => PlayerActionKind::BuildMaterial(id),

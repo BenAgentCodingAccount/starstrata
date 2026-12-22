@@ -271,6 +271,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Oxygen generator",
             "Battery bank",
             "Laser turret",
+            "Refinery",
             "Deconstruct"
         ]
     );

@@ -15,11 +15,8 @@ use ron::de::from_str;
 use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
-/// Current save file format version.
-pub const SAVE_VERSION: u32 = 78;
-
-/// The oldest save format still read: what later ones added has defaults.
-const OLDEST_READ: u32 = 71;
+/// Current save file format version, the only one read.
+pub const SAVE_VERSION: u32 = 79;
 
 /// Directory (relative to CWD) holding all save files.
 pub(super) const SAVES_DIR: &str = "saves";
@@ -143,51 +140,30 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
         )
     })?;
 
-    let mut save_data: SaveData = from_str(&ron_text)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("ron deserialize: {e}")))?;
-
-    if !(OLDEST_READ..=SaveData::VERSION).contains(&save_data.version) {
+    // Before the rest: an older format would only say which field it lacks.
+    let version = version_of(&ron_text);
+    if version != Some(SaveData::VERSION) {
+        let version = version.map_or("unknown".to_string(), |v| v.to_string());
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!(
-                "unsupported save version {} (expected {OLDEST_READ} to {})",
-                save_data.version,
+                "it was made by another version of the game (save format {version}, \
+                 this one reads {})",
                 SaveData::VERSION
             ),
         ));
     }
-
-    bring_up_to_date(&mut save_data);
-    let mut engine = GameEngine::from_sim_state(&save_data.state)
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    // Up to 76 what is worked by hand was used from any side.
-    if save_data.version < 77 {
-        engine.turn_to_open_sides();
-    }
-    // Up to 77 lockers held nothing.
-    if save_data.version < 78 {
-        engine.give_units();
-    }
-    Ok(engine)
+    let save_data: SaveData = from_str(&ron_text)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("ron deserialize: {e}")))?;
+    GameEngine::from_sim_state(&save_data.state)
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
 
-/// Bring what an older save says up to the game's own ways, where a default
-/// is not enough.
-fn bring_up_to_date(save: &mut SaveData) {
-    // Up to 75 only some furniture had a front, up to 77 which sides a thing
-    // is used from was otherwise, and lockers held nothing. A save keeps the definitions it was made with, so it is
-    // told how they are now.
-    if save.version < 78 {
-        let now = crate::game::defs::Defs::builtin();
-        for tile in &mut save.state.defs.tiles {
-            let now = now.tile(tile.kind);
-            tile.heading = now.heading;
-            if tile.kind == crate::game::world::TileKind::Locker {
-                tile.default_use = now.default_use;
-                tile.storage = now.storage.clone();
-            }
-        }
-    }
+/// The format version a save's text starts with ([`SaveData::version`], its
+/// first field).
+fn version_of(text: &str) -> Option<u32> {
+    let digits = text.strip_prefix("(version:")?;
+    digits.split(',').next()?.trim().parse().ok()
 }
 
 #[cfg(test)]
@@ -207,58 +183,28 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 78);
+        assert_eq!(SaveData::VERSION, 79);
     }
 
-    /// A save of [`OLDEST_READ`], which has none of what came later, loads
-    /// and plays on.
     #[test]
-    fn a_save_of_the_oldest_format_read_loads() {
-        use crate::game::world::{Heading, TileKind};
-        let mut engine = GameEngine::new_with_test_room();
-        // A machine facing a wall and a locker, in a time when only a few
-        // kinds turned and lockers held nothing.
-        for (y, kind) in [
-            (5, TileKind::Machine),
-            (6, TileKind::Wall),
-            (8, TileKind::Locker),
-        ] {
-            engine.tile_map_mut().set_tile(5, y, kind).unwrap();
-        }
-        let mut state = engine.sim_state();
-        for tile in &mut state.defs.tiles {
-            tile.heading = Default::default();
-            if tile.kind == TileKind::Locker {
-                tile.storage = None;
-            }
-        }
-        let text = to_string(&SaveData {
-            version: OLDEST_READ,
-            state,
-        })
-        .unwrap();
-        // 72: when the AI holds its fire.
-        let from = text.find(",friend_gap:").unwrap();
-        let to = from + text[from..].find(')').unwrap();
-        let old = format!("{}{}", &text[..from], &text[to..]);
-        assert!(!old.contains("friend_risk_pct"));
+    fn a_save_of_another_format_is_refused_and_says_so() {
+        let state = GameEngine::new_with_test_room().sim_state();
+        let version = SaveData::VERSION;
+        let text = to_string(&SaveData { version, state }).unwrap();
         let dir = tempdir().unwrap();
-        let path = dir.path().join("old.ssave");
-        fs::write(&path, zstd::bulk::compress(old.as_bytes(), 0).unwrap()).unwrap();
-        let mut loaded = load_game(&path).unwrap();
-        assert_eq!(loaded.defs().handling.ai.friend_gap, 75);
-        // Storage turns, which it did not in that format.
-        let storage = loaded.defs().tile(TileKind::Storage);
-        assert!(storage.heading.has_heading());
-        // Used from its front only now, it was turned to an open side.
-        assert_eq!(loaded.tile_map().heading(5, 5), Heading::N);
-        let locker = crate::game::world::Position::primary(5, 8);
-        assert!(crate::game::storage::unit_at(&loaded.ecs, locker).is_some());
-        loaded.tick();
-
-        let future = old.replacen("version:71", "version:9999", 1);
-        fs::write(&path, zstd::bulk::compress(future.as_bytes(), 0).unwrap()).unwrap();
-        assert!(load_game(&path).is_err());
+        let path = dir.path().join("other.ssave");
+        for other in [version - 1, version + 1] {
+            let old = text.replacen(
+                &format!("version:{version}"),
+                &format!("version:{other}"),
+                1,
+            );
+            // Older ones lack fields besides.
+            let old = old.replacen("mining_on:", "was_mining_on:", 1);
+            fs::write(&path, zstd::bulk::compress(old.as_bytes(), 0).unwrap()).unwrap();
+            let error = load_game(&path).err().expect("refused").to_string();
+            assert!(error.contains(&format!("save format {other}")), "{error}");
+        }
     }
 
     #[test]

@@ -352,6 +352,22 @@ data cables through ports.
 - **The belt** is made from a seed (`belt.rs`) when a game starts, and saved as
   any grids are.
 
+### Refineries as built
+
+`src/game/refining/`:
+
+- **The load** is one kind of ore, kept on the level by tile
+  (`Level::refining`, saved): the ore, how many, how far. All of it is done
+  before anything comes out, on the tile in front.
+- **At work** means someone has `WorkingOn` its tile and faces it. Only then
+  does it go on and foul the air. `refining_system` runs between power and
+  the atmosphere, so its gas is spread and scrubbed the same tick.
+- **The air** goes to the tiles beside it that hold air: its own holds none.
+- **The job** (`JobKind::RefineOre`) is the refuelling job's like: fetch, then
+  one order (`PawnOrder::Refine`) that loads and works. A load left inside is
+  a job with nothing to fetch. Nobody takes it while its front is a hazard.
+- **The switch** is a machine's (`TileKind::is_switched`).
+
 ### Turrets as built
 
 `src/game/turrets/`:

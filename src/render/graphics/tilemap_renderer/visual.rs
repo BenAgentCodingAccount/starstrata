@@ -81,6 +81,10 @@ pub enum TileVisual {
     MiningModule,
     /// A laser turret's base.
     LaserTurret,
+    /// A refinery.
+    Refinery,
+    /// A refinery that is not powered.
+    RefineryOff,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -89,7 +93,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 41] = [
+    pub const ALL: [TileVisual; 43] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -131,6 +135,8 @@ impl TileVisual {
         TileVisual::MiningModule,
         TileVisual::RareOreVein,
         TileVisual::LaserTurret,
+        TileVisual::Refinery,
+        TileVisual::RefineryOff,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -141,7 +147,7 @@ impl TileVisual {
             TileVisual::DoorClosed => "_closed",
             TileVisual::DoorOpen | TileVisual::AirlockOpen => "_open",
             TileVisual::AirlockSealed => "_sealed",
-            TileVisual::MachineOff => "_off",
+            TileVisual::MachineOff | TileVisual::RefineryOff => "_off",
             TileVisual::LadderUp => "_up",
             TileVisual::LadderDown => "_down",
             TileVisual::LadderBoth => "_both",
@@ -167,7 +173,19 @@ impl TileVisual {
     /// machine and the roof are drawn from other art when theirs is
     /// missing.
     pub const fn optional(self) -> bool {
-        matches!(self, TileVisual::MachineOff | TileVisual::Roof)
+        matches!(
+            self,
+            TileVisual::MachineOff | TileVisual::RefineryOff | TileVisual::Roof
+        )
+    }
+
+    /// Its look without power, for what has one of its own.
+    pub const fn unpowered(self) -> Option<TileVisual> {
+        match self {
+            TileVisual::Machine => Some(TileVisual::MachineOff),
+            TileVisual::Refinery => Some(TileVisual::RefineryOff),
+            _ => None,
+        }
     }
 
     /// The tile kind this visual draws, whose definition says how it uses
@@ -209,6 +227,7 @@ impl TileVisual {
             TileVisual::RareOreVein => TileKind::RareOreVein,
             TileVisual::MiningModule => TileKind::MiningModule,
             TileVisual::LaserTurret => TileKind::LaserTurret,
+            TileVisual::Refinery | TileVisual::RefineryOff => TileKind::Refinery,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
@@ -259,6 +278,8 @@ impl TileVisual {
             TileVisual::MiningModule => 38,
             TileVisual::RareOreVein => 39,
             TileVisual::LaserTurret => 40,
+            TileVisual::Refinery => 41,
+            TileVisual::RefineryOff => 42,
         }
     }
 }
@@ -305,6 +326,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::RareOreVein, _) => TileVisual::RareOreVein,
         (TileKind::MiningModule, _) => TileVisual::MiningModule,
         (TileKind::LaserTurret, _) => TileVisual::LaserTurret,
+        (TileKind::Refinery, _) => TileVisual::Refinery,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

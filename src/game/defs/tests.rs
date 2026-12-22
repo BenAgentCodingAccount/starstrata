@@ -17,7 +17,7 @@ fn builtin_files_parse_and_hold_todays_numbers() {
     assert_eq!(defs.tile(TileKind::Wall).default_use, Use::Nothing);
     assert_eq!(defs.power_output(1), 20);
     assert_eq!(defs.power_output(99), 0);
-    assert_eq!(defs.item_name(99), "Unknown");
+    assert_eq!(defs.item_name(9999), "Unknown");
 }
 
 #[test]
@@ -127,7 +127,8 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::AsteroidRock,
             TileKind::RareOreVein,
             TileKind::MiningModule,
-            TileKind::LaserTurret
+            TileKind::LaserTurret,
+            TileKind::Refinery
         ]
     );
     assert_eq!(

@@ -5,7 +5,9 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage};
+use super::{
+    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, OreLoad, REFINERY_OWNER,
+};
 use crate::game::activity::build;
 use crate::game::activity::other::supplied;
 use crate::game::blueprint::{is_in_staging_range, unclaimed_missing};
@@ -15,6 +17,7 @@ use crate::game::grid::Grids;
 use crate::game::items::split_item_stack;
 use crate::game::pawn_orders::{at_stand, run, Holder, PawnOrder};
 use crate::game::power::fuel::fuel_of;
+use crate::game::refining;
 use crate::game::reservations::{delivered, reserve, ReservedFor};
 use crate::game::world::{Item, PersistId, Position};
 
@@ -24,12 +27,12 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(assignment) = world.get::<JobAssignment>(who).copied() else {
         return false;
     };
-    let Some(order) = order_for(world, who, &assignment) else {
+    let Some(order) = order_for(world, grids, who, &assignment) else {
         abort(world, who);
         return false;
     };
     let starting_fetch = assignment.stage == JobStage::Fetch && !assignment.acted;
-    if starting_fetch && at_stand(world, grids, who, &order) && !claim_part(world, who) {
+    if starting_fetch && at_stand(world, grids, who, &order) && !claim_part(world, grids, who) {
         abort(world, who);
         return false;
     }
@@ -37,7 +40,7 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(assignment) = world.get::<JobAssignment>(who).copied() else {
         return false;
     };
-    let Some(order) = order_for(world, who, &assignment) else {
+    let Some(order) = order_for(world, grids, who, &assignment) else {
         abort(world, who);
         return false;
     };
@@ -47,7 +50,12 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
 
 /// The pawn order for the stage `who` is at, or `None` when the job can't
 /// go on: its blueprint or site is gone, or the stack to fetch was taken.
-fn order_for(world: &World, who: Entity, assignment: &JobAssignment) -> Option<PawnOrder> {
+fn order_for(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    assignment: &JobAssignment,
+) -> Option<PawnOrder> {
     match (assignment.job, assignment.stage) {
         (
             JobKind::HaulToBlueprint {
@@ -91,6 +99,26 @@ fn order_for(world: &World, who: Entity, assignment: &JobAssignment) -> Option<P
             },
             stage,
         ) => super::tidy::order(world, who, (item, source, target), stage),
+        (
+            JobKind::RefineOre {
+                refinery,
+                load: Some(load),
+            },
+            JobStage::Fetch,
+        ) => {
+            let claim = world.get::<ReservedFor>(by_id(world, load.item)?);
+            let me = world.get::<PersistId>(who).map(|p| p.0);
+            let free = claim.is_none_or(|c| c.owner == REFINERY_OWNER && c.hauler == me);
+            let open = refining::is_empty(grids, refinery) && free;
+            open.then_some(PawnOrder::PickUp {
+                item: load.item,
+                from: load.source,
+            })
+        }
+        (JobKind::RefineOre { refinery, load }, _) => Some(PawnOrder::Refine {
+            item: load.map(|l| l.item),
+            at: refinery,
+        }),
         (JobKind::WorkSite { site, at }, _) => {
             let site = world.get::<ConstructionSite>(by_id(world, site)?)?;
             Some(PawnOrder::Build {
@@ -137,7 +165,7 @@ fn order_for(world: &World, who: Entity, assignment: &JobAssignment) -> Option<P
 /// How many of `item_type` the job's owner still wants fetched: what its
 /// blueprint lacks that nobody brings, or the whole items of fuel the
 /// reactor has room for.
-fn wanted(world: &World, job: &JobKind) -> u16 {
+fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
     match *job {
         JobKind::HaulToBlueprint {
             blueprint,
@@ -156,6 +184,10 @@ fn wanted(world: &World, job: &JobKind) -> u16 {
                 u16::try_from(room).unwrap_or(u16::MAX)
             }),
         JobKind::HaulToStockpile { item, target, .. } => super::tidy::wanted(world, item, target),
+        JobKind::RefineOre { refinery, load } => {
+            let item = load.and_then(|l| by_id(world, l.item));
+            item.map_or(0, |i| refining::takes(world, grids, refinery, i))
+        }
         JobKind::WorkSite { .. } => 0,
     }
 }
@@ -165,11 +197,11 @@ fn wanted(world: &World, job: &JobKind) -> u16 {
 /// blueprint, with them as its hauler. The job names the part from now on.
 /// Already claimed by them, there is nothing to do. False when nothing can
 /// be claimed.
-fn claim_part(world: &mut World, who: Entity) -> bool {
+fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(mut assignment) = world.get::<JobAssignment>(who).copied() else {
         return false;
     };
-    let wanted = wanted(world, &assignment.job);
+    let wanted = wanted(world, grids, &assignment.job);
     let (owner, (count, source_item)) = match assignment.job {
         JobKind::HaulToBlueprint {
             blueprint,
@@ -188,7 +220,11 @@ fn claim_part(world: &mut World, who: Entity) -> bool {
             ref mut count,
             ..
         } => (super::STOCKPILE_OWNER, (count, source_item)),
-        JobKind::WorkSite { .. } => return false,
+        JobKind::RefineOre {
+            load: Some(ref mut load),
+            ..
+        } => (REFINERY_OWNER, (&mut load.count, &mut load.item)),
+        JobKind::WorkSite { .. } | JobKind::RefineOre { load: None, .. } => return false,
     };
     let (Some(item), Some(me)) = (
         by_id(world, *source_item),
@@ -245,14 +281,23 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             | JobKind::RefuelReactor { source_item, .. }
             | JobKind::HaulToStockpile {
                 item: source_item, ..
+            }
+            | JobKind::RefineOre {
+                load: Some(OreLoad {
+                    item: source_item, ..
+                }),
+                ..
             },
             JobStage::Fetch,
         ) => {
             if let Some(stack) = carried::find_by_id(world, who, source_item) {
-                if let JobKind::HaulToStockpile { source, target, .. } = assignment.job {
-                    if source.grid != target.grid {
-                        crate::game::activity::other::unloading(world, who, stack.item, source);
-                    }
+                let hauled = match assignment.job {
+                    JobKind::HaulToStockpile { source, target, .. } => Some((source, target)),
+                    JobKind::RefineOre { refinery, load } => load.map(|l| (l.source, refinery)),
+                    _ => None,
+                };
+                if let Some((source, _)) = hauled.filter(|(from, to)| from.grid != to.grid) {
+                    crate::game::activity::other::unloading(world, who, stack.item, source);
                 }
                 world.entity_mut(who).insert(JobAssignment {
                     stage: JobStage::Deliver,
@@ -289,12 +334,21 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 _ => abort(world, who),
             }
         }
-        (JobKind::WorkSite { .. }, _) => {
+        (JobKind::WorkSite { .. } | JobKind::RefineOre { load: None, .. }, _) => {
             world.entity_mut(who).remove::<JobAssignment>();
         }
         (JobKind::HaulToStockpile { .. }, _) => super::tidy::delivered(world, who, assignment),
         // Loaded, it is gone from their hands; still carried, it wasn't.
-        (JobKind::RefuelReactor { source_item, .. }, _) => {
+        (
+            JobKind::RefuelReactor { source_item, .. }
+            | JobKind::RefineOre {
+                load: Some(OreLoad {
+                    item: source_item, ..
+                }),
+                ..
+            },
+            _,
+        ) => {
             if carried::find_by_id(world, who, source_item).is_some() {
                 abort(world, who);
             } else {

@@ -154,7 +154,7 @@ mod tests {
 
     #[test]
     fn item_kind_unknown() {
-        assert!(item_kind(99).is_none());
+        assert!(item_kind(9999).is_none());
     }
 
     #[test]
@@ -167,8 +167,8 @@ mod tests {
 
     #[test]
     fn item_of_kind_unknown_defaults_to_one() {
-        let item = item_of_kind(99, 3);
-        assert_eq!(item.item_type_id, 99);
+        let item = item_of_kind(9999, 3);
+        assert_eq!(item.item_type_id, 9999);
         // For unknown items, max_stack defaults to 1, so stack_count is capped at 1
         assert_eq!(item.stack_count, 1);
         assert_eq!(item.max_stack, 1);

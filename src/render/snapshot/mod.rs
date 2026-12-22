@@ -144,6 +144,7 @@ impl PlayerActionView {
                 (format!("Taking up {}", defs.subfloor(kind).name), true)
             }
             PlayerActionKind::Treat(kind) => (format!("Using {}", defs.item_name(kind)), false),
+            PlayerActionKind::Refine(kind) => (format!("Refining {}", defs.item_name(kind)), false),
         };
         Self {
             label,
@@ -463,7 +464,7 @@ pub struct AtmosView {
 
 /// Power readout for a renderer.
 ///
-/// `unpowered_machines` lists every `Machine` tile on the map that is not
+/// `unpowered_machines` lists every machine and refinery on the map that is not
 /// powered (off, unconnected or shed). Entries are `(x, y)` tile coords,
 /// sorted by `(x, y)`, matching `PowerStatus::powered`.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]

@@ -1,5 +1,6 @@
 //! One progress bar over every job under way, with its percentage: on each
-//! building site work has begun on (one bar, however many work on it), and
+//! building site work has begun on (one bar, however many work on it) and
+//! each refinery with a load begun, and
 //! above each person treating someone. Screen-sized and never darkened, so
 //! they read at any zoom; none where the possessed person can't see.
 
@@ -78,6 +79,14 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
             fill: TREAT_FILL,
             person: true,
         })
+    }));
+    let refineries = engine.refineries_in_view().into_iter();
+    out.extend(refineries.map(|r| Job {
+        at: r.middle,
+        done: r.pct as u16,
+        total: 100,
+        fill: BUILD_FILL,
+        person: false,
     }));
     out
 }
@@ -193,6 +202,25 @@ mod tests {
             .collect();
         let number = (25, TRACK);
         assert_eq!(widths, [(36, TRACK), (17, BUILD_FILL), number]);
+    }
+
+    #[test]
+    fn a_refinery_shows_how_far_its_load_is() {
+        let (mut engine, mut snapshot, camera, (x, y)) = scene(40.0);
+        let ticks = engine.defs().refining.recipe(96).unwrap().ticks;
+        let level = engine.base_level_mut();
+        level
+            .tile_map
+            .set_tile(x, y, crate::game::world::TileKind::Refinery)
+            .unwrap();
+        let load = crate::game::refining::Refining {
+            ore: 96,
+            count: 2,
+            done: ticks * 50,
+        };
+        level.refining.insert((x, y), load);
+        push_job_bars(&mut snapshot, &engine, &camera);
+        assert_eq!(texts(&snapshot), ["25%"]);
     }
 
     #[test]

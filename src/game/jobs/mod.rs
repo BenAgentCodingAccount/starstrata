@@ -1,6 +1,6 @@
 //! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
 //! the player's grids (fuel for reactors, materials to bring to blueprints,
-//! sites to work on, and, last, loose items to tidy onto stockpiles),
+//! sites to work on, ore to refine, and, last, loose items to tidy onto stockpiles),
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
 //! free to take it, and [`steps`] carries it out a tick at a time, through
 //! the same walking and acting as pawn orders
@@ -65,6 +65,13 @@ pub enum JobKind {
         source_item: u64,
         count: u16,
     },
+    /// Fetch ore as `load` says, put it into the refinery at `refinery` and
+    /// work at it until it is done ([`crate::game::refining`]); with no
+    /// `load`, work off what is in it.
+    RefineOre {
+        refinery: Position,
+        load: Option<OreLoad>,
+    },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
     /// into its storage unit, or onto the floor.
@@ -75,6 +82,18 @@ pub enum JobKind {
         target: Position,
     },
 }
+
+/// Ore to fetch for a refinery: `count` of the stack `item` at `source`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OreLoad {
+    pub source: Position,
+    pub item: u64,
+    pub count: u16,
+}
+
+/// The claim's owner on ore carried to a refinery: a tile, so no thing with
+/// a `PersistId` either.
+pub const REFINERY_OWNER: u64 = u64::MAX;
 
 /// The claim's owner on a stack carried to a stockpile: no thing, so no
 /// `PersistId` (they start at 1).
@@ -88,6 +107,7 @@ impl JobKind {
             | Self::RefuelReactor { source, .. }
             | Self::HaulToStockpile { source, .. } => source,
             Self::WorkSite { at, .. } => at,
+            Self::RefineOre { refinery, load } => load.map_or(refinery, |l| l.source),
         }
     }
 
@@ -106,6 +126,7 @@ impl JobKind {
                 ..
             } => Some((reactor, source_item)),
             Self::HaulToStockpile { item, .. } => Some((STOCKPILE_OWNER, item)),
+            Self::RefineOre { load, .. } => load.map(|l| (REFINERY_OWNER, l.item)),
             Self::WorkSite { .. } => None,
         }
     }
@@ -116,6 +137,7 @@ impl JobKind {
             Self::HaulToBlueprint { count, .. }
             | Self::RefuelReactor { count, .. }
             | Self::HaulToStockpile { count, .. } => count,
+            Self::RefineOre { load, .. } => load.map_or(0, |l| l.count),
             Self::WorkSite { .. } => 0,
         }
     }
@@ -125,8 +147,9 @@ impl JobKind {
         match self {
             Self::HaulToBlueprint { .. }
             | Self::RefuelReactor { .. }
+            | Self::RefineOre { load: Some(_), .. }
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
-            Self::WorkSite { .. } => JobStage::Work,
+            Self::WorkSite { .. } | Self::RefineOre { load: None, .. } => JobStage::Work,
         }
     }
 }
@@ -138,7 +161,7 @@ pub enum JobStage {
     Fetch,
     /// Carrying it to the target and putting it down (or loading it in).
     Deliver,
-    /// Working on the site.
+    /// Working on the site, or at the refinery.
     Work,
 }
 
@@ -192,11 +215,20 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
     if in_hazard(world, grids, who, here, job.start()) {
         return None;
     }
+    // Nor to a refinery whose fumes nobody has cleared.
+    if let JobKind::RefineOre { refinery, .. } = *job {
+        let level = grids.get(refinery.grid)?.level(refinery.z)?;
+        let front = level.tile_map.heading(refinery.x, refinery.y);
+        let (x, y) = front.step(refinery.x, refinery.y)?;
+        if in_hazard(world, grids, who, here, refinery.with_xy(x, y)) {
+            return None;
+        }
+    }
     steps_to(world.resource::<Defs>(), grids, here, job.start())
 }
 
 /// The skilled work `job` is, if any (hauling is anyone's): the site's
-/// kind of work, or refuelling.
+/// kind of work, refuelling, or refining.
 pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
     match *job {
         JobKind::WorkSite { site, .. } => {
@@ -204,6 +236,7 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
             Some(skills::work_of(world.resource::<Defs>(), action))
         }
         JobKind::RefuelReactor { .. } => Some(skills::Work::Refuel),
+        JobKind::RefineOre { .. } => Some(skills::Work::Refine),
         JobKind::HaulToBlueprint { .. } | JobKind::HaulToStockpile { .. } => None,
     }
 }

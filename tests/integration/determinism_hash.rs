@@ -278,7 +278,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// cable spurs, so the tiles, power and light all differ.
 /// Updated because the demo station was rebuilt from floor plans: a west
 /// wing, furniture, windows, cable runs and wall lights in every room, a
-/// reactor hall of 14 reactors below and a lounge above, and a bigger
+/// reactor hall of 17 reactors below and a lounge above, and a bigger
 /// shuttle and outpost, so the tiles, entities, power and light all differ.
 /// Updated for bodies (SAVE_VERSION 31): the player and crew carry a saved
 /// `Body`, and two sets of EVA gear start in the storage room's units, so
@@ -358,9 +358,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// are part of the state.
 /// Updated for storage and machines used from the front only (SAVE_VERSION 77):
 /// four of them face another way, and crew stand before a unit, not on it.
-/// Updated for the sides things are used from (SAVE_VERSION 78): the
-/// lockers moved to the walls and hold things.
-const DEMO_SCENE_HASH_1000: u64 = 5035147696865799430;
+/// Updated for refineries (SAVE_VERSION 79): the station has one in place of
+/// the lab, and three more reactors for it.
+const DEMO_SCENE_HASH_1000: u64 = 9497663975875099548;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -494,7 +494,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// cable spurs, so the tiles, power and light all differ.
 /// Updated because the demo station was rebuilt from floor plans: a west
 /// wing, furniture, windows, cable runs and wall lights in every room, a
-/// reactor hall of 14 reactors below and a lounge above, and a bigger
+/// reactor hall of 17 reactors below and a lounge above, and a bigger
 /// shuttle and outpost, so the tiles, entities, power and light all differ.
 /// Updated for bodies (SAVE_VERSION 31): the player and crew carry a saved
 /// `Body`, and two sets of EVA gear start in the storage room's units, so
@@ -563,9 +563,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// are part of the state.
 /// Updated for storage and machines used from the front only (SAVE_VERSION 77):
 /// four of them face another way, and crew stand before a unit, not on it.
-/// Updated for the sides things are used from (SAVE_VERSION 78): the
-/// lockers moved to the walls and hold things.
-const DEMO_CREW_HASH_3000: u64 = 5659252221406170418;
+/// Updated for refineries (SAVE_VERSION 79): the station has one in place of
+/// the lab, and three more reactors for it.
+const DEMO_CREW_HASH_3000: u64 = 10995379309027796905;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -636,8 +636,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     assert!(units > 0, "the storage room has storage units");
     assert_eq!(
         ids.len(),
-        29 + units + carried,
-        "demo scene has 1 player + 4 crew + 5 ground items + 18 reactors + the \
+        32 + units + carried,
+        "demo scene has 1 player + 4 crew + 5 ground items + 21 reactors + the \
          derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -771,8 +771,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     assert_eq!(crew_count, 4, "exactly 4 crew");
     assert_eq!(item_count, 5, "exactly 5 items on the ground");
     assert_eq!(
-        reactor_count, 18,
-        "15 reactors on the station (engineering and the hall below), one on the shuttle, one on the outpost and one on the derelict"
+        reactor_count, 21,
+        "18 reactors on the station (engineering and the hall below), one on the shuttle, one on the outpost and one on the derelict"
     );
 
     // Verify hash matches

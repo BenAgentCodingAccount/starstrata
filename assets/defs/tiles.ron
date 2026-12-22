@@ -134,6 +134,10 @@
     (kind: AsteroidRock, name: "Asteroid rock", stops_shots: true, walkable: false, glow: 11, light_color: (190, 200, 230), ores: [(96, 16), (97, 3), (98, 1)], toughness: Some((integrity: 600, threshold: 40)), sprite: "tiles/rock"),
     (kind: RareOreVein, name: "Rare ore vein", stops_shots: true, walkable: false, glow: 12, light_color: (200, 190, 240), ores: [(96, 1), (97, 5), (98, 4)], toughness: Some((integrity: 900, threshold: 50)), sprite: "tiles/ore_vein"),
     (kind: MiningModule, name: "Mining module", stops_shots: true, walkable: false, power_draw: 12, heading: (oriented: true, sprite_per_heading: true), light: 6, light_color: (255, 200, 120), mining: Some((range_tiles: 6, mine_ticks: 100, yield_per_cycle: 2, helm_pct: 200, mounts_on: [Wall])), toughness: Some((integrity: 200, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/mining_module"),
+    // Turns ore into what is built with (refining.ron), fouling the air. It
+    // draws twice what the shuttle's reactor puts out (20): it takes a
+    // station's.
+    (kind: Refinery, name: "Refinery", stops_shots: true, walkable: false, default_use: Toggle, power_draw: 40, heading: (sprite_per_heading: true, used_from: Front), light: 5, light_color: (255, 150, 80), toughness: Some((integrity: 250, threshold: 15, salvage: [(4, 2)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/refinery"),
     // Shoots the enemies of its grid's owner (src/game/turrets).
     (kind: LaserTurret, name: "Laser turret", stops_shots: true, walkable: false, power_draw: 6, heading: (oriented: true, sprite_per_heading: true), light: 3, light_color: (255, 130, 110), turret: Some((range_tiles: 14, arc: 360, fire_cooldown_ticks: 8, spread: 100, mounts_on: [Wall], shot: (speed: 1500, range: 18, damage: 18, kind: Burn))), toughness: Some((integrity: 250, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/laser_turret"),
     (kind: BrokenWindow, name: "Broken window", room: Bound, cross_ticks: 8, path_cost: 30, glass: Some((color: (200, 235, 245), opacity: 200)), sprite: "tiles/window_broken"),

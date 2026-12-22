@@ -44,6 +44,9 @@ pub struct Level {
     /// The ticks each laser turret waits before its next shot, by `(x, y)`
     /// ([`crate::game::turrets`]). Saved.
     pub turrets: crate::game::turrets::Cooling,
+    /// The ore in each loaded refinery and how far it is, by `(x, y)`
+    /// ([`crate::game::refining`]). Saved.
+    pub refining: crate::game::refining::Loads,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
     /// tile goes back to its definition. Changed only through the methods
@@ -88,6 +91,7 @@ impl Level {
             batteries: BTreeMap::new(),
             mining: BTreeMap::new(),
             turrets: BTreeMap::new(),
+            refining: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),

@@ -192,14 +192,16 @@ impl TilemapRenderer {
         if kind == TileKind::Ladder {
             visual = ladder_visual(snapshot.ladder_look_at(tx, ty));
         }
-        if kind == TileKind::Machine && unpowered.contains(&(tx, ty)) {
-            visual = TileVisual::MachineOff;
+        // Without a picture for it (`machine_off.png`), an unpowered machine
+        // draws its normal look under a dark overlay.
+        let mut dim = false;
+        if unpowered.contains(&(tx, ty)) {
+            if let Some(off) = visual.unpowered() {
+                dim = self.tile_sprites[off.index()].is_none();
+                visual = if dim { visual } else { off };
+            }
         }
-        // Without `machine_off.png`, an unpowered machine draws its normal
-        // look under a dark overlay.
-        let dim = visual == TileVisual::MachineOff
-            && self.tile_sprites[TileVisual::MachineOff.index()].is_none();
-        let base_visual = if dim { TileVisual::Machine } else { visual };
+        let base_visual = visual;
 
         let mut flip_x = false;
         let source = if let Some(images) = &self.tile_sprites[base_visual.index()] {
@@ -207,7 +209,7 @@ impl TilemapRenderer {
             flip_x = pick.flip_x;
             TileSource::Sprite(SpriteSlot::Tile(base_visual, pick.image))
         } else if dim {
-            TileSource::Style(self.styles[TileKind::Machine as usize])
+            TileSource::Style(self.styles[kind as usize])
         } else {
             TileSource::Style(match (kind, state) {
                 (TileKind::Door, Some(TileState::Door { open: true })) => self.door_open_style,
