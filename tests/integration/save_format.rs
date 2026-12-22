@@ -516,6 +516,7 @@ fn sample_defs() -> starstrata::game::Defs {
             heading: starstrata::game::heading::HeadingDef {
                 oriented: true,
                 sprite_per_heading: true,
+                front_only: false,
                 mirror_west: false,
             },
             vertical: starstrata::game::defs::Vertical {
@@ -580,6 +581,7 @@ fn sample_defs() -> starstrata::game::Defs {
             heading: starstrata::game::heading::HeadingDef {
                 oriented: true,
                 sprite_per_heading: true,
+                front_only: false,
                 mirror_west: false,
             },
             light: 10,
@@ -629,6 +631,7 @@ fn sample_defs() -> starstrata::game::Defs {
             heading: starstrata::game::heading::HeadingDef {
                 oriented: true,
                 sprite_per_heading: true,
+                front_only: false,
                 mirror_west: false,
             },
             sprite: "entities/crew_engineer".to_string(),
@@ -1166,6 +1169,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // a front (`heading` in the tile definitions; an older save's are
     // brought up to date as it loads). Saves of 71 to 75 still load.
     (76, 0x8d8a_ae3b_2d4b_e5e5),
+    // 77: what is worked by hand is used from its front only (`front_only` in
+    // a definition's `heading`); an older save's are brought up to date, and
+    // what faces a wall in an older save is turned to an open side
+    // as it loads. Saves of 71 to 76 still load.
+    (77, 0x1ef6_6fca_35a6_51bd),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

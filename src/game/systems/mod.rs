@@ -136,7 +136,7 @@ pub(crate) fn settle_changed_tile(
 ) -> Vec<(u16, u16)> {
     let defs = world.resource::<crate::game::defs::Defs>();
     let refund = crate::game::fixtures::prune_around(defs, tile_map, at.x, at.y);
-    crate::game::storage::sync_tile(world, at, tile_map.tile(at.x, at.y));
+    crate::game::storage::sync_tile(world, at, crate::game::storage::Stands::on(tile_map, &at));
     push_items_off(world, at, tile_map);
     let mut changed =
         world.get_resource_or_insert_with(crate::game::collapse::ChangedTiles::default);

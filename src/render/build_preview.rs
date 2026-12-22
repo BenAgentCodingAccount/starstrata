@@ -1,5 +1,6 @@
 //! What building would do, before it is done: each thing that would be
-//! planned as its ghost (`snapshot/ghosts.rs`), red where it can't go; and
+//! planned as its ghost (`snapshot/ghosts.rs`), red where it can't go and
+//! amber where it could not be used, its front blocked; and
 //! for the tools that take a box a see-through square on each tile, amber
 //! where something would be taken down or a blueprint cancelled. Drawn on
 //! each tile's own grid.
@@ -49,7 +50,17 @@ fn plan_ghost(engine: &GameEngine, plan: &Plan) -> Ghost {
     let action = plan.action.unwrap_or(plan.wanted);
     let ghost = Ghost::planned(engine.defs(), plan.at.xy(), action, plan.facing);
     if plan.can_be_built() {
-        return ghost;
+        if !plan.front_blocked {
+            return ghost;
+        }
+        let (fill, edge) = PreviewTile::Remove.colors();
+        return Ghost {
+            color: (255, 200, 120, 235),
+            front: Some(edge),
+            fill: Some(fill),
+            edge: Some(edge),
+            ..ghost
+        };
     }
     let (fill, edge) = PreviewTile::Blocked.colors();
     // A fixture that can't hang anywhere there has no side to show on.
@@ -102,6 +113,22 @@ mod tests {
         };
         assert!(good.picture.is_some() && good.fill.is_none());
         assert_eq!(bad.fill, Some(PreviewTile::Blocked.colors().0));
+    }
+
+    #[test]
+    fn a_machine_facing_a_wall_is_amber() {
+        use crate::game::construction::Structure;
+        use crate::game::world::{Heading, TileKind};
+        let mut engine = GameEngine::new_with_test_room();
+        let at = Position::primary(5, 5);
+        engine
+            .tile_map_mut()
+            .set_tile(5, 6, TileKind::Wall)
+            .unwrap();
+        let machine = SiteAction::Build(Structure::Machine);
+        let fill = |turned| plan_ghost(&engine, &engine.plan_line(at, at, machine, turned)[0]).fill;
+        assert_eq!(fill(None), Some(PreviewTile::Remove.colors().0));
+        assert_eq!(fill(Some(Heading::N)), None);
     }
 
     #[test]

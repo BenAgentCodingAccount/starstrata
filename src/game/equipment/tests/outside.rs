@@ -15,7 +15,10 @@ fn unit(w: &mut World) -> Entity {
         w,
         (
             FEET.with_xy(FEET.x + 1, FEET.y),
-            StorageUnit(TileKind::Storage),
+            StorageUnit {
+                kind: TileKind::Storage,
+                front: None,
+            },
         ),
     )
 }
@@ -59,7 +62,10 @@ fn a_container_two_tiles_away_is_out_of_reach() {
         &mut w,
         (
             FEET.with_xy(FEET.x + 2, FEET.y),
-            StorageUnit(TileKind::Storage),
+            StorageUnit {
+                kind: TileKind::Storage,
+                front: None,
+            },
         ),
     );
     let food = hold(&mut w, me, 2, 1);

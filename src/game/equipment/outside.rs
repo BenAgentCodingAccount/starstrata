@@ -6,7 +6,8 @@
 //! one of the eight around it, whichever way they face: an opened
 //! container stays open while its opener turns, and closes once they walk
 //! away. Picking a container itself up keeps the narrower pick-up reach
-//! (the tile and the three in front).
+//! (the tile and the three in front). A storage unit with a front is reached
+//! into from that side only ([`crate::game::front`]).
 //!
 //! The rules ([`super::rules`]) move items into and out of these as into
 //! carried containers; what is inside one has no `Position` and is named
@@ -16,7 +17,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::carried::contents;
-use super::{Carried, Location};
+use super::{Carried, Location, StorageUnit};
 use crate::game::defs::{Defs, StorageDef};
 use crate::game::read;
 use crate::game::storage;
@@ -47,11 +48,21 @@ pub fn in_reach(world: &World, who: Entity, at: &Position) -> bool {
     at.grid == me.grid && at.z == me.z && dx.abs() <= REACH && dy.abs() <= REACH
 }
 
+/// Whether `who`, within reach of the container `it` on `at`, is on the
+/// side it is used from.
+fn from_its_front(world: &World, who: Entity, it: Entity, at: &Position) -> bool {
+    let front = world.get::<StorageUnit>(it).and_then(|u| u.front);
+    world
+        .get::<Position>(who)
+        .is_some_and(|me| crate::game::front::reaches(front, at.xy(), me.xy()))
+}
+
 /// The outside containers `who` can reach into, by `PersistId`: each
 /// placed entity (it has a `Position`) that is a container.
 pub fn reachable(world: &World, who: Entity) -> Vec<Entity> {
     let mut found: Vec<(u64, Entity)> = read::with::<Position>(world)
         .filter(|(e, pos)| in_reach(world, who, pos) && storage_def(world, e.id()).is_some())
+        .filter(|(e, pos)| from_its_front(world, who, e.id(), pos))
         .filter_map(|(e, _)| e.get::<PersistId>().map(|p| (p.0, e.id())))
         .collect();
     found.sort_unstable();

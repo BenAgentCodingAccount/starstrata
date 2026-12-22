@@ -13,7 +13,7 @@ use bevy_ecs::world::World;
 use super::{JobAssignment, JobKind};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
-use crate::game::equipment::Contents;
+use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::grid::Grids;
 use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand};
@@ -154,7 +154,7 @@ pub(super) fn drop_target(
 /// for a blueprint, or a reactor): lying loose, or in a container that
 /// lies somewhere, on the player's grids only (never a derelict's, docked
 /// or not: salvage is by order), and that crew can walk to from `to`
-/// (across docks; picked up from its tile, or from beside it where nobody
+/// (across docks; not in a storage unit nobody can stand before; picked up from its tile, or from beside it where nobody
 /// can stand, as [`crate::game::pawn_orders::path_to`] goes). The nearest
 /// by steps, found by one search out from `to`; the lowest `PersistId` of
 /// those on the first tile reached. `(where it is, its PersistId)`; `None`
@@ -162,6 +162,9 @@ pub(super) fn drop_target(
 fn source(world: &World, grids: &Grids, kind: u16, to: Position) -> Option<(Position, u64)> {
     let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
         .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
+        .filter(|&(e, _)| {
+            world.get::<StorageUnit>(e).is_none() || storage::can_be_used(world, grids, e)
+        })
         .collect();
     let contents = |container: Entity| world.get::<Contents>(container);
     let place = |item: Entity| {

@@ -52,6 +52,13 @@ Someone possessed has the same with their build screen (B): what is picked shows
 on the tile in front of them, its front toward them until R turns it. The camera
 moves aside while it is open, so the menu doesn't cover them.
 
+**Fronts.** What is worked by hand (machines, helms, storage, rechargers, body
+scanners) is used only from the side it faces, by the possessed and by crew. A
+plan whose front is blocked by a wall or furniture is amber, and says "Front is
+blocked"; it can be planned all the same. Beds, sleepers, tables and IV stands are
+reached from all round, and anything is built, mended and taken apart from any
+side (`src/game/front.rs`).
+
 ## The activity log
 
 - Closed it is one slim bar with the newest line, so it never takes the screen; open it is at most 680 x 560.

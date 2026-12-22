@@ -47,13 +47,13 @@ fn from_sim_state_restores_layers_on_a_map_over_65535_tiles() {
 fn save_load_keeps_machine_state_and_power_status() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Switch off the machine at (95, 76): place player west of it, facing right.
+    // Switch off the machine at (95, 76): stand the player at its front, south of it.
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 94;
-            pos.y = 76;
+            pos.x = 95;
+            pos.y = 77;
         }
-        engine.ecs.entity_mut(player).insert(Heading::E);
+        engine.ecs.entity_mut(player).insert(Heading::N);
     }
     engine.enqueue(PlayerCommand::Interact);
     engine.tick();

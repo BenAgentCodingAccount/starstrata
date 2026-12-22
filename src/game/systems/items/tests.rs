@@ -303,7 +303,7 @@ fn things_go_in_and_out_of_a_storage_unit_in_a_tick() {
     // A pistol, an EVA suit and a ration, in three of the storage room's.
     for (x, y, kind) in [(85, 100, 85), (84, 100, 27), (70, 100, 2)] {
         let at = Position::primary(x, y);
-        *engine.ecs.get_mut::<Position>(player).unwrap() = at;
+        *engine.ecs.get_mut::<Position>(player).unwrap() = at.with_xy(x, y + 1);
         let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
         let pid = |e: &GameEngine, id| e.ecs.get::<PersistId>(id).unwrap().0;
         let item = *contents(&engine.ecs, unit)
@@ -335,7 +335,7 @@ fn a_syringe_fills_from_a_bottle_inside_a_storage_unit() {
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
     let at = Position::primary(80, 100);
-    *engine.ecs.get_mut::<Position>(player).unwrap() = at;
+    *engine.ecs.get_mut::<Position>(player).unwrap() = at.with_xy(80, 101);
     let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
     let find = |kind| {
         let held = contents(&engine.ecs, unit).iter();

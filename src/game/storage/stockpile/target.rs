@@ -10,7 +10,7 @@
 //! 4. any other floor tile.
 //!
 //! Within the tier, the one nearest the item by steps, across docks
-//! (a unit is reached from beside it); ties go to the tile reached first,
+//! (a unit nobody can stand before is not used); ties go to the tile reached first,
 //! then by `(grid, z, y, x)`. Floor drops don't merge stacks: tier 3 only
 //! keeps like with like.
 
@@ -107,6 +107,7 @@ impl Stockpiles {
             }
             let coming = self.incoming.get(&at).copied();
             let tier = match (unit, self.loose.get(&at)) {
+                (Some(unit), _) if !super::super::can_be_used(world, grids, unit) => None,
                 (Some(unit), _) => {
                     let room = room_ahead(world, item, unit, coming.unwrap_or(0));
                     (room > 0).then_some(0)

@@ -31,6 +31,7 @@ pub mod equipment;
 pub mod facing;
 pub mod fire;
 pub mod fixtures;
+pub mod front;
 pub mod grid;
 pub mod guns;
 pub mod heading;

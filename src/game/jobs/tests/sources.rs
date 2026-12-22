@@ -87,6 +87,18 @@ fn a_stack_walled_off_is_passed_over_for_one_crew_can_reach() {
     assert!(matches!(taken.job, JobKind::HaulToBlueprint { source, .. } if source == reachable));
 }
 
+/// Storage facing the room's wall can't be used: what is in it is no
+/// source, and nothing waits on it.
+#[test]
+fn steel_in_storage_with_its_front_blocked_is_not_fetched() {
+    let (mut engine, who) = room();
+    stored_steel(&mut engine, (8, 8), 5);
+    blueprint(&mut engine, (3, 6), wall());
+    assert_eq!(haul_sources(&mut engine), []);
+    engine.tick();
+    assert!(job(&engine, who).is_none());
+}
+
 #[test]
 fn a_reactor_never_waits_on_fuel_out_of_reach_nor_holds_up_other_jobs() {
     let (mut engine, who) = room();
@@ -94,7 +106,7 @@ fn a_reactor_never_waits_on_fuel_out_of_reach_nor_holds_up_other_jobs() {
     // Fuel on a ship of the player's that is not docked: out of reach.
     let ship = far_grid(&mut engine, GridOwner::Player);
     loose(&mut engine, FUEL, 2, Position::new(ship, 1, 1, 0));
-    stored_steel(&mut engine, (8, 8), 5);
+    stored_steel(&mut engine, (8, 7), 5);
     blueprint(&mut engine, (3, 6), wall());
     let jobs = board(&mut engine);
     assert!(

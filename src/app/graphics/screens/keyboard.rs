@@ -111,8 +111,12 @@ impl Screen for BuildScreen {
                 cx.ui.say("Its back must be against a hull wall");
             }
             BuildEffect::Enqueue(cmd) => {
+                let blocked = self.plan(cx.engine).is_some_and(|p| p.front_blocked);
                 cx.engine.enqueue(cmd);
-                if let Some(hint) = build_hint(&cmd) {
+                if blocked {
+                    cx.ui
+                        .say("Front is blocked: turn it (R) or clear the way to use it");
+                } else if let Some(hint) = build_hint(&cmd) {
                     cx.ui.say(hint);
                 }
                 return Outcome::Close;

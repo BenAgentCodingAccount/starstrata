@@ -7,7 +7,10 @@
 //                Scan (read whoever lies on it)
 //   power_draw:  power a powered tile uses per tick while on (default 0);
 //                only machines and lamps take power today
-//   heading:     (oriented: bool, sprite_per_heading: bool, mirror_west: bool)
+//   heading:     (oriented: bool, sprite_per_heading: bool, mirror_west: bool,
+//                front_only: bool)
+//                front_only: used from the side it faces and no other
+//                (src/game/front.rs);
 //                oriented: behaviour depends on its heading;
 //                sprite_per_heading: drawn from _s/_n/_e images;
 //                mirror_west: west is the mirrored _e (default true).
@@ -101,13 +104,13 @@
     (kind: Floor, name: "Floor", sprite: "tiles/floor"),
     (kind: Door, name: "Door", stops_shots: true, default_use: Toggle, blocks_light: true, room: Bound, toughness: Some((integrity: 250, threshold: 25, debris: [(4, 1)])), damage_art: Structure, sprite: "tiles/door"),
     (kind: Airlock, name: "Airlock", stops_shots: true, default_use: Toggle, blocks_light: true, room: Bound, toughness: Some((integrity: 400, threshold: 35, resist: [(Burn, 30)], debris: [(4, 2)])), damage_art: Structure, sprite: "tiles/airlock"),
-    (kind: Machine, name: "Machine", stops_shots: true, default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true), light: 6, light_color: (170, 205, 255), toughness: Some((integrity: 150, threshold: 12, salvage: [(5, 2)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/machine"),
-    (kind: Storage, name: "Storage", heading: (sprite_per_heading: true), stops_shots: true, default_use: Browse, storage: Some((capacity_ml: 100000, max_item_ml: 25000)), sprite: "tiles/storage"),
+    (kind: Machine, name: "Machine", stops_shots: true, default_use: Toggle, power_draw: 8, heading: (sprite_per_heading: true, front_only: true), light: 6, light_color: (170, 205, 255), toughness: Some((integrity: 150, threshold: 12, salvage: [(5, 2)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/machine"),
+    (kind: Storage, name: "Storage", heading: (sprite_per_heading: true, front_only: true), stops_shots: true, default_use: Browse, storage: Some((capacity_ml: 100000, max_item_ml: 25000)), sprite: "tiles/storage"),
     (kind: Ground, name: "Ground", room: Outside, sprite: "tiles/ground"),
     (kind: Space, name: "Space", walkable: false, vertical: (light: true, sight: true), room: Outside, collides: false, sprite: "tiles/space"),
     (kind: Subfloor, name: "Subfloor", sprite: "tiles/subfloor"),
     (kind: Lamp, name: "Lamp", heading: (sprite_per_heading: true), power_draw: 2, light: 15, light_color: (255, 236, 205), toughness: Some((integrity: 40, threshold: 5, debris: [(5, 1)])), damage_art: Machine, sprite: "tiles/lamp"),
-    (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true), toughness: Some((integrity: 200, threshold: 15, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/helm"),
+    (kind: Helm, name: "Helm", default_use: Pilot, heading: (sprite_per_heading: true, front_only: true), toughness: Some((integrity: 200, threshold: 15, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/helm"),
     (kind: Open, name: "Open space", walkable: false, vertical: (fall: true, air: true, light: true, sight: true), collides: false),
     (kind: Stairs, name: "Stairs", heading: (sprite_per_heading: true), sprite: "tiles/stairs"),
     (kind: Ladder, name: "Ladder", vertical: (air: true, light: true, sight: true), sprite: "tiles/ladder"),
@@ -121,8 +124,8 @@
     (kind: MedicalBed, name: "Medical bed", heading: (sprite_per_heading: true), toughness: Some((integrity: 100, threshold: 10, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/medical_bed"),
     (kind: IvStand, name: "IV stand", heading: (sprite_per_heading: true), toughness: Some((integrity: 40, threshold: 6)), damage_art: Machine, sprite: "tiles/iv_stand"),
     (kind: Sleeper, name: "Sleeper", stops_shots: true, power_draw: 6, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/sleeper"),
-    (kind: BodyScanner, name: "Body scanner", stops_shots: true, default_use: Scan, power_draw: 4, heading: (sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/body_scanner"),
-    (kind: Recharger, name: "Recharger", stops_shots: true, default_use: Browse, power_draw: 4, heading: (sprite_per_heading: true), light: 3, light_color: (150, 255, 170), storage: Some((capacity_ml: 700, max_item_ml: 600, allows: ["rechargeable"])), recharge_ticks: 20, toughness: Some((integrity: 120, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/recharger"),
+    (kind: BodyScanner, name: "Body scanner", stops_shots: true, default_use: Scan, power_draw: 4, heading: (sprite_per_heading: true, front_only: true), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/body_scanner"),
+    (kind: Recharger, name: "Recharger", stops_shots: true, default_use: Browse, power_draw: 4, heading: (sprite_per_heading: true, front_only: true), light: 3, light_color: (150, 255, 170), storage: Some((capacity_ml: 700, max_item_ml: 600, allows: ["rechargeable"])), recharge_ticks: 20, toughness: Some((integrity: 120, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/recharger"),
     (kind: Scrubber, name: "Scrubber", heading: (sprite_per_heading: true), power_draw: 1, life_support: Some(Scrub(per_tick: 600, reach: 3)), toughness: Some((integrity: 100, threshold: 10, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/vent"),
     (kind: OxygenGenerator, name: "Oxygen generator", heading: (sprite_per_heading: true), stops_shots: true, power_draw: 2, light: 2, light_color: (140, 190, 255), life_support: Some(Oxygen(per_tick: 600, up_to_pa: 21000, reach: 3)), toughness: Some((integrity: 120, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/oxygen_generator"),
     // Wrecks. A broken machine stops shots only where the whole one did.

@@ -254,6 +254,7 @@ impl GameEngine {
         let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
         let derelict = engine.spawn_derelict();
         engine.spawn_belt();
+        engine.turn_to_open_sides();
         // Every storage tile of every grid gets its hidden container, and
         // the station's and the derelict's are stocked.
         crate::game::storage::spawn_units(&mut engine.ecs);
@@ -263,6 +264,15 @@ impl GameEngine {
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
+    }
+
+    /// Turn what is used from the front to an open side where its front is
+    /// blocked ([`crate::game::front`]).
+    pub fn turn_to_open_sides(&mut self) {
+        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
+            crate::game::front::turn_to_open(world.resource::<crate::game::Defs>(), grids);
+            crate::game::storage::note_kinds(world, grids);
+        });
     }
 
     /// Mark the stockpiles the station and the `shuttle` start with

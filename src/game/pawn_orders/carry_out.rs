@@ -372,9 +372,35 @@ fn free_stands(
     }
 }
 
+/// The side of the storage unit that `order` takes from or puts into, if it
+/// is used from one side only.
+fn unit_front(world: &World, order: &PawnOrder) -> Option<Heading> {
+    let unit = storage::unit_at(world, order.at())?;
+    let uses_it = match *order {
+        PawnOrder::PickUp { item, .. } => outside::inside(world, unit).iter().any(|c| {
+            world
+                .get::<PersistId>(c.item)
+                .is_some_and(|id| id.0 == item)
+        }),
+        PawnOrder::Drop { .. } => true,
+        _ => false,
+    };
+    let front = world
+        .get::<crate::game::equipment::StorageUnit>(unit)?
+        .front;
+    front.filter(|_| uses_it)
+}
+
 /// Where `order` can be done from.
 fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
     let at = order.at();
+    if let Some(front) = unit_front(world, order) {
+        let before = at.faced(front).map(|(x, y)| at.with_xy(x, y));
+        return before
+            .map(|p| (p, Some(front.opposite())))
+            .into_iter()
+            .collect();
+    }
     let on_it = can_stand(world.resource::<Defs>(), grids, at);
     match *order {
         PawnOrder::Move(_) => vec![(at, None)],

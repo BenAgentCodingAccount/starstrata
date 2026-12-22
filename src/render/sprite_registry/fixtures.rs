@@ -21,6 +21,7 @@ pub const DARK_SUFFIX: &str = "_off";
 pub(super) const FIXTURE_HEADING: HeadingDef = HeadingDef {
     oriented: true,
     sprite_per_heading: true,
+    front_only: false,
     mirror_west: true,
 };
 

@@ -240,7 +240,11 @@ fn storage_spills_and_wall_lights_sites_and_objects_give_their_cost() {
     let mut engine = ship(2, 1);
     let isle = at(ISLE, 1);
     set(&mut engine, isle, TileKind::Storage);
-    crate::game::storage::sync_tile(&mut engine.ecs, isle, Some(TileKind::Storage));
+    crate::game::storage::sync_tile(
+        &mut engine.ecs,
+        isle,
+        Some(crate::game::storage::Stands(TileKind::Storage, Heading::S)),
+    );
     let unit = unit_at(&engine.ecs, isle).unwrap();
     let apple = engine.defs().new_item(1, 1);
     let id = engine.spawn_with_id(apple);
