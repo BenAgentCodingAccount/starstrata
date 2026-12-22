@@ -1,0 +1,189 @@
+//! Flying to every kind of site there is, and what is made there.
+
+use super::super::sites::{IntelLevel, SCANNED};
+use super::super::transit::NOT_SCANNED;
+use super::*;
+use crate::game::defs::Defs;
+use crate::game::demo_scene::SHUTTLE_HELM;
+use crate::game::dock::undock;
+use crate::game::equipment::Contents;
+use crate::game::power::fuel::fuel_of;
+use crate::game::test_support::*;
+use crate::game::world::{Decoration, Piloting, PlayerCommand};
+
+const SHIP: GridId = GridId(1);
+
+/// A game on the map of `seed`, the player at the helm of the shuttle,
+/// clear of everything.
+fn flown(seed: u64) -> GameEngine {
+    let mut engine = GameEngine::new_game(Defs::builtin().clone(), seed);
+    undock(engine.grids_mut(), SHIP, |_| false).unwrap();
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.transform = GridTransform::at_tile(70, -40, 0);
+    let (hx, hy) = SHUTTLE_HELM;
+    let player = engine.player().unwrap();
+    engine.ecs.entity_mut(player).insert((
+        Position::new(SHIP, hx, hy + 1, 0),
+        Heading::N,
+        Piloting::new(SHIP, 0, SHUTTLE_HELM),
+    ));
+    engine
+}
+
+fn go(engine: &mut GameEngine, to: SectorId) -> Option<&'static str> {
+    engine.enqueue(PlayerCommand::Transit { to });
+    engine.tick();
+    engine.take_notice()
+}
+
+/// Off to one side, clear of whatever is there.
+fn get_clear(engine: &mut GameEngine) {
+    let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.transform = GridTransform::at_tile(0, -300, 0);
+}
+
+fn fuel(engine: &GameEngine) -> u32 {
+    read::with::<Decoration>(&engine.ecs)
+        .filter(|(e, _)| e.get::<Position>().is_some_and(|p| p.grid == SHIP))
+        .find_map(|(e, _)| fuel_of(&engine.ecs, e.id()))
+        .unwrap()
+        .0
+}
+
+fn of_kind(engine: &GameEngine, kind: SiteKind) -> SectorId {
+    let sites = &engine.sector_map().sites;
+    sites.iter().rfind(|s| s.kind == kind).unwrap().id
+}
+
+fn grids_at(engine: &GameEngine, id: SectorId) -> Vec<&crate::game::grid::Grid> {
+    engine
+        .grids()
+        .in_sector(id)
+        .filter(|g| g.id != SHIP)
+        .collect()
+}
+
+#[test]
+fn a_ship_goes_to_every_resolved_site_and_back_for_fuel_by_distance() {
+    for kind in [
+        SiteKind::AsteroidField,
+        SiteKind::Derelict,
+        SiteKind::DistressBeacon,
+        SiteKind::HostileOutpost,
+    ] {
+        let mut engine = flown(11);
+        let to = of_kind(&engine, kind);
+        engine.sector_map_mut().get_mut(to).unwrap().resolve();
+        assert!(grids_at(&engine, to).is_empty(), "nothing there yet");
+        let def = &engine.defs().sectors;
+        let distance = engine.sector_map().distance(SectorId::HOME, to).unwrap();
+        let cost = def.fuel.base + def.fuel.per_unit * distance;
+        let checks = engine.transit_checks();
+        assert!(checks.iter().any(|c| c.to == to && c.fuel == cost));
+
+        for back in [to, SectorId::HOME] {
+            let before = fuel(&engine);
+            assert_eq!(go(&mut engine, back), Some("Transit complete"), "{kind:?}");
+            assert_eq!(engine.grids().sector_of(SHIP), back);
+            // The drive's, and the tick's own burn.
+            assert_eq!(before - fuel(&engine), cost + 1);
+            assert!(!grids_at(&engine, to).is_empty(), "{kind:?}");
+            get_clear(&mut engine);
+        }
+        // There again, it is as it was left.
+        let ids = |e: &GameEngine| grids_at(e, to).iter().map(|g| g.id).collect::<Vec<_>>();
+        let first = ids(&engine);
+        assert_eq!(go(&mut engine, to), Some("Transit complete"));
+        assert_eq!(ids(&engine), first);
+    }
+}
+
+#[test]
+fn a_site_must_be_known_by_kind_and_going_there_tells_the_rest() {
+    let mut engine = flown(11);
+    let to = of_kind(&engine, SiteKind::Derelict);
+    for (intel, answer) in [
+        (IntelLevel::Unknown, NOT_SCANNED),
+        (IntelLevel::Blip, NOT_SCANNED),
+        (IntelLevel::RoughType, "Transit complete"),
+    ] {
+        engine.sector_map_mut().get_mut(to).unwrap().intel = intel;
+        let offered = engine.transit_checks().iter().any(|c| c.to == to);
+        assert_eq!(offered, intel == IntelLevel::RoughType);
+        assert_eq!(go(&mut engine, to), Some(answer));
+    }
+    let site = engine.sector_map().get(to).unwrap();
+    assert_eq!(site.intel, IntelLevel::Resolved);
+    assert_eq!((site.scan_progress, site.visited), (SCANNED, true));
+}
+
+#[test]
+fn what_is_found_does_not_depend_on_when() {
+    let arrive = |wait: u32| {
+        let mut engine = flown(5);
+        for _ in 0..wait {
+            engine.tick();
+        }
+        let to = of_kind(&engine, SiteKind::Derelict);
+        engine.sector_map_mut().get_mut(to).unwrap().resolve();
+        assert_eq!(go(&mut engine, to), Some("Transit complete"));
+        let grid = grids_at(&engine, to)[0];
+        let units = units_on(&engine.ecs, grid.id);
+        let held: Vec<usize> = units
+            .iter()
+            .map(|&at| {
+                let unit = crate::game::storage::unit_at(&engine.ecs, at).unwrap();
+                let held = engine.ecs.get::<Contents>(unit);
+                held.map_or(0, |c| c.0.len())
+            })
+            .collect();
+        (grid.transform, held)
+    };
+    assert_eq!(arrive(0), arrive(40));
+}
+
+#[test]
+fn derelicts_differ_in_plan_loot_and_whether_someone_waits() {
+    let (mut sizes, mut armed) = (std::collections::BTreeSet::new(), 0);
+    for seed in 0..40 {
+        let mut engine = GameEngine::new_with_test_room();
+        let to = of_kind(&engine, SiteKind::Derelict);
+        engine.sector_map_mut().get_mut(to).unwrap().seed = seed;
+        crate::game::schedule::with_grids(&mut engine.ecs, |world, grids| make(world, grids, to));
+        let grid = engine.grids().in_sector(to).next().unwrap();
+        sizes.insert(grid.level(0).unwrap().tile_map.width());
+        let people = crate::game::people::people(&engine.ecs);
+        armed += people
+            .filter(|p| p.get::<Position>().is_some_and(|at| at.grid == grid.id))
+            .count();
+        let stacks: usize = read::with::<Contents>(&engine.ecs)
+            .filter(|(e, _)| e.get::<Position>().is_some_and(|at| at.grid == grid.id))
+            .map(|(_, c)| c.0.len())
+            .sum();
+        assert!((5..=9).contains(&stacks), "seed {seed}: {stacks}");
+    }
+    assert_eq!(sizes.len(), WRECKS.len());
+    assert!((10..=30).contains(&armed), "about half: {armed} of 40");
+}
+
+#[test]
+fn the_map_and_the_places_come_back_from_a_save() {
+    let mut engine = flown(23);
+    let to = of_kind(&engine, SiteKind::Derelict);
+    engine.sector_map_mut().get_mut(to).unwrap().resolve();
+    assert_eq!(go(&mut engine, to), Some("Transit complete"));
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    assert_eq!(loaded.sector_map(), engine.sector_map());
+    for _ in 0..30 {
+        assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+        loaded.tick();
+        engine.tick();
+    }
+    // The map is part of the hash, and a broken one is refused.
+    let before = engine.canonical_hash();
+    engine.sector_map_mut().sites[3].scan_progress += 1;
+    assert_ne!(engine.canonical_hash(), before);
+    let mut state = engine.sim_state();
+    state.system_map.sites.truncate(1);
+    assert!(GameEngine::from_sim_state(&state).is_err());
+}

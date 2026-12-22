@@ -30,6 +30,7 @@ use crate::game::orders::{CommandQueues, TickCommands};
 use crate::game::power::PowerStatus;
 use crate::game::rng::SimRng;
 use crate::game::schedule::{default_schedule, CoreSystems, TickCount};
+use crate::game::sector::{sites::DEFAULT_MAP_SEED, IntelLevel, SectorMap};
 use crate::game::systems::Notice;
 use crate::game::world::{
     Decoration, Heading, MoveIntent, PersistId, PlayerCommand, Position, TileKind, TileMap,
@@ -68,13 +69,17 @@ pub struct GameEngine {
     pub(super) view: Option<(GridId, i16)>,
 }
 
-/// A sector to fly to: its id, its name, and whether the drive can engage
-/// for it now, or why not.
-pub type TransitCheck = (
-    crate::game::sector::SectorId,
-    String,
-    Result<(), &'static str>,
-);
+/// A site to fly to, for the helm menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TransitCheck {
+    pub to: crate::game::sector::SectorId,
+    /// What the player's side calls it.
+    pub label: String,
+    /// The fuel the trip takes.
+    pub fuel: u32,
+    /// Whether the drive can engage for it now, or why not.
+    pub check: Result<(), &'static str>,
+}
 
 impl GameEngine {
     pub fn new(tile_map: TileMap) -> Self {
@@ -88,7 +93,8 @@ impl GameEngine {
         let schedule = default_schedule();
 
         let mut ecs = World::new();
-        // The stats of every kind of thing, for this game.
+        // The system map, and the stats of every kind of thing, for this game.
+        ecs.insert_resource(SectorMap::generate(&defs.sectors, DEFAULT_MAP_SEED));
         ecs.insert_resource(defs);
         // Insert the PossessedActor resource (initially None)
         ecs.insert_resource(PossessedActor(None));
@@ -169,6 +175,25 @@ impl GameEngine {
     /// view-rect culling can all be observed.
     pub fn new_demo_scene() -> Self {
         Self::new_demo_scene_with_defs(crate::game::defs::Defs::builtin().clone())
+    }
+
+    /// A new game: the demo scene with the given definitions, on the system
+    /// map that `map_seed` makes.
+    pub fn new_game(defs: crate::game::defs::Defs, map_seed: u64) -> Self {
+        let map = SectorMap::generate(&defs.sectors, map_seed);
+        let mut engine = Self::new_demo_scene_with_defs(defs);
+        engine.ecs.insert_resource(map);
+        engine
+    }
+
+    /// The system map: every site, known or not.
+    pub fn sector_map(&self) -> &SectorMap {
+        self.ecs.resource::<SectorMap>()
+    }
+
+    /// The system map, to change (scene setup and tests).
+    pub fn sector_map_mut(&mut self) -> bevy_ecs::world::Mut<'_, SectorMap> {
+        self.ecs.resource_mut::<SectorMap>()
     }
 
     /// [`GameEngine::new_demo_scene`] with the given definitions.
@@ -253,7 +278,6 @@ impl GameEngine {
         let (rx, ry) = crate::game::demo_scene::OUTPOST_REACTOR;
         let _ = engine.spawn_with_id((Position::new(outpost, rx, ry, 0), Decoration { kind: 1 }));
         let derelict = engine.spawn_derelict();
-        engine.spawn_belt();
         engine.turn_to_open_sides();
         // Every storage tile of every grid gets its hidden container, and
         // the station's and the derelict's are stocked.
@@ -289,60 +313,20 @@ impl GameEngine {
         }
     }
 
-    /// The asteroid belt, a sector of its own: rocks with ore in them,
-    /// nobody's, fixed in place.
-    fn spawn_belt(&mut self) {
-        use crate::game::sector::{belt, SectorId};
-        let rocks = belt::asteroid_belt(belt::BELT_SEED);
-        for (n, (map, transform)) in (1..).zip(rocks) {
-            let id = self.grids_mut().spawn_grid(map, transform, true);
-            let rock = self.grids_mut().get_mut(id).expect("just spawned");
-            rock.sector = SectorId::ASTEROID_BELT;
-            rock.owner = crate::game::grid::GridOwner::Neutral;
-            rock.name = format!("Asteroid {n}");
-        }
-    }
-
-    /// The demo derelict (`crate::game::demo_scene::build_derelict`): a
-    /// neutral grid, still, with air but for its breached store (vacuum
-    /// from the start), a reactor
-    /// out of fuel and a raider waiting. Its storage is stocked later, once
-    /// every grid has its units. Returns its id.
+    /// The demo derelict (`crate::game::demo_scene::DERELICT_PLAN`): a
+    /// neutral grid, still, with air but for its breached store, a reactor
+    /// out of fuel and a raider waiting. Its storage is stocked later.
+    /// Returns its id.
     fn spawn_derelict(&mut self) -> crate::game::GridId {
-        use crate::game::demo_scene::{
-            build_derelict, DERELICT_RAIDER, DERELICT_REACTOR, DERELICT_TRANSFORM,
-        };
-        let derelict = self.grids_mut().spawn_grid(
-            Levels::single(Level::new(build_derelict())),
-            DERELICT_TRANSFORM,
-            false,
-        );
-        let ship = self.grids_mut().get_mut(derelict).expect("just spawned");
-        ship.owner = crate::game::grid::GridOwner::Neutral;
-        ship.name = "Derelict".to_string();
-        for (_, level) in ship.levels.iter_mut() {
-            // Air, but none in the breached store: it went long ago.
-            level.atmos = Atmosphere::new_filled(&level.tile_map);
-            let ((x0, y0), (x1, y1)) = crate::game::demo_scene::DERELICT_STORE;
-            for y in y0..=y1 {
-                for x in x0..=x1 {
-                    let _ = level
-                        .atmos
-                        .set_mix(x, y, crate::game::atmosphere::GasMix::empty());
-                }
-            }
-        }
-        let (rx, ry) = DERELICT_REACTOR;
-        let reactor = Position::new(derelict, rx, ry, 0);
-        let empty = crate::game::power::fuel::ReactorFuel(0);
-        let _ = self.spawn_with_id((reactor, Decoration { kind: 1 }, empty));
-        let (x, y) = DERELICT_RAIDER;
-        crate::game::ai::raiders::spawn_raider(
-            &mut self.ecs,
-            Position::new(derelict, x, y, 0),
-            crate::game::ai::raiders::RAIDER_FACTION,
-        );
-        derelict
+        use crate::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
+        use crate::game::sector::{hulks::WRECKS, SectorId};
+        let hulk = &WRECKS[0];
+        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
+            let at = (SectorId::HOME, crate::game::demo_scene::DERELICT_TRANSFORM);
+            let id = hulk.place(world, grids, at, "Derelict", false);
+            spawn_raider(world, hulk.raider_at(id), RAIDER_FACTION);
+            id
+        })
     }
 
     /// The primary grid's base level (level 0), for scene setup and tests.
@@ -505,19 +489,29 @@ impl GameEngine {
         crate::game::dock::find_dock(self.grids(), piloting.grid).map(|_| ())
     }
 
-    /// Every sector the ship the player is piloting could be taken to, by
-    /// name, and whether its drive can engage now (`Err` says why not). For
-    /// the helm menu; empty away from a helm.
+    /// Every site the ship the player is piloting could be taken to (known
+    /// at least by its kind), nearest first, and whether its drive can
+    /// engage now (`Err` says why not). For the helm menu; empty away from a
+    /// helm.
     pub fn transit_checks(&self) -> Vec<TransitCheck> {
         let Some(ship) = self.piloting().map(|p| p.grid) else {
             return Vec::new();
         };
         let here = self.grids().sector_of(ship);
-        let others = self.defs().sector_ids().filter(|(id, _)| *id != here);
+        let map = self.sector_map();
+        let mut others: Vec<_> = map
+            .sites
+            .iter()
+            .filter(|s| s.id != here && s.intel >= IntelLevel::RoughType)
+            .collect();
+        others.sort_by_key(|s| (map.distance(here, s.id), s.id));
         others
-            .map(|(id, def)| {
-                let check = crate::game::sector::transit_check(&self.ecs, self.grids(), ship, id);
-                (id, def.name.clone(), check)
+            .into_iter()
+            .map(|site| TransitCheck {
+                to: site.id,
+                label: site.label(),
+                fuel: map.fuel(&self.defs().sectors, here, site.id).unwrap_or(0),
+                check: crate::game::sector::transit_check(&self.ecs, self.grids(), ship, site.id),
             })
             .collect()
     }

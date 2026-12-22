@@ -9,10 +9,7 @@
 
 use bevy_ecs::world::World;
 
-use crate::game::defs::Defs;
-use crate::game::equipment::Contents;
-use crate::game::spawn_with_id;
-use crate::game::storage::unit_at;
+use crate::game::storage::put_in;
 use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
@@ -148,25 +145,3 @@ pub fn stock_derelict(world: &mut World, derelict: crate::game::grid::GridId) {
 
 /// The first-aid kit's item id.
 const FIRST_AID_KIT: u16 = 54;
-
-/// Put `count` of item `kind` (a kit filled) in the unit at `at`, or on
-/// its floor when it has none.
-fn put_in(world: &mut World, at: Position, kind: u16, count: u16) {
-    {
-        let item = world.resource::<Defs>().new_item(kind, count);
-        match unit_at(world, at) {
-            Some(unit) => {
-                let stack = spawn_with_id(world, item);
-                crate::game::equipment::kit::fill_kit(world, stack);
-                let mut held = world
-                    .get::<Contents>(unit)
-                    .map_or(Vec::new(), |c| c.0.clone());
-                held.push(stack);
-                world.entity_mut(unit).insert(Contents(held));
-            }
-            None => {
-                spawn_with_id(world, (at, item));
-            }
-        }
-    }
-}

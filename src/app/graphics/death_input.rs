@@ -79,9 +79,8 @@ impl Screen for DeathScreen {
 
 /// Start a new game from the definitions on disk, as the launcher does.
 fn new_game(cx: &mut Cx) -> Outcome {
-    match crate::app::new_game_defs() {
-        Ok(defs) => {
-            let next = GameEngine::new_demo_scene_with_defs(defs);
+    match crate::app::new_game() {
+        Ok(next) => {
             replace_game(next, cx.engine, cx.backend, cx.ui);
             cx.ui.say("New game".to_string());
             Outcome::Close

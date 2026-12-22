@@ -18,7 +18,7 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::{Defs, TileDef};
 use crate::game::equipment::{Contents, StorageUnit};
-use crate::game::grid::Grids;
+use crate::game::grid::{Grid, Grids};
 use crate::game::read;
 use crate::game::spawn_with_id;
 use crate::game::world::{Heading, Position, TileKind, TileMap};
@@ -118,26 +118,54 @@ pub fn sync_tile(world: &mut World, at: Position, now: Option<Stands>) {
 /// same every run.
 pub fn spawn_units(world: &mut World) {
     let defs = world.resource::<Defs>();
-    let mut tiles: Vec<(Position, Stands)> = Vec::new();
-    for grid in world.resource::<Grids>().iter() {
-        for (z, level) in grid.levels.iter() {
-            let map = &level.tile_map;
-            for y in 0..map.height() {
-                for x in 0..map.width() {
-                    match map.tile(x, y) {
-                        Some(kind) if defs.tile(kind).storage.is_some() => {
-                            let stands = Stands(kind, map.heading(x, y));
-                            tiles.push((Position::new(grid.id, x, y, z), stands));
-                        }
-                        _ => {}
+    let grids = world.resource::<Grids>().iter();
+    let tiles: Vec<_> = grids.flat_map(|g| storing_tiles(defs, g)).collect();
+    for (at, stands) in tiles {
+        sync_tile(world, at, Some(stands));
+    }
+}
+
+/// [`spawn_units`] for one grid, new in the world.
+pub fn spawn_units_on(world: &mut World, grid: &Grid) {
+    for (at, stands) in storing_tiles(world.resource::<Defs>(), grid) {
+        sync_tile(world, at, Some(stands));
+    }
+}
+
+/// Every tile of `grid` that stores things, by level, row and column.
+fn storing_tiles(defs: &Defs, grid: &Grid) -> Vec<(Position, Stands)> {
+    let mut tiles = Vec::new();
+    for (z, level) in grid.levels.iter() {
+        let map = &level.tile_map;
+        for y in 0..map.height() {
+            for x in 0..map.width() {
+                match map.tile(x, y) {
+                    Some(kind) if defs.tile(kind).storage.is_some() => {
+                        let stands = Stands(kind, map.heading(x, y));
+                        tiles.push((Position::new(grid.id, x, y, z), stands));
                     }
+                    _ => {}
                 }
             }
         }
     }
-    for (at, stands) in tiles {
-        sync_tile(world, at, Some(stands));
-    }
+    tiles
+}
+
+/// Put `count` of item `kind` (a kit filled) in the unit at `at`, or on
+/// its floor when it has none. For stocking a new place.
+pub fn put_in(world: &mut World, at: Position, kind: u16, count: u16) {
+    let item = world.resource::<Defs>().new_item(kind, count);
+    let Some(unit) = unit_at(world, at) else {
+        spawn_with_id(world, (at, item));
+        return;
+    };
+    let stack = spawn_with_id(world, item);
+    crate::game::equipment::kit::fill_kit(world, stack);
+    let held = world.get::<Contents>(unit);
+    let mut held = held.map_or(Vec::new(), |c| c.0.clone());
+    held.push(stack);
+    world.entity_mut(unit).insert(Contents(held));
 }
 
 #[cfg(test)]

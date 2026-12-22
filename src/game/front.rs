@@ -11,7 +11,7 @@
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
 use crate::game::facing::builds;
-use crate::game::grid::Grids;
+use crate::game::grid::{Grid, Grids};
 use crate::game::heading::{Heading, UsedFrom};
 use crate::game::level::Level;
 use crate::game::pathfinding::crew_can_stand;
@@ -121,10 +121,15 @@ pub fn would_be_blocked(
 /// stays as it is. For the starting world.
 pub fn turn_to_open(defs: &Defs, grids: &mut Grids) {
     for grid in grids.iter_mut() {
-        for (_, level) in grid.levels.iter_mut() {
-            for (at, facing) in better_ways(defs, level) {
-                let _ = level.tile_map.set_heading(at.0, at.1, facing);
-            }
+        turn_grid_to_open(defs, grid);
+    }
+}
+
+/// [`turn_to_open`] for one grid, new in the world.
+pub fn turn_grid_to_open(defs: &Defs, grid: &mut Grid) {
+    for (_, level) in grid.levels.iter_mut() {
+        for (at, facing) in better_ways(defs, level) {
+            let _ = level.tile_map.set_heading(at.0, at.1, facing);
         }
     }
 }

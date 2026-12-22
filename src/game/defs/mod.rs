@@ -95,7 +95,7 @@ pub use protection::Protection;
 pub use reagents::ReagentDef;
 pub use refining::{RecipeDef, RefiningDef};
 pub use repair::RepairDef;
-pub use sectors::{SectorDef, SectorsDef};
+pub use sectors::{DerelictDef, LootDef, SectorsDef, SiteKindDef, Span};
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
 pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use skills::{Scale, Skill, SkillProfile, SkillsDef, Work, WorkDef, MAX_SKILL, SKILL_COUNT};

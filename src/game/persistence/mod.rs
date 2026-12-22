@@ -100,6 +100,7 @@ impl GameEngine {
                 .map(|(actor, command)| CommandRecord { actor, command })
                 .collect(),
             activity: self.activity().clone(),
+            system_map: self.sector_map().clone(),
         }
     }
 
@@ -116,10 +117,13 @@ impl GameEngine {
     pub fn from_sim_state(state: &crate::game::state::SimState) -> Result<Self, LoadError> {
         use crate::game::world::PersistId;
 
+        if let Some(why) = state.system_map.fault() {
+            return Err(validate::bad(why));
+        }
         let mut grids = Grids::new();
         for record in &state.grids {
             grids
-                .insert(grid_from_record(record, &state.defs)?)
+                .insert(grid_from_record(record, &state.defs, &state.system_map)?)
                 .map_err(|e| validate::bad(format!("{e} {}", record.id)))?;
         }
         if grids.is_empty() {
@@ -151,6 +155,7 @@ impl GameEngine {
 
         let mut ecs = World::new();
         ecs.insert_resource(state.defs.clone());
+        ecs.insert_resource(state.system_map.clone());
         ecs.insert_resource(NextPersistId(state.next_persist_id));
         ecs.insert_resource(SimRng::new(state.rng_state));
 

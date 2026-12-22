@@ -54,7 +54,7 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     let grids = ids.filter_map(|id| {
         let grid = engine.grids().get(id)?;
         // A grid in another sector says which.
-        let elsewhere = (grid.sector != view.sector).then(|| engine.defs().sector(grid.sector));
+        let elsewhere = (grid.sector != view.sector).then(|| engine.sector_map().get(grid.sector));
         let label = match elsewhere.flatten() {
             Some(sector) => format!("{} ({})", grid.label(), sector.name),
             None => grid.label(),

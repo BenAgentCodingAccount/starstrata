@@ -329,7 +329,7 @@ data cables through ports.
 `src/game/sector/`, `sectors.ron`:
 
 - **A sector is a separate space.** Every grid has a `SectorId`
-  (`Grid::sector`, saved): 0 is home, 1 the asteroid belt. Transforms are only
+  (`Grid::sector`, saved), which is the index of its site in the system map: 0 is home, 1 the asteroid field every game has. Transforms are only
   comparable inside one sector. Collision, docking, shots, mining, spacewalks,
   drawing and picking tiles all go through `Grids::in_sector`; anything new that
   compares places in space must too. A dock tree is always in one sector (a
@@ -343,14 +343,22 @@ data cables through ports.
   list that sector's grids, then the player's own elsewhere.
 - **Transit** (`PlayerCommand::Transit`, `transit_system`, right after flight):
   a flown, undocked ship of the player's with no tile of another grid within
-  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector) pays `transit_fuel` from its reactors and moves at once, with
+  `drive_gap` tiles of its own (`gap.rs`; anywhere in the sector) pays fuel by the distance on the map (`fuel` in `sectors.ron`) from its reactors and moves at once, with
   all docked to it. Only the grids change; people, items and objects are at
   tiles of their grid, so they keep their ids and places.
 - **Arriving**: square, at world level 0, with its middle at the sector's
   `arrival`, or the nearest place round it with `clearance` tiles free. None
   within `arrival_reach` of it: the drive refuses.
-- **The belt** is made from a seed (`belt.rs`) when a game starts, and saved as
-  any grids are.
+- **The system map** (`SectorMap`, `sites.rs`, saved) is made from a map seed
+  the launcher picks for each new game; nothing in the simulation picks it. A
+  site has a place on the map, a kind, what sensors see of it (heat, radio,
+  radar echo) and how much of it is known: unknown, a blip, its kind, or all.
+  The drive takes a ship to any site known at least by its kind; arriving tells
+  the rest.
+- **What is at a site** is made when a ship first arrives (`places/`), from the
+  site's seed alone, so when someone goes there changes nothing about what they
+  find: asteroids (`belt.rs`), or a hull from a floor plan (`hulks.rs`). It
+  stays, and ticks, from then on.
 
 ### Refineries as built
 

@@ -101,8 +101,8 @@ fn the_grid_tabs_are_the_sectors_and_the_players_grids_elsewhere() {
     assert_eq!(engine.view_grid().id, ship);
     let there = names(&engine, &ui);
     assert_eq!(there.first().unwrap(), "Shuttle");
-    assert!(there.contains(&"Asteroid 1".to_string()), "{there:?}");
-    assert_eq!(there.last().unwrap(), "Station (Home)");
+    // Nobody has flown there, so there are no asteroids yet.
+    assert_eq!(there[1..], ["Station (Home)"]);
 }
 
 #[test]

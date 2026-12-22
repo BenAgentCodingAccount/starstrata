@@ -59,7 +59,7 @@ fn at(engine: &GameEngine) -> (i64, i64) {
 }
 
 fn can_go(engine: &GameEngine) -> bool {
-    engine.transit_checks()[0].2.is_ok()
+    engine.transit_checks()[0].check.is_ok()
 }
 
 fn engage(engine: &mut GameEngine, to: SectorId) {

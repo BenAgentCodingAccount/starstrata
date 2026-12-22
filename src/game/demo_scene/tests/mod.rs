@@ -166,8 +166,8 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
     engine.tick();
     assert_eq!(
         engine.grids().len(),
-        4 + usize::from(crate::game::sector::belt::ASTEROIDS),
-        "station, shuttle, outpost and derelict, and the belt"
+        4,
+        "station, shuttle, outpost and derelict; the asteroids come with a ship"
     );
     let ship = engine.grids().get(crate::game::GridId(1)).expect("shuttle");
     assert!(!ship.anchored);

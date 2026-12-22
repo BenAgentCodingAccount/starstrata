@@ -6,6 +6,7 @@ use crate::game::atmosphere::{Atmosphere, GAS_COUNT};
 use crate::game::defs::Defs;
 use crate::game::grid::{Grid, GridId, GridTransform, GridVelocity};
 use crate::game::level::{Level, Levels};
+use crate::game::sector::SectorMap;
 use crate::game::state::{GridRecord, LevelRecord, TileStateRecord};
 use crate::game::world::{
     discriminant_to_tile, tile_to_discriminant, SubfloorSet, TileKind, TileMap, TileState, Underlay,
@@ -83,7 +84,11 @@ fn level_record(level: &Level) -> LevelRecord {
 /// Fails when the record has no levels, levels of different sizes, more
 /// levels than fit above `lowest`, or a level that fails
 /// [`level_from_record`]: no save the game writes is like that.
-pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid, LoadError> {
+pub(super) fn grid_from_record(
+    record: &GridRecord,
+    defs: &Defs,
+    map: &SectorMap,
+) -> Result<Grid, LoadError> {
     let levels = record
         .levels
         .iter()
@@ -103,7 +108,7 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
         GridTransform { x, y, angle, level },
         record.anchored,
     );
-    if defs.sector(record.sector).is_none() {
+    if map.get(record.sector).is_none() {
         return Err(bad(format!(
             "grid {} is in sector {}, which there is not",
             record.id, record.sector.0
