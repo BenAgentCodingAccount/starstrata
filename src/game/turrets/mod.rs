@@ -49,14 +49,18 @@ const NOBODY: u64 = u64::MAX;
 /// away from the first hull tile it can hang on (north, south, west, east of
 /// it) with Space, or the map's edge, in front. `None` where there is none.
 pub fn mount(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<Heading> {
-    let on = &defs.turret().mounts_on;
-    Heading::ALL.into_iter().find(|facing| {
-        let hull = facing.opposite().step(x, y);
-        let hull = hull.and_then(|(x, y)| map.tile(x, y));
-        let front = facing.step(x, y).and_then(|(x, y)| map.tile(x, y));
-        hull.is_some_and(|kind| on.contains(&kind))
-            && front.is_none_or(|kind| kind == TileKind::Space)
-    })
+    let mut ways = Heading::ALL.into_iter();
+    ways.find(|&facing| hangs(defs, map, (x, y), facing))
+}
+
+/// Whether a turret on the Space tile `(x, y)` can hang there facing
+/// `facing`.
+pub fn hangs(defs: &Defs, map: &TileMap, (x, y): (u16, u16), facing: Heading) -> bool {
+    let hull = facing.opposite().step(x, y);
+    let hull = hull.and_then(|(x, y)| map.tile(x, y));
+    let front = facing.step(x, y).and_then(|(x, y)| map.tile(x, y));
+    hull.is_some_and(|kind| defs.turret().mounts_on.contains(&kind))
+        && front.is_none_or(|kind| kind == TileKind::Space)
 }
 
 /// Turret system: a tick of every turret that has power, by grid, level and

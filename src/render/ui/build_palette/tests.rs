@@ -12,6 +12,7 @@ fn view(rows: usize) -> PaletteView {
         rows: (0..rows)
             .map(|i| (format!("Thing {i}"), "1 Steel Sheet".into()))
             .collect(),
+        icons: vec![Some(1); rows],
         selected: 0,
         most_rows: rows,
     }

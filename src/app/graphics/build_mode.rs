@@ -5,16 +5,18 @@
 //! layer off a dragged rectangle, and Cancel plans cancels the blueprints
 //! and construction sites in one. While a tool is in hand a badge names
 //! it ([`badge`]). Before the button
-//! is let go, the tiles show green where it can be planned, red where not,
-//! amber where something goes. Right-click or Esc puts the tool away, as
+//! is let go, what it would plan shows as it will stand, red where it can't
+//! go; R turns it ([`turn`]). Tiles something goes from show amber. Right-click or Esc puts the tool away, as
 //! possessing someone does. Presentation only: the planning itself is the
 //! engine's ([`GameEngine::place_line`] and the rest).
 //!
 //! The build screen of the possessed (B with someone possessed) is apart.
 
+use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::construction::{SiteAction, Structure};
 use starstrata::game::defs::{Defs, StockpileFilter};
-use starstrata::game::world::{Position, TileKind};
+use starstrata::game::facing;
+use starstrata::game::world::{Heading, Position, TileKind};
 use starstrata::game::GameEngine;
 use starstrata::render::build_preview::PreviewTile;
 use starstrata::render::RenderBackend;
@@ -45,14 +47,28 @@ pub(super) enum BuildTool {
 #[derive(Debug, Default)]
 pub(super) struct BuildMode {
     pub tool: BuildTool,
+    /// The way R turned what it plans; `None` as it sits by itself.
+    pub turned: Option<Heading>,
     /// The tile pressed on, while the button is down.
     from: Option<Position>,
+}
+
+/// What the build mode shows before the button is let go.
+#[derive(Debug, Default)]
+pub(super) struct Preview {
+    /// The things it would plan.
+    pub plans: Vec<Plan>,
+    /// The tiles a box tool would change.
+    pub tiles: Vec<(Position, PreviewTile)>,
 }
 
 impl BuildMode {
     /// `tool` in hand, nothing pressed yet.
     pub fn with(tool: BuildTool) -> Self {
-        Self { tool, from: None }
+        Self {
+            tool,
+            ..Self::default()
+        }
     }
 
     /// Whether a tool is in hand.
@@ -92,7 +108,9 @@ pub(super) fn badge(defs: &Defs, tool: BuildTool) -> Option<String> {
         return None;
     }
     let name = tool_name(defs, tool);
-    Some(format!("{name}  ·  right-click or Esc to stop"))
+    let turns = matches!(tool, BuildTool::Place(action) if facing::turns(defs, action));
+    let turn = if turns { "R to turn  ·  " } else { "" };
+    Some(format!("{name}  ·  {turn}right-click or Esc to stop"))
 }
 
 /// What `tool` is called.
@@ -116,7 +134,31 @@ pub(super) fn press(
     backend: &mut RenderBackend,
     ui: &mut UiState,
 ) {
-    ui.build.from = tile_at(fb, None, engine, backend);
+    ui.build.from = tile_at(fb, None, &ui.build, engine, backend);
+}
+
+/// R: turn what the tool in hand plans a quarter clockwise from the way it
+/// shows. Once round, it sits by itself again (against whichever wall the
+/// mouse is by).
+pub(super) fn turn(
+    engine: &GameEngine,
+    backend: &mut RenderBackend,
+    handler: &WinitInputHandler,
+    ui: &mut UiState,
+) {
+    let BuildTool::Place(action) = ui.build.tool else {
+        return;
+    };
+    if !facing::turns(engine.defs(), action) {
+        ui.say("That has no front to turn");
+        return;
+    }
+    let at = cursor_tile(ui.build.from, &ui.build, engine, backend, handler);
+    let shown = |turned| {
+        let plan = at.and_then(|at| engine.plan_line(at, at, action, turned).pop());
+        plan.and_then(|p| p.facing).or(turned).unwrap_or_default()
+    };
+    ui.build.turned = facing::next(shown(ui.build.turned), shown(None));
 }
 
 /// Follow the mouse, once an update: plan once the button is up. Someone
@@ -135,13 +177,14 @@ pub(super) fn follow(
         return;
     };
     ui.build.from = None;
-    let to = cursor_tile(Some(from), engine, backend, handler).unwrap_or(from);
+    let turned = ui.build.turned;
+    let to = cursor_tile(Some(from), &ui.build, engine, backend, handler).unwrap_or(from);
     let planned = match ui.build.tool {
         BuildTool::None => return,
         BuildTool::Place(action) if draws_lines(engine.defs(), action) => {
-            engine.place_line(from, to, action)
+            engine.place_line(from, to, action, turned)
         }
-        BuildTool::Place(action) => engine.place_line(from, from, action),
+        BuildTool::Place(action) => engine.place_line(from, from, action, turned),
         BuildTool::DeconstructRect => engine.deconstruct_rect(from, to),
         BuildTool::CancelRect => {
             let n = engine.cancel_in(from, to);
@@ -169,19 +212,15 @@ pub(super) fn preview(
     backend: &mut RenderBackend,
     handler: &WinitInputHandler,
     ui: &UiState,
-) -> Vec<(Position, PreviewTile)> {
+) -> Preview {
     if !ui.build.active() || ui.screens.any_open() {
-        return Vec::new();
+        return Preview::default();
     }
-    let Some(to) = cursor_tile(ui.build.from, engine, backend, handler) else {
-        return Vec::new();
+    let Some(to) = cursor_tile(ui.build.from, &ui.build, engine, backend, handler) else {
+        return Preview::default();
     };
     let from = ui.build.from.unwrap_or(to);
-    let shown = |plan: Option<SiteAction>| match plan {
-        Some(_) => PreviewTile::Ok,
-        None => PreviewTile::Blocked,
-    };
-    match ui.build.tool {
+    let tiles = match ui.build.tool {
         BuildTool::None => Vec::new(),
         BuildTool::Place(action) => {
             let to = if draws_lines(engine.defs(), action) {
@@ -189,8 +228,10 @@ pub(super) fn preview(
             } else {
                 from
             };
-            let plan = engine.plan_line(from, to, action);
-            plan.into_iter().map(|(at, a)| (at, shown(a))).collect()
+            return Preview {
+                plans: engine.plan_line(from, to, action, ui.build.turned),
+                tiles: Vec::new(),
+            };
         }
         BuildTool::DeconstructRect => engine
             .plan_deconstruct(from, to)
@@ -211,6 +252,10 @@ pub(super) fn preview(
             let tiles = engine.plan_stockpile(from, to, filter).into_iter();
             tiles.map(|at| (at, shown)).collect()
         }
+    };
+    Preview {
+        plans: Vec::new(),
+        tiles,
     }
 }
 
@@ -218,27 +263,31 @@ pub(super) fn preview(
 /// else whichever is there.
 fn cursor_tile(
     from: Option<Position>,
+    build: &BuildMode,
     engine: &GameEngine,
     backend: &mut RenderBackend,
     handler: &WinitInputHandler,
 ) -> Option<Position> {
     let (x, y) = handler.cursor?;
     let fb = window_to_fb(handler, backend, x as i32, y as i32);
-    tile_at(fb, from, engine, backend)
+    tile_at(fb, from, build, engine, backend)
 }
 
-/// The tile at framebuffer pixel `fb`: on `on`'s grid and level if given.
+/// The tile at framebuffer pixel `fb`: on `on`'s grid and level if given,
+/// else where what the tool plans can go ([`GameEngine::build_tile_at`]).
 fn tile_at(
     fb: (f32, f32),
     on: Option<Position>,
+    build: &BuildMode,
     engine: &GameEngine,
     backend: &mut RenderBackend,
 ) -> Option<Position> {
     let (wx, wy) = camera(backend)?.screen_to_world(fb.0, fb.1);
     let (x, y) = (units(wx), units(wy));
-    match on {
-        Some(p) => engine.tile_on_grid(p.grid, p.z, x, y),
-        None => engine.tile_at_point(x, y),
+    match (on, build.tool) {
+        (Some(p), _) => engine.tile_on_grid(p.grid, p.z, x, y),
+        (None, BuildTool::Place(action)) => engine.build_tile_at(x, y, action, build.turned),
+        (None, _) => engine.tile_at_point(x, y),
     }
 }
 
@@ -267,6 +316,9 @@ mod tests {
         );
         let wall = BuildTool::Place(SiteAction::Build(Structure::Wall));
         assert!(badge(defs, wall).unwrap().starts_with("Wall  "));
+        assert!(!badge(defs, wall).unwrap().contains("R to turn"));
+        let bunk = BuildTool::Place(SiteAction::Build(Structure::Bunk));
+        assert!(badge(defs, bunk).unwrap().contains("R to turn"));
     }
 
     #[test]

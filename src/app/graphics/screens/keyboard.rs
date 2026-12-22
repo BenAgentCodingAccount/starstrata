@@ -1,6 +1,8 @@
 //! The keyboard menus as screens: pick-up, build and helm. A
 //! click on one is the key it stands for ([`super::as_key`]).
 
+use starstrata::game::blueprint::designate::Plan;
+use starstrata::game::facing;
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{
     build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, HelmScreen, PickUpEffect,
@@ -60,7 +62,27 @@ impl Screen for PickUpScreen {
     }
 }
 
+/// R in the build screen: turn what is picked, if it has a front.
+fn turn(screen: &mut BuildScreen, cx: &mut Cx) {
+    let engine: &GameEngine = cx.engine;
+    let faces = |turned| engine.faced_plan(screen.action()?, turned)?.facing;
+    match faces(screen.turned()).zip(faces(None)) {
+        Some((shown, by_itself)) => screen.turn(facing::next(shown, by_itself)),
+        None => cx.ui.say("That has no front to turn"),
+    }
+}
+
 impl Screen for BuildScreen {
+    /// What is picked, on the tile in front, if it builds something.
+    fn plan(&self, engine: &GameEngine) -> Option<Plan> {
+        let action = self.action().filter(|a| a.is_build())?;
+        engine.faced_plan(action, self.turned())
+    }
+
+    fn beside_them(&self) -> bool {
+        true
+    }
+
     fn elements(&self, _engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
         BuildScreen::elements(self, backend.width(), backend.height())
     }
@@ -78,9 +100,16 @@ impl Screen for BuildScreen {
         let Some(input) = as_key(self, input, click, cx) else {
             return Outcome::Stay;
         };
+        if input == StarstrataInput::Rest {
+            turn(self, cx);
+            return Outcome::Stay;
+        }
         match BuildScreen::handle(self, input) {
             BuildEffect::None => {}
             BuildEffect::Close => return Outcome::Close,
+            BuildEffect::Enqueue(_) if self.plan(cx.engine).is_some_and(|p| !p.stands) => {
+                cx.ui.say("Its back must be against a hull wall");
+            }
             BuildEffect::Enqueue(cmd) => {
                 cx.engine.enqueue(cmd);
                 if let Some(hint) = build_hint(&cmd) {

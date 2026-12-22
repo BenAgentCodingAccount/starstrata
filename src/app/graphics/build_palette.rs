@@ -9,6 +9,8 @@ use starstrata::game::defs::{Defs, PaletteTab, StockpileFilter};
 use starstrata::game::world::Heading;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
+use starstrata::render::snapshot::SpriteId;
+use starstrata::render::sprite_registry::SpriteRegistry;
 use starstrata::render::ui::{palette_elements, palette_hit};
 use starstrata::render::ui::{MenuState, PaletteHit, PaletteView, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
@@ -50,6 +52,8 @@ fn tab_label(tab: Tab) -> &'static str {
 struct Entry {
     name: String,
     about: String,
+    /// Its blueprint picture.
+    icon: Option<SpriteId>,
     tool: BuildTool,
 }
 
@@ -70,6 +74,7 @@ fn build_entry(defs: &Defs, action: SiteAction, tab: Tab) -> Entry {
         } else {
             cost
         },
+        icon: SpriteRegistry::new(defs).ghost(action),
         tool: BuildTool::Place(action),
     }
 }
@@ -84,6 +89,7 @@ fn box_tools(defs: &Defs) -> Vec<Entry> {
         .map(|tool| Entry {
             name: tool_name(defs, tool),
             about: "drag a box".to_string(),
+            icon: None,
             tool,
         })
         .collect()
@@ -165,6 +171,7 @@ impl BuildPalette {
             tabs: names.collect(),
             tab: self.tab,
             rows: rows.map(|e| (e.name.clone(), e.about.clone())).collect(),
+            icons: self.entries().iter().map(|e| e.icon).collect(),
             selected: self.menu.selected,
             most_rows: self.tabs.iter().map(|(_, e)| e.len()).max().unwrap_or(0),
         }

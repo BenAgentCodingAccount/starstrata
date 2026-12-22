@@ -6,7 +6,8 @@
 //! then the characters, the items and the decorations in file order, then
 //! each item's worn and held pictures ([`gear`]), then each wall fixture
 //! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
-//! then what is laid over tiles ([`coats`]).
+//! then what is laid over tiles ([`coats`]), then the blueprints'
+//! ([`ghosts`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
@@ -21,6 +22,7 @@ mod coats;
 mod effects;
 mod fixtures;
 mod gear;
+mod ghosts;
 pub use effects::Effect;
 pub use fixtures::DARK_SUFFIX;
 pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
@@ -65,6 +67,9 @@ pub struct SpriteEntry<'a> {
     /// For a medicine's picture: the colour its label (`<key>_label.png`
     /// beside it) is tinted, its main reagent's ([`label_tint`]).
     pub label: Option<(u8, u8, u8)>,
+    /// Whether it is a blueprint's: its picture cut off its floor and
+    /// tinted as it loads.
+    pub ghost: bool,
 }
 
 /// The label colour of an item kind: that of the reagent it holds most
@@ -160,6 +165,7 @@ impl<'a> SpriteRegistry<'a> {
             heading: HeadingDef::default(),
             fallback: None,
             label: None,
+            ghost: false,
         }];
         for (i, d) in defs.characters.iter().enumerate() {
             // A role's sprite falls back to the role-less one.
@@ -175,6 +181,7 @@ impl<'a> SpriteRegistry<'a> {
                 heading: d.heading,
                 fallback,
                 label: None,
+                ghost: false,
             });
         }
         for (i, d) in defs.items.iter().enumerate() {
@@ -186,6 +193,7 @@ impl<'a> SpriteRegistry<'a> {
                 heading: HeadingDef::default(),
                 fallback: Some(GENERIC_ITEM),
                 label: label_tint(defs, d),
+                ghost: false,
             });
         }
         for (i, d) in defs.decorations.iter().enumerate() {
@@ -197,12 +205,14 @@ impl<'a> SpriteRegistry<'a> {
                 heading: d.heading,
                 fallback: None,
                 label: None,
+                ghost: false,
             });
         }
         self.push_gear_entries(&mut out);
         self.push_fixture_entries(&mut out);
         self.push_effect_entries(&mut out);
         self.push_coat_entries(&mut out);
+        self.push_ghost_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

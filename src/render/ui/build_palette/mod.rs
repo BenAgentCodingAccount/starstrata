@@ -7,6 +7,7 @@
 
 use super::widgets::{self, boxed, button, label, titled_window, Look};
 use super::{theme, Align, Rect, UiElement};
+use crate::render::snapshot::SpriteId;
 
 /// The window's width, less in a narrow one.
 const WIDTH: i32 = 980;
@@ -29,6 +30,8 @@ pub struct PaletteView {
     pub tab: usize,
     /// The things of that kind: a name and what it costs or does.
     pub rows: Vec<(String, String)>,
+    /// Each one's picture, as many as `rows`.
+    pub icons: Vec<Option<SpriteId>>,
     /// The one the keys are on.
     pub selected: usize,
     /// The most things any kind has: the window keeps one size.
@@ -159,7 +162,23 @@ pub fn palette_elements(
         let look = Look::on(i == view.selected);
         let (fill, edge, color) = look.colors(under == Some(PaletteHit::Row(i)));
         out.push(boxed(*r, fill, edge));
-        let inner = r.inset(theme::PAD, 0);
+        let mut inner = r.inset(theme::PAD, 0);
+        if let Some(&Some(sprite)) = view.icons.get(i) {
+            let size = r.h.saturating_sub(6).min(32);
+            out.push(UiElement::Sprite {
+                x: r.x + 4,
+                y: r.y + (r.h - size) as i32 / 2,
+                size,
+                sprite,
+            });
+            let past = size as i32 + 10 - (inner.x - r.x);
+            inner = Rect::new(
+                inner.x + past,
+                inner.y,
+                inner.w as i32 - past,
+                inner.h as i32,
+            );
+        }
         let name_w = widgets::text_width(name, theme::BODY) + 6;
         let name_w = name_w.min(inner.w as i32 * 3 / 5);
         let left = Rect {

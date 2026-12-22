@@ -66,6 +66,11 @@ pub fn mount(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<Mount> {
         .find_map(|facing| mount_facing(defs, map, (x, y), facing))
 }
 
+/// Whether a module at `at` can hang there facing `facing`.
+pub fn hangs(defs: &Defs, map: &TileMap, at: (u16, u16), facing: Heading) -> bool {
+    mount_facing(defs, map, at, facing).is_some()
+}
+
 /// [`mount`] for one way of facing.
 fn mount_facing(defs: &Defs, map: &TileMap, at: (u16, u16), facing: Heading) -> Option<Mount> {
     let front = facing

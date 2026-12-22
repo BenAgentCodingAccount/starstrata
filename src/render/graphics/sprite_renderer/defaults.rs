@@ -6,7 +6,9 @@ use std::path::Path;
 
 use super::{SpriteDef, SpriteRenderer};
 use crate::game::Defs;
+use crate::render::graphics::blueprint_tint::make_blueprint;
 use crate::render::graphics::heading_images::HeadingImages;
+use crate::render::graphics::sprite_loader::SpriteLoader;
 use crate::render::sprite_registry::{SpriteRegistry, SpriteShape};
 
 /// A character: 1 tile wide, 1.5 tall, standing on its tile.
@@ -46,6 +48,7 @@ impl SpriteRenderer {
     /// [`crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites`].
     pub fn register_def_sprites(&mut self, sprite_dir: &Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
+        let floor = SpriteLoader::load_sprite(&sprite_dir.join("tiles/floor.png")).ok();
         for entry in SpriteRegistry::new(defs).entries() {
             let def = sprite_def(entry.shape);
             let path = sprite_dir.join(entry.file());
@@ -53,6 +56,11 @@ impl SpriteRenderer {
                 let label = entry.label.zip(super::labels::label_beside(&path));
                 if let Some((tint, mask)) = label {
                     super::labels::bake_label(&mut images, &mask, tint);
+                }
+                if entry.ghost {
+                    for image in images.images_mut() {
+                        make_blueprint(image, floor.as_ref());
+                    }
                 }
                 self.register_images(entry.id, images, def);
                 continue;

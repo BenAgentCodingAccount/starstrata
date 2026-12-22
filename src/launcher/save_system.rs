@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 75;
+pub const SAVE_VERSION: u32 = 76;
 
 /// The oldest save format still read: what later ones added has defaults.
 const OLDEST_READ: u32 = 71;
@@ -143,7 +143,7 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
         )
     })?;
 
-    let save_data: SaveData = from_str(&ron_text)
+    let mut save_data: SaveData = from_str(&ron_text)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("ron deserialize: {e}")))?;
 
     if !(OLDEST_READ..=SaveData::VERSION).contains(&save_data.version) {
@@ -157,8 +157,22 @@ pub fn load_game(path: &Path) -> io::Result<GameEngine> {
         ));
     }
 
+    bring_up_to_date(&mut save_data);
     GameEngine::from_sim_state(&save_data.state)
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
+}
+
+/// Bring what an older save says up to the game's own ways, where a default
+/// is not enough.
+fn bring_up_to_date(save: &mut SaveData) {
+    // Up to 75 only some furniture had a front. A save keeps the definitions
+    // it was made with, so it is told which have one now.
+    if save.version < 76 {
+        let now = crate::game::defs::Defs::builtin();
+        for tile in &mut save.state.defs.tiles {
+            tile.heading = now.tile(tile.kind).heading;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -178,7 +192,7 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 75);
+        assert_eq!(SaveData::VERSION, 76);
     }
 
     /// A save of [`OLDEST_READ`], which has none of what came later, loads
@@ -202,6 +216,9 @@ mod tests {
         fs::write(&path, zstd::bulk::compress(old.as_bytes(), 0).unwrap()).unwrap();
         let mut loaded = load_game(&path).unwrap();
         assert_eq!(loaded.defs().handling.ai.friend_gap, 75);
+        // Storage turns, which it did not in that format.
+        let storage = loaded.defs().tile(crate::game::world::TileKind::Storage);
+        assert!(storage.heading.has_heading());
         loaded.tick();
 
         let future = old.replacen("version:71", "version:9999", 1);

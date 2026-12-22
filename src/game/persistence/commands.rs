@@ -133,6 +133,10 @@ mod tests {
             PlayerCommand::PlaceSite {
                 action: SiteAction::Deconstruct,
             },
+            PlayerCommand::PlaceTurned {
+                action: SiteAction::Build(Structure::Bunk),
+                facing: crate::game::heading::Heading::E,
+            },
             PlayerCommand::CancelSite,
             PlayerCommand::Face { dx: 0, dy: -1 },
             PlayerCommand::DebugBoardNextGrid,

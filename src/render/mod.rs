@@ -52,6 +52,8 @@ pub mod sight;
 pub mod snapshot;
 pub mod speed_buttons;
 pub mod sprite_registry;
+#[cfg(feature = "graphics")]
+mod square;
 pub mod terminal;
 pub mod ui;
 pub mod viewport;

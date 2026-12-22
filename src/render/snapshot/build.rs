@@ -346,15 +346,13 @@ fn grid_layer_snapshot(
             deconstruct: matches!(action, SiteAction::Deconstruct),
         })
         .collect();
-    // Nor blueprints: they are ghosts among the marks, over the
-    // stockpiles' tints.
-    let ghosts = match shown {
-        None => {
-            let mut marks = super::stockpiles::tints(engine, grid, z);
-            marks.extend(super::ghosts::ghosts(engine, grid, z));
-            marks
-        }
-        Some(_) => Vec::new(),
+    // Nor what is planned, nor the stockpiles' tints.
+    let (ghosts, marks) = match shown {
+        None => (
+            super::ghosts::ghosts(engine, grid, z),
+            super::stockpiles::tints(engine, grid, z),
+        ),
+        Some(_) => Default::default(),
     };
     let entities = render_entities_on(engine, grid, z);
 
@@ -456,7 +454,8 @@ fn grid_layer_snapshot(
         roofs: Vec::new(),
         laid,
         coats: super::coats::tile_coats(engine.defs(), tile_map),
-        marks: ghosts,
+        ghosts,
+        marks,
         shots: Vec::new(),
     }
 }

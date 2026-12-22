@@ -14,8 +14,8 @@ use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::shots::burst::{mix, pieces, BurstKind};
 use crate::render::shots::look::PX;
 use crate::render::shots::place::{angle_of, layer_of, light_at, lit, middle, seen_from};
-use crate::render::snapshot::ghosts::square;
 use crate::render::snapshot::{Color, Dab, RenderSnapshot};
+use crate::render::square::square;
 
 /// How often a new burst of each kind flies off the rock.
 const BURSTS: [(BurstKind, Duration); 2] = [

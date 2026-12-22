@@ -28,12 +28,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::construction::{build_blocks, ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
+use crate::game::facing::{can_face, planned_facing};
 use crate::game::grid::Grids;
+use crate::game::heading::Heading;
 use crate::game::read;
 use crate::game::reservations::ReservedFor;
 use crate::game::world::{Item, PersistId, Position};
 
-/// A planned job on the tile it stands on (its `Position`). Saved.
+/// A planned job on the tile it stands on (its `Position`). Its `Heading`,
+/// if it has one, is the way what it builds will face. Saved.
 #[derive(Component, Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blueprint {
     /// What the site it becomes will do.
@@ -67,6 +70,30 @@ pub fn place_blueprint(
         auto,
     };
     Some(crate::game::spawn_with_id(world, (at, blueprint)))
+}
+
+/// [`place_blueprint`] for the player's own plan of something that turns:
+/// it stands the way it was `turned`, or as it sits by itself
+/// ([`crate::game::facing::planned_facing`]). `None` too when it can't
+/// stand there that way.
+pub fn place_turned(
+    world: &mut World,
+    grids: &Grids,
+    at: Position,
+    action: SiteAction,
+    turned: Option<Heading>,
+) -> Option<Entity> {
+    let map = &grids.get(at.grid)?.level(at.z)?.tile_map;
+    let defs = world.resource::<Defs>();
+    let facing = planned_facing(defs, map, at.xy(), action, turned);
+    if facing.is_some_and(|f| !can_face(defs, map, at.xy(), action, f)) {
+        return None;
+    }
+    let blueprint = place_blueprint(world, grids, at, action, false)?;
+    if let Some(facing) = facing {
+        world.entity_mut(blueprint).insert(facing);
+    }
+    Some(blueprint)
 }
 
 /// Whether `action` can be done at `at` as the tile is now.
@@ -171,12 +198,17 @@ pub fn try_promote_blueprint(world: &mut World, grids: &Grids, bp: Entity) -> Op
     }
     use_up(world, id, at, &blueprint.required);
     free_claims(world, id);
+    let facing = world.get::<Heading>(bp).copied();
     world.despawn(bp);
     let site = ConstructionSite {
         action: blueprint.action,
         progress: 0,
     };
-    Some(crate::game::spawn_with_id(world, (at, site)))
+    let site = crate::game::spawn_with_id(world, (at, site));
+    if let Some(facing) = facing {
+        world.entity_mut(site).insert(facing);
+    }
+    Some(site)
 }
 
 /// Whether what `action` builds blocks its tile when done.

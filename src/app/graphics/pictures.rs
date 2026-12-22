@@ -307,7 +307,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 34] = [
+const SCENES: [Scene; 35] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("fire", |s| {
@@ -369,6 +369,34 @@ const SCENES: [Scene; 34] = [
     ("build-tool", |s| {
         s.free();
         s.send(&[I::Build, I::Confirm, I::CycleAtmosOverlay]);
+    }),
+    // Furniture planned every way, and a module on the docked shuttle.
+    ("build-turned", |s| {
+        use starstrata::game::construction::{SiteAction, Structure as B};
+        use starstrata::game::{world::Heading, GridId};
+        s.free();
+        let ship = GridId(1);
+        s.engine.look_at_grid(ship);
+        glue::start_camera(&mut s.backend, &s.engine);
+        let kinds = [B::Machine, B::Storage, B::Bunk, B::Table, B::Lamp];
+        for (x, kind) in (3..).zip(kinds) {
+            for (y, way) in (2..).zip(Heading::ALL) {
+                let at = Position::new(ship, x, y, 0);
+                s.engine
+                    .place_line(at, at, SiteAction::Build(kind), Some(way));
+            }
+        }
+        let module = Position::new(ship, 13, 5, 0);
+        let action = SiteAction::Build(B::MiningModule);
+        s.engine.place_line(module, module, action, None);
+        s.ui.build =
+            super::build_mode::BuildMode::with(super::build_mode::BuildTool::Place(action));
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(40.0);
+        cam.set_position(9.0, 7.0);
+        let (x, y) = cam.world_to_screen(13.5, 3.5);
+        s.point((x as i32, y as i32));
+        s.send(&[I::Rest]);
     }),
     ("orders", |s| {
         s.free();

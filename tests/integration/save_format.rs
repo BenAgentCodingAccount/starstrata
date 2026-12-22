@@ -171,6 +171,10 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::PlaceSite {
             action: SiteAction::Build(Structure::Wall),
         },
+        PlayerCommand::PlaceTurned {
+            action: SiteAction::Build(Structure::Bunk),
+            facing: starstrata::game::world::Heading::E,
+        },
         PlayerCommand::CancelSite,
         PlayerCommand::Face { dx: 1, dy: 0 },
         PlayerCommand::DebugBoardNextGrid,
@@ -1157,6 +1161,11 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // mining modules switched on and off at its helm. Saves of 71 to 74
     // still load, with them off.
     (75, 0x8c39_4008_9ce0_b68a),
+    // 76: `PlayerCommand::PlaceTurned`, a `Heading` on blueprints and sites
+    // (what they build faces that way), and all furniture and machines have
+    // a front (`heading` in the tile definitions; an older save's are
+    // brought up to date as it loads). Saves of 71 to 75 still load.
+    (76, 0x8d8a_ae3b_2d4b_e5e5),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

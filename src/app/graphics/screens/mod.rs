@@ -17,6 +17,7 @@ mod keyboard;
 mod mouse;
 mod orders;
 
+use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::ui::UiElement;
@@ -57,6 +58,17 @@ pub(super) trait Screen {
     /// of its tile).
     fn underlay(&self) -> Option<UiElement> {
         None
+    }
+
+    /// What it would build, shown in the world under it.
+    fn plan(&self, _engine: &GameEngine) -> Option<Plan> {
+        None
+    }
+
+    /// Whether it is about what the person stands before, so that they are
+    /// to be seen beside it.
+    fn beside_them(&self) -> bool {
+        false
     }
 
     /// The selected row of its top menu; `None` with nothing to select.

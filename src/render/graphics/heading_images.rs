@@ -11,7 +11,7 @@
 //! and the CPU reads columns backwards.
 //!
 //! Each image may have a glow mask beside it, `<its file name>_glow.png`
-//! (`lamp_glow.png`, `machine_s_glow.png`): the same size, only the pixels
+//! (`site_glow.png`, `machine_s_glow.png`): the same size, only the pixels
 //! that give off light. The GPU draws them unlit, and blooms them.
 
 #![cfg(feature = "graphics")]

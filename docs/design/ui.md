@@ -39,6 +39,19 @@ kind by default; the others are one line, with the full list in a tooltip. The
 player can change that for each group, or pin or hide a kind. The choices are in
 `starstrata.toml` (`[resources]`), never in a save.
 
+## Building
+
+What is planned is drawn as the real thing, bluish grey and partly see-through,
+the way it will face: under the mouse, in the build palette, as a blueprint, and
+as a site, which gets more solid as the work goes on. Under the mouse it is red
+where it can't go. An arrow head marks the side it faces. R turns it a quarter
+clockwise; once round, it sits by itself again: a mining module or an outside
+turret against the wall by the mouse, anything else facing south.
+
+Someone possessed has the same with their build screen (B): what is picked shows
+on the tile in front of them, its front toward them until R turns it. The camera
+moves aside while it is open, so the menu doesn't cover them.
+
 ## The activity log
 
 - Closed it is one slim bar with the newest line, so it never takes the screen; open it is at most 680 x 560.

@@ -490,6 +490,7 @@ mod coats;
 mod dabs;
 mod effects;
 mod entities;
+mod ghosts;
 pub mod glow;
 mod layers;
 mod pose;
@@ -500,6 +501,7 @@ pub use coats::push_coats;
 pub use dabs::push_dabs;
 pub use effects::{Distortion, Effects, MAX_DISTORTIONS};
 pub use entities::{push_entities, Shine};
+pub use ghosts::push_ghosts;
 pub use layers::{
     fade, layers_back_to_front, other_stacks, push_grid, push_layer_tiles, stack_views, DrawLayer,
     OtherStack, Uprights,

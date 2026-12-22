@@ -5,7 +5,8 @@
 use std::borrow::Cow;
 
 use super::{
-    push_coats, push_dabs, push_entities, push_sites, push_tiles, Pose, Quad, Shine, TilesAt,
+    push_coats, push_dabs, push_entities, push_ghosts, push_sites, push_tiles, Pose, Quad, Shine,
+    TilesAt,
 };
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
@@ -172,11 +173,13 @@ pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &
     push_coats(assets, l, camera, quads);
     push_dabs(&l.layer.marks, l.pose, quads);
     let first = quads.len();
+    push_ghosts(assets, &l.layer.ghosts, l.pose, l.up.tiles, quads);
     push_sites(assets, l.layer, camera, l.pose, l.up.tiles, quads);
     if let Some((from, alpha)) = l.up.fade {
         // Sites are drawn once, in whichever picture shows more.
         if alpha > 127 {
             quads.truncate(first);
+            push_ghosts(assets, &l.layer.ghosts, l.pose, from, quads);
             push_sites(assets, l.layer, camera, l.pose, from, quads);
         }
     }

@@ -10,6 +10,8 @@ use bevy_ecs::world::World;
 use super::{can_be_done, cancel_blueprint, planned, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::construction::SiteAction;
+use crate::game::defs::Defs;
+use crate::game::facing::{can_face, planned_facing};
 use crate::game::grid::Grids;
 use crate::game::objects::{object_at, site_options_at};
 use crate::game::read;
@@ -69,6 +71,52 @@ pub fn resolve(
     candidates
         .into_iter()
         .find(|&action| can_be_done(world, grids, at, action))
+}
+
+/// What planning something on a tile would come to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plan {
+    pub at: Position,
+    /// What was asked for.
+    pub wanted: SiteAction,
+    /// What would be planned; `None` where it can't be.
+    pub action: Option<SiteAction>,
+    /// The way it would face, if it has a front.
+    pub facing: Option<Heading>,
+    /// Whether it can stand facing that way.
+    pub stands: bool,
+}
+
+impl Plan {
+    /// Whether it can be planned there, the way it is turned.
+    pub fn can_be_built(&self) -> bool {
+        self.action.is_some() && self.stands
+    }
+}
+
+/// What planning `wanted` at `at` would come to, `turned` that way or as
+/// it sits by itself ([`crate::game::facing`]).
+pub fn plan(
+    world: &World,
+    grids: &Grids,
+    at: Position,
+    wanted: SiteAction,
+    turned: Option<Heading>,
+) -> Plan {
+    let defs = world.resource::<Defs>();
+    let level = grids.get(at.grid).and_then(|g| g.level(at.z));
+    let map = level.map(|l| &l.tile_map);
+    let facing = map.and_then(|m| planned_facing(defs, m, at.xy(), wanted, turned));
+    let stands = map
+        .zip(facing)
+        .is_none_or(|(m, facing)| can_face(defs, m, at.xy(), wanted, facing));
+    Plan {
+        at,
+        wanted,
+        action: resolve(world, grids, at, wanted),
+        facing,
+        stands,
+    }
 }
 
 /// The layers a mass deconstruct takes down, bottom first: one at a time,

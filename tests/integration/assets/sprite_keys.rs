@@ -153,6 +153,7 @@ fn every_tile_coat_picture_is_there() {
     let coats: Vec<&str> = SpriteRegistry::new(&defs)
         .entries()
         .iter()
+        .filter(|e| !e.ghost)
         .map(|e| e.key)
         .filter(|key| key.starts_with("tiles/"))
         .collect();

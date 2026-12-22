@@ -22,17 +22,33 @@ use crate::game::world::{
 /// `PlaceSite` system: places a construction site on the faced tile,
 /// removing the build cost from the actor's inventory.
 pub fn place_site_system(world: &mut World) {
-    for order in take_commands(world, |c| matches!(c, PlayerCommand::PlaceSite { .. })) {
-        if let PlayerCommand::PlaceSite { action } = order.command {
-            with_grids(world, |world, grids| {
-                place_site(world, grids, order.actor, action)
-            });
-        }
+    let places = |c: &PlayerCommand| {
+        matches!(
+            c,
+            PlayerCommand::PlaceSite { .. } | PlayerCommand::PlaceTurned { .. }
+        )
+    };
+    for order in take_commands(world, places) {
+        let (action, turned) = match order.command {
+            PlayerCommand::PlaceSite { action } => (action, None),
+            PlayerCommand::PlaceTurned { action, facing } => (action, Some(facing)),
+            _ => continue,
+        };
+        with_grids(world, |world, grids| {
+            place_site(world, grids, order.actor, action, turned)
+        });
     }
 }
 
-/// `actor` places a site for `command` on the tile they face.
-fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteAction) {
+/// `actor` places a site for `command` on the tile they face, what it
+/// builds `turned` that way.
+fn place_site(
+    world: &mut World,
+    grids: &Grids,
+    actor: Entity,
+    command: SiteAction,
+    turned: Option<Heading>,
+) {
     let Some(player_pos) = world.get::<Position>(actor).copied() else {
         return;
     };
@@ -55,6 +71,13 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
     if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command)
         && !fixture_options.contains(&command)
     {
+        return;
+    }
+
+    let stands = |facing| {
+        crate::game::facing::can_face(defs(world), &level.tile_map, (tx, ty), command, facing)
+    };
+    if turned.is_some_and(|facing| !stands(facing)) {
         return;
     }
 
@@ -84,12 +107,15 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
     for &(item_type_id, count) in &cost {
         take_from_inventory(world, actor, item_type_id, count);
     }
+    // The plan it takes the place of says which way it faces.
+    let mut turned = turned;
     if let Some(blueprint) = waiting {
+        turned = turned.or(world.get::<Heading>(blueprint).copied());
         crate::game::blueprint::cancel_blueprint(world, blueprint);
     }
 
     // Spawn the site with progress 0.
-    let _ = spawn_with_id(
+    let site = spawn_with_id(
         world,
         (
             here,
@@ -99,6 +125,10 @@ fn place_site(world: &mut World, grids: &Grids, actor: Entity, command: SiteActi
             },
         ),
     );
+
+    if let Some(facing) = turned {
+        world.entity_mut(site).insert(facing);
+    }
 
     // Auto-start work: insert WorkingOn on the player, replacing any existing.
     world.entity_mut(actor).insert(WorkingOn(here));
@@ -308,6 +338,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
 
     let was = was.unwrap_or_else(|| standing(world, tile_map, site_pos));
     activity::finished(world, actor, action, &was);
+    let turned = world.get::<Heading>(site_entity).copied();
     match (action, object) {
         (SiteAction::Deconstruct, Some(object)) => {
             remove_object(world, actor, player_pos, object, site_pos);
@@ -317,7 +348,7 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
             world,
             tile_map,
             actor,
-            (player_pos, facing),
+            (player_pos, facing, turned),
             (wx, wy),
             below,
             action,
@@ -354,7 +385,7 @@ fn work_per_tick(world: &World, actor: Entity, work: skills::Work) -> u16 {
 }
 
 /// Finish a site at full progress: apply the tile change (a built thing with
-/// a heading faces away from the builder), give a storage tile its unit or
+/// a heading faces the way it was `turned`, else its front toward the builder), give a storage tile its unit or
 /// empty a removed one ([`crate::game::storage::sync_tile`]), move items
 /// off a tile that becomes Wall or Space, refund a deconstruct, then
 /// remove the site.
@@ -365,7 +396,7 @@ fn finish_site(
     world: &mut World,
     tile_map: &mut TileMap,
     actor: bevy_ecs::entity::Entity,
-    (player_pos, facing): (Position, Heading),
+    (player_pos, facing, turned): (Position, Heading, Option<Heading>),
     (wx, wy): (u16, u16),
     below: Option<TileKind>,
     action: SiteAction,
@@ -373,13 +404,25 @@ fn finish_site(
     match action {
         SiteAction::Build(structure) => {
             let _ = apply_build(defs(world), tile_map, wx, wy, structure);
-            let _ =
-                crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
+            let _ = crate::game::construction::face_built_tile(
+                defs(world),
+                tile_map,
+                wx,
+                wy,
+                facing,
+                turned,
+            );
         }
         SiteAction::BuildMaterial(id) => {
             let _ = apply_material(defs(world), tile_map, wx, wy, id);
-            let _ =
-                crate::game::construction::face_built_tile(defs(world), tile_map, wx, wy, facing);
+            let _ = crate::game::construction::face_built_tile(
+                defs(world),
+                tile_map,
+                wx,
+                wy,
+                facing,
+                turned,
+            );
         }
         SiteAction::Repair(repair) => {
             let _ = repair.finish(tile_map, wx, wy);
