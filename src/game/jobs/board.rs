@@ -2,7 +2,7 @@
 //! each tick from the world (reactors' fuel, blueprints, claimed stacks,
 //! sites, who is on what), never kept. Jobs come reactors running low
 //! first, then blueprints, then sites, each in `PersistId` order, then
-//! refineries with nothing or nobody at them. Tidying
+//! refineries, then fabricators, with nothing or nobody at them. Tidying
 //! loose items onto stockpiles comes after all of them, for whoever is
 //! left free ([`super::tidy`]).
 
@@ -11,10 +11,11 @@ use std::collections::HashMap;
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{JobAssignment, JobKind, OreLoad};
+use super::{JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::{Contents, StorageUnit};
+use crate::game::fabricator;
 use crate::game::grid::Grids;
 use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand};
@@ -23,6 +24,7 @@ use crate::game::refining;
 use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
 use crate::game::storage;
+use crate::game::workplace::has_site;
 use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
 use crate::game::{read, Defs};
 
@@ -35,7 +37,7 @@ pub fn promote_ready(world: &mut World, grids: &Grids) {
 }
 
 /// Ticks between two looks for supplies nobody is waiting for: fuel for a
-/// reactor running low, ore for an idle refinery. Each look goes through
+/// reactor running low, ore for an idle refinery, materials for a fabricator. Each look goes through
 /// every item there is, most often for nothing.
 pub const SUPPLY_LOOK_TICKS: u64 = 5;
 
@@ -75,6 +77,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     }
     jobs.extend(open_sites(world, grids, &taken));
     jobs.extend(refine_jobs(world, grids, &taken, looks));
+    jobs.extend(fabricate_jobs(world, grids, &taken, looks));
     jobs
 }
 
@@ -131,7 +134,7 @@ fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> 
             |job: &JobKind| matches!(*job, JobKind::RefineOre { refinery, .. } if refinery == at);
         taken.iter().any(its)
     };
-    idle.retain(|&at| !worked.contains(&at) && !has_job(at) && !refining::has_site(world, at));
+    idle.retain(|&at| !worked.contains(&at) && !has_job(at) && !has_site(world, at));
     idle.sort_unstable_by_key(|at| (at.grid, at.z, at.y, at.x));
     let def = &world.resource::<Defs>().refining;
     // Which ores there are at all: most of the time none, and no search.
@@ -147,7 +150,7 @@ fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> 
         there.find_map(|recipe| {
             let (source, item) = source(world, grids, recipe.input.0, refinery)?;
             let count = def.takes(recipe, def.load);
-            let load = OreLoad {
+            let load = Load {
                 source,
                 item,
                 count,
@@ -159,6 +162,53 @@ fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> 
         })
     };
     idle.into_iter().filter_map(job).collect()
+}
+
+/// Fabricators on the player's grids that have power and something to make,
+/// and nobody at them or with the job for them, by grid, level and tile:
+/// the next thing one lacks (only on a tick that `looks` for some), or the
+/// work once it has all.
+fn fabricate_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> Vec<JobKind> {
+    let defs = world.resource::<Defs>();
+    let mut open: Vec<Position> = Vec::new();
+    for grid in grids.iter().filter(|g| g.owner.is_player()) {
+        for (z, level) in grid.levels.iter() {
+            let tiles = level.fabricators.keys();
+            open.extend(tiles.map(|&(x, y)| Position::new(grid.id, x, y, z)));
+        }
+    }
+    open.retain(|&at| fabricator::at_work(grids, defs, at).is_some());
+    if open.is_empty() {
+        return Vec::new();
+    }
+    let worked: Vec<Position> = read::with::<WorkingOn>(world).map(|(_, w)| w.0).collect();
+    let has_job = |at: Position| {
+        let mut jobs = taken.iter();
+        jobs.any(|job| matches!(*job, JobKind::Fabricate { fabricator, .. } if fabricator == at))
+    };
+    let job = |at: Position| {
+        let (its, recipe) = fabricator::at_work(grids, defs, at)?;
+        let load = match its.missing(recipe) {
+            None => None,
+            Some(_) if !looks => return None,
+            Some((kind, count)) => {
+                let (source, item) = source(world, grids, kind, at)?;
+                Some(Load {
+                    source,
+                    item,
+                    count,
+                })
+            }
+        };
+        Some(JobKind::Fabricate {
+            fabricator: at,
+            load,
+        })
+    };
+    open.into_iter()
+        .filter(|&at| !worked.contains(&at) && !has_job(at) && !has_site(world, at))
+        .filter_map(job)
+        .collect()
 }
 
 /// The blueprints on the player's grids: `(PersistId, entity, where)`.

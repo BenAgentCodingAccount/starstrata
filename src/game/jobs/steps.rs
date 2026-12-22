@@ -6,13 +6,15 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{
-    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, OreLoad, REFINERY_OWNER,
+    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, Load, FABRICATOR_OWNER,
+    REFINERY_OWNER,
 };
 use crate::game::activity::build;
 use crate::game::activity::other::supplied;
 use crate::game::blueprint::{is_in_staging_range, unclaimed_missing};
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::{carried, rules};
+use crate::game::fabricator;
 use crate::game::grid::Grids;
 use crate::game::items::split_item_stack;
 use crate::game::pawn_orders::{at_stand, run, Holder, PawnOrder};
@@ -119,6 +121,34 @@ fn order_for(
             item: load.map(|l| l.item),
             at: refinery,
         }),
+        // Told to make something else meanwhile, it takes this no more.
+        (JobKind::Fabricate { fabricator, load }, stage) => {
+            if let Some(load) = load.filter(|_| !assignment.acted) {
+                let item = by_id(world, load.item)?;
+                let me = world.get::<PersistId>(who).map(|p| p.0);
+                let claim = world.get::<ReservedFor>(item);
+                let ours = claim.is_none_or(|c| c.owner == FABRICATOR_OWNER && c.hauler == me);
+                if !ours || fabricator::takes(world, grids, fabricator, item) == 0 {
+                    return None;
+                }
+                if stage == JobStage::Fetch {
+                    return Some(PawnOrder::PickUp {
+                        item: load.item,
+                        from: load.source,
+                    });
+                }
+            }
+            Some(match stage {
+                JobStage::Fetch => PawnOrder::PickUp {
+                    item: load?.item,
+                    from: load?.source,
+                },
+                _ => PawnOrder::Fabricate {
+                    item: load.map(|l| l.item),
+                    at: fabricator,
+                },
+            })
+        }
         (JobKind::WorkSite { site, at }, _) => {
             let site = world.get::<ConstructionSite>(by_id(world, site)?)?;
             Some(PawnOrder::Build {
@@ -188,6 +218,10 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
             let item = load.and_then(|l| by_id(world, l.item));
             item.map_or(0, |i| refining::takes(world, grids, refinery, i))
         }
+        JobKind::Fabricate { fabricator, load } => {
+            let item = load.and_then(|l| by_id(world, l.item));
+            item.map_or(0, |i| fabricator::takes(world, grids, fabricator, i))
+        }
         JobKind::WorkSite { .. } => 0,
     }
 }
@@ -224,7 +258,13 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
             load: Some(ref mut load),
             ..
         } => (REFINERY_OWNER, (&mut load.count, &mut load.item)),
-        JobKind::WorkSite { .. } | JobKind::RefineOre { load: None, .. } => return false,
+        JobKind::Fabricate {
+            load: Some(ref mut load),
+            ..
+        } => (FABRICATOR_OWNER, (&mut load.count, &mut load.item)),
+        JobKind::WorkSite { .. }
+        | JobKind::RefineOre { load: None, .. }
+        | JobKind::Fabricate { load: None, .. } => return false,
     };
     let (Some(item), Some(me)) = (
         by_id(world, *source_item),
@@ -283,7 +323,13 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 item: source_item, ..
             }
             | JobKind::RefineOre {
-                load: Some(OreLoad {
+                load: Some(Load {
+                    item: source_item, ..
+                }),
+                ..
+            }
+            | JobKind::Fabricate {
+                load: Some(Load {
                     item: source_item, ..
                 }),
                 ..
@@ -293,7 +339,11 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             if let Some(stack) = carried::find_by_id(world, who, source_item) {
                 let hauled = match assignment.job {
                     JobKind::HaulToStockpile { source, target, .. } => Some((source, target)),
-                    JobKind::RefineOre { refinery, load } => load.map(|l| (l.source, refinery)),
+                    JobKind::RefineOre { refinery: at, load }
+                    | JobKind::Fabricate {
+                        fabricator: at,
+                        load,
+                    } => load.map(|l| (l.source, at)),
                     _ => None,
                 };
                 if let Some((source, _)) = hauled.filter(|(from, to)| from.grid != to.grid) {
@@ -334,7 +384,12 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 _ => abort(world, who),
             }
         }
-        (JobKind::WorkSite { .. } | JobKind::RefineOre { load: None, .. }, _) => {
+        (
+            JobKind::WorkSite { .. }
+            | JobKind::RefineOre { load: None, .. }
+            | JobKind::Fabricate { load: None, .. },
+            _,
+        ) => {
             world.entity_mut(who).remove::<JobAssignment>();
         }
         (JobKind::HaulToStockpile { .. }, _) => super::tidy::delivered(world, who, assignment),
@@ -342,7 +397,13 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         (
             JobKind::RefuelReactor { source_item, .. }
             | JobKind::RefineOre {
-                load: Some(OreLoad {
+                load: Some(Load {
+                    item: source_item, ..
+                }),
+                ..
+            }
+            | JobKind::Fabricate {
+                load: Some(Load {
                     item: source_item, ..
                 }),
                 ..

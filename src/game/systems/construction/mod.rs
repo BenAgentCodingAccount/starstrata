@@ -268,8 +268,9 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     }
 
     let Some(site_entity) = site_entity else {
-        // At a refinery, which sees to its own work.
-        if tile_map.tile(wx, wy) == Some(TileKind::Refinery) {
+        // At a refinery or the like, which sees to its own work.
+        let kind = tile_map.tile(wx, wy);
+        if kind.is_some_and(crate::game::workplace::is_worked_at) {
             return;
         }
         // Site is gone: stop working, keep no progress on a missing site.

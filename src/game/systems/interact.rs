@@ -5,6 +5,7 @@ use bevy_ecs::world::World;
 
 use crate::game::construction::ConstructionSite;
 use crate::game::defs::Use;
+use crate::game::equipment::carried;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::orders::take_commands;
@@ -97,7 +98,7 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
     if ahead {
         if let (Some(object), Some(stack)) = (
             crate::game::power::fuel::faced_fuelled(world, actor),
-            active_stack(world, actor),
+            carried::active_stack(world, actor),
         ) {
             if crate::game::power::fuel::takes(world, object, stack) > 0 {
                 crate::game::power::fuel::refuel(world, actor, object, stack);
@@ -113,10 +114,16 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         sites.iter(world).any(|(pos, _)| *pos == target)
     };
     if tile_kind == TileKind::Refinery && offset.is_none() && !faces_site(world) {
-        let stack = active_stack(world, actor);
+        let stack = carried::active_stack(world, actor);
         if crate::game::refining::tend(world, grids, actor, stack) {
             return;
         }
+    }
+    // And a fabricator: it takes what it lacks, or is worked at.
+    if tile_kind == TileKind::Fabricator && offset.is_none() && !faces_site(world) {
+        let stack = carried::active_stack(world, actor);
+        crate::game::fabricator::tend(world, grids, actor, stack);
+        return;
     }
     let Some(level) = grids.get_mut(gid).and_then(|g| g.level_mut(target.z)) else {
         return;
@@ -229,18 +236,6 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         }
         _ => {}
     }
-}
-
-/// The stack in `who`'s active hand, if any.
-fn active_stack(world: &World, who: Entity) -> Option<Entity> {
-    let hand = world
-        .get::<crate::game::equipment::Equipment>(who)?
-        .active
-        .slot();
-    crate::game::equipment::carried(world, who)
-        .into_iter()
-        .find(|c| c.at == crate::game::equipment::Location::Worn(hand))
-        .map(|c| c.item)
 }
 
 #[cfg(test)]

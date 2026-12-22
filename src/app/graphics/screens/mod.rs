@@ -12,6 +12,7 @@
 //! the look window or the build screen), so in practice one is open at a
 //! time; the stack keeps any order that layering needs later.
 
+mod fabricator;
 mod inventory;
 mod keyboard;
 mod mouse;
@@ -26,6 +27,8 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::glue::menu_hit;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
+
+pub(super) use fabricator::FabricatorScreen;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -150,6 +153,13 @@ impl Screens {
     /// Open `screen` on top.
     pub fn push(&mut self, screen: impl Screen + 'static) {
         self.0.push(Box::new(screen));
+    }
+
+    /// Open `screen` on top, if there is one.
+    pub fn open(&mut self, screen: Option<impl Screen + 'static>) {
+        if let Some(screen) = screen {
+            self.push(screen);
+        }
     }
 
     /// Close every screen.

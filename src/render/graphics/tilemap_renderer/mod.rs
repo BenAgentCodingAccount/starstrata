@@ -386,6 +386,12 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Refinery #5C6378
                 TileStyle::Solid(Color {
+                    r: 78,
+                    g: 104,
+                    b: 128,
+                    a: 255,
+                }), // Fabricator #4E6880
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

@@ -164,8 +164,8 @@ pub use shuttle::{
     SHUTTLE_REACTOR, SHUTTLE_TRANSFORM, SHUTTLE_WIDTH, STATION_PORT,
 };
 pub use station::{
-    build_demo_station, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y, STATION_PLAN,
-    STATION_REACTOR,
+    build_demo_station, STATION_FABRICATOR, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X,
+    STATION_MIN_Y, STATION_PLAN, STATION_REACTOR,
 };
 pub use stockpiles::{SHUTTLE_STOCKPILES, STATION_STOCKPILES};
 pub use storage::{stock_derelict, stock_storage, STOCK};

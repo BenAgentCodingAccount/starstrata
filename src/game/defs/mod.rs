@@ -32,6 +32,7 @@ mod armor;
 mod blood_bag;
 mod characters;
 mod encumbrance;
+mod fabricator;
 mod fire;
 mod fixtures;
 mod glass;
@@ -68,6 +69,7 @@ pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
+pub use fabricator::{FabRecipeDef, FabricatorDef};
 pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
 pub use fixtures::FixtureDef;
 pub use glass::{DamageArt, GlassDef};
@@ -487,12 +489,14 @@ pub struct Defs {
     pub skills: SkillsDef,
     /// What a refinery makes of each ore.
     pub refining: RefiningDef,
+    /// What a fabricator makes.
+    pub fabricator: FabricatorDef,
     /// The sectors and the rules of transit between them.
     pub sectors: SectorsDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 25] = [
+const BUILTIN: [(&str, &str); 26] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -575,6 +579,10 @@ const BUILTIN: [(&str, &str); 25] = [
         include_str!("../../../assets/defs/refining.ron"),
     ),
     (
+        "fabricator.ron",
+        include_str!("../../../assets/defs/fabricator.ron"),
+    ),
+    (
         "sectors.ron",
         include_str!("../../../assets/defs/sectors.ron"),
     ),
@@ -602,7 +610,7 @@ impl Defs {
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`,
-    /// `refining.ron`, `sectors.ron`).
+    /// `refining.ron`, `fabricator.ron`, `sectors.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -645,6 +653,7 @@ impl Defs {
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
             refining: one("refining.ron", &text)?,
+            fabricator: one("fabricator.ron", &text)?,
             sectors: one("sectors.ron", &text)?,
         };
         defs.validate()?;
@@ -727,6 +736,7 @@ impl Defs {
         self.validate_turret()?;
         self.validate_sectors()?;
         self.validate_refining()?;
+        self.validate_fabricator()?;
         self.validate_fixtures()?;
         self.validate_characters()?;
         self.validate_slots()?;

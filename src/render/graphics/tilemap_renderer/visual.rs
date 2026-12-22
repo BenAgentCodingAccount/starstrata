@@ -85,6 +85,10 @@ pub enum TileVisual {
     Refinery,
     /// A refinery that is not powered.
     RefineryOff,
+    /// A fabricator.
+    Fabricator,
+    /// A fabricator that is not powered.
+    FabricatorOff,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -93,7 +97,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 43] = [
+    pub const ALL: [TileVisual; 45] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -137,6 +141,8 @@ impl TileVisual {
         TileVisual::LaserTurret,
         TileVisual::Refinery,
         TileVisual::RefineryOff,
+        TileVisual::Fabricator,
+        TileVisual::FabricatorOff,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -147,7 +153,7 @@ impl TileVisual {
             TileVisual::DoorClosed => "_closed",
             TileVisual::DoorOpen | TileVisual::AirlockOpen => "_open",
             TileVisual::AirlockSealed => "_sealed",
-            TileVisual::MachineOff | TileVisual::RefineryOff => "_off",
+            TileVisual::MachineOff | TileVisual::RefineryOff | TileVisual::FabricatorOff => "_off",
             TileVisual::LadderUp => "_up",
             TileVisual::LadderDown => "_down",
             TileVisual::LadderBoth => "_both",
@@ -175,7 +181,10 @@ impl TileVisual {
     pub const fn optional(self) -> bool {
         matches!(
             self,
-            TileVisual::MachineOff | TileVisual::RefineryOff | TileVisual::Roof
+            TileVisual::MachineOff
+                | TileVisual::RefineryOff
+                | TileVisual::FabricatorOff
+                | TileVisual::Roof
         )
     }
 
@@ -184,6 +193,7 @@ impl TileVisual {
         match self {
             TileVisual::Machine => Some(TileVisual::MachineOff),
             TileVisual::Refinery => Some(TileVisual::RefineryOff),
+            TileVisual::Fabricator => Some(TileVisual::FabricatorOff),
             _ => None,
         }
     }
@@ -228,6 +238,7 @@ impl TileVisual {
             TileVisual::MiningModule => TileKind::MiningModule,
             TileVisual::LaserTurret => TileKind::LaserTurret,
             TileVisual::Refinery | TileVisual::RefineryOff => TileKind::Refinery,
+            TileVisual::Fabricator | TileVisual::FabricatorOff => TileKind::Fabricator,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
@@ -280,6 +291,8 @@ impl TileVisual {
             TileVisual::LaserTurret => 40,
             TileVisual::Refinery => 41,
             TileVisual::RefineryOff => 42,
+            TileVisual::Fabricator => 43,
+            TileVisual::FabricatorOff => 44,
         }
     }
 }
@@ -327,6 +340,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::MiningModule, _) => TileVisual::MiningModule,
         (TileKind::LaserTurret, _) => TileVisual::LaserTurret,
         (TileKind::Refinery, _) => TileVisual::Refinery,
+        (TileKind::Fabricator, _) => TileVisual::Fabricator,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

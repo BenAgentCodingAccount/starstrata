@@ -11,6 +11,7 @@ use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, StorageUnit};
+use crate::game::fabricator;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
@@ -72,7 +73,7 @@ pub(crate) fn run(
         return;
     };
     if acted {
-        // Only work on a site or a refinery takes more than the tick it was commanded in.
+        // Only work on a site, a refinery or a fabricator takes more than the tick it was commanded in.
         if world.get::<WorkingOn>(who) != Some(&WorkingOn(order.at())) {
             done(world, who, holder);
         }
@@ -270,6 +271,7 @@ fn commands_for(
         }
         PawnOrder::Refuel { item, at } => refuel_command(world, who, item, at)?,
         PawnOrder::Refine { item, at } => refine_command(world, grids, who, item, at)?,
+        PawnOrder::Fabricate { item, at } => fabricate_command(world, grids, who, item, at)?,
     };
     Some(Some(command))
 }
@@ -315,6 +317,24 @@ fn refine_command(
     let stack = item.and_then(|id| carried::find_by_id(world, who, id));
     let loads = stack.is_some_and(|c| refining::takes(world, grids, at, c.item) > 0);
     (loads || refining::is_ready(grids, at)).then_some(PlayerCommand::Refine { item })
+}
+
+/// Put the carried `item` into the fabricator at `at` and work at it. `None`
+/// when it lacks none of that, and is not ready for them to work at.
+fn fabricate_command(
+    world: &World,
+    grids: &Grids,
+    who: Entity,
+    item: Option<u64>,
+    at: Position,
+) -> Option<PlayerCommand> {
+    let stack = item.and_then(|id| carried::find_by_id(world, who, id));
+    let loads = stack.is_some_and(|c| fabricator::takes(world, grids, at, c.item) > 0);
+    let works = || {
+        fabricator::is_ready(grids, world.resource::<Defs>(), at)
+            && fabricator::is_able(world, grids, who, at)
+    };
+    (loads || works()).then_some(PlayerCommand::Fabricate { item })
 }
 
 /// Put the carried `item` into the storage unit at `at`, or down there
@@ -435,7 +455,7 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
                 .filter(|(p, _)| !tiles.contains(p))
                 .collect()
         }
-        PawnOrder::Refine { .. } => {
+        PawnOrder::Refine { .. } | PawnOrder::Fabricate { .. } => {
             let defs = world.resource::<Defs>();
             let level = grids.get(at.grid).and_then(|g| g.level(at.z));
             let access = level.and_then(|l| Access::at(defs, &l.tile_map, at.x, at.y));

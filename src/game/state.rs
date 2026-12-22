@@ -248,6 +248,9 @@ pub struct LevelRecord {
     /// The ore in each loaded refinery and how far it is, by `(x, y)`.
     /// SAVE_VERSION 79+.
     pub refining: crate::game::refining::Loads,
+    /// What each fabricator is to make and what is in it, by `(x, y)`.
+    /// SAVE_VERSION 82+.
+    pub fabricators: crate::game::fabricator::Fabricators,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -364,6 +367,7 @@ mod tests {
                     mining: Default::default(),
                     turrets: Default::default(),
                     refining: Default::default(),
+                    fabricators: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_wrecks: Default::default(),

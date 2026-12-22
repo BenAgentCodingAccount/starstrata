@@ -219,6 +219,8 @@
     (id: 99, name: "Refined Titanium", sprite: "entities/items/refined_titanium", max_stack: 20, mass_g: 700, volume_ml: 120, tags: ["material", "refined"]),
     (id: 100, name: "Refined Alloy", sprite: "entities/items/refined_alloy", max_stack: 20, mass_g: 900, volume_ml: 100, tags: ["material", "refined"]),
     (id: 101, name: "Cut Flux Crystal", sprite: "entities/items/cut_flux_crystal", max_stack: 10, mass_g: 200, volume_ml: 80, tags: ["material", "refined"]),
+    // Iron: refined straight into steel sheets.
+    (id: 105, name: "Iron Ore", sprite: "entities/items/iron_ore", max_stack: 20, mass_g: 1000, volume_ml: 180, tags: ["material", "ore"]),
     // ID cards with the title of a crew role (outfits.ron).
     (id: 102, name: "Engineer ID", sprite: "entities/items/id_card", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 103, name: "Cargo ID", sprite: "entities/items/id_card", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),

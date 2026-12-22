@@ -42,16 +42,24 @@ pub enum Amount {
 /// and any levels that pays for. Nothing for someone without [`Skills`] or
 /// at the highest level.
 pub fn practise(world: &mut World, who: Entity, work: Work, amount: Amount) {
-    let (Some(defs), Some(skills)) = (world.get_resource::<Defs>(), world.get::<Skills>(who))
-    else {
+    let Some(defs) = world.get_resource::<Defs>() else {
         return;
     };
     let def = defs.skills.work(work);
-    let (skill, i) = (def.skill, def.skill.index());
     let earned = match amount {
         Amount::Tick => def.practice.tick,
         Amount::Done => def.practice.done,
     };
+    learn(world, who, def.skill, earned);
+}
+
+/// `who` earns `earned` experience in `skill`, as [`practise`] gives it.
+pub fn learn(world: &mut World, who: Entity, skill: Skill, earned: u32) {
+    let (Some(defs), Some(skills)) = (world.get_resource::<Defs>(), world.get::<Skills>(who))
+    else {
+        return;
+    };
+    let i = skill.index();
     let was = skills.level(skill);
     if earned == 0 || was >= MAX_SKILL {
         return;

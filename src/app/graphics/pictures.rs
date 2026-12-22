@@ -308,7 +308,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 37] = [
+const SCENES: [Scene; 38] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -360,6 +360,23 @@ const SCENES: [Scene; 37] = [
     ("helm", |s| {
         s.mine();
         s.send(&[I::Interact]);
+    }),
+    ("fabricator", |s| {
+        use starstrata::game::demo_scene::STATION_FABRICATOR as AT;
+        use starstrata::game::world::{Heading, Position};
+        let at = Position::primary(AT.0, AT.1);
+        let front = at.with_xy(AT.0, AT.1 + 1);
+        let player = s.engine.player().unwrap();
+        let mut person = s.engine.ecs.entity_mut(player);
+        person.insert((front, Heading::N));
+        s.engine.queue_fabrication(at, 1, 99);
+        s.engine.queue_fabrication(at, 2, 6);
+        s.engine.keep_fabricated(at, 2, 200);
+        for _ in 0..12 {
+            s.engine.tick();
+        }
+        s.send(&[I::Interact]);
+        assert!(s.ui.screens.any_open(), "E opens it");
     }),
     ("free-tooltip", |s| {
         s.free();

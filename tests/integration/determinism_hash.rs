@@ -360,7 +360,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// four of them face another way, and crew stand before a unit, not on it.
 /// Updated for refineries (SAVE_VERSION 79): the station has one in place of
 /// the lab, and three more reactors for it.
-const DEMO_SCENE_HASH_1000: u64 = 8166612450466235260;
+/// Updated for fabricators (SAVE_VERSION 82): the station has one, and rock
+/// holds iron.
+const DEMO_SCENE_HASH_1000: u64 = 11229327313775528016;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -565,7 +567,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// four of them face another way, and crew stand before a unit, not on it.
 /// Updated for refineries (SAVE_VERSION 79): the station has one in place of
 /// the lab, and three more reactors for it.
-const DEMO_CREW_HASH_3000: u64 = 3788116674533465221;
+/// Updated for fabricators (SAVE_VERSION 82): the station has one, and rock
+/// holds iron.
+const DEMO_CREW_HASH_3000: u64 = 16851963435474574308;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

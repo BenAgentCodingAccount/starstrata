@@ -32,7 +32,7 @@ mod practice_tests;
 #[cfg(test)]
 mod tests;
 
-pub use practice::{is_growing, practise, progress, Amount, Practice};
+pub use practice::{is_growing, learn, practise, progress, Amount, Practice};
 
 /// A person's level in each skill, by [`Skill::index`]. Saved.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,8 +93,14 @@ pub fn may_take(world: &World, who: Entity, work: Work) -> bool {
 /// How well `who` does `work`, in percent of a plain worker: the
 /// possessed person's rate when they are the one possessed.
 pub fn rate(world: &World, who: Entity, work: Work) -> u32 {
+    let skill = world.resource::<Defs>().skills.work(work).skill;
+    rate_by(world, who, work, skill)
+}
+
+/// [`rate`], going by `skill` in place of the work's own.
+pub fn rate_by(world: &World, who: Entity, work: Work, skill: Skill) -> u32 {
     let def = world.resource::<Defs>().skills.work(work);
-    let level = work_level(world, who, work);
+    let level = level(world, who, skill);
     let possessed = world
         .get_resource::<PossessedActor>()
         .is_some_and(|p| p.0 == Some(who));

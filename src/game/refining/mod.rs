@@ -25,21 +25,17 @@ use serde::{Deserialize, Serialize};
 
 use crate::game::activity::other;
 use crate::game::atmosphere::{holds_air, Gas};
-use crate::game::construction::ConstructionSite;
 use crate::game::defs::{Defs, RecipeDef, Work};
 use crate::game::equipment::{carried, stock};
-use crate::game::front::Access;
 use crate::game::grid::Grids;
-use crate::game::heading::Heading;
 use crate::game::level::Level;
 use crate::game::orders::take_commands;
 use crate::game::pawn_orders::beside;
 use crate::game::schedule::with_grids;
+use crate::game::skills;
 use crate::game::systems::notify;
-use crate::game::world::{
-    Item, PersistId, PlayerCommand, Position, TileKind, TileState, WorkingOn,
-};
-use crate::game::{read, skills};
+use crate::game::workplace::{faced, front, has_site, let_go, level_of, workers};
+use crate::game::world::{Item, PlayerCommand, Position, TileKind, TileState, WorkingOn};
 
 mod status;
 #[cfg(test)]
@@ -75,11 +71,6 @@ pub fn runs(level: &Level, (x, y): (u16, u16)) -> bool {
         && level.power.powered.binary_search(&(x, y)).is_ok()
 }
 
-/// The level `at` is on.
-fn level_of(grids: &Grids, at: Position) -> Option<&Level> {
-    grids.get(at.grid)?.level(at.z)
-}
-
 /// Whether the refinery at `at` runs and has room for a load.
 pub fn is_empty(grids: &Grids, at: Position) -> bool {
     level_of(grids, at).is_some_and(|l| runs(l, at.xy()) && !l.refining.contains_key(&at.xy()))
@@ -101,22 +92,11 @@ pub fn is_ready(grids: &Grids, at: Position) -> bool {
     level_of(grids, at).is_some_and(|l| runs(l, at.xy()) && l.refining.contains_key(&at.xy()))
 }
 
-/// The refinery `who` faces from the side it is used from.
-fn faced(world: &World, grids: &Grids, who: Entity) -> Option<Position> {
-    let here = *world.get::<Position>(who)?;
-    let (x, y) = here.faced(*world.get::<Heading>(who)?)?;
-    let at = here.with_xy(x, y);
-    let map = &level_of(grids, at)?.tile_map;
-    let kind = map.tile(x, y).filter(|&k| k == TileKind::Refinery)?;
-    let access = Access::of(world.resource::<Defs>(), kind, map.heading(x, y));
-    access.reaches((x, y), here.xy()).then_some(at)
-}
-
 /// `who` sees to the refinery they face: loads it from the stack `item`
 /// they carry, if it takes any, and works at it if it is loaded. Whether
 /// there was anything to do.
 pub fn tend(world: &mut World, grids: &mut Grids, who: Entity, item: Option<Entity>) -> bool {
-    let Some(at) = faced(world, grids, who) else {
+    let Some(at) = faced(world, grids, who, TileKind::Refinery) else {
         return false;
     };
     if let Some(item) = item {
@@ -206,9 +186,7 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
     }
     let workers = workers(world, at);
     if !runs(level, at.xy()) {
-        for who in workers {
-            world.entity_mut(who).remove::<WorkingOn>();
-        }
+        let_go(world, at);
         return;
     }
     if workers.is_empty() {
@@ -224,41 +202,14 @@ fn refine(world: &mut World, grids: &mut Grids, at: Position, mut load: Refining
         return;
     }
     level.refining.remove(&at.xy());
-    let (x, y) = level
-        .tile_map
-        .heading(at.x, at.y)
-        .step(at.x, at.y)
-        .unwrap_or(at.xy());
+    let ahead = front(level, at);
     let made = load.count / recipe.input.1 * recipe.output.1;
-    stock::pile_up(world, at.with_xy(x, y), recipe.output.0, made);
+    stock::pile_up(world, ahead, recipe.output.0, made);
     other::refined(world, workers[0], recipe.output.0, made);
     for who in workers {
         skills::practise(world, who, Work::Refine, skills::Amount::Done);
         world.entity_mut(who).remove::<WorkingOn>();
     }
-}
-
-/// Whether there is a building site on it: whoever works there works on that.
-pub fn has_site(world: &World, at: Position) -> bool {
-    read::with::<ConstructionSite>(world).any(|(e, _)| e.get::<Position>() == Some(&at))
-}
-
-/// Who works at the refinery at `at`, facing it, by `PersistId`.
-fn workers(world: &World, at: Position) -> Vec<Entity> {
-    let faces = |here: &Position, way: &Heading| {
-        here.faced(*way).map(|(x, y)| here.with_xy(x, y)) == Some(at)
-    };
-    let mut found: Vec<(u64, Entity)> = read::with::<WorkingOn>(world)
-        .filter(|(e, on)| {
-            on.0 == at
-                && e.get::<Position>()
-                    .zip(e.get::<Heading>())
-                    .is_some_and(|(here, way)| faces(here, way))
-        })
-        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
-        .collect();
-    found.sort_unstable();
-    found.into_iter().map(|(_, who)| who).collect()
 }
 
 /// What a tick of `recipe` does to the air: its gas and heat are shared by

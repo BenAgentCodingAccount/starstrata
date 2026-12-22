@@ -51,6 +51,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'A' => TileKind::Airlock,
         'M' => TileKind::Machine,
         'N' => TileKind::Refinery,
+        'F' => TileKind::Fabricator,
         'S' => TileKind::Storage,
         '%' => return Some((TileKind::Wall, cable, None)),
         '=' => return Some((TileKind::Floor, cable, None)),

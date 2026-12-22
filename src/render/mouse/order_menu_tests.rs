@@ -161,6 +161,27 @@ fn with_no_way_there_everything_but_looking_is_grey() {
 }
 
 #[test]
+fn a_fabricator_offers_what_it_makes_and_the_work_when_all_is_in() {
+    let (mut engine, who) = room();
+    let level = engine.base_level_mut();
+    level.tile_map.set_tile(5, 4, TileKind::Fabricator).unwrap();
+    let menu = open(&engine, who, 5, 4);
+    let choose = |r: &&OrderRow| r.choice == OrderChoice::Fabricator;
+    assert!(menu.rows().iter().find(choose).expect("its window").able);
+    assert!(!labels(&menu).contains(&"Work at it"));
+    let run = fabricator::Fabricating {
+        queue: vec![(1, 1)],
+        making: Some(1),
+        loaded: vec![(4, 1)],
+        ..Default::default()
+    };
+    let level = engine.base_level_mut();
+    level.fabricators.insert((5, 4), run);
+    level.power.powered = vec![(5, 4)];
+    assert!(labels(&open(&engine, who, 5, 4)).contains(&"Work at it"));
+}
+
+#[test]
 fn a_refinery_offers_its_switch_and_the_ore_left_in_it() {
     let (mut engine, who) = room();
     let level = engine.base_level_mut();

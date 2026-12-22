@@ -62,7 +62,8 @@ fn each_kind_of_work_earns_what_its_entry_says() {
         practise(&mut engine.ecs, who, work, Amount::Tick);
         practise(&mut engine.ecs, who, work, Amount::Done);
         let both = def.practice.tick + def.practice.done;
-        assert!(both > 0, "{work:?} teaches something");
+        // A fabricator's recipes say what making them teaches.
+        assert_eq!(both > 0, work != Work::Fabricate, "{work:?}");
         let cost = engine.defs().skills.level_cost(1).unwrap();
         let after = (before + both) % cost;
         assert_eq!(xp(&engine, who)[def.skill.index()], after, "{work:?}");

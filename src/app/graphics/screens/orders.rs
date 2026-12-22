@@ -10,7 +10,7 @@ use starstrata::render::mouse::{OrderChoice, OrderEffect, OrderMenu, OrderRow};
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::{Cx, Outcome, Screen};
+use super::{Cx, FabricatorScreen, Outcome, Screen};
 
 impl Screen for OrderMenu {
     fn elements(&self, _engine: &GameEngine, _backend: &mut RenderBackend) -> Vec<UiElement> {
@@ -53,6 +53,15 @@ impl Screen for OrderMenu {
                 ..
             }) => {
                 cx.ui.screens.push(look);
+                Outcome::Close
+            }
+            OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::Fabricator,
+                ..
+            }) => {
+                cx.ui
+                    .screens
+                    .open(FabricatorScreen::open(cx.engine, self.at));
                 Outcome::Close
             }
             OrderEffect::Choose(row) => {
@@ -104,7 +113,7 @@ fn give(
             engine.switch_machine(at, on);
             None
         }
-        OrderChoice::Page(_) | OrderChoice::Look(_) => None,
+        OrderChoice::Page(_) | OrderChoice::Look(_) | OrderChoice::Fabricator => None,
     }
 }
 
@@ -118,6 +127,7 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Drop { .. } => "No room for it there",
         PawnOrder::Refuel { .. } => "It takes no more of that",
         PawnOrder::Refine { .. } => "It is off, or has no ore",
+        PawnOrder::Fabricate { .. } => "It takes more skill than they have",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {
             "That can't be done now"
         }

@@ -151,7 +151,7 @@ The shuttle has a chamber behind its port too: undock it first, since docked, it
 
 ### Mining in the asteroid belt
 
-The rock with ore in it is in another **sector**, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly titanium ore; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
+The rock with ore in it is in another **sector**, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
@@ -164,15 +164,31 @@ Look at the module to see how far it is, or what it is waiting for. Its numbers 
 
 ### Refining ore
 
-Nothing is built with raw ore. A **refinery** turns it into refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its south-east room, behind the door at (103, 93), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
+Nothing is built with raw ore. A **refinery** turns it into steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its south-east room, behind the door at (103, 93), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
 
-- **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, rare alloy first, then flux, then titanium. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
+- **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, rare alloy first, then flux, then titanium, then iron. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
 - **By hand:** possess someone, take ore in the active hand, face its front and press **E**. **E** again goes on with a load left inside.
 - **On and off:** **E** with nothing to refine, or right-click and "Switch off". From the free camera, select someone and right-click it. Off, it draws no power and nobody works at it.
 - **Power:** it draws 40 while it is on. A shuttle's one reactor puts out 20.
 - **Fumes:** at work it lets out as much carbon dioxide as 14 people. In a room without scrubbers the air is soon bad and crew leave it; three or four powered scrubbers within 3 tiles keep up.
 
 Its numbers are in `assets/defs/refining.ron`.
+
+### Making parts
+
+A **fabricator** makes cable coils and machine parts, so building can go on after the starting stock is gone. The station has one in engineering, at (102, 80). To build another: 6 steel sheets, 4 cable coils and 2 machine parts (build palette, Doors & Power).
+
+| Makes | From | Takes |
+|---|---|---|
+| 5 cable coils | 1 steel sheet | 10 seconds, Construction 1 |
+| 1 machine parts | 2 steel sheets, 2 cable coils | 20 seconds, Engineering 1 |
+
+- **Say what to make:** click it, from the free camera or with someone possessed (or face it and press **E**). Each recipe shows what a run takes and how much of that you have, what is short in amber. **+1** and **+5** queue runs, **Clear** takes them off again; **Keep** with − and + has it made whenever you own fewer than that.
+- **Crew do the rest.** They bring exactly what a run takes, one kind at a time, and one of them works at its front until it is made and lies there, to be tidied away. Anyone brings things; working at it takes the skill. The queue goes in order, but what there are no materials for waits.
+- **Cleared** with things in it, it puts them back out in front.
+- **Power:** it draws 2 with nothing to make, 16 making cable, 24 making parts. Without power it waits, and keeps what is in it.
+
+Its recipes are in `assets/defs/fabricator.ron`.
 
 ### Laser turrets
 

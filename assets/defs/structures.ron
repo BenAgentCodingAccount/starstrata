@@ -39,6 +39,7 @@
     (structure: MiningModule, name: "Mining module", palette: DoorsPower, cost: [(4, 8), (5, 4), (6, 1)], builds_on: [Space], becomes: MiningModule),
     // Turns ore into what is built with (src/game/refining).
     (structure: Refinery, name: "Refinery", palette: DoorsPower, cost: [(4, 8), (5, 4), (6, 3)], builds_on: [Floor], becomes: Refinery),
+    (structure: Fabricator, name: "Fabricator", palette: DoorsPower, cost: [(4, 6), (5, 4), (6, 2)], builds_on: [Floor], becomes: Fabricator),
     // Needs refined ore from the asteroid belt. Indoors, or outside against a hull
     // wall (src/game/turrets).
     (structure: LaserTurret, name: "Laser turret", palette: DoorsPower, cost: [(4, 6), (5, 4), (6, 1), (99, 4), (100, 4), (101, 2)], builds_on: [Floor, Space], becomes: LaserTurret),

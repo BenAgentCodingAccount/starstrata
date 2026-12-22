@@ -22,7 +22,9 @@ flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
 `art/flames/make_flames.py`: change it and run it again, or replace the files.
 
 A **refinery** (`tiles/refinery_*.png`, `refinery_off_*.png` without power) and
-what it makes are drawn by `art/refinery/make_refinery.py`.
+what it makes are drawn by `art/refinery/make_refinery.py`. A **fabricator**
+(`tiles/fabricator_*.png`, `fabricator_off_*.png`) and iron ore are drawn by
+`art/fabricator/make_fabricator.py`.
 
 A **laser turret** is drawn as `tiles/laser_turret_base_s.png` with its head,
 `entities/effects/laser_turret_head.png` (pointing east, turning about the
