@@ -79,13 +79,13 @@ pub(in crate::render) fn layer_of<'a>(
 }
 
 /// How brightly the tile `tile` of `layer` is drawn.
-pub(super) fn light_at(layer: &RenderSnapshot, tile: Position) -> u8 {
+pub(in crate::render) fn light_at(layer: &RenderSnapshot, tile: Position) -> u8 {
     let i = usize::from(tile.y) * layer.width as usize + usize::from(tile.x);
     brightness(drawn_level(layer, i))
 }
 
 /// `dab` in light of `light`, unless it shines.
-pub(super) fn lit(dab: Dab, light: u8) -> Dab {
+pub(in crate::render) fn lit(dab: Dab, light: u8) -> Dab {
     if dab.glow {
         return dab;
     }
@@ -98,7 +98,7 @@ pub(super) fn lit(dab: Dab, light: u8) -> Dab {
 }
 
 /// `dab` of a grid at `pose`, in the frame.
-pub(super) fn seen_from(pose: GridTransform, dab: Dab) -> Dab {
+pub(in crate::render) fn seen_from(pose: GridTransform, dab: Dab) -> Dab {
     Dab {
         at: pose.to_parent(dab.at.0, dab.at.1),
         angle: dab.angle.wrapping_add(pose.angle),

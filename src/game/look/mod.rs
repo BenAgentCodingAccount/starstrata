@@ -41,7 +41,7 @@ impl LookFixture {
 pub struct LookItem {
     /// The item entity's `PersistId` (what `PlayerCommand::PickUp` takes).
     pub id: u64,
-    /// The item kind's name.
+    /// The item kind's name, and whether it burns or is charred.
     pub name: String,
     /// How many are in the stack.
     pub count: u16,
@@ -50,6 +50,17 @@ pub struct LookItem {
     /// It is a container (its kind has `storage`): it can be opened where
     /// it lies.
     pub container: bool,
+}
+
+/// What to add to a burning or burnt item's name.
+fn burnt(item: &bevy_ecs::world::EntityRef) -> &'static str {
+    if item.contains::<crate::game::fire::Burning>() {
+        " (on fire)"
+    } else if item.contains::<crate::game::fire::ItemCondition>() {
+        " (charred)"
+    } else {
+        ""
+    }
 }
 
 /// A crew member on a looked-at tile.
@@ -316,12 +327,14 @@ impl GameEngine {
             let defs = self.defs();
             crate::game::read::with::<Item>(&self.ecs)
                 .filter(|(entity, _)| entity.get::<Position>().is_some_and(here))
-                .filter_map(|(entity, item)| Some((entity.get::<PersistId>()?, item)))
-                .map(|(id, item)| {
+                .filter_map(|(entity, item)| {
+                    Some((entity.get::<PersistId>()?, item, burnt(&entity)))
+                })
+                .map(|(id, item, burnt)| {
                     let def = defs.item(item.item_type_id);
                     LookItem {
                         id: id.0,
-                        name: defs.item_name(item.item_type_id).to_string(),
+                        name: format!("{}{burnt}", defs.item_name(item.item_type_id)),
                         count: item.stack_count,
                         default_use: def.map_or(Use::PickUp, |d| d.default_use),
                         container: def.is_some_and(|d| d.storage.is_some()),

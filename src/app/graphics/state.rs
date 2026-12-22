@@ -84,6 +84,8 @@ pub(super) struct UiState {
     pub save_name: String,
     /// Shots, what they throw off and the marks they leave.
     pub shots: starstrata::render::shots::ShotEffects,
+    /// Fires on screen.
+    pub flames: starstrata::render::flames::Flames,
     /// The crosshair stands in for the cursor.
     pub aiming: bool,
     /// Grids swinging to a new up after a dock or an undock.

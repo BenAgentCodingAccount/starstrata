@@ -123,13 +123,19 @@ const GEAR: &[&str] = &[
     "worn/security_helmet",
 ];
 
-/// What shots do to things (`entities/effects/`), one tile.
+/// What shots do to things, and flames (`entities/effects/`), one tile.
 const EFFECTS: &[&str] = &[
     "bullet_hole",
     "scorch",
     "blood_spatter",
     "sparks",
     "dust_puff",
+    "flame_0",
+    "flame_1",
+    "flame_2",
+    "flame_3",
+    "flame_4",
+    "flame_5",
 ];
 
 /// Wall fixtures (`entities/fixtures/`), drawn per heading, one tile,

@@ -248,9 +248,15 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 26] = [
+const SCENES: [Scene; 27] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
+    ("fire", |s| {
+        s.engine.debug_start_fire();
+        for _ in 0..20 {
+            s.engine.tick();
+        }
+    }),
     ("free-tooltip", |s| {
         s.free();
         let on = s.find("Medical items");

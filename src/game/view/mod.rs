@@ -75,6 +75,16 @@ pub struct Thing {
     pub lying: bool,
 }
 
+/// An item lying loose that has burnt some.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BurntItem {
+    pub at: Position,
+    /// Its item kind.
+    pub kind: u16,
+    /// Whether it is on fire now.
+    pub alight: bool,
+}
+
 /// A single item stack on the ground, for the pick-up list.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroundItemRow {
@@ -178,6 +188,23 @@ impl GameEngine {
             }
         }
         things
+    }
+
+    /// Every loose item that has burnt some, on fire or not, by
+    /// `PersistId`.
+    pub fn burnt_items(&self) -> Vec<BurntItem> {
+        let mut found: Vec<(u64, BurntItem)> = with::<crate::game::fire::ItemCondition>(&self.ecs)
+            .filter_map(|(e, _)| {
+                let item = BurntItem {
+                    at: *e.get::<Position>()?,
+                    kind: e.get::<Item>()?.item_type_id,
+                    alight: e.contains::<crate::game::fire::Burning>(),
+                };
+                Some((e.get::<PersistId>()?.0, item))
+            })
+            .collect();
+        found.sort_unstable_by_key(|f| f.0);
+        found.into_iter().map(|f| f.1).collect()
     }
 
     /// Items on the player's tile, sorted by ascending `PersistId`, with how

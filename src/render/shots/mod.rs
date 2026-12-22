@@ -10,7 +10,7 @@
 
 mod bolt;
 mod burst;
-mod light;
+pub(super) mod light;
 mod look;
 mod marks;
 pub(super) mod place;
