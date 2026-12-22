@@ -181,6 +181,9 @@ pub struct Grid {
     pub previous_transform: GridTransform,
     /// Whose grid it is. Saved.
     pub owner: GridOwner,
+    /// Whether its mining modules drill, switched at its helm
+    /// ([`crate::game::mining`]). Off at first. Saved.
+    pub mining_on: bool,
     /// What it is called ("Station", "Shuttle"); empty when it has no name
     /// ([`Grid::label`]). Saved.
     pub name: String,
@@ -251,6 +254,7 @@ impl Grid {
             id,
             levels: levels.into(),
             sector: SectorId::HOME,
+            mining_on: false,
             transform,
             anchored,
             velocity: GridVelocity::default(),

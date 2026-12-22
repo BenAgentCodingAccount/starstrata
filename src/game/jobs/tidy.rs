@@ -153,7 +153,13 @@ pub(super) fn wanted(world: &World, item: u64, target: Position) -> u16 {
 /// in its unit (nobody's any more); still in hand, put it down where they
 /// stand instead; else the job is let go of.
 pub(super) fn delivered(world: &mut World, who: Entity, assignment: JobAssignment) {
-    let JobKind::HaulToStockpile { item, target, .. } = assignment.job else {
+    let JobKind::HaulToStockpile {
+        item,
+        target,
+        source,
+        ..
+    } = assignment.job
+    else {
         return;
     };
     let stack = by_id(world, item);
@@ -163,7 +169,7 @@ pub(super) fn delivered(world: &mut World, who: Entity, assignment: JobAssignmen
         .zip(unit)
         .is_some_and(|(s, u)| contents(world, u).contains(&s));
     if let (Some(stack), true) = (stack, lies || stored) {
-        crate::game::activity::other::stored(world, who, stack);
+        crate::game::activity::other::stored(world, who, stack, Some(source));
         world.entity_mut(stack).remove::<ReservedFor>();
         world.entity_mut(who).remove::<JobAssignment>();
         return;

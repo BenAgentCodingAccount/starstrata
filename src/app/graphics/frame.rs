@@ -32,6 +32,7 @@ pub(super) fn compose_frame(
     ui.reorient.apply(&mut snapshot, now);
     ui.shots.apply(&mut snapshot, engine, blend, now);
     ui.flames.apply(&mut snapshot, engine, now);
+    ui.drilling.apply(&mut snapshot, engine, now);
     let preview = super::build_mode::preview(engine, backend, handler, ui);
     starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview);
     // The screen's up is the player's dock tree's up (as it swings, aboard).

@@ -150,6 +150,7 @@ pub fn hit(world: &mut World, shot: &Shot, who: Entity, part: BodyPart, landed: 
         text,
         at: at.into_iter().chain([shot.from]).collect(),
         known,
+        aloud: false,
     };
     tell(world, news);
 }
@@ -180,6 +181,7 @@ pub fn missed(world: &mut World, shot: &Shot, miss: Miss, name: &str) {
         text: format!("{shooter} {did}: {ended}"),
         at: vec![at, shot.from],
         known: known(world, shot, None),
+        aloud: false,
     };
     tell(world, news);
 }
@@ -195,6 +197,7 @@ pub fn hurt_by(world: &mut World, who: Entity, part: BodyPart, what: &str, lande
         text,
         at: world.get::<Position>(who).copied().into_iter().collect(),
         known: Known::of(world, who),
+        aloud: false,
     };
     tell(world, news);
 }

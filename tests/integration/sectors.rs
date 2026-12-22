@@ -21,6 +21,7 @@ fn miner() -> GameEngine {
     let mut engine = GameEngine::new_demo_scene();
     undock(engine.grids_mut(), SHIP, |_| false).expect("starts docked");
     let ship = engine.grids_mut().get_mut(SHIP).unwrap();
+    ship.mining_on = true;
     let map = &mut ship.level_mut(0).unwrap().tile_map;
     map.set_tile(MODULE.0, MODULE.1, TileKind::MiningModule)
         .unwrap();
@@ -148,12 +149,22 @@ fn ore_mined_in_the_belt_ends_up_in_the_stations_stockpile() {
     // stockpile is on the station.
     engine.enqueue(PlayerCommand::LeaveHelm);
     engine.release_player();
+    let mut said = Vec::new();
     for _ in 0..1200 {
         engine.tick();
+        said.extend(engine.take_bulletin());
         if ore(&engine, true) > 0 {
             break;
         }
     }
     assert!(ore(&engine, true) > 0, "unloaded into the storage room");
+    assert!(
+        said.iter()
+            .any(|s| s.contains(" is unloading ") && s.ends_with(" from Shuttle")),
+        "{said:?}"
+    );
+    let log = &engine.activity().entries;
+    let stored = |s: &str| s.contains(" from Shuttle to storage on Station");
+    assert!(log.iter().any(|e| stored(&e.text)));
     assert!(ore(&engine, false) >= aboard, "none lost on the way");
 }

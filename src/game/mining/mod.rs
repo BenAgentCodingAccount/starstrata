@@ -7,7 +7,12 @@
 //! It takes power from the cables in and behind the wall
 //! ([`crate::game::power::grid_networks`]).
 //!
-//! While it has power, a rock tile in reach ([`target`]) and room for the
+//! The modules of a ship are switched on and off together, from its helm
+//! ([`PlayerCommand::SetMining`], [`crate::game::grid::Grid::mining_on`]):
+//! off to begin with, and as left when nobody is there. Off, they draw no
+//! power.
+//!
+//! While it is on and has power, a rock tile in reach ([`target`]) and room for the
 //! ore, it drills; each `mine_ticks` of work takes one rock tile away and
 //! leaves `yield_per_cycle` of one ore in the bay. Someone at the helm of
 //! its ship speeds it up. Without any of those it waits, keeping the work
@@ -21,11 +26,17 @@ use bevy_ecs::world::World;
 
 use crate::game::defs::{Defs, MiningDef};
 use crate::game::equipment::stock::pile_up;
-use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::heading::Heading;
+use crate::game::orders::take_commands;
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
-use crate::game::world::{Piloting, Position, TileKind, TileMap};
+use crate::game::systems::{notify, TAKE_THE_HELM};
+use crate::game::world::{Piloting, PlayerCommand, Position, TileKind, TileMap};
+
+mod status;
+
+pub use status::{modules, status, Status};
 
 /// The work each module has done on its present rock, by `(x, y)`: percent
 /// of a plain tick, summed. A module without an entry has done none.
@@ -124,16 +135,38 @@ pub fn target(grids: &Grids, defs: &Defs, at: Position) -> Option<Position> {
 }
 
 /// Mining system: a tick of every module that has power, by grid, level and
-/// tile. Runs right after `power_system`, on this tick's power.
+/// tile, once it has switched them as `PlayerCommand::SetMining` says.
+/// Runs right after `power_system`, on this tick's power.
 pub fn mining_system(world: &mut World) {
+    let orders = take_commands(world, |c| matches!(c, PlayerCommand::SetMining { .. }));
     with_grids(world, |world, grids| {
+        for order in orders {
+            let PlayerCommand::SetMining { on } = order.command else {
+                continue;
+            };
+            let ship = world.get::<Piloting>(order.actor).map(|p| p.grid);
+            notify(world, order.actor, switch(grids, ship, on));
+        }
         for (at, work) in ready(world, grids) {
             drill(world, grids, at, work);
         }
     });
 }
 
-/// The powered modules, with the work each does this tick. Work done by
+/// Switch the modules of `ship` on or off; says how it went.
+fn switch(grids: &mut Grids, ship: Option<GridId>, on: bool) -> &'static str {
+    let Some(grid) = ship.and_then(|id| grids.get_mut(id)) else {
+        return TAKE_THE_HELM;
+    };
+    grid.mining_on = on;
+    if on {
+        "Mining on"
+    } else {
+        "Mining off"
+    }
+}
+
+/// The powered modules that are switched on, with the work each does this tick. Work done by
 /// modules that are gone is forgotten.
 fn ready(world: &mut World, grids: &mut Grids) -> Vec<(Position, u32)> {
     let mut flown: Vec<_> = Vec::new();
@@ -153,6 +186,9 @@ fn ready(world: &mut World, grids: &mut Grids) -> Vec<(Position, u32)> {
             let map = &level.tile_map;
             let is_module = |x, y| map.tile(x, y) == Some(TileKind::MiningModule);
             level.mining.retain(|&(x, y), _| is_module(x, y));
+            if !grid.mining_on {
+                continue;
+            }
             let powered = level.power.powered.iter().copied();
             modules.extend(
                 powered

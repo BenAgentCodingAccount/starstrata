@@ -61,14 +61,22 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
         }
         None => {}
     }
-    let switched_off = matches!(look.state, Some(TileState::Machine { on: false }));
+    use crate::game::mining::Status as Mining;
+    let switched_off = matches!(look.state, Some(TileState::Machine { on: false }))
+        || look
+            .mining
+            .as_ref()
+            .is_some_and(|m| m.status == Mining::Off);
     if look.power_draw > 0 && !switched_off {
         lines.push(if look.powered { "Powered" } else { "No power" }.to_string());
     }
     if let Some(battery) = &look.battery {
         lines.push(battery.label());
     }
-    lines.extend(look.mining.and_then(|m| m.label()));
+    // Without power the line above says so.
+    let mining = look.mining.as_ref();
+    let mining = mining.filter(|m| m.status != Mining::Unpowered);
+    lines.extend(mining.map(|m| m.label.clone()));
     if let Some(site) = &look.site {
         lines.push(format!("Construction: {site}"));
     }

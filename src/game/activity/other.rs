@@ -4,7 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::build::{a, capital};
-use super::{did, happened, tell, Known, News, Tone, Topic, PLACE};
+use super::{did, happened, tell, Known, News, Tone, Topic, FROM, PLACE};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
 use crate::game::medical::surgery::SurgeryStep;
@@ -26,11 +26,37 @@ pub fn supplied(world: &mut World, who: Entity, stack: Entity, label: &str) {
     did(world, who, Topic::Other, text);
 }
 
-/// `who` put `stack` away in a stockpile or a store.
-pub fn stored(world: &mut World, who: Entity, stack: Entity) {
+/// `who` lifted `stack` off the grid of `source`, to take it to another's
+/// stockpile: said aloud, or a cargo would seem to vanish.
+pub fn unloading(world: &mut World, who: Entity, stack: Entity, source: Position) {
     let (name, what) = (full_name(world, who), stack_name(world, stack));
-    let text = format!("{name} hauled {what} to storage{PLACE}");
-    did(world, who, Topic::Other, text);
+    let news = News {
+        topic: Topic::Other,
+        tone: Tone::Plain,
+        text: format!("{name} is unloading {what}{FROM}"),
+        at: vec![source],
+        known: Known::of(world, who),
+        aloud: true,
+    };
+    tell(world, news);
+}
+
+/// `who` put `stack`, from `source` if that is known, away in a stockpile
+/// or a store. The grid it came from is named if it was another.
+pub fn stored(world: &mut World, who: Entity, stack: Entity, source: Option<Position>) {
+    let (name, what) = (full_name(world, who), stack_name(world, stack));
+    let here = world.get::<Position>(who).copied();
+    let away = source.filter(|s| here.is_some_and(|h| h.grid != s.grid));
+    let from = if away.is_some() { FROM } else { "" };
+    let news = News {
+        topic: Topic::Other,
+        tone: Tone::Plain,
+        text: format!("{name} hauled {what}{from} to storage{PLACE}"),
+        at: here.into_iter().chain(away).collect(),
+        known: Known::of(world, who),
+        aloud: false,
+    };
+    tell(world, news);
 }
 
 /// `who` loaded `object` with `count` of `item`.
@@ -98,6 +124,7 @@ fn care(world: &mut World, who: Entity, patient: Entity, tone: Tone, text: Strin
         text,
         at: at.into_iter().collect(),
         known,
+        aloud: false,
     };
     tell(world, news);
 }

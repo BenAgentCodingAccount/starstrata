@@ -37,6 +37,9 @@ pub use condition::Condition;
 pub const KEPT: usize = 2000;
 /// In a story, where it happened: written " on Station", from the grid.
 pub const PLACE: &str = "{place}";
+/// In a story, where something was taken from: written " from Shuttle",
+/// from the grid of the last place it names.
+pub const FROM: &str = "{from}";
 
 /// What an entry is about: the tabs of the log's panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,7 +100,14 @@ pub struct News {
     /// Where it happened, and anywhere else it could be seen from.
     pub at: Vec<Position>,
     pub known: Known,
+    /// Whether it is said on screen too ([`Bulletin`]).
+    pub aloud: bool,
 }
+
+/// The last news said aloud, for the window to show: presentation only,
+/// not saved or hashed. Taken by [`crate::game::GameEngine::take_bulletin`].
+#[derive(Resource, Debug, Clone, PartialEq, Eq)]
+pub struct Bulletin(pub String);
 
 /// When the player's side knows of something.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,6 +153,7 @@ pub fn did(world: &mut World, who: Entity, topic: Topic, text: String) {
         text,
         at: at.into_iter().collect(),
         known,
+        aloud: false,
     };
     tell(world, news);
 }
@@ -156,6 +167,7 @@ pub fn happened(world: &mut World, at: Position, topic: Topic, tone: Tone, text:
         text,
         at: vec![at],
         known: Known::Aboard,
+        aloud: false,
     };
     tell(world, news);
 }
@@ -171,12 +183,16 @@ pub fn activity_system(world: &mut World) {
         _ => return,
     };
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
-    let known = with_grids(world, |world, grids| {
+    let (known, aloud) = with_grids(world, |world, grids| {
         let on_ours = |at: &Position| {
             let grid = grids.get(at.grid);
             grid.is_some_and(|g| g.owner == GridOwner::Player)
         };
-        let mut known = Vec::new();
+        let label = |at: Option<&Position>, how: &str| {
+            let grid = at.and_then(|at| grids.get(at.grid));
+            grid.map_or(String::new(), |g| format!(" {how} {}", g.label()))
+        };
+        let (mut known, mut aloud) = (Vec::new(), None);
         for news in told {
             let known_of = match news.known {
                 Known::Always => true,
@@ -187,18 +203,24 @@ pub fn activity_system(world: &mut World) {
                 continue;
             }
             let at = news.at.first().copied();
-            let place = at.and_then(|at| grids.get(at.grid));
-            let place = place.map_or(String::new(), |g| format!(" on {}", g.label()));
+            let (place, from) = (label(at.as_ref(), "on"), label(news.at.last(), "from"));
+            let text = news.text.replace(PLACE, &place).replace(FROM, &from);
+            if news.aloud {
+                aloud = Some(Bulletin(text.clone()));
+            }
             known.push(Entry {
                 tick,
                 topic: news.topic,
                 tone: news.tone,
-                text: news.text.replace(PLACE, &place),
+                text,
                 at,
             });
         }
-        known
+        (known, aloud)
     });
+    if let Some(bulletin) = aloud {
+        world.insert_resource(bulletin);
+    }
     let mut log = world.resource_mut::<ActivityLog>();
     for entry in known {
         log.write(entry);

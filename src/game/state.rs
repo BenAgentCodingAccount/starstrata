@@ -218,6 +218,10 @@ pub struct GridRecord {
     pub levels: Vec<LevelRecord>,
     /// Whose grid it is (`GridOwner`). SAVE_VERSION 58+.
     pub owner: crate::game::grid::GridOwner,
+    /// Whether its mining modules are switched on. SAVE_VERSION 75+: off
+    /// in an older save.
+    #[serde(default)]
+    pub mining_on: bool,
     /// What it is called, empty for none. SAVE_VERSION 65+.
     pub name: String,
 }
@@ -347,6 +351,7 @@ mod tests {
                 velocity: (0, 0, 0),
                 lowest: 0,
                 owner: crate::game::grid::GridOwner::Player,
+                mining_on: false,
                 name: String::new(),
                 levels: vec![LevelRecord {
                     tile_overrides: Default::default(),

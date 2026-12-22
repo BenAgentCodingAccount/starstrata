@@ -248,7 +248,12 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             },
             JobStage::Fetch,
         ) => {
-            if carried::find_by_id(world, who, source_item).is_some() {
+            if let Some(stack) = carried::find_by_id(world, who, source_item) {
+                if let JobKind::HaulToStockpile { source, target, .. } = assignment.job {
+                    if source.grid != target.grid {
+                        crate::game::activity::other::unloading(world, who, stack.item, source);
+                    }
+                }
                 world.entity_mut(who).insert(JobAssignment {
                     stage: JobStage::Deliver,
                     acted: false,

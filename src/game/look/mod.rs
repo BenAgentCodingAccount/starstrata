@@ -139,29 +139,11 @@ pub struct LookNetwork {
     pub storage: u32,
 }
 
-/// What a mining module on a looked-at tile is doing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum LookMining {
-    /// It has no power; the tile says so already.
-    Unpowered,
-    /// The hull behind it is gone, or there is no open floor behind that.
-    NoBay,
-    /// No rock with ore in reach.
-    NoRock,
-    /// Drilling: percent of the present rock done.
-    Drilling(u32),
-}
-
-impl LookMining {
-    /// The line that says so, if there is anything to say.
-    pub fn label(self) -> Option<String> {
-        match self {
-            LookMining::Unpowered => None,
-            LookMining::NoBay => Some("Blocked: no open floor behind the hull".to_string()),
-            LookMining::NoRock => Some("No rock in reach".to_string()),
-            LookMining::Drilling(pct) => Some(format!("Mining: {pct}%")),
-        }
-    }
+/// A mining module on a looked-at tile: what it is doing, and in words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookMining {
+    pub status: crate::game::mining::Status,
+    pub label: String,
 }
 
 /// A battery bank on a looked-at tile.
@@ -401,18 +383,10 @@ impl GameEngine {
         });
         let state = tile_map.state(x, y);
         let powered = level.power.powered.binary_search(&(x, y)).is_ok();
-        let mining = (tile == TileKind::MiningModule).then(|| {
-            let grids = self.grids();
-            if !powered {
-                LookMining::Unpowered
-            } else if crate::game::mining::bay_of(grids, defs, at).is_none() {
-                LookMining::NoBay
-            } else if crate::game::mining::target(grids, defs, at).is_none() {
-                LookMining::NoRock
-            } else {
-                let done = level.mining.get(&(x, y)).copied().unwrap_or(0);
-                LookMining::Drilling(done / defs.mining().mine_ticks)
-            }
+        let mining = crate::game::mining::status(self.grids(), defs, at);
+        let mining = mining.map(|status| LookMining {
+            status,
+            label: status.label(defs),
         });
         let light = level.light.light(x, y).level;
         // A tile drawn as another kind (a hole as Space) has that one's name.
