@@ -100,7 +100,7 @@ fn wanted(
 }
 
 /// The blueprints on any of `tiles`, in `PersistId` order.
-fn blueprints_on(world: &World, tiles: &[Position]) -> Vec<Entity> {
+pub(crate) fn blueprints_on(world: &World, tiles: &[Position]) -> Vec<Entity> {
     let mut found: Vec<(u64, Entity)> = read::with::<Blueprint>(world)
         .filter(|(e, _)| e.get::<Position>().is_some_and(|p| tiles.contains(p)))
         .filter_map(|(e, _)| Some((e.get::<crate::game::world::PersistId>()?.0, e.id())))

@@ -27,9 +27,8 @@ fn cable_is_offered_on_bare_subfloor_only() {
 }
 
 #[test]
-fn a_laid_cable_offers_taking_it_up_and_holds_the_subfloor() {
+fn a_laid_cable_offers_taking_it_up() {
     let mut map = bare_subfloor();
-    assert!(!holds_subfloor(&map, 1, 1));
     let refund = finish(defs(), &mut map, 1, 1, SiteAction::Lay(SubfloorKind::Cable));
     assert!(refund.is_empty());
     assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
@@ -37,7 +36,21 @@ fn a_laid_cable_offers_taking_it_up_and_holds_the_subfloor() {
         options(defs(), &map, 1, 1),
         vec![SiteAction::TakeUp(SubfloorKind::Cable)]
     );
-    assert!(holds_subfloor(&map, 1, 1));
+}
+
+#[test]
+fn a_subfloor_with_a_cable_comes_up_with_it_and_gives_both_back() {
+    use crate::game::construction::{deconstruct, site_options};
+    let mut map = bare_subfloor();
+    map.lay(1, 1, SubfloorKind::Cable).unwrap();
+    // The floor over it comes up alone, keeping the cable.
+    map.set_tile(1, 1, TileKind::Floor).unwrap();
+    assert_eq!(deconstruct(defs(), &mut map, 1, 1, None).refund, [(4, 1)]);
+    assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
+    assert!(site_options(defs(), &map, 1, 1).contains(&SiteAction::Deconstruct));
+    let refund = deconstruct(defs(), &mut map, 1, 1, None).refund;
+    assert_eq!(refund, [(4, 1), (5, 1)], "the subfloor and the cable");
+    assert!(map.laid(1, 1).is_empty());
 }
 
 #[test]
@@ -70,7 +83,6 @@ fn a_cable_under_a_floor_plate_stays_hidden_from_the_menu() {
     map.set_subfloor(1, 1, true).unwrap();
     map.lay(1, 1, SubfloorKind::Cable).unwrap();
     assert!(options(defs(), &map, 1, 1).is_empty());
-    assert!(!holds_subfloor(&map, 1, 1), "the floor can come up");
 }
 
 #[test]

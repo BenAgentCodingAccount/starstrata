@@ -393,6 +393,11 @@ fn take_down(
     )
 }
 
+/// Whether a tile of `kind` is something built, or the wreck of it.
+pub fn is_built(defs: &Defs, kind: TileKind) -> bool {
+    defs.structure_becoming(kind).is_some() || defs.is_wreck(kind)
+}
+
 /// The bare tile a level's underlay leaves when its floor is taken up.
 pub fn underlay_tile(underlay: Underlay) -> TileKind {
     match underlay {
@@ -412,8 +417,7 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 /// A build is allowed on the kinds its `builds_on` lists (a mining module,
 /// or a turret on Space, only where it can hang on a hull); anything a
 /// structure built (floors and subfloors too) and any wreck can be
-/// deconstructed, except
-/// a bare subfloor with something laid on it.
+/// deconstructed ([`is_built`]).
 pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
     let Some(top) = tile_map.tile(x, y) else {
         return Vec::new();
@@ -438,9 +442,7 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
         .collect();
     options.extend(crate::game::subfloor::options(defs, tile_map, x, y));
     options.extend(Repair::needed_at(defs, tile_map, x, y).map(SiteAction::Repair));
-    if (defs.structure_becoming(top).is_some() || defs.is_wreck(top))
-        && !crate::game::subfloor::holds_subfloor(tile_map, x, y)
-    {
+    if is_built(defs, top) {
         options.push(SiteAction::Deconstruct);
     }
     options
@@ -586,8 +588,7 @@ mod tests {
         );
     }
 
-    /// A cable on a bare subfloor can be taken up, and holds the subfloor
-    /// until it is.
+    /// A cable on a bare subfloor can be taken up alone, or with it.
     #[test]
     fn site_options_subfloor_with_cable() {
         let mut map = TileMap::new(4, 4);
@@ -600,8 +601,38 @@ mod tests {
             vec![
                 SiteAction::Build(Structure::Floor),
                 SiteAction::TakeUp(SubfloorKind::Cable),
+                SiteAction::Deconstruct,
             ]
         );
+    }
+
+    /// Whatever stands on a floor over a cable, taking the tile down layer
+    /// by layer gives back everything it was built from.
+    #[test]
+    fn every_structure_gives_its_whole_tile_back() {
+        let defs = crate::game::defs::Defs::builtin();
+        let on_floor = Structure::ALL
+            .into_iter()
+            .filter(|&s| defs.structure(s).builds_on.contains(&TileKind::Floor));
+        for structure in on_floor {
+            let mut map = TileMap::new(3, 3);
+            map.set_underlay(Underlay::Space);
+            map.set_subfloor(1, 1, true).unwrap();
+            map.lay(1, 1, SubfloorKind::Cable).unwrap();
+            apply_build(defs, &mut map, 1, 1, structure).unwrap();
+            let mut back = Vec::new();
+            while site_options(defs, &map, 1, 1).contains(&SiteAction::Deconstruct) {
+                back.extend(deconstruct(defs, &mut map, 1, 1, None).refund);
+            }
+            let mut spent = structure_cost(structure).to_vec();
+            spent.extend_from_slice(structure_cost(Structure::Floor));
+            spent.extend_from_slice(structure_cost(Structure::Subfloor));
+            spent.extend_from_slice(&defs.subfloor(SubfloorKind::Cable).cost);
+            back.sort_unstable();
+            spent.sort_unstable();
+            assert_eq!(back, spent, "{structure:?}");
+            assert_eq!(map.tile(1, 1), Some(TileKind::Space), "{structure:?}");
+        }
     }
 
     /// Taking a floor up bares the cable under it; the cable stays.

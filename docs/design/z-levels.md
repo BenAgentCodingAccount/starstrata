@@ -138,6 +138,13 @@ fn vertical_moves(grids: &Grids, defs: &Defs, from: Position) -> Vec<(Position, 
   - It moves one level per tick, so a deep shaft takes several ticks.
   - It lands on the first tile it can enter. If the tile below is blocked
     (a wall), the thing stays where it is, held up by what is below.
+- **Collapse:** a built tile with nothing joined to it falls too
+  (`src/game/collapse/`, right before `fall_system`). Joined means a solid
+  tile beside it on its level, or a wall, door, window, ladder or riser
+  between it and the next level. It comes apart into its whole cost, which
+  lands with its loose items on the first tile below. With only space below,
+  the items are lost and the parts go to the nearest tile of its level.
+  Pieces of two tiles or more hold each other up.
 - Crew pathfinding searches over `(grid, x, y, z)`. It takes its vertical
   edges from `vertical_moves`, so crew use stairs and ladders, and any later
   way, as soon as it is listed there. Crew never choose to fall.

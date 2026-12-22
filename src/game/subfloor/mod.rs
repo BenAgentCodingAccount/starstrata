@@ -11,9 +11,8 @@
 //! - **Covering.** Building a floor over it keeps it: the plate hides it,
 //!   and taking the plate up (deconstructing the floor) bares it again.
 //! - **Taking up.** On a tile it could be laid on, a thing laid there
-//!   offers `TakeUp`, which refunds its cost. The subfloor can't be
-//!   deconstructed while anything lies on it ([`holds_subfloor`]); should
-//!   it go anyway, what lay on it goes too, refunded ([`clear_if_bare`]).
+//!   offers `TakeUp`, which refunds its cost. Deconstructing the subfloor
+//!   takes up what lies on it too, refunded ([`clear_if_bare`]).
 //!
 //! Pure simulation: no rendering.
 
@@ -40,12 +39,11 @@ pub fn options(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
         .collect()
 }
 
-/// Whether what is laid on tile `(x, y)` keeps its subfloor from being
-/// deconstructed: anything laid on a bare subfloor must be taken up first.
-pub fn holds_subfloor(map: &TileMap, x: u16, y: u16) -> bool {
-    map.tile(x, y)
-        .is_some_and(crate::game::world::subfloor_exposed)
-        && !map.laid(x, y).is_empty()
+/// What everything laid on tile `(x, y)` cost.
+pub fn laid_cost(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Vec<(u16, u16)> {
+    let laid = map.laid(x, y).kinds();
+    laid.flat_map(|kind| defs.subfloor(kind).cost.iter().copied())
+        .collect()
 }
 
 /// Finish a `Lay` or `TakeUp` site on tile `(x, y)`, returning the refund:
@@ -75,14 +73,12 @@ pub fn finish(
 /// Take up everything laid on tile `(x, y)` when it has no subfloor left
 /// to lie on, returning the refund: the cost of each thing taken up.
 pub fn clear_if_bare(defs: &Defs, map: &mut TileMap, x: u16, y: u16) -> Vec<(u16, u16)> {
-    let laid = map.laid(x, y);
-    if map.has_subfloor(x, y) || laid.is_empty() {
+    if map.has_subfloor(x, y) || map.laid(x, y).is_empty() {
         return Vec::new();
     }
+    let refund = laid_cost(defs, map, x, y);
     let _ = map.set_laid(x, y, SubfloorSet::EMPTY);
-    laid.kinds()
-        .flat_map(|kind| defs.subfloor(kind).cost.iter().copied())
-        .collect()
+    refund
 }
 
 #[cfg(test)]

@@ -75,8 +75,17 @@ pub(crate) fn put_down_near(
 /// Nearest walkable (not blocked) tile to `(sx, sy)`, searching outward ring
 /// by ring with a fixed tie order of (y, x). `None` on a map with no tiles.
 pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(u16, u16)> {
-    let width = tile_map.width();
-    let height = tile_map.height();
+    let size = (tile_map.width(), tile_map.height());
+    nearest_free(size, (sx, sy), |x, y| !tile_map.is_blocked(x, y))
+}
+
+/// Nearest tile to `(sx, sy)` on a map of `size` that is `free`, in the same
+/// order as [`nearest_walkable`].
+pub(crate) fn nearest_free(
+    (width, height): (u16, u16),
+    (sx, sy): (u16, u16),
+    free: impl Fn(u16, u16) -> bool,
+) -> Option<(u16, u16)> {
     if width == 0 || height == 0 {
         return None;
     }
@@ -94,7 +103,7 @@ pub(crate) fn nearest_walkable(tile_map: &TileMap, sx: u16, sy: u16) -> Option<(
                 {
                     continue;
                 }
-                if !tile_map.is_blocked(x, y) {
+                if free(x, y) {
                     return Some((x, y));
                 }
             }
@@ -117,8 +126,9 @@ pub(crate) fn person_at(world: &mut World, at: Position) -> bool {
 /// fixtures that lost their wall or the floor in front come down; a new
 /// storage tile gets its unit, one that went drops what its unit held on
 /// the tile; then a tile that now blocks pushes its items out
-/// ([`push_items_off`]). Returns the cost of the fixtures that came down,
-/// for the caller to hand back.
+/// ([`push_items_off`]). Whatever that leaves with nothing holding it falls
+/// at the end of the tick ([`crate::game::collapse`]). Returns the cost of
+/// the fixtures that came down, for the caller to hand back.
 pub(crate) fn settle_changed_tile(
     world: &mut World,
     tile_map: &mut TileMap,
@@ -128,6 +138,9 @@ pub(crate) fn settle_changed_tile(
     let refund = crate::game::fixtures::prune_around(defs, tile_map, at.x, at.y);
     crate::game::storage::sync_tile(world, at, tile_map.tile(at.x, at.y));
     push_items_off(world, at, tile_map);
+    let mut changed =
+        world.get_resource_or_insert_with(crate::game::collapse::ChangedTiles::default);
+    changed.0.push(at);
     refund
 }
 

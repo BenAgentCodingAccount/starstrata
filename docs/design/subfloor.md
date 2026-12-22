@@ -25,10 +25,10 @@ follow without touching the tile kinds.
   bare subfloor only: lift the plating first.
 - `TakeUp` removes a laid thing and refunds its cost. Laying and taking up
   are construction sites like any other (`SiteAction::Lay` and `TakeUp`).
-- A tile that holds laid things on bare subfloor offers no `Deconstruct`
-  (take the cable up first). Deconstructing a floor bares the subfloor and
-  keeps what was laid under it. A tile that loses its subfloor altogether
-  loses what was laid there, refunded.
+- Deconstructing a floor bares the subfloor and keeps what was laid under
+  it. Deconstructing the bare subfloor takes up what lies on it too, and
+  gives back the cost of both. Taking down a dragged area takes
+  the cables up first, one layer at a time.
 - Power treats every tile with a cable laid as part of a network, whatever
   the tile above (`src/game/power/`).
 
