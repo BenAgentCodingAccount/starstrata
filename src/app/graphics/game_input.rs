@@ -137,6 +137,8 @@ pub(super) fn handle_game_input(
         I::Reload => engine.enqueue(PlayerCommand::Reload),
         // The item menu is the inventory's.
         I::ItemMenu => {}
+        // Taken before this (`debug_menu::click`).
+        I::ToggleDebugMenu => {}
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
         I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,
         I::CycleAtmosOverlay => ui.view.atmos.cycle(),

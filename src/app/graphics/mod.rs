@@ -6,6 +6,7 @@ mod camera_mode;
 mod click;
 mod clock;
 mod death_input;
+mod debug_menu;
 mod escape_input;
 mod frame;
 mod game_input;
@@ -86,8 +87,8 @@ pub(crate) fn run_graphics_loop(
 }
 
 /// Send this frame's queued inputs to the open screen, or to the game when
-/// none is open. With no screen open, clicks on the speed buttons are
-/// theirs, clicks on the skills panel or its tab are the panel's, clicks
+/// none is open. With no screen open, F1 and clicks on the debug menu are
+/// the menu's, clicks on the speed buttons are theirs, clicks on the skills panel or its tab are the panel's, clicks
 /// on the free camera's bar are the bar's, clicks on the
 /// inventory tab or panel are the panel's, and so are keys while its popup
 /// is open; clicks on the resource readout or its menu (under the
@@ -102,7 +103,8 @@ fn route_inputs(
     let mut quit = false;
     for input in std::mem::take(&mut handler.inputs) {
         if !ui.screens.any_open()
-            && (top_hud::click(input, backend, handler, &mut ui.time)
+            && (debug_menu::click(input, engine, backend, handler, ui)
+                || top_hud::click(input, backend, handler, &mut ui.time)
                 || skills_panel::click(input, engine, backend, handler, ui)
                 || rts_bar::click(input, engine, backend, handler, ui)
                 || to_inventory(input, engine, backend, handler, ui)

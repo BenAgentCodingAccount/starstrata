@@ -62,6 +62,8 @@ pub(super) struct UiState {
     pub alerts: super::tick_cache::TickCache<Vec<starstrata::game::view::Alert>>,
     /// The skills panel (K).
     pub skills: super::skills_panel::SkillsPanel,
+    /// Whether the debug menu (F1) is open.
+    pub debug_menu: bool,
     /// The resource readout and its menu (R in the free camera).
     pub resources: super::resource_panel::ResourcePanel,
     /// The helm controls last sent to the engine, while piloting.

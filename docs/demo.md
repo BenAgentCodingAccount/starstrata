@@ -68,10 +68,12 @@ The table below lists every mapped action and its key bindings in each mode.
 | Speed 1x / 2x / 3x (also unpauses) | — | `1` / `2` / `3` with no menu open, or the buttons in the top-right corner |
 | Close the open screen, else the escape menu (pauses: Resume, Save, Load, Help, Settings, Exit) | — | `Esc` |
 | Quit | `Esc` / `Ctrl+C` | Escape menu → Exit, `Alt+F4`, or the window's close button |
+| Debug menu: every debug view and action below in one list to click, with what each does and whether it is on | — | `F1` |
 | Subfloor view: show the cables under every floor (F2) | — | `F2` |
 | Toggle debug overlay (F3) | — | `F3` |
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
+| Debug: lighting (F6), board the next grid (F7), hurt (F8) or heal (F9) yourself, bring in raiders (F10), start a fire (F11) | — | `F6` to `F11`; raiders and fires work in the free camera too |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
@@ -401,6 +403,7 @@ Every CI run on the `graphics` matrix leg uploads a `demo-screenshot` artifact:
 - [ ] `Space` / `.` waits a tick.
 - [ ] `Esc` quits the terminal game; in the window it closes the open screen, else opens the escape menu, which pauses the game. Exit there asks first; `Alt+F4` and the close button quit at once. `Q` does nothing.
 - [ ] Escape menu → Save: type a name (letters, digits, space, `-`, `_`), Enter saves to `saves/<name>.ssave`; a taken name asks before overwriting. Load lists every save, newest first, and asks before replacing the game. Exit → Save and quit saves, then quits.
+- [ ] `F1` opens and closes the debug menu; clicking a row does what it says, and the world under it is not clicked (graphics only).
 - [ ] `F3` toggles debug overlay (graphics only).
 - [ ] Pressing a number key (`1`–`0`) outside the menu opens the inventory on that item (graphics); in terminal mode it drops the whole stack instantly.
 - [ ] Dropping a stack larger than 1 opens a quantity prompt (Left/Right adjust, digits type, Enter confirms, Esc backs out).

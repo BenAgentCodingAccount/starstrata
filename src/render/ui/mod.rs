@@ -12,6 +12,7 @@
 mod action_bar;
 mod build;
 mod death;
+mod debug_menu;
 mod escape;
 mod helm;
 mod inventory;
@@ -24,6 +25,7 @@ mod skills;
 pub use action_bar::*;
 pub use build::*;
 pub use death::*;
+pub use debug_menu::*;
 pub use escape::*;
 pub use helm::*;
 pub use inventory::*;

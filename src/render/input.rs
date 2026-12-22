@@ -43,6 +43,8 @@ pub enum StarstrataInput {
     PanLeft,
     /// Pan camera right (world shifts left on screen)
     PanRight,
+    /// Open or close the debug menu (F1, graphics mode only)
+    ToggleDebugMenu,
     /// Toggle debug overlay (F3, graphics mode only)
     ToggleDebugOverlay,
     /// Confirm / activate (Enter)
