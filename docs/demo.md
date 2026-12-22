@@ -151,16 +151,22 @@ The shuttle has a chamber behind its port too: undock it first, since docked, it
 
 ### Mining in the asteroid belt
 
-The rock with ore in it is in another **sector**, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
+The rock with ore in it is at another **site** of the system map, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The storage room starts with the materials for two **mining modules** (8 steel sheets, 4 cable coils and 1 machine parts each).
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
 3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode sits against the wall by the mouse, on the shuttle too while it is docked; **R** turns it, and it shows red where its back is not against a wall. The same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
-4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), the helm menu (`E`) offers **Engage drive: Asteroid Belt**; until then it says why not. It takes 1200 of the ship's reactor fuel (two minutes' burn), and the ship and all aboard are there at once.
+4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), the helm menu (`E`) offers **Engage drive: Asteroid Belt (1200 fuel)**; until then it says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
 5. Switch the module on from the helm menu (`E`, **Mining: off**): it stays on until switched off, whoever is at the helm. Fly up to an asteroid with the module facing it, within 6 tiles: a beam shows the tile it is on, and under the level number it says what that is and how far along. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
 6. Get 20 tiles clear of every asteroid (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. Idle crew carry the ore into the storage room, which keeps materials from the start (a message says so as they lift it: "... is unloading 6 Titanium Ore from Shuttle"), and the resource readout counts it.
 
-Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the sectors, distances and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
+Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the map and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
+
+### Other sites
+
+Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon and a hostile outpost or two, which are empty shells for now. The helm menu offers every site known at least by its kind, nearest first, with its fuel.
+
+A site is made when a ship first arrives (`src/game/sector/places/`), from its own seed, and stays as you leave it. A derelict is one of three wrecks with salvage in its storage: fuel, parts, materials, weapons, medicine. About half have an armed raider aboard. Its port is on its east side, so the shuttle docks unturned.
 
 ### Refining ore
 

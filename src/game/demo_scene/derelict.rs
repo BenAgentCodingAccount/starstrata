@@ -13,12 +13,12 @@
 //!   side, where the shuttle docks unturned, as at the station), with EVA
 //!   gear in its storage for the breached store.
 //!
+//! Built by [`crate::game::sector::hulks`], as derelicts elsewhere are.
 //! Neutral: nobody's, so nothing on it is mended by itself
 //! (`crate::game::structure_damage::auto` mends the player's grids only).
 
 use super::plan::Plan;
 use crate::game::grid::GridTransform;
-use crate::game::world::{TileKind, TileMap, Underlay};
 
 /// The derelict's size in tiles.
 pub const DERELICT_WIDTH: u16 = 16;
@@ -81,14 +81,3 @@ pub const DERELICT_LOOT: [(u16, u16, u16, u16); 10] = [
     (13, 4, 28, 1),
     (13, 4, 22, 1),
 ];
-
-/// The derelict's tiles, in its own coordinates, breach and all.
-pub fn build_derelict() -> TileMap {
-    let mut map = TileMap::filled(DERELICT_WIDTH, DERELICT_HEIGHT, TileKind::Floor);
-    map.set_underlay(Underlay::Space);
-    DERELICT_PLAN.draw(&mut map);
-    let (x, y) = DERELICT_BREACH;
-    map.set_tile(x, y, TileKind::Space)
-        .expect("the breach is on the map");
-    map
-}

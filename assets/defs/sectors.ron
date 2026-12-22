@@ -1,23 +1,89 @@
-// Sectors: the parts of space there are, and flying between them. In id
-// order: 0 is the home sector, where a game starts; 1 the asteroid belt.
+// The system map: the places there are to fly to, and flying between them.
+// Home (site 0) and the first asteroid field (site 1) are the same in every
+// game; the rest are made from the game's map seed when it starts.
 //
-//   transit_fuel:  fuel one transit takes from the ship's reactors
 //   drive_gap:     tiles a ship must be clear of every other grid, all
-//                  round, before its drive can take it to another sector
+//                  round, before its drive can take it to another site
 //   clearance:     tiles an arriving ship keeps from everything
-//   sectors:
-//     name:          shown on the helm menu and the grid tabs
-//     arrival:       where an arriving ship's middle goes, in tiles of the
-//                    sector's own space, or as near there as is clear
-//     arrival_reach: how far from there, in tiles, a clear place is looked
-//                    for
+//   fuel:          what a trip takes from the ship's reactors: `base`, and
+//                  `per_unit` for each unit of the map it crosses
+//   radius:        how far from home the map goes, in its units
+//   apart:         the least there is between two sites
+//   known_percent: chance that a second asteroid field is known at the start
+//   blip_percent:  chance that any other site starts as a blip, not unknown
+//   home, away:    where an arriving ship's middle goes, in tiles of the
+//                  place's own space, or as near there as is clear, looked
+//                  for up to `reach` tiles off
+//   first_field:   the asteroid field that is always there
+//   kinds:         what else the map has: how many (least, most), names to
+//                  pick from (at least as many as the most), and the ranges
+//                  of what sensors see of one, each 0 to 1000: heat, radio
+//                  and radar echo
+//   richness:      ore veins in each asteroid of a field, (least, most)
+//   derelict:      what a derelict holds: the chance of an armed raider,
+//                  how many stacks, and what they may be, by weight
 (
-    transit_fuel: 1200,
     drive_gap: 20,
     clearance: 3,
-    sectors: [
-        // Ships arrive north-east of the station.
-        (name: "Home", arrival: (138, 60), arrival_reach: 100),
-        (name: "Asteroid Belt", arrival: (0, 0), arrival_reach: 70),
+    fuel: (base: 300, per_unit: 30),
+    radius: 100,
+    apart: 16,
+    known_percent: 50,
+    blip_percent: 45,
+    // Ships arrive north-east of the station.
+    home: (name: "Home", arrival: (138, 60), reach: 100),
+    away: (arrival: (0, 0), reach: 70),
+    first_field: (
+        name: "Asteroid Belt",
+        coords: (24, -18),
+        signature: (thermal: 600, em: 20, radar_rcs: 800),
+        richness: 3,
+    ),
+    richness: (1, 6),
+    kinds: [
+        (
+            kind: AsteroidField,
+            count: (2, 3),
+            names: ["Kessler Drift", "The Shoals", "Mornay Field", "Broken Ring", "Ashfall", "The Tumble"],
+            thermal: (450, 750), em: (0, 60), radar_rcs: (600, 950),
+        ),
+        (
+            kind: Derelict,
+            count: (2, 3),
+            names: ["Halcyon", "Meridian", "Old Constance", "Vagrant", "Pale Harbour", "Long Patience"],
+            thermal: (40, 160), em: (40, 200), radar_rcs: (550, 950),
+        ),
+        (
+            kind: DistressBeacon,
+            count: (1, 2),
+            names: ["Beacon 7-Kilo", "Beacon 3-Sierra", "Beacon 9-Oscar"],
+            thermal: (150, 350), em: (750, 1000), radar_rcs: (80, 250),
+        ),
+        (
+            kind: HostileOutpost,
+            count: (1, 2),
+            names: ["Redoubt", "The Kennel", "Black Anchorage"],
+            thermal: (650, 950), em: (450, 850), radar_rcs: (400, 700),
+        ),
     ],
+    derelict: (
+        raider_percent: 50,
+        stacks: (5, 9),
+        loot: [
+            (item: 95, count: (1, 3), weight: 5), // Fuel Canister
+            (item: 6, count: (1, 5), weight: 4),  // Machine Parts
+            (item: 5, count: (2, 8), weight: 3),  // Cable Coil
+            (item: 4, count: (2, 8), weight: 3),  // Steel Sheet
+            (item: 3, count: (1, 2), weight: 2),  // Battery
+            (item: 99, count: (1, 3), weight: 1), // Refined Titanium
+            (item: 85, count: (1, 1), weight: 1), // Pistol
+            (item: 88, count: (1, 2), weight: 1), // Pistol Magazine
+            (item: 86, count: (1, 1), weight: 1), // Taser
+            (item: 89, count: (1, 1), weight: 1), // Weapon Cell
+            (item: 54, count: (1, 1), weight: 2), // First-Aid Kit
+            (item: 47, count: (1, 1), weight: 1), // Epinephrine Medipen
+            (item: 62, count: (1, 1), weight: 1), // Blood Bag (O-)
+            (item: 22, count: (1, 1), weight: 1), // Oxygen Tank
+        ],
+    ),
 )

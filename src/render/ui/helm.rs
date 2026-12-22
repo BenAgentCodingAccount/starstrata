@@ -14,7 +14,8 @@ pub struct HelmRow {
 
 /// The helm menu, opened with E while at a helm: Undock when the ship is
 /// docked, otherwise Dock (dimmed with the reason when no port is in
-/// range), Mining on or off when the ship has a mining module, Engage drive for each other sector (dimmed with the reason when
+/// range), Mining on or off when the ship has a mining module, Engage drive for each site known well
+/// enough to fly to, with the fuel it takes (dimmed with the reason when
 /// the ship can't go), and Leave helm.
 ///
 /// Built like [`BuildScreen`] and answered with [`BuildEffect`]: Enter on a
@@ -61,12 +62,12 @@ impl HelmScreen {
             label: format!("Mining: {}", if on { "on" } else { "off" }),
             command: Ok(PlayerCommand::SetMining { on: !on }),
         });
-        let drive = transits.into_iter().map(|(to, name, check)| HelmRow {
-            label: match check {
-                Ok(()) => format!("Engage drive: {name}"),
-                Err(why) => format!("Engage drive: {name} — {why}"),
+        let drive = transits.into_iter().map(|site| HelmRow {
+            label: match site.check {
+                Ok(()) => format!("Engage drive: {} ({} fuel)", site.label, site.fuel),
+                Err(why) => format!("Engage drive: {} — {why}", site.label),
             },
-            command: check.map(|()| PlayerCommand::Transit { to }),
+            command: site.check.map(|()| PlayerCommand::Transit { to: site.to }),
         });
         let leave = HelmRow {
             label: "Leave helm".to_string(),
@@ -216,9 +217,16 @@ mod tests {
         use crate::game::sector::SectorId;
         use crate::game::world::PlayerCommand;
         let to = SectorId::ASTEROID_BELT;
-        let belt = |check| vec![(to, "Belt".to_string(), check)];
+        let belt = |check| {
+            vec![TransitCheck {
+                to,
+                label: "Belt".to_string(),
+                fuel: 1200,
+                check,
+            }]
+        };
         let mut screen = HelmScreen::open(false, Ok(()), None, belt(Ok(())));
-        assert_eq!(screen.rows[1].label, "Engage drive: Belt");
+        assert_eq!(screen.rows[1].label, "Engage drive: Belt (1200 fuel)");
         screen.handle(StarstrataInput::Down);
         assert_eq!(
             screen.handle(StarstrataInput::Confirm),

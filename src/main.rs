@@ -52,10 +52,7 @@ fn main() -> io::Result<()> {
     // Build engine: load from --load path, or start a new game.
     let (mut engine, launch) = match action {
         LauncherAction::Load(path, launch) => (load_game(Path::new(&path))?, launch),
-        LauncherAction::NewGame(launch) => {
-            let defs = app::new_game_defs()?;
-            (GameEngine::new_demo_scene_with_defs(defs), launch)
-        }
+        LauncherAction::NewGame(launch) => (app::new_game()?, launch),
         _ => unreachable!("Save/Benchmark handled above"),
     };
     let (options, renderer) = (launch.options, launch.renderer);

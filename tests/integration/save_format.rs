@@ -844,6 +844,10 @@ fn sample_state() -> SimState {
             components: sample_components(),
         }],
         activity: sample_log(),
+        system_map: starstrata::game::sector::SectorMap::generate(
+            &starstrata::game::Defs::builtin().sectors,
+            1,
+        ),
         input_buffer: sample_commands()
             .into_iter()
             .map(|command| starstrata::game::persistence::CommandRecord { actor: 1, command })
@@ -1224,6 +1228,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `fabricator.ron`, `LevelRecord::fabricators`, the `Fabricate` command,
     // order and job, `Work::Fabricate`) and iron ore.
     (82, 0x989a_fd21_b9d8_92a1),
+    // 83: the system map (`SimState::system_map`), and `sectors.ron` made
+    // over for it.
+    (83, 0x1e9c_21b0_8ab9_761f),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

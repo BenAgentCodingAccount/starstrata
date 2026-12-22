@@ -13,8 +13,10 @@
 //! demo with its belt takes well under a millisecond, `examples/bench_tick.rs`,
 //! so there is nothing to save by slowing the far ones down.)
 //!
-//! A ship goes from one to another by [`transit`]; the asteroids of the belt
-//! are made by [`belt`]. The sectors themselves are in `sectors.ron`.
+//! A sector is the space at one site of the system map ([`sites`]), made
+//! from the site's seed when a ship first arrives ([`places`]: asteroids by
+//! [`belt`], hulls by [`hulks`]). A ship goes from one to another by
+//! [`transit`]. The numbers are in `sectors.ron`.
 
 use serde::{Deserialize, Serialize};
 
@@ -22,11 +24,15 @@ use crate::game::grid::{Grid, GridId, Grids};
 
 pub mod belt;
 mod gap;
+pub mod hulks;
+mod places;
+pub mod sites;
 pub mod transit;
 
+pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature};
 pub use transit::{transit_check, transit_system};
 
-/// Which sector a grid is in: an index into `sectors.ron`.
+/// Which sector a grid is in: the index of its site in the [`SectorMap`].
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
 )]
@@ -35,7 +41,7 @@ pub struct SectorId(pub u16);
 impl SectorId {
     /// Where a game starts: the station, the outpost and the derelict.
     pub const HOME: SectorId = SectorId(0);
-    /// The asteroid belt.
+    /// The asteroid field every game has.
     pub const ASTEROID_BELT: SectorId = SectorId(1);
 }
 

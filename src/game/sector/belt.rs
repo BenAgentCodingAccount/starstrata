@@ -1,12 +1,12 @@
-//! The asteroid belt: lumps of rock round the place ships arrive, made from
-//! a seed. The same seed always makes the same belt.
+//! An asteroid field: lumps of rock round the place ships arrive, made from
+//! a seed. The same seed always makes the same field.
 
 use crate::game::grid::GridTransform;
 use crate::game::rng::SimRng;
 use crate::game::trig::rotate;
 use crate::game::world::{TileKind, TileMap, Underlay};
 
-/// The seed of the belt a game starts with.
+/// The seed of the field every game has.
 pub const BELT_SEED: u64 = 0x5EC7_0001;
 
 /// How many asteroids there are.
@@ -25,18 +25,18 @@ const LUMP: (u32, u32) = (2, 3);
 /// Lumps on each asteroid.
 const LUMPS: usize = 5;
 
-/// Veins in each asteroid, and the tiles each wanders over.
-const VEINS: usize = 3;
+/// The tiles each vein wanders over.
 const VEIN_STEPS: usize = 7;
 
-/// The asteroids of the belt `seed` makes: their tiles and where each lies,
-/// spread evenly round the sector's zero point.
-pub fn asteroid_belt(seed: u64) -> Vec<(TileMap, GridTransform)> {
+/// The asteroids of the field `seed` makes: their tiles and where each lies,
+/// spread evenly round the sector's zero point, with `veins` of rare ore in
+/// each.
+pub fn asteroid_belt(seed: u64, veins: u16) -> Vec<(TileMap, GridTransform)> {
     let mut rng = SimRng::new(seed);
     let apart = 65536 / u32::from(ASTEROIDS);
     (0..u32::from(ASTEROIDS))
         .map(|n| {
-            let map = asteroid(&mut rng);
+            let map = asteroid(&mut rng, veins);
             // Its own part of the ring, with room either side.
             let round = (n * apart + rng.range(0, apart / 4)) as u16;
             let (x, y) = rotate(i64::from(rng.range(RING.0, RING.1)), 0, round);
@@ -46,9 +46,9 @@ pub fn asteroid_belt(seed: u64) -> Vec<(TileMap, GridTransform)> {
         .collect()
 }
 
-/// One asteroid: a round body with lumps on its edge, and veins of rare ore
-/// wandering out from near its middle.
-fn asteroid(rng: &mut SimRng) -> TileMap {
+/// One asteroid: a round body with lumps on its edge, and `veins` of rare
+/// ore wandering out from near its middle.
+fn asteroid(rng: &mut SimRng, veins: u16) -> TileMap {
     let body = rng.range(BODY.0, BODY.1) as i32;
     let mid = body + LUMP.1 as i32;
     let size = (2 * mid + 1) as u16;
@@ -66,7 +66,7 @@ fn asteroid(rng: &mut SimRng) -> TileMap {
         let lump = rng.range(LUMP.0, LUMP.1) as i32;
         disc(&mut map, (mid + x as i32, mid + y as i32), lump);
     }
-    for _ in 0..VEINS {
+    for _ in 0..veins {
         vein(&mut map, rng, mid, body);
     }
     map

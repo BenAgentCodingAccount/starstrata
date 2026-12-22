@@ -362,7 +362,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// the lab, and three more reactors for it.
 /// Updated for fabricators (SAVE_VERSION 82): the station has one, and rock
 /// holds iron.
-const DEMO_SCENE_HASH_1000: u64 = 11229327313775528016;
+const DEMO_SCENE_HASH_1000: u64 = 8477447956429349992;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -569,7 +569,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// the lab, and three more reactors for it.
 /// Updated for fabricators (SAVE_VERSION 82): the station has one, and rock
 /// holds iron.
-const DEMO_CREW_HASH_3000: u64 = 16851963435474574308;
+const DEMO_CREW_HASH_3000: u64 = 14924252322313104760;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -806,6 +806,7 @@ fn load_old_version_fails_with_version_error() {
         docks: vec![],
         entities: vec![],
         activity: Default::default(),
+        system_map: Default::default(),
         input_buffer: vec![],
     };
     let save_data = SaveData {
