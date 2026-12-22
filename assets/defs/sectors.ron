@@ -2,20 +2,22 @@
 // order: 0 is the home sector, where a game starts; 1 the asteroid belt.
 //
 //   transit_fuel:  fuel one transit takes from the ship's reactors
+//   drive_gap:     tiles a ship must be clear of every other grid, all
+//                  round, before its drive can take it to another sector
 //   clearance:     tiles an arriving ship keeps from everything
 //   sectors:
 //     name:          shown on the helm menu and the grid tabs
-//     origin:        its middle, in tiles of its own space
-//     exit_distance: how far from the origin, in tiles, a ship's middle must
-//                    be before its drive can take it to another sector
-//     arrival:       where an arriving ship's middle goes, or as near there
-//                    as is clear
+//     arrival:       where an arriving ship's middle goes, in tiles of the
+//                    sector's own space, or as near there as is clear
+//     arrival_reach: how far from there, in tiles, a clear place is looked
+//                    for
 (
     transit_fuel: 1200,
+    drive_gap: 20,
     clearance: 3,
     sectors: [
-        // The origin is the station's middle; ships arrive north-east of it.
-        (name: "Home", origin: (76, 90), exit_distance: 100, arrival: (138, 60)),
-        (name: "Asteroid Belt", origin: (0, 0), exit_distance: 70, arrival: (0, 0)),
+        // Ships arrive north-east of the station.
+        (name: "Home", arrival: (138, 60), arrival_reach: 100),
+        (name: "Asteroid Belt", arrival: (0, 0), arrival_reach: 70),
     ],
 )

@@ -5,8 +5,7 @@
 use std::borrow::Cow;
 
 use super::{
-    push_coats, push_dabs, push_entities, push_sites, push_tiles, Pose, Quad, Shine, TilePass,
-    TilesAt,
+    push_coats, push_dabs, push_entities, push_sites, push_tiles, Pose, Quad, Shine, TilesAt,
 };
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
@@ -169,7 +168,7 @@ pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
 
 /// One drawn layer's solid tiles, the marks on them, construction sites and entities.
 pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
-    push_layer_tiles(assets, l, camera, TilePass::Solid, quads);
+    push_layer_tiles(assets, l, camera, quads);
     push_coats(assets, l, camera, quads);
     push_dabs(&l.layer.marks, l.pose, quads);
     let first = quads.len();
@@ -194,14 +193,13 @@ fn glows(assets: &RenderAssets, l: &DrawLayer) -> bool {
     l.layer.depth == 0 && !assets.no_effects
 }
 
-/// One pass of a drawn layer's tiles, standing along its tiles' up; while
+/// A drawn layer's tiles, standing along its tiles' up; while
 /// its grid swings to a new up, the tiles as they stood before go over
 /// them, fading out.
 pub fn push_layer_tiles(
     assets: &RenderAssets,
     l: &DrawLayer,
     camera: &Camera,
-    pass: TilePass,
     quads: &mut Vec<Quad>,
 ) {
     let at = TilesAt {
@@ -210,11 +208,11 @@ pub fn push_layer_tiles(
         light: l.light,
         glow: glows(assets, l),
     };
-    push_tiles(assets, l.layer, camera, at, pass, quads);
+    push_tiles(assets, l.layer, camera, at, quads);
     if let Some((from, alpha)) = l.up.fade {
         let first = quads.len();
         let at = TilesAt { up: from, ..at };
-        push_tiles(assets, l.layer, camera, at, pass, quads);
+        push_tiles(assets, l.layer, camera, at, quads);
         fade(&mut quads[first..], alpha);
     }
 }

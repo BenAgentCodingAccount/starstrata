@@ -465,17 +465,26 @@ fn take_from_inventory(
     debug_assert!(taken.is_ok(), "the player was checked to afford the cost");
 }
 
-/// Give `cost` items to the player: into the hands and worn storage
-/// (`stock::give`), anything that does not fit on the ground at the
-/// player's tile, in stacks of at most each item's `max_stack`.
+/// Give `cost` items to `actor`: the possessed get them into the hands and
+/// worn storage (`stock::give`), anyone else into the hands only
+/// (`stock::hand`), so they put it all to use or away. Anything that does
+/// not fit is left on the ground at their tile, in stacks of at most each
+/// item's `max_stack`.
 fn refund_items(
     world: &mut World,
     actor: bevy_ecs::entity::Entity,
     player_pos: Position,
     cost: &[(u16, u16)],
 ) {
+    let possessed = world
+        .get_resource::<crate::game::engine::PossessedActor>()
+        .and_then(|p| p.0);
+    let give = match possessed == Some(actor) {
+        true => stock::give,
+        false => stock::hand,
+    };
     for &(item_type_id, count) in cost {
-        stock::give(world, actor, player_pos, item_type_id, count);
+        give(world, actor, player_pos, item_type_id, count);
     }
 }
 

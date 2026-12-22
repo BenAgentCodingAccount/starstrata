@@ -11,7 +11,7 @@ use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::gpu::light_field::LightRegion;
 use crate::render::graphics::tilemap_renderer::{
-    unpowered_machines, SpriteSlot, TileLook, TilePass, TileSource, TileStyle, MACHINE_OFF_DIM,
+    is_drawn, unpowered_machines, SpriteSlot, TileLook, TileSource, TileStyle, MACHINE_OFF_DIM,
 };
 use crate::render::lighting::MAX_LEVEL;
 use crate::render::snapshot::RenderSnapshot;
@@ -30,7 +30,7 @@ pub struct TilesAt {
     pub glow: bool,
 }
 
-/// Tiles in view for one pass, plus the overlay on unpowered machines
+/// Tiles in view (never Space: [`is_drawn`]), plus the overlay on unpowered machines
 /// without art.
 ///
 /// Each tile's image stands up along `up`, its dock tree's up (see
@@ -50,7 +50,6 @@ pub fn push_tiles(
     snapshot: &RenderSnapshot,
     camera: &Camera,
     at: TilesAt,
-    pass: TilePass,
     quads: &mut Vec<Quad>,
 ) {
     let TilesAt {
@@ -85,7 +84,7 @@ pub fn push_tiles(
             let mut look = assets
                 .tilemap
                 .tile_look_turned(snapshot, tx, ty, &unpowered, turns);
-            if !pass.wants(snapshot, tx, ty, &look) {
+            if !is_drawn(snapshot, tx, ty, &look) {
                 continue;
             }
             let per_pixel = tile_light(light, &mut look, turns);

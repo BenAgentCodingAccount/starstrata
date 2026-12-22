@@ -774,9 +774,11 @@ impl Defs {
 
     /// The definition of tile kind `kind`.
     pub fn tile(&self, kind: TileKind) -> &TileDef {
+        // They are listed in the kinds' order, so it is nearly always there.
         self.tiles
-            .iter()
-            .find(|d| d.kind == kind)
+            .get(kind as usize)
+            .filter(|d| d.kind == kind)
+            .or_else(|| self.tiles.iter().find(|d| d.kind == kind))
             .expect("validated definitions cover every tile kind")
     }
 

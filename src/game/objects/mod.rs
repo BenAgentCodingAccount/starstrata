@@ -146,14 +146,17 @@ fn defs_of(world: &World) -> &Defs {
 
 /// Objects system: rebuilds every level's tiles blocked by objects from
 /// the objects standing now. Runs first each tick, so movement, crew and
-/// building see this tick's objects. While the blocked tiles are the ones
-/// it wrote last tick (`last`, sorted) it leaves the levels alone.
-pub fn objects_system(world: &mut World, mut last: bevy_ecs::system::Local<Option<Vec<Position>>>) {
+/// building see this tick's objects. While the objects that block are the
+/// ones of last tick (`last`, sorted) it leaves the levels alone.
+pub fn objects_system(
+    world: &mut World,
+    mut last: bevy_ecs::system::Local<Option<Vec<(Position, u16)>>>,
+) {
     crate::game::schedule::with_grids(world, |world, grids| {
-        let mut now = blocked_tiles(world);
-        now.sort_by_key(|p| (p.grid, p.z, p.y, p.x));
+        let mut now = blockers(world);
+        now.sort_unstable();
         if last.as_ref() != Some(&now) {
-            set_blocked(grids, &now);
+            set_blocked(grids, &blocked_tiles(world));
             *last = Some(now);
         }
     });
@@ -164,19 +167,20 @@ pub fn rebuild_blocked(world: &World, grids: &mut Grids) {
     set_blocked(grids, &blocked_tiles(world));
 }
 
+/// Every unwalkable object's anchor and kind, in no set order.
+fn blockers(world: &World) -> Vec<(Position, u16)> {
+    let defs = defs_of(world);
+    crate::game::read::with_both::<Decoration, Position>(world)
+        .filter(|(_, d, _)| defs.decoration(d.kind).is_some_and(|def| !def.walkable))
+        .map(|(_, d, &anchor)| (anchor, d.kind))
+        .collect()
+}
+
 /// Every tile an unwalkable object stands on, in no set order.
 fn blocked_tiles(world: &World) -> Vec<Position> {
     let defs = defs_of(world);
-    let mut blocked: Vec<Position> = Vec::new();
-    for (entity, d) in crate::game::read::with::<Decoration>(world) {
-        let Some(anchor) = entity.get::<Position>().copied() else {
-            continue;
-        };
-        if defs.decoration(d.kind).is_some_and(|def| !def.walkable) {
-            blocked.extend(footprint(defs, d.kind, anchor));
-        }
-    }
-    blocked
+    let tiles = |(anchor, kind)| footprint(defs, kind, anchor);
+    blockers(world).into_iter().flat_map(tiles).collect()
 }
 
 /// Give every level of `grids` the tiles of `blocked` on it.

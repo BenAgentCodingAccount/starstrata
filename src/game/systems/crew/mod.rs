@@ -63,6 +63,11 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
         return;
     }
     let path = world.get::<Path>(entity).map(|p| p.0.clone());
+    // Going nowhere, with no door to close: the step's cost (all they carry
+    // weighed) is not worth working out.
+    if opened_doors.is_empty() && path.as_ref().is_none_or(Vec::is_empty) {
+        return;
+    }
     // Carried mass above the soft limit (`encumbrance.ron`) and
     // injuries (`medical.ron`) slow every step; both are read fresh
     // each step.

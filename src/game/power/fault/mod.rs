@@ -47,6 +47,13 @@ struct Reactor {
 /// which spreads the heat. A reactor out of fuel does neither.
 pub fn fault_system(world: &mut World) {
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0) + 1;
+    // On most ticks no kind of reactor is due.
+    let due = |every: u64| tick.is_multiple_of(every);
+    let kinds = &world.resource::<Defs>().decorations;
+    let mut faults = kinds.iter().filter_map(|d| d.fault.as_ref());
+    if !due(COOL_EVERY) && !faults.any(|f| due(u64::from(f.every))) {
+        return;
+    }
     with_grids(world, |world, grids| {
         for reactor in reactors(world) {
             let Some(def) = fault_def(world.resource::<Defs>(), reactor.kind) else {

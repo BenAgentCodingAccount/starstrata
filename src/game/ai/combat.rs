@@ -72,8 +72,6 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
         .copied()
         .collect();
     let ordered = world.get::<OrderQueue>(me.who).is_some();
-    let armed = stance::gun_in_hand(world, me.who)
-        .is_some_and(|gun| ammo::has_ammo_for(world, me.who, gun));
     let faction = matches!(me.side, GridOwner::Faction(_));
     if seen.is_empty() {
         if faction && !ordered {
@@ -82,6 +80,8 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
         }
         return;
     }
+    let armed = stance::gun_in_hand(world, me.who)
+        .is_some_and(|gun| ammo::has_ammo_for(world, me.who, gun));
     if ordered {
         let still = world.get::<Path>(me.who).is_none_or(|p| p.0.is_empty());
         if armed && still {

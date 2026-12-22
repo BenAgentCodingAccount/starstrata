@@ -263,38 +263,19 @@ pub fn background_level(lighting_enabled: bool) -> u8 {
     effective_level(lighting_enabled, 0)
 }
 
-/// Which tiles a drawing pass covers. Frames draw lit space before any
-/// grid's solid tiles, so a grid beside a lit window is never hidden.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TilePass {
-    /// Space tiles that look different from the space background (lit, or
-    /// tinted by the overlay). Unlit space is left to the background.
-    LitSpace,
-    /// Every tile that is not Space.
-    Solid,
-}
-
-impl TilePass {
-    /// Whether tile `(tx, ty)`, which looks like `look`, is drawn in this
-    /// pass.
-    ///
-    /// No pass draws a tile hidden under a floor of the level above
-    /// ([`RenderSnapshot::drawn_at`]) or one that draws nothing.
-    pub fn wants(self, snapshot: &RenderSnapshot, tx: u32, ty: u32, look: &TileLook) -> bool {
-        let idx = ty as usize * snapshot.width as usize + tx as usize;
-        if !snapshot.drawn_at(idx) || look.source == TileSource::Nothing {
-            return false;
-        }
-        let is_space = snapshot.tiles.get(idx) == Some(&TileKind::Space);
-        match self {
-            TilePass::Solid => !is_space,
-            TilePass::LitSpace => {
-                is_space
-                    && (look.level != background_level(snapshot.lighting_enabled)
-                        || look.band.is_some())
-            }
-        }
-    }
+/// Whether a frame draws tile `(tx, ty)` of a grid, which looks like `look`.
+///
+/// Space is never drawn by a grid, lit or not: it is see-through, and what
+/// is behind it is the background, fixed to the world
+/// ([`crate::render::graphics::gpu::batch::push_background`]). A ship that
+/// drew its own would carry a patch of stars along with it. Nor is a tile
+/// hidden under a floor of the level above ([`RenderSnapshot::drawn_at`]),
+/// or one that draws nothing.
+pub fn is_drawn(snapshot: &RenderSnapshot, tx: u32, ty: u32, look: &TileLook) -> bool {
+    let idx = ty as usize * snapshot.width as usize + tx as usize;
+    snapshot.drawn_at(idx)
+        && look.source != TileSource::Nothing
+        && snapshot.tiles.get(idx) != Some(&TileKind::Space)
 }
 
 /// Coordinates of the unpowered machines in `snapshot`, for

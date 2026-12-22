@@ -1,7 +1,7 @@
 //! Transit: a ship going from one sector to another.
 //!
-//! A flown ship of the player's that is far enough from its sector's origin
-//! can engage its drive (`PlayerCommand::Transit`). It and everything docked
+//! A flown ship of the player's that is clear of every other grid, wherever
+//! in its sector it is, can engage its drive (`PlayerCommand::Transit`). It and everything docked
 //! to it change sector in one tick, for fuel from their reactors. Only grids
 //! move: people, items and objects are at tiles of their grid
 //! (`Position`), so all aboard come along untouched, whoever is at the helm
@@ -10,6 +10,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use super::gap::is_clear;
 use super::SectorId;
 use crate::game::collision::{collides_by_kind, overlap_at, solid_levels, Collides};
 use crate::game::defs::{Defs, SectorDef};
@@ -25,6 +26,9 @@ use crate::game::world::{Decoration, PersistId, Piloting, PlayerCommand, Positio
 
 /// Tiles between the places tried when a ship's arrival is not clear.
 const TRY_EVERY: i64 = 4;
+
+/// Why a ship can't go yet with something within `drive_gap` of it.
+pub const TOO_CLOSE: &str = "Too close to something: fly clear of it";
 
 /// Transit system: runs `PlayerCommand::Transit` for the grid its actor
 /// flies. Runs right after `flight_system`, so a ship arrives still.
@@ -78,27 +82,14 @@ pub fn transit_check(
     {
         return Err("Docked to something fixed");
     }
-    if !past_exit(defs, grid) {
-        return Err("Too close in: fly farther out");
+    if !is_clear(grids, &tree, defs.sectors.drive_gap) {
+        return Err(TOO_CLOSE);
     }
     let left: u64 = reactors(world, &tree).iter().map(|r| u64::from(r.2)).sum();
     if left < u64::from(defs.sectors.transit_fuel) {
         return Err("Not enough reactor fuel");
     }
     Ok(())
-}
-
-/// Whether the middle of `ship` is past its sector's exit distance.
-fn past_exit(defs: &Defs, ship: &Grid) -> bool {
-    let Some(sector) = defs.sector(ship.sector) else {
-        return false;
-    };
-    let (hx, hy) = half(ship);
-    let (x, y) = ship.transform.to_parent(hx, hy);
-    let off = |v: i64, o: i32| i128::from(v) - i128::from(i64::from(o) * TILE);
-    let (dx, dy) = (off(x, sector.origin.0), off(y, sector.origin.1));
-    let exit = i128::from(i64::from(sector.exit_distance) * TILE);
-    dx * dx + dy * dy > exit * exit
 }
 
 /// The middle of `grid`, in its own tile space.
@@ -171,7 +162,7 @@ fn burn(world: &mut World, tree: &[GridId], cost: u32) {
 
 /// Where `ship` arrives in `to`, square and at world level 0: the sector's
 /// arrival, or the nearest of the places round it (in growing squares) that
-/// is clear. `None` when nowhere within its exit distance is.
+/// is clear. `None` when nowhere within its reach is.
 fn arrival(defs: &Defs, grids: &Grids, ship: GridId, to: SectorId) -> Option<GridTransform> {
     let sector: &SectorDef = defs.sector(to)?;
     let (hx, hy) = half(grids.get(ship)?);
@@ -179,7 +170,7 @@ fn arrival(defs: &Defs, grids: &Grids, ship: GridId, to: SectorId) -> Option<Gri
     let tree = grids.docks.tree(ship);
     let solids = solid_levels(grids, &tree, &collides);
     let clear = |pose: &GridTransform| clear_at(defs, grids, &tree, &solids, pose, to, &collides);
-    let rings = i64::from(sector.exit_distance) / TRY_EVERY;
+    let rings = i64::from(sector.arrival_reach) / TRY_EVERY;
     (0..=rings).find_map(|ring| {
         let across = move |v: i64| (-v..=v).map(move |n| (n, v));
         across(ring)

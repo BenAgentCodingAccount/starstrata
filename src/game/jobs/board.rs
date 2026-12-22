@@ -96,7 +96,7 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
 }
 
 /// The blueprints on the player's grids: `(PersistId, entity, where)`.
-fn blueprints(world: &World, grids: &Grids) -> Vec<(u64, Entity, Position)> {
+pub(super) fn blueprints(world: &World, grids: &Grids) -> Vec<(u64, Entity, Position)> {
     let mut found: Vec<_> = read::with::<Blueprint>(world)
         .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
         .filter(|&(_, _, at)| is_players(grids, at))
@@ -132,7 +132,12 @@ fn is_players(grids: &Grids, at: Position) -> bool {
 /// hauler does not stand where it is to go up), nobody can stand there (a
 /// wall to take down) or a storage unit would take them in. `None` with
 /// nowhere to put them.
-fn drop_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Option<Position> {
+pub(super) fn drop_target(
+    world: &World,
+    grids: &Grids,
+    bp: Entity,
+    at: Position,
+) -> Option<Position> {
     let defs = world.resource::<Defs>();
     let blocking = world
         .get::<Blueprint>(bp)

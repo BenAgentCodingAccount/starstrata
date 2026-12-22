@@ -41,6 +41,8 @@ pub struct PowerState {
 struct SharedCache {
     /// The levels shared over, in order.
     ids: Vec<(GridId, i16)>,
+    /// The docks the joins were found with.
+    links: Vec<crate::game::dock::DockLink>,
     /// The joins across docks and riser pairs.
     joins: Vec<(NetRef, NetRef)>,
     /// What a battery holds and passes.
@@ -169,6 +171,54 @@ impl PowerState {
         }
         let nets: Vec<&crate::game::power::GridNetworks> =
             ids.iter().map(|id| &self.caches[id].networks).collect();
+        // The joins change only with the networks and the docks.
+        let same = |s: &&SharedCache| !rebuilt && s.ids == ids && s.links == grids.docks.links();
+        let joins = match self.shared.as_ref().filter(same) {
+            Some(shared) => shared.joins.clone(),
+            None => self.joins(grids, &ids),
+        };
+        let battery = defs.battery();
+        let charges: Vec<Charges> = grids
+            .iter()
+            .flat_map(|g| g.levels.iter().map(|(_, l)| l.batteries.clone()))
+            .collect();
+        let reuse = !rebuilt
+            && self.shared.as_ref().is_some_and(|s| {
+                s.ids == ids && s.joins == joins && s.battery == battery && s.charges == charges
+            });
+        if reuse {
+            // Every level still holds the status written when it was shared.
+            return;
+        }
+        let banks = Banks {
+            def: battery,
+            charges: &charges,
+        };
+        let result = crate::game::power::share_across(&nets, &joins, &banks);
+        let shared = self.shared.insert(SharedCache {
+            ids: ids.clone(),
+            links: grids.docks.links().to_vec(),
+            joins,
+            battery,
+            charges,
+            result,
+        });
+        let mut statuses = shared.result.statuses.iter().cloned();
+        for grid in grids.iter_mut() {
+            for (z, level) in grid.levels.iter_mut() {
+                if let Some(mut status) = statuses.next() {
+                    status.tiles = self.caches[&(grid.id, z)].tiles.clone();
+                    level.power = status;
+                }
+            }
+        }
+    }
+
+    /// The networks joined across docks and riser pairs: `ids` are the
+    /// levels, each with its cache up to date.
+    fn joins(&self, grids: &Grids, ids: &[(GridId, i16)]) -> Vec<(NetRef, NetRef)> {
+        let nets: Vec<&crate::game::power::GridNetworks> =
+            ids.iter().map(|id| &self.caches[id].networks).collect();
         let index = |id: GridId, z: i16| ids.iter().position(|g| *g == (id, z));
         let mut joins: Vec<(NetRef, NetRef)> = Vec::new();
         for l in grids.docks.links() {
@@ -198,40 +248,7 @@ impl PowerState {
                 }
             }
         }
-        let battery = defs.battery();
-        let charges: Vec<Charges> = grids
-            .iter()
-            .flat_map(|g| g.levels.iter().map(|(_, l)| l.batteries.clone()))
-            .collect();
-        let reuse = !rebuilt
-            && self.shared.as_ref().is_some_and(|s| {
-                s.ids == ids && s.joins == joins && s.battery == battery && s.charges == charges
-            });
-        if reuse {
-            // Every level still holds the status written when it was shared.
-            return;
-        }
-        let banks = Banks {
-            def: battery,
-            charges: &charges,
-        };
-        let result = crate::game::power::share_across(&nets, &joins, &banks);
-        let shared = self.shared.insert(SharedCache {
-            ids: ids.clone(),
-            joins,
-            battery,
-            charges,
-            result,
-        });
-        let mut statuses = shared.result.statuses.iter().cloned();
-        for grid in grids.iter_mut() {
-            for (z, level) in grid.levels.iter_mut() {
-                if let Some(mut status) = statuses.next() {
-                    status.tiles = self.caches[&(grid.id, z)].tiles.clone();
-                    level.power = status;
-                }
-            }
-        }
+        joins
     }
 }
 

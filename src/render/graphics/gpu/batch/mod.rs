@@ -22,7 +22,6 @@ use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::frame::{draw_debug_text, RenderAssets};
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::gpu::light_field::LightAtlas;
-pub use crate::render::graphics::tilemap_renderer::TilePass;
 use crate::render::graphics::tilemap_renderer::SITE_OUTLINE;
 use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
 use crate::render::graphics::ui_draw::draw_ui;
@@ -227,19 +226,18 @@ pub(super) fn tinted(mul: [u8; 4], hue: [u8; 3]) -> [u8; 4] {
 ///
 /// Layers, back to front:
 /// 1. the space background, fixed to the world;
-/// 2. lit Space tiles (light crossing from a lamp) of every grid;
-/// 3. each other grid's tiles, sites and entities, at its pose;
-/// 4. the snapshot grid's tiles, sites and entities (no transform);
-/// 5. shots in the air ([`RenderSnapshot::shots`]);
-/// 6. black over what the possessed person can't see ([`push_sight`]);
-/// 7. UI and debug text.
+/// 2. each other grid's tiles, sites and entities, at its pose;
+/// 3. the snapshot grid's tiles, sites and entities (no transform);
+/// 4. shots in the air ([`RenderSnapshot::shots`]);
+/// 5. black over what the possessed person can't see ([`push_sight`]);
+/// 6. UI and debug text.
 ///
 /// Each grid is drawn as its stack ([`stack_views`]): the levels seen
 /// through its holes, then its own level. All grids' layers are drawn
 /// together by depth, deepest first ([`layers_back_to_front`]).
 ///
-/// Lit space comes before any solid tile so a grid next to a lit window
-/// is never hidden under it.
+/// No grid draws its Space tiles, lit or not: round its hull a ship is
+/// see-through.
 ///
 /// `known_glyph` says whether the atlas already holds a glyph; glyphs it
 /// does not are returned in [`FrameBatch::new_glyphs`] for upload.
@@ -261,9 +259,6 @@ pub fn build_frame(
         }
     }
     let quads = &mut batch.quads;
-    for l in &layers {
-        push_layer_tiles(assets, l, camera, TilePass::LitSpace, quads);
-    }
     for l in &layers {
         push_grid(assets, l, camera, quads);
     }

@@ -5,7 +5,7 @@ use starstrata::game::dock::undock;
 use starstrata::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
 use starstrata::game::mining;
 use starstrata::game::sector::SectorId;
-use starstrata::game::world::{Heading, Item, Piloting, PlayerCommand, Position, TileKind};
+use starstrata::game::world::{Heading, Piloting, PlayerCommand, Position, TileKind};
 use starstrata::game::{GameEngine, GridId};
 use starstrata::render::snapshot::build_snapshot;
 
@@ -143,24 +143,17 @@ fn ore_mined_in_the_belt_ends_up_in_the_stations_stockpile() {
     engine.tick();
     assert_eq!(engine.take_notice(), Some("Docked"));
 
-    // Someone aboard the station marks a stockpile; crew carry the ore in.
+    // Crew carry the ore into the storage room, which keeps materials from
+    // the start; nothing on the shuttle does, so what is counted as in a
+    // stockpile is on the station.
     engine.enqueue(PlayerCommand::LeaveHelm);
     engine.release_player();
-    let near = Position::primary(100, 90);
-    let far = Position::primary(108, 91);
-    let filter = engine.defs().resource_category(97);
-    assert!(engine.mark_stockpile(near, far, Some(filter)) > 0);
     for _ in 0..1200 {
         engine.tick();
         if ore(&engine, true) > 0 {
             break;
         }
     }
-    let on_station = starstrata::game::read::with::<Item>(&engine.ecs)
-        .filter(|(_, i)| ORES.contains(&i.item_type_id))
-        .filter_map(|(e, _)| e.get::<Position>())
-        .any(|p| p.grid == GridId::PRIMARY);
-    assert!(on_station, "unloaded onto the station");
-    assert!(ore(&engine, true) > 0, "and counted in its stockpile");
+    assert!(ore(&engine, true) > 0, "unloaded into the storage room");
     assert!(ore(&engine, false) >= aboard, "none lost on the way");
 }

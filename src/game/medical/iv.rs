@@ -78,7 +78,8 @@ pub fn blood_left(world: &World, item: Entity) -> Option<u32> {
     Some(world.get::<BloodLeft>(item).map_or(bag.capacity, |b| b.0))
 }
 
-fn is_stand(grids: &Grids, at: Position) -> bool {
+/// Whether an IV stand is at `at`: what lies there hangs on it.
+pub(crate) fn is_stand(grids: &Grids, at: Position) -> bool {
     grids
         .get(at.grid)
         .and_then(|g| g.level(at.z))

@@ -137,6 +137,7 @@ mod outpost;
 pub mod plan;
 mod shuttle;
 mod station;
+mod stockpiles;
 mod storage;
 pub use derelict::{
     build_derelict, DERELICT_BREACH, DERELICT_HEIGHT, DERELICT_LOOT, DERELICT_PLAN, DERELICT_PORT,
@@ -154,6 +155,7 @@ pub use station::{
     build_demo_station, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X, STATION_MIN_Y, STATION_PLAN,
     STATION_REACTOR,
 };
+pub use stockpiles::{SHUTTLE_STOCKPILES, STATION_STOCKPILES};
 pub use storage::{stock_derelict, stock_storage, STOCK};
 
 #[cfg(test)]

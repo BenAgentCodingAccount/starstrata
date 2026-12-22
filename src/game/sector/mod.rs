@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::game::grid::{Grid, GridId, Grids};
 
 pub mod belt;
+mod gap;
 pub mod transit;
 
 pub use transit::{transit_check, transit_system};

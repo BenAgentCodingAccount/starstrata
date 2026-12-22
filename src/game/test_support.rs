@@ -210,3 +210,14 @@ pub(crate) fn plain_work(engine: &mut GameEngine) {
         work.fail_permille = flat(0);
     }
 }
+
+/// Take away every stockpile, so their tints are not among a picture's
+/// marks.
+#[cfg(feature = "graphics")]
+pub fn clear_stockpiles(engine: &mut GameEngine) {
+    for grid in engine.grids_mut().iter_mut() {
+        for (_, level) in grid.levels.iter_mut() {
+            level.stockpiles.clear();
+        }
+    }
+}

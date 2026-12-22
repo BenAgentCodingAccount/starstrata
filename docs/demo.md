@@ -132,6 +132,12 @@ The demo spawns a **space station** in the center of a 180×180 map (coordinates
 | **Stairs** | Crew quarters at (70, 84), level 0 | Climb north to the **upper deck** (level +1); walk back south onto the stairwell to drop down onto them |
 | **Ladder** | Engineering at (112, 84), levels 0 and −1 | Climb down to the **lower deck** (level −1) and back up with `Page Down` / `Page Up` or the right-click menu on your own tile |
 
+### Stockpiles at the start
+
+The station and the shuttle start with stockpiles for what they hold (`src/game/demo_scene/stockpiles.rs`): the steel, cable and machine parts on the storage room's floor are on a Materials one, the wrench and the ration in the corridor each on their own, and every storage unit has the kind that suits its contents (reactor fuel, food, materials, medicine, weapons, and All for the EVA gear). Change them in build mode's Orders & Zones.
+
+Crew put what they are holding to use. Steel from a wall they took down goes to a blueprint that needs it, else to other work first and then to a stockpile that takes it; with none, they put it down. Tools, weapons and what is in their bags stay with them.
+
 ### Going outside
 
 Someone you possess can walk along the outside of a hull, and build there.
@@ -150,9 +156,9 @@ The rock with ore in it is in another **sector**, the asteroid belt: five astero
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
 3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode shows green where one can go; the same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
-4. Fly north, away from the station, for about 40 seconds. 100 tiles from the station's middle, the helm menu (`E`) offers **Engage drive: Asteroid Belt**; until then it says why not. It takes 1200 of the ship's reactor fuel (two minutes' burn), and the ship and all aboard are there at once.
+4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), the helm menu (`E`) offers **Engage drive: Asteroid Belt**; until then it says why not. It takes 1200 of the ship's reactor fuel (two minutes' burn), and the ship and all aboard are there at once.
 5. Fly up to an asteroid with the module facing it, within 6 tiles. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
-6. Fly 70 tiles out from the middle of the belt (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. With a stockpile marked for materials, idle crew carry the ore in, and the resource readout counts it.
+6. Get 20 tiles clear of every asteroid (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. Idle crew carry the ore into the storage room, which keeps materials from the start, and the resource readout counts it.
 
 Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the sectors, distances and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
 

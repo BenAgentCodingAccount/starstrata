@@ -1147,6 +1147,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // for (`Projectile::meant`). Saves of 71 and 72 still load, with an
     // empty log.
     (73, 0xe62e_614f_0dc4_c203),
+    // 74: the gap a ship's drive needs (`SectorsDef::drive_gap`) in place of
+    // each sector's middle and exit distance, now how far an arrival looks
+    // for room (`SectorDef::arrival_reach`). Saves of 71 to 73 still load.
+    (74, 0x280b_1de9_bda5_9905),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
