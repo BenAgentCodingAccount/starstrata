@@ -1,4 +1,4 @@
-//! Tests of floors with nothing holding them up.
+//! Tests of tiles and pieces with nothing holding them up.
 
 use super::*;
 use crate::game::construction::{ConstructionSite, SiteAction, SITE_WORK};
@@ -7,7 +7,7 @@ use crate::game::level::{Level, Levels};
 use crate::game::medical::Body;
 use crate::game::storage::unit_at;
 use crate::game::test_support::*;
-use crate::game::world::{Decoration, SubfloorKind, WorkingOn};
+use crate::game::world::{Decoration, SubfloorKind, Underlay, WorkingOn};
 
 const STEEL: u16 = 4;
 const CABLE: u16 = 5;
@@ -318,4 +318,119 @@ fn taking_up_the_last_floor_beside_it_brings_it_down() {
         loose(&mut engine),
         [below, below, (at((5, 3), 1), STEEL, 1)]
     );
+}
+
+/// Take row 4 of level `z` out, cutting rows 0 to 3 (44 tiles) off from the
+/// larger rest, and run the collapse.
+fn cut_in_two(engine: &mut GameEngine, z: i16) {
+    let gone = if z == 0 {
+        TileKind::Space
+    } else {
+        TileKind::Open
+    };
+    for x in 0..11 {
+        set(engine, at((x, 4), z), gone);
+        let mut noted = engine
+            .ecs
+            .get_resource_or_insert_with(ChangedTiles::default);
+        noted.0.push(at((x, 4), z));
+    }
+    collapse_system(&mut engine.ecs);
+}
+
+#[test]
+fn a_deck_cut_in_two_loses_its_smaller_part_whole() {
+    let mut engine = ship(2, 1);
+    let apple = engine.defs().new_item(1, 1);
+    engine.spawn_with_id((at((2, 1), 1), apple));
+    cut_in_two(&mut engine, 1);
+    for (x, y) in (0..4).flat_map(|y| (0..11).map(move |x| (x, y))) {
+        assert_eq!(tile(&engine, at((x, y), 1)), TileKind::Open);
+    }
+    assert_eq!(tile(&engine, at((5, 8), 1)), TileKind::Floor, "holds");
+    assert!(loose(&mut engine).iter().all(|l| l.0.z == 0));
+    assert!(loose(&mut engine).contains(&(at((2, 1), 0), 1, 1)));
+    // Each came down as its floor and subfloor; the isle in the middle was
+    // cut off by the same cut.
+    assert_eq!(count(&mut engine, STEEL), 2 * (44 + 1));
+}
+
+#[test]
+fn the_lowest_deck_cut_in_two_leaves_every_part_on_what_holds() {
+    let mut engine = ship(1, 0);
+    let apple = engine.defs().new_item(1, 1);
+    engine.spawn_with_id((at((2, 1), 0), apple));
+    cut_in_two(&mut engine, 0);
+    assert_eq!(count(&mut engine, 1), 0, "gone into space");
+    assert_eq!(count(&mut engine, STEEL), 2 * (44 + 1), "no part lost");
+    assert!(loose(&mut engine).iter().all(|l| l.0.y >= 5));
+}
+
+#[test]
+fn a_piece_several_levels_tall_falls_past_itself() {
+    // Rows 0 to 3 of levels 1 and 2, joined by a wall between them.
+    let mut engine = ship(3, 2);
+    set(&mut engine, at((2, 2), 1), TileKind::Wall);
+    // The rest of the two levels is joined as well.
+    set(&mut engine, at((8, 8), 1), TileKind::Wall);
+    for x in 0..11 {
+        set(&mut engine, at((x, 4), 2), TileKind::Open);
+    }
+    cut_in_two(&mut engine, 1);
+    for z in [1, 2] {
+        assert_eq!(tile(&engine, at((2, 2), z)), TileKind::Open);
+        assert_ne!(tile(&engine, at((8, 8), z)), TileKind::Open);
+    }
+    assert!(loose(&mut engine).iter().all(|l| l.0.z == 0));
+    // Two floors and subfloors a column, and the wall.
+    assert_eq!(count(&mut engine, STEEL), 2 * 88 + 1);
+}
+
+#[test]
+fn a_deck_with_no_wall_under_it_does_not_fall_whole() {
+    let mut engine = ship(2, 1);
+    set(&mut engine, at((8, 8), 1), TileKind::Open);
+    changed(&mut engine, at((8, 8), 1));
+    assert_eq!(tile(&engine, at((9, 8), 1)), TileKind::Floor);
+}
+
+#[test]
+fn a_piece_a_wall_below_holds_or_with_ground_or_rock_in_it_stays() {
+    let mut engine = ship(2, 1);
+    set(&mut engine, at((2, 2), 0), TileKind::Wall);
+    cut_in_two(&mut engine, 1);
+    assert_eq!(tile(&engine, at((9, 0), 1)), TileKind::Floor, "on the wall");
+
+    let mut engine = ship(1, 0);
+    set(&mut engine, at((2, 2), 0), TileKind::AsteroidRock);
+    cut_in_two(&mut engine, 0);
+    assert_eq!(tile(&engine, at((9, 0), 0)), TileKind::Floor, "on rock");
+}
+
+#[test]
+fn a_piece_that_was_never_joined_falls_only_once_something_by_it_changes() {
+    let mut engine = ship(1, 0);
+    for x in 0..11 {
+        set(&mut engine, at((x, 4), 0), TileKind::Space);
+    }
+    changed(&mut engine, at((8, 8), 0));
+    assert_eq!(tile(&engine, at((2, 2), 0)), TileKind::Floor);
+    changed(&mut engine, at((2, 2), 0));
+    assert_eq!(tile(&engine, at((2, 2), 0)), TileKind::Space);
+}
+
+#[test]
+fn the_demo_is_whole_grids_with_nothing_already_cut_off() {
+    let engine = GameEngine::new_demo_scene();
+    for grid in engine.grids().iter() {
+        let (w, h) = grid.levels.size();
+        let every: Vec<Position> = (grid.levels.zs())
+            .flat_map(|z| (0..h).flat_map(move |y| (0..w).map(move |x| (x, y, z))))
+            .map(|(x, y, z)| Position::new(grid.id, x, y, z))
+            .collect();
+        let start = std::time::Instant::now();
+        let falls = pieces::hanging(grid, engine.defs(), &every);
+        println!("{} {:?}", grid.name, start.elapsed());
+        assert!(falls.is_empty(), "{}: {falls:?}", grid.name);
+    }
 }

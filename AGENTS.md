@@ -101,7 +101,7 @@ starstrata/
 │   │   ├── vertical.rs  # Between levels: `passes`, `vertical_moves` (stairs, ladders), `fall_target`, `openings`, `SEE_BELOW_LEVELS`
 │   │   ├── sight/       # Seeing down through floors: `SightDown` (where the view stops, roofs), `inside_rooms` (rooms vs the outside), `roofed_tiles` (what a sealed roof covers); line of sight on a level, and what blocks it, shared with the renderer, and across the grids of a sector (`line.rs`)
 │   │   ├── heading.rs   # `Heading` (N/E/S/W, south default), local-direction rotation, `HeadingDef`
-│   │   ├── collapse/    # Floors with no tile joined to them break up and fall to the level below, `collapse_system` (looks only at the tiles changed this tick, `ChangedTiles`)
+│   │   ├── collapse/    # Pieces cut off from their grid break up and fall to the level below, `collapse_system` (only by tiles changed this tick, `ChangedTiles`); which pieces hold (`pieces.rs`)
 │   │   ├── collision/   # Grids colliding: what collides and overlap depth (`mod.rs`), the square test (`geometry.rs`), moving with sub-steps (`motion.rs`)
 │   │   ├── dock/        # Dock links between grids (`mod.rs`); finding, docking, undocking (`find.rs`); the overlap check (`overlap.rs`); crew cycling a docked port's airlocks (`airlocks.rs`)
 │   │   ├── defs/       # `Defs`: stats and rules of every kind of thing, from assets/defs/*.ron; `StatOverrides`
