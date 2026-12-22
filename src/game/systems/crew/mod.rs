@@ -99,7 +99,7 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
                 continue;
             }
             if let Some(level) = grids.get_mut(door.grid).and_then(|g| g.level_mut(door.z)) {
-                // A door closes; a docked port's airlock seals again.
+                // A door closes; an airlock seals again.
                 if !level.tile_map.close_door(door.x, door.y) {
                     level.tile_map.seal_airlock(door.x, door.y);
                 }
@@ -126,10 +126,11 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
 
     let next = path[0];
 
-    // Into a docked port's airlock with either side sealed: unseal both,
-    // as a door is opened, and wait; they are sealed again behind
-    // (`crate::game::dock::open_docked_airlocks`).
-    let unsealed = crate::game::dock::open_docked_airlocks(grids, next);
+    // Into a sealed airlock crew go through (a docked port's, with either
+    // side sealed, or one with safe air on both sides): unseal it, as a
+    // door is opened, and wait; it is sealed again behind
+    // (`crate::game::airlock`).
+    let unsealed = crate::game::airlock::open_for_crew(grids, defs(world), next);
     if !unsealed.is_empty() {
         for port in unsealed {
             remember_door(world, entity, port);

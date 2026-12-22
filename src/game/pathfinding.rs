@@ -304,8 +304,8 @@ fn steps_across(
         };
         if crew_can_stand(defs, level, n.x, n.y) {
             out.push((n, 1 + enter_cost(defs, &level.tile_map, n.x, n.y)));
-        } else if crate::game::dock::sealed_docked_airlock(grids, defs, n) {
-            // Crew cycle a docked port's airlock as they open a door.
+        } else if crate::game::airlock::crew_would_open(grids, defs, n) {
+            // Crew cycle an airlock as they open a door.
             let cost = enter_cost(defs, &level.tile_map, n.x, n.y) + DOOR_EXTRA_COST;
             out.push((n, 1 + cost));
         } else if outside && spacewalk::can_step(grids, defs, p, n) {

@@ -222,7 +222,7 @@ fn free_place(
     /// How many places it looks at: a room's worth.
     const NODES: usize = 200;
     let defs = world.resource::<Defs>();
-    let free = |p: Position| !is_door(grids, p) && !kept.contains(&p);
+    let free = |p: Position| !is_door(grids, defs, p) && !kept.contains(&p);
     let search = |goal: &dyn Fn(Position) -> bool| {
         crate::game::pathfinding::find_nearest_across(grids, defs, from, NODES, goal)
     };

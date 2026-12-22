@@ -186,7 +186,7 @@ South-east of the station, at tile (128, 118), drifts a dead ship nobody owns (1
 - **The engine room**, with the empty reactor and an **armed raider**. It waits there until a dock joins its ship to people of another side, then comes for them.
 - **The hold**, with storage holding two EVA suits, helmets and oxygen tanks, and the **port** (airlock) on the east hull at (15, 5).
 
-Fly the shuttle over, dock it at the port, and send crew across with orders: they cycle a docked port's airlocks themselves. Pick-up and deconstruct orders work on it, but nothing on it is mended or rebuilt by itself (only the player's grids are). With nobody possessed, `[` and `]` point the camera at each grid in turn.
+Fly the shuttle over, dock it at the port, and send crew across with orders: they cycle a docked port's airlocks themselves. (Inside the station too: they open a sealed airlock and seal it again behind them while the air on both sides is safe; one onto space, or a room without air, they leave shut.) Pick-up and deconstruct orders work on it, but nothing on it is mended or rebuilt by itself (only the player's grids are). With nobody possessed, `[` and `]` point the camera at each grid in turn.
 
 The station has three levels (`docs/design/z-levels.md`): the lower deck under engineering (level −1), the station (level 0) and the upper deck over the crew quarters (level +1), with a 3×2 hole in its floor. Anything standing on a hole falls to the level below, one level per tick. Through a hole (or down a ladder) you see the level below, darker, up to three levels down, and hovering the hole names what is down there. The HUD shows your level in the top-right corner, under the speed buttons.
 

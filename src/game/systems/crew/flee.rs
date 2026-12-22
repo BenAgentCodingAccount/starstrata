@@ -6,6 +6,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::medical::hazard::{
     done_with_internals, is_hazard_tile, wants_internals, HazardCheck,
@@ -58,7 +59,7 @@ pub(super) fn flee(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(&here) = world.get::<Position>(who) else {
         return false;
     };
-    if is_door(grids, here) || !is_hazard_tile(world, grids, who, here) {
+    if is_door(grids, world.resource::<Defs>(), here) || !is_hazard_tile(world, grids, who, here) {
         return stop_at_the_edge(world, grids, who);
     }
     crate::game::jobs::abort(world, who);
@@ -75,7 +76,7 @@ pub(super) fn flee(world: &mut World, grids: &Grids, who: Entity) -> bool {
     if !may_search(world, who) {
         return true;
     }
-    let defs = world.resource::<crate::game::defs::Defs>();
+    let defs = world.resource::<Defs>();
     let check = HazardCheck::new(world, who);
     let way = find_nearest_across(grids, defs, here, FLEE_SEARCH_NODES, |p| {
         !check.at(grids, p)
@@ -95,9 +96,11 @@ pub(super) fn flee(world: &mut World, grids: &Grids, who: Entity) -> bool {
 /// door is judged by the step past it: a closed one holds no air of its
 /// own, and one just opened has had none come in yet.
 fn stop_at_the_edge(world: &mut World, grids: &Grids, who: Entity) -> bool {
-    let next = world
-        .get::<Path>(who)
-        .and_then(|p| p.0.iter().copied().find(|&step| !is_door(grids, step)));
+    let defs = world.resource::<Defs>();
+    let next = world.get::<Path>(who).and_then(|p| {
+        let mut steps = p.0.iter().copied();
+        steps.find(|&step| !is_door(grids, defs, step))
+    });
     if !next.is_some_and(|n| is_hazard_tile(world, grids, who, n)) {
         return false;
     }
@@ -107,16 +110,19 @@ fn stop_at_the_edge(world: &mut World, grids: &Grids, who: Entity) -> bool {
     true
 }
 
-/// Whether `at` is a door, open or closed, or a docked port's airlock: a way
-/// through, where nobody stays. (A port just unsealed has no air of its own
-/// either; it fills from both sides.)
-pub(crate) fn is_door(grids: &Grids, at: Position) -> bool {
+/// Whether `at` is a door, open or closed, or the airlock of a docked port or
+/// between two sides with safe air: a way through, where nobody stays. (An
+/// airlock just unsealed has no air of its own either; it fills from both
+/// sides.)
+pub(crate) fn is_door(grids: &Grids, defs: &Defs, at: Position) -> bool {
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
     };
     match level.tile_map.state(at.x, at.y) {
         Some(TileState::Door { .. }) => true,
-        Some(TileState::Airlock { .. }) => grids.docks.link_at(at).is_some(),
+        Some(TileState::Airlock { .. }) => {
+            grids.docks.link_at(at).is_some() || crate::game::airlock::safe_inside(grids, defs, at)
+        }
         _ => false,
     }
 }
