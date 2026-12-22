@@ -6,11 +6,10 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::game::defs::StockpileFilter;
-use crate::game::view::{Amount, ResourceRow};
+use crate::game::view::{Amount, ResourceGroup, ResourceRow};
 
 /// The readout's settings.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ResourcePrefs {
     /// Only the header shows.
@@ -19,23 +18,48 @@ pub struct ResourcePrefs {
     pub count_owned: bool,
     /// Show it while someone is possessed, too.
     pub show_possessed: bool,
-    /// Categories not shown (`All` is "Other": what no other takes).
-    pub hidden_categories: BTreeSet<StockpileFilter>,
+    /// Categories not shown.
+    pub hidden_categories: BTreeSet<ResourceGroup>,
+    /// Categories whose kinds each have a line of their own; any other is
+    /// one line for all of it.
+    pub listed_categories: BTreeSet<ResourceGroup>,
     /// Kinds of item never shown, by id.
     pub hidden_items: BTreeSet<u16>,
-    /// Kinds shown even with none left, by id.
+    /// Kinds always on a line of their own, even with none left, by id.
     pub pinned_items: BTreeSet<u16>,
+}
+
+/// What building runs on is listed kind by kind; the rest is a line a
+/// category.
+impl Default for ResourcePrefs {
+    fn default() -> Self {
+        Self {
+            collapsed: false,
+            count_owned: false,
+            show_possessed: false,
+            hidden_categories: BTreeSet::new(),
+            listed_categories: [ResourceGroup::Materials, ResourceGroup::Fuel].into(),
+            hidden_items: BTreeSet::new(),
+            pinned_items: BTreeSet::new(),
+        }
+    }
 }
 
 /// When a kind of item shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ItemShown {
-    /// While there is some.
+    /// While there is some, as its category does.
     Auto,
-    /// Always.
+    /// Always, on its own line.
     Pinned,
     /// Never.
     Hidden,
+}
+
+fn toggle(set: &mut BTreeSet<ResourceGroup>, group: ResourceGroup) {
+    if !set.remove(&group) {
+        set.insert(group);
+    }
 }
 
 impl ResourcePrefs {
@@ -65,10 +89,18 @@ impl ResourcePrefs {
         }
     }
 
-    pub fn toggle_category(&mut self, filter: StockpileFilter) {
-        if !self.hidden_categories.remove(&filter) {
-            self.hidden_categories.insert(filter);
-        }
+    pub fn toggle_category(&mut self, group: ResourceGroup) {
+        toggle(&mut self.hidden_categories, group);
+    }
+
+    /// Whether each kind of `group` has a line of its own.
+    pub fn lists(&self, group: ResourceGroup) -> bool {
+        self.listed_categories.contains(&group)
+    }
+
+    /// Give the kinds of `group` a line each, or one for all.
+    pub fn toggle_listed(&mut self, group: ResourceGroup) {
+        toggle(&mut self.listed_categories, group);
     }
 
     /// The amount of `row` that is counted.

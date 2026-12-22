@@ -5,21 +5,20 @@
 //! Opened by its tab beside the inventory's (possessed), the free camera
 //! bar's Skills button, or K.
 
-use super::inventory::{tab_rect, Rect, MARGIN, TAB_H, TAB_W};
-use super::{filled, line, UiElement};
+use super::inventory::{tab_rect, TAB_GAP_X, TAB_H, TAB_W};
+use super::widgets::{self, bar_segments, button, label, titled_window, Look};
+use super::{theme, Align, Rect, UiElement};
 use crate::game::defs::Work;
 use crate::game::view::{SkillRow, SkillSheet};
 
 /// The panel's width.
-pub const PANEL_W: u32 = 330;
-const PAD: i32 = 12;
-const TITLE_H: i32 = 30;
-const CHOOSER_H: i32 = 30;
-const ROW_H: i32 = 48;
-const SEGMENT_GAP: i32 = 3;
-const CHAR_W: i32 = 8;
-const TEXT: (u8, u8, u8, u8) = (230, 235, 255, 255);
-const DIM: (u8, u8, u8, u8) = (160, 170, 195, 255);
+pub const PANEL_W: u32 = 460;
+const PAD: i32 = theme::PAD;
+/// From the panel's top to what is in it.
+const TOP: i32 = theme::TITLE_H + 12;
+const ROW_H: i32 = 68;
+/// The tab's width.
+const SKILLS_TAB_W: u32 = 130;
 
 /// What the panel shows: whose sheets it can show (`PersistId`, name), in
 /// order, and the one it shows.
@@ -39,39 +38,48 @@ impl SkillsPanelView {
 /// The panel's box: at the right edge, halfway down.
 pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
     let rows = view.sheet.as_ref().map_or(1, |s| s.rows.len()) as i32;
-    let chooser = if view.chooses() { CHOOSER_H } else { 0 };
-    let h = TITLE_H + chooser + rows * ROW_H + PAD;
+    let h = TOP + chooser_height(view) + rows * ROW_H + PAD - 6;
     Rect {
-        x: win_w as i32 - PANEL_W as i32 - MARGIN,
-        y: ((win_h as i32 - h) / 2).max(40),
+        x: win_w as i32 - PANEL_W as i32 - theme::SCREEN_MARGIN,
+        y: ((win_h as i32 - h) / 2).max(0),
         w: PANEL_W,
         h: h as u32,
     }
 }
 
-/// Where each name of the row along the top is, with several to choose
-/// from; names that would not fit are left off.
-pub fn chooser_rects(view: &SkillsPanelView, win: (u32, u32)) -> Vec<(u64, Rect)> {
+/// Where each name goes, from the names' top-left corner, with several to
+/// choose from: in lines as wide as the panel, as many as they need.
+fn chooser_places(view: &SkillsPanelView) -> Vec<(u64, Rect)> {
     if !view.chooses() {
         return Vec::new();
     }
-    let panel = panel_rect(view, win);
-    let right = panel.x + PANEL_W as i32 - PAD;
-    let mut x = panel.x + PAD;
+    let wide = PANEL_W as i32 - 2 * PAD;
+    let (mut x, mut y) = (0, 0);
     let mut out = Vec::new();
     for (id, name) in &view.people {
-        let w = name.chars().count() as i32 * CHAR_W + 14;
-        if x + w > right {
-            break;
+        let w = widgets::button_width(name).min(wide);
+        if x > 0 && x + w > wide {
+            (x, y) = (0, y + theme::BUTTON_H + theme::GAP);
         }
-        let rect = Rect {
-            x,
-            y: panel.y + TITLE_H,
-            w: w as u32,
-            h: (CHOOSER_H - 6) as u32,
-        };
-        out.push((*id, rect));
-        x += w + 4;
+        out.push((*id, Rect::new(x, y, w, theme::BUTTON_H)));
+        x += w + theme::GAP;
+    }
+    out
+}
+
+/// How much room the names take over the rows.
+fn chooser_height(view: &SkillsPanelView) -> i32 {
+    let last = chooser_places(view).pop();
+    last.map_or(0, |(_, r)| r.bottom() + 10)
+}
+
+/// Where each name to choose from is in the window.
+pub fn chooser_rects(view: &SkillsPanelView, win: (u32, u32)) -> Vec<(u64, Rect)> {
+    let panel = panel_rect(view, win);
+    let mut out = chooser_places(view);
+    for (_, r) in &mut out {
+        r.x += panel.x + PAD;
+        r.y += panel.y + TOP;
     }
     out
 }
@@ -107,67 +115,46 @@ pub fn skills_elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let r = panel_rect(view, win);
-    let mut out = vec![filled(r, (18, 22, 34, 235))];
     let title = match &view.sheet {
-        Some(sheet) => format!("Skills: {}  (K)", sheet.name),
-        None => "Skills  (K)".to_string(),
+        Some(sheet) => format!("Skills: {}", sheet.name),
+        None => "Skills".to_string(),
     };
-    out.push(line((r.x + PAD, r.y + 8), 1400, TEXT, &title));
+    let mut out = titled_window(r, &title, cursor);
     let shown = view.sheet.as_ref().map(|s| s.id);
     for (id, chip) in chooser_rects(view, win) {
         let on = cursor.is_some_and(|(x, y)| chip.contains(x, y));
-        let fill = match (Some(id) == shown, on) {
-            (true, _) => (54, 84, 150, 240),
-            (false, true) => (58, 64, 86, 240),
-            (false, false) => (32, 36, 52, 240),
-        };
-        out.push(filled(chip, fill));
-        let name = view.people.iter().find(|p| p.0 == id).map(|p| p.1.clone());
-        out.push(line(
-            (chip.x + 7, chip.y + 4),
-            1200,
-            TEXT,
-            &name.unwrap_or_default(),
-        ));
+        let name = view.people.iter().find(|p| p.0 == id);
+        let name = name.map_or("", |p| &p.1);
+        out.extend(button(chip, name, Look::on(Some(id) == shown), on));
     }
-    let top = r.y + TITLE_H + if view.chooses() { CHOOSER_H } else { 0 };
+    let top = r.y + TOP + chooser_height(view);
+    let inside = r.inset(PAD, 0);
+    let row = |i: i32| Rect::new(inside.x, top + i * ROW_H, inside.w as i32, ROW_H - 6);
     let Some(sheet) = &view.sheet else {
         let hint = "Select someone to see their skills";
-        out.push(line((r.x + PAD, top + 8), 1200, DIM, hint));
+        let color = theme::TEXT_DIM;
+        out.push(label(row(0), Align::Centre, theme::BODY, color, hint));
         return out;
     };
-    for (i, row) in sheet.rows.iter().enumerate() {
-        out.extend(row_elements(row, r.x, top + i as i32 * ROW_H));
+    for (i, skill) in sheet.rows.iter().enumerate() {
+        out.extend(row_elements(skill, row(i as i32)));
     }
     out
 }
 
-/// One skill's row with its top-left at `(x, y)` in the panel.
-fn row_elements(row: &SkillRow, x: i32, y: i32) -> Vec<UiElement> {
-    let width = PANEL_W as i32 - 2 * PAD;
+/// One skill's row in `r`.
+fn row_elements(row: &SkillRow, r: Rect) -> Vec<UiElement> {
+    let line = |y: i32, h: i32| Rect::new(r.x, r.y + y, r.w as i32, h);
     let level = format!("{} / {}", row.level, row.max);
-    let level_x = x + PAD + width - level.len() as i32 * CHAR_W;
+    let (dim, small) = (theme::TEXT_DIM, theme::SMALL);
+    let name = format!("{:?}", row.skill);
     let mut out = vec![
-        line((x + PAD, y), 1300, TEXT, &format!("{:?}", row.skill)),
-        line((level_x, y), 1300, TEXT, &level),
+        label(line(0, 22), Align::Left, theme::BODY, theme::TEXT, name),
+        label(line(0, 22), Align::Right, theme::BODY, theme::TEXT, level),
+        label(line(38, 20), Align::Left, small, dim, effect_text(row)),
     ];
-    let segments = i32::from(row.max.max(1));
-    let seg_w = (width - (segments - 1) * SEGMENT_GAP) / segments;
-    for i in 0..segments {
-        let fill = if i < i32::from(row.level) {
-            (110, 190, 120, 255)
-        } else {
-            (44, 50, 66, 255)
-        };
-        let seg = Rect {
-            x: x + PAD + i * (seg_w + SEGMENT_GAP),
-            y: y + 19,
-            w: seg_w as u32,
-            h: 7,
-        };
-        out.push(filled(seg, fill));
-    }
-    out.push(line((x + PAD, y + 29), 1100, DIM, &effect_text(row)));
+    let of = (u32::from(row.level), u32::from(row.max.max(1)));
+    out.extend(bar_segments(line(25, 10), of, theme::GOOD));
     out
 }
 
@@ -175,30 +162,16 @@ fn row_elements(row: &SkillRow, x: i32, y: i32) -> Vec<UiElement> {
 pub fn skills_tab_rect(win: (u32, u32)) -> Rect {
     let inventory = tab_rect(win);
     Rect {
-        x: inventory.x + TAB_W as i32 + 6,
+        x: inventory.x + TAB_W as i32 + TAB_GAP_X,
         y: inventory.y,
-        w: 110,
+        w: SKILLS_TAB_W,
         h: TAB_H,
     }
 }
 
-/// The tab's look: brighter while the panel is open or the mouse is on it.
+/// The tab's look: lit while the panel is open, brighter under the mouse.
 pub fn skills_tab_elements(win: (u32, u32), open: bool, hovered: bool) -> Vec<UiElement> {
-    let r = skills_tab_rect(win);
-    let fill = match (open, hovered) {
-        (true, _) => (54, 84, 150, 240),
-        (false, true) => (58, 64, 86, 240),
-        (false, false) => (24, 28, 40, 225),
-    };
-    let label = if open {
-        "Skills (K)  -"
-    } else {
-        "Skills (K)  +"
-    };
-    vec![
-        filled(r, fill),
-        line((r.x + 10, r.y + 5), 1300, TEXT, label),
-    ]
+    widgets::key_button(skills_tab_rect(win), "Skills", "K", Look::on(open), hovered)
 }
 
 #[cfg(test)]

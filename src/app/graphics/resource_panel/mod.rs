@@ -5,15 +5,17 @@
 //!
 //! - The header, R in the free camera, or the bar's Resources button opens
 //!   and closes the menu; the header's button collapses the readout.
+//! - A category switches between one line and a line a kind.
 //! - A kind of item points the view at the nearest stack of it.
+//! - The mouse on a line shows its breakdown.
 //! - Every choice is written to the options file at once, never to a save.
 
 use starstrata::game::view::ResourceCategory;
 use starstrata::game::GameEngine;
 use starstrata::launcher::options::Options;
 use starstrata::render::ui::{
-    menu_elements, menu_hit, readout_elements, readout_hit, ReadoutHit, ReadoutRow, ResourceMenu,
-    ResourceMenuRow, ResourcePrefs, UiElement,
+    menu_elements, menu_hit, readout_elements, readout_hit, readout_tooltip, ItemIcons, ReadoutHit,
+    ReadoutRow, ResourceMenu, ResourceMenuRow, ResourcePrefs, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -35,6 +37,8 @@ pub(super) struct ResourcePanel {
     pub prefs: ResourcePrefs,
     pub menu: ResourceMenu,
     pub tally: TickCache<Vec<ResourceCategory>>,
+    /// The kinds' pictures, once first shown.
+    pub icons: Option<ItemIcons>,
 }
 
 impl ResourcePanel {
@@ -51,10 +55,14 @@ fn shown(engine: &GameEngine, ui: &UiState) -> bool {
 }
 
 /// Count again when the last count is old, while the readout shows.
-pub(super) fn refresh(engine: &GameEngine, ui: &mut UiState) {
+pub(super) fn refresh(engine: &GameEngine, backend: &RenderBackend, ui: &mut UiState) {
     if shown(engine, ui) {
+        let bottom = bottom(engine, backend, ui);
+        ui.resources.menu.fit(bottom);
         let tally = &mut ui.resources.tally;
         tally.refresh(engine.tick_count(), COUNT_EVERY, || engine.resources());
+        let icons = &mut ui.resources.icons;
+        icons.get_or_insert_with(|| ItemIcons::of(engine.defs()));
     }
 }
 
@@ -81,10 +89,23 @@ pub(super) fn elements(
         let (fx, fy) = window_to_fb(handler, backend, x as i32, y as i32);
         (fx as i32, fy as i32)
     });
-    let ResourcePanel { prefs, menu, tally } = &ui.resources;
-    let bottom = bottom(engine, backend, ui);
-    let mut out = readout_elements(tally.get(), prefs, bottom, cursor);
-    out.extend(menu_elements(tally.get(), prefs, menu, cursor));
+    let ResourcePanel {
+        prefs,
+        menu,
+        tally,
+        icons,
+    } = &ui.resources;
+    let (tally, bottom) = (tally.get(), bottom(engine, backend, ui));
+    let none = ItemIcons::default();
+    let icons = icons.as_ref().unwrap_or(&none);
+    let mut out = readout_elements(tally, prefs, icons, bottom, cursor);
+    if menu.open {
+        out.extend(menu_elements(tally, prefs, menu, cursor));
+    } else {
+        // Over the bar, not under it.
+        let win = (backend.width(), bottom);
+        out.extend(readout_tooltip(tally, prefs, bottom, cursor, win));
+    }
     out
 }
 
@@ -104,7 +125,9 @@ fn under(
         return None;
     }
     let at = (fx as i32, fy as i32);
-    let ResourcePanel { prefs, menu, tally } = &ui.resources;
+    let ResourcePanel {
+        prefs, menu, tally, ..
+    } = &ui.resources;
     let bottom = bottom(engine, backend, ui);
     menu_hit(tally.get(), menu, at)
         .map(Under::Menu)
@@ -151,6 +174,9 @@ pub(super) fn click(
         Under::Readout(ReadoutHit::Row(ReadoutRow::Item(item))) => {
             jump_to(item, engine, backend, ui);
         }
+        Under::Readout(ReadoutHit::Row(ReadoutRow::Category(group))) => {
+            ui.resources.prefs.toggle_listed(group);
+        }
         Under::Readout(ReadoutHit::Row(_)) => {}
         Under::Menu(row) => pick(row, &mut ui.resources),
     }
@@ -167,12 +193,14 @@ fn pick(row: ResourceMenuRow, panel: &mut ResourcePanel) {
     use ResourceMenuRow as R;
     let ResourcePanel { prefs, menu, .. } = panel;
     match row {
-        R::Title => menu.open = false,
+        R::Panel => {}
+        R::Close => menu.open = false,
         R::Count => prefs.count_owned = !prefs.count_owned,
         R::Possessed => prefs.show_possessed = !prefs.show_possessed,
-        R::Check(filter) => prefs.toggle_category(filter),
-        R::Category(filter) => {
-            menu.expanded = (menu.expanded != Some(filter)).then_some(filter);
+        R::Check(group) => prefs.toggle_category(group),
+        R::Lines(group) => prefs.toggle_listed(group),
+        R::Category(group) => {
+            menu.expanded = (menu.expanded != Some(group)).then_some(group);
             menu.page = 0;
         }
         R::Item(item) => prefs.cycle_item(item),

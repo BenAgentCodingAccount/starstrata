@@ -2,18 +2,18 @@
 //! stacked down a column and wrapping into a new column at the window's
 //! bottom. Layout only.
 
-use super::layout::Rect;
 use super::view::Pane;
 use super::Spot;
+use crate::render::ui::Rect;
 
 /// Width of a pane.
-pub const PANE_W: u32 = 260;
+pub const PANE_W: u32 = 280;
 /// Height of a pane's header.
-pub const HEADER_H: u32 = 22;
+pub const HEADER_H: u32 = 32;
 /// Height of one row.
-pub const ROW_H: u32 = 18;
+pub const ROW_H: u32 = 30;
 /// Space between panes.
-pub const PANE_GAP: i32 = 10;
+pub const PANE_GAP: i32 = 12;
 
 /// Where one pane and its rows are.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -92,6 +92,8 @@ fn scene() -> RenderSnapshot {
         selected: Some(1),
         size: 1600,
         closable: false,
+        look: Default::default(),
+        hint: String::new(),
     });
     snapshot.ui.push(UiElement::Panel {
         x: 300,

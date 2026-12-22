@@ -7,7 +7,6 @@ use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::RenderBackend;
 
 use super::glue::window_to_fb;
-use super::screens::hit;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -26,7 +25,7 @@ pub(super) fn hover(
     };
     let (fx, fy) = window_to_fb(handler, backend, x as i32, y as i32);
     screen.point((fx, fy), engine, backend);
-    if let MenuHit::Row(row) = hit(screen, fx, fy, engine, backend) {
+    if let MenuHit::Row(row) = screen.hit((fx, fy), engine, backend) {
         if let Some(selected) = screen.selected() {
             *selected = row;
         }

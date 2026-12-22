@@ -4,6 +4,7 @@ use super::*;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
+use crate::render::ui::{Align, MenuLook};
 
 #[test]
 fn blend_rect_half_black_over_white() {
@@ -129,36 +130,110 @@ fn blend_rect_fully_off_screen() {
     assert_eq!(pixel.b, 255);
 }
 
-#[test]
-fn draw_menu_highlights_selected_row() {
-    let mut fb = FrameBuffer::new(200, 100).unwrap();
-    let font_bytes = include_bytes!("../../../../assets/fonts/default.ttf");
-    let mut font = FontRenderer::new(font_bytes).unwrap();
-
-    let rows = vec![
-        "Row 1".to_string(),
-        "Row 2".to_string(),
-        "Row 3".to_string(),
-    ];
-    let menu = crate::render::ui::UiElement::Menu {
+/// A menu of `rows` with its corner at (10, 10).
+fn menu_of(rows: &[&str], look: MenuLook, closable: bool) -> UiElement {
+    UiElement::Menu {
         anchor: crate::render::ui::Anchor::TopLeft,
         x: 10,
         y: 10,
         title: "Test Menu".to_string(),
-        rows: rows.clone(),
+        rows: rows.iter().map(|r| r.to_string()).collect(),
         dimmed: vec![false; rows.len()],
         selected: Some(1),
-        size: 1600, // 16.0 * 100
-        closable: false,
+        size: 1600,
+        closable,
+        look,
+        hint: String::new(),
+    }
+}
+
+fn font() -> FontRenderer {
+    FontRenderer::new(include_bytes!("../../../../assets/fonts/default.ttf")).unwrap()
+}
+
+#[test]
+fn draw_menu_highlights_selected_row() {
+    let win = (400, 300);
+    let mut fb = FrameBuffer::new(win.0, win.1).unwrap();
+    let mut font = font();
+    let menu = menu_of(&["Row 1", "Row 2", "Row 3"], MenuLook::List, false);
+    let layout = element_menu_layout(&font, &menu, win).unwrap();
+    draw_ui(&[menu], &Camera::new(400, 300), &mut font, &mut fb, None).unwrap();
+    // Near its right end, clear of the words.
+    let at = |i: usize| {
+        let r = layout.rows[i].1;
+        fb.pixel(r.right() as u32 - 10, r.centre().1 as u32)
+            .unwrap()
     };
+    assert_eq!(at(1), Color::from(theme::ACCENT));
+    assert_eq!(at(0), at(2));
+    assert_ne!(at(0), at(1));
+}
 
-    draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb, None).unwrap();
+#[test]
+fn a_menu_too_long_for_the_window_turns_pages() {
+    let font = font();
+    let names: Vec<String> = (0..60).map(|i| format!("Row {i}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let win = (400, 300);
+    let menu = menu_of(&names, MenuLook::List, true);
+    let layout = element_menu_layout(&font, &menu, win).unwrap();
+    let whole = layout.panel.y >= 0 && layout.panel.bottom() <= win.1 as i32;
+    assert!(whole, "{:?}", layout.panel);
+    let pager = layout.pager.expect("pages");
+    assert_eq!((pager.page, layout.rows[0].0), (0, 0));
+    let hit = |r: Rect| menu_hit(&font, &menu, win, r.centre());
+    assert_eq!(hit(pager.on), MenuHit::Page(pager.per_page));
+    let last = (pager.pages - 1) * pager.per_page;
+    assert_eq!(hit(pager.back), MenuHit::Page(last), "round to the last");
+    for (i, r) in &layout.rows {
+        assert_eq!(hit(*r), MenuHit::Row(*i));
+        assert!(r.bottom() <= pager.on.y);
+    }
+}
 
-    // Check that the highlight color appears at the second row's position
-    // The exact position depends on layout, but we can verify the highlight was drawn
-    // by checking a few pixels where the highlight should be
-    let highlight_found = fb.pixel(50, 50).is_some();
-    assert!(highlight_found);
+#[test]
+fn a_frame_has_round_corners_and_an_edge() {
+    let mut fb = FrameBuffer::new(40, 40).unwrap();
+    let blank = fb.pixel(0, 0);
+    let (fill, edge) = ((10, 20, 200, 255), (250, 10, 10, 255));
+    let frame = UiElement::Frame {
+        rect: Rect::new(5, 5, 30, 30),
+        fill,
+        edge,
+        radius: 8,
+        raised: false,
+    };
+    draw_ui(&[frame], &Camera::new(40, 40), &mut font(), &mut fb, None).unwrap();
+    for corner in [(5, 5), (34, 5), (5, 34), (34, 34)] {
+        assert_eq!(fb.pixel(corner.0, corner.1), blank, "round at {corner:?}");
+    }
+    for middle in [(20, 5), (5, 20), (34, 20), (20, 34)] {
+        let at = fb.pixel(middle.0, middle.1);
+        assert_eq!(at, Some(Color::from(edge)), "{middle:?}");
+    }
+    assert_eq!(fb.pixel(20, 20), Some(Color::from(fill)));
+    assert_eq!(fb.pixel(20, 6), Some(Color::from(fill)), "a 1 px line");
+}
+
+#[test]
+fn a_label_is_cut_to_its_box() {
+    let mut fb = FrameBuffer::new(200, 30).unwrap();
+    let blank = fb.pixel(0, 0);
+    let label = |align| UiElement::Label {
+        rect: Rect::new(50, 0, 60, 30),
+        align,
+        size: 1600,
+        color: (255, 255, 255, 255),
+        text: "Far too long for that box".to_string(),
+    };
+    for align in [Align::Left, Align::Centre, Align::Right] {
+        let element = [label(align)];
+        draw_ui(&element, &Camera::new(200, 30), &mut font(), &mut fb, None).unwrap();
+    }
+    let inked = |x: u32| (0..30).any(|y| fb.pixel(x, y) != blank);
+    assert!((50..110).any(inked));
+    assert!(!(0..49).chain(111..200).any(inked));
 }
 
 #[test]
@@ -180,52 +255,21 @@ fn draw_centered_inventory_menu_text_visible() {
         selected: Some(0),
         size: 1800, // 18.0 * 100
         closable: false,
+        look: Default::default(),
+        hint: String::new(),
     };
 
+    let layout = element_menu_layout(&font, &menu, (800, 600)).unwrap();
     draw_ui(&[menu], &Camera::new(200, 100), &mut font, &mut fb, None).unwrap();
 
-    // The menu is centered at (400, 300). The panel extends up and down from there.
-    // We need to check that there are near-white pixels (r,g,b > 200) in each row's area.
-    // The panel has 8px padding, then title, then divider, then rows.
-    // Row 0 starts at roughly panel_y + 8 + title_h + 1 + 8 = panel_y + title_h + 17
-    // Let's just scan horizontal bands where rows should be.
-    // The menu center is at y=300, panel height depends on content.
-    // For 2 rows + title at size 18, panel_h is roughly 2*8 + title_h + 1 + 2*(row_h + 2)
-    // We'll check a band around y=290-340 (centered around 300).
-
-    // Check first row band (roughly y=290..310)
-    let mut row1_found = false;
-    for y in 280..310 {
-        for x in 350..450 {
-            if let Some(pixel) = fb.pixel(x, y) {
-                if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
-                    row1_found = true;
-                    break;
-                }
-            }
-        }
-        if row1_found {
-            break;
-        }
+    // Near-white pixels in each row's box.
+    for (i, r) in layout.rows {
+        let ink = (r.y..r.bottom())
+            .flat_map(|y| (r.x..r.right()).map(move |x| (x as u32, y as u32)))
+            .filter_map(|(x, y)| fb.pixel(x, y))
+            .any(|p| p.r > 200 && p.g > 200 && p.b > 200);
+        assert!(ink, "row {i}'s text not visible in centered menu");
     }
-    assert!(row1_found, "First row text not visible in centered menu");
-
-    // Check second row band (roughly y=310..340)
-    let mut row2_found = false;
-    for y in 310..340 {
-        for x in 350..450 {
-            if let Some(pixel) = fb.pixel(x, y) {
-                if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
-                    row2_found = true;
-                    break;
-                }
-            }
-        }
-        if row2_found {
-            break;
-        }
-    }
-    assert!(row2_found, "Second row text not visible in centered menu");
 }
 
 #[test]
@@ -295,12 +339,14 @@ fn menu_title_above_divider() {
         selected: None,
         size: 1800, // 18.0 * 100
         closable: false,
+        look: Default::default(),
+        hint: String::new(),
     };
 
     draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb, None).unwrap();
 
     // Find the divider row by looking for DIVIDER_COLOR pixels
-    let divider_color = style::DIVIDER_COLOR;
+    let divider_color = Color::from(theme::EDGE);
     let mut divider_y = None;
     for y in 0..200 {
         for x in 0..400 {
@@ -376,10 +422,12 @@ fn menu_title_only_has_no_ink_below_divider() {
         selected: None,
         size: 1800,
         closable: false,
+        look: Default::default(),
+        hint: String::new(),
     };
     draw_ui(&[menu], &Camera::new(400, 200), &mut font, &mut fb, None).unwrap();
 
-    let d = style::DIVIDER_COLOR;
+    let d = Color::from(theme::EDGE);
     let divider_y = (0..200u32)
         .find(|&y| {
             (0..400u32).any(|x| {
@@ -420,34 +468,27 @@ fn menu_hit_finds_rows_title_and_outside() {
         selected: Some(0),
         size: 1600,
         closable: false,
+        look: Default::default(),
+        hint: String::new(),
     };
-    let layout = element_menu_layout(&font, &menu).unwrap();
-    let mid_x = layout.panel_x + layout.panel_w as i32 / 2;
-    let row_y = |i: i32| layout.rows_top + i * layout.row_h as i32 + 1;
-    assert_eq!(menu_hit(&font, &menu, mid_x, row_y(0)), MenuHit::Row(0));
-    assert_eq!(menu_hit(&font, &menu, mid_x, row_y(1)), MenuHit::Row(1));
-    assert_eq!(
-        menu_hit(&font, &menu, mid_x, layout.panel_y + 2),
-        MenuHit::Panel
-    );
-    assert_eq!(menu_hit(&font, &menu, 5, 5), MenuHit::Outside);
+    let win = (400, 300);
+    let layout = element_menu_layout(&font, &menu, win).unwrap();
+    let hit = |at| menu_hit(&font, &menu, win, at);
+    assert_eq!(hit(layout.rows[0].1.centre()), MenuHit::Row(0));
+    assert_eq!(hit(layout.rows[1].1.centre()), MenuHit::Row(1));
+    let mid_x = layout.panel.centre().0;
+    assert_eq!(hit((mid_x, layout.panel.y + 2)), MenuHit::Panel);
+    assert_eq!(hit((5, 5)), MenuHit::Outside);
     assert!(layout.close.is_none(), "no close button unless closable");
-    // The draw fills exactly the laid-out panel.
-    let mut fb = FrameBuffer::new(300, 200).unwrap();
+    // The draw fills exactly the laid-out panel (and its shadow's edge).
+    let mut fb = FrameBuffer::new(win.0, win.1).unwrap();
     let blank = fb.pixel(0, 0);
     let mut font = font;
-    draw_ui(&[menu], &Camera::new(300, 200), &mut font, &mut fb, None).unwrap();
-    assert_ne!(
-        fb.pixel(layout.panel_x as u32, layout.panel_y as u32),
-        blank
-    );
-    assert_eq!(
-        fb.pixel(
-            (layout.panel_x + layout.panel_w as i32) as u32,
-            layout.panel_y as u32
-        ),
-        blank
-    );
+    draw_ui(&[menu], &Camera::new(400, 300), &mut font, &mut fb, None).unwrap();
+    let row = layout.panel.centre().1 as u32;
+    assert_ne!(fb.pixel(layout.panel.x as u32, row), blank);
+    let past = layout.panel.right() as u32 + 10;
+    assert_eq!(fb.pixel(past, row), blank);
 }
 
 #[test]
@@ -490,28 +531,21 @@ fn a_closable_menu_has_a_close_button_at_its_title_right() {
         selected: Some(0),
         size: 1600,
         closable,
+        look: Default::default(),
+        hint: String::new(),
     };
-    let plain = element_menu_layout(&font, &menu(false)).unwrap();
-    let with = element_menu_layout(&font, &menu(true)).unwrap();
-    assert!(with.panel_w > plain.panel_w, "room is made for the button");
-    let (cx, cy, cw, ch) = with.close.expect("a close button");
-    assert_eq!(
-        cx + cw as i32,
-        with.panel_x + with.panel_w as i32,
-        "at the right edge"
-    );
-    assert!(cy + (ch as i32) <= with.rows_top, "in the title bar");
-    let centre = (cx + cw as i32 / 2, cy + ch as i32 / 2);
-    assert_eq!(
-        menu_hit(&font, &menu(true), centre.0, centre.1),
-        MenuHit::Close
-    );
+    let win = (800, 600);
+    let layout = |closable| element_menu_layout(&font, &menu(closable), win).unwrap();
+    let (plain, with) = (layout(false), layout(true));
+    assert!(with.panel.w > plain.panel.w, "room is made for the button");
+    let close = with.close.expect("a close button");
+    assert!(with.panel.right() - close.right() < 12, "at the right edge");
+    assert!(close.bottom() <= with.rows[0].1.y, "in the title bar");
+    let hit = |closable, at| menu_hit(&font, &menu(closable), win, at);
+    assert_eq!(hit(true, close.centre()), MenuHit::Close);
     // The same corner of a plain menu is just its title bar.
-    let corner = (plain.panel_x + plain.panel_w as i32 - 2, centre.1);
-    assert_eq!(
-        menu_hit(&font, &menu(false), corner.0, corner.1),
-        MenuHit::Panel
-    );
+    let corner = (plain.panel.right() - 12, close.centre().1);
+    assert_eq!(hit(false, corner), MenuHit::Panel);
 }
 
 #[test]

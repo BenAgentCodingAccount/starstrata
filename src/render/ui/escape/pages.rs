@@ -27,16 +27,27 @@ impl EscapeMenu {
     /// The current page's title.
     pub(super) fn title(&self) -> String {
         match self.page {
-            EscapePage::Main => "Paused (Esc: resume)".into(),
-            EscapePage::Help => "Controls (Esc: back)".into(),
-            EscapePage::Settings => "Settings (Esc: back)".into(),
+            EscapePage::Main => "Paused".into(),
+            EscapePage::Help => "Controls".into(),
+            EscapePage::Settings => "Settings".into(),
             EscapePage::ConfirmExit => "Quit without saving?".into(),
-            EscapePage::SaveName => "Save as (type a name, Enter: save)".into(),
+            EscapePage::SaveName => "Save as".into(),
             EscapePage::ConfirmOverwrite => format!("Overwrite \"{}\"?", self.name),
-            EscapePage::LoadList => "Load (Esc: back)".into(),
+            EscapePage::LoadList => "Load".into(),
             EscapePage::ConfirmLoad => {
                 format!("Load \"{}\"? Unsaved progress will be lost", self.picked)
             }
+        }
+    }
+
+    /// The keys, under the current page's rows.
+    pub(super) fn hint(&self) -> &'static str {
+        match self.page {
+            EscapePage::Main => "Esc: resume",
+            EscapePage::Settings => "Left/Right: change    Esc: back",
+            EscapePage::SaveName => "Type a name    Enter: save    Esc: back",
+            EscapePage::Help | EscapePage::LoadList => "Esc: back",
+            EscapePage::ConfirmExit | EscapePage::ConfirmOverwrite | EscapePage::ConfirmLoad => "",
         }
     }
 
@@ -51,9 +62,9 @@ impl EscapeMenu {
                 rows
             }
             EscapePage::Settings => vec![
-                format!("Start zoom: {} tiles each way", self.start_tiles),
-                "Closer (Left)".to_string(),
-                "Wider (Right)".to_string(),
+                format!("Start zoom\t{} tiles each way", self.start_tiles),
+                "Closer".to_string(),
+                "Wider".to_string(),
                 "Back".to_string(),
             ],
             EscapePage::ConfirmExit => owned(&CONFIRM_ROWS),

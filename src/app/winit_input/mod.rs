@@ -32,6 +32,9 @@ pub(crate) struct WinitInputHandler {
     pub(crate) last_pressed_zoom_key: Option<KeyCode>,
     /// Whether a menu or screen is open (changes what keys do).
     pub(crate) menu_open: bool,
+    /// In the open menu A and D do nothing; only the arrows go left and
+    /// right.
+    pub(crate) arrows_only: bool,
     /// Every movement key (WASD and arrows) held down right now, menu open or
     /// not: the helm controls read these.
     pub(crate) held_keys: HashSet<KeyCode>,

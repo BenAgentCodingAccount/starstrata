@@ -2,7 +2,7 @@
 //! window ([`LookScreen`]) and the hover outline.
 
 use super::*;
-use crate::render::ui::{Anchor, UiElement};
+use crate::render::ui::{theme, Anchor, MenuLook, UiElement};
 
 /// The hover tooltip's lines for `look`. A dark tile shows only "Too dark
 /// to see" (unless `lit`, lighting off, makes everything visible). With
@@ -226,12 +226,14 @@ impl LookScreen {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
-            title: format!("{} (Esc: close)", self.title),
+            title: self.title.clone(),
             rows: self.lines.clone(),
             dimmed: vec![false; self.lines.len()],
             selected: None,
             size: 1800,
             closable: true,
+            look: MenuLook::Text,
+            hint: "Esc: close".to_string(),
         }
     }
 }
@@ -252,7 +254,7 @@ fn gear_lines(gear: &[(String, String)]) -> Vec<String> {
 pub fn tooltip_element(lines: Vec<String>, win_w: u32, win_h: u32) -> UiElement {
     UiElement::TextBlock {
         anchor: Anchor::BottomRight,
-        x: win_w.saturating_sub(10) as i32,
+        x: win_w.saturating_sub(theme::SCREEN_MARGIN as u32) as i32,
         y: win_h.saturating_sub(10),
         lines,
         size: 1600,

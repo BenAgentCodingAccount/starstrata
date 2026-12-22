@@ -65,16 +65,6 @@ impl Defs {
             .unwrap_or(StockpileFilter::All)
     }
 
-    /// The groups of [`Defs::resource_category`] and what each is called,
-    /// what no filter takes ("Other") last.
-    pub fn resource_categories(&self) -> impl Iterator<Item = (StockpileFilter, &str)> {
-        let named = StockpileFilter::ALL
-            .into_iter()
-            .filter(|&f| f != StockpileFilter::All)
-            .map(|f| (f, self.stockpile(f).name.as_str()));
-        named.chain([(StockpileFilter::All, "Other")])
-    }
-
     /// `stockpiles.ron` has exactly one entry per filter.
     pub(super) fn validate_stockpiles(&self) -> Result<(), String> {
         for filter in StockpileFilter::ALL {

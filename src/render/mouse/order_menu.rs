@@ -13,7 +13,7 @@ use crate::game::view::{OrderTile, TileItem};
 use crate::game::world::Position;
 use crate::game::GameEngine;
 use crate::render::input::StarstrataInput;
-use crate::render::ui::{Anchor, MenuAction, MenuState, UiElement};
+use crate::render::ui::{Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
 /// What a row does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -156,6 +156,8 @@ impl OrderMenu {
             selected: Some(self.menu.selected),
             size: 1600,
             closable: false,
+            look: MenuLook::List,
+            hint: String::new(),
         }
     }
 

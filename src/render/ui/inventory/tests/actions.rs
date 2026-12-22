@@ -1,10 +1,10 @@
 //! Clicks and the item menu turned into commands, and refusals into words.
 
-use super::super::layout::Rect;
 use super::super::*;
 use super::support::*;
 use crate::game::equipment::{EquipSlot, Hand, ItemPlace, Refusal};
 use crate::game::world::PlayerCommand;
+use crate::render::ui::Rect;
 use crate::render::ui::UiElement;
 
 fn move_cmd(item: u64, to: ItemPlace) -> InvEffect {

@@ -74,7 +74,7 @@ fn settings_change_the_start_zoom_within_range() {
     assert_eq!(m.handle(I::Left), EscapeEffect::StartTiles(12));
     assert_eq!(pick(&mut m, SETTINGS_CLOSER), EscapeEffect::StartTiles(11));
     assert_eq!(pick(&mut m, SETTINGS_WIDER), EscapeEffect::StartTiles(12));
-    assert_eq!(rows(&m)[0], "Start zoom: 12 tiles each way");
+    assert_eq!(rows(&m)[0], "Start zoom\t12 tiles each way");
     m.start_tiles = START_TILES_MAX;
     assert_eq!(m.handle(I::Right), EscapeEffect::None, "stops at the most");
     m.start_tiles = START_TILES_MIN;
@@ -212,12 +212,4 @@ fn with_no_saves_the_load_page_says_so() {
     assert_eq!(pick(&mut m, 1), EscapeEffect::None);
     assert_eq!(m.page, EscapePage::Main);
     assert_eq!(m.menu.selected, ROW_LOAD);
-}
-
-#[test]
-fn the_controls_page_shrinks_to_fit_short_windows() {
-    assert_eq!(help_size(31, 1000), 1500, "full size when it fits");
-    let small = help_size(31, 600);
-    assert!((900..1500).contains(&small), "{small}");
-    assert_eq!(help_size(31, 100), 900, "never under 9 px");
 }

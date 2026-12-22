@@ -14,8 +14,11 @@
 //!   what someone is on their way to fetch for one (a hauler claims a stack
 //!   only once beside it). Being tidied onto a stockpile reserves nothing.
 //!
-//! Kinds are grouped by the stockpile filter that takes them
-//! ([`crate::game::Defs::resource_category`]).
+//! Kinds are sorted into broad groups ([`ResourceGroup`]).
+
+mod group;
+
+pub use group::ResourceGroup;
 
 use std::collections::HashMap;
 
@@ -23,7 +26,6 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use crate::game::allegiance::allegiance_of;
-use crate::game::defs::StockpileFilter;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{carried, outside, Contents};
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
@@ -64,12 +66,10 @@ pub struct ResourceRow {
     pub owned: Amount,
 }
 
-/// A group of kinds: those one stockpile filter takes, by id.
+/// A group of kinds, by id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResourceCategory {
-    /// The filter; [`StockpileFilter::All`] for what no other takes.
-    pub filter: StockpileFilter,
-    pub name: String,
+    pub group: ResourceGroup,
     pub rows: Vec<ResourceRow>,
 }
 
@@ -147,7 +147,7 @@ fn reserved(world: &World, item: Entity, count: u32, fetched: &HashMap<u64, u32>
 
 impl GameEngine {
     /// What the player has of every kind of item there is, by category
-    /// ([`StockpileFilter`] order, the rest last), then item id.
+    /// ([`ResourceGroup`] order), then item id.
     pub fn resources(&self) -> Vec<ResourceCategory> {
         let world = &self.ecs;
         let fetched = being_fetched(world);
@@ -166,18 +166,14 @@ impl GameEngine {
             }
         });
         let defs = self.defs();
-        let mut categories: Vec<ResourceCategory> = defs
-            .resource_categories()
-            .map(|(filter, name)| ResourceCategory {
-                filter,
-                name: name.to_string(),
-                rows: Vec::new(),
-            })
-            .collect();
+        let mut categories = ResourceGroup::ALL.map(|group| ResourceCategory {
+            group,
+            rows: Vec::new(),
+        });
         for def in &defs.items {
-            let filter = defs.resource_category(def.id);
+            let group = ResourceGroup::of(defs, def.id);
             let (stockpiled, owned) = amounts.get(&def.id).copied().unwrap_or_default();
-            if let Some(category) = categories.iter_mut().find(|c| c.filter == filter) {
+            if let Some(category) = categories.iter_mut().find(|c| c.group == group) {
                 category.rows.push(ResourceRow {
                     item: def.id,
                     name: def.name.clone(),
@@ -189,7 +185,7 @@ impl GameEngine {
         for category in &mut categories {
             category.rows.sort_by_key(|r| r.item);
         }
-        categories
+        categories.into()
     }
 
     /// Where the nearest stack of `item` is to the point `from` of the view

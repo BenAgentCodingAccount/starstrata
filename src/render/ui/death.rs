@@ -56,6 +56,8 @@ impl DeathScreen {
             selected: Some(self.menu.selected),
             size: 1800,
             closable: false,
+            look: MenuLook::Buttons,
+            hint: String::new(),
         }
     }
 }

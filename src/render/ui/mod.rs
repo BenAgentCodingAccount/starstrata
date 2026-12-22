@@ -8,30 +8,40 @@
 //! tree is kept between frames.
 //!
 //! One file per screen; this one holds the element types and input routing.
+//! Every screen is drawn with the shared parts (`widgets.rs`) in the shared
+//! colours and sizes (`theme.rs`).
 
 mod action_bar;
 mod build;
+mod build_palette;
 mod death;
 mod debug_menu;
 mod escape;
 mod helm;
+mod icons;
 mod inventory;
 mod menu;
 mod pickup;
 mod prompt;
+mod rect;
 mod resource_counter;
 mod skills;
+pub mod theme;
+pub mod widgets;
 
 pub use action_bar::*;
 pub use build::*;
+pub use build_palette::*;
 pub use death::*;
 pub use debug_menu::*;
 pub use escape::*;
 pub use helm::*;
+pub use icons::ItemIcons;
 pub use inventory::*;
 pub use menu::*;
 pub use pickup::*;
 pub use prompt::*;
+pub use rect::Rect;
 pub use resource_counter::*;
 pub use skills::*;
 
@@ -48,22 +58,6 @@ pub(crate) fn filled(r: Rect, fill: (u8, u8, u8, u8)) -> UiElement {
     }
 }
 
-/// One line of text with its top-left at `(x, y)`.
-pub(crate) fn line(
-    (x, y): (i32, i32),
-    size: u32,
-    color: (u8, u8, u8, u8),
-    text: &str,
-) -> UiElement {
-    UiElement::Text {
-        x,
-        y: y.max(0) as u32,
-        size,
-        color,
-        text: text.to_string(),
-    }
-}
-
 /// Anchor point for positioning UI elements.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Anchor {
@@ -74,6 +68,32 @@ pub enum Anchor {
     Center,
     /// Bottom-right corner of the element is at (x, y).
     BottomRight,
+}
+
+/// Where a [`UiElement::Label`]'s text goes along its box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Align {
+    #[default]
+    Left,
+    Centre,
+    Right,
+}
+
+/// How a [`UiElement::Menu`]'s rows look.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MenuLook {
+    /// Rows under one another, the selected one lit.
+    #[default]
+    List,
+    /// A button each, under one another.
+    Buttons,
+    /// A button each, side by side.
+    Across,
+    /// Lines to read, in columns where they are many; the last row is a
+    /// button.
+    Reference,
+    /// Lines to read, nothing to pick.
+    Text,
 }
 
 /// A single UI element to be drawn.
@@ -109,11 +129,13 @@ pub enum UiElement {
     },
     /// A selectable menu with a title and rows.
     ///
-    /// The menu is laid out at draw time: a background panel sized to the content
-    /// plus 8px padding, a title line with a 1px divider, then the rows.
-    /// The selected row gets a highlight bar behind it.
+    /// The menu is laid out at draw time, always whole on screen: a window
+    /// sized to the content, a title bar, the rows as its `look` says, and
+    /// the hint under them. More rows than fit are shown a page at a time,
+    /// with buttons to turn it.
     /// Rows whose `dimmed` entry is true are drawn in a dimmed color (e.g. an
-    /// unaffordable build row).
+    /// unaffordable build row). What follows a tab in a row goes at its
+    /// right end (a cost, a count, a key).
     Menu {
         anchor: Anchor,
         x: i32,
@@ -126,6 +148,28 @@ pub enum UiElement {
         size: u32, // Stored as integer pixels * 100 for exact comparison
         /// Whether the title bar has a close button (an "x" at its right).
         closable: bool,
+        look: MenuLook,
+        /// The keys it takes, small under the rows; empty for none.
+        hint: String,
+    },
+    /// A box with round corners and a 1 px line round it (`edge`, inside
+    /// `rect`); `raised` with a soft shadow round it. Drawn by the shared
+    /// parts (`widgets.rs`).
+    Frame {
+        rect: Rect,
+        fill: theme::Rgba,
+        edge: theme::Rgba,
+        radius: u32,
+        raised: bool,
+    },
+    /// One line of text along `rect`, in the middle of its height, cut
+    /// short with "…" where it would not fit.
+    Label {
+        rect: Rect,
+        align: Align,
+        size: u32, // Stored as integer pixels * 100 for exact comparison
+        color: theme::Rgba,
+        text: String,
     },
     /// World-space dots for the F4 path debug view.
     ///
@@ -150,6 +194,16 @@ pub enum UiElement {
         size: u32,
         sprite: crate::render::snapshot::SpriteId,
     },
+}
+
+impl UiElement {
+    /// The words of a line of text ([`UiElement::Text`] or a label).
+    pub fn text(&self) -> Option<&str> {
+        match self {
+            UiElement::Text { text, .. } | UiElement::Label { text, .. } => Some(text),
+            _ => None,
+        }
+    }
 }
 
 /// Where an input should be routed.

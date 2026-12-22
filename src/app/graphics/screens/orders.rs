@@ -10,12 +10,11 @@ use starstrata::render::mouse::{OrderChoice, OrderEffect, OrderMenu, OrderRow};
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::super::glue::{fit_on_screen, menu_hit};
 use super::{Cx, Outcome, Screen};
 
 impl Screen for OrderMenu {
-    fn elements(&self, _engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
-        vec![fit_on_screen(backend, self.element())]
+    fn elements(&self, _engine: &GameEngine, _backend: &mut RenderBackend) -> Vec<UiElement> {
+        vec![self.element()]
     }
 
     fn underlay(&self) -> Option<UiElement> {
@@ -35,14 +34,15 @@ impl Screen for OrderMenu {
         cx: &mut Cx,
     ) -> Outcome {
         let effect = match click {
-            Some((fx, fy)) => {
-                let element = fit_on_screen(cx.backend, self.element());
-                match menu_hit(cx.backend, &element, fx, fy) {
-                    MenuHit::Outside | MenuHit::Close => OrderEffect::Close,
-                    MenuHit::Panel => OrderEffect::None,
-                    MenuHit::Row(row) => self.choose(row),
+            Some(at) => match self.hit(at, cx.engine, cx.backend) {
+                MenuHit::Outside | MenuHit::Close => OrderEffect::Close,
+                MenuHit::Panel => OrderEffect::None,
+                MenuHit::Page(row) => {
+                    self.menu.selected = row;
+                    OrderEffect::None
                 }
-            }
+                MenuHit::Row(row) => self.choose(row),
+            },
             None => OrderMenu::handle(self, input),
         };
         match effect {

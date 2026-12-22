@@ -7,6 +7,7 @@ use super::super::tab::TAB_GAP;
 use super::super::*;
 use super::support::*;
 use crate::game::equipment::EquipSlot;
+use crate::render::ui::Rect;
 
 #[test]
 fn by_default_the_panel_sits_just_above_the_tab_at_the_left() {

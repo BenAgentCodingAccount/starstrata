@@ -39,7 +39,7 @@ pub use medicine::MedicineView;
 pub use order_tile::{OrderTile, StoredItems, TileItem};
 pub use people::{Condition, PersonInView, RosterEntry};
 pub use power::{GeneratorView, LightLoad};
-pub use resources::{Amount, ResourceCategory, ResourceRow};
+pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 pub use scan::{InjuryView, PartScan, ScanView};
 pub use skills::{SkillRow, SkillSheet};
 

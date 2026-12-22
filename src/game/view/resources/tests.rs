@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game::allegiance::Allegiance;
+use crate::game::defs::StockpileFilter;
 use crate::game::equipment::StorageUnit;
 use crate::game::grid::{GridId, GridOwner};
 use crate::game::jobs::JobKind;
@@ -156,24 +157,22 @@ fn a_stack_someone_goes_to_fetch_is_reserved_as_far_as_wanted() {
 }
 
 #[test]
-fn every_kind_is_in_one_category_by_its_filter() {
+fn every_kind_is_in_one_broad_group() {
     let engine = room();
     let all = engine.resources();
     let kinds: usize = all.iter().map(|c| c.rows.len()).sum();
     assert_eq!(kinds, engine.defs().items.len());
     let of = |name: &str| {
         let has = |c: &&ResourceCategory| c.rows.iter().any(|r| r.name == name);
-        all.iter().find(has).unwrap().filter
+        all.iter().find(has).unwrap().group
     };
-    assert_eq!(of("Steel Sheet"), StockpileFilter::Materials);
-    assert_eq!(of("Battery"), StockpileFilter::Fuel);
-    assert_eq!(of("Pistol Round"), StockpileFilter::Weapons);
-    assert_eq!(of("Wrench"), StockpileFilter::All);
-    let last = all.last().unwrap();
-    assert_eq!(
-        (last.filter, last.name.as_str()),
-        (StockpileFilter::All, "Other")
-    );
+    assert_eq!(of("Steel Sheet"), ResourceGroup::Materials);
+    assert_eq!(of("Battery"), ResourceGroup::Fuel);
+    assert_eq!(of("Pistol Round"), ResourceGroup::Weapons);
+    assert_eq!(of("Wrench"), ResourceGroup::Tools);
+    assert_eq!(of("Backpack"), ResourceGroup::Clothing);
+    let groups: Vec<_> = all.iter().map(|c| c.group).collect();
+    assert_eq!(groups, ResourceGroup::ALL);
 }
 
 #[test]
@@ -202,7 +201,7 @@ fn a_loaded_game_counts_the_same_and_counting_changes_nothing() {
     assert_eq!(engine.canonical_hash(), hash);
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
     assert_eq!(loaded.resources(), before);
-    assert_eq!(before.len(), StockpileFilter::ALL.len());
+    assert_eq!(before.len(), ResourceGroup::ALL.len());
     assert!(before
         .iter()
         .any(|c| c.rows.iter().any(|r| r.owned.total > 0)));

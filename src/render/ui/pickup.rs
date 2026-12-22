@@ -153,7 +153,7 @@ impl PickUpScreen {
     ) -> Vec<UiElement> {
         let formatted_rows: Vec<String> = rows
             .iter()
-            .map(|row| format!("{} x{}", row.name, row.count))
+            .map(|row| format!("{}\tx{}", row.name, row.count))
             .collect();
         let selected = if rows.is_empty() {
             None
@@ -165,12 +165,14 @@ impl PickUpScreen {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
-            title: "Pick up (Enter: take, G/Esc: close)".to_string(),
+            title: "Pick up".to_string(),
             rows: formatted_rows,
             dimmed: vec![false; row_count],
             selected,
             size: 1800,
             closable: true,
+            look: MenuLook::List,
+            hint: "Enter: take    G or Esc: close".to_string(),
         }];
         if let Some((_, prompt)) = &self.prompt {
             elements.push(prompt.element(win_w, win_h));

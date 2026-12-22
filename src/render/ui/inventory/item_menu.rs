@@ -6,7 +6,7 @@
 use super::actions::Rules;
 use super::view::{InventoryView, ItemInfo};
 use crate::game::equipment::{EquipSlot, ItemPlace, Refusal};
-use crate::render::ui::{Anchor, MenuState, UiElement};
+use crate::render::ui::{Anchor, MenuLook, MenuState, UiElement};
 
 /// What an item menu row does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,6 +145,8 @@ impl ItemMenu {
             selected: Some(self.menu.selected),
             size: 1600,
             closable: false,
+            look: MenuLook::List,
+            hint: String::new(),
         }
     }
 }

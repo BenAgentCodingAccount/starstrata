@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::render::input::StarstrataInput;
-use crate::render::ui::{Anchor, MenuAction, MenuState, UiElement};
+use crate::render::ui::{Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
 /// One choice in the right-click menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -314,6 +314,8 @@ impl ContextMenu {
             selected: Some(self.menu.selected),
             size: 1600,
             closable: false,
+            look: MenuLook::List,
+            hint: String::new(),
         }
     }
 }

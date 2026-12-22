@@ -4,9 +4,9 @@ use super::*;
 
 /// Width of the HUD action bar's track, in pixels (narrower on a small
 /// window).
-pub const ACTION_BAR_WIDTH: u32 = 320;
+pub const ACTION_BAR_WIDTH: u32 = 420;
 /// Height of the HUD action bar's track, in pixels.
-pub const ACTION_BAR_HEIGHT: u32 = 16;
+pub const ACTION_BAR_HEIGHT: u32 = 22;
 /// Gap between the bottom of the window and the bottom of the action bar.
 pub const ACTION_BAR_MARGIN: u32 = 24;
 /// The fill of building and other work, `#2ECC71`, here and on a site.
@@ -47,30 +47,37 @@ pub fn action_bar_elements(
     } else {
         BUILD_FILL
     };
-    let mut elements = vec![UiElement::Panel {
+    let track = Rect {
         x: track_x,
-        y: track_y,
+        y: track_y as i32,
         w: track_w,
         h: ACTION_BAR_HEIGHT,
-        fill: (20, 20, 28, 220),
+    };
+    let mut elements = vec![UiElement::Frame {
+        rect: track,
+        fill: theme::TRACK,
+        edge: theme::WINDOW_EDGE,
+        radius: 4,
+        raised: true,
     }];
     if fill_w > 0 {
-        elements.push(UiElement::Panel {
-            x: track_x + ACTION_BAR_INSET as i32,
-            y: track_y + ACTION_BAR_INSET,
-            w: fill_w,
-            h: ACTION_BAR_HEIGHT - 2 * ACTION_BAR_INSET,
+        let inside = track.inset(ACTION_BAR_INSET as i32, ACTION_BAR_INSET as i32);
+        elements.push(filled(
+            Rect {
+                w: fill_w,
+                ..inside
+            },
             fill,
-        });
+        ));
     }
     // Label centred just above the bar. A centred TextBlock's middle is at
     // (x, y); with one line at size 16 it is about 34 px tall.
     elements.push(UiElement::TextBlock {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
-        y: track_y.saturating_sub(24),
+        y: track_y.saturating_sub(26),
         lines: vec![format!("{}: {}%", action.label, action.percent)],
-        size: 1600,
+        size: theme::BODY,
     });
     elements
 }
@@ -102,6 +109,9 @@ mod tests {
             .iter()
             .filter_map(|e| match e {
                 UiElement::Panel { x, y, w, h, fill } => Some((*x, *y, *w, *h, *fill)),
+                UiElement::Frame { rect, fill, .. } => {
+                    Some((rect.x, rect.y as u32, rect.w, rect.h, *fill))
+                }
                 _ => None,
             })
             .collect()
@@ -111,12 +121,12 @@ mod tests {
     fn action_bar_is_centred_near_the_bottom_with_a_label() {
         let elements = action_bar_elements(&view(13, false), 800, 600);
         let p = panels(&elements);
-        // Track: 320 wide, centred, bottom 24 px above the window's bottom.
-        assert_eq!(p[0].0, 400 - 160);
-        assert_eq!(p[0].1, 600 - 24 - 16);
-        assert_eq!((p[0].2, p[0].3), (320, 16));
-        // Fill: 13/20 of the 316 px inner width, green, inset 2 px.
-        assert_eq!(p[1], (242, 562, 316 * 13 / 20, 12, (46, 204, 113, 255)));
+        // Track: 420 wide, centred, bottom 24 px above the window's bottom.
+        assert_eq!(p[0].0, 400 - 210);
+        assert_eq!(p[0].1, 600 - 24 - 22);
+        assert_eq!((p[0].2, p[0].3), (420, 22));
+        // Fill: 13/20 of the 416 px inner width, green, inset 2 px.
+        assert_eq!(p[1], (192, 556, 416 * 13 / 20, 18, (46, 204, 113, 255)));
         let label = elements.iter().find_map(|e| match e {
             UiElement::TextBlock {
                 lines, anchor, x, ..
@@ -136,7 +146,7 @@ mod tests {
         let p = panels(&action_bar_elements(&view(0, false), 800, 600));
         assert_eq!(p.len(), 1, "no fill at 0%");
         let p = panels(&action_bar_elements(&view(20, false), 800, 600));
-        assert_eq!(p[1].2, 316, "full at 100%");
+        assert_eq!(p[1].2, 416, "full at 100%");
     }
 
     #[test]

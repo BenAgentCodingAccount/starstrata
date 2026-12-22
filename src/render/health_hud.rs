@@ -6,28 +6,30 @@
 
 use crate::game::medical::{BodyPart, Stage};
 use crate::game::view::{HealthStatus, HealthView, PartHealth};
-use crate::render::ui::{Anchor, UiElement};
+use crate::render::ui::{theme, widgets, Anchor, Rect, UiElement};
 
 /// Space between the doll's panel and the window's right and bottom edges.
-const MARGIN: u32 = 10;
+const MARGIN: u32 = theme::SCREEN_MARGIN as u32;
 /// The doll's panel, in pixels.
-const PANEL_W: u32 = 64;
-const PANEL_H: u32 = 112;
+const PANEL_W: u32 = 96;
+const PANEL_H: u32 = 166;
 /// Text size (pixels × 100).
-const TEXT_SIZE: u32 = 1400;
+/// How round its parts are.
+const ROUND: u32 = 5;
+const TEXT_SIZE: u32 = theme::BODY;
 /// Space between the doll and the text beside and above it.
 const GAP: u32 = 6;
 
 /// Each part's rectangle inside the panel: `(x, y, w, h)`.
 fn part_rect(part: BodyPart) -> (u32, u32, u32, u32) {
     match part {
-        BodyPart::Head => (24, 8, 16, 16),
-        BodyPart::Chest => (20, 26, 24, 34),
+        BodyPart::Head => (36, 12, 24, 24),
+        BodyPart::Chest => (30, 39, 36, 50),
         // The doll faces you: its left arm is on your right.
-        BodyPart::RightArm => (10, 26, 8, 34),
-        BodyPart::LeftArm => (46, 26, 8, 34),
-        BodyPart::RightLeg => (20, 62, 11, 40),
-        BodyPart::LeftLeg => (33, 62, 11, 40),
+        BodyPart::RightArm => (15, 39, 12, 50),
+        BodyPart::LeftArm => (69, 39, 12, 50),
+        BodyPart::RightLeg => (30, 92, 17, 60),
+        BodyPart::LeftLeg => (49, 92, 17, 60),
     }
 }
 
@@ -95,36 +97,33 @@ pub fn part_at(win: (u32, u32), (x, y): (i32, i32)) -> Option<BodyPart> {
 /// outlined.
 pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<UiElement> {
     let (x0, y0) = origin(win);
-    let mut out = vec![UiElement::Panel {
+    let panel = Rect {
         x: x0,
-        y: y0,
+        y: y0 as i32,
         w: PANEL_W,
         h: PANEL_H,
-        fill: (20, 22, 28, 200),
-    }];
+    };
+    let mut out = vec![widgets::window(panel)];
+    let placed = |part: BodyPart| {
+        let (x, y, w, h) = part_rect(part);
+        Rect::new(x0 + x as i32, (y0 + y) as i32, w as i32, h as i32)
+    };
+    let solid = |rect: Rect, fill, radius| UiElement::Frame {
+        rect,
+        fill,
+        edge: fill,
+        radius,
+        raised: false,
+    };
     // The target zone: a white edge round its part, drawn beneath it.
-    let (tx, ty, tw, th) = part_rect(target);
-    out.push(UiElement::Panel {
-        x: x0 + tx as i32 - 2,
-        y: (y0 + ty).saturating_sub(2),
-        w: tw + 4,
-        h: th + 4,
-        fill: (240, 240, 240, 255),
-    });
+    out.push(solid(placed(target).inset(-2, -2), theme::TEXT, ROUND + 2));
     for part in &view.parts {
-        let (x, y, w, h) = part_rect(part.part);
         let fill = if view.stage == Stage::Dead {
             (60, 60, 60, 255)
         } else {
             part_colour(part)
         };
-        out.push(UiElement::Panel {
-            x: x0 + x as i32,
-            y: y0 + y,
-            w,
-            h,
-            fill,
-        });
+        out.push(solid(placed(part.part), fill, ROUND));
     }
     // The readout above the doll, its right edge on the doll's.
     out.push(UiElement::TextBlock {
@@ -206,13 +205,13 @@ mod tests {
     #[test]
     fn the_doll_sits_in_the_bottom_right_corner_with_every_part() {
         let elements = health_doll(&view([0; 6], vec![]), (800, 600), BodyPart::Chest);
-        let UiElement::Panel { x, y, w, h, .. } = elements[0] else {
+        let UiElement::Frame { rect, .. } = elements[0] else {
             panic!("the panel first");
         };
-        assert_eq!((x + w as i32, y + h), (790, 590));
+        assert_eq!((rect.right(), rect.bottom()), (788, 588));
         let parts = elements[1..]
             .iter()
-            .filter(|e| matches!(e, UiElement::Panel { .. }))
+            .filter(|e| matches!(e, UiElement::Frame { .. }))
             .count();
         assert_eq!(parts, 7, "six parts and the target's outline");
     }
@@ -229,15 +228,20 @@ mod tests {
         assert_eq!(part_at(win, (x0, y0 as i32)), None, "the panel's corner");
         assert_eq!(part_at(win, (5, 5)), None);
         let elements = health_doll(&view([0; 6], vec![]), win, BodyPart::LeftLeg);
-        let UiElement::Panel { x, y, w, h, fill } = elements[1] else {
+        let UiElement::Frame { rect, fill, .. } = elements[1] else {
             panic!("the outline after the panel");
         };
         let (lx, ly, lw, lh) = part_rect(BodyPart::LeftLeg);
         assert_eq!(
-            (x, y, w, h),
-            (x0 + lx as i32 - 2, y0 + ly - 2, lw + 4, lh + 4)
+            rect,
+            Rect {
+                x: x0 + lx as i32 - 2,
+                y: (y0 + ly) as i32 - 2,
+                w: lw + 4,
+                h: lh + 4
+            }
         );
-        assert_eq!(fill, (240, 240, 240, 255));
+        assert_eq!(fill, theme::TEXT);
     }
 
     #[test]

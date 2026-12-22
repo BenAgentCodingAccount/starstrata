@@ -2,8 +2,8 @@
 //! settings it writes, and that none of it touches the game.
 
 use super::*;
-use starstrata::game::defs::StockpileFilter;
 use starstrata::game::grid::GridId;
+use starstrata::game::view::ResourceGroup;
 use starstrata::game::world::{PersistId, Position};
 use starstrata::render::terminal::TerminalRenderer;
 use starstrata::render::ui::{menu_rows, readout_rect, readout_rows};
@@ -37,7 +37,7 @@ impl Window {
             ..UiState::default()
         };
         ui.resources.prefs.count_owned = true;
-        refresh(&engine, &mut ui);
+        refresh(&engine, &backend, &mut ui);
         Self {
             engine,
             backend,
@@ -60,7 +60,10 @@ impl Window {
     /// The middle of the menu's row `row`.
     fn menu_row(&self, row: ResourceMenuRow) -> (i32, i32) {
         let (tally, menu) = (self.ui.resources.tally.get(), &self.ui.resources.menu);
-        assert!(menu_rows(tally, menu).contains(&row) || matches!(row, ResourceMenuRow::Check(_)));
+        assert!(
+            menu_rows(tally, menu).contains(&row)
+                || matches!(row, ResourceMenuRow::Check(_) | ResourceMenuRow::Close)
+        );
         let all = (0..H as i32).flat_map(|y| (0..W as i32).step_by(8).map(move |x| (x, y)));
         let mut hits = all.filter(|&at| menu_hit(tally, menu, at) == Some(row));
         hits.next().expect("on the menu")
@@ -85,7 +88,7 @@ fn it_shows_in_the_free_camera_and_possessed_only_when_asked() {
     let who = w.engine.first_person().unwrap();
     w.engine.set_player(who);
     assert!(!drawn(&w));
-    assert!(!w.click((20, 45)), "the click is the world's");
+    assert!(!w.click((30, 30)), "the click is the world's");
     w.ui.resources.prefs.show_possessed = true;
     assert!(drawn(&w));
 }
@@ -94,10 +97,10 @@ fn it_shows_in_the_free_camera_and_possessed_only_when_asked() {
 fn the_menus_choices_change_the_rows_and_the_options_file_not_the_game() {
     let mut w = Window::new();
     let hash = w.engine.canonical_hash();
-    assert!(w.click((20, 45)), "the header");
+    assert!(w.click((30, 30)), "the header");
     assert!(w.ui.resources.menu.open);
     assert!(w.item_row(STEEL).is_some());
-    let materials = StockpileFilter::Materials;
+    let materials = ResourceGroup::Materials;
     let check = w.menu_row(ResourceMenuRow::Check(materials));
     assert!(w.click(check));
     assert!(w.item_row(STEEL).is_none(), "its category is hidden");
@@ -111,9 +114,39 @@ fn the_menus_choices_change_the_rows_and_the_options_file_not_the_game() {
     assert_eq!(saved, w.ui.resources.prefs);
     assert!(saved.hidden_items.contains(&STEEL));
     assert_eq!(w.engine.canonical_hash(), hash);
-    let title = w.menu_row(ResourceMenuRow::Title);
+    let title = w.menu_row(ResourceMenuRow::Close);
     assert!(w.click(title));
     assert!(!w.ui.resources.menu.open);
+}
+
+#[test]
+fn a_click_on_a_category_lists_its_kinds_or_makes_them_one_line() {
+    let mut w = Window::new();
+    let click_group = |w: &mut Window, group| {
+        let low = bottom(&w.engine, &w.backend, &w.ui);
+        let (tally, prefs) = (w.ui.resources.tally.get(), &w.ui.resources.prefs);
+        let r = readout_rect(tally, prefs, low, ReadoutRow::Category(group)).unwrap();
+        assert!(w.click(r.centre()));
+    };
+    let medical = |w: &Window| {
+        let ResourcePanel { prefs, tally, .. } = &w.ui.resources;
+        let rows = readout_rows(tally.get(), prefs);
+        let kinds = tally
+            .get()
+            .iter()
+            .find(|c| c.group == ResourceGroup::Medical);
+        let kinds = &kinds.unwrap().rows;
+        let is_medical =
+            |r: &ReadoutRow| matches!(r, ReadoutRow::Item(i) if kinds.iter().any(|k| k.item == *i));
+        rows.iter().filter(|r| is_medical(r)).count()
+    };
+    assert_eq!(medical(&w), 0, "one line to start with");
+    click_group(&mut w, ResourceGroup::Medical);
+    assert!(medical(&w) > 1);
+    let saved = Options::load_from(&w.ui.options_path).unwrap().resources;
+    assert!(saved.lists(ResourceGroup::Medical));
+    click_group(&mut w, ResourceGroup::Medical);
+    assert_eq!(medical(&w), 0);
 }
 
 #[test]
@@ -139,7 +172,7 @@ fn a_row_points_the_view_at_the_nearest_stack() {
     let item = w.engine.defs().new_item(STEEL, 3);
     w.engine.spawn_with_id((at, item));
     w.ui.resources.tally.forget();
-    refresh(&w.engine, &mut w.ui);
+    refresh(&w.engine, &w.backend, &mut w.ui);
     assert_eq!(w.engine.view_z(), 0);
     let row = w.item_row(STEEL).unwrap();
     assert!(w.click(row));

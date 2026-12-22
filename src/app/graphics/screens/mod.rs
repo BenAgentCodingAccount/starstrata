@@ -22,7 +22,7 @@ use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{fit_on_screen, menu_hit};
+use super::glue::menu_hit;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -66,6 +66,15 @@ pub(super) trait Screen {
     fn handle(&mut self, input: StarstrataInput, click: Option<(f32, f32)>, cx: &mut Cx)
         -> Outcome;
 
+    /// Where framebuffer pixel `at` lands on it: on its top menu, unless
+    /// it lays itself out.
+    fn hit(&self, at: (f32, f32), engine: &GameEngine, backend: &mut RenderBackend) -> MenuHit {
+        match self.elements(engine, backend).pop() {
+            Some(element) => menu_hit(backend, &element, at.0, at.1),
+            None => MenuHit::Outside,
+        }
+    }
+
     /// Whether held WASD (walk or pan) is swallowed while it is open.
     fn blocks_held_movement(&self) -> bool {
         true
@@ -94,6 +103,12 @@ pub(super) trait Screen {
 
     /// Whether it takes typed text (key presses become characters).
     fn wants_text(&self) -> bool {
+        false
+    }
+
+    /// Whether A and D do nothing while it is open, so that only the arrow
+    /// keys go left and right.
+    fn arrows_only(&self) -> bool {
         false
     }
 
@@ -169,6 +184,11 @@ impl Screens {
         self.top().is_some_and(|s| s.wants_text())
     }
 
+    /// Whether A and D do nothing in the top screen.
+    pub fn arrows_only(&self) -> bool {
+        self.top().is_some_and(|s| s.arrows_only())
+    }
+
     /// Close every screen that no longer applies to the game.
     pub fn close_stale(&mut self, engine: &GameEngine, handler: &mut WinitInputHandler) {
         self.0.retain(|s| {
@@ -207,46 +227,29 @@ pub(super) fn handle_top(input: StarstrataInput, click: Option<(f32, f32)>, cx: 
     }
 }
 
-/// `screen`'s top menu as drawn, moved fully on screen.
-pub(super) fn top_element(
-    screen: &dyn Screen,
-    engine: &GameEngine,
-    backend: &mut RenderBackend,
-) -> Option<UiElement> {
-    let element = screen.elements(engine, backend).pop()?;
-    Some(fit_on_screen(backend, element))
-}
-
-/// Where framebuffer pixel `(fx, fy)` lands on `screen`'s top menu.
-pub(super) fn hit(
-    screen: &dyn Screen,
-    fx: f32,
-    fy: f32,
-    engine: &GameEngine,
-    backend: &mut RenderBackend,
-) -> MenuHit {
-    match top_element(screen, engine, backend) {
-        Some(element) => menu_hit(backend, &element, fx, fy),
-        None => MenuHit::Outside,
-    }
-}
-
 /// `input` as a keyboard menu takes it: a click becomes the key it stands
 /// for. On a row it selects the row and confirms (Enter); on the close
 /// button or outside the menu it closes it, or cancels an open prompt
-/// (Esc). `None` when the click does nothing (on the title).
+/// (Esc). `None` when the click gives no key (on the title, or turning the
+/// page of a long menu).
 pub(super) fn as_key(
     screen: &mut dyn Screen,
     input: StarstrataInput,
     click: Option<(f32, f32)>,
     cx: &mut Cx,
 ) -> Option<StarstrataInput> {
-    let Some((fx, fy)) = click else {
+    let Some(at) = click else {
         return Some(input);
     };
-    match hit(screen, fx, fy, cx.engine, cx.backend) {
+    match screen.hit(at, cx.engine, cx.backend) {
         MenuHit::Outside | MenuHit::Close => Some(StarstrataInput::Back),
         MenuHit::Panel => None,
+        MenuHit::Page(row) => {
+            if let Some(selected) = screen.selected() {
+                *selected = row;
+            }
+            None
+        }
         MenuHit::Row(row) => {
             if let Some(selected) = screen.selected() {
                 *selected = row;

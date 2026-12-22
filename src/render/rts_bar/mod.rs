@@ -8,22 +8,19 @@
 
 use crate::game::grid::GridId;
 use crate::game::view::{AlertKind, Condition};
-use crate::render::ui::Rect;
-use crate::render::ui::UiElement;
+use crate::render::ui::widgets::{self, boxed, label, Look};
+use crate::render::ui::{theme, Align, Rect, UiElement};
 
 /// Space to the window's edges and between rows.
-const MARGIN: u32 = 10;
-/// Space between two buttons of a row, and between two groups.
-const GAP: u32 = 4;
+const MARGIN: u32 = theme::SCREEN_MARGIN as u32;
+/// Space between two buttons of a row, and between two rows.
+const GAP: u32 = theme::GAP as u32;
+/// Space between two kinds of button in one row.
+const APART: i32 = 18;
 /// How tall each button is.
-const HEIGHT: u32 = 24;
-/// About how wide a character of the buttons' text is, and the padding
-/// round it.
-const CHAR_W: u32 = 8;
-const PAD: u32 = 16;
-/// The crew chips' dot, and the room left for it.
-const DOT: u32 = 8;
-const TEXT_SIZE: u32 = 1300;
+const HEIGHT: u32 = 38;
+/// The crew chips' dot.
+const DOT: u32 = 10;
 
 /// A tool the bar picks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,74 +76,78 @@ pub fn alert_label(kind: AlertKind) -> &'static str {
     }
 }
 
-fn tool_label(tool: BarTool) -> &'static str {
+/// A tool's name and its key.
+fn tool_label(tool: BarTool) -> (&'static str, &'static str) {
     match tool {
-        BarTool::Build => "Build (B)",
-        BarTool::Deconstruct => "Deconstruct",
-        BarTool::Cancel => "Cancel",
+        BarTool::Build => ("Build", "B"),
+        BarTool::Deconstruct => ("Deconstruct", ""),
+        BarTool::Cancel => ("Cancel", ""),
     }
 }
 
-/// One button: what it is, its text, its fill and its dot colour.
+/// One button: what it is, its text and key, its look and its dot colour.
 struct Item {
     button: BarButton,
     text: String,
-    fill: (u8, u8, u8, u8),
-    dot: Option<(u8, u8, u8, u8)>,
+    key: &'static str,
+    look: Look,
+    dot: Option<theme::Rgba>,
+    /// Starts a new kind of button, a little apart from the last.
+    apart: bool,
 }
 
-const FILL: (u8, u8, u8, u8) = (24, 28, 40, 225);
-const LIT: (u8, u8, u8, u8) = (54, 84, 150, 240);
-const ALERT: (u8, u8, u8, u8) = (170, 50, 40, 240);
+impl Item {
+    fn new(button: BarButton, text: impl Into<String>, look: Look) -> Self {
+        Self {
+            button,
+            text: text.into(),
+            key: "",
+            look,
+            dot: None,
+            apart: false,
+        }
+    }
+
+    fn key(self, key: &'static str) -> Self {
+        Self { key, ..self }
+    }
+}
 
 /// The colour of a crew chip's dot.
-pub fn condition_color(condition: Condition) -> (u8, u8, u8, u8) {
+pub fn condition_color(condition: Condition) -> theme::Rgba {
     match condition {
-        Condition::Well => (80, 200, 100, 255),
-        Condition::Hurt => (230, 170, 40, 255),
-        Condition::Down => (220, 60, 50, 255),
+        Condition::Well => theme::GOOD,
+        Condition::Hurt => theme::WARN,
+        Condition::Down => theme::BAD,
     }
 }
 
 /// The bar's groups, bottom row first: tools and grid tabs, crew, alerts.
 fn groups(model: &BarModel) -> Vec<Vec<Item>> {
-    let lit = |on: bool| if on { LIT } else { FILL };
-    let tools = [BarTool::Build, BarTool::Deconstruct, BarTool::Cancel].map(|t| Item {
-        button: BarButton::Tool(t),
-        text: tool_label(t).to_string(),
-        fill: lit(model.tool == Some(t)),
-        dot: None,
+    let tools = [BarTool::Build, BarTool::Deconstruct, BarTool::Cancel].map(|t| {
+        let (text, key) = tool_label(t);
+        let look = Look::on(model.tool == Some(t));
+        Item::new(BarButton::Tool(t), text, look).key(key)
     });
-    let skills = Item {
-        button: BarButton::Skills,
-        text: "Skills (K)".to_string(),
-        fill: lit(model.skills_open),
-        dot: None,
-    };
-    let resources = Item {
-        button: BarButton::Resources,
-        text: "Resources (R)".to_string(),
-        fill: lit(model.resources_open),
-        dot: None,
-    };
-    let tabs = model.grids.iter().map(|(id, name, on)| Item {
-        button: BarButton::Grid(*id),
-        text: name.clone(),
-        fill: lit(*on),
-        dot: None,
-    });
+    let mut skills = Item::new(BarButton::Skills, "Skills", Look::on(model.skills_open)).key("K");
+    skills.apart = true;
+    let open = Look::on(model.resources_open);
+    let resources = Item::new(BarButton::Resources, "Resources", open).key("R");
+    let tabs = model
+        .grids
+        .iter()
+        .enumerate()
+        .map(|(i, (id, name, on))| Item {
+            apart: i == 0,
+            ..Item::new(BarButton::Grid(*id), name, Look::on(*on))
+        });
     let crew = model.crew.iter().map(|(id, name, condition, on)| Item {
-        button: BarButton::Crew(*id),
-        text: name.clone(),
-        fill: lit(*on),
         dot: Some(condition_color(*condition)),
+        ..Item::new(BarButton::Crew(*id), name, Look::on(*on))
     });
-    let alerts = model.alerts.iter().enumerate().map(|(i, &kind)| Item {
-        button: BarButton::Alert(i),
-        text: alert_label(kind).to_string(),
-        fill: ALERT,
-        dot: None,
-    });
+    let alerts = model.alerts.iter().enumerate();
+    let alerts =
+        alerts.map(|(i, &kind)| Item::new(BarButton::Alert(i), alert_label(kind), Look::Danger));
     vec![
         tools
             .into_iter()
@@ -159,8 +160,12 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
 }
 
 fn width(item: &Item) -> u32 {
-    let dot = if item.dot.is_some() { DOT + GAP } else { 0 };
-    item.text.chars().count() as u32 * CHAR_W + PAD + dot
+    let text = match (item.key, item.dot) {
+        ("", None) => widgets::button_width(&item.text),
+        ("", Some(_)) => widgets::button_width(&item.text) + (DOT + 8) as i32,
+        (key, _) => widgets::key_button_width(&item.text, key),
+    };
+    text as u32
 }
 
 /// Every button with its box, in a window `win_w` by `win_h`: rows from
@@ -177,6 +182,9 @@ fn placed(model: &BarModel, win_w: u32, win_h: u32) -> Vec<(Item, Rect)> {
         let mut y = bottom - HEIGHT as i32;
         for item in group {
             let w = width(&item);
+            if item.apart && x > MARGIN as i32 {
+                x += APART;
+            }
             if x > MARGIN as i32 && x + w as i32 > right {
                 x = MARGIN as i32;
                 y -= (HEIGHT + GAP) as i32;
@@ -224,42 +232,35 @@ pub fn bar_elements(
     let under = cursor.and_then(|at| button_at(model, win_w, win_h, at));
     let mut out = Vec::new();
     for (item, r) in placed(model, win_w, win_h) {
-        let fill = if under == Some(item.button) {
-            let (r, g, b, a) = item.fill;
-            (
-                r.saturating_add(34),
-                g.saturating_add(36),
-                b.saturating_add(46),
-                a,
-            )
-        } else {
-            item.fill
-        };
-        out.push(UiElement::Panel {
-            x: r.x,
-            y: r.y.max(0) as u32,
-            w: r.w,
-            h: r.h,
-            fill,
-        });
-        let mut text_x = r.x + (PAD / 2) as i32;
-        if let Some(color) = item.dot {
-            out.push(UiElement::Panel {
-                x: text_x,
-                y: (r.y + ((HEIGHT - DOT) / 2) as i32).max(0) as u32,
-                w: DOT,
-                h: DOT,
-                fill: color,
-            });
-            text_x += (DOT + GAP) as i32;
+        let hovered = under == Some(item.button);
+        if !item.key.is_empty() {
+            let button = widgets::key_button(r, &item.text, item.key, item.look, hovered);
+            out.extend(button);
+            continue;
         }
-        out.push(UiElement::Text {
-            x: text_x,
-            y: (r.y + 4).max(0) as u32,
-            size: TEXT_SIZE,
-            color: (230, 235, 255, 255),
-            text: item.text,
+        let Some(dot) = item.dot else {
+            out.extend(widgets::button(r, &item.text, item.look, hovered));
+            continue;
+        };
+        let (fill, edge, color) = item.look.colors(hovered);
+        out.push(boxed(r, fill, edge));
+        let inner = r.inset(12, 0);
+        let across = DOT as i32;
+        let round = Rect::new(inner.x, inner.centre().1 - across / 2, across, across);
+        out.push(UiElement::Frame {
+            rect: round,
+            fill: dot,
+            edge: dot,
+            radius: DOT / 2,
+            raised: false,
         });
+        let words = Rect::new(
+            round.right() + 8,
+            r.y,
+            inner.right() - round.right() - 8,
+            r.h as i32,
+        );
+        out.push(label(words, Align::Left, theme::BODY, color, item.text));
     }
     out
 }

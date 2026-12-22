@@ -1,11 +1,11 @@
 //! Small HUD readouts drawn every frame, outside menus.
 
 use crate::render::speed_buttons;
-use crate::render::ui::{Anchor, UiElement};
+use crate::render::ui::{theme, Anchor, UiElement};
 
 /// Gap between the readouts and the window's edges, and the level readout
 /// and the speed buttons over it.
-const LEVEL_MARGIN: u32 = 10;
+const LEVEL_MARGIN: u32 = theme::SCREEN_MARGIN as u32;
 
 /// About how tall a one-line text block at size 16 is, padding included.
 const ONE_LINE_HEIGHT: u32 = 34;
@@ -30,7 +30,7 @@ pub fn level_badge(z: i16, win_w: u32) -> UiElement {
         x: win_w.saturating_sub(LEVEL_MARGIN) as i32,
         y: LEVEL_BOTTOM,
         lines: vec![level_label(z)],
-        size: 1600,
+        size: theme::BODY,
     }
 }
 
@@ -39,15 +39,15 @@ pub fn level_badge(z: i16, win_w: u32) -> UiElement {
 /// possessed.
 pub fn mode_badge(role: Option<&str>, win_w: u32) -> UiElement {
     let text = match role {
-        Some(role) => format!("CONTROLLING: {role} [Tab to exit]"),
-        None => "RTS VIEW".to_string(),
+        Some(role) => format!("Controlling {role}  ·  Tab to exit"),
+        None => "Command view".to_string(),
     };
     UiElement::TextBlock {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
         y: LEVEL_MARGIN + ONE_LINE_HEIGHT / 2,
         lines: vec![text],
-        size: 1600,
+        size: theme::BODY,
     }
 }
 
@@ -57,9 +57,21 @@ pub fn tool_badge(text: String, win_w: u32) -> UiElement {
     UiElement::TextBlock {
         anchor: Anchor::Center,
         x: (win_w / 2) as i32,
-        y: LEVEL_MARGIN + ONE_LINE_HEIGHT + ONE_LINE_HEIGHT / 2,
+        y: LEVEL_MARGIN + ONE_LINE_HEIGHT + 6 + ONE_LINE_HEIGHT / 2,
         lines: vec![text],
-        size: 1400,
+        size: theme::BODY,
+    }
+}
+
+/// What the overlay on the world shows (`text`), under the tool in hand
+/// at the top of a window `win_w` wide.
+pub fn overlay_badge(text: String, win_w: u32) -> UiElement {
+    UiElement::TextBlock {
+        anchor: Anchor::Center,
+        x: (win_w / 2) as i32,
+        y: LEVEL_MARGIN + 2 * (ONE_LINE_HEIGHT + 6) + ONE_LINE_HEIGHT / 2,
+        lines: vec![text],
+        size: theme::BODY,
     }
 }
 
@@ -78,9 +90,9 @@ pub fn doing_badge(resting: bool, pulling: Option<&str>, win_w: u32) -> Option<U
     (count > 0).then(|| UiElement::TextBlock {
         anchor: Anchor::BottomRight,
         x: win_w.saturating_sub(LEVEL_MARGIN) as i32,
-        y: LEVEL_BOTTOM + count * ONE_LINE_HEIGHT,
+        y: LEVEL_BOTTOM + 6 + count * ONE_LINE_HEIGHT,
         lines,
-        size: 1600,
+        size: theme::BODY,
     })
 }
 
@@ -101,10 +113,10 @@ mod tests {
             UiElement::TextBlock { lines, .. } => lines.join(" "),
             _ => String::new(),
         };
-        assert_eq!(text(None), "RTS VIEW");
+        assert_eq!(text(None), "Command view");
         assert_eq!(
             text(Some("Engineer")),
-            "CONTROLLING: Engineer [Tab to exit]"
+            "Controlling Engineer  ·  Tab to exit"
         );
     }
 
@@ -121,8 +133,9 @@ mod tests {
             panic!("the badge is a text block");
         };
         assert_eq!(anchor, Anchor::BottomRight);
-        assert_eq!(x, 790);
-        assert_eq!(y, 73);
+        assert_eq!(x, 788);
+        assert_eq!(y, LEVEL_BOTTOM);
+        assert!(y > speed_buttons::BOTTOM + ONE_LINE_HEIGHT);
         assert_eq!(lines, vec!["Level -1".to_string()]);
     }
 }

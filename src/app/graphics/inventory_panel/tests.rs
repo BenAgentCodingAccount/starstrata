@@ -188,7 +188,7 @@ fn the_tab_always_draws_and_the_panel_only_while_open() {
         w.ui.inventory
             .elements(&w.engine, &mut w.backend, None)
             .len();
-    assert_eq!(collapsed, 2, "the tab's box and label");
+    assert_eq!(collapsed, 3, "the tab's box, label and key");
     w.ui.inventory.expanded = true;
     let open =
         w.ui.inventory
