@@ -587,6 +587,7 @@ impl ComponentRecord {
                 let role = match role {
                     0 => crate::game::routine::CrewRole::Engineer,
                     1 => crate::game::routine::CrewRole::Quartermaster,
+                    2 => crate::game::routine::CrewRole::Assistant,
                     _ => return Err(format!("unknown crew role {role}")),
                 };
                 entity.insert(CrewRole(role));

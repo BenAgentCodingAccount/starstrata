@@ -108,6 +108,7 @@ const CHARACTERS: &[&str] = &[
     "crew",
     "crew_engineer",
     "crew_quartermaster",
+    "crew_assistant",
     "crew_medic",
     "cyborg",
     "cyborg_utility",

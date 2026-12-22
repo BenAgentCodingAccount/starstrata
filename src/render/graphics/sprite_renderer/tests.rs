@@ -1321,7 +1321,7 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .iter()
         .map(|d| sprite_of(ThingKind::Item(d.id)))
         .collect();
-    let roles: Vec<SpriteId> = [CrewRole::Engineer, CrewRole::Quartermaster]
+    let roles: Vec<SpriteId> = CrewRole::ALL
         .map(|r| sprite_of(ThingKind::Crew(Some(r))))
         .to_vec();
     // Items with no sprite key have no dedicated file to miss.

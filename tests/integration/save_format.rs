@@ -1197,6 +1197,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // order, the `RefineOre` job, `Work::Refine`). Only this format is read
     // from here on: saves of 78 and older no longer load.
     (79, 0x5565_8f15_e38d_af26),
+    // 80: the crew role `Assistant` (2) and its routine, outfit and profile.
+    (80, 0x3025_fabd_0d74_a4b4),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

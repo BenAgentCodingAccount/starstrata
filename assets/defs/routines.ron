@@ -2,7 +2,7 @@
 // A crew member's routine is its index in this list (saved in games), so
 // append new routines; never reorder or remove one.
 //
-//   role: Engineer or Quartermaster
+//   role: Engineer, Quartermaster or Assistant
 //   home, work: (grid, z, x, y, room): the spot, on grid `grid` (0 is the
 //         station) and level `z`, and the room around it, an inclusive
 //         rectangle (min: (x, y), max: (x, y)) on the same level. Crew
@@ -33,5 +33,12 @@
         home: (grid: 0, z: 0, x: 79, y: 74, room: (min: (65, 73), max: (89, 86))),
         work: (grid: 0, z: 0, x: 82, y: 102, room: (min: (65, 94), max: (89, 107))),
         medbay: Some((grid: 0, z: 0, x: 48, y: 76, room: (min: (37, 73), max: (52, 86)))),
+    ),
+    // The middle of the corridor, a few steps from every room.
+    (
+        role: Assistant,
+        home: (grid: 0, z: 0, x: 83, y: 74, room: (min: (65, 73), max: (89, 86))),
+        work: (grid: 0, z: 0, x: 90, y: 90, room: (min: (40, 89), max: (114, 91))),
+        medbay: Some((grid: 0, z: 0, x: 50, y: 78, room: (min: (37, 73), max: (52, 86)))),
     ),
 ]

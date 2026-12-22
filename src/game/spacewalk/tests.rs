@@ -102,10 +102,7 @@ fn someone_outside_goes_where_the_ship_goes() {
     let player = put(&mut engine, out, Heading::E);
     engine.release_player();
     let (hx, hy) = SHUTTLE_HELM;
-    let pilot = crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
-        .map(|(e, _)| e.id())
-        .min()
-        .unwrap();
+    let pilot = crate::game::test_support::station_crew(&engine)[0];
     engine
         .ecs
         .entity_mut(pilot)
@@ -208,16 +205,17 @@ fn let_go_of_outside_they_find_their_way_back_in() {
         engine.tick();
     }
     let at = *engine.ecs.get::<Position>(who).unwrap();
-    assert_eq!(at, out, "suited, with nothing to do, they wait");
+    assert_ne!(at, out, "back to their shift, the way they came");
     assert!(engine.order(
         who,
         crate::game::pawn_orders::PawnOrder::Move(Position::primary(60, 90))
     ));
-    for _ in 0..800 {
+    let there = Position::primary(60, 90);
+    let arrived = (0..800).any(|_| {
         engine.tick();
-    }
-    let at = *engine.ecs.get::<Position>(who).unwrap();
-    assert_eq!(at, Position::primary(60, 90));
+        engine.ecs.get::<Position>(who) == Some(&there)
+    });
+    assert!(arrived);
 }
 
 #[test]

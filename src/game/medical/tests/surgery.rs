@@ -20,12 +20,8 @@ fn theatre(surface: TileKind) -> (GameEngine, Entity, u64) {
     let mut engine = GameEngine::new_demo_scene();
     // Steps go by the surface and the tool here; skill is tested apart.
     crate::game::test_support::plain_work(&mut engine);
-    let mut crew: Vec<(u64, Entity)> =
-        crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
-            .map(|(e, _)| (e.get::<PersistId>().unwrap().0, e.id()))
-            .collect();
-    crew.sort_unstable();
-    let (id, patient) = crew[0];
+    let patient = crate::game::test_support::station_crew(&engine)[0];
+    let id = engine.ecs.get::<PersistId>(patient).unwrap().0;
     engine
         .ecs
         .entity_mut(patient)

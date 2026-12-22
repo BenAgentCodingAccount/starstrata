@@ -219,12 +219,8 @@ fn a_treatment_under_way_comes_back_from_a_save() {
 
 /// The first crew member (by `PersistId`), and their `PersistId`.
 fn a_crew_member(engine: &mut GameEngine) -> (Entity, u64) {
-    let mut query = engine
-        .ecs
-        .query_filtered::<(Entity, &PersistId), bevy_ecs::query::With<crate::game::test_room::Crew>>();
-    let mut crew: Vec<(u64, Entity)> = query.iter(&engine.ecs).map(|(e, id)| (id.0, e)).collect();
-    crew.sort_unstable();
-    let (id, e) = crew[0];
+    let e = crate::game::test_support::station_crew(engine)[0];
+    let id = engine.ecs.get::<PersistId>(e).unwrap().0;
     (e, id)
 }
 

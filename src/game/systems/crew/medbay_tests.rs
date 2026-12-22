@@ -3,17 +3,12 @@
 use bevy_ecs::entity::Entity;
 
 use crate::game::medical::{Body, BodyPart};
-use crate::game::world::{Path, PersistId, Position, Routine};
+use crate::game::world::{Path, Position, Routine};
 use crate::game::GameEngine;
 
 /// The first crew member by `PersistId`, and their medbay spot.
 fn first_crew(engine: &GameEngine) -> (Entity, Position) {
-    let mut crew: Vec<(u64, Entity)> =
-        crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
-            .map(|(e, _)| (e.get::<PersistId>().unwrap().0, e.id()))
-            .collect();
-    crew.sort_unstable();
-    let who = crew[0].1;
+    let who = crate::game::test_support::station_crew(engine)[0];
     let index = engine.ecs.get::<Routine>(who).unwrap().def_index;
     let medbay = engine
         .defs()

@@ -4,7 +4,6 @@
 use super::*;
 use crate::game::atmosphere::{GasMix, STANDARD_AMOUNT};
 use crate::game::power::fuel::ReactorFuel;
-use crate::game::test_room::Crew;
 
 fn kinds(engine: &GameEngine) -> Vec<AlertKind> {
     engine.alerts().iter().map(|a| a.kind).collect()
@@ -20,11 +19,7 @@ fn alert(engine: &GameEngine, kind: AlertKind) -> Option<Position> {
 
 /// A station crew member, the lowest `PersistId`.
 fn crew(engine: &GameEngine) -> Entity {
-    let mut all: Vec<(u64, Entity)> = read::with::<Crew>(&engine.ecs)
-        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
-        .collect();
-    all.sort_unstable();
-    all[0].1
+    crate::game::test_support::station_crew(engine)[0]
 }
 
 /// A tile of the station's corridor, which holds air.

@@ -74,6 +74,8 @@ pub struct Thing {
     /// What it holds and wears, for anything with `Equipment` (the player
     /// and crew); [`Gear::NONE`] otherwise.
     pub gear: Gear,
+    /// Whether the player possesses them.
+    pub possessed: bool,
     /// Whether it lies down (a person resting or down); drawn on its side.
     pub lying: bool,
 }
@@ -162,6 +164,7 @@ impl GameEngine {
                     position,
                     heading,
                     gear: gear(&entity),
+                    possessed: self.player() == Some(entity.id()),
                     lying: crate::game::medical::is_lying(&self.ecs, entity.id()),
                 });
             }
@@ -174,6 +177,7 @@ impl GameEngine {
                     position,
                     heading: Heading::S,
                     gear: Gear::NONE,
+                    possessed: false,
                     lying: false,
                 });
             }
@@ -186,6 +190,7 @@ impl GameEngine {
                     position,
                     heading: Heading::S,
                     gear: Gear::NONE,
+                    possessed: false,
                     lying: false,
                 });
             }
@@ -263,6 +268,7 @@ impl GameEngine {
                 .map(|r| match r.0 {
                     CrewRole::Engineer => "engineer",
                     CrewRole::Quartermaster => "quartermaster",
+                    CrewRole::Assistant => "assistant",
                 })
                 .unwrap_or("crew");
             let phase_name = routine

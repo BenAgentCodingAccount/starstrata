@@ -100,6 +100,7 @@ throwaway test sprites in a temporary folder.
 | `sprites/entities/crew_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
 | `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |
 | `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`characters.ron`, role `Quartermaster`) |
+| `sprites/entities/crew_assistant_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Assistant crew (`characters.ron`, role `Assistant`): the plain crew picture in grey, by `art/crew/make_assistant.py` |
 | `sprites/entities/item.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`GENERIC_ITEM_KEY`), for an item with no picture of its own |
 | `sprites/entities/items/wrench.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
 | `sprites/entities/items/ration.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |

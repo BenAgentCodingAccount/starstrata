@@ -18,6 +18,9 @@ use crate::game::{item_of_kind, spawn_with_id};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+/// The role of whoever the game starts in.
+const ASSISTANT: RoutineCrewRole = RoutineCrewRole::Assistant;
+
 /// Handle to the demo scene's spawned entities.
 pub struct DemoScene {
     /// The player entity, suitable for `engine.set_player()`.
@@ -39,23 +42,32 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     // Player at the center of the corridor (90, 90) - unchanged from issue
     let player_pos = Position::primary(width / 2, height / 2);
-    // Everything a crew member walks with, and a role, but no routine: let
-    // go of, they take orders and walk at crew pace like anyone else.
+    // One of the crew, an Assistant with a bunk of their own (routine 4):
+    // let go of, they work and keep their shifts like the rest. `Player`
+    // only says whose body the game starts in.
     let player = spawn_with_id(
         world,
         (
             player_pos,
             Player,
-            CrewRole(RoutineCrewRole::Engineer),
+            Crew,
+            CrewRole(ASSISTANT),
             Path(vec![]),
             MoveSpeed::CREW,
             StepCooldown(0),
             OpenedDoor(Vec::new()),
             Heading::S,
+            Routine {
+                def_index: 4,
+                phase: Phase::Work,
+                phase_ticks_left: 260,
+                idle_ticks_left: 0,
+                replan_ticks_left: 0,
+            },
         ),
     );
-    dress(world, player, Who::Player, None);
-    crate::game::skills::give(world, player, Who::Player, None);
+    dress(world, player, Who::Crew, Some(ASSISTANT));
+    crate::game::skills::give(world, player, Who::Crew, Some(ASSISTANT));
     entities.push(player);
 
     // Crew: spawn at home bunks with roles and routines per #87.

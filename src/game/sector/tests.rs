@@ -251,7 +251,7 @@ fn the_drive_works_anywhere_twenty_tiles_clear_of_every_other_grid() {
 fn a_transit_takes_the_ship_and_everything_aboard_for_fuel() {
     let mut engine = flown(FAR);
     // A crew member and a stack of ore ride along.
-    let crew = read::with::<Crew>(&engine.ecs).next().unwrap().0.id();
+    let crew = crate::game::test_support::station_crew(&engine)[0];
     engine
         .ecs
         .entity_mut(crew)

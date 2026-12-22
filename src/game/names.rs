@@ -8,7 +8,6 @@ use bevy_ecs::world::World;
 
 use crate::game::allegiance::allegiance_of;
 use crate::game::grid::GridOwner;
-use crate::game::routine::CrewRole;
 use crate::game::world::PersistId;
 
 /// Changing, moving or adding to either list renames everyone.
@@ -102,10 +101,7 @@ pub fn role_name(world: &World, who: Entity) -> &'static str {
         world.get::<crate::game::world::CrewRole>(who),
     ) {
         (GridOwner::Faction(_), _) => "Raider",
-        (_, Some(role)) => match role.0 {
-            CrewRole::Engineer => "Engineer",
-            CrewRole::Quartermaster => "Quartermaster",
-        },
+        (_, Some(role)) => role.0.name(),
         (GridOwner::Player, None) => "Crew",
         (GridOwner::Neutral, None) => "Civilian",
     }
