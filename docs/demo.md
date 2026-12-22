@@ -180,7 +180,7 @@ The other sites are found and identified by sensors on the outside of a hull. Th
 
 - **Any one of them is enough.** A site goes from an unknown contact to a rough kind (enough to fly there) to fully identified, name and all. One passive sensor takes about three minutes over a site it is good at, several times that over others. Two find twice as much. The messages and the activity log say what they find.
 - **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it. Nothing comes of that yet.
-- **Someone at the sensor console** makes that grid's sensors better, 5% for each level of Engineering, and learns from it. Idle crew sit there by themselves, half a minute at a time, while there is something left to find; from the free camera, right-click it with someone selected and "Man the sensors" keeps them there. Possessed, face it and press **E**.
+- **Someone at the sensor console** makes that grid's sensors better, 5% for each level of Engineering, and learns from it. Idle crew sit there by themselves, half a minute at a time, while there is something left to find, the best engineer of them first; from the free camera, right-click it with someone selected and "Man the sensors" keeps them there. Possessed, face it and press **E**.
 
 The numbers are in `assets/defs/sensors.ron`.
 
