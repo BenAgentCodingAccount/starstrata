@@ -92,6 +92,8 @@ pub(super) struct UiState {
     pub flames: starstrata::render::flames::Flames,
     /// Mining modules at work on screen.
     pub drilling: starstrata::render::drilling::Drilling,
+    /// The turning heads of laser turrets.
+    pub turret_heads: starstrata::render::turret_heads::TurretHeads,
     /// The crosshair stands in for the cursor.
     pub aiming: bool,
     /// Grids swinging to a new up after a dock or an undock.

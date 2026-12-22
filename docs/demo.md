@@ -167,7 +167,7 @@ Look at the module to see how far it is, or what it is waiting for. Its numbers 
 A **laser turret** (build palette, Doors & Power: 6 steel sheets, 4 cable coils, 1 machine parts, 4 rare alloy and 2 flux crystals) shoots raiders by itself. The demo starts without the alloy and the crystals: mine them in the asteroid belt first.
 
 1. Build it on a floor tile next to a cable. It fills its tile: nobody walks through it. Or possess someone in EVA gear and build it from outside, on a Space tile against a hull wall, where it takes its power from a cable in or beside that wall. Both work on the station and the shuttle; crew don't go outside unasked.
-2. While it has power (6), from a reactor or a battery bank, it shoots the nearest enemy in sight up to 14 tiles off, all round, on any grid beside it too. It holds its fire while a crew mate, a window or a machine is in the way.
+2. While it has power (6), from a reactor or a battery bank, it shoots the nearest enemy in sight up to 14 tiles off, all round, on any grid beside it too. Its head turns to whoever it aims at. Enemies who are down are left alone until nobody who is up is in range or in sight. It holds its fire while a crew mate, a window or a machine is in the way.
 3. Broken, it is planned again by itself, and that takes the whole recipe, rare metals included.
 
 Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` brings in raiders, who make good targets.

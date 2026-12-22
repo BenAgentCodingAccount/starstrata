@@ -46,6 +46,7 @@ const TILES: &[&str] = &[
     "mining_module_n",
     "mining_module_e",
     "machine_broken",
+    "laser_turret_base_s",
     "damage/glass_light",
     "damage/glass_medium",
     "damage/glass_heavy",
@@ -142,6 +143,7 @@ const EFFECTS: &[&str] = &[
     "flame_3",
     "flame_4",
     "flame_5",
+    "laser_turret_head",
 ];
 
 /// Wall fixtures (`entities/fixtures/`), drawn per heading, one tile,

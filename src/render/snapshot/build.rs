@@ -260,6 +260,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.power = PowerView::default();
     layer.laid = LaidView::default();
     layer.coats.clear();
+    layer.marks.clear();
     layer
 }
 
@@ -407,7 +408,7 @@ fn grid_layer_snapshot(
     let headings = drawn_headings(engine.defs(), tile_map);
     let laid = LaidView::of(tile_map, sites.iter().map(|s| (s.x, s.y)));
 
-    RenderSnapshot {
+    let layer = RenderSnapshot {
         tiles,
         width,
         height,
@@ -457,7 +458,12 @@ fn grid_layer_snapshot(
         ghosts,
         marks,
         shots: Vec::new(),
-    }
+    };
+    #[cfg(feature = "graphics")]
+    let layer = crate::render::turret_heads::with_resting(engine, layer, |idx| {
+        shown.is_none_or(|s| s.see_depth.get(idx).is_some_and(|&d| d >= s.depth))
+    });
+    layer
 }
 
 /// Level `z`'s tiles (`kinds`, row-major) as they are drawn: each through

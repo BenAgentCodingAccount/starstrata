@@ -44,7 +44,7 @@ pub(super) fn point_on(engine: &GameEngine, tile: Position, trace: &ShotTrace) -
 }
 
 /// The way `trace` flies as `tile`'s grid sees it.
-pub(super) fn angle_on(engine: &GameEngine, tile: Position, trace: &ShotTrace) -> u16 {
+pub(in crate::render) fn angle_on(engine: &GameEngine, tile: Position, trace: &ShotTrace) -> u16 {
     angle(trace).wrapping_sub(pose_at(engine, tile, trace).angle)
 }
 

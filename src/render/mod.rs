@@ -55,6 +55,9 @@ pub mod sprite_registry;
 #[cfg(feature = "graphics")]
 mod square;
 pub mod terminal;
+#[cfg(feature = "graphics")]
+/// The turning heads of laser turrets.
+pub mod turret_heads;
 pub mod ui;
 pub mod viewport;
 pub mod vision;

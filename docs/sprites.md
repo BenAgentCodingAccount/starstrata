@@ -21,6 +21,12 @@ any art change.
 flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
 `art/flames/make_flames.py`: change it and run it again, or replace the files.
 
+A **laser turret** is drawn as `tiles/laser_turret_base_s.png` with its head,
+`entities/effects/laser_turret_head.png` (pointing east, turning about the
+middle of the picture), over it at any angle. Both are cut out of
+`tiles/laser_turret_e.png` by `art/turret/split_turret.py`; the whole pictures
+(`laser_turret_s`, `_n`, `_e`) are what its blueprint shows.
+
 Renderers size sprites in tiles (`SpriteDef::size_tiles`; tiles fill their
 tile), so the pixel size of the art never changes how big things are drawn.
 
