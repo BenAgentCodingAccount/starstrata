@@ -222,7 +222,7 @@ or deconstruct the subfloor and get the cable back with its steel.
 >
 > **Airlock at (116, 90):** Starts **sealed** (blocks movement). Press **E** while facing it to **unseal** it, then move through. Press **E** again to **seal** it (cannot seal if an entity stands on it).
 >
-> **Machines at (95, 76), (103, 76), (111, 76):** Stand at its front (the side it faces, south for these) and press **E** while facing it to switch it on or off; machines, helms, storage, rechargers and body scanners are used from the front only. A machine only receives power if it is on and connected by cable to the reactor; in the demo the reactor supplies 20 power units and each machine draws 8, so the first two machines in `(y, x)` order are powered and the third is shed. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
+> **Machines at (95, 76), (103, 76), (111, 76):** Stand at its front (the side it faces, south for these) and press **E** while facing it to switch it on or off; machines, helms, rechargers and body scanners are used from the front only, lockers from any side but the back, storage from all round. A machine only receives power if it is on and connected by cable to the reactor; in the demo the reactor supplies 20 power units and each machine draws 8, so the first two machines in `(y, x)` order are powered and the third is shed. Unpowered machines are drawn darkened (or with `machine_off.png` when that art exists) and show as `m` in terminal mode; powered machines show as `M`.
 
 ---
 

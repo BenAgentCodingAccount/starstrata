@@ -692,11 +692,11 @@ impl ComponentRecord {
                 entity.insert(equipment);
             }
             Self::StorageUnit => {
-                // Its tile's kind and front are filled in once every unit is
+                // Its tile's kind and sides are filled in once every unit is
                 // placed.
                 entity.insert(StorageUnit {
                     kind: crate::game::world::TileKind::Storage,
-                    front: None,
+                    access: Default::default(),
                 });
             }
             Self::Body(body) => {

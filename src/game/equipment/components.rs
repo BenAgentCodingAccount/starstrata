@@ -21,7 +21,8 @@ use bevy_ecs::entity::Entity;
 use serde::{Deserialize, Serialize};
 
 use super::EquipSlot;
-use crate::game::world::{Heading, TileKind};
+use crate::game::front::Access;
+use crate::game::world::TileKind;
 
 /// One of the two hands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -100,13 +101,13 @@ pub struct Contents(pub Vec<Entity>);
 /// the tile kind's `storage` in `tiles.ron`. Made and removed with the tile
 /// ([`crate::game::storage`]).
 ///
-/// It keeps the kind of the tile it is on and its front, so nothing that moves items has
+/// It keeps the kind of the tile it is on and its sides, so nothing that moves items has
 /// to read the map, which most tick systems hold outside the world
 /// (`with_grids`). Neither is saved: loading reads them off the tile.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StorageUnit {
     /// The kind of the tile.
     pub kind: TileKind,
-    /// The side it is used from, if only from one ([`crate::game::front`]).
-    pub front: Option<Heading>,
+    /// The sides it is used from ([`crate::game::front`]).
+    pub access: Access,
 }

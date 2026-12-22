@@ -614,6 +614,9 @@ fn every_starting_pile_and_storage_unit_is_on_a_stockpile_that_suits_it() {
     let mut units = 0;
     for (e, unit) in read::with::<StorageUnit>(&engine.ecs) {
         let at = e.get::<Position>().unwrap();
+        if unit.kind == TileKind::Locker {
+            assert!(e.get::<Contents>().is_none(), "{at:?}: lockers start empty");
+        }
         // A recharger only holds what it charges: nothing is kept in it.
         if !ours(at) || unit.kind != TileKind::Storage {
             continue;

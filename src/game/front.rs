@@ -1,65 +1,106 @@
-//! What is used from the front only (`front_only` in `tiles.ron`): things
-//! worked by hand (machines, the helm, storage, the recharger, the body
-//! scanner). Whoever uses one stands
-//! on the side it faces, by its front or a corner of it; building, mending
-//! and taking it apart go on from any side.
+//! The sides things are used from (`used_from` in `tiles.ron`): machines,
+//! the helm, the recharger and the body scanner from their front only,
+//! lockers from every side but the back, all else (storage, beds) from all
+//! round. A corner counts with the side it is on. Building, mending and
+//! taking a thing apart go on from any side.
 //!
-//! A front is *open* when someone can stand before it with no furniture in
-//! the way. One that isn't can still be built, with a warning.
+//! A side is *open* when someone can stand there with no furniture in the
+//! way. What has none open among those it is used from can still be built,
+//! with a warning.
 
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
 use crate::game::facing::builds;
 use crate::game::grid::Grids;
-use crate::game::heading::Heading;
+use crate::game::heading::{Heading, UsedFrom};
 use crate::game::level::Level;
 use crate::game::pathfinding::crew_can_stand;
 use crate::game::world::{TileKind, TileMap};
 
-/// Said to someone using a thing from another side.
-pub const WRONG_SIDE: &str = "Use it from the front";
-
-/// The side a `kind` facing `facing` is used from; `None` when any side
-/// does.
-pub fn of(defs: &Defs, kind: TileKind, facing: Heading) -> Option<Heading> {
-    defs.tile(kind).heading.front_only.then_some(facing)
+/// The sides a thing standing somewhere is used from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Access {
+    /// Which, by the way it faces.
+    pub from: UsedFrom,
+    /// The way it faces.
+    pub facing: Heading,
 }
 
-/// The side the thing on the tile `(x, y)` of `map` is used from, if only
-/// from one.
-pub fn at(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<Heading> {
-    of(defs, map.tile(x, y)?, map.heading(x, y))
+impl Access {
+    /// Those of a `kind` facing `facing`.
+    pub fn of(defs: &Defs, kind: TileKind, facing: Heading) -> Self {
+        let from = defs.tile(kind).heading.used_from;
+        Self { from, facing }
+    }
+
+    /// Those of the thing on the tile `(x, y)` of `map`.
+    pub fn at(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Option<Self> {
+        Some(Self::of(defs, map.tile(x, y)?, map.heading(x, y)))
+    }
+
+    /// The sides, its front first.
+    pub fn sides(self) -> impl Iterator<Item = Heading> {
+        [0, 1, 3, 2]
+            .into_iter()
+            .map(move |turns| self.facing.turned(turns))
+            .filter(move |&side| match self.from {
+                UsedFrom::Any => true,
+                UsedFrom::Front => side == self.facing,
+                UsedFrom::NotBack => side != self.facing.opposite(),
+            })
+    }
+
+    /// Whether someone on the tile `user` can use it, on the tile `thing`
+    /// next to theirs.
+    pub fn reaches(self, thing: (u16, u16), user: (u16, u16)) -> bool {
+        let away = |to: u16, from: u16| i32::from(to) - i32::from(from);
+        let (dx, dy) = (away(user.0, thing.0), away(user.1, thing.1));
+        let ahead = dx * i32::from(self.facing.dx()) + dy * i32::from(self.facing.dy());
+        match self.from {
+            UsedFrom::Any => true,
+            UsedFrom::Front => ahead > 0,
+            UsedFrom::NotBack => ahead >= 0,
+        }
+    }
+
+    /// What someone using it from a wrong side is told.
+    pub const fn wrong_side(self) -> &'static str {
+        match self.from {
+            UsedFrom::NotBack => "Not from behind",
+            _ => "Use it from the front",
+        }
+    }
+
+    /// The tiles to use it from, on `at` of `level`, each with the side it
+    /// is on: those anyone can stand on, without the ones with furniture if
+    /// any other is left.
+    pub fn stands(self, defs: &Defs, level: &Level, at: (u16, u16)) -> Vec<((u16, u16), Heading)> {
+        let mut stands: Vec<_> = self
+            .sides()
+            .filter_map(|side| Some((side.step(at.0, at.1)?, side)))
+            .filter(|&((x, y), _)| crew_can_stand(defs, level, x, y))
+            .collect();
+        let clear = |&((x, y), _): &((u16, u16), Heading)| {
+            let kind = level.tile_map.tile(x, y);
+            !kind.is_some_and(|k| defs.tile(k).heading.has_heading())
+        };
+        if stands.iter().any(clear) {
+            stands.retain(clear);
+        }
+        stands
+    }
+
+    /// Whether any of its sides is open, on `at` of `level`.
+    pub fn is_open(self, defs: &Defs, level: &Level, at: (u16, u16)) -> bool {
+        self.stands(defs, level, at).iter().any(|&((x, y), _)| {
+            let kind = level.tile_map.tile(x, y);
+            !kind.is_some_and(|k| defs.tile(k).heading.has_heading())
+        })
+    }
 }
 
-/// Whether someone on the tile `user` is on the `front` side of what is on
-/// the tile next to theirs, `thing`.
-pub fn reaches(front: Option<Heading>, thing: (u16, u16), user: (u16, u16)) -> bool {
-    let away = |to: u16, from: u16| i32::from(to) - i32::from(from);
-    let (dx, dy) = (away(user.0, thing.0), away(user.1, thing.1));
-    front.is_none_or(|f| dx * i32::from(f.dx()) + dy * i32::from(f.dy()) > 0)
-}
-
-/// Whether anyone can stand before what is on `(x, y)`, on its `front`
-/// side: furniture there is only in the way.
-pub fn can_be_used(defs: &Defs, level: &Level, (x, y): (u16, u16), front: Option<Heading>) -> bool {
-    front.is_none_or(|f| {
-        f.step(x, y)
-            .is_some_and(|(fx, fy)| crew_can_stand(defs, level, fx, fy))
-    })
-}
-
-/// Whether the `front` of what is on `(x, y)` is open.
-pub fn is_open(defs: &Defs, level: &Level, at: (u16, u16), front: Option<Heading>) -> bool {
-    let furniture = |f: Heading| {
-        f.step(at.0, at.1)
-            .and_then(|(x, y)| level.tile_map.tile(x, y))
-            .is_some_and(|kind| defs.tile(kind).heading.has_heading())
-    };
-    can_be_used(defs, level, at, front) && !front.is_some_and(furniture)
-}
-
-/// Whether what `action` builds on `at`, facing `facing`, would have its
-/// front blocked.
+/// Whether what `action` builds on `at`, facing `facing`, could not be
+/// used: it is by hand, from some sides only, and none of them is open.
 pub fn would_be_blocked(
     defs: &Defs,
     level: &Level,
@@ -67,39 +108,42 @@ pub fn would_be_blocked(
     action: SiteAction,
     facing: Option<Heading>,
 ) -> bool {
-    let front = builds(defs, action)
+    builds(defs, action)
         .zip(facing)
-        .and_then(|(kind, facing)| of(defs, kind, facing));
-    !is_open(defs, level, at, front)
+        .is_some_and(|(kind, facing)| {
+            let access = Access::of(defs, kind, facing);
+            access.from != UsedFrom::Any && !access.is_open(defs, level, at)
+        })
 }
 
-/// Turn everything whose front is blocked to its first open side, south,
-/// north, east, then west; with none open it stays as it is. For the starting
-/// world and for saves from before fronts mattered.
+/// Turn everything used from some sides only, none of them open, to the
+/// first way that opens one (south, north, east, then west); with none it
+/// stays as it is. For the starting world and for saves from before sides
+/// mattered.
 pub fn turn_to_open(defs: &Defs, grids: &mut Grids) {
     for grid in grids.iter_mut() {
         for (_, level) in grid.levels.iter_mut() {
-            for (at, side) in better_sides(defs, level) {
-                let _ = level.tile_map.set_heading(at.0, at.1, side);
+            for (at, facing) in better_ways(defs, level) {
+                let _ = level.tile_map.set_heading(at.0, at.1, facing);
             }
         }
     }
 }
 
-/// What on `level` has its front blocked but another side open, and that
-/// side.
-fn better_sides(defs: &Defs, level: &Level) -> Vec<((u16, u16), Heading)> {
+/// What on `level` is blocked but would not be facing another way, and that
+/// way.
+fn better_ways(defs: &Defs, level: &Level) -> Vec<((u16, u16), Heading)> {
     let map = &level.tile_map;
     let tiles = (0..map.height()).flat_map(|y| (0..map.width()).map(move |x| (x, y)));
     tiles
         .filter_map(|(x, y)| {
-            let front = at(defs, map, x, y)?;
-            let open = |side| is_open(defs, level, (x, y), Some(side));
-            if open(front) {
+            let access = Access::at(defs, map, x, y)?;
+            let open = |facing| Access { facing, ..access }.is_open(defs, level, (x, y));
+            if access.from == UsedFrom::Any || open(access.facing) {
                 return None;
             }
-            let side = Heading::ALL.into_iter().find(|&side| open(side))?;
-            Some(((x, y), side))
+            let way = Heading::ALL.into_iter().find(|&facing| open(facing))?;
+            Some(((x, y), way))
         })
         .collect()
 }

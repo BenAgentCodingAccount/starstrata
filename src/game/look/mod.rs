@@ -5,6 +5,7 @@
 
 use crate::game::defs::{Stat, StatOverrides, Use};
 use crate::game::engine::GameEngine;
+use crate::game::front::Access;
 use crate::game::grid::GridId;
 use crate::game::sight::{SightDown, SightEnd};
 use crate::game::structure_damage::DamageStage;
@@ -190,8 +191,8 @@ pub struct TileLook {
     pub tile_name: String,
     /// What left-clicking the tile does.
     pub tile_use: Use,
-    /// The side it is used from, if only from one ([`crate::game::front`]).
-    pub front: Option<crate::game::heading::Heading>,
+    /// The sides it is used from ([`crate::game::front`]).
+    pub access: Access,
     /// Door, airlock or machine state.
     pub state: Option<TileState>,
     /// How damaged it is; `None` when whole.
@@ -443,7 +444,7 @@ impl GameEngine {
             tile,
             tile_name,
             tile_use,
-            front: crate::game::front::of(defs, tile, tile_map.heading(x, y)).filter(|_| !roof),
+            access: Access::of(defs, tile, tile_map.heading(x, y)),
             state,
             damage: DamageStage::at(defs, tile_map, x, y).filter(|_| !roof),
             power_draw,

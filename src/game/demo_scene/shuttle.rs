@@ -35,7 +35,7 @@ pub const SHUTTLE_HELM: (u16, u16) = (7, 3);
 /// The shuttle, nose up (the plan legend is in [`super::plan`]): a cockpit
 /// behind the nose windows, the cabin with the airlock on its west side (its
 /// docking port, in a chamber behind a door, so going outside doesn't empty
-/// the cabin) and windows on its east, and the engine room with the
+/// the cabin) and windows on its east between two lockers, and the engine room with the
 /// reactor. Each compartment has a cable run round its walls, joined
 /// through the doorways, with wall lights over it. The run reaches the
 /// port, so a cable beside the station's port joins the two networks.
@@ -47,11 +47,11 @@ pub const SHUTTLE_PLAN: Plan = Plan {
         "#=.......=#",
         "#=========#",
         "#####=#####",
-        "#=^%====^=#",
-        "A=.+...Sk=o",
+        "#=^%====^<#",
+        "A=.+...S.=o",
         "#=.#..TT.=o",
-        "#%##....k=o",
-        "#==v===v==#",
+        "#%##.....=o",
+        "#==v===v=<#",
         "#####=#####",
         "#===^=====#",
         "#=.......=#",

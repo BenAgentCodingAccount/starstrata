@@ -11,7 +11,6 @@
 //! deconstructing need the tile straight ahead, as with **B**.
 
 use crate::game::defs::Use;
-use crate::game::front;
 use crate::game::look::TileLook;
 use crate::game::world::{Heading, PlayerCommand, TileState};
 use crate::render::input::StarstrataInput;
@@ -172,14 +171,14 @@ pub fn open_container(p: PlayerAt, x: u16, y: u16, id: u64) -> ClickEffect {
 /// `effect` of using what `look` shows, or nothing but word of it when the
 /// player is next to it but not on the side it is used from
 /// ([`crate::game::front`]). Farther off they are told so first.
-pub(crate) fn from_the_front(look: &TileLook, p: PlayerAt, effect: ClickEffect) -> ClickEffect {
+pub(crate) fn from_its_side(look: &TileLook, p: PlayerAt, effect: ClickEffect) -> ClickEffect {
     let near = p.x.abs_diff(look.x) <= 1 && p.y.abs_diff(look.y) <= 1;
-    if !near || front::reaches(look.front, (look.x, look.y), (p.x, p.y)) {
+    if !near || look.access.reaches((look.x, look.y), (p.x, p.y)) {
         return effect;
     }
     ClickEffect::Enqueue {
         commands: Vec::new(),
-        message: Some(front::WRONG_SIDE),
+        message: Some(look.access.wrong_side()),
     }
 }
 
@@ -219,7 +218,7 @@ pub const NOBODY_TO_SCAN: &str = "Nobody lies on the scanner";
 pub const NO_POWER: &str = "It has no power";
 
 /// Reading the body scanner `look` shows: whoever lies on it, when it is
-/// powered and the player is at its front. Farther, the
+/// powered and the player is on a side it is used from. Farther, the
 /// player turns towards it and is told it is too far.
 pub fn read_scanner(look: &TileLook, player: PlayerAt) -> ClickEffect {
     let say = |message| ClickEffect::Enqueue {
@@ -230,7 +229,7 @@ pub fn read_scanner(look: &TileLook, player: PlayerAt) -> ClickEffect {
         _ if look.power_draw > 0 && !look.powered => say(NO_POWER),
         Some(id) => {
             let scan = menu::beside(player, look.x, look.y, ClickEffect::Scan(id));
-            from_the_front(look, player, scan)
+            from_its_side(look, player, scan)
         }
         None => say(NOBODY_TO_SCAN),
     }
@@ -248,7 +247,7 @@ pub fn read_scanner(look: &TileLook, player: PlayerAt) -> ClickEffect {
 ///
 /// Using or picking up needs reach: a near tile the player doesn't face
 /// only turns them (click again to act); a far one turns them towards it
-/// and says "Too far". What has a front is used from that side only. Looking works at any range.
+/// and says "Too far". Some things are used from some sides only. Looking works at any range.
 pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
     if look.tile_use == Use::Scan && !look.dark() {
         return read_scanner(look, player);
@@ -261,12 +260,12 @@ pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
     }
     if let (Use::Browse, Some(id)) = (look.tile_use, look.storage) {
         let open = open_container(player, look.x, look.y, id);
-        return from_the_front(look, player, open);
+        return from_its_side(look, player, open);
     }
     if usable(look) {
         let command = use_tile(player, look.x, look.y);
         let used = act(player, look.x, look.y, Span::Cone, command, false);
-        return from_the_front(look, player, used);
+        return from_its_side(look, player, used);
     }
     ClickEffect::Look(LookScreen::detailed(look))
 }

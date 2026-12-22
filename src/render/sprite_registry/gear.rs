@@ -13,7 +13,7 @@
 
 use super::{SpriteEntry, SpriteRegistry, SpriteShape};
 use crate::game::equipment::{EquipSlot, Hand};
-use crate::game::heading::HeadingDef;
+use crate::game::heading::{HeadingDef, UsedFrom};
 use crate::render::snapshot::SpriteId;
 
 /// What a held picture's key gets before its heading suffix, by hand: a
@@ -32,7 +32,7 @@ const HELD_IDS: usize = HELD_SUFFIX.len() + 1;
 const GEAR_HEADING: HeadingDef = HeadingDef {
     oriented: true,
     sprite_per_heading: true,
-    front_only: false,
+    used_from: UsedFrom::Any,
     mirror_west: true,
 };
 

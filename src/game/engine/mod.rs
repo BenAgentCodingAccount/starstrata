@@ -266,8 +266,13 @@ impl GameEngine {
         engine
     }
 
-    /// Turn what is used from the front to an open side where its front is
-    /// blocked ([`crate::game::front`]).
+    /// Give every tile that stores things its hidden container, if it has
+    /// none.
+    pub fn give_units(&mut self) {
+        crate::game::storage::spawn_units(&mut self.ecs);
+    }
+
+    /// Turn what none of its sides can be used from to where one can be ([`crate::game::front`]).
     pub fn turn_to_open_sides(&mut self) {
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
             crate::game::front::turn_to_open(world.resource::<crate::game::Defs>(), grids);
