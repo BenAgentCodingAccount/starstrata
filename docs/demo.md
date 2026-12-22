@@ -89,7 +89,7 @@ The table below lists every mapped action and its key bindings in each mode.
 
 **Notes:**
 - Terminal mode accepts both `=` and `+` for zoom in; graphics mode only `=`.
-- WASD moves the player and turns them to face the way they walk. The arrow keys only turn the player in place (one turn per press; holding an arrow doesn't repeat). Facing decides which tile `E` interacts with and `B` builds on.
+- WASD moves the player and turns them to face the way they walk. A tap is one tile; a key held for a fifth of a second walks on until you let go, and no step comes after that. The arrow keys only turn the player in place (one turn per press; holding an arrow doesn't repeat). Facing decides which tile `E` interacts with and `B` builds on.
 - A turn doesn't use up the player's step: a turn and a move or action in the same tick both happen.
 - While a menu, list or prompt is open, the arrow keys (and WASD) move the selection instead.
 - Shift + WASD or Shift + arrow keys pan the camera independently of the player (graphics only).

@@ -297,8 +297,8 @@ pub fn poll_input(timeout_ms: u64) -> io::Result<Option<StarstrataInput>> {
 ///
 /// This ensures:
 /// - While a movement key is held, at most one intent is queued per tick
-/// - After release, at most one more tile is moved (the intent already queued)
-/// - Tapping a key still moves one tile per tap (handled by the `inputs` path)
+/// - Whether a key counts as tapped or held, and when the next step may be
+///   sent, is the window's to say (`src/app/graphics/walk.rs`)
 pub fn held_move_to_enqueue(
     queued_intents: usize,
     held: Option<StarstrataInput>,

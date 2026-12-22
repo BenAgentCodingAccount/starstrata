@@ -26,6 +26,9 @@ pub(crate) struct WinitInputHandler {
     pub(crate) pressed_movement_keys: HashSet<KeyCode>,
     /// The most recently pressed movement key still held.
     pub(crate) last_pressed_movement_key: Option<KeyCode>,
+    /// The walk key pressed since the game last looked, held still or not:
+    /// a press between two updates is a step too.
+    pub(crate) walk_tap: Option<KeyCode>,
     /// Zoom keys held down, for continuous zoom.
     pub(crate) pressed_zoom_keys: HashSet<KeyCode>,
     /// The most recently pressed zoom key still held.
@@ -113,7 +116,7 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
             WindowEvent::KeyboardInput { event, .. } => self.on_key(&event),
             WindowEvent::Focused(false) => {
                 // Lost focus: forget held keys so nothing keeps moving.
-                self.pressed_movement_keys.clear();
+                self.release_held_movement();
                 self.held_keys.clear();
                 self.pressed_zoom_keys.clear();
                 self.left_down = false;
@@ -196,6 +199,7 @@ impl WinitInputHandler {
     pub(crate) fn release_held_movement(&mut self) {
         self.pressed_movement_keys.clear();
         self.last_pressed_movement_key = None;
+        self.walk_tap = None;
     }
 
     /// Which helm keys are held right now.

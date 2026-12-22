@@ -6,11 +6,12 @@ use std::time::Duration;
 use starstrata::game::world::PlayerCommand;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
-use starstrata::render::{held_move_to_enqueue, RenderBackend, StarstrataInput};
+use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::camera_mode::{self, CameraMode};
 use super::glue::{camera, window_to_fb, zoom_with};
 use super::state::UiState;
+use super::time_control::SimSpeed;
 use crate::app::winit_input::WinitInputHandler;
 
 /// The longest step of held keys acted on at once: the loop may have slept
@@ -30,9 +31,11 @@ pub(super) fn apply_held_keys(
     send_helm_controls(engine, handler, ui);
     let dragged = std::mem::take(&mut handler.dragged);
     let mut moving = false;
+    // A press nothing walks for is forgotten.
+    let tapped = handler.take_walk_tap();
     if !ui.screens.blocks_held_movement() {
         match CameraMode::of(engine) {
-            CameraMode::LockedFollow => held_movement(engine, handler),
+            CameraMode::LockedFollow => held_movement(engine, handler, ui, tapped, elapsed),
             CameraMode::GodPan => moving |= free_pan(backend, handler, dragged, dt),
         }
     }
@@ -84,21 +87,20 @@ fn send_helm_controls(engine: &mut GameEngine, handler: &WinitInputHandler, ui: 
     }
 }
 
-/// Held WASD walks (at most one queued step, so no backlog builds up).
-/// Nothing walks at a helm.
-fn held_movement(engine: &mut GameEngine, handler: &mut WinitInputHandler) {
-    use StarstrataInput as I;
+/// WASD walks ([`super::walk`]). Nothing walks at a helm.
+fn held_movement(
+    engine: &mut GameEngine,
+    handler: &mut WinitInputHandler,
+    ui: &mut UiState,
+    tapped: Option<StarstrataInput>,
+    elapsed: Duration,
+) {
     if engine.piloting().is_some() {
         return;
     }
-    for input in handler.take_held_movement() {
-        if !matches!(input, I::Up | I::Down | I::Left | I::Right) {
-            continue;
-        }
-        if let Some(intent) = held_move_to_enqueue(engine.queued_intents(), Some(input)) {
-            engine.enqueue_tree_move(intent);
-        }
-    }
+    let held = handler.take_held_movement().pop();
+    let paused = ui.speed() == SimSpeed::Paused;
+    ui.walk.update(engine, tapped, held, paused, elapsed);
 }
 
 /// Held `=`/`-` zooms at a steady rate. Returns whether one is held.

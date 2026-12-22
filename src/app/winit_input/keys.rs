@@ -169,6 +169,9 @@ impl WinitInputHandler {
                     _ => {
                         self.pressed_movement_keys.insert(code);
                         self.last_pressed_movement_key = Some(code);
+                        if !repeat && !modifiers.shift_key() {
+                            self.walk_tap = Some(code);
+                        }
                     }
                 }
             }
@@ -216,6 +219,11 @@ impl WinitInputHandler {
             return Vec::new();
         }
         movement_input(code, shift).into_iter().collect()
+    }
+
+    /// The walk key pressed since the last call, as its input.
+    pub(crate) fn take_walk_tap(&mut self) -> Option<StarstrataInput> {
+        movement_input(self.walk_tap.take()?, false)
     }
 
     /// The zoom input of the most recently pressed zoom key still held.
