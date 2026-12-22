@@ -487,6 +487,7 @@ fn crew_at_bunks_at_tick_0() {
 #[test]
 fn crew_2_reaches_storage() {
     let mut engine = GameEngine::new_demo_scene();
+    crate::game::test_support::know_every_site(&mut engine);
     // Crew 2 is at index 2 (0-based), home (75, 74), work (72, 102), phase Work, 150 ticks
     // Find crew 2 entity
     let crew_entity = engine
@@ -698,6 +699,7 @@ fn crew_0_passes_engineering_doorway() {
 #[test]
 fn crew_wandering_stays_in_room() {
     let mut engine = GameEngine::new_demo_scene();
+    crate::game::test_support::know_every_site(&mut engine);
     // Run 3000 ticks and verify all crew stay in their phase's room WHEN IDLE (wandering).
     // When walking (Path non-empty), they transit through the corridor.
     for _ in 0..3000 {

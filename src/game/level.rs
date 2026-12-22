@@ -50,6 +50,9 @@ pub struct Level {
     /// What each fabricator is to make and what is in it, by `(x, y)`
     /// ([`crate::game::fabricator`]). Saved.
     pub fabricators: crate::game::fabricator::Fabricators,
+    /// The active radars that ping or cool down, by `(x, y)`
+    /// ([`crate::game::sensors`]). Saved.
+    pub radars: crate::game::sensors::Radars,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
     /// tile goes back to its definition. Changed only through the methods
@@ -96,6 +99,7 @@ impl Level {
             turrets: BTreeMap::new(),
             refining: BTreeMap::new(),
             fabricators: BTreeMap::new(),
+            radars: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),

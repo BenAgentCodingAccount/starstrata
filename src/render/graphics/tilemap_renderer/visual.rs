@@ -89,6 +89,16 @@ pub enum TileVisual {
     Fabricator,
     /// A fabricator that is not powered.
     FabricatorOff,
+    /// A telescope.
+    Telescope,
+    /// A passive radar.
+    PassiveRadar,
+    /// An active radar.
+    ActiveRadar,
+    /// A sensor console.
+    SensorConsole,
+    /// A sensor console that is not powered.
+    SensorConsoleOff,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -97,7 +107,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 45] = [
+    pub const ALL: [TileVisual; 50] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -143,6 +153,11 @@ impl TileVisual {
         TileVisual::RefineryOff,
         TileVisual::Fabricator,
         TileVisual::FabricatorOff,
+        TileVisual::Telescope,
+        TileVisual::PassiveRadar,
+        TileVisual::ActiveRadar,
+        TileVisual::SensorConsole,
+        TileVisual::SensorConsoleOff,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -153,7 +168,10 @@ impl TileVisual {
             TileVisual::DoorClosed => "_closed",
             TileVisual::DoorOpen | TileVisual::AirlockOpen => "_open",
             TileVisual::AirlockSealed => "_sealed",
-            TileVisual::MachineOff | TileVisual::RefineryOff | TileVisual::FabricatorOff => "_off",
+            TileVisual::MachineOff
+            | TileVisual::RefineryOff
+            | TileVisual::FabricatorOff
+            | TileVisual::SensorConsoleOff => "_off",
             TileVisual::LadderUp => "_up",
             TileVisual::LadderDown => "_down",
             TileVisual::LadderBoth => "_both",
@@ -184,6 +202,7 @@ impl TileVisual {
             TileVisual::MachineOff
                 | TileVisual::RefineryOff
                 | TileVisual::FabricatorOff
+                | TileVisual::SensorConsoleOff
                 | TileVisual::Roof
         )
     }
@@ -194,6 +213,7 @@ impl TileVisual {
             TileVisual::Machine => Some(TileVisual::MachineOff),
             TileVisual::Refinery => Some(TileVisual::RefineryOff),
             TileVisual::Fabricator => Some(TileVisual::FabricatorOff),
+            TileVisual::SensorConsole => Some(TileVisual::SensorConsoleOff),
             _ => None,
         }
     }
@@ -239,6 +259,10 @@ impl TileVisual {
             TileVisual::LaserTurret => TileKind::LaserTurret,
             TileVisual::Refinery | TileVisual::RefineryOff => TileKind::Refinery,
             TileVisual::Fabricator | TileVisual::FabricatorOff => TileKind::Fabricator,
+            TileVisual::Telescope => TileKind::Telescope,
+            TileVisual::PassiveRadar => TileKind::PassiveRadar,
+            TileVisual::ActiveRadar => TileKind::ActiveRadar,
+            TileVisual::SensorConsole | TileVisual::SensorConsoleOff => TileKind::SensorConsole,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
@@ -293,6 +317,11 @@ impl TileVisual {
             TileVisual::RefineryOff => 42,
             TileVisual::Fabricator => 43,
             TileVisual::FabricatorOff => 44,
+            TileVisual::Telescope => 45,
+            TileVisual::PassiveRadar => 46,
+            TileVisual::ActiveRadar => 47,
+            TileVisual::SensorConsole => 48,
+            TileVisual::SensorConsoleOff => 49,
         }
     }
 }
@@ -341,6 +370,10 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::LaserTurret, _) => TileVisual::LaserTurret,
         (TileKind::Refinery, _) => TileVisual::Refinery,
         (TileKind::Fabricator, _) => TileVisual::Fabricator,
+        (TileKind::Telescope, _) => TileVisual::Telescope,
+        (TileKind::PassiveRadar, _) => TileVisual::PassiveRadar,
+        (TileKind::ActiveRadar, _) => TileVisual::ActiveRadar,
+        (TileKind::SensorConsole, _) => TileVisual::SensorConsole,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

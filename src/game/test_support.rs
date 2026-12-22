@@ -221,6 +221,14 @@ pub fn clear_stockpiles(engine: &mut GameEngine) {
     }
 }
 
+/// Everything on the system map is known, so nobody sits at a sensor
+/// console: for tests of crew with nothing to do.
+pub fn know_every_site(engine: &mut GameEngine) {
+    for site in &mut engine.sector_map_mut().sites {
+        site.resolve();
+    }
+}
+
 /// The crew, by `PersistId`, but for whoever the game starts in.
 pub(crate) fn station_crew(engine: &GameEngine) -> Vec<Entity> {
     let crew = crate::game::read::with::<Crew>(&engine.ecs)

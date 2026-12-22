@@ -132,6 +132,7 @@ fn picking_it_up_ends_the_pull() {
 fn a_crew_member_follows_and_a_downed_puller_lets_go() {
     use crate::game::medical::{BodyPart, DamageKind};
     let mut engine = GameEngine::new_demo_scene();
+    crate::game::test_support::know_every_site(&mut engine);
     let player = engine.player().unwrap();
     let mate = crate::game::test_support::station_crew(&engine)[0];
     let id = engine.ecs.get::<PersistId>(mate).unwrap().0;

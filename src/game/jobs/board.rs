@@ -211,6 +211,26 @@ fn fabricate_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) 
         .collect()
 }
 
+/// The sensor consoles of the player's with something to do at them, and
+/// nobody at them or with the job for them; on a tick that looks for
+/// supplies only.
+pub(super) fn sensor_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
+    let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+    if !tick.is_multiple_of(SUPPLY_LOOK_TICKS) {
+        return Vec::new();
+    }
+    let worked: Vec<Position> = read::with::<WorkingOn>(world).map(|(_, w)| w.0).collect();
+    let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
+        .map(|(_, a)| a.job)
+        .collect();
+    crate::game::sensors::ready_consoles(world, grids)
+        .into_iter()
+        .filter(|at| !worked.contains(at) && !has_site(world, *at))
+        .map(|console| JobKind::ManSensors { console })
+        .filter(|job| !taken.contains(job))
+        .collect()
+}
+
 /// The blueprints on the player's grids: `(PersistId, entity, where)`.
 pub(super) fn blueprints(world: &World, grids: &Grids) -> Vec<(u64, Entity, Position)> {
     let mut found: Vec<_> = read::with::<Blueprint>(world)

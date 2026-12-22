@@ -235,6 +235,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Refuel { item: 6 },
         PlayerCommand::Refine { item: Some(6) },
         PlayerCommand::Fabricate { item: Some(6) },
+        PlayerCommand::ManSensors,
     ]
 }
 
@@ -700,6 +701,7 @@ fn sample_defs() -> starstrata::game::Defs {
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
         fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
+        sensors: starstrata::game::Defs::builtin().sensors.clone(),
     }
 }
 
@@ -773,6 +775,15 @@ fn sample_state() -> SimState {
                         making: Some(1),
                         loaded: vec![(4, 1)],
                         done: 100,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+                radars: [(
+                    (4, 5),
+                    starstrata::game::sensors::Radar {
+                        wait: 12,
+                        pinging: false,
                     },
                 )]
                 .into_iter()
@@ -1003,6 +1014,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Drop { item: 1, at },
         PawnOrder::Refine { item: None, at },
         PawnOrder::Fabricate { item: None, at },
+        PawnOrder::ManSensors(at),
     ]
 }
 
@@ -1231,6 +1243,12 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 83: the system map (`SimState::system_map`), and `sectors.ron` made
     // over for it.
     (83, 0x1e9c_21b0_8ab9_761f),
+    // 84: hull sensors (tile kinds `Telescope`, 38, `PassiveRadar`, 39,
+    // `ActiveRadar`, 40, and `SensorConsole`, 41, and their structures,
+    // `sensors.ron`, `LevelRecord::radars`, a site's `scan_part` and
+    // `hostile_exposure`, the `ManSensors` command, order and job,
+    // `Work::Sensors`).
+    (84, 0x0332_9298_74f9_d25c),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

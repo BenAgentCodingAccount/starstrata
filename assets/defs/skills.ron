@@ -44,11 +44,14 @@
         // Its skill, least level and experience are each recipe's
         // (fabricator.ron).
         (work: Fabricate, skill: Engineering, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10)),
+        // At a sensor console: how good the sensors are, and what a while there
+        // teaches (sensors.ron, practice_ticks).
+        (work: Sensors, skill: Engineering, min_level: 1, rate: (base: 100, per_level: 5), possessed: (base: 110, per_level: 5), practice: (done: 2)),
         (work: Surgery, skill: Medicine, rate: (base: 70, per_level: 6), possessed: (base: 70, per_level: 6), practice: (tick: 50, done: 150)),
         (work: Treat, skill: Medicine, practice: (done: 150)),
         (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10), practice: (tick: 8, done: 25)),
     ],
-    machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
+    machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Telescope, PassiveRadar, ActiveRadar, SensorConsole, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
     fail_loses_pct: 50,
     levels: [150, 300, 500, 800, 1200, 1700, 2300, 3000, 3800, 4700],
     growing_ticks: 100,

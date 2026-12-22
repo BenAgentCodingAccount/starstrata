@@ -95,6 +95,10 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::LaserTurret => 'Y',
                     TileKind::Refinery => 'N',
                     TileKind::Fabricator => 'F',
+                    TileKind::Telescope => 't',
+                    TileKind::PassiveRadar => 'r',
+                    TileKind::ActiveRadar => 'd',
+                    TileKind::SensorConsole => 'U',
                     TileKind::BrokenWindow => '\'',
                     TileKind::BrokenMachine => 'w',
                 };

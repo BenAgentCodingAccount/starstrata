@@ -64,6 +64,8 @@ pub enum PawnOrder {
     Refine { item: Option<u64>, at: Position },
     /// The same at the fabricator at `at`.
     Fabricate { item: Option<u64>, at: Position },
+    /// Work at the sensor console there.
+    ManSensors(Position),
 }
 
 impl PawnOrder {
@@ -77,6 +79,7 @@ impl PawnOrder {
             | Self::PickUp { from: at, .. }
             | Self::Drop { at, .. }
             | Self::CancelSite(at)
+            | Self::ManSensors(at)
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
             | Self::Fabricate { at, .. } => at,

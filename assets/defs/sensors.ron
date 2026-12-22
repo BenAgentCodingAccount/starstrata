@@ -1,0 +1,36 @@
+// What finds and identifies the sites of the system map (src/game/sensors).
+// What each draws is its tile's `power_draw` in tiles.ron, what it costs is
+// in structures.ron.
+//
+//   sensors:        one entry per kind of hull sensor:
+//     range:        how far it sees at full strength, in units of the map
+//     reach:        how far it sees at all; past `range` it is weaker the
+//                   farther a site is
+//     thermal_gain, em_gain, rcs_gain:
+//                   how well it picks up a site's heat, radio and radar
+//                   echo: percent of that signature, added up
+//     least:        what it gets of any site in reach, however faint
+//     emission:     how much an active one gives itself away to whoever is
+//                   hostile, each ping
+//     ping:         for an active one, which does nothing until it is told
+//                   to ping: ticks between two, and the power one takes on
+//                   top of its draw, for a tick
+//                   A passive sensor's strength is thousandths of a point of
+//                   scan progress a tick; a ping's is points at once. A site
+//                   is fully scanned at 1000 points.
+//   shift_ticks:    crew stay at a sensor console this long before they are
+//                   free for other work again
+//   practice_ticks: ticks at a console that count once as Sensors work done
+//                   (skills.ron)
+(
+    sensors: [
+        // Heat and light: asteroids in the sun, a base's reactors.
+        (kind: Telescope, range: 45, reach: 150, thermal_gain: 80, rcs_gain: 5, least: 140),
+        // Listens: beacons, and anyone who talks.
+        (kind: PassiveRadar, range: 45, reach: 150, em_gain: 75, least: 140),
+        // Shouts, and hears the echo: whatever is cold and dark.
+        (kind: ActiveRadar, range: 60, reach: 150, rcs_gain: 40, least: 60, emission: 100, ping: Some((cooldown_ticks: 300, power_spike: 80))),
+    ],
+    shift_ticks: 300,
+    practice_ticks: 10,
+)

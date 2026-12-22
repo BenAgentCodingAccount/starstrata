@@ -1,4 +1,4 @@
-//! Machines someone works at from their front (refineries, fabricators):
+//! Machines someone works at from their front (refineries, fabricators, sensor consoles):
 //! which one someone faces, who works at one, where what it makes is put
 //! down. What the work does is each machine's own.
 
@@ -16,7 +16,10 @@ use crate::game::world::{PersistId, Position, TileKind, WorkingOn};
 
 /// Whether a tile of `kind` is worked at with no building site on it.
 pub fn is_worked_at(kind: TileKind) -> bool {
-    matches!(kind, TileKind::Refinery | TileKind::Fabricator)
+    matches!(
+        kind,
+        TileKind::Refinery | TileKind::Fabricator | TileKind::SensorConsole
+    )
 }
 
 /// The level `at` is on.

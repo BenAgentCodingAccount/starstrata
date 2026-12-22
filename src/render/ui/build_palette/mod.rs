@@ -96,9 +96,11 @@ fn layout(view: &PaletteView, (win_w, win_h): (u32, u32)) -> Layout {
     });
     let tabs = tabs.collect();
 
-    let each = (inner + GAP) / columns - GAP;
-    // The columns as even as they can be.
+    // The columns as even as they can be; one is enough for a short tab,
+    // and leaves room for long costs.
     let count = view.rows.len() as i32;
+    let columns = if count <= lines { 1 } else { columns };
+    let each = (inner + GAP) / columns - GAP;
     let deep = ((count + columns - 1) / columns).max(1);
     let rows = (0..count).map(|i| {
         let (column, line) = (i / deep, i % deep);

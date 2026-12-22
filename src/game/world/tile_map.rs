@@ -118,6 +118,17 @@ pub enum TileKind {
     /// as its queue says ([`crate::game::fabricator`]). Used from its
     /// front. Built on Floor. Blocks movement.
     Fabricator,
+    /// Telescope: a hull sensor that sees heat and light
+    /// ([`crate::game::sensors`]). Hangs on the outside of a hull as a
+    /// mining module does. Blocks movement.
+    Telescope,
+    /// Passive radar: a hull sensor that hears radio. Hangs outside.
+    PassiveRadar,
+    /// Active radar: a hull sensor that pings when told to. Hangs outside.
+    ActiveRadar,
+    /// Sensor console: whoever works at it makes the hull sensors of its
+    /// grid better. Used from its front. Built on Floor. Blocks movement.
+    SensorConsole,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -131,7 +142,8 @@ impl TileKind {
     /// Whether it is a machine on a power network: it draws its tile's
     /// `power_draw` while on. A plain `Machine` and a refinery can be
     /// switched off ([`TileKind::is_switched`]); the medical machines, the recharger, life support, the
-    /// mining module, the laser turret and the fabricator are always on.
+    /// mining module, the laser turret, the fabricator, the hull sensors and
+    /// their console are always on.
     pub fn is_machine(self) -> bool {
         matches!(
             self,
@@ -145,7 +157,26 @@ impl TileKind {
                 | TileKind::LaserTurret
                 | TileKind::Refinery
                 | TileKind::Fabricator
+                | TileKind::Telescope
+                | TileKind::PassiveRadar
+                | TileKind::ActiveRadar
+                | TileKind::SensorConsole
         )
+    }
+
+    /// Whether it is a sensor on the outside of a hull
+    /// ([`crate::game::sensors`]).
+    pub fn is_hull_sensor(self) -> bool {
+        matches!(
+            self,
+            TileKind::Telescope | TileKind::PassiveRadar | TileKind::ActiveRadar
+        )
+    }
+
+    /// Whether it always hangs on the outside of a hull, a wall behind it
+    /// and floor behind that ([`crate::game::mining::mount`]).
+    pub fn hangs_on_hull(self) -> bool {
+        self == TileKind::MiningModule || self.is_hull_sensor()
     }
 
     /// Whether it is switched on and off by hand
@@ -155,7 +186,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 37] = [
+    pub const ALL: [TileKind; 41] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -191,6 +222,10 @@ impl TileKind {
         TileKind::LaserTurret,
         TileKind::Refinery,
         TileKind::Fabricator,
+        TileKind::Telescope,
+        TileKind::PassiveRadar,
+        TileKind::ActiveRadar,
+        TileKind::SensorConsole,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -625,7 +660,7 @@ pub fn initial_state(kind: TileKind) -> Option<TileState> {
 }
 
 /// Whether a tile of `kind` in `state` blocks movement: a wall, a window,
-/// space, rock, a mining module, a turret, a refinery and a fabricator always, a door or airlock while closed (or with no state), nothing else.
+/// space, rock, a mining module, a turret, a refinery, a fabricator, a hull sensor and its console always, a door or airlock while closed (or with no state), nothing else.
 pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
     match kind {
         TileKind::Wall
@@ -636,7 +671,11 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::MiningModule
         | TileKind::LaserTurret
         | TileKind::Refinery
-        | TileKind::Fabricator => true,
+        | TileKind::Fabricator
+        | TileKind::Telescope
+        | TileKind::PassiveRadar
+        | TileKind::ActiveRadar
+        | TileKind::SensorConsole => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -685,6 +724,10 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         35 => Ok(TileKind::LaserTurret),
         36 => Ok(TileKind::Refinery),
         37 => Ok(TileKind::Fabricator),
+        38 => Ok(TileKind::Telescope),
+        39 => Ok(TileKind::PassiveRadar),
+        40 => Ok(TileKind::ActiveRadar),
+        41 => Ok(TileKind::SensorConsole),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -731,5 +774,9 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::LaserTurret => 35,
         TileKind::Refinery => 36,
         TileKind::Fabricator => 37,
+        TileKind::Telescope => 38,
+        TileKind::PassiveRadar => 39,
+        TileKind::ActiveRadar => 40,
+        TileKind::SensorConsole => 41,
     }
 }

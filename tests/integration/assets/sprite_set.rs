@@ -68,6 +68,15 @@ const OVERLAY_TILES: &[&str] = &[
     "mining_module_s",
     "mining_module_n",
     "mining_module_e",
+    "telescope_s",
+    "telescope_n",
+    "telescope_e",
+    "passive_radar_s",
+    "passive_radar_n",
+    "passive_radar_e",
+    "active_radar_s",
+    "active_radar_n",
+    "active_radar_e",
 ];
 
 /// The folder of the open-space ledge overlays, one per mask of floor
@@ -91,6 +100,11 @@ const HEADING_TILES: &[&str] = &[
     "refinery_off",
     "fabricator",
     "fabricator_off",
+    "telescope",
+    "passive_radar",
+    "active_radar",
+    "sensor_console",
+    "sensor_console_off",
     "storage",
     "lamp",
     "table",

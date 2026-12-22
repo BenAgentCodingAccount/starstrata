@@ -80,6 +80,12 @@ pub struct SectorSite {
     pub intel: IntelLevel,
     /// How far it is scanned, up to [`SCANNED`].
     pub scan_progress: u32,
+    /// Thousandths of a point on top of that.
+    pub scan_part: u32,
+    /// How much whoever is there has heard of the player's pings
+    /// ([`crate::game::sensors`]): only a hostile outpost listens, and
+    /// nothing comes of it yet.
+    pub hostile_exposure: u32,
     /// What the place is made from.
     pub seed: u64,
     /// Ore veins in each asteroid, for a field; 0 for the rest.
@@ -103,6 +109,32 @@ impl SectorSite {
     pub fn resolve(&mut self) {
         self.intel = IntelLevel::Resolved;
         self.scan_progress = SCANNED;
+        self.scan_part = 0;
+    }
+
+    /// Scan it `parts` thousandths of a point further. What is known of it
+    /// now, if that is more than before.
+    pub fn scan(&mut self, parts: u32) -> Option<IntelLevel> {
+        if self.intel == IntelLevel::Resolved {
+            return None;
+        }
+        let parts = self.scan_part.saturating_add(parts);
+        self.scan_progress += parts / 1000;
+        self.scan_part = parts % 1000;
+        let intel = match self.scan_progress {
+            SCANNED.. => IntelLevel::Resolved,
+            ROUGH_AT.. => IntelLevel::RoughType,
+            BLIP_AT.. => IntelLevel::Blip,
+            _ => IntelLevel::Unknown,
+        };
+        if intel <= self.intel {
+            return None;
+        }
+        self.intel = intel;
+        if intel == IntelLevel::Resolved {
+            self.resolve();
+        }
+        Some(intel)
     }
 }
 
@@ -142,7 +174,9 @@ impl SectorMap {
         self.sites
             .iter()
             .zip(ids)
-            .find(|(s, id)| s.id != *id || s.scan_progress > SCANNED || far(s))
+            .find(|(s, id)| {
+                s.id != *id || s.scan_progress > SCANNED || s.scan_part >= 1000 || far(s)
+            })
             .map(|(s, _)| format!("site {} of the system map is wrong", s.id.0))
     }
 
@@ -190,6 +224,8 @@ impl SectorMap {
             },
             intel: IntelLevel::Unknown,
             scan_progress: 0,
+            scan_part: 0,
+            hostile_exposure: 0,
             seed: rng.next_u64(),
             richness: if field { pick(rng, def.richness) } else { 0 },
             visited: false,
@@ -245,6 +281,8 @@ fn home(def: &SectorsDef) -> SectorSite {
         signature: SiteSignature::default(),
         intel: IntelLevel::Resolved,
         scan_progress: SCANNED,
+        scan_part: 0,
+        hostile_exposure: 0,
         seed: 0,
         richness: 0,
         visited: true,
@@ -261,6 +299,8 @@ fn first_field(def: &SectorsDef) -> SectorSite {
         signature: field.signature,
         intel: IntelLevel::Resolved,
         scan_progress: SCANNED,
+        scan_part: 0,
+        hostile_exposure: 0,
         seed: super::belt::BELT_SEED,
         richness: field.richness,
         visited: false,

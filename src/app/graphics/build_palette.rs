@@ -31,9 +31,10 @@ enum Tab {
 }
 
 /// The tabs, in order.
-const TABS: [Tab; 5] = [
+const TABS: [Tab; 6] = [
     Tab::Of(PaletteTab::Linear),
     Tab::Of(PaletteTab::DoorsPower),
+    Tab::Of(PaletteTab::HullSensors),
     Tab::Of(PaletteTab::FurnitureMed),
     Tab::Materials,
     Tab::Tools,
@@ -44,6 +45,7 @@ fn tab_label(tab: Tab) -> &'static str {
     match tab {
         Tab::Of(PaletteTab::Linear) => "Walls & Floors",
         Tab::Of(PaletteTab::DoorsPower) => "Doors & Power",
+        Tab::Of(PaletteTab::HullSensors) => "Hull & Sensors",
         Tab::Of(PaletteTab::FurnitureMed) => "Furniture & Medical",
         Tab::Materials => "Materials",
         Tab::Tools => "Orders & Zones",
@@ -396,7 +398,7 @@ mod tests {
         for (input, hit) in [(click, Some(PaletteHit::Row(1))), (I::Confirm, None)] {
             let mut build = BuildMode::default();
             let mut palette = open();
-            palette.show(4);
+            palette.show(TABS.len() - 1);
             palette.act(I::Down, None, &mut build);
             assert_eq!(palette.act(input, hit, &mut build), Outcome::Close);
             assert_eq!(build.tool, BuildTool::CancelRect);

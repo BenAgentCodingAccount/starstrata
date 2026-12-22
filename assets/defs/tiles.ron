@@ -141,6 +141,12 @@
     // Makes parts from materials (fabricator.ron), as it is told to. This is
     // what it draws with nothing to make; each recipe has its own draw.
     (kind: Fabricator, name: "Fabricator", stops_shots: true, walkable: false, power_draw: 2, heading: (sprite_per_heading: true, used_from: Front), light: 5, light_color: (120, 210, 255), toughness: Some((integrity: 250, threshold: 15, salvage: [(4, 2)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/fabricator"),
+    // Find and identify the sites of the system map (sensors.ron). An active
+    // radar draws more while it pings.
+    (kind: Telescope, name: "Telescope", stops_shots: true, walkable: false, power_draw: 3, heading: (oriented: true, sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 10, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/telescope"),
+    (kind: PassiveRadar, name: "Passive radar", stops_shots: true, walkable: false, power_draw: 3, heading: (oriented: true, sprite_per_heading: true), toughness: Some((integrity: 150, threshold: 10, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/passive_radar"),
+    (kind: ActiveRadar, name: "Active radar", stops_shots: true, walkable: false, power_draw: 4, heading: (oriented: true, sprite_per_heading: true), light: 2, light_color: (255, 110, 90), toughness: Some((integrity: 150, threshold: 10, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/active_radar"),
+    (kind: SensorConsole, name: "Sensor console", stops_shots: true, walkable: false, power_draw: 2, heading: (sprite_per_heading: true, used_from: Front), light: 4, light_color: (110, 230, 160), toughness: Some((integrity: 150, threshold: 12, salvage: [(4, 1)])), wreck: Some(BrokenMachine), damage_art: Machine, sprite: "tiles/sensor_console"),
     // Shoots the enemies of its grid's owner (src/game/turrets).
     (kind: LaserTurret, name: "Laser turret", stops_shots: true, walkable: false, power_draw: 6, heading: (oriented: true, sprite_per_heading: true), light: 3, light_color: (255, 130, 110), turret: Some((range_tiles: 14, arc: 360, fire_cooldown_ticks: 8, spread: 100, mounts_on: [Wall], shot: (speed: 1500, range: 18, damage: 18, kind: Burn))), toughness: Some((integrity: 250, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/laser_turret"),
     (kind: BrokenWindow, name: "Broken window", room: Bound, cross_ticks: 8, path_cost: 30, glass: Some((color: (200, 235, 245), opacity: 200)), sprite: "tiles/window_broken"),

@@ -80,6 +80,7 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
     lines.extend(mining.map(|m| m.label.clone()));
     lines.extend(look.refining.clone());
     lines.extend(look.fabricating.clone());
+    lines.extend(look.sensing.clone().filter(|_| look.powered));
     if let Some(site) = &look.site {
         lines.push(format!("Construction: {site}"));
     }

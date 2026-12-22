@@ -9,6 +9,7 @@ use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
 use crate::game::medical::surgery::SurgeryStep;
 use crate::game::names::full_name;
+use crate::game::sector::{IntelLevel, SectorId, SectorMap, SiteKind};
 use crate::game::world::{Item, Position};
 
 /// "5 Steel Sheet", of item `stack`.
@@ -181,6 +182,52 @@ pub enum Fire {
     WentOut,
     BurntUp,
     Exploded,
+}
+
+/// The player's sensors now know `intel` of site `id`.
+pub fn scanned(world: &mut World, id: SectorId, intel: IntelLevel) {
+    let Some(site) = world.resource::<SectorMap>().get(id) else {
+        return;
+    };
+    let what = site.kind.words();
+    let text = match intel {
+        IntelLevel::Unknown => return,
+        IntelLevel::Blip => "Sensors picked up an unknown contact".to_string(),
+        IntelLevel::RoughType => format!("Sensors: a contact looks like {}", a(what)),
+        IntelLevel::Resolved => format!("Sensors identified {}: {}", site.name, a(what)),
+    };
+    let hostile = site.kind == SiteKind::HostileOutpost && intel > IntelLevel::Blip;
+    let tone = match intel {
+        _ if hostile => Tone::Warning,
+        IntelLevel::Blip | IntelLevel::Unknown => Tone::Plain,
+        _ => Tone::Good,
+    };
+    sensors(world, tone, text, Vec::new());
+}
+
+/// The player's active radar at `at` pinged, or tried to without the power.
+pub fn pinged(world: &mut World, at: Position, went: bool) {
+    let (tone, text) = match went {
+        true => (Tone::Plain, format!("The active radar{PLACE} pinged")),
+        false => (
+            Tone::Warning,
+            format!("The active radar{PLACE} had too little power to ping"),
+        ),
+    };
+    sensors(world, tone, text, vec![at]);
+}
+
+/// News of the player's sensors, said aloud.
+fn sensors(world: &mut World, tone: Tone, text: String, at: Vec<Position>) {
+    let news = News {
+        topic: Topic::Other,
+        tone,
+        text,
+        at,
+        known: Known::Always,
+        aloud: true,
+    };
+    tell(world, news);
 }
 
 /// `item`, loose at `at`, caught fire or stopped burning.

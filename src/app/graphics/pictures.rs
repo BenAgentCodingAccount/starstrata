@@ -308,7 +308,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 38] = [
+const SCENES: [Scene; 39] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -401,6 +401,12 @@ const SCENES: [Scene; 38] = [
         s.free();
         s.send(&[I::Build]);
         let on = s.find("Furniture & Medical");
+        s.click(on, false);
+    }),
+    ("build-hull", |s| {
+        s.free();
+        s.send(&[I::Build]);
+        let on = s.find("Hull & Sensors");
         s.click(on, false);
     }),
     ("build-orders", |s| {

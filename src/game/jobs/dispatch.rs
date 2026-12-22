@@ -2,12 +2,12 @@
 //! all they need become sites, then each open job on the board goes to the
 //! free crew member closest to where it starts (by steps; of equals the
 //! most skilled at the work, then the lowest `PersistId`). Whoever is still free then gets tidying
-//! ([`super::tidy`]).
+//! ([`super::tidy`]), and then the sensor consoles nobody is at.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::board::{open_jobs, promote_ready};
+use super::board::{open_jobs, promote_ready, sensor_jobs};
 use super::{job_cost, JobAssignment, JobKind};
 use crate::game::engine::PossessedActor;
 use crate::game::grid::Grids;
@@ -42,8 +42,10 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
         }
     }
     super::carried::stow(world, grids, &mut free);
-    // Last, tidying, for whoever is still free.
-    for job in super::tidy::tidy_jobs(world, grids, free.len()) {
+    // Then tidying, for whoever is still free, and last of all a sensor
+    // console to sit at.
+    let tidying = super::tidy::tidy_jobs(world, grids, free.len());
+    for job in tidying.into_iter().chain(sensor_jobs(world, grids)) {
         if let Some(i) = best_for(world, grids, &free, &job) {
             let who = free.remove(i);
             world.entity_mut(who).insert(JobAssignment::new(job));

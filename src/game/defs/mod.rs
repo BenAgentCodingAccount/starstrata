@@ -53,6 +53,7 @@ mod reagents;
 mod refining;
 mod repair;
 mod sectors;
+mod sensors;
 mod sharp;
 mod sizes;
 mod skills;
@@ -96,6 +97,7 @@ pub use reagents::ReagentDef;
 pub use refining::{RecipeDef, RefiningDef};
 pub use repair::RepairDef;
 pub use sectors::{DerelictDef, LootDef, SectorsDef, SiteKindDef, Span};
+pub use sensors::{PingDef, SensorDef, SensorsDef};
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
 pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use skills::{Scale, Skill, SkillProfile, SkillsDef, Work, WorkDef, MAX_SKILL, SKILL_COUNT};
@@ -138,6 +140,8 @@ pub enum PaletteTab {
     /// Ways through and machines: doors, airlocks, stairs, power and life
     /// support, lights.
     DoorsPower,
+    /// What hangs on a hull, and the sensors' console.
+    HullSensors,
     /// Furniture, storage and medical equipment.
     FurnitureMed,
 }
@@ -493,10 +497,12 @@ pub struct Defs {
     pub fabricator: FabricatorDef,
     /// The sectors and the rules of transit between them.
     pub sectors: SectorsDef,
+    /// What each hull sensor picks up.
+    pub sensors: SensorsDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 26] = [
+const BUILTIN: [(&str, &str); 27] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -586,6 +592,10 @@ const BUILTIN: [(&str, &str); 26] = [
         "sectors.ron",
         include_str!("../../../assets/defs/sectors.ron"),
     ),
+    (
+        "sensors.ron",
+        include_str!("../../../assets/defs/sensors.ron"),
+    ),
 ];
 
 impl Defs {
@@ -610,7 +620,7 @@ impl Defs {
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`,
-    /// `refining.ron`, `fabricator.ron`, `sectors.ron`).
+    /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -655,6 +665,7 @@ impl Defs {
             refining: one("refining.ron", &text)?,
             fabricator: one("fabricator.ron", &text)?,
             sectors: one("sectors.ron", &text)?,
+            sensors: one("sensors.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -735,6 +746,7 @@ impl Defs {
         self.validate_mining()?;
         self.validate_turret()?;
         self.validate_sectors()?;
+        self.validate_sensors()?;
         self.validate_refining()?;
         self.validate_fabricator()?;
         self.validate_fixtures()?;

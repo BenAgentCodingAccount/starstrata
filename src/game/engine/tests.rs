@@ -156,6 +156,10 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::LaserTurret
                     | TileKind::Refinery
                     | TileKind::Fabricator
+                    | TileKind::Telescope
+                    | TileKind::PassiveRadar
+                    | TileKind::ActiveRadar
+                    | TileKind::SensorConsole
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

@@ -360,6 +360,27 @@ data cables through ports.
   find: asteroids (`belt.rs`), or a hull from a floor plan (`hulks.rs`). It
   stays, and ticks, from then on.
 
+### Hull sensors as built
+
+`src/game/sensors/`:
+
+- **Where.** On Space against a hull, as a mining module hangs
+  (`mining::mount`); power comes through that wall. Each looks out from the
+  sector its grid is in. Only the player's count.
+- **What one gets** of a site (`SensorDef::strength`) is its gains times the
+  site's signature, at least `least`, full within `range` and falling as one
+  over the distance up to `reach`. It adds up in thousandths of a point as the
+  site's `scan_progress` and `scan_part`, which alone decide its `IntelLevel`
+  (`SectorSite::scan`). So sensors add up and their order never matters.
+- **A ping** is told between ticks (`GameEngine::ping`) and marked in
+  `Level::radars` (saved, with the wait after it). `power_system` reads the
+  burst from `sensors::draws` as it does a fabricator's; `sensor_system`, after
+  it, scans if the radar got it. Hostile outposts in reach keep count in
+  `hostile_exposure`; nothing reads that yet.
+- **The console** is worked at as a refinery is. `JobKind::ManSensors` is
+  handed out after everything else, tidying too, and ends with the shift
+  (`shift_ticks`), so other work gets its turn. Nobody bleeding takes it.
+
 ### Refineries as built
 
 `src/game/refining/`:

@@ -251,6 +251,9 @@ pub struct LevelRecord {
     /// What each fabricator is to make and what is in it, by `(x, y)`.
     /// SAVE_VERSION 82+.
     pub fabricators: crate::game::fabricator::Fabricators,
+    /// The active radars that ping or cool down, by `(x, y)`.
+    /// SAVE_VERSION 84+.
+    pub radars: crate::game::sensors::Radars,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -370,6 +373,7 @@ mod tests {
                     turrets: Default::default(),
                     refining: Default::default(),
                     fabricators: Default::default(),
+                    radars: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_wrecks: Default::default(),

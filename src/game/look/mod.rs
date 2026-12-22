@@ -209,6 +209,8 @@ pub struct TileLook {
     pub refining: Option<String>,
     /// What a fabricator is doing, in words.
     pub fabricating: Option<String>,
+    /// What a hull sensor or a sensor console there is doing, in words.
+    pub sensing: Option<String>,
     /// The decoration on the tile, if any.
     pub decoration: Option<LookDecoration>,
     /// Item stacks on the tile, by ascending id.
@@ -399,6 +401,7 @@ impl GameEngine {
         let refining = refining.map(|status| status.label(defs));
         let fabricating = crate::game::fabricator::status(self.grids(), defs, at);
         let fabricating = fabricating.map(|status| status.label(defs));
+        let sensing = crate::game::sensors::status(&self.ecs, self.grids(), at);
         let light = level.light.light(x, y).level;
         // A tile drawn as another kind (a hole as Space) has that one's name.
         let tile_name = match tile_map.tile(x, y) {
@@ -461,6 +464,7 @@ impl GameEngine {
             mining: mining.filter(|_| !roof),
             refining: refining.filter(|_| !roof),
             fabricating: fabricating.filter(|_| !roof),
+            sensing: sensing.filter(|_| !roof),
             decoration,
             items,
             storage,
