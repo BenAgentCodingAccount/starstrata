@@ -112,28 +112,26 @@ impl LightState {
             None => Defs::builtin(),
         };
 
-        // Every tile of an object's footprint gives off its light.
-        let all_decorations: Vec<(Position, u16)> = all_decorations
-            .into_iter()
-            .flat_map(|(p, kind)| {
-                crate::game::objects::footprint(defs, kind, p)
-                    .into_iter()
-                    .map(move |t| (t, kind))
-            })
+        // Every tile of an object's footprint gives off its light. Only
+        // those that shine are looked at each tick: the rest matter once
+        // the light is worked out again.
+        let tiles = |(p, kind): (Position, u16)| {
+            let tiles = crate::game::objects::footprint(defs, kind, p);
+            tiles.into_iter().map(move |t| (t, kind))
+        };
+        let shines = |d: &(Position, u16)| defs.decoration_light(d.1) > 0;
+        let all_shining: Vec<(Position, u16)> = all_decorations
+            .iter()
+            .copied()
+            .filter(shines)
+            .flat_map(tiles)
             .collect();
         for grid in grids.iter_mut() {
             let id = grid.id;
-            let decorations: Vec<Vec<(Position, u16)>> = grid
-                .levels
-                .zs()
-                .map(|z| {
-                    all_decorations
-                        .iter()
-                        .filter(|(p, _)| p.grid == id && p.z == z)
-                        .copied()
-                        .collect()
-                })
-                .collect();
+            let on_level = |all: &[(Position, u16)], z: i16| -> Vec<(Position, u16)> {
+                let here = all.iter().filter(|(p, _)| p.grid == id && p.z == z);
+                here.copied().collect()
+            };
             // The player lights the level they stand on (and through it,
             // the levels it opens onto).
             let players: Vec<Option<Position>> = grid
@@ -141,16 +139,9 @@ impl LightState {
                 .zs()
                 .map(|z| player.filter(|p| p.grid == id && p.z == z))
                 .collect();
-            let shining: Vec<Vec<(Position, u16)>> = decorations
-                .iter()
-                .map(|on_level| {
-                    on_level
-                        .iter()
-                        .filter(|(_, kind)| defs.decoration_light(*kind) > 0)
-                        .copied()
-                        .collect()
-                })
-                .collect();
+            let zs = || grid.levels.zs();
+            let shining: Vec<Vec<(Position, u16)>> =
+                zs().map(|z| on_level(&all_shining, z)).collect();
             // Compared in place: the powered lists are cloned only when the
             // light is computed again.
             let unchanged = self.caches.get(&id).is_some_and(|c| {
@@ -182,6 +173,10 @@ impl LightState {
                 })
                 .collect();
             self.recompute_count += 1;
+            let every: Vec<(Position, u16)> =
+                all_decorations.iter().copied().flat_map(tiles).collect();
+            let decorations: Vec<Vec<(Position, u16)>> =
+                zs().map(|z| on_level(&every, z)).collect();
             // Openings follow from the tiles: reuse them while no level's
             // tiles changed.
             let same_tiles = |c: &LightCache| {

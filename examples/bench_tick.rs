@@ -58,6 +58,7 @@ fn systems() -> Vec<(&'static str, Schedule)> {
             "refuel",
             alone(starstrata::game::power::fuel::refuel_system),
         ),
+        ("tend", alone(starstrata::game::refining::tend_system)),
         ("board", alone(board_system)),
         ("dock", alone(dock_system)),
         ("flight", alone(flight_system)),
@@ -66,6 +67,10 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("work", alone(work_system)),
         ("power", alone(power_system)),
         ("mining", alone(starstrata::game::mining::mining_system)),
+        (
+            "refining",
+            alone(starstrata::game::refining::refining_system),
+        ),
         ("turret", alone(starstrata::game::turrets::turret_system)),
         (
             "life_support",

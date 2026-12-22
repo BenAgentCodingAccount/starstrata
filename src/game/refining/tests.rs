@@ -4,6 +4,7 @@
 use super::*;
 use crate::game::atmosphere::Atmosphere;
 use crate::game::equipment::Equipment;
+use crate::game::jobs::board::SUPPLY_LOOK_TICKS;
 use crate::game::jobs::{JobAssignment, JobKind};
 use crate::game::pawn_orders::PawnOrder;
 use crate::game::skills::Skills;
@@ -109,7 +110,9 @@ fn crew_fetch_ore_refine_it_and_leave_what_it_makes_in_front() {
     let mut engine = room(4);
     let who = worker(&mut engine, (2, 8));
     ore(&mut engine, (9, 9), ALLOY_ORE, 4);
-    engine.tick();
+    for _ in 0..SUPPLY_LOOK_TICKS {
+        engine.tick();
+    }
     assert!(
         matches!(
             job(&engine, who),
@@ -182,8 +185,9 @@ fn switched_off_it_draws_nothing_and_gets_no_job() {
     assert_eq!(demand, 0);
     assert_eq!(job(&engine, who), None);
     engine.switch_machine(at(), true);
-    engine.tick();
-    engine.tick();
+    for _ in 0..=SUPPLY_LOOK_TICKS {
+        engine.tick();
+    }
     assert!(job(&engine, who).is_some(), "on again");
 }
 

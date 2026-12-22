@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::game::equipment::{Contents, Equipment};
+use crate::game::jobs::board::SUPPLY_LOOK_TICKS;
 use crate::game::jobs::{JobAssignment, JobKind};
 use crate::game::test_support::*;
 use crate::game::world::{SubfloorKind, TileKind, TileMap};
@@ -131,7 +132,9 @@ fn idle_crew_bring_fuel_and_the_power_comes_back() {
     let fuel = engine.spawn_with_id(fuel);
     engine.ecs.entity_mut(unit).insert(Contents(vec![fuel]));
     let who = person(&mut engine, 1, 9);
-    engine.tick();
+    for _ in 0..SUPPLY_LOOK_TICKS {
+        engine.tick();
+    }
     let job = engine.ecs.get::<JobAssignment>(who).map(|a| a.job);
     assert!(
         matches!(job, Some(JobKind::RefuelReactor { count: 2, .. })),
@@ -190,8 +193,10 @@ fn the_player_is_warned_before_crew_go_and_they_go_only_near_empty() {
     let warned = |e: &GameEngine| e.alerts().iter().any(|a| a.kind == AlertKind::LowFuel);
     let going = |e: &GameEngine| e.ecs.get::<JobAssignment>(who).is_some();
     let mut at = |fuel: u32| {
-        engine.ecs.entity_mut(reactor).insert(ReactorFuel(fuel));
-        engine.tick();
+        for _ in 0..SUPPLY_LOOK_TICKS {
+            engine.ecs.entity_mut(reactor).insert(ReactorFuel(fuel));
+            engine.tick();
+        }
         (warned(&engine), going(&engine))
     };
     assert_eq!(at(def.warn_below + 1), (false, false));
