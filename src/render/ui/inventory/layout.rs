@@ -8,53 +8,21 @@ use super::paperdoll;
 use super::tab;
 use super::view::InventoryView;
 use super::Spot;
+use crate::render::ui::widgets::{close_button, title_bar};
+use crate::render::ui::{theme, Rect};
 
 /// Margin from the window's edges to the screen's panel, where it starts.
-pub const MARGIN: i32 = 24;
+pub const MARGIN: i32 = theme::SCREEN_MARGIN;
 /// Padding inside the screen's panel.
-pub const PAD: i32 = 12;
-/// Height of the title line.
-pub const TITLE_H: i32 = 24;
+pub const PAD: i32 = theme::PAD;
 /// Space between the paperdoll and the first pane column.
 pub const SPLIT: i32 = 20;
 /// Height of the mass bar.
-pub const BAR_H: u32 = 12;
+pub const BAR_H: u32 = 14;
 /// Height of one text line below the paperdoll.
-pub const LINE_H: i32 = 18;
-/// Size of the collapse button's square, at the title bar's right end.
-pub const COLLAPSE: u32 = 20;
+pub const LINE_H: i32 = 23;
 /// How much of the panel stays on screen when dragged off an edge.
 pub const KEEP_ON_SCREEN: i32 = 60;
-
-/// A rectangle in framebuffer pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Rect {
-    /// Left edge.
-    pub x: i32,
-    /// Top edge.
-    pub y: i32,
-    /// Width.
-    pub w: u32,
-    /// Height.
-    pub h: u32,
-}
-
-impl Rect {
-    /// Whether pixel `(px, py)` is inside.
-    pub fn contains(&self, px: i32, py: i32) -> bool {
-        px >= self.x && px < self.x + self.w as i32 && py >= self.y && py < self.y + self.h as i32
-    }
-
-    /// Right edge (exclusive).
-    pub fn right(&self) -> i32 {
-        self.x + self.w as i32
-    }
-
-    /// Bottom edge (exclusive).
-    pub fn bottom(&self) -> i32 {
-        self.y + self.h as i32
-    }
-}
 
 /// The inventory screen laid out for one window size.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,8 +33,6 @@ pub struct Layout {
     pub title_bar: Rect,
     /// The collapse button at the title bar's right end.
     pub collapse: Rect,
-    /// Where the title starts.
-    pub title: (i32, i32),
     /// The paperdoll grid's top-left corner.
     pub doll: (i32, i32),
     /// The open panes, in the view's order.
@@ -96,8 +62,7 @@ impl Layout {
     /// everything by the same amount.
     pub fn at(view: &InventoryView, win: (u32, u32), (ox, oy): (i32, i32)) -> Self {
         let left = ox + PAD;
-        let top = oy + PAD;
-        let doll = (left, top + TITLE_H);
+        let doll = (left, oy + theme::TITLE_H + PAD);
         let (doll_w, doll_h) = paperdoll::size();
         let bar = Rect {
             x: left,
@@ -105,7 +70,7 @@ impl Layout {
             w: doll_w,
             h: BAR_H,
         };
-        let lines = (left, bar.bottom() + 6);
+        let lines = (left, bar.bottom() + 8);
         let left_bottom = lines.1 + TEXT_LINES * LINE_H;
         let panes_x = left + doll_w as i32 + SPLIT;
         let floor = (oy + max_height(win) - PAD).max(left_bottom);
@@ -128,21 +93,10 @@ impl Layout {
             w: (right + PAD - ox) as u32,
             h: (bottom + PAD - oy) as u32,
         };
-        let title_bar = Rect {
-            h: (PAD + TITLE_H) as u32,
-            ..panel
-        };
-        let collapse = Rect {
-            x: panel.right() - PAD - COLLAPSE as i32,
-            y: oy + (title_bar.h as i32 - COLLAPSE as i32) / 2,
-            w: COLLAPSE,
-            h: COLLAPSE,
-        };
         Self {
             panel,
-            title_bar,
-            collapse,
-            title: (left, top),
+            title_bar: title_bar(panel),
+            collapse: close_button(panel),
             doll,
             panes,
             bar,
@@ -191,6 +145,6 @@ fn max_height((_, win_h): (u32, u32)) -> i32 {
 pub fn clamp_origin((x, y): (i32, i32), w: u32, (win_w, win_h): (u32, u32)) -> (i32, i32) {
     let min_x = KEEP_ON_SCREEN - w as i32;
     let max_x = (win_w as i32 - KEEP_ON_SCREEN).max(min_x);
-    let max_y = (win_h as i32 - PAD - TITLE_H).max(0);
+    let max_y = (win_h as i32 - theme::TITLE_H).max(0);
     (x.clamp(min_x, max_x), y.clamp(0, max_y))
 }

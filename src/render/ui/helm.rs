@@ -102,12 +102,14 @@ impl HelmScreen {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
-            title: "Helm (Enter: choose, Esc: close)".to_string(),
+            title: "Helm".to_string(),
             rows: self.rows.iter().map(|r| r.label.clone()).collect(),
             dimmed: self.rows.iter().map(|r| r.command.is_err()).collect(),
             selected: Some(self.menu.selected),
             size: 1800,
             closable: true,
+            look: MenuLook::Buttons,
+            hint: "Enter: choose    Esc: close".to_string(),
         }]
     }
 }

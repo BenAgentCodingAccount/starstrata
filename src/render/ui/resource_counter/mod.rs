@@ -1,46 +1,50 @@
 //! The resource readout down the window's left edge: a header (what is
-//! counted; its button collapses the rest), then each category with the
-//! kinds of item in it and how many there are, and how many are free where
-//! some are spoken for ([`crate::game::view::ResourceRow`]). Its menu
-//! ([`menu`]) picks what shows ([`ResourcePrefs`]). Laid out, drawn and
-//! hit-tested here; what a click does is the window game's.
+//! counted; its buttons open the menu and collapse the rest), then each
+//! category that has anything. By default a category is one line with how
+//! many there are in all ("Medical items 34"), and what building runs on
+//! has a line a kind, and how many are free where some are spoken for
+//! ([`crate::game::view::ResourceRow`]). A click on a category switches it
+//! between the two; the mouse on a line shows the breakdown
+//! ([`readout_tooltip`]). Its menu ([`menu`]) picks what shows
+//! ([`ResourcePrefs`]). Laid out, drawn and hit-tested here; what a click
+//! does is the window game's.
 
 mod menu;
 mod prefs;
+mod tooltip;
 
-pub use menu::{menu_elements, menu_hit, menu_rows, ResourceMenu, ResourceMenuRow, ITEMS_A_PAGE};
+pub use menu::{menu_elements, menu_hit, menu_rows, ResourceMenu, ResourceMenuRow};
 pub use prefs::{ItemShown, ResourcePrefs};
+pub use tooltip::readout_tooltip;
 
-use super::{filled, line, Rect, UiElement};
-use crate::game::defs::StockpileFilter;
-use crate::game::view::{Amount, ResourceCategory};
+use super::widgets::{button, label, row_back, window, Look};
+use super::{filled, theme, Align, ItemIcons, Rect, UiElement};
+use crate::game::view::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 
-/// The readout's left edge, and its top: under the F5 legend.
-const LEFT: i32 = 10;
-const TOP: i32 = 40;
+/// The readout's left and top edges.
+const LEFT: i32 = theme::SCREEN_MARGIN;
+const TOP: i32 = theme::SCREEN_MARGIN;
 /// The readout's width.
-const WIDTH: u32 = 250;
-const HEADER_H: i32 = 24;
-const ROW_H: i32 = 18;
-const PAD: i32 = 8;
-/// The header's collapse button, at its right end.
-const COLLAPSE_W: i32 = 26;
-/// About how wide a character of the rows' text is.
-const CHAR_W: i32 = 7;
-const TEXT_SIZE: u32 = 1200;
-const TEXT: (u8, u8, u8, u8) = (230, 235, 255, 255);
-const DIM: (u8, u8, u8, u8) = (150, 160, 185, 255);
-const HEADER: (u8, u8, u8, u8) = (24, 28, 40, 225);
-const BACK: (u8, u8, u8, u8) = (18, 22, 34, 190);
-const HOVER: (u8, u8, u8, u8) = (58, 64, 86, 240);
+const WIDTH: u32 = 300;
+const HEADER_H: i32 = 42;
+const ROW_H: i32 = 28;
+const PAD: i32 = 12;
+/// The header's buttons, at its right end: the menu's and the collapse
+/// one's.
+const OPTIONS_W: i32 = 84;
+const COLLAPSE_W: i32 = 30;
+/// A kind's picture.
+const ICON: u32 = 24;
+/// How far in a listed kind starts.
+const INDENT: i32 = 12;
 
 /// A row of the readout under its header.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReadoutRow {
-    Category(StockpileFilter),
+    Category(ResourceGroup),
     /// A kind of item, by id.
     Item(u16),
-    /// This many more kinds did not fit.
+    /// This many more lines did not fit.
     More(usize),
     /// There is nothing to show.
     Empty,
@@ -63,14 +67,19 @@ pub fn readout_rows(all: &[ResourceCategory], prefs: &ResourcePrefs) -> Vec<Read
     }
     let mut out = Vec::new();
     for category in all {
-        if prefs.hidden_categories.contains(&category.filter) {
+        if prefs.hidden_categories.contains(&category.group) {
             continue;
         }
         let mut shown = category.rows.iter().filter(|r| prefs.shows(r)).peekable();
-        if shown.peek().is_some() {
-            out.push(ReadoutRow::Category(category.filter));
-            out.extend(shown.map(|r| ReadoutRow::Item(r.item)));
+        if shown.peek().is_none() {
+            continue;
         }
+        out.push(ReadoutRow::Category(category.group));
+        // In a category of one line, only what is pinned has its own too.
+        let own_line = |r: &&ResourceRow| {
+            prefs.lists(category.group) || prefs.item(r.item) == ItemShown::Pinned
+        };
+        out.extend(shown.filter(own_line).map(|r| ReadoutRow::Item(r.item)));
     }
     if out.is_empty() {
         out.push(ReadoutRow::Empty);
@@ -78,44 +87,47 @@ pub fn readout_rows(all: &[ResourceCategory], prefs: &ResourcePrefs) -> Vec<Read
     out
 }
 
+/// How much of `category` there is in all, but for what is hidden.
+fn category_amount(category: &ResourceCategory, prefs: &ResourcePrefs) -> Amount {
+    let shown = category.rows.iter().filter(|r| prefs.shows(r));
+    shown.fold(Amount::default(), |sum, r| {
+        let one = prefs.amount(r);
+        Amount {
+            total: sum.total + one.total,
+            reserved: sum.reserved + one.reserved,
+        }
+    })
+}
+
 /// The header's box.
 fn header_rect() -> Rect {
-    Rect {
-        x: LEFT,
-        y: TOP,
-        w: WIDTH,
-        h: HEADER_H as u32,
-    }
+    Rect::new(LEFT, TOP, WIDTH as i32, HEADER_H)
 }
 
 /// The header's collapse button.
 fn collapse_rect() -> Rect {
     let header = header_rect();
-    Rect {
-        x: header.right() - COLLAPSE_W,
-        w: COLLAPSE_W as u32,
-        ..header
-    }
+    Rect::new(header.right() - COLLAPSE_W - 7, TOP + 6, COLLAPSE_W, 30)
+}
+
+/// The header's button that opens the menu.
+fn options_rect() -> Rect {
+    let x = collapse_rect().x - OPTIONS_W - 5;
+    Rect::new(x, TOP + 6, OPTIONS_W, 30)
 }
 
 /// The rows with their boxes, down to `bottom`: what does not fit is
 /// counted in the last.
 fn placed(all: &[ResourceCategory], prefs: &ResourcePrefs, bottom: u32) -> Vec<(ReadoutRow, Rect)> {
     let mut rows = readout_rows(all, prefs);
-    let first = TOP + HEADER_H;
-    let room = ((bottom as i32 - first) / ROW_H).max(1) as usize;
+    let first = TOP + HEADER_H + 5;
+    let room = ((bottom as i32 - 5 - first) / ROW_H).max(1) as usize;
     if rows.len() > room {
         let left_out = rows.split_off(room - 1);
-        let kinds = left_out.iter().filter(|r| matches!(r, ReadoutRow::Item(_)));
-        rows.push(ReadoutRow::More(kinds.count()));
+        rows.push(ReadoutRow::More(left_out.len()));
     }
     let boxed = |(i, row)| {
-        let rect = Rect {
-            x: LEFT,
-            y: first + i as i32 * ROW_H,
-            w: WIDTH,
-            h: ROW_H as u32,
-        };
+        let rect = Rect::new(LEFT, first + i as i32 * ROW_H, WIDTH as i32, ROW_H);
         (row, rect)
     };
     rows.into_iter().enumerate().map(boxed).collect()
@@ -164,64 +176,117 @@ pub fn amount_text(amount: Amount) -> String {
 pub fn readout_elements(
     all: &[ResourceCategory],
     prefs: &ResourcePrefs,
+    icons: &ItemIcons,
     bottom: u32,
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let under = cursor.and_then(|at| readout_hit(all, prefs, bottom, at));
-    let lit = |hit, fill| if under == Some(hit) { HOVER } else { fill };
-    let (header, button) = (header_rect(), collapse_rect());
-    let title = if prefs.count_owned {
-        "All owned"
-    } else {
-        "Stockpiled"
-    };
-    let mark = if prefs.collapsed { "+" } else { "-" };
-    let mut out = vec![
-        filled(header, lit(ReadoutHit::Header, HEADER)),
-        filled(button, lit(ReadoutHit::Collapse, HEADER)),
-        line((header.x + PAD, header.y + 5), 1300, TEXT, title),
-        line((button.x + 9, button.y + 5), 1300, TEXT, mark),
-    ];
-    for (row, r) in placed(all, prefs, bottom) {
-        // Only what a click does something on lights up.
-        let clicks = matches!(row, ReadoutRow::Item(_));
-        let fill = if clicks {
-            lit(ReadoutHit::Row(row), BACK)
+    let rows = placed(all, prefs, bottom);
+    let header = header_rect();
+    let foot = rows.last().map_or(header.bottom(), |(_, r)| r.bottom() + 5);
+    let back = Rect::new(LEFT, TOP, WIDTH as i32, foot - TOP);
+    let (title, mark) = (
+        if prefs.count_owned {
+            "All owned"
         } else {
-            BACK
+            "Stockpiled"
+        },
+        if prefs.collapsed { "▼" } else { "▲" },
+    );
+    let on_options = under == Some(ReadoutHit::Header);
+    let words = Rect::new(LEFT + PAD, TOP, options_rect().x - LEFT - PAD - 4, HEADER_H);
+    let mut out = vec![
+        window(back),
+        label(words, Align::Left, 1700, theme::TEXT, title),
+    ];
+    out.extend(button(options_rect(), "Options", Look::Normal, on_options));
+    let on_collapse = under == Some(ReadoutHit::Collapse);
+    out.extend(button(collapse_rect(), mark, Look::Normal, on_collapse));
+    if !rows.is_empty() {
+        let rule = Rect::new(LEFT + 1, header.bottom(), WIDTH as i32 - 2, 1);
+        out.push(filled(rule, theme::EDGE));
+    }
+    for (row, r) in rows {
+        // Only what a click does something on lights up.
+        let clicks = matches!(row, ReadoutRow::Item(_) | ReadoutRow::Category(_));
+        let hovered = clicks && under == Some(ReadoutHit::Row(row));
+        out.extend(row_back(r.inset(4, 0), false, hovered));
+        out.extend(row_elements(row, r, all, prefs, icons));
+    }
+    out
+}
+
+/// What one row says, in `r`.
+fn row_elements(
+    row: ReadoutRow,
+    r: Rect,
+    all: &[ResourceCategory],
+    prefs: &ResourcePrefs,
+    icons: &ItemIcons,
+) -> Vec<UiElement> {
+    let inner = r.inset(PAD, 0);
+    let words = |x: i32, color, text: &str| {
+        let rect = Rect::new(x, r.y, inner.right() - x, ROW_H);
+        label(rect, Align::Left, theme::BODY, color, text)
+    };
+    let counted = |out: &mut Vec<UiElement>, x: i32, name: &str, amount: Amount| {
+        let color = if amount.available() == 0 {
+            theme::TEXT_OFF
+        } else {
+            theme::TEXT
         };
-        out.push(filled(r, fill));
-        let y = r.y + 2;
-        match row {
-            ReadoutRow::Category(filter) => {
-                let name = all.iter().find(|c| c.filter == filter).map(|c| &c.name[..]);
-                let name = name.unwrap_or_default();
-                out.push(line((r.x + PAD, y), TEXT_SIZE, DIM, name));
+        let count = amount_text(amount);
+        let count_w = super::widgets::text_width(&count, theme::BODY) + 6;
+        let end = Rect::new(inner.right() - count_w, r.y, count_w, ROW_H);
+        let start = Rect::new(x, r.y, end.x - x - 6, ROW_H);
+        out.push(label(start, Align::Left, theme::BODY, color, name));
+        out.push(label(end, Align::Right, theme::BODY, color, count));
+    };
+    let icon = |x: i32, item: u16| {
+        icons.get(item).map(|sprite| UiElement::Sprite {
+            x,
+            y: r.y + (ROW_H - ICON as i32) / 2,
+            size: ICON,
+            sprite,
+        })
+    };
+    let mut out = Vec::new();
+    match row {
+        ReadoutRow::Category(group) if prefs.lists(group) => {
+            let color = theme::TEXT_HEADING;
+            let rect = Rect::new(inner.x, r.y, inner.w as i32, ROW_H);
+            out.push(label(rect, Align::Left, theme::SMALL, color, group.name()));
+        }
+        ReadoutRow::Category(group) => {
+            let Some(category) = all.iter().find(|c| c.group == group) else {
+                return out;
+            };
+            // The picture of the kind there is most of.
+            let shown = category.rows.iter().filter(|r| prefs.shows(r));
+            let most = shown.max_by_key(|r| (prefs.amount(r).total, std::cmp::Reverse(r.item)));
+            out.extend(most.and_then(|r| icon(inner.x, r.item)));
+            let x = inner.x + ICON as i32 + 8;
+            counted(&mut out, x, group.name(), category_amount(category, prefs));
+        }
+        ReadoutRow::Item(id) => {
+            let mut kinds = all.iter().flat_map(|c| &c.rows);
+            if let Some(kind) = kinds.find(|k| k.item == id) {
+                out.extend(icon(inner.x + INDENT, id));
+                let x = inner.x + INDENT + ICON as i32 + 8;
+                counted(&mut out, x, &kind.name, prefs.amount(kind));
             }
-            ReadoutRow::Item(id) => {
-                let kinds = all.iter().flat_map(|c| &c.rows);
-                let Some(kind) = kinds.into_iter().find(|k| k.item == id) else {
-                    continue;
-                };
-                let amount = prefs.amount(kind);
-                let color = if amount.available() == 0 { DIM } else { TEXT };
-                let count = amount_text(amount);
-                let count_x = r.right() - PAD - count.len() as i32 * CHAR_W;
-                out.push(line((r.x + 2 * PAD, y), TEXT_SIZE, color, &kind.name));
-                out.push(line((count_x, y), TEXT_SIZE, color, &count));
-            }
-            ReadoutRow::More(n) => {
-                let more = format!("{n} more kinds");
-                out.push(line((r.x + PAD, y), TEXT_SIZE, DIM, &more));
-            }
-            ReadoutRow::Empty => {
-                let none = if prefs.count_owned {
-                    "Nothing to show"
-                } else {
-                    "Nothing stockpiled"
-                };
-                out.push(line((r.x + PAD, y), TEXT_SIZE, DIM, none));
-            }
+        }
+        ReadoutRow::More(n) => {
+            let more = format!("{n} more lines");
+            out.push(words(inner.x, theme::TEXT_DIM, &more));
+        }
+        ReadoutRow::Empty => {
+            let none = if prefs.count_owned {
+                "Nothing to show"
+            } else {
+                "Nothing stockpiled"
+            };
+            out.push(words(inner.x, theme::TEXT_DIM, none));
         }
     }
     out

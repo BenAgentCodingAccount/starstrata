@@ -2,97 +2,29 @@
 //! boxes, the panes, the mass bar, the info lines, and the popup last (the
 //! window's mouse code hit-tests the last element).
 
-use super::layout::{Layout, Rect, LINE_H};
+use super::layout::{Layout, LINE_H};
 use super::mass_bar::{bar_elements, mass_line, slowdown_line};
-use super::panes::{PaneLayout, HEADER_H};
+use super::panes::PaneLayout;
 use super::paperdoll::{self, DOLL};
 use super::view::{InventoryView, Pane, SlotBox};
 use super::{InventoryScreen, Popup, Spot};
-use crate::render::ui::UiElement;
-
-type Rgba = (u8, u8, u8, u8);
-
-const PANEL: Rgba = (12, 14, 22, 235);
-const TITLE_BAR: Rgba = (28, 32, 46, 245);
-const BOX: Rgba = (40, 44, 60, 240);
-const BOX_HOVER: Rgba = (58, 64, 86, 240);
-const BOX_ACTIVE: Rgba = (54, 84, 150, 250);
-const BOX_DIM: Rgba = (24, 24, 30, 240);
-const CURSOR: Rgba = (240, 200, 80, 255);
-const LABEL: Rgba = (150, 160, 180, 255);
-const LABEL_DIM: Rgba = (85, 85, 95, 255);
-const TEXT: Rgba = (255, 255, 255, 255);
-const TEXT_DIM: Rgba = (120, 120, 130, 255);
-const HEADER: Rgba = (200, 210, 240, 255);
-const ROW_HOVER: Rgba = (50, 56, 76, 220);
-const REFUSAL: Rgba = (255, 120, 100, 255);
+use crate::render::ui::theme::{self, Rgba, BODY, SMALL};
+use crate::render::ui::widgets::{boxed, label, row_back, titled_window, Look};
+use crate::render::ui::{Align, Rect, UiElement};
 
 /// An item's icon in a paperdoll box, in pixels (its pictures are 32).
 const SLOT_ICON: u32 = 32;
 /// An item's icon in a pane row.
-const ROW_ICON: u32 = 16;
+const ROW_ICON: u32 = 24;
 
-/// Small text (slot names), in hundredths of a pixel.
-const SMALL: u32 = 1100;
-/// Normal text.
-const NORMAL: u32 = 1300;
-/// The title.
-const TITLE: u32 = 1600;
-
-/// `text` cut to fit `w` pixels at `size` (an average glyph is a bit over
-/// half the size wide), ending in `..` when cut.
-pub fn fit(text: &str, w: u32, size: u32) -> String {
-    let max = (u64::from(w) * 10_000 / (u64::from(size) * 56)) as usize;
-    if text.chars().count() <= max {
-        return text.to_string();
-    }
-    let kept: String = text.chars().take(max.saturating_sub(2)).collect();
-    format!("{kept}..")
+/// A line of text in `r`, cut to fit.
+fn text(r: Rect, size: u32, color: Rgba, words: impl Into<String>) -> UiElement {
+    label(r, Align::Left, size, color, words)
 }
 
-fn panel(r: Rect, fill: Rgba) -> UiElement {
-    UiElement::Panel {
-        x: r.x,
-        y: r.y.max(0) as u32,
-        w: r.w,
-        h: r.h,
-        fill,
-    }
-}
-
-fn text(x: i32, y: i32, size: u32, color: Rgba, text: String) -> UiElement {
-    UiElement::Text {
-        x,
-        y: y.max(0) as u32,
-        size,
-        color,
-        text,
-    }
-}
-
-/// A 2-pixel outline around `r`.
-fn outline(r: Rect, color: Rgba) -> [UiElement; 4] {
-    let t = 2;
-    [
-        panel(Rect { h: t, ..r }, color),
-        panel(
-            Rect {
-                y: r.bottom() - t as i32,
-                h: t,
-                ..r
-            },
-            color,
-        ),
-        panel(Rect { w: t, ..r }, color),
-        panel(
-            Rect {
-                x: r.right() - t as i32,
-                w: t,
-                ..r
-            },
-            color,
-        ),
-    ]
+/// A line around `r`, nothing in it.
+fn outline(r: Rect, color: Rgba) -> UiElement {
+    boxed(r, (0, 0, 0, 0), color)
 }
 
 impl InventoryScreen {
@@ -100,33 +32,7 @@ impl InventoryScreen {
     /// popup is the last element.
     pub fn elements(&self, view: &InventoryView, win: (u32, u32)) -> Vec<UiElement> {
         let layout = self.layout(view, win);
-        let mut out = vec![
-            panel(layout.panel, PANEL),
-            panel(layout.title_bar, TITLE_BAR),
-        ];
-        let title_w = (layout.collapse.x - layout.title.0).max(0) as u32;
-        out.push(text(
-            layout.title.0,
-            layout.title.1,
-            TITLE,
-            TEXT,
-            fit(
-                "Inventory  (click: take/put, right click: menu, X: swap hands, drag here to move)",
-                title_w,
-                TITLE,
-            ),
-        ));
-        out.push(panel(layout.collapse, BOX_HOVER));
-        let c = layout.collapse;
-        out.push(panel(
-            Rect {
-                x: c.x + 5,
-                y: c.y + c.h as i32 / 2 - 1,
-                w: c.w - 10,
-                h: 2,
-            },
-            TEXT,
-        ));
+        let mut out = titled_window(layout.panel, "Inventory", None);
         for &(slot, _, _) in &DOLL {
             let r = paperdoll::slot_rect(layout.doll, slot);
             self.slot_box(&mut out, view.slot(slot), r, view);
@@ -136,7 +42,8 @@ impl InventoryScreen {
         }
         self.footer(&mut out, view, &layout);
         if let Some(r) = layout.rect_of(self.cursor) {
-            out.extend(outline(r, CURSOR));
+            out.push(outline(r, theme::WARN));
+            out.push(outline(r.inset(1, 1), theme::WARN));
         }
         match &self.popup {
             Some(Popup::Menu(menu)) => out.push(menu.element()),
@@ -147,120 +54,115 @@ impl InventoryScreen {
     }
 
     fn slot_box(&self, out: &mut Vec<UiElement>, b: &SlotBox, r: Rect, view: &InventoryView) {
-        let fill = if b.needs.is_some() {
-            BOX_DIM
-        } else if b.slot == view.active.slot() {
-            BOX_ACTIVE
-        } else if self.hover == Some(Spot::Slot(b.slot)) {
-            BOX_HOVER
+        let active = b.slot == view.active.slot();
+        let look = if b.needs.is_some() {
+            Look::Off
         } else {
-            BOX
+            Look::on(active)
         };
-        out.push(panel(r, fill));
-        let dim = b.needs.is_some();
-        let name = if b.slot == view.active.slot() {
+        let hovered = self.hover == Some(Spot::Slot(b.slot));
+        let (fill, edge, color) = look.colors(hovered);
+        out.push(boxed(r, fill, edge));
+        let inner = r.inset(8, 0);
+        let name = if active {
             format!("{} (active)", b.name)
         } else {
             b.name.clone()
         };
-        let label = if dim { LABEL_DIM } else { LABEL };
-        out.push(text(
-            r.x + 4,
-            r.y + 2,
-            SMALL,
-            label,
-            fit(&name, r.w - 8, SMALL),
-        ));
+        let dim = match look {
+            Look::On => theme::TEXT,
+            Look::Off => theme::TEXT_OFF,
+            _ => theme::TEXT_DIM,
+        };
+        let line = |y: i32, h: i32, w: u32| Rect::new(inner.x, r.y + y, w as i32, h);
+        out.push(text(line(4, 20, inner.w), SMALL, dim, name));
         if let Some(item) = &b.item {
-            let color = if dim { TEXT_DIM } else { TEXT };
             // The icon at the box's right, the name beside it.
             let room = match item.sprite {
                 Some(sprite) => {
                     out.push(UiElement::Sprite {
                         x: r.right() - SLOT_ICON as i32 - 4,
-                        y: r.y + (r.h as i32 - SLOT_ICON as i32) / 2,
+                        y: r.bottom() - SLOT_ICON as i32 - 4,
                         size: SLOT_ICON,
                         sprite,
                     });
-                    r.w - 12 - SLOT_ICON
+                    r.w - 16 - SLOT_ICON
                 }
-                None => r.w - 8,
+                None => inner.w,
             };
-            let shown = fit(&item.label(), room, NORMAL);
-            out.push(text(r.x + 4, r.y + 19, NORMAL, color, shown));
+            out.push(text(line(26, 22, room), BODY, color, item.label()));
         } else if view.wielded && view.free_hand() == Some(b.slot) {
             // The other hand has hold of the gun.
             let gun = view.held().map_or("", |i| i.name.as_str());
-            let shown = fit(&format!("(on the {gun})"), r.w - 8, NORMAL);
-            out.push(text(r.x + 4, r.y + 19, NORMAL, TEXT_DIM, shown));
+            let words = format!("(on the {gun})");
+            out.push(text(line(26, 22, inner.w), BODY, dim, words));
         }
     }
 
     fn pane(&self, out: &mut Vec<UiElement>, pane: &Pane, at: &PaneLayout) {
-        out.push(panel(at.rect, (30, 34, 48, 235)));
-        let header = fit(&pane.header(), at.header.w - 8, NORMAL);
-        out.push(text(
-            at.header.x + 4,
-            at.header.y + 3,
-            NORMAL,
-            HEADER,
-            header,
-        ));
-        out.push(panel(
-            Rect {
-                y: at.header.y + HEADER_H as i32 - 2,
-                h: 1,
-                ..at.header
-            },
-            (100, 100, 120, 255),
-        ));
+        out.push(boxed(at.rect, theme::WELL, theme::EDGE));
+        let header = at.header.inset(10, 0);
+        out.push(text(header, BODY, theme::TEXT_HEADING, pane.header()));
+        let rule = Rect {
+            y: at.header.bottom() - 2,
+            h: 1,
+            ..at.header
+        };
+        out.push(crate::render::ui::filled(rule, theme::EDGE));
         if pane.rows.is_empty() {
-            let y = at.header.bottom() + 1;
-            out.push(text(at.rect.x + 8, y, NORMAL, TEXT_DIM, "(empty)".into()));
+            let line = Rect::new(header.x, at.header.bottom(), header.w as i32, 30);
+            out.push(text(line, BODY, theme::TEXT_OFF, "Empty"));
         }
         for (i, (row, r)) in pane.rows.iter().zip(&at.rows).enumerate() {
             let spot = Spot::Pane {
                 container: pane.container,
                 row: Some(i),
             };
-            if self.hover == Some(spot) {
-                out.push(panel(*r, ROW_HOVER));
-            }
+            out.extend(row_back(r.inset(3, 1), false, self.hover == Some(spot)));
             let mark = if row.storage.is_some() { "+ " } else { "" };
             // A small icon before the name (its place kept when it has none,
             // so names line up).
             if let Some(sprite) = row.sprite {
                 out.push(UiElement::Sprite {
-                    x: r.x + 6,
+                    x: r.x + 8,
                     y: r.y + (r.h as i32 - ROW_ICON as i32) / 2,
                     size: ROW_ICON,
                     sprite,
                 });
             }
-            let indent = 10 + ROW_ICON as i32;
-            let label = fit(
-                &format!("{mark}{}", row.label()),
-                r.w - 4 - indent as u32,
-                NORMAL,
-            );
-            out.push(text(r.x + indent, r.y + 1, NORMAL, TEXT, label));
+            let indent = 16 + ROW_ICON as i32;
+            let line = Rect::new(r.x + indent, r.y, r.w as i32 - indent - 8, r.h as i32);
+            let words = format!("{mark}{}", row.label());
+            out.push(text(line, BODY, theme::TEXT, words));
         }
     }
 
     fn footer(&self, out: &mut Vec<UiElement>, view: &InventoryView, layout: &Layout) {
         out.extend(bar_elements(layout.bar, &view.load));
         let (x, y) = layout.lines;
-        out.push(text(x, y, NORMAL, TEXT, mass_line(&view.load)));
-        out.push(text(x, y + LINE_H, NORMAL, TEXT, slowdown_line(&view.load)));
+        let line = |i: i32| Rect::new(x, y + i * LINE_H, layout.bar.w as i32, LINE_H);
+        out.push(text(line(0), BODY, theme::TEXT, mass_line(&view.load)));
         out.push(text(
-            x,
-            y + 2 * LINE_H,
-            NORMAL,
-            HEADER,
+            line(1),
+            BODY,
+            theme::TEXT_DIM,
+            slowdown_line(&view.load),
+        ));
+        out.push(text(
+            line(2),
+            BODY,
+            theme::TEXT_HEADING,
             self.info_line(view),
         ));
-        if let Some(refusal) = &self.refusal {
-            out.push(text(x, y + 3 * LINE_H, NORMAL, REFUSAL, refusal.clone()));
-        }
+        // Why the last move was refused, else how to move things.
+        let (color, words) = match &self.refusal {
+            Some(refusal) => (theme::BAD, refusal.as_str()),
+            None => (
+                theme::TEXT_OFF,
+                "Click: take or put. Right-click: menu. X: swap hands. Drag the title to move.",
+            ),
+        };
+        let size = if self.refusal.is_some() { BODY } else { SMALL };
+        out.push(text(line(3), size, color, words));
     }
 }

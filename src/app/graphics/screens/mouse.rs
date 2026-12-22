@@ -9,12 +9,12 @@ use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::super::click::apply_click;
-use super::super::glue::{fit_on_screen, menu_hit, player_at};
+use super::super::glue::player_at;
 use super::{Cx, Outcome, Screen};
 
 impl Screen for ContextMenu {
-    fn elements(&self, _engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
-        vec![fit_on_screen(backend, self.element())]
+    fn elements(&self, _engine: &GameEngine, _backend: &mut RenderBackend) -> Vec<UiElement> {
+        vec![self.element()]
     }
 
     /// The outline of the tile it is about.
@@ -34,14 +34,15 @@ impl Screen for ContextMenu {
         cx: &mut Cx,
     ) -> Outcome {
         let effect = match click {
-            Some((fx, fy)) => {
-                let element = fit_on_screen(cx.backend, self.element());
-                match menu_hit(cx.backend, &element, fx, fy) {
-                    MenuHit::Outside | MenuHit::Close => MenuEffect::Close,
-                    MenuHit::Panel => MenuEffect::None,
-                    MenuHit::Row(row) => self.click(Some(row)),
+            Some(at) => match self.hit(at, cx.engine, cx.backend) {
+                MenuHit::Outside | MenuHit::Close => MenuEffect::Close,
+                MenuHit::Panel => MenuEffect::None,
+                MenuHit::Page(row) => {
+                    self.menu.selected = row;
+                    MenuEffect::None
                 }
-            }
+                MenuHit::Row(row) => self.click(Some(row)),
+            },
             None => ContextMenu::handle(self, input),
         };
         match effect {

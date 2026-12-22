@@ -72,18 +72,12 @@ fn a_click_finds_the_button_drawn_there_and_nothing_elsewhere() {
 fn the_pills_and_dots_say_what_is_wrong() {
     assert_eq!(alert_label(AlertKind::HighCo2), "HIGH CO2");
     let drawn = bar_elements(&model(), 1200, 800, None);
-    let texts: Vec<&str> = drawn
-        .iter()
-        .filter_map(|e| match e {
-            UiElement::Text { text, .. } => Some(text.as_str()),
-            _ => None,
-        })
-        .collect();
+    let texts: Vec<&str> = drawn.iter().filter_map(UiElement::text).collect();
     for want in [
-        "Build (B)",
+        "Build",
         "Deconstruct",
         "Cancel",
-        "Resources (R)",
+        "Resources",
         "Station",
         "Derelict",
         "Engineer",
@@ -93,7 +87,7 @@ fn the_pills_and_dots_say_what_is_wrong() {
         assert!(texts.contains(&want), "{want} in {texts:?}");
     }
     let red = condition_color(Condition::Down);
-    assert!(drawn
-        .iter()
-        .any(|e| matches!(e, UiElement::Panel { fill, w: DOT, .. } if *fill == red)));
+    assert!(drawn.iter().any(
+        |e| matches!(e, UiElement::Frame { fill, rect, .. } if *fill == red && rect.w == DOT)
+    ));
 }

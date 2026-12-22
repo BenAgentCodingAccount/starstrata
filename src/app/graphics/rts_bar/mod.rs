@@ -18,7 +18,8 @@ use starstrata::render::rts_bar::{bar_elements, bar_top, button_at, BarButton, B
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::build_mode::{BuildMode, BuildPalette, BuildTool};
+use super::build_mode::{BuildMode, BuildTool};
+use super::build_palette::BuildPalette;
 use super::glue::{look_at, start_camera, window_to_fb};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;

@@ -132,9 +132,10 @@ impl EscapeMenu {
     pub fn element(&self, win_w: u32, win_h: u32) -> UiElement {
         let rows = self.rows();
         let dimmed = self.dimmed();
-        let size = match self.page {
-            EscapePage::Help => help_size(rows.len(), win_h),
-            _ => 1800,
+        let (look, size) = match self.page {
+            EscapePage::Help => (MenuLook::Reference, theme::BODY),
+            EscapePage::LoadList => (MenuLook::List, 1800),
+            _ => (MenuLook::Buttons, 1800),
         };
         UiElement::Menu {
             anchor: Anchor::Center,
@@ -146,16 +147,10 @@ impl EscapeMenu {
             selected: Some(self.menu.selected),
             size,
             closable: true,
+            look,
+            hint: self.hint().to_string(),
         }
     }
-}
-
-/// Text size (pixels x 100) for the controls page: 15 px, smaller when
-/// its rows and title would not fit in a `win_h` tall window (a row and its
-/// spacing take about 1.35 times the text size), never under 9 px.
-fn help_size(rows: usize, win_h: u32) -> u32 {
-    let fit = win_h.saturating_sub(40) as f32 / ((rows + 1) as f32 * 1.35);
-    (fit.clamp(9.0, 15.0) * 100.0) as u32
 }
 
 #[cfg(test)]

@@ -106,12 +106,14 @@ impl QuantityPrompt {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
-            title: format!("{} (Left/Right, 0-9, Enter, Esc)", self.label),
+            title: self.label.clone(),
             rows,
             dimmed: vec![false; n],
             selected: Some(self.selected),
             size: 1800,
-            closable: false,
+            closable: true,
+            look: MenuLook::Across,
+            hint: "Left/Right or 0-9: how many    Enter: OK    Esc: cancel".to_string(),
         }
     }
 

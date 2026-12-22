@@ -107,11 +107,8 @@ fn the_elements_draw_names_items_and_the_active_hand() {
     let screen = InventoryScreen::new();
     let texts: Vec<String> = screen
         .elements(&view, WIN)
-        .into_iter()
-        .filter_map(|e| match e {
-            UiElement::Text { text, .. } => Some(text),
-            _ => None,
-        })
+        .iter()
+        .filter_map(|e| e.text().map(str::to_string))
         .collect();
     assert!(texts.contains(&"LeftHand (active)".to_string()));
     assert!(texts.contains(&"Wrench".to_string()));
@@ -139,6 +136,7 @@ fn the_mass_bar_marks_both_limits_and_fills_to_the_mass() {
             {
                 Some((x, w))
             }
+            UiElement::Frame { rect, .. } if rect.y == bar.y => Some((rect.x, rect.w)),
             _ => None,
         })
         .collect();
@@ -146,12 +144,4 @@ fn the_mass_bar_marks_both_limits_and_fills_to_the_mass() {
     assert!(panels.contains(&(bar.x, bar.w / 10)), "{panels:?}");
     assert!(panels.contains(&(bar.x + (bar.w * 2 / 5) as i32, 2)));
     assert!(panels.contains(&(bar.x + bar.w as i32 - 2, 2)));
-}
-
-#[test]
-fn long_names_are_cut_to_fit() {
-    use super::super::elements::fit;
-    assert_eq!(fit("Wrench", 120, 1300), "Wrench");
-    let cut = fit("Engineering Jumpsuit with pockets", 120, 1300);
-    assert!(cut.ends_with("..") && cut.len() < 25, "{cut}");
 }

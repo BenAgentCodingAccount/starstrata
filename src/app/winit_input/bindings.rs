@@ -179,6 +179,10 @@ fn key_name(code: KeyCode) -> String {
         | K::Digit8
         | K::Digit9 => "0-9".into(),
         K::Period => ".".into(),
+        K::BracketLeft => "[".into(),
+        K::BracketRight => "]".into(),
+        K::PageUp => "Page Up".into(),
+        K::PageDown => "Page Down".into(),
         K::Equal => "=".into(),
         K::Minus => "-".into(),
         K::Escape => "Esc".into(),
@@ -189,12 +193,12 @@ fn key_name(code: KeyCode) -> String {
     }
 }
 
-/// The controls list: each group's title, then a line per action with its
-/// keys ("  Walk: W A S D").
+/// The controls list: each group's title ("Moving:"), then a line per
+/// action, a tab between it and its keys.
 pub(crate) fn help_lines() -> Vec<String> {
     let mut lines = Vec::new();
     for (group, title) in GROUPS {
-        lines.push(title.to_string());
+        lines.push(format!("{title}:"));
         // (action, key names) in first-bound order.
         let mut actions: Vec<(&str, Vec<String>)> = Vec::new();
         for (code, input) in BINDINGS {
@@ -212,9 +216,16 @@ pub(crate) fn help_lines() -> Vec<String> {
             }
         }
         for (action, keys) in actions {
-            lines.push(format!("  {action}: {}", keys.join(" ")));
+            lines.push(format!("{action}\t{}", keys.join(" ")));
         }
-        lines.extend(extras(group).iter().map(|line| format!("  {line}")));
+        lines.extend(
+            extras(group)
+                .iter()
+                .map(|line| match line.split_once(": ") {
+                    Some((action, how)) => format!("{action}\t{how}"),
+                    None => line.to_string(),
+                }),
+        );
     }
     lines
 }
@@ -246,14 +257,14 @@ mod tests {
     #[test]
     fn the_list_merges_keys_of_one_action() {
         let lines = help_lines();
-        assert_eq!(lines[0], "Time");
-        assert!(lines.contains(&"  Walk: W A S D".to_string()));
-        assert!(lines.contains(&"  Turn: Arrows".to_string()));
-        assert!(lines.contains(&"  Pause / go on: Space".to_string()));
-        assert!(lines.contains(&"  Inventory at a slot: 0-9".to_string()));
-        assert!(lines.contains(&"  Close a screen, else the escape menu: Esc".to_string()));
+        assert_eq!(lines[0], "Time:");
+        assert!(lines.contains(&"Walk\tW A S D".to_string()));
+        assert!(lines.contains(&"Turn\tArrows".to_string()));
+        assert!(lines.contains(&"Pause / go on\tSpace".to_string()));
+        assert!(lines.contains(&"Inventory at a slot\t0-9".to_string()));
+        assert!(lines.contains(&"Close a screen, else the escape menu\tEsc".to_string()));
         assert!(
-            !lines.iter().any(|line| line.contains(": Q")),
+            !lines.iter().any(|line| line.contains("\tQ")),
             "Q is not bound"
         );
     }

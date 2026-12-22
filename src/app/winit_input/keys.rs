@@ -4,7 +4,8 @@
 //! - WASD walk; an arrow turns once per press. Shift with either gives a
 //!   pan, which walks nobody. With nobody possessed all of them pan the
 //!   free camera, read from the held keys (`held_direction`).
-//! - While a menu is open, WASD and the arrows navigate it (repeats too).
+//! - While a menu is open, WASD and the arrows navigate it (repeats too);
+//!   in some A and D do nothing (`arrows_only`).
 //! - `=` and `-` zoom while held. Other keys act once per press.
 
 use starstrata::render::StarstrataInput;
@@ -149,6 +150,9 @@ impl WinitInputHandler {
             ElementState::Pressed => {
                 self.held_keys.insert(code);
                 if self.menu_open {
+                    if self.arrows_only && matches!(code, KeyCode::KeyA | KeyCode::KeyD) {
+                        return;
+                    }
                     // Menu navigation: always the plain direction, repeats
                     // included, never Shift's pan.
                     self.inputs.extend(movement_input(code, false));

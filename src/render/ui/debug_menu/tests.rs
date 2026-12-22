@@ -6,11 +6,8 @@ const WIN: (u32, u32) = (1280, 800);
 
 fn texts(view: &DebugMenuView) -> Vec<String> {
     debug_menu_elements(view, WIN, None)
-        .into_iter()
-        .filter_map(|e| match e {
-            UiElement::Text { text, .. } => Some(text),
-            _ => None,
-        })
+        .iter()
+        .filter_map(|e| e.text().map(str::to_string))
         .collect()
 }
 

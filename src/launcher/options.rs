@@ -268,7 +268,7 @@ mod tests {
 
     #[test]
     fn save_resources_round_trips_and_keeps_the_rest() {
-        use crate::game::defs::StockpileFilter;
+        use crate::game::view::ResourceGroup;
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("starstrata.toml");
         std::fs::write(&path, "tick_rate = 30\n").unwrap();
@@ -276,13 +276,26 @@ mod tests {
             count_owned: true,
             ..Default::default()
         };
-        resources.toggle_category(StockpileFilter::Medical);
+        resources.toggle_category(ResourceGroup::Medical);
         resources.cycle_item(4);
         Options::save_resources(&path, &resources).unwrap();
         Options::save_start_tiles(&path, 8).unwrap();
         let loaded = Options::load_from(&path).unwrap();
         assert_eq!(loaded.resources, resources);
         assert_eq!((loaded.tick_rate, loaded.start_tiles_each_way), (30, 8));
+    }
+
+    #[test]
+    fn resources_from_before_the_broad_groups_still_load() {
+        use crate::game::view::ResourceGroup;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("starstrata.toml");
+        let old = "[resources]\nhidden_categories = [\"All\", \"Food\"]\n";
+        std::fs::write(&path, old).unwrap();
+        let prefs = Options::load_from(&path).unwrap().resources;
+        let hidden = [ResourceGroup::Food, ResourceGroup::Other];
+        assert_eq!(prefs.hidden_categories, hidden.into());
+        assert!(prefs.lists(ResourceGroup::Materials), "the default");
     }
 
     #[test]

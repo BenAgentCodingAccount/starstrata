@@ -2,21 +2,9 @@
 //! (where steps start to slow) and the hard limit (no pick-up past it),
 //! with the slowdown it costs now.
 
-use super::layout::Rect;
 use super::view::kilo;
 use crate::game::view::LoadView;
-use crate::render::ui::UiElement;
-
-/// The bar's background.
-const TRACK: (u8, u8, u8, u8) = (50, 52, 64, 255);
-/// Fill up to the soft limit.
-const LIGHT: (u8, u8, u8, u8) = (90, 180, 110, 255);
-/// Fill past the soft limit.
-const HEAVY: (u8, u8, u8, u8) = (220, 160, 60, 255);
-/// The soft limit's mark.
-const SOFT_MARK: (u8, u8, u8, u8) = (240, 220, 90, 255);
-/// The hard limit's mark.
-const HARD_MARK: (u8, u8, u8, u8) = (230, 70, 60, 255);
+use crate::render::ui::{theme, Rect, UiElement};
 
 /// `part` of `whole` as a share of `w` pixels (`w` at or past `whole`).
 fn share(part: u64, whole: u64, w: u32) -> u32 {
@@ -31,9 +19,9 @@ fn share(part: u64, whole: u64, w: u32) -> u32 {
 pub fn bar_elements(rect: Rect, load: &LoadView) -> Vec<UiElement> {
     let hard = u64::from(load.hard_g);
     let fill = if load.mass_g > u64::from(load.soft_g) {
-        HEAVY
+        theme::WARN
     } else {
-        LIGHT
+        theme::GOOD
     };
     let mark = |at: u32, fill| UiElement::Panel {
         x: rect.x + at.min(rect.w.saturating_sub(2)) as i32,
@@ -43,22 +31,25 @@ pub fn bar_elements(rect: Rect, load: &LoadView) -> Vec<UiElement> {
         fill,
     };
     vec![
-        UiElement::Panel {
-            x: rect.x,
-            y: rect.y.max(0) as u32,
-            w: rect.w,
-            h: rect.h,
-            fill: TRACK,
+        UiElement::Frame {
+            rect,
+            fill: theme::TRACK,
+            edge: theme::TRACK,
+            radius: 4,
+            raised: false,
         },
-        UiElement::Panel {
-            x: rect.x,
-            y: rect.y.max(0) as u32,
-            w: share(load.mass_g, hard, rect.w),
-            h: rect.h,
+        UiElement::Frame {
+            rect: Rect {
+                w: share(load.mass_g, hard, rect.w),
+                ..rect
+            },
             fill,
+            edge: fill,
+            radius: 4,
+            raised: false,
         },
-        mark(share(u64::from(load.soft_g), hard, rect.w), SOFT_MARK),
-        mark(rect.w, HARD_MARK),
+        mark(share(u64::from(load.soft_g), hard, rect.w), theme::TEXT),
+        mark(rect.w, theme::BAD),
     ]
 }
 

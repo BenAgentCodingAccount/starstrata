@@ -107,6 +107,26 @@ fn on_key_menu_open_arrow_left_pushes_left() {
 }
 
 #[test]
+fn in_an_arrows_only_menu_a_and_d_do_nothing() {
+    let mut handler = WinitInputHandler {
+        menu_open: true,
+        arrows_only: true,
+        ..Default::default()
+    };
+    use KeyCode as K;
+    for code in [K::KeyA, K::KeyD, K::ArrowLeft, K::ArrowRight, K::KeyW] {
+        handler.on_key_inner(
+            winit::keyboard::PhysicalKey::Code(code),
+            winit::event::ElementState::Pressed,
+            false,
+            ModifiersState::empty(),
+        );
+    }
+    use StarstrataInput as I;
+    assert_eq!(handler.inputs, vec![I::Left, I::Right, I::Up]);
+}
+
+#[test]
 fn on_key_menu_open_arrow_right_pushes_right() {
     let mut handler = WinitInputHandler {
         menu_open: true,

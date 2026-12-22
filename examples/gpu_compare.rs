@@ -104,6 +104,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         selected: Some(0),
         size: 1600,
         closable: false,
+        look: Default::default(),
+        hint: String::new(),
     });
     snapshot.debug_text = "tick 0\npos 90,90".to_string();
 

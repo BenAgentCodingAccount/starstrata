@@ -1,0 +1,418 @@
+//! Every window drawn as the game draws it, with no window to draw in: a
+//! check that each is whole on the screen with none of its words cut, at
+//! the size the game opens at and the smallest it supports.
+//!
+//! With `STARSTRATA_UI_PICTURES` set to a folder, each is also written
+//! there as a PNG, to look over after changing how windows look.
+
+use std::io;
+use std::path::Path;
+
+use starstrata::game::world::Position;
+use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
+use starstrata::render::graphics::framebuffer::FrameBuffer;
+use starstrata::render::graphics::ui_draw::element_menu_layout;
+use starstrata::render::graphics::GraphicsRenderer;
+use starstrata::render::graphics_errors::GraphicsError;
+use starstrata::render::mouse::{ContextMenu, LookScreen};
+use starstrata::render::snapshot::RenderSnapshot;
+use starstrata::render::ui::{Popup, QuantityPrompt, Rect, UiElement};
+use starstrata::render::{RenderTarget, StarstrataInput as I};
+
+use super::*;
+
+/// The sizes: as the game opens on a 2560 x 1440 screen, and small.
+const SIZES: [(u32, u32); 2] = [(2176, 1224), (1280, 720)];
+
+/// A graphics renderer that draws into memory.
+pub(super) struct Offscreen {
+    assets: RenderAssets,
+    camera: Camera,
+    size: (u32, u32),
+}
+
+impl Offscreen {
+    fn picture(&mut self, snapshot: &RenderSnapshot) -> FrameBuffer {
+        let mut fb = FrameBuffer::new(self.size.0, self.size.1).unwrap();
+        draw_frame_cpu(&mut self.assets, snapshot, &self.camera, &mut fb).unwrap();
+        fb
+    }
+}
+
+impl GraphicsRenderer for Offscreen {
+    fn draw(&mut self, _: &RenderSnapshot) -> Result<(), GraphicsError> {
+        Ok(())
+    }
+
+    fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError> {
+        self.size = (width, height);
+        Ok(())
+    }
+
+    fn width(&self) -> u32 {
+        self.size.0
+    }
+
+    fn height(&self) -> u32 {
+        self.size.1
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+
+    fn camera_mut(&mut self) -> &mut Camera {
+        &mut self.camera
+    }
+
+    fn assets_mut(&mut self) -> &mut RenderAssets {
+        &mut self.assets
+    }
+
+    fn assets(&self) -> &RenderAssets {
+        &self.assets
+    }
+}
+
+impl RenderTarget for Offscreen {
+    fn draw_snapshot(&mut self, _: &RenderSnapshot) -> io::Result<()> {
+        Ok(())
+    }
+
+    fn resize(&mut self, width: u32, height: u32) -> io::Result<()> {
+        self.size = (width, height);
+        Ok(())
+    }
+
+    fn width(&self) -> u32 {
+        self.size.0
+    }
+
+    fn height(&self) -> u32 {
+        self.size.1
+    }
+
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+}
+
+/// The game in a window of its own.
+struct Shown {
+    engine: GameEngine,
+    backend: RenderBackend,
+    handler: WinitInputHandler,
+    ui: UiState,
+    _dir: tempfile::TempDir,
+}
+
+impl Shown {
+    /// The demo as it starts, someone possessed; without `sprites` only the
+    /// font is loaded.
+    fn new((w, h): (u32, u32), sprites: bool) -> Self {
+        let mut engine = GameEngine::new_demo_scene();
+        engine.tick();
+        let offscreen = Offscreen {
+            assets: RenderAssets::new(),
+            camera: Camera::new(w, h),
+            size: (w, h),
+        };
+        let mut backend = RenderBackend::new(Box::new(offscreen));
+        if sprites {
+            glue::load_graphics_assets(&mut backend, engine.defs());
+        } else {
+            let font = include_bytes!("../../../assets/fonts/default.ttf");
+            let renderer = glue::graphics_renderer(&mut backend).unwrap();
+            renderer.assets_mut().load_font(font).unwrap();
+        }
+        glue::start_camera(&mut backend, &engine);
+        let dir = tempfile::tempdir().unwrap();
+        let ui = UiState {
+            options_path: dir.path().join("starstrata.toml"),
+            start_tiles: 12,
+            ..UiState::default()
+        };
+        Self {
+            engine,
+            backend,
+            handler: WinitInputHandler {
+                window_size: (w, h),
+                ..Default::default()
+            },
+            ui,
+            _dir: dir,
+        }
+    }
+
+    /// Everyone selected in the free camera, all that is owned counted.
+    fn free(&mut self) {
+        self.engine.release_player();
+        self.ui.resources.prefs.count_owned = true;
+        let people = self.engine.people_in_view();
+        let ours = people.iter().filter(|p| self.engine.can_command(p.who));
+        for person in ours.collect::<Vec<_>>() {
+            self.ui.selection.click(Some(person.id), true);
+        }
+    }
+
+    fn send(&mut self, inputs: &[I]) {
+        self.handler.inputs.extend_from_slice(inputs);
+        route_inputs(
+            &mut self.engine,
+            &mut self.backend,
+            &mut self.handler,
+            &mut self.ui,
+        );
+    }
+
+    /// Put the mouse at `at`.
+    fn point(&mut self, (x, y): (i32, i32)) {
+        self.handler.cursor = Some((f64::from(x), f64::from(y)));
+        self.handler.cursor_moved = true;
+        menu_mouse::hover(
+            &self.engine,
+            &mut self.backend,
+            &mut self.handler,
+            &mut self.ui,
+        );
+    }
+
+    fn click(&mut self, (x, y): (i32, i32), right: bool) {
+        self.send(&[if right {
+            I::MouseRight { x, y }
+        } else {
+            I::MouseLeft { x, y }
+        }]);
+    }
+
+    /// The pixel in the middle of the view-grid tile `at`.
+    fn on(&mut self, at: Position) -> (i32, i32) {
+        let cam = glue::camera(&mut self.backend).unwrap();
+        let (x, y) = cam.world_to_screen(f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
+        (x as i32, y as i32)
+    }
+
+    /// Where the words `text` were last drawn.
+    fn find(&mut self, text: &str) -> (i32, i32) {
+        let drawn = self.compose().ui;
+        let on = drawn.iter().rev().find_map(|e| match e {
+            UiElement::Label { rect, text: t, .. } if t == text => Some(rect.centre()),
+            _ => None,
+        });
+        on.unwrap_or_else(|| panic!("{text} is drawn"))
+    }
+
+    fn compose(&mut self) -> RenderSnapshot {
+        frame::compose_frame(
+            &mut self.engine,
+            &mut self.backend,
+            &self.handler,
+            &mut self.ui,
+            0,
+        )
+    }
+
+    /// What of `drawn` is off the screen, and which words were cut.
+    fn faults(&mut self, drawn: &[UiElement]) -> Vec<String> {
+        let win = (self.backend.width(), self.backend.height());
+        let renderer = glue::graphics_renderer(&mut self.backend).unwrap();
+        let font = renderer.assets().font.as_ref().unwrap();
+        let whole = |r: Rect| {
+            r.x >= 0 && r.y >= 0 && r.right() <= win.0 as i32 && r.bottom() <= win.1 as i32
+        };
+        let mut out = Vec::new();
+        for element in drawn {
+            match element {
+                UiElement::Frame { rect, .. } if !whole(*rect) => out.push(format!("{rect:?}")),
+                UiElement::Label {
+                    rect, size, text, ..
+                } => {
+                    let wide = font.measure_text(text, *size as f32 / 100.0).0;
+                    if wide > rect.w || !whole(*rect) {
+                        out.push(format!("{text:?}: {wide} in {}", rect.w));
+                    }
+                }
+                UiElement::Menu { title, .. } => {
+                    let layout = element_menu_layout(font, element, win).unwrap();
+                    if !whole(layout.panel) {
+                        out.push(format!("{title}: {:?}", layout.panel));
+                    }
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+}
+
+type Scene = (&'static str, fn(&mut Shown));
+
+/// Every window, and how to come to it.
+const SCENES: [Scene; 26] = [
+    ("possessed", |_| {}),
+    ("free", |s| s.free()),
+    ("free-tooltip", |s| {
+        s.free();
+        let on = s.find("Medical items");
+        s.point(on);
+    }),
+    ("resources-menu", |s| {
+        s.free();
+        s.ui.resources.menu.open = true;
+        let medical = starstrata::game::view::ResourceGroup::Medical;
+        s.ui.resources.menu.expanded = Some(medical);
+        let on = s.find("Fuel and batteries  ▼");
+        s.point(on);
+    }),
+    ("build-walls", |s| {
+        s.free();
+        s.send(&[I::Build]);
+        let on = s.find("Doors & Power");
+        s.point(on);
+    }),
+    ("build-furniture", |s| {
+        s.free();
+        s.send(&[I::Build]);
+        let on = s.find("Furniture & Medical");
+        s.click(on, false);
+    }),
+    ("build-orders", |s| {
+        s.free();
+        s.send(&[I::Build, I::Left, I::Down]);
+    }),
+    ("build-tool", |s| {
+        s.free();
+        s.send(&[I::Build, I::Confirm, I::CycleAtmosOverlay]);
+    }),
+    ("orders", |s| {
+        s.free();
+        let at = s.engine.people_in_view()[0].middle;
+        let tile = |v: i64| v as f32 / starstrata::game::grid::TRANSFORM_UNITS_PER_TILE as f32;
+        let cam = glue::camera(&mut s.backend).unwrap();
+        let (x, y) = cam.world_to_screen(tile(at.0), tile(at.1));
+        s.click((x as i32, y as i32), true);
+    }),
+    ("escape", |s| s.send(&[I::Back])),
+    ("escape-help", |s| {
+        s.send(&[I::Back, I::Down, I::Down, I::Down, I::Confirm])
+    }),
+    ("escape-settings", |s| {
+        s.send(&[I::Back, I::Up, I::Up, I::Confirm])
+    }),
+    ("escape-exit", |s| s.send(&[I::Back, I::Up, I::Confirm])),
+    ("escape-save", |s| {
+        s.send(&[I::Back, I::Down, I::Confirm]);
+        s.send(&['m', 'a', 'r', 's'].map(I::TextChar));
+    }),
+    ("escape-load", |s| {
+        let saves = (0..40).map(|i| format!("Station {i}")).collect();
+        let menu = starstrata::render::ui::EscapeMenu::open_load(12, vec![], saves, "".into());
+        s.ui.screens.push(menu);
+    }),
+    ("dead", |s| {
+        s.ui.screens
+            .push(starstrata::render::ui::DeathScreen::default())
+    }),
+    ("debug-menu", |s| {
+        s.send(&[I::ToggleDebugMenu]);
+        s.ui.view.path_debug = true;
+        let on = s.find("Crew paths");
+        s.point(on);
+    }),
+    ("skills", |s| {
+        s.free();
+        s.send(&[I::ToggleSkills]);
+    }),
+    ("inventory", |s| {
+        s.send(&[I::ToggleInventory, I::ToggleSkills]);
+        let boxes = s.engine.ground_items();
+        if let Some(item) = boxes.first() {
+            s.ui.inventory.open_container(item.id);
+        }
+    }),
+    ("inventory-menu", |s| {
+        s.send(&[I::ToggleInventory]);
+        let on = s.find("Jumpsuit");
+        s.click((on.0, on.1 + 24), true);
+    }),
+    ("inventory-prompt", |s| {
+        s.send(&[I::ToggleInventory]);
+        let prompt = QuantityPrompt::new("Drop how many Steel Sheet?", 20);
+        s.ui.inventory.screen.popup = Some(Popup::Prompt { item: 1, prompt });
+    }),
+    ("context-menu", |s| {
+        let at = s.engine.player_position().unwrap();
+        let on = s.on(at);
+        s.click(on, true);
+    }),
+    ("context-menu-corner", |s| {
+        let at = s.engine.player_position().unwrap();
+        let look = s.engine.look_at(at.x, at.y).unwrap();
+        let rows = starstrata::render::snapshot::site_menu_at(&s.engine, at.x, at.y + 1);
+        let corner = (s.backend.width() as i32 - 5, s.backend.height() as i32 - 5);
+        s.ui.screens.push(ContextMenu::open(&look, corner, &rows));
+    }),
+    ("look", |s| {
+        let at = s.engine.player_position().unwrap();
+        let look = s.engine.look_at(at.x, at.y).unwrap();
+        s.ui.screens.push(LookScreen::detailed(&look));
+    }),
+    ("scan", |s| {
+        let player = s.engine.player().unwrap();
+        let scan = s.engine.scan_of(player).unwrap();
+        let title = "Health analyzer: you".to_string();
+        let screen = LookScreen::scan(s.engine.defs(), &scan, title);
+        s.ui.screens.push(screen);
+    }),
+    ("possessed-build", |s| {
+        s.send(&[I::Build]);
+        let helm = starstrata::render::ui::HelmScreen::open(
+            false,
+            Err("Too far from a port"),
+            s.engine.transit_checks(),
+        );
+        if !s.ui.screens.any_open() {
+            s.ui.screens.push(helm);
+        }
+    }),
+];
+
+/// Draw one window at one size; what is wrong with it.
+fn check((name, set_up): Scene, size: (u32, u32), folder: Option<&Path>) -> Vec<String> {
+    let mut shown = Shown::new(size, folder.is_some());
+    set_up(&mut shown);
+    let drawn = shown.compose();
+    if let Some(folder) = folder {
+        let any = shown.backend.as_any_mut();
+        let offscreen = any.downcast_mut::<Offscreen>().unwrap();
+        let fb = offscreen.picture(&drawn);
+        let path = folder.join(format!("{name}-{}.png", size.0));
+        let kind = image::ColorType::Rgba8;
+        image::save_buffer(path, fb.as_bytes(), size.0, size.1, kind).unwrap();
+    }
+    let faults = shown.faults(&drawn.ui).into_iter();
+    faults.map(|f| format!("{name} at {size:?}: {f}")).collect()
+}
+
+#[test]
+fn every_window_is_whole_and_none_of_its_words_are_cut() {
+    let folder = std::env::var_os("STARSTRATA_UI_PICTURES");
+    let folder = folder.as_deref().map(Path::new);
+    // A few at a time.
+    const AT_ONCE: usize = 6;
+    let faults = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..AT_ONCE)
+            .map(|n| {
+                scope.spawn(move || {
+                    let mine = SCENES.into_iter().skip(n).step_by(AT_ONCE);
+                    let sizes = mine.flat_map(|scene| SIZES.map(|size| (scene, size)));
+                    let found = sizes.flat_map(|(scene, size)| check(scene, size, folder));
+                    found.collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        let found = workers.into_iter().flat_map(|w| w.join().unwrap());
+        found.collect::<Vec<_>>()
+    });
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}

@@ -57,7 +57,7 @@ pub(super) fn compose_frame(
     if let Some(cam) = camera(backend) {
         starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);
     }
-    push_atmos_legend(&mut snapshot);
+    push_atmos_legend(&mut snapshot, backend.width());
     // Path dots go first so they draw behind the overlay and menus.
     if ui.view.path_debug {
         push_crew_paths(&mut snapshot);
@@ -71,12 +71,13 @@ pub(super) fn compose_frame(
         let doll = starstrata::render::health_hud::health_doll(&view, size, ui.target);
         snapshot.ui.extend(doll);
     }
+    let top = super::top_hud::elements(snapshot.level, engine, backend, handler, ui);
+    snapshot.ui.extend(top);
     // The resource readout, under the inventory too.
-    super::resource_panel::refresh(engine, ui);
+    super::resource_panel::refresh(engine, backend, ui);
     let resources = super::resource_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(resources);
     push_inventory(&mut snapshot, engine, backend, handler, ui);
-    push_screens(&mut snapshot, engine, backend, ui);
     update_hover(engine, backend, handler, ui);
     push_hover(&mut snapshot, engine, backend, ui);
     let dragged = ui.selection.box_elements(handler, backend);
@@ -86,8 +87,6 @@ pub(super) fn compose_frame(
             starstrata::render::ui::action_bar_elements(action, backend.width(), backend.height());
         snapshot.ui.extend(bar);
     }
-    let top = super::top_hud::elements(snapshot.level, engine, backend, handler, ui);
-    snapshot.ui.extend(top);
     if engine.player().is_none() {
         super::rts_bar::refresh_alerts(engine, ui);
     }
@@ -102,25 +101,22 @@ pub(super) fn compose_frame(
     // Over every other panel.
     let debug = super::debug_menu::elements(engine, backend, handler, ui);
     snapshot.ui.extend(debug);
+    // An open screen has all the input, so it is over them all.
+    push_screens(&mut snapshot, engine, backend, ui);
     push_message(&mut snapshot, engine, backend, ui);
     push_crosshair(&mut snapshot, engine, backend, handler, ui);
     snapshot
 }
 
 /// The F5 legend, while the atmosphere overlay is on.
-fn push_atmos_legend(snapshot: &mut RenderSnapshot) {
+fn push_atmos_legend(snapshot: &mut RenderSnapshot, win_w: u32) {
     let label = match snapshot.atmos_overlay {
         AtmosOverlayMode::Off => return,
-        AtmosOverlayMode::Pressure => "Overlay: pressure (F5)",
-        AtmosOverlayMode::Temperature => "Overlay: temperature (F5)",
+        AtmosOverlayMode::Pressure => "Overlay: pressure  ·  F5 for the next",
+        AtmosOverlayMode::Temperature => "Overlay: temperature  ·  F5 to stop",
     };
-    snapshot.ui.push(UiElement::Text {
-        x: 10,
-        y: 10,
-        size: TEXT_SIZE,
-        color: (255, 255, 255, 255),
-        text: label.to_string(),
-    });
+    let badge = starstrata::render::hud::overlay_badge(label.to_string(), win_w);
+    snapshot.ui.push(badge);
 }
 
 /// F4: each crew member's path as dots, coloured by role.

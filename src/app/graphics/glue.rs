@@ -52,6 +52,12 @@ pub(super) fn graphics_renderer(backend: &mut RenderBackend) -> Option<&mut dyn 
             .downcast_mut::<WgpuRenderer>()
             .map(|r| r as &mut dyn GraphicsRenderer);
     }
+    #[cfg(test)]
+    if any.is::<super::pictures::Offscreen>() {
+        return any
+            .downcast_mut::<super::pictures::Offscreen>()
+            .map(|r| r as &mut dyn GraphicsRenderer);
+    }
     any.downcast_mut::<SoftbufferRenderer>()
         .map(|r| r as &mut dyn GraphicsRenderer)
 }
@@ -136,47 +142,6 @@ pub(super) fn player_at(engine: &GameEngine) -> Option<starstrata::render::mouse
     })
 }
 
-/// A menu element moved, if needed, so all of it is on screen.
-pub(super) fn fit_on_screen(backend: &mut RenderBackend, element: UiElement) -> UiElement {
-    use starstrata::render::graphics::ui_draw::element_menu_layout;
-    let (fb_w, fb_h) = (backend.width() as i32, backend.height() as i32);
-    let Some(renderer) = graphics_renderer(backend) else {
-        return element;
-    };
-    let Some(font) = renderer.assets().font.as_ref() else {
-        return element;
-    };
-    let Some(layout) = element_menu_layout(font, &element) else {
-        return element;
-    };
-    let dx = (fb_w - (layout.panel_x + layout.panel_w as i32)).min(0);
-    let dy = (fb_h - (layout.panel_y + layout.panel_h as i32)).min(0);
-    match element {
-        UiElement::Menu {
-            anchor,
-            x,
-            y,
-            title,
-            rows,
-            dimmed,
-            selected,
-            size,
-            closable,
-        } => UiElement::Menu {
-            anchor,
-            x: (x + dx).max(0),
-            y: (y as i32 + dy).max(0) as u32,
-            title,
-            rows,
-            dimmed,
-            selected,
-            size,
-            closable,
-        },
-        other => other,
-    }
-}
-
 /// Where framebuffer pixel `(fx, fy)` lands on a menu element
 /// ([`MenuHit::Outside`] when no font is loaded to lay it out).
 pub(super) fn menu_hit(
@@ -185,8 +150,9 @@ pub(super) fn menu_hit(
     fx: f32,
     fy: f32,
 ) -> MenuHit {
+    let win = (backend.width(), backend.height());
     let Some(font) = graphics_renderer(backend).and_then(|r| r.assets().font.as_ref()) else {
         return MenuHit::Outside;
     };
-    starstrata::render::graphics::ui_draw::menu_hit(font, element, fx as i32, fy as i32)
+    starstrata::render::graphics::ui_draw::menu_hit(font, element, win, (fx as i32, fy as i32))
 }

@@ -33,11 +33,8 @@ fn each_row_says_its_level_and_what_it_does() {
         sheet: Some(sheet(7)),
     };
     let texts: Vec<String> = skills_elements(&view, WIN, None)
-        .into_iter()
-        .filter_map(|e| match e {
-            UiElement::Text { text, .. } => Some(text),
-            _ => None,
-        })
+        .iter()
+        .filter_map(|e| e.text().map(str::to_string))
         .collect();
     for want in [
         "Engineering",
@@ -53,7 +50,7 @@ fn each_row_says_its_level_and_what_it_does() {
     // Four bars of ten segments each.
     let panels = skills_elements(&view, WIN, None)
         .into_iter()
-        .filter(|e| matches!(e, UiElement::Panel { h: 7, .. }))
+        .filter(|e| matches!(e, UiElement::Frame { rect, .. } if rect.h == 10))
         .count();
     assert_eq!(panels, 40);
 }
@@ -80,11 +77,29 @@ fn with_several_a_row_of_names_picks_whose_sheet() {
 }
 
 #[test]
+fn every_name_shows_on_as_many_lines_as_they_need() {
+    let view = SkillsPanelView {
+        people: (0..12).map(|id| (id, "Quartermaster".into())).collect(),
+        sheet: Some(sheet(0)),
+    };
+    let win = (1280, 720);
+    let panel = panel_rect(&view, win);
+    assert!(panel.bottom() <= 720);
+    let names = chooser_rects(&view, win);
+    assert_eq!(names.len(), 12);
+    for (id, r) in names {
+        assert!(r.x >= panel.x && r.right() <= panel.right());
+        assert_eq!(chooser_at(&view, win, r.centre()), Some(id));
+    }
+}
+
+#[test]
 fn nobody_to_show_says_so_and_the_tab_sits_beside_the_inventory_s() {
     let view = SkillsPanelView::default();
     let hint = skills_elements(&view, WIN, None)
-        .into_iter()
-        .any(|e| matches!(e, UiElement::Text { text, .. } if text.starts_with("Select someone")));
+        .iter()
+        .filter_map(UiElement::text)
+        .any(|text| text.starts_with("Select someone"));
     assert!(hint);
     let tab = skills_tab_rect(WIN);
     let inventory = tab_rect(WIN);

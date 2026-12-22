@@ -3,6 +3,7 @@
 use super::super::*;
 use crate::game::equipment::{Hand, ItemPlace, Refusal};
 use crate::game::view::{LoadView, StorageUse};
+use crate::render::ui::Rect;
 
 /// A framebuffer the size of the fallback window.
 pub const WIN: (u32, u32) = (1280, 720);

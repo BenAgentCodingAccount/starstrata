@@ -11,8 +11,7 @@ use starstrata::render::ui::{
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::super::glue::fit_on_screen;
-use super::{hit, Cx, Outcome, Screen};
+use super::{Cx, Outcome, Screen};
 
 /// The window's size in framebuffer pixels.
 fn win(backend: &RenderBackend) -> (u32, u32) {
@@ -24,13 +23,7 @@ impl Screen for InventoryScreen {
         let Some(view) = InventoryView::of_player(engine, &self.open) else {
             return Vec::new();
         };
-        let mut elements = InventoryScreen::elements(self, &view, win(backend));
-        if matches!(self.popup, Some(Popup::Menu(_))) {
-            if let Some(menu) = elements.pop() {
-                elements.push(fit_on_screen(backend, menu));
-            }
-        }
-        elements
+        InventoryScreen::elements(self, &view, win(backend))
     }
 
     /// The open popup's row (hover and the wheel move it).
@@ -49,13 +42,17 @@ impl Screen for InventoryScreen {
         cx: &mut Cx,
     ) -> Outcome {
         let input = match (click, &self.popup) {
-            (Some((fx, fy)), Some(_)) => {
-                InvInput::Popup(match hit(self, fx, fy, cx.engine, cx.backend) {
-                    MenuHit::Outside | MenuHit::Close => PopupHit::Outside,
-                    MenuHit::Panel => PopupHit::Panel,
-                    MenuHit::Row(row) => PopupHit::Row(row),
-                })
-            }
+            (Some(at), Some(_)) => InvInput::Popup(match self.hit(at, cx.engine, cx.backend) {
+                MenuHit::Outside | MenuHit::Close => PopupHit::Outside,
+                MenuHit::Panel => PopupHit::Panel,
+                MenuHit::Page(row) => {
+                    if let Some(selected) = self.selected() {
+                        *selected = row;
+                    }
+                    PopupHit::Panel
+                }
+                MenuHit::Row(row) => PopupHit::Row(row),
+            }),
             (Some((fx, fy)), None) => InvInput::Click {
                 at: (fx as i32, fy as i32),
                 right: matches!(input, StarstrataInput::MouseRight { .. }),

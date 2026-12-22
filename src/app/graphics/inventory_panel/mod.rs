@@ -18,7 +18,7 @@ use starstrata::render::ui::{
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::glue::window_to_fb;
-use super::screens::{hit, Cx, Outcome, Screen};
+use super::screens::{Cx, Outcome, Screen};
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -157,7 +157,7 @@ pub(super) fn click(
     let on_panel = layout.panel.contains(x, y);
     let on_popup = panel.popup_open()
         && !matches!(
-            hit(&panel.screen, fb.0, fb.1, engine, backend),
+            Screen::hit(&panel.screen, fb, engine, backend),
             MenuHit::Outside
         );
     if !on_panel && !on_popup {
@@ -247,7 +247,7 @@ pub(super) fn follow_mouse(
         return;
     }
     Screen::point(&mut panel.screen, fb, engine, backend);
-    if let MenuHit::Row(row) = hit(&panel.screen, fb.0, fb.1, engine, backend) {
+    if let MenuHit::Row(row) = Screen::hit(&panel.screen, fb, engine, backend) {
         if let Some(selected) = panel.screen.selected() {
             *selected = row;
         }

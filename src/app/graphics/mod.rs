@@ -2,6 +2,7 @@
 //! that winit runs; each step it takes lives in its own module.
 
 mod build_mode;
+mod build_palette;
 mod camera_mode;
 mod click;
 mod clock;
@@ -15,6 +16,8 @@ mod held;
 mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
+#[cfg(test)]
+mod pictures;
 mod possession;
 mod resource_panel;
 mod rts_bar;

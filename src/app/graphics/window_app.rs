@@ -123,6 +123,7 @@ impl GraphicsApp {
         super::death_input::after_deaths(&mut self.engine, &mut self.ui);
         self.handler.menu_open = self.ui.screens.any_open();
         self.handler.text_entry = self.ui.screens.wants_text();
+        self.handler.arrows_only = self.ui.screens.arrows_only();
         UpdateResult::Running { ticked, panning }
     }
 

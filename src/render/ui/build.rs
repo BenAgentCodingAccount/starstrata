@@ -87,7 +87,7 @@ impl BuildScreen {
         let formatted_rows: Vec<String> = self
             .rows
             .iter()
-            .map(|row| format!("{} — {}", row.label, row.cost))
+            .map(|row| format!("{}\t{}", row.label, row.cost))
             .collect();
         let dimmed: Vec<bool> = self.rows.iter().map(|row| !row.affordable).collect();
         let selected = if self.rows.is_empty() {
@@ -99,12 +99,14 @@ impl BuildScreen {
             anchor: Anchor::Center,
             x: (win_w / 2) as i32,
             y: win_h / 2,
-            title: "Build (Enter: place, Esc: close)".to_string(),
+            title: "Build".to_string(),
             rows: formatted_rows,
             dimmed,
             selected,
             size: 1800,
             closable: true,
+            look: MenuLook::List,
+            hint: "Enter: place    Esc: close".to_string(),
         }]
     }
 }

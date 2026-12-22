@@ -5,22 +5,18 @@
 //! (`src/app/graphics/debug_menu/`). A new debug tool is a new
 //! [`DebugTool`].
 
-use super::inventory::{Rect, MARGIN};
-use super::{filled, line, UiElement};
+use super::widgets::{self, boxed, heading, label, titled_window, Look};
+use super::{theme, Align, Rect, UiElement};
 
 /// The menu's width.
-pub const DEBUG_MENU_W: u32 = 460;
+pub const DEBUG_MENU_W: u32 = 560;
 /// Where it starts: under the badges in the top-right corner.
-const TOP: i32 = 126;
-const PAD: i32 = 12;
-const TITLE_H: i32 = 32;
-const HEADING_H: i32 = 22;
-const ROW_H: i32 = 38;
-const CHAR_W: i32 = 8;
-const TEXT: (u8, u8, u8, u8) = (230, 235, 255, 255);
-const DIM: (u8, u8, u8, u8) = (160, 170, 195, 255);
-const OFF: (u8, u8, u8, u8) = (110, 118, 140, 255);
-const ON: (u8, u8, u8, u8) = (110, 210, 130, 255);
+const TOP: i32 = 140;
+const PAD: i32 = theme::PAD;
+const HEADING_H: i32 = 32;
+/// How tall a row is at least and at most, the space under it included:
+/// less where the window is short.
+const ROW_H: (i32, i32) = (42, 54);
 
 /// Something the debug menu does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,14 +137,23 @@ pub struct DebugMenuView {
     pub possessed: bool,
 }
 
+/// How tall a row is in a window `win_h` tall, and all of the menu.
+fn heights(win_h: u32) -> (i32, i32) {
+    let rows = (DebugTool::VIEWS.len() + DebugTool::ACTIONS.len()) as i32;
+    let rest = theme::TITLE_H + 2 * HEADING_H + PAD;
+    let room = win_h as i32 - 2 * theme::SCREEN_MARGIN - rest;
+    let row = (room / rows).clamp(ROW_H.0, ROW_H.1);
+    (row, rest + rows * row)
+}
+
 /// The menu's box in a window of `win`: down the right side, moved up in a
 /// window too short for it.
 pub fn debug_menu_rect((win_w, win_h): (u32, u32)) -> Rect {
-    let rows = (DebugTool::VIEWS.len() + DebugTool::ACTIONS.len()) as i32;
-    let h = TITLE_H + 2 * HEADING_H + rows * ROW_H + PAD;
+    let h = heights(win_h).1;
+    let margin = theme::SCREEN_MARGIN;
     Rect {
-        x: (win_w as i32 - DEBUG_MENU_W as i32 - MARGIN).max(0),
-        y: TOP.min(win_h as i32 - h).max(0),
+        x: (win_w as i32 - DEBUG_MENU_W as i32 - margin).max(0),
+        y: TOP.min(win_h as i32 - margin - h).max(0),
         w: DEBUG_MENU_W,
         h: h as u32,
     }
@@ -157,7 +162,8 @@ pub fn debug_menu_rect((win_w, win_h): (u32, u32)) -> Rect {
 /// The top of the two headings, and every row's box.
 fn layout(win: (u32, u32)) -> ([i32; 2], Vec<(DebugTool, Rect)>) {
     let r = debug_menu_rect(win);
-    let mut y = r.y + TITLE_H;
+    let row_h = heights(win.1).0;
+    let mut y = r.y + theme::TITLE_H;
     let mut headings = [0; 2];
     let mut rows = Vec::new();
     for (heading, tools) in headings
@@ -168,13 +174,13 @@ fn layout(win: (u32, u32)) -> ([i32; 2], Vec<(DebugTool, Rect)>) {
         y += HEADING_H;
         for &tool in tools {
             let rect = Rect {
-                x: r.x + 4,
+                x: r.x + PAD,
                 y,
-                w: DEBUG_MENU_W - 8,
-                h: ROW_H as u32 - 2,
+                w: DEBUG_MENU_W - 2 * PAD as u32,
+                h: row_h as u32 - 6,
             };
             rows.push((tool, rect));
-            y += ROW_H;
+            y += row_h;
         }
     }
     (headings, rows)
@@ -199,15 +205,14 @@ pub fn debug_menu_elements(
 ) -> Vec<UiElement> {
     let r = debug_menu_rect(win);
     let (headings, rows) = layout(win);
-    let mut out = vec![
-        filled(r, (18, 22, 34, 240)),
-        line((r.x + PAD, r.y + 9), 1500, TEXT, "Debug menu  (F1 closes)"),
-    ];
+    let mut out = titled_window(r, "Debug menu", cursor);
+    let inside = r.inset(PAD, 0);
     for (y, title) in headings
         .into_iter()
         .zip(["Views: click to switch", "Actions: click to do"])
     {
-        out.push(line((r.x + PAD, y + 4), 1200, DIM, title));
+        let line = Rect::new(inside.x, y, inside.w as i32, HEADING_H);
+        out.extend(heading(line, title));
     }
     let under = cursor.and_then(|at| debug_tool_at(win, at));
     for (tool, rect) in rows {
@@ -221,32 +226,34 @@ fn row(tool: DebugTool, r: Rect, view: &DebugMenuView, hovered: bool) -> Vec<UiE
     let text = tool.text();
     let on = view.on.contains(&tool);
     let usable = view.possessed || !tool.needs_body();
-    let fill = match (on, hovered && usable) {
-        (true, false) => (40, 62, 110, 240),
-        (true, true) => (54, 84, 150, 240),
-        (false, true) => (58, 64, 86, 240),
-        (false, false) => (28, 32, 46, 240),
-    };
-    let (name_color, about_color) = if usable { (TEXT, DIM) } else { (OFF, OFF) };
+    let look = if usable { Look::on(on) } else { Look::Off };
+    let (fill, edge, color) = look.colors(hovered && usable);
     let state = match (DebugTool::VIEWS.contains(&tool), on) {
-        (true, true) => Some(("ON", ON)),
-        (true, false) => Some(("off", OFF)),
+        (true, true) => Some(("ON", theme::TEXT)),
+        (true, false) => Some(("off", theme::TEXT_OFF)),
         (false, _) => None,
     };
-    let right = |text: &str| r.right() - 8 - text.len() as i32 * CHAR_W;
-    let about = if usable {
-        text.about
-    } else {
-        "Possess someone first (double-click them)"
+    let (about, about_color) = match (usable, on) {
+        (true, true) => (text.about, theme::TEXT),
+        (true, false) => (text.about, theme::TEXT_DIM),
+        (false, _) => ("Possess someone first (double-click them)", theme::TEXT_OFF),
+    };
+    let half = r.h as i32 / 2;
+    let line = |y: i32| Rect::new(r.x + 12, r.y + y, r.w as i32 - 24, half - 1);
+    let (upper, lower) = (line(2), line(half - 1));
+    let small = theme::SMALL;
+    let words = Rect {
+        w: lower.w - widgets::text_width(text.key, small) as u32 - 10,
+        ..lower
     };
     let mut out = vec![
-        filled(r, fill),
-        line((r.x + 8, r.y + 3), 1400, name_color, text.name),
-        line((r.x + 8, r.y + 20), 1100, about_color, about),
-        line((right(text.key), r.y + 20), 1100, DIM, text.key),
+        boxed(r, fill, edge),
+        label(upper, Align::Left, theme::BODY, color, text.name),
+        label(words, Align::Left, small, about_color, about),
+        label(lower, Align::Right, small, about_color, text.key),
     ];
     if let Some((word, color)) = state {
-        out.push(line((right(word), r.y + 3), 1300, color, word));
+        out.push(label(upper, Align::Right, small, color, word));
     }
     out
 }
