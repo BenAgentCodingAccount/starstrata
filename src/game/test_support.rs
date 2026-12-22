@@ -213,11 +213,21 @@ pub(crate) fn plain_work(engine: &mut GameEngine) {
 
 /// Take away every stockpile, so their tints are not among a picture's
 /// marks.
-#[cfg(feature = "graphics")]
 pub fn clear_stockpiles(engine: &mut GameEngine) {
     for grid in engine.grids_mut().iter_mut() {
         for (_, level) in grid.levels.iter_mut() {
             level.stockpiles.clear();
         }
     }
+}
+
+/// The crew, by `PersistId`, but for whoever the game starts in.
+pub(crate) fn station_crew(engine: &GameEngine) -> Vec<Entity> {
+    let crew = crate::game::read::with::<Crew>(&engine.ecs)
+        .filter(|(e, _)| !e.contains::<crate::game::test_room::Player>());
+    let mut found: Vec<(u64, Entity)> = crew
+        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
+        .collect();
+    found.sort_unstable();
+    found.into_iter().map(|(_, who)| who).collect()
 }

@@ -10,13 +10,8 @@ fn at(x: u16, y: u16, facing: Heading) -> PlayerAt {
 
 /// A lit look at the tile of the first crew member, by `PersistId`.
 fn crew_look(engine: &mut GameEngine) -> TileLook {
-    use crate::game::world::{PersistId, Position};
-    let mut query = engine
-        .ecs
-        .query_filtered::<(&PersistId, &Position), bevy_ecs::query::With<crate::game::test_room::Crew>>();
-    let mut crew: Vec<(u64, Position)> = query.iter(&engine.ecs).map(|(i, p)| (i.0, *p)).collect();
-    crew.sort_unstable_by_key(|c| c.0);
-    let pos = crew[0].1;
+    let who = crate::game::test_support::station_crew(engine)[0];
+    let pos = *engine.ecs.get::<crate::game::world::Position>(who).unwrap();
     let mut look = engine.look_at(pos.x, pos.y).expect("their tile");
     look.light = 15;
     assert!(!look.crew.is_empty());

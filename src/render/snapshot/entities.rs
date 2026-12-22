@@ -21,7 +21,7 @@ pub fn thing_layer(kind: ThingKind) -> u8 {
     }
 }
 
-/// The terminal glyph of a thing: `@` the player, `c` crew, `h` another
+/// The terminal glyph of a thing nobody possesses: `@` the player's own body `c` crew, `h` another
 /// side's people, `!` items, and
 /// an object the first letter of its name (`R` the reactor; `?` unknown).
 pub fn thing_glyph(defs: &Defs, kind: ThingKind) -> char {
@@ -89,14 +89,21 @@ pub fn render_entities_on(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Rend
              position,
              heading,
              gear,
+             possessed,
              lying: on_side,
          }| {
             sprites.id(kind).map(|sprite| RenderEntity {
                 lying: on_side,
                 sprite,
-                glyph: thing_glyph(engine.defs(), kind),
+                glyph: match possessed {
+                    true => '@',
+                    false => thing_glyph(engine.defs(), kind),
+                },
                 position,
-                layer: thing_layer(kind),
+                layer: match possessed {
+                    true => thing_layer(ThingKind::Player),
+                    false => thing_layer(kind),
+                },
                 tint: (0, 0, 0, 0),
                 heading,
                 footprint: match kind {

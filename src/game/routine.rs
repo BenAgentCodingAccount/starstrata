@@ -19,6 +19,22 @@ pub enum CrewRole {
     Engineer,
     /// Manages supplies and storage in quarters/storage.
     Quartermaster,
+    /// Lends a hand anywhere: a bit of everything, nothing well.
+    Assistant,
+}
+
+impl CrewRole {
+    /// Every role, in the order they were added.
+    pub const ALL: [CrewRole; 3] = [Self::Engineer, Self::Quartermaster, Self::Assistant];
+
+    /// What people of it are called.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Engineer => "Engineer",
+            Self::Quartermaster => "Quartermaster",
+            Self::Assistant => "Assistant",
+        }
+    }
 }
 
 /// Axis-aligned, inclusive rectangle of tiles defining a room.

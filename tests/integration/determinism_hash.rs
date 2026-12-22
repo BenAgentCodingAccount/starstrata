@@ -360,7 +360,7 @@ fn determinism_hash_rng_state_sensitivity() {
 /// four of them face another way, and crew stand before a unit, not on it.
 /// Updated for refineries (SAVE_VERSION 79): the station has one in place of
 /// the lab, and three more reactors for it.
-const DEMO_SCENE_HASH_1000: u64 = 9497663975875099548;
+const DEMO_SCENE_HASH_1000: u64 = 9322036131779751377;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -565,7 +565,7 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// four of them face another way, and crew stand before a unit, not on it.
 /// Updated for refineries (SAVE_VERSION 79): the station has one in place of
 /// the lab, and three more reactors for it.
-const DEMO_CREW_HASH_3000: u64 = 10995379309027796905;
+const DEMO_CREW_HASH_3000: u64 = 8367527423634078060;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -768,7 +768,7 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     let reactor_count = having(|c| matches!(c, ComponentRecord::Decoration(_)));
 
     assert_eq!(player_count, 1, "exactly 1 player");
-    assert_eq!(crew_count, 4, "exactly 4 crew");
+    assert_eq!(crew_count, 5, "exactly 5 crew, the player one of them");
     assert_eq!(item_count, 5, "exactly 5 items on the ground");
     assert_eq!(
         reactor_count, 21,

@@ -31,7 +31,7 @@
         (slot: Jumpsuit, item: 25),
         (slot: Back, item: 18, contents: [(5, 10), (19, 1)]),
         (slot: Belt, item: 17, contents: [(1, 1), (24, 1), (23, 1)]),
-        (slot: Id, item: 16),
+        (slot: Id, item: 102),
         (slot: Gloves, item: 9),
         (slot: Glasses, item: 10),
         (slot: Ears, item: 11),
@@ -41,9 +41,17 @@
     (who: Crew, role: Some(Quartermaster), worn: [
         (slot: Jumpsuit, item: 26),
         (slot: Back, item: 18, contents: [(19, 1), (2, 2)]),
-        (slot: Id, item: 16),
+        (slot: Id, item: 103),
         (slot: Ears, item: 11),
         (slot: Neck, item: 15),
         (slot: Shoes, item: 14),
+    ]),
+    (who: Crew, role: Some(Assistant), worn: [
+        (slot: Jumpsuit, item: 7),
+        (slot: Back, item: 18),
+        (slot: Belt, item: 17),
+        (slot: Id, item: 104),
+        (slot: Shoes, item: 14),
+        (slot: Ears, item: 11),
     ]),
 ]

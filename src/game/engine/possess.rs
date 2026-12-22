@@ -233,11 +233,7 @@ mod tests {
 
     /// The demo's crew member with the lowest `PersistId`.
     fn crew_member(engine: &GameEngine) -> Entity {
-        crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
-            .map(|(e, _)| (e.get::<PersistId>().unwrap().0, e.id()))
-            .min()
-            .unwrap()
-            .1
+        crate::game::test_support::station_crew(engine)[0]
     }
 
     #[test]

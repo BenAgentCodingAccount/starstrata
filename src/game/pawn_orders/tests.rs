@@ -86,13 +86,7 @@ fn moves_are_walked_in_turn_then_they_stay_a_moment() {
 fn the_routine_waits_for_the_orders_and_the_grace() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    let crew = engine
-        .ecs
-        .query::<(Entity, &crate::game::world::Routine)>()
-        .iter(&engine.ecs)
-        .map(|(e, _)| e)
-        .min()
-        .unwrap();
+    let crew = crate::game::test_support::station_crew(&engine)[0];
     let here = at(&engine, crew);
     engine.order(crew, PawnOrder::Move(here));
     for _ in 0..=GRACE_TICKS {
@@ -641,8 +635,8 @@ fn the_demo_starter_is_let_go_like_any_crew_member() {
         engine.ecs.get::<crate::game::world::MoveSpeed>(who),
         Some(&crate::game::world::MoveSpeed::CREW)
     );
-    assert_eq!(crate::game::names::role_name(&engine.ecs, who), "Engineer");
-    assert!(engine.ecs.get::<crate::game::world::Routine>(who).is_none());
+    assert_eq!(crate::game::names::role_name(&engine.ecs, who), "Assistant");
+    assert!(engine.ecs.get::<crate::game::world::Routine>(who).is_some());
     let here = at(&engine, who);
     let to = here.with_xy(here.x + 3, here.y);
     engine.order(who, PawnOrder::Move(to));

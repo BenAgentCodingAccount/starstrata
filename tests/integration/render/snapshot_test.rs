@@ -203,12 +203,12 @@ fn snapshot_atmos_readout_demo() {
 
 #[test]
 fn build_snapshot_crew_debug_populated() {
-    // The demo scene has 4 crew members with roles and paths
+    // The demo scene has 5 crew members, whoever it starts in one of them, with roles and paths
     let engine = GameEngine::new_demo_scene();
     let snapshot = build_snapshot(&engine);
 
-    // Demo scene has exactly 4 crew
-    assert_eq!(snapshot.crew.len(), 4, "Demo scene should have 4 crew");
+    // Demo scene has exactly 5 crew
+    assert_eq!(snapshot.crew.len(), 5, "Demo scene should have 5 crew");
 
     // Crew should be sorted by PersistId (ascending)
     let ids: Vec<u64> = snapshot.crew.iter().map(|c| c.id).collect();

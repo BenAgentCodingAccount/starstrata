@@ -130,7 +130,7 @@ fn the_rules_refusal_shows_before_any_command_is_sent() {
     click(&mut engine, &mut screen, Spot::Slot(EquipSlot::Id));
     assert_eq!(
         worn(&engine, EquipSlot::LeftHand).as_deref(),
-        Some("ID Card")
+        Some("Assistant ID")
     );
     let tick = engine.tick_count();
     let effect = click(&mut engine, &mut screen, Spot::Slot(EquipSlot::Head));

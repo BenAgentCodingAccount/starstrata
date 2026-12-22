@@ -133,12 +133,8 @@ fn a_crew_member_follows_and_a_downed_puller_lets_go() {
     use crate::game::medical::{BodyPart, DamageKind};
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
-    let mut crew: Vec<(u64, Entity)> =
-        crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
-            .map(|(e, _)| (e.get::<PersistId>().unwrap().0, e.id()))
-            .collect();
-    crew.sort_unstable();
-    let (id, mate) = crew[0];
+    let mate = crate::game::test_support::station_crew(&engine)[0];
+    let id = engine.ecs.get::<PersistId>(mate).unwrap().0;
     // Stand them in the corridor, the player just east.
     engine
         .ecs

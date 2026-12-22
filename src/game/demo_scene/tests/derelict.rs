@@ -20,7 +20,6 @@ use crate::game::pawn_orders::{OrderQueue, PawnOrder};
 use crate::game::read::with;
 use crate::game::storage::unit_at;
 use crate::game::structure_damage::hit_tile;
-use crate::game::test_room::Crew;
 use crate::game::world::{Item, PersistId, Position, TileKind};
 use crate::game::GameEngine;
 
@@ -154,11 +153,8 @@ fn docked_at_the_derelict_crew_carry_salvage_home() {
     assert!(find_path_across(engine.grids(), engine.defs(), cabin, hold).is_some());
     // A crew member aboard the shuttle fetches a helmet from the hold.
     engine.release_player();
-    let mut crew: Vec<(u64, Entity)> = with::<Crew>(&engine.ecs)
-        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
-        .collect();
-    crew.sort_unstable();
-    let who = crew[0].1;
+    let crew = crate::game::test_support::station_crew(&engine);
+    let who = crew[0];
     engine.ecs.entity_mut(who).insert(cabin);
     let unit = unit_at(&engine.ecs, on(d, (13, 3))).unwrap();
     let helmet = engine
@@ -257,15 +253,9 @@ fn the_raider_waits_until_a_dock_joins_it_to_someone() {
     ticks(&mut engine, 100);
     assert!((5..=9).contains(&x(&engine)), "still in the engine room");
     // Crew aboard the shuttle, docked at its port.
-    let mut crew: Vec<(u64, Entity)> = with::<Crew>(&engine.ecs)
-        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id())))
-        .collect();
-    crew.sort_unstable();
+    let crew = crate::game::test_support::station_crew(&engine);
     fly_shuttle(&mut engine, AT_THE_DERELICT);
-    engine
-        .ecs
-        .entity_mut(crew[0].1)
-        .insert(on(shuttle(), (7, 9)));
+    engine.ecs.entity_mut(crew[0]).insert(on(shuttle(), (7, 9)));
     let mut left = false;
     for _ in 0..200 {
         engine.tick();

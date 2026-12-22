@@ -270,8 +270,8 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 | Entity | Sprite ID | Terminal glyph | Location |
 |--------|-----------|----------------|----------|
-| Player | 2 | `@` | Starts at (90, 90) — center of corridor |
-| Crew | 3 | `c` | Four crew with shift routines (see **Crew behavior** below) |
+| Player | 2 | `@` | Starts at (90, 90) — center of corridor; one of the crew, an Assistant |
+| Crew | 3 | `c` | Four more crew with shift routines (see **Crew behavior** below) |
 | Items | 4 | `!` | Four in storage at y=104; two in corridor at (70,90) & (110,90) |
 | Reactor | 5 | `R` | Engineering at (103, 83) |
 
@@ -281,9 +281,9 @@ The player is controlled by you. Items and the reactor are stationary. Crew foll
 
 ## Crew behavior
 
-The demo includes **4 crew members** with assigned roles and shift routines. Each crew member has:
+The demo includes **5 crew members**, the one you start in among them, with assigned roles and shift routines. Each crew member has:
 
-- **Role**: Engineer (maintains machinery in Engineering) or Quartermaster (manages supplies in Storage).
+- **Role**: Engineer (maintains machinery in Engineering), Quartermaster (manages supplies in Storage) or Assistant (a bit of everything, nothing well).
 - **Home (bunk)**: Where they rest during Home phase.
 - **Work spot**: Where they perform duties during Work phase.
 - **Shift timer**: 300 ticks per phase (Home or Work), then they switch.
@@ -296,6 +296,9 @@ The demo includes **4 crew members** with assigned roles and shift routines. Eac
 | 1 | Engineer | (71, 74) | (111, 79) | Home | 225 |
 | 2 | Quartermaster | (75, 74) | (72, 102) | Work | 150 |
 | 3 | Quartermaster | (79, 74) | (82, 102) | Home | 75 |
+| 4 | Assistant (you start in them) | (83, 74) | (90, 90) | Work | 260 |
+
+Let go of the Assistant and they work like anyone else: they take jobs (hauling, building, repairs, refuelling, refining, tidying), flee bad air, fight back when armed, and otherwise keep their shifts. Orders you give them come first.
 
 ### Routine mechanics
 

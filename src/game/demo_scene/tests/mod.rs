@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod assistant;
 mod derelict;
 mod medbay;
 mod power;
@@ -25,7 +26,7 @@ fn demo_scene_spawns_entities() {
     let mut world = World::new();
     world.insert_resource(NextPersistId(1));
     let demo = setup_demo_scene(&mut world);
-    // 1 Player + 4 Crew + 5 Items + 1 Reactor = 11 total (the storage
+    // 1 Player (an Assistant) + 4 more Crew + 5 Items + 1 Reactor = 11 total (the storage
     // room's rations and batteries go into its units later:
     // `storage.rs`).
     assert_eq!(demo.entities.len(), 11);
@@ -38,13 +39,13 @@ fn demo_scene_spawns_entities() {
         .count();
     assert_eq!(player_count, 1);
 
-    // Verify 4 Crew
+    // Verify 5 Crew, the player one of them
     let crew_count = demo
         .entities
         .iter()
         .filter(|e| world.get::<Crew>(**e).is_some())
         .count();
-    assert_eq!(crew_count, 4);
+    assert_eq!(crew_count, 5);
 
     // Verify 5 Items
     let item_count = demo
@@ -433,12 +434,7 @@ fn undock_and_dock_again_from_the_helm() {
     take_the_helm(&mut engine);
     assert!(engine.piloted_grid_docked());
     // Someone in the port keeps it from undocking.
-    let crew = engine
-        .ecs
-        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
-        .iter(&engine.ecs)
-        .next()
-        .expect("demo crew");
+    let crew = crate::game::test_support::station_crew(&engine)[0];
     let (px, py) = SHUTTLE_PORT;
     engine.ecs.entity_mut(crew).insert((
         Position::new(ship, px, py, 0),
@@ -517,12 +513,7 @@ fn crew_on_the_shuttle_walk_home_across_the_dock() {
             .tile_map;
         let _ = map.set_state(x, y, TileState::Airlock { sealed: false });
     }
-    let crew = engine
-        .ecs
-        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
-        .iter(&engine.ecs)
-        .next()
-        .expect("demo crew");
+    let crew = crate::game::test_support::station_crew(&engine)[0];
     engine.ecs.entity_mut(crew).insert((
         Position::new(ship, 7, 6, 0),
         crate::game::world::Path(vec![]),

@@ -93,12 +93,7 @@ fn the_command_injects_whoever_lies_in_it_from_beside_it() {
         .tile_map_mut()
         .set_tile(x, y, TileKind::Sleeper)
         .expect("on the map");
-    let mut crew: Vec<(u64, Entity)> =
-        crate::game::read::with::<crate::game::test_room::Crew>(&engine.ecs)
-            .map(|(e, _)| (e.get::<crate::game::world::PersistId>().unwrap().0, e.id()))
-            .collect();
-    crew.sort_unstable();
-    let patient = crew[0].1;
+    let patient = crate::game::test_support::station_crew(&engine)[0];
     engine
         .ecs
         .entity_mut(patient)

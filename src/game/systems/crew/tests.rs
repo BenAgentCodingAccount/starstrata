@@ -449,7 +449,7 @@ fn crew_routine_validate_demo_routines() {
     );
 }
 
-/// Test that at tick 0, the 4 crew are at their bunks (home positions).
+/// Test that at tick 0, the crew are at their bunks (home positions).
 #[test]
 fn crew_at_bunks_at_tick_0() {
     let mut engine = GameEngine::new_demo_scene();
@@ -459,7 +459,7 @@ fn crew_at_bunks_at_tick_0() {
     // Crew 3: Quartermaster, home (79, 74)
     let crew_positions: Vec<(u16, u16)> = engine
         .ecs
-        .query::<(&Position, &Crew)>()
+        .query_filtered::<(&Position, &Crew), bevy_ecs::query::Without<crate::game::test_room::Player>>()
         .iter(&engine.ecs)
         .map(|(pos, _)| (pos.x, pos.y))
         .collect();
@@ -1017,12 +1017,7 @@ fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
     }
     // The crew member is on the station port, about to cross, having
     // opened the door; the player stands in the doorway.
-    let crew = engine
-        .ecs
-        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
-        .iter(&engine.ecs)
-        .next()
-        .unwrap();
+    let crew = crate::game::test_support::station_crew(&engine)[0];
     let port = Position::new(station, STATION_PORT.0, STATION_PORT.1, 0);
     let across = Position::new(ship, SHUTTLE_PORT.0, SHUTTLE_PORT.1, 0);
     let mut c = engine.ecs.entity_mut(crew);
@@ -1143,12 +1138,7 @@ fn crossing_a_turned_dock_faces_in_from_the_far_port() {
             .set_state(x, y, TileState::Airlock { sealed: false })
             .unwrap();
     }
-    let crew = engine
-        .ecs
-        .query_filtered::<Entity, bevy_ecs::query::With<Crew>>()
-        .iter(&engine.ecs)
-        .next()
-        .unwrap();
+    let crew = crate::game::test_support::station_crew(&engine)[0];
     let mut c = engine.ecs.entity_mut(crew);
     c.remove::<Routine>();
     c.insert((port, Path(vec![across]), StepCooldown(0)));

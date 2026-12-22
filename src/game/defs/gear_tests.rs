@@ -186,7 +186,7 @@ fn outfits_cover_player_and_every_role() {
         assert!(player.worn.iter().any(|w| w.slot == slot), "{slot:?}");
     }
     assert!(defs.outfit(Who::Crew, None).is_some());
-    for role in [CrewRole::Engineer, CrewRole::Quartermaster] {
+    for role in CrewRole::ALL {
         assert_eq!(defs.outfit(Who::Crew, Some(role)).unwrap().role, Some(role));
     }
 }
