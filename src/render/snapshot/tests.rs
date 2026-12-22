@@ -710,10 +710,15 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
         .tile_map_mut()
         .lay(5, 6, SubfloorKind::Cable)
         .unwrap();
-    assert_eq!(labels(&engine), vec!["Floor", "Remove cable"]);
+    assert_eq!(
+        labels(&engine),
+        vec!["Floor", "Remove cable", "Deconstruct"]
+    );
     let remove = build_snapshot(&engine);
     let row = row_by_label(&remove.site_menu, "Remove cable");
     assert_eq!(row.cost, "1 Cable Coil", "the refund");
+    let whole = row_by_label(&remove.site_menu, "Deconstruct");
+    assert_eq!(whole.cost, "1 Steel Sheet + 1 Cable Coil", "both come back");
     assert!(row.affordable);
 }
 

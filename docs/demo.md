@@ -200,7 +200,9 @@ construction site is open on its tile, and everywhere while the subfloor
 view (**F2**) is on. To lay one, deconstruct the floor down to its subfloor,
 then build **Cable** there; build the **Floor** back over it and it stays,
 hidden. On bare subfloor, **Remove cable** takes it up and refunds its coil;
-the subfloor can't be deconstructed while a cable lies on it.
+or deconstruct the subfloor and get the cable back with its steel.
+
+**Floors need something to hold them.** A tile (bare subfloor, a floor, or anything on one) falls as soon as no tile beside it on its level is left: up, down, left or right, not diagonally. A wall, door, window, ladder or cable riser right under it holds it too. It breaks into everything it was built from, cables included, and that and the items on it land on the level below. Try it on the upper deck: take up the four tiles round one floor (each down through its subfloor). On the lowest level, with nothing below, the loose items are lost and the parts end up on the nearest tile of the hull. A cut-off piece of two tiles or more stays where it is.
 
 > **Door at (103, 93):** Starts **closed** (blocks movement). Move into it once to **open** it (uses the move, player stays in place), then move again to enter. Press **E** while facing it to toggle open/closed (cannot close if an entity stands on it).
 >

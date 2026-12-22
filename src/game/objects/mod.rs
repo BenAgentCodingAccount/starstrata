@@ -127,7 +127,12 @@ pub fn deconstruct_refund_at(world: &World, map: &TileMap, at: Position) -> Vec<
             .map_or(Vec::new(), |d| d.cost.clone()),
         None => map.tile(at.x, at.y).map_or(Vec::new(), |top| {
             let cost = defs.tile_cost_of(top, map.material(at.x, at.y));
-            [cost, defs.salvage_at(map, at.x, at.y)].concat()
+            let mut refund = [cost, defs.salvage_at(map, at.x, at.y)].concat();
+            // A bare subfloor takes what lies on it along.
+            if top == crate::game::TileKind::Subfloor {
+                refund.extend(crate::game::subfloor::laid_cost(defs, map, at.x, at.y));
+            }
+            refund
         }),
     }
 }

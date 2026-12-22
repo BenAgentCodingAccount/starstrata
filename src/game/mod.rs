@@ -18,6 +18,7 @@ pub mod allegiance;
 pub mod atmosphere;
 pub mod attack;
 pub mod blueprint;
+pub mod collapse;
 pub mod collision;
 pub mod construction;
 pub mod defs;
