@@ -170,7 +170,7 @@ fn take_apart(world: &mut World, grids: &mut Grids, at: Position) -> Fallen {
     }
     // A storage unit spills onto the tile; then everything loose there is
     // lifted, before settling would push it aside.
-    crate::game::storage::sync_tile(world, at, map.tile(at.x, at.y));
+    crate::game::storage::sync_tile(world, at, crate::game::storage::Stands::on(map, &at));
     let loose = items_on(world, at);
     for &item in &loose {
         world.entity_mut(item).remove::<Position>();

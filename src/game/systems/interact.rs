@@ -29,6 +29,8 @@ use crate::game::world::{
 /// - anything else: no effect here (browsing and picking up are the
 ///   player's own screens and commands).
 ///
+/// A machine or a helm is used from its front only ([`crate::game::front`]).
+///
 /// Straight ahead out of a docked port, the target is the port across.
 pub fn interact_system(world: &mut World) {
     let orders = take_commands(world, |c| {
@@ -134,6 +136,12 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
             }
             return;
         }
+    }
+    let defs = world.resource::<crate::game::defs::Defs>();
+    let front = crate::game::front::at(defs, tile_map, tx, ty);
+    if !crate::game::front::reaches(front, (tx, ty), actor_pos.xy()) {
+        notify(world, actor, crate::game::front::WRONG_SIDE);
+        return;
     }
     if default_use == Use::Pilot {
         // A helm on the player's own grid: take it.
@@ -318,13 +326,13 @@ mod tests {
     fn interact_toggles_machine_off_and_on() {
         let mut engine = GameEngine::new_demo_scene();
 
-        // Place player west of the machine at (95, 76), facing right.
+        // Place player at the front of the machine at (95, 76), south of it.
         if let Some(player) = engine.player() {
             if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.x = 94;
-                pos.y = 76;
+                pos.x = 95;
+                pos.y = 77;
             }
-            engine.ecs.entity_mut(player).insert(Heading::E);
+            engine.ecs.entity_mut(player).insert(Heading::N);
         }
 
         // Machine at (95, 76) starts with no state -> counts as on.

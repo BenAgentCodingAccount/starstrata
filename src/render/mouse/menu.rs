@@ -329,7 +329,10 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
         MenuChoice::Use if look.tile_use == crate::game::defs::Use::Scan => {
             super::read_scanner(look, player)
         }
-        MenuChoice::Use => act(player, x, y, Span::Cone, use_tile(player, x, y), true),
+        MenuChoice::Use => {
+            let used = act(player, x, y, Span::Cone, use_tile(player, x, y), true);
+            super::from_the_front(look, player, used)
+        }
         MenuChoice::PickUp(id) => act(
             player,
             x,
@@ -341,7 +344,14 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             },
             true,
         ),
-        MenuChoice::Open(id) => open_container(player, x, y, *id),
+        MenuChoice::Open(id) => {
+            let open = open_container(player, x, y, *id);
+            // A box on the floor there has no front.
+            if look.storage == Some(*id) {
+                return super::from_the_front(look, player, open);
+            }
+            open
+        }
         MenuChoice::Site(command) => act(player, x, y, Span::Ahead, *command, true),
         MenuChoice::Build => match reach(player, x, y, Span::Ahead) {
             Reach::InReach => ClickEffect::Build { face: None },

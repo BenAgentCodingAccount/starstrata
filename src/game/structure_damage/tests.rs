@@ -121,7 +121,14 @@ fn a_broken_recharger_stays_spills_what_it_held_and_is_remembered() {
     let at = Position::primary(SPOT.0, SPOT.1);
     let map = engine.tile_map_mut();
     map.set_heading(SPOT.0, SPOT.1, Heading::E).unwrap();
-    crate::game::storage::sync_tile(&mut engine.ecs, at, Some(TileKind::Recharger));
+    crate::game::storage::sync_tile(
+        &mut engine.ecs,
+        at,
+        Some(crate::game::storage::Stands(
+            TileKind::Recharger,
+            Heading::S,
+        )),
+    );
     let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
     let cell = Defs::builtin().new_item(89, 1);
     let cell = spawn_with_id(&mut engine.ecs, (cell,));

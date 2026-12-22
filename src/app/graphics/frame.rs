@@ -35,6 +35,7 @@ pub(super) fn compose_frame(
     ui.drilling.apply(&mut snapshot, engine, now);
     let preview = super::build_mode::preview(engine, backend, handler, ui);
     let mut plans = preview.plans;
+    let blocked = plans.iter().any(|p| p.can_be_built() && p.front_blocked);
     plans.extend(ui.screens.iter().filter_map(|s| s.plan(engine)));
     starstrata::render::build_preview::push_plan_preview(&mut snapshot, engine, &plans);
     starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview.tiles);
@@ -106,7 +107,7 @@ pub(super) fn compose_frame(
     snapshot.ui.extend(bar);
     let skills = super::skills_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(skills);
-    if let Some(text) = super::build_mode::badge(engine.defs(), ui.build.tool) {
+    if let Some(text) = super::build_mode::badge(engine.defs(), ui.build.tool, blocked) {
         let badge = starstrata::render::hud::tool_badge(text, backend.width());
         snapshot.ui.push(badge);
     }

@@ -71,14 +71,26 @@ fn sync_tile_makes_a_unit_once_and_a_removed_tile_drops_its_contents() {
     let mut engine = GameEngine::new_with_test_room();
     let at = Position::primary(3, 3);
     let w = &mut engine.ecs;
-    sync_tile(w, at, Some(TileKind::Storage));
+    sync_tile(
+        w,
+        at,
+        Some(crate::game::storage::Stands(TileKind::Storage, Heading::S)),
+    );
     let unit = unit_at(w, at).expect("made");
-    sync_tile(w, at, Some(TileKind::Storage));
+    sync_tile(
+        w,
+        at,
+        Some(crate::game::storage::Stands(TileKind::Storage, Heading::S)),
+    );
     assert_eq!(read::with::<StorageUnit>(w).count(), 1, "only once");
     let item = w.resource::<Defs>().new_item(2, 3);
     let food = spawn_with_id(w, item);
     w.entity_mut(unit).insert(Contents(vec![food]));
-    sync_tile(w, at, Some(TileKind::Floor));
+    sync_tile(
+        w,
+        at,
+        Some(crate::game::storage::Stands(TileKind::Floor, Heading::S)),
+    );
     assert!(unit_at(w, at).is_none(), "the unit goes with its tile");
     assert_eq!(w.get::<Position>(food), Some(&at), "its rations drop here");
 }
@@ -97,7 +109,7 @@ fn a_loaded_unit_knows_the_tile_it_is_on() {
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
     let kinds = |e: &GameEngine| {
         let mut v: Vec<_> = read::with::<StorageUnit>(&e.ecs)
-            .map(|(r, unit)| (r.get::<PersistId>().unwrap().0, unit.0))
+            .map(|(r, unit)| (r.get::<PersistId>().unwrap().0, unit.kind))
             .collect();
         v.sort_unstable_by_key(|&(id, _)| id);
         v

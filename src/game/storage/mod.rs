@@ -21,7 +21,7 @@ use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::grid::Grids;
 use crate::game::read;
 use crate::game::spawn_with_id;
-use crate::game::world::{Position, TileKind};
+use crate::game::world::{Heading, Position, TileKind, TileMap};
 
 pub mod stockpile;
 
@@ -33,19 +33,31 @@ fn stores(world: &World, kind: Option<TileKind>) -> bool {
 /// The definition of the tile kind storage unit `unit` is on; `None` for
 /// anything else.
 pub fn unit_def(world: &World, unit: Entity) -> Option<&TileDef> {
-    let StorageUnit(kind) = *world.get::<StorageUnit>(unit)?;
+    let kind = world.get::<StorageUnit>(unit)?.kind;
     Some(world.resource::<Defs>().tile(kind))
 }
 
-/// Tell every unit the kind of tile it is on, after loading a save.
+/// Tell every unit the kind of tile it is on and its front, after loading a
+/// save or turning them.
 pub fn note_kinds(world: &mut World, grids: &Grids) {
+    let defs = world.resource::<Defs>().clone();
     let mut units = world.query::<(&Position, &mut StorageUnit)>();
     for (at, mut unit) in units.iter_mut(world) {
         let level = grids.get(at.grid).and_then(|g| g.level(at.z));
-        if let Some(kind) = level.and_then(|l| l.tile_map.tile(at.x, at.y)) {
-            unit.0 = kind;
+        if let Some(stands) = level.and_then(|l| Stands::on(&l.tile_map, at)) {
+            *unit = stands.unit(&defs);
         }
     }
+}
+
+/// Whether anyone can stand where storage unit `unit` is used from.
+pub fn can_be_used(world: &World, grids: &Grids, unit: Entity) -> bool {
+    let (Some(it), Some(at)) = (world.get::<StorageUnit>(unit), world.get::<Position>(unit)) else {
+        return false;
+    };
+    let level = grids.get(at.grid).and_then(|g| g.level(at.z));
+    let defs = world.resource::<Defs>();
+    level.is_some_and(|l| crate::game::front::can_be_used(defs, l, at.xy(), it.front))
 }
 
 /// The storage unit on tile `at`, if any.
@@ -55,18 +67,38 @@ pub fn unit_at(world: &World, at: Position) -> Option<Entity> {
         .map(|(e, _)| e.id())
 }
 
-/// Give tile `at`, now of kind `kind`, the unit it should have: a new one
+/// What stands on a tile, and the way it faces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stands(pub TileKind, pub Heading);
+
+impl Stands {
+    /// What is on tile `at` of its level's `map`.
+    pub fn on(map: &TileMap, at: &Position) -> Option<Self> {
+        Some(Self(map.tile(at.x, at.y)?, map.heading(at.x, at.y)))
+    }
+
+    /// The unit it has, if it has one.
+    fn unit(self, defs: &Defs) -> StorageUnit {
+        StorageUnit {
+            kind: self.0,
+            front: crate::game::front::of(defs, self.0, self.1),
+        }
+    }
+}
+
+/// Give tile `at`, with `now` on it, the unit it should have: a new one
 /// on a storage tile without one; on any other tile, none (what the old
 /// unit held drops on the tile).
-pub fn sync_tile(world: &mut World, at: Position, kind: Option<TileKind>) {
+pub fn sync_tile(world: &mut World, at: Position, now: Option<Stands>) {
     let unit = unit_at(world, at);
-    let stores = kind.filter(|&k| stores(world, Some(k)));
+    let stores = now.filter(|now| stores(world, Some(now.0)));
     match (stores, unit) {
-        (Some(kind), None) => {
-            spawn_with_id(world, (at, StorageUnit(kind)));
+        (Some(now), None) => {
+            spawn_with_id(world, (at, now.unit(world.resource::<Defs>())));
         }
-        (Some(kind), Some(unit)) => {
-            world.entity_mut(unit).insert(StorageUnit(kind));
+        (Some(now), Some(unit)) => {
+            let now = now.unit(world.resource::<Defs>());
+            world.entity_mut(unit).insert(now);
         }
         (None, Some(unit)) => {
             let held = world
@@ -86,7 +118,7 @@ pub fn sync_tile(world: &mut World, at: Position, kind: Option<TileKind>) {
 /// same every run.
 pub fn spawn_units(world: &mut World) {
     let defs = world.resource::<Defs>();
-    let mut tiles: Vec<(Position, TileKind)> = Vec::new();
+    let mut tiles: Vec<(Position, Stands)> = Vec::new();
     for grid in world.resource::<Grids>().iter() {
         for (z, level) in grid.levels.iter() {
             let map = &level.tile_map;
@@ -94,7 +126,8 @@ pub fn spawn_units(world: &mut World) {
                 for x in 0..map.width() {
                     match map.tile(x, y) {
                         Some(kind) if defs.tile(kind).storage.is_some() => {
-                            tiles.push((Position::new(grid.id, x, y, z), kind));
+                            let stands = Stands(kind, map.heading(x, y));
+                            tiles.push((Position::new(grid.id, x, y, z), stands));
                         }
                         _ => {}
                     }
@@ -102,8 +135,8 @@ pub fn spawn_units(world: &mut World) {
             }
         }
     }
-    for (at, kind) in tiles {
-        sync_tile(world, at, Some(kind));
+    for (at, stands) in tiles {
+        sync_tile(world, at, Some(stands));
     }
 }
 

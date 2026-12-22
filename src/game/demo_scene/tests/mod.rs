@@ -615,7 +615,7 @@ fn every_starting_pile_and_storage_unit_is_on_a_stockpile_that_suits_it() {
     for (e, unit) in read::with::<StorageUnit>(&engine.ecs) {
         let at = e.get::<Position>().unwrap();
         // A recharger only holds what it charges: nothing is kept in it.
-        if !ours(at) || unit.0 != TileKind::Storage {
+        if !ours(at) || unit.kind != TileKind::Storage {
             continue;
         }
         let takes = filter(at);

@@ -356,7 +356,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for the mining switch (SAVE_VERSION 75), now part of each grid.
 /// Updated for all furniture having a front (SAVE_VERSION 76): the definitions
 /// are part of the state.
-const DEMO_SCENE_HASH_1000: u64 = 8489297351246554969;
+/// Updated for storage and machines used from the front only (SAVE_VERSION 77):
+/// four of them face another way, and crew stand before a unit, not on it.
+const DEMO_SCENE_HASH_1000: u64 = 7721037459492229210;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -557,7 +559,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the mining switch (SAVE_VERSION 75), now part of each grid.
 /// Updated for all furniture having a front (SAVE_VERSION 76): the definitions
 /// are part of the state.
-const DEMO_CREW_HASH_3000: u64 = 1894399785502814637;
+/// Updated for storage and machines used from the front only (SAVE_VERSION 77):
+/// four of them face another way, and crew stand before a unit, not on it.
+const DEMO_CREW_HASH_3000: u64 = 17581557925753491170;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

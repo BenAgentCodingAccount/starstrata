@@ -307,7 +307,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 35] = [
+const SCENES: [Scene; 36] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("fire", |s| {
@@ -397,6 +397,20 @@ const SCENES: [Scene; 35] = [
         let (x, y) = cam.world_to_screen(13.5, 3.5);
         s.point((x as i32, y as i32));
         s.send(&[I::Rest]);
+    }),
+    ("build-blocked", |s| {
+        use starstrata::game::construction::{SiteAction, Structure};
+        s.free();
+        s.engine.look_at_grid(starstrata::game::GridId(1));
+        glue::start_camera(&mut s.backend, &s.engine);
+        let action = SiteAction::Build(Structure::Machine);
+        s.ui.build =
+            super::build_mode::BuildMode::with(super::build_mode::BuildTool::Place(action));
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(40.0);
+        cam.set_position(9.0, 7.0);
+        let (x, y) = cam.world_to_screen(6.5, 5.5);
+        s.point((x as i32, y as i32));
     }),
     ("orders", |s| {
         s.free();

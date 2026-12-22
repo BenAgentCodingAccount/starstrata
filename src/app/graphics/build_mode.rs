@@ -102,15 +102,23 @@ pub(super) fn draws_lines(defs: &Defs, action: SiteAction) -> bool {
     }
 }
 
-/// What the badge says while `tool` is in hand; `None` without one.
-pub(super) fn badge(defs: &Defs, tool: BuildTool) -> Option<String> {
+/// What the badge says while `tool` is in hand, and whether what it would
+/// plan has its front `blocked`; `None` without one.
+pub(super) fn badge(defs: &Defs, tool: BuildTool, blocked: bool) -> Option<String> {
     if tool == BuildTool::None {
         return None;
     }
     let name = tool_name(defs, tool);
     let turns = matches!(tool, BuildTool::Place(action) if facing::turns(defs, action));
     let turn = if turns { "R to turn  ·  " } else { "" };
-    Some(format!("{name}  ·  {turn}right-click or Esc to stop"))
+    let blocked = if blocked {
+        "Front is blocked  ·  "
+    } else {
+        ""
+    };
+    Some(format!(
+        "{name}  ·  {blocked}{turn}right-click or Esc to stop"
+    ))
 }
 
 /// What `tool` is called.
@@ -309,16 +317,19 @@ mod tests {
     fn a_tool_in_hand_has_a_badge() {
         let engine = GameEngine::new_demo_scene();
         let defs = engine.defs();
-        assert_eq!(badge(defs, BuildTool::None), None);
+        assert_eq!(badge(defs, BuildTool::None, false), None);
         assert_eq!(
-            badge(defs, BuildTool::CancelRect).as_deref(),
+            badge(defs, BuildTool::CancelRect, false).as_deref(),
             Some("Cancel plans  ·  right-click or Esc to stop")
         );
         let wall = BuildTool::Place(SiteAction::Build(Structure::Wall));
-        assert!(badge(defs, wall).unwrap().starts_with("Wall  "));
-        assert!(!badge(defs, wall).unwrap().contains("R to turn"));
+        assert!(badge(defs, wall, false).unwrap().starts_with("Wall  "));
+        assert!(!badge(defs, wall, false).unwrap().contains("R to turn"));
         let bunk = BuildTool::Place(SiteAction::Build(Structure::Bunk));
-        assert!(badge(defs, bunk).unwrap().contains("R to turn"));
+        assert!(badge(defs, bunk, false).unwrap().contains("R to turn"));
+        assert!(badge(defs, bunk, true)
+            .unwrap()
+            .contains("Front is blocked"));
     }
 
     #[test]

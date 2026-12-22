@@ -12,6 +12,7 @@ use crate::game::construction::ConstructionSite;
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
 use crate::game::facing::{can_face, planned_facing};
+use crate::game::front::would_be_blocked;
 use crate::game::grid::Grids;
 use crate::game::objects::{object_at, site_options_at};
 use crate::game::read;
@@ -85,6 +86,9 @@ pub struct Plan {
     pub facing: Option<Heading>,
     /// Whether it can stand facing that way.
     pub stands: bool,
+    /// Whether the front it is used from would be blocked
+    /// ([`crate::game::front`]): it can be built, but not used.
+    pub front_blocked: bool,
 }
 
 impl Plan {
@@ -116,6 +120,7 @@ pub fn plan(
         action: resolve(world, grids, at, wanted),
         facing,
         stands,
+        front_blocked: level.is_some_and(|l| would_be_blocked(defs, l, at.xy(), wanted, facing)),
     }
 }
 

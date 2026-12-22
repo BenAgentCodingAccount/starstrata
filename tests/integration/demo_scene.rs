@@ -161,14 +161,14 @@ fn demo_power_switch_off_machine() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
 
-    // Place the player west of machine (95, 76) facing right, then E toggles
+    // Place the player at the front of machine (95, 76), south of it: E toggles
     // that machine off.
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 94;
-            pos.y = 76;
+            pos.x = 95;
+            pos.y = 77;
         }
-        engine.ecs.entity_mut(player).insert(Heading::E);
+        engine.ecs.entity_mut(player).insert(Heading::N);
     }
     engine.enqueue(PlayerCommand::Interact);
     engine.tick();
