@@ -93,6 +93,7 @@ starstrata/
 │   │   │   ├── damage.rs        # tile_damage_system (collision impacts; a no-op hook for now)
 │   │   │   └── fall.rs          # fall_system (things on a hole drop a level; runs last)
 │   │   ├── persistence/    # `sim_state()`, `from_sim_state()`, `canonical_hash()`; grid and level records (`grids.rs`); one codec per saved component (`components.rs`)
+│   │   ├── airlock.rs   # Which sealed airlocks crew open and seal again: docked ports, and those inside with safe air on both sides
 │   │   ├── test_support.rs # Shared helpers for the unit tests
 │   │   ├── world/       # Re-exports all of: `tile_map.rs` (tiles, `TileMap`), `fixtures.rs` (wall fixtures a `TileMap` keeps), `subfloor.rs` (`SubfloorKind`, `SubfloorSet`: what is laid under a tile), `tile_damage.rs`, `tile_material.rs` and `tile_wreck.rs` (what a tile has lost, what it is made of when not plain, and what a wreck was), `components.rs` (ECS components: `Position` with its level `z`, `Path`, ...), `commands.rs` (`PlayerCommand`, `MoveIntent`)
 │   │   ├── state.rs     # `SimState` save records

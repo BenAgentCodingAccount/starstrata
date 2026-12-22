@@ -15,6 +15,7 @@
 pub mod action;
 pub mod activity;
 pub mod ai;
+pub mod airlock;
 pub mod allegiance;
 pub mod atmosphere;
 pub mod attack;

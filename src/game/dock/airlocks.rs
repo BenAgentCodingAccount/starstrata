@@ -1,8 +1,8 @@
 //! Crew going through a dock's airlocks: a docked port's sealed airlock is
 //! a door to them. Stepping into it they unseal it and the port across
 //! ([`open_docked_airlocks`]), and once through they seal both again, as
-//! they close a door behind them (`crate::game::systems::crew`). An
-//! airlock that is no docked port stays sealed to them: it opens on space.
+//! they close a door behind them (`crate::game::systems::crew`). Which
+//! other airlocks they open: `crate::game::airlock`.
 
 use crate::game::defs::Defs;
 use crate::game::grid::Grids;
