@@ -29,6 +29,7 @@ pub mod demo_scene;
 pub mod dock;
 pub mod engine;
 pub mod equipment;
+pub mod fabricator;
 pub mod facing;
 pub mod fire;
 pub mod fixtures;
@@ -76,6 +77,7 @@ pub mod trig;
 pub mod turrets;
 pub mod vertical;
 pub mod view;
+pub mod workplace;
 pub mod world;
 
 // Re-export core types for convenient imports.

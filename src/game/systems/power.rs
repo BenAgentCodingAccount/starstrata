@@ -17,7 +17,7 @@ use crate::game::world::TileKind;
 ///
 /// Each level's networks depend only on its tiles, their states, the
 /// producers (position and output) and the draws (definitions and tile
-/// overrides), so they are cached and found again only when one of those
+/// overrides, and what each fabricator makes), so they are cached and found again only when one of those
 /// changes. Sharing power out is cheap, and done again only when they, the
 /// joins or what a battery holds change.
 ///
@@ -63,6 +63,8 @@ struct PowerCache {
     /// Whether its grid's mining modules were switched on: off, they draw
     /// nothing.
     mining_on: bool,
+    /// What its fabricators at work drew, in place of their tile's draw.
+    demands: std::collections::BTreeMap<(u16, u16), u32>,
     /// The level's `overrides_generation` they were found with.
     overrides_generation: u64,
     networks: crate::game::power::GridNetworks,
@@ -133,12 +135,14 @@ impl PowerState {
                     .copied()
                     .collect();
                 let generation = level.tile_map.generation();
+                let demands = crate::game::fabricator::draws(level, defs);
                 let fresh = matches!(
                     self.caches.get(&(grid.id, z)),
                     Some(c) if c.generation == generation
                         && c.producers == producers
                         && c.draws == draws
                         && c.mining_on == grid.mining_on
+                        && c.demands == demands
                         && c.overrides_generation == level.overrides_generation()
                 );
                 if !fresh {
@@ -153,7 +157,10 @@ impl PowerState {
                             StatOverrides::u32_or(
                                 level.tile_override(x, y),
                                 Stat::PowerDraw,
-                                defs.tile(kind).power_draw,
+                                demands
+                                    .get(&(x, y))
+                                    .copied()
+                                    .unwrap_or(defs.tile(kind).power_draw),
                             )
                         },
                         |kind| defs.fixture(kind).power_draw,
@@ -169,6 +176,7 @@ impl PowerState {
                             tiles,
                             draws: draws.clone(),
                             mining_on: grid.mining_on,
+                            demands,
                             overrides_generation: level.overrides_generation(),
                             networks,
                             risers: crate::game::power::risers(&level.tile_map),
@@ -399,15 +407,15 @@ mod tests {
         let net = &status.networks[0];
         assert_eq!(net.supply, 18 * 20);
         // 6 machines x 8, the medbay's sleeper (6) and body scanner (4),
-        // the storage room's recharger (4), the refinery (40), 14 scrubbers x 1 and 6 oxygen
+        // the storage room's recharger (4), the refinery (40), the fabricator (2), 14 scrubbers x 1 and 6 oxygen
         // generators x 2 (the decks' too), 65 wall lights here and 14 on
         // the decks x 2.
         assert_eq!(
             net.demand,
-            6 * 8 + 6 + 4 + 4 + 40 + 14 + 6 * 2 + (65 + 14) * 2
+            6 * 8 + 6 + 4 + 4 + 40 + 2 + 14 + 6 * 2 + (65 + 14) * 2
         );
-        assert_eq!((net.machines, net.powered_machines), (30, 30));
-        assert_eq!(status.powered.len(), 26);
+        assert_eq!((net.machines, net.powered_machines), (31, 31));
+        assert_eq!(status.powered.len(), 27);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

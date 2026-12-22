@@ -56,6 +56,13 @@ pub fn find(world: &World, who: Entity, item: Entity) -> Option<Carried> {
     carried(world, who).into_iter().find(|c| c.item == item)
 }
 
+/// The stack in `who`'s active hand, if any.
+pub fn active_stack(world: &World, who: Entity) -> Option<Entity> {
+    let hand = world.get::<Equipment>(who)?.active.slot();
+    let mut held = carried(world, who).into_iter();
+    held.find(|c| c.at == Location::Worn(hand)).map(|c| c.item)
+}
+
 /// The item `who` carries with `PersistId` `id`, if any.
 pub fn find_by_id(world: &World, who: Entity, id: u64) -> Option<Carried> {
     carried(world, who)

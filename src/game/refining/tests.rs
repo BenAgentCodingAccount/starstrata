@@ -4,11 +4,14 @@
 use super::*;
 use crate::game::atmosphere::Atmosphere;
 use crate::game::equipment::Equipment;
+use crate::game::heading::Heading;
 use crate::game::jobs::board::SUPPLY_LOOK_TICKS;
 use crate::game::jobs::{JobAssignment, JobKind};
 use crate::game::pawn_orders::PawnOrder;
+use crate::game::read;
 use crate::game::skills::Skills;
 use crate::game::test_support::*;
+use crate::game::world::PersistId;
 use crate::game::world::{SubfloorKind, TileMap};
 use crate::game::GameEngine;
 

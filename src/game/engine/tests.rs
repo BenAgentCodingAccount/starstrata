@@ -155,6 +155,7 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::MiningModule
                     | TileKind::LaserTurret
                     | TileKind::Refinery
+                    | TileKind::Fabricator
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

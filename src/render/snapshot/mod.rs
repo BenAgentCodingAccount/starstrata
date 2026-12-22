@@ -145,6 +145,10 @@ impl PlayerActionView {
             }
             PlayerActionKind::Treat(kind) => (format!("Using {}", defs.item_name(kind)), false),
             PlayerActionKind::Refine(kind) => (format!("Refining {}", defs.item_name(kind)), false),
+            PlayerActionKind::Fabricate(id) => {
+                let name = defs.fabricator.recipe(id).map_or("", |r| r.name.as_str());
+                (format!("Making {name}"), false)
+            }
         };
         Self {
             label,

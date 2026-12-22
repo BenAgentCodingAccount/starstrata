@@ -606,8 +606,9 @@ impl GameEngine {
             .map(|(_, _, action, progress)| (action, progress));
         let Some((action, progress)) = begun else {
             use crate::game::refining::{status, Status};
-            let Status::Loaded { ore, pct, .. } = status(self.grids(), self.defs(), site)? else {
-                return None;
+            let Some(Status::Loaded { ore, pct, .. }) = status(self.grids(), self.defs(), site)
+            else {
+                return self.fabricating(site);
             };
             return Some(PlayerAction {
                 kind: PlayerActionKind::Refine(ore),
@@ -642,6 +643,20 @@ impl GameEngine {
             progress,
             total: SITE_WORK,
         })
+    }
+
+    /// The run under way at the fabricator at `at`.
+    fn fabricating(&self, at: Position) -> Option<crate::game::action::PlayerAction> {
+        use crate::game::action::{PlayerAction, PlayerActionKind};
+        use crate::game::fabricator::{status, Status};
+        match status(self.grids(), self.defs(), at)? {
+            Status::Making { recipe, pct } => Some(PlayerAction {
+                kind: PlayerActionKind::Fabricate(recipe),
+                progress: pct as u16,
+                total: 100,
+            }),
+            _ => None,
+        }
     }
 
     /// Construction sites on the level renderers draw ([`Self::view_level`]):

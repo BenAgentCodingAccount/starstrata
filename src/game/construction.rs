@@ -43,11 +43,12 @@ pub enum Structure {
     MiningModule,
     LaserTurret,
     Refinery,
+    Fabricator,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 29] = [
+    pub const ALL: [Structure; 30] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -77,6 +78,7 @@ impl Structure {
         Structure::MiningModule,
         Structure::LaserTurret,
         Structure::Refinery,
+        Structure::Fabricator,
     ];
 }
 
@@ -561,6 +563,7 @@ mod tests {
                 SiteAction::Build(Structure::Battery),
                 SiteAction::Build(Structure::LaserTurret),
                 SiteAction::Build(Structure::Refinery),
+                SiteAction::Build(Structure::Fabricator),
                 SiteAction::Deconstruct,
             ]
         );

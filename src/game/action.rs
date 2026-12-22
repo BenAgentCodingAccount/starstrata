@@ -45,6 +45,8 @@ pub enum PlayerActionKind {
     Treat(u16),
     /// Refining the ore of this kind.
     Refine(u16),
+    /// Making what this recipe makes (`fabricator.ron` id).
+    Fabricate(u16),
 }
 
 /// A timed action in progress: `progress` of `total` ticks done.

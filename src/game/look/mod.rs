@@ -207,6 +207,8 @@ pub struct TileLook {
     pub mining: Option<LookMining>,
     /// What a refinery is doing, in words.
     pub refining: Option<String>,
+    /// What a fabricator is doing, in words.
+    pub fabricating: Option<String>,
     /// The decoration on the tile, if any.
     pub decoration: Option<LookDecoration>,
     /// Item stacks on the tile, by ascending id.
@@ -395,6 +397,8 @@ impl GameEngine {
         });
         let refining = crate::game::refining::status(self.grids(), defs, at);
         let refining = refining.map(|status| status.label(defs));
+        let fabricating = crate::game::fabricator::status(self.grids(), defs, at);
+        let fabricating = fabricating.map(|status| status.label(defs));
         let light = level.light.light(x, y).level;
         // A tile drawn as another kind (a hole as Space) has that one's name.
         let tile_name = match tile_map.tile(x, y) {
@@ -456,6 +460,7 @@ impl GameEngine {
             battery: battery.filter(|_| !roof),
             mining: mining.filter(|_| !roof),
             refining: refining.filter(|_| !roof),
+            fabricating: fabricating.filter(|_| !roof),
             decoration,
             items,
             storage,

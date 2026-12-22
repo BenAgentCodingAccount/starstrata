@@ -1,6 +1,6 @@
 //! One progress bar over every job under way, with its percentage: on each
 //! building site work has begun on (one bar, however many work on it) and
-//! each refinery with a load begun, and
+//! each refinery and fabricator with its work begun, and
 //! above each person treating someone. Screen-sized and never darkened, so
 //! they read at any zoom; none where the possessed person can't see.
 
@@ -80,8 +80,8 @@ fn jobs(snapshot: &RenderSnapshot, engine: &GameEngine) -> Vec<Job> {
             person: true,
         })
     }));
-    let refineries = engine.refineries_in_view().into_iter();
-    out.extend(refineries.map(|r| Job {
+    let machines = engine.machines_in_view().into_iter();
+    out.extend(machines.map(|r| Job {
         at: r.middle,
         done: r.pct as u16,
         total: 100,

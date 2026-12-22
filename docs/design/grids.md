@@ -368,6 +368,27 @@ data cables through ports.
   a job with nothing to fetch. Nobody takes it while its front is a hazard.
 - **The switch** is a machine's (`TileKind::is_switched`).
 
+### Fabricators as built
+
+`src/game/fabricator/`:
+
+- **What it is told** is a queue of `(recipe, runs)` and a number to keep in
+  stock by recipe (`Level::fabricators`, saved), changed between ticks from its
+  window (`orders.rs`), as switches are.
+- **What it makes next** (`making`) is settled every few ticks while nothing is
+  in it: the first queued recipe there are the materials for, else the first
+  kept one that has run short. What counts is what the player owns, as the
+  resource readout does.
+- **The job** (`JobKind::Fabricate`) brings one input at a time, just what the
+  run lacks, claimed for `FABRICATOR_OWNER`; whoever brings the last goes on to
+  work, if skilled enough. Told to make something else, it takes what is on its
+  way no more: the hauler lets go of it and the claim goes.
+- **Power:** from `making` being settled on until it is made it draws the
+  recipe's `power_draw` in place of its tile's. `power_system` reads that from
+  `fabricator::draws`, part of what its cache is keyed by.
+- Who stands where at a machine is shared with refineries
+  (`src/game/workplace.rs`).
+
 ### Turrets as built
 
 `src/game/turrets/`:

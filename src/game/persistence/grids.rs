@@ -58,6 +58,7 @@ fn level_record(level: &Level) -> LevelRecord {
         mining: level.mining.clone(),
         turrets: level.turrets.clone(),
         refining: level.refining.clone(),
+        fabricators: level.fabricators.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_wrecks: map.wrecks().clone(),
@@ -130,7 +131,7 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
 /// when a tile state, heading, damage, wall fixture, override or stockpile
 /// tile is off the map, a battery's charge is on no battery or over what it
 /// holds, a mining module's work is on no module or already enough, a turret's wait
-/// is on no turret or too long, a refinery's ore is in no refinery or not what one holds, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
+/// is on no turret or too long, a refinery's ore is in no refinery or not what one holds, a fabricator holds what it could not, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
 /// material `defs` has none of for its kind.
 fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
@@ -301,6 +302,16 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.refining.clone_from(&record.refining);
+    for (&(x, y), its) in &record.fabricators {
+        on_map(x, y, "a fabricator's queue")?;
+        // Its tile may have been broken this tick: it is emptied the next.
+        if !its.is_valid(&defs.fabricator) {
+            return Err(bad(format!(
+                "the fabricator at ({x}, {y}) can't be at {its:?}"
+            )));
+        }
+    }
+    level.fabricators.clone_from(&record.fabricators);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

@@ -11,6 +11,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::click::apply_click;
 use super::glue::{camera, player_at, tile_under, window_to_fb, zoom_with};
 use super::possession;
+use super::screens::FabricatorScreen;
 use super::state::UiState;
 use super::time_control::{SimSpeed, TimeControl};
 use crate::app::winit_input::WinitInputHandler;
@@ -60,7 +61,11 @@ pub(super) fn handle_game_input(
                 engine.transit_checks(),
             ));
         }
-        I::Interact => engine.enqueue(PlayerCommand::Interact),
+        // A fabricator with nothing for them to do now says what it makes.
+        I::Interact => match engine.faced_idle_fabricator() {
+            Some(at) => ui.screens.open(FabricatorScreen::open(engine, at)),
+            None => engine.enqueue(PlayerCommand::Interact),
+        },
         I::MouseLeft { x, y } => left_click(
             window_to_fb(handler, backend, x, y),
             piloting,
@@ -192,6 +197,12 @@ fn left_click(
     let (Some(look), Some(player)) = (look, player_at(engine)) else {
         return;
     };
+    let clicked = engine.player_position().map(|p| p.with_xy(look.x, look.y));
+    let fabricator = clicked.and_then(|at| FabricatorScreen::open(engine, at));
+    if let Some(screen) = fabricator.filter(|_| !piloting) {
+        ui.screens.push(screen);
+        return;
+    }
     let effect = if piloting {
         ClickEffect::Look(LookScreen::detailed(&look))
     } else {

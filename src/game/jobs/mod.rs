@@ -1,6 +1,6 @@
 //! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
 //! the player's grids (fuel for reactors, materials to bring to blueprints,
-//! sites to work on, ore to refine, and, last, loose items to tidy onto stockpiles),
+//! sites to work on, ore to refine, parts to make, and, last, loose items to tidy onto stockpiles),
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
 //! free to take it, and [`steps`] carries it out a tick at a time, through
 //! the same walking and acting as pawn orders
@@ -70,7 +70,14 @@ pub enum JobKind {
     /// `load`, work off what is in it.
     RefineOre {
         refinery: Position,
-        load: Option<OreLoad>,
+        load: Option<Load>,
+    },
+    /// Fetch what `load` says of what the fabricator at `fabricator` lacks,
+    /// put it in, and once it has all work at it
+    /// ([`crate::game::fabricator`]); with no `load`, work at it.
+    Fabricate {
+        fabricator: Position,
+        load: Option<Load>,
     },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
@@ -83,9 +90,9 @@ pub enum JobKind {
     },
 }
 
-/// Ore to fetch for a refinery: `count` of the stack `item` at `source`.
+/// What to fetch for a refinery or a fabricator: `count` of the stack `item` at `source`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct OreLoad {
+pub struct Load {
     pub source: Position,
     pub item: u64,
     pub count: u16,
@@ -94,6 +101,9 @@ pub struct OreLoad {
 /// The claim's owner on ore carried to a refinery: a tile, so no thing with
 /// a `PersistId` either.
 pub const REFINERY_OWNER: u64 = u64::MAX;
+
+/// Likewise, on materials carried to a fabricator.
+pub const FABRICATOR_OWNER: u64 = u64::MAX - 1;
 
 /// The claim's owner on a stack carried to a stockpile: no thing, so no
 /// `PersistId` (they start at 1).
@@ -107,7 +117,11 @@ impl JobKind {
             | Self::RefuelReactor { source, .. }
             | Self::HaulToStockpile { source, .. } => source,
             Self::WorkSite { at, .. } => at,
-            Self::RefineOre { refinery, load } => load.map_or(refinery, |l| l.source),
+            Self::RefineOre { refinery: at, load }
+            | Self::Fabricate {
+                fabricator: at,
+                load,
+            } => load.map_or(at, |l| l.source),
         }
     }
 
@@ -127,6 +141,7 @@ impl JobKind {
             } => Some((reactor, source_item)),
             Self::HaulToStockpile { item, .. } => Some((STOCKPILE_OWNER, item)),
             Self::RefineOre { load, .. } => load.map(|l| (REFINERY_OWNER, l.item)),
+            Self::Fabricate { load, .. } => load.map(|l| (FABRICATOR_OWNER, l.item)),
             Self::WorkSite { .. } => None,
         }
     }
@@ -137,7 +152,9 @@ impl JobKind {
             Self::HaulToBlueprint { count, .. }
             | Self::RefuelReactor { count, .. }
             | Self::HaulToStockpile { count, .. } => count,
-            Self::RefineOre { load, .. } => load.map_or(0, |l| l.count),
+            Self::RefineOre { load, .. } | Self::Fabricate { load, .. } => {
+                load.map_or(0, |l| l.count)
+            }
             Self::WorkSite { .. } => 0,
         }
     }
@@ -148,8 +165,11 @@ impl JobKind {
             Self::HaulToBlueprint { .. }
             | Self::RefuelReactor { .. }
             | Self::RefineOre { load: Some(_), .. }
+            | Self::Fabricate { load: Some(_), .. }
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
-            Self::WorkSite { .. } | Self::RefineOre { load: None, .. } => JobStage::Work,
+            Self::WorkSite { .. }
+            | Self::RefineOre { load: None, .. }
+            | Self::Fabricate { load: None, .. } => JobStage::Work,
         }
     }
 }
@@ -161,7 +181,7 @@ pub enum JobStage {
     Fetch,
     /// Carrying it to the target and putting it down (or loading it in).
     Deliver,
-    /// Working on the site, or at the refinery.
+    /// Working on the site, or at the refinery or fabricator.
     Work,
 }
 
@@ -191,7 +211,8 @@ impl JobAssignment {
 /// stack; and neither where they stand nor where the job is may be air
 /// that would hurt them ([`is_hazard_tile`]: a suited engineer takes the
 /// work at a breach, nobody else); and skilled enough for the work
-/// ([`skills::may_take`]: the work's `min_level` in `skills.ron`).
+/// ([`skills::may_take`]: the work's `min_level` in `skills.ron`; a recipe's
+/// own for working at a fabricator, though anyone brings it things).
 pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> bool {
     job_cost(world, grids, who, job).is_some()
 }
@@ -204,6 +225,15 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
     }
     if job_work(world, job).is_some_and(|w| !skills::may_take(world, who, w)) {
         return None;
+    }
+    if let JobKind::Fabricate {
+        fabricator,
+        load: None,
+    } = *job
+    {
+        if !crate::game::fabricator::is_able(world, grids, who, fabricator) {
+            return None;
+        }
     }
     if let Some((_, source_item)) = job.fetches() {
         let item = by_id(world, source_item)?;
@@ -237,7 +267,10 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         }
         JobKind::RefuelReactor { .. } => Some(skills::Work::Refuel),
         JobKind::RefineOre { .. } => Some(skills::Work::Refine),
-        JobKind::HaulToBlueprint { .. } | JobKind::HaulToStockpile { .. } => None,
+        JobKind::Fabricate { load: None, .. } => Some(skills::Work::Fabricate),
+        JobKind::HaulToBlueprint { .. }
+        | JobKind::HaulToStockpile { .. }
+        | JobKind::Fabricate { .. } => None,
     }
 }
 

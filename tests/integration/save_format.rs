@@ -234,6 +234,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Reload,
         PlayerCommand::Refuel { item: 6 },
         PlayerCommand::Refine { item: Some(6) },
+        PlayerCommand::Fabricate { item: Some(6) },
     ]
 }
 
@@ -698,6 +699,7 @@ fn sample_defs() -> starstrata::game::Defs {
         skills: starstrata::game::Defs::builtin().skills.clone(),
         sectors: starstrata::game::Defs::builtin().sectors.clone(),
         refining: starstrata::game::Defs::builtin().refining.clone(),
+        fabricator: starstrata::game::Defs::builtin().fabricator.clone(),
     }
 }
 
@@ -758,6 +760,18 @@ fn sample_state() -> SimState {
                     starstrata::game::refining::Refining {
                         ore: 97,
                         count: 4,
+                        done: 100,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+                fabricators: [(
+                    (3, 5),
+                    starstrata::game::fabricator::Fabricating {
+                        queue: vec![(1, 2)],
+                        keep: [(2, 5)].into_iter().collect(),
+                        making: Some(1),
+                        loaded: vec![(4, 1)],
                         done: 100,
                     },
                 )]
@@ -984,6 +998,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::PickUp { item: 1, from: at },
         PawnOrder::Drop { item: 1, at },
         PawnOrder::Refine { item: None, at },
+        PawnOrder::Fabricate { item: None, at },
     ]
 }
 
@@ -1205,6 +1220,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (80, 0x3025_fabd_0d74_a4b4),
     // 81: `Practice` (43), what people learn towards their next levels.
     (81, 0x53b9_1baa_0c96_0fb3),
+    // 82: fabricators (tile kind `Fabricator`, 37, and its structure,
+    // `fabricator.ron`, `LevelRecord::fabricators`, the `Fabricate` command,
+    // order and job, `Work::Fabricate`) and iron ore.
+    (82, 0x989a_fd21_b9d8_92a1),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

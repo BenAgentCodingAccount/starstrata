@@ -20,6 +20,9 @@ pub const STATION_MAX_Y: u16 = 108;
 /// network through the cable riser at (113, 79).
 pub const STATION_REACTOR: (u16, u16) = (103, 83);
 
+/// Engineering's fabricator, on level 0.
+pub const STATION_FABRICATOR: (u16, u16) = (102, 80);
+
 /// The station's level 0 (the plan legend is in [`super::plan`]).
 ///
 /// A corridor runs east and west (y 88..=92) to the airlock at (116, 90),
@@ -31,7 +34,7 @@ pub const STATION_REACTOR: (u16, u16) = (103, 83);
 ///   between them, a sleeper and a body scanner on its north wall's
 ///   cable run, an operating table, stocked storage units), galley, crew quarters (bunks at the
 ///   crew's homes, lockers on the north wall, a mess table, the stairs up at (70, 84) set by
-///   `demo_levels`), engineering (three machines on one line, the reactor,
+///   `demo_levels`), engineering (three machines on one line, the fabricator, the reactor,
 ///   the riser down to the reactor hall, the ladder at (112, 84)).
 /// - **South, west to east:** hydroponics, command (behind its door),
 ///   storage (a rack of storage units, a recharger in the corner), the
@@ -54,7 +57,7 @@ pub const STATION_PLAN: Plan = Plan {
         "o=..............]#=.TTTTTT.=#=.......................=#=...=================...=#",
         "o=S.............=#=.TTTTTT.=#=.......................=#=...........=...........=#",
         "o=..............=#=........=#=............TTTTTTT....=#=...........=.........R==#",
-        "o=S....TTTT.X...=#=........=#=............TTTTTTT....]#=...........=...........=#",
+        "o=S....TTTT.X...=#=........=#=............TTTTTTT....]#=..........F=...........=#",
         "o=.....TTTT.....=#=.TTTTTT.=#=............TTTTTTT....=#=...........=...........=#",
         "o=S.............=#=.TTTTTT.=#=.......................=#=...........=...........=#",
         "o=..............=#=........=#=V......................=#=.......................=#",

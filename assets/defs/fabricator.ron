@@ -1,0 +1,21 @@
+// What a fabricator makes (src/game/fabricator). What it draws while idle
+// is in tiles.ron.
+//
+//   recipes:  in the order its window lists them
+//     id:          its own number: queues and saves name it by this
+//     name:        shown in the window
+//     inputs:      [(item id, count)] one run takes, each kind once
+//     output:      (item id, count) it makes, put down in front
+//     work_ticks:  how long a run takes someone working at a plain pace
+//                  (skills.ron, Fabricate); 10 ticks are a second
+//     power_draw:  what the fabricator draws from when the recipe is next
+//                  until it is made
+//     min_skill:   (skill, level) it takes to work at it; the skill also
+//                  sets the pace and gets the experience
+//     xp_reward:   experience for whoever finishes a run
+(
+    recipes: [
+        (id: 1, name: "Cable Coil", inputs: [(4, 1)], output: (5, 5), work_ticks: 100, power_draw: 16, min_skill: (Construction, 1), xp_reward: 40),
+        (id: 2, name: "Machine Parts", inputs: [(4, 2), (5, 2)], output: (6, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 1), xp_reward: 80),
+    ],
+)

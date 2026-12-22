@@ -79,6 +79,7 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
     let mining = mining.filter(|m| m.status != Mining::Unpowered);
     lines.extend(mining.map(|m| m.label.clone()));
     lines.extend(look.refining.clone());
+    lines.extend(look.fabricating.clone());
     if let Some(site) = &look.site {
         lines.push(format!("Construction: {site}"));
     }

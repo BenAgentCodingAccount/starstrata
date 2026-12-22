@@ -8,6 +8,7 @@ use bevy_ecs::entity::Entity;
 
 use super::{outline_element, LookScreen};
 use crate::game::construction::SiteAction;
+use crate::game::fabricator;
 use crate::game::pawn_orders::{can_do, closest_first, OrderQueue, PawnOrder};
 use crate::game::refining;
 use crate::game::view::{OrderTile, TileItem};
@@ -27,6 +28,8 @@ pub enum OrderChoice {
     Page(usize),
     /// The detailed look window.
     Look(LookScreen),
+    /// The window of the fabricator there.
+    Fabricator,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -191,6 +194,7 @@ impl Rows<'_> {
             });
         }
         self.refine_row(tile, &mut pages);
+        self.fabricator_rows(tile, &mut pages);
         self.site_rows(tile, &mut pages);
         for item in &tile.items {
             pages[0].rows.push(self.pick_up(tile.at, item, "Pick up "));
@@ -227,6 +231,28 @@ impl Rows<'_> {
                 at: tile.at,
             };
             let row = self.row("Refine the ore in it".to_string(), "", order);
+            pages[0].rows.push(row);
+        }
+    }
+
+    /// A fabricator: what it makes, and to work at it when it has all it
+    /// takes.
+    fn fabricator_rows(&self, tile: &OrderTile, pages: &mut [Page]) {
+        if !self.engine.is_players_fabricator(tile.at) {
+            return;
+        }
+        pages[0].rows.push(OrderRow {
+            label: "Choose what it makes".to_string(),
+            able: true,
+            choice: OrderChoice::Fabricator,
+        });
+        let status = fabricator::status(self.engine.grids(), self.engine.defs(), tile.at);
+        if matches!(status, Some(fabricator::Status::Making { .. })) {
+            let order = PawnOrder::Fabricate {
+                item: None,
+                at: tile.at,
+            };
+            let row = self.row("Work at it".to_string(), "", order);
             pages[0].rows.push(row);
         }
     }

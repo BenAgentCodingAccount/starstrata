@@ -168,6 +168,9 @@ pub enum PlayerCommand {
     /// `PersistId` `item`, if any, and work at it
     /// (`crate::game::refining`).
     Refine { item: Option<u64> },
+    /// See to the fabricator faced, the same way
+    /// (`crate::game::fabricator`).
+    Fabricate { item: Option<u64> },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

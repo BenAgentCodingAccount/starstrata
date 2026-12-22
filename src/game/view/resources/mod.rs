@@ -28,7 +28,7 @@ use bevy_ecs::world::World;
 use crate::game::allegiance::allegiance_of;
 use crate::game::engine::GameEngine;
 use crate::game::equipment::{carried, outside, Contents};
-use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
+use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::jobs::{JobAssignment, JobStage, STOCKPILE_OWNER};
 use crate::game::people::people;
 use crate::game::read;
@@ -83,8 +83,7 @@ struct Stack {
 
 /// Call `f` with every stack the player owns, in no fixed order: only sums
 /// and minimums over them are the same after a load (AGENTS.md Rule #5).
-fn each_stack(engine: &GameEngine, mut f: impl FnMut(Stack)) {
-    let (world, grids) = (&engine.ecs, engine.grids());
+fn each_stack(world: &World, grids: &Grids, mut f: impl FnMut(Stack)) {
     let players = |at: &Position| grids.get(at.grid).is_some_and(|g| g.owner.is_player());
     let lying = |item, at| Stack {
         item,
@@ -115,6 +114,18 @@ fn each_stack(engine: &GameEngine, mut f: impl FnMut(Stack)) {
             }
         }
     }
+}
+
+/// How many of each kind of item the player owns, spoken for or not.
+/// Lookups only.
+pub fn owned_counts(world: &World, grids: &Grids) -> HashMap<u16, u32> {
+    let mut counts = HashMap::new();
+    each_stack(world, grids, |stack| {
+        if let Some(item) = world.get::<Item>(stack.item) {
+            *counts.entry(item.item_type_id).or_default() += u32::from(item.stack_count);
+        }
+    });
+    counts
 }
 
 /// How many of each stack (by `PersistId`) someone is on their way to
@@ -153,7 +164,7 @@ impl GameEngine {
         let fetched = being_fetched(world);
         // By item kind. Looked up, never iterated.
         let mut amounts: HashMap<u16, (Amount, Amount)> = HashMap::new();
-        each_stack(self, |stack| {
+        each_stack(&self.ecs, self.grids(), |stack| {
             let Some(item) = world.get::<Item>(stack.item) else {
                 return;
             };
@@ -210,7 +221,7 @@ impl GameEngine {
             ))
         };
         let mut nearest = None;
-        each_stack(self, |stack| {
+        each_stack(&self.ecs, self.grids(), |stack| {
             let kind = self.ecs.get::<Item>(stack.item).map(|i| i.item_type_id);
             if kind != Some(item) || !(owned || stack.stockpiled) {
                 return;

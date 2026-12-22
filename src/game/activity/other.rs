@@ -82,6 +82,14 @@ pub fn refined(world: &mut World, who: Entity, kind: u16, count: u16) {
     did(world, who, Topic::Other, text);
 }
 
+/// `who` finished making `count` of `kind` at a fabricator.
+pub fn fabricated(world: &mut World, who: Entity, kind: u16, count: u16) {
+    let name = full_name(world, who);
+    let made = world.resource::<Defs>().item_name(kind);
+    let text = format!("{name} made {count} {made}{PLACE}");
+    did(world, who, Topic::Other, text);
+}
+
 /// `who`, or "themself" when it is `by`.
 fn patient_name(world: &World, by: Entity, who: Entity) -> String {
     match by == who {
