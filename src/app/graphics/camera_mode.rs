@@ -65,6 +65,14 @@ pub(super) fn settle(cam: &mut Camera, engine: &GameEngine) {
     }
 }
 
+/// Follow the possessed person from further left, so that they stand at the
+/// right of the window, clear of a menu on its left.
+pub(super) fn make_room(cam: &mut Camera, engine: &GameEngine) {
+    settle(cam, engine);
+    let across = cam.viewport().0 as f32 / cam.zoom();
+    cam.pan_screen(-across * 0.3, 0.0);
+}
+
 /// Start the camera for a game just begun or loaded: on the possessed
 /// person, or on the middle of the grid in view.
 pub(super) fn start(cam: &mut Camera, engine: &GameEngine) {

@@ -28,6 +28,10 @@ impl<'a> SpriteRegistry<'a> {
         self.first_effect() + Effect::ALL.len() as SpriteId
     }
 
+    pub(super) fn first_ghost(&self) -> SpriteId {
+        self.first_coat() + KEYS.len() as SpriteId
+    }
+
     /// A window's glass, drawn in its material's colour.
     pub fn glass(&self) -> SpriteId {
         self.first_coat()
@@ -62,6 +66,7 @@ impl<'a> SpriteRegistry<'a> {
                     heading: HeadingDef::default(),
                     fallback: None,
                     label: None,
+                    ghost: false,
                 }),
         );
     }

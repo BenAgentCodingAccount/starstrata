@@ -4,36 +4,62 @@
 //! the player's (`auto` off), and cost nothing until crew bring materials.
 
 use super::GameEngine;
-use crate::game::blueprint::designate::{self, line_tiles};
-use crate::game::blueprint::place_blueprint;
+use crate::game::blueprint::designate::{self, line_tiles, Plan};
+use crate::game::blueprint::{place_blueprint, place_turned};
 use crate::game::construction::SiteAction;
 use crate::game::grid::{GridId, Grids, TRANSFORM_UNITS_PER_TILE};
+use crate::game::heading::Heading;
 use crate::game::storage::stockpile::{self, StockpileFilter};
 use crate::game::world::Position;
 
 impl GameEngine {
     /// The tiles of a line of `action` from `from` towards `to`, each with
-    /// what would be planned there (`None` where it can't be).
+    /// what would be planned there, `turned` that way.
     pub fn plan_line(
         &self,
         from: Position,
         to: Position,
         action: SiteAction,
-    ) -> Vec<(Position, Option<SiteAction>)> {
-        let grids = self.grids();
+        turned: Option<Heading>,
+    ) -> Vec<Plan> {
         line_tiles(from, to)
             .into_iter()
-            .map(|at| (at, designate::resolve(&self.ecs, grids, at, action)))
+            .map(|at| designate::plan(&self.ecs, self.grids(), at, action, turned))
             .collect()
+    }
+
+    /// What the possessed person would build on the tile they face with
+    /// `action` from its menu, `turned` that way: by itself its front is
+    /// toward them, or away from the hull it hangs on.
+    pub fn faced_plan(&self, action: SiteAction, turned: Option<Heading>) -> Option<Plan> {
+        let here = self.player_position()?;
+        let facing = self.player_facing()?;
+        let (x, y) = here.faced(facing)?;
+        let at = here.with_xy(x, y);
+        let map = &self.grids().get(at.grid)?.level(at.z)?.tile_map;
+        let hangs = crate::game::facing::hangs_at(self.defs(), map, (x, y), action);
+        let turned = turned.or((!hangs).then(|| Heading::placed_by(facing)));
+        let plan = designate::plan(&self.ecs, self.grids(), at, action, turned);
+        // The menu offers only what can be done there.
+        Some(Plan {
+            action: Some(action),
+            ..plan
+        })
     }
 
     /// Plan `action` on every tile of the line from `from` towards `to`
     /// where it can be. Returns how many were planned.
-    pub fn place_line(&mut self, from: Position, to: Position, action: SiteAction) -> usize {
-        let plan = self.plan_line(from, to, action);
+    pub fn place_line(
+        &mut self,
+        from: Position,
+        to: Position,
+        action: SiteAction,
+        turned: Option<Heading>,
+    ) -> usize {
+        let plan = self.plan_line(from, to, action, turned);
         self.with_grids(|world, grids| {
             plan.into_iter()
-                .filter_map(|(at, action)| place_blueprint(world, grids, at, action?, false))
+                .filter_map(|p| place_turned(world, grids, p.at, p.action?, turned))
                 .count()
         })
     }

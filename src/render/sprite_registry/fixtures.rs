@@ -18,7 +18,7 @@ use crate::render::snapshot::SpriteId;
 pub const DARK_SUFFIX: &str = "_off";
 
 /// Fixtures are drawn per heading, west mirrored.
-const FIXTURE_HEADING: HeadingDef = HeadingDef {
+pub(super) const FIXTURE_HEADING: HeadingDef = HeadingDef {
     oriented: true,
     sprite_per_heading: true,
     mirror_west: true,
@@ -56,6 +56,7 @@ impl<'a> SpriteRegistry<'a> {
                     heading: FIXTURE_HEADING,
                     fallback: dark.then_some(lit_id),
                     label: None,
+                    ghost: false,
                 });
             }
         }

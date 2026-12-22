@@ -47,6 +47,7 @@ fn a_flying_ship_is_drawn_between_its_last_two_places() {
 fn inventory_lines_empty() {
     let snapshot = RenderSnapshot {
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -91,6 +92,7 @@ fn inventory_lines_empty() {
 fn inventory_lines_with_items() {
     let snapshot = RenderSnapshot {
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -153,6 +155,7 @@ fn inventory_lines_with_items() {
 fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
     let snapshot = RenderSnapshot {
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
         headings: Vec::new(),
@@ -469,8 +472,8 @@ fn headings_are_listed_only_for_kinds_drawn_per_heading() {
     let map = engine.tile_map_mut();
     map.set_tile(3, 3, TileKind::Machine).unwrap();
     map.set_heading(3, 3, Heading::E).unwrap();
-    // A storage tile is not drawn per heading: a heading on it is not drawn.
-    map.set_tile(6, 3, TileKind::Storage).unwrap();
+    // A wall is not drawn per heading: a heading on it is not drawn.
+    map.set_tile(6, 3, TileKind::Wall).unwrap();
     map.set_heading(6, 3, Heading::N).unwrap();
 
     let snapshot = build_snapshot(&engine);

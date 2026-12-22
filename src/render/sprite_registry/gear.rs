@@ -102,6 +102,7 @@ impl<'a> SpriteRegistry<'a> {
             heading: GEAR_HEADING,
             fallback: None,
             label: None,
+            ghost: false,
         };
         for (i, d) in defs.items.iter().enumerate() {
             out.push(gear(self.first_worn() + i as SpriteId, &d.worn_sprite, ""));

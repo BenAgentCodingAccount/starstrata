@@ -158,7 +158,9 @@ pub(super) fn handle_free_input(
                 ui.screens.push(LookScreen::detailed(&look));
             }
         }
-        // Nobody to lie down: the key is free for the resource menu.
+        // Nobody to lie down: the key is free, for what is being built or
+        // else the resource menu.
+        I::Rest if ui.build.active() => super::build_mode::turn(engine, backend, handler, ui),
         I::Rest => ui.resources.toggle_menu(),
         I::ClimbUp => {
             if !engine.look_at_next_level(true) {

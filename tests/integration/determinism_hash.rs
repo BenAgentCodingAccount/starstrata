@@ -354,7 +354,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for the activity log (SAVE_VERSION 73), now part of the state.
 /// Updated for starting stockpiles and the drive's gap (SAVE_VERSION 74).
 /// Updated for the mining switch (SAVE_VERSION 75), now part of each grid.
-const DEMO_SCENE_HASH_1000: u64 = 7174885698809160702;
+/// Updated for all furniture having a front (SAVE_VERSION 76): the definitions
+/// are part of the state.
+const DEMO_SCENE_HASH_1000: u64 = 8489297351246554969;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -553,7 +555,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the activity log (SAVE_VERSION 73), now part of the state.
 /// Updated for starting stockpiles and the drive's gap (SAVE_VERSION 74).
 /// Updated for the mining switch (SAVE_VERSION 75), now part of each grid.
-const DEMO_CREW_HASH_3000: u64 = 2345893413123703806;
+/// Updated for all furniture having a front (SAVE_VERSION 76): the definitions
+/// are part of the state.
+const DEMO_CREW_HASH_3000: u64 = 1894399785502814637;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

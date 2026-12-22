@@ -6,6 +6,7 @@ use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::engine::GameEngine;
 use crate::game::equipment::outside;
 use crate::game::grid::TRANSFORM_UNITS_PER_TILE;
+use crate::game::heading::Heading;
 use crate::game::pathfinding::crew_can_stand;
 use crate::game::read;
 use crate::game::storage;
@@ -58,11 +59,49 @@ impl GameEngine {
     /// view grid first, then the others by id. Where none has, the view
     /// grid's empty tile.
     pub fn tile_at_point(&self, x: i64, y: i64) -> Option<Position> {
+        let tiles = self.tiles_at_point(x, y);
+        let empty = |kind| matches!(kind, TileKind::Space | TileKind::Open);
+        let there = tiles.iter().find(|&&(_, kind)| !empty(kind));
+        let view = self.view_grid().id;
+        there
+            .or_else(|| tiles.iter().find(|(at, _)| at.grid == view))
+            .map(|&(at, _)| at)
+    }
+
+    /// The tile at point `(x, y)` of the view grid where `action`, `turned`
+    /// that way, would be planned: like [`Self::tile_at_point`], but where
+    /// every grid is empty the first it can be done on. The space beside a
+    /// docked ship is the station's as much as the ship's.
+    pub fn build_tile_at(
+        &self,
+        x: i64,
+        y: i64,
+        action: SiteAction,
+        turned: Option<Heading>,
+    ) -> Option<Position> {
+        let at = self.tile_at_point(x, y)?;
+        let tiles = self.tiles_at_point(x, y);
+        let empty = |&(_, kind): &(_, TileKind)| matches!(kind, TileKind::Space | TileKind::Open);
+        if !tiles.iter().all(empty) {
+            return Some(at);
+        }
+        let plan = |at| self.plan_line(at, at, action, turned).pop();
+        let plans = || tiles.iter().filter_map(|&(at, _)| plan(at));
+        let best = plans().find(|p| p.can_be_built());
+        // Where only the way it is turned stands against it: shown there.
+        let best = best.or_else(|| plans().find(|p| p.action.is_some()));
+        Some(best.map_or(at, |p| p.at))
+    }
+
+    /// Every grid's tile at point `(x, y)` of the view grid at the world
+    /// level in view, and what is there: the view grid's first, then the
+    /// others' by id.
+    fn tiles_at_point(&self, x: i64, y: i64) -> Vec<(Position, TileKind)> {
         let view = self.view_grid();
         let world_level = view.transform.level + self.view_z();
         let others = self.grids().in_sector(view.sector);
         let others = others.filter(|g| g.id != view.id);
-        let mut empty = None;
+        let mut out = Vec::new();
         for grid in std::iter::once(view).chain(others) {
             let z = world_level - grid.transform.level;
             let Some(level) = grid.level(z) else {
@@ -75,14 +114,9 @@ impl GameEngine {
                 continue;
             };
             let at = Position::new(grid.id, tx, ty, z);
-            match level.tile_map.tile(tx, ty) {
-                None => {}
-                Some(TileKind::Space | TileKind::Open) if grid.id == view.id => empty = Some(at),
-                Some(TileKind::Space | TileKind::Open) => {}
-                Some(_) => return Some(at),
-            }
+            out.extend(level.tile_map.tile(tx, ty).map(|kind| (at, kind)));
         }
-        empty
+        out
     }
 
     /// What there is to order at `at`; `None` off the map.

@@ -61,6 +61,9 @@ pub mod sprite_loader;
 pub mod heading_images;
 
 #[cfg(feature = "graphics")]
+mod blueprint_tint;
+
+#[cfg(feature = "graphics")]
 pub mod sprite_renderer;
 
 #[cfg(feature = "graphics")]

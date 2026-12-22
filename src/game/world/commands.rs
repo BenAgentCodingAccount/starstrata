@@ -40,6 +40,12 @@ pub enum PlayerCommand {
     PlaceSite {
         action: crate::game::construction::SiteAction,
     },
+    /// [`Self::PlaceSite`] for something that will face `facing`, however
+    /// its builder stands. Consumed by `place_site_system`.
+    PlaceTurned {
+        action: crate::game::construction::SiteAction,
+        facing: crate::game::heading::Heading,
+    },
     /// Cancel the construction site on the faced tile. Consumed by
     /// `cancel_site_system`.
     CancelSite,

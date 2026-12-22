@@ -1,0 +1,108 @@
+//! [`Ghost`]s as quads, for both renderers: each building's picture stood
+//! upright along the dock tree's up like the tiles, its edge, and the mark
+//! on the side it faces.
+
+use super::{ImageKey, Pose, Quad, Space};
+use crate::render::graphics::frame::RenderAssets;
+use crate::render::graphics::framebuffer::Color as Rgba;
+use crate::render::snapshot::ghosts::Ghost;
+use crate::render::snapshot::Color;
+
+/// The edge's width, in tiles.
+const EDGE: f32 = 1.0 / 16.0;
+
+/// Draw `ghosts`, on a grid at `pose` whose pictures stand along `up`.
+pub fn push_ghosts(
+    assets: &RenderAssets,
+    ghosts: &[Ghost],
+    pose: Pose,
+    up: Pose,
+    quads: &mut Vec<Quad>,
+) {
+    let turns = pose.turns_to(up);
+    for ghost in ghosts {
+        let first = quads.len();
+        let (x, y) = (f32::from(ghost.at.0), f32::from(ghost.at.1));
+        let tile = [x, y, x + 1.0, y + 1.0];
+        let facing = ghost.facing.unwrap_or_default().turned(turns);
+        if let Some(fill) = ghost.fill {
+            quads.push(solid(tile, fill));
+        }
+        let images = ghost.picture.and_then(|id| assets.sprites.images(id));
+        if let Some((id, (images, _))) = ghost.picture.zip(images) {
+            let pick = images.pick(facing);
+            let mut quad = Quad::image(Space::World, tile, ImageKey::Entity(id, pick.image));
+            quad.flip_x = pick.flip_x;
+            let (r, g, b, a) = ghost.color;
+            quad.mul = [r, g, b, a];
+            quads.push(quad);
+        }
+        for rect in [
+            [x, y, x + 1.0, y + EDGE],
+            [x, y + 1.0 - EDGE, x + 1.0, y + 1.0],
+            [x, y + EDGE, x + EDGE, y + 1.0 - EDGE],
+            [x + 1.0 - EDGE, y + EDGE, x + 1.0, y + 1.0 - EDGE],
+        ] {
+            quads.extend(ghost.edge.map(|edge| solid(rect, edge)));
+        }
+        if let (Some(color), Some(_)) = (ghost.front, ghost.facing) {
+            // An arrow head on the front edge, in three steps.
+            let (dx, dy) = facing.offset();
+            let (dx, dy) = (f32::from(dx), f32::from(dy));
+            for (out, half) in [(0.36, 0.2), (0.42, 0.13), (0.48, 0.06)] {
+                let (cx, cy) = (x + 0.5 + dx * out, y + 0.5 + dy * out);
+                let (w, h) = (dy.abs() * half + 0.03, dx.abs() * half + 0.03);
+                quads.push(solid([cx - w, cy - h, cx + w, cy + h], color));
+            }
+        }
+        let own = match turns {
+            0 => pose,
+            _ => pose.upright_about(up, x + 0.5, y + 0.5),
+        };
+        for quad in &mut quads[first..] {
+            quad.pose = own;
+        }
+    }
+}
+
+fn solid(rect: [f32; 4], (r, g, b, a): Color) -> Quad {
+    Quad::solid(Space::World, rect, Rgba { r, g, b, a })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::construction::{SiteAction, Structure};
+    use crate::game::heading::Heading;
+    use crate::game::Defs;
+    use crate::render::sprite_registry::SpriteRegistry;
+
+    /// On a grid docked a quarter turn round, a bunk facing south there
+    /// shows the picture of the way it faces on screen.
+    #[test]
+    fn a_ghost_is_the_real_picture_the_way_it_faces_on_screen() {
+        let defs = Defs::builtin();
+        let mut assets = RenderAssets::new();
+        assets.load_from(std::path::Path::new("assets"), defs);
+        let bunk = SiteAction::Build(Structure::Bunk);
+        let id = SpriteRegistry::new(defs).ghost(bunk).unwrap();
+        let ghost = Ghost::planned(defs, (2, 3), bunk, Some(Heading::S));
+        let picture = |pose| {
+            let mut quads = Vec::new();
+            push_ghosts(&assets, &[ghost], pose, Pose::IDENTITY, &mut quads);
+            let quad = quads
+                .iter()
+                .find(|q| matches!(q.image, ImageKey::Entity(..)));
+            quad.map(|q| (q.image, q.flip_x)).unwrap()
+        };
+        assert_eq!(
+            picture(Pose::IDENTITY),
+            (ImageKey::Entity(id, Heading::S), false)
+        );
+        assert_eq!(
+            picture(Pose::turn(0x4000)),
+            (ImageKey::Entity(id, Heading::E), true),
+            "west is the east picture mirrored"
+        );
+    }
+}

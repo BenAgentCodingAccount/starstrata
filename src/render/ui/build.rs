@@ -34,6 +34,8 @@ pub struct BuildScreen {
     /// The rows the menu is built over (kept so affordability can be
     /// re-rendered while the screen is open).
     pub rows: Vec<crate::render::snapshot::SiteMenuRow>,
+    /// The row R turned, and which way.
+    turned: Option<(usize, crate::game::world::Heading)>,
 }
 
 impl BuildScreen {
@@ -42,6 +44,35 @@ impl BuildScreen {
         Self {
             menu: MenuState::new(rows.len()),
             rows: rows.to_vec(),
+            turned: None,
+        }
+    }
+
+    /// What the picked row places.
+    pub fn action(&self) -> Option<crate::game::construction::SiteAction> {
+        match self.rows.get(self.menu.selected)?.command {
+            crate::game::world::PlayerCommand::PlaceSite { action } => Some(action),
+            _ => None,
+        }
+    }
+
+    /// The way R turned what is picked; `None` as it sits by itself.
+    pub fn turned(&self) -> Option<crate::game::world::Heading> {
+        let of_row = self.turned.filter(|t| t.0 == self.menu.selected);
+        of_row.map(|t| t.1)
+    }
+
+    /// Turn what is picked that way.
+    pub fn turn(&mut self, to: Option<crate::game::world::Heading>) {
+        self.turned = to.map(|heading| (self.menu.selected, heading));
+    }
+
+    /// The picked row's command, for something turned that way if it was.
+    fn command(&self) -> crate::game::world::PlayerCommand {
+        use crate::game::world::PlayerCommand as C;
+        match (self.rows[self.menu.selected].command, self.turned()) {
+            (C::PlaceSite { action }, Some(facing)) => C::PlaceTurned { action, facing },
+            (command, _) => command,
         }
     }
 
@@ -60,7 +91,7 @@ impl BuildScreen {
             StarstrataInput::Confirm => {
                 let row = &self.rows[self.menu.selected];
                 if row.affordable {
-                    BuildEffect::Enqueue(row.command)
+                    BuildEffect::Enqueue(self.command())
                 } else {
                     // Unaffordable: do nothing, screen stays open.
                     BuildEffect::None
@@ -97,7 +128,8 @@ impl BuildScreen {
         };
         vec![UiElement::Menu {
             anchor: Anchor::Center,
-            x: (win_w / 2) as i32,
+            // Left of the person, whose tile in front shows what is picked.
+            x: (win_w / 4) as i32,
             y: win_h / 2,
             title: "Build".to_string(),
             rows: formatted_rows,
@@ -106,7 +138,7 @@ impl BuildScreen {
             size: 1800,
             closable: true,
             look: MenuLook::List,
-            hint: "Enter: place    Esc: close".to_string(),
+            hint: "Enter: place    R: turn    Esc: close".to_string(),
         }]
     }
 }
@@ -115,7 +147,8 @@ impl BuildScreen {
 /// any other command. This is a pure function for testability.
 pub fn build_hint(command: &crate::game::world::PlayerCommand) -> Option<String> {
     match command {
-        crate::game::world::PlayerCommand::PlaceSite { action } => match action {
+        crate::game::world::PlayerCommand::PlaceSite { action }
+        | crate::game::world::PlayerCommand::PlaceTurned { action, .. } => match action {
             crate::game::construction::SiteAction::Build(_)
             | crate::game::construction::SiteAction::BuildMaterial(_)
             | crate::game::construction::SiteAction::Mount { .. }

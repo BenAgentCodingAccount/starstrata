@@ -1,0 +1,123 @@
+//! The blueprint pictures of what can be built: the real thing's own
+//! picture, which the loader cuts off its floor and tints
+//! (`render/graphics/blueprint_tint.rs`). Their ids follow the coats':
+//! every structure's in its defs' order, then each wall fixture's, then
+//! each subfloor thing's.
+
+use super::{SpriteEntry, SpriteRegistry, SpriteShape};
+use crate::game::construction::SiteAction;
+use crate::game::heading::HeadingDef;
+use crate::game::world::{SubfloorKind, TileKind};
+use crate::render::snapshot::SpriteId;
+
+/// What a kind with several states is planned as.
+fn suffix(kind: TileKind) -> &'static str {
+    match kind {
+        TileKind::Door => "_closed",
+        TileKind::Airlock => "_sealed",
+        TileKind::Ladder => "_up",
+        _ => "",
+    }
+}
+
+/// The straight piece of something laid, in its folder.
+fn piece(kind: SubfloorKind) -> &'static str {
+    match kind {
+        SubfloorKind::Cable => "/cable_ew",
+    }
+}
+
+impl<'a> SpriteRegistry<'a> {
+    /// The blueprint picture of what `action` builds, hangs or lays;
+    /// `None` for what takes something down or mends it.
+    pub fn ghost(&self, action: SiteAction) -> Option<SpriteId> {
+        let defs = self.defs;
+        let (structures, fixtures) = (defs.structures.len(), defs.fixtures.len());
+        let i = match action {
+            SiteAction::Build(s) => defs.structures.iter().position(|d| d.structure == s)?,
+            SiteAction::BuildMaterial(id) => {
+                let of = defs.material(id)?.of;
+                defs.structures.iter().position(|d| d.becomes == of)?
+            }
+            SiteAction::Mount { kind, .. } => {
+                structures + defs.fixtures.iter().position(|d| d.kind == kind)?
+            }
+            SiteAction::Lay(kind) => {
+                structures + fixtures + defs.subfloor.iter().position(|d| d.kind == kind)?
+            }
+            _ => return None,
+        };
+        Some(self.first_ghost() + i as SpriteId)
+    }
+
+    /// Push every blueprint picture's entry, in id order.
+    pub(super) fn push_ghost_entries(&self, out: &mut Vec<SpriteEntry<'a>>) {
+        let defs = self.defs;
+        let structures = defs.structures.iter().map(|d| {
+            let tile = defs.tile(d.becomes);
+            (tile.sprite.as_str(), suffix(d.becomes), tile.heading)
+        });
+        let fixtures = defs.fixtures.iter();
+        let fixtures = fixtures.map(|d| (d.sprite.as_str(), "", super::fixtures::FIXTURE_HEADING));
+        let laid = defs.subfloor.iter();
+        let laid = laid.map(|d| (d.sprite.as_str(), piece(d.kind), HeadingDef::default()));
+        let all = structures.chain(fixtures).chain(laid);
+        out.extend(
+            all.zip(self.first_ghost()..)
+                .map(|((key, suffix, heading), id)| SpriteEntry {
+                    id,
+                    key,
+                    suffix,
+                    shape: SpriteShape::OneTile,
+                    heading,
+                    fallback: None,
+                    label: None,
+                    ghost: true,
+                }),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::construction::Structure;
+    use crate::game::heading::Heading;
+    use crate::game::Defs;
+
+    #[test]
+    fn everything_built_has_a_blueprint_picture_of_its_own() {
+        let defs = Defs::builtin();
+        let reg = SpriteRegistry::new(defs);
+        let entries = reg.entries();
+        let file = |action| {
+            let id = reg.ghost(action).expect("a picture");
+            let mut found = entries.iter().filter(|e| e.id == id);
+            let entry = found.next().expect("an entry");
+            assert!(found.next().is_none(), "{} shares its id", entry.key);
+            assert!(entry.ghost);
+            entry.file()
+        };
+        for s in Structure::ALL {
+            file(SiteAction::Build(s));
+        }
+        assert_eq!(
+            file(SiteAction::Build(Structure::Machine)),
+            "tiles/machine.png"
+        );
+        assert_eq!(
+            file(SiteAction::Build(Structure::Door)),
+            "tiles/door_closed.png"
+        );
+        let light = SiteAction::Mount {
+            kind: defs.fixtures[0].kind,
+            side: Heading::N,
+        };
+        assert_eq!(file(light), format!("{}.png", defs.fixtures[0].sprite));
+        assert_eq!(
+            file(SiteAction::Lay(defs.subfloor[0].kind)),
+            "subfloor/cable/cable_ew.png"
+        );
+        assert_eq!(reg.ghost(SiteAction::Deconstruct), None);
+    }
+}

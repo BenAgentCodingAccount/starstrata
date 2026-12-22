@@ -47,6 +47,7 @@ fn make_snapshot(
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     }
@@ -175,6 +176,7 @@ fn debug_overlay_text_crew_lines() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -253,6 +255,7 @@ fn debug_overlay_text_power_line() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -301,6 +304,7 @@ fn debug_overlay_text_power_no_machines() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -352,6 +356,7 @@ fn debug_overlay_text_air_line() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -405,6 +410,7 @@ fn debug_overlay_text_air_line_vacuum_and_sealed() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -453,6 +459,7 @@ fn debug_overlay_text_air_line_no_player() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -498,6 +505,7 @@ fn debug_overlay_text_f3_site_line() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };
@@ -543,6 +551,7 @@ fn debug_overlay_text_f3_no_site_line_when_no_faced_site() {
         roofs: Vec::new(),
         laid: Default::default(),
         coats: Vec::new(),
+        ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
     };

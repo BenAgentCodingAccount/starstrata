@@ -203,8 +203,9 @@ pub fn apply_material(
     tile_map.set_material(x, y, Some(id))
 }
 
-/// Turn a just-built tile at `(x, y)` to face away from its builder (its
-/// default, south side toward them), when its kind has a heading
+/// Turn a just-built tile at `(x, y)` the way its plan was `turned`
+/// ([`crate::game::facing`]), or without one its front toward its builder,
+/// when its kind has a heading
 /// ([`crate::game::heading::HeadingDef::has_heading`]). Other kinds stay at
 /// the default and store nothing. A mining module faces away from the hull it
 /// is on, whoever builds it ([`crate::game::mining::mount`]), and so does a
@@ -215,10 +216,22 @@ pub fn face_built_tile(
     x: u16,
     y: u16,
     builder: crate::game::heading::Heading,
+    turned: Option<crate::game::heading::Heading>,
 ) -> Result<(), &'static str> {
     let Some(kind) = tile_map.tile(x, y) else {
         return Err("face_built_tile out of bounds");
     };
+    // The hull it was planned on may be gone since.
+    let stands = |&facing: &crate::game::heading::Heading| match kind {
+        TileKind::MiningModule => crate::game::mining::hangs(defs, tile_map, (x, y), facing),
+        TileKind::LaserTurret if hangs_outside(tile_map, x, y) => {
+            crate::game::turrets::hangs(defs, tile_map, (x, y), facing)
+        }
+        _ => defs.tile(kind).heading.has_heading(),
+    };
+    if let Some(facing) = turned.filter(stands) {
+        return tile_map.set_heading(x, y, facing);
+    }
     let hung = match kind {
         TileKind::MiningModule => {
             crate::game::mining::mount(defs, tile_map, x, y).map(|m| m.facing)

@@ -34,10 +34,16 @@ pub(super) fn compose_frame(
     ui.flames.apply(&mut snapshot, engine, now);
     ui.drilling.apply(&mut snapshot, engine, now);
     let preview = super::build_mode::preview(engine, backend, handler, ui);
-    starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview);
+    let mut plans = preview.plans;
+    plans.extend(ui.screens.iter().filter_map(|s| s.plan(engine)));
+    starstrata::render::build_preview::push_plan_preview(&mut snapshot, engine, &plans);
+    starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview.tiles);
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());
+        if ui.screens.iter().any(|s| s.beside_them()) {
+            super::camera_mode::make_room(cam, engine);
+        }
         // Only the free camera selects: the rings and orders wait while
         // someone is possessed.
         if engine.player().is_none() {

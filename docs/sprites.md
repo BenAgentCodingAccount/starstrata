@@ -24,8 +24,14 @@ flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
 Renderers size sprites in tiles (`SpriteDef::size_tiles`; tiles fill their
 tile), so the pixel size of the art never changes how big things are drawn.
 
-**Headings.** Characters and the helm, machine, locker and bunk tiles come as
-`<name>_s.png`, `_n` and `_e`. Each is drawn with the image for its heading
+**Blueprints** have no pictures of their own: what is planned is drawn with the
+real thing's, its floor (every pixel that is `floor.png`'s) cut away and the rest
+tinted as it loads (`src/render/graphics/blueprint_tint.rs`).
+
+**Headings.** Characters and every machine and piece of furniture come as
+`<name>_s.png`, `_n` and `_e`. For storage, table, hydroponics, operating table, IV
+stand, battery, oxygen generator, vent and lamp the `_n` and `_e` are the `_s` one
+turned; draw better ones over them. Each is drawn with the image for its heading
 (`HeadingImages` in `src/render/graphics/heading_images.rs`):
 
 - A heading without its own image draws the `_s` one; west draws `_e`
@@ -69,12 +75,12 @@ throwaway test sprites in a temporary folder.
 | `sprites/tiles/airlock_open.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unsealed airlock tiles (`TileVisual::AirlockOpen`) |
 | `sprites/tiles/machine_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Machine tiles (`TileVisual::Machine`) |
 | `sprites/tiles/machine_off_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Unpowered machine tiles (`TileVisual::MachineOff`) — optional |
-| `sprites/tiles/storage.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
+| `sprites/tiles/storage_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Storage tiles (`TileVisual::Storage`) |
 | `sprites/tiles/ground.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ground tiles (`TileVisual::Ground`) |
 | `sprites/tiles/space.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Space tiles (`TileVisual::Space`) |
 | `sprites/tiles/subfloor.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Subfloor tiles (`TileVisual::Subfloor`) |
 | `sprites/tiles/helm_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Helm tiles (`TileVisual::Helm`) — falls back to `#50C8FF` (with a warning) when missing |
-| `sprites/tiles/lamp.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
+| `sprites/tiles/lamp_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Lamp tiles (`TileVisual::Lamp`) — falls back to `#F1C40F` (with a warning) when missing |
 | `sprites/subfloor/cable/cable_<nesw>.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | A cable laid on the subfloor, one per connection mask (16 files: `cable_none.png` … `cable_nesw.png`), transparent around the cable |
 | `sprites/tiles/stairs_s.png` (`_n`, `_e`) | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Stairs (`TileVisual::Stairs`), drawn per uphill heading — falls back to `#8A8F98` (with a warning) when missing |
 | `sprites/tiles/ladder_up.png`, `ladder_down.png`, `ladder_both.png` | 32×32 | 1×1 | (0.5, 0.5) | No | Yes | Ladder bottom end, top end and middle (`TileVisual::LadderUp`/`LadderDown`/`LadderBoth`, picked by the snapshot's `ladders`) — falls back to `#6E7480` (with a warning) when missing |

@@ -1,85 +1,141 @@
-//! Blueprints drawn as ghosts: a see-through blue square with an outline
-//! on each blueprint's tile, among a layer's marks (under people and
-//! things, as bright in the dark).
+//! What is planned or being built, drawn as ghosts: the real thing's
+//! picture, bluish grey and see-through, the way it will face, on its tile
+//! (under people and things, as bright in the dark). A site's gets more
+//! solid as the work goes on. What has no picture (taking something down,
+//! mending it) is a see-through blue square.
 
-use super::dabs::Dab;
-use super::Color;
+use super::{Color, SpriteId};
+use crate::game::construction::{SiteAction, SITE_WORK};
+use crate::game::defs::Defs;
 use crate::game::grid::GridId;
-use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::heading::Heading;
+use crate::game::world::Position;
+use crate::game::GameEngine;
+use crate::render::sprite_registry::SpriteRegistry;
 
-/// The ghost's fill while it waits for materials.
+/// The fill of a plan with no picture while it waits for materials.
 pub const GHOST_FILL: Color = (90, 170, 255, 60);
 
-/// Its outline.
+/// A plan's outline.
 pub const GHOST_EDGE: Color = (120, 190, 255, 170);
 
-/// The outline's width.
-const EDGE: i64 = TILE / 16;
+/// The mark on the side a plan faces.
+const FRONT: Color = (190, 225, 255, 230);
 
-/// The ghosts of the blueprints on level `z` of `grid`, in its frame.
-pub(super) fn ghosts(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Dab> {
-    engine
-        .blueprints_on(grid, z)
-        .iter()
-        .flat_map(|b| square(b.at.x, b.at.y, GHOST_FILL, GHOST_EDGE))
-        .collect()
+/// Something not built yet, on a tile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ghost {
+    /// The tile its picture is on.
+    pub at: (u16, u16),
+    /// Its picture ([`SpriteRegistry::ghost`]), if it has one.
+    pub picture: Option<SpriteId>,
+    /// What the picture is multiplied by, with its opacity.
+    pub color: Color,
+    /// The way it faces, if it has a front.
+    pub facing: Option<Heading>,
+    /// The mark on the side it faces.
+    pub front: Option<Color>,
+    /// Over the whole tile, under the picture.
+    pub fill: Option<Color>,
+    pub edge: Option<Color>,
 }
 
-/// A see-through square on tile `(x, y)`, as bright in the dark: its
-/// fill, then its four edges. Also the build mode's preview
-/// (`render::build_preview`).
-pub(crate) fn square(x: u16, y: u16, fill: Color, edge: Color) -> impl Iterator<Item = Dab> {
-    let (cx, cy) = (
-        i64::from(x) * TILE + TILE / 2,
-        i64::from(y) * TILE + TILE / 2,
-    );
-    let half = TILE / 2 - EDGE / 2;
-    let fill = dab((cx, cy), (TILE, TILE), fill);
-    let edges = [
-        ((cx, cy - half), (TILE, EDGE)),
-        ((cx, cy + half), (TILE, EDGE)),
-        ((cx - half, cy), (EDGE, TILE)),
-        ((cx + half, cy), (EDGE, TILE)),
-    ]
-    .map(|(at, size)| dab(at, size, edge));
-    std::iter::once(fill).chain(edges)
-}
-
-fn dab(at: (i64, i64), size: (i64, i64), color: Color) -> Dab {
-    Dab {
-        at,
-        size,
-        angle: 0,
-        picture: None,
-        color,
-        glow: true,
+impl Ghost {
+    /// `action` planned on the tile `at`, facing `facing`.
+    pub fn planned(
+        defs: &Defs,
+        at: (u16, u16),
+        action: SiteAction,
+        facing: Option<Heading>,
+    ) -> Self {
+        let picture = SpriteRegistry::new(defs).ghost(action);
+        // A fixture's picture is on the tile in front of its wall.
+        let hung = match action {
+            SiteAction::Mount { side, .. } => side.step(at.0, at.1).zip(Some(side)),
+            _ => None,
+        };
+        Ghost {
+            at: hung.map_or(at, |(front, _)| front),
+            picture,
+            color: (255, 255, 255, 235),
+            facing: hung.map(|(_, side)| side).or(facing),
+            front: facing.map(|_| FRONT),
+            fill: picture.is_none().then_some(GHOST_FILL),
+            edge: hung.is_none().then_some(GHOST_EDGE),
+        }
     }
+
+    /// The same being built, `progress` of the way to [`SITE_WORK`]. Its
+    /// site's own overlay marks the tile. `None` when it has no picture.
+    fn site(self, progress: u16) -> Option<Self> {
+        self.picture?;
+        let done = u32::from(progress.min(SITE_WORK)) * 135 / u32::from(SITE_WORK);
+        Some(Ghost {
+            color: (255, 255, 255, 120 + done as u8),
+            fill: None,
+            edge: None,
+            ..self
+        })
+    }
+}
+
+/// The ghosts of the blueprints and sites on level `z` of `grid`.
+pub(super) fn ghosts(engine: &GameEngine, grid: GridId, z: i16) -> Vec<Ghost> {
+    let defs = engine.defs();
+    let plans = engine.blueprints_on(grid, z).into_iter();
+    let plans = plans.map(|b| Ghost::planned(defs, b.at.xy(), b.action, b.facing));
+    let sites = engine.construction_sites_on(grid, z).into_iter();
+    let sites = sites.filter_map(|(x, y, action, progress)| {
+        let facing = engine.site_facing(Position::new(grid, x, y, z));
+        Ghost::planned(defs, (x, y), action, facing).site(progress)
+    });
+    plans.chain(sites).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::construction::{SiteAction, Structure};
-    use crate::game::world::Position;
+    use crate::game::construction::Structure;
+
+    /// The ghosts with `action` planned on (3, 3), turned east.
+    fn planned(action: SiteAction) -> (GameEngine, Vec<Ghost>) {
+        let mut engine = GameEngine::new_with_test_room();
+        let at = Position::primary(3, 3);
+        assert_eq!(engine.place_line(at, at, action, Some(Heading::E)), 1);
+        let all = ghosts(&engine, GridId::PRIMARY, 0);
+        assert!(ghosts(&engine, GridId::PRIMARY, 1).is_empty());
+        (engine, all)
+    }
 
     #[test]
-    fn each_blueprint_is_a_filled_outlined_square_on_its_tile() {
-        let mut engine = GameEngine::new_with_test_room();
-        let grids = std::mem::take(engine.grids_mut());
-        let at = Position::primary(3, 3);
-        let action = SiteAction::Build(Structure::Lamp);
-        crate::game::blueprint::place_blueprint(&mut engine.ecs, &grids, at, action, false)
-            .unwrap();
-        *engine.grids_mut() = grids;
-        let marks = ghosts(&engine, GridId::PRIMARY, 0);
-        assert_eq!(marks.len(), 5);
-        assert_eq!(marks[0].at, (3 * TILE + TILE / 2, 3 * TILE + TILE / 2));
-        assert_eq!(marks[0].size, (TILE, TILE));
-        assert_eq!(marks[0].color, GHOST_FILL);
-        assert!(marks[1..].iter().all(|d| d.color == GHOST_EDGE));
-        assert!(
-            ghosts(&engine, GridId::PRIMARY, 1).is_empty(),
-            "another level"
+    fn a_blueprint_is_the_real_picture_the_way_it_was_turned() {
+        let (engine, all) = planned(SiteAction::Build(Structure::Bunk));
+        let reg = SpriteRegistry::new(engine.defs());
+        assert_eq!(all.len(), 1);
+        assert_eq!(all[0].at, (3, 3));
+        assert_eq!(all[0].facing, Some(Heading::E));
+        assert_eq!(
+            all[0].picture,
+            reg.ghost(SiteAction::Build(Structure::Bunk))
         );
+        assert!(all[0].front.is_some() && all[0].fill.is_none());
+    }
+
+    #[test]
+    fn a_wall_has_no_front() {
+        let (_, all) = planned(SiteAction::Build(Structure::Wall));
+        assert_eq!((all[0].facing, all[0].front), (None, None));
+        assert!(all[0].picture.is_some());
+    }
+
+    #[test]
+    fn a_site_gets_more_solid_and_a_deconstruct_has_no_picture() {
+        let defs = Defs::builtin();
+        let bunk = Ghost::planned(defs, (1, 1), SiteAction::Build(Structure::Bunk), None);
+        let alpha = |progress| bunk.site(progress).unwrap().color.3;
+        assert!(alpha(0) < alpha(SITE_WORK / 2) && alpha(SITE_WORK) == 255);
+        let down = Ghost::planned(defs, (1, 1), SiteAction::Deconstruct, None);
+        assert_eq!(down.fill, Some(GHOST_FILL));
+        assert_eq!(down.site(0), None);
     }
 }

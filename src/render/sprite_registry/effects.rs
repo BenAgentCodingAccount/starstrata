@@ -89,6 +89,7 @@ impl<'a> SpriteRegistry<'a> {
             heading: HeadingDef::default(),
             fallback: None,
             label: None,
+            ghost: false,
         }));
     }
 }
