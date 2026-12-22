@@ -88,6 +88,7 @@ const HEADING_TILES: &[&str] = &[
     "body_scanner",
     "recharger",
     "mining_module",
+    "laser_turret",
     "stairs",
     "ramp",
 ];

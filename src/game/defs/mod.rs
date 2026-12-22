@@ -59,6 +59,7 @@ mod stockpiles;
 mod subfloor;
 mod surgery;
 mod toughness;
+mod turrets;
 mod wound_care;
 mod wrecks;
 
@@ -99,6 +100,7 @@ pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
 pub use toughness::Toughness;
+pub use turrets::TurretDef;
 pub use wound_care::WoundCareDef;
 
 /// What left-clicking a thing does by default.
@@ -228,6 +230,10 @@ pub struct TileDef {
     /// Default: none.
     #[serde(default)]
     pub mining: Option<MiningDef>,
+    /// A laser turret: whom it shoots and how ([`crate::game::turrets`]).
+    /// Default: none.
+    #[serde(default)]
+    pub turret: Option<TurretDef>,
     /// The ores a rock holds, `(item id, share)`: one of them, as likely as
     /// its share, comes out when it is mined. Default: none, no mining it.
     #[serde(default)]
@@ -709,6 +715,7 @@ impl Defs {
         }
         self.validate_power()?;
         self.validate_mining()?;
+        self.validate_turret()?;
         self.validate_sectors()?;
         self.validate_fixtures()?;
         self.validate_characters()?;

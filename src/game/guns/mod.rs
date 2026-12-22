@@ -7,6 +7,7 @@
 //! - [`fire`]: pulling the trigger; [`flight`]: shots in flight and what
 //!   they hit, by the geometry in [`path`] and the shape of people in
 //!   [`figure`].
+//! - [`weapon`]: what a shot comes from, a gun or a turret.
 //! - [`trace`]: what shots did last tick, for viewports.
 //! - [`recharge`]: power cells charging in a recharger.
 //! - [`gun_system`]: gun commands, right after the item
@@ -20,6 +21,7 @@ pub mod path;
 pub mod recharge;
 pub mod stance;
 pub mod trace;
+pub mod weapon;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
@@ -36,6 +38,7 @@ pub use flight::{projectile_system, Projectile};
 pub use recharge::recharge_system;
 pub use stance::Stance;
 pub use trace::{ShotEnd, ShotTrace};
+pub use weapon::Weapon;
 
 /// Gun system: processes each actor's `Fire`, `Wield`, `LoadAmmo`, `Unload`
 /// and `Reload` commands, after everyone's tick of holding the gun in their active

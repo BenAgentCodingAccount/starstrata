@@ -362,17 +362,23 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Rock #4A423E
                 TileStyle::Solid(Color {
+                    r: 122,
+                    g: 92,
+                    b: 170,
+                    a: 255,
+                }), // RareOreVein #7A5CAA
+                TileStyle::Solid(Color {
                     r: 196,
                     g: 140,
                     b: 48,
                     a: 255,
                 }), // MiningModule #C48C30
                 TileStyle::Solid(Color {
-                    r: 122,
-                    g: 92,
-                    b: 170,
+                    r: 150,
+                    g: 60,
+                    b: 60,
                     a: 255,
-                }), // RareOreVein #7A5CAA
+                }), // LaserTurret #963C3C
                 TileStyle::Solid(Color {
                     r: 60,
                     g: 70,

@@ -11,7 +11,8 @@ use super::flight::{drift, fly, strike, tile_under, Projectile};
 use super::path::Point;
 use super::stance::{self, Stance};
 use super::trace::{self, ShotEnd, ShotTrace};
-use crate::game::defs::{GunDef, ShotDef, MAX_SPREAD};
+use super::weapon::Weapon;
+use crate::game::defs::{Defs, ShotDef, MAX_SPREAD};
 use crate::game::equipment::stock;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::rng::SimRng;
@@ -83,7 +84,7 @@ pub fn fire(
     if let Some((person, part)) = pointed_at(world, aim, on, from, who) {
         strike(world, person.entity, part, &def.shot);
         let flew = ShotTrace {
-            gun: kind,
+            weapon: Weapon::Gun(kind),
             sector,
             level,
             from: pose.to_parent(muzzle.0, muzzle.1),
@@ -100,23 +101,49 @@ pub fn fire(
         return Ok(());
     }
 
-    let turn = pose.angle.wrapping_add(stray(world, spread));
-    let shot = Projectile {
-        sector,
-        at: pose.to_parent(muzzle.0, muzzle.1),
-        level,
-        step: step(off, &def, turn),
+    let turn = stray(world, spread);
+    let shooter = world.get::<PersistId>(who).map_or(0, |id| id.0);
+    let by = (Weapon::Gun(kind), shooter);
+    let defs = world.resource::<Defs>();
+    let shot = leaving(defs, grids, by, from, off, turn).ok_or(FireRefusal::NoGun)?;
+    let_fly(world, grids, Projectile { aimed, ..shot });
+    Ok(())
+}
+
+/// A shot leaving the middle of tile `from` towards `off`, in its grid's
+/// tile space, turned off it by `turn`: fired by a weapon and the
+/// `PersistId` of who used it, aimed at no tile. `None` for a weapon that
+/// shoots nothing or a tile on no grid.
+pub(crate) fn leaving(
+    defs: &Defs,
+    grids: &Grids,
+    (weapon, shooter): (Weapon, u64),
+    from: Position,
+    off: Point,
+    turn: u16,
+) -> Option<Projectile> {
+    let grid = grids.get(from.grid)?;
+    let pose = grid.transform;
+    let turn = pose.angle.wrapping_add(turn);
+    Some(Projectile {
+        sector: grid.sector,
+        at: pose.to_parent(centre(from.x), centre(from.y)),
+        level: pose.level.saturating_add(from.z),
+        step: step(off, weapon.shot(defs)?, turn),
         drift: drift(grids, from.grid),
         flown: 0,
         aim: length(off),
-        gun: kind,
-        shooter: world.get::<PersistId>(who).map_or(0, |id| id.0),
+        weapon,
+        shooter,
         from,
-        aimed,
-    };
+        aimed: None,
+    })
+}
+
+/// `shot` is fired: it flies its first tick now.
+pub(crate) fn let_fly(world: &mut World, grids: &mut Grids, shot: Projectile) {
     let shot = spawn_with_id(world, shot);
     fly(world, grids, shot, true);
-    Ok(())
 }
 
 /// The middle of tile `v` on one axis.
@@ -139,8 +166,8 @@ fn length((x, y): Point) -> i64 {
 
 /// What the shot moves each tick: its speed towards `off`, turned by
 /// `turn`.
-fn step(off: Point, def: &GunDef, turn: u16) -> Point {
-    let speed = speed(&def.shot);
+fn step(off: Point, shot: &ShotDef, turn: u16) -> Point {
+    let speed = speed(shot);
     let long = i128::from(length(off).max(1));
     let along = |v: i64| (i128::from(v) * i128::from(speed) / long) as i64;
     rotate(along(off.0), along(off.1), turn)
@@ -154,7 +181,7 @@ fn speed(shot: &ShotDef) -> i64 {
 /// A random angle up to `spread` (hundredths of a degree) to either side,
 /// in binary-angle steps. The sum of two rolls: shots gather at the middle
 /// of the cone and thin out towards its edges.
-fn stray(world: &mut World, spread: u32) -> u16 {
+pub(crate) fn stray(world: &mut World, spread: u32) -> u16 {
     let spread = spread.min(MAX_SPREAD);
     let mut rng = world.resource_mut::<SimRng>();
     let sum = i64::from(rng.range(0, spread)) + i64::from(rng.range(0, spread));

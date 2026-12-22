@@ -962,7 +962,7 @@ fn every_saved_component_round_trips_in_codec_order() {
             drift: (0, 0),
             flown: 5,
             aim: 6,
-            gun: 85,
+            weapon: crate::game::guns::Weapon::Gun(85),
             shooter: 1,
             from: crate::game::world::Position::primary(1, 1),
             aimed: Some(crate::game::world::Position::primary(2, 1)),

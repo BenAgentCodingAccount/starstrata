@@ -542,6 +542,14 @@ fn sample_defs() -> starstrata::game::Defs {
                 helm_pct: 200,
                 mounts_on: vec![TileKind::Wall],
             }),
+            turret: Some(starstrata::game::defs::TurretDef {
+                range_tiles: 14,
+                arc: 180,
+                fire_cooldown_ticks: 8,
+                spread: 100,
+                mounts_on: vec![TileKind::Wall],
+                shot: starstrata::game::Defs::builtin().turret().shot.clone(),
+            }),
             ores: vec![(4, 3)],
             glow: 2,
             recharge_ticks: 20,
@@ -718,6 +726,7 @@ fn sample_state() -> SimState {
                     .collect(),
                 batteries: [((1, 2), 50)].into_iter().collect(),
                 mining: [((1, 3), 700)].into_iter().collect(),
+                turrets: [((1, 5), 7)].into_iter().collect(),
                 tile_damage: [((2, 4), 30)].into_iter().collect(),
                 tile_wrecks: [(
                     (1, 4),
@@ -880,7 +889,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             drift: (0, 0),
             flown: 5,
             aim: 6,
-            gun: 85,
+            weapon: starstrata::game::guns::Weapon::Gun(85),
             shooter: 1,
             from: starstrata::game::world::Position::primary(1, 1),
             aimed: Some(starstrata::game::world::Position::primary(2, 1)),
@@ -1110,6 +1119,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `PlayerCommand::Transit`), tile kinds `AsteroidRock` (32, was `Rock`)
     // and `RareOreVein` (34).
     (70, 0xe940_c074_d850_c341),
+    // 71: laser turrets (tile kind `LaserTurret`, 35, and its structure, tile
+    // definitions' `turret`, `LevelRecord::turrets`), `Projectile::weapon`
+    // (was `gun`, an item id).
+    (71, 0x11d0_d8c3_04fb_ee66),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

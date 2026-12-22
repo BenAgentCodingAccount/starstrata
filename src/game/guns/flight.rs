@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use super::figure::{people, Person};
 use super::path::{Path, Point, END};
 use super::trace::{self, ShotEnd, ShotTrace};
+use super::weapon::Weapon;
 use crate::game::defs::{Defs, ShotDef};
 use crate::game::dock::pose_under_root;
 use crate::game::equipment::stock;
@@ -50,9 +51,10 @@ pub struct Projectile {
     pub flown: i64,
     /// How far off the place it was aimed at is.
     pub aim: i64,
-    /// The kind of gun it came from, whose `shot` it is.
-    pub gun: u16,
-    /// The `PersistId` of who fired it: it never hits them.
+    /// What fired it, whose `shot` it is.
+    pub weapon: Weapon,
+    /// The `PersistId` of who fired it: it never hits them. A turret's is
+    /// nobody's.
     pub shooter: u64,
     /// The tile it was fired from, which never stops it.
     pub from: Position,
@@ -183,6 +185,43 @@ fn first_on(
     }
 }
 
+/// The first thing on any grid of its sector that `shot` meets on the way
+/// from `start` to `end`, and where. `still`: the grids have moved already.
+fn first_met(
+    world: &World,
+    grids: &Grids,
+    shot: &Projectile,
+    way: (Point, Point),
+    still: bool,
+) -> Option<(i64, Obstacle)> {
+    let defs = world.resource::<Defs>();
+    let targets = Targets::gather(world);
+    grids
+        .in_sector(shot.sector)
+        .filter_map(|grid| {
+            let (before, now) = poses(grids, grid, still);
+            first_on(defs, &targets, shot, (grid, before, now), way)
+        })
+        .min_by_key(|(t, _)| *t)
+}
+
+/// Whom `shot` would strike if it flew straight to the middle of the tile it
+/// is aimed at, with nothing moving; `None` when a tile or an object is in
+/// the way first, or nobody is.
+pub(crate) fn first_struck(world: &World, grids: &Grids, shot: &Projectile) -> Option<Entity> {
+    let pace = shot.pace().max(1);
+    // All of the way in one step, and a little past the middle.
+    let go = i128::from(shot.aim + TILE / 4);
+    let part = |v: i64| (i128::from(v) * go / i128::from(pace)) as i64;
+    let mut probe = *shot;
+    probe.step = (part(shot.step.0), part(shot.step.1));
+    let end = (shot.at.0 + probe.step.0, shot.at.1 + probe.step.1);
+    match first_met(world, grids, &probe, (shot.at, end), true)?.1 {
+        Obstacle::Person(person, _) => Some(person.entity),
+        Obstacle::Tile(..) => None,
+    }
+}
+
 impl Projectile {
     /// How far it flies each tick.
     fn pace(&self) -> i64 {
@@ -200,7 +239,7 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
         return;
     };
     let defs = world.resource::<Defs>();
-    let Some(def) = shot_def(defs, shot.gun) else {
+    let Some(def) = shot.weapon.shot(defs) else {
         world.despawn(entity);
         return;
     };
@@ -214,20 +253,12 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
         start.0 + part(shot.step.0) + drift.0,
         start.1 + part(shot.step.1) + drift.1,
     );
-    let targets = Targets::gather(world);
-    let stop = grids
-        .in_sector(shot.sector)
-        .filter_map(|grid| {
-            let (before, now) = poses(grids, grid, still);
-            let on = (grid, before, now);
-            first_on(defs, &targets, &shot, on, (start, end))
-        })
-        .min_by_key(|(t, _)| *t);
+    let stop = first_met(world, grids, &shot, (start, end), still);
     let (def, spent) = (def.clone(), shot.flown + go >= range);
     let t = stop.map_or(END, |(t, _)| t);
     let on = |a: i64, b: i64| a + (i128::from(b - a) * i128::from(t) / i128::from(END)) as i64;
     let flew = ShotTrace {
-        gun: shot.gun,
+        weapon: shot.weapon,
         sector: shot.sector,
         level: shot.level,
         from: start,
@@ -256,11 +287,6 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
     if let (Some(item), Some(at)) = (def.drops, rests_at) {
         stock::put_down(world, at, item, 1);
     }
-}
-
-/// The shot that guns of kind `gun` fire.
-fn shot_def(defs: &Defs, gun: u16) -> Option<&ShotDef> {
-    defs.item(gun)?.gun.as_ref().map(|g| &g.shot)
 }
 
 /// The shot hits `obstacle`. Returns where it comes to rest.

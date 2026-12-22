@@ -237,6 +237,9 @@ pub struct LevelRecord {
     /// The work each mining module has done on its present rock, by
     /// `(x, y)`. SAVE_VERSION 69+.
     pub mining: crate::game::mining::Drilled,
+    /// The ticks each laser turret waits before its next shot, by `(x, y)`.
+    /// SAVE_VERSION 71+.
+    pub turrets: crate::game::turrets::Cooling,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -348,6 +351,7 @@ mod tests {
                     stockpiles: Default::default(),
                     batteries: Default::default(),
                     mining: Default::default(),
+                    turrets: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_wrecks: Default::default(),

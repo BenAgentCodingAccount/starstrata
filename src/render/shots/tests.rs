@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::{ShotEffects, FLASH_TIME, MARK_TIME, MAX_MARKS};
 use crate::game::guns::trace::ShotTraces;
-use crate::game::guns::{ShotEnd, ShotTrace};
+use crate::game::guns::{ShotEnd, ShotTrace, Weapon};
 use crate::game::world::{Position, TileKind, TileMap};
 use crate::game::{GameEngine, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::snapshot::{build_snapshot, Dab, RenderSnapshot, SpriteId};
@@ -33,7 +33,7 @@ fn mid(x: i64, y: i64) -> (i64, i64) {
 /// A shot fired from (5, 5) to the east, 4 tiles this tick.
 fn fired(gun: u16) -> ShotTrace {
     ShotTrace {
-        gun,
+        weapon: Weapon::Gun(gun),
         sector: crate::game::sector::SectorId::HOME,
         level: 0,
         from: mid(5, 5),
@@ -121,6 +121,23 @@ fn a_taser_bolt_lights_its_way_and_a_dart_lights_nothing() {
     let shown = frame(&effects, &engine, HALF, now);
     assert!(!bolt(&shown).glow);
     assert!(shown.light.iter().all(|&l| l == 0));
+}
+
+#[test]
+fn a_turrets_laser_shines_and_scorches_what_it_hits() {
+    let now = Instant::now();
+    let mut engine = room();
+    let laser = |shot: ShotTrace| ShotTrace {
+        weapon: Weapon::LaserTurret,
+        ..shot
+    };
+    let effects = after(&mut engine, vec![laser(fired(PISTOL))], now);
+    let shown = frame(&effects, &engine, HALF, now + FLASH_TIME);
+    assert!(bolt(&shown).glow && light(&shown, 7, 5) > 0);
+    let effects = after(&mut engine, vec![laser(at_the_wall(PISTOL))], now);
+    let shown = frame(&effects, &engine, 65536, now + TICK);
+    let marks: Vec<_> = shown.marks.iter().map(|m| m.picture).collect();
+    assert_eq!(marks, [picture(&engine, Effect::Scorch)]);
 }
 
 #[test]

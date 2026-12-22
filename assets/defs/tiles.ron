@@ -54,6 +54,14 @@
 //                 yield_per_cycle of one of its ores comes out behind the
 //                 hull. helm_pct: percent of that speed while someone flies
 //                 the ship. mounts_on: the hull tiles it can hang on
+//   turret:       Some((range_tiles, arc, fire_cooldown_ticks, spread,
+//                 mounts_on, shot)): a laser turret (only, and always, on the
+//                 LaserTurret tile). While powered it shoots the nearest
+//                 enemy in sight up to range_tiles off, within arc degrees
+//                 about the way it faces (360: all round), once every
+//                 fire_cooldown_ticks, up to spread hundredths of a degree
+//                 off. mounts_on: the hull tiles it can stand against
+//                 outside. shot: as a gun's shot in items.ron
 //   ores:         [(item id, share)] what a rock holds: mining it gives one
 //                 of them, as likely as its share (default none: it can't
 //                 be mined)
@@ -123,6 +131,8 @@
     (kind: AsteroidRock, name: "Asteroid rock", stops_shots: true, walkable: false, glow: 11, light_color: (190, 200, 230), ores: [(96, 16), (97, 3), (98, 1)], toughness: Some((integrity: 600, threshold: 40)), sprite: "tiles/rock"),
     (kind: RareOreVein, name: "Rare ore vein", stops_shots: true, walkable: false, glow: 12, light_color: (200, 190, 240), ores: [(96, 1), (97, 5), (98, 4)], toughness: Some((integrity: 900, threshold: 50)), sprite: "tiles/ore_vein"),
     (kind: MiningModule, name: "Mining module", stops_shots: true, walkable: false, power_draw: 12, heading: (oriented: true, sprite_per_heading: true), light: 6, light_color: (255, 200, 120), mining: Some((range_tiles: 6, mine_ticks: 100, yield_per_cycle: 2, helm_pct: 200, mounts_on: [Wall])), toughness: Some((integrity: 200, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/mining_module"),
+    // Shoots the enemies of its grid's owner (src/game/turrets).
+    (kind: LaserTurret, name: "Laser turret", stops_shots: true, walkable: false, power_draw: 6, heading: (oriented: true, sprite_per_heading: true), light: 3, light_color: (255, 130, 110), turret: Some((range_tiles: 14, arc: 360, fire_cooldown_ticks: 8, spread: 100, mounts_on: [Wall], shot: (speed: 1500, range: 18, damage: 18, kind: Burn))), toughness: Some((integrity: 250, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/laser_turret"),
     (kind: BrokenWindow, name: "Broken window", room: Bound, cross_ticks: 8, path_cost: 30, glass: Some((color: (200, 235, 245), opacity: 200)), sprite: "tiles/window_broken"),
     (kind: BrokenMachine, name: "Broken machine", stops_shots: true, sprite: "tiles/machine_broken"),
 ]

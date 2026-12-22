@@ -79,6 +79,7 @@ pub enum TileVisual {
     RareOreVein,
     /// A mining module.
     MiningModule,
+    LaserTurret,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -87,7 +88,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 40] = [
+    pub const ALL: [TileVisual; 41] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -128,6 +129,7 @@ impl TileVisual {
         TileVisual::AsteroidRock,
         TileVisual::MiningModule,
         TileVisual::RareOreVein,
+        TileVisual::LaserTurret,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -202,6 +204,7 @@ impl TileVisual {
             TileVisual::AsteroidRock => TileKind::AsteroidRock,
             TileVisual::RareOreVein => TileKind::RareOreVein,
             TileVisual::MiningModule => TileKind::MiningModule,
+            TileVisual::LaserTurret => TileKind::LaserTurret,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof => return None,
@@ -251,6 +254,7 @@ impl TileVisual {
             TileVisual::AsteroidRock => 37,
             TileVisual::MiningModule => 38,
             TileVisual::RareOreVein => 39,
+            TileVisual::LaserTurret => 40,
         }
     }
 }
@@ -296,6 +300,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::AsteroidRock, _) => TileVisual::AsteroidRock,
         (TileKind::RareOreVein, _) => TileVisual::RareOreVein,
         (TileKind::MiningModule, _) => TileVisual::MiningModule,
+        (TileKind::LaserTurret, _) => TileVisual::LaserTurret,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

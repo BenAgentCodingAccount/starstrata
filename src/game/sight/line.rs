@@ -4,11 +4,11 @@
 //! rule, so nobody sees what the player could not.
 
 use crate::game::defs::Defs;
-use crate::game::grid::TRANSFORM_UNITS_PER_TILE as TILE;
+use crate::game::grid::{Grid, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::guns::path::Path;
 use crate::game::level::Level;
 use crate::game::lighting::kind_blocks_light;
-use crate::game::world::TileMap;
+use crate::game::world::{Position, TileMap};
 
 /// A tile nothing is seen through.
 pub const OPAQUE: u8 = 255;
@@ -60,6 +60,64 @@ fn clear(defs: &Defs, level: &Level, a: (u16, u16), b: (u16, u16)) -> bool {
             return false;
         };
         tile_opacity(defs, &level.tile_map, x, y) < OPAQUE
+    })
+}
+
+/// Whether tile `b` is in sight of tile `a`, on whichever grids of one
+/// sector they are: both on the same world level, with no opaque tile of any
+/// grid there on the line between their middles. Off a grid's map there is
+/// nothing to stop it. The same both ways, as [`in_sight`] is.
+pub fn in_sight_across(defs: &Defs, grids: &Grids, a: Position, b: Position) -> bool {
+    let level = grids.world_level(a);
+    let sector = grids.sector_of(a.grid);
+    if level.is_none() || level != grids.world_level(b) || sector != grids.sector_of(b.grid) {
+        return false;
+    }
+    let clear = |from: Position, to: Position| {
+        let (Some(start), Some(end)) = (grids.middle_of(from), grids.middle_of(to)) else {
+            return false;
+        };
+        grids
+            .in_sector(sector)
+            .all(|grid| !hidden_by(defs, grid, level, (start, end), (from, to)))
+    };
+    clear(a, b) || clear(b, a)
+}
+
+/// Whether a tile of `grid` on world level `level` other than `ends` hides
+/// one end of `line` (in the sector's space) from the other.
+fn hidden_by(
+    defs: &Defs,
+    grid: &Grid,
+    level: Option<i16>,
+    (start, end): ((i64, i64), (i64, i64)),
+    ends: (Position, Position),
+) -> bool {
+    let z = level.and_then(|l| l.checked_sub(grid.transform.level));
+    let Some((z, level)) = z.and_then(|z| Some((z, grid.level(z)?))) else {
+        return false;
+    };
+    let map = &level.tile_map;
+    let line = Path {
+        a: grid.transform.from_parent(start.0, start.1),
+        b: grid.transform.from_parent(end.0, end.1),
+    };
+    let far = (
+        i64::from(map.width()) * TILE,
+        i64::from(map.height()) * TILE,
+    );
+    if line.inside((0, 0), far).is_none() {
+        return false;
+    }
+    line.cells().into_iter().any(|cell| {
+        let (Ok(x), Ok(y)) = (u16::try_from(cell.x), u16::try_from(cell.y)) else {
+            return false;
+        };
+        let at = Position::new(grid.id, x, y, z);
+        map.in_bounds(x, y)
+            && at != ends.0
+            && at != ends.1
+            && tile_opacity(defs, map, x, y) == OPAQUE
     })
 }
 

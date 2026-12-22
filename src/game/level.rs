@@ -41,6 +41,9 @@ pub struct Level {
     /// The work each mining module has done on its present rock, by
     /// `(x, y)` ([`crate::game::mining`]). Saved.
     pub mining: crate::game::mining::Drilled,
+    /// The ticks each laser turret waits before its next shot, by `(x, y)`
+    /// ([`crate::game::turrets`]). Saved.
+    pub turrets: crate::game::turrets::Cooling,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
     /// tile goes back to its definition. Changed only through the methods
@@ -84,6 +87,7 @@ impl Level {
             stockpiles: BTreeMap::new(),
             batteries: BTreeMap::new(),
             mining: BTreeMap::new(),
+            turrets: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),

@@ -172,7 +172,7 @@ fn a_shot_hits_only_what_is_in_its_sector() {
             drift: (0, 0),
             flown: 0,
             aim: 30 * TILE,
-            gun: gun.unwrap().id,
+            weapon: crate::game::guns::Weapon::Gun(gun.unwrap().id),
             shooter: 0,
             from: Position::new(SHIP, 7, 9, 0),
             aimed: None,

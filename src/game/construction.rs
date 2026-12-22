@@ -41,11 +41,12 @@ pub enum Structure {
     OxygenGenerator,
     Battery,
     MiningModule,
+    LaserTurret,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 27] = [
+    pub const ALL: [Structure; 28] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -73,6 +74,7 @@ impl Structure {
         Structure::OxygenGenerator,
         Structure::Battery,
         Structure::MiningModule,
+        Structure::LaserTurret,
     ];
 }
 
@@ -205,7 +207,8 @@ pub fn apply_material(
 /// default, south side toward them), when its kind has a heading
 /// ([`crate::game::heading::HeadingDef::has_heading`]). Other kinds stay at
 /// the default and store nothing. A mining module faces away from the hull it
-/// is on, whoever builds it ([`crate::game::mining::mount`]).
+/// is on, whoever builds it ([`crate::game::mining::mount`]), and so does a
+/// turret outside ([`crate::game::turrets::mount`]).
 pub fn face_built_tile(
     defs: &crate::game::defs::Defs,
     tile_map: &mut TileMap,
@@ -216,10 +219,17 @@ pub fn face_built_tile(
     let Some(kind) = tile_map.tile(x, y) else {
         return Err("face_built_tile out of bounds");
     };
-    if kind == TileKind::MiningModule {
-        if let Some(mount) = crate::game::mining::mount(defs, tile_map, x, y) {
-            return tile_map.set_heading(x, y, mount.facing);
+    let hung = match kind {
+        TileKind::MiningModule => {
+            crate::game::mining::mount(defs, tile_map, x, y).map(|m| m.facing)
         }
+        TileKind::LaserTurret if hangs_outside(tile_map, x, y) => {
+            crate::game::turrets::mount(defs, tile_map, x, y)
+        }
+        _ => None,
+    };
+    if let Some(facing) = hung {
+        return tile_map.set_heading(x, y, facing);
     }
     if defs.tile(kind).heading.has_heading() {
         tile_map.set_heading(x, y, crate::game::heading::Heading::placed_by(builder))?;
@@ -245,6 +255,18 @@ pub struct DeconstructResult {
     pub kind: TileKind,
 }
 
+/// Whether what is built on `(x, y)` hangs on the outside of a hull, with no
+/// floor under it: a mining module always does, a turret may.
+pub fn hangs_outside(tile_map: &TileMap, x: u16, y: u16) -> bool {
+    match tile_map.tile(x, y) {
+        Some(TileKind::MiningModule) => true,
+        Some(TileKind::LaserTurret) => {
+            !tile_map.has_subfloor(x, y) && tile_map.underlay() != Underlay::Ground
+        }
+        _ => false,
+    }
+}
+
 /// The tile kind deconstructing `top` leaves, given whether the tile has a
 /// subfloor and the bare tile under it ([`bare_tile`]). Bare tiles (Ground,
 /// Space, Open) stay as they are.
@@ -263,6 +285,8 @@ pub fn deconstruct_result_kind(
         TileKind::Floor if has_subfloor => TileKind::Subfloor,
         // A mining module hangs in space, with no floor under it.
         TileKind::Floor | TileKind::Subfloor | TileKind::MiningModule => bare,
+        // So does a turret built outside; one indoors stands on its floor.
+        TileKind::LaserTurret if !has_subfloor && bare != TileKind::Ground => bare,
         _ => TileKind::Floor,
     }
 }
@@ -385,8 +409,8 @@ pub fn underlay_tile(underlay: Underlay) -> TileKind {
 /// then `Repair` of something damaged or broken, then `Deconstruct` if
 /// allowed. Out of bounds returns an empty list.
 ///
-/// A build is allowed on the kinds its `builds_on` lists (a mining module
-/// only where it can hang on a hull); anything a
+/// A build is allowed on the kinds its `builds_on` lists (a mining module,
+/// or a turret on Space, only where it can hang on a hull); anything a
 /// structure built (floors and subfloors too) and any wreck can be
 /// deconstructed, except
 /// a bare subfloor with something laid on it.
@@ -398,9 +422,12 @@ pub fn site_options(defs: &Defs, tile_map: &TileMap, x: u16, y: u16) -> Vec<Site
     let mut options: Vec<SiteAction> = Structure::ALL
         .into_iter()
         .filter(|&s| defs.structure(s).builds_on.contains(&top))
-        .filter(|&s| {
-            s != Structure::MiningModule
-                || crate::game::mining::mount(defs, tile_map, x, y).is_some()
+        .filter(|&s| match s {
+            Structure::MiningModule => crate::game::mining::mount(defs, tile_map, x, y).is_some(),
+            Structure::LaserTurret if top == TileKind::Space => {
+                crate::game::turrets::mount(defs, tile_map, x, y).is_some()
+            }
+            _ => true,
         })
         .flat_map(|s| {
             let of = defs.structure(s).becomes;
@@ -515,6 +542,7 @@ mod tests {
                 SiteAction::Build(Structure::Scrubber),
                 SiteAction::Build(Structure::OxygenGenerator),
                 SiteAction::Build(Structure::Battery),
+                SiteAction::Build(Structure::LaserTurret),
                 SiteAction::Deconstruct,
             ]
         );

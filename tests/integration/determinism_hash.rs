@@ -345,7 +345,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// it and the station have an airlock chamber.
 /// Updated for mining (SAVE_VERSION 69): the asteroid and the ores.
 /// Updated for sectors (SAVE_VERSION 70): the belt in its own sector.
-const DEMO_SCENE_HASH_1000: u64 = 15400990028225054843;
+/// Updated for laser turrets (SAVE_VERSION 71): their definitions and the
+/// ticks they wait, none in the demo.
+const DEMO_SCENE_HASH_1000: u64 = 14539294704177935709;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -535,7 +537,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// it and the station have an airlock chamber.
 /// Updated for mining (SAVE_VERSION 69): the asteroid and the ores.
 /// Updated for sectors (SAVE_VERSION 70): the belt in its own sector.
-const DEMO_CREW_HASH_3000: u64 = 15584165764052088840;
+/// Updated for laser turrets (SAVE_VERSION 71): their definitions and the
+/// ticks they wait, none in the demo.
+const DEMO_CREW_HASH_3000: u64 = 6160721370042537934;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

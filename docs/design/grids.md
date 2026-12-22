@@ -343,6 +343,23 @@ data cables through ports.
 - **The belt** is made from a seed (`belt.rs`) when a game starts, and saved as
   any grids are.
 
+### Turrets as built
+
+`src/game/turrets/`:
+
+- **Where.** On a floor, or on Space against a hull wall, as a mining module
+  is but with no bay behind it. Outside, power comes through that wall.
+- **Whom.** The enemies of its grid's owner, so a faction's turret shoots the
+  player's people. Nearest first, those lying down last, within `range_tiles`
+  and `arc`, on any grid of the sector at its world level
+  (`sight::in_sight_across`).
+- **When.** Once in `fire_cooldown_ticks` while it has power; without, it does
+  not even cool down (`Level::turrets`, saved).
+- **The shot** is a gun's (`Projectile`, with `Weapon::LaserTurret`). Before it
+  shoots, the turret follows that shot without spread, and holds its fire
+  unless an enemy is the first thing it meets: glass is seen through but stops
+  shots.
+
 ### Flight as built (phase 4)
 
 - **Helm.** `TileKind::Helm` / `Structure::Helm`: a console built on floor
