@@ -141,6 +141,7 @@ mod tests {
             PlayerCommand::Transit {
                 to: crate::game::sector::SectorId::ASTEROID_BELT,
             },
+            PlayerCommand::SetMining { on: true },
             PlayerCommand::Helm {
                 forward: -1,
                 strafe: 1,

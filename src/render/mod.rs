@@ -21,6 +21,8 @@ pub mod atmos_colors;
 #[cfg(feature = "graphics")]
 pub mod build_preview;
 #[cfg(feature = "graphics")]
+pub mod drilling;
+#[cfg(feature = "graphics")]
 pub mod flames;
 #[cfg(feature = "graphics")]
 pub mod graphics;

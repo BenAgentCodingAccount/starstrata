@@ -70,6 +70,7 @@ pub(super) fn notice(world: &mut World) {
                 text: format!("{name} {what}"),
                 at: world.get::<Position>(who).copied().into_iter().collect(),
                 known: Known::of(world, who),
+                aloud: false,
             };
             super::tell(world, news);
         }

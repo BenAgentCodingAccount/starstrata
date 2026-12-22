@@ -183,6 +183,37 @@ impl Shown {
         }
     }
 
+    /// At the helm of the shuttle in space, its mining module two tiles off
+    /// a wall of rock and half through the first of it.
+    fn mine(&mut self) {
+        use starstrata::game::world::{Heading, Piloting, TileKind, TileMap};
+        use starstrata::game::{demo_scene::SHUTTLE_HELM as HELM, GridId, GridTransform};
+        let ship = GridId(1);
+        let grids = self.engine.grids_mut();
+        starstrata::game::dock::undock(grids, ship, |_| false).unwrap();
+        let shuttle = grids.get_mut(ship).unwrap();
+        shuttle.sector = starstrata::game::sector::SectorId::ASTEROID_BELT;
+        shuttle.mining_on = true;
+        shuttle.transform = GridTransform::at_tile(900, 900, 0);
+        shuttle.previous_transform = shuttle.transform;
+        let map = &mut shuttle.level_mut(0).unwrap().tile_map;
+        map.set_tile(13, 4, TileKind::MiningModule).unwrap();
+        map.set_heading(13, 4, Heading::E).unwrap();
+        let rock = TileMap::filled(6, 9, TileKind::AsteroidRock);
+        let id = grids.spawn_grid(rock, GridTransform::at_tile(916, 900, 0), true);
+        grids.get_mut(id).unwrap().sector = starstrata::game::sector::SectorId::ASTEROID_BELT;
+        let player = self.engine.player().unwrap();
+        self.engine.ecs.entity_mut(player).insert((
+            Position::new(ship, HELM.0, HELM.1 + 1, 0),
+            Heading::N,
+            Piloting::new(ship, 0, HELM),
+        ));
+        for _ in 0..30 {
+            self.engine.tick();
+        }
+        glue::start_camera(&mut self.backend, &self.engine);
+    }
+
     fn send(&mut self, inputs: &[I]) {
         self.handler.inputs.extend_from_slice(inputs);
         route_inputs(
@@ -276,7 +307,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 32] = [
+const SCENES: [Scene; 34] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("fire", |s| {
@@ -300,6 +331,11 @@ const SCENES: [Scene; 32] = [
         s.compose();
         let cam = glue::camera(&mut s.backend).unwrap();
         cam.set_position(7.5, 9.5);
+    }),
+    ("mining", |s| s.mine()),
+    ("helm", |s| {
+        s.mine();
+        s.send(&[I::Interact]);
     }),
     ("free-tooltip", |s| {
         s.free();
@@ -451,6 +487,7 @@ const SCENES: [Scene; 32] = [
         let helm = starstrata::render::ui::HelmScreen::open(
             false,
             Err("Too far from a port"),
+            Some(false),
             s.engine.transit_checks(),
         );
         if !s.ui.screens.any_open() {

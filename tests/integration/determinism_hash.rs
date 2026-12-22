@@ -353,7 +353,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// for holding fire joined the definitions).
 /// Updated for the activity log (SAVE_VERSION 73), now part of the state.
 /// Updated for starting stockpiles and the drive's gap (SAVE_VERSION 74).
-const DEMO_SCENE_HASH_1000: u64 = 17833212623468242568;
+/// Updated for the mining switch (SAVE_VERSION 75), now part of each grid.
+const DEMO_SCENE_HASH_1000: u64 = 7174885698809160702;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -551,7 +552,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// for holding fire joined the definitions).
 /// Updated for the activity log (SAVE_VERSION 73), now part of the state.
 /// Updated for starting stockpiles and the drive's gap (SAVE_VERSION 74).
-const DEMO_CREW_HASH_3000: u64 = 7964169019376461262;
+/// Updated for the mining switch (SAVE_VERSION 75), now part of each grid.
+const DEMO_CREW_HASH_3000: u64 = 2345893413123703806;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

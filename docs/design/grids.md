@@ -306,6 +306,9 @@ data cables through ports.
 - **A module hangs outside**: a Space tile with a hull wall behind it, open
   floor behind that, and Space in front. It faces away from the hull whoever
   builds it, and leaves Space when it is taken down.
+- **On and off** at the ship's helm, all its modules at once
+  (`PlayerCommand::SetMining`, `Grid::mining_on`, saved): off to begin with,
+  and left as it is when nobody is there. Off, they draw no power.
 - **Power** comes through the hull: it joins the cables in or beside its wall.
 - **Reach.** It drills the nearest rock in the quarter in front of it, up to
   `range_tiles`, wherever the ship is turned. Other hulls in between don't stop
@@ -313,6 +316,13 @@ data cables through ports.
 - **A cycle** takes one rock tile and leaves one of its ores (by share, from
   `SimRng`) behind the hull, on the piles there. Work done is kept while it
   waits (`Level::mining`, saved).
+- **On screen** (`render/drilling.rs`): a beam from the drill to its rock,
+  chips and sparks off it, and an outline on the rock tile that fills as it
+  goes. At that ship's helm a line says what each module does
+  (`mining::status`).
+- **Unloading.** Crew carry ore off a docked ship to a stockpile that takes it.
+  Anything carried from one grid to another is said on screen as it is lifted
+  (`activity::other::unloading`), or a cargo would seem to vanish.
 
 ### Sectors as built
 

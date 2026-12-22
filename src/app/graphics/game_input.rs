@@ -56,6 +56,7 @@ pub(super) fn handle_game_input(
             ui.screens.push(HelmScreen::open(
                 engine.piloted_grid_docked(),
                 engine.dock_check(),
+                engine.mining_switch(),
                 engine.transit_checks(),
             ));
         }

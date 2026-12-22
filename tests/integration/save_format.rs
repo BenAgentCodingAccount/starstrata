@@ -179,6 +179,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Transit {
             to: starstrata::game::sector::SectorId(1),
         },
+        PlayerCommand::SetMining { on: true },
         PlayerCommand::Helm {
             forward: 1,
             strafe: -1,
@@ -731,6 +732,7 @@ fn sample_state() -> SimState {
             velocity: (4, -5, 6),
             lowest: -1,
             owner: starstrata::game::grid::GridOwner::Faction(2),
+            mining_on: false,
             name: "Grid with a name".to_string(),
             levels: vec![starstrata::game::state::LevelRecord {
                 stockpiles: [((3, 3), starstrata::game::defs::StockpileFilter::Materials)]
@@ -1151,6 +1153,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // each sector's middle and exit distance, now how far an arrival looks
     // for room (`SectorDef::arrival_reach`). Saves of 71 to 73 still load.
     (74, 0x280b_1de9_bda5_9905),
+    // 75: `GridRecord::mining_on` and `PlayerCommand::SetMining`: a ship's
+    // mining modules switched on and off at its helm. Saves of 71 to 74
+    // still load, with them off.
+    (75, 0x8c39_4008_9ce0_b68a),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

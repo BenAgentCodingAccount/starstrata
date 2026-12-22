@@ -112,6 +112,49 @@ fn fit_module(engine: &mut GameEngine) {
     map.set_tile(SPOT.0, SPOT.1, TileKind::MiningModule)
         .unwrap();
     map.set_heading(SPOT.0, SPOT.1, found.facing).unwrap();
+    ship.mining_on = true;
+}
+
+#[test]
+fn modules_are_off_until_switched_on_at_the_helm() {
+    let mut engine = mining(1);
+    engine.grids_mut().get_mut(SHIP).unwrap().mining_on = false;
+    let doing = |e: &GameEngine| status(e.grids(), e.defs(), spot()).unwrap();
+    let draw = |e: &GameEngine| {
+        let level = e.grids().get(SHIP).unwrap().level(0).unwrap();
+        level.power.networks.iter().map(|n| n.demand).sum::<u32>()
+    };
+    ticks(&mut engine, 150);
+    assert_eq!(doing(&engine), Status::Off);
+    assert_eq!(ore_count(&engine), 0);
+    let idle = draw(&engine);
+
+    // Not from away from the helm.
+    engine.enqueue(PlayerCommand::SetMining { on: true });
+    engine.tick();
+    assert_eq!(engine.take_notice(), Some(TAKE_THE_HELM));
+    assert_eq!(doing(&engine), Status::Off);
+
+    let player = engine.player().unwrap();
+    engine.ecs.entity_mut(player).insert((
+        Position::new(SHIP, SHUTTLE_HELM.0, SHUTTLE_HELM.1 + 1, 0),
+        Heading::N,
+        Piloting::new(SHIP, 0, SHUTTLE_HELM),
+    ));
+    assert_eq!(engine.mining_switch(), Some(false));
+    engine.enqueue(PlayerCommand::SetMining { on: true });
+    engine.tick();
+    assert_eq!(engine.take_notice(), Some("Mining on"));
+    engine.tick();
+    assert!(draw(&engine) > idle, "it takes power now");
+    assert!(engine.mining_lines()[0].starts_with("Mining: Asteroid rock "));
+
+    // It goes on with nobody there, and in a loaded game.
+    engine.enqueue(PlayerCommand::LeaveHelm);
+    engine.tick();
+    let mut engine = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+    ticks(&mut engine, 150);
+    assert!(ore_count(&engine) > 0);
 }
 
 fn mining(gap: i64) -> GameEngine {

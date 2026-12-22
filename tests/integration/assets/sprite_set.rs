@@ -51,6 +51,9 @@ const TILES: &[&str] = &[
     "window_glass",
     "window_broken",
     "window_broken_glass",
+    "mining_module_s",
+    "mining_module_n",
+    "mining_module_e",
     "machine_broken",
     "damage/glass_light",
     "damage/glass_medium",
@@ -63,13 +66,16 @@ const TILES: &[&str] = &[
     "damage/machine_heavy",
 ];
 
-/// Tiles that may be transparent (overlays).
+/// Tiles that may be transparent: overlays, and what hangs in space.
 const OVERLAY_TILES: &[&str] = &[
     "site",
     "window",
     "window_glass",
     "window_broken",
     "window_broken_glass",
+    "mining_module_s",
+    "mining_module_n",
+    "mining_module_e",
 ];
 
 /// The folder of the open-space ledge overlays, one per mask of floor

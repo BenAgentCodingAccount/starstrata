@@ -14,7 +14,7 @@ pub struct HelmRow {
 
 /// The helm menu, opened with E while at a helm: Undock when the ship is
 /// docked, otherwise Dock (dimmed with the reason when no port is in
-/// range), Engage drive for each other sector (dimmed with the reason when
+/// range), Mining on or off when the ship has a mining module, Engage drive for each other sector (dimmed with the reason when
 /// the ship can't go), and Leave helm.
 ///
 /// Built like [`BuildScreen`] and answered with [`BuildEffect`]: Enter on a
@@ -31,11 +31,12 @@ pub struct HelmScreen {
 
 impl HelmScreen {
     /// Open the helm menu for a ship that is `docked` or not; `dock_check`
-    /// says whether it could dock now, `transits` which sectors it could go
-    /// to.
+    /// says whether it could dock now, `mining` whether its mining modules
+    /// are on (`None` without any), `transits` which sectors it could go to.
     pub fn open(
         docked: bool,
         dock_check: Result<(), &'static str>,
+        mining: Option<bool>,
         transits: Vec<TransitCheck>,
     ) -> Self {
         use crate::game::world::PlayerCommand;
@@ -56,6 +57,10 @@ impl HelmScreen {
                 },
             }
         };
+        let mining = mining.map(|on| HelmRow {
+            label: format!("Mining: {}", if on { "on" } else { "off" }),
+            command: Ok(PlayerCommand::SetMining { on: !on }),
+        });
         let drive = transits.into_iter().map(|(to, name, check)| HelmRow {
             label: match check {
                 Ok(()) => format!("Engage drive: {name}"),
@@ -67,7 +72,11 @@ impl HelmScreen {
             label: "Leave helm".to_string(),
             command: Ok(PlayerCommand::LeaveHelm),
         };
-        let rows: Vec<HelmRow> = std::iter::once(dock).chain(drive).chain([leave]).collect();
+        let rows: Vec<HelmRow> = std::iter::once(dock)
+            .chain(mining)
+            .chain(drive)
+            .chain([leave])
+            .collect();
         Self {
             menu: MenuState::new(rows.len()),
             rows,
@@ -154,7 +163,7 @@ mod tests {
     #[test]
     fn helm_menu_docked_offers_undock_and_leave() {
         use crate::game::world::PlayerCommand;
-        let mut screen = HelmScreen::open(true, Err("Already docked"), Vec::new());
+        let mut screen = HelmScreen::open(true, Err("Already docked"), None, Vec::new());
         let labels: Vec<_> = screen.rows.iter().map(|r| r.label.as_str()).collect();
         assert_eq!(labels, vec!["Undock", "Leave helm"]);
         assert_eq!(
@@ -170,8 +179,22 @@ mod tests {
     }
 
     #[test]
+    fn helm_menu_switches_the_mining_modules_of_a_ship_with_any() {
+        use crate::game::world::PlayerCommand;
+        for (on, label) in [(false, "Mining: off"), (true, "Mining: on")] {
+            let mut screen = HelmScreen::open(true, Ok(()), Some(on), Vec::new());
+            assert_eq!(screen.rows[1].label, label);
+            screen.handle(StarstrataInput::Down);
+            assert_eq!(
+                screen.handle(StarstrataInput::Confirm),
+                BuildEffect::Enqueue(PlayerCommand::SetMining { on: !on })
+            );
+        }
+    }
+
+    #[test]
     fn helm_menu_dims_dock_out_of_range_with_the_reason() {
-        let mut screen = HelmScreen::open(false, Err("No free port in range"), Vec::new());
+        let mut screen = HelmScreen::open(false, Err("No free port in range"), None, Vec::new());
         assert_eq!(screen.rows[0].label, "Dock — No free port in range");
         match &screen.elements(800, 600)[0] {
             UiElement::Menu { dimmed, .. } => assert_eq!(dimmed, &vec![true, false]),
@@ -181,7 +204,7 @@ mod tests {
             screen.handle(StarstrataInput::Confirm),
             BuildEffect::Message("No free port in range".to_string())
         );
-        let mut in_range = HelmScreen::open(false, Ok(()), Vec::new());
+        let mut in_range = HelmScreen::open(false, Ok(()), None, Vec::new());
         assert_eq!(
             in_range.handle(StarstrataInput::Confirm),
             BuildEffect::Enqueue(crate::game::world::PlayerCommand::Dock)
@@ -194,14 +217,14 @@ mod tests {
         use crate::game::world::PlayerCommand;
         let to = SectorId::ASTEROID_BELT;
         let belt = |check| vec![(to, "Belt".to_string(), check)];
-        let mut screen = HelmScreen::open(false, Ok(()), belt(Ok(())));
+        let mut screen = HelmScreen::open(false, Ok(()), None, belt(Ok(())));
         assert_eq!(screen.rows[1].label, "Engage drive: Belt");
         screen.handle(StarstrataInput::Down);
         assert_eq!(
             screen.handle(StarstrataInput::Confirm),
             BuildEffect::Enqueue(PlayerCommand::Transit { to })
         );
-        let mut screen = HelmScreen::open(false, Ok(()), belt(Err("Too close in")));
+        let mut screen = HelmScreen::open(false, Ok(()), None, belt(Err("Too close in")));
         assert_eq!(screen.rows[1].label, "Engage drive: Belt — Too close in");
         screen.handle(StarstrataInput::Down);
         assert_eq!(

@@ -25,6 +25,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         lowest: grid.levels.lowest(),
         levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
         owner: grid.owner,
+        mining_on: grid.mining_on,
         name: grid.name.clone(),
     }
 }
@@ -108,6 +109,7 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
     }
     grid.sector = record.sector;
     grid.owner = record.owner;
+    grid.mining_on = record.mining_on;
     grid.name.clone_from(&record.name);
     let (vx, vy, vangle) = record.velocity;
     grid.velocity = GridVelocity {

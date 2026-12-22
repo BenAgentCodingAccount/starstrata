@@ -88,6 +88,8 @@ pub(super) struct UiState {
     pub shots: starstrata::render::shots::ShotEffects,
     /// Fires on screen.
     pub flames: starstrata::render::flames::Flames,
+    /// Mining modules at work on screen.
+    pub drilling: starstrata::render::drilling::Drilling,
     /// The crosshair stands in for the cursor.
     pub aiming: bool,
     /// Grids swinging to a new up after a dock or an undock.

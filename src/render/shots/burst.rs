@@ -20,6 +20,8 @@ pub enum BurstKind {
     Zap,
     /// Drops of blood.
     Blood,
+    /// Bits of rock off a drill.
+    Chips,
 }
 
 /// How a kind's pieces fly.
@@ -66,6 +68,15 @@ impl BurstKind {
                 color: (150, 230, 255, 255),
                 glow: true,
             },
+            Self::Chips => Spray {
+                pieces: 7,
+                life: ms(700),
+                reach: TILE * 5 / 4,
+                cone: 0x2C00,
+                size: 2 * PX,
+                color: (176, 168, 184, 255),
+                glow: false,
+            },
             Self::Blood => Spray {
                 pieces: 8,
                 life: ms(320),
@@ -99,7 +110,7 @@ pub fn heart(
     let (effect, life, glow) = match kind {
         BurstKind::Sparks => (Effect::Sparks, SPARKS_TIME, true),
         BurstKind::Dust => (Effect::Dust, kind.life(), false),
-        BurstKind::Zap | BurstKind::Blood => return None,
+        BurstKind::Zap | BurstKind::Blood | BurstKind::Chips => return None,
     };
     let t = age.as_secs_f32() / life.as_secs_f32();
     if t >= 1.0 {

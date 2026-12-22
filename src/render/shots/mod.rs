@@ -9,9 +9,9 @@
 //! of it is simulated or saved.
 
 mod bolt;
-mod burst;
+pub(super) mod burst;
 pub(super) mod light;
-mod look;
+pub(super) mod look;
 mod marks;
 pub(super) mod place;
 #[cfg(test)]

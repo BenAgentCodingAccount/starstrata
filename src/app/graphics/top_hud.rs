@@ -36,6 +36,7 @@ pub(super) fn elements(
         out.extend(doing_badge(
             engine.resting(player),
             pulled.as_deref(),
+            engine.mining_lines(),
             width,
         ));
     }

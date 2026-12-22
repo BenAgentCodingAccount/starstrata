@@ -60,6 +60,9 @@ struct PowerCache {
     producers: Vec<crate::game::power::Producer>,
     /// Each tile kind's definition draw, in `TileKind::ALL` order.
     draws: Vec<u32>,
+    /// Whether its grid's mining modules were switched on: off, they draw
+    /// nothing.
+    mining_on: bool,
     /// The level's `overrides_generation` they were found with.
     overrides_generation: u64,
     networks: crate::game::power::GridNetworks,
@@ -135,6 +138,7 @@ impl PowerState {
                     Some(c) if c.generation == generation
                         && c.producers == producers
                         && c.draws == draws
+                        && c.mining_on == grid.mining_on
                         && c.overrides_generation == level.overrides_generation()
                 );
                 if !fresh {
@@ -143,6 +147,9 @@ impl PowerState {
                         &level.tile_map,
                         &producers,
                         |x, y, kind| {
+                            if kind == TileKind::MiningModule && !grid.mining_on {
+                                return 0;
+                            }
                             StatOverrides::u32_or(
                                 level.tile_override(x, y),
                                 Stat::PowerDraw,
@@ -161,6 +168,7 @@ impl PowerState {
                             producers,
                             tiles,
                             draws: draws.clone(),
+                            mining_on: grid.mining_on,
                             overrides_generation: level.overrides_generation(),
                             networks,
                             risers: crate::game::power::risers(&level.tile_map),
