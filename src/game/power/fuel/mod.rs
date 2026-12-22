@@ -57,9 +57,14 @@ pub fn burn(world: &mut World) {
         .collect();
     for (object, def, left) in fuelled {
         let left = left.unwrap_or(def.capacity);
-        world
-            .entity_mut(object)
-            .insert(ReactorFuel(left.saturating_sub(def.burn_per_tick)));
+        let left = left.saturating_sub(def.burn_per_tick);
+        // Written in place: putting a component on anew costs far more.
+        match world.get_mut::<ReactorFuel>(object) {
+            Some(mut fuel) => fuel.0 = left,
+            None => {
+                world.entity_mut(object).insert(ReactorFuel(left));
+            }
+        }
     }
 }
 

@@ -21,6 +21,7 @@ use crate::game::pawn_orders::{beside, can_stand};
 use crate::game::power::fuel::fuel_of;
 use crate::game::refining;
 use crate::game::reservations::ReservedFor;
+use crate::game::schedule::TickCount;
 use crate::game::storage;
 use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
 use crate::game::{read, Defs};
@@ -33,12 +34,22 @@ pub fn promote_ready(world: &mut World, grids: &Grids) {
     }
 }
 
+/// Ticks between two looks for supplies nobody is waiting for: fuel for a
+/// reactor running low, ore for an idle refinery. Each look goes through
+/// every item there is, most often for nothing.
+pub const SUPPLY_LOOK_TICKS: u64 = 5;
+
 /// The jobs nobody has taken, in the order they are handed out.
 pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
         .map(|(_, a)| a.job)
         .collect();
-    let mut jobs = refuel_jobs(world, grids, &taken);
+    let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
+    let looks = tick.is_multiple_of(SUPPLY_LOOK_TICKS);
+    let mut jobs = match looks {
+        true => refuel_jobs(world, grids, &taken),
+        false => Vec::new(),
+    };
     for (bp_id, bp, at) in blueprints(world, grids) {
         let Some(target) = drop_target(world, grids, bp, at) else {
             continue;
@@ -63,7 +74,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         }
     }
     jobs.extend(open_sites(world, grids, &taken));
-    jobs.extend(refine_jobs(world, grids, &taken));
+    jobs.extend(refine_jobs(world, grids, &taken, looks));
     jobs
 }
 
@@ -101,8 +112,8 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
 /// Refineries on the player's grids that run and nobody is at or has the
 /// job for, by grid, level and tile: one with ore in it to work off, an
 /// empty one to load with the first ore there is, as `refining.ron` lists
-/// them.
-fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+/// them (only on a tick that `looks` for some).
+fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind], looks: bool) -> Vec<JobKind> {
     let mut idle: Vec<Position> = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
         for (z, level) in grid.levels.iter() {
@@ -124,7 +135,8 @@ fn refine_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
     idle.sort_unstable_by_key(|at| (at.grid, at.z, at.y, at.x));
     let def = &world.resource::<Defs>().refining;
     // Which ores there are at all: most of the time none, and no search.
-    let ores = read::with::<Item>(world).map(|(_, item)| item.item_type_id);
+    let items = looks.then(|| read::with::<Item>(world).map(|(_, item)| item.item_type_id));
+    let ores = items.into_iter().flatten();
     let kinds: Vec<u16> = ores.filter(|&kind| def.recipe(kind).is_some()).collect();
     let job = |refinery: Position| {
         if refining::is_ready(grids, refinery) {
