@@ -29,6 +29,7 @@ mod prompt;
 mod rect;
 mod resource_counter;
 mod skills;
+mod system_map;
 pub mod theme;
 pub mod widgets;
 
@@ -52,6 +53,9 @@ pub use prompt::*;
 pub use rect::Rect;
 pub use resource_counter::*;
 pub use skills::*;
+pub use system_map::{
+    first_choice, next_choice, system_map_elements, system_map_hit, MapHit, MapIcons,
+};
 use widgets::Rich;
 
 use crate::render::input::StarstrataInput;

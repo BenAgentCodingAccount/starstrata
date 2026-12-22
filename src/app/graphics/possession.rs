@@ -13,6 +13,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::glue::{camera, tile_under, window_to_fb};
 use super::selection;
 use super::state::UiState;
+use super::system_map::SystemMapScreen;
 use super::time_control::TimeControl;
 use crate::app::winit_input::WinitInputHandler;
 
@@ -162,6 +163,7 @@ pub(super) fn handle_free_input(
         // else the resource menu.
         I::Rest if ui.build.active() => super::build_mode::turn(engine, backend, handler, ui),
         I::Rest => ui.resources.toggle_menu(),
+        I::ItemMenu => ui.screens.push(SystemMapScreen::open(engine, false)),
         I::ClimbUp => {
             if !engine.look_at_next_level(true) {
                 ui.say("No level above");

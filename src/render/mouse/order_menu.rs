@@ -30,6 +30,8 @@ pub enum OrderChoice {
     Look(LookScreen),
     /// The window of the fabricator there.
     Fabricator,
+    /// The system map.
+    SystemMap,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -258,8 +260,16 @@ impl Rows<'_> {
         }
     }
 
-    /// A sensor console with something to do at it.
+    /// A sensor console: the system map, and to work at it with something to
+    /// find.
     fn sensors_row(&self, tile: &OrderTile, pages: &mut [Page]) {
+        if self.engine.is_players_console(tile.at) {
+            pages[0].rows.push(OrderRow {
+                label: "Open the system map".to_string(),
+                able: true,
+                choice: OrderChoice::SystemMap,
+            });
+        }
         if self.engine.console_is_ready(tile.at) {
             let order = PawnOrder::ManSensors(tile.at);
             let row = self.row("Man the sensors".to_string(), "", order);

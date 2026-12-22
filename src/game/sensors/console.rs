@@ -6,7 +6,7 @@ use bevy_ecs::world::World;
 
 use super::{has_work, powered, Powered, NO_POWER};
 use crate::game::defs::{Defs, Work};
-use crate::game::grid::Grids;
+use crate::game::grid::{Grid, Grids};
 use crate::game::jobs::{is_bleeding, JobAssignment};
 use crate::game::orders::take_commands;
 use crate::game::pawn_orders::{OrderQueue, PawnOrder};
@@ -33,14 +33,19 @@ fn is_console(grids: &Grids, at: Position) -> bool {
     })
 }
 
+/// The sensor consoles of `grid` that have power, by level and tile.
+pub fn working_consoles(grid: &Grid) -> impl Iterator<Item = Position> + '_ {
+    let consoles = powered(grid).filter(|p| p.kind == TileKind::SensorConsole);
+    consoles.map(|p| p.at)
+}
+
 /// The consoles of the player's with something to do at them, by grid,
 /// level and tile.
 pub fn ready_consoles(world: &World, grids: &Grids) -> Vec<Position> {
     let (map, defs) = (world.resource::<SectorMap>(), world.resource::<Defs>());
     let mut found = Vec::new();
     for grid in grids.iter().filter(|g| g.owner.is_player()) {
-        let consoles = powered(grid).filter(|p| p.kind == TileKind::SensorConsole);
-        let consoles: Vec<Position> = consoles.map(|p| p.at).collect();
+        let consoles: Vec<Position> = working_consoles(grid).collect();
         if !consoles.is_empty() && has_work(map, defs, grid) {
             found.extend(consoles);
         }

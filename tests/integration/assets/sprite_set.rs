@@ -165,6 +165,16 @@ const EFFECTS: &[&str] = &[
     "laser_turret_head",
 ];
 
+/// The system map's icons (`map/`).
+const MAP: &[&str] = &[
+    "home",
+    "asteroid_field",
+    "derelict",
+    "distress_beacon",
+    "hostile_outpost",
+    "ship",
+];
+
 /// Wall fixtures (`entities/fixtures/`), drawn per heading, one tile,
 /// transparent but for the fixture hugging its wall's edge.
 const FIXTURES: &[&str] = &["wall_light", "wall_light_off"];
@@ -228,6 +238,7 @@ fn expected() -> Vec<(String, (u32, u32))> {
     for e in EFFECTS {
         files.push((format!("entities/effects/{e}.png"), (TILE, TILE)));
     }
+    files.extend(MAP.iter().map(|m| (format!("map/{m}.png"), (TILE, TILE))));
     for f in FIXTURES {
         for h in HEADINGS {
             files.push((format!("entities/fixtures/{f}_{h}.png"), (TILE, TILE)));

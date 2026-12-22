@@ -6,6 +6,7 @@
 //! then the characters, the items and the decorations in file order, then
 //! each item's worn and held pictures ([`gear`]), then each wall fixture
 //! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
+//! then the system map's icons ([`map_icons`]),
 //! then what is laid over tiles ([`coats`]), then the blueprints'
 //! ([`ghosts`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
@@ -23,9 +24,11 @@ mod effects;
 mod fixtures;
 mod gear;
 mod ghosts;
+mod map_icons;
 pub use effects::Effect;
 pub use fixtures::DARK_SUFFIX;
 pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
+pub use map_icons::MapIcon;
 
 /// The sprite of an item whose def names none, or whose picture is
 /// missing.
@@ -211,6 +214,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_gear_entries(&mut out);
         self.push_fixture_entries(&mut out);
         self.push_effect_entries(&mut out);
+        self.push_map_icon_entries(&mut out);
         self.push_coat_entries(&mut out);
         self.push_ghost_entries(&mut out);
         out.retain(|e| !e.key.is_empty());

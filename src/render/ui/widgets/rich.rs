@@ -8,6 +8,7 @@ use std::ops::{Deref, Range};
 
 use super::super::theme::{self, Rgba};
 use crate::game::defs::Defs;
+use crate::game::sector::SiteKind;
 use crate::game::skills::Skill;
 use crate::game::view::ResourceGroup;
 
@@ -32,6 +33,8 @@ pub enum Ink {
     /// Any other item.
     Item,
     Skill(Skill),
+    /// A place on the system map: a derelict, a beacon, an unknown contact.
+    Site,
     /// Air to breathe, and what carries it.
     Air,
     Hot,
@@ -61,6 +64,7 @@ impl Ink {
             Ink::Skill(Skill::Construction) => theme::CONSTRUCTION,
             Ink::Skill(Skill::Medicine) => theme::MEDICINE,
             Ink::Skill(Skill::Combat) => theme::WEAPON,
+            Ink::Site => theme::SITE,
             Ink::Air => theme::AIR,
             Ink::Hot => theme::HOT,
             Ink::Cold => theme::COLD,
@@ -82,6 +86,16 @@ impl Ink {
             | ResourceGroup::Tools
             | ResourceGroup::Clothing
             | ResourceGroup::Other => Ink::Item,
+        }
+    }
+
+    /// What a site of the system map is, by what is to be had or met there:
+    /// ore, an enemy, or neither.
+    pub fn of_site(kind: SiteKind) -> Self {
+        match kind {
+            SiteKind::AsteroidField => Ink::Ore,
+            SiteKind::HostileOutpost => Ink::Foe,
+            SiteKind::Home | SiteKind::Derelict | SiteKind::DistressBeacon => Ink::Site,
         }
     }
 
@@ -347,6 +361,7 @@ mod tests {
             Ink::Item,
             Ink::Skill(Skill::Engineering),
             Ink::Skill(Skill::Construction),
+            Ink::Site,
             Ink::Air,
             Ink::Hot,
             Ink::Cold,

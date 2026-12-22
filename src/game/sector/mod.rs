@@ -29,8 +29,8 @@ mod places;
 pub mod sites;
 pub mod transit;
 
-pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature};
-pub use transit::{transit_check, transit_system};
+pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature, SCANNED};
+pub use transit::{drive_fuel, transit_check, transit_system};
 
 /// Which sector a grid is in: the index of its site in the [`SectorMap`].
 #[derive(

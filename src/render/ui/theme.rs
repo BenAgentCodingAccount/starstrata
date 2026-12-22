@@ -16,6 +16,8 @@ pub const WINDOW_EDGE: Rgba = (74, 90, 124, 255);
 pub const EDGE: Rgba = (54, 66, 92, 255);
 /// Behind a group of things in a window.
 pub const WELL: Rgba = (23, 28, 41, 255);
+/// The system map's space, darker than any window.
+pub const SPACE: Rgba = (9, 11, 18, 255);
 /// A button, a tab or a row that can be clicked.
 pub const SURFACE: Rgba = (35, 43, 62, 255);
 /// The same under the mouse.
@@ -75,6 +77,8 @@ pub const MATERIAL: Rgba = (166, 210, 226, 255);
 pub const FUEL: Rgba = (222, 222, 104, 255);
 /// Any other item.
 pub const ITEM: Rgba = (214, 206, 232, 255);
+/// A place on the system map, and one nobody knows the kind of.
+pub const SITE: Rgba = (176, 236, 170, 255);
 /// The skills' own colours; Medicine has [`MEDICINE`], Combat [`WEAPON`].
 pub const ENGINEERING: Rgba = (244, 206, 116, 255);
 pub const CONSTRUCTION: Rgba = (180, 200, 120, 255);

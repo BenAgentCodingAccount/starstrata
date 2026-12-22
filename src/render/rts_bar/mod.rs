@@ -46,6 +46,8 @@ pub enum BarButton {
     Skills,
     /// Opens or closes the resource readout's menu (R).
     Resources,
+    /// Opens the system map (M).
+    Map,
 }
 
 /// What the bar shows.
@@ -144,6 +146,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     skills.apart = true;
     let open = Look::on(model.resources_open);
     let resources = Item::new(BarButton::Resources, "Resources", open).key("R");
+    let map = Item::new(BarButton::Map, "Map", Look::Normal).key("M");
     let tabs = model
         .grids
         .iter()
@@ -162,7 +165,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     vec![
         tools
             .into_iter()
-            .chain([skills, resources])
+            .chain([skills, resources, map])
             .chain(tabs)
             .collect(),
         crew.collect(),

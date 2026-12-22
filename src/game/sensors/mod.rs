@@ -43,7 +43,7 @@ mod status;
 mod tests;
 
 use console::{best_at_consoles, staff};
-pub use console::{is_ready, ready_consoles, tend, tend_system};
+pub use console::{is_ready, ready_consoles, tend, tend_system, working_consoles};
 pub(crate) use ping::are_valid;
 pub use ping::{ping_check, RadarView, NO_POWER};
 pub use status::status;
@@ -109,6 +109,15 @@ pub fn has_work(map: &SectorMap, defs: &Defs, grid: &Grid) -> bool {
                 left.iter()
                     .any(|site| strength(map, def, grid.sector, site) > 0)
             })
+}
+
+/// Whether a powered sensor of the player's that listens by itself gets
+/// something of `site`.
+pub fn is_scanned(map: &SectorMap, defs: &Defs, grids: &Grids, site: &SectorSite) -> bool {
+    let ours = grids.iter().filter(|g| g.owner.is_player());
+    ours.flat_map(|g| powered(g).map(move |p| (g.sector, p.kind)))
+        .filter_map(|(from, kind)| Some((from, defs.sensors.of(kind)?)))
+        .any(|(from, def)| def.ping.is_none() && strength(map, def, from, site) > 0)
 }
 
 /// Something the sensors brought, told once all of them are done.

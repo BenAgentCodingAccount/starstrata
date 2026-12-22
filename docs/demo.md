@@ -80,7 +80,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
 | Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Walls & Floors, Doors & Power, Furniture & Medical, Materials, Orders & Zones; click a tab, or the arrows beside them, or press Left/Right to switch, each row shows its picture and cost, amber where you have too little to build one; what is in hand shows bluish and see-through under the mouse, red where it can't go, amber where its front would be blocked, and **R** turns anything with a front a quarter round, the arrow head marking the side it faces; Orders & Zones has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot, and the line round it when not well: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (red: REACTOR FAULT, VACUUM, HOSTILES, CREW DOWN; amber: LOW FUEL, HIGH CO2) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
-| At a helm: helm menu (dock, undock, engage the drive, leave) | — | `E` |
+| At a helm: helm menu (dock, undock, set a destination, leave) | — | `E` |
+| System map and sensors | — | `M`, or **Map** on the free camera's bar |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
@@ -156,7 +157,7 @@ The rock with ore in it is at another **site** of the system map, the asteroid b
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
 3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode sits against the wall by the mouse, on the shuttle too while it is docked; **R** turns it, and it shows red where its back is not against a wall. The same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
-4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), the helm menu (`E`) offers **Engage drive: Asteroid Belt (1200 fuel)**; until then it says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
+4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), pick **Set destination** in the helm menu (`E`), the Asteroid Belt on the map, and **Engage drive** (Enter); until it can, the map says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
 5. Switch the module on from the helm menu (`E`, **Mining: off**): it stays on until switched off, whoever is at the helm. Fly up to an asteroid with the module facing it, within 6 tiles: a beam shows the tile it is on, and under the level number it says what that is and how far along. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
 6. Get 20 tiles clear of every asteroid (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. Idle crew carry the ore into the storage room, which keeps materials from the start (a message says so as they lift it: "... is unloading 6 Titanium Ore from Shuttle"), and the resource readout counts it.
 
@@ -164,9 +165,19 @@ Look at the module to see how far it is, or what it is waiting for. Its numbers 
 
 ### Other sites
 
-Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon and a hostile outpost or two, which are empty shells for now. The helm menu offers every site known at least by its kind, nearest first, with its fuel.
+Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon and a hostile outpost or two, which are empty shells for now. A ship can fly to every site known at least by its kind.
 
 A site is made when a ship first arrives (`src/game/sector/places/`), from its own seed, and stays as you leave it. A derelict is one of three wrecks with salvage in its storage: fuel, parts, materials, weapons, medicine. About half have an armed raider aboard. Its port is on its east side, so the shuttle docks unturned.
+
+### The system map
+
+**M**, or **Map** on the free camera's bar, opens it; so do a sensor console (use it, click it, or right-click it with someone selected) and **Set destination** in a helm menu. The game goes on behind it.
+
+- Home is in the middle, with a ring every 50 units out. A small ship stands by the site each of your ships is at.
+- A site nobody knows of is not on it. An unknown contact is a "?"; one known by its kind has that kind's picture small in a disc, and "asteroid field?" by it; an identified one has its full picture and its name. The bar under the first two is how far it is scanned, bright while a sensor is on it.
+- Click a site, or go round them with the arrow keys, to see what is known of it: how rich its ore is, who may be there, how far it is from your ship and what fuel the trip takes.
+- **Engage drive** sends the ship at whose helm the map was opened. Opened anywhere else, the map flies nothing: each ship gets its destination at its own helm.
+- Under it are how many telescopes, radars and consoles there are and have power, and **Active Ping**. It can be clicked while an active radar has the power and has cooled down; beside it is what it costs, and why not when it can't.
 
 ### Hull sensors
 
@@ -179,7 +190,7 @@ The other sites are found and identified by sensors on the outside of a hull. Th
 | **Active radar** | cold, dark hulls: derelicts | 6 steel sheets, 6 cable coils, 2 machine parts |
 
 - **Any one of them is enough.** A site goes from an unknown contact to a rough kind (enough to fly there) to fully identified, name and all. One passive sensor takes about three minutes over a site it is good at, several times that over others. Two find twice as much. The messages and the activity log say what they find.
-- **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it. Nothing comes of that yet.
+- **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). **Active Ping** on the system map does it. It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it. Nothing comes of that yet.
 - **Someone at the sensor console** makes that grid's sensors better, 5% for each level of Engineering, and learns from it. Idle crew sit there by themselves, half a minute at a time, while there is something left to find, the best engineer of them first; from the free camera, right-click it with someone selected and "Man the sensors" keeps them there. Possessed, face it and press **E**.
 
 The numbers are in `assets/defs/sensors.ron`.

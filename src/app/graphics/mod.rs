@@ -26,6 +26,7 @@ mod screens;
 mod selection;
 mod skills_panel;
 mod state;
+mod system_map;
 mod tick_cache;
 mod time_control;
 mod top_hud;

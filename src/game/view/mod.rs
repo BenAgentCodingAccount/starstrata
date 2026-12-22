@@ -30,6 +30,7 @@ mod rest;
 mod scan;
 mod skills;
 mod surgery;
+mod system_map;
 mod turrets;
 pub use alerts::{Alert, AlertKind};
 pub use ammo::{AmmoView, StanceView};
@@ -47,6 +48,7 @@ pub(crate) use resources::owned_counts;
 pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 pub use scan::{InjuryView, PartScan, ScanView};
 pub use skills::{SkillRow, SkillSheet};
+pub use system_map::{MapKnown, MapPing, MapSensor, MapShip, MapSite, SystemMapView};
 pub use turrets::TurretAim;
 
 /// What kind of thing stands on a tile, for drawing.

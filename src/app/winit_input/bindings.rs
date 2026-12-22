@@ -139,7 +139,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::SwapHands => (Group::Actions, "Swap hands"),
         I::Wield => (Group::Actions, "Hold the gun in both hands, or one"),
         I::Reload => (Group::Actions, "Reload the gun in hand"),
-        I::ItemMenu => (Group::Menus, "Item menu (in the inventory)"),
+        I::ItemMenu => (Group::Menus, "System map"),
         I::Confirm => (Group::Menus, "Pick"),
         I::Back => (Group::Menus, "Close a screen, else the escape menu"),
         I::ZoomIn => (Group::Camera, "Zoom in"),

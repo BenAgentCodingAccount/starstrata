@@ -49,6 +49,7 @@ look and act alike. Change the look in one place, not per screen.
 | Fuel and batteries | `Fuel` | yellow |
 | Any other item | `Item` | pale violet |
 | Engineering, Construction | `Skill` | gold, olive |
+| A place on the system map (an asteroid field is `Ore`, a hostile outpost `Foe`) | `Site` | pale green |
 | Air and what carries it; heat; cold | `Air`, `Hot`, `Cold` | cyan, bright orange, blue-violet |
 | Went well; take care; real danger | `Good`, `Warn`, `Bad` | green, amber, red |
 
