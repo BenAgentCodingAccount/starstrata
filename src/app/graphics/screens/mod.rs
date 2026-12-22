@@ -65,6 +65,12 @@ pub(super) trait Screen {
         None
     }
 
+    /// Whether its lines name things of the game, to be coloured as what
+    /// they are.
+    fn names_things(&self) -> bool {
+        true
+    }
+
     /// Whether it is about what the person stands before, so that they are
     /// to be seen beside it.
     fn beside_them(&self) -> bool {

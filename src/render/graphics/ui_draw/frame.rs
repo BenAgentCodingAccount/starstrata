@@ -12,6 +12,7 @@ use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics_errors::GraphicsError;
+use crate::render::ui::widgets::Rich;
 use crate::render::ui::{Align, Rect};
 
 /// Marks a corner's key apart from every glyph's (a character and a size).
@@ -184,9 +185,9 @@ pub(super) fn draw_label<C: Canvas + ?Sized>(
     align: Align,
     size: f32,
     color: Color,
-    text: &str,
+    rich: &Rich,
 ) -> Result<(), GraphicsError> {
-    let text = cut(font, text, size, rect.w);
+    let text = cut(font, rich, size, rect.w);
     let (w, h) = font.measure_text(&text, size);
     let spare = rect.w as i32 - w as i32;
     let x = match align {
@@ -196,5 +197,11 @@ pub(super) fn draw_label<C: Canvas + ?Sized>(
     };
     // A line's box has more room under its letters than over them.
     let y = rect.y + (rect.h as i32 - h as i32 + 2) / 2;
-    font.rasterize_text(&text, x, y, size, color, fb)
+    font.rasterize_inked(&text, (x, y), size, |at| ink(rich, at, color), fb)
+}
+
+/// The colour of the character at byte `at` of `rich`: `color` unless it is
+/// part of something with its own.
+pub(super) fn ink(rich: &Rich, at: usize, color: Color) -> Color {
+    rich.ink_at(at).map_or(color, |i| Color::from(i.color()))
 }

@@ -25,7 +25,7 @@ fn rows(menu: &EscapeMenu) -> Vec<String> {
     let UiElement::Menu { rows, .. } = menu.element(800, 600) else {
         panic!("a menu");
     };
-    rows
+    rows.iter().map(|r| r.to_string()).collect()
 }
 
 fn dimmed(menu: &EscapeMenu) -> Vec<bool> {

@@ -54,6 +54,11 @@ impl Screen for EscapeMenu {
         vec![self.element(backend.width(), backend.height())]
     }
 
+    /// It lists saves, which are called what the player called them.
+    fn names_things(&self) -> bool {
+        false
+    }
+
     fn selected(&mut self) -> Option<&mut usize> {
         Some(&mut self.menu.selected)
     }

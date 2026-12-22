@@ -112,7 +112,7 @@ impl HelmScreen {
             x: (win_w / 2) as i32,
             y: win_h / 2,
             title: "Helm".to_string(),
-            rows: self.rows.iter().map(|r| r.label.clone()).collect(),
+            rows: self.rows.iter().map(|r| (&r.label).into()).collect(),
             dimmed: self.rows.iter().map(|r| r.command.is_err()).collect(),
             selected: Some(self.menu.selected),
             size: 1800,

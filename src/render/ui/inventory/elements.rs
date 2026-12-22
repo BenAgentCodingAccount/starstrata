@@ -9,7 +9,7 @@ use super::paperdoll::{self, DOLL};
 use super::view::{InventoryView, Pane, SlotBox};
 use super::{InventoryScreen, Popup, Spot};
 use crate::render::ui::theme::{self, Rgba, BODY, SMALL};
-use crate::render::ui::widgets::{boxed, label, row_back, titled_window, Look};
+use crate::render::ui::widgets::{boxed, label, row_back, titled_window, Look, Rich};
 use crate::render::ui::{Align, Rect, UiElement};
 
 /// An item's icon in a paperdoll box, in pixels (its pictures are 32).
@@ -18,7 +18,7 @@ const SLOT_ICON: u32 = 32;
 const ROW_ICON: u32 = 24;
 
 /// A line of text in `r`, cut to fit.
-fn text(r: Rect, size: u32, color: Rgba, words: impl Into<String>) -> UiElement {
+fn text(r: Rect, size: u32, color: Rgba, words: impl Into<Rich>) -> UiElement {
     label(r, Align::Left, size, color, words)
 }
 
@@ -90,7 +90,11 @@ impl InventoryScreen {
                 }
                 None => inner.w,
             };
-            out.push(text(line(26, 22, room), BODY, color, item.label()));
+            let name = match look {
+                Look::Normal => item.rich_label(),
+                _ => item.label().into(),
+            };
+            out.push(text(line(26, 22, room), BODY, color, name));
         } else if view.wielded && view.free_hand() == Some(b.slot) {
             // The other hand has hold of the gun.
             let gun = view.held().map_or("", |i| i.name.as_str());
@@ -132,7 +136,7 @@ impl InventoryScreen {
             }
             let indent = 16 + ROW_ICON as i32;
             let line = Rect::new(r.x + indent, r.y, r.w as i32 - indent - 8, r.h as i32);
-            let words = format!("{mark}{}", row.label());
+            let words = Rich::from(mark).then(&row.rich_label());
             out.push(text(line, BODY, theme::TEXT, words));
         }
     }

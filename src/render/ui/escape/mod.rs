@@ -142,7 +142,7 @@ impl EscapeMenu {
             x: (win_w / 2) as i32,
             y: win_h / 2,
             title: self.title(),
-            rows,
+            rows: super::widgets::plain_lines(rows),
             dimmed,
             selected: Some(self.menu.selected),
             size,

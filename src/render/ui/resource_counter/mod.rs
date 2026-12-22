@@ -17,7 +17,7 @@ pub use menu::{menu_elements, menu_hit, menu_rows, ResourceMenu, ResourceMenuRow
 pub use prefs::{ItemShown, ResourcePrefs};
 pub use tooltip::readout_tooltip;
 
-use super::widgets::{button, label, row_back, window, Look};
+use super::widgets::{button, label, row_back, window, Ink, Look, Rich};
 use super::{filled, theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::view::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 
@@ -163,13 +163,19 @@ pub fn readout_rect(
     rows.find(|(r, _)| *r == row).map(|(_, rect)| rect)
 }
 
-/// How many: "42", or "42 (30 free)" where some are spoken for.
-pub fn amount_text(amount: Amount) -> String {
+/// How many: "42", or "42 (30 free)" where some are spoken for, amber
+/// when all are.
+pub fn amount_text(amount: Amount) -> Rich {
+    let all = Rich::from(amount.total.to_string());
     if amount.reserved == 0 {
-        amount.total.to_string()
-    } else {
-        format!("{} ({} free)", amount.total, amount.available())
+        return all;
     }
+    let free = format!("({} free)", amount.available());
+    let ink = match amount.available() {
+        0 => Ink::Warn,
+        _ => Ink::Good,
+    };
+    all.plain(" ").ink(ink, &free)
 }
 
 /// The readout drawn, what is under `cursor` brighter.
@@ -229,11 +235,11 @@ fn row_elements(
         let rect = Rect::new(x, r.y, inner.right() - x, ROW_H);
         label(rect, Align::Left, theme::BODY, color, text)
     };
-    let counted = |out: &mut Vec<UiElement>, x: i32, name: &str, amount: Amount| {
-        let color = if amount.available() == 0 {
-            theme::TEXT_OFF
-        } else {
-            theme::TEXT
+    let counted = |out: &mut Vec<UiElement>, x: i32, name: Rich, amount: Amount| {
+        // What there is none of is grey.
+        let (name, color) = match amount.total {
+            0 => (name.unmarked(), theme::TEXT_OFF),
+            _ => (name, theme::TEXT),
         };
         let count = amount_text(amount);
         let count_w = super::widgets::text_width(&count, theme::BODY) + 6;
@@ -266,14 +272,15 @@ fn row_elements(
             let most = shown.max_by_key(|r| (prefs.amount(r).total, std::cmp::Reverse(r.item)));
             out.extend(most.and_then(|r| icon(inner.x, r.item)));
             let x = inner.x + ICON as i32 + 8;
-            counted(&mut out, x, group.name(), category_amount(category, prefs));
+            let name = Rich::inked(group.name(), Ink::of_group(group, false));
+            counted(&mut out, x, name, category_amount(category, prefs));
         }
         ReadoutRow::Item(id) => {
             let mut kinds = all.iter().flat_map(|c| &c.rows);
             if let Some(kind) = kinds.find(|k| k.item == id) {
                 out.extend(icon(inner.x + INDENT, id));
                 let x = inner.x + INDENT + ICON as i32 + 8;
-                counted(&mut out, x, &kind.name, prefs.amount(kind));
+                counted(&mut out, x, icons.named(id, &kind.name), prefs.amount(kind));
             }
         }
         ReadoutRow::More(n) => {

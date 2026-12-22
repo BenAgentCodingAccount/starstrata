@@ -8,7 +8,7 @@
 
 use super::inventory::{tab_rect, TAB_GAP_X, TAB_H, TAB_W};
 use super::widgets::{
-    self, bar_segment, bar_segments, button, label, text_width, titled_window, Look,
+    self, bar_segment, bar_segments, button, label, text_width, titled_window, Ink, Look, Rich,
 };
 use super::{filled, theme, Align, Rect, UiElement};
 use crate::game::defs::Work;
@@ -152,14 +152,15 @@ fn row_elements(row: &SkillRow, r: Rect) -> Vec<UiElement> {
     let line = |y: i32, h: i32| Rect::new(r.x, r.y + y, r.w as i32, h);
     let level = format!("{} / {}", row.level, row.max);
     let (dim, small) = (theme::TEXT_DIM, theme::SMALL);
-    let name = format!("{:?}", row.skill);
+    let own = Ink::Skill(row.skill);
+    let name = Rich::inked(format!("{:?}", row.skill), own);
     let mut out = vec![
         label(line(0, 22), Align::Left, theme::BODY, theme::TEXT, name),
         label(line(0, 22), Align::Right, theme::BODY, theme::TEXT, level),
         label(line(38, 20), Align::Left, small, dim, effect_text(row)),
     ];
     let of = (u32::from(row.level), u32::from(row.max.max(1)));
-    out.extend(bar_segments(line(25, 10), of, theme::GOOD));
+    out.extend(bar_segments(line(25, 10), of, own.color()));
     let Some((xp, cost)) = row.progress else {
         return out;
     };
@@ -168,7 +169,7 @@ fn row_elements(row: &SkillRow, r: Rect) -> Vec<UiElement> {
     let part = u64::from(next.w) * u64::from(xp) / u64::from(cost.max(1));
     if part > 0 {
         let part = Rect::new(next.x, next.y, part as i32, next.h as i32);
-        out.push(filled(part, theme::ACCENT_EDGE));
+        out.push(filled(part, theme::faint(own.color())));
     }
     let xp = format!("{xp} / {cost} xp");
     out.push(label(line(38, 20), Align::Right, small, dim, xp));

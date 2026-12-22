@@ -115,10 +115,10 @@ impl BuildScreen {
 
     /// Build the UI elements for this screen: the build menu.
     pub fn elements(&self, win_w: u32, win_h: u32) -> Vec<crate::render::ui::UiElement> {
-        let formatted_rows: Vec<String> = self
+        let formatted_rows: Vec<super::widgets::Rich> = self
             .rows
             .iter()
-            .map(|row| format!("{}\t{}", row.label, row.cost))
+            .map(|row| format!("{}\t{}", row.label, row.cost).into())
             .collect();
         let dimmed: Vec<bool> = self.rows.iter().map(|row| !row.affordable).collect();
         let selected = if self.rows.is_empty() {

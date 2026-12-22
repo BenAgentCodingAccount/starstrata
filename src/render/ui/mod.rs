@@ -21,6 +21,7 @@ mod escape;
 mod helm;
 mod icons;
 mod inventory;
+mod lexicon;
 mod menu;
 mod pickup;
 mod prompt;
@@ -42,12 +43,14 @@ pub use escape::*;
 pub use helm::*;
 pub use icons::ItemIcons;
 pub use inventory::*;
+pub use lexicon::Lexicon;
 pub use menu::*;
 pub use pickup::*;
 pub use prompt::*;
 pub use rect::Rect;
 pub use resource_counter::*;
 pub use skills::*;
+use widgets::Rich;
 
 use crate::render::input::StarstrataInput;
 
@@ -128,7 +131,7 @@ pub enum UiElement {
         anchor: Anchor,
         x: i32,
         y: u32,
-        lines: Vec<String>,
+        lines: Vec<Rich>,
         size: u32, // Stored as integer pixels * 100 for exact comparison
     },
     /// A selectable menu with a title and rows.
@@ -145,7 +148,7 @@ pub enum UiElement {
         x: i32,
         y: u32,
         title: String,
-        rows: Vec<String>,
+        rows: Vec<Rich>,
         /// Whether each row is dimmed, parallel to `rows`.
         dimmed: Vec<bool>,
         selected: Option<usize>,
@@ -167,13 +170,15 @@ pub enum UiElement {
         raised: bool,
     },
     /// One line of text along `rect`, in the middle of its height, cut
-    /// short with "…" where it would not fit.
+    /// short with "…" where it would not fit. Words of it that are
+    /// something in particular ([`widgets::Ink`]) are in that colour, the
+    /// rest in `color`.
     Label {
         rect: Rect,
         align: Align,
         size: u32, // Stored as integer pixels * 100 for exact comparison
         color: theme::Rgba,
-        text: String,
+        text: Rich,
     },
     /// World-space dots for the F4 path debug view.
     ///
@@ -204,9 +209,21 @@ impl UiElement {
     /// The words of a line of text ([`UiElement::Text`] or a label).
     pub fn text(&self) -> Option<&str> {
         match self {
-            UiElement::Text { text, .. } | UiElement::Label { text, .. } => Some(text),
+            UiElement::Text { text, .. } => Some(text),
+            UiElement::Label { text, .. } => Some(text),
             _ => None,
         }
+    }
+
+    /// The words in it that are something in particular, in order.
+    pub fn inked(&self) -> Vec<(widgets::Ink, &str)> {
+        let lines = match self {
+            UiElement::Label { text, .. } => std::slice::from_ref(text),
+            UiElement::TextBlock { lines, .. } => lines,
+            UiElement::Menu { rows, .. } => rows,
+            _ => &[],
+        };
+        lines.iter().flat_map(Rich::words).collect()
     }
 }
 

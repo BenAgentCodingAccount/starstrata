@@ -6,8 +6,8 @@
 
 use super::{ItemShown, ResourcePrefs, LEFT, PAD, TOP, WIDTH};
 use crate::game::view::{ResourceCategory, ResourceGroup};
-use crate::render::ui::widgets::{self, boxed, label, row_back, titled_window, Look};
-use crate::render::ui::{theme, Align, Rect, UiElement};
+use crate::render::ui::widgets::{self, boxed, label, row_back, titled_window, Ink, Look, Rich};
+use crate::render::ui::{theme, Align, ItemIcons, Rect, UiElement};
 
 /// The most and the fewest kinds of item an open category shows at once.
 const ITEMS_A_PAGE: (usize, usize) = (12, 4);
@@ -148,7 +148,8 @@ fn describe(
     all: &[ResourceCategory],
     prefs: &ResourcePrefs,
     menu: &ResourceMenu,
-) -> (String, &'static str, bool, i32) {
+    icons: &ItemIcons,
+) -> (Rich, &'static str, bool, i32) {
     use ResourceMenuRow as R;
     match row {
         R::Count if prefs.count_owned => ("Count".into(), "all owned", false, 0),
@@ -170,15 +171,16 @@ fn describe(
                 "one line"
             };
             (
-                format!("{}  {mark}", g.name()),
+                Rich::inked(g.name(), Ink::of_group(g, false)).plain(&format!("  {mark}")),
                 word,
                 prefs.lists(g),
                 CHECK_W,
             )
         }
         R::Item(id) => {
-            let mut kinds = all.iter().flat_map(|c| &c.rows);
-            let name = kinds.find(|k| k.item == id).map(|k| k.name.clone());
+            let mut kinds = all.iter().flat_map(|c| c.rows.iter().map(|k| (c.group, k)));
+            let found = kinds.find(|(_, k)| k.item == id);
+            let name = found.map(|(group, k)| icons.named_in(group, id, &k.name));
             let (word, on) = match prefs.item(id) {
                 ItemShown::Auto => ("auto", false),
                 ItemShown::Pinned => ("own line", true),
@@ -189,9 +191,9 @@ fn describe(
         R::Page(pages) => {
             let page = menu.page % pages + 1;
             let words = format!("Page {page} of {pages}");
-            (words, "next page", false, CHECK_W + 14)
+            (words.into(), "next page", false, CHECK_W + 14)
         }
-        R::Panel | R::Close | R::Check(_) | R::Lines(_) => (String::new(), "", false, 0),
+        R::Panel | R::Close | R::Check(_) | R::Lines(_) => (Rich::default(), "", false, 0),
     }
 }
 
@@ -200,6 +202,7 @@ pub fn menu_elements(
     all: &[ResourceCategory],
     prefs: &ResourcePrefs,
     menu: &ResourceMenu,
+    icons: &ItemIcons,
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     if !menu.open {
@@ -211,7 +214,7 @@ pub fn menu_elements(
     for (i, row) in rows.into_iter().enumerate() {
         let r = row_rect(i);
         let end = button_rect(r);
-        let (words, value, on, inset) = describe(row, all, prefs, menu);
+        let (words, value, on, inset) = describe(row, all, prefs, menu, icons);
         // A category's button is its own; elsewhere the row is one.
         let on_button = match row {
             ResourceMenuRow::Category(g) => under == Some(ResourceMenuRow::Lines(g)),
@@ -235,6 +238,10 @@ pub fn menu_elements(
         if matches!(row, ResourceMenuRow::Item(id) if prefs.item(id) == ItemShown::Hidden) {
             color = theme::TEXT_OFF;
         }
+        let words = match color {
+            theme::TEXT_OFF => words.unmarked(),
+            _ => words,
+        };
         let x = r.x + inset.max(PAD - 2);
         let name = Rect::new(x, r.y, end.x - x - 8, MENU_ROW_H);
         out.push(label(name, Align::Left, theme::BODY, color, words));

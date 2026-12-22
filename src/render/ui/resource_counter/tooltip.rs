@@ -4,14 +4,15 @@
 use super::{amount_text, readout_hit, readout_rect, ItemShown};
 use super::{ReadoutHit, ReadoutRow, ResourcePrefs, LEFT, WIDTH};
 use crate::game::view::{ResourceCategory, ResourceRow};
-use crate::render::ui::widgets::Tooltip;
-use crate::render::ui::UiElement;
+use crate::render::ui::widgets::{Ink, Rich, Tooltip};
+use crate::render::ui::{ItemIcons, UiElement};
 
 /// The breakdown for the line under `cursor`, beside the readout in a
 /// window of `win`; nothing off its lines.
 pub fn readout_tooltip(
     all: &[ResourceCategory],
     prefs: &ResourcePrefs,
+    icons: &ItemIcons,
     bottom: u32,
     cursor: Option<(i32, i32)>,
     win: (u32, u32),
@@ -24,10 +25,10 @@ pub fn readout_tooltip(
         ReadoutRow::Category(group) => all
             .iter()
             .find(|c| c.group == group)
-            .map(|c| of_category(c, prefs)),
+            .map(|c| of_category(c, prefs, icons)),
         ReadoutRow::Item(id) => {
             let mut kinds = all.iter().flat_map(|c| &c.rows);
-            kinds.find(|r| r.item == id).map(of_kind)
+            kinds.find(|r| r.item == id).map(|r| of_kind(r, icons))
         }
         ReadoutRow::More(_) | ReadoutRow::Empty => None,
     };
@@ -38,12 +39,17 @@ pub fn readout_tooltip(
 }
 
 /// Every kind of `category` there is some of, most first.
-fn of_category(category: &ResourceCategory, prefs: &ResourcePrefs) -> Tooltip {
+fn of_category(category: &ResourceCategory, prefs: &ResourcePrefs, icons: &ItemIcons) -> Tooltip {
     let some =
         |r: &&ResourceRow| prefs.amount(r).total > 0 && prefs.item(r.item) != ItemShown::Hidden;
     let mut kinds: Vec<&ResourceRow> = category.rows.iter().filter(some).collect();
     kinds.sort_by_key(|r| (std::cmp::Reverse(prefs.amount(r).total), r.item));
-    let row = |r: &ResourceRow| (r.name.clone(), amount_text(prefs.amount(r)));
+    let row = |r: &ResourceRow| {
+        (
+            icons.named_in(category.group, r.item, &r.name),
+            amount_text(prefs.amount(r)),
+        )
+    };
     let rows = kinds.into_iter().map(row).collect();
     let note = if prefs.lists(category.group) {
         "Click: one line for all of them"
@@ -51,21 +57,26 @@ fn of_category(category: &ResourceCategory, prefs: &ResourcePrefs) -> Tooltip {
         "Click: a line for each"
     };
     Tooltip {
-        title: category.group.name().to_string(),
+        title: Rich::inked(category.group.name(), Ink::of_group(category.group, false)),
         rows,
         note: note.to_string(),
     }
 }
 
 /// Where one kind stands.
-fn of_kind(kind: &ResourceRow) -> Tooltip {
-    let row = |name: &str, n: u32| (name.to_string(), n.to_string());
+fn of_kind(kind: &ResourceRow, icons: &ItemIcons) -> Tooltip {
+    let row = |name: &str, n: Rich| (Rich::from(name), n);
+    let count = |n: u32| Rich::from(n.to_string());
+    let held = match kind.owned.reserved {
+        0 => count(0),
+        n => Rich::inked(n.to_string(), Ink::Warn),
+    };
     Tooltip {
-        title: kind.name.clone(),
+        title: icons.named(kind.item, &kind.name),
         rows: vec![
-            row("In stockpiles", kind.stockpiled.total),
-            row("Owned in all", kind.owned.total),
-            row("Spoken for", kind.owned.reserved),
+            row("In stockpiles", count(kind.stockpiled.total)),
+            row("Owned in all", count(kind.owned.total)),
+            row("Spoken for", held),
         ],
         note: "Click: show the nearest".to_string(),
     }

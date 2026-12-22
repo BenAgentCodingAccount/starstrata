@@ -57,7 +57,7 @@ fn a_tooltip_stays_in_the_window() {
 
 #[test]
 fn a_long_tooltip_goes_on_in_more_columns() {
-    let row = |i: usize| (format!("Pill {i}"), "1".to_string());
+    let row = |i: usize| (format!("Pill {i}").into(), "1".into());
     let tip = |count| Tooltip {
         title: "Medical items".into(),
         rows: (0..count).map(row).collect(),

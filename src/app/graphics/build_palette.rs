@@ -4,6 +4,8 @@
 //! tabs, and the left and right arrow keys, step through them. A click on a
 //! tool, or Enter, takes it in hand ([`super::build_mode`]).
 
+use std::collections::HashMap;
+
 use starstrata::game::construction::SiteAction;
 use starstrata::game::defs::{Defs, PaletteTab, StockpileFilter};
 use starstrata::game::world::Heading;
@@ -11,6 +13,7 @@ use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::snapshot::SpriteId;
 use starstrata::render::sprite_registry::SpriteRegistry;
+use starstrata::render::ui::widgets::{Ink, Rich};
 use starstrata::render::ui::{palette_elements, palette_hit};
 use starstrata::render::ui::{MenuState, PaletteHit, PaletteView, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
@@ -51,26 +54,41 @@ fn tab_label(tab: Tab) -> &'static str {
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Entry {
     name: String,
-    about: String,
+    about: Rich,
     /// Its blueprint picture.
     icon: Option<SpriteId>,
     tool: BuildTool,
 }
 
+/// How many of a kind of item there are to build with.
+type Stock<'a> = &'a dyn Fn(u16) -> u32;
+
+/// `cost` in words, what there is too little of in amber.
+fn cost_words(defs: &Defs, cost: &[(u16, u16)], stock: Stock) -> Rich {
+    let mut out = Rich::default();
+    for (i, &(item, count)) in cost.iter().enumerate() {
+        let one = defs.cost_string(&[(item, count)]);
+        out = out.plain(if i > 0 { " + " } else { "" });
+        out = match stock(item) < u32::from(count) {
+            true => out.ink(Ink::Warn, &one),
+            false => out.plain(&one),
+        };
+    }
+    match cost.is_empty() {
+        true => "free".into(),
+        false => out,
+    }
+}
+
 /// A buildable thing with what placing it costs; of the materials, those
 /// dragged out in lines say so (the walls' tab's all are).
-fn build_entry(defs: &Defs, action: SiteAction, tab: Tab) -> Entry {
-    let cost = action.cost(defs);
-    let cost = if cost.is_empty() {
-        "free".to_string()
-    } else {
-        defs.cost_string(&cost)
-    };
+fn build_entry(defs: &Defs, action: SiteAction, tab: Tab, stock: Stock) -> Entry {
+    let cost = cost_words(defs, &action.cost(defs), stock);
     let line = tab == Tab::Materials && draws_lines(defs, action);
     Entry {
         name: action.label(defs),
         about: if line {
-            format!("drag  ·  {cost}")
+            Rich::from("drag  ·  ").then(&cost)
         } else {
             cost
         },
@@ -88,7 +106,7 @@ fn box_tools(defs: &Defs) -> Vec<Entry> {
         .chain([BuildTool::StockpileRect(None)])
         .map(|tool| Entry {
             name: tool_name(defs, tool),
-            about: "drag a box".to_string(),
+            about: "drag a box".into(),
             icon: None,
             tool,
         })
@@ -98,7 +116,7 @@ fn box_tools(defs: &Defs) -> Vec<Entry> {
 /// Each tab's tools, in [`TABS`] order: every structure, material, thing
 /// laid on subfloor and wall fixture under one tab, each in its defs'
 /// order; the box tools last.
-fn palette(defs: &Defs) -> Vec<(Tab, Vec<Entry>)> {
+fn palette(defs: &Defs, stock: Stock) -> Vec<(Tab, Vec<Entry>)> {
     let of = |tab: PaletteTab| -> Vec<SiteAction> {
         let structures = defs.structures.iter().filter(|s| s.palette == tab);
         let laid = defs.subfloor.iter().filter(|s| s.palette == tab);
@@ -121,7 +139,9 @@ fn palette(defs: &Defs) -> Vec<(Tab, Vec<Entry>)> {
             }
             Tab::Tools => return box_tools(defs),
         };
-        let built = actions.into_iter().map(|a| build_entry(defs, a, tab));
+        let built = actions
+            .into_iter()
+            .map(|a| build_entry(defs, a, tab, stock));
         built.collect()
     };
     TABS.into_iter().map(|tab| (tab, entries(tab))).collect()
@@ -137,9 +157,13 @@ pub(super) struct BuildPalette {
 }
 
 impl BuildPalette {
-    pub fn open(defs: &Defs) -> Self {
+    /// With what `engine`'s player has to build with now.
+    pub fn open(engine: &GameEngine) -> Self {
+        let kinds = engine.resources().into_iter().flat_map(|c| c.rows);
+        let free: HashMap<u16, u32> = kinds.map(|r| (r.item, r.owned.available())).collect();
+        let stock = |item| free.get(&item).copied().unwrap_or(0);
         let mut palette = Self {
-            tabs: palette(defs),
+            tabs: palette(engine.defs(), &stock),
             tab: 0,
             menu: MenuState::new(0),
             cursor: None,
@@ -269,14 +293,14 @@ mod tests {
     use StarstrataInput as I;
 
     fn open() -> BuildPalette {
-        BuildPalette::open(GameEngine::new_demo_scene().defs())
+        BuildPalette::open(&GameEngine::new_demo_scene())
     }
 
     #[test]
     fn every_buildable_kind_is_under_one_tab_with_its_cost() {
         let engine = GameEngine::new_demo_scene();
         let defs = engine.defs();
-        let tabs = palette(defs);
+        let tabs = palette(defs, &|_| 0);
         assert_eq!(tabs.iter().map(|(t, _)| *t).collect::<Vec<_>>(), TABS);
         let all: Vec<(Tab, &Entry)> = tabs
             .iter()
@@ -313,14 +337,30 @@ mod tests {
         let med = Tab::Of(PaletteTab::FurnitureMed);
         assert!(in_tab(med, SiteAction::Build(Structure::MedicalBed)));
         let wall = of(SiteAction::Build(Structure::Wall))[0].1;
-        let words = (wall.name.as_str(), wall.about.as_str());
+        let words = (wall.name.as_str(), &*wall.about);
         assert_eq!(words, ("Wall", "1 Steel Sheet"));
+    }
+
+    #[test]
+    fn only_what_there_is_too_little_of_stands_out() {
+        let defs = Defs::builtin();
+        // 2 Steel Sheet and 3 Cable Coil, with 2 and 2 of them.
+        let cost = [(4, 2), (5, 3)];
+        let words = |stock: Stock| {
+            let said = cost_words(defs, &cost, stock);
+            assert_eq!(said, defs.cost_string(&cost));
+            let own = said.words().into_iter().map(|(i, w)| (i, w.to_string()));
+            own.collect::<Vec<_>>()
+        };
+        assert_eq!(words(&|_| 2), [(Ink::Warn, "3 Cable Coil".to_string())]);
+        assert_eq!(words(&|_| 3), []);
+        assert_eq!(cost_words(defs, &[], &|_| 0), "free");
     }
 
     #[test]
     fn the_box_tools_are_the_last_tab() {
         let engine = GameEngine::new_demo_scene();
-        let tools = palette(engine.defs()).pop().unwrap().1;
+        let tools = palette(engine.defs(), &|_| 0).pop().unwrap().1;
         // The two orders, a stockpile of each kind, taking them away.
         assert_eq!(tools.len(), 2 + StockpileFilter::ALL.len() + 1);
         assert_eq!(tools[0].tool, BuildTool::DeconstructRect);

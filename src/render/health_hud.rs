@@ -6,6 +6,7 @@
 
 use crate::game::medical::{BodyPart, Stage};
 use crate::game::view::{HealthStatus, HealthView, PartHealth};
+use crate::render::ui::widgets::{Ink, Rich};
 use crate::render::ui::{theme, widgets, Anchor, Rect, UiElement};
 
 /// Space between the doll's panel and the window's right and bottom edges.
@@ -67,6 +68,35 @@ pub fn status_word(status: HealthStatus, view: &HealthView) -> String {
         },
         HealthStatus::Blind => "BLIND".into(),
         HealthStatus::Blurred => "BLURRED".into(),
+    }
+}
+
+/// How bad a status is: red for what kills, amber for what will if it goes
+/// on.
+pub fn status_ink(status: HealthStatus) -> Ink {
+    match status {
+        HealthStatus::Dead
+        | HealthStatus::Critical
+        | HealthStatus::Overdose
+        | HealthStatus::NoBreath
+        | HealthStatus::Vacuum => Ink::Bad,
+        HealthStatus::KnockedDown
+        | HealthStatus::Bleeding
+        | HealthStatus::Pale
+        | HealthStatus::Blind
+        | HealthStatus::Blurred => Ink::Warn,
+        HealthStatus::Cold => Ink::Cold,
+        HealthStatus::Hot => Ink::Hot,
+        HealthStatus::Internals => Ink::Air,
+    }
+}
+
+/// How bad it is to have `percent` of something the body needs.
+pub fn share_ink(percent: i64) -> Ink {
+    match percent {
+        75.. => Ink::Good,
+        40..=74 => Ink::Warn,
+        _ => Ink::Bad,
     }
 }
 
@@ -138,7 +168,10 @@ pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<
         anchor: Anchor::BottomRight,
         x: x0 + PANEL_W as i32,
         y: y0.saturating_sub(GAP),
-        lines: vec![format!("Health {}%", health_percent(view))],
+        lines: vec![Rich::from("Health ").ink(
+            share_ink(health_percent(view).into()),
+            &format!("{}%", health_percent(view)),
+        )],
         size: TEXT_SIZE,
     });
     // What is wrong, to the doll's left, level with its feet.
@@ -150,7 +183,7 @@ pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<
             lines: view
                 .statuses
                 .iter()
-                .map(|s| status_word(*s, view))
+                .map(|s| Rich::inked(status_word(*s, view), status_ink(*s)))
                 .collect(),
             size: TEXT_SIZE,
         });
@@ -273,6 +306,14 @@ mod tests {
                 vec!["NO AIR".into(), "INTERNALS 76%".into()]
             ]
         );
+        let doll = health_doll(&v, (800, 600), BodyPart::Chest);
+        let said: Vec<_> = doll.iter().flat_map(UiElement::inked).collect();
+        let want = [
+            (Ink::Good, "80%"),
+            (Ink::Bad, "NO AIR"),
+            (Ink::Air, "INTERNALS 76%"),
+        ];
+        assert_eq!(said, want);
         let quiet = health_doll(&view([0; 6], vec![]), (800, 600), BodyPart::Chest);
         let blocks = quiet
             .iter()

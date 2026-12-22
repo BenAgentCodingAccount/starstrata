@@ -9,7 +9,7 @@ use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::font_renderer::FontRenderer;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics_errors::GraphicsError;
-use crate::render::ui::widgets::{self, row_back, Look};
+use crate::render::ui::widgets::{self, row_back, Look, Rich};
 use crate::render::ui::{theme, Align, MenuLook, Rect, UiElement};
 
 /// Where a menu's parts are, as drawn.
@@ -57,7 +57,7 @@ pub enum MenuHit {
 /// A menu's fields.
 struct Parts<'a> {
     title: &'a str,
-    rows: &'a [String],
+    rows: &'a [Rich],
     dimmed: &'a [bool],
     selected: Option<usize>,
     size: u32,
@@ -126,7 +126,7 @@ pub fn element_menu_layout(
         MenuLook::Reference => (line_h + 3, 0, 0),
         MenuLook::Text => (line_h + 6, 0, 0),
     };
-    let row_w = |row: &String| {
+    let row_w = |row: &Rich| {
         let (left, right) = split(row);
         let right = match right {
             "" => 0,
@@ -353,7 +353,11 @@ fn draw_row<C: Canvas + ?Sized>(
     font: &mut FontRenderer,
     fb: &mut C,
 ) -> Result<(), GraphicsError> {
-    let (left, right) = split(&m.rows[i]);
+    let row = &m.rows[i];
+    // What can't be picked is grey all over; what is chosen is on a bright
+    // back, where only plain text is clear.
+    let plain = off || button || m.selected == Some(i);
+    let (left, right) = if plain { row.unmarked() } else { row.clone() }.split_tab();
     let size = m.size as f32 / 100.0;
     // In lines to read, one that starts at the edge and ends in a colon
     // heads those after it.
@@ -375,13 +379,13 @@ fn draw_row<C: Canvas + ?Sized>(
         Align::Left
     };
     // What is at the right end is never cut; the text before it may be.
-    let right_w = font.measure_text(right, size).0;
+    let right_w = font.measure_text(&right, size).0;
     let room = if right.is_empty() { 0 } else { right_w + 12 };
     let text = Rect {
         w: inner.w.saturating_sub(room),
         ..inner
     };
-    draw_label(fb, font, text, align, size, Color::from(color), left)?;
+    draw_label(fb, font, text, align, size, Color::from(color), &left)?;
     if right.is_empty() {
         return Ok(());
     }
@@ -395,6 +399,14 @@ fn draw_row<C: Canvas + ?Sized>(
         w: right_w + 1,
         ..inner
     };
-    draw_label(fb, font, end, Align::Right, size, Color::from(color), right)?;
+    draw_label(
+        fb,
+        font,
+        end,
+        Align::Right,
+        size,
+        Color::from(color),
+        &right,
+    )?;
     Ok(())
 }

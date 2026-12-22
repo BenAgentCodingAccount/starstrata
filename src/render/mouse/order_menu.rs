@@ -154,7 +154,7 @@ impl OrderMenu {
             x: self.pixel.0,
             y: self.pixel.1.max(0) as u32,
             title: self.pages[self.page].title.clone(),
-            rows: rows.iter().map(|r| r.label.clone()).collect(),
+            rows: rows.iter().map(|r| (&r.label).into()).collect(),
             dimmed: rows.iter().map(|r| !r.able).collect(),
             selected: Some(self.menu.selected),
             size: 1600,

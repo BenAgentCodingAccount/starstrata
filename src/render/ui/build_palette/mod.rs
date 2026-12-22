@@ -5,7 +5,7 @@
 //! things are and what a click does is the window game's
 //! (`src/app/graphics/build_mode.rs`).
 
-use super::widgets::{self, boxed, button, label, titled_window, Look};
+use super::widgets::{self, boxed, button, label, titled_window, Look, Rich};
 use super::{theme, Align, Rect, UiElement};
 use crate::render::snapshot::SpriteId;
 
@@ -29,7 +29,7 @@ pub struct PaletteView {
     pub tabs: Vec<String>,
     pub tab: usize,
     /// The things of that kind: a name and what it costs or does.
-    pub rows: Vec<(String, String)>,
+    pub rows: Vec<(String, Rich)>,
     /// Each one's picture, as many as `rows`.
     pub icons: Vec<Option<SpriteId>>,
     /// The one the keys are on.
@@ -192,10 +192,10 @@ pub fn palette_elements(
             r.h as i32,
         );
         out.push(label(left, Align::Left, theme::BODY, color, name));
-        let dim = if look == Look::On {
-            color
-        } else {
-            theme::TEXT_DIM
+        // On the bright back of what is picked only plain text is clear.
+        let (dim, cost) = match look {
+            Look::On => (color, cost.unmarked()),
+            _ => (theme::TEXT_DIM, cost.clone()),
         };
         out.push(label(right, Align::Right, theme::SMALL, dim, cost));
     }

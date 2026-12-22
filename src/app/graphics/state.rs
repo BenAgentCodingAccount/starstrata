@@ -62,6 +62,9 @@ pub(super) struct UiState {
     pub alerts: super::tick_cache::TickCache<Vec<starstrata::game::view::Alert>>,
     /// The skills panel (K).
     pub skills: super::skills_panel::SkillsPanel,
+    /// Finds the words that matter in what is there to be read; made with
+    /// the first frame.
+    pub words: std::cell::OnceCell<starstrata::render::ui::Lexicon>,
     /// The activity log's panel (L).
     pub activity: super::activity_panel::ActivityPanel,
     /// Whether the debug menu (F1) is open.

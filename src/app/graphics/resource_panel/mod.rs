@@ -100,11 +100,11 @@ pub(super) fn elements(
     let icons = icons.as_ref().unwrap_or(&none);
     let mut out = readout_elements(tally, prefs, icons, bottom, cursor);
     if menu.open {
-        out.extend(menu_elements(tally, prefs, menu, cursor));
+        out.extend(menu_elements(tally, prefs, menu, icons, cursor));
     } else {
         // Over the bar, not under it.
         let win = (backend.width(), bottom);
-        out.extend(readout_tooltip(tally, prefs, bottom, cursor, win));
+        out.extend(readout_tooltip(tally, prefs, icons, bottom, cursor, win));
     }
     out
 }

@@ -52,6 +52,54 @@ pub const WARN: Rgba = (240, 182, 72, 255);
 /// Something is wrong.
 pub const BAD: Rgba = (238, 104, 90, 255);
 
+// What words in a line of text are ([`super::widgets::Ink`]). Only key
+// words have a colour; the rest of a line is [`TEXT`].
+
+/// The name of one of the player's people.
+pub const PERSON: Rgba = (140, 198, 255, 255);
+/// The name of an enemy.
+pub const FOE: Rgba = (240, 146, 198, 255);
+/// How much something hurt.
+pub const DAMAGE: Rgba = (250, 154, 92, 255);
+/// A part of the body or an organ.
+pub const BODY_PART: Rgba = (236, 200, 168, 255);
+/// Weapons and what they shoot.
+pub const WEAPON: Rgba = (198, 176, 252, 255);
+/// What heals, and the skill of using it.
+pub const MEDICINE: Rgba = (116, 226, 206, 255);
+/// Ore, no use until it is refined.
+pub const ORE: Rgba = (206, 156, 108, 255);
+/// What things are built of.
+pub const MATERIAL: Rgba = (166, 210, 226, 255);
+/// Fuel and batteries.
+pub const FUEL: Rgba = (222, 222, 104, 255);
+/// Any other item.
+pub const ITEM: Rgba = (214, 206, 232, 255);
+/// The skills' own colours; Medicine has [`MEDICINE`], Combat [`WEAPON`].
+pub const ENGINEERING: Rgba = (244, 206, 116, 255);
+pub const CONSTRUCTION: Rgba = (180, 200, 120, 255);
+/// Air to breathe and what carries it.
+pub const AIR: Rgba = (128, 220, 246, 255);
+/// Hotter than is good for anyone, and colder.
+pub const HOT: Rgba = (255, 132, 62, 255);
+pub const COLD: Rgba = (152, 174, 255, 255);
+/// `color` as it is on the way to being so: half of it over an empty bar.
+pub const fn faint(color: Rgba) -> Rgba {
+    (
+        color.0 / 2 + TRACK.0 / 2,
+        color.1 / 2 + TRACK.1 / 2,
+        color.2 / 2 + TRACK.2 / 2,
+        color.3,
+    )
+}
+
+/// A warning that is not yet a danger, as [`DANGER`] is for one.
+pub const CAUTION: Rgba = (122, 86, 26, 255);
+/// The same under the mouse.
+pub const CAUTION_HOVER: Rgba = (150, 107, 36, 255);
+/// The line round it.
+pub const CAUTION_EDGE: Rgba = WARN;
+
 /// Text sizes, in hundredths of a pixel. A window's title.
 pub const TITLE: u32 = 1900;
 /// Most text.

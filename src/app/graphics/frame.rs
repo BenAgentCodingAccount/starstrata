@@ -7,7 +7,8 @@ use starstrata::game::GameEngine;
 use starstrata::render::atmos_colors::AtmosOverlayMode;
 use starstrata::render::graphics::debug_overlay_text;
 use starstrata::render::snapshot::RenderSnapshot;
-use starstrata::render::ui::{Anchor, UiElement};
+use starstrata::render::ui::widgets::Rich;
+use starstrata::render::ui::{Anchor, Lexicon, UiElement};
 use starstrata::render::RenderBackend;
 
 use super::glue::{camera, tile_at_cursor, window_to_fb};
@@ -158,7 +159,7 @@ fn push_debug_overlay(snapshot: &mut RenderSnapshot, backend: &mut RenderBackend
     };
     let lines = debug_overlay_text(snapshot, cam)
         .lines()
-        .map(str::to_string)
+        .map(Rich::from)
         .collect();
     snapshot.ui.push(UiElement::TextBlock {
         anchor: Anchor::TopLeft,
@@ -180,9 +181,14 @@ fn push_inventory(
     let cursor = handler
         .cursor
         .map(|(x, y)| window_to_fb(handler, backend, x as i32, y as i32));
-    snapshot
-        .ui
-        .extend(ui.inventory.elements(engine, backend, cursor));
+    let mut drawn = ui.inventory.elements(engine, backend, cursor);
+    words(engine, ui).tag_all(&mut drawn);
+    snapshot.ui.extend(drawn);
+}
+
+/// What finds the words that matter in a line.
+pub(super) fn words<'a>(engine: &GameEngine, ui: &'a UiState) -> &'a Lexicon {
+    ui.words.get_or_init(|| Lexicon::new(engine.defs()))
 }
 
 /// Every open screen, in drawing order.
@@ -196,7 +202,11 @@ fn push_screens(
         if let Some(under) = screen.underlay() {
             snapshot.ui.insert(0, under);
         }
-        snapshot.ui.extend(screen.elements(engine, backend));
+        let mut drawn = screen.elements(engine, backend);
+        if screen.names_things() {
+            words(engine, ui).tag_all(&mut drawn);
+        }
+        snapshot.ui.extend(drawn);
     }
 }
 
@@ -296,11 +306,13 @@ fn push_hover(
     );
     // Over the free camera's bar, if it shows.
     let bottom = super::rts_bar::top(engine, backend, ui).unwrap_or(backend.height());
-    snapshot.ui.push(starstrata::render::mouse::tooltip_element(
+    let mut tip = [starstrata::render::mouse::tooltip_element(
         lines,
         backend.width(),
         bottom,
-    ));
+    )];
+    words(engine, ui).tag_all(&mut tip);
+    snapshot.ui.extend(tip);
 }
 
 /// The transient message, centred near the bottom (above the action bar or
@@ -312,9 +324,10 @@ fn push_message(
     ui: &mut UiState,
 ) {
     let bar = super::rts_bar::top(engine, backend, ui);
-    let Some(text) = ui.current_message() else {
+    let Some(text) = ui.current_message().map(Rich::from) else {
         return;
     };
+    let text = words(engine, ui).tag(&text);
     // Anchor::Center puts the block's middle at (x, y): keep y well above
     // the bottom edge or half the text is drawn off-screen.
     let y = if snapshot.player_action.is_some() {
@@ -326,7 +339,7 @@ fn push_message(
         anchor: Anchor::Center,
         x: (backend.width() / 2) as i32,
         y,
-        lines: vec![text.to_string()],
+        lines: vec![text],
         size: TEXT_SIZE,
     });
 }
