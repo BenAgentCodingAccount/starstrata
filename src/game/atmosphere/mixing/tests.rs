@@ -108,10 +108,11 @@ fn a_change_on_even_air_is_mixed_where_it_happened() {
     let map = TileMap::filled(12, 9, TileKind::Floor);
     let mut atmos = Atmosphere::new_filled(&map);
     mix_step(&mut atmos, &map);
-    assert_eq!(atmos.mix_area, None, "even air: nothing to look at");
+    assert!(!atmos.mix_marks.any(), "even air: nothing to look at");
+    let marked = |a: &Atmosphere| (0..12 * 9).filter(|&i| a.mix_marks.at(i)).count();
     atmos.convert_gas(5, 4, Gas::O2, Gas::CO2, 20_000);
-    assert_eq!(atmos.mix_area, Some(MixArea::tile(5, 4)));
+    assert_eq!(marked(&atmos), 3, "the tile, with each of its neighbours");
     assert!(mix_step(&mut atmos, &map));
-    let spread = MixArea::tile(5, 4).widened(12, 9);
-    assert_eq!(atmos.mix_area, Some(spread), "the tile and its neighbours");
+    // It and its four neighbours, now each with theirs.
+    assert_eq!(marked(&atmos), 10);
 }

@@ -18,7 +18,7 @@ mod step;
 
 use air_tiles::AirTiles;
 pub use heat::{COOL_EVERY, COOL_SHARE};
-use mixing::MixArea;
+use mixing::MixMarks;
 pub use mixing::{mix_across, mix_step, MIX_INTERVAL};
 pub use step::{atmosphere_step, atmosphere_step_covered, exchange_across};
 
@@ -190,7 +190,7 @@ pub struct Atmosphere {
     /// benchmarks).
     #[serde(skip)]
     disable_early_exit: bool,
-    /// Where the gases may not be evenly mixed, if anywhere: the tiles
+    /// Where the gases may not be evenly mixed: the tiles
     /// something changed since the last mixing pass, and those the pass
     /// moved gas on ([`mix_step`]). Everywhere else, no two neighbours
     /// differ enough for a pass to move anything. Breathing and life
@@ -198,7 +198,7 @@ pub struct Atmosphere {
     /// step. Never saved: a loaded atmosphere mixes everywhere once, which
     /// moves nothing where the gases were already even.
     #[serde(skip)]
-    mix_area: Option<MixArea>,
+    mix_marks: MixMarks,
     /// The tile map generation the last mixing pass saw.
     #[serde(skip)]
     mix_gen: u64,
@@ -241,7 +241,7 @@ impl Atmosphere {
             tile_map_gen: 0,
             dirty: false,
             disable_early_exit: false,
-            mix_area: None,
+            mix_marks: MixMarks::new(size, false),
             mix_gen: 0,
             air: AirTiles::default(),
             stray_air: false,
@@ -410,7 +410,7 @@ impl Atmosphere {
             tile_map_gen: 0,
             dirty: true,
             disable_early_exit: false,
-            mix_area: Some(MixArea::all(width, height)),
+            mix_marks: MixMarks::new(size, true),
             mix_gen: 0,
             air: AirTiles::default(),
             stray_air: true,
@@ -425,7 +425,7 @@ impl Atmosphere {
     /// evens out when something wakes it, so a load must wake exactly what
     /// was awake ([`Self::resume`]).
     pub fn pending(&self, tile_map: &TileMap) -> (bool, bool) {
-        let mixing = self.mix_area.is_some() || self.mix_gen != tile_map.generation();
+        let mixing = self.mix_marks.any() || self.mix_gen != tile_map.generation();
         (!self.settled(tile_map), mixing)
     }
 
@@ -435,7 +435,7 @@ impl Atmosphere {
         self.tile_map_gen = tile_map.generation();
         self.mix_gen = tile_map.generation();
         self.dirty = moving;
-        self.mix_area = mixing.then(|| MixArea::all(self.width, self.height));
+        self.mix_marks = MixMarks::new(self.temperatures.len(), mixing);
     }
 
     /// Copy the amounts and temperatures in `span` to the back buffers:
@@ -450,17 +450,12 @@ impl Atmosphere {
     /// Tile `idx` may differ from its neighbours now: the next mixing pass
     /// looks there.
     fn mix_at(&mut self, idx: usize) {
-        let width = usize::from(self.width).max(1);
-        let (x, y) = ((idx % width) as u16, (idx / width) as u16);
-        self.mix_area = Some(match self.mix_area {
-            Some(area) => area.grow(x, y),
-            None => MixArea::tile(x, y),
-        });
+        self.mix_marks.mark(idx, usize::from(self.width));
     }
 
     /// Anywhere may differ now: the next mixing pass looks everywhere.
     fn mix_everywhere(&mut self) {
-        self.mix_area = Some(MixArea::all(self.width, self.height));
+        self.mix_marks.mark_all();
     }
 
     /// Whether the air over `tile_map` is settled: the last step moved no
