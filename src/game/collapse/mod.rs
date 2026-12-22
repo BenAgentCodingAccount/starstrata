@@ -1,27 +1,29 @@
-//! Floors that nothing holds up: a built tile (bare subfloor, a floor, or
-//! anything standing on one) with no tile joined to it breaks up and falls
-//! ([`collapse_system`]).
+//! Pieces of a grid that nothing holds up: built tiles (bare subfloor,
+//! floors, and anything standing on them) cut off from the rest of their
+//! grid break up and fall ([`collapse_system`]).
 //!
-//! **Joined:** any tile beside it on its level that is not a hole or space
-//! (diagonals don't count); a wall, door, window, ladder or cable riser
-//! right under it, which it rests on; or, for one of those, the floor right
-//! above it. Ground holds up whatever is built on it.
+//! **A piece** is every tile joined to another of it: beside it on its
+//! level (diagonals don't count), or above or below it with a wall, door,
+//! window, ladder or cable riser between them ([`pieces`]). The grid's
+//! largest piece holds, and the largest on each level (unless it is a lone
+//! tile), and any on the ground or with rock in it. Any other falls whole,
+//! be it one tile or half a ship.
 //!
-//! **What falls:** the tile comes apart into everything it cost, layer by
+//! **What falls:** each tile comes apart into everything it cost, layer by
 //! layer (what stood on the floor, the floor, the subfloor, the cables),
 //! with its wall fixtures, a reactor or other object on it, and what a
 //! construction site there had taken. Those parts and the loose items on it
-//! (a storage unit's too) land on the first tile below, or beside it where
-//! that blocks. People fall as through any hole
+//! (a storage unit's too) land on the first tile below that did not fall
+//! too, or beside it where that blocks. People fall as through any hole
 //! ([`crate::game::systems::fall_system`], right after).
 //!
 //! **With nothing below,** all the way down, the loose items are gone: no
-//! level there could hold them. The parts drift to the nearest tile of its
-//! own level, as a broken hull tile's do.
+//! level there could hold them. The parts drift to the nearest tile of
+//! their own level, as a broken hull tile's do.
 //!
-//! Only a tile that changed can leave another hanging, so the system looks
-//! at nothing but the tiles changed this tick ([`ChangedTiles`]) and those
-//! touching them.
+//! Only a tile that changed can cut a piece off, so the system looks at a
+//! grid only when one of its tiles changed this tick ([`ChangedTiles`]),
+//! and only at the pieces touching those.
 //!
 //! Pure simulation: no rendering.
 
@@ -32,7 +34,7 @@ use bevy_ecs::world::World;
 
 use crate::game::blueprint::cancel_blueprint;
 use crate::game::construction::{deconstruct, is_built};
-use crate::game::defs::{Defs, RoomPart};
+use crate::game::defs::Defs;
 use crate::game::equipment::{despawn_tree, stock};
 use crate::game::grid::{Grid, Grids};
 use crate::game::heading::Heading;
@@ -40,10 +42,12 @@ use crate::game::objects::{object_at, rebuild_blocked};
 use crate::game::schedule::with_grids;
 use crate::game::structure_damage::auto::blueprints_on;
 use crate::game::systems::{clear_site, nearest_free, settle_changed_tile, Notice};
-use crate::game::world::{Item, PersistId, Position, TileKind, Underlay};
+use crate::game::world::{Item, PersistId, Position, TileKind};
 
-/// What the player is told when a tile of theirs falls.
-pub const GAVE_WAY: &str = "A floor with nothing holding it gave way";
+pub mod pieces;
+
+/// What the player is told when a piece of theirs falls.
+pub const GAVE_WAY: &str = "Floors with nothing holding them gave way";
 
 /// The tiles built, taken down or broken this tick, in the order it
 /// happened. Filled by [`settle_changed_tile`] and drained by
@@ -51,26 +55,26 @@ pub const GAVE_WAY: &str = "A floor with nothing holding it gave way";
 #[derive(Resource, Debug, Default)]
 pub struct ChangedTiles(pub Vec<Position>);
 
-/// Collapse system: see the module docs. A tile that falls may leave what
-/// was joined to it from above or below hanging too, and that falls with it.
+/// Collapse system: see the module docs.
 pub fn collapse_system(world: &mut World) {
     let Some(mut changed) = world.get_resource_mut::<ChangedTiles>() else {
         return;
     };
-    let mut changed = std::mem::take(&mut changed.0);
+    let changed = std::mem::take(&mut changed.0);
     if changed.is_empty() {
         return;
     }
+    let mut on: Vec<_> = changed.iter().map(|p| p.grid).collect();
+    on.sort_unstable();
+    on.dedup();
     with_grids(world, |world, grids| {
-        while let Some(at) = changed.pop() {
-            for near in touching(at) {
-                let hangs = grids
-                    .get(near.grid)
-                    .is_some_and(|grid| unsupported(grid, world.resource::<Defs>(), near));
-                if hangs {
-                    collapse(world, grids, near);
-                    changed.push(near);
-                }
+        for id in on {
+            let here = changed.iter().filter(|p| p.grid == id);
+            let near: Vec<Position> = here.flat_map(|&p| touching(p)).collect();
+            let Some(grid) = grids.get(id) else { continue };
+            let falls = pieces::hanging(grid, world.resource::<Defs>(), &near);
+            if !falls.is_empty() {
+                collapse(world, grids, &falls);
             }
         }
         // What fell is settled here, not noted for the next tick.
@@ -89,33 +93,48 @@ fn touching(at: Position) -> impl Iterator<Item = Position> {
     std::iter::once(at).chain(beside).chain(levels)
 }
 
-/// Whether the tile at `at` is built, and nothing is joined to it.
-pub fn unsupported(grid: &Grid, defs: &Defs, at: Position) -> bool {
-    let kind = |p: Position| grid.level(p.z)?.tile_map.tile(p.x, p.y);
-    let Some(level) = grid.level(at.z) else {
-        return false;
+/// What came off one tile that fell.
+struct Fallen {
+    from: Position,
+    /// What it was built from.
+    parts: Vec<(u16, u16)>,
+    /// What lay on it, lifted off the map.
+    loose: Vec<Entity>,
+}
+
+/// Bring the tiles `falls` of one grid down (see the module docs): all of
+/// them first, so nothing lands on a tile about to go too.
+fn collapse(world: &mut World, grids: &mut Grids, falls: &[Position]) {
+    let fallen: Vec<Fallen> = falls
+        .iter()
+        .map(|&at| take_apart(world, grids, at))
+        .collect();
+    let Some(grid) = falls.first().and_then(|at| grids.get(at.grid)) else {
+        return;
     };
-    let Some(own) = kind(at) else { return false };
-    if level.tile_map.underlay() == Underlay::Ground || !is_built(defs, own) {
-        return false;
+    for tile in fallen {
+        let lands = landing(grid, tile.from);
+        for item in tile.loose {
+            match lands {
+                Some(to) => {
+                    world.entity_mut(item).insert(to);
+                }
+                None => despawn_tree(world, item),
+            }
+        }
+        if let Some(to) = lands.or_else(|| free_near(grid, tile.from)) {
+            for (item, count) in tile.parts {
+                stock::put_down(world, to, item, count);
+            }
+        }
     }
-    let solid = |p| kind(p).is_some_and(|k| !matches!(k, TileKind::Space | TileKind::Open));
-    let vertical = |dz| at.z.checked_add(dz).map(|z| Position { z, ..at });
-    let beside = Heading::ALL.into_iter().filter_map(|h| at.faced(h));
-    let joined = beside.map(|(x, y)| at.with_xy(x, y)).any(solid)
-        || (vertical(-1).and_then(kind)).is_some_and(|k| reaches_up(defs, k))
-        || (reaches_up(defs, own) && vertical(1).is_some_and(solid));
-    !joined
+    if grid.owner.is_player() {
+        world.insert_resource(Notice(GAVE_WAY));
+    }
 }
 
-/// Whether `kind` stands from its floor to the level above, holding it up.
-fn reaches_up(defs: &Defs, kind: TileKind) -> bool {
-    defs.tile(kind).room == RoomPart::Bound
-        || matches!(kind, TileKind::Ladder | TileKind::CableRiser)
-}
-
-/// Bring the tile at `at` down (see the module docs).
-fn collapse(world: &mut World, grids: &mut Grids, at: Position) {
+/// Take the tile at `at` down to nothing, with all that is on it.
+fn take_apart(world: &mut World, grids: &mut Grids, at: Position) -> Fallen {
     for blueprint in blueprints_on(world, &[at]) {
         cancel_blueprint(world, blueprint);
     }
@@ -126,13 +145,17 @@ fn collapse(world: &mut World, grids: &mut Grids, at: Position) {
         world.despawn(object.entity);
         rebuild_blocked(world, grids);
     }
-    let Some(grid) = grids.get_mut(at.grid) else {
-        return;
-    };
-    let below = at.z.checked_sub(1).and_then(|z| grid.level(z));
-    let below = below.and_then(|l| l.tile_map.tile(at.x, at.y));
-    let Some(level) = grid.level_mut(at.z) else {
-        return;
+    let below = grids.get(at.grid).and_then(|g| {
+        let level = g.level(at.z.checked_sub(1)?)?;
+        level.tile_map.tile(at.x, at.y)
+    });
+    let level = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z));
+    let Some(level) = level else {
+        return Fallen {
+            from: at,
+            parts,
+            loose: Vec::new(),
+        };
     };
     let map = &mut level.tile_map;
     loop {
@@ -142,30 +165,18 @@ fn collapse(world: &mut World, grids: &mut Grids, at: Position) {
         }
         parts.extend(deconstruct(defs, map, at.x, at.y, below).refund);
     }
-    // A storage unit spills onto the tile; then everything loose there goes,
-    // before settling would push it aside.
+    // A storage unit spills onto the tile; then everything loose there is
+    // lifted, before settling would push it aside.
     crate::game::storage::sync_tile(world, at, map.tile(at.x, at.y));
     let loose = items_on(world, at);
-    let lands = landing(grid, at);
-    for item in loose {
-        match lands {
-            Some(to) => {
-                world.entity_mut(item).insert(to);
-            }
-            None => despawn_tree(world, item),
-        }
+    for &item in &loose {
+        world.entity_mut(item).remove::<Position>();
     }
-    let Some(level) = grid.level_mut(at.z) else {
-        return;
-    };
-    parts.extend(settle_changed_tile(world, &mut level.tile_map, at));
-    if let Some(to) = lands.or_else(|| free_near(grid, at)) {
-        for (item, count) in parts {
-            stock::put_down(world, to, item, count);
-        }
-    }
-    if grid.owner.is_player() {
-        world.insert_resource(Notice(GAVE_WAY));
+    parts.extend(settle_changed_tile(world, map, at));
+    Fallen {
+        from: at,
+        parts,
+        loose,
     }
 }
 
