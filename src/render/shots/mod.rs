@@ -81,7 +81,7 @@ impl ShotEffects {
         self.marks.retain(|m| !m.over(now, MARK_TIME));
         self.flying.clear();
         for trace in engine.shot_traces() {
-            let Some(look) = ShotLook::of(engine.defs(), trace.gun) else {
+            let Some(look) = ShotLook::of(engine.defs(), trace.weapon) else {
                 continue;
             };
             self.flying.push((*trace, look));

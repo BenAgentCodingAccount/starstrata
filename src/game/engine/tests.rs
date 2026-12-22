@@ -153,6 +153,7 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::AsteroidRock
                     | TileKind::RareOreVein
                     | TileKind::MiningModule
+                    | TileKind::LaserTurret
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

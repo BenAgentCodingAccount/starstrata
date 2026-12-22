@@ -285,6 +285,19 @@ pub struct Grids {
 }
 
 impl Grids {
+    /// The middle of tile `at` in its sector's space; `None` on no grid.
+    pub fn middle_of(&self, at: crate::game::world::Position) -> Option<(i64, i64)> {
+        let middle =
+            |v: u16| i64::from(v) * TRANSFORM_UNITS_PER_TILE + TRANSFORM_UNITS_PER_TILE / 2;
+        let pose = self.get(at.grid)?.transform;
+        Some(pose.to_parent(middle(at.x), middle(at.y)))
+    }
+
+    /// The world level `at` is on; `None` on no grid.
+    pub fn world_level(&self, at: crate::game::world::Position) -> Option<i16> {
+        Some(self.get(at.grid)?.transform.level.saturating_add(at.z))
+    }
+
     /// No grids.
     pub fn new() -> Self {
         Self::default()

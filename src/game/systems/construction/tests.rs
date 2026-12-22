@@ -91,6 +91,9 @@ fn site_options_floor_variety() {
             crate::game::construction::SiteAction::Build(
                 crate::game::construction::Structure::Battery
             ),
+            crate::game::construction::SiteAction::Build(
+                crate::game::construction::Structure::LaserTurret
+            ),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

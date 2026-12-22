@@ -52,7 +52,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 /// objects → downed_input → face → place_site → cancel_site → movement →
 /// interact → refuel → board → dock → flight → tile_damage → work → power → mining → life_support →
 /// fault → atmosphere → fire
-/// → light → item → projectile → gun → recharge → combat → crew_plan → crew_move → medical →
+/// → light → item → projectile → turret → gun → recharge → combat → crew_plan → crew_move → medical →
 /// fall.
 pub(crate) fn default_schedule() -> Schedule {
     let mut schedule = Schedule::new(Tick);
@@ -101,12 +101,13 @@ pub(crate) fn default_schedule() -> Schedule {
             // Lighting runs after power and atmosphere. It caches the
             // derived light map and recomputes only when its inputs change.
             light_system,
-            // Items, then the shots in flight, then guns, which fly a new
-            // shot's first tick themselves. (Nested: a system tuple holds at
+            // Items, then the shots in flight, then turrets (on this tick's
+            // power) and guns, which fly a new shot's first tick themselves. (Nested: a system tuple holds at
             // most 20.)
             (
                 item_system,
                 crate::game::guns::projectile_system,
+                crate::game::turrets::turret_system,
                 crate::game::guns::gun_system,
                 crate::game::guns::recharge_system,
             )

@@ -1,5 +1,6 @@
 //! What each gun's shots look like, worked out from what they do.
 
+use crate::game::guns::Weapon;
 use crate::game::medical::DamageKind;
 use crate::game::Defs;
 use crate::render::snapshot::Color;
@@ -64,6 +65,18 @@ const ELECTRIC: ShotLook = ShotLook {
     hit: Hit::Zap,
 };
 
+/// A laser: a long red beam that burns what it hits.
+const LASER: ShotLook = ShotLook {
+    bolt: (255, 120, 100, 255),
+    glow: true,
+    edge: Some((150, 16, 16, 180)),
+    size: (22 * PX, 2 * PX),
+    tracer: 48 * PX,
+    flash: Some((8, [255, 120, 100])),
+    light: Some((6, [255, 110, 90])),
+    hit: Hit::Zap,
+};
+
 const DART: ShotLook = ShotLook {
     bolt: (74, 112, 196, 255),
     glow: false,
@@ -76,13 +89,14 @@ const DART: ShotLook = ShotLook {
 };
 
 impl ShotLook {
-    /// The look of the shots of guns of kind `gun`: electric when they tire
-    /// people out, a plain dart when they do no damage, else a bullet.
-    pub fn of(defs: &Defs, gun: u16) -> Option<Self> {
-        let shot = &defs.item(gun)?.gun.as_ref()?.shot;
+    /// The look of the shots of `weapon`: electric when they tire people
+    /// out, a laser when they burn, a plain dart when they do no damage, else a bullet.
+    pub fn of(defs: &Defs, weapon: Weapon) -> Option<Self> {
+        let shot = weapon.shot(defs)?;
         Some(match shot.kind {
             DamageKind::Stamina => ELECTRIC,
             _ if shot.damage == 0 => DART,
+            DamageKind::Burn => LASER,
             _ => BULLET,
         })
     }

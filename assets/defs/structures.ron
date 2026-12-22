@@ -37,4 +37,7 @@
     (structure: Battery, name: "Battery bank", palette: DoorsPower, cost: [(4, 2), (3, 2), (6, 1)], builds_on: [Floor], becomes: Battery),
     // Hangs on the outside of a hull wall with floor behind it (src/game/mining).
     (structure: MiningModule, name: "Mining module", palette: DoorsPower, cost: [(4, 8), (5, 4), (6, 1)], builds_on: [Space], becomes: MiningModule),
+    // Needs ore from the asteroid belt. Indoors, or outside against a hull
+    // wall (src/game/turrets).
+    (structure: LaserTurret, name: "Laser turret", palette: DoorsPower, cost: [(4, 6), (5, 4), (6, 1), (97, 4), (98, 2)], builds_on: [Floor, Space], becomes: LaserTurret),
 ]

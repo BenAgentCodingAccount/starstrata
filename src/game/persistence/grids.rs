@@ -55,6 +55,7 @@ fn level_record(level: &Level) -> LevelRecord {
         stockpiles: level.stockpiles.clone(),
         batteries: level.batteries.clone(),
         mining: level.mining.clone(),
+        turrets: level.turrets.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_wrecks: map.wrecks().clone(),
@@ -125,7 +126,8 @@ pub(super) fn grid_from_record(record: &GridRecord, defs: &Defs) -> Result<Grid,
 /// size by the save's: a small save can't ask for a huge map. Fails too
 /// when a tile state, heading, damage, wall fixture, override or stockpile
 /// tile is off the map, a battery's charge is on no battery or over what it
-/// holds, a mining module's work is on no module or already enough, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
+/// holds, a mining module's work is on no module or already enough, a turret's wait
+/// is on no turret or too long, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
 /// material `defs` has none of for its kind.
 fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
@@ -270,6 +272,16 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.mining.clone_from(&record.mining);
+    let longest = defs.turret().fire_cooldown_ticks;
+    for (&(x, y), &wait) in &record.turrets {
+        on_map(x, y, "a turret's wait")?;
+        if level.tile_map.tile(x, y) != Some(TileKind::LaserTurret) || wait > longest {
+            return Err(bad(format!(
+                "the tile at ({x}, {y}) is no turret waiting {wait} ticks"
+            )));
+        }
+    }
+    level.turrets.clone_from(&record.turrets);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

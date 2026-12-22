@@ -8,6 +8,7 @@ use bevy_ecs::system::Resource;
 use bevy_ecs::world::World;
 
 use super::path::Point;
+use super::weapon::Weapon;
 use crate::game::sector::SectorId;
 use crate::game::world::Position;
 
@@ -18,8 +19,8 @@ pub struct ShotTraces(pub Vec<ShotTrace>);
 /// One shot's last tick, in world space.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShotTrace {
-    /// The kind of gun it came from.
-    pub gun: u16,
+    /// What fired it.
+    pub weapon: Weapon,
     /// The sector it is in.
     pub sector: SectorId,
     /// The world level it is on.

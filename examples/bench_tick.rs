@@ -66,6 +66,7 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("work", alone(work_system)),
         ("power", alone(power_system)),
         ("mining", alone(starstrata::game::mining::mining_system)),
+        ("turret", alone(starstrata::game::turrets::turret_system)),
         (
             "life_support",
             alone(starstrata::game::atmosphere::life_support::life_support_system),
