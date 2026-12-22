@@ -171,6 +171,8 @@ pub enum PlayerCommand {
     /// See to the fabricator faced, the same way
     /// (`crate::game::fabricator`).
     Fabricate { item: Option<u64> },
+    /// Work at the sensor console faced (`crate::game::sensors`).
+    ManSensors,
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

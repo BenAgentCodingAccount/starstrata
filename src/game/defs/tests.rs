@@ -129,7 +129,11 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::MiningModule,
             TileKind::LaserTurret,
             TileKind::Refinery,
-            TileKind::Fabricator
+            TileKind::Fabricator,
+            TileKind::Telescope,
+            TileKind::PassiveRadar,
+            TileKind::ActiveRadar,
+            TileKind::SensorConsole
         ]
     );
     assert_eq!(

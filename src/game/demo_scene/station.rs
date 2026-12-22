@@ -3,7 +3,7 @@
 //! [`crate::game::demo_levels`].
 
 use super::plan::Plan;
-use crate::game::world::{TileKind, TileMap, Underlay};
+use crate::game::world::{Heading, TileKind, TileMap, Underlay};
 
 /// Station bounds (its hull, corners inclusive), for camera fitting and
 /// filling it with air.
@@ -23,6 +23,9 @@ pub const STATION_REACTOR: (u16, u16) = (103, 83);
 /// Engineering's fabricator, on level 0.
 pub const STATION_FABRICATOR: (u16, u16) = (102, 80);
 
+/// The telescope the station starts with, outside engineering's north wall.
+pub const STATION_TELESCOPE: (u16, u16) = (96, 71);
+
 /// The station's level 0 (the plan legend is in [`super::plan`]).
 ///
 /// A corridor runs east and west (y 88..=92) to the airlock at (116, 90),
@@ -36,7 +39,7 @@ pub const STATION_FABRICATOR: (u16, u16) = (102, 80);
 ///   crew's homes, lockers on the north wall, a mess table, the stairs up at (70, 84) set by
 ///   `demo_levels`), engineering (three machines on one line, the fabricator, the reactor,
 ///   the riser down to the reactor hall, the ladder at (112, 84)).
-/// - **South, west to east:** hydroponics, command (behind its door),
+/// - **South, west to east:** hydroponics, command (behind its door; the sensor console),
 ///   storage (a rack of storage units, a recharger in the corner), the
 ///   refinery (sealed behind its door, six scrubbers round the refinery to
 ///   take in its fumes, lockers on its south wall).
@@ -83,7 +86,7 @@ pub const STATION_PLAN: Plan = Plan {
         "o=.pppppppppppp.=#=........=#=.......................=#=.......................=#",
         "o=..............=#=........]#=.......................=#=.......................=#",
         "#=..............=#=........=#=.......................=#=.......................=#",
-        "#=..............=#=.M...M..=#=.......................=#=.......................=#",
+        "#=..............=#=.M...U..=#=.......................=#=.......................=#",
         "#=====v======v===#==========#=====v======v======v=====#KK=========KvK=========KK#",
         "###################oooooooo###############################oooooooo####oooooooo###",
     ],
@@ -100,4 +103,7 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
         }
     }
     STATION_PLAN.draw(tile_map);
+    let (x, y) = STATION_TELESCOPE;
+    let _ = tile_map.set_tile(x, y, TileKind::Telescope);
+    let _ = tile_map.set_heading(x, y, Heading::N);
 }

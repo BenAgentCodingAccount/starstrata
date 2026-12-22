@@ -58,6 +58,8 @@ pub enum Work {
     /// Working at a fabricator. Which skill it takes and teaches is each
     /// recipe's (`fabricator.ron`); only the pace is this one's.
     Fabricate,
+    /// At a sensor console: `rate` is how good its sensors are.
+    Sensors,
     /// A surgery step: `rate` scales its chance.
     Surgery,
     /// Caring for someone otherwise: wounds, medicine, a drip.
@@ -67,7 +69,7 @@ pub enum Work {
 }
 
 impl Work {
-    pub const ALL: [Work; 10] = [
+    pub const ALL: [Work; 11] = [
         Self::Build,
         Self::Machines,
         Self::Deconstruct,
@@ -75,6 +77,7 @@ impl Work {
         Self::Refuel,
         Self::Refine,
         Self::Fabricate,
+        Self::Sensors,
         Self::Surgery,
         Self::Treat,
         Self::Shooting,

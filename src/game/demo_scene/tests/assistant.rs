@@ -109,6 +109,7 @@ fn with_nothing_to_do_they_keep_their_shifts() {
     let (mut engine, who) = alone();
     // Nothing to tidy: nowhere to put it.
     clear_stockpiles(&mut engine);
+    crate::game::test_support::know_every_site(&mut engine);
     engine.ecs.get_mut::<Routine>(who).unwrap().phase_ticks_left = 1;
     for _ in 0..299 {
         engine.tick();

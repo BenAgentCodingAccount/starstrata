@@ -63,7 +63,7 @@ struct PowerCache {
     /// Whether its grid's mining modules were switched on: off, they draw
     /// nothing.
     mining_on: bool,
-    /// What its fabricators at work drew, in place of their tile's draw.
+    /// What its fabricators at work and its radars pinging drew, in place of their tile's draw.
     demands: std::collections::BTreeMap<(u16, u16), u32>,
     /// The level's `overrides_generation` they were found with.
     overrides_generation: u64,
@@ -135,7 +135,8 @@ impl PowerState {
                     .copied()
                     .collect();
                 let generation = level.tile_map.generation();
-                let demands = crate::game::fabricator::draws(level, defs);
+                let mut demands = crate::game::fabricator::draws(level, defs);
+                demands.extend(crate::game::sensors::draws(level, defs));
                 let fresh = matches!(
                     self.caches.get(&(grid.id, z)),
                     Some(c) if c.generation == generation
@@ -406,16 +407,16 @@ mod tests {
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
         assert_eq!(net.supply, 18 * 20);
-        // 6 machines x 8, the medbay's sleeper (6) and body scanner (4),
+        // 5 machines x 8, the telescope (3) and its console (2), the medbay's sleeper (6) and body scanner (4),
         // the storage room's recharger (4), the refinery (40), the fabricator (2), 14 scrubbers x 1 and 6 oxygen
         // generators x 2 (the decks' too), 65 wall lights here and 14 on
         // the decks x 2.
         assert_eq!(
             net.demand,
-            6 * 8 + 6 + 4 + 4 + 40 + 2 + 14 + 6 * 2 + (65 + 14) * 2
+            5 * 8 + 3 + 2 + 6 + 4 + 4 + 40 + 2 + 14 + 6 * 2 + (65 + 14) * 2
         );
-        assert_eq!((net.machines, net.powered_machines), (31, 31));
-        assert_eq!(status.powered.len(), 27);
+        assert_eq!((net.machines, net.powered_machines), (32, 32));
+        assert_eq!(status.powered.len(), 28);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

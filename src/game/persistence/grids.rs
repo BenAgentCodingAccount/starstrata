@@ -60,6 +60,7 @@ fn level_record(level: &Level) -> LevelRecord {
         turrets: level.turrets.clone(),
         refining: level.refining.clone(),
         fabricators: level.fabricators.clone(),
+        radars: level.radars.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_wrecks: map.wrecks().clone(),
@@ -317,6 +318,13 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.fabricators.clone_from(&record.fabricators);
+    for &(x, y) in record.radars.keys() {
+        on_map(x, y, "a radar's wait")?;
+    }
+    if !crate::game::sensors::are_valid(&record.radars, defs) {
+        return Err(bad("a radar waits longer than one can".to_string()));
+    }
+    level.radars.clone_from(&record.radars);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

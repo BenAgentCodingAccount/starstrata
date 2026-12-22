@@ -392,6 +392,30 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Fabricator #4E6880
                 TileStyle::Solid(Color {
+                    r: 70,
+                    g: 130,
+                    b: 220,
+                    a: 255,
+                }), // Telescope #4682DC
+                TileStyle::Solid(Color {
+                    r: 90,
+                    g: 190,
+                    b: 140,
+                    a: 255,
+                }), // PassiveRadar #5ABE8C
+                TileStyle::Solid(Color {
+                    r: 200,
+                    g: 90,
+                    b: 80,
+                    a: 255,
+                }), // ActiveRadar #C85A50
+                TileStyle::Solid(Color {
+                    r: 60,
+                    g: 110,
+                    b: 100,
+                    a: 255,
+                }), // SensorConsole #3C6E64
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

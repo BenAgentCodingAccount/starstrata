@@ -61,6 +61,7 @@ pub mod rng;
 pub mod routine;
 pub mod schedule;
 pub mod sector;
+pub mod sensors;
 pub mod sight;
 pub mod skills;
 pub mod spacewalk;

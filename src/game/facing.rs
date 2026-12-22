@@ -30,7 +30,7 @@ pub fn turns(defs: &Defs, action: SiteAction) -> bool {
 /// could hang on a hull; `None` when it would not hang there but stand.
 fn hangs(defs: &Defs, map: &TileMap, (x, y): (u16, u16), kind: TileKind) -> Option<Vec<Heading>> {
     let fits: fn(&Defs, &TileMap, (u16, u16), Heading) -> bool = match kind {
-        TileKind::MiningModule => crate::game::mining::hangs,
+        kind if kind.hangs_on_hull() => crate::game::mining::hangs,
         TileKind::LaserTurret if map.tile(x, y) == Some(TileKind::Space) => {
             crate::game::turrets::hangs
         }
@@ -105,7 +105,11 @@ mod tests {
     #[test]
     fn a_module_snaps_to_a_wall_and_turns_only_to_another() {
         let (defs, map) = (Defs::builtin(), corner());
-        for structure in [Structure::MiningModule, Structure::LaserTurret] {
+        for structure in [
+            Structure::MiningModule,
+            Structure::LaserTurret,
+            Structure::Telescope,
+        ] {
             let action = SiteAction::Build(structure);
             let facing = |turned| planned_facing(defs, &map, (2, 2), action, turned);
             assert_eq!(facing(None), Some(Heading::S), "{structure:?}");

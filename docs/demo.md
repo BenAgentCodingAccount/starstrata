@@ -168,6 +168,22 @@ Every new game has a system map of its own (`src/game/sector/sites.rs`): the sta
 
 A site is made when a ship first arrives (`src/game/sector/places/`), from its own seed, and stays as you leave it. A derelict is one of three wrecks with salvage in its storage: fuel, parts, materials, weapons, medicine. About half have an armed raider aboard. Its port is on its east side, so the shuttle docks unturned.
 
+### Hull sensors
+
+The other sites are found and identified by sensors on the outside of a hull. The station starts with one telescope, on engineering's north wall at (96, 71), and a **sensor console** in command. The rest are built (build palette, Hull & Sensors), as a mining module is: on a Space tile against a hull wall with floor behind it and a cable in or beside that wall. They work on a ship too, from wherever it is.
+
+| Sensor | Best at | Costs |
+|---|---|---|
+| **Telescope** | heat and light: asteroid fields, reactors | 4 steel sheets, 2 cable coils, 1 machine parts |
+| **Passive radar** | radio: beacons, outposts | 4 steel sheets, 6 cable coils, 1 machine parts |
+| **Active radar** | cold, dark hulls: derelicts | 6 steel sheets, 6 cable coils, 2 machine parts |
+
+- **Any one of them is enough.** A site goes from an unknown contact to a rough kind (enough to fly there) to fully identified, name and all. One passive sensor takes about three minutes over a site it is good at, several times that over others. Two find twice as much. The messages and the activity log say what they find.
+- **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it. Nothing comes of that yet.
+- **Someone at the sensor console** makes that grid's sensors better, 5% for each level of Engineering, and learns from it. Idle crew sit there by themselves, half a minute at a time, while there is something left to find; from the free camera, right-click it with someone selected and "Man the sensors" keeps them there. Possessed, face it and press **E**.
+
+The numbers are in `assets/defs/sensors.ron`.
+
 ### Refining ore
 
 Nothing is built with raw ore. A **refinery** turns it into steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its south-east room, behind the door at (103, 93), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
@@ -198,7 +214,7 @@ Its recipes are in `assets/defs/fabricator.ron`.
 
 ### Laser turrets
 
-A **laser turret** (build palette, Doors & Power: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
+A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
 
 1. Build it on a floor tile next to a cable. It fills its tile: nobody walks through it. Or possess someone in EVA gear and build it from outside, on a Space tile against a hull wall, where it takes its power from a cable in or beside that wall. Both work on the station and the shuttle; crew don't go outside unasked.
 2. While it has power (6), from a reactor or a battery bank, it shoots the nearest enemy in sight up to 14 tiles off, all round, on any grid beside it too. Its head turns to whoever it aims at. Enemies who are down are left alone until nobody who is up is in range or in sight. It holds its fire while a crew mate, a window or a machine is in the way.

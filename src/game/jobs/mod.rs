@@ -1,6 +1,7 @@
 //! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
 //! the player's grids (fuel for reactors, materials to bring to blueprints,
-//! sites to work on, ore to refine, parts to make, and, last, loose items to tidy onto stockpiles),
+//! sites to work on, ore to refine, parts to make, then loose items to tidy onto stockpiles
+//! and, last, sensor consoles to man),
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
 //! free to take it, and [`steps`] carries it out a tick at a time, through
 //! the same walking and acting as pawn orders
@@ -79,6 +80,9 @@ pub enum JobKind {
         fabricator: Position,
         load: Option<Load>,
     },
+    /// Work at the sensor console at `console` for a while
+    /// ([`crate::game::sensors`]).
+    ManSensors { console: Position },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
     /// into its storage unit, or onto the floor.
@@ -116,7 +120,7 @@ impl JobKind {
             Self::HaulToBlueprint { source, .. }
             | Self::RefuelReactor { source, .. }
             | Self::HaulToStockpile { source, .. } => source,
-            Self::WorkSite { at, .. } => at,
+            Self::WorkSite { at, .. } | Self::ManSensors { console: at } => at,
             Self::RefineOre { refinery: at, load }
             | Self::Fabricate {
                 fabricator: at,
@@ -142,7 +146,7 @@ impl JobKind {
             Self::HaulToStockpile { item, .. } => Some((STOCKPILE_OWNER, item)),
             Self::RefineOre { load, .. } => load.map(|l| (REFINERY_OWNER, l.item)),
             Self::Fabricate { load, .. } => load.map(|l| (FABRICATOR_OWNER, l.item)),
-            Self::WorkSite { .. } => None,
+            Self::WorkSite { .. } | Self::ManSensors { .. } => None,
         }
     }
 
@@ -155,7 +159,7 @@ impl JobKind {
             Self::RefineOre { load, .. } | Self::Fabricate { load, .. } => {
                 load.map_or(0, |l| l.count)
             }
-            Self::WorkSite { .. } => 0,
+            Self::WorkSite { .. } | Self::ManSensors { .. } => 0,
         }
     }
 
@@ -168,6 +172,7 @@ impl JobKind {
             | Self::Fabricate { load: Some(_), .. }
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
             Self::WorkSite { .. }
+            | Self::ManSensors { .. }
             | Self::RefineOre { load: None, .. }
             | Self::Fabricate { load: None, .. } => JobStage::Work,
         }
@@ -181,7 +186,7 @@ pub enum JobStage {
     Fetch,
     /// Carrying it to the target and putting it down (or loading it in).
     Deliver,
-    /// Working on the site, or at the refinery or fabricator.
+    /// Working on the site, or at the refinery, fabricator or console.
     Work,
 }
 
@@ -241,6 +246,10 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
             return None;
         }
     }
+    // Sitting at a console is no reason to put off the medbay.
+    if matches!(job, JobKind::ManSensors { .. }) && is_bleeding(world, who) {
+        return None;
+    }
     let here = *world.get::<Position>(who)?;
     if in_hazard(world, grids, who, here, job.start()) {
         return None;
@@ -257,6 +266,13 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
     steps_to(world.resource::<Defs>(), grids, here, job.start())
 }
 
+/// Whether `who` bleeds, and so has the medbay to go to.
+pub(crate) fn is_bleeding(world: &World, who: Entity) -> bool {
+    world
+        .get::<crate::game::medical::Body>(who)
+        .is_some_and(|body| body.is_bleeding())
+}
+
 /// The skilled work `job` is, if any (hauling is anyone's): the site's
 /// kind of work, refuelling, or refining.
 pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
@@ -267,6 +283,7 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         }
         JobKind::RefuelReactor { .. } => Some(skills::Work::Refuel),
         JobKind::RefineOre { .. } => Some(skills::Work::Refine),
+        JobKind::ManSensors { .. } => Some(skills::Work::Sensors),
         JobKind::Fabricate { load: None, .. } => Some(skills::Work::Fabricate),
         JobKind::HaulToBlueprint { .. }
         | JobKind::HaulToStockpile { .. }

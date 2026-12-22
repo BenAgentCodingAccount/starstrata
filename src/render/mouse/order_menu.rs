@@ -195,6 +195,7 @@ impl Rows<'_> {
         }
         self.refine_row(tile, &mut pages);
         self.fabricator_rows(tile, &mut pages);
+        self.sensors_row(tile, &mut pages);
         self.site_rows(tile, &mut pages);
         for item in &tile.items {
             pages[0].rows.push(self.pick_up(tile.at, item, "Pick up "));
@@ -253,6 +254,15 @@ impl Rows<'_> {
                 at: tile.at,
             };
             let row = self.row("Work at it".to_string(), "", order);
+            pages[0].rows.push(row);
+        }
+    }
+
+    /// A sensor console with something to do at it.
+    fn sensors_row(&self, tile: &OrderTile, pages: &mut [Page]) {
+        if self.engine.console_is_ready(tile.at) {
+            let order = PawnOrder::ManSensors(tile.at);
+            let row = self.row("Man the sensors".to_string(), "", order);
             pages[0].rows.push(row);
         }
     }

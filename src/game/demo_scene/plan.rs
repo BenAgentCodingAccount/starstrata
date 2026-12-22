@@ -15,7 +15,8 @@
 //! | `i` | IV stand | `Z` | Sleeper |
 //! | `Q` | Body scanner | `C` | Recharger |
 //! | `V` | Scrubber | `G` | Oxygen generator |
-//! | `%` | Wall with a cable under it | | |
+//! | `N` | Refinery | `F` | Fabricator |
+//! | `%` | Wall with a cable under it | `U` | Sensor console |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -52,6 +53,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'M' => TileKind::Machine,
         'N' => TileKind::Refinery,
         'F' => TileKind::Fabricator,
+        'U' => TileKind::SensorConsole,
         'S' => TileKind::Storage,
         '%' => return Some((TileKind::Wall, cable, None)),
         '=' => return Some((TileKind::Floor, cable, None)),

@@ -104,6 +104,7 @@ mod tests {
     /// The demo with a sealed airlock in the quarters' doorway.
     fn engine() -> GameEngine {
         let mut engine = GameEngine::new_demo_scene();
+        crate::game::test_support::know_every_site(&mut engine);
         let map = engine.tile_map_mut();
         map.set_tile(DOORWAY.0, DOORWAY.1, TileKind::Airlock)
             .unwrap();
