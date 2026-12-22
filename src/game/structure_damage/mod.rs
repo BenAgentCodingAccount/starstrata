@@ -69,6 +69,11 @@ pub fn hit_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Atta
         .and_then(|g| g.level(at.z))
         .and_then(|l| l.tile_map.material(at.x, at.y));
     let hit = harm_tile(world, grids, at, attack);
+    if let TileHit::Broken { was } = hit {
+        let name = world.resource::<Defs>().tile_name_of(was, material);
+        let name = name.to_string();
+        crate::game::activity::build::destroyed(world, at, &name);
+    }
     auto::plan_mending(world, grids, at, hit, material);
     hit
 }

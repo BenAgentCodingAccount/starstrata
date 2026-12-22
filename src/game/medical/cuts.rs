@@ -26,7 +26,9 @@ fn wears(world: &World, who: Entity, slot: EquipSlot) -> bool {
 /// opens if any of it gets through.
 fn cut(world: &mut World, who: Entity, part: BodyPart, sharp: SharpDef) {
     let attack = Attack::new(sharp.damage, DamageKind::Brute);
-    if hit_body(world, who, part, &attack) == 0 {
+    let landed = hit_body(world, who, part, &attack);
+    crate::game::activity::combat::hurt_by(world, who, part, "Something sharp", &landed);
+    if landed.through == 0 {
         return;
     }
     let most = world.resource::<Defs>().medical.bleed.max_per_part;

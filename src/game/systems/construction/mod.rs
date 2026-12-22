@@ -4,6 +4,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 
+use crate::game::activity::build as activity;
 use crate::game::construction::{
     apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK,
 };
@@ -251,11 +252,14 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         .saturating_add(work_per_tick(world, actor, work))
         .min(SITE_WORK);
     let reached = site_progress < SITE_WORK && new_progress == SITE_WORK;
+    // What stands there, for the activity log: named before it changes.
+    let was = reached.then(|| standing(world, tile_map, site_pos));
     let failed = reached && skills::fails(world, actor, work);
     if failed {
         let kept = 100 - u32::from(defs(world).skills.fail_loses_pct);
         new_progress = u16::try_from(u32::from(SITE_WORK) * kept / 100).unwrap_or(0);
         world.insert_resource(crate::game::systems::Notice(WORK_FAILED));
+        activity::failed(world, actor, action, was.as_deref().unwrap_or_default());
     }
     if let Some(mut site) = world.get_mut::<ConstructionSite>(site_entity) {
         site.progress = new_progress;
@@ -302,6 +306,8 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         return;
     }
 
+    let was = was.unwrap_or_else(|| standing(world, tile_map, site_pos));
+    activity::finished(world, actor, action, &was);
     match (action, object) {
         (SiteAction::Deconstruct, Some(object)) => {
             remove_object(world, actor, player_pos, object, site_pos);
@@ -318,6 +324,23 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
         ),
     }
     let _ = world.entity_mut(actor).remove::<WorkingOn>();
+}
+
+/// What stands on the tile at `at` of `map`: the object there, else the
+/// tile (what a wreck was).
+fn standing(world: &World, map: &TileMap, at: Position) -> String {
+    let defs = defs(world);
+    if let Some(object) = crate::game::objects::object_at(world, at) {
+        return defs
+            .decoration(object.kind)
+            .map_or(String::new(), |d| d.name.clone());
+    }
+    let kind = map.wreck(at.x, at.y).map(|w| w.was);
+    let kind = kind.or_else(|| map.tile(at.x, at.y));
+    let material = map.material(at.x, at.y);
+    kind.map_or(String::new(), |k| {
+        defs.tile_name_of(k, material).to_string()
+    })
 }
 
 /// What the player is told when finishing a site fails.

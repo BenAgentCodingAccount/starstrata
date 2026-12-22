@@ -3,6 +3,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::activity::combat::hurt_by;
 use crate::game::attack::Attack;
 use crate::game::defs::{Defs, ExplosionDef};
 use crate::game::grid::Grids;
@@ -38,14 +39,14 @@ pub fn explode_at(world: &mut World, grids: &mut Grids, at: Position, blast: Exp
     for (who, d) in hurt {
         let damage = falloff(blast, d);
         let brute = damage / 2;
-        hit_body(
-            world,
-            who,
-            BodyPart::Chest,
-            &Attack::new(brute, DamageKind::Brute),
-        );
-        let burn = Attack::new(damage - brute, DamageKind::Burn);
-        hit_body(world, who, BodyPart::Chest, &burn);
+        let brute_and_burn = [
+            Attack::new(brute, DamageKind::Brute),
+            Attack::new(damage - brute, DamageKind::Burn),
+        ];
+        for attack in brute_and_burn {
+            let landed = hit_body(world, who, BodyPart::Chest, &attack);
+            hurt_by(world, who, BodyPart::Chest, "The explosion", &landed);
+        }
     }
     if let Some(level) = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z)) {
         level.atmos.add_heat(at.x, at.y, blast.heat);

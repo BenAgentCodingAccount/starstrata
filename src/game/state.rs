@@ -319,6 +319,9 @@ pub struct SimState {
     ///
     /// [`PlayerCommand`]: crate::game::world::PlayerCommand
     pub input_buffer: Vec<crate::game::persistence::CommandRecord>,
+    /// The activity log. SAVE_VERSION 73+; empty in older saves.
+    #[serde(default)]
+    pub activity: crate::game::activity::ActivityLog,
 }
 
 impl SimState {}
@@ -409,6 +412,7 @@ mod tests {
             ]
             .map(|command| crate::game::persistence::CommandRecord { actor: 1, command })
             .to_vec(),
+            activity: Default::default(),
         };
 
         let ron = ron::ser::to_string(&state).unwrap();

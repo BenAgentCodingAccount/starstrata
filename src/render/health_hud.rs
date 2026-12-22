@@ -19,6 +19,8 @@ const ROUND: u32 = 5;
 const TEXT_SIZE: u32 = theme::BODY;
 /// Space between the doll and the text beside and above it.
 const GAP: u32 = 6;
+/// How tall the readout over the doll is, with a little to spare.
+const READOUT_H: u32 = 36;
 
 /// Each part's rectangle inside the panel: `(x, y, w, h)`.
 fn part_rect(part: BodyPart) -> (u32, u32, u32, u32) {
@@ -71,6 +73,12 @@ pub fn status_word(status: HealthStatus, view: &HealthView) -> String {
 /// Health as a whole percent (below 0 while critical).
 pub fn health_percent(view: &HealthView) -> i32 {
     view.health * 100 / view.max.max(1) as i32
+}
+
+/// The top edge of the health display, its readout over the doll, in a
+/// window `win`.
+pub fn top_edge(win: (u32, u32)) -> i32 {
+    origin(win).1.saturating_sub(2 * GAP + READOUT_H) as i32
 }
 
 /// The doll panel's top-left corner in a window `win_w` × `win_h`.

@@ -122,10 +122,20 @@ pub fn refuel_system(world: &mut World) {
 
 /// `who` loads `object` from `stack`, and is told how it went.
 pub fn refuel(world: &mut World, who: Entity, object: Entity, stack: Entity) {
-    let text = match load(world, who, object, stack) {
+    let item = world.get::<Item>(stack).map_or(0, |i| i.item_type_id);
+    let loaded = load(world, who, object, stack);
+    let text = match loaded {
         0 => "It takes no more of that",
         _ => "Refuelled",
     };
+    if loaded > 0 {
+        let defs = world.resource::<Defs>();
+        let kind = world.get::<Decoration>(object).map(|d| d.kind);
+        let def = kind.and_then(|k| defs.decoration(k));
+        let object = def.map_or("reactor".to_string(), |d| d.name.clone());
+        let item = defs.item_name(item).to_string();
+        crate::game::activity::other::refuelled(world, who, &object, loaded, &item);
+    }
     notify(world, who, text);
 }
 

@@ -128,6 +128,9 @@ fn collapse(world: &mut World, grids: &mut Grids, falls: &[Position]) {
             }
         }
     }
+    if let Some(&at) = falls.first() {
+        crate::game::activity::build::fell(world, at, falls.len());
+    }
     if grid.owner.is_player() {
         world.insert_resource(Notice(GAVE_WAY));
     }

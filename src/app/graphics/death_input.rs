@@ -126,6 +126,8 @@ mod tests {
     fn the_view_goes_free_when_the_possessed_person_dies() {
         let mut ui = UiState::default();
         let mut engine = GameEngine::new_demo_scene();
+        let who = engine.player().unwrap();
+        let died = format!("{} died", engine.person_name(who));
         engine.enqueue(DEADLY);
         engine.tick();
         assert!(player_dead(&engine));
@@ -135,7 +137,7 @@ mod tests {
         assert_eq!(engine.player(), None);
         assert_eq!((engine.view_grid().id, engine.view_z()), place);
         assert!(!ui.screens.any_open() && !ui.inventory.expanded);
-        assert_eq!(ui.current_message(), Some("Engineer died"));
+        assert_eq!(ui.current_message(), Some(died.as_str()));
         // Tab does not go back to the dead.
         crate::app::graphics::possession::toggle(&mut engine, &mut ui);
         assert_eq!(engine.player(), None);

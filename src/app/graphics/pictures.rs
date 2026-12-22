@@ -107,6 +107,34 @@ struct Shown {
 }
 
 impl Shown {
+    /// Fill the activity log with a fight and some work.
+    fn fill_log(&mut self) {
+        use starstrata::game::activity::{ActivityLog, Entry, Tone, Topic};
+        let lines = [
+            (Topic::Construction, Tone::Plain, "Ravi Falk (Engineer) built a Wall on Station"),
+            (Topic::Other, Tone::Plain, "Ines Hale (Quartermaster) hauled 20 Steel Sheet to storage on Station"),
+            (Topic::Combat, Tone::Plain, "Ravi Falk (Engineer) missed Edith Dorn (Raider) with a Laser Pistol: the shot hit a Wall, which has 82 integrity left"),
+            (Topic::Combat, Tone::Bad, "Edith Dorn (Raider) hit Ravi Falk (Engineer) in the left arm with a Ballistic Pistol, aiming at Ines Hale (Quartermaster): 12.5 brute damage, now gashed (Ballistic Vest stopped 7.5)"),
+            (Topic::Combat, Tone::Warning, "Ravi Falk (Engineer) is bleeding from the left arm"),
+            (Topic::Combat, Tone::Bad, "Edith Dorn (Raider) collapsed unconscious, in critical condition from their wounds"),
+            (Topic::Construction, Tone::Bad, "A Window on Station was destroyed"),
+            (Topic::Other, Tone::Good, "Ines Hale (Quartermaster) treated Ravi Falk (Engineer) on the left arm with a Gauze"),
+        ];
+        let at = self.engine.view_grid().id;
+        let mut log = self.engine.ecs.resource_mut::<ActivityLog>();
+        for i in 0..60 {
+            let (topic, tone, text) = lines[i % lines.len()];
+            log.entries.push_back(Entry {
+                tick: 40 * i as u64,
+                topic,
+                tone,
+                text: text.to_string(),
+                at: Some(Position::new(at, 12, 9, 0)),
+            });
+            log.written += 1;
+        }
+    }
+
     /// The demo as it starts, someone possessed; without `sprites` only the
     /// font is loaded.
     fn new((w, h): (u32, u32), sprites: bool) -> Self {
@@ -248,7 +276,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 27] = [
+const SCENES: [Scene; 31] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("fire", |s| {
@@ -328,6 +356,38 @@ const SCENES: [Scene; 27] = [
     ("skills", |s| {
         s.free();
         s.send(&[I::ToggleSkills]);
+    }),
+    ("log", |s| {
+        s.free();
+        s.fill_log();
+        s.send(&[I::ToggleActivityLog]);
+    }),
+    ("log-closed", |s| {
+        s.free();
+        s.fill_log();
+    }),
+    ("log-search", |s| {
+        s.free();
+        s.fill_log();
+        s.send(&[I::ToggleActivityLog]);
+        s.compose();
+        let on = s.find("Combat");
+        s.click(on, false);
+        let on = s.find("Search");
+        s.click(on, false);
+        s.send(&['v', 'e', 's', 't'].map(I::TextChar));
+        s.point((900, 400));
+    }),
+    ("log-possessed", |s| {
+        s.engine
+            .enqueue(starstrata::game::world::PlayerCommand::DebugHurt {
+                kind: starstrata::game::medical::DamageKind::Brute,
+                part: Some(starstrata::game::medical::BodyPart::LeftArm),
+                amount: 4000,
+            });
+        s.engine.tick();
+        s.fill_log();
+        s.send(&[I::ToggleActivityLog]);
     }),
     ("inventory", |s| {
         s.send(&[I::ToggleInventory, I::ToggleSkills]);

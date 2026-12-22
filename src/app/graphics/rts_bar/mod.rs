@@ -14,7 +14,9 @@
 use std::time::Instant;
 
 use starstrata::game::GameEngine;
-use starstrata::render::rts_bar::{bar_elements, bar_top, button_at, BarButton, BarModel, BarTool};
+use starstrata::render::rts_bar::{
+    bar_elements, bar_rects, bar_top, button_at, BarButton, BarModel, BarTool,
+};
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -45,7 +47,7 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     let selected = ui.selection.ids();
     let crew = engine.roster().into_iter().map(|r| {
         let on = selected.contains(&r.id);
-        (r.id, r.name.to_string(), r.condition, on)
+        (r.id, r.name, r.condition, on)
     });
     let view = engine.view_grid();
     let ids = engine.grids_to_look_at().into_iter();
@@ -96,6 +98,18 @@ pub(super) fn top(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) ->
         .player()
         .is_none()
         .then(|| bar_top(&model(engine, ui), w, h))
+}
+
+/// Every button's box, with nobody possessed.
+pub(super) fn bounds(
+    engine: &GameEngine,
+    backend: &RenderBackend,
+    ui: &UiState,
+) -> Vec<starstrata::render::ui::Rect> {
+    if engine.player().is_some() {
+        return Vec::new();
+    }
+    bar_rects(&model(engine, ui), backend.width(), backend.height())
 }
 
 /// Whether framebuffer pixel `fb` is on the bar: the world under it is not

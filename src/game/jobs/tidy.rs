@@ -153,6 +153,7 @@ pub(super) fn delivered(world: &mut World, who: Entity, assignment: JobAssignmen
         .zip(unit)
         .is_some_and(|(s, u)| contents(world, u).contains(&s));
     if let (Some(stack), true) = (stack, lies || stored) {
+        crate::game::activity::other::stored(world, who, stack);
         world.entity_mut(stack).remove::<ReservedFor>();
         world.entity_mut(who).remove::<JobAssignment>();
         return;

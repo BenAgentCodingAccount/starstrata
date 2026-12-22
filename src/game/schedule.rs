@@ -125,9 +125,15 @@ pub(crate) fn default_schedule() -> Schedule {
             // Every body's tick: breathing, exposure, organs, healing.
             crate::game::medical::medical_system,
             // Floors left hanging come down once every tile has changed.
-            // Falling runs last, so whatever ends the tick over a hole drops.
+            // Falling runs last of what moves anything, so whatever ends the tick over a hole drops.
             // (Nested: at most 20 a tuple.)
-            (crate::game::collapse::collapse_system, fall_system).chain(),
+            // Then the activity log writes down what the tick brought.
+            (
+                crate::game::collapse::collapse_system,
+                fall_system,
+                crate::game::activity::activity_system,
+            )
+                .chain(),
         )
             .chain()
             .in_set(CoreSystems),

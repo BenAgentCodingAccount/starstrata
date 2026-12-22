@@ -29,7 +29,7 @@ pub struct SkillRow {
 pub struct SkillSheet {
     /// Their `PersistId`.
     pub id: u64,
-    pub name: &'static str,
+    pub name: String,
     /// One row per skill, in `Skill::ALL` order.
     pub rows: Vec<SkillRow>,
 }

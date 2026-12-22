@@ -99,6 +99,7 @@ impl GameEngine {
                 .iter()
                 .map(|(actor, command)| CommandRecord { actor, command })
                 .collect(),
+            activity: self.activity().clone(),
         }
     }
 
@@ -187,6 +188,7 @@ impl GameEngine {
         ecs.insert_resource(grids);
         ecs.insert_resource(TickCount(state.tick_count));
         ecs.insert_resource(TickCommands::default());
+        ecs.insert_resource(state.activity.clone());
         let orders = commands::load_queues(&state.input_buffer, &ids)?;
 
         let mut engine = Self {

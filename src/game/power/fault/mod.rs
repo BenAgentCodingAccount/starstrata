@@ -134,6 +134,7 @@ fn engineering_near(world: &World, grids: &Grids, at: Position, reach: u16) -> u
 /// repair planned.
 fn go_wrong(world: &mut World, grids: &mut Grids, reactor: &Reactor, def: &FaultDef) {
     world.entity_mut(reactor.entity).insert(ReactorFault);
+    crate::game::activity::other::fault(world, reactor.at, reactor.kind);
     warm(world, grids, reactor, def.surge_heat);
     let owner = grids.get(reactor.at.grid).map(|g| g.owner);
     if owner == Some(GridOwner::Player) {

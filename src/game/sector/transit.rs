@@ -42,6 +42,11 @@ pub fn transit_system(world: &mut World) {
             let done = ship
                 .ok_or(TAKE_THE_HELM)
                 .and_then(|ship| engage(world, grids, ship, to));
+            if let (Some(ship), Ok(())) = (ship, done) {
+                let sector = world.resource::<Defs>().sector(to);
+                let name = sector.map_or("another sector".to_string(), |s| s.name.clone());
+                crate::game::activity::other::arrived(world, grids, order.actor, ship, &name);
+            }
             notify(world, order.actor, done.err().unwrap_or("Transit complete"));
         }
     });

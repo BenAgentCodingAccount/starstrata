@@ -82,7 +82,14 @@ pub fn fire(
     let aimed = own_tile(grids, from, tile).or_else(|| tile_under(grids, sector, world_aim, level));
     let on = aimed.unwrap_or(from);
     if let Some((person, part)) = pointed_at(world, aim, on, from, who) {
-        strike(world, person.entity, part, &def.shot);
+        let ids = [who, person.entity].map(|e| world.get::<PersistId>(e).map(|id| id.0));
+        let told = crate::game::activity::combat::Shot {
+            weapon: Weapon::Gun(kind),
+            shooter: ids[0].unwrap_or(0),
+            meant: ids[1],
+            from,
+        };
+        strike(world, &told, person.entity, part, &def.shot);
         let flew = ShotTrace {
             weapon: Weapon::Gun(kind),
             sector,
@@ -137,13 +144,26 @@ pub(crate) fn leaving(
         shooter,
         from,
         aimed: None,
+        meant: None,
     })
 }
 
 /// `shot` is fired: it flies its first tick now.
 pub(crate) fn let_fly(world: &mut World, grids: &mut Grids, shot: Projectile) {
-    let shot = spawn_with_id(world, shot);
+    let meant = shot
+        .aimed
+        .and_then(|at| someone_on(world, at, shot.shooter));
+    let shot = spawn_with_id(world, Projectile { meant, ..shot });
     fly(world, grids, shot, true);
+}
+
+/// The `PersistId` of someone on `at` besides `shooter`: the lowest.
+fn someone_on(world: &World, at: Position, shooter: u64) -> Option<u64> {
+    crate::game::people::people(world)
+        .filter(|e| e.get::<Position>() == Some(&at))
+        .filter_map(|e| Some(e.get::<PersistId>()?.0))
+        .filter(|&id| id != shooter)
+        .min()
 }
 
 /// The middle of tile `v` on one axis.

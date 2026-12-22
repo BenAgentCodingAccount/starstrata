@@ -6,6 +6,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage};
+use crate::game::activity::build;
+use crate::game::activity::other::supplied;
 use crate::game::blueprint::{is_in_staging_range, unclaimed_missing};
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::{carried, rules};
@@ -266,9 +268,16 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         ) => {
             let item = by_id(world, source_item);
             let at = item.and_then(|i| world.get::<Position>(i).copied());
-            let bp_at = blueprint_by_id(world, blueprint).map(|(_, at)| at);
+            let planned = blueprint_by_id(world, blueprint);
+            let bp_at = planned.map(|(_, at)| at);
             match (item, at, bp_at) {
                 (Some(item), Some(at), Some(bp_at)) if is_in_staging_range(at, bp_at) => {
+                    let action = planned
+                        .and_then(|(b, _)| world.get::<crate::game::blueprint::Blueprint>(b));
+                    let label = action.map_or("the work".to_string(), |b| {
+                        build::planned(world.resource(), b.action)
+                    });
+                    supplied(world, who, item, &label);
                     delivered(world, item);
                     world.entity_mut(who).remove::<JobAssignment>();
                 }

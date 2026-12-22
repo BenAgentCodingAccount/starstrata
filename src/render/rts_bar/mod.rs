@@ -204,6 +204,12 @@ pub fn bar_top(model: &BarModel, win_w: u32, win_h: u32) -> u32 {
     top.map_or(win_h, |y| y.max(0) as u32)
 }
 
+/// Every button's box, in a window `win_w` by `win_h`.
+pub fn bar_rects(model: &BarModel, win_w: u32, win_h: u32) -> Vec<Rect> {
+    let all = placed(model, win_w, win_h).into_iter();
+    all.map(|(_, r)| r).collect()
+}
+
 /// The button at pixel `(x, y)`, if one is there.
 pub fn button_at(
     model: &BarModel,

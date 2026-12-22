@@ -23,6 +23,7 @@ pub mod raiders;
 pub mod shoot;
 
 pub use combat::{combat_system, Engaged};
+pub use line_of_fire::offset;
 
 #[cfg(test)]
 mod tests;

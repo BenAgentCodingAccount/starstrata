@@ -351,7 +351,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// often.
 /// Updated for spacing: crew keep off each other's tiles (and the AI's rules
 /// for holding fire joined the definitions).
-const DEMO_SCENE_HASH_1000: u64 = 5968831675752995831;
+/// Updated for the activity log (SAVE_VERSION 73), now part of the state.
+const DEMO_SCENE_HASH_1000: u64 = 6279442171250384535;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -547,7 +548,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// often.
 /// Updated for spacing: crew keep off each other's tiles (and the AI's rules
 /// for holding fire joined the definitions).
-const DEMO_CREW_HASH_3000: u64 = 8153463717017050777;
+/// Updated for the activity log (SAVE_VERSION 73), now part of the state.
+const DEMO_CREW_HASH_3000: u64 = 4342308491993723385;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -783,6 +785,7 @@ fn load_old_version_fails_with_version_error() {
         grids: vec![],
         docks: vec![],
         entities: vec![],
+        activity: Default::default(),
         input_buffer: vec![],
     };
     let save_data = SaveData {

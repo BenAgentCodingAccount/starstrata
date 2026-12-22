@@ -88,6 +88,10 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("crew_move", alone(crew_move_system)),
         ("medical", alone(starstrata::game::medical::medical_system)),
         ("fall", alone(fall_system)),
+        (
+            "activity",
+            alone(starstrata::game::activity::activity_system),
+        ),
     ]
 }
 

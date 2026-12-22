@@ -87,7 +87,7 @@ fn tile_lines(look: &TileLook) -> Vec<String> {
         lines.push("You".to_string());
     }
     for crew in &look.crew {
-        lines.push(crew.role.to_string());
+        lines.push(format!("{} ({})", crew.name, crew.role));
     }
     for item in &look.items {
         lines.push(if item.count > 1 {
@@ -178,7 +178,7 @@ impl LookScreen {
     pub fn inspect(look: &TileLook, id: u64) -> Self {
         match look.crew.iter().find(|c| c.id == id) {
             Some(crew) if !look.dark() => Self {
-                title: crew.role.to_string(),
+                title: crew.name.clone(),
                 lines: [
                     format!("Role: {}", crew.role),
                     format!("Now: {}", crew.doing),

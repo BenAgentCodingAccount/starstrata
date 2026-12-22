@@ -45,6 +45,8 @@ pub enum StarstrataInput {
     PanRight,
     /// Open or close the debug menu (F1, graphics mode only)
     ToggleDebugMenu,
+    /// Open or close the activity log (L).
+    ToggleActivityLog,
     /// Toggle debug overlay (F3, graphics mode only)
     ToggleDebugOverlay,
     /// Confirm / activate (Enter)

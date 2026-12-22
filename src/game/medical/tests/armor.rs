@@ -11,7 +11,7 @@ const SECURITY_HELMET: u16 = 84;
 const ROUND: Attack = Attack::new(20, DamageKind::Brute);
 
 fn through(engine: &GameEngine, part: BodyPart, attack: Attack) -> u32 {
-    past_armor(&engine.ecs, engine.player().unwrap(), part, &attack)
+    past_armor(&engine.ecs, engine.player().unwrap(), part, &attack).through
 }
 
 #[test]
@@ -59,13 +59,14 @@ fn what_gets_through_hurts_the_part_it_hit() {
         ..ROUND
     };
     let dealt = hit_body(&mut engine.ecs, player, BodyPart::Chest, &breach);
-    assert_eq!(dealt, 1000);
+    assert_eq!((dealt.through, dealt.stopped), (1000, 1000));
+    assert_eq!(dealt.worn, [ARMOUR_VEST]);
     let body = player_body(&engine);
     assert_eq!(body.part(BodyPart::Chest).brute, 1000);
     assert_eq!(body.damage(), 1000);
     let nobody = crate::game::spawn_with_id(&mut engine.ecs, Position::primary(1, 1));
     assert_eq!(
-        hit_body(&mut engine.ecs, nobody, BodyPart::Chest, &ROUND),
+        hit_body(&mut engine.ecs, nobody, BodyPart::Chest, &ROUND).through,
         0
     );
 }

@@ -3,6 +3,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use crate::game::activity::other::docked;
 use crate::game::grid::{GridId, Grids};
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
@@ -63,17 +64,33 @@ pub fn dock_system(world: &mut World) {
                 None => TAKE_THE_HELM,
                 Some(ship) if order.command == PlayerCommand::Dock => {
                     match crate::game::dock::dock(grids, ship) {
-                        Ok(_) => "Docked",
+                        Ok(_) => {
+                            let with = grids.docks.parent_link(ship).map(|l| l.parent.grid);
+                            if let Some(with) = with {
+                                docked(world, grids, order.actor, ship, with, true);
+                            }
+                            "Docked"
+                        }
                         Err(why) => why,
                     }
                 }
-                Some(ship) => undock(world, grids, ship),
+                Some(ship) => {
+                    let with = grids.docks.parent_link(ship).map(|l| l.parent.grid);
+                    let done = undock(world, grids, ship);
+                    if let (Some(with), UNDOCKED) = (with, done) {
+                        docked(world, grids, order.actor, ship, with, false);
+                    }
+                    done
+                }
             };
             notify(world, order.actor, notice);
         }
         crate::game::dock::update_transforms(grids);
     });
 }
+
+/// What the player is told when a ship undocks.
+const UNDOCKED: &str = "Undocked";
 
 /// Undock `ship` from its parent; says how it went.
 fn undock(world: &mut World, grids: &mut Grids, ship: GridId) -> &'static str {
@@ -95,7 +112,7 @@ fn undock(world: &mut World, grids: &mut Grids, ship: GridId) -> &'static str {
                 }
             }
             drop_paths_across_docks(world);
-            "Undocked"
+            UNDOCKED
         }
         Err(why) => why,
     }

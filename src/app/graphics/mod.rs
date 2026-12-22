@@ -1,6 +1,7 @@
 //! The graphics game: a winit application ([`window_app::GraphicsApp`])
 //! that winit runs; each step it takes lives in its own module.
 
+mod activity_panel;
 mod build_mode;
 mod build_palette;
 mod camera_mode;
@@ -106,12 +107,14 @@ fn route_inputs(
     let mut quit = false;
     for input in std::mem::take(&mut handler.inputs) {
         if !ui.screens.any_open()
-            && (debug_menu::click(input, engine, backend, handler, ui)
+            && (activity_panel::key(input, ui)
+                || debug_menu::click(input, engine, backend, handler, ui)
                 || top_hud::click(input, backend, handler, &mut ui.time)
                 || skills_panel::click(input, engine, backend, handler, ui)
                 || rts_bar::click(input, engine, backend, handler, ui)
                 || to_inventory(input, engine, backend, handler, ui)
-                || resource_panel::click(input, engine, backend, handler, ui))
+                || resource_panel::click(input, engine, backend, handler, ui)
+                || activity_panel::click(input, engine, backend, handler, ui))
         {
             continue;
         }
