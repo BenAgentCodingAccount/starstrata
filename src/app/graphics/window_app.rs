@@ -110,6 +110,7 @@ impl GraphicsApp {
             }
             self.engine.tick();
             self.ui.shots.tick(&self.engine, Instant::now(), real_tick);
+            self.ui.turret_heads.tick(&self.engine);
             if let Some(news) = self.engine.take_bulletin() {
                 self.ui.say(news);
             }
@@ -197,6 +198,7 @@ impl ApplicationHandler for GraphicsApp {
             || self.ui.shots.animating(Instant::now())
             || self.ui.flames.animating()
             || self.ui.drilling.animating()
+            || self.ui.turret_heads.animating()
             || self.backend.animating();
         // No tick redraws a paused game: a message running out must.
         let fading = until_tick.is_none() && self.ui.message.is_some();

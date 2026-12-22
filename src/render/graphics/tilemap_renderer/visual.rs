@@ -79,6 +79,7 @@ pub enum TileVisual {
     RareOreVein,
     /// A mining module.
     MiningModule,
+    /// A laser turret's base.
     LaserTurret,
     /// A window's empty frame.
     BrokenWindow,
@@ -133,7 +134,8 @@ impl TileVisual {
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
-    /// a door, an airlock, a machine or a ladder; nothing for the rest.
+    /// a door, an airlock, a machine or a ladder, the base of a turret;
+    /// nothing for the rest.
     pub const fn suffix(self) -> &'static str {
         match self {
             TileVisual::DoorClosed => "_closed",
@@ -143,6 +145,8 @@ impl TileVisual {
             TileVisual::LadderUp => "_up",
             TileVisual::LadderDown => "_down",
             TileVisual::LadderBoth => "_both",
+            // Its head turns: `crate::render::turret_heads`.
+            TileVisual::LaserTurret => "_base",
             _ => "",
         }
     }

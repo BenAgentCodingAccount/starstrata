@@ -212,6 +212,41 @@ fn it_shoots_the_nearest_and_the_standing_before_the_lying() {
 }
 
 #[test]
+fn it_saves_its_fire_for_an_enemy_who_is_up_rather_than_shoot_one_who_is_down() {
+    let down = |engine: &mut GameEngine, at| {
+        let who = foe(engine, at);
+        engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 10_000;
+        who
+    };
+    // Just out of range, but in plain sight.
+    let (mut engine, _) = hall();
+    let lying = down(&mut engine, (7, 4));
+    let up = foe(&mut engine, (19, 5));
+    assert!(shooting_ticks(&mut engine, 20).is_empty());
+    // In range again, it is shot at once: the turret has not just fired.
+    let near = Position::primary(17, 5);
+    engine.ecs.entity_mut(up).insert(near);
+    assert_eq!(shooting_ticks(&mut engine, 2), [0]);
+    assert!(hurt(&engine, up) && !hurt(&engine, lying));
+
+    // Behind a crew mate.
+    let (mut engine, _) = hall();
+    let lying = down(&mut engine, (7, 1));
+    crew(&mut engine, 8, 4);
+    foe(&mut engine, FOE);
+    assert!(shooting_ticks(&mut engine, 20).is_empty());
+    assert!(!hurt(&engine, lying));
+
+    // Nobody else about: those who are down are shot.
+    let (mut engine, _) = hall();
+    let lying = down(&mut engine, (7, 1));
+    set(&mut engine, (18, 4), TileKind::Wall);
+    foe(&mut engine, (19, 4));
+    assert_eq!(shooting_ticks(&mut engine, 1), [0]);
+    assert!(hurt(&engine, lying));
+}
+
+#[test]
 fn an_arc_covers_half_of_itself_to_each_side_of_the_way_it_faces() {
     let ahead = |x, y| (x * TILE, y * TILE);
     assert!(in_arc(Heading::S, 360, ahead(0, -5)));

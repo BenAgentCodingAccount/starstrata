@@ -1,6 +1,7 @@
 //! The pictures of what shots do to things (`crate::render::shots`): holes,
 //! scorches, blood, sparks and dust; and of flames
-//! (`crate::render::flames`). They belong to no kind in the defs, so
+//! (`crate::render::flames`); and the head of a laser turret
+//! (`crate::render::turret_heads`). They belong to no kind in the defs, so
 //! their keys are here. Their ids follow the fixtures'.
 
 use super::{SpriteEntry, SpriteRegistry, SpriteShape};
@@ -27,11 +28,13 @@ pub enum Effect {
     Flame3,
     Flame4,
     Flame5,
+    /// The turning head of a laser turret, pointing east.
+    TurretHead,
 }
 
 impl Effect {
     /// Every effect, in id order.
-    pub const ALL: [Effect; 11] = [
+    pub const ALL: [Effect; 12] = [
         Effect::BulletHole,
         Effect::Scorch,
         Effect::Blood,
@@ -43,6 +46,7 @@ impl Effect {
         Effect::Flame3,
         Effect::Flame4,
         Effect::Flame5,
+        Effect::TurretHead,
     ];
 
     /// The flames' pictures, in the order they show.
@@ -69,6 +73,7 @@ impl Effect {
             Effect::Flame3 => "entities/effects/flame_3",
             Effect::Flame4 => "entities/effects/flame_4",
             Effect::Flame5 => "entities/effects/flame_5",
+            Effect::TurretHead => "entities/effects/laser_turret_head",
         }
     }
 }
