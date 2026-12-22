@@ -16,7 +16,7 @@ fn sheet(id: u64) -> SkillSheet {
     };
     SkillSheet {
         id,
-        name: "Engineer",
+        name: "Engineer".to_string(),
         rows: vec![
             row(Skill::Engineering, 4, Work::Machines, 110, 70),
             row(Skill::Construction, 3, Work::Build, 110, 55),

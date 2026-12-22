@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::medicine::{self, medicine_def, MedicineRefusal};
 use super::{wound_care, Body, BodyPart};
+use crate::game::activity::other::treated;
 use crate::game::defs::{Defs, MedicineKind, WoundCareDef};
 use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside;
@@ -177,8 +178,12 @@ fn finish(
     item: Entity,
     part: BodyPart,
 ) -> Result<(), MedicineRefusal> {
+    let kind = world.get::<Item>(item).map_or(0, |i| i.item_type_id);
+    let name = world.resource::<Defs>().item_name(kind).to_string();
     let Some(care) = wound_care_def(world, item).cloned() else {
-        return medicine::take(world, who, patient, item);
+        medicine::take(world, who, patient, item)?;
+        treated(world, who, patient, &name, None);
+        return Ok(());
     };
     let mut body = world
         .get::<Body>(patient)
@@ -189,5 +194,8 @@ fn finish(
     use_one(world, who, item).map_err(|_| MedicineRefusal::NotCarried)?;
     wound_care::apply(&care, &mut body, part);
     world.entity_mut(patient).insert(body);
+    let part = &world.resource::<Defs>().medical.part(part).name;
+    let part = part.clone();
+    treated(world, who, patient, &name, Some(&part));
     Ok(())
 }

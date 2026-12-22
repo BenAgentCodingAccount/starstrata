@@ -49,6 +49,9 @@ pub(crate) struct WinitInputHandler {
     /// How far the cursor was dragged with the middle button since the game
     /// last looked, in window pixels.
     pub(crate) dragged: (f64, f64),
+    /// The notches the wheel was turned since the game last looked, up
+    /// counting up, with no menu open.
+    pub(crate) wheel: i32,
     /// A text field is open: key presses type into it (`text.rs`).
     pub(crate) text_entry: bool,
     /// The window's inner size in pixels (cursor positions are in these).
@@ -123,12 +126,10 @@ impl winit::application::ApplicationHandler<()> for WinitInputHandler {
 
 impl WinitInputHandler {
     /// The scroll wheel moves an open menu's selection, one row per notch
-    /// (up is up). With no menu open it does nothing yet.
+    /// (up is up). With no menu open its notches are counted, for whatever
+    /// panel is under the mouse.
     fn on_wheel(&mut self, delta: winit::event::MouseScrollDelta) {
         use winit::event::MouseScrollDelta;
-        if !self.menu_open {
-            return;
-        }
         let up = match delta {
             MouseScrollDelta::LineDelta(_, y) => y > 0.0,
             MouseScrollDelta::PixelDelta(p) => p.y > 0.0,
@@ -137,6 +138,10 @@ impl WinitInputHandler {
             MouseScrollDelta::LineDelta(_, y) => y < 0.0,
             MouseScrollDelta::PixelDelta(p) => p.y < 0.0,
         };
+        if !self.menu_open {
+            self.wheel += i32::from(up) - i32::from(down);
+            return;
+        }
         if up {
             self.inputs.push(StarstrataInput::Up);
         } else if down {

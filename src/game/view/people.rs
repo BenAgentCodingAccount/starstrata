@@ -23,13 +23,13 @@ pub enum Condition {
 }
 
 /// One of the player's people, alive, on the roster.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RosterEntry {
     /// Their `PersistId`.
     pub id: u64,
     pub who: Entity,
     /// What to call them ([`GameEngine::person_name`]).
-    pub name: &'static str,
+    pub name: String,
     pub condition: Condition,
 }
 

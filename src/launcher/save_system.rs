@@ -16,7 +16,7 @@ use ron::ser::to_string;
 use serde::{Deserialize, Serialize};
 
 /// Current save file format version.
-pub const SAVE_VERSION: u32 = 72;
+pub const SAVE_VERSION: u32 = 73;
 
 /// The oldest save format still read: what later ones added has defaults.
 const OLDEST_READ: u32 = 71;
@@ -178,7 +178,7 @@ mod tests {
 
     #[test]
     fn test_save_data_version() {
-        assert_eq!(SaveData::VERSION, 72);
+        assert_eq!(SaveData::VERSION, 73);
     }
 
     /// A save of [`OLDEST_READ`], which has none of what came later, loads

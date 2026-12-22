@@ -10,7 +10,6 @@ use crate::game::medical::{Body, Lying, Stage};
 use crate::game::pawn_orders::OrderQueue;
 use crate::game::people::people;
 use crate::game::pull::Pulling;
-use crate::game::routine::CrewRole;
 use crate::game::test_room::Player;
 use crate::game::world::{Heading, Path, PersistId, Piloting, PlayerCommand, Position, Routine};
 
@@ -205,15 +204,19 @@ impl GameEngine {
         })
     }
 
-    /// What to call `who`: their crew role.
-    pub fn person_name(&self, who: Entity) -> &'static str {
-        match self.ecs.get::<crate::game::world::CrewRole>(who) {
-            Some(role) => match role.0 {
-                CrewRole::Engineer => "Engineer",
-                CrewRole::Quartermaster => "Quartermaster",
-            },
-            None => "Crew",
-        }
+    /// What to call `who`: their name ([`crate::game::names`]).
+    pub fn person_name(&self, who: Entity) -> String {
+        crate::game::names::person_name(&self.ecs, who)
+    }
+
+    /// `who`'s name and what they do: "Mara Voss (Engineer)".
+    pub fn full_name(&self, who: Entity) -> String {
+        crate::game::names::full_name(&self.ecs, who)
+    }
+
+    /// The activity log ([`crate::game::activity`]).
+    pub fn activity(&self) -> &crate::game::activity::ActivityLog {
+        self.ecs.resource()
     }
 }
 

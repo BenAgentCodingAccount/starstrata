@@ -21,6 +21,7 @@ use super::figure::{people, Person};
 use super::path::{Path, Point, END};
 use super::trace::{self, ShotEnd, ShotTrace};
 use super::weapon::Weapon;
+use crate::game::activity::combat::{self as log, Miss};
 use crate::game::defs::{Defs, ShotDef};
 use crate::game::dock::pose_under_root;
 use crate::game::equipment::stock;
@@ -60,6 +61,10 @@ pub struct Projectile {
     pub from: Position,
     /// The tile it was aimed at: only people lying there are hit.
     pub aimed: Option<Position>,
+    /// The `PersistId` of whoever stood there: whom it is meant for. Only
+    /// the activity log reads it. SAVE_VERSION 73+.
+    #[serde(default)]
+    pub meant: Option<u64>,
 }
 
 /// What can stop a shot besides tiles, gathered for each one: the shot
@@ -223,6 +228,16 @@ pub(crate) fn first_struck(world: &World, grids: &Grids, shot: &Projectile) -> O
 }
 
 impl Projectile {
+    /// What the activity log tells of it.
+    fn told(&self) -> log::Shot {
+        log::Shot {
+            weapon: self.weapon,
+            shooter: self.shooter,
+            meant: self.meant,
+            from: self.from,
+        }
+    }
+
     /// How far it flies each tick.
     fn pace(&self) -> i64 {
         let square = |v: i64| v.unsigned_abs().saturating_mul(v.unsigned_abs());
@@ -274,8 +289,11 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
     };
     trace::keep(world, flew);
     let rests_at = match stop {
-        Some((_, obstacle)) => land(world, grids, &def, obstacle),
-        None if spent => tile_under(grids, shot.sector, end, shot.level),
+        Some((_, obstacle)) => land(world, grids, &shot, &def, obstacle),
+        None if spent => {
+            log::missed(world, &shot.told(), Miss::Spent, "");
+            tile_under(grids, shot.sector, end, shot.level)
+        }
         None => {
             shot.at = end;
             shot.flown += go;
@@ -293,12 +311,13 @@ pub(super) fn fly(world: &mut World, grids: &mut Grids, entity: Entity, still: b
 fn land(
     world: &mut World,
     grids: &mut Grids,
+    shot: &Projectile,
     def: &ShotDef,
     obstacle: Obstacle,
 ) -> Option<Position> {
     match obstacle {
         Obstacle::Person(person, part) => {
-            strike(world, person.entity, part, def);
+            strike(world, &shot.told(), person.entity, part, def);
             Some(person.at)
         }
         Obstacle::Tile(at, before) => {
@@ -310,19 +329,47 @@ fn land(
                     let defs = world.resource::<Defs>();
                     !defs.stops_shots_at(&l.tile_map, at.x, at.y)
                 });
-            if !under_object {
-                hit_tile(world, grids, at, def.attack());
+            if under_object {
+                let name = object_name(world, at);
+                log::missed(world, &shot.told(), Miss::Object(at), &name);
+            } else {
+                let name = tile_name(world, grids, at);
+                let hit = hit_tile(world, grids, at, def.attack());
+                log::missed(world, &shot.told(), Miss::Tile(at, hit), &name);
             }
             before
         }
     }
 }
 
+/// What the object covering `at` is called.
+fn object_name(world: &World, at: Position) -> String {
+    let defs = world.resource::<Defs>();
+    let kind = crate::game::objects::object_at(world, at).map(|o| o.kind);
+    let def = kind.and_then(|k| defs.decoration(k));
+    def.map_or("machine".to_string(), |d| d.name.clone())
+}
+
+/// What the tile at `at` is called.
+fn tile_name(world: &World, grids: &Grids, at: Position) -> String {
+    let level = grids.get(at.grid).and_then(|g| g.level(at.z));
+    let defs = world.resource::<Defs>();
+    let name = level.and_then(|l| defs.tile_name_at(&l.tile_map, at.x, at.y));
+    name.unwrap_or("wall".to_string())
+}
+
 /// A shot hits `who` on `part`: its damage, less armour, and its stagger,
 /// which makes their next step wait.
-pub(super) fn strike(world: &mut World, who: Entity, part: BodyPart, def: &ShotDef) {
+pub(super) fn strike(
+    world: &mut World,
+    shot: &log::Shot,
+    who: Entity,
+    part: BodyPart,
+    def: &ShotDef,
+) {
     if def.damage > 0 {
-        hit_body(world, who, part, &def.attack());
+        let landed = hit_body(world, who, part, &def.attack());
+        log::hit(world, shot, who, part, &landed);
     }
     if def.stagger_ticks > 0 {
         let waits = world.get::<StepCooldown>(who).map_or(0, |c| c.0);

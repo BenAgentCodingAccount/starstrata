@@ -108,7 +108,7 @@ fn the_grid_tabs_are_the_sectors_and_the_players_grids_elsewhere() {
 #[test]
 fn a_chip_selects_and_two_quick_clicks_possess() {
     let (mut engine, mut backend, handler, mut ui) = setup();
-    let first = engine.roster()[1];
+    let first = engine.roster()[1].clone();
     let chip = BarButton::Crew(first.id);
     assert!(press_on(chip, &mut engine, &mut backend, &handler, &mut ui));
     assert_eq!(ui.selection.ids(), [first.id]);

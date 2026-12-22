@@ -69,6 +69,7 @@ impl GraphicsApp {
             &mut self.handler,
             &mut self.ui,
         );
+        super::activity_panel::wheel(&self.engine, &self.backend, &mut self.handler, &mut self.ui);
         let panning = held::apply_held_keys(
             &mut self.engine,
             &mut self.backend,
@@ -122,7 +123,8 @@ impl GraphicsApp {
         // The possessed person died: the view goes free.
         super::death_input::after_deaths(&mut self.engine, &mut self.ui);
         self.handler.menu_open = self.ui.screens.any_open();
-        self.handler.text_entry = self.ui.screens.wants_text();
+        self.handler.text_entry = self.ui.screens.wants_text()
+            || (self.ui.activity.wants_text() && !self.ui.screens.any_open());
         self.handler.arrows_only = self.ui.screens.arrows_only();
         UpdateResult::Running { ticked, panning }
     }

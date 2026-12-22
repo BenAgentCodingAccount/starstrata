@@ -80,7 +80,15 @@ pub fn operate(
     let chance =
         (chance(world, grids, held_item.map(|i| i.item_type_id), at) * skill / 100).min(100);
     let roll = world.resource_mut::<SimRng>().range(1, 100);
-    if roll > chance {
+    let organ = world
+        .resource::<Defs>()
+        .medical
+        .organ(op.organ)
+        .name
+        .clone();
+    let well = roll <= chance;
+    crate::game::activity::other::operated(world, who, patient, (option.step, &organ), well);
+    if !well {
         fail(world, patient, op.organ);
         if start.is_some() {
             world.entity_mut(patient).insert(op);

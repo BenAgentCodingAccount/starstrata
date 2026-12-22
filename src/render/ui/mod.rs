@@ -12,6 +12,7 @@
 //! colours and sizes (`theme.rs`).
 
 mod action_bar;
+pub mod activity;
 mod build;
 mod build_palette;
 mod death;
@@ -30,6 +31,9 @@ pub mod theme;
 pub mod widgets;
 
 pub use action_bar::*;
+pub use activity::{
+    activity_elements, activity_hit, activity_rect, first_end, ActivityView, LogHit, LogLine, Room,
+};
 pub use build::*;
 pub use build_palette::*;
 pub use death::*;

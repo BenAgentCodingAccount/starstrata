@@ -966,6 +966,7 @@ fn every_saved_component_round_trips_in_codec_order() {
             shooter: 1,
             from: crate::game::world::Position::primary(1, 1),
             aimed: Some(crate::game::world::Position::primary(2, 1)),
+            meant: Some(5),
         }),
         ComponentRecord::Orders(
             vec![crate::game::pawn_orders::PawnOrder::Repair(

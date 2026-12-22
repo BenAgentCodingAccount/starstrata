@@ -636,7 +636,7 @@ fn the_demo_starter_is_let_go_like_any_crew_member() {
         engine.ecs.get::<crate::game::world::MoveSpeed>(who),
         Some(&crate::game::world::MoveSpeed::CREW)
     );
-    assert_eq!(engine.person_name(who), "Engineer");
+    assert_eq!(crate::game::names::role_name(&engine.ecs, who), "Engineer");
     assert!(engine.ecs.get::<crate::game::world::Routine>(who).is_none());
     let here = at(&engine, who);
     let to = here.with_xy(here.x + 3, here.y);

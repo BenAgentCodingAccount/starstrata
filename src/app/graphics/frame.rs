@@ -78,6 +78,10 @@ pub(super) fn compose_frame(
     super::resource_panel::refresh(engine, backend, ui);
     let resources = super::resource_panel::elements(engine, backend, handler, ui);
     snapshot.ui.extend(resources);
+    // The log is always there: the windows someone opens go over it.
+    super::activity_panel::refresh(engine, ui);
+    let log = super::activity_panel::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(log);
     push_inventory(&mut snapshot, engine, backend, handler, ui);
     update_hover(engine, backend, handler, ui);
     push_hover(&mut snapshot, engine, backend, ui);
@@ -205,6 +209,7 @@ fn update_hover(
                 && !super::debug_menu::covers(fb, backend, ui)
                 && !super::top_hud::covers(fb, backend)
                 && !super::rts_bar::covers(fb, engine, backend, ui)
+                && !super::activity_panel::covers(fb, engine, backend, ui)
                 && !super::skills_panel::covers(fb, engine, backend, ui)
                 && !super::resource_panel::covers(fb, engine, backend, ui)
         })
@@ -246,6 +251,7 @@ fn push_crosshair(
         || super::debug_menu::covers(aim, backend, ui)
         || super::top_hud::covers(aim, backend)
         || super::rts_bar::covers(aim, engine, backend, ui)
+        || super::activity_panel::covers(aim, engine, backend, ui)
         || super::skills_panel::covers(aim, engine, backend, ui)
         || super::resource_panel::covers(aim, engine, backend, ui)
     {

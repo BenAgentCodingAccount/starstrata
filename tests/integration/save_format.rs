@@ -699,6 +699,21 @@ fn sample_overrides() -> starstrata::game::StatOverrides {
     o
 }
 
+/// An activity log with an entry.
+fn sample_log() -> starstrata::game::activity::ActivityLog {
+    use starstrata::game::activity::{ActivityLog, Entry, Tone, Topic};
+    let mut log = ActivityLog::default();
+    log.written = 1;
+    log.entries.push_back(Entry {
+        tick: 1,
+        topic: Topic::Combat,
+        tone: Tone::Bad,
+        text: "Someone hit someone".to_string(),
+        at: Some(starstrata::game::world::Position::primary(1, 1)),
+    });
+    log
+}
+
 /// Build a sample `SimState` by hand with every `Option` set to `Some` and
 /// every `Vec` holding at least one element, including all nested records.
 fn sample_state() -> SimState {
@@ -793,6 +808,7 @@ fn sample_state() -> SimState {
             id: 1,
             components: sample_components(),
         }],
+        activity: sample_log(),
         input_buffer: sample_commands()
             .into_iter()
             .map(|command| starstrata::game::persistence::CommandRecord { actor: 1, command })
@@ -893,6 +909,7 @@ fn sample_components() -> Vec<ComponentRecord> {
             shooter: 1,
             from: starstrata::game::world::Position::primary(1, 1),
             aimed: Some(starstrata::game::world::Position::primary(2, 1)),
+            meant: Some(5),
         }),
         ComponentRecord::Orders(sample_orders(), true),
         ComponentRecord::GraceWait(15),
@@ -1126,6 +1143,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 72: when the combat AI holds its fire (`handling.ron` `ai`:
     // `friend_gap` and on). A save of 71 still loads, with defaults.
     (72, 0x4b56_32de_5399_aabd),
+    // 73: the activity log (`SimState::activity`) and whom a shot is meant
+    // for (`Projectile::meant`). Saves of 71 and 72 still load, with an
+    // empty log.
+    (73, 0xe62e_614f_0dc4_c203),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

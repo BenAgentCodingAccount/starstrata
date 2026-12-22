@@ -13,6 +13,7 @@
 #![deny(clippy::iter_over_hash_type)]
 
 pub mod action;
+pub mod activity;
 pub mod ai;
 pub mod allegiance;
 pub mod atmosphere;
@@ -39,6 +40,7 @@ pub mod lighting;
 pub mod look;
 pub mod medical;
 pub mod mining;
+pub mod names;
 pub mod objects;
 pub mod orders;
 pub mod pathfinding;

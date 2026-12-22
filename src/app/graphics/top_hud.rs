@@ -27,7 +27,10 @@ pub(super) fn elements(
     let mut out = speed_buttons(ui.speed().factor(), width, cursor);
     out.push(level_badge(z, width));
     let player = engine.player();
-    out.push(mode_badge(player.map(|p| engine.person_name(p)), width));
+    out.push(mode_badge(
+        player.map(|p| engine.person_name(p)).as_deref(),
+        width,
+    ));
     if let Some(player) = player {
         let pulled = engine.pulled_by(player).map(|(_, name)| name);
         out.extend(doing_badge(

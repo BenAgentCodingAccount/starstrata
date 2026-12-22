@@ -68,7 +68,9 @@ fn burnt(item: &bevy_ecs::world::EntityRef) -> &'static str {
 pub struct LookCrew {
     /// The crew member's `PersistId`.
     pub id: u64,
-    /// Their role, e.g. "Engineer". Crew have no names yet.
+    /// Their name ([`crate::game::names`]).
+    pub name: String,
+    /// Their role, e.g. "Engineer".
     pub role: &'static str,
     /// What they are doing, e.g. "at work" or "heading home".
     pub doing: &'static str,
@@ -499,7 +501,7 @@ impl GameEngine {
     /// [`GameEngine::crew_debug`], so a look down a hole names the crew on
     /// the level below.
     fn crew_on(&self, at: Position) -> Vec<LookCrew> {
-        use crate::game::routine::{CrewRole, Phase};
+        use crate::game::routine::Phase;
         use crate::game::world::{Path, Routine};
         let mut crew: Vec<LookCrew> = crate::game::people::people(&self.ecs)
             // The possessed person is `TileLook::player`.
@@ -507,11 +509,6 @@ impl GameEngine {
             .filter(|entity| entity.get::<Position>().is_some_and(|p| *p == at))
             .filter_map(|entity| {
                 let id = entity.get::<PersistId>()?.0;
-                let role = match entity.get::<crate::game::world::CrewRole>().map(|r| r.0) {
-                    Some(CrewRole::Engineer) => "Engineer",
-                    Some(CrewRole::Quartermaster) => "Quartermaster",
-                    None => "Crew",
-                };
                 // Moving: steps left on this level (as the debug overlay counts).
                 let moving = entity
                     .get::<Path>()
@@ -530,7 +527,8 @@ impl GameEngine {
                     .collect();
                 Some(LookCrew {
                     id,
-                    role,
+                    name: self.person_name(entity.id()),
+                    role: crate::game::names::role_name(&self.ecs, entity.id()),
                     doing,
                     gear,
                     injuries: self.injuries_of(entity.id()),

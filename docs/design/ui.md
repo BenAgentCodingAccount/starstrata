@@ -38,3 +38,11 @@ Tools, Clothing and gear, Other items. Materials and fuel have a line for each
 kind by default; the others are one line, with the full list in a tooltip. The
 player can change that for each group, or pin or hide a kind. The choices are in
 `starstrata.toml` (`[resources]`), never in a save.
+
+## The activity log
+
+- Closed it is one slim bar with the newest line, so it never takes the screen; open it is at most 680 x 560.
+- It sits bottom right: above the free camera's bar where that reaches under it, and with someone possessed above their health display and clear of the middle of the window, where they are.
+- The strip before an entry says its topic; the text's colour says how good or bad it is. Plain entries are white.
+- It follows the newest entry until scrolled back; then it stays put and offers a button back.
+- An entry is written whole, wrapped rather than cut. Only the closed bar cuts its line short.

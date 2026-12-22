@@ -8,6 +8,7 @@ use bevy_ecs::world::World;
 
 use super::blast::explode_at;
 use super::{Burning, ItemCondition};
+use crate::game::activity::other::{fire, Fire};
 use crate::game::atmosphere::{Gas, GasMix};
 use crate::game::defs::{BurnDef, Defs};
 use crate::game::equipment::Contents;
@@ -107,6 +108,9 @@ pub fn set_alight(world: &mut World, item: Entity) {
         burn_left: def.burn_ticks,
     });
     world.entity_mut(item).insert((condition, Burning));
+    if let Some(&at) = world.get::<Position>(item) {
+        fire(world, item, at, Fire::Caught);
+    }
 }
 
 /// One tick of `item` burning at `at`: out without oxygen; else its
@@ -122,6 +126,7 @@ fn burn_tick(
 ) {
     if !has_oxygen(world, air) {
         world.entity_mut(item).remove::<Burning>();
+        fire(world, item, at, Fire::WentOut);
         return;
     }
     if let Some(atmos) = grids
@@ -155,6 +160,11 @@ fn burn_out(world: &mut World, grids: &mut Grids, item: Entity, at: Position) {
     }
     let kind = world.get::<Item>(item).map(|i| i.item_type_id);
     let blast = kind.and_then(|k| world.resource::<Defs>().explodes(k));
+    let end = match blast {
+        Some(_) => Fire::Exploded,
+        None => Fire::BurntUp,
+    };
+    fire(world, item, at, end);
     world.despawn(item);
     if let Some(blast) = blast {
         explode_at(world, grids, at, blast);

@@ -1,0 +1,161 @@
+//! The rest in words: hauling, fuel, care, ships, fires and reactors.
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
+
+use super::build::{a, capital};
+use super::{did, happened, tell, Known, News, Tone, Topic, PLACE};
+use crate::game::defs::Defs;
+use crate::game::grid::{GridId, Grids};
+use crate::game::medical::surgery::SurgeryStep;
+use crate::game::names::full_name;
+use crate::game::world::{Item, Position};
+
+/// "5 Steel Sheet", of item `stack`.
+fn stack_name(world: &World, stack: Entity) -> String {
+    let defs = world.resource::<Defs>();
+    world.get::<Item>(stack).map_or("something".into(), |i| {
+        format!("{} {}", i.stack_count, defs.item_name(i.item_type_id))
+    })
+}
+
+/// `who` brought `stack` for the work planned as `label`.
+pub fn supplied(world: &mut World, who: Entity, stack: Entity, label: &str) {
+    let (name, what) = (full_name(world, who), stack_name(world, stack));
+    let text = format!("{name} brought {what} for {label}{PLACE}");
+    did(world, who, Topic::Other, text);
+}
+
+/// `who` put `stack` away in a stockpile or a store.
+pub fn stored(world: &mut World, who: Entity, stack: Entity) {
+    let (name, what) = (full_name(world, who), stack_name(world, stack));
+    let text = format!("{name} hauled {what} to storage{PLACE}");
+    did(world, who, Topic::Other, text);
+}
+
+/// `who` loaded `object` with `count` of `item`.
+pub fn refuelled(world: &mut World, who: Entity, object: &str, count: u16, item: &str) {
+    let name = full_name(world, who);
+    let text = format!("{name} loaded {count} {item} into {}{PLACE}", a(object));
+    did(world, who, Topic::Other, text);
+}
+
+/// `who`, or "themself" when it is `by`.
+fn patient_name(world: &World, by: Entity, who: Entity) -> String {
+    match by == who {
+        true => "themself".to_string(),
+        false => full_name(world, who),
+    }
+}
+
+/// `who` treated `patient` with item `with`, on `part` if on a part.
+pub fn treated(world: &mut World, who: Entity, patient: Entity, with: &str, part: Option<&str>) {
+    let (name, target) = (full_name(world, who), patient_name(world, who, patient));
+    let on = part.map_or(String::new(), |p| format!(" on the {p}"));
+    let text = format!("{name} treated {target}{on} with {}", a(with));
+    care(world, who, patient, Tone::Good, text);
+}
+
+/// `who` did a step of surgery on `patient`'s `organ`, or failed it.
+pub fn operated(
+    world: &mut World,
+    who: Entity,
+    patient: Entity,
+    (step, organ): (SurgeryStep, &str),
+    well: bool,
+) {
+    let (name, target) = (full_name(world, who), patient_name(world, who, patient));
+    let organ = organ.to_lowercase();
+    let what = match step {
+        SurgeryStep::Incise => "making the incision".to_string(),
+        SurgeryStep::Clamp => "clamping the bleeders".to_string(),
+        SurgeryStep::Retract => "opening the incision".to_string(),
+        SurgeryStep::Saw => "sawing through the bone".to_string(),
+        SurgeryStep::Mend => format!("mending the {organ}"),
+        SurgeryStep::Extract => format!("taking out the {organ}"),
+        SurgeryStep::Implant => format!("putting in the {organ}"),
+        SurgeryStep::Cauterize => "closing the incision".to_string(),
+    };
+    let (tone, how) = match well {
+        true => (Tone::Plain, "succeeded in"),
+        false => (Tone::Bad, "slipped while"),
+    };
+    let text = format!("{name}, operating on {target}, {how} {what}");
+    care(world, who, patient, tone, text);
+}
+
+/// Care `who` gave `patient`: known if either is the player's.
+fn care(world: &mut World, who: Entity, patient: Entity, tone: Tone, text: String) {
+    let ours = [who, patient].map(|e| Known::of(world, e));
+    let known = match ours.contains(&Known::Always) {
+        true => Known::Always,
+        false => Known::Seen,
+    };
+    let at = world.get::<Position>(patient).copied();
+    let news = News {
+        topic: Topic::Other,
+        tone,
+        text,
+        at: at.into_iter().collect(),
+        known,
+    };
+    tell(world, news);
+}
+
+/// The name of grid `id`.
+fn grid_name(grids: &Grids, id: GridId) -> String {
+    grids.get(id).map_or("a ship".to_string(), |g| g.label())
+}
+
+/// `who` docked `ship` to `with`, or undocked it.
+pub fn docked(world: &mut World, grids: &Grids, who: Entity, ship: GridId, with: GridId, on: bool) {
+    let what = if on { "docked" } else { "undocked" };
+    let join = if on { "to" } else { "from" };
+    let (ship, with) = (grid_name(grids, ship), grid_name(grids, with));
+    let text = format!("{} {what} {ship} {join} {with}", full_name(world, who));
+    did(world, who, Topic::Other, text);
+}
+
+/// `who` flew `ship` to the sector called `to`.
+pub fn arrived(world: &mut World, grids: &Grids, who: Entity, ship: GridId, to: &str) {
+    let ship = grid_name(grids, ship);
+    let text = format!("{} flew {ship} to {to}", full_name(world, who));
+    did(world, who, Topic::Other, text);
+}
+
+/// What became of something on fire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fire {
+    Caught,
+    WentOut,
+    BurntUp,
+    Exploded,
+}
+
+/// `item`, loose at `at`, caught fire or stopped burning.
+pub fn fire(world: &mut World, item: Entity, at: Position, what: Fire) {
+    let defs = world.resource::<Defs>();
+    let kind = world.get::<Item>(item).map(|i| i.item_type_id);
+    let name = capital(&a(kind.map_or("thing", |k| defs.item_name(k))));
+    let (tone, text) = match what {
+        Fire::Caught => (Tone::Warning, format!("{name}{PLACE} caught fire")),
+        Fire::WentOut => (
+            Tone::Good,
+            format!("{name}{PLACE} stopped burning for lack of air"),
+        ),
+        Fire::BurntUp => (Tone::Plain, format!("{name}{PLACE} burnt up")),
+        Fire::Exploded => (Tone::Bad, format!("{name}{PLACE} exploded")),
+    };
+    happened(world, at, Topic::Other, tone, text);
+}
+
+/// The object of `kind` at `at` went wrong.
+pub fn fault(world: &mut World, at: Position, kind: u16) {
+    let defs = world.resource::<Defs>();
+    let name = defs.decoration(kind).map_or("reactor", |d| d.name.as_str());
+    let text = format!(
+        "{}{PLACE} developed a fault and is leaking heat",
+        capital(&a(name))
+    );
+    happened(world, at, Topic::Other, Tone::Bad, text);
+}
