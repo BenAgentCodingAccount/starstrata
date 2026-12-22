@@ -1,5 +1,6 @@
 //! The pictures of what shots do to things (`crate::render::shots`): holes,
-//! scorches, blood, sparks and dust. They belong to no kind in the defs, so
+//! scorches, blood, sparks and dust; and of flames
+//! (`crate::render::flames`). They belong to no kind in the defs, so
 //! their keys are here. Their ids follow the fixtures'.
 
 use super::{SpriteEntry, SpriteRegistry, SpriteShape};
@@ -19,16 +20,39 @@ pub enum Effect {
     Sparks,
     /// Dust flying off a hit.
     Dust,
+    /// Flames, one loop of six pictures.
+    Flame0,
+    Flame1,
+    Flame2,
+    Flame3,
+    Flame4,
+    Flame5,
 }
 
 impl Effect {
     /// Every effect, in id order.
-    pub const ALL: [Effect; 5] = [
+    pub const ALL: [Effect; 11] = [
         Effect::BulletHole,
         Effect::Scorch,
         Effect::Blood,
         Effect::Sparks,
         Effect::Dust,
+        Effect::Flame0,
+        Effect::Flame1,
+        Effect::Flame2,
+        Effect::Flame3,
+        Effect::Flame4,
+        Effect::Flame5,
+    ];
+
+    /// The flames' pictures, in the order they show.
+    pub const FLAMES: [Effect; 6] = [
+        Effect::Flame0,
+        Effect::Flame1,
+        Effect::Flame2,
+        Effect::Flame3,
+        Effect::Flame4,
+        Effect::Flame5,
     ];
 
     /// Its picture under `assets/sprites/`, without the extension.
@@ -39,6 +63,12 @@ impl Effect {
             Effect::Blood => "entities/effects/blood_spatter",
             Effect::Sparks => "entities/effects/sparks",
             Effect::Dust => "entities/effects/dust_puff",
+            Effect::Flame0 => "entities/effects/flame_0",
+            Effect::Flame1 => "entities/effects/flame_1",
+            Effect::Flame2 => "entities/effects/flame_2",
+            Effect::Flame3 => "entities/effects/flame_3",
+            Effect::Flame4 => "entities/effects/flame_4",
+            Effect::Flame5 => "entities/effects/flame_5",
         }
     }
 }

@@ -183,13 +183,14 @@ impl ApplicationHandler for GraphicsApp {
             return;
         };
         // A grid glides between ticks, or swings to a new up, or a shot
-        // flies, or held keys move the camera, or the picture moves on its
+        // flies, or something burns, or held keys move the camera, or the picture moves on its
         // own (the reactor's distortion). Paused, grids stand still.
         let until_tick = self.clock.until_next(Duration::ZERO);
         let gliding = panning
             || (until_tick.is_some() && self.engine.grids().iter().any(|g| g.moving()))
             || self.ui.reorient.swinging()
             || self.ui.shots.animating(Instant::now())
+            || self.ui.flames.animating()
             || self.backend.animating();
         // No tick redraws a paused game: a message running out must.
         let fading = until_tick.is_none() && self.ui.message.is_some();

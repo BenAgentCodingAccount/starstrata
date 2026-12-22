@@ -17,6 +17,10 @@ spec: every file at its exact size and nothing extra, alpha 0 or 255 only,
 opaque tiles, and cable and pipe pieces that join pixel-exactly. Run it after
 any art change.
 
+`entities/effects/` holds what shots do to things and the six pictures of
+flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
+`art/flames/make_flames.py`: change it and run it again, or replace the files.
+
 Renderers size sprites in tiles (`SpriteDef::size_tiles`; tiles fill their
 tile), so the pixel size of the art never changes how big things are drawn.
 

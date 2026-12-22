@@ -318,3 +318,60 @@ fn gpu_matches_cpu_aboard_a_ship_docked_upside_down() {
         compare(&mut gpu, &mut assets, &snapshot, &camera),
     );
 }
+
+/// The demo's corridor with a box on fire beside the player.
+fn burning() -> RenderSnapshot {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    engine.debug_start_fire().expect("room for a fire");
+    let mut snapshot = build_snapshot(&engine);
+    let age = std::time::Duration::from_millis(400);
+    assert!(starstrata::render::flames::push_flames(
+        &mut snapshot,
+        &engine,
+        age
+    ));
+    snapshot
+}
+
+#[test]
+fn gpu_matches_cpu_beside_a_fire() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let (snapshot, camera) = (burning(), camera(32.0, 90.5, 90.5));
+    check("fire", compare(&mut gpu, &mut assets, &snapshot, &camera));
+}
+
+/// Firelight colours the floor round it: with the game's own lighting, more
+/// red than blue, which the lamps' white is not.
+#[test]
+fn firelight_is_orange_on_the_floor() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    (assets.per_tile_light, assets.no_effects) = (false, false);
+    let mut snapshot = burning();
+    let camera = camera(32.0, 90.5, 90.5);
+    let lit = gpu.render(&mut assets, &snapshot, &camera).unwrap();
+    let warmth = |px: &[u8]| -> f64 {
+        // Bare floor two to four tiles left of the fire, in the corridor.
+        let near = |i: usize| {
+            (200..270).contains(&(i % W as usize)) && (180..300).contains(&(i / W as usize))
+        };
+        let sum = |c: usize| -> f64 {
+            let px = px.chunks(4).enumerate().filter(|(i, _)| near(*i));
+            px.map(|(_, p)| f64::from(p[c])).sum()
+        };
+        sum(0) / sum(2)
+    };
+    let picture = |name: &str, px: &[u8]| {
+        if let Some(folder) = std::env::var_os("STARSTRATA_UI_PICTURES") {
+            let to = Path::new(&folder).join(name);
+            image::save_buffer(to, px, W, H, image::ColorType::Rgba8).unwrap();
+        }
+    };
+    picture("fire-gpu.png", &lit);
+    let with_fire = warmth(&lit);
+    snapshot.light_hue.clear();
+    let without = warmth(&gpu.render(&mut assets, &snapshot, &camera).unwrap());
+    assert!(with_fire > without * 1.2, "{with_fire} against {without}");
+}
