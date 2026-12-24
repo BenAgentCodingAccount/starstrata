@@ -472,9 +472,12 @@ impl Atmosphere {
 
     /// Get the GasMix at (x, y). Out of bounds returns empty.
     pub fn mix(&self, x: u16, y: u16) -> GasMix {
-        let Some(idx) = self.idx(x, y) else {
-            return GasMix::empty();
-        };
+        self.idx(x, y)
+            .map_or(GasMix::empty(), |idx| self.gas_at(idx))
+    }
+
+    /// [`Self::mix`] of tile `idx`, row-major, which must be on the level.
+    pub fn gas_at(&self, idx: usize) -> GasMix {
         let mut amounts = [0u32; GAS_COUNT];
         for (a, src_row) in amounts.iter_mut().zip(self.amounts.iter()) {
             *a = src_row[idx];

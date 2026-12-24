@@ -1,0 +1,285 @@
+//! What of a snapshot comes from the tiles alone: their kinds and states,
+//! how far down they let the view through, coats, cables, ladders. Tiles
+//! change on few ticks, so [`GroundCache`] keeps it all for a grid until
+//! one does; what changes all the time (air, light, power, people) is read
+//! each tick in [`super::build`].
+
+use std::collections::BTreeMap;
+
+use super::build::see_depths;
+use super::{coats, Cells, LadderLook, LaidView, TileCoat};
+use crate::game::defs::Defs;
+use crate::game::vertical::ladder_ends;
+use crate::game::world::{Heading, Position, TileKind, TileMap, TileState};
+use crate::game::{Grid, GridId};
+
+/// The ground of the grids in the last snapshot. Good while the same game
+/// goes on: start afresh when it may be another, or was changed between
+/// ticks.
+#[derive(Debug, Default)]
+pub(super) struct GroundCache {
+    grids: Vec<GridGround>,
+}
+
+impl GroundCache {
+    /// The ground of `grid` seen from its level `z`, worked out again if a
+    /// tile of it changed.
+    pub fn of(&mut self, defs: &Defs, grid: &Grid, z: i16) -> &GridGround {
+        let known = self.grids.iter().position(|g| g.id == grid.id);
+        let i = match known {
+            Some(i) if self.grids[i].is_of(grid, z) => i,
+            Some(i) => {
+                self.grids[i] = GridGround::new(defs, grid, z);
+                i
+            }
+            None => {
+                self.grids.push(GridGround::new(defs, grid, z));
+                self.grids.len() - 1
+            }
+        };
+        &self.grids[i]
+    }
+
+    /// Forget the grids that are no longer in sight.
+    pub fn keep(&mut self, seen: impl Fn(GridId) -> bool) {
+        self.grids.retain(|g| seen(g.id));
+    }
+}
+
+/// One grid's ground as seen from one of its levels.
+#[derive(Debug)]
+pub(super) struct GridGround {
+    id: GridId,
+    z: i16,
+    /// The state of each level's tiles this was made from, lowest first.
+    made_from: Vec<TilesSeen>,
+    /// [`see_depths`].
+    pub see_depth: Cells<u8>,
+    pub roofs: Cells<bool>,
+    /// Each level drawn, with how far down it is. Seen from above the
+    /// grid, its highest level comes first, at 0, with
+    /// [`Shown::NOTHING`]: it only gives the empty space there its size.
+    levels: Vec<(u8, LevelGround)>,
+}
+
+/// Which level of a grid it was, and the state of its tiles. Damage is not
+/// counted as a change of the map ([`TileMap::generation`]), so it is kept
+/// itself: few tiles have any.
+#[derive(Debug, PartialEq, Eq)]
+struct TilesSeen {
+    z: i16,
+    generation: u64,
+    damage: BTreeMap<(u16, u16), u32>,
+}
+
+impl GridGround {
+    fn new(defs: &Defs, grid: &Grid, z: i16) -> Self {
+        let (see_depth, roofs) = see_depths(grid, defs, z);
+        let deepest = see_depth.iter().copied().max().unwrap_or(0);
+        let top = match grid.levels.contains(z) {
+            true => LevelGround::new(defs, grid, z, None),
+            false => LevelGround::new(defs, grid, grid.levels.highest(), Some(Shown::NOTHING)),
+        };
+        let below = (1..=deepest)
+            .filter(|&depth| grid.levels.contains(z - i16::from(depth)))
+            .map(|depth| {
+                let shown = Shown {
+                    see_depth: &see_depth,
+                    depth,
+                };
+                let level = z - i16::from(depth);
+                (depth, LevelGround::new(defs, grid, level, Some(shown)))
+            });
+        Self {
+            id: grid.id,
+            z,
+            levels: std::iter::once((0, top)).chain(below).collect(),
+            made_from: grid
+                .levels
+                .iter()
+                .map(|(z, l)| TilesSeen {
+                    z,
+                    generation: l.tile_map.generation(),
+                    damage: l.tile_map.damaged().clone(),
+                })
+                .collect(),
+            see_depth: see_depth.into(),
+            roofs: roofs.into(),
+        }
+    }
+
+    /// Whether this is still the ground of `grid` seen from `z`.
+    fn is_of(&self, grid: &Grid, z: i16) -> bool {
+        let same = |(seen, (z, level)): (&TilesSeen, (i16, &crate::game::level::Level))| {
+            let map = &level.tile_map;
+            (seen.z, seen.generation) == (z, map.generation()) && seen.damage == *map.damaged()
+        };
+        self.z == z
+            && self.made_from.len() == grid.levels.iter().count()
+            && self.made_from.iter().zip(grid.levels.iter()).all(same)
+    }
+
+    /// Each level drawn, the top first, with its depth.
+    pub fn levels(&self) -> impl Iterator<Item = (u8, &LevelGround)> {
+        self.levels.iter().map(|(depth, level)| (*depth, level))
+    }
+}
+
+/// Which tiles of a level below are seen: those whose `see_depth` reaches
+/// `depth`.
+#[derive(Clone, Copy)]
+pub(super) struct Shown<'a> {
+    pub see_depth: &'a [u8],
+    pub depth: u8,
+}
+
+impl Shown<'_> {
+    /// No tile is seen.
+    pub const NOTHING: Self = Shown {
+        see_depth: &[],
+        depth: 1,
+    };
+
+    /// Whether tile `idx` is seen.
+    pub fn at(&self, idx: usize) -> bool {
+        self.see_depth.get(idx).is_some_and(|&d| d >= self.depth)
+    }
+}
+
+/// One level's ground. A tile not shown keeps its kind (cable and ledge
+/// masks read neighbours) but no state or ladder look.
+#[derive(Debug)]
+pub(super) struct LevelGround {
+    pub tiles: Cells<TileKind>,
+    pub states: Cells<Option<TileState>>,
+    pub headings: Cells<Heading>,
+    pub coats: Cells<TileCoat>,
+    /// What is laid, with no site open on it.
+    pub laid: LaidView,
+    pub ladders: BTreeMap<(u32, u32), LadderLook>,
+    /// Every tile that holds air, shown or not, row-major.
+    pub airy: Vec<u32>,
+    /// The tiles whose kind gives light, by `(x, y)`.
+    pub lamps: Vec<(u16, u16)>,
+    /// The tiles whose kind is switched on and off, by `(x, y)`.
+    pub switched: Vec<(u16, u16)>,
+}
+
+impl LevelGround {
+    fn new(defs: &Defs, grid: &Grid, z: i16, shown: Option<Shown>) -> Self {
+        let map = &grid.level(z).expect("the level exists").tile_map;
+        let (kinds, states) = map.cells();
+        let is_shown = |idx: usize| shown.is_none_or(|s| s.at(idx));
+        let width = usize::from(map.width());
+        let place = |idx: usize| ((idx % width) as u16, (idx / width) as u16);
+        let mut ladders = BTreeMap::new();
+        for (idx, _) in kinds
+            .iter()
+            .enumerate()
+            .filter(|&(idx, &kind)| kind == TileKind::Ladder && is_shown(idx))
+        {
+            let (x, y) = place(idx);
+            let (up, down) = ladder_ends(grid, Position::new(grid.id, x, y, z));
+            let look = LadderLook::from_ends(up, down);
+            if look != LadderLook::default() {
+                ladders.insert((u32::from(x), u32::from(y)), look);
+            }
+        }
+        // Every tile of a kind `is` holds for, by `(x, y)`.
+        let of_kinds = |is: &dyn Fn(TileKind) -> bool| {
+            let is = TileKind::ALL.map(is);
+            let all = kinds.iter().enumerate();
+            let mut found: Vec<_> = all
+                .filter(|&(_, &kind)| is[kind as usize])
+                .map(|(idx, _)| place(idx))
+                .collect();
+            found.sort_unstable();
+            found
+        };
+        Self {
+            tiles: shown_tiles(grid, kinds, z).into(),
+            states: (0..states.len())
+                .map(|idx| states[idx].filter(|_| is_shown(idx)))
+                .collect(),
+            headings: drawn_headings(defs, map).into(),
+            coats: coats::tile_coats(defs, map).into(),
+            laid: LaidView::of(map, std::iter::empty()),
+            ladders,
+            airy: super::air::airy(map),
+            lamps: of_kinds(&|kind| kind != TileKind::Space && defs.tile(kind).light > 0),
+            switched: of_kinds(&|kind| kind.is_switched()),
+        }
+    }
+}
+
+/// Level `z`'s tiles (`kinds`, row-major) as they are drawn: each through
+/// [`crate::game::sight::shown_as`] with the same tile of the level
+/// beneath, so a hole onto Space shows as Space.
+fn shown_tiles(grid: &Grid, kinds: &[TileKind], z: i16) -> Vec<TileKind> {
+    let below = z
+        .checked_sub(1)
+        .and_then(|bz| grid.level(bz))
+        .map(|l| l.tile_map.cells().0);
+    match below {
+        Some(below) => kinds
+            .iter()
+            .zip(below)
+            .map(|(&kind, &b)| crate::game::sight::shown_as(kind, Some(b)))
+            .collect(),
+        None => kinds.to_vec(),
+    }
+}
+
+/// The row-major heading list for [`RenderSnapshot::headings`]: the stored
+/// heading of each tile whose kind is drawn per heading, `Heading::S`
+/// everywhere else. Empty when no such tile is turned, which is the usual
+/// case, so most grids cost nothing here.
+fn drawn_headings(defs: &Defs, tile_map: &TileMap) -> Vec<Heading> {
+    let drawn = |&(&(x, y), _): &(&(u16, u16), &Heading)| {
+        tile_map
+            .tile(x, y)
+            .is_some_and(|kind| defs.tile(kind).heading.sprite_per_heading)
+    };
+    if !tile_map.headings().iter().any(|e| drawn(&e)) {
+        return Vec::new();
+    }
+    let width = tile_map.width() as usize;
+    let mut headings = vec![Heading::S; width * tile_map.height() as usize];
+    for (&(x, y), &heading) in tile_map.headings().iter().filter(drawn) {
+        headings[y as usize * width + x as usize] = heading;
+    }
+    headings
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::GameEngine;
+
+    #[test]
+    fn ground_is_kept_until_a_tile_changes_or_is_damaged() {
+        let mut engine = GameEngine::new_demo_scene();
+        let mut cache = GroundCache::default();
+        let id = engine.view_grid().id;
+        let coats = |cache: &mut GroundCache, engine: &GameEngine| {
+            let ground = cache.of(engine.defs(), engine.view_grid(), 0);
+            let (_, top) = ground.levels().next().unwrap();
+            top.coats.clone()
+        };
+        let first = coats(&mut cache, &engine);
+        assert!(first.same(&coats(&mut cache, &engine)), "kept");
+        let map = &mut engine.base_level_mut().tile_map;
+        let (tiles, _) = map.cells();
+        let wall = tiles.iter().position(|&k| k == TileKind::Wall).unwrap();
+        let width = usize::from(map.width());
+        let (x, y) = ((wall % width) as u16, (wall / width) as u16);
+        map.set_damage(x, y, 90).unwrap();
+        let hit = coats(&mut cache, &engine);
+        assert!(!first.same(&hit) && first != hit, "damage shows");
+        let map = &mut engine.base_level_mut().tile_map;
+        map.set_tile(x, y, TileKind::Floor).unwrap();
+        assert!(!hit.same(&coats(&mut cache, &engine)), "a tile changed");
+        cache.keep(|seen| seen != id);
+        assert!(cache.grids.is_empty());
+    }
+}

@@ -32,9 +32,8 @@ impl LaidView {
             return Self::default();
         }
         let all = map.laid_cells().to_vec();
-        let width = usize::from(map.width());
         let (kinds, _) = map.cells();
-        let mut bare: Vec<SubfloorSet> = all
+        let bare: Vec<SubfloorSet> = all
             .iter()
             .zip(kinds)
             .map(|(&set, &kind)| match subfloor_exposed(kind) {
@@ -42,16 +41,23 @@ impl LaidView {
                 false => SubfloorSet::EMPTY,
             })
             .collect();
-        for (x, y) in sites {
-            let idx = usize::from(y) * width + usize::from(x);
-            if let (Some(shown), Some(&set)) = (bare.get_mut(idx), all.get(idx)) {
-                *shown = set;
-            }
-        }
-        Self {
+        let mut view = Self {
             all: all.into(),
             bare: bare.into(),
             show_all: false,
+        };
+        view.open(usize::from(map.width()), sites);
+        view
+    }
+
+    /// Show what is laid under `sites`, on a map `width` tiles wide.
+    pub(super) fn open(&mut self, width: usize, sites: impl Iterator<Item = (u16, u16)>) {
+        for (x, y) in sites {
+            let idx = usize::from(y) * width + usize::from(x);
+            match self.all.get(idx) {
+                Some(&set) if self.bare[idx] != set => self.bare[idx] = set,
+                _ => {}
+            }
         }
     }
 
