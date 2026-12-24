@@ -121,22 +121,25 @@ fn pickup_last_stack_failed_keeps_screen_needed() {
 fn inventory_menu_headless_flow_test() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Walk onto the Wrench at (70, 90): 20 steps left along the corridor,
+    let wrench = engine.defs().new_item(1, 1);
+    engine.spawn_with_id((Position::primary(83, 90), wrench));
+
+    // Walk onto a Wrench at (83, 90): 7 steps left along the corridor,
     // at crew pace (a queued step waits out the one before).
-    for _ in 0..20 {
+    for _ in 0..7 {
         engine.enqueue_move(MoveIntent::left());
     }
-    for _ in 0..20 * 3 {
+    for _ in 0..7 * 3 {
         engine.tick();
     }
     assert_eq!(
         engine.player_position(),
-        Some(Position::primary(70, 90)),
+        Some(Position::primary(83, 90)),
         "player should walk onto the Wrench tile"
     );
 
     // Pick up the Wrench.
-    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 83,90");
     engine.enqueue(PlayerCommand::PickUp {
         item: wrench_id,
         count: u16::MAX,
@@ -163,7 +166,7 @@ fn inventory_menu_headless_flow_test() {
         .ecs
         .query::<(Entity, &Position, &crate::game::world::Item)>()
         .iter(&engine.ecs)
-        .any(|(_, pos, item)| pos.x == 70 && pos.y == 90 && item.item_type_id == 1);
+        .any(|(_, pos, item)| pos.x == 83 && pos.y == 90 && item.item_type_id == 1);
     assert!(wrench_on_tile, "Wrench should be on tile after drop");
 
     // The wrench is no longer carried

@@ -6,6 +6,7 @@
 //! window, or GPU types.
 
 use starstrata::game::atmosphere::GasMix;
+use starstrata::game::demo_scene::{LYING, LYING_ON_SHUTTLE};
 use starstrata::game::rng::SimRng;
 use starstrata::game::world::Underlay;
 use starstrata::game::{GameEngine, MoveIntent, TileKind};
@@ -370,7 +371,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for floor paint (SAVE_VERSION 85): only the saved definitions
 /// changed.
 /// Updated for six more guns (SAVE_VERSION 86): only the saved definitions changed.
-const DEMO_SCENE_HASH_1000: u64 = 8320561515634119909;
+/// Updated for the new station and shuttle: only the starting scene changed.
+const DEMO_SCENE_HASH_1000: u64 = 9878843501897488636;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -585,7 +587,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for floor paint (SAVE_VERSION 85): only the saved definitions
 /// changed.
 /// Updated for six more guns (SAVE_VERSION 86): only the saved definitions changed.
-const DEMO_CREW_HASH_3000: u64 = 5071423804491159034;
+/// Updated for the new station and shuttle: only the starting scene changed.
+const DEMO_CREW_HASH_3000: u64 = 469858848440997256;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -654,10 +657,11 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
         })
         .count();
     assert!(units > 0, "the storage room has storage units");
+    let lying = LYING.len() + LYING_ON_SHUTTLE.len();
     assert_eq!(
         ids.len(),
-        32 + units + carried,
-        "demo scene has 1 player + 4 crew + 5 ground items + 21 reactors + the \
+        5 + lying + 25 + 1 + units + carried,
+        "demo scene has 1 player + 4 crew + the items lying about + 25 reactors + the \
          derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -789,10 +793,14 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
 
     assert_eq!(player_count, 1, "exactly 1 player");
     assert_eq!(crew_count, 5, "exactly 5 crew, the player one of them");
-    assert_eq!(item_count, 5, "exactly 5 items on the ground");
     assert_eq!(
-        reactor_count, 21,
-        "18 reactors on the station (engineering and the hall below), one on the shuttle, one on the outpost and one on the derelict"
+        item_count,
+        LYING.len() + LYING_ON_SHUTTLE.len(),
+        "what lies out on the station and the shuttle"
+    );
+    assert_eq!(
+        reactor_count, 25,
+        "19 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
     );
 
     // Verify hash matches

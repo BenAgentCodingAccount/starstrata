@@ -3,12 +3,12 @@
 //!
 //! The station spans levels −1 to +1, all the size of the demo map:
 //!
-//! - **Level −1, the lower deck:** the reactor hall under engineering, two
+//! - **Level −1, the lower deck:** the reactor hall under engineering and the refinery, two
 //!   rows of reactors ([`HALL_REACTORS`]) feeding engineering's network
 //!   through a cable riser. Its underlay is Space (the station hangs in
 //!   space).
 //! - **Level 0:** the station from [`crate::game::demo_scene`].
-//! - **Level +1, the upper deck:** a lounge over the crew quarters, with
+//! - **Level +1, the upper deck:** a lounge over the galley and the crew quarters, with
 //!   windows, a 3×2 hole ([`UPPER_DECK_HOLE`]) down to the quarters and a
 //!   one-tile stairwell ([`STAIRWELL`]). A cable riser brings it power from
 //!   the quarters. Its underlay is Open. On level 0
@@ -20,7 +20,7 @@
 //! level 0 at [`STAIRWELL`] climbing north to the upper deck, and a ladder
 //! at [`LADDER`] on levels 0 and −1.
 
-use crate::game::demo_scene::plan::Plan;
+use crate::game::demo_scene::{paint, plan::Plan};
 use crate::game::heading::Heading;
 use crate::game::level::{Level, Levels};
 use crate::game::world::{TileKind, TileMap, Underlay};
@@ -41,97 +41,92 @@ impl Rect {
     }
 }
 
-/// The lower deck's walls (level −1), under engineering.
+/// The lower deck's walls (level −1), under engineering and the refinery.
 pub const LOWER_DECK: Rect = Rect {
-    min: (92, 74),
-    max: (114, 86),
+    min: (72, 93),
+    max: (100, 102),
 };
 
-/// The upper deck's walls (level +1), over the crew quarters.
+/// The upper deck's walls (level +1), over the galley and the crew quarters.
 pub const UPPER_DECK: Rect = Rect {
-    min: (66, 74),
-    max: (88, 86),
+    min: (72, 78),
+    max: (96, 88),
 };
 
 /// The hole in the upper deck's floor, over the crew quarters.
 pub const UPPER_DECK_HOLE: Rect = Rect {
-    min: (76, 79),
-    max: (78, 80),
+    min: (86, 82),
+    max: (88, 83),
 };
 
 /// The upper deck's stairwell: Open on level +1, over the stairs up on
 /// level 0. Their uphill heading is north, so they land on the upper deck's
-/// floor at `(70, 83)`.
-pub const STAIRWELL: (u16, u16) = (70, 84);
+/// floor at `(84, 84)`.
+pub const STAIRWELL: (u16, u16) = (84, 85);
 
 /// Where the ladder between the lower deck and engineering stands, on
 /// levels −1 and 0.
-pub const LADDER: (u16, u16) = (112, 84);
+pub const LADDER: (u16, u16) = (74, 100);
 
-/// The reactors (entities) in the reactor hall on level −1: two rows of
-/// seven, either side of the cable run at y 79 that takes their power to
-/// the riser at (113, 79), and three on the run along the south wall.
-pub const HALL_REACTORS: [(u16, u16); 17] = [
-    (93, 78),
-    (96, 78),
-    (99, 78),
-    (102, 78),
-    (105, 78),
-    (108, 78),
-    (111, 78),
-    (93, 81),
-    (96, 81),
-    (99, 81),
-    (102, 81),
-    (105, 81),
-    (108, 81),
-    (111, 81),
-    (96, 84),
-    (102, 84),
-    (108, 84),
+/// The reactors (entities) in the reactor hall on level −1: in pairs either
+/// side of the cable run at y 98 that takes their power to the riser at (86, 100).
+pub const HALL_REACTORS: [(u16, u16); 18] = [
+    (74, 97),
+    (76, 97),
+    (79, 97),
+    (81, 97),
+    (84, 97),
+    (86, 97),
+    (89, 97),
+    (91, 97),
+    (94, 97),
+    (96, 97),
+    (76, 100),
+    (78, 100),
+    (81, 100),
+    (83, 100),
+    (88, 100),
+    (90, 100),
+    (93, 100),
+    (95, 100),
 ];
 
 /// The lower deck, the reactor hall (the plan legend is in
 /// [`crate::game::demo_scene::plan`]). The reactors stand on its floor
-/// either side of the run at y 79; a run round the walls feeds its lights.
+/// either side of the run at y 98; a run round the walls feeds its lights.
 pub const LOWER_DECK_PLAN: Plan = Plan {
     origin: LOWER_DECK.min,
     rows: &[
-        "#######################",
-        "#==^======^======^====#",
-        "#...SSSSS............=#",
-        "#...................V=#",
-        "#...................G=#",
-        "#====================R#",
-        "#....................=#",
-        "#....................=#",
-        "#....................=#",
-        "#....................=#",
-        "#....................=#",
-        "#===v======v======v===#",
-        "#######################",
+        "#############################",
+        "#==^===^=SSSSS=^====^====^==#",
+        "#=V......................GV=#",
+        "#=.........................=#",
+        "#=.........................=#",
+        "#===========================#",
+        "#=.........................=#",
+        "#=h...........R............=#",
+        "#==v====v====v====v====v===v#",
+        "#############################",
     ],
 };
 
 /// The upper deck, a lounge: windows north, tables, lockers on
 /// the wall farthest from the stairs, the hole and
-/// the stairwell (`_`), and the riser up from the quarters at (87, 85).
+/// the stairwell (`_`), and the riser up from the quarters at (94, 85).
 pub const UPPER_DECK_PLAN: Plan = Plan {
     origin: UPPER_DECK.min,
     rows: &[
-        "###ooooo########oooo###",
-        "#=========^==^========#",
-        "#=V..................=#",
-        "#[..TT...........TT..]#",
-        "#=G.TT...........TT..=#",
-        "#=........___........=#",
-        "#=........___........=#",
-        "#[...................]#",
-        "#=...................<#",
-        "#=...................<#",
-        "#=.._................<#",
-        "#=====v=======v======R#",
-        "#######################",
+        "####ooooo#######ooooo####",
+        "#==^=====^=====^=====^==#",
+        "#=V....................=#",
+        "#=..TT.............TT..=#",
+        "#=..TT........___..TT..<#",
+        "#=............___......<#",
+        "#=.....................<#",
+        "#=.........._.........R=#",
+        "#=G..TTT........TTT....=#",
+        "#==v====v=======v====v==#",
+        "#########################",
     ],
 };
 
@@ -158,6 +153,7 @@ fn lower_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Space);
     LOWER_DECK_PLAN.draw(&mut map);
+    paint::paint_lower_deck(&mut map);
     map
 }
 
@@ -166,6 +162,7 @@ fn upper_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Open);
     UPPER_DECK_PLAN.draw(&mut map);
+    paint::paint_upper_deck(&mut map);
     map
 }
 
@@ -190,12 +187,12 @@ mod tests {
     fn the_decks_are_sealed_rooms_in_space() {
         let levels = levels();
         let lower = &levels.get(-1).unwrap().tile_map;
-        assert_eq!(lower.tile(92, 80), Some(TileKind::Wall));
-        assert_eq!(lower.tile(93, 80), Some(TileKind::Floor));
-        assert_eq!(lower.tile(91, 80), Some(TileKind::Space));
+        assert_eq!(lower.tile(72, 98), Some(TileKind::Wall));
+        assert_eq!(lower.tile(73, 98), Some(TileKind::Floor));
+        assert_eq!(lower.tile(71, 98), Some(TileKind::Space));
         assert_eq!(lower.tile(LADDER.0, LADDER.1), Some(TileKind::Ladder));
         let upper = &levels.get(1).unwrap().tile_map;
-        assert_eq!(upper.tile(66, 80), Some(TileKind::Wall));
+        assert_eq!(upper.tile(72, 80), Some(TileKind::Wall));
         assert_eq!(upper.tile(10, 10), Some(TileKind::Space));
     }
 

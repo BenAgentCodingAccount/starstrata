@@ -160,7 +160,7 @@ fn lockers_in_the_demo_stand_with_their_backs_to_the_wall() {
         found.push(facing);
     }
     let of = |way| found.iter().filter(|&&f| f == way).count();
-    // The quarters'; the lab's; the lounge's, the shuttle's, the outpost's.
+    // The quarters' and the suit room's; the refinery's; the lounge's, the shuttle's, the outpost's.
     let ways = (of(Heading::S), of(Heading::N), of(Heading::W));
-    assert_eq!(ways, (5, 6, 6));
+    assert_eq!(ways, (8, 4, 6));
 }

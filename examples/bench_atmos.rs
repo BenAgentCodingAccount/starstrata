@@ -2,7 +2,7 @@
 //!
 //! Usage: `cargo run --example bench_atmos --release`
 //!
-//! Builds the demo scene, breaches the hull wall at (36, 89) so air keeps
+//! Builds the demo scene, breaches the hull wall at (62, 89) so air keeps
 //! moving, and averages 200
 //! `atmosphere_step` calls. Prints milliseconds per step.
 
@@ -20,11 +20,11 @@ fn run_bench() {
     const STEPS: u32 = 200;
 
     let mut engine = GameEngine::new_demo_scene();
-    // Breach at (36, 89) so air keeps moving.
+    // Breach at (62, 89) so air keeps moving.
     engine
         .tile_map_mut()
-        .set_tile(36, 89, TileKind::Floor)
-        .expect("breach tile (36, 89) in bounds");
+        .set_tile(62, 89, TileKind::Floor)
+        .expect("breach tile (62, 89) in bounds");
 
     let station = engine.base_level_mut();
 

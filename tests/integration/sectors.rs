@@ -90,7 +90,7 @@ fn drawn(engine: &GameEngine) -> Vec<String> {
 fn ore_mined_in_the_belt_ends_up_in_the_stations_stockpile() {
     let mut engine = miner();
     // Not to the refinery: this is about the stockpile.
-    engine.switch_machine(Position::primary(103, 98), false);
+    engine.switch_machine(Position::primary(94, 97), false);
     assert_eq!(ore(&engine, false), 0);
     assert_eq!(
         drawn(&engine),

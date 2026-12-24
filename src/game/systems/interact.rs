@@ -285,11 +285,11 @@ mod tests {
     fn interact_closes_open_door() {
         let mut engine = GameEngine::new_demo_scene();
 
-        // Move player to (103, 92) - just north of the Door at (103, 93)
+        // Move player to (94, 91) - just north of the Door at (94, 92)
         if let Some(player) = engine.player() {
             if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.x = 103;
-                pos.y = 92;
+                pos.x = 94;
+                pos.y = 91;
             }
         }
 
@@ -297,7 +297,7 @@ mod tests {
         engine.enqueue_move(MoveIntent::down());
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(103, 93),
+            engine.tile_map().state(94, 92),
             Some(crate::game::world::TileState::Door { open: true })
         );
 
@@ -305,21 +305,21 @@ mod tests {
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(103, 93),
+            engine.tile_map().state(94, 92),
             Some(crate::game::world::TileState::Door { open: false })
         );
-        assert!(engine.tile_map().is_blocked(103, 93));
+        assert!(engine.tile_map().is_blocked(94, 92));
     }
 
     #[test]
     fn interact_cannot_close_door_with_entity_on_it() {
         let mut engine = GameEngine::new_demo_scene();
 
-        // Move player to (103, 92)
+        // Move player to (94, 91)
         if let Some(player) = engine.player() {
             if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.x = 103;
-                pos.y = 92;
+                pos.x = 94;
+                pos.y = 91;
             }
         }
 
@@ -328,7 +328,7 @@ mod tests {
         engine.tick();
 
         // Place a crew entity on the door tile
-        engine.spawn_with_id((crate::game::test_room::Crew, Position::primary(103, 93)));
+        engine.spawn_with_id((crate::game::test_room::Crew, Position::primary(94, 92)));
 
         // Try to close the door by interacting (facing down)
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
@@ -336,7 +336,7 @@ mod tests {
 
         // Door should remain open because entity is on it
         assert_eq!(
-            engine.tile_map().state(103, 93),
+            engine.tile_map().state(94, 92),
             Some(crate::game::world::TileState::Door { open: true })
         );
     }
@@ -345,23 +345,23 @@ mod tests {
     fn interact_toggles_machine_off_and_on() {
         let mut engine = GameEngine::new_demo_scene();
 
-        // Place player at the front of the machine at (95, 76), south of it.
+        // Place player at the front of the machine at (76, 95), south of it.
         if let Some(player) = engine.player() {
             if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.x = 95;
-                pos.y = 77;
+                pos.x = 76;
+                pos.y = 96;
             }
             engine.ecs.entity_mut(player).insert(Heading::N);
         }
 
-        // Machine at (95, 76) starts with no state -> counts as on.
-        assert_eq!(engine.tile_map().state(95, 76), None);
+        // Machine at (76, 95) starts with no state -> counts as on.
+        assert_eq!(engine.tile_map().state(76, 95), None);
 
         // E -> off
         engine.enqueue(PlayerCommand::Interact);
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(95, 76),
+            engine.tile_map().state(76, 95),
             Some(TileState::Machine { on: false })
         );
 
@@ -369,7 +369,7 @@ mod tests {
         engine.enqueue(PlayerCommand::Interact);
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(95, 76),
+            engine.tile_map().state(76, 95),
             Some(TileState::Machine { on: true })
         );
     }
@@ -394,18 +394,18 @@ mod tests {
     #[test]
     fn e_on_faced_door_without_site_still_toggles() {
         let mut engine = GameEngine::new_demo_scene();
-        // Place player just north of the door at (103, 93), facing down.
+        // Place player just north of the door at (94, 92), facing down.
         if let Some(player) = engine.player() {
             if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-                pos.x = 103;
-                pos.y = 92;
+                pos.x = 94;
+                pos.y = 91;
             }
         }
         // No site on the door: E toggles it.
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(103, 93),
+            engine.tile_map().state(94, 92),
             Some(TileState::Door { open: true }),
             "door toggled open by E"
         );
@@ -443,12 +443,12 @@ mod tests {
 
     #[test]
     fn click_opens_a_door_on_a_front_diagonal() {
-        // Door at (103, 93); player up and left of it, facing down.
-        let mut engine = player_at(102, 92, Heading::S);
+        // Door at (94, 92); player up and left of it, facing down.
+        let mut engine = player_at(93, 91, Heading::S);
         engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 1 });
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(103, 93),
+            engine.tile_map().state(94, 92),
             Some(TileState::Door { open: true })
         );
     }
@@ -456,23 +456,23 @@ mod tests {
     #[test]
     fn click_out_of_reach_does_nothing() {
         // The door is to the side (facing up): out of reach.
-        let mut engine = player_at(102, 93, Heading::N);
-        let before = engine.tile_map().state(103, 93);
+        let mut engine = player_at(93, 92, Heading::N);
+        let before = engine.tile_map().state(94, 92);
         engine.enqueue(PlayerCommand::UseTile { dx: 1, dy: 0 });
         engine.tick();
-        assert_eq!(engine.tile_map().state(103, 93), before);
+        assert_eq!(engine.tile_map().state(94, 92), before);
     }
 
     #[test]
     fn click_straight_ahead_matches_e() {
-        let mut clicked = player_at(103, 92, Heading::S);
+        let mut clicked = player_at(94, 91, Heading::S);
         clicked.enqueue(PlayerCommand::UseTile { dx: 0, dy: 1 });
         clicked.tick();
-        let mut pressed = player_at(103, 92, Heading::S);
+        let mut pressed = player_at(94, 91, Heading::S);
         pressed.enqueue(PlayerCommand::Interact);
         pressed.tick();
         assert_eq!(
-            clicked.tile_map().state(103, 93),
+            clicked.tile_map().state(94, 92),
             Some(TileState::Door { open: true })
         );
         assert_eq!(clicked.canonical_hash(), pressed.canonical_hash());
@@ -496,15 +496,15 @@ mod tests {
     fn closing_a_door_on_items_pushes_them_out() {
         let mut engine = GameEngine::new_demo_scene();
         let player = engine.player().unwrap();
-        *engine.ecs.get_mut::<Position>(player).unwrap() = Position::primary(103, 92);
-        engine.enqueue_move(MoveIntent::down()); // opens the door at (103, 93)
+        *engine.ecs.get_mut::<Position>(player).unwrap() = Position::primary(94, 91);
+        engine.enqueue_move(MoveIntent::down()); // opens the door at (94, 92)
         engine.tick();
-        let door = Position::primary(103, 93);
+        let door = Position::primary(94, 92);
         let item = engine.spawn_with_id((door, crate::game::items::item_of_kind(1, 3)));
         engine.enqueue(crate::game::world::PlayerCommand::Interact);
         engine.tick();
         assert_eq!(
-            engine.tile_map().state(103, 93),
+            engine.tile_map().state(94, 92),
             Some(TileState::Door { open: false })
         );
         let at = *engine.ecs.get::<Position>(item).unwrap();

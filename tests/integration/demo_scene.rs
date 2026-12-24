@@ -3,6 +3,7 @@
 //! These tests are kept separate from `src/game/engine/` to avoid importing
 //! `crate::render` in the pure simulation `game/` module (AGENTS.md Rule #1).
 
+use starstrata::game::demo_scene::LYING;
 use starstrata::game::engine::GameEngine;
 use starstrata::game::world::{Heading, PlayerCommand, Position, TileState};
 use starstrata::render::input::{held_move_to_enqueue, StarstrataInput};
@@ -72,11 +73,11 @@ fn demo_scene_render_entities_with_correct_layers() {
     let entities = starstrata::render::snapshot::render_entities(&engine);
     let lights = engine.tile_map().fixtures().len();
 
-    // On the player's level: 1 player, 4 crew, 5 items, engineering's
-    // reactor (the storage room's rations and batteries are inside its
+    // On the player's level: 1 player, 4 crew, the items lying about, engineering's
+    // reactor (what is stocked is inside the
     // storage units) and every wall light
-    assert_eq!(lights, 65);
-    assert_eq!(entities.len(), 11 + lights);
+    assert_eq!(lights, 54);
+    assert_eq!(entities.len(), 6 + LYING.len() + lights);
 
     // Count by sprite/layer
     let player_count = entities
@@ -103,7 +104,7 @@ fn demo_scene_render_entities_with_correct_layers() {
     assert_eq!(player_count, 1, "exactly 1 player on layer 2");
     assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");
     assert_eq!(reactor_count, 1, "exactly 1 reactor on layer 1");
-    assert_eq!(item_count, 5, "exactly 5 items on layer 0");
+    assert_eq!(item_count, LYING.len(), "every loose item on layer 0");
     assert_eq!(light_count, lights, "and every wall light");
 
     // Verify sorted by ascending layer
@@ -129,7 +130,7 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
     let r_count = grid.iter().flatten().filter(|&&c| c == 'R').count();
 
     assert_eq!(c_count, 4, "exactly 4 crew ('c')");
-    assert_eq!(excl_count, 5, "exactly 5 items ('!')");
+    assert_eq!(excl_count, LYING.len(), "every loose item ('!')");
     assert_eq!(at_count, 1, "exactly 1 player ('@')");
     // 'R' is engineering's reactor and the two cable risers (to the reactor
     // hall below and the lounge above).
@@ -142,19 +143,16 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&engine);
 
-    // Eighteen reactors supply 360; five machines draw 8 each, the telescope
-    // 3 and its console 2, the medbay's
-    // sleeper 6 and body scanner 4, the recharger 4, the refinery 40, the fabricator 2, fourteen scrubbers 1 and
-    // six oxygen generators 2, and 79 wall lights 2 each (demand 285):
-    // nothing is shed.
+    // Nineteen reactors supply 380 and everything draws 295 (counted out in
+    // `systems/power.rs`): nothing is shed.
     assert!(snapshot.power.unpowered_machines.is_empty());
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
-    assert_eq!(net.supply, 360);
-    assert_eq!(net.demand, 285);
-    assert_eq!(net.machines, 32, "the wall lights are not machines");
-    assert_eq!(net.powered_machines, 32);
+    assert_eq!(net.supply, 380);
+    assert_eq!(net.demand, 295);
+    assert_eq!(net.machines, 46, "the wall lights are not machines");
+    assert_eq!(net.powered_machines, 46);
 }
 
 #[test]
@@ -162,25 +160,25 @@ fn demo_power_switch_off_machine() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
 
-    // Place the player at the front of machine (95, 76), south of it: E toggles
+    // Place the player at the front of machine (76, 95), south of it: E toggles
     // that machine off.
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 95;
-            pos.y = 77;
+            pos.x = 76;
+            pos.y = 96;
         }
         engine.ecs.entity_mut(player).insert(Heading::N);
     }
     engine.enqueue(PlayerCommand::Interact);
     engine.tick();
     assert_eq!(
-        engine.tile_map().state(95, 76),
+        engine.tile_map().state(76, 95),
         Some(TileState::Machine { on: false })
     );
 
     let snapshot = build_snapshot(&engine);
     // The off machine is unpowered; the others stay powered.
-    assert_eq!(snapshot.power.unpowered_machines, vec![(95, 76)]);
+    assert_eq!(snapshot.power.unpowered_machines, vec![(76, 95)]);
 }
 
 #[test]
@@ -191,9 +189,9 @@ fn demo_power_grid_glyphs() {
     let grid = snapshot_to_grid(&snapshot);
 
     // Engineering's three machines are all powered.
-    assert_eq!(grid[76][111], 'M');
-    assert_eq!(grid[76][95], 'M');
-    assert_eq!(grid[76][103], 'M');
+    assert_eq!(grid[95][84], 'M');
+    assert_eq!(grid[95][76], 'M');
+    assert_eq!(grid[95][80], 'M');
 }
 
 #[test]
@@ -204,11 +202,11 @@ fn demo_rooms_are_lit() {
 
     // A floor tile in each corner room, far from the player (90, 90), is
     // lit by the wall lights.
-    for (x, y) in [(67, 78), (67, 100), (112, 104), (40, 80), (40, 100)] {
+    for (x, y) in [(64, 80), (64, 94), (112, 98), (114, 83), (98, 99)] {
         assert!(light.light(x, y).level >= 7, "({x}, {y})");
     }
     // Right under a light, full brightness.
-    assert_eq!(light.light(100, 73).level, 15);
+    assert_eq!(light.light(78, 93).level, 15);
 }
 
 #[test]

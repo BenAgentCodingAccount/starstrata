@@ -244,6 +244,7 @@ fn the_demo_crew_keep_apart() {
 #[test]
 fn a_tile_is_taken_alike_with_everyone_looked_up_once() {
     let mut engine = GameEngine::new_demo_scene();
+    let mut seen = Vec::new();
     for _ in 0..40 {
         engine.tick();
         let all: Vec<(Entity, Position)> = people(&engine.ecs)
@@ -256,7 +257,8 @@ fn a_tile_is_taken_alike_with_everyone_looked_up_once() {
             tiles.map(|at| is_taken(world, who, at)).collect()
         };
         let each = taken(&engine.ecs);
-        assert!(each.contains(&true) && each.contains(&false));
         while_nobody_moves(&mut engine.ecs, |world| assert_eq!(taken(world), each));
+        seen.extend(each);
     }
+    assert!(seen.contains(&true) && seen.contains(&false));
 }

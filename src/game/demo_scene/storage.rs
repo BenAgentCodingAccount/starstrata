@@ -1,11 +1,14 @@
-//! The demo's stocked storage units: rations, batteries, reactor fuel, two sets of EVA
-//! gear and a first stock of medicine start inside the storage room's
-//! units (y = 100), not on its floor. The medbay's three units (x = 38)
-//! hold two of each medkit, a bottle of every reagent, empty syringes,
+//! The demo's stocked storage units: rations, batteries, reactor fuel, building
+//! materials, two sets of EVA gear and a first stock of medicine start inside
+//! the storage room's units (y = 95 and 97), not on its floor; spare guns,
+//! armour and plenty of ammunition in the armoury's three (y = 79; the guns
+//! themselves lie on its tables: [`super::LYING`]). The medbay's units
+//! (x = 106) hold two of each medkit, a bottle of every reagent, empty syringes,
 //! blood bags of every type with extra O-, and the surgical kit
 //! (`docs/design/medical.md`, decision 25). Every other level with storage
-//! (the galley's, the reactor hall's, the shuttle's, the outpost's) gets a
-//! first-aid kit ([`first_aid_elsewhere`]).
+//! (the reactor hall's, the shuttle's, the outpost's) gets a
+//! first-aid kit ([`first_aid_elsewhere`]), and the shuttle ammunition for its
+//! guns and fuel ([`SHUTTLE_STOCK`]).
 
 use bevy_ecs::world::World;
 
@@ -14,100 +17,173 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 86] = [
-    (70, 100, 2, 3), // Ration x3
-    (75, 100, 2, 2), // Ration x2
-    (80, 100, 3, 1), // Battery x1
-    (85, 100, 3, 2), // Battery x2
-    // Reactor fuel: 36 canisters, two for each of the station's
-    // 18 reactors, which all run low together; each lasts one 20 minutes.
-    (70, 100, 95, 4), // Fuel Canister x4
-    (70, 100, 95, 4), // Fuel Canister x4
-    (70, 100, 95, 4), // Fuel Canister x4
-    (70, 100, 95, 4), // Fuel Canister x4
-    (75, 100, 95, 4), // Fuel Canister x4
-    (75, 100, 95, 4), // Fuel Canister x4
-    (75, 100, 95, 4), // Fuel Canister x4
-    (75, 100, 95, 4), // Fuel Canister x4
-    (75, 100, 95, 4), // Fuel Canister x4
+pub const STOCK: [(u16, u16, u16, u16); 133] = [
+    // Reactor fuel: 40 canisters, two for each of the station's 19
+    // reactors, which all run low together, and two over;
+    // each lasts one 20 minutes.
+    (103, 95, 95, 4), // Fuel Canister x4
+    (103, 95, 95, 4), // Fuel Canister x4
+    (103, 95, 95, 4), // Fuel Canister x4
+    (103, 95, 95, 4), // Fuel Canister x4
+    (103, 95, 95, 4), // Fuel Canister x4
+    (103, 95, 95, 4), // Fuel Canister x4
+    (104, 95, 95, 4), // Fuel Canister x4
+    (104, 95, 95, 4), // Fuel Canister x4
+    (104, 95, 95, 4), // Fuel Canister x4
+    (104, 95, 95, 4), // Fuel Canister x4
+    // Food.
+    (105, 95, 2, 10), // Ration x10
+    (106, 95, 2, 10), // Ration x10
+    // Batteries and what builders need.
+    (109, 95, 3, 3),  // Battery x3
+    (110, 95, 4, 20), // Steel Sheet x20
+    (110, 95, 4, 20), // Steel Sheet x20
+    (111, 95, 5, 20), // Cable Coil x20
+    (112, 95, 6, 5),  // Machine Parts x5
+    (112, 95, 6, 5),  // Machine Parts x5
     // Two sets of EVA gear: suit, helmet, oxygen tank and gas mask.
-    (84, 100, 27, 1),
-    (84, 100, 28, 1),
-    (84, 100, 22, 1),
-    (84, 100, 12, 1),
-    (86, 100, 27, 1),
-    (86, 100, 28, 1),
-    (86, 100, 22, 1),
-    (86, 100, 12, 1),
-    // Security gear.
-    (85, 100, 8, 1),   // Armour Vest
-    (85, 100, 84, 1),  // Security Helmet
-    (85, 100, 85, 1),  // Pistol
-    (85, 100, 88, 1),  // Pistol Magazine
-    (85, 100, 88, 1),  // Pistol Magazine
-    (85, 100, 92, 1),  // Ammo Box
-    (85, 100, 86, 1),  // Taser
-    (85, 100, 89, 1),  // Weapon Cell
-    (85, 100, 87, 1),  // Foam Dart Gun
-    (85, 100, 91, 12), // Foam Dart x12
+    (103, 97, 27, 1), // EVA Suit
+    (103, 97, 28, 1), // EVA Helmet
+    (103, 97, 22, 1), // Oxygen Tank
+    (103, 97, 12, 1), // Gas Mask
+    (104, 97, 27, 1), // EVA Suit
+    (104, 97, 28, 1), // EVA Helmet
+    (104, 97, 22, 1), // Oxygen Tank
+    (104, 97, 12, 1), // Gas Mask
     // Medicine: pills, syringes, bottles and medipens.
-    (80, 100, 29, 5), // Bicaridine Pill x5
-    (80, 100, 30, 5), // Kelotane Pill x5
-    (80, 100, 31, 5), // Dylovene Pill x5
-    (80, 100, 34, 1), // Syringe
-    (80, 100, 35, 1), // Bicaridine Bottle
-    (80, 100, 47, 1), // Epinephrine Medipen
-    (75, 100, 32, 5), // Dexalin Pill x5
-    (75, 100, 33, 5), // Tricordrazine Pill x5
-    (75, 100, 34, 1), // Syringe
-    (75, 100, 42, 1), // Saline-Glucose Bottle
-    (75, 100, 43, 1), // Coagulant Bottle
-    (75, 100, 48, 1), // Inaprovaline Medipen
-    (70, 100, 54, 1), // First-Aid Kit
-    (85, 100, 59, 1), // Advanced Kit
+    (109, 97, 29, 5), // Bicaridine Pill x5
+    (109, 97, 30, 5), // Kelotane Pill x5
+    (109, 97, 31, 5), // Dylovene Pill x5
+    (109, 97, 32, 5), // Dexalin Pill x5
+    (109, 97, 33, 5), // Tricordrazine Pill x5
+    (109, 97, 34, 1), // Syringe
+    (109, 97, 34, 1), // Syringe
+    (109, 97, 35, 1), // Bicaridine Bottle
+    (109, 97, 42, 1), // Saline-Glucose Bottle
+    (109, 97, 43, 1), // Coagulant Bottle
+    (109, 97, 47, 1), // Epinephrine Medipen
+    (109, 97, 48, 1), // Inaprovaline Medipen
+    (109, 97, 54, 1), // First-Aid Kit
+    (109, 97, 59, 1), // Advanced Kit
+    // The armoury's spare guns and armour.
+    (111, 79, 85, 1),  // Pistol
+    (111, 79, 85, 1),  // Pistol
+    (111, 79, 106, 1), // Rifle
+    (111, 79, 106, 1), // Rifle
+    (111, 79, 108, 1), // Shotgun
+    (111, 79, 108, 1), // Shotgun
+    (111, 79, 109, 1), // Submachine Gun
+    (111, 79, 109, 1), // Submachine Gun
+    (111, 79, 8, 1),   // Armour Vest
+    (111, 79, 8, 1),   // Armour Vest
+    (111, 79, 84, 1),  // Security Helmet
+    (111, 79, 84, 1),  // Security Helmet
+    // Its magazines and power cells.
+    (112, 79, 88, 1),  // Pistol Magazine
+    (112, 79, 88, 1),  // Pistol Magazine
+    (112, 79, 88, 1),  // Pistol Magazine
+    (112, 79, 88, 1),  // Pistol Magazine
+    (112, 79, 88, 1),  // Pistol Magazine
+    (112, 79, 88, 1),  // Pistol Magazine
+    (112, 79, 112, 1), // Rifle Magazine
+    (112, 79, 112, 1), // Rifle Magazine
+    (112, 79, 112, 1), // Rifle Magazine
+    (112, 79, 112, 1), // Rifle Magazine
+    (112, 79, 112, 1), // Rifle Magazine
+    (112, 79, 112, 1), // Rifle Magazine
+    (112, 79, 113, 1), // SMG Magazine
+    (112, 79, 113, 1), // SMG Magazine
+    (112, 79, 113, 1), // SMG Magazine
+    (112, 79, 113, 1), // SMG Magazine
+    (112, 79, 113, 1), // SMG Magazine
+    (112, 79, 113, 1), // SMG Magazine
+    (112, 79, 89, 1),  // Weapon Cell
+    (112, 79, 89, 1),  // Weapon Cell
+    (112, 79, 89, 1),  // Weapon Cell
+    (112, 79, 89, 1),  // Weapon Cell
+    (112, 79, 89, 1),  // Weapon Cell
+    (112, 79, 89, 1),  // Weapon Cell
+    // Its loose rounds, shells and darts.
+    (113, 79, 90, 30),  // Pistol Round x30
+    (113, 79, 90, 30),  // Pistol Round x30
+    (113, 79, 90, 30),  // Pistol Round x30
+    (113, 79, 90, 30),  // Pistol Round x30
+    (113, 79, 114, 30), // Rifle Round x30
+    (113, 79, 114, 30), // Rifle Round x30
+    (113, 79, 114, 30), // Rifle Round x30
+    (113, 79, 114, 30), // Rifle Round x30
+    (113, 79, 115, 20), // Shotgun Shell x20
+    (113, 79, 115, 20), // Shotgun Shell x20
+    (113, 79, 115, 20), // Shotgun Shell x20
+    (113, 79, 115, 20), // Shotgun Shell x20
+    (113, 79, 92, 1),   // Ammo Box
+    (113, 79, 92, 1),   // Ammo Box
+    (113, 79, 91, 20),  // Foam Dart x20
     // The medbay.
-    (38, 78, 54, 1), // Two of each medkit: first-aid, brute, burn, toxin, oxygen, advanced, pouch
-    (38, 78, 54, 1),
-    (38, 78, 55, 1),
-    (38, 78, 55, 1),
-    (38, 78, 56, 1),
-    (38, 78, 56, 1),
-    (38, 78, 57, 1),
-    (38, 78, 57, 1),
-    (38, 78, 58, 1),
-    (38, 78, 58, 1),
-    (38, 78, 59, 1),
-    (38, 78, 59, 1),
-    (38, 78, 60, 1),
-    (38, 78, 60, 1),
-    (38, 80, 35, 1), // A bottle of every reagent
-    (38, 80, 36, 1),
-    (38, 80, 37, 1),
-    (38, 80, 38, 1),
-    (38, 80, 39, 1),
-    (38, 80, 40, 1),
-    (38, 80, 41, 1),
-    (38, 80, 42, 1),
-    (38, 80, 43, 1),
-    (38, 80, 44, 1),
-    (38, 80, 45, 1),
-    (38, 80, 46, 1),
-    (38, 80, 34, 1), // Empty syringes
-    (38, 80, 34, 1),
-    (38, 80, 34, 1),
-    (38, 82, 62, 1), // A blood bag of every type
-    (38, 82, 63, 1),
-    (38, 82, 64, 1),
-    (38, 82, 65, 1),
-    (38, 82, 66, 1),
-    (38, 82, 67, 1),
-    (38, 82, 68, 1),
-    (38, 82, 69, 1),
-    (38, 82, 62, 1), // Extra O-
-    (38, 82, 62, 1),
-    (38, 82, 75, 1), // Surgical Kit
-    (56, 74, 54, 1), // The galley's First-Aid Kit
+    (106, 82, 54, 1), // Two of each medkit: first-aid, brute, burn, toxin, oxygen, advanced, pouch
+    (106, 82, 54, 1),
+    (106, 82, 55, 1),
+    (106, 82, 55, 1),
+    (106, 82, 56, 1),
+    (106, 82, 56, 1),
+    (106, 82, 57, 1),
+    (106, 82, 57, 1),
+    (106, 82, 58, 1),
+    (106, 82, 58, 1),
+    (106, 82, 59, 1),
+    (106, 82, 59, 1),
+    (106, 82, 60, 1),
+    (106, 82, 60, 1),
+    (106, 83, 35, 1), // A bottle of every reagent
+    (106, 83, 36, 1),
+    (106, 83, 37, 1),
+    (106, 83, 38, 1),
+    (106, 83, 39, 1),
+    (106, 83, 40, 1),
+    (106, 83, 41, 1),
+    (106, 83, 42, 1),
+    (106, 83, 43, 1),
+    (106, 83, 44, 1),
+    (106, 83, 45, 1),
+    (106, 83, 46, 1),
+    (106, 83, 34, 1), // Empty syringes
+    (106, 83, 34, 1),
+    (106, 83, 34, 1),
+    (106, 84, 62, 1), // A blood bag of every type
+    (106, 84, 63, 1),
+    (106, 84, 64, 1),
+    (106, 84, 65, 1),
+    (106, 84, 66, 1),
+    (106, 84, 67, 1),
+    (106, 84, 68, 1),
+    (106, 84, 69, 1),
+    (106, 84, 62, 1), // Extra O-
+    (106, 84, 62, 1),
+    (106, 84, 75, 1), // Surgical Kit
+    // The galley's First-Aid Kit, and food.
+    (74, 79, 54, 1), // First-Aid Kit
+    (75, 79, 2, 10), // Ration x10
 ];
+
+/// The shuttle's, in its own coordinates: ammunition for the guns on its
+/// table, and a full load of reactor fuel.
+pub const SHUTTLE_STOCK: [(u16, u16, u16, u16); 8] = [
+    (4, 4, 112, 1), // Rifle Magazine
+    (4, 4, 112, 1),
+    (4, 4, 112, 1),
+    (4, 4, 115, 20), // Shotgun Shell x20
+    (4, 4, 115, 20),
+    (4, 4, 114, 30), // Rifle Round x30
+    (10, 4, 95, 4),  // Fuel Canister x4
+    (10, 4, 95, 4),
+];
+
+/// Put [`SHUTTLE_STOCK`] into the units of the shuttle, the grid `shuttle`.
+pub fn stock_shuttle(world: &mut World, shuttle: crate::game::grid::GridId) {
+    for (x, y, kind, count) in SHUTTLE_STOCK {
+        put_in(world, Position::new(shuttle, x, y, 0), kind, count);
+    }
+}
 
 /// Put [`STOCK`] into the station's storage units (spawned first, by
 /// [`crate::game::storage::spawn_units`]). A tile with no unit gets its

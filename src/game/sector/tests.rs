@@ -20,6 +20,15 @@ fn flown(at: (i64, i64)) -> GameEngine {
     let mut engine = GameEngine::new_demo_scene();
     undock(engine.grids_mut(), SHIP, |_| false).unwrap();
     place(&mut engine, at);
+    // One reactor, so what it holds is all the fuel aboard.
+    let (kept, _) = reactor(&engine);
+    let others: Vec<Entity> = read::with::<Decoration>(&engine.ecs)
+        .filter(|(e, _)| e.get::<Position>().unwrap().grid == SHIP && e.id() != kept)
+        .map(|(e, _)| e.id())
+        .collect();
+    for other in others {
+        engine.ecs.despawn(other);
+    }
     let (hx, hy) = SHUTTLE_HELM;
     let player = engine.player().unwrap();
     engine.ecs.entity_mut(player).insert((

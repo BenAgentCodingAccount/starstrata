@@ -14,38 +14,49 @@ pub const STATION_STOCKPILES: [(i16, &[Zone]); 2] = [
     (
         0,
         &[
-            // The storage room's units, west to east.
-            ((68, 100), (70, 100), Fuel), // the reactor fuel
-            ((71, 100), (73, 100), Food),
-            ((74, 100), (75, 100), Fuel),
-            ((76, 100), (79, 100), Materials),
-            ((80, 100), (81, 100), Medical),
-            ((82, 100), (84, 100), All), // EVA gear
-            ((85, 100), (85, 100), Weapons),
-            ((86, 100), (86, 100), All), // EVA gear
+            // The storage room's units: north rack, then south.
+            ((103, 95), (104, 95), Fuel),
+            ((105, 95), (107, 95), Food),
+            ((109, 95), (109, 95), Fuel), // batteries
+            ((110, 95), (113, 95), Materials),
+            ((103, 97), (107, 97), All), // EVA gear
+            ((109, 97), (110, 97), Medical),
+            ((111, 97), (113, 97), Materials),
             // The piles on its floor: steel, cable and machine parts.
-            ((69, 105), (81, 106), Materials),
+            ((103, 99), (112, 100), Materials),
             // The refinery room: ore coming in and what is made of it.
-            ((96, 103), (110, 104), Materials),
-            // The wrench and the ration left in the corridor.
-            ((70, 90), (70, 90), All),
-            ((110, 90), (110, 90), Food),
-            // The medbay's three units, and the galley's row: its first-aid
-            // kit, then food.
-            ((38, 78), (38, 78), Medical),
-            ((38, 80), (38, 80), Medical),
-            ((38, 82), (38, 82), Medical),
-            ((56, 74), (56, 74), Medical),
-            ((57, 74), (61, 74), Food),
+            ((91, 99), (98, 100), Materials),
+            // Engineering's tools.
+            ((77, 100), (80, 100), All),
+            // The armoury's units and tables, and the captain's laser.
+            ((111, 79), (113, 79), Weapons),
+            ((111, 81), (113, 82), Weapons),
+            ((111, 84), (113, 84), Weapons),
+            ((70, 99), (70, 99), Weapons),
+            // The medbay's units and table.
+            ((106, 82), (106, 85), Medical),
+            ((100, 85), (102, 85), Medical),
+            // The galley's row, a first-aid kit first, and its tables.
+            ((74, 79), (74, 79), Medical),
+            ((75, 79), (78, 79), Food),
+            ((76, 81), (78, 82), Food),
+            ((76, 84), (78, 85), Food),
         ],
     ),
     // The reactor hall's units, for the hall's reactors: the first holds a
     // first-aid kit.
     (
         -1,
-        &[((96, 76), (96, 76), Medical), ((97, 76), (100, 76), Fuel)],
+        &[((81, 94), (81, 94), Medical), ((82, 94), (85, 94), Fuel)],
     ),
 ];
 
-/// The shuttle's one unit, which holds its first-aid kit.
-pub const SHUTTLE_STOCKPILES: [Zone; 1] = [((9, 8), (9, 8), Medical)];
+/// The shuttle's: ammunition and reactor fuel in the cockpit's two units,
+/// medicine in the cabin's, and the guns on its table. Nothing aboard keeps
+/// ore: crew unload it into the station.
+pub const SHUTTLE_STOCKPILES: [Zone; 4] = [
+    ((4, 4), (4, 4), Weapons),
+    ((10, 4), (10, 4), Fuel),
+    ((10, 10), (10, 10), Medical),
+    ((8, 9), (9, 9), Weapons),
+];

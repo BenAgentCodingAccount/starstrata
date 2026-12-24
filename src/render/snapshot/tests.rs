@@ -567,19 +567,19 @@ fn through_space_a_room_below_shows_its_roof_and_hides_its_things() {
     let (mut engine, _) = on_the_upper_deck();
     // Engineering's machine on level 0, under Space on level +1.
     let item = engine.defs().new_item(1, 1);
-    engine.spawn_with_id((Position::new(GridId::PRIMARY, 95, 76, 0), item));
+    engine.spawn_with_id((Position::new(GridId::PRIMARY, 76, 95, 0), item));
     let snapshot = build_snapshot(&engine);
     let idx = |x: u16, y: u16| y as usize * snapshot.width as usize + x as usize;
-    assert_eq!(snapshot.see_depth_at(idx(95, 76)), 1);
-    assert!(snapshot.sees_below(idx(95, 76)));
+    assert_eq!(snapshot.see_depth_at(idx(76, 95)), 1);
+    assert!(snapshot.sees_below(idx(76, 95)));
     assert!(
-        !snapshot.roof_at(idx(95, 76)),
+        !snapshot.roof_at(idx(76, 95)),
         "the roof is on the layer below"
     );
     let below = &snapshot.below[0];
-    assert!(below.roof_at(idx(95, 76)));
+    assert!(below.roof_at(idx(76, 95)));
     assert!(
-        below.entities.iter().all(|e| e.position != (95, 76)),
+        below.entities.iter().all(|e| e.position != (76, 95)),
         "the roof hides what is under it"
     );
     // Space over space stays plain space.
@@ -591,12 +591,12 @@ fn a_roof_is_lit_from_above_not_by_the_room_under_it() {
     let (mut engine, _) = on_the_upper_deck();
     engine.tick();
     let snapshot = build_snapshot(&engine);
-    let idx = 76 * snapshot.width as usize + 95;
+    let idx = 95 * snapshot.width as usize + 76;
     let below = &snapshot.below[0];
     assert!(below.roof_at(idx), "engineering's machine, under its roof");
     let grid = engine.grids().primary();
-    let above = grid.level(1).unwrap().light.light(95, 76).level;
-    let room = grid.level(0).unwrap().light.light(95, 76).level;
+    let above = grid.level(1).unwrap().light.light(76, 95).level;
+    let room = grid.level(0).unwrap().light.light(76, 95).level;
     assert!(room > above, "engineering is lit inside");
     let stars = 9 + DEPTH_DIM;
     assert_eq!(below.light[idx], above.max(stars), "or by the stars");

@@ -17,6 +17,7 @@
 //! | `V` | Scrubber | `G` | Oxygen generator |
 //! | `N` | Refinery | `F` | Fabricator |
 //! | `%` | Wall with a cable under it | `U` | Sensor console |
+//! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
@@ -57,6 +58,8 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'S' => TileKind::Storage,
         '%' => return Some((TileKind::Wall, cable, None)),
         '=' => return Some((TileKind::Floor, cable, None)),
+        'P' => return Some((TileKind::Battery, cable, None)),
+        's' => TileKind::Stairs,
         'T' => TileKind::Table,
         'b' => TileKind::Bunk,
         'k' | 'K' | '<' => return Some((TileKind::Locker, cable, None)),
@@ -85,7 +88,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
 /// The way what a plan character stands for faces.
 fn facing(c: char) -> Heading {
     match c {
-        'K' => Heading::N,
+        'K' | 's' => Heading::N,
         '<' => Heading::W,
         _ => Heading::S,
     }

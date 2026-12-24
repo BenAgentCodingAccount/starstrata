@@ -141,7 +141,7 @@ fn new_games_dress_the_player_and_crew_in_their_outfits() {
 #[test]
 fn the_look_window_lists_a_crew_members_gear() {
     let engine = GameEngine::new_demo_scene();
-    let (x, y) = (67, 74); // an engineer's bunk
+    let (x, y) = (85, 81); // an engineer's bunk
     let look = engine.look_at(x, y).expect("in bounds");
     let crew = look.crew.first().expect("an engineer at home");
     let gear: Vec<&str> = crew.gear.iter().map(|(_, item)| item.as_str()).collect();

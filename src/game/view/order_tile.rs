@@ -254,9 +254,9 @@ mod tests {
             tile.unwrap().open_floor
         };
         assert!(open(76, 90), "the corridor");
-        assert!(!open(70, 90), "a wrench lies there");
-        assert!(!open(36, 72), "a wall");
-        assert!(!open(103, 93), "a door");
+        assert!(!open(77, 100), "a wrench lies there");
+        assert!(!open(62, 78), "a wall");
+        assert!(!open(94, 92), "a door");
     }
 
     #[test]

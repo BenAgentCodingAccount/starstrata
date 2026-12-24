@@ -16,7 +16,7 @@ use starstrata::game::world::{TileKind, TileMap, TileState};
 use starstrata::game::GameEngine;
 
 /// A hull wall at the west end of the demo station's corridor.
-const HULL: (u16, u16) = (36, 89);
+const HULL: (u16, u16) = (62, 89);
 
 /// Air on level 0 of the primary grid inside `x` by `y`.
 fn air(

@@ -53,14 +53,14 @@ fn pickup_wrench_in_demo_goes_to_the_active_hand() {
     engine
         .ecs
         .entity_mut(player)
-        .insert(Position::primary(70, 90));
-    let wrench = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        .insert(Position::primary(77, 100));
+    let wrench = ground_item_id_at_player(&mut engine, 1).expect("wrench at 77,100");
     engine.enqueue(PlayerCommand::PickUp {
         item: wrench,
         count: u16::MAX,
     });
     engine.tick();
-    assert!(ground(&mut engine, Position::primary(70, 90), 1).is_empty());
+    assert!(ground(&mut engine, Position::primary(77, 100), 1).is_empty());
     let held = in_slot(&engine, Hand::Left.slot()).expect("in the left hand");
     assert_eq!((held.item_type_id, held.stack_count), (1, 1));
 }
@@ -251,12 +251,12 @@ fn items_456_exist() {
 #[test]
 fn demo_has_three_new_stacks() {
     let mut engine = GameEngine::new_demo_scene();
-    assert_eq!(ground(&mut engine, Position::primary(70, 106), 4), vec![20]);
-    assert_eq!(ground(&mut engine, Position::primary(75, 106), 5), vec![10]);
-    assert_eq!(ground(&mut engine, Position::primary(80, 106), 6), vec![3]);
+    assert_eq!(ground(&mut engine, Position::primary(103, 99), 4), vec![20]);
+    assert_eq!(ground(&mut engine, Position::primary(105, 99), 5), vec![10]);
+    assert_eq!(ground(&mut engine, Position::primary(107, 99), 6), vec![3]);
 }
 
-/// Wrench at (70, 90): the player stands at `(x, y)` facing `f`; whether
+/// Wrench at (77, 100): the player stands at `(x, y)` facing `f`; whether
 /// a pick-up takes it off the ground.
 fn wrench_pickup_from(x: u16, y: u16, f: crate::game::heading::Heading) -> bool {
     let mut engine = GameEngine::new_demo_scene();
@@ -264,8 +264,8 @@ fn wrench_pickup_from(x: u16, y: u16, f: crate::game::heading::Heading) -> bool 
     engine
         .ecs
         .entity_mut(player)
-        .insert((Position::primary(70, 90), f));
-    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 70,90");
+        .insert((Position::primary(77, 100), f));
+    let wrench_id = ground_item_id_at_player(&mut engine, 1).expect("wrench at 77,100");
     engine
         .ecs
         .entity_mut(player)
@@ -285,11 +285,11 @@ fn wrench_pickup_from(x: u16, y: u16, f: crate::game::heading::Heading) -> bool 
 #[test]
 fn pickup_reaches_the_front_cone_only() {
     use crate::game::heading::Heading;
-    assert!(wrench_pickup_from(70, 89, Heading::S), "straight ahead");
-    assert!(wrench_pickup_from(69, 89, Heading::S), "front diagonal");
-    assert!(!wrench_pickup_from(69, 90, Heading::S), "to the side");
-    assert!(!wrench_pickup_from(70, 91, Heading::S), "behind");
-    assert!(!wrench_pickup_from(70, 88, Heading::S), "two tiles away");
+    assert!(wrench_pickup_from(77, 99, Heading::S), "straight ahead");
+    assert!(wrench_pickup_from(76, 99, Heading::S), "front diagonal");
+    assert!(!wrench_pickup_from(76, 100, Heading::S), "to the side");
+    assert!(!wrench_pickup_from(77, 101, Heading::S), "behind");
+    assert!(!wrench_pickup_from(77, 98, Heading::S), "two tiles away");
 }
 
 /// What storage units hold moves through a whole tick, both ways: their
@@ -300,8 +300,8 @@ fn things_go_in_and_out_of_a_storage_unit_in_a_tick() {
     use crate::game::equipment::{EquipSlot, ItemPlace};
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
-    // A pistol, an EVA suit and a ration, in three of the storage room's.
-    for (x, y, kind) in [(85, 100, 85), (84, 100, 27), (70, 100, 2)] {
+    // A pistol, an EVA suit and a ration, in the armoury's and two of the storage room's.
+    for (x, y, kind) in [(111, 79, 85), (103, 97, 27), (105, 95, 2)] {
         let at = Position::primary(x, y);
         *engine.ecs.get_mut::<Position>(player).unwrap() = at.with_xy(x, y + 1);
         let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
@@ -334,8 +334,8 @@ fn a_syringe_fills_from_a_bottle_inside_a_storage_unit() {
     use crate::game::equipment::carried::contents;
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
-    let at = Position::primary(80, 100);
-    *engine.ecs.get_mut::<Position>(player).unwrap() = at.with_xy(80, 101);
+    let at = Position::primary(109, 97);
+    *engine.ecs.get_mut::<Position>(player).unwrap() = at.with_xy(109, 98);
     let unit = crate::game::storage::unit_at(&engine.ecs, at).expect("a unit");
     let find = |kind| {
         let held = contents(&engine.ecs, unit).iter();

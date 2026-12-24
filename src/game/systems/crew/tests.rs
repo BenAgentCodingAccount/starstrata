@@ -172,50 +172,50 @@ fn crew_processing_ordered_by_persist_id() {
 fn crew_door_flow_through_closed_door() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Spawn a crew just west of the closed Door at (103, 93).
-    spawn_crew_at(&mut engine, 102, 90);
+    // Spawn a crew just west of the closed Door at (94, 92).
+    spawn_crew_at(&mut engine, 93, 90);
 
-    // Path from (102, 90) to (103, 100) goes through the closed Door at (103, 93).
+    // Path from (93, 90) to (94, 99) goes through the closed Door at (94, 92).
     let path = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (102, 90),
-        (103, 100),
+        (93, 90),
+        (94, 99),
     )
     .expect("path should exist");
     assert!(
-        path.contains(&(103, 93)),
-        "path must go through the closed Door at (103, 93)"
+        path.contains(&(94, 92)),
+        "path must go through the closed Door at (94, 92)"
     );
 
     // Set the crew's path.
-    set_crew_path(&mut engine, 102, 90, path.clone());
+    set_crew_path(&mut engine, 93, 90, path.clone());
 
     // Door is initially closed.
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: false }),
         "door starts closed"
     );
 
-    // Tick until the crew arrives at (103, 100), recording door state.
-    let crew_entity = crew_entity_at(&mut engine, 102, 90).expect("crew at spawn");
+    // Tick until the crew arrives at (94, 99), recording door state.
+    let crew_entity = crew_entity_at(&mut engine, 93, 90).expect("crew at spawn");
     let mut door_opened = false;
     let mut crew_stepped_on_door = false;
     let mut crew_stepped_past_door = false;
     for _ in 0..1000 {
         let crew_pos = engine.ecs.get::<Position>(crew_entity).map(|p| (p.x, p.y));
-        if crew_pos == Some((103, 93)) {
+        if crew_pos == Some((94, 92)) {
             crew_stepped_on_door = true;
         }
-        if crew_stepped_on_door && crew_pos == Some((103, 94)) {
+        if crew_stepped_on_door && crew_pos == Some((94, 93)) {
             crew_stepped_past_door = true;
         }
-        if crew_pos == Some((103, 100)) {
+        if crew_pos == Some((94, 99)) {
             break;
         }
         engine.tick();
-        let state = engine.tile_map().state(103, 93);
+        let state = engine.tile_map().state(94, 92);
         if state == Some(TileState::Door { open: true }) {
             door_opened = true;
         }
@@ -225,12 +225,12 @@ fn crew_door_flow_through_closed_door() {
     assert!(crew_stepped_on_door, "crew should step onto the door tile");
     assert!(crew_stepped_past_door, "crew should step past the door");
     assert!(
-        crew_at(&mut engine, 103, 100),
-        "crew should arrive at (103, 100)"
+        crew_at(&mut engine, 94, 99),
+        "crew should arrive at (94, 99)"
     );
     // Door should be closed again afterward.
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: false }),
         "door should close after crew passes"
     );
@@ -246,30 +246,30 @@ fn crew_door_flow_through_closed_door() {
 fn crew_door_player_blocks_close() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Spawn a crew just west of the closed Door at (103, 93).
-    spawn_crew_at(&mut engine, 102, 90);
+    // Spawn a crew just west of the closed Door at (94, 92).
+    spawn_crew_at(&mut engine, 93, 90);
     let path = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (102, 90),
-        (103, 100),
+        (93, 90),
+        (94, 99),
     )
     .expect("path should exist");
-    set_crew_path(&mut engine, 102, 90, path);
+    set_crew_path(&mut engine, 93, 90, path);
 
-    // Move the player onto the door tile (103, 93).
+    // Move the player onto the door tile (94, 92).
     let player = engine.player().expect("player exists");
     engine
         .ecs
         .entity_mut(player)
-        .insert(Position::primary(103, 93));
+        .insert(Position::primary(94, 92));
 
     // Tick until the crew reaches the door tile (next to player).
-    let crew_entity = crew_entity_at(&mut engine, 102, 90).expect("crew at spawn");
+    let crew_entity = crew_entity_at(&mut engine, 93, 90).expect("crew at spawn");
     for _ in 0..100 {
         engine.tick();
         let crew_pos = engine.ecs.get::<Position>(crew_entity).map(|p| (p.x, p.y));
-        if crew_pos == Some((102, 93)) {
+        if crew_pos == Some((93, 92)) {
             // Crew is next to the door, door should be open
             break;
         }
@@ -277,7 +277,7 @@ fn crew_door_player_blocks_close() {
 
     // Door should be open (crew opened it).
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: true }),
         "door should be open when crew reaches it"
     );
@@ -286,7 +286,7 @@ fn crew_door_player_blocks_close() {
     // Door should stay open while player is on it.
     engine.tick();
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: true }),
         "door stays open while player stands on it"
     );
@@ -295,17 +295,17 @@ fn crew_door_player_blocks_close() {
     engine
         .ecs
         .entity_mut(player)
-        .insert(Position::primary(103, 92));
+        .insert(Position::primary(94, 91));
 
     // Tick until door closes.
     for _ in 0..20 {
         engine.tick();
-        if engine.tile_map().state(103, 93) == Some(TileState::Door { open: false }) {
+        if engine.tile_map().state(94, 92) == Some(TileState::Door { open: false }) {
             break;
         }
     }
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: false }),
         "door should close after player leaves"
     );
@@ -315,43 +315,43 @@ fn crew_door_player_blocks_close() {
 fn crew_player_opened_door_stays_open() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Player opens the door at (103, 93) via Interact.
+    // Player opens the door at (94, 92) via Interact.
     let player = engine.player().expect("player exists");
     engine
         .ecs
         .entity_mut(player)
-        .insert(Position::primary(102, 93));
+        .insert(Position::primary(93, 92));
     engine.ecs.entity_mut(player).insert(Heading::E);
     engine.enqueue(crate::game::world::PlayerCommand::Interact);
     engine.tick();
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: true }),
         "player opened the door"
     );
 
     // Spawn a crew west of the door with a path through it.
-    spawn_crew_at(&mut engine, 102, 90);
+    spawn_crew_at(&mut engine, 93, 90);
     let path = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (102, 90),
-        (103, 100),
+        (93, 90),
+        (94, 99),
     )
     .expect("path should exist");
-    set_crew_path(&mut engine, 102, 90, path);
+    set_crew_path(&mut engine, 93, 90, path);
 
     // Crew walks through the player-opened door.
     for _ in 0..100 {
         engine.tick();
-        if crew_at(&mut engine, 103, 100) {
+        if crew_at(&mut engine, 94, 99) {
             break;
         }
     }
-    assert!(crew_at(&mut engine, 103, 100), "crew walked through door");
+    assert!(crew_at(&mut engine, 94, 99), "crew walked through door");
     // Door stays open (player opened it, crew doesn't close it).
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: true }),
         "player-opened door stays open after crew passes"
     );
@@ -453,10 +453,10 @@ fn crew_routine_validate_demo_routines() {
 #[test]
 fn crew_at_bunks_at_tick_0() {
     let mut engine = GameEngine::new_demo_scene();
-    // Crew 0: Engineer, home (67, 74)
-    // Crew 1: Engineer, home (71, 74)
-    // Crew 2: Quartermaster, home (75, 74)
-    // Crew 3: Quartermaster, home (79, 74)
+    // Crew 0: Engineer, home (85, 81)
+    // Crew 1: Engineer, home (87, 81)
+    // Crew 2: Quartermaster, home (89, 81)
+    // Crew 3: Quartermaster, home (91, 81)
     let crew_positions: Vec<(u16, u16)> = engine
         .ecs
         .query_filtered::<(&Position, &Crew), bevy_ecs::query::Without<crate::game::test_room::Player>>()
@@ -465,37 +465,37 @@ fn crew_at_bunks_at_tick_0() {
         .collect();
     assert_eq!(crew_positions.len(), 4);
     assert!(
-        crew_positions.contains(&(67, 74)),
-        "crew 0 at home (67, 74)"
+        crew_positions.contains(&(85, 81)),
+        "crew 0 at home (85, 81)"
     );
     assert!(
-        crew_positions.contains(&(71, 74)),
-        "crew 1 at home (71, 74)"
+        crew_positions.contains(&(87, 81)),
+        "crew 1 at home (87, 81)"
     );
     assert!(
-        crew_positions.contains(&(75, 74)),
-        "crew 2 at home (75, 74)"
+        crew_positions.contains(&(89, 81)),
+        "crew 2 at home (89, 81)"
     );
     assert!(
-        crew_positions.contains(&(79, 74)),
-        "crew 3 at home (79, 74)"
+        crew_positions.contains(&(91, 81)),
+        "crew 3 at home (91, 81)"
     );
 }
 
-/// Test that crew #2 (Quartermaster, work at (72, 102)) reaches storage
+/// Test that crew #2 (Quartermaster, work at (104, 101)) reaches storage
 /// within WANDER_RADIUS of work spot after path_len * 3 + 30 ticks.
 #[test]
 fn crew_2_reaches_storage() {
     let mut engine = GameEngine::new_demo_scene();
     crate::game::test_support::know_every_site(&mut engine);
-    // Crew 2 is at index 2 (0-based), home (75, 74), work (72, 102), phase Work, 150 ticks
+    // Crew 2 is at index 2 (0-based), home (89, 81), work (104, 101), phase Work, 150 ticks
     // Find crew 2 entity
     let crew_entity = engine
         .ecs
         .query::<(Entity, &Position, &Crew, &Routine)>()
         .iter(&engine.ecs)
         .find_map(|(e, pos, _, routine)| {
-            if routine.def_index == 2 && pos.x == 75 && pos.y == 74 {
+            if routine.def_index == 2 && pos.x == 89 && pos.y == 81 {
                 Some(e)
             } else {
                 None
@@ -507,8 +507,8 @@ fn crew_2_reaches_storage() {
     let path = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (75, 74),
-        (72, 102),
+        (89, 81),
+        (104, 101),
     )
     .expect("path exists");
     let path_len = path.len();
@@ -520,17 +520,17 @@ fn crew_2_reaches_storage() {
         engine.tick();
     }
 
-    // Verify crew 2 is within WANDER_RADIUS of work spot (72, 102)
+    // Verify crew 2 is within WANDER_RADIUS of work spot (104, 101)
     let crew_pos = engine
         .ecs
         .get::<Position>(crew_entity)
         .expect("crew position");
-    let dx = crew_pos.x as i32 - 72;
-    let dy = crew_pos.y as i32 - 102;
+    let dx = crew_pos.x as i32 - 104;
+    let dy = crew_pos.y as i32 - 101;
     let dist = dx.abs() + dy.abs();
     assert!(
         dist <= crate::game::routine::WANDER_RADIUS as i32,
-        "crew 2 should be within WANDER_RADIUS of (72, 102), was at ({}, {}) dist={}",
+        "crew 2 should be within WANDER_RADIUS of (104, 101), was at ({}, {}) dist={}",
         crew_pos.x,
         crew_pos.y,
         dist
@@ -542,20 +542,20 @@ fn crew_2_reaches_storage() {
     );
 }
 
-/// Test that crew #0 (Engineer, work at (95, 79)) reaches engineering
+/// Test that crew #0 (Engineer, work at (78, 98)) reaches engineering
 /// within WANDER_RADIUS of work spot, then phase flips to Home at tick 300,
 /// and is back at bunk within radius after 580 ticks.
 #[test]
 fn crew_0_work_then_home_cycle() {
     let mut engine = GameEngine::new_demo_scene();
     crate::game::test_support::know_every_site(&mut engine);
-    // Crew 0: def_index=0, home (67, 74), work (95, 79), phase Work, 300 ticks
+    // Crew 0: def_index=0, home (85, 81), work (78, 98), phase Work, 300 ticks
     let crew_entity = engine
         .ecs
         .query::<(Entity, &Position, &Crew, &Routine)>()
         .iter(&engine.ecs)
         .find_map(|(e, pos, _, routine)| {
-            if routine.def_index == 0 && pos.x == 67 && pos.y == 74 {
+            if routine.def_index == 0 && pos.x == 85 && pos.y == 81 {
                 Some(e)
             } else {
                 None
@@ -563,12 +563,12 @@ fn crew_0_work_then_home_cycle() {
         })
         .expect("crew 0 at home");
 
-    // Path from home (67, 74) to work (95, 79)
+    // Path from home (85, 81) to work (78, 98)
     let path_to_work = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (67, 74),
-        (95, 79),
+        (85, 81),
+        (78, 98),
     )
     .expect("path to work exists");
     let path_len_to_work = path_to_work.len();
@@ -579,17 +579,17 @@ fn crew_0_work_then_home_cycle() {
         engine.tick();
     }
 
-    // Verify at work (within WANDER_RADIUS of (95, 79))
+    // Verify at work (within WANDER_RADIUS of (78, 98))
     let crew_pos = engine
         .ecs
         .get::<Position>(crew_entity)
         .expect("crew position");
-    let dx = crew_pos.x as i32 - 95;
-    let dy = crew_pos.y as i32 - 79;
+    let dx = crew_pos.x as i32 - 78;
+    let dy = crew_pos.y as i32 - 98;
     let dist = dx.abs() + dy.abs();
     assert!(
         dist <= crate::game::routine::WANDER_RADIUS as i32,
-        "crew 0 should be within WANDER_RADIUS of work (95, 79), was at ({}, {}) dist={}",
+        "crew 0 should be within WANDER_RADIUS of work (78, 98), was at ({}, {}) dist={}",
         crew_pos.x,
         crew_pos.y,
         dist
@@ -618,12 +618,12 @@ fn crew_0_work_then_home_cycle() {
         "phase should flip to Home at tick 300"
     );
 
-    // Path from work (95, 79) to home (67, 74)
+    // Path from work (78, 98) to home (85, 81)
     let path_to_home = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (95, 79),
-        (67, 74),
+        (78, 98),
+        (85, 81),
     )
     .expect("path to home exists");
     let path_len_to_home = path_to_home.len();
@@ -634,17 +634,17 @@ fn crew_0_work_then_home_cycle() {
         engine.tick();
     }
 
-    // Verify crew 0 is within WANDER_RADIUS of home (67, 74)
+    // Verify crew 0 is within WANDER_RADIUS of home (85, 81)
     let crew_pos = engine
         .ecs
         .get::<Position>(crew_entity)
         .expect("crew position");
-    let dx = crew_pos.x as i32 - 67;
-    let dy = crew_pos.y as i32 - 74;
+    let dx = crew_pos.x as i32 - 85;
+    let dy = crew_pos.y as i32 - 81;
     let dist = dx.abs() + dy.abs();
     assert!(
         dist <= crate::game::routine::WANDER_RADIUS as i32,
-        "crew 0 should be within WANDER_RADIUS of home (67, 74), was at ({}, {}) dist={}",
+        "crew 0 should be within WANDER_RADIUS of home (85, 81), was at ({}, {}) dist={}",
         crew_pos.x,
         crew_pos.y,
         dist
@@ -654,7 +654,7 @@ fn crew_0_work_then_home_cycle() {
              path_len_to_work, path_len_to_home, ticks_to_work, ticks_to_home);
 }
 
-/// Test that crew #0 passes through the engineering doorway at (103, 87).
+/// Test that crew #0 passes through the engineering doorway at (80, 92).
 #[test]
 fn crew_0_passes_engineering_doorway() {
     let mut engine = GameEngine::new_demo_scene();
@@ -664,7 +664,7 @@ fn crew_0_passes_engineering_doorway() {
         .query::<(Entity, &Position, &Crew, &Routine)>()
         .iter(&engine.ecs)
         .find_map(|(e, pos, _, routine)| {
-            if routine.def_index == 0 && pos.x == 67 && pos.y == 74 {
+            if routine.def_index == 0 && pos.x == 85 && pos.y == 81 {
                 Some(e)
             } else {
                 None
@@ -672,20 +672,20 @@ fn crew_0_passes_engineering_doorway() {
         })
         .expect("crew 0 at home");
 
-    // Track if crew passes through (103, 87)
+    // Track if crew passes through (80, 92)
     let mut passed_doorway = false;
     let path_to_work = find_path(
         crate::game::defs::Defs::builtin(),
         engine.tile_map(),
-        (67, 74),
-        (95, 79),
+        (85, 81),
+        (78, 98),
     )
     .expect("path exists");
 
     // Run until crew reaches work
     for _ in 0..path_to_work.len() * 3 + 30 {
         let crew_pos = engine.ecs.get::<Position>(crew_entity).map(|p| (p.x, p.y));
-        if crew_pos == Some((103, 87)) {
+        if crew_pos == Some((80, 92)) {
             passed_doorway = true;
         }
         engine.tick();
@@ -693,7 +693,7 @@ fn crew_0_passes_engineering_doorway() {
 
     assert!(
         passed_doorway,
-        "crew 0 should pass through engineering doorway at (103, 87)"
+        "crew 0 should pass through engineering doorway at (80, 92)"
     );
 }
 
@@ -748,28 +748,28 @@ fn crew_wandering_stays_in_room() {
     }
 }
 
-/// Test that the closed door at (103, 93) stays closed over 3000 ticks
+/// Test that the closed door at (94, 92) stays closed over 3000 ticks
 /// (no crew route through sealed SE room).
 #[test]
 fn sealed_door_stays_closed_3000_ticks() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Verify door at (103, 93) is initially closed
+    // Verify door at (94, 92) is initially closed
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: false }),
-        "door at (103, 93) starts closed"
+        "door at (94, 92) starts closed"
     );
 
     // Run 3000 ticks
     for _ in 0..3000 {
         engine.tick();
         // Door should remain closed
-        let state = engine.tile_map().state(103, 93);
+        let state = engine.tile_map().state(94, 92);
         assert_eq!(
             state,
             Some(TileState::Door { open: false }),
-            "door at (103, 93) should stay closed, got {:?}",
+            "door at (94, 92) should stay closed, got {:?}",
             state
         );
     }
@@ -830,13 +830,13 @@ fn crew_facing_left_step() {
 #[test]
 fn crew_close_their_door_on_items_and_push_them_out() {
     let mut engine = GameEngine::new_demo_scene();
-    let door = Position::primary(103, 93);
+    let door = Position::primary(94, 92);
     let _ = engine
         .tile_map_mut()
-        .set_state(103, 93, TileState::Door { open: true });
+        .set_state(94, 92, TileState::Door { open: true });
     let crew = engine.spawn_with_id((
         crate::game::test_room::Crew,
-        Position::primary(103, 95),
+        Position::primary(94, 94),
         Path(Vec::new()),
         MoveSpeed { ticks_per_step: 3 },
         StepCooldown(0),
@@ -845,7 +845,7 @@ fn crew_close_their_door_on_items_and_push_them_out() {
     let item = engine.spawn_with_id((door, crate::game::items::item_of_kind(1, 3)));
     engine.tick();
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: false })
     );
     assert_eq!(
@@ -1067,9 +1067,9 @@ fn a_door_held_open_behind_a_dock_crossing_is_closed_later() {
 #[test]
 fn crew_remember_and_close_two_doors() {
     let mut engine = GameEngine::new_demo_scene();
-    let a = Position::primary(103, 93);
+    let a = Position::primary(94, 92);
     // A second door, built where the demo has none.
-    let b = Position::primary(100, 95);
+    let b = Position::primary(91, 94);
     engine
         .tile_map_mut()
         .set_tile(b.x, b.y, TileKind::Door)
@@ -1081,7 +1081,7 @@ fn crew_remember_and_close_two_doors() {
     }
     let crew = engine.spawn_with_id((
         crate::game::test_room::Crew,
-        Position::primary(103, 95),
+        Position::primary(94, 94),
         Path(Vec::new()),
         MoveSpeed { ticks_per_step: 3 },
         StepCooldown(0),

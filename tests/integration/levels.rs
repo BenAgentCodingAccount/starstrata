@@ -45,15 +45,15 @@ fn the_demo_station_has_three_levels() {
     let (hx, hy) = UPPER_DECK_HOLE.min;
     assert_eq!(upper.tile(hx, hy), Some(TileKind::Open));
     // The deck has air at the start, like the base level.
-    let air = levels.get(1).unwrap().atmos.mix(80, 84).pressure_pa();
+    let air = levels.get(1).unwrap().atmos.mix(78, 83).pressure_pa();
     assert!(air > 90_000, "upper deck air {air} Pa");
 }
 
 #[test]
 fn taking_up_a_floor_on_the_upper_deck_leaves_a_hole() {
-    // Player on the upper deck, facing the floor at (81, 84).
-    let mut engine = demo_with_player_at(80, 84, 1, Heading::E);
-    let below = tile(&engine, 81, 84, 0);
+    // Player on the upper deck, facing the floor at (79, 83).
+    let mut engine = demo_with_player_at(78, 83, 1, Heading::E);
+    let below = tile(&engine, 79, 83, 0);
     for _ in 0..2 {
         engine.enqueue(PlayerCommand::PlaceSite {
             action: SiteAction::Deconstruct,
@@ -66,9 +66,9 @@ fn taking_up_a_floor_on_the_upper_deck_leaves_a_hole() {
         }
     }
     // Floor, then subfloor, came up: what is left is the Open underlay.
-    assert_eq!(tile(&engine, 81, 84, 1), Some(TileKind::Open));
+    assert_eq!(tile(&engine, 79, 83, 1), Some(TileKind::Open));
     // The level below is untouched.
-    assert_eq!(tile(&engine, 81, 84, 0), below);
+    assert_eq!(tile(&engine, 79, 83, 0), below);
     // The refund landed in the player's hands.
     let player = engine.player().unwrap();
     let held = engine.carried_list(player).len();
@@ -80,11 +80,11 @@ fn taking_up_a_floor_on_the_upper_deck_leaves_a_hole() {
 
 #[test]
 fn items_are_picked_up_only_on_the_players_level() {
-    // Player on the lower deck at (99, 80), facing east.
-    let mut engine = demo_with_player_at(99, 80, -1, Heading::E);
+    // Player on the lower deck at (80, 95), facing east.
+    let mut engine = demo_with_player_at(80, 95, -1, Heading::E);
     let spawn = |engine: &mut GameEngine, z: i16| {
         let item = engine.defs().new_item(1, 1);
-        let e = engine.spawn_with_id((Position::new(GridId::PRIMARY, 100, 80, z), item));
+        let e = engine.spawn_with_id((Position::new(GridId::PRIMARY, 81, 95, z), item));
         engine.ecs.get::<PersistId>(e).unwrap().0
     };
     let above = spawn(&mut engine, 0);
@@ -114,8 +114,8 @@ fn items_are_picked_up_only_on_the_players_level() {
 #[test]
 fn air_escapes_only_from_the_breached_level() {
     let mut engine = GameEngine::new_demo_scene();
-    // Breach the lower deck's west wall into space.
-    let wall = (LOWER_DECK.min.0, 80);
+    // Breach the lower deck's east wall, far from the ladder, into space.
+    let wall = (LOWER_DECK.max.0, 98);
     let lower = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
     lower
         .tile_map
@@ -123,7 +123,7 @@ fn air_escapes_only_from_the_breached_level() {
         .unwrap();
     let pressure = |engine: &GameEngine, z: i16| {
         let level = engine.grids().primary().level(z).unwrap();
-        level.atmos.mix(wall.0 + 1, wall.1).pressure_pa()
+        level.atmos.mix(wall.0 - 1, wall.1).pressure_pa()
     };
     let level0_before = pressure(&engine, 0);
     for _ in 0..60 {
@@ -145,12 +145,12 @@ fn power_and_light_stay_on_their_level() {
         let lower = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
         lower
             .tile_map
-            .lay(96, 82, starstrata::game::world::SubfloorKind::Cable)
+            .lay(78, 95, starstrata::game::world::SubfloorKind::Cable)
             .unwrap();
-        lower.tile_map.set_tile(97, 82, TileKind::Lamp).unwrap();
+        lower.tile_map.set_tile(79, 95, TileKind::Lamp).unwrap();
     }
     engine.spawn_with_id((
-        Position::new(GridId::PRIMARY, 95, 82, -1),
+        Position::new(GridId::PRIMARY, 76, 95, -1),
         Decoration { kind: 1 },
     ));
     let level0_powered = engine
@@ -164,10 +164,10 @@ fn power_and_light_stay_on_their_level() {
     engine.tick();
     let lower = engine.grids().primary().level(-1).unwrap();
     assert!(
-        lower.power.powered.contains(&(97, 82)),
+        lower.power.powered.contains(&(79, 95)),
         "the lamp is powered"
     );
-    assert!(lower.light.light(97, 82).level > 0, "and lights the deck");
+    assert!(lower.light.light(79, 95).level > 0, "and lights the deck");
     let base = engine.grids().primary().level(0).unwrap();
     assert_eq!(base.power.powered, level0_powered);
 }
@@ -179,7 +179,7 @@ fn crew_paths_stay_on_their_level_and_never_cross_open() {
     let path = find_path_across(
         engine.grids(),
         engine.defs(),
-        on(93, 80, -1),
+        on(76, 95, -1),
         on(LADDER.0, LADDER.1, -1),
     )
     .expect("the lower deck is one room");
@@ -201,7 +201,7 @@ fn crew_paths_stay_on_their_level_and_never_cross_open() {
 
 #[test]
 fn the_view_follows_the_players_level() {
-    let engine = demo_with_player_at(80, 84, 1, Heading::S);
+    let engine = demo_with_player_at(78, 83, 1, Heading::S);
     let snapshot = build_snapshot(&engine);
     assert_eq!(snapshot.level, 1);
     let (hx, hy) = UPPER_DECK_HOLE.min;
@@ -318,8 +318,8 @@ fn crew_paths_use_the_ladder_and_the_stairs() {
     let path = find_path_across(
         engine.grids(),
         engine.defs(),
-        on(93, 80, -1),
-        on(lx - 3, ly, 0),
+        on(76, 95, -1),
+        on(lx + 3, ly - 1, 0),
     )
     .expect("the ladder joins the lower deck to engineering");
     let up = path.iter().position(|p| p.z == 0).expect("reaches level 0");
@@ -329,8 +329,8 @@ fn crew_paths_use_the_ladder_and_the_stairs() {
     let path = find_path_across(
         engine.grids(),
         engine.defs(),
-        on(sx, sy + 2, 0),
-        on(80, 76, 1),
+        on(sx, sy + 1, 0),
+        on(80, 80, 1),
     )
     .expect("the stairs join the quarters to the upper deck");
     let up = path
@@ -356,7 +356,7 @@ fn a_crew_member_walks_a_path_up_the_ladder() {
         .map(|(e, _)| e)
         .next()
         .expect("the demo has crew");
-    let start = Position::new(GridId::PRIMARY, lx - 2, ly, -1);
+    let start = Position::new(GridId::PRIMARY, lx + 3, ly - 2, -1);
     let goal = Position::new(GridId::PRIMARY, lx, ly - 2, 0);
     *engine.ecs.get_mut::<Position>(crew).unwrap() = start;
     let path = find_path_across(engine.grids(), engine.defs(), start, goal).unwrap();
@@ -395,14 +395,14 @@ fn the_snapshot_draws_each_ladder_end_by_what_it_joins() {
 #[test]
 fn a_breach_below_drains_the_upper_deck_through_its_hole() {
     let mut engine = GameEngine::new_demo_scene();
-    // Breach the crew quarters' west hull on level 0.
+    // Breach the crew quarters' north hull on level 0.
     engine
         .grids_mut()
         .primary_mut()
         .level_mut(0)
         .unwrap()
         .tile_map
-        .set_tile(64, 80, TileKind::Floor)
+        .set_tile(86, 78, TileKind::Floor)
         .unwrap();
     // The upper deck at its hole, and at a corner far from it.
     let (hx, hy) = UPPER_DECK_HOLE.min;
@@ -412,7 +412,7 @@ fn a_breach_below_drains_the_upper_deck_through_its_hole() {
     };
     let lower_deck = |engine: &GameEngine| {
         let level = engine.grids().primary().level(-1).unwrap();
-        level.atmos.mix(100, 80).pressure_pa()
+        level.atmos.mix(81, 95).pressure_pa()
     };
     let (upper_before, lower_before) = (upper(&engine, hx, hy), lower_deck(&engine));
     for _ in 0..300 {
@@ -420,7 +420,7 @@ fn a_breach_below_drains_the_upper_deck_through_its_hole() {
     }
     // The quarters vent slowly (a big room), and the deck follows them
     // through the hole, from the hole outward.
-    let (at_hole, corner) = (upper(&engine, hx, hy), upper(&engine, 86, 85));
+    let (at_hole, corner) = (upper(&engine, hx, hy), upper(&engine, 74, 86));
     assert!(at_hole < upper_before, "the deck vents down its hole");
     assert!(
         at_hole < corner,
@@ -475,7 +475,7 @@ fn the_player_under_the_hole_lights_the_deck_above() {
 
 // ---- Doors and work across levels ----
 
-/// The demo scene with a closed door on the stairs' landing, `(70, 83)` on
+/// The demo scene with a closed door on the stairs' landing, `(84, 84)` on
 /// level +1.
 fn demo_with_door_on_landing() -> (GameEngine, Position) {
     let mut engine = GameEngine::new_demo_scene();
@@ -589,8 +589,8 @@ fn crew_close_a_door_left_on_the_level_above() {
 
 #[test]
 fn work_goes_on_only_from_the_sites_own_level() {
-    // Start taking up the upper deck's floor at (81, 84).
-    let mut engine = demo_with_player_at(80, 84, 1, Heading::E);
+    // Start taking up the upper deck's floor at (79, 83).
+    let mut engine = demo_with_player_at(78, 83, 1, Heading::E);
     engine.enqueue(PlayerCommand::PlaceSite {
         action: SiteAction::Deconstruct,
     });
@@ -599,20 +599,20 @@ fn work_goes_on_only_from_the_sites_own_level() {
         engine
             .construction_sites_on(GridId::PRIMARY, z)
             .into_iter()
-            .find(|s| (s.0, s.1) == (81, 84))
+            .find(|s| (s.0, s.1) == (79, 83))
             .map(|s| s.3)
     };
     let upper = progress(&mut engine, 1).expect("the site is placed");
     // A site at the same tile one level down, and the player there.
     engine.spawn_with_id((
-        Position::new(GridId::PRIMARY, 81, 84, 0),
+        Position::new(GridId::PRIMARY, 79, 83, 0),
         ConstructionSite {
             action: SiteAction::Deconstruct,
             progress: 0,
         },
     ));
     let player = engine.player().unwrap();
-    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(GridId::PRIMARY, 80, 84, 0);
+    *engine.ecs.get_mut::<Position>(player).unwrap() = Position::new(GridId::PRIMARY, 78, 83, 0);
     for _ in 0..3 {
         engine.tick();
     }

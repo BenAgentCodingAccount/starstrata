@@ -187,16 +187,16 @@ fn snapshot_atmos_readout_demo() {
     let snapshot = build_snapshot(&engine);
     let width = engine.tile_map().width() as usize;
 
-    // (100, 80) is inside the hull: ~101.3 kPa, 20 °C.
+    // (78, 98) is inside the hull: ~101.3 kPa, 20 °C.
     let idx = 80 * width + 100;
     assert!(
         (101_000..=102_000).contains(&snapshot.atmos.pressure_pa[idx]),
-        "pressure at (100, 80) = {}",
+        "pressure at (78, 98) = {}",
         snapshot.atmos.pressure_pa[idx]
     );
     assert_eq!(
         snapshot.atmos.temperature_ck[idx], 29_315,
-        "temperature at (100, 80)"
+        "temperature at (78, 98)"
     );
 
     // (10, 10) is Space: no air.

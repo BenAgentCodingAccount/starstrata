@@ -129,7 +129,7 @@ mod tests {
     #[test]
     fn a_right_click_on_a_thing_has_the_menu() {
         let mut s = free();
-        let wrench = s.on(Position::primary(70, 90));
+        let wrench = s.on(Position::primary(77, 100));
         s.click(wrench, true);
         assert!(s.ui.screens.any_open());
         assert!(orders(&s).iter().all(|&n| n == 0));
@@ -145,7 +145,7 @@ mod tests {
         s.send(&[I::Free(FreeKey::Cancel)]);
         assert!(!s.ui.build.active());
         // Another of the station's wall under the mouse.
-        let wall = s.on(Position::primary(80, 87));
+        let wall = s.on(Position::primary(82, 88));
         s.point(wall);
         s.send(&[I::Free(FreeKey::Another)]);
         assert!(matches!(s.ui.build.tool, BuildTool::Place(_)));

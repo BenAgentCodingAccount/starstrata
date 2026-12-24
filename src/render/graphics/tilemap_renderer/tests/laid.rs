@@ -80,10 +80,10 @@ fn cable_mask_joins_a_cable_hidden_under_a_plate() {
 fn cable_mask_on_demo_snapshot() {
     let engine = GameEngine::new_demo_scene();
     let snap = build_snapshot(&engine);
-    assert_eq!(cable_at(&snap, 103, 80), 5);
-    assert_eq!(cable_at(&snap, 103, 77), 15);
-    assert_eq!(cable_at(&snap, 95, 77), 3);
-    assert_eq!(cable_at(&snap, 111, 77), 9);
+    assert_eq!(cable_at(&snap, 73, 94), 5);
+    assert_eq!(cable_at(&snap, 73, 96), 7);
+    assert_eq!(cable_at(&snap, 73, 101), 3);
+    assert_eq!(cable_at(&snap, 87, 101), 9);
 }
 
 #[test]

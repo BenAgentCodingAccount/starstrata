@@ -162,7 +162,10 @@ fn the_station_holds_a_full_load_of_fuel_for_every_reactor() {
         .filter(|(e, _)| e.get::<Position>().is_some_and(|p| p.grid.0 == 0))
         .filter_map(|(_, d)| fuel_def(engine.defs(), d.kind))
         .collect();
-    assert_eq!(reactors.len(), 18);
+    assert_eq!(
+        reactors.len(),
+        1 + crate::game::demo_levels::HALL_REACTORS.len()
+    );
     let stock = crate::game::demo_scene::STOCK;
     let held = |kind: u16| -> u32 {
         let of_kind = stock.iter().filter(|s| s.2 == kind);

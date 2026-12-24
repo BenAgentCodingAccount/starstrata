@@ -402,21 +402,22 @@ mod tests {
 
         let status = engine.power_status();
         // One network: every room's cable run, joined through the corridor,
-        // with engineering's reactor and, through the riser, the reactor
-        // hall's 17 below, and the decks' lights.
+        // with engineering's reactor and, through the risers, the reactor
+        // hall's 18 below, and the decks' lights.
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
-        assert_eq!(net.supply, 18 * 20);
-        // 5 machines x 8, the telescope (3) and its console (2), the medbay's sleeper (6) and body scanner (4),
-        // the storage room's recharger (4), the refinery (40), the fabricator (2), 14 scrubbers x 1 and 6 oxygen
-        // generators x 2 (the decks' too), 65 wall lights here and 14 on
+        assert_eq!(net.supply, 19 * 20);
+        // 4 machines x 8, the telescope and passive radar (3 each), the active radar (4) and
+        // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
+        // the refinery (40), the fabricator (2), 19 scrubbers x 1 and 12 oxygen
+        // generators x 2 (the decks' too), 54 wall lights here and 19 on
         // the decks x 2.
         assert_eq!(
             net.demand,
-            5 * 8 + 3 + 2 + 6 + 4 + 4 + 40 + 2 + 14 + 6 * 2 + (65 + 14) * 2
+            4 * 8 + 3 + 3 + 4 + 2 * 2 + 6 + 4 + 2 * 4 + 40 + 2 + 19 + 12 * 2 + (54 + 19) * 2
         );
-        assert_eq!((net.machines, net.powered_machines), (32, 32));
-        assert_eq!(status.powered.len(), 28);
+        assert_eq!((net.machines, net.powered_machines), (46, 46));
+        assert_eq!(status.powered.len(), 41);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()
@@ -457,26 +458,26 @@ mod tests {
         engine
     }
 
-    /// [`quiet_lower_deck`] with a lamp at (97, 82), cabled east to
-    /// (99, 82), and a riser at (100, 82) on level −1. With `upper`, a
-    /// riser at (100, 82) on level 0 too, cabled east to engineering's
-    /// network at (103, 82).
+    /// [`quiet_lower_deck`] with a lamp at (80, 98), cabled east to
+    /// (82, 98), and a riser at (83, 98) on level −1. With `upper`, a
+    /// riser at (83, 98) on level 0 too, cabled east to engineering's
+    /// network at (86, 98).
     fn lower_deck_lamp(upper: bool) -> GameEngine {
         let mut engine = quiet_lower_deck();
         let grid = engine.grids_mut().primary_mut();
         let lower = &mut grid.level_mut(-1).unwrap().tile_map;
-        lower.set_tile(97, 82, TileKind::Lamp).unwrap();
-        for x in 98..=99 {
+        lower.set_tile(80, 98, TileKind::Lamp).unwrap();
+        for x in 81..=82 {
             lower
-                .lay(x, 82, crate::game::world::SubfloorKind::Cable)
+                .lay(x, 98, crate::game::world::SubfloorKind::Cable)
                 .unwrap();
         }
-        lower.set_tile(100, 82, TileKind::CableRiser).unwrap();
+        lower.set_tile(83, 98, TileKind::CableRiser).unwrap();
         if upper {
             let base = &mut grid.level_mut(0).unwrap().tile_map;
-            base.set_tile(100, 82, TileKind::CableRiser).unwrap();
-            for x in 101..=102 {
-                base.lay(x, 82, crate::game::world::SubfloorKind::Cable)
+            base.set_tile(83, 98, TileKind::CableRiser).unwrap();
+            for x in 84..=85 {
+                base.lay(x, 98, crate::game::world::SubfloorKind::Cable)
                     .unwrap();
             }
         }
@@ -488,7 +489,7 @@ mod tests {
     fn a_riser_pair_carries_power_between_levels() {
         let lit = |engine: &GameEngine| {
             let lower = engine.grids().primary().level(-1).unwrap();
-            lower.power.powered.contains(&(97, 82))
+            lower.power.powered.contains(&(80, 98))
         };
         assert!(!lit(&lower_deck_lamp(false)), "a lone riser joins nothing");
         let engine = lower_deck_lamp(true);
@@ -510,14 +511,14 @@ mod tests {
             .level_mut(-1)
             .unwrap()
             .tile_map;
-        lower.set_tile(100, 80, TileKind::Lamp).unwrap();
+        lower.set_tile(83, 96, TileKind::Lamp).unwrap();
         lower
-            .lay(100, 81, crate::game::world::SubfloorKind::Cable)
+            .lay(83, 97, crate::game::world::SubfloorKind::Cable)
             .unwrap();
         engine.tick();
         let lower = &engine.grids().primary().level(-1).unwrap().power;
         assert_eq!(lower.networks.len(), 2, "two networks below");
-        assert!(lower.powered.contains(&(97, 82)), "the west lamp");
-        assert!(lower.powered.contains(&(100, 80)), "and the north lamp");
+        assert!(lower.powered.contains(&(80, 98)), "the west lamp");
+        assert!(lower.powered.contains(&(83, 96)), "and the north lamp");
     }
 }
