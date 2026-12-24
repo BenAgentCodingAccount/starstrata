@@ -69,7 +69,7 @@ fn has_chamber(defs: &Defs, gun: &GunDef) -> bool {
 /// The most rounds (or shots) that feed `gun`, the chamber's not counted.
 pub fn feed_holds(defs: &Defs, gun: &GunDef) -> u32 {
     match gun.feed {
-        GunFeed::Loose { holds, .. } => holds,
+        GunFeed::Loose { holds, .. } | GunFeed::Own { holds, .. } => holds,
         GunFeed::Clip { .. } => defs.clip_of(gun).map_or(0, |c| c.holds),
     }
 }
@@ -121,7 +121,14 @@ pub(super) fn recharge(world: &mut World, item: Entity) -> bool {
     let cell = gun_def(world, item)
         .and_then(|g| defs.clip_of(g))
         .filter(|c| c.round.is_none());
-    let (Some(holds), Some(mut load)) = (cell.map(|c| c.holds), gun_load(world, item)) else {
+    cell.map(|c| c.holds)
+        .is_some_and(|holds| add_shot(world, item, holds))
+}
+
+/// Put one shot back into the gun `item`, which holds `holds`. False when
+/// it is full or has nothing in it to charge.
+pub(super) fn add_shot(world: &mut World, item: Entity, holds: u32) -> bool {
+    let Some(mut load) = gun_load(world, item) else {
         return false;
     };
     let Some(left) = load.fed.filter(|&left| left < holds) else {
@@ -318,6 +325,7 @@ pub fn has_ammo_for(world: &World, who: Entity, gun: Entity) -> bool {
             kind(world, item) == Some(clip) && rounds(world, item).is_some_and(|n| n > 0)
         }
         GunFeed::Loose { item: round, .. } => kind(world, item) == Some(round),
+        GunFeed::Own { .. } => false,
     };
     carried(world, who).into_iter().any(|c| feeds(c.item))
 }
@@ -349,6 +357,7 @@ pub fn loaded_mass_g(world: &World, item: Entity) -> u64 {
     if let (Some(gun), Some(load)) = (gun_def(world, item), gun_load(world, item)) {
         let fed = u64::from(load.fed.unwrap_or(0));
         return match gun.feed {
+            GunFeed::Own { .. } => 0,
             GunFeed::Loose { item, .. } => fed * mass(item),
             GunFeed::Clip { item } => {
                 let round = defs.clip_of(gun).and_then(|c| c.round).map_or(0, mass);

@@ -5,19 +5,24 @@ from kit import *
 
 from .people import ROWS
 
-GUNS = ("pistol", "taser", "dart_gun")
+# A gun from on top or end on: its colour, its muzzle's, how thick it is and
+# how long.
+LOOKS = {
+    "pistol": (GUN, STEEL, 3, 8), "taser": (YELLOW, GUN, 4, 8), "dart_gun": (ORANGE, BLUE, 4, 8),
+    "rifle": (OLIVE, GUN, 3, 13), "laser_rifle": (WHITE, RED, 4, 13), "shotgun": (BROWN, GUN, 4, 12),
+    "submachine_gun": (GUN, STEEL, 4, 10), "antique_laser": (YELLOW, RED, 4, 8),
+    "plasma_cutter": (ORANGE, TEAL, 5, 8),
+}
+GUNS = tuple(LOOKS)
 
 # Where each hand is, by heading: (left, right).
 HANDS = {"s": ((24, 29), (8, 29)), "n": ((8, 29), (24, 29)), "e": ((20, 28), (18, 30))}
 
-# A gun from on top or end on: its colour, its muzzle's and how thick it is.
-LOOKS = {"pistol": (GUN, STEEL, 3), "taser": (YELLOW, GUN, 4), "dart_gun": (ORANGE, BLUE, 4)}
-
 
 def _end_on(c, name, x, y, h):
     """A gun pointing down the picture (`s`) or up it, its hand end at (x, y)."""
-    ramp, tip, w = LOOKS[name]
-    long, left = 8, round(x - w / 2)
+    ramp, tip, w, long = LOOKS[name]
+    left = round(x - w / 2)
     top = round(y) if h == "s" else round(y) - long
     c.bar(left, top, left + w, top + long, ramp, 4)
     muzzle = top + long - 2 if h == "s" else top

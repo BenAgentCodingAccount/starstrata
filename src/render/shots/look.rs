@@ -77,6 +77,18 @@ const LASER: ShotLook = ShotLook {
     hit: Hit::Zap,
 };
 
+/// A cutter's jet of plasma: short, thick and blue-green.
+const PLASMA: ShotLook = ShotLook {
+    bolt: (150, 255, 225, 255),
+    glow: true,
+    edge: Some((16, 130, 120, 180)),
+    size: (12 * PX, 4 * PX),
+    tracer: 20 * PX,
+    flash: Some((8, [120, 255, 215])),
+    light: Some((7, [120, 255, 215])),
+    hit: Hit::Zap,
+};
+
 const DART: ShotLook = ShotLook {
     bolt: (74, 112, 196, 255),
     glow: false,
@@ -90,12 +102,15 @@ const DART: ShotLook = ShotLook {
 
 impl ShotLook {
     /// The look of the shots of `weapon`: electric when they tire people
-    /// out, a laser when they burn, a plain dart when they do no damage, else a bullet.
+    /// out, plasma when they burn and are made to cut through things, else
+    /// a laser when they burn, a plain dart when they do no damage, else a
+    /// bullet.
     pub fn of(defs: &Defs, weapon: Weapon) -> Option<Self> {
         let shot = weapon.shot(defs)?;
         Some(match shot.kind {
             DamageKind::Stamina => ELECTRIC,
             _ if shot.damage == 0 => DART,
+            DamageKind::Burn if shot.demolition_pct > 100 => PLASMA,
             DamageKind::Burn => LASER,
             _ => BULLET,
         })

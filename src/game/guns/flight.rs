@@ -373,7 +373,12 @@ pub(in crate::game) fn strike(
         log::hit(world, shot, who, part, &landed);
         let by = crate::game::jobs::by_id(world, shot.shooter);
         if let Some(by) = by.filter(|&by| are_hostile(world, by, who)) {
-            practise(world, by, Work::Shooting, Amount::Done);
+            // Each pellet teaches a little, so a blast is no six hits.
+            let amount = match shot.weapon.scatters(world.resource::<Defs>()) {
+                true => Amount::Tick,
+                false => Amount::Done,
+            };
+            practise(world, by, Work::Shooting, amount);
         }
     }
     if def.stagger_ticks > 0 {

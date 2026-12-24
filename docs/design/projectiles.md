@@ -25,6 +25,14 @@ Space Station 13-style guns: held in a hand, raised into a two-handed stance, ai
 15. **Visuals:** a bolt with a short tracer, a muzzle flash of real light, impact sparks and dust, bullet holes that fade, blood on brute hits. The cursor becomes a crosshair with a ring sized to the current spread. A screen kick on firing only for guns flagged as hard to control, later.
 16. **Crew** only take the damage at first; fleeing, cover and shooting back are a later AI change.
 
+17. **More guns** (settled 2026-12-24):
+   - *Rifle*: far and hard, 20-round magazine; poor in one hand.
+   - *Laser rifle*: near-instant burning bolts from a weapon cell, no recoil.
+   - *Shotgun*: shells loaded by hand; one shell is six pellets (`pellets`, `pellet_spread`), deadly close and weak far off. The activity log tells of each pellet that hits and none that misses; each teaches as little as a trigger pull.
+   - *Submachine gun*: fast and weak, 30 pistol rounds, good in one hand.
+   - *Antique laser*, the captain's: a charge of its own that comes back by itself (`GunFeed::Own`), so it takes no ammunition.
+   - *Plasma cutter*: reaches three tiles and cuts through walls, doors and windows (`demolition_pct`); a cell is just over one wall.
+
 ## Build order
 
 0. Batch-4 art prompt (`docs/art/gemini-prompt-batch4.md`); the art is in (`art/batch4/`).

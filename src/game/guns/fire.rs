@@ -1,6 +1,7 @@
 //! Pulling the trigger (`docs/design/projectiles.md`, decisions 3, 4 and
 //! 6): the shot leaves towards the exact point aimed at, off it by a random
-//! angle within the spread, and its recoil adds to the next one's.
+//! angle within the spread, and its recoil adds to the next one's. A gun
+//! with pellets lets several go at once, each off by an angle of its own.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
@@ -91,7 +92,9 @@ pub fn fire(
             meant: ids[1],
             from,
         };
-        strike(world, &told, person.entity, part, &def.shot);
+        for _ in 0..def.pellets {
+            strike(world, &told, person.entity, part, &def.shot);
+        }
         let flew = ShotTrace {
             weapon: Weapon::Gun(kind),
             sector,
@@ -111,11 +114,21 @@ pub fn fire(
     }
 
     let turn = stray(world, spread);
+    let turns: Vec<u16> = (0..def.pellets)
+        .map(|_| match def.pellet_spread {
+            0 => turn,
+            apart => turn.wrapping_add(stray(world, apart)),
+        })
+        .collect();
     let shooter = world.get::<PersistId>(who).map_or(0, |id| id.0);
     let by = (Weapon::Gun(kind), shooter);
     let defs = world.resource::<Defs>();
-    let shot = leaving(defs, grids, by, from, off, turn).ok_or(FireRefusal::NoGun)?;
-    let_fly(world, grids, Projectile { aimed, ..shot });
+    let shots: Option<Vec<Projectile>> = (turns.into_iter())
+        .map(|turn| leaving(defs, grids, by, from, off, turn))
+        .collect();
+    for shot in shots.ok_or(FireRefusal::NoGun)? {
+        let_fly(world, grids, Projectile { aimed, ..shot });
+    }
     Ok(())
 }
 

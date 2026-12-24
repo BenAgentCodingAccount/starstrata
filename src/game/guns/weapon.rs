@@ -22,4 +22,15 @@ impl Weapon {
             Weapon::LaserTurret => Some(&defs.turret().shot),
         }
     }
+
+    /// Whether what it fires is one of several pellets that left at once.
+    pub fn scatters(self, defs: &Defs) -> bool {
+        match self {
+            Weapon::Gun(item) => {
+                let gun = defs.item(item).and_then(|d| d.gun.as_ref());
+                gun.is_some_and(|g| g.pellets > 1)
+            }
+            Weapon::LaserTurret => false,
+        }
+    }
 }

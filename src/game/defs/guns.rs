@@ -20,6 +20,17 @@ pub struct GunDef {
     pub shot_ticks: u16,
     /// What it shoots.
     pub shot: ShotDef,
+    /// How many of them leave at once for one round. Default 1.
+    #[serde(default = "one")]
+    pub pellets: u8,
+    /// How far apart they scatter to either side, in hundredths of a
+    /// degree, besides the gun's own spread. Default 0.
+    #[serde(default)]
+    pub pellet_spread: u32,
+}
+
+fn one() -> u8 {
+    1
 }
 
 /// One shot, from the muzzle to what it hits.
@@ -81,13 +92,21 @@ pub enum GunFeed {
         /// Most it holds.
         holds: u32,
     },
+    /// Its own charge, which nothing loads and which comes back by itself.
+    Own {
+        /// Most shots it holds.
+        holds: u32,
+        /// Ticks for each shot to come back.
+        recharge_ticks: u32,
+    },
 }
 
 impl GunFeed {
-    /// The item kind that loads it.
-    pub fn item(self) -> u16 {
+    /// The item kind that loads it, if one does.
+    pub fn item(self) -> Option<u16> {
         match self {
-            GunFeed::Clip { item } | GunFeed::Loose { item, .. } => item,
+            GunFeed::Clip { item } | GunFeed::Loose { item, .. } => Some(item),
+            GunFeed::Own { .. } => None,
         }
     }
 }
@@ -107,7 +126,7 @@ impl Defs {
     pub fn clip_of(&self, gun: &GunDef) -> Option<&ClipDef> {
         match gun.feed {
             GunFeed::Clip { item } => self.item(item)?.clip.as_ref(),
-            GunFeed::Loose { .. } => None,
+            GunFeed::Loose { .. } | GunFeed::Own { .. } => None,
         }
     }
 
@@ -141,6 +160,9 @@ impl Defs {
         if gun.shot_ticks == 0 || gun.shot.speed == 0 || gun.shot.range == 0 {
             return Some("gun needs shot_ticks, a speed and a range");
         }
+        if gun.pellets == 0 {
+            return Some("gun needs a pellet to shoot");
+        }
         let left = [gun.shot.drops, gun.shot.casing];
         if left.into_iter().flatten().any(|i| self.item(i).is_none()) {
             return Some("shot leaves an unknown item");
@@ -149,7 +171,12 @@ impl Defs {
             GunFeed::Clip { item } if self.item(item)?.clip.is_none() => {
                 Some("gun is fed by an item with no clip")
             }
-            GunFeed::Loose { holds: 0, .. } => Some("gun must hold something"),
+            GunFeed::Loose { holds: 0, .. } | GunFeed::Own { holds: 0, .. } => {
+                Some("gun must hold something")
+            }
+            GunFeed::Own {
+                recharge_ticks: 0, ..
+            } => Some("gun needs recharge_ticks"),
             _ => None,
         }
     }
@@ -172,6 +199,15 @@ mod tests {
         assert!(check("Pistol", |d| d.max_stack = 2).is_err());
         let fed_by = |item| GunFeed::Clip { item };
         assert!(check("Pistol", |d| d.gun.as_mut().unwrap().feed = fed_by(1)).is_err());
+        assert!(check("Shotgun", |d| d.gun.as_mut().unwrap().pellets = 0).is_err());
+        let own = |holds, recharge_ticks| GunFeed::Own {
+            holds,
+            recharge_ticks,
+        };
+        for (feed, good) in [(own(5, 5), true), (own(0, 5), false), (own(5, 0), false)] {
+            let fed = check("Pistol", |d| d.gun.as_mut().unwrap().feed = feed);
+            assert_eq!(fed.is_ok(), good, "{feed:?}");
+        }
         let clip = |holds, round| Some(ClipDef { holds, round });
         assert!(check("Pistol", |d| d.clip = clip(5, None)).is_err());
         assert!(check("Pistol Magazine", |d| d.clip = clip(0, None)).is_err());

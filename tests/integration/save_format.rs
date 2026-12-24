@@ -478,6 +478,8 @@ fn sample_defs() -> starstrata::game::Defs {
                     drops: Some(1),
                     casing: Some(1),
                 },
+                pellets: 6,
+                pellet_spread: 5,
             }),
             clip: Some(starstrata::game::defs::ClipDef {
                 holds: 12,
@@ -1277,6 +1279,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (84, 0x0332_9298_74f9_d25c),
     // 85: floor paint (`paint.ron`, `LevelRecord::tile_paint`).
     (85, 0x7a81_2cdd_d29b_bd1d),
+    // 86: pellets (`GunDef::pellets`, `pellet_spread`), guns that charge
+    // themselves (`GunFeed::Own`).
+    (86, 0xf3242ccf42c5d286),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
