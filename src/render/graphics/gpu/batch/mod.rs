@@ -199,6 +199,9 @@ pub struct FrameBatch {
     /// Every drawn layer's light, for quads lit per pixel (empty when
     /// smooth lighting is off).
     pub light: Arc<LightAtlas>,
+    /// How many of `quads`, from the start, are as they were, where they
+    /// were, in the last frame ([`BatchCache::reuse`]); all of the world.
+    pub same_quads: usize,
     /// How many of `quads`, from the start, are the world (the rest are UI
     /// and text, drawn over any effects).
     pub world_quads: usize,
@@ -260,20 +263,21 @@ pub fn build_frame_with(
     camera: &Camera,
     known_glyph: &dyn Fn(u64) -> bool,
 ) -> Result<FrameBatch, GraphicsError> {
-    let mut batch = FrameBatch {
-        quads: cache.quads(),
-        ..FrameBatch::default()
-    };
-    push_background(assets, snapshot, camera, &mut batch.quads);
+    let mut batch = FrameBatch::default();
+    let mut quads = cache.begin_quads();
+    cache.push_background(assets, snapshot, camera, &mut quads);
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
     let mut layers = layers_back_to_front(&others, &own, Uprights::own(&snapshot.grids));
     batch.light = cache.begin(assets, &mut layers, !assets.per_tile_light);
-    let quads = &mut batch.quads;
+    let mut above = Vec::new();
     for (i, l) in layers.iter().enumerate() {
-        cache.push_ground(assets, i, l, camera, quads);
-        push_above(assets, l, camera, quads);
+        cache.push_ground(assets, i, l, camera, &mut quads);
+        above.clear();
+        push_above(assets, l, camera, &mut above);
+        quads.push(&above);
     }
+    (batch.quads, batch.same_quads) = quads.done();
     push_dabs(&snapshot.shots, Pose::IDENTITY, &mut batch.quads);
     if let Some(field) = &snapshot.grids.sight {
         push_sight(field, camera, &mut batch.quads);
@@ -281,7 +285,8 @@ pub fn build_frame_with(
     batch.world_quads = batch.quads.len();
     if !assets.no_effects {
         batch.effects = Effects::of(&layers, camera);
-        batch.effects.glow = batch.quads.iter().any(|q| q.image.is_glow());
+        // From the front: the background, which has none, is at the back.
+        batch.effects.glow = batch.quads.iter().rev().any(|q| q.image.is_glow());
         batch.effects.vision = snapshot.vision;
     }
 
@@ -519,6 +524,7 @@ mod kept;
 mod layers;
 mod pose;
 mod sight;
+mod steady;
 mod tiles;
 
 pub use coats::push_coats;

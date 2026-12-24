@@ -68,7 +68,8 @@ impl SnapshotCache {
 
 /// Have `new` share every list that is as it was in `old`, so what the
 /// renderer made of them is good for another tick: most ticks change few
-/// tiles, or none. (Not the breath in the air, which only a readout looks at.)
+/// tiles, or none. (Not the air's pressure and
+/// temperature, which only the air overlay draws and most ticks change.)
 fn share_grids(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     let view = new.grids.id;
     let was = |id: GridId| match old.grids.id == id {
@@ -98,14 +99,18 @@ fn share_levels(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     }
 }
 
+/// Whether two lists of arrays are equal. Array by array, comparing them
+/// takes many times as long.
+fn flat<T: PartialEq, const N: usize>(a: &[[T; N]], b: &[[T; N]]) -> bool {
+    a.as_flattened() == b.as_flattened()
+}
+
 fn share_lists(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     new.tiles.share(&old.tiles);
     new.tile_states.share(&old.tile_states);
     new.headings.share(&old.headings);
     new.light.share(&old.light);
-    // Pair by pair, comparing these takes many times as long.
-    let flat = |a: &[[u8; 3]], b: &[[u8; 3]]| a.as_flattened() == b.as_flattened();
-    if flat(&new.light_hue, &old.light_hue) {
+    if !new.light_hue.same(&old.light_hue) && flat(&new.light_hue, &old.light_hue) {
         new.light_hue = old.light_hue.clone();
     }
     new.see_depth.share(&old.see_depth);
@@ -114,9 +119,6 @@ fn share_lists(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     new.laid.all.share(&old.laid.all);
     new.laid.bare.share(&old.laid.bare);
     let (air, was) = (&mut new.atmos, &old.atmos);
-    air.pressure_pa.share(&was.pressure_pa);
-    air.temperature_ck.share(&was.temperature_ck);
-    let flat = |a: &[[i8; 2]], b: &[[i8; 2]]| a.as_flattened() == b.as_flattened();
     if flat(&air.flow, &was.flow) {
         air.flow = was.flow.clone();
     }

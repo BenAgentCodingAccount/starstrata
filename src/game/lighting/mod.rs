@@ -20,6 +20,8 @@ mod system;
 pub use compute::{compute_levels_light, compute_light_map, LevelLight, PLAYER_LIGHT};
 pub use system::{light_system, LightState};
 
+use std::sync::Arc;
+
 use crate::game::defs::{Defs, LightColor};
 use crate::game::world::{TileMap, TileState};
 
@@ -61,13 +63,14 @@ impl Light {
 pub struct LightMap {
     width: u16,
     height: u16,
-    /// One `Light` per tile, row-major (`y * width + x`).
-    lights: Vec<Light>,
+    /// One `Light` per tile, row-major (`y * width + x`). Shared, so a
+    /// viewport that keeps it sees at once whether it was worked out again.
+    lights: Arc<Vec<Light>>,
     /// The sources on this level, in the order they were found.
     sources: Vec<LightSource>,
     /// The colour of each tile's light, row-major ([`hue::hues`]); empty
     /// when every source is white.
-    hues: Vec<[u8; 3]>,
+    hues: Arc<Vec<[u8; 3]>>,
 }
 
 /// One light source on a level: where it is, how bright, and the colour
@@ -90,9 +93,9 @@ impl LightMap {
         Self {
             width,
             height,
-            lights: vec![Light::dimmed(); usize::from(width) * usize::from(height)],
+            lights: vec![Light::dimmed(); usize::from(width) * usize::from(height)].into(),
             sources: Vec::new(),
-            hues: Vec::new(),
+            hues: Arc::default(),
         }
     }
 
@@ -100,7 +103,7 @@ impl LightMap {
     #[cfg(test)]
     pub fn filled(width: u16, height: u16, level: u8) -> Self {
         let mut map = Self::new(width, height);
-        map.lights.fill(Light { level });
+        Arc::make_mut(&mut map.lights).fill(Light { level });
         map
     }
 
@@ -113,7 +116,7 @@ impl LightMap {
     }
 
     /// The light of every tile, row-major.
-    pub fn cells(&self) -> &[Light] {
+    pub fn cells(&self) -> &Arc<Vec<Light>> {
         &self.lights
     }
 
@@ -124,7 +127,7 @@ impl LightMap {
 
     /// The colour of each tile's light, row-major, for viewports to draw
     /// it in ([`hue::hues`]); empty when it is all white.
-    pub fn hues(&self) -> &[[u8; 3]] {
+    pub fn hues(&self) -> &Arc<Vec<[u8; 3]>> {
         &self.hues
     }
 
@@ -140,9 +143,9 @@ impl LightMap {
         Self {
             width,
             height,
-            lights: levels.into_iter().map(|level| Light { level }).collect(),
+            lights: Arc::new(levels.into_iter().map(|level| Light { level }).collect()),
             sources,
-            hues,
+            hues: Arc::new(hues),
         }
     }
 

@@ -123,18 +123,15 @@ impl TurretHeads {
     }
 }
 
-/// `layer` with the head of every turret on it that is `shown`, at rest.
+/// `layer` with the head of each of the `turrets` shown on it, at rest.
 pub(super) fn with_resting(
     engine: &GameEngine,
     mut layer: RenderSnapshot,
-    shown: impl Fn(usize) -> bool,
+    turrets: &[usize],
 ) -> RenderSnapshot {
     let picture = SpriteRegistry::new(engine.defs()).effect(Effect::TurretHead);
     let width = layer.width as usize;
-    for i in 0..layer.tiles.len() {
-        if layer.tiles[i] != TileKind::LaserTurret || !shown(i) {
-            continue;
-        }
+    for &i in turrets {
         let (x, y) = ((i % width) as u16, (i / width) as u16);
         let angle = resting(layer.heading_at(u32::from(x), u32::from(y)));
         let light = light_at(&layer, Position::primary(x, y));

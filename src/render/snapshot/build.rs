@@ -10,6 +10,7 @@ use crate::game::construction::SiteAction;
 use crate::game::sight::SightDown;
 use crate::game::world::Heading;
 use crate::game::{GameEngine, GridId};
+use std::sync::Arc;
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
 ///
@@ -126,6 +127,7 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
         .map(|site| (site.label.clone(), site.progress));
 
     snapshot.level = view_z;
+    snapshot.atmos.breath_pa = breath_of_player(engine);
     snapshot.player_position = player_position;
     snapshot.player_facing = player_facing;
     snapshot.tick_count = engine.tick_count();
@@ -140,6 +142,20 @@ pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> Rend
     snapshot.ground_items = engine.ground_items();
     snapshot.crew = engine.crew_debug();
     snapshot
+}
+
+/// The pressure of oxygen, then of carbon dioxide, where the player stands,
+/// 0 on a tile that holds no air. `None` with no player.
+fn breath_of_player(engine: &GameEngine) -> Option<(u32, u32)> {
+    let at = engine.player_position()?;
+    let level = engine.view_level();
+    let kind = level.tile_map.tile(at.x, at.y)?;
+    if !super::air::holds(kind, level.tile_map.state(at.x, at.y)) {
+        return Some((0, 0));
+    }
+    let mix = level.atmos.mix(at.x, at.y);
+    let of = |gas| mix.partial_of(mix.pressure_pa(), gas) as u32;
+    Some((of(Gas::O2), of(Gas::CO2)))
 }
 
 /// The tile the player faces on the view level: their tile plus their
@@ -208,7 +224,7 @@ fn grid_stack_snapshot(
 ) -> RenderSnapshot {
     let the_grid = engine.grids().get(grid).expect("the grid exists");
     let ground = kept.of(engine.defs(), the_grid, z);
-    let (see_depth, roofs) = (&ground.see_depth, &ground.roofs);
+    let (see_depth, roofs) = (&ground.see_depth.clone(), &ground.roofs.clone());
     let mut levels = ground.levels();
     let (_, top_ground) = levels.next().expect("there is a top");
     let mut top = if the_grid.levels.contains(z) {
@@ -326,7 +342,7 @@ fn grid_layer_snapshot(
     engine: &GameEngine,
     grid: GridId,
     z: i16,
-    ground: &LevelGround,
+    ground: &mut LevelGround,
     shown: Option<Shown>,
 ) -> RenderSnapshot {
     // A level seen below shows no sites.
@@ -363,30 +379,14 @@ fn grid_layer_snapshot(
     // The air: 0 for tiles that hold none.
     let mut pressure_pa = vec![0; cells];
     let mut temperature_ck = vec![0; cells];
-    let mut breath_pa = vec![(0, 0); cells];
     for idx in ground.airy.iter().map(|&idx| idx as usize) {
         if !is_shown(idx) {
             continue;
         }
         let mix = level.atmos.gas_at(idx);
-        let pressure = mix.pressure_pa();
-        pressure_pa[idx] = pressure as u32;
+        pressure_pa[idx] = mix.pressure_pa() as u32;
         temperature_ck[idx] = mix.temperature;
-        breath_pa[idx] = (
-            mix.partial_of(pressure, Gas::O2) as u32,
-            mix.partial_of(pressure, Gas::CO2) as u32,
-        );
     }
-    let lights = level.light.cells().iter();
-    let light: Vec<u8> = match shown {
-        None => lights.map(|l| l.level).collect(),
-        Some(_) => lights
-            .enumerate()
-            .map(|(idx, l)| if is_shown(idx) { l.level } else { 0 })
-            .collect(),
-    };
-
-    let light_hue = level.light.hues().to_vec();
     let settled = level.atmos.settled(tile_map);
     let super::air::AirLook { flow, thin, heat } = super::air::air_look(
         tile_map,
@@ -430,11 +430,11 @@ fn grid_layer_snapshot(
             heat: heat.into(),
             pressure_pa: pressure_pa.into(),
             temperature_ck: temperature_ck.into(),
-            breath_pa: breath_pa.into(),
+            breath_pa: None,
         },
         atmos_overlay: AtmosOverlayMode::default(),
-        light: light.into(),
-        light_hue: light_hue.into(),
+        light: ground.light(level.light.cells(), shown),
+        light_hue: Arc::clone(level.light.hues()).into(),
         lighting_enabled: true,
         grids: GridLayers::default(),
         level: 0,
@@ -450,6 +450,6 @@ fn grid_layer_snapshot(
         shots: Vec::new(),
     };
     #[cfg(feature = "graphics")]
-    let layer = crate::render::turret_heads::with_resting(engine, layer, is_shown);
+    let layer = crate::render::turret_heads::with_resting(engine, layer, &ground.turrets);
     layer
 }
