@@ -132,7 +132,7 @@ fn a_chip_selects_and_two_quick_clicks_possess() {
 fn an_alert_pill_points_the_view_where_it_is() {
     let (mut engine, mut backend, handler, mut ui) = setup();
     // The lower deck's air gone at one tile.
-    let at = Position::new(GridId::PRIMARY, 110, 84, -1);
+    let at = Position::new(GridId::PRIMARY, 80, 95, -1);
     let deck = engine.grids_mut().primary_mut().level_mut(-1).unwrap();
     deck.atmos.set_mix(at.x, at.y, GasMix::empty()).unwrap();
     refresh_alerts(&engine, &mut ui);

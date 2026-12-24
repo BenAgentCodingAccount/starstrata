@@ -1,8 +1,9 @@
 //! The demo shuttle: a small ship docked to the station's airlock.
 
 use super::plan::Plan;
+use super::station::mount;
 use crate::game::grid::GridTransform;
-use crate::game::world::{TileKind, TileMap, Underlay};
+use crate::game::world::{Heading, TileKind, TileMap, Underlay};
 
 /// Where the demo shuttle starts: docked to the station's airlock, its own
 /// airlock ([`SHUTTLE_PORT`]) on the tile just east of the station's (116, 90). Its nose
@@ -19,43 +20,60 @@ pub const STATION_PORT: (u16, u16) = (116, 90);
 /// The shuttle's docking port (its airlock), in shuttle coordinates.
 pub const SHUTTLE_PORT: (u16, u16) = (2, 8);
 
-/// The shuttle's map in tiles: its hull (11 by 15) and the margin.
+/// The shuttle's map in tiles: its hull (11 by 16) and the margin.
 pub const SHUTTLE_WIDTH: u16 = 11 + 2 * SHUTTLE_MARGIN;
 /// The shuttle's map in tiles.
-pub const SHUTTLE_HEIGHT: u16 = 15 + 2 * SHUTTLE_MARGIN;
+pub const SHUTTLE_HEIGHT: u16 = 16 + 2 * SHUTTLE_MARGIN;
 
-/// The demo shuttle's reactor (an entity) in its engine room, in shuttle
-/// tile coordinates.
-pub const SHUTTLE_REACTOR: (u16, u16) = (4, 14);
+/// The demo shuttle's reactors (entities) side by side in its engine room, in
+/// shuttle tile coordinates: enough for its mining and all its sensors at once.
+pub const SHUTTLE_REACTORS: [(u16, u16); 4] = [(3, 15), (5, 15), (7, 15), (9, 15)];
 
 /// The demo shuttle's helm, at its nose, in shuttle tile coordinates. The
 /// pilot stands on the tile below it, facing up.
 pub const SHUTTLE_HELM: (u16, u16) = (7, 3);
 
+/// The mining modules on the shuttle's nose, either side of the cockpit's
+/// windows; their ore comes out in the cockpit's corners.
+pub const SHUTTLE_MINING: [(TileKind, (u16, u16)); 2] = [
+    (TileKind::MiningModule, (3, 1)),
+    (TileKind::MiningModule, (11, 1)),
+];
+
+/// The sensors on the shuttle's stern, one of each kind.
+pub const SHUTTLE_SENSORS: [(TileKind, (u16, u16)); 3] = [
+    (TileKind::Telescope, (4, 18)),
+    (TileKind::PassiveRadar, (7, 18)),
+    (TileKind::ActiveRadar, (10, 18)),
+];
+
 /// The shuttle, nose up (the plan legend is in [`super::plan`]): a cockpit
-/// behind the nose windows, the cabin with the airlock on its west side (its
-/// docking port, in a chamber behind a door, so going outside doesn't empty
-/// the cabin) and windows on its east between two lockers, and the engine room with the
-/// reactor. Each compartment has a cable run round its walls, joined
-/// through the doorways, with wall lights over it. The run reaches the
+/// behind the nose windows (the helm, the sensor console, two storage
+/// units), the cabin with the airlock on its west side (its docking port, in
+/// a chamber behind a door, so going outside doesn't empty the cabin) and
+/// windows on its east between two lockers, a mess table, a scrubber and an oxygen
+/// generator, and the engine room behind a door: the reactors and two battery banks.
+/// Each compartment has a cable run round its walls, joined
+/// through the doorway and the walls, with wall lights over it. The run reaches the
 /// port, so a cable beside the station's port joins the two networks.
 pub const SHUTTLE_PLAN: Plan = Plan {
     origin: (SHUTTLE_MARGIN, SHUTTLE_MARGIN),
     rows: &[
         "###ooooo###",
-        "#=^==H==^=#",
-        "#=.......=#",
+        "#=^==H.U^=#",
+        "#=S.....S=#",
         "#=========#",
         "#####=#####",
         "#=^%====^<#",
-        "A=.+...S.=o",
+        "A=.+.....=o",
         "#=.#..TT.=o",
-        "#%##.....=o",
-        "#==v===v=<#",
-        "#####=#####",
-        "#===^=====#",
-        "#=.......=#",
-        "#=======v=#",
+        "#%##..TTS=o",
+        "#VG=v===v<#",
+        "####%+#####",
+        "#==^===^==#",
+        "#........=#",
+        "#........=#",
+        "#P=v===v=P#",
         "###########",
     ],
 };
@@ -71,5 +89,8 @@ pub fn build_demo_shuttle() -> TileMap {
         }
     }
     SHUTTLE_PLAN.draw(&mut map);
+    mount(&mut map, &SHUTTLE_MINING, Heading::N);
+    mount(&mut map, &SHUTTLE_SENSORS, Heading::S);
+    super::paint::paint_shuttle(&mut map);
     map
 }

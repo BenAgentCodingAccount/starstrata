@@ -231,7 +231,7 @@ mod tests {
         let mut engine = GameEngine::new_demo_scene();
         let (hx, hy) = UPPER_DECK_HOLE.min;
         // Empty the upper deck's air around the hole and at a far corner.
-        for (x, y) in [(hx, hy), (68, 76)] {
+        for (x, y) in [(hx, hy), (75, 83)] {
             let level = engine.grids_mut().primary_mut().level_mut(1).unwrap();
             level
                 .atmos
@@ -239,14 +239,14 @@ mod tests {
                 .unwrap();
         }
         let below = pressure(&engine, hx, hy, 0);
-        let far_below = pressure(&engine, 68, 76, 0);
+        let far_below = pressure(&engine, 75, 83, 0);
         engine.tick();
         assert!(pressure(&engine, hx, hy, 1) > 0, "air came up the hole");
         assert!(
             pressure(&engine, hx, hy, 0) < below,
             "and left the level below"
         );
-        assert_eq!(pressure(&engine, 68, 76, 0), far_below, "floor holds");
+        assert_eq!(pressure(&engine, 75, 83, 0), far_below, "floor holds");
     }
 
     /// Two 7×7 rooms of standard air in space, joined by an open door, and

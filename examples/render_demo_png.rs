@@ -53,13 +53,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut engine = GameEngine::new_demo_scene();
 
     // When the pressure overlay is requested, make a breach in the hull wall
-    // at (64, 90) and let the atmosphere run for 100 ticks so air flows out
+    // at (62, 90) and let the atmosphere run for 100 ticks so air flows out
     // and the pressure near the breach drops.
     if overlay.is_some() {
         engine
             .tile_map_mut()
-            .set_tile(64, 90, TileKind::Floor)
-            .expect("breach tile (64, 90) in bounds");
+            .set_tile(62, 90, TileKind::Floor)
+            .expect("breach tile (62, 90) in bounds");
         for _ in 0..100 {
             engine.tick();
         }
@@ -161,23 +161,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         far_px
     );
 
-    // Lit engineering tile: under the powered wall light over (100, 73),
+    // Lit engineering tile: under the powered wall light over (78, 93),
     // at level 15.
-    let (le_x, le_y) = cam.world_to_screen(100.5, 73.5);
+    let (le_x, le_y) = cam.world_to_screen(78.5, 93.5);
     let lit_px = fb.pixel(le_x.round() as u32, le_y.round() as u32);
     println!(
-        "Lit engineering wall light tile (100, 73) centre pixel at ({}, {}): {:?}",
+        "Lit engineering wall light tile (78, 93) centre pixel at ({}, {}): {:?}",
         le_x.round() as u32,
         le_y.round() as u32,
         lit_px
     );
 
-    // Storage-room floor at (70, 102), far from the player: lit by the
+    // Storage-room floor at (102, 98), far from the player: lit by the
     // room's wall lights.
-    let (dw_x, dw_y) = cam.world_to_screen(70.5, 102.5);
+    let (dw_x, dw_y) = cam.world_to_screen(102.5, 98.5);
     let dark_px = fb.pixel(dw_x.round() as u32, dw_y.round() as u32);
     println!(
-        "Storage-room floor tile (70, 102) centre pixel at ({}, {}): {:?}",
+        "Storage-room floor tile (102, 98) centre pixel at ({}, {}): {:?}",
         dw_x.round() as u32,
         dw_y.round() as u32,
         dark_px

@@ -14,7 +14,7 @@ const SHIP: GridId = GridId(1);
 /// The station's own airlock, at the corridor's west end, and the door
 /// into the corridor behind it.
 const LOCK: (u16, u16) = (STATION_MIN_X, 90);
-const INNER_DOOR: (u16, u16) = (STATION_MIN_X + 3, 90);
+const INNER_DOOR: (u16, u16) = (STATION_MIN_X + 6, 90);
 
 fn put(engine: &mut GameEngine, at: Position, facing: Heading) -> Entity {
     let player = engine.player().unwrap();
@@ -169,7 +169,7 @@ fn space_hurts_without_a_suit_and_not_in_one() {
 #[test]
 fn the_stations_airlock_lets_someone_out_and_keeps_the_corridors_air() {
     let mut engine = GameEngine::new_demo_scene();
-    let corridor = |e: &GameEngine| e.base_level().atmos.mix(60, 90).pressure_pa();
+    let corridor = |e: &GameEngine| e.base_level().atmos.mix(70, 90).pressure_pa();
     let before = corridor(&engine);
     let (lx, ly) = LOCK;
     let (dx, dy) = INNER_DOOR;
@@ -208,9 +208,9 @@ fn let_go_of_outside_they_find_their_way_back_in() {
     assert_ne!(at, out, "back to their shift, the way they came");
     assert!(engine.order(
         who,
-        crate::game::pawn_orders::PawnOrder::Move(Position::primary(60, 90))
+        crate::game::pawn_orders::PawnOrder::Move(Position::primary(70, 90))
     ));
-    let there = Position::primary(60, 90);
+    let there = Position::primary(70, 90);
     let arrived = (0..800).any(|_| {
         engine.tick();
         engine.ecs.get::<Position>(who) == Some(&there)
@@ -227,7 +227,7 @@ fn crew_inside_never_plan_a_way_through_space() {
     let way = crate::game::pathfinding::find_path_across(
         engine.grids(),
         engine.defs(),
-        Position::primary(60, 90),
+        Position::primary(70, 90),
         Position::primary(lx - 1, ly),
     );
     assert_eq!(way, None);

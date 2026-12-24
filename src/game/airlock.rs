@@ -96,12 +96,12 @@ mod tests {
     use crate::game::GameEngine;
     use bevy_ecs::entity::Entity;
 
-    /// The doorway of the crew quarters, on the corridor's north side.
-    const DOORWAY: (u16, u16) = (77, 87);
-    const CORRIDOR: (u16, u16) = (77, 88);
-    const QUARTERS: (u16, u16) = (77, 86);
+    /// The doorway of the galley, on the corridor's north side.
+    const DOORWAY: (u16, u16) = (77, 88);
+    const CORRIDOR: (u16, u16) = (77, 89);
+    const GALLEY: (u16, u16) = (77, 87);
 
-    /// The demo with a sealed airlock in the quarters' doorway.
+    /// The demo with a sealed airlock in the galley's doorway.
     fn engine() -> GameEngine {
         let mut engine = GameEngine::new_demo_scene();
         crate::game::test_support::know_every_site(&mut engine);
@@ -121,10 +121,10 @@ mod tests {
     }
 
     fn way_in(engine: &GameEngine) -> Option<Vec<Position>> {
-        find_path_across(engine.grids(), engine.defs(), at(CORRIDOR), at(QUARTERS))
+        find_path_across(engine.grids(), engine.defs(), at(CORRIDOR), at(GALLEY))
     }
 
-    /// A crew member in the corridor, on their way into the quarters.
+    /// A crew member in the corridor, on their way into the galley.
     fn walker(engine: &mut GameEngine) -> Entity {
         spawn_crew_at(engine, CORRIDOR.0, CORRIDOR.1);
         let (_, who) = engine
@@ -133,7 +133,7 @@ mod tests {
             .iter(&engine.ecs)
             .max_by_key(|(id, _)| id.0)
             .unwrap();
-        let path = vec![at(DOORWAY), at(QUARTERS), at((77, 85))];
+        let path = vec![at(DOORWAY), at(GALLEY), at((77, 86))];
         engine.ecs.entity_mut(who).insert(Path(path));
         who
     }
@@ -141,7 +141,7 @@ mod tests {
     #[test]
     fn crew_go_through_an_inside_airlock_and_seal_it_again() {
         let mut engine = engine();
-        assert_eq!(way_in(&engine), Some(vec![at(DOORWAY), at(QUARTERS)]));
+        assert_eq!(way_in(&engine), Some(vec![at(DOORWAY), at(GALLEY)]));
         let who = walker(&mut engine);
         let mut opened = false;
         for _ in 0..40 {
@@ -149,7 +149,7 @@ mod tests {
             opened |= !sealed(&engine);
         }
         assert!(opened);
-        assert_eq!(engine.ecs.get::<Position>(who), Some(&at((77, 85))));
+        assert_eq!(engine.ecs.get::<Position>(who), Some(&at((77, 86))));
         assert!(sealed(&engine), "sealed behind them");
     }
 
@@ -157,7 +157,7 @@ mod tests {
     fn crew_leave_an_airlock_shut_on_a_room_without_air() {
         let mut engine = engine();
         let atmos = &mut engine.base_level_mut().atmos;
-        for (x, y) in (72..=82).flat_map(|x| (80..=86).map(move |y| (x, y))) {
+        for (x, y) in (73..=81).flat_map(|x| (79..=87).map(move |y| (x, y))) {
             let _ = atmos.set_mix(x, y, GasMix::empty());
         }
         assert_eq!(way_in(&engine), None);
@@ -172,7 +172,7 @@ mod tests {
     fn crew_leave_an_airlock_onto_space_shut() {
         let engine = GameEngine::new_demo_scene();
         // The spacewalk airlock, and its chamber full of air.
-        let out = at((36, 90));
+        let out = at((62, 90));
         assert!(is_sealed(engine.grids(), out));
         assert!(!crew_would_open(engine.grids(), engine.defs(), out));
     }

@@ -1,7 +1,7 @@
 //! Tests of the gases mixing on their own.
 
 use super::*;
-use crate::game::atmosphere::{Gas, GasMix};
+use crate::game::atmosphere::{atmosphere_step, Gas, GasMix};
 use crate::game::world::TileKind;
 
 /// A row of `n` floor tiles in a 1-high map, standard air on each.
@@ -115,4 +115,20 @@ fn a_change_on_even_air_is_mixed_where_it_happened() {
     assert!(mix_step(&mut atmos, &map));
     // It and its four neighbours, now each with theirs.
     assert_eq!(marked(&atmos), 10);
+}
+
+/// A pressure step that moves too little to stay awake still leaves gases
+/// uneven, so the next pass looks everywhere, as it does after a load.
+#[test]
+fn the_step_that_settles_leaves_the_gases_to_mix() {
+    let map = TileMap::filled(12, 9, TileKind::Floor);
+    let mut atmos = Atmosphere::new_filled(&map);
+    atmosphere_step(&mut atmos, &map);
+    mix_step(&mut atmos, &map);
+    let mut mix = atmos.mix(5, 4);
+    mix.amounts[1] += 80;
+    atmos.set_mix(5, 4, mix).unwrap();
+    atmosphere_step(&mut atmos, &map);
+    assert!(atmos.settled(&map), "it moved too little to go on");
+    assert!((0..12 * 9).all(|i| atmos.mix_marks.at(i)));
 }

@@ -58,9 +58,9 @@ pub fn atmosphere_step_covered(
     atmos.snapshot(atmos.air.span());
     let moved = move_air(atmos, covered);
     atmos.dirty = displaced || moved;
-    if atmos.dirty {
-        atmos.mix_everywhere();
-    }
+    // Even the step that settles moves small amounts (below `WAKE_FLOW`),
+    // and may leave gases uneven anywhere.
+    atmos.mix_everywhere();
 }
 
 /// Step 1: empty every tile that holds no air, a wall's or a closed door's

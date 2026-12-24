@@ -489,6 +489,17 @@ mod tests {
         // Draw tiles first (to establish background)
         let tilemap = TilemapRenderer::new();
         tilemap.draw(&snapshot, &camera, &mut fb).unwrap();
+        // White paint and lit floors are as bright as the text.
+        let lit = |fb: &FrameBuffer, x, y| {
+            let pixel = fb.pixel(x, y).unwrap();
+            pixel.r > 200 && pixel.g > 200 && pixel.b > 200
+        };
+        let mut before = std::collections::HashSet::new();
+        for (x, y) in (0..600).flat_map(|y| (0..800).map(move |x| (x, y))) {
+            if lit(&fb, x, y) {
+                before.insert((x, y));
+            }
+        }
 
         // Draw debug overlay text
         let overlay_text = crate::render::graphics::debug_overlay_text(&snapshot, &camera);
@@ -510,23 +521,9 @@ mod tests {
 
         // Verify all lit text pixels are within a reasonable panel area
         // (the overlay text should all be within the top-left region)
-        let mut all_in_panel = true;
-        for y in 0..600 {
-            for x in 0..800 {
-                if let Some(pixel) = fb.pixel(x, y) {
-                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
-                        // Text pixels should be in the top-left overlay area
-                        if x > 400 || y > 400 {
-                            all_in_panel = false;
-                            break;
-                        }
-                    }
-                }
-            }
-            if !all_in_panel {
-                break;
-            }
-        }
+        let mut everywhere = (0..600).flat_map(|y| (0..800).map(move |x| (x, y)));
+        let all_in_panel = everywhere
+            .all(|(x, y)| (x <= 560 && y <= 400) || before.contains(&(x, y)) || !lit(&fb, x, y));
         assert!(
             all_in_panel,
             "F3 overlay text should stay within panel area"

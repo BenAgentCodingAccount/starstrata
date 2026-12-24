@@ -264,6 +264,9 @@ mod tests {
         let grid = engine.grids_mut().get_mut(at.grid).unwrap();
         let level = grid.level_mut(0).unwrap();
         level.tile_map.set_tile(x, y, TileKind::Refinery).unwrap();
+        // Wired to the run north of it.
+        let cable = crate::game::world::SubfloorKind::Cable;
+        level.tile_map.lay(x, y - 1, cable).unwrap();
         assert_eq!(engine.faced_idle_machine(), Some(at), "empty");
         let load = refining::Refining {
             ore: 105,

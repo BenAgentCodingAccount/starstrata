@@ -168,7 +168,7 @@ fn a_row_points_the_view_at_the_nearest_stack() {
             .unwrap()
             .item_type_id = 1;
     }
-    let at = Position::new(GridId::PRIMARY, 110, 84, -1);
+    let at = Position::new(GridId::PRIMARY, 80, 95, -1);
     let item = w.engine.defs().new_item(STEEL, 3);
     w.engine.spawn_with_id((at, item));
     w.ui.resources.tally.forget();

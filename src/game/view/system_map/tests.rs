@@ -1,5 +1,6 @@
 use super::*;
-use crate::game::demo_scene::STATION_TELESCOPE;
+use crate::game::demo_scene::{SHUTTLE_SENSORS, STATION_SENSORS};
+use crate::game::heading::Heading;
 use crate::game::sensors::{Radar, NO_POWER};
 use crate::game::GridTransform;
 
@@ -107,13 +108,13 @@ fn sensors_are_counted_with_and_without_power() {
         let all = view.sensors.iter().chain([&view.consoles]);
         all.map(|s| (s.built, s.powered)).collect::<Vec<_>>()
     };
-    assert_eq!(counts(&engine), [(1, 1), (0, 0), (0, 0), (1, 1)]);
+    assert_eq!(counts(&engine), [(2, 2), (2, 2), (2, 2), (3, 3)]);
     let map = &mut engine.base_level_mut().tile_map;
-    let (x, y) = STATION_TELESCOPE;
+    let (x, y) = STATION_SENSORS[0].1;
     map.set_tile(x + 1, y, TileKind::Telescope).unwrap();
     let on = &mut engine.base_level_mut().power.powered;
     on.retain(|&at| at != (x, y));
-    assert_eq!(counts(&engine)[0], (2, 0));
+    assert_eq!(counts(&engine)[0], (3, 1));
 }
 
 #[test]
@@ -122,7 +123,9 @@ fn a_site_being_scanned_says_so() {
     let id = known(&mut engine, IntelLevel::Blip);
     let scanning = |e: &GameEngine| e.system_map_view(false).site(id).unwrap().scanning;
     assert!(scanning(&engine));
-    engine.base_level_mut().power.powered.clear();
+    for grid in engine.grids_mut().iter_mut() {
+        grid.level_mut(0).unwrap().power.powered.clear();
+    }
     assert!(!scanning(&engine));
 }
 
@@ -130,19 +133,26 @@ fn a_site_being_scanned_says_so() {
 fn a_ping_needs_a_radar_with_power_that_has_cooled_down() {
     let mut engine = demo();
     let ping = |e: &GameEngine| e.system_map_view(false).ping;
+    for (grid, sensors) in [(SHIP, SHUTTLE_SENSORS), (GridId::PRIMARY, STATION_SENSORS)] {
+        let (x, y) = sensors[2].1;
+        let grid = engine.grids_mut().get_mut(grid).unwrap();
+        let map = &mut grid.level_mut(0).unwrap().tile_map;
+        map.set_tile(x, y, TileKind::Space).unwrap();
+    }
     assert_eq!(ping(&engine).check, Err("No active radar"));
-    // In place of the telescope, which is wired.
-    let (x, y) = STATION_TELESCOPE;
+    let (x, y) = STATION_SENSORS[2].1;
     let map = &mut engine.base_level_mut().tile_map;
-    let facing = map.heading(x, y);
     map.set_tile(x, y, TileKind::ActiveRadar).unwrap();
-    map.set_heading(x, y, facing).unwrap();
+    map.set_heading(x, y, Heading::S).unwrap();
     engine.base_level_mut().power.powered.clear();
     assert_eq!(ping(&engine).check, Err(NO_POWER));
     engine.tick();
-    assert!(ping(&engine).check.is_err(), "the station is 5 short");
     for net in &mut engine.base_level_mut().power.networks {
-        net.supply += 100;
+        (net.supply, net.stored) = (net.demand + 79, 0);
+    }
+    assert!(ping(&engine).check.is_err(), "one short");
+    for net in &mut engine.base_level_mut().power.networks {
+        net.supply += 1;
     }
     let radar = Position::primary(x, y);
     assert_eq!(ping(&engine).check, Ok(radar));

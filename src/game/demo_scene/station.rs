@@ -7,88 +7,85 @@ use crate::game::world::{Heading, TileKind, TileMap, Underlay};
 
 /// Station bounds (its hull, corners inclusive), for camera fitting and
 /// filling it with air.
-pub const STATION_MIN_X: u16 = 36;
+pub const STATION_MIN_X: u16 = 62;
 /// Station bounds.
 pub const STATION_MAX_X: u16 = 116;
 /// Station bounds.
-pub const STATION_MIN_Y: u16 = 72;
+pub const STATION_MIN_Y: u16 = 78;
 /// Station bounds.
-pub const STATION_MAX_Y: u16 = 108;
+pub const STATION_MAX_Y: u16 = 102;
 
 /// Engineering's reactor (an entity), on level 0. The reactor hall below
 /// (level −1, [`crate::game::demo_levels::HALL_REACTORS`]) feeds the same
-/// network through the cable riser at (113, 79).
-pub const STATION_REACTOR: (u16, u16) = (103, 83);
+/// network through the cable riser at (86, 100).
+pub const STATION_REACTOR: (u16, u16) = (80, 98);
 
 /// Engineering's fabricator, on level 0.
-pub const STATION_FABRICATOR: (u16, u16) = (102, 80);
+pub const STATION_FABRICATOR: (u16, u16) = (76, 97);
 
-/// The telescope the station starts with, outside engineering's north wall.
-pub const STATION_TELESCOPE: (u16, u16) = (96, 71);
+/// The sensors the station starts with, one of each kind, outside command's
+/// south wall and facing away from it.
+pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
+    (TileKind::Telescope, (64, 103)),
+    (TileKind::PassiveRadar, (67, 103)),
+    (TileKind::ActiveRadar, (70, 103)),
+];
 
 /// The station's level 0 (the plan legend is in [`super::plan`]).
 ///
-/// A corridor runs east and west (y 88..=92) to the airlock at (116, 90),
-/// with four rooms north of it and four south. At its west end a door leads
-/// into an airlock chamber (x 37..=38), whose airlock at (36, 90) opens to
-/// space: the way out for a spacewalk. The rooms:
+/// A corridor runs east and west (y 89..=91) to the airlock at (116, 90),
+/// with five rooms north of it and four south. At its west end a door leads
+/// into the suit room (x 63..=67, three lockers), whose airlock at (62, 90)
+/// opens to space: the way out for a spacewalk. The rooms:
 ///
-/// - **North, west to east:** medbay (two medical beds with an IV stand
-///   between them, a sleeper and a body scanner on its north wall's
-///   cable run, an operating table, stocked storage units), galley, crew quarters (bunks at the
-///   crew's homes, lockers on the north wall, a mess table, the stairs up at (70, 84) set by
-///   `demo_levels`), engineering (three machines on one line, the fabricator, the reactor,
-///   the riser down to the reactor hall, the ladder at (112, 84)).
-/// - **South, west to east:** hydroponics, command (behind its door; the sensor console),
-///   storage (a rack of storage units, a recharger in the corner), the
-///   refinery (sealed behind its door, six scrubbers round the refinery to
-///   take in its fumes, lockers on its south wall).
+/// - **North, west to east:** hydroponics (x 63..=71), galley (73..=81), crew
+///   quarters (83..=95: bunks at the crew's homes, a locker each, a mess
+///   table, the stairs up at (84, 85), the riser to the lounge), medbay (97..=107,
+///   behind its door: two medical beds with an IV stand between them, a
+///   sleeper, a body scanner, an operating table, stocked storage units),
+///   armoury (109..=115, behind its door: tables of guns, units of
+///   ammunition, a recharger).
+/// - **South, west to east:** command (63..=71, behind its door: two sensor
+///   consoles, the sensors outside its south wall), engineering (73..=87,
+///   behind its door: machines, the fabricator, the reactor, batteries, the
+///   riser and the ladder at (74, 100) down to the reactor hall), the refinery (89..=99,
+///   behind its door, six scrubbers round it to take in its fumes, lockers on
+///   its south wall), storage (101..=115: two racks of storage units, a recharger).
 ///
 /// Every room has a cable run round its walls, fed from the corridor's two
-/// cable runs through its doorway (the doors' rooms through the lights on
-/// their walls, which join the networks either side). Wall lights hang
-/// over those runs, so the whole level is lit to at least level 7 and every
-/// light is powered (`tests.rs`). Windows look out of the hull.
+/// cable runs through its doorway or a wall beside its door. The
+/// corridor's runs stop two tiles short of the port, so a docked ship's
+/// network stays its own. Wall lights hang over the runs, so the whole
+/// level is lit to at least level 7 and every light is powered (`tests/`).
+/// Windows look out of the hull. What its floors are painted is in [`super::paint`].
 pub const STATION_PLAN: Plan = Plan {
     origin: (STATION_MIN_X, STATION_MIN_Y),
     rows: &[
-        "####oooo###ooo######oooooo##################oooooooo#############################",
-        "#==^=====^=======#=^=======^#==^k=k=k=^=k=k^==========#==^======^======^========#",
-        "#[.......Z..Q..M=#[.SSSSSS.=#[.b...b...b...b...b.....=#[.......................]#",
-        "#=.BiB.........V=#=........=#=.......................=#=.......................=#",
-        "o=.............G=#=........=#=.......................=#=...M.......M.......M...=#",
-        "o=..............]#=.TTTTTT.=#=.......................=#=...=================...=#",
-        "o=S.............=#=.TTTTTT.=#=.......................=#=...........=...........=#",
-        "o=..............=#=........=#=............TTTTTTT....=#=...........=.........R==#",
-        "o=S....TTTT.X...=#=........=#=............TTTTTTT....]#=..........F=...........=#",
-        "o=.....TTTT.....=#=.TTTTTT.=#=............TTTTTTT....=#=...........=...........=#",
-        "o=S.............=#=.TTTTTT.=#=.......................=#=...........=...........=#",
-        "o=..............=#=........=#=V......................=#=.......................=#",
-        "#=..............=#=........=#=G......................=#=...........=...........=#",
-        "#=..............=#=........=#=.....................R.=#=...........=...........=#",
-        "#====v=======v===#=====v====#=====v=======v=====v=====#=====v=======v=====v=====#",
-        "#########=############=##################=#########################=#############",
-        "#=^%^=========^=========^=========^=========^=========^=========^=========^===..#",
-        "#=.#.V........................V.................................................#",
-        "A=.+............................................................................A",
-        "#=.#.G....................................................V.....................#",
-        "#==%===============v=========v=========v=========v=========v=========v=======v..#",
-        "#########=############=##################=#########################+#############",
-        "#==^======^====^=#==^=======#==^======^======^========#==^======^======^========#",
-        "#[..............=#=........=#[......................C]#=...........=...........=#",
-        "#=..............=#=........=#=V......................=#=.........V.=.V.........=#",
-        "o=.pppppppppppp.=#=........=#=G......................=#=.......=========.......=#",
-        "o=..............=#=........=#=.......................=#=.......V.V.N.V.V.......=#",
-        "o=..............=#=..TTTT..=#=.......................=#=.......................=#",
-        "o=.pppppppppppp.=#=..TTTT..=#=..SSSSSSSSSSSSSSSSSSS..=#=.......................=#",
-        "o=..............=#=........=#=.......................=#=.......................=#",
-        "o=..............=#[........=#=.......................=#[.......................]#",
-        "o=.pppppppppppp.=#=........=#=.......................=#=.......................=#",
-        "o=..............=#=........]#=.......................=#=.......................=#",
-        "#=..............=#=........=#=.......................=#=.......................=#",
-        "#=..............=#=.M...U..=#=.......................=#=.......................=#",
-        "#=====v======v===#==========#=====v======v======v=====#KK=========KvK=========KK#",
-        "###################oooooooo###############################oooooooo####oooooooo###",
+        "###ooooo#####ooooo######o#o#o#o#######ooooo############",
+        "#=^=====^=#=SSSSS=^=#=^k=k=k=k=k^=#==^=====^==#=^SSS^=#",
+        "#=.......=#=.......=#=...........=#=..Z...Q..=#=.....=#",
+        "#=ppppppp=#=..TTT..=#=.b.b.b.b.b.=#=.........=#=.TTT.=#",
+        "#=.......=#=..TTT..=#=...........=#=.BiB....S=#=.TTT.=#",
+        "#=ppppppp=#=.......=#=....TTT....=#=........S=#=.....=#",
+        "#=.......=#=..TTT..=#=....TTT....=#=......X.S=#=.TTT.=#",
+        "#=ppppppp=#=..TTT..=#=s.........R=#=..TTT...S=#=C....=#",
+        "#=V.....G=#=V.....G=#=.V.......G.=#=V.......G=#=V...G=#",
+        "#==v===v==#==v===v==#==v=======v==#==v=====v==#=v===v=#",
+        "########=######=###########=############+#%#######+#%##",
+        "#^kkk=%====^=======^====^======^=====^=======^======..#",
+        "A=...=+..........V.................V..................A",
+        "#=vG==%====v=========v====v========v====v=======v===..#",
+        "#######%+####%####+##########%##+##########==##########",
+        "#=^===^===#=^===^===^===^=#==^=====^==#==^==========^=#",
+        "#=V.....G=#=.............=#=G........=#=.............=#",
+        "#=..TTT..=#=..M...M...M..=#=..V...V..=#=.SSSSS.SSSSS.=#",
+        "#=..TTT..=#===============#===========#=.............=#",
+        "#=.......=#=..F........PP=#=.V.VNV.V.=#=.SSSSS.SSSSS.=#",
+        "#=.......=#=............P=#=.........=#=.............=#",
+        "#=......T=#=............P=#=.........=#=.............=#",
+        "#=.U.U.M.=#=hV.........GR=#=.........=#=V..........GC=#",
+        "#=v=====v=#==v===v=v===v==#=KK=v=v=KK=#==v====v====v==#",
+        "###############ooooooo########ooooo######ooooooooooo###",
     ],
 };
 
@@ -103,7 +100,14 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
         }
     }
     STATION_PLAN.draw(tile_map);
-    let (x, y) = STATION_TELESCOPE;
-    let _ = tile_map.set_tile(x, y, TileKind::Telescope);
-    let _ = tile_map.set_heading(x, y, Heading::N);
+    mount(tile_map, &STATION_SENSORS, Heading::S);
+    super::paint::paint_station(tile_map);
+}
+
+/// Hang each of `modules` on the outside of a hull, facing `facing`.
+pub(super) fn mount(map: &mut TileMap, modules: &[(TileKind, (u16, u16))], facing: Heading) {
+    for &(kind, (x, y)) in modules {
+        let _ = map.set_tile(x, y, kind);
+        let _ = map.set_heading(x, y, facing);
+    }
 }

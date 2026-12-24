@@ -147,7 +147,9 @@ fn modules_are_off_until_switched_on_at_the_helm() {
     assert_eq!(engine.take_notice(), Some("Mining on"));
     engine.tick();
     assert!(draw(&engine) > idle, "it takes power now");
-    assert!(engine.mining_lines()[0].starts_with("Mining: Asteroid rock "));
+    let lines = engine.mining_lines();
+    let at_work = |l: &String| l.starts_with("Mining: Asteroid rock ");
+    assert!(lines.iter().any(at_work), "{lines:?}");
 
     // It goes on with nobody there, and in a loaded game.
     engine.enqueue(PlayerCommand::LeaveHelm);

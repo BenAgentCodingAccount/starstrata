@@ -35,7 +35,7 @@ mod tests {
     fn another_of_what_is_there_faces_the_same_way() {
         let engine = GameEngine::new_demo_scene();
         let of = |x, y| engine.build_of(Position::primary(x, y));
-        assert_eq!(of(36, 72), Some((SiteAction::Build(Structure::Wall), None)));
+        assert_eq!(of(62, 78), Some((SiteAction::Build(Structure::Wall), None)));
         assert_eq!(of(0, 0), None, "space");
         let (x, y) = STATION_FABRICATOR;
         let (action, turned) = of(x, y).unwrap();

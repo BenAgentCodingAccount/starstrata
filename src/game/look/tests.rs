@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn look_at_a_door_names_its_state() {
     let engine = GameEngine::new_demo_scene();
-    let look = engine.look_at(103, 93).expect("on the map");
+    let look = engine.look_at(94, 92).expect("on the map");
     assert_eq!(look.tile, TileKind::Door);
     assert_eq!(look.tile_use, Use::Toggle);
     assert_eq!(look.tile_label(), "Door (closed)");
@@ -14,7 +14,7 @@ fn look_at_a_door_names_its_state() {
 #[test]
 fn look_at_lists_items_and_the_reactor() {
     let mut engine = GameEngine::new_demo_scene();
-    let look = engine.look_at(70, 90).expect("on the map");
+    let look = engine.look_at(77, 100).expect("on the map");
     assert_eq!(look.items.len(), 1);
     assert_eq!(look.items[0].name, "Wrench");
     assert_eq!(look.items[0].default_use, Use::PickUp);
@@ -40,7 +40,7 @@ fn look_at_lists_items_and_the_reactor() {
 fn look_at_a_machine_reports_power() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    let look = engine.look_at(95, 76).expect("on the map");
+    let look = engine.look_at(76, 95).expect("on the map");
     assert_eq!(look.tile, TileKind::Machine);
     assert!(look.power_draw > 0);
     assert_eq!(look.tile_label(), "Machine (on)");
@@ -72,7 +72,7 @@ fn looking_through_space_at_a_room_names_only_its_roof() {
     *engine.ecs.get_mut::<Position>(player).unwrap() =
         Position::new(GridId::PRIMARY, dx + 2, dy + 2, 1);
     // Engineering's machine, under Space on level +1.
-    let look = engine.look_at(95, 76).expect("on the map");
+    let look = engine.look_at(76, 95).expect("on the map");
     assert_eq!(look.tile, TileKind::Space);
     let below = look.below.expect("Space shows level 0");
     assert!(below.roof, "engineering is walled in");
@@ -149,6 +149,6 @@ fn look_off_the_map_is_none() {
 fn looking_changes_nothing() {
     let engine = GameEngine::new_demo_scene();
     let before = engine.canonical_hash();
-    let _ = engine.look_at(70, 90);
+    let _ = engine.look_at(77, 100);
     assert_eq!(engine.canonical_hash(), before);
 }

@@ -1060,8 +1060,8 @@ fn demo_render_space_and_floor_pixels() {
         "space tile should draw its fallback color"
     );
 
-    // Floor tile (100, 80) is inside the hull.
-    let (fx, fy) = tile_screen_center(&cam, 100, 80);
+    // Floor tile (78, 98) is inside the hull.
+    let (fx, fy) = tile_screen_center(&cam, 78, 98);
     let floor_px = fb.pixel(fx, fy).expect("floor tile pixel");
     println!("Floor tile (100,80) pixel at ({fx},{fy}): {:?}", floor_px);
 }
@@ -1392,9 +1392,9 @@ fn space_over_a_room_draws_nothing_and_the_room_below_draws_its_roof() {
     let renderer = TilemapRenderer::new();
     let none = HashSet::new();
     // Engineering's machine on level 0, under Space on level +1.
-    let top = renderer.tile_look(&snapshot, 95, 76, &none);
+    let top = renderer.tile_look(&snapshot, 76, 95, &none);
     assert_eq!(top.source, TileSource::Nothing);
-    let roof = renderer.tile_look(&snapshot.below[0], 95, 76, &none);
+    let roof = renderer.tile_look(&snapshot.below[0], 76, 95, &none);
     assert_eq!(roof.source, TileSource::Style(renderer.roof_style));
     // Plain space, seeing nothing below, still draws as space.
     let space = renderer.tile_look(&snapshot, 2, 2, &none);

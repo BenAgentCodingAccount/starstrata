@@ -64,7 +64,7 @@ fn let_go_of_they_haul_build_refine_and_tidy() {
     let wall = SiteAction::Build(Structure::Wall);
     assert_eq!(engine.place_line(spot, spot, wall, None), 1);
     let ore = engine.defs().new_item(96, 3);
-    engine.spawn_with_id((Position::primary(97, 101), ore));
+    engine.spawn_with_id((Position::primary(95, 101), ore));
     let seen = jobs(&mut engine, who, 2500);
     let did = |f: fn(&JobKind) -> bool| seen.iter().any(f);
     assert!(
@@ -86,7 +86,7 @@ fn an_order_comes_before_their_job() {
     let taken = |e: &GameEngine| e.ecs.get::<JobAssignment>(who).is_some();
     // Ore by the refinery room's stockpile wants putting away.
     let ore = engine.defs().new_item(97, 3);
-    engine.spawn_with_id((Position::primary(100, 98), ore));
+    engine.spawn_with_id((Position::primary(92, 94), ore));
     engine.tick();
     engine.tick();
     assert!(taken(&engine));
@@ -125,8 +125,8 @@ fn they_get_out_of_a_vacuum() {
     let (mut engine, who) = alone();
     // In the chamber of the west airlock, open to space.
     let open = TileState::Airlock { sealed: false };
-    engine.tile_map_mut().set_state(36, 90, open).unwrap();
-    engine.ecs.entity_mut(who).insert(Position::primary(38, 90));
+    engine.tile_map_mut().set_state(62, 90, open).unwrap();
+    engine.ecs.entity_mut(who).insert(Position::primary(64, 90));
     for _ in 0..100 {
         engine.tick();
     }

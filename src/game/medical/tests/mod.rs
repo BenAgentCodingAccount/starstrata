@@ -27,7 +27,7 @@ const EVA_SUIT: u16 = 27;
 const EVA_HELMET: u16 = 28;
 
 /// A tile of open space beside the station.
-const SPACE: (u16, u16) = (35, 90);
+const SPACE: (u16, u16) = (61, 90);
 
 fn body_of(engine: &GameEngine, who: Entity) -> Body {
     engine.ecs.get::<Body>(who).cloned().expect("a body")
@@ -390,7 +390,7 @@ fn a_downed_player_can_do_nothing_but_be_healed() {
 #[test]
 fn a_downed_crew_member_stays_where_they_fell() {
     let mut engine = GameEngine::new_demo_scene();
-    let crew = crew_entity_at(&mut engine, 67, 74).expect("crew");
+    let crew = crew_entity_at(&mut engine, 85, 81).expect("crew");
     engine.ecs.entity_mut(crew).insert(Body {
         oxy: 15_000,
         ..Body::default()

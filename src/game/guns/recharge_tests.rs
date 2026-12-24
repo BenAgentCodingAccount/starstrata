@@ -14,7 +14,7 @@ const MAGAZINE: u16 = 88;
 const CELL: u16 = 89;
 
 /// The demo station's recharger (`demo_scene/station.rs`).
-const AT: (u16, u16) = (88, 95);
+const AT: (u16, u16) = (114, 100);
 
 /// The demo, with its recharger's unit, emptied.
 fn demo() -> (GameEngine, Entity) {
@@ -102,7 +102,7 @@ fn without_power_it_does_nothing() {
     engine.ecs.entity_mut(cell).insert(Rounds(2));
     // Take up the cables round it.
     let map = engine.tile_map_mut();
-    for (x, y) in [(88, 94), (89, 95), (88, 96), (87, 95), (88, 95)] {
+    for (x, y) in [(114, 99), (115, 100), (114, 101), (113, 100), (114, 100)] {
         let _ = map.set_laid(x, y, SubfloorSet::EMPTY);
         assert!(!map.laid(x, y).contains(SubfloorKind::Cable));
     }

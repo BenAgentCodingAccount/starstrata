@@ -29,16 +29,16 @@ fn reach_ahead_only_for_building() {
     assert!(matches!(reach(p, 10, 10, Span::Ahead), Reach::TooFar(_)));
 }
 
-/// Demo scene, player north of the door at (103, 93) at `(x, y)`.
+/// Demo scene, player north of the door at (94, 92) at `(x, y)`.
 fn door_look(engine: &GameEngine) -> TileLook {
-    engine.look_at(103, 93).expect("door")
+    engine.look_at(94, 92).expect("door")
 }
 
 #[test]
 fn left_click_door_in_reach_uses_it() {
     let engine = GameEngine::new_demo_scene();
     let look = door_look(&engine);
-    let effect = left_click(&look, at(102, 92, Heading::S));
+    let effect = left_click(&look, at(93, 91, Heading::S));
     assert_eq!(
         effect,
         ClickEffect::Enqueue {
@@ -52,7 +52,7 @@ fn left_click_door_in_reach_uses_it() {
 fn left_click_near_unfaced_door_turns_and_opens_it() {
     let engine = GameEngine::new_demo_scene();
     let look = door_look(&engine);
-    let effect = left_click(&look, at(102, 93, Heading::N));
+    let effect = left_click(&look, at(93, 92, Heading::N));
     assert_eq!(
         effect,
         ClickEffect::Enqueue {
@@ -69,7 +69,7 @@ fn left_click_near_unfaced_door_turns_and_opens_it() {
 fn left_click_far_door_turns_and_says_too_far() {
     let engine = GameEngine::new_demo_scene();
     let look = door_look(&engine);
-    let effect = left_click(&look, at(103, 80, Heading::W));
+    let effect = left_click(&look, at(94, 80, Heading::W));
     assert_eq!(
         effect,
         ClickEffect::Enqueue {
@@ -82,14 +82,14 @@ fn left_click_far_door_turns_and_says_too_far() {
 #[test]
 fn left_click_item_picks_up_and_wall_opens_a_look() {
     let engine = GameEngine::new_demo_scene();
-    let wrench = engine.look_at(70, 90).expect("wrench tile");
-    match left_click(&wrench, at(70, 89, Heading::S)) {
+    let wrench = engine.look_at(77, 100).expect("wrench tile");
+    match left_click(&wrench, at(77, 99, Heading::S)) {
         ClickEffect::Enqueue { commands, .. } => {
             assert!(matches!(commands[..], [PlayerCommand::PickUp { .. }]))
         }
         other => panic!("expected a pick-up, got {other:?}"),
     }
-    let wall = engine.look_at(64, 72).expect("the station's corner wall");
+    let wall = engine.look_at(64, 78).expect("the station's corner wall");
     assert!(matches!(
         left_click(&wall, at(1, 1, Heading::S)),
         ClickEffect::Look(_)
@@ -103,7 +103,7 @@ fn context_menu_rows_for_a_door() {
     // The demo's door is in an unlit room; seen in the light, it offers
     // its sites too.
     look.light = 15;
-    let rows = crate::render::snapshot::site_menu_at(&engine, 103, 93);
+    let rows = crate::render::snapshot::site_menu_at(&engine, 94, 92);
     let menu = ContextMenu::open(&look, (5, 5), &rows);
     let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
     assert_eq!(labels.first(), Some(&"Open"));
@@ -117,7 +117,7 @@ fn in_the_dark_the_menu_drops_sites_and_building_but_not_climbing() {
     let mut look = door_look(&engine);
     look.light = 0;
     look.climb = (true, false);
-    let rows = crate::render::snapshot::site_menu_at(&engine, 103, 93);
+    let rows = crate::render::snapshot::site_menu_at(&engine, 94, 92);
     assert!(!rows.is_empty(), "the door has site rows in the light");
     let menu = ContextMenu::open(&look, (5, 5), &rows);
     let labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
@@ -129,7 +129,7 @@ fn in_the_dark_the_menu_drops_sites_and_building_but_not_climbing() {
 fn menu_use_turns_and_acts_in_one_go() {
     let mut engine = GameEngine::new_demo_scene();
     let look = door_look(&engine);
-    let effect = apply_choice(&MenuChoice::Use, &look, at(102, 93, Heading::N));
+    let effect = apply_choice(&MenuChoice::Use, &look, at(93, 92, Heading::N));
     assert_eq!(
         effect,
         ClickEffect::Enqueue {
@@ -145,7 +145,7 @@ fn menu_use_turns_and_acts_in_one_go() {
     engine
         .ecs
         .entity_mut(player)
-        .insert((crate::game::Position::primary(102, 93), Heading::N));
+        .insert((crate::game::Position::primary(93, 92), Heading::N));
     if let ClickEffect::Enqueue { commands, .. } = effect {
         for c in commands {
             engine.enqueue(c);
@@ -153,7 +153,7 @@ fn menu_use_turns_and_acts_in_one_go() {
     }
     engine.tick();
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(TileState::Door { open: true })
     );
 }
@@ -168,7 +168,7 @@ fn tooltip_names_state_and_hides_in_the_dark() {
     assert_eq!(tooltip_lines(&look, false, false), vec!["Too dark to see"]);
     assert_eq!(tooltip_lines(&look, false, true)[0], "Door (closed)");
     let debug = tooltip_lines(&look, true, false);
-    assert!(debug.iter().any(|l| l.starts_with("Tile (103, 93)")));
+    assert!(debug.iter().any(|l| l.starts_with("Tile (94, 92)")));
 }
 
 #[test]
@@ -189,16 +189,16 @@ fn tooltip_through_space_names_a_room_below_only_as_its_roof() {
     *engine.ecs.get_mut::<Position>(player).unwrap() =
         Position::new(GridId::PRIMARY, dx + 2, dy + 2, 1);
     // Engineering's machine on level 0, under Space on level +1.
-    let look = engine.look_at(95, 76).expect("on the map");
+    let look = engine.look_at(76, 95).expect("on the map");
     assert_eq!(
         tooltip_lines(&look, false, true),
         vec!["Space", "Below: Roof"]
     );
 }
 
-/// Demo scene: the stocked storage unit at (70, 100), seen in the light.
+/// Demo scene: the stocked storage unit at (105, 95), seen in the light.
 fn storage_look(engine: &GameEngine) -> TileLook {
-    let mut look = engine.look_at(70, 100).expect("storage");
+    let mut look = engine.look_at(105, 95).expect("storage");
     look.light = 15;
     look
 }
@@ -212,14 +212,14 @@ fn a_storage_tile_offers_open_storage_and_a_click_opens_it_in_reach() {
     let open = menu.rows.iter().find(|(l, _)| l == "Open storage");
     assert_eq!(open.map(|(_, c)| c), Some(&MenuChoice::Open(unit)));
     // Next to it, facing away: it opens all the same.
-    let near = at(71, 101, Heading::S);
+    let near = at(106, 96, Heading::S);
     assert_eq!(
         apply_choice(&MenuChoice::Open(unit), &look, near),
         ClickEffect::OpenContainer(unit)
     );
     assert_eq!(left_click(&look, near), ClickEffect::OpenContainer(unit));
     // Far: the player turns and is told.
-    let far = at(80, 100, Heading::S);
+    let far = at(113, 95, Heading::S);
     assert!(matches!(
         left_click(&look, far),
         ClickEffect::Enqueue {
@@ -247,8 +247,8 @@ fn a_box_on_the_floor_offers_open_and_pick_up() {
 fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
-    // Engineering's light over (100, 73), on the north wall.
-    let look = engine.look_at(100, 73).unwrap();
+    // The galley's light over (80, 79), on the north wall.
+    let look = engine.look_at(80, 79).unwrap();
     assert_eq!(look.fixtures.len(), 1);
     assert_eq!(look.fixtures[0].label(), "Wall light (on)");
     assert!(
@@ -262,7 +262,7 @@ fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
     assert_eq!(switch.map(|(_, c)| c), Some(&MenuChoice::Use));
     // From the tile below, facing it: the click uses the tile.
     assert_eq!(
-        left_click(&look, at(100, 74, Heading::N)),
+        left_click(&look, at(80, 80, Heading::N)),
         ClickEffect::Enqueue {
             commands: vec![PlayerCommand::UseTile { dx: 0, dy: -1 }],
             message: None,
@@ -271,20 +271,20 @@ fn a_wall_light_shows_in_the_look_and_a_click_under_it_switches_it() {
     // With the cable run under it gone, no power.
     engine
         .tile_map_mut()
-        .set_laid(100, 73, crate::game::world::SubfloorSet::EMPTY)
+        .set_laid(80, 79, crate::game::world::SubfloorSet::EMPTY)
         .unwrap();
-    for x in [99, 101] {
+    for x in [79, 81] {
         engine
             .tile_map_mut()
-            .set_laid(x, 73, crate::game::world::SubfloorSet::EMPTY)
+            .set_laid(x, 79, crate::game::world::SubfloorSet::EMPTY)
             .unwrap();
     }
     engine
         .tile_map_mut()
-        .set_laid(100, 74, crate::game::world::SubfloorSet::EMPTY)
+        .set_laid(80, 80, crate::game::world::SubfloorSet::EMPTY)
         .unwrap();
     engine.tick();
-    let dark = engine.look_at(100, 73).unwrap();
+    let dark = engine.look_at(80, 79).unwrap();
     assert_eq!(dark.fixtures[0].label(), "Wall light (no power)");
 }
 
@@ -305,22 +305,22 @@ fn beside_a_wall_the_build_menu_hangs_a_light_or_takes_one_down() {
             .collect()
     };
     // Below a bare stretch of the north wall: a light to hang.
-    stand(&mut engine, 98, 73);
-    assert!(labels(&engine, 98, 72).contains(&"Wall light".to_string()));
+    stand(&mut engine, 76, 93);
+    assert!(labels(&engine, 76, 92).contains(&"Wall light".to_string()));
     // Below the light already there: its removal instead.
-    stand(&mut engine, 100, 73);
-    let here = labels(&engine, 100, 72);
+    stand(&mut engine, 78, 93);
+    let here = labels(&engine, 78, 92);
     assert!(here.contains(&"Remove wall light".to_string()), "{here:?}");
     assert!(!here.contains(&"Wall light".to_string()), "{here:?}");
     // Not beside the wall: nothing to hang.
-    stand(&mut engine, 98, 75);
-    assert!(!labels(&engine, 98, 72).contains(&"Wall light".to_string()));
+    stand(&mut engine, 76, 94);
+    assert!(!labels(&engine, 76, 92).contains(&"Wall light".to_string()));
     // In the right-click menu the light sits under Build..., the removal
     // gets a row of its own.
-    let rows = crate::render::snapshot::site_menu_at(&engine, 100, 72);
-    stand(&mut engine, 100, 73);
-    let rows_here = crate::render::snapshot::site_menu_at(&engine, 100, 72);
-    let mut look = engine.look_at(100, 72).unwrap();
+    let rows = crate::render::snapshot::site_menu_at(&engine, 78, 92);
+    stand(&mut engine, 78, 93);
+    let rows_here = crate::render::snapshot::site_menu_at(&engine, 78, 92);
+    let mut look = engine.look_at(78, 92).unwrap();
     look.light = 15;
     let menu = ContextMenu::open(&look, (5, 5), &rows_here);
     let menu_labels: Vec<&str> = menu.rows.iter().map(|(l, _)| l.as_str()).collect();
@@ -338,13 +338,13 @@ fn the_menu_offers_a_repair_with_its_cost() {
     let mut look = door_look(&engine);
     look.light = 15;
     let repairs = |engine: &GameEngine| -> Vec<String> {
-        let rows = crate::render::snapshot::site_menu_at(engine, 103, 93);
+        let rows = crate::render::snapshot::site_menu_at(engine, 94, 92);
         let menu = ContextMenu::open(&look, (5, 5), &rows);
         let labels = menu.rows.into_iter().map(|(label, _)| label);
         labels.filter(|l| l.starts_with("Repair")).collect()
     };
     assert!(repairs(&engine).is_empty(), "a whole door needs none");
-    engine.tile_map_mut().set_damage(103, 93, 1).unwrap();
+    engine.tile_map_mut().set_damage(94, 92, 1).unwrap();
     let labels = repairs(&engine);
     assert_eq!(labels.len(), 1);
     assert!(labels[0].contains("1 Steel Sheet"), "{labels:?}");

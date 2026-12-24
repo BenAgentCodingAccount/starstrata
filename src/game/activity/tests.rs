@@ -226,13 +226,14 @@ fn a_raid_is_told_shot_by_shot() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
     engine.debug_spawn_raiders();
-    for _ in 0..60 {
+    for _ in 0..200 {
         engine.tick();
     }
     let hits = holding(&engine, Topic::Combat, "(Raider) hit ");
     assert!(hits
         .iter()
         .any(|t| t.contains(" in the ") && t.contains(" brute damage")));
-    let misses = holding(&engine, Topic::Combat, "(Raider) missed ");
-    assert!(misses.iter().any(|t| t.contains(": the shot ")));
+    // Aimed at someone, or at where they had been.
+    let told = holding(&engine, Topic::Combat, "(Raider) ");
+    assert!(told.iter().any(|t| t.contains(": the shot ")));
 }

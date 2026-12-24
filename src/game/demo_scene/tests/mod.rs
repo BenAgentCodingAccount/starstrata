@@ -4,6 +4,7 @@ use super::*;
 
 mod assistant;
 mod derelict;
+mod fittings;
 mod medbay;
 mod power;
 use crate::game::world::{TileKind, Underlay};
@@ -26,10 +27,10 @@ fn demo_scene_spawns_entities() {
     let mut world = World::new();
     world.insert_resource(NextPersistId(1));
     let demo = setup_demo_scene(&mut world);
-    // 1 Player (an Assistant) + 4 more Crew + 5 Items + 1 Reactor = 11 total (the storage
+    // 1 Player (an Assistant) + 4 more Crew + 21 Items + 1 Reactor = 27 total (the storage
     // room's rations and batteries go into its units later:
     // `storage.rs`).
-    assert_eq!(demo.entities.len(), 11);
+    assert_eq!(demo.entities.len(), 6 + LYING.len());
 
     // Verify exactly one Player
     let player_count = demo
@@ -47,13 +48,13 @@ fn demo_scene_spawns_entities() {
         .count();
     assert_eq!(crew_count, 5);
 
-    // Verify 5 Items
+    // Verify the items
     let item_count = demo
         .entities
         .iter()
         .filter(|e| world.get::<Item>(**e).is_some())
         .count();
-    assert_eq!(item_count, 5);
+    assert_eq!(item_count, LYING.len());
 }
 
 #[test]
@@ -76,17 +77,8 @@ fn demo_scene_items_have_correct_kinds_and_counts() {
     // Sort by type_id then stack_count for deterministic comparison
     items.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
 
-    // Expected on the floor: Wrench(1,1), Ration(2,1), Steel Sheet(4,20),
-    // Cable Coil(5,10), Machine Parts(6,3). The storage room's rations and
-    // batteries start in its units (`storage.rs`, tested in
-    // `game::storage`).
-    let expected = vec![
-        (1, 1),  // Wrench
-        (2, 1),  // Ration x1
-        (4, 20), // Steel Sheet x20
-        (5, 10), // Cable Coil x10
-        (6, 3),  // Machine Parts x3
-    ];
+    let mut expected: Vec<_> = LYING.iter().map(|&(_, _, kind, n)| (kind, n)).collect();
+    expected.sort_unstable();
 
     assert_eq!(items, expected);
 }
@@ -101,7 +93,7 @@ fn demo_underlay_is_space() {
 fn demo_tiles_outside_hull_are_space_without_subfloor() {
     let engine = GameEngine::new_demo_scene();
     let tm = engine.tile_map();
-    for (x, y) in [(10, 10), (117, 90), (35, 90)] {
+    for (x, y) in [(10, 10), (117, 90), (61, 90)] {
         assert_eq!(
             tm.tile(x, y),
             Some(TileKind::Space),
@@ -115,15 +107,15 @@ fn demo_tiles_outside_hull_are_space_without_subfloor() {
 fn demo_hull_tiles_have_subfloor() {
     let engine = GameEngine::new_demo_scene();
     let tm = engine.tile_map();
-    assert_eq!(tm.tile(64, 72), Some(TileKind::Wall));
+    assert_eq!(tm.tile(64, 78), Some(TileKind::Wall));
     assert!(
-        tm.has_subfloor(64, 72),
-        "(64, 72) hull wall should have subfloor"
+        tm.has_subfloor(64, 78),
+        "(64, 78) hull wall should have subfloor"
     );
-    assert_eq!(tm.tile(100, 80), Some(TileKind::Floor));
+    assert_eq!(tm.tile(78, 98), Some(TileKind::Floor));
     assert!(
-        tm.has_subfloor(100, 80),
-        "(100, 80) floor should have subfloor"
+        tm.has_subfloor(78, 98),
+        "(78, 98) floor should have subfloor"
     );
 }
 
@@ -193,7 +185,7 @@ fn demo_shuttle_starts_docked_with_air_and_power() {
     // network and powered.
     let power = &ship.level(0).unwrap().power;
     assert!(power.fixture_powered(4, 3, crate::game::world::Heading::N));
-    assert!(power.fixture_powered(5, 11, crate::game::world::Heading::S));
+    assert!(power.fixture_powered(6, 11, crate::game::world::Heading::S));
     assert!(
         ship.level(0).unwrap().light.light(7, 6).level > 0,
         "the cabin is lit"
@@ -547,12 +539,12 @@ fn debug_boarding_moves_the_player_between_grids() {
     engine.tick();
     let on_ship = engine.player_position().expect("player");
     assert_eq!(on_ship.grid, crate::game::GridId(1));
-    assert_eq!(on_ship.xy(), (7, 9), "the shuttle's centre tile");
+    assert_eq!(on_ship.xy(), (7, 10), "the shuttle's centre tile");
     assert_eq!(engine.view_grid().id, crate::game::GridId(1));
     // The player walks on the shuttle's tiles now.
     engine.enqueue(PlayerCommand::Move(crate::game::MoveIntent::right()));
     engine.tick();
-    assert_eq!(engine.player_position().unwrap().xy(), (8, 9));
+    assert_eq!(engine.player_position().unwrap().xy(), (8, 10));
     // Then the outpost, on its base level (0)...
     engine.enqueue(PlayerCommand::DebugBoardNextGrid);
     engine.tick();
@@ -601,7 +593,7 @@ fn every_starting_pile_and_storage_unit_is_on_a_stockpile_that_suits_it() {
             piles += 1;
         }
     }
-    assert_eq!(piles, 5);
+    assert_eq!(piles, LYING.len() + LYING_ON_SHUTTLE.len());
     let mut units = 0;
     for (e, unit) in read::with::<StorageUnit>(&engine.ecs) {
         let at = e.get::<Position>().unwrap();
@@ -618,7 +610,7 @@ fn every_starting_pile_and_storage_unit_is_on_a_stockpile_that_suits_it() {
         assert!(held.is_empty() || suits, "{at:?}: {takes:?}");
         units += 1;
     }
-    assert_eq!(units, 19 + 3 + 6 + 5 + 1);
+    assert_eq!(units, 20 + 3 + 4 + 5 + 5 + 3);
     // Crew have nothing to tidy when the game starts.
     assert!(crate::game::jobs::tidy::untidy(&engine.ecs, grids).is_empty());
     assert!(zones(grids).iter().all(|(p, _)| ours(p)));

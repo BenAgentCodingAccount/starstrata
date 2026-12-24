@@ -258,8 +258,14 @@ impl GameEngine {
         for (_, level) in ship.levels.iter_mut() {
             level.atmos = Atmosphere::new_filled(&level.tile_map);
         }
-        let (rx, ry) = crate::game::demo_scene::SHUTTLE_REACTOR;
-        let _ = engine.spawn_with_id((Position::new(shuttle, rx, ry, 0), Decoration { kind: 1 }));
+        for (x, y) in crate::game::demo_scene::SHUTTLE_REACTORS {
+            let at = Position::new(shuttle, x, y, 0);
+            let _ = engine.spawn_with_id((at, Decoration { kind: 1 }));
+        }
+        for (x, y, kind, count) in crate::game::demo_scene::LYING_ON_SHUTTLE {
+            let item = engine.defs().new_item(kind, count);
+            let _ = engine.spawn_with_id((Position::new(shuttle, x, y, 0), item));
+        }
         crate::game::dock::dock(engine.grids_mut(), shuttle)
             .expect("the demo shuttle starts docked");
         // The demo outpost: a second station out east, for the shuttle to
@@ -286,6 +292,7 @@ impl GameEngine {
         // the station's and the derelict's are stocked.
         crate::game::storage::spawn_units(&mut engine.ecs);
         crate::game::demo_scene::stock_storage(&mut engine.ecs);
+        crate::game::demo_scene::stock_shuttle(&mut engine.ecs, shuttle);
         crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
         engine.mark_demo_stockpiles(shuttle);
         engine.rebuild_power_status();

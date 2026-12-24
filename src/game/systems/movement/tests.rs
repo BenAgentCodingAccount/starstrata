@@ -41,31 +41,31 @@ fn out_of_bounds_intent_is_dropped() {
 fn door_opens_when_moved_into() {
     let mut engine = GameEngine::new_demo_scene();
 
-    // Move player to (103, 92) - just north of the Door at (103, 93)
+    // Move player to (94, 91) - just north of the Door at (94, 92)
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 103;
-            pos.y = 92;
+            pos.x = 94;
+            pos.y = 91;
         }
     }
 
-    // First move down into the closed Door at (103, 93) - should open it
+    // First move down into the closed Door at (94, 92) - should open it
     engine.enqueue_move(MoveIntent::down());
     engine.tick();
 
-    // Player should still be at (103, 92) because door was closed
-    assert_eq!(engine.player_position(), Some(Position::primary(103, 92)));
+    // Player should still be at (94, 91) because door was closed
+    assert_eq!(engine.player_position(), Some(Position::primary(94, 91)));
     // Door should now be open
-    assert!(!engine.tile_map().is_blocked(103, 93));
+    assert!(!engine.tile_map().is_blocked(94, 92));
     assert_eq!(
-        engine.tile_map().state(103, 93),
+        engine.tile_map().state(94, 92),
         Some(crate::game::world::TileState::Door { open: true })
     );
 
     // Second move down should enter the doorway
     engine.enqueue_move(MoveIntent::down());
     engine.tick();
-    assert_eq!(engine.player_position(), Some(Position::primary(103, 93)));
+    assert_eq!(engine.player_position(), Some(Position::primary(94, 92)));
 }
 
 #[test]
@@ -87,20 +87,20 @@ fn blocked_move_updates_facing() {
 }
 
 #[test]
-fn demo_scene_door_at_103_93_blocks_player() {
+fn demo_scene_door_at_94_92_blocks_player() {
     let mut engine = GameEngine::new_demo_scene();
 
     if let Some(player) = engine.player() {
         if let Some(mut pos) = engine.ecs.get_mut::<Position>(player) {
-            pos.x = 103;
-            pos.y = 92;
+            pos.x = 94;
+            pos.y = 91;
         }
     }
 
     engine.enqueue_move(MoveIntent::down());
     engine.tick();
 
-    assert_eq!(engine.player_position(), Some(Position::primary(103, 92)));
+    assert_eq!(engine.player_position(), Some(Position::primary(94, 91)));
 }
 
 #[test]

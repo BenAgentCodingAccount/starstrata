@@ -72,15 +72,15 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 
     // Crew: spawn at home bunks with roles and routines per #87.
     // Demo routines:
-    //   0: Engineer, home (67,74), work (95,79), phase Work, 300 ticks
-    //   1: Engineer, home (71,74), work (111,79), phase Home, 225 ticks
-    //   2: Quartermaster, home (75,74), work (72,102), phase Work, 150 ticks
-    //   3: Quartermaster, home (79,74), work (82,102), phase Home, 75 ticks
+    //   0: Engineer, home (85,81), work (78,98), phase Work, 300 ticks
+    //   1: Engineer, home (87,81), work (83,98), phase Home, 225 ticks
+    //   2: Quartermaster, home (89,81), work (104,101), phase Work, 150 ticks
+    //   3: Quartermaster, home (91,81), work (110,101), phase Home, 75 ticks
     let crew_defs = [
-        ((67, 74), RoutineCrewRole::Engineer, Phase::Work, 300),
-        ((71, 74), RoutineCrewRole::Engineer, Phase::Home, 225),
-        ((75, 74), RoutineCrewRole::Quartermaster, Phase::Work, 150),
-        ((79, 74), RoutineCrewRole::Quartermaster, Phase::Home, 75),
+        ((85, 81), RoutineCrewRole::Engineer, Phase::Work, 300),
+        ((87, 81), RoutineCrewRole::Engineer, Phase::Home, 225),
+        ((89, 81), RoutineCrewRole::Quartermaster, Phase::Work, 150),
+        ((91, 81), RoutineCrewRole::Quartermaster, Phase::Home, 75),
     ];
     for (def_index, (pos, role, phase, phase_ticks_left)) in crew_defs.iter().enumerate() {
         let entity = spawn_with_id(
@@ -108,28 +108,16 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
         entities.push(entity);
     }
 
-    // Items per #72 (the storage room's rations and batteries start inside
-    // its storage units: `storage.rs`, stocked once the units exist):
-    // Corridor (70, 90): Wrench x1 (kind 1)
-    // Corridor (110, 90): Ration x1 (kind 2)
-    // Construction materials per #121:
-    // Storage room floor (70, 106): Steel Sheet x20 (kind 4)
-    // Storage room floor (75, 106): Cable Coil x10 (kind 5)
-    // Storage room floor (80, 106): Machine Parts x3 (kind 6)
-    let item_positions = [
-        (70, 90, 1, 1),   // Wrench x1
-        (110, 90, 2, 1),  // Ration x1
-        (70, 106, 4, 20), // Steel Sheet x20
-        (75, 106, 5, 10), // Cable Coil x10
-        (80, 106, 6, 3),  // Machine Parts x3
-    ];
-
-    for (x, y, kind_id, count) in item_positions {
+    // Its storage units are stocked once they exist (`storage.rs`).
+    for (x, y, kind_id, count) in LYING {
         let item = world.get_resource::<crate::game::defs::Defs>().map_or_else(
             || item_of_kind(kind_id, count),
             |d| d.new_item(kind_id, count),
         );
         let entity = spawn_with_id(world, (Position::primary(x, y), item));
+        if world.contains_resource::<crate::game::Defs>() {
+            crate::game::equipment::kit::fill_kit(world, entity);
+        }
         entities.push(entity);
     }
 
@@ -145,7 +133,9 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
 }
 
 mod derelict;
+mod lying;
 mod outpost;
+pub(crate) mod paint;
 pub mod plan;
 mod shuttle;
 mod station;
@@ -155,20 +145,22 @@ pub use derelict::{
     DERELICT_BREACH, DERELICT_HEIGHT, DERELICT_LOOT, DERELICT_PLAN, DERELICT_PORT, DERELICT_RAIDER,
     DERELICT_REACTOR, DERELICT_STORE, DERELICT_TRANSFORM, DERELICT_WIDTH,
 };
+pub use lying::{LYING, LYING_ON_SHUTTLE};
 pub use outpost::{
     outpost_levels, OUTPOST_HEIGHT, OUTPOST_LADDER, OUTPOST_PORTS, OUTPOST_REACTOR, OUTPOST_RISER,
     OUTPOST_TRANSFORM, OUTPOST_WIDTH,
 };
 pub use shuttle::{
-    build_demo_shuttle, SHUTTLE_HEIGHT, SHUTTLE_HELM, SHUTTLE_MARGIN, SHUTTLE_PLAN, SHUTTLE_PORT,
-    SHUTTLE_REACTOR, SHUTTLE_TRANSFORM, SHUTTLE_WIDTH, STATION_PORT,
+    build_demo_shuttle, SHUTTLE_HEIGHT, SHUTTLE_HELM, SHUTTLE_MARGIN, SHUTTLE_MINING, SHUTTLE_PLAN,
+    SHUTTLE_PORT, SHUTTLE_REACTORS, SHUTTLE_SENSORS, SHUTTLE_TRANSFORM, SHUTTLE_WIDTH,
+    STATION_PORT,
 };
 pub use station::{
     build_demo_station, STATION_FABRICATOR, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X,
-    STATION_MIN_Y, STATION_PLAN, STATION_REACTOR, STATION_TELESCOPE,
+    STATION_MIN_Y, STATION_PLAN, STATION_REACTOR, STATION_SENSORS,
 };
 pub use stockpiles::{SHUTTLE_STOCKPILES, STATION_STOCKPILES};
-pub use storage::{stock_derelict, stock_storage, STOCK};
+pub use storage::{stock_derelict, stock_shuttle, stock_storage, SHUTTLE_STOCK, STOCK};
 
 #[cfg(test)]
 mod tests;

@@ -189,10 +189,7 @@ mod tests {
         assert!(s.press(StarstrataInput::MouseRight { x, y }));
         assert_eq!(s.ui.current_message(), None, "only the left button");
         assert!(s.press(StarstrataInput::MouseLeft { x, y }));
-        assert_eq!(
-            s.ui.current_message(),
-            Some("This ship has no mining module")
-        );
+        assert_eq!(s.ui.current_message(), None, "the shuttle can mine");
         assert!(!s.press(StarstrataInput::MouseLeft { x: 640, y: 360 }));
         assert!(!s.press(StarstrataInput::Up), "it flies the ship");
         let (x, y) = on(HelmKey::Map);
