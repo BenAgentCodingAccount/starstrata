@@ -240,3 +240,23 @@ fn the_demo_crew_keep_apart() {
     eprintln!("shared {shared} of 2000 ticks, {longest} at a stretch");
     assert!(longest <= 12 && shared <= 100);
 }
+
+#[test]
+fn a_tile_is_taken_alike_with_everyone_looked_up_once() {
+    let mut engine = GameEngine::new_demo_scene();
+    for _ in 0..40 {
+        engine.tick();
+        let all: Vec<(Entity, Position)> = people(&engine.ecs)
+            .filter_map(|e| Some((e.id(), *e.get::<Position>()?)))
+            .collect();
+        let who = all[0].0;
+        let taken = |world: &World| -> Vec<bool> {
+            let near = |p: Position| [p, p.with_xy(p.x + 1, p.y)];
+            let tiles = all.iter().flat_map(|&(_, p)| near(p));
+            tiles.map(|at| is_taken(world, who, at)).collect()
+        };
+        let each = taken(&engine.ecs);
+        assert!(each.contains(&true) && each.contains(&false));
+        while_nobody_moves(&mut engine.ecs, |world| assert_eq!(taken(world), each));
+    }
+}

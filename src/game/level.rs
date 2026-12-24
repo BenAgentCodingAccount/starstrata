@@ -73,6 +73,11 @@ impl Level {
         self.blocked_by_objects.contains(&(x, y))
     }
 
+    /// Whether objects block walking onto any of its tiles.
+    pub fn any_blocked_by_objects(&self) -> bool {
+        !self.blocked_by_objects.is_empty()
+    }
+
     /// Whether walking onto `(x, y)` is blocked: by its tile (out of bounds,
     /// a wall, a closed door) or by an object on it.
     pub fn is_blocked(&self, x: u16, y: u16) -> bool {

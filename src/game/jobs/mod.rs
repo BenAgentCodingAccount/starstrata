@@ -236,6 +236,11 @@ fn may_start(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option
     if !dispatch::is_free(world, who) {
         return None;
     }
+    // Before what they carry is gone through, which takes longer.
+    let here = *world.get::<Position>(who)?;
+    if in_hazard(world, grids, who, here, job.start()) {
+        return None;
+    }
     if job_work(world, job).is_some_and(|w| !skills::may_take(world, who, w)) {
         return None;
     }
@@ -256,10 +261,6 @@ fn may_start(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option
     }
     // Sitting at a console is no reason to put off the medbay.
     if matches!(job, JobKind::ManSensors { .. }) && is_bleeding(world, who) {
-        return None;
-    }
-    let here = *world.get::<Position>(who)?;
-    if in_hazard(world, grids, who, here, job.start()) {
         return None;
     }
     // Nor to a refinery whose fumes nobody has cleared.
@@ -306,7 +307,7 @@ fn in_hazard(world: &World, grids: &Grids, who: Entity, here: Position, at: Posi
     if world.get::<crate::game::medical::Body>(who).is_none() {
         return false;
     }
-    if is_hazard_tile(world, grids, who, here) {
+    if hurt_by_air(world, grids, who, here) {
         return true;
     }
     let defs = world.resource::<Defs>();
@@ -314,6 +315,11 @@ fn in_hazard(world: &World, grids: &Grids, who: Entity, here: Position, at: Posi
         return is_hazard_tile(world, grids, who, at);
     }
     beside(at).all(|(side, _)| is_hazard_tile(world, grids, who, side))
+}
+
+/// Whether the air at `at` would hurt `who`: never someone with no body.
+fn hurt_by_air(world: &World, grids: &Grids, who: Entity, at: Position) -> bool {
+    world.get::<crate::game::medical::Body>(who).is_some() && is_hazard_tile(world, grids, who, at)
 }
 
 /// Let go of `who`'s job, if any, and stop them walking to it. A stack
