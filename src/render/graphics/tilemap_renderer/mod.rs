@@ -7,6 +7,8 @@
 //! Gated behind `#[cfg(feature = "graphics")]`.
 
 #[cfg(feature = "graphics")]
+mod cut;
+#[cfg(feature = "graphics")]
 mod draw;
 #[cfg(feature = "graphics")]
 mod joined;
@@ -133,6 +135,9 @@ pub struct TilemapRenderer {
     /// one per heading for kinds drawn per heading. When a visual has
     /// images they are drawn instead of the color style.
     tile_sprites: Vec<Option<HeadingImages>>,
+    /// `tile_sprites` with the floor plate cut away, for what stands on
+    /// one ([`cut`]).
+    cut: Vec<Option<HeadingImages>>,
     /// Images of the visuals that join their neighbours, by side mask,
     /// indexed by [`TileVisual::index`]; drawn in place of `tile_sprites`
     /// by those that have them (see [`joined`]).
@@ -460,6 +465,7 @@ impl TilemapRenderer {
                 a: 255,
             }), // Roof #4A505C
             tile_sprites: vec![None; TileVisual::ALL.len()],
+            cut: vec![None; TileVisual::ALL.len()],
             joined: no_joined(),
             joins: joined::Joins::of(Defs::builtin()),
             laid: crate::game::world::SubfloorKind::ALL
@@ -559,6 +565,8 @@ impl TilemapRenderer {
             self.ledges
                 .load(&sprite_dir.join(LEDGE_DIR), 1..16, ledge_file_name),
         );
+
+        self.cut_tiles();
 
         // Drawing picks the copy for each tile's light level, with no
         // per-pixel work.

@@ -95,6 +95,7 @@ fn sprite_centered_on_tile_center() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -185,6 +186,7 @@ fn sprite_matches_tilemap_renderer_alignment() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -268,6 +270,7 @@ fn player_at_room_center_aligned() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -347,6 +350,7 @@ fn sprite_16x16_at_zoom_8_fits_one_tile() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -451,6 +455,7 @@ fn sprite_16x16_at_zoom_32_fits_one_tile() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -544,6 +549,7 @@ fn sprite_non_square_16x8_fits_one_tile() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -657,6 +663,7 @@ fn sprite_16x24_at_zoom_16_stands_on_tile_bottom() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -739,6 +746,7 @@ fn draw_one_entity_at_origin(renderer: &SpriteRenderer, sprite: SpriteId) -> Fra
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -854,6 +862,7 @@ fn sprite_32x32_at_zoom_8_size_2x2_anchor_quarter_center() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -943,6 +952,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -1001,6 +1011,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -1068,6 +1079,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -1126,6 +1138,7 @@ fn sprite_clipped_not_shifted_when_off_left_edge() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -1220,6 +1233,7 @@ fn draw_order_y_sort_within_layer() {
         roofs: Vec::new().into(),
         laid: Default::default(),
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -1352,10 +1366,12 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .count();
     let entries = SpriteRegistry::new(Defs::builtin()).entries();
     let ghosts = entries.iter().filter(|e| e.ghost).count();
+    // A whole painted plate and each pattern.
+    let paint = 1 + Defs::builtin().paint.patterns.len();
     assert_eq!(
         warnings.len(),
         // And the raider, another side's people (`Who::Hostile`).
-        sprited + roles.len() + 1 + gear + fixtures + effects + ghosts,
+        sprited + roles.len() + 1 + gear + fixtures + effects + ghosts + paint,
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {

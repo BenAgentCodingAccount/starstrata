@@ -364,6 +364,19 @@ fn sample_defs() -> starstrata::game::Defs {
         },
     };
     starstrata::game::Defs {
+        paint: starstrata::game::defs::PaintDefs {
+            colors: vec![starstrata::game::defs::PaintColorDef {
+                id: starstrata::game::defs::PaintColorId(1),
+                name: "White".to_string(),
+                color: (1, 2, 3),
+            }],
+            patterns: vec![starstrata::game::defs::PaintPatternDef {
+                id: starstrata::game::defs::PaintPatternId(1),
+                name: "Border".to_string(),
+                sprite: "tiles/paint/border".to_string(),
+                turns: true,
+            }],
+        },
         materials: vec![starstrata::game::defs::MaterialDef {
             id: starstrata::game::defs::MaterialId(1),
             of: TileKind::Window,
@@ -801,6 +814,19 @@ fn sample_state() -> SimState {
                 tile_materials: [((2, 4), starstrata::game::defs::MaterialId(1))]
                     .into_iter()
                     .collect(),
+                tile_paint: [(
+                    (2, 4),
+                    starstrata::game::world::Paint {
+                        floor: Some(starstrata::game::defs::PaintColorId(1)),
+                        marking: Some(starstrata::game::world::Marking {
+                            pattern: starstrata::game::defs::PaintPatternId(1),
+                            turn: starstrata::game::heading::Heading::E,
+                            color: starstrata::game::defs::PaintColorId(2),
+                        }),
+                    },
+                )]
+                .into_iter()
+                .collect(),
                 fixtures: [(
                     (2, 4, starstrata::game::heading::Heading::N),
                     starstrata::game::world::Fixture {
@@ -1249,6 +1275,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `hostile_exposure`, the `ManSensors` command, order and job,
     // `Work::Sensors`).
     (84, 0x0332_9298_74f9_d25c),
+    // 85: floor paint (`paint.ron`, `LevelRecord::tile_paint`).
+    (85, 0x7a81_2cdd_d29b_bd1d),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

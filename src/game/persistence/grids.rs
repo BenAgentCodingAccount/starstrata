@@ -63,6 +63,7 @@ fn level_record(level: &Level) -> LevelRecord {
         radars: level.radars.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
+        tile_paint: map.painted().clone(),
         tile_wrecks: map.wrecks().clone(),
         fixtures: map.fixtures().clone(),
         map_width: w,
@@ -138,7 +139,8 @@ pub(super) fn grid_from_record(
 /// tile is off the map, a battery's charge is on no battery or over what it
 /// holds, a mining module's work is on no module or already enough, a turret's wait
 /// is on no turret or too long, a refinery's ore is in no refinery or not what one holds, a fabricator holds what it could not, or a door's or an airlock's state sits on another kind of tile, or a tile is of a
-/// material `defs` has none of for its kind.
+/// material `defs` has none of for its kind, or paint is on no floor plate or
+/// not in `defs`.
 fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadError> {
     let (w, h) = (record.map_width, record.map_height);
     let cells = w as usize * h as usize;
@@ -246,6 +248,15 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         tile_map
             .set_material(x, y, Some(material))
             .map_err(set_failed)?;
+    }
+    for (&(x, y), &paint) in &record.tile_paint {
+        on_map(x, y, "paint")?;
+        if paint.is_plain() || !defs.paint.knows(paint) || !tile_map.takes_paint(x, y) {
+            return Err(bad(format!(
+                "the tile at ({x}, {y}) can't be painted {paint:?}"
+            )));
+        }
+        tile_map.set_paint(x, y, paint).map_err(set_failed)?;
     }
     for (&at, &fixture) in &record.fixtures {
         on_map(at.0, at.1, "a wall fixture")?;

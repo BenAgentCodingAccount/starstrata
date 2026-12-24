@@ -47,6 +47,7 @@ fn a_flying_ship_is_drawn_between_its_last_two_places() {
 fn inventory_lines_empty() {
     let snapshot = RenderSnapshot {
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -92,6 +93,7 @@ fn inventory_lines_empty() {
 fn inventory_lines_with_items() {
     let snapshot = RenderSnapshot {
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
@@ -155,6 +157,7 @@ fn inventory_lines_with_items() {
 fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
     let snapshot = RenderSnapshot {
         coats: Vec::new().into(),
+        paint: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),

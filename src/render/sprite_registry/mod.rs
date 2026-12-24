@@ -8,7 +8,7 @@
 //! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
 //! then the system map's icons ([`map_icons`]),
 //! then what is laid over tiles ([`coats`]), then the blueprints'
-//! ([`ghosts`]).
+//! ([`ghosts`]), then floor paint's ([`paint`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
 //! give the same ids on both sides with nothing stored between them.
@@ -25,6 +25,7 @@ mod fixtures;
 mod gear;
 mod ghosts;
 mod map_icons;
+mod paint;
 pub use effects::Effect;
 pub use fixtures::DARK_SUFFIX;
 pub use gear::{HELD_SUFFIX, WIELDED_SUFFIX};
@@ -217,6 +218,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_map_icon_entries(&mut out);
         self.push_coat_entries(&mut out);
         self.push_ghost_entries(&mut out);
+        self.push_paint_entries(&mut out);
         out.retain(|e| !e.key.is_empty());
         out
     }

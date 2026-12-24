@@ -29,6 +29,10 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
         ImageKey::Tile(i, heading) => TileVisual::ALL
             .get(i as usize)
             .and_then(|v| assets.tilemap.tile_image(*v, heading)),
+        ImageKey::TileCut(i, heading) => TileVisual::ALL
+            .get(i as usize)
+            .and_then(|v| assets.tilemap.cut_images(*v))
+            .and_then(|images| images.image(heading)),
         ImageKey::Joined(i, mask) => TileVisual::ALL
             .get(i as usize)
             .and_then(|v| assets.tilemap.joined_images(*v).get(mask)),

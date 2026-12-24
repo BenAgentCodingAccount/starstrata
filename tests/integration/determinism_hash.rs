@@ -367,7 +367,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for the most skilled going to that console, not the nearest.
 /// Updated for gear art: only the saved definitions changed (items name
 /// their worn and held pictures).
-const DEMO_SCENE_HASH_1000: u64 = 4353951657418798204;
+/// Updated for floor paint (SAVE_VERSION 85): only the saved definitions
+/// changed.
+const DEMO_SCENE_HASH_1000: u64 = 17368958163662256163;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -579,7 +581,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the most skilled going to that console, not the nearest.
 /// Updated for gear art: only the saved definitions changed (items name
 /// their worn and held pictures).
-const DEMO_CREW_HASH_3000: u64 = 9827781754018121489;
+/// Updated for floor paint (SAVE_VERSION 85): only the saved definitions
+/// changed.
+const DEMO_CREW_HASH_3000: u64 = 5859455496166607204;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

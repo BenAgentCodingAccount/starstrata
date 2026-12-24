@@ -53,6 +53,9 @@ pub enum ImageKey {
     /// A tile visual's image for a heading, by
     /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
     Tile(u8, Heading),
+    /// A [`Self::Tile`] image with the floor plate cut away, to stand on
+    /// painted floor.
+    TileCut(u8, Heading),
     /// A tile visual's image joined to its neighbours, by its index and
     /// side mask.
     Joined(u8, u8),
@@ -581,6 +584,7 @@ mod ghosts;
 pub mod glow;
 mod kept;
 mod layers;
+mod paint;
 mod pose;
 mod sight;
 mod steady;
@@ -596,6 +600,7 @@ pub use layers::{
     fade, layers_back_to_front, other_stacks, push_above, push_grid, push_ground, push_layer_tiles,
     stack_views, DrawLayer, OtherStack, Uprights,
 };
+pub use paint::push_paint;
 pub use pose::Pose;
 pub use sight::push_sight;
 pub use tiles::{push_tiles, TilesAt};

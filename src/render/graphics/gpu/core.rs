@@ -343,6 +343,12 @@ impl GpuCore {
                     uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
                 }
             }
+            if let Some(images) = assets.tilemap.cut_images(visual) {
+                for (heading, s) in images.images() {
+                    let key = ImageKey::TileCut(visual.index() as u8, heading);
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
+            }
         }
         for visual in TileVisual::ALL {
             let images = assets.tilemap.joined_images(visual);

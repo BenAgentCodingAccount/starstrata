@@ -17,7 +17,7 @@ use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::gpu::light_field::{LightAtlas, LightRegion};
-use crate::render::snapshot::{Cells, LadderLook, RenderSnapshot, TileCoat};
+use crate::render::snapshot::{Cells, LadderLook, RenderSnapshot, TileCoat, TilePaint};
 use crate::render::ui::UiElement;
 
 /// The last frame's light and tile quads. Only good for one set of
@@ -72,7 +72,7 @@ struct KeptGround {
     drawn: (u64, usize),
 }
 
-/// All that a layer's light, tiles and coats are drawn from.
+/// All that a layer's light, tiles, paint and coats are drawn from.
 #[derive(Debug)]
 struct LayerCells {
     size: (u32, u32),
@@ -90,6 +90,7 @@ struct LayerCells {
     laid: Cells<SubfloorSet>,
     bare: Cells<SubfloorSet>,
     coats: Cells<TileCoat>,
+    paint: Cells<TilePaint>,
     pressure: Cells<u32>,
     temperature: Cells<u32>,
     flow: Cells<[i8; 2]>,
@@ -119,6 +120,7 @@ impl LayerCells {
             laid: s.laid.all.clone(),
             bare: s.laid.bare.clone(),
             coats: s.coats.clone(),
+            paint: s.paint.clone(),
             pressure: s.atmos.pressure_pa.clone(),
             temperature: s.atmos.temperature_ck.clone(),
             flow: s.atmos.flow.clone(),
@@ -148,6 +150,7 @@ impl LayerCells {
             && self.laid.same(&s.laid.all)
             && self.bare.same(&s.laid.bare)
             && self.coats.same(&s.coats)
+            && self.paint.same(&s.paint)
             // Only the overlay colours tiles by these.
             && (s.atmos_overlay == AtmosOverlayMode::Off
                 || (self.pressure.same(&s.atmos.pressure_pa)
@@ -354,6 +357,19 @@ mod tests {
         (same, kept.world_quads)
     }
 
+    /// Paint on the player's tile.
+    fn painted_floor(s: &RenderSnapshot) -> TilePaint {
+        let defs = crate::game::Defs::builtin();
+        let plate = crate::render::sprite_registry::SpriteRegistry::new(defs).painted_plate();
+        let (x, y) = s.player_position.expect("a player");
+        TilePaint {
+            x: x as u16,
+            y: y as u16,
+            floor: Some((plate, (200, 60, 60))),
+            marking: None,
+        }
+    }
+
     #[test]
     fn a_kept_frame_is_drawn_as_a_fresh_one_whatever_changes() {
         let mut engine = GameEngine::new_demo_scene();
@@ -372,12 +388,13 @@ mod tests {
         camera.set_zoom(12.0);
         check(&mut cache, &shown(&mut world, &engine), &camera, "zoomed");
         type Change = fn(&mut RenderSnapshot);
-        let toggles: [(&str, Change); 5] = [
+        let toggles: [(&str, Change); 6] = [
             ("dark", |s| s.lighting_enabled = false),
             ("overlay", |s| s.atmos_overlay = AtmosOverlayMode::Pressure),
             ("subfloor", |s| s.laid.show_all = true),
             ("a flash", |s| s.light.fill(15)),
             ("no power", |s| s.power.dark_lights.clear()),
+            ("painted", |s| s.paint = vec![painted_floor(s)].into()),
         ];
         for (what, change) in toggles {
             let mut s = shown(&mut world, &engine);

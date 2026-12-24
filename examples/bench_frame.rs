@@ -139,6 +139,30 @@ fn fnv(bytes: &[u8]) -> u64 {
     })
 }
 
+/// Paint every floor plate of the engine's level: each with a colour or
+/// none, and each pattern every way round in turn.
+fn paint_all(engine: &mut GameEngine) {
+    use starstrata::game::world::{Heading, Marking, Paint};
+    let defs = starstrata::game::Defs::builtin();
+    let (colors, patterns) = (&defs.paint.colors, &defs.paint.patterns);
+    let map = &mut engine.base_level_mut().tile_map;
+    let (w, h) = (map.width(), map.height());
+    for (x, y) in (0..w).flat_map(|x| (0..h).map(move |y| (x, y))) {
+        let i = usize::from(x) + usize::from(y) * 3;
+        let paint = Paint {
+            floor: (i % 3 == 0).then(|| colors[i % colors.len()].id),
+            marking: Some(Marking {
+                pattern: patterns[i % patterns.len()].id,
+                turn: Heading::ALL[i % 4],
+                color: colors[(i + 4) % colors.len()].id,
+            }),
+        };
+        if map.takes_paint(x, y) {
+            map.set_paint(x, y, paint).unwrap();
+        }
+    }
+}
+
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     let mut assets = RenderAssets::new();
@@ -164,6 +188,16 @@ fn main() {
         "free camera, zoomed out",
         far,
         (12.0, nothing),
+        &mut assets,
+        &mut gpu,
+    );
+    let mut painted = demo();
+    painted.release_player();
+    paint_all(&mut painted);
+    bench(
+        "all floors painted",
+        painted,
+        (32.0, nothing),
         &mut assets,
         &mut gpu,
     );

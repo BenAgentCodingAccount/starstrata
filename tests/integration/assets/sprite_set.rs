@@ -68,6 +68,23 @@ const PANES: &[&str] = &[
     "damage/glass_heavy",
 ];
 
+/// Floor paint that looks the same however it is turned.
+const PAINT: &[&str] = &["plate", "checker", "box"];
+
+/// Floor paint with a picture for each heading, west too.
+const TURNED_PAINT: &[&str] = &[
+    "border",
+    "corner",
+    "wide",
+    "line",
+    "turn",
+    "hazard",
+    "half",
+    "quarter",
+    "three_quarters",
+    "arrow",
+];
+
 /// Tiles that may be transparent: overlays, and what hangs in space.
 const OVERLAY_TILES: &[&str] = &[
     "site",
@@ -238,6 +255,14 @@ fn expected() -> Vec<(String, (u32, u32))> {
     for p in PANES {
         files.extend(["s", "e"].map(|h| (format!("tiles/{p}_{h}.png"), (TILE, TILE))));
     }
+    for p in PAINT {
+        files.push((format!("tiles/paint/{p}.png"), (TILE, TILE)));
+    }
+    for p in TURNED_PAINT {
+        files.extend(
+            ["n", "e", "s", "w"].map(|h| (format!("tiles/paint/{p}_{h}.png"), (TILE, TILE))),
+        );
+    }
     for (kind, dir) in PIECE_DIRS {
         for m in MASKS {
             files.push((format!("{dir}/{kind}_{m}.png"), (TILE, TILE)));
@@ -354,7 +379,8 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
                 .iter()
                 .any(|p| rel.starts_with(&format!("tiles/{p}_")))
             || rel.starts_with(OPEN_EDGE_DIR)
-            || rel.starts_with("tiles/damage/");
+            || rel.starts_with("tiles/damage/")
+            || rel.starts_with("tiles/paint/");
         if rel.starts_with("tiles/") && !overlay {
             assert!(!has_clear, "tile {rel} must be fully opaque");
         } else if rel.starts_with("entities/") || rel.starts_with("subfloor/") {
