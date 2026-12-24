@@ -68,6 +68,31 @@ fn a_map_opened_elsewhere_only_shows() {
 }
 
 #[test]
+fn a_double_click_on_a_site_goes_there() {
+    let mut engine = flying();
+    let mut ui = open(&engine, true, BELT);
+    let mut backend = RenderBackend::new(Box::new(TerminalRenderer::new()));
+    backend.resize(1280, 720).unwrap();
+    let mut handler = WinitInputHandler::default();
+    let map = SystemMapScreen::open(&engine, true);
+    let mut all = (0..720).flat_map(|y| (0..1280).map(move |x| (x as f32, y as f32)));
+    let on = |&at: &(f32, f32)| map.hit_at(at, &engine, (1280, 720)) == MapHit::Site(BELT);
+    let at = all.find(on).expect("its mark");
+    for open_after in [true, false] {
+        let mut cx = Cx {
+            engine: &mut engine,
+            backend: &mut backend,
+            handler: &mut handler,
+            ui: &mut ui,
+        };
+        handle_top(StarstrataInput::MouseLeft { x: 0, y: 0 }, Some(at), &mut cx);
+        assert_eq!(ui.screens.any_open(), open_after);
+    }
+    engine.tick();
+    assert_eq!(engine.grids().sector_of(SHIP), BELT);
+}
+
+#[test]
 fn it_closes_when_the_helm_is_left() {
     let mut engine = flying();
     let map = SystemMapScreen::open(&engine, true);

@@ -18,7 +18,7 @@ use super::time_control::TimeControl;
 use crate::app::winit_input::WinitInputHandler;
 
 /// Two clicks on the same person this close together are a double click.
-const DOUBLE_CLICK: Duration = Duration::from_millis(400);
+pub(super) const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 /// What to do about having nobody.
 const HOW_TO_POSSESS: &str = "Double-click someone to possess them";
@@ -117,8 +117,9 @@ pub(super) fn needs_nobody(input: StarstrataInput) -> bool {
 }
 
 /// Act on `input` with nobody possessed: a click or a drag selects
-/// ([`selection`]), a double click possesses, a right click gives the selected
-/// orders (with nobody selected it looks), the climb keys change the level
+/// ([`selection`]), a double click possesses, a right click sends the selected
+/// to open floor or gives them orders for anything else ([`send`]; with nobody
+/// selected it looks), the climb keys change the level
 /// in view, and `[` and `]` the grid. B opens the build palette; with a build tool in hand, a press
 /// plans with it (`build_mode.rs`). R opens the resource menu. The held keys pan (`held.rs`). Anything else needs a body, and
 /// says so.
@@ -151,7 +152,12 @@ pub(super) fn handle_free_input(
         I::MouseRight { x, y } => {
             let (fx, fy) = window_to_fb(handler, backend, x, y);
             if !ui.selection.ids().is_empty() {
-                open_orders((fx, fy), engine, backend, ui);
+                let keys = handler.modifiers;
+                let moved =
+                    !keys.alt_key() && send((fx, fy), keys.shift_key(), engine, backend, ui);
+                if !moved {
+                    open_orders((fx, fy), engine, backend, ui);
+                }
                 return;
             }
             let look = tile_under(backend, fx, fy).and_then(|(tx, ty)| engine.look_at(tx, ty));
@@ -159,6 +165,7 @@ pub(super) fn handle_free_input(
                 ui.screens.push(LookScreen::detailed(&look));
             }
         }
+        I::Free(key) => super::shortcuts::press(key, engine, backend, handler, ui),
         // Nobody to lie down: the key is free, for what is being built or
         // else the resource menu.
         I::Rest if ui.build.active() => super::build_mode::turn(engine, backend, handler, ui),
@@ -200,6 +207,32 @@ pub(super) fn handle_free_input(
         | I::TextBackspace => {}
         _ => ui.say(HOW_TO_POSSESS),
     }
+}
+
+/// Send the selected to framebuffer pixel `fb`, after what they do with
+/// `append`. Returns whether there is open floor there with nobody on it: a
+/// machine, a thing or a person gets the menu instead, as anything does
+/// with Alt.
+fn send(
+    fb: (f32, f32),
+    append: bool,
+    engine: &mut GameEngine,
+    backend: &mut RenderBackend,
+    ui: &mut UiState,
+) -> bool {
+    let Some(point) = camera(backend).map(|cam| cam.screen_to_world(fb.0, fb.1)) else {
+        return false;
+    };
+    let at = engine.tile_at_point(selection::units(point.0), selection::units(point.1));
+    let open = at.filter(|&at| engine.order_tile(at).is_some_and(|t| t.open_floor));
+    let Some(at) = open.filter(|_| selection::person_under(engine, point).is_none()) else {
+        return false;
+    };
+    let selected = ui.selection.people(engine);
+    if engine.order_move(&selected, at, append) == 0 {
+        ui.say(super::screens::NO_WAY);
+    }
+    true
 }
 
 /// Open the menu of orders the selected can be given for the tile at

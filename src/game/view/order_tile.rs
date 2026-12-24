@@ -40,6 +40,9 @@ pub struct OrderTile {
     /// Things can be put down on its floor: standable, no
     /// doorway and no machine.
     pub floor: bool,
+    /// Nothing but floor, with no site on it and nothing to repair: there
+    /// is little to order there but to go.
+    pub open_floor: bool,
     /// The name of its storage unit, if it has one.
     pub unit: Option<String>,
     /// Loose items, by id. Someone possessed sees none in the dark, nor
@@ -140,6 +143,19 @@ impl GameEngine {
         let site = read::with::<ConstructionSite>(&self.ecs)
             .find(|(e, _)| e.get::<Position>() == Some(&at))
             .map(|(_, site)| site.action);
+        let options = crate::game::objects::site_options_at(&self.ecs, map, at);
+        let bare = matches!(
+            kind,
+            TileKind::Floor | TileKind::Subfloor | TileKind::Ground
+        );
+        let mends =
+            |o: &SiteAction| matches!(o, SiteAction::Repair(_) | SiteAction::RepairObject(_));
+        let open_floor = standable
+            && bare
+            && items.is_empty()
+            && stored.is_empty()
+            && site.is_none()
+            && !options.iter().any(mends);
         Some(OrderTile {
             at,
             name: defs.tile_name_at(map, at.x, at.y)?.to_string(),
@@ -147,12 +163,13 @@ impl GameEngine {
             floor: standable
                 && !kind.is_machine()
                 && !matches!(kind, TileKind::Door | TileKind::Airlock),
+            open_floor,
             unit: storage::unit_at(&self.ecs, at).map(|unit| self.container_name(unit)),
             items,
             stored,
             switch: self.switch_at(at),
             site,
-            options: crate::game::objects::site_options_at(&self.ecs, map, at),
+            options,
         })
     }
 
@@ -227,6 +244,19 @@ mod tests {
         let found = engine.tile_at_point(middle(here.x), middle(here.y));
         assert_eq!(found, Some(here));
         assert_eq!(engine.tile_at_point(-5000 * TILE, 0), None);
+    }
+
+    #[test]
+    fn open_floor_has_nothing_on_it() {
+        let engine = GameEngine::new_demo_scene();
+        let open = |x, y| {
+            let tile = engine.order_tile(Position::primary(x, y));
+            tile.unwrap().open_floor
+        };
+        assert!(open(76, 90), "the corridor");
+        assert!(!open(70, 90), "a wrench lies there");
+        assert!(!open(36, 72), "a wall");
+        assert!(!open(103, 93), "a door");
     }
 
     #[test]

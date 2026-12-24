@@ -18,6 +18,7 @@ mod helm_panel;
 mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
+mod panels;
 #[cfg(test)]
 mod pictures;
 mod possession;
@@ -25,6 +26,7 @@ mod resource_panel;
 mod rts_bar;
 mod screens;
 mod selection;
+mod shortcuts;
 mod skills_panel;
 mod state;
 mod system_map;
@@ -109,7 +111,10 @@ fn route_inputs(
 ) -> bool {
     use starstrata::render::ui::{route_input, Route};
     let mut quit = false;
+    let mut were_open = panels::open(ui);
     for input in std::mem::take(&mut handler.inputs) {
+        panels::make_room(were_open, engine, backend, ui);
+        were_open = panels::open(ui);
         if !ui.screens.any_open()
             && (activity_panel::key(input, ui)
                 || debug_menu::click(input, engine, backend, handler, ui)
@@ -132,6 +137,7 @@ fn route_inputs(
             }
         }
     }
+    panels::make_room(were_open, engine, backend, ui);
     quit
 }
 

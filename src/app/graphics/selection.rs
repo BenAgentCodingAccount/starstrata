@@ -75,6 +75,11 @@ impl SelectedPawns {
         }
     }
 
+    /// Select `ids` and nobody else.
+    pub(super) fn select(&mut self, ids: Vec<u64>) {
+        self.select_box(ids, false);
+    }
+
     /// A box with `boxed` in it.
     fn select_box(&mut self, boxed: Vec<u64>, shift: bool) {
         if !shift {

@@ -13,7 +13,7 @@
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::ui::{
-    clamp_origin, tab_elements, tab_rect, InventoryScreen, InventoryView, Layout, UiElement,
+    clamp_origin, tab_elements, tab_rect, InventoryScreen, InventoryView, Layout, Rect, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -87,6 +87,11 @@ impl InventoryPanel {
         }
         let view = InventoryView::of_player(engine, &self.screen.open)?;
         Some(self.screen.layout(&view, win(backend)))
+    }
+
+    /// The open panel's box.
+    pub fn rect(&self, engine: &GameEngine, backend: &RenderBackend) -> Option<Rect> {
+        self.layout(engine, backend).map(|l| l.panel)
     }
 
     /// Whether framebuffer pixel `(fx, fy)` is on the tab, the open panel

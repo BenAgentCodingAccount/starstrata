@@ -310,10 +310,14 @@ fn push_hover(
     );
     // Over the free camera's bar, if it shows.
     let bottom = super::rts_bar::top(engine, backend, ui).unwrap_or(backend.height());
+    // Over the log's bar, or beside the log when it is open.
+    let log = super::activity_panel::rect(engine, backend, ui);
+    let (right, bottom) = match ui.activity.open {
+        true => (log.x.max(0) as u32, bottom),
+        false => (backend.width(), bottom.min(log.y.max(0) as u32)),
+    };
     let mut tip = [starstrata::render::mouse::tooltip_element(
-        lines,
-        backend.width(),
-        bottom,
+        lines, right, bottom,
     )];
     words(engine, ui).tag_all(&mut tip);
     snapshot.ui.extend(tip);

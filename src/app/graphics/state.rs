@@ -65,6 +65,8 @@ pub(super) struct UiState {
     pub build: super::build_mode::BuildMode,
     /// The alerts on the free camera's bar, kept a few ticks.
     pub alerts: super::tick_cache::TickCache<Vec<starstrata::game::view::Alert>>,
+    /// Which of them N looks at next.
+    pub next_alert: usize,
     /// The skills panel (K).
     pub skills: super::skills_panel::SkillsPanel,
     /// Finds the words that matter in what is there to be read; made with

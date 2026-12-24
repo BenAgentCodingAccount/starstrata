@@ -13,6 +13,7 @@ use super::widgets::{
 use super::{filled, theme, Align, Rect, UiElement};
 use crate::game::defs::Work;
 use crate::game::view::{SkillRow, SkillSheet};
+use crate::render::health_hud::top_edge;
 
 /// The panel's width.
 pub const PANEL_W: u32 = 460;
@@ -40,13 +41,21 @@ impl SkillsPanelView {
     }
 }
 
-/// The panel's box: at the right edge, halfway down.
+/// Under the speed buttons and the level.
+const HIGHEST: i32 = 104;
+/// The log's bar over the health doll, and a gap.
+const LOG_BAR: i32 = 46;
+
+/// The panel's box: at the right edge, halfway down, or higher on a small
+/// window, clear of the log's bar and the health doll.
 pub fn panel_rect(view: &SkillsPanelView, (win_w, win_h): (u32, u32)) -> Rect {
     let rows = view.sheet.as_ref().map_or(1, |s| s.rows.len()) as i32;
     let h = TOP + chooser_height(view) + rows * ROW_H + PAD - 6;
     Rect {
         x: win_w as i32 - PANEL_W as i32 - theme::SCREEN_MARGIN,
-        y: ((win_h as i32 - h) / 2).max(0),
+        y: ((win_h as i32 - h) / 2)
+            .min(top_edge((win_w, win_h)) - LOG_BAR - h)
+            .max(HIGHEST),
         w: PANEL_W,
         h: h as u32,
     }

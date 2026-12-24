@@ -11,8 +11,8 @@
 
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{
-    chooser_at, panel_rect, skills_elements, skills_tab_elements, skills_tab_rect, SkillsPanelView,
-    UiElement,
+    chooser_at, panel_rect, skills_elements, skills_tab_elements, skills_tab_rect, Rect,
+    SkillsPanelView, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -87,6 +87,11 @@ pub(super) fn elements(
         out.extend(skills_elements(&view(engine, ui), w, cursor));
     }
     out
+}
+
+/// The box it has when open.
+pub(super) fn rect(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> Rect {
+    panel_rect(&view(engine, ui), win(backend))
 }
 
 /// Whether framebuffer pixel `fb` is on the tab or the open panel.

@@ -100,6 +100,18 @@ readings, meters, buttons. It grows with the window, by up to half.
   too. A click with nobody possessed switches a machine from afar.
   A sleeper injects only for someone beside it.
 
+## Fewer clicks
+
+- **What is meant most happens at once:** a right click on open floor sends the
+  selected; only a machine, a thing or a person has a menu, and Alt has it
+  anywhere. A left click on something near turns the person and uses it.
+- **Every row of a menu at the mouse has its number** (`with_key` in `menu.rs`).
+- **The free camera's keys** are one `FreeKey` each (`src/render/input.rs`), done
+  in `src/app/graphics/shortcuts.rs`. The bar shows the keys of its buttons.
+- **Panels keep clear of each other:** one that opens closes those it would
+  cover (`src/app/graphics/panels.rs`), and the tooltip sits above the log's bar
+  or beside the open log.
+
 ## The resource readout
 
 `ResourceGroup` (`src/game/view/resources/group.rs`) puts each item in one broad

@@ -54,6 +54,20 @@ impl MenuState {
     }
 }
 
+/// The key that picks row `i`: 1 to 9, then 0; none past those.
+pub fn row_key(i: usize) -> Option<char> {
+    let n = u32::try_from(i + 1).ok()?;
+    (n <= 10).then(|| char::from_digit(n % 10, 10)).flatten()
+}
+
+/// `label` with the key that picks row `i` at its right end.
+pub fn with_key(label: &str, i: usize) -> super::widgets::Rich {
+    match row_key(i) {
+        Some(key) => format!("{label}\t{key}").into(),
+        None => label.into(),
+    }
+}
+
 /// Action returned by `MenuState::handle`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MenuAction {
