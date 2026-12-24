@@ -2,7 +2,8 @@
 //! takes and there is of it, how many runs are queued and how many of what
 //! it makes to keep in stock, with the buttons that change both.
 
-use super::widgets::{self, boxed, button, label, titled_window, Ink, Look, Rich};
+use super::console::{frame, open_over};
+use super::widgets::{self, boxed, button, label, Ink, Look, Rich};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::view::{FabItem, FabRecipe, FabricatorView};
 
@@ -119,7 +120,7 @@ pub fn fabricator_elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let panel = panel(view, win);
-    let mut out = titled_window(panel, "Fabricator", cursor);
+    let mut out = frame(panel, "Fabricator", "IND-2", cursor);
     let top = Rect::new(
         panel.x + theme::PAD,
         panel.y + theme::TITLE_H,
@@ -173,6 +174,7 @@ pub fn fabricator_elements(
             out.extend(button(at, &word, look, hovered));
         }
     }
+    out.push(UiElement::Shape(open_over(panel)));
     out
 }
 

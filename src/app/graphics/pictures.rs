@@ -9,7 +9,7 @@
 use std::io;
 use std::path::Path;
 
-use starstrata::game::world::Position;
+use starstrata::game::world::{Position, TileKind};
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::gpu::OffscreenGpu;
@@ -25,6 +25,19 @@ use super::*;
 
 /// The sizes: as the game opens on a 2560 x 1440 screen, and small.
 const SIZES: [(u32, u32); 2] = [(2176, 1224), (1280, 720)];
+
+/// Put one of the crew in the machine at `at`, badly hurt.
+fn lay_down_hurt(engine: &mut GameEngine, at: Position) {
+    use starstrata::game::medical::{Body, BodyPart, Lying};
+    let player = engine.player();
+    let people = engine.people_in_view().into_iter().map(|p| p.who);
+    let who = people.filter(|&p| Some(p) != player);
+    let who = who.into_iter().find(|&p| engine.can_command(p)).unwrap();
+    engine.ecs.entity_mut(who).insert((at, Lying));
+    let mut body = engine.ecs.get_mut::<Body>(who).unwrap();
+    body.parts[BodyPart::Chest.index()].brute = 3800;
+    body.parts[BodyPart::LeftArm.index()].burn = 1700;
+}
 
 /// A graphics renderer that draws into memory.
 pub(super) struct Offscreen {
@@ -253,6 +266,33 @@ impl Shown {
         );
     }
 
+    /// Open the console at tile `at`, set up by `with`, from the open floor
+    /// below it.
+    fn console(&mut self, (x, y): (u16, u16), with: fn(&mut GameEngine, Position)) {
+        use starstrata::game::world::Heading;
+        let at = Position::primary(x, y);
+        let player = self.engine.player().unwrap();
+        let front = Position::primary(x, y + 1);
+        let mut person = self.engine.ecs.entity_mut(player);
+        person.insert((front, Heading::N));
+        for _ in 0..3 {
+            self.engine.tick();
+        }
+        with(&mut self.engine, at);
+        assert!(selection::open_console(&self.engine, at, &mut self.ui));
+    }
+
+    /// A `kind` where the station's fabricator stands, set up by `with`,
+    /// its console open.
+    fn machine(&mut self, kind: TileKind, with: fn(&mut GameEngine, Position)) {
+        let (x, y) = starstrata::game::demo_scene::STATION_FABRICATOR;
+        let at = Position::primary(x, y);
+        let level = self.engine.grids_mut().get_mut(at.grid).unwrap();
+        let level = level.level_mut(at.z).unwrap();
+        level.tile_map.set_tile(x, y, kind).unwrap();
+        self.console((x, y), with);
+    }
+
     /// Put the mouse at `at`.
     fn point(&mut self, (x, y): (i32, i32)) {
         self.handler.cursor = Some((f64::from(x), f64::from(y)));
@@ -339,7 +379,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 40] = [
+const SCENES: [Scene; 47] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -426,6 +466,40 @@ const SCENES: [Scene; 40] = [
         }
         s.send(&[I::Interact]);
         assert!(s.ui.screens.any_open(), "E opens it");
+    }),
+    ("reactor", |s| {
+        s.console(starstrata::game::demo_scene::STATION_REACTOR, |_, _| {});
+    }),
+    ("reactor-low", |s| {
+        use starstrata::game::power::{fault::ReactorFault, fuel::ReactorFuel};
+        s.console(
+            starstrata::game::demo_scene::STATION_REACTOR,
+            |engine, at| {
+                let object = starstrata::game::objects::object_at(&engine.ecs, at);
+                let mut object = engine.ecs.entity_mut(object.unwrap().entity);
+                object.insert((ReactorFuel(900), ReactorFault));
+            },
+        );
+    }),
+    ("battery", |s| s.machine(TileKind::Battery, |_, _| {})),
+    ("refinery", |s| {
+        s.machine(TileKind::Refinery, |engine, at| {
+            let level = engine.grids_mut().get_mut(at.grid).unwrap();
+            let level = level.level_mut(at.z).unwrap();
+            let load = starstrata::game::refining::Refining {
+                ore: 105,
+                count: 6,
+                done: 9000,
+            };
+            level.refining.insert(at.xy(), load);
+        });
+    }),
+    ("oxygen-generator", |s| {
+        s.machine(TileKind::OxygenGenerator, |_, _| {});
+    }),
+    ("sleeper", |s| s.machine(TileKind::Sleeper, lay_down_hurt)),
+    ("body-scanner", |s| {
+        s.machine(TileKind::BodyScanner, lay_down_hurt);
     }),
     ("free-tooltip", |s| {
         s.free();

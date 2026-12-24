@@ -15,6 +15,7 @@
 mod fabricator;
 mod inventory;
 mod keyboard;
+mod machine;
 mod mouse;
 mod orders;
 
@@ -29,6 +30,7 @@ use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
 
 pub(super) use fabricator::FabricatorScreen;
+pub(super) use machine::MachineScreen;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

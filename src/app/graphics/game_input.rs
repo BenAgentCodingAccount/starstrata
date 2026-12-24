@@ -11,7 +11,7 @@ use starstrata::render::{RenderBackend, StarstrataInput};
 use super::click::apply_click;
 use super::glue::{camera, player_at, tile_under, window_to_fb, zoom_with};
 use super::possession;
-use super::screens::FabricatorScreen;
+use super::screens::{FabricatorScreen, MachineScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use super::time_control::{SimSpeed, TimeControl};
@@ -54,11 +54,18 @@ pub(super) fn handle_game_input(
     }
     match input {
         I::Back => super::escape_input::open(handler, ui),
-        // A fabricator with nothing for them to do now says what it makes.
+        // A fabricator with nothing for them to do now says what it makes,
+        // any other machine shows its console.
         // A sensor console shows the system map to who sits down at it.
         I::Interact => match engine.faced_idle_fabricator() {
             Some(at) => ui.screens.open(FabricatorScreen::open(engine, at)),
             None => {
+                let machine = engine.faced_idle_machine();
+                let machine = machine.and_then(|at| MachineScreen::open(engine, at));
+                if let Some(screen) = machine {
+                    ui.screens.push(screen);
+                    return;
+                }
                 engine.enqueue(PlayerCommand::Interact);
                 if engine.faced_console().is_some() {
                     ui.screens.push(SystemMapScreen::open(engine, false));
@@ -198,6 +205,13 @@ fn left_click(
     let clicked = engine.player_position().map(|p| p.with_xy(look.x, look.y));
     let fabricator = clicked.and_then(|at| FabricatorScreen::open(engine, at));
     if let Some(screen) = fabricator.filter(|_| !piloting) {
+        ui.screens.push(screen);
+        return;
+    }
+    // What lies on a machine is picked up first.
+    let machine = clicked.filter(|_| !piloting && look.items.is_empty());
+    let machine = machine.and_then(|at| MachineScreen::open(engine, at));
+    if let Some(screen) = machine {
         ui.screens.push(screen);
         return;
     }

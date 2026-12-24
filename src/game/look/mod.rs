@@ -556,7 +556,11 @@ fn fixtures_over(
 /// The power network a tile is part of (a cable or a consumer on it, or a
 /// producer beside it), with its totals: pooled across docks and risers,
 /// as last tick's power system shared them out.
-fn network_at(level: &crate::game::level::Level, x: u16, y: u16) -> Option<LookNetwork> {
+pub(in crate::game) fn network_at(
+    level: &crate::game::level::Level,
+    x: u16,
+    y: u16,
+) -> Option<LookNetwork> {
     let index = level.power.tiles.network_of(x, y)?;
     let net = level.power.networks.get(index)?;
     Some(LookNetwork {

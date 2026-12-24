@@ -7,15 +7,54 @@
 //! a console costs no more to show than a window.
 
 pub mod helm;
+pub mod machine;
 
 use super::shape::{Kind, Shape};
 use super::theme::{self, Rgba};
-use super::widgets::Rich;
+use super::widgets::{self, Rich};
 use super::{Align, Rect, UiElement};
 
 /// `color` at `alpha` of its opacity.
 pub const fn see_through(color: Rgba, alpha: u8) -> Rgba {
     (color.0, color.1, color.2, alpha)
+}
+
+/// A console's window: a window as any other ([`widgets::titled_window`]),
+/// glowing, with scan lines, bright corners and a `tag` by its close button.
+pub fn frame(r: Rect, title: &str, tag: &str, cursor: Option<(i32, i32)>) -> Vec<UiElement> {
+    let mut out = widgets::titled_window(r, title, cursor);
+    let close = widgets::close_button(r);
+    let tagged = Rect::new(close.x - 130, close.y, 118, close.h as i32);
+    let (small, dim) = (theme::SMALL, theme::HOLO_DIM);
+    out.push(widgets::label(tagged, Align::Right, small, dim, tag));
+    let cut = theme::WINDOW_CUT as u8;
+    let edge = see_through(theme::HOLO, 190);
+    let clear = see_through(theme::GLASS, 0);
+    let glow = Shape::plate(r, [cut, 0, cut, 0], edge, clear).glow(14);
+    let scan = Shape::of(r.inset(2, 2), Kind::Scan, see_through(theme::HOLO, 11));
+    out.extend([glow, scan].map(UiElement::Shape));
+    out.extend(brackets(r, 26).map(|b| UiElement::Shape(b.glow(6))));
+    out
+}
+
+/// Bright lines `long` pixels along the two corners of `r` that are whole.
+fn brackets(r: Rect, long: i32) -> [Shape; 4] {
+    let (right, low) = (r.right() - 1, r.bottom() - 1);
+    [
+        ((right - long, r.y), (right, r.y)),
+        ((right, r.y), (right, r.y + long)),
+        ((r.x, low - long), (r.x, low)),
+        ((r.x, low), (r.x + long, low)),
+    ]
+    .map(|(from, to)| Shape::line(from, to, theme::HOLO_BRIGHT).width(8))
+}
+
+/// What covers a console in `r` as it comes on: drawn last.
+pub fn open_over(r: Rect) -> Shape {
+    Shape {
+        second: see_through(theme::GLASS, 235),
+        ..Shape::of(r, Kind::Boot, theme::HOLO_BRIGHT)
+    }
 }
 
 /// How a console's button stands.
@@ -61,6 +100,10 @@ impl Deck {
         self.out
     }
 
+    pub fn extend(&mut self, more: Vec<UiElement>) {
+        self.out.extend(more);
+    }
+
     pub fn shape(&mut self, shape: Shape) {
         self.out.push(UiElement::Shape(shape));
     }
@@ -97,14 +140,7 @@ impl Deck {
         let inner = r.inset(2, 2);
         self.shape(Shape::of(inner, Kind::Scan, scan));
         // Bright brackets at the corners that are whole.
-        let (long, right, low) = (self.px(26), r.right() - 1, r.bottom() - 1);
-        for (from, to) in [
-            ((right - long, r.y), (right, r.y)),
-            ((right, r.y), (right, r.y + long)),
-            ((r.x, low - long), (r.x, low)),
-            ((r.x, low), (r.x + long, low)),
-        ] {
-            let bright = Shape::line(from, to, theme::HOLO_BRIGHT).width(8);
+        for bright in brackets(r, self.px(26)) {
             self.shape(bright.glow(self.cut(6)));
         }
         let (pad, head) = (self.px(14), self.px(30));

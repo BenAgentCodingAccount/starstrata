@@ -9,13 +9,14 @@
 use bevy_ecs::entity::Entity;
 use starstrata::game::grid::TRANSFORM_UNITS_PER_TILE;
 use starstrata::game::view::PersonInView;
+use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::ui::UiElement;
 use starstrata::render::RenderBackend;
 
 use super::glue::{camera, window_to_fb};
-use super::screens::FabricatorScreen;
+use super::screens::{FabricatorScreen, MachineScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use crate::app::winit_input::WinitInputHandler;
@@ -181,6 +182,21 @@ pub(super) fn follow(
     ui.selection.prune(engine);
 }
 
+/// Open the console of the machine at `at`: a fabricator's, a sensor
+/// console's system map, any other's own. Returns whether it has one.
+pub(super) fn open_console(engine: &GameEngine, at: Position, ui: &mut UiState) -> bool {
+    if let Some(screen) = FabricatorScreen::open(engine, at) {
+        ui.screens.push(screen);
+    } else if engine.is_players_console(at) {
+        ui.screens.push(SystemMapScreen::open(engine, false));
+    } else if let Some(screen) = MachineScreen::open(engine, at) {
+        ui.screens.push(screen);
+    } else {
+        return false;
+    }
+    true
+}
+
 /// The button is up: select what was clicked or boxed.
 fn finish(
     engine: &GameEngine,
@@ -194,15 +210,12 @@ fn finish(
     let shift = handler.modifiers.shift_key();
     if !drag.boxing {
         let clicked = person_under(engine, drag.from).filter(|p| engine.can_command(p.who));
-        ui.selection.click(clicked.map(|p| p.id), shift);
-        // On nobody: a fabricator there says what it makes, a sensor console
-        // shows the system map.
+        // On nobody: a machine there shows its console, and who is selected
+        // stays so.
         let at = clicked.is_none().then_some(drag.from);
         let at = at.and_then(|(x, y)| engine.tile_at_point(units(x), units(y)));
-        ui.screens
-            .open(at.and_then(|at| FabricatorScreen::open(engine, at)));
-        if at.is_some_and(|at| engine.is_players_console(at)) {
-            ui.screens.push(SystemMapScreen::open(engine, false));
+        if !at.is_some_and(|at| open_console(engine, at, ui)) {
+            ui.selection.click(clicked.map(|p| p.id), shift);
         }
         return;
     }

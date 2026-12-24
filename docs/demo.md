@@ -84,6 +84,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | System map and sensors | — | `M`, or **Map** on the free camera's bar |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
+| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, sleeper, body scanner, fabricator): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
 | Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |
