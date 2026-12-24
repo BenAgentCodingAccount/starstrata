@@ -338,6 +338,19 @@ impl GpuCore {
                 }
             }
         }
+        for visual in TileVisual::ALL {
+            let images = assets.tilemap.joined_images(visual);
+            let i = visual.index() as u8;
+            for mask in 0..16u8 {
+                let image = images.get(mask).map(|s| (ImageKey::Joined(i, mask), s));
+                let glow = images
+                    .glow(mask)
+                    .map(|s| (ImageKey::JoinedGlow(i, mask), s));
+                for (key, s) in image.into_iter().chain(glow) {
+                    uploads.extend(layout.add_rgba(key, s.width(), s.height(), s.as_bytes()));
+                }
+            }
+        }
         for mask in 0..16u8 {
             for kind in crate::game::world::SubfloorKind::ALL {
                 if let Some(s) = assets.tilemap.laid_sprite(kind, mask) {

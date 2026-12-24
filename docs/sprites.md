@@ -6,36 +6,40 @@ and drop replacement files into `assets/sprites/`.
 
 ## Where the art comes from
 
-`assets/sprites/` holds sprite set v2: 135 files at 32 px per tile, made with
-`docs/art/gemini-art-prompt.md`. That prompt is the full spec (every file,
-size and style rule); `art/sprite_set_v2/` keeps the set's `PALETTE.txt` (50
-colours) and `preview.png`. `art/sprite_pack/` is the old 16 px set (v1) and
-its generator, kept for history; it writes only into its own folder.
+Every picture is drawn by code: `python art/build.py` (needs Pillow) writes
+all of `assets/sprites/`, the same files every time. **Change the drawing in
+`art/draw/`, not the PNG**: the next build would undo a painted-over file.
+How a picture should look, and what is where in `art/`: `docs/design/art.md`.
 
-`tests/integration/assets/sprite_set.rs` checks the committed set against the
-spec: every file at its exact size and nothing extra, alpha 0 or 255 only,
-opaque tiles, and cable and pipe pieces that join pixel-exactly. Run it after
-any art change.
+`tests/integration/assets/sprite_set.rs` checks the committed set: every file
+at its exact size and nothing extra, alpha 0 or 255 only, opaque tiles, and
+cable and pipe pieces that join pixel-exactly. Run it after any art change.
 
 `entities/effects/` holds what shots do to things and the six pictures of
-flames, `flame_0.png` to `flame_5.png`, shown in turn. The flames are drawn by
-`art/flames/make_flames.py`: change it and run it again, or replace the files.
+flames, `flame_0.png` to `flame_5.png`, shown in turn. `map/` holds the system
+map's icons: what is at a site by its kind, and a ship. The **hull sensors**
+(`tiles/telescope_*.png`, `passive_radar_*.png`, `active_radar_*.png`) are
+see-through where space shows.
 
-`map/` holds the system map's icons: what is at a site by its kind, and a ship.
-`art/system_map/make_icons.py` draws them.
+**Joined tiles.** Walls, windows, doors, airlocks, rock and roofs run on into
+their neighbours: beside the single picture (`tiles/wall.png`, what a
+blueprint shows) is a folder with one for each set of sides it joins
+(`tiles/wall/wall_ew.png`; names as for cables, below). The hull's kinds
+(`room: Bound`) join one another, and so does rock (kinds with `ores`). A tile
+kind gets joined pictures by having the folder, with no code
+(`tilemap_renderer/joined.rs`). What is laid over a window (its glass, its
+cracks) comes as `_s`, and `_e` for one in a wall going north and south.
 
-A **refinery** (`tiles/refinery_*.png`, `refinery_off_*.png` without power) and
-what it makes are drawn by `art/refinery/make_refinery.py`. A **fabricator**
-(`tiles/fabricator_*.png`, `fabricator_off_*.png`) and iron ore are drawn by
-`art/fabricator/make_fabricator.py`. The **hull sensors** (`tiles/telescope_*.png`,
-`passive_radar_*.png`, `active_radar_*.png`, see-through where space shows) and
-their console (`sensor_console_*.png`, `sensor_console_off_*.png`) are drawn by
-`art/sensors/make_sensors.py`.
+**Roofs.** A sealed room seen from above shows `tiles/roof`; at the roof's
+edge a window, door or airlock shows `roof_window`, `roof_door` or
+`roof_airlock` instead. Windows glow while the room behind them is lit.
+
+**Glow masks.** Any picture may have `<file name>_glow.png` beside it, the
+same size with only the pixels that give off light: drawn unlit and bloomed.
 
 A **laser turret** is drawn as `tiles/laser_turret_base_s.png` with its head,
 `entities/effects/laser_turret_head.png` (pointing east, turning about the
-middle of the picture), over it at any angle. Both are cut out of
-`tiles/laser_turret_e.png` by `art/turret/split_turret.py`; the whole pictures
+middle of the picture), over it at any angle; the whole pictures
 (`laser_turret_s`, `_n`, `_e`) are what its blueprint shows.
 
 Renderers size sprites in tiles (`SpriteDef::size_tiles`; tiles fill their
@@ -46,9 +50,7 @@ real thing's, its floor (every pixel that is `floor.png`'s) cut away and the res
 tinted as it loads (`src/render/graphics/blueprint_tint.rs`).
 
 **Headings.** Characters and every machine and piece of furniture come as
-`<name>_s.png`, `_n` and `_e`. For storage, table, hydroponics, operating table, IV
-stand, battery, oxygen generator, vent and lamp the `_n` and `_e` are the `_s` one
-turned; draw better ones over them. Each is drawn with the image for its heading
+`<name>_s.png`, `_n` and `_e`. Each is drawn with the image for its heading
 (`HeadingImages` in `src/render/graphics/heading_images.rs`):
 
 - A heading without its own image draws the `_s` one; west draws `_e`
@@ -108,13 +110,13 @@ throwaway test sprites in a temporary folder.
 | `sprites/entities/crew_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Crew without a role (`characters.ron`, `Crew`) |
 | `sprites/entities/crew_engineer_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Engineer crew (`characters.ron`, role `Engineer`) |
 | `sprites/entities/crew_quartermaster_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Quartermaster crew (`characters.ron`, role `Quartermaster`) |
-| `sprites/entities/crew_assistant_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Assistant crew (`characters.ron`, role `Assistant`): the plain crew picture in grey, by `art/crew/make_assistant.py` |
+| `sprites/entities/crew_assistant_s.png` (`_n`, `_e`) | 32×48 | 1×1.5 | (0.5, 1.0) | **Yes** | No (transparent) | Assistant crew (`characters.ron`, role `Assistant`) |
 | `sprites/entities/item.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Generic item fallback (`GENERIC_ITEM_KEY`), for an item with no picture of its own |
 | `sprites/entities/items/wrench.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Wrench items (`items.ron`, id 1) |
 | `sprites/entities/items/ration.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Ration items (`items.ron`, id 2) |
 | `sprites/entities/items/battery.png` | 32×32 | 1×1 | (0.5, 1.0) | No | No (transparent) | Battery items (`items.ron`, id 3) |
 | `sprites/entities/reactor.png` | 64×64 | 2×2 | (0.25, 1.0) | No | No (transparent) | Reactor decorations (`decorations.ron`, kind 1) |
-| `sprites/entities/fixtures/wall_light_s.png` (`_n`, `_e`), `wall_light_off_*` | 32×32 | 1×1 | (0.5, 1.0) | **Yes** (west mirrors `_e`) | No (transparent) | Wall lights (`fixtures.ron`), lit and dark, drawn on the tile in front of their wall per heading they shine toward: `_s` hugs the top edge (wall to the north), `_n` the bottom, `_e` the left. Placeholders for now (`docs/art/next-art-prompt.md`, A3) |
+| `sprites/entities/fixtures/wall_light_s.png` (`_n`, `_e`), `wall_light_off_*` | 32×32 | 1×1 | (0.5, 1.0) | **Yes** (west mirrors `_e`) | No (transparent) | Wall lights (`fixtures.ron`), lit and dark, drawn on the tile in front of their wall per heading they shine toward: `_s` hugs the top edge (wall to the north), `_n` the bottom, `_e` the left |
 
 - **Size in tiles** is the `SpriteDef::size_tiles`: how many tiles the sprite
   covers on screen.
@@ -138,7 +140,7 @@ throwaway test sprites in a temporary folder.
   under, where they show: on bare subfloor, under a construction site, or
   everywhere in the subfloor view (F2). Cable images live in
   `assets/sprites/subfloor/cable/`, one file per connection mask (see
-  [`laid_mask`] and [`laid_variant_file_name`]); a cable joins more cable
+  [`laid_mask`] and [`mask_file_name`]); a cable joins more cable
   and the tile kinds its `joins` lists (machines, lamps, risers).
   The file name is `cable_` followed by the letters of the set bits in the
   order n, e, s, w, then `.png`; mask 0 is `cable_none.png` and mask 15 is
@@ -166,8 +168,8 @@ throwaway test sprites in a temporary folder.
 
   Alignment rule (all 32×32, transparent around the cable, which is drawn
   over the subfloor):
-  - horizontal arms stay within rows 12–21 and touch x = 0 and/or x = 31;
-  - vertical arms stay within columns 12–21 and touch y = 0 and/or y = 31.
+  - horizontal arms stay within rows 11–20 and touch x = 0 and/or x = 31;
+  - vertical arms stay within columns 11–20 and touch y = 0 and/or y = 31.
 
   `tiles/pipe/pipe_<nesw>.png` follow the same masks and rule; pipes are
   not in the game yet.
@@ -209,7 +211,7 @@ throwaway test sprites in a temporary folder.
 ## Replacing art
 
 1. Keep the file names and pixel sizes exactly as listed above.
-2. Draw pixel art at 32 px per tile; `docs/art/gemini-art-prompt.md` has the full rules.
+2. Draw it in `art/draw/` by the rules of `docs/design/art.md` and run `python art/build.py`.
 3. Entities (player, crew, items, reactor) should have a **transparent**
    background; tiles must be **opaque**.
 4. Kinds drawn per heading need `_s`, `_n` and `_e` images. West is the

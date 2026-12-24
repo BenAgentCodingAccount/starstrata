@@ -191,7 +191,7 @@ impl HeadingImages {
 }
 
 /// `<dir>/<name><suffix>.<ext>` for `path` = `<dir>/<name>.<ext>`.
-fn with_suffix(path: &Path, suffix: &str) -> std::path::PathBuf {
+pub(crate) fn with_suffix(path: &Path, suffix: &str) -> std::path::PathBuf {
     let mut name = path.file_stem().unwrap_or_default().to_os_string();
     name.push(suffix);
     if let Some(ext) = path.extension() {

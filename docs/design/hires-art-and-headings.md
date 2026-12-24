@@ -10,7 +10,7 @@ Planned with the maintainer. Each step below is one PR. Under Rule 0, every PR a
 | Start zoom | 12 tiles each way from the player along the window's **longer** axis (25 tiles across). |
 | Art resolution | **32 px per tile** (2× today's 16 px). Items keep their proportion of the tile; characters become 32×48 and the reactor 64×64. |
 | Stand-in art | Planned: upscale the 16 px art at load until the new art arrived. Not needed: the new set came first. |
-| New art | Commissioned with `docs/art/gemini-art-prompt.md` (135 files, explicit names and sizes). |
+| New art | Commissioned with `docs/art/gemini-art-prompt.md` (135 files, explicit names and sizes). Since redrawn as one set: `art.md`. |
 | Headings | Four: N, E, S, W. **S is the default.** For a character, S faces the viewer. For an object, S means its front faces south. |
 | `oriented` (defs) | Per kind: the thing's behaviour depends on its heading. Default false; true for characters. |
 | `sprite_per_heading` (defs) | Per kind: drawn differently per heading. Default false. The two flags are independent (all four combinations are valid). |

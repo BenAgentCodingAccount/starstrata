@@ -63,7 +63,12 @@ impl<'a> SpriteRegistry<'a> {
                     key,
                     suffix: "",
                     shape: SpriteShape::OneTile,
-                    heading: HeadingDef::default(),
+                    // Glass and its cracks have an `_e` picture too, for a
+                    // window seen from the side.
+                    heading: HeadingDef {
+                        sprite_per_heading: true,
+                        ..HeadingDef::default()
+                    },
                     fallback: None,
                     label: None,
                     ghost: false,

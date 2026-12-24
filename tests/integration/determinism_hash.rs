@@ -365,7 +365,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for hull sensors (SAVE_VERSION 84): the station has a telescope
 /// and a console crew sit at in place of a machine.
 /// Updated for the most skilled going to that console, not the nearest.
-const DEMO_SCENE_HASH_1000: u64 = 6652459047956332263;
+/// Updated for gear art: only the saved definitions changed (items name
+/// their worn and held pictures).
+const DEMO_SCENE_HASH_1000: u64 = 4353951657418798204;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -575,7 +577,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for hull sensors (SAVE_VERSION 84): the station has a telescope
 /// and a console crew sit at in place of a machine.
 /// Updated for the most skilled going to that console, not the nearest.
-const DEMO_CREW_HASH_3000: u64 = 6399333730158502632;
+/// Updated for gear art: only the saved definitions changed (items name
+/// their worn and held pictures).
+const DEMO_CREW_HASH_3000: u64 = 9827781754018121489;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -1,12 +1,8 @@
-//! The committed sprite set meets the art spec (`docs/art/gemini-art-prompt.md`,
-//! `docs/art/z-levels-art-prompt.md` for the level art and
-//! `docs/art/next-art-prompt.md` for wall fixtures, `art/batch3/manifest.json`
-//! for the medbay, medicine and gear art, `art/batch4/manifest.json` for
-//! guns, ammunition, worn armour and impacts, `art/batch5/manifest.json` for
-//! glass, damage and wrecks): every file is
-//! there at its exact size, alpha is 0 or 255 only, tiles are opaque except
-//! overlays, subfloor things (cables) are transparent over the subfloor, and
-//! cable and pipe pieces join up at the tile edges.
+//! The committed sprite set meets the style guide (`docs/design/art.md`):
+//! every file is there at its exact size, alpha is 0 or 255 only, tiles are
+//! opaque except overlays, subfloor things (cables) are transparent over the
+//! subfloor, and pieces that join (cables, pipes, walls, rock) meet at the
+//! tile edges.
 
 #![cfg(feature = "graphics")]
 
@@ -14,42 +10,28 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
+use starstrata::game::Defs;
 
 /// One tile, in pixels.
 const TILE: u32 = 32;
 
 /// Plain tiles (one image each).
 const TILES: &[&str] = &[
-    "wall",
     "floor",
     "subfloor",
     "ground",
     "space",
-    "door_closed",
-    "door_open",
-    "airlock_sealed",
-    "airlock_open",
     "pipe",
-    "rock",
-    "ore_vein",
-    "window",
     "site",
     "ladder_up",
     "ladder_down",
     "ladder_both",
     "cable_riser",
-    "roof",
-    "window_glass",
-    "window_broken",
-    "window_broken_glass",
     "mining_module_s",
     "mining_module_n",
     "mining_module_e",
     "machine_broken",
     "laser_turret_base_s",
-    "damage/glass_light",
-    "damage/glass_medium",
-    "damage/glass_heavy",
     "damage/structure_light",
     "damage/structure_medium",
     "damage/structure_heavy",
@@ -58,11 +40,40 @@ const TILES: &[&str] = &[
     "damage/machine_heavy",
 ];
 
+/// Tiles that join their neighbours: one image alone, and in a folder of
+/// its name one for each mask of sides it runs on to.
+const JOINED_TILES: &[&str] = &[
+    "wall",
+    "window",
+    "window_broken",
+    "door_closed",
+    "door_open",
+    "airlock_sealed",
+    "airlock_open",
+    "rock",
+    "ore_vein",
+    "roof",
+    "roof_window",
+    "roof_door",
+    "roof_airlock",
+];
+
+/// What is laid over a window, seen from the front (`_s`) and, in a wall
+/// going north and south, from the side (`_e`).
+const PANES: &[&str] = &[
+    "window_glass",
+    "window_broken_glass",
+    "damage/glass_light",
+    "damage/glass_medium",
+    "damage/glass_heavy",
+];
+
 /// Tiles that may be transparent: overlays, and what hangs in space.
 const OVERLAY_TILES: &[&str] = &[
     "site",
     "window",
-    "window_glass",
+    "window_glass_s",
+    "window_glass_e",
     "window_broken",
     "window_broken_glass",
     "mining_module_s",
@@ -132,23 +143,6 @@ const CHARACTERS: &[&str] = &[
     "raider",
 ];
 
-/// Gear on a character, drawn per heading on its 1×1.5 tiles: guns in the
-/// left, the right and both hands (`entities/held/`), and worn things
-/// (`entities/worn/`).
-const GEAR: &[&str] = &[
-    "held/pistol_l",
-    "held/pistol_r",
-    "held/pistol_w",
-    "held/taser_l",
-    "held/taser_r",
-    "held/taser_w",
-    "held/dart_gun_l",
-    "held/dart_gun_r",
-    "held/dart_gun_w",
-    "worn/armour_vest",
-    "worn/security_helmet",
-];
-
 /// What shots do to things, and flames (`entities/effects/`), one tile.
 const EFFECTS: &[&str] = &[
     "bullet_hole",
@@ -193,11 +187,11 @@ const MASKS: &[&str] = &[
 ];
 
 /// Rows (or columns) a cable or pipe arm may fill where it meets an edge.
-const ARM_BAND: std::ops::RangeInclusive<u32> = 12..=21;
+const ARM_BAND: std::ops::RangeInclusive<u32> = 11..=20;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
-const ITEM_COUNT: usize = 109;
+const ITEM_COUNT: usize = 112;
 
 fn sprite_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites")
@@ -210,12 +204,39 @@ fn open(rel: &str) -> RgbaImage {
         .to_rgba8()
 }
 
+/// What the item kinds name as worn and held pictures (each hand's, and for
+/// a gun both hands'), without the heading.
+fn gear() -> BTreeSet<String> {
+    let defs = Defs::load_dir(&sprite_dir().join("../defs")).expect("defs load");
+    let mut gear = BTreeSet::new();
+    for item in &defs.items {
+        if !item.worn_sprite.is_empty() {
+            gear.insert(item.worn_sprite.clone());
+        }
+        if !item.held_sprite.is_empty() {
+            let hands = ["_l", "_r", "_w"].into_iter();
+            let hands = hands.filter(|&h| h != "_w" || item.gun.is_some());
+            gear.extend(hands.map(|h| format!("{}{h}", item.held_sprite)));
+        }
+    }
+    gear
+}
+
 /// Every expected file (relative path) with its size in pixels, except
 /// the items, which are checked by count.
 fn expected() -> Vec<(String, (u32, u32))> {
     let mut files = Vec::new();
     for t in TILES {
         files.push((format!("tiles/{t}.png"), (TILE, TILE)));
+    }
+    for t in JOINED_TILES {
+        files.push((format!("tiles/{t}.png"), (TILE, TILE)));
+        for m in MASKS {
+            files.push((format!("tiles/{t}/{t}_{m}.png"), (TILE, TILE)));
+        }
+    }
+    for p in PANES {
+        files.extend(["s", "e"].map(|h| (format!("tiles/{p}_{h}.png"), (TILE, TILE))));
     }
     for (kind, dir) in PIECE_DIRS {
         for m in MASKS {
@@ -230,9 +251,10 @@ fn expected() -> Vec<(String, (u32, u32))> {
             files.push((format!("tiles/{t}_{h}.png"), (TILE, TILE)));
         }
     }
-    for c in CHARACTERS.iter().chain(GEAR) {
+    let characters = CHARACTERS.iter().map(|c| format!("entities/{c}"));
+    for c in characters.chain(gear()) {
         for h in HEADINGS {
-            files.push((format!("entities/{c}_{h}.png"), (TILE, TILE * 3 / 2)));
+            files.push((format!("{c}_{h}.png"), (TILE, TILE * 3 / 2)));
         }
     }
     for e in EFFECTS {
@@ -328,6 +350,9 @@ fn alpha_is_all_or_nothing_and_tiles_are_opaque() {
         let overlay = OVERLAY_TILES
             .iter()
             .any(|t| rel == format!("tiles/{t}.png"))
+            || PANES
+                .iter()
+                .any(|p| rel.starts_with(&format!("tiles/{p}_")))
             || rel.starts_with(OPEN_EDGE_DIR)
             || rel.starts_with("tiles/damage/");
         if rel.starts_with("tiles/") && !overlay {
@@ -389,5 +414,17 @@ fn cable_and_pipe_pieces_join_at_the_edges() {
             "{kind}: north and south arms must line up"
         );
         assert_eq!(arms[1], arms[3], "{kind}: east and west arms must line up");
+    }
+}
+
+/// Every set of sides a wall, rock or roof runs on to looks its own way.
+#[test]
+fn walls_rock_and_roofs_differ_by_the_sides_they_join() {
+    for t in ["wall", "rock", "ore_vein", "roof"] {
+        let pieces: BTreeSet<_> = MASKS
+            .iter()
+            .map(|m| open(&format!("tiles/{t}/{t}_{m}.png")).into_raw())
+            .collect();
+        assert_eq!(pieces.len(), MASKS.len(), "{t}");
     }
 }

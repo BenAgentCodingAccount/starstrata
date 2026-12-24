@@ -331,8 +331,9 @@ Each phase is one PR with the full gate green.
 7. **Sealed roofs.** Done.
    - A roof covers a room's walls, doors and airlocks too
      (`sight::roofed_tiles`: inside a room, or a bound beside one,
-     diagonals included). A sealed station seen from above is one plain
-     ceiling. A wall with no room beside it still draws as a wall. Only
+     diagonals included). A sealed station seen from above is one
+     ceiling, with the windows, doors and airlocks at its edge seen from
+     above too; what is further in stays hidden. A wall with no room beside it still draws as a wall. Only
      gaps unseal a room: doors count as walls, open or shut.
    - **Light (simulation):** Space lets light through (`vertical: (light:
      true, sight: true)`), except where it lies over a roofed tile
@@ -343,7 +344,8 @@ Each phase is one PR with the full gate green.
    - **Roof light (drawing):** a roof is drawn at the light of the tile
      above it, so only light on the viewer's side lights it (lamps on the
      upper level, through windows but not walls, and light rising from
-     open areas below).
+     open areas below), and never darker than starlight (`STARLIGHT` in
+     `snapshot/build.rs`). Windows in it glow while the room behind is lit.
    - No save format change. The pinned hashes are re-pinned after the
      digest check: entities and grids after 1000 and 3000 ticks match main.
 
@@ -351,7 +353,7 @@ Each phase is one PR with the full gate green.
    - `SightDown` may start above a grid's highest level: the levels it
      lacks are empty space, so its top level is seen as through Space, and
      a sealed ship below shows one ceiling (the same roof rule, colour and
-     `roof.png` as a station), lit by nothing above it.
+     `roof.png` as a station), lit by the stars.
    - The snapshot takes every other grid with a level at the viewer's world
      level or up to 3 below it. A grid wholly below gets an empty Space top
      layer, with its own levels in `below` at their depth from the viewer.

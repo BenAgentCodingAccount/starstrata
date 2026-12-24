@@ -3,8 +3,8 @@
 use super::*;
 use crate::game::Defs;
 
-/// The picture of a room's roof seen from above.
-pub const ROOF_KEY: &str = "tiles/roof";
+/// The picture of a room's roof seen from above; its variants add to it.
+const ROOF_KEY: &str = "tiles/roof";
 
 /// How a tile should appear: a tile kind plus, for doors and airlocks, their
 /// dynamic state.
@@ -103,11 +103,17 @@ pub enum TileVisual {
     BrokenWindow,
     /// What is left of a machine, any of them.
     BrokenMachine,
+    /// A window at the edge of a roof, from above.
+    RoofWindow,
+    /// A door at the edge of a roof, from above.
+    RoofDoor,
+    /// An airlock at the edge of a roof, from above.
+    RoofAirlock,
 }
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 50] = [
+    pub const ALL: [TileVisual; 53] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -158,6 +164,9 @@ impl TileVisual {
         TileVisual::ActiveRadar,
         TileVisual::SensorConsole,
         TileVisual::SensorConsoleOff,
+        TileVisual::RoofWindow,
+        TileVisual::RoofDoor,
+        TileVisual::RoofAirlock,
     ];
 
     /// What this visual adds to its tile kind's sprite key: the state of
@@ -177,6 +186,9 @@ impl TileVisual {
             TileVisual::LadderBoth => "_both",
             // Its head turns: `crate::render::turret_heads`.
             TileVisual::LaserTurret => "_base",
+            TileVisual::RoofWindow => "_window",
+            TileVisual::RoofDoor => "_door",
+            TileVisual::RoofAirlock => "_airlock",
             _ => "",
         }
     }
@@ -184,10 +196,10 @@ impl TileVisual {
     /// Its picture under `assets/sprites/`, without the extension or a
     /// heading suffix: its kind's sprite key (`tiles.ron`) plus
     /// [`TileVisual::suffix`], or `None` when the kind names no picture.
-    /// The roof, which is no tile kind, is always `tiles/roof`.
+    /// A roof, which is no tile kind, is `tiles/roof` plus its suffix.
     pub fn sprite_key(self, defs: &Defs) -> Option<String> {
         let Some(kind) = self.kind() else {
-            return Some(ROOF_KEY.to_string());
+            return Some(format!("{ROOF_KEY}{}", self.suffix()));
         };
         let base = &defs.tile(kind).sprite;
         (!base.is_empty()).then(|| format!("{base}{}", self.suffix()))
@@ -204,7 +216,20 @@ impl TileVisual {
                 | TileVisual::FabricatorOff
                 | TileVisual::SensorConsoleOff
                 | TileVisual::Roof
+                | TileVisual::RoofWindow
+                | TileVisual::RoofDoor
+                | TileVisual::RoofAirlock
         )
+    }
+
+    /// The roof's look over a tile of `kind` at its edge.
+    pub const fn roof_over(kind: TileKind) -> TileVisual {
+        match kind {
+            TileKind::Window | TileKind::BrokenWindow => TileVisual::RoofWindow,
+            TileKind::Door => TileVisual::RoofDoor,
+            TileKind::Airlock => TileVisual::RoofAirlock,
+            _ => TileVisual::Roof,
+        }
     }
 
     /// Its look without power, for what has one of its own.
@@ -265,7 +290,10 @@ impl TileVisual {
             TileVisual::SensorConsole | TileVisual::SensorConsoleOff => TileKind::SensorConsole,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
-            TileVisual::Roof => return None,
+            TileVisual::Roof
+            | TileVisual::RoofWindow
+            | TileVisual::RoofDoor
+            | TileVisual::RoofAirlock => return None,
         })
     }
 
@@ -322,6 +350,9 @@ impl TileVisual {
             TileVisual::ActiveRadar => 47,
             TileVisual::SensorConsole => 48,
             TileVisual::SensorConsoleOff => 49,
+            TileVisual::RoofWindow => 50,
+            TileVisual::RoofDoor => 51,
+            TileVisual::RoofAirlock => 52,
         }
     }
 }

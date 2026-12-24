@@ -2,12 +2,14 @@
 // Licensed under the MIT License or Apache License 2.0, at your option.
 // See LICENSE-MIT and LICENSE-APACHE for details.
 //! CPU lighting: brightness lookup, colour darkening, and the per-sprite
-//! darkened cache used to draw light without per-pixel work.
+//! darkened copies used to draw light without per-pixel work.
 //!
 //! All logic here is pure and headless-testable; the only graphics type it
 //! touches is [`Sprite`], which it darkens into precomputed copies.
 //!
 //! Gated behind `#[cfg(feature = "graphics")]`.
+
+use std::sync::OnceLock;
 
 use crate::render::atmos_colors::{band_color, AtmosOverlayMode, BAND_SLOTS, OVERLAY_ALPHA};
 use crate::render::graphics::framebuffer::Color;
@@ -81,57 +83,55 @@ pub fn darken_sprite(sprite: &Sprite, level: u8) -> Sprite {
     out
 }
 
-/// A cache of pre-darkened sprite copies, one per light level (0-15), per
-/// sprite slot.
+/// Darkened copies of sprites, one per light level (0-15), per sprite
+/// slot. Each copy is made the first time it is drawn, so a picture that
+/// only the GPU draws, or that is never seen in the dark, costs nothing.
 ///
-/// Build it once when sprites load (about 16x the sprite count, which is
-/// small). It is not tied to zoom: the existing scaling copy samples from
-/// these native-size copies.
+/// It is not tied to zoom: the existing scaling copy samples from these
+/// native-size copies.
 ///
 /// Slots grow dynamically: call [`DarkenedCache::register`] for each slot
 /// before drawing, then [`DarkenedCache::get`] to pick the copy for a level.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct DarkenedCache {
-    /// `slots[slot][level]` = darkened copy of the sprite registered for
-    /// `slot` at `level`. Level 15 is the original sprite unchanged.
-    slots: Vec<[Option<Sprite>; LIGHT_LEVELS]>,
+    slots: Vec<Option<DarkenedSlot>>,
 }
 
-impl Default for DarkenedCache {
-    fn default() -> Self {
-        Self::new()
-    }
+/// One sprite and its copies at every level but the full one.
+#[derive(Debug, Clone)]
+struct DarkenedSlot {
+    sprite: Sprite,
+    darker: [OnceLock<Sprite>; MAX_LEVEL as usize],
 }
 
 impl DarkenedCache {
     /// Create an empty cache.
     pub fn new() -> Self {
-        Self { slots: Vec::new() }
+        Self::default()
     }
 
-    /// Register a base sprite for `slot` and precompute all 16 darkened
-    /// levels. Calling again for the same slot replaces the entry.
+    /// Use `sprite` for `slot`, in place of any it had.
     pub fn register(&mut self, slot: usize, sprite: Sprite) {
         if slot >= self.slots.len() {
-            self.slots
-                .resize_with(slot + 1, || std::array::from_fn(|_| None));
+            self.slots.resize_with(slot + 1, || None);
         }
-        let entry = &mut self.slots[slot];
-        entry[usize::from(MAX_LEVEL)] = Some(sprite.clone());
-        for level in 0..MAX_LEVEL {
-            entry[usize::from(level)] = Some(darken_sprite(&sprite, level));
-        }
+        self.slots[slot] = Some(DarkenedSlot {
+            sprite,
+            darker: Default::default(),
+        });
     }
 
     /// Return the darkened copy for `slot` at `level`, or `None` if no sprite
-    /// has been registered for `slot`.
+    /// has been registered for `slot`. Level 15 is the sprite unchanged.
     pub fn get(&self, slot: usize, level: u8) -> Option<&Sprite> {
-        self.slots
-            .get(slot)
-            .and_then(|entry| entry[usize::from(level.min(MAX_LEVEL))].as_ref())
+        let kept = self.slots.get(slot)?.as_ref()?;
+        Some(match kept.darker.get(usize::from(level)) {
+            Some(copy) => copy.get_or_init(|| darken_sprite(&kept.sprite, level)),
+            None => &kept.sprite,
+        })
     }
 
-    /// Number of registered slots.
+    /// Number of slots (registered or not).
     pub fn slot_count(&self) -> usize {
         self.slots.len()
     }
@@ -156,18 +156,24 @@ pub fn tint_sprite(sprite: &Sprite, color: (u8, u8, u8), alpha: u8) -> Sprite {
     out
 }
 
-/// A cache of overlay-tinted sprite copies: for each sprite slot, one copy
-/// per F5 overlay mode (pressure, temperature) and band (the 16 scale bands
-/// plus the vacuum band).
+/// Overlay-tinted copies of sprites: for each sprite slot, one copy per F5
+/// overlay mode (pressure, temperature) and band (the 16 scale bands plus
+/// the vacuum band).
 ///
 /// Copies start from the original sprite, not a darkened one: overlay tiles
 /// are drawn unlit so the reading is clear in a dark room. Like
-/// [`DarkenedCache`], it is built once when sprites load, at native size.
+/// [`DarkenedCache`], each is made when first drawn, at native size.
 #[derive(Debug, Clone, Default)]
 pub struct TintedCache {
-    /// `slots[slot][mode * BAND_SLOTS + band]`; `mode` 0 is pressure, 1 is
-    /// temperature.
-    slots: Vec<Option<Vec<Sprite>>>,
+    slots: Vec<Option<TintedSlot>>,
+}
+
+/// One sprite and its copies by `mode * BAND_SLOTS + band`; `mode` 0 is
+/// pressure, 1 is temperature.
+#[derive(Debug, Clone)]
+struct TintedSlot {
+    sprite: Sprite,
+    copies: [OnceLock<Sprite>; 2 * BAND_SLOTS],
 }
 
 impl TintedCache {
@@ -184,32 +190,27 @@ impl TintedCache {
         }
     }
 
-    /// Register a base sprite for `slot` and precompute its tinted copies for
-    /// both overlay modes and every band. Calling again replaces the entry.
+    /// Use `sprite` for `slot`, in place of any it had.
     pub fn register(&mut self, slot: usize, sprite: &Sprite) {
         if slot >= self.slots.len() {
             self.slots.resize_with(slot + 1, || None);
         }
-        let mut copies = Vec::with_capacity(2 * BAND_SLOTS);
-        for mode in [AtmosOverlayMode::Pressure, AtmosOverlayMode::Temperature] {
-            for band in 0..BAND_SLOTS as u8 {
-                copies.push(tint_sprite(sprite, band_color(mode, band), OVERLAY_ALPHA));
-            }
-        }
-        self.slots[slot] = Some(copies);
+        self.slots[slot] = Some(TintedSlot {
+            sprite: sprite.clone(),
+            copies: std::array::from_fn(|_| OnceLock::new()),
+        });
     }
 
     /// The tinted copy for `slot` in `mode` at `band`, or `None` when the
     /// slot has no sprite, the mode is Off, or the band is out of range.
     pub fn get(&self, slot: usize, mode: AtmosOverlayMode, band: u8) -> Option<&Sprite> {
-        let mode = Self::mode_index(mode)?;
+        let index = Self::mode_index(mode)?;
         if usize::from(band) >= BAND_SLOTS {
             return None;
         }
-        self.slots
-            .get(slot)?
-            .as_ref()?
-            .get(mode * BAND_SLOTS + usize::from(band))
+        let kept = self.slots.get(slot)?.as_ref()?;
+        let copy = &kept.copies[index * BAND_SLOTS + usize::from(band)];
+        Some(copy.get_or_init(|| tint_sprite(&kept.sprite, band_color(mode, band), OVERLAY_ALPHA)))
     }
 
     /// Number of slots (registered or not).

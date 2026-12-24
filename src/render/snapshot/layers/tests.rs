@@ -15,8 +15,17 @@ const BACKPACK: u16 = 18;
 const WRENCH: u16 = 1;
 const SCREWDRIVER: u16 = 24;
 
-/// Give the engine's item defs gear pictures (no files: ids only).
+/// Leave the engine's items no gear pictures.
+fn without_gear_art(engine: &mut GameEngine) {
+    for d in &mut engine.ecs.resource_mut::<Defs>().items {
+        d.worn_sprite.clear();
+        d.held_sprite.clear();
+    }
+}
+
+/// Give the engine's items gear pictures on just these (no files: ids only).
 fn with_gear_art(engine: &mut GameEngine) {
+    without_gear_art(engine);
     let mut defs = engine.ecs.resource_mut::<Defs>();
     for d in &mut defs.items {
         match d.id {
@@ -58,7 +67,8 @@ fn set_heading(engine: &mut GameEngine, heading: Heading) {
 
 #[test]
 fn with_no_gear_art_a_character_is_just_its_body() {
-    let engine = GameEngine::new_with_test_room();
+    let mut engine = GameEngine::new_with_test_room();
+    without_gear_art(&mut engine);
     let body = SpriteRegistry::new(engine.defs()).id(ThingKind::Player);
     assert_eq!(player_layers(&engine), vec![body.unwrap()]);
     // Things that are not characters have no layers.

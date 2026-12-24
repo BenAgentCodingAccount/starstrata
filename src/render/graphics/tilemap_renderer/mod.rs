@@ -9,6 +9,8 @@
 #[cfg(feature = "graphics")]
 mod draw;
 #[cfg(feature = "graphics")]
+mod joined;
+#[cfg(feature = "graphics")]
 mod laid;
 #[cfg(feature = "graphics")]
 mod ledge;
@@ -24,6 +26,8 @@ mod tests;
 mod visual;
 
 #[cfg(feature = "graphics")]
+pub use joined::runs_upright;
+#[cfg(feature = "graphics")]
 pub use laid::*;
 #[cfg(feature = "graphics")]
 pub use ledge::*;
@@ -36,6 +40,8 @@ pub use visual::*;
 
 use std::collections::HashSet;
 
+#[cfg(feature = "graphics")]
+use crate::game::defs::RoomPart;
 #[cfg(feature = "graphics")]
 use crate::game::heading::Heading;
 #[cfg(feature = "graphics")]
@@ -127,6 +133,12 @@ pub struct TilemapRenderer {
     /// one per heading for kinds drawn per heading. When a visual has
     /// images they are drawn instead of the color style.
     tile_sprites: Vec<Option<HeadingImages>>,
+    /// Images of the visuals that join their neighbours, by side mask,
+    /// indexed by [`TileVisual::index`]; drawn in place of `tile_sprites`
+    /// by those that have them (see [`joined`]).
+    joined: Vec<MaskSprites>,
+    /// What each kind joins, from the defs (built-in until loaded).
+    joins: joined::Joins,
     /// The art of each kind laid on the subfloor, indexed by
     /// `SubfloorKind as usize`: an image per side mask (see [`laid_mask`]).
     /// A variant not loaded is not drawn.
@@ -134,11 +146,11 @@ pub struct TilemapRenderer {
     /// Optional open-space ledge overlays, by side mask (see
     /// [`ledge_mask`]), masks 1-15 from `open_edge/`.
     ledges: MaskSprites,
-    /// Pre-darkened copies of each tile image, one per light level (0-15),
-    /// built once when sprites load, keyed by [`tile_slot`].
+    /// Darkened copies of each tile image, one per light level (0-15),
+    /// keyed by [`tile_slot`].
     tile_cache: DarkenedCache,
     /// F5 overlay-tinted copies of each tile image, one per overlay mode and
-    /// band, built once when sprites load, keyed by [`tile_slot`].
+    /// band, keyed by [`tile_slot`].
     tile_tint: TintedCache,
     /// Which kinds block light, from the defs (built-in until loaded).
     light_blocks: light_blocks::LightBlocks,
@@ -448,6 +460,8 @@ impl TilemapRenderer {
                 a: 255,
             }), // Roof #4A505C
             tile_sprites: vec![None; TileVisual::ALL.len()],
+            joined: no_joined(),
+            joins: joined::Joins::of(Defs::builtin()),
             laid: crate::game::world::SubfloorKind::ALL
                 .iter()
                 .map(|_| LaidArt::default())
@@ -480,6 +494,9 @@ impl TilemapRenderer {
     /// drawn per heading (its definition in `defs`) loads `_s`, `_n`, `_e`
     /// and maybe `_w` images instead (see [`HeadingImages::load`]).
     ///
+    /// A visual with a folder named after its picture also loads the images
+    /// it is joined to its neighbours with ([`joined`]).
+    ///
     /// A missing or unreadable file adds a warning (unless the visual is
     /// [`TileVisual::optional`]) and leaves that visual on its color style.
     /// A kind with no sprite key draws its color with no warning. Never
@@ -487,7 +504,7 @@ impl TilemapRenderer {
     ///
     /// Also loads the art of each kind laid on the subfloor from the folder
     /// its `subfloor.ron` sprite names (`subfloor/cable/`), one image per
-    /// side mask (see [`laid_variant_file_name`]), with what it `joins`,
+    /// side mask (see [`mask_file_name`]), with what it `joins`,
     /// and the open-space ledges from `tiles/open_edge/`.
     ///
     /// - If a folder does not exist: no warnings (the art may not be there
@@ -497,12 +514,20 @@ impl TilemapRenderer {
     pub fn load_tile_sprites(&mut self, sprite_dir: &std::path::Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
         self.light_blocks = light_blocks::LightBlocks::of(defs);
+        self.joins = joined::Joins::of(defs);
         self.tile_sprites = vec![None; TileVisual::ALL.len()];
+        self.joined = no_joined();
         for visual in TileVisual::ALL {
             let Some(key) = visual.sprite_key(defs) else {
                 continue;
             };
             let path = sprite_dir.join(format!("{key}.png"));
+            let name = key.rsplit('/').next().unwrap_or(&key);
+            warnings.extend(self.joined[visual.index()].load(
+                &sprite_dir.join(&key),
+                0..16,
+                |mask| mask_file_name(name, mask),
+            ));
             let heading = visual
                 .kind()
                 .map(|kind| defs.tile(kind).heading)
@@ -527,7 +552,7 @@ impl TilemapRenderer {
             }
             let name = def.sprite.rsplit('/').next().unwrap_or(&def.sprite);
             warnings.extend(art.sprites.load(&sprite_dir.join(&def.sprite), 0..16, |m| {
-                laid_variant_file_name(name, m)
+                mask_file_name(name, m)
             }));
         }
         warnings.extend(
@@ -535,8 +560,7 @@ impl TilemapRenderer {
                 .load(&sprite_dir.join(LEDGE_DIR), 1..16, ledge_file_name),
         );
 
-        // Build the pre-darkened caches once the sprites are loaded, so
-        // drawing can pick the copy for each tile's light level with no
+        // Drawing picks the copy for each tile's light level, with no
         // per-pixel work.
         for visual in TileVisual::ALL {
             self.cache_tile_images(visual);
@@ -551,6 +575,12 @@ impl TilemapRenderer {
         self.styles[TileKind::Wall as usize] = TileStyle::Solid(wall);
         self.styles[TileKind::Floor as usize] = TileStyle::Solid(floor);
     }
+}
+
+/// No joined images, for each visual.
+#[cfg(feature = "graphics")]
+fn no_joined() -> Vec<MaskSprites> {
+    TileVisual::ALL.map(|_| MaskSprites::new()).into()
 }
 
 #[cfg(feature = "graphics")]

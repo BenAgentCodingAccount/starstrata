@@ -11,16 +11,21 @@ use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::snapshot::{build_snapshot, RenderSnapshot, SpriteLayers};
 use crate::render::sprite_registry::SpriteRegistry;
 
-/// The outfit's backpack (18) gets a worn picture key; no file has it.
+/// The outfit's backpack (18) gets the only gear picture key; no file has
+/// it.
 const BACKPACK: u16 = 18;
+
+const NO_FILE: &str = "entities/worn/no_such_file";
 
 /// The test room with the backpack's worn key set, its snapshot (lighting
 /// off) and a camera on the player.
 fn scene() -> (GameEngine, RenderSnapshot, Camera) {
     let mut engine = GameEngine::new_with_test_room();
     for d in &mut engine.ecs.resource_mut::<Defs>().items {
+        d.worn_sprite.clear();
+        d.held_sprite.clear();
         if d.id == BACKPACK {
-            d.worn_sprite = "entities/worn/backpack".into();
+            d.worn_sprite = NO_FILE.into();
         }
     }
     let mut snapshot = build_snapshot(&engine);
@@ -39,7 +44,7 @@ fn real_sprites(defs: &Defs) -> SpriteRenderer {
     let warnings = renderer.register_def_sprites(&dir, defs);
     // Only the gear picture with no file is missing, and it warns once.
     assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(warnings[0].contains("entities/worn/backpack"));
+    assert!(warnings[0].contains(NO_FILE));
     renderer
 }
 

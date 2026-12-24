@@ -1,0 +1,171 @@
+"""Draws every picture the game has into `assets/sprites/`.
+
+    python art/build.py [--to FOLDER] [--only TEXT]
+
+Needs Pillow. The same code always draws the same files, so after a change
+`git status` shows just what it changed. What the pictures should look like:
+`docs/design/art.md`. `art/sheet.py` makes contact sheets to look at.
+"""
+import argparse
+import os
+import re
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from draw import clothing, effects, food, furniture, ground, held, hull, machines, materials  # noqa: E402
+from draw import medical, openings, organs, people, tools, ways, weapons, worn  # noqa: E402
+from draw.finish import item, on_deck  # noqa: E402
+from kit import Canvas  # noqa: E402
+
+HEADINGS = "sne"
+ASSETS = Path(__file__).parent.parent / "assets"
+OUT = ASSETS / "sprites"
+ITEMS = ASSETS / "defs" / "items.ron"
+
+# Items whose file is not named after their function.
+RENAMED = {"box_": "box"}
+
+
+def items():
+    """Each item's name and drawing, in every module of items."""
+    for module in (tools, materials, clothing, medical, organs, weapons, food):
+        for name, f in vars(module).items():
+            own = getattr(f, "__module__", "") == module.__name__ and not name.startswith("_")
+            if own and callable(f) and f.__code__.co_varnames[:1] == ("c",) and f.__code__.co_argcount == 1:
+                yield RENAMED.get(name, name), f
+
+
+def mask_name(mask):
+    return "".join(k for bit, k in ((1, "n"), (2, "e"), (4, "s"), (8, "w")) if mask & bit) or "none"
+
+
+def pictures():
+    """Every picture: its path without `.png`, and a function that draws it."""
+    # What an item kind names as its picture in a hand.
+    carried = set(re.findall(r'held_sprite: "entities/held/(\w+)"', ITEMS.read_text(encoding="utf-8")))
+    for name, draw in items():
+        if name == "item":
+            yield "entities/item", lambda d=draw: item(d)
+            continue
+        label = name.endswith("_label")
+        yield f"entities/items/{name}", lambda d=draw, label=label: _bare(d) if label else item(d)
+    for name, draw in items():
+        if name not in carried:
+            continue
+        for hand, letter in enumerate("lr"):
+            for h in HEADINGS:
+                yield f"entities/held/{name}_{letter}_{h}", lambda d=draw, n=name, a=hand, h=h: held.in_hand(d, n, a, h)
+        if name in held.GUNS:
+            for h in HEADINGS:
+                yield f"entities/held/{name}_w_{h}", lambda d=draw, n=name, h=h: held.wielded(d, n, h)
+
+    for h in HEADINGS:
+        for f in people.ALL:
+            yield f"entities/{f.__name__}_{h}", lambda f=f, h=h: f(h)
+        for f in worn.ALL:
+            yield f"entities/worn/{f.__name__}_{h}", lambda f=f, h=h: f(h)
+        yield f"entities/fixtures/wall_light_{h}", lambda h=h: effects.wall_light(h, True)
+        yield f"entities/fixtures/wall_light_off_{h}", lambda h=h: effects.wall_light(h, False)
+    yield "entities/reactor", effects.reactor
+
+    for f in (effects.bullet_hole, effects.scorch, effects.blood_spatter, effects.sparks, effects.dust_puff):
+        yield f"entities/effects/{f.__name__}", lambda f=f: _bare(f)
+    for i in range(6):
+        yield f"entities/effects/flame_{i}", lambda i=i: effects.flame(i)
+    yield "entities/effects/laser_turret_head", lambda: item(hull.turret_head)
+    for f in effects.MAP:
+        yield f"map/{f.__name__}", lambda f=f: item(f)
+
+    yield from tiles()
+
+
+def _bare(draw):
+    c = Canvas()
+    draw(c)
+    return c
+
+
+def tiles():
+    for name in ("floor", "subfloor", "ground", "space"):
+        yield f"tiles/{name}", getattr(ground, name)
+    # What joins its neighbours: one for each set of sides, and by itself.
+    joined = [(ground, n) for n in ("wall", "rock", "ore_vein", "roof")]
+    joined += [(openings, n) for n in ("door_closed", "door_open", "airlock_sealed", "airlock_open", "window",
+                                       "window_broken", "roof_window", "roof_door", "roof_airlock")]
+    for module, name in joined:
+        f = getattr(module, name)
+        yield f"tiles/{name}", lambda f=f: f(0)
+        for mask in range(16):
+            yield f"tiles/{name}/{name}_{mask_name(mask)}", lambda f=f, m=mask: f(m)
+    # Laid over a window: `_s` in a wall going east and west, `_e` north and south.
+    for h, up in (("s", False), ("e", True)):
+        yield f"tiles/window_glass_{h}", lambda up=up: openings.window_glass(up)
+        yield f"tiles/window_broken_glass_{h}", lambda up=up: openings.window_broken_glass(up)
+        for i, stage in enumerate(("light", "medium", "heavy")):
+            yield f"tiles/damage/glass_{stage}_{h}", lambda i=i, up=up: ways.damage_glass(i, up)
+    for i, stage in enumerate(("light", "medium", "heavy")):
+        yield f"tiles/damage/structure_{stage}", lambda i=i: ways.damage_structure(i)
+        yield f"tiles/damage/machine_{stage}", lambda i=i: ways.damage_machine(i)
+
+    switched = [(machines, n) for n in ("machine", "sensor_console", "refinery", "fabricator")]
+    plain = [(machines, n) for n in ("helm", "battery", "recharger", "oxygen_generator")]
+    plain += [(furniture, n) for n in ("lamp", "locker", "table", "bunk", "medical_bed", "operating_table",
+                                       "iv_stand", "sleeper", "body_scanner", "hydroponics", "vent")]
+    for h in HEADINGS:
+        for module, name in switched + plain:
+            f = getattr(module, name)
+            yield f"tiles/{name}_{h}", lambda f=f, h=h: on_deck(lambda c: f(c, h))
+        for module, name in switched:
+            f = getattr(module, name)
+            yield f"tiles/{name}_off_{h}", lambda f=f, h=h: on_deck(lambda c: f(c, h, False))
+        for f in (hull.telescope, hull.passive_radar, hull.active_radar, hull.mining_module):
+            yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: item(lambda c: f(c, h))
+        for f in (hull.laser_turret, machines.storage, ways.stairs, ways.ramp):
+            yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: _bare(lambda c: f(c, h))
+    yield "tiles/laser_turret_base_s", lambda: _bare(hull.turret_base)
+    yield "tiles/machine_broken", lambda: on_deck(machines.machine_broken)
+    yield "tiles/cable_riser", lambda: on_deck(ways.cable_riser)
+    for which in ("up", "down", "both"):
+        yield f"tiles/ladder_{which}", lambda w=which: ways.ladder(w)
+    yield "tiles/site", ways.site
+    yield "tiles/pipe", lambda: ways.pipe(10)
+    for mask in range(16):
+        yield f"subfloor/cable/cable_{mask_name(mask)}", lambda m=mask: ways.cable(m)
+        yield f"tiles/pipe/pipe_{mask_name(mask)}", lambda m=mask: ways.pipe(m)
+        if mask:
+            yield f"tiles/open_edge/open_edge_{mask_name(mask)}", lambda m=mask: ways.open_edge(m)
+
+
+def draw_share(share, shares, to, only):
+    """Draw every `shares`th picture from number `share`; how many it was."""
+    n = 0
+    for i, (path, draw) in enumerate(pictures()):
+        if i % shares != share or only not in path:
+            continue
+        c = draw()
+        file = to / f"{path}.png"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        c.image().save(file, optimize=True)
+        n += 1
+        glow = c.glow()
+        if glow:
+            glow.image().save(file.with_name(f"{file.stem}_glow.png"), optimize=True)
+    return n
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    args.add_argument("--to", type=Path, default=OUT)
+    args.add_argument("--only", default="", help="draw just the pictures with this in their path")
+    args = args.parse_args()
+    shares = max(1, (os.cpu_count() or 2) - 2)
+    with ProcessPoolExecutor(shares) as pool:
+        jobs = [pool.submit(draw_share, i, shares, args.to, args.only) for i in range(shares)]
+        print(f"{sum(job.result() for job in jobs)} pictures")
+
+
+if __name__ == "__main__":
+    main()
