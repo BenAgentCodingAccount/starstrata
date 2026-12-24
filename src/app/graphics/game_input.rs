@@ -132,6 +132,7 @@ pub(super) fn handle_game_input(
                 engine.enqueue(command);
             }
         }
+        I::Free(_) => ui.say("That is for the free camera: Tab"),
         I::TogglePossession => possession::toggle(engine, ui),
         I::TogglePause => ui.time.toggle_pause(),
         // 1 to 3 set the speed; the other number keys open the inventory

@@ -3,6 +3,7 @@
 //! list the escape menu's Help page shows, built from the same table so it
 //! can't drift from the keys.
 
+use starstrata::render::input::FreeKey;
 use starstrata::render::StarstrataInput;
 use winit::keyboard::KeyCode;
 
@@ -61,6 +62,12 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::F9, I::DebugHeal),
         (K::F10, I::DebugSpawnRaiders),
         (K::F11, I::DebugStartFire),
+        (K::KeyV, I::Free(FreeKey::Deconstruct)),
+        (K::KeyC, I::Free(FreeKey::Cancel)),
+        (K::KeyQ, I::Free(FreeKey::Another)),
+        (K::KeyO, I::Free(FreeKey::Everyone)),
+        (K::KeyH, I::Free(FreeKey::ToSelected)),
+        (K::KeyN, I::Free(FreeKey::NextAlert)),
         (K::BracketLeft, I::LookAtGrid { forward: false }),
         (K::BracketRight, I::LookAtGrid { forward: true }),
     ]
@@ -82,15 +89,17 @@ enum Group {
     Actions,
     Menus,
     Camera,
+    Command,
     Debug,
 }
 
-const GROUPS: [(Group, &str); 6] = [
+const GROUPS: [(Group, &str); 7] = [
     (Group::Time, "Time"),
     (Group::Moving, "Moving"),
     (Group::Actions, "Actions"),
     (Group::Menus, "Menus"),
     (Group::Camera, "Camera"),
+    (Group::Command, "Free camera"),
     (Group::Debug, "Debug"),
 ];
 
@@ -100,19 +109,23 @@ fn extras(group: Group) -> &'static [&'static str] {
         Group::Time => &["Speed 1x, 2x, 3x: 1 2 3 (with no menu open)"],
         Group::Actions => &["Use (near tiles): left click", "Actions menu: right click"],
         Group::Menus => &[
-            "Pick a row: click, or hover and Enter",
+            "Pick a row: click, its number, or hover and Enter",
             "Move the selection: mouse wheel",
             "Quit at once: Alt+F4 or the window's close button",
         ],
         Group::Camera => &[
-            "Select (free camera): click, or drag a box",
-            "Add to the selection: Shift + click or box",
-            "Give the selected orders: right click",
-            "Add an order to the list: Shift + click the row",
-            "Possess someone (free camera): double click",
             "Pan (free camera): WASD, arrows, middle drag",
             "Change level (free camera): climb keys",
             "What the resource list shows (free camera): R",
+        ],
+        Group::Command => &[
+            "Select: click, or drag a box",
+            "Add to the selection: Shift + click or box",
+            "Send the selected there: right click the floor",
+            "Other orders: right click a thing, Alt + right click",
+            "Order it after the last: Shift + right click",
+            "Possess someone: double click",
+            "Open a machine's console: click it",
         ],
         Group::Moving | Group::Debug => &[],
     }
@@ -156,6 +169,12 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::DebugHeal => (Group::Debug, "Heal yourself"),
         I::DebugSpawnRaiders => (Group::Debug, "Bring in armed raiders"),
         I::DebugStartFire => (Group::Debug, "Set a box alight ahead"),
+        I::Free(FreeKey::Deconstruct) => (Group::Command, "Mass deconstruct: drag a box"),
+        I::Free(FreeKey::Cancel) => (Group::Command, "Cancel plans: drag a box"),
+        I::Free(FreeKey::Another) => (Group::Command, "Build another of what is under the mouse"),
+        I::Free(FreeKey::Everyone) => (Group::Command, "Select all of the crew"),
+        I::Free(FreeKey::ToSelected) => (Group::Command, "Look at who is selected"),
+        I::Free(FreeKey::NextAlert) => (Group::Command, "Look at the next alert"),
         I::LookAtGrid { forward: false } => {
             (Group::Camera, "Look at the grid before (free camera)")
         }
@@ -266,8 +285,8 @@ mod tests {
         assert!(lines.contains(&"Inventory at a slot\t0-9".to_string()));
         assert!(lines.contains(&"Close a screen, else the escape menu\tEsc".to_string()));
         assert!(
-            !lines.iter().any(|line| line.contains("\tQ")),
-            "Q is not bound"
+            !lines.iter().any(|line| line.contains("\tY")),
+            "Y is not bound"
         );
     }
 }

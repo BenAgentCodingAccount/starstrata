@@ -15,7 +15,7 @@ use starstrata::game::GameEngine;
 use starstrata::render::health_hud;
 use starstrata::render::ui::{
     activity_elements, activity_hit, activity_rect, first_end, theme, ActivityView, LogHit,
-    LogLine, Room, UiElement,
+    LogLine, Rect, Room, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -54,7 +54,7 @@ impl ActivityPanel {
         self.open && self.typing
     }
 
-    fn toggle(&mut self) {
+    pub(super) fn toggle(&mut self) {
         self.open = !self.open;
         self.typing = false;
         self.held_at = None;
@@ -191,6 +191,11 @@ pub(super) fn elements(
     activity_elements(&ui.activity.view(), words, room, cursor)
 }
 
+/// Its box, open or closed.
+pub(super) fn rect(engine: &GameEngine, backend: &RenderBackend, ui: &UiState) -> Rect {
+    activity_rect(ui.activity.open, room(engine, backend, ui))
+}
+
 /// Whether framebuffer pixel `fb` is on the panel.
 pub(super) fn covers(
     (x, y): (f32, f32),
@@ -198,8 +203,7 @@ pub(super) fn covers(
     backend: &RenderBackend,
     ui: &UiState,
 ) -> bool {
-    let r = activity_rect(ui.activity.open, room(engine, backend, ui));
-    r.contains(x as i32, y as i32)
+    rect(engine, backend, ui).contains(x as i32, y as i32)
 }
 
 /// Scroll by the wheel's `notches` since the last look (up is back in

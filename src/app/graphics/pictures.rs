@@ -125,11 +125,11 @@ impl RenderTarget for Offscreen {
 }
 
 /// The game in a window of its own.
-struct Shown {
-    engine: GameEngine,
-    backend: RenderBackend,
-    handler: WinitInputHandler,
-    ui: UiState,
+pub(super) struct Shown {
+    pub engine: GameEngine,
+    pub backend: RenderBackend,
+    pub handler: WinitInputHandler,
+    pub ui: UiState,
     _dir: tempfile::TempDir,
 }
 
@@ -165,7 +165,7 @@ impl Shown {
 
     /// The demo as it starts, someone possessed; without `sprites` only the
     /// font is loaded.
-    fn new((w, h): (u32, u32), sprites: bool) -> Self {
+    pub fn new((w, h): (u32, u32), sprites: bool) -> Self {
         let mut engine = GameEngine::new_demo_scene();
         engine.tick();
         let offscreen = Offscreen {
@@ -201,7 +201,7 @@ impl Shown {
     }
 
     /// Everyone selected in the free camera, all that is owned counted.
-    fn free(&mut self) {
+    pub fn free(&mut self) {
         self.engine.release_player();
         self.ui.resources.prefs.count_owned = true;
         let people = self.engine.people_in_view();
@@ -256,7 +256,7 @@ impl Shown {
         }
     }
 
-    fn send(&mut self, inputs: &[I]) {
+    pub fn send(&mut self, inputs: &[I]) {
         self.handler.inputs.extend_from_slice(inputs);
         route_inputs(
             &mut self.engine,
@@ -294,7 +294,7 @@ impl Shown {
     }
 
     /// Put the mouse at `at`.
-    fn point(&mut self, (x, y): (i32, i32)) {
+    pub fn point(&mut self, (x, y): (i32, i32)) {
         self.handler.cursor = Some((f64::from(x), f64::from(y)));
         self.handler.cursor_moved = true;
         menu_mouse::hover(
@@ -305,7 +305,7 @@ impl Shown {
         );
     }
 
-    fn click(&mut self, (x, y): (i32, i32), right: bool) {
+    pub fn click(&mut self, (x, y): (i32, i32), right: bool) {
         self.send(&[if right {
             I::MouseRight { x, y }
         } else {
@@ -314,7 +314,7 @@ impl Shown {
     }
 
     /// The pixel in the middle of the view-grid tile `at`.
-    fn on(&mut self, at: Position) -> (i32, i32) {
+    pub fn on(&mut self, at: Position) -> (i32, i32) {
         let cam = glue::camera(&mut self.backend).unwrap();
         let (x, y) = cam.world_to_screen(f32::from(at.x) + 0.5, f32::from(at.y) + 0.5);
         (x as i32, y as i32)
@@ -661,7 +661,7 @@ const SCENES: [Scene; 47] = [
         s.send(&[I::ToggleActivityLog]);
     }),
     ("inventory", |s| {
-        s.send(&[I::ToggleInventory, I::ToggleSkills]);
+        s.send(&[I::ToggleSkills, I::ToggleInventory]);
         let boxes = s.engine.ground_items();
         if let Some(item) = boxes.first() {
             s.ui.inventory.open_container(item.id);

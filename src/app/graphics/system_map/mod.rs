@@ -4,6 +4,7 @@
 //! same and pings, but flies nothing.
 
 use std::cell::{Ref, RefCell};
+use std::time::Instant;
 
 use starstrata::game::sector::SectorId;
 use starstrata::game::view::SystemMapView;
@@ -15,6 +16,7 @@ use starstrata::render::ui::{
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
+use super::possession::DOUBLE_CLICK;
 use super::screens::{Cx, Outcome, Screen};
 use super::tick_cache::TickCache;
 
@@ -23,6 +25,8 @@ pub(super) struct SystemMapScreen {
     icons: MapIcons,
     chosen: SectorId,
     cursor: Option<(i32, i32)>,
+    /// The site clicked last, and when: a second click soon after engages.
+    clicked: Option<(SectorId, Instant)>,
     /// What it shows, found once a tick.
     view: RefCell<TickCache<Option<SystemMapView>>>,
 }
@@ -35,6 +39,7 @@ impl SystemMapScreen {
             icons: MapIcons::of(engine.defs()),
             chosen: first_choice(&engine.system_map_view(helm)),
             cursor: None,
+            clicked: None,
             view: RefCell::default(),
         }
     }
@@ -119,7 +124,16 @@ impl Screen for SystemMapScreen {
         match hit {
             MapHit::Outside | MapHit::Close => return Outcome::Close,
             MapHit::Panel => {}
-            MapHit::Site(id) => self.chosen = id,
+            MapHit::Site(id) => {
+                let now = Instant::now();
+                let last = self.clicked.replace((id, now)).filter(|_| click.is_some());
+                let twice = last
+                    .is_some_and(|(was, at)| was == id && now.duration_since(at) <= DOUBLE_CLICK);
+                self.chosen = id;
+                if twice && self.engage(id, cx) {
+                    return Outcome::Close;
+                }
+            }
             MapHit::Ping => {
                 let radar = self.view(cx.engine).ping.check;
                 if let Err(why) = radar.and_then(|at| cx.engine.ping(at)) {

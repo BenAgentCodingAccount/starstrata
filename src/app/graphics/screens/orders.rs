@@ -136,7 +136,7 @@ fn give(
     }
 }
 
-const NO_WAY: &str = "Nobody selected can get there";
+pub(in crate::app::graphics) const NO_WAY: &str = "Nobody selected can get there";
 
 /// Why nobody can do `order` as things are.
 fn refusal(order: PawnOrder) -> &'static str {

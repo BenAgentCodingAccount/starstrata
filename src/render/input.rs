@@ -98,6 +98,8 @@ pub enum StarstrataInput {
     /// With nobody possessed, look at the grid before (`[`) or after
     /// (`]`) the one in view
     LookAtGrid { forward: bool },
+    /// One of the free camera's shortcut keys (graphics mode only).
+    Free(FreeKey),
     /// Climb up the ladder the player stands on (Page Up)
     ClimbUp,
     /// Climb down the ladder the player stands on (Page Down)
@@ -135,6 +137,23 @@ pub fn face_direction(input: StarstrataInput) -> Option<(i8, i8)> {
         StarstrataInput::FaceRight => Some((1, 0)),
         _ => None,
     }
+}
+
+/// The free camera's shortcut keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FreeKey {
+    /// The mass deconstruct tool in hand, or away (V)
+    Deconstruct,
+    /// The tool that cancels plans in hand, or away (C)
+    Cancel,
+    /// Plan another of what is under the mouse (Q)
+    Another,
+    /// Select all of the crew (O)
+    Everyone,
+    /// Look at who is selected (H)
+    ToSelected,
+    /// Look at the next alert (N)
+    NextAlert,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

@@ -117,31 +117,17 @@ pub enum ClickEffect {
 }
 
 /// The effect of acting on tile `(x, y)` with `command`: in reach it is
-/// enqueued; near, the player turns first (and, when `then_act`, acts in
-/// the same go); far, the player turns towards it and is told "Too far".
-fn act(
-    p: PlayerAt,
-    x: u16,
-    y: u16,
-    span: Span,
-    command: PlayerCommand,
-    then_act: bool,
-) -> ClickEffect {
+/// enqueued; near, the player turns first and acts in the same go; far, the player turns towards it and is told "Too far".
+fn act(p: PlayerAt, x: u16, y: u16, span: Span, command: PlayerCommand) -> ClickEffect {
     match reach(p, x, y, span) {
         Reach::InReach => ClickEffect::Enqueue {
             commands: vec![command],
             message: None,
         },
-        Reach::Turn(dx, dy) => {
-            let mut commands = vec![PlayerCommand::Face { dx, dy }];
-            if then_act {
-                commands.push(command);
-            }
-            ClickEffect::Enqueue {
-                commands,
-                message: None,
-            }
-        }
+        Reach::Turn(dx, dy) => ClickEffect::Enqueue {
+            commands: vec![PlayerCommand::Face { dx, dy }, command],
+            message: None,
+        },
         Reach::TooFar(dir) => ClickEffect::Enqueue {
             commands: dir
                 .map(|(dx, dy)| PlayerCommand::Face { dx, dy })
@@ -246,7 +232,7 @@ pub fn read_scanner(look: &TileLook, player: PlayerAt) -> ClickEffect {
 /// - Anything else: the detailed look window.
 ///
 /// Using or picking up needs reach: a near tile the player doesn't face
-/// only turns them (click again to act); a far one turns them towards it
+/// turns them and acts at once; a far one turns them towards it
 /// and says "Too far". Some things are used from some sides only. Looking works at any range.
 pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
     if look.tile_use == Use::Scan && !look.dark() {
@@ -256,7 +242,7 @@ pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
         return ClickEffect::Look(LookScreen::inspect(look, crew.id));
     }
     if let Some(command) = pick_up_target(look) {
-        return act(player, look.x, look.y, Span::Cone, command, false);
+        return act(player, look.x, look.y, Span::Cone, command);
     }
     if let (Use::Browse, Some(id)) = (look.tile_use, look.storage) {
         let open = open_container(player, look.x, look.y, id);
@@ -264,7 +250,7 @@ pub fn left_click(look: &TileLook, player: PlayerAt) -> ClickEffect {
     }
     if usable(look) {
         let command = use_tile(player, look.x, look.y);
-        let used = act(player, look.x, look.y, Span::Cone, command, false);
+        let used = act(player, look.x, look.y, Span::Cone, command);
         return from_its_side(look, player, used);
     }
     ClickEffect::Look(LookScreen::detailed(look))

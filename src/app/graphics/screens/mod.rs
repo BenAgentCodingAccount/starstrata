@@ -31,6 +31,7 @@ use crate::app::winit_input::WinitInputHandler;
 
 pub(super) use fabricator::FabricatorScreen;
 pub(super) use machine::MachineScreen;
+pub(super) use orders::NO_WAY;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

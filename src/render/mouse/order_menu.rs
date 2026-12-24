@@ -15,7 +15,7 @@ use crate::game::view::{OrderTile, TileItem};
 use crate::game::world::Position;
 use crate::game::GameEngine;
 use crate::render::input::StarstrataInput;
-use crate::render::ui::{Anchor, MenuAction, MenuLook, MenuState, UiElement};
+use crate::render::ui::{with_key, Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
 /// What a row does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -123,8 +123,11 @@ impl OrderMenu {
         &self.pages[self.page].rows
     }
 
-    /// A key: arrows move, Enter chooses, Esc goes back or closes.
+    /// A key: arrows move, Enter or a row's number chooses, Esc goes back or closes.
     pub fn handle(&mut self, input: StarstrataInput) -> OrderEffect {
+        if let StarstrataInput::SlotKey(n) = input {
+            return self.choose(usize::from(n));
+        }
         match self.menu.handle(input) {
             MenuAction::Activate(i) => self.choose(i),
             MenuAction::Close if self.page != 0 => {
@@ -156,12 +159,13 @@ impl OrderMenu {
     /// The dropdown (the game loop moves it to stay on screen).
     pub fn element(&self) -> UiElement {
         let rows = self.rows();
+        let labels = rows.iter().enumerate();
         UiElement::Menu {
             anchor: Anchor::TopLeft,
             x: self.pixel.0,
             y: self.pixel.1.max(0) as u32,
             title: self.pages[self.page].title.clone(),
-            rows: rows.iter().map(|r| (&r.label).into()).collect(),
+            rows: labels.map(|(i, r)| with_key(&r.label, i)).collect(),
             dimmed: rows.iter().map(|r| !r.able).collect(),
             selected: Some(self.menu.selected),
             size: 1600,

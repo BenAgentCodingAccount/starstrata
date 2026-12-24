@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::render::input::StarstrataInput;
-use crate::render::ui::{Anchor, MenuAction, MenuLook, MenuState, UiElement};
+use crate::render::ui::{with_key, Anchor, MenuAction, MenuLook, MenuState, UiElement};
 
 /// One choice in the right-click menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -280,6 +280,9 @@ impl ContextMenu {
 
     /// A key: arrows move, Enter chooses, Esc closes.
     pub fn handle(&mut self, input: StarstrataInput) -> MenuEffect {
+        if let StarstrataInput::SlotKey(n) = input {
+            return self.choose(usize::from(n));
+        }
         match self.menu.handle(input) {
             MenuAction::Activate(i) => self.choose(i),
             MenuAction::Close => MenuEffect::Close,
@@ -304,12 +307,13 @@ impl ContextMenu {
     /// The menu's element: a dropdown with its top-left at `at` (the game
     /// loop moves it to stay on screen).
     pub fn element(&self) -> UiElement {
+        let rows = self.rows.iter().enumerate();
         UiElement::Menu {
             anchor: Anchor::TopLeft,
             x: self.at.0,
             y: self.at.1.max(0) as u32,
             title: self.look.tile_label(),
-            rows: self.rows.iter().map(|(l, _)| l.into()).collect(),
+            rows: rows.map(|(i, (l, _))| with_key(l, i)).collect(),
             dimmed: vec![false; self.rows.len()],
             selected: Some(self.menu.selected),
             size: 1600,
@@ -330,7 +334,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             super::read_scanner(look, player)
         }
         MenuChoice::Use => {
-            let used = act(player, x, y, Span::Cone, use_tile(player, x, y), true);
+            let used = act(player, x, y, Span::Cone, use_tile(player, x, y));
             super::from_its_side(look, player, used)
         }
         MenuChoice::PickUp(id) => act(
@@ -342,7 +346,6 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
                 item: *id,
                 count: u16::MAX,
             },
-            true,
         ),
         MenuChoice::Open(id) => {
             let open = open_container(player, x, y, *id);
@@ -352,7 +355,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             }
             open
         }
-        MenuChoice::Site(command) => act(player, x, y, Span::Ahead, *command, true),
+        MenuChoice::Site(command) => act(player, x, y, Span::Ahead, *command),
         MenuChoice::Build => match reach(player, x, y, Span::Ahead) {
             Reach::InReach => ClickEffect::Build { face: None },
             Reach::Turn(dx, dy) => ClickEffect::Build {

@@ -4,8 +4,8 @@
 //! does. Shown only with nobody possessed.
 //!
 //! - Build (B) opens the build palette; Deconstruct and Cancel take the
-//!   mass deconstruct and the drag-cancel tool in hand (a second click
-//!   puts it away).
+//!   mass deconstruct (V) and the drag-cancel (C) tool in hand (a second
+//!   click puts it away).
 //! - Map (M) opens the system map.
 //! - A crew chip selects its person (Shift adds or takes them off); two
 //!   quick clicks possess them.
@@ -21,7 +21,7 @@ use starstrata::render::rts_bar::{
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::build_mode::{BuildMode, BuildTool};
+use super::build_mode::BuildTool;
 use super::build_palette::BuildPalette;
 use super::glue::{look_at, start_camera, window_to_fb};
 use super::state::UiState;
@@ -183,11 +183,7 @@ fn press(
             } else {
                 BuildTool::CancelRect
             };
-            if ui.build.tool == tool {
-                ui.build.stop();
-            } else {
-                ui.build = BuildMode::with(tool);
-            }
+            super::shortcuts::take(tool, ui);
         }
         BarButton::Crew(id) => {
             ui.selection.click(Some(id), shift);

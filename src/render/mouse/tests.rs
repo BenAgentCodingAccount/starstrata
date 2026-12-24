@@ -49,14 +49,17 @@ fn left_click_door_in_reach_uses_it() {
 }
 
 #[test]
-fn left_click_near_unfaced_door_only_turns() {
+fn left_click_near_unfaced_door_turns_and_opens_it() {
     let engine = GameEngine::new_demo_scene();
     let look = door_look(&engine);
     let effect = left_click(&look, at(102, 93, Heading::N));
     assert_eq!(
         effect,
         ClickEffect::Enqueue {
-            commands: vec![PlayerCommand::Face { dx: 1, dy: 0 }],
+            commands: vec![
+                PlayerCommand::Face { dx: 1, dy: 0 },
+                PlayerCommand::UseTile { dx: 1, dy: 0 }
+            ],
             message: None
         }
     );

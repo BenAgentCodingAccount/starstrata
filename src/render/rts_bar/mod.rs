@@ -93,8 +93,8 @@ pub fn alert_look(kind: AlertKind) -> Look {
 fn tool_label(tool: BarTool) -> (&'static str, &'static str) {
     match tool {
         BarTool::Build => ("Build", "B"),
-        BarTool::Deconstruct => ("Deconstruct", ""),
-        BarTool::Cancel => ("Cancel", ""),
+        BarTool::Deconstruct => ("Deconstruct", "V"),
+        BarTool::Cancel => ("Cancel", "C"),
     }
 }
 

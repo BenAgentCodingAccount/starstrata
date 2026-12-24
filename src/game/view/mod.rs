@@ -15,6 +15,7 @@ mod alerts;
 mod ammo;
 mod blueprints;
 mod console;
+mod copy;
 mod equipment;
 mod fabricators;
 mod gear;
