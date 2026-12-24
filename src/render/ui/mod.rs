@@ -214,6 +214,8 @@ pub enum UiElement {
         y: i32,
         size: u32,
         sprite: crate::render::snapshot::SpriteId,
+        /// What its colours are multiplied by; `None` as it is.
+        tint: Option<(u8, u8, u8)>,
     },
 }
 

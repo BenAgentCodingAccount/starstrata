@@ -26,6 +26,15 @@ the plate's north side, a corner in its north-west, a turn that joins east and
 south, a line going north and south, an arrow pointing north; each other
 heading is that turned clockwise.
 
+## Painting in play
+
+The build menu's Floor Paint tab: click a colour, pick the whole tile, a
+pattern or Remove paint, and drag a rectangle; R turns a pattern. It is free
+and done at once, with no crew and no blueprint, on the player's grids only.
+Painting the plate keeps its marking and the other way round (`Brush`,
+`src/game/engine/paint.rs`). Before the button is let go the paint shows as it
+will look (`push_paint_preview`).
+
 ## Drawing
 
 - Pictures are light grey (the `WHITE` ramp on the shades of the plate, so its

@@ -360,7 +360,9 @@ fn an_item_with_a_picture_shows_its_icon_in_its_slot_and_pane_row() {
     let icons: Vec<(i32, i32, u32, u32)> = elements
         .iter()
         .filter_map(|e| match e {
-            UiElement::Sprite { x, y, size, sprite } => Some((*x, *y, *size, *sprite)),
+            UiElement::Sprite {
+                x, y, size, sprite, ..
+            } => Some((*x, *y, *size, *sprite)),
             _ => None,
         })
         .collect();

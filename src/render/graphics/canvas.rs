@@ -61,12 +61,22 @@ pub trait Canvas {
     }
 
     /// Draw sprite `id`'s picture `image` scaled (nearest) into the
-    /// `size` pixels square with its top-left at `(x, y)`. By default its
+    /// `size` pixels square with its top-left at `(x, y)`, its colours
+    /// multiplied by `tint`. By default its
     /// opaque pixels are blended as rectangles; a backend that keeps the
     /// pictures itself draws `id` instead.
-    fn draw_sprite(&mut self, id: SpriteId, image: Option<&Sprite>, x: i32, y: i32, size: u32) {
+    fn draw_sprite(
+        &mut self,
+        id: SpriteId,
+        image: Option<&Sprite>,
+        x: i32,
+        y: i32,
+        size: u32,
+        tint: (u8, u8, u8),
+    ) {
         let _ = id;
         let Some(image) = image else { return };
+        let times = |a: u8, b: u8| (u16::from(a) * u16::from(b) / 255) as u8;
         let (w, h) = (image.width(), image.height());
         if w == 0 || h == 0 || size == 0 {
             return;
@@ -81,9 +91,9 @@ pub trait Canvas {
                     continue;
                 }
                 let color = Color {
-                    r: px[o],
-                    g: px[o + 1],
-                    b: px[o + 2],
+                    r: times(px[o], tint.0),
+                    g: times(px[o + 1], tint.1),
+                    b: times(px[o + 2], tint.2),
                     a: px[o + 3],
                 };
                 self.blend_rect(x + dx as i32, y + dy as i32, 1, 1, color);

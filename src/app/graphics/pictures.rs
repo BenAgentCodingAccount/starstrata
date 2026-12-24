@@ -379,7 +379,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 48] = [
+const SCENES: [Scene; 50] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -543,6 +543,32 @@ const SCENES: [Scene; 48] = [
     ("build-orders", |s| {
         s.free();
         s.send(&[I::Build, I::Left, I::Down]);
+    }),
+    ("build-paint", |s| {
+        s.free();
+        s.ui.build.color = Some(starstrata::game::defs::PaintColorId(5));
+        s.send(&[I::Build, I::Left, I::Left]);
+    }),
+    // A painted corner of the shuttle, and a border about to go on.
+    ("build-painting", |s| {
+        use starstrata::game::defs::{PaintColorId as Color, PaintPatternId as Pattern};
+        use starstrata::game::{engine::Brush, world::Heading, GridId};
+        s.free();
+        let ship = GridId(1);
+        s.engine.look_at_grid(ship);
+        glue::start_camera(&mut s.backend, &s.engine);
+        let at = |x, y| Position::new(ship, x, y, 0);
+        let floor = Brush::Floor(Color(11));
+        s.engine.paint_rect(at(2, 2), at(5, 5), floor, Heading::N);
+        let brush = Brush::Marking(Pattern(6), Color(8));
+        s.engine.paint_rect(at(6, 2), at(6, 6), brush, Heading::E);
+        s.ui.build.take(super::build_mode::BuildTool::Paint(brush));
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(40.0);
+        cam.set_position(7.0, 6.0);
+        let (x, y) = cam.world_to_screen(4.5, 4.5);
+        s.point((x as i32, y as i32));
+        s.send(&[I::Rest]);
     }),
     ("build-tool", |s| {
         s.free();

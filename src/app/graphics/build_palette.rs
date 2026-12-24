@@ -7,14 +7,15 @@
 use std::collections::HashMap;
 
 use starstrata::game::construction::SiteAction;
-use starstrata::game::defs::{Defs, PaletteTab, StockpileFilter};
+use starstrata::game::defs::{Defs, PaintColorId, PaletteTab, StockpileFilter};
+use starstrata::game::engine::Brush;
 use starstrata::game::world::Heading;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::snapshot::SpriteId;
 use starstrata::render::sprite_registry::SpriteRegistry;
 use starstrata::render::ui::widgets::{Ink, Rich};
-use starstrata::render::ui::{palette_elements, palette_hit};
+use starstrata::render::ui::{palette_elements, palette_hit, SWATCH_ROOM};
 use starstrata::render::ui::{MenuState, PaletteHit, PaletteView, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -22,21 +23,23 @@ use super::build_mode::{draws_lines, tool_name, BuildMode, BuildTool};
 use super::screens::{Cx, Outcome, Screen};
 
 /// A tab of the palette: the buildable kinds by their defs' `palette`
-/// ([`PaletteTab`]), materials, then the rectangle tools.
+/// ([`PaletteTab`]), materials, floor paint, then the rectangle tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tab {
     Of(PaletteTab),
     Materials,
+    Paint,
     Tools,
 }
 
 /// The tabs, in order.
-const TABS: [Tab; 6] = [
+const TABS: [Tab; 7] = [
     Tab::Of(PaletteTab::Linear),
     Tab::Of(PaletteTab::DoorsPower),
     Tab::Of(PaletteTab::HullSensors),
     Tab::Of(PaletteTab::FurnitureMed),
     Tab::Materials,
+    Tab::Paint,
     Tab::Tools,
 ];
 
@@ -48,6 +51,7 @@ fn tab_label(tab: Tab) -> &'static str {
         Tab::Of(PaletteTab::HullSensors) => "Hull & Sensors",
         Tab::Of(PaletteTab::FurnitureMed) => "Furniture & Medical",
         Tab::Materials => "Materials",
+        Tab::Paint => "Floor Paint",
         Tab::Tools => "Orders & Zones",
     }
 }
@@ -115,10 +119,36 @@ fn box_tools(defs: &Defs) -> Vec<Entry> {
         .collect()
 }
 
+/// What floors are painted with, in the colour `color`: the whole plate,
+/// each pattern, and cleaning.
+fn brushes(defs: &Defs, color: PaintColorId) -> Vec<Entry> {
+    let sprites = SpriteRegistry::new(defs);
+    let patterns = defs.paint.patterns.iter().map(|p| {
+        let about = if p.turns {
+            "drag  ·  R to turn"
+        } else {
+            "drag"
+        };
+        let icon = sprites.paint_pattern(p.id);
+        (p.name.as_str(), about, icon, Brush::Marking(p.id, color))
+    });
+    let plate = Some(sprites.painted_plate());
+    std::iter::once(("Whole tile", "drag", plate, Brush::Floor(color)))
+        .chain(patterns)
+        .chain([("Remove paint", "drag", None, Brush::Clean)])
+        .map(|(name, about, icon, brush)| Entry {
+            name: name.into(),
+            about: about.into(),
+            icon,
+            tool: BuildTool::Paint(brush),
+        })
+        .collect()
+}
+
 /// Each tab's tools, in [`TABS`] order: every structure, material, thing
 /// laid on subfloor and wall fixture under one tab, each in its defs'
-/// order; the box tools last.
-fn palette(defs: &Defs, stock: Stock) -> Vec<(Tab, Vec<Entry>)> {
+/// order; the box tools last. Paint is in `color`.
+fn palette(defs: &Defs, stock: Stock, color: PaintColorId) -> Vec<(Tab, Vec<Entry>)> {
     let of = |tab: PaletteTab| -> Vec<SiteAction> {
         let structures = defs.structures.iter().filter(|s| s.palette == tab);
         let laid = defs.subfloor.iter().filter(|s| s.palette == tab);
@@ -139,6 +169,7 @@ fn palette(defs: &Defs, stock: Stock) -> Vec<(Tab, Vec<Entry>)> {
                 let materials = defs.materials.iter();
                 materials.map(|m| SiteAction::BuildMaterial(m.id)).collect()
             }
+            Tab::Paint => return brushes(defs, color),
             Tab::Tools => return box_tools(defs),
         };
         let built = actions
@@ -154,20 +185,31 @@ pub(super) struct BuildPalette {
     tabs: Vec<(Tab, Vec<Entry>)>,
     tab: usize,
     menu: MenuState,
+    /// The paint colours, and which is chosen.
+    colors: Vec<(String, (u8, u8, u8))>,
+    color: usize,
     /// The mouse, in framebuffer pixels.
     cursor: Option<(i32, i32)>,
 }
 
 impl BuildPalette {
-    /// With what `engine`'s player has to build with now.
-    pub fn open(engine: &GameEngine) -> Self {
+    /// With what `engine`'s player has to build with now, and the paint
+    /// colour last chosen, `color`.
+    pub fn open(engine: &GameEngine, color: Option<PaintColorId>) -> Self {
         let kinds = engine.resources().into_iter().flat_map(|c| c.rows);
         let free: HashMap<u16, u32> = kinds.map(|r| (r.item, r.owned.available())).collect();
         let stock = |item| free.get(&item).copied().unwrap_or(0);
+        let defs = engine.defs();
+        let colors = &defs.paint.colors;
+        let chosen = colors.iter().position(|c| Some(c.id) == color);
+        let chosen = chosen.unwrap_or(0);
+        let id = colors.get(chosen).map_or(PaintColorId(0), |c| c.id);
         let mut palette = Self {
-            tabs: palette(engine.defs(), &stock),
+            tabs: palette(defs, &stock, id),
             tab: 0,
             menu: MenuState::new(0),
+            colors: colors.iter().map(|c| (c.name.clone(), c.color)).collect(),
+            color: chosen,
             cursor: None,
         };
         palette.show(0);
@@ -190,7 +232,26 @@ impl BuildPalette {
         &self.tabs[self.tab].1
     }
 
+    /// Paint in colour `i` from now on, and remember it in `build`.
+    fn choose_color(&mut self, i: usize, defs: &Defs, build: &mut BuildMode) {
+        let Some(color) = defs.paint.colors.get(i) else {
+            return;
+        };
+        self.color = i;
+        build.color = Some(color.id);
+        for (tab, entries) in &mut self.tabs {
+            if *tab == Tab::Paint {
+                *entries = brushes(defs, color.id);
+            }
+        }
+    }
+
     fn view(&self) -> PaletteView {
+        let paints = self.tabs[self.tab].0 == Tab::Paint;
+        // The colours take a line of the window too.
+        let room = |(tab, entries): &(Tab, Vec<Entry>)| {
+            entries.len() + if *tab == Tab::Paint { SWATCH_ROOM } else { 0 }
+        };
         let names = self.tabs.iter().map(|(tab, _)| tab_label(*tab).to_string());
         let rows = self.entries().iter();
         PaletteView {
@@ -199,7 +260,13 @@ impl BuildPalette {
             rows: rows.map(|e| (e.name.clone(), e.about.clone())).collect(),
             icons: self.entries().iter().map(|e| e.icon).collect(),
             selected: self.menu.selected,
-            most_rows: self.tabs.iter().map(|(_, e)| e.len()).max().unwrap_or(0),
+            swatches: if paints {
+                self.colors.clone()
+            } else {
+                Vec::new()
+            },
+            swatch: self.color,
+            most_rows: self.tabs.iter().map(room).max().unwrap_or(0),
         }
     }
 
@@ -207,7 +274,7 @@ impl BuildPalette {
     fn pick(&self, i: usize, build: &mut BuildMode) -> Outcome {
         match self.entries().get(i) {
             Some(entry) => {
-                *build = BuildMode::with(entry.tool);
+                build.take(entry.tool);
                 Outcome::Close
             }
             None => Outcome::Stay,
@@ -219,6 +286,7 @@ impl BuildPalette {
         &mut self,
         input: StarstrataInput,
         hit: Option<PaletteHit>,
+        defs: &Defs,
         build: &mut BuildMode,
     ) -> Outcome {
         use PaletteHit as H;
@@ -228,6 +296,7 @@ impl BuildPalette {
             (Some(H::Row(i)), _) => return self.pick(i, build),
             (None, I::Confirm) => return self.pick(self.menu.selected, build),
             (Some(H::Tab(tab)), _) => self.show(tab),
+            (Some(H::Swatch(i)), _) => self.choose_color(i, defs, build),
             (Some(H::Next), _) | (None, I::Right | I::FaceRight) => self.step(true),
             (Some(H::Previous), _) | (None, I::Left | I::FaceLeft) => self.step(false),
             (None, I::Up | I::Down) => {
@@ -275,7 +344,7 @@ impl Screen for BuildPalette {
     ) -> Outcome {
         let win = (cx.backend.width(), cx.backend.height());
         let hit = click.map(|at| palette_hit(&self.view(), win, pixel(at)));
-        self.act(input, hit, &mut cx.ui.build)
+        self.act(input, hit, cx.engine.defs(), &mut cx.ui.build)
     }
 
     fn blocks_held_movement(&self) -> bool {
@@ -294,15 +363,17 @@ mod tests {
     use starstrata::game::construction::Structure;
     use StarstrataInput as I;
 
+    const RED: PaintColorId = PaintColorId(5);
+
     fn open() -> BuildPalette {
-        BuildPalette::open(&GameEngine::new_demo_scene())
+        BuildPalette::open(&GameEngine::new_demo_scene(), None)
     }
 
     #[test]
     fn every_buildable_kind_is_under_one_tab_with_its_cost() {
         let engine = GameEngine::new_demo_scene();
         let defs = engine.defs();
-        let tabs = palette(defs, &|_| 0);
+        let tabs = palette(defs, &|_| 0, RED);
         assert_eq!(tabs.iter().map(|(t, _)| *t).collect::<Vec<_>>(), TABS);
         let all: Vec<(Tab, &Entry)> = tabs
             .iter()
@@ -362,7 +433,7 @@ mod tests {
     #[test]
     fn the_box_tools_are_the_last_tab() {
         let engine = GameEngine::new_demo_scene();
-        let tools = palette(engine.defs(), &|_| 0).pop().unwrap().1;
+        let tools = palette(engine.defs(), &|_| 0, RED).pop().unwrap().1;
         // The two orders, a stockpile of each kind, taking them away.
         assert_eq!(tools.len(), 2 + StockpileFilter::ALL.len() + 1);
         assert_eq!(tools[0].tool, BuildTool::DeconstructRect);
@@ -377,16 +448,21 @@ mod tests {
     fn the_arrows_step_round_the_tabs_and_a_click_shows_one() {
         let mut build = BuildMode::default();
         let mut palette = open();
-        palette.act(I::Left, None, &mut build);
+        palette.act(I::Left, None, Defs::builtin(), &mut build);
         assert_eq!(TABS[palette.tab], Tab::Tools, "round to the last");
-        palette.act(I::Right, None, &mut build);
+        palette.act(I::Right, None, Defs::builtin(), &mut build);
         assert_eq!((palette.tab, palette.menu.selected), (0, 0));
         let click = I::MouseLeft { x: 0, y: 0 };
-        palette.act(click, Some(PaletteHit::Next), &mut build);
+        palette.act(click, Some(PaletteHit::Next), Defs::builtin(), &mut build);
         assert_eq!(palette.tab, 1);
-        palette.act(click, Some(PaletteHit::Previous), &mut build);
+        palette.act(
+            click,
+            Some(PaletteHit::Previous),
+            Defs::builtin(),
+            &mut build,
+        );
         assert_eq!(palette.tab, 0);
-        let stays = palette.act(click, Some(PaletteHit::Tab(4)), &mut build);
+        let stays = palette.act(click, Some(PaletteHit::Tab(4)), Defs::builtin(), &mut build);
         assert_eq!((stays, palette.tab), (Outcome::Stay, 4));
         assert!(!build.active());
         assert!(palette.arrows_only(), "A and D are not its keys");
@@ -399,12 +475,34 @@ mod tests {
             let mut build = BuildMode::default();
             let mut palette = open();
             palette.show(TABS.len() - 1);
-            palette.act(I::Down, None, &mut build);
-            assert_eq!(palette.act(input, hit, &mut build), Outcome::Close);
+            palette.act(I::Down, None, Defs::builtin(), &mut build);
+            assert_eq!(
+                palette.act(input, hit, Defs::builtin(), &mut build),
+                Outcome::Close
+            );
             assert_eq!(build.tool, BuildTool::CancelRect);
         }
         let mut build = BuildMode::default();
-        let closed = open().act(click, Some(PaletteHit::Close), &mut build);
+        let closed = open().act(click, Some(PaletteHit::Close), Defs::builtin(), &mut build);
         assert_eq!((closed, build.active()), (Outcome::Close, false));
+    }
+
+    #[test]
+    fn paint_comes_in_the_colour_chosen_and_that_is_remembered() {
+        let defs = Defs::builtin();
+        let mut build = BuildMode::default();
+        let mut palette = open();
+        palette.show(TABS.iter().position(|&t| t == Tab::Paint).unwrap());
+        assert_eq!(palette.entries().len(), defs.paint.patterns.len() + 2);
+        let red = defs.paint.colors.iter().position(|c| c.id == RED).unwrap();
+        let click = I::MouseLeft { x: 0, y: 0 };
+        let stays = palette.act(click, Some(PaletteHit::Swatch(red)), defs, &mut build);
+        assert_eq!((stays, build.active()), (Outcome::Stay, false));
+        palette.act(click, Some(PaletteHit::Row(1)), defs, &mut build);
+        let border = Brush::Marking(defs.paint.patterns[0].id, RED);
+        assert_eq!(build.tool, BuildTool::Paint(border));
+        build.stop();
+        let again = BuildPalette::open(&GameEngine::new_demo_scene(), build.color);
+        assert_eq!(again.color, red);
     }
 }

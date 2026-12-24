@@ -2,7 +2,7 @@
 //! palette of tools ([`super::build_palette`]), and the tool picked plans blueprints with the mouse. Walls, windows, floor,
 //! subfloor and what is laid on it are dragged out in a straight line;
 //! anything else goes on the tile clicked; Mass deconstruct takes the top
-//! layer off a dragged rectangle, and Cancel plans cancels the blueprints
+//! layer off a dragged rectangle, floor paint paints one at once, and Cancel plans cancels the blueprints
 //! and construction sites in one. While a tool is in hand a badge names
 //! it ([`badge`]). Before the button
 //! is let go, what it would plan shows as it will stand, red where it can't
@@ -14,9 +14,10 @@
 
 use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::construction::{SiteAction, Structure};
-use starstrata::game::defs::{Defs, StockpileFilter};
+use starstrata::game::defs::{Defs, PaintColorId, StockpileFilter};
+use starstrata::game::engine::Brush;
 use starstrata::game::facing;
-use starstrata::game::world::{Heading, Position, TileKind};
+use starstrata::game::world::{Heading, Paint, Position, TileKind};
 use starstrata::game::GameEngine;
 use starstrata::render::build_preview::PreviewTile;
 use starstrata::render::RenderBackend;
@@ -41,6 +42,8 @@ pub(super) enum BuildTool {
     /// Mark a rectangle a stockpile of this kind, or with `None` take the
     /// stockpiles in it away.
     StockpileRect(Option<StockpileFilter>),
+    /// Paint the floor of a rectangle, or take its paint off.
+    Paint(Brush),
 }
 
 /// The tool in hand and where the left button went down with it.
@@ -49,6 +52,8 @@ pub(super) struct BuildMode {
     pub tool: BuildTool,
     /// The way R turned what it plans; `None` as it sits by itself.
     pub turned: Option<Heading>,
+    /// The paint colour last chosen, kept with no tool in hand.
+    pub color: Option<PaintColorId>,
     /// The tile pressed on, while the button is down.
     from: Option<Position>,
 }
@@ -60,6 +65,8 @@ pub(super) struct Preview {
     pub plans: Vec<Plan>,
     /// The tiles a box tool would change.
     pub tiles: Vec<(Position, PreviewTile)>,
+    /// The floors it would paint, and how they would be.
+    pub paint: Vec<(Position, Paint)>,
 }
 
 impl BuildMode {
@@ -76,9 +83,23 @@ impl BuildMode {
         self.tool != BuildTool::None
     }
 
+    /// Take `tool` in hand, for whatever was.
+    pub fn take(&mut self, tool: BuildTool) {
+        *self = Self {
+            color: self.color,
+            ..Self::with(tool)
+        };
+    }
+
     /// Put the tool away.
     pub fn stop(&mut self) {
-        *self = Self::default();
+        self.take(BuildTool::None);
+    }
+
+    /// The way a marking is painted: untouched, as its picture in the
+    /// palette shows it.
+    fn paint_turn(&self) -> Heading {
+        self.turned.unwrap_or(Heading::S)
     }
 }
 
@@ -109,7 +130,11 @@ pub(super) fn badge(defs: &Defs, tool: BuildTool, blocked: bool) -> Option<Strin
         return None;
     }
     let name = tool_name(defs, tool);
-    let turns = matches!(tool, BuildTool::Place(action) if facing::turns(defs, action));
+    let turns = match tool {
+        BuildTool::Place(action) => facing::turns(defs, action),
+        BuildTool::Paint(brush) => marking_turns(defs, brush),
+        _ => false,
+    };
     let turn = if turns { "R to turn  ·  " } else { "" };
     let blocked = if blocked {
         "Front is blocked  ·  "
@@ -119,6 +144,27 @@ pub(super) fn badge(defs: &Defs, tool: BuildTool, blocked: bool) -> Option<Strin
     Some(format!(
         "{name}  ·  {blocked}{turn}right-click or Esc to stop"
     ))
+}
+
+/// Whether what `brush` paints looks different turned round.
+fn marking_turns(defs: &Defs, brush: Brush) -> bool {
+    let Brush::Marking(pattern, _) = brush else {
+        return false;
+    };
+    defs.paint.pattern(pattern).is_some_and(|p| p.turns)
+}
+
+/// What `brush` is called: "Floor paint: Border, Red".
+fn brush_name(defs: &Defs, brush: Brush) -> String {
+    let color = |id| defs.paint.color(id).map_or("", |c| c.name.as_str());
+    match brush {
+        Brush::Floor(c) => format!("Floor paint: {}", color(c)),
+        Brush::Marking(p, c) => {
+            let pattern = defs.paint.pattern(p).map_or("", |p| p.name.as_str());
+            format!("Floor paint: {pattern}, {}", color(c))
+        }
+        Brush::Clean => "Remove paint".to_string(),
+    }
 }
 
 /// What `tool` is called.
@@ -132,6 +178,7 @@ pub(super) fn tool_name(defs: &Defs, tool: BuildTool) -> String {
             format!("Stockpile: {}", defs.stockpile(filter).name)
         }
         BuildTool::StockpileRect(None) => "Remove stockpile".to_string(),
+        BuildTool::Paint(brush) => brush_name(defs, brush),
     }
 }
 
@@ -154,8 +201,17 @@ pub(super) fn turn(
     handler: &WinitInputHandler,
     ui: &mut UiState,
 ) {
-    let BuildTool::Place(action) = ui.build.tool else {
-        return;
+    let action = match ui.build.tool {
+        BuildTool::Place(action) => action,
+        BuildTool::Paint(brush) if marking_turns(engine.defs(), brush) => {
+            ui.build.turned = facing::next(ui.build.paint_turn(), Heading::S);
+            return;
+        }
+        BuildTool::Paint(_) => {
+            ui.say("That looks the same every way");
+            return;
+        }
+        _ => return,
     };
     if !facing::turns(engine.defs(), action) {
         ui.say("That has no front to turn");
@@ -207,6 +263,18 @@ pub(super) fn follow(
             ui.resources.tally.forget();
             return;
         }
+        BuildTool::Paint(brush) => {
+            let turn = ui.build.paint_turn();
+            if engine.paint_rect(from, to, brush, turn) == 0 {
+                ui.say(match brush {
+                    Brush::Clean => "No paint there",
+                    _ => "Nothing to paint there",
+                });
+            }
+            // The button came up, which no press marks.
+            ui.world.forget();
+            return;
+        }
     };
     if planned == 0 {
         ui.say("Nothing can be planned there");
@@ -238,7 +306,7 @@ pub(super) fn preview(
             };
             return Preview {
                 plans: engine.plan_line(from, to, action, ui.build.turned),
-                tiles: Vec::new(),
+                ..Preview::default()
             };
         }
         BuildTool::DeconstructRect => engine
@@ -260,10 +328,21 @@ pub(super) fn preview(
             let tiles = engine.plan_stockpile(from, to, filter).into_iter();
             tiles.map(|at| (at, shown)).collect()
         }
+        BuildTool::Paint(brush) => {
+            let paint = engine.plan_paint(from, to, brush, ui.build.paint_turn());
+            if brush != Brush::Clean {
+                return Preview {
+                    paint,
+                    ..Preview::default()
+                };
+            }
+            let gone = paint.into_iter();
+            gone.map(|(at, _)| (at, PreviewTile::Remove)).collect()
+        }
     };
     Preview {
-        plans: Vec::new(),
         tiles,
+        ..Preview::default()
     }
 }
 
@@ -369,5 +448,55 @@ mod tests {
                 .collect();
             assert_eq!(marked, filter.into_iter().collect::<Vec<_>>());
         }
+    }
+
+    #[test]
+    fn paint_goes_on_where_the_button_is_let_go_and_says_its_name() {
+        let mut engine = GameEngine::new_with_test_room();
+        engine.release_player();
+        let mut backend = RenderBackend::new(Box::new(
+            starstrata::render::terminal::TerminalRenderer::new(),
+        ));
+        let handler = WinitInputHandler::default();
+        let mut ui = UiState::default();
+        let defs = Defs::builtin();
+        let (pattern, color) = (&defs.paint.patterns[0], &defs.paint.colors[4]);
+        let tool = BuildTool::Paint(Brush::Marking(pattern.id, color.id));
+        ui.build.take(tool);
+        let said = badge(defs, tool, false).unwrap();
+        assert!(said.starts_with("Floor paint: Border, Red") && said.contains("R to turn"));
+        turn(&engine, &mut backend, &handler, &mut ui);
+        let at = Position::primary(4, 4);
+        ui.build.from = Some(at);
+        follow(&mut engine, &mut backend, &handler, &mut ui);
+        let level = engine.grids().get(at.grid).unwrap().level(0).unwrap();
+        let marking = level.tile_map.paint(4, 4).marking.unwrap();
+        assert_eq!((marking.pattern, marking.turn), (pattern.id, Heading::W));
+        assert!(ui.build.active(), "still in hand");
+    }
+
+    #[test]
+    fn turning_a_marking_goes_round_and_what_has_no_way_says_so() {
+        let engine = GameEngine::new_with_test_room();
+        let mut backend = RenderBackend::new(Box::new(
+            starstrata::render::terminal::TerminalRenderer::new(),
+        ));
+        let handler = WinitInputHandler::default();
+        let mut ui = UiState::default();
+        let paint = &engine.defs().paint;
+        ui.build.take(BuildTool::Paint(Brush::Marking(
+            paint.patterns[0].id,
+            paint.colors[0].id,
+        )));
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            turn(&engine, &mut backend, &handler, &mut ui);
+            seen.push(ui.build.paint_turn());
+        }
+        assert_eq!(seen, [Heading::W, Heading::N, Heading::E, Heading::S]);
+        ui.build
+            .take(BuildTool::Paint(Brush::Floor(paint.colors[0].id)));
+        turn(&engine, &mut backend, &handler, &mut ui);
+        assert_eq!(ui.build.turned, None);
     }
 }

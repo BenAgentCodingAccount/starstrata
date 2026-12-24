@@ -85,6 +85,7 @@ impl InventoryScreen {
                         y: r.bottom() - SLOT_ICON as i32 - 4,
                         size: SLOT_ICON,
                         sprite,
+                        tint: None,
                     });
                     r.w - 16 - SLOT_ICON
                 }
@@ -132,6 +133,7 @@ impl InventoryScreen {
                     y: r.y + (r.h as i32 - ROW_ICON as i32) / 2,
                     size: ROW_ICON,
                     sprite,
+                    tint: None,
                 });
             }
             let indent = 16 + ROW_ICON as i32;

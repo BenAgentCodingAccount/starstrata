@@ -41,6 +41,7 @@ pub(super) fn compose_frame(
     plans.extend(ui.screens.iter().filter_map(|s| s.plan(engine)));
     starstrata::render::build_preview::push_plan_preview(&mut snapshot, engine, &plans);
     starstrata::render::build_preview::push_build_preview(&mut snapshot, engine, &preview.tiles);
+    starstrata::render::build_preview::push_paint_preview(&mut snapshot, engine, &preview.paint);
     // The screen's up is the player's dock tree's up (as it swings, aboard).
     if let Some(cam) = camera(backend) {
         cam.set_turn(snapshot.grids.view_turn());

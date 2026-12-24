@@ -12,8 +12,11 @@
 
 mod debug;
 mod designate;
+mod paint;
 mod pawn_orders;
 mod possess;
+
+pub use paint::Brush;
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::system::Resource;
