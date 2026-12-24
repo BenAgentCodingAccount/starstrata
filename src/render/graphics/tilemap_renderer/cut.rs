@@ -20,7 +20,7 @@ fn cut_plate(images: &HeadingImages, floor: &Sprite) -> HeadingImages {
             continue;
         }
         let (pixels, _) = image.pixels_mut().as_chunks_mut::<4>();
-        for (px, under) in pixels.iter_mut().zip(plate.chunks_exact(4)) {
+        for (px, under) in pixels.iter_mut().zip(plate.as_chunks::<4>().0) {
             if px[..] == *under {
                 px.fill(0);
             } else if px[..] == *shade {
