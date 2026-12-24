@@ -1,14 +1,16 @@
 //! What of a snapshot comes from the tiles alone: their kinds and states,
 //! how far down they let the view through, coats, cables, ladders. Tiles
 //! change on few ticks, so [`GroundCache`] keeps it all for a grid until
-//! one does; what changes all the time (air, light, power, people) is read
-//! each tick in [`super::build`].
+//! one does, with the light on them until that is worked out again; what
+//! changes all the time (air, power, people) is read each tick in [`super::build`].
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::build::see_depths;
 use super::{coats, Cells, LadderLook, LaidView, TileCoat};
 use crate::game::defs::Defs;
+use crate::game::lighting::Light;
 use crate::game::vertical::ladder_ends;
 use crate::game::world::{Heading, Position, TileKind, TileMap, TileState};
 use crate::game::{Grid, GridId};
@@ -24,7 +26,7 @@ pub(super) struct GroundCache {
 impl GroundCache {
     /// The ground of `grid` seen from its level `z`, worked out again if a
     /// tile of it changed.
-    pub fn of(&mut self, defs: &Defs, grid: &Grid, z: i16) -> &GridGround {
+    pub fn of(&mut self, defs: &Defs, grid: &Grid, z: i16) -> &mut GridGround {
         let known = self.grids.iter().position(|g| g.id == grid.id);
         let i = match known {
             Some(i) if self.grids[i].is_of(grid, z) => i,
@@ -37,7 +39,7 @@ impl GroundCache {
                 self.grids.len() - 1
             }
         };
-        &self.grids[i]
+        &mut self.grids[i]
     }
 
     /// Forget the grids that are no longer in sight.
@@ -120,8 +122,8 @@ impl GridGround {
     }
 
     /// Each level drawn, the top first, with its depth.
-    pub fn levels(&self) -> impl Iterator<Item = (u8, &LevelGround)> {
-        self.levels.iter().map(|(depth, level)| (*depth, level))
+    pub fn levels(&mut self) -> impl Iterator<Item = (u8, &mut LevelGround)> {
+        self.levels.iter_mut().map(|(depth, level)| (*depth, level))
     }
 }
 
@@ -163,6 +165,11 @@ pub(super) struct LevelGround {
     pub lamps: Vec<(u16, u16)>,
     /// The tiles whose kind is switched on and off, by `(x, y)`.
     pub switched: Vec<(u16, u16)>,
+    /// The laser turrets shown, row-major.
+    #[cfg(feature = "graphics")]
+    pub turrets: Vec<usize>,
+    /// The light last seen here, and the level of it on each tile shown.
+    light: Option<(Arc<Vec<Light>>, Cells<u8>)>,
 }
 
 impl LevelGround {
@@ -208,7 +215,29 @@ impl LevelGround {
             airy: super::air::airy(map),
             lamps: of_kinds(&|kind| kind != TileKind::Space && defs.tile(kind).light > 0),
             switched: of_kinds(&|kind| kind.is_switched()),
+            #[cfg(feature = "graphics")]
+            turrets: (0..kinds.len())
+                .filter(|&idx| kinds[idx] == TileKind::LaserTurret && is_shown(idx))
+                .collect(),
+            light: None,
         }
+    }
+
+    /// The level of `light`, the level's, on each tile, 0 where it is not
+    /// shown (`shown` as this ground was made with).
+    pub fn light(&mut self, light: &Arc<Vec<Light>>, shown: Option<Shown>) -> Cells<u8> {
+        if let Some((of, levels)) = &self.light {
+            if Arc::ptr_eq(of, light) {
+                return levels.clone();
+            }
+        }
+        let is_shown = |idx: usize| shown.is_none_or(|s| s.at(idx));
+        let lights = light.iter().enumerate();
+        let levels: Cells<u8> = lights
+            .map(|(idx, l)| if is_shown(idx) { l.level } else { 0 })
+            .collect();
+        self.light = Some((Arc::clone(light), levels.clone()));
+        levels
     }
 }
 

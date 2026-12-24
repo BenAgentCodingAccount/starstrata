@@ -114,25 +114,12 @@ impl PostPass {
         }
     }
 
-    /// Draw the scene to `target` with the effects ([`Self::prepare`]
-    /// first). The whole target is written.
-    pub fn draw(&self, encoder: &mut wgpu::CommandEncoder, target: &wgpu::TextureView) {
+    /// Draw the scene with the effects ([`Self::prepare`] first) in `pass`,
+    /// over the whole of its target.
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>) {
         let Some(frame) = &self.frame else {
             return;
         };
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("post"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: target,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            ..Default::default()
-        });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &frame.bind_group, &[]);
         pass.draw(0..3, 0..1);

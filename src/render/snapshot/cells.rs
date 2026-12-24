@@ -55,6 +55,12 @@ impl<T> From<Vec<T>> for Cells<T> {
     }
 }
 
+impl<T> From<Arc<Vec<T>>> for Cells<T> {
+    fn from(list: Arc<Vec<T>>) -> Self {
+        Cells(list)
+    }
+}
+
 impl<T> FromIterator<T> for Cells<T> {
     fn from_iter<I: IntoIterator<Item = T>>(list: I) -> Self {
         Vec::from_iter(list).into()

@@ -74,7 +74,7 @@ pub fn airy(map: &TileMap) -> Vec<u32> {
 
 /// Whether a tile of `kind` in `state` holds air: as
 /// [`crate::game::atmosphere::holds_air`], for a tile in bounds.
-fn holds(kind: TileKind, state: Option<TileState>) -> bool {
+pub(super) fn holds(kind: TileKind, state: Option<TileState>) -> bool {
     kind != TileKind::Space && !blocks_movement(kind, state)
 }
 

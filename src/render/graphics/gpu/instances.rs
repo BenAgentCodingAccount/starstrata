@@ -34,21 +34,23 @@ const STARS_FLAG: u32 = 1 << 6;
 const PAGE_SHIFT: u32 = 8;
 
 /// Pack quads into `out` as instance bytes (little-endian words, see
-/// `quad.wgsl`), replacing what it held and keeping its allocation.
+/// `quad.wgsl`), replacing what it held and keeping its allocation. The
+/// first `same` quads are there already, one instance each, and stay.
 /// Quads whose image is missing from the atlas are skipped. Returns how
 /// many instances the first `split` quads became (the world's, drawn before
 /// the post pass).
 pub(super) fn pack_instances(
     quads: &[Quad],
+    same: usize,
     split: usize,
     layout: &AtlasLayout,
     out: &mut Vec<u8>,
 ) -> usize {
-    out.clear();
-    out.reserve(quads.len() * INSTANCE_BYTES);
+    out.truncate(same * INSTANCE_BYTES);
+    out.reserve((quads.len() - same) * INSTANCE_BYTES);
     let mut split_at = None;
     let mut last = None;
-    for (i, q) in quads.iter().enumerate() {
+    for (i, q) in quads.iter().enumerate().skip(same) {
         if i == split {
             split_at = Some(out.len() / INSTANCE_BYTES);
         }
@@ -117,7 +119,7 @@ mod tests {
         quad.mul = [1, 2, 3, 4];
         let missing = Quad::image(Space::World, [0.0; 4], ImageKey::Glyph(7));
         let mut out = Vec::new();
-        pack_instances(&[quad, missing, quad], usize::MAX, &layout, &mut out);
+        pack_instances(&[quad, missing, quad], 0, usize::MAX, &layout, &mut out);
         assert_eq!(
             out.len(),
             2 * INSTANCE_BYTES,
@@ -131,8 +133,27 @@ mod tests {
         assert_eq!(f32::from_bits(word(11)), 1.0, "unturned pose");
         // Packing again reuses the allocation.
         let at = out.as_ptr();
-        pack_instances(&[quad], usize::MAX, &layout, &mut out);
+        pack_instances(&[quad], 0, usize::MAX, &layout, &mut out);
         assert_eq!((out.len(), out.as_ptr()), (INSTANCE_BYTES, at));
+    }
+
+    #[test]
+    fn quads_that_stay_are_not_packed_again() {
+        let mut layout = AtlasLayout::new();
+        let _ = layout.add_rgba(ImageKey::SiteOverlay, 1, 1, &[255; 4]);
+        let quad = |x: f32| Quad::image(Space::World, [x; 4], ImageKey::SiteOverlay);
+        let (mut out, mut fresh) = (Vec::new(), Vec::new());
+        pack_instances(&[1.0, 2.0, 3.0, 4.0].map(quad), 0, 4, &layout, &mut out);
+        let next = [1.0, 2.0, 7.0].map(quad);
+        assert_eq!(pack_instances(&next, 2, 2, &layout, &mut out), 2);
+        assert_eq!(pack_instances(&next, 0, 2, &layout, &mut fresh), 2);
+        assert_eq!(out, fresh);
+        assert_eq!(
+            pack_instances(&next, 3, 3, &layout, &mut out),
+            3,
+            "all stay"
+        );
+        assert_eq!(out, fresh);
     }
 
     #[test]
@@ -143,6 +164,7 @@ mod tests {
         let mut out = Vec::new();
         pack_instances(
             &[Quad::image(Space::World, [0.0; 4], key)],
+            0,
             usize::MAX,
             &layout,
             &mut out,
@@ -168,6 +190,7 @@ mod tests {
         let mut out = Vec::new();
         pack_instances(
             &[Quad::image(Space::World, [0.0; 4], space)],
+            0,
             usize::MAX,
             &layout,
             &mut out,
@@ -193,6 +216,7 @@ mod tests {
         let mut out = Vec::new();
         pack_instances(
             &[Quad::image(Space::World, [0.0; 4], screen)],
+            0,
             usize::MAX,
             &layout,
             &mut out,
@@ -215,7 +239,7 @@ mod tests {
         assert_eq!(up.page, 1);
         let quad = Quad::image(Space::World, [0.0; 4], ImageKey::SiteOverlay);
         let mut out = Vec::new();
-        pack_instances(&[quad], usize::MAX, &layout, &mut out);
+        pack_instances(&[quad], 0, usize::MAX, &layout, &mut out);
         let flags = u32::from_le_bytes(out[40..44].try_into().unwrap());
         assert_eq!(flags, 1 | 1 << PAGE_SHIFT, "world space on page 1");
     }
@@ -229,13 +253,17 @@ mod tests {
         let mut out = Vec::new();
         let quads = [quad, missing, quad, quad];
         assert_eq!(
-            pack_instances(&quads, 3, &layout, &mut out),
+            pack_instances(&quads, 0, 3, &layout, &mut out),
             2,
             "missing skipped"
         );
         assert_eq!(out.len(), 3 * INSTANCE_BYTES);
-        assert_eq!(pack_instances(&quads, 9, &layout, &mut out), 3, "all world");
-        assert_eq!(pack_instances(&quads, 0, &layout, &mut out), 0);
+        assert_eq!(
+            pack_instances(&quads, 0, 9, &layout, &mut out),
+            3,
+            "all world"
+        );
+        assert_eq!(pack_instances(&quads, 0, 0, &layout, &mut out), 0);
     }
 
     #[test]
@@ -250,7 +278,7 @@ mod tests {
             turns: 3,
         });
         let mut out = Vec::new();
-        pack_instances(&[quad], usize::MAX, &layout, &mut out);
+        pack_instances(&[quad], 0, usize::MAX, &layout, &mut out);
         let word = |i: usize| u32::from_le_bytes(out[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!(
             word(10),

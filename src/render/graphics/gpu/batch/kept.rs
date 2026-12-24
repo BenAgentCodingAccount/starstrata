@@ -7,7 +7,10 @@
 
 use std::sync::Arc;
 
-use super::{light_layers, push_ground, visible_tiles, DrawLayer, FrameBatch, Pose, Quad};
+use super::steady::SteadyQuads;
+use super::{
+    light_layers, push_background, push_ground, visible_tiles, DrawLayer, FrameBatch, Pose, Quad,
+};
 use crate::game::view::LightLoad;
 use crate::game::world::{Heading, SubfloorSet, TileKind, TileState};
 use crate::render::atmos_colors::AtmosOverlayMode;
@@ -25,8 +28,13 @@ pub struct BatchCache {
     layers: Vec<KeptLayer>,
     light: Option<(Arc<LightAtlas>, Vec<Option<LightRegion>>)>,
     ui: Option<KeptUi>,
-    /// The list the last frame's quads were in, for the next's.
-    spare: Vec<Quad>,
+    /// The last frame's quads, for the next to be written over; empty
+    /// while not known.
+    last: Vec<Quad>,
+    /// How the last frame's background was seen, and how many quads it was.
+    background: Option<(BackgroundSeen, usize)>,
+    /// Counts the frames begun.
+    frame: u64,
 }
 
 /// The UI and text last drawn, and what they were drawn from.
@@ -39,11 +47,29 @@ struct KeptUi {
     quads: Vec<Quad>,
 }
 
+/// All that the space background is drawn from, but for the assets.
+#[derive(Debug, Clone, PartialEq)]
+struct BackgroundSeen {
+    pose: Pose,
+    lighting: bool,
+    viewport: (u32, u32),
+    /// The tiles on screen.
+    tiles: (i32, i32, i32, i32),
+}
+
 #[derive(Debug)]
 struct KeptLayer {
     cells: LayerCells,
-    /// Its tiles and what is laid over them, and how they were seen.
-    ground: Option<(Seen, Vec<Quad>)>,
+    ground: Option<KeptGround>,
+}
+
+/// A layer's tiles and what is laid over them, and how they were seen.
+#[derive(Debug)]
+struct KeptGround {
+    seen: Seen,
+    quads: Vec<Quad>,
+    /// The frame they were last drawn in, and where among its quads.
+    drawn: (u64, usize),
 }
 
 /// All that a layer's light, tiles and coats are drawn from.
@@ -148,16 +174,42 @@ struct Seen {
 }
 
 impl BatchCache {
-    /// Done with the last frame's `quads`: the next frame uses their room,
-    /// a megabyte when zoomed out.
-    pub fn reuse(&mut self, mut quads: Vec<Quad>) {
-        quads.clear();
-        self.spare = quads;
+    /// Done with the `quads` of the last frame laid out, which must be as
+    /// they were: the next frame is written over them, and those at the
+    /// front that don't change stay ([`FrameBatch::same_quads`]).
+    pub fn reuse(&mut self, quads: Vec<Quad>) {
+        self.last = quads;
     }
 
-    /// An empty list for a frame's quads.
-    pub(super) fn quads(&mut self) -> Vec<Quad> {
-        std::mem::take(&mut self.spare)
+    /// Start a frame's quads.
+    pub(super) fn begin_quads(&mut self) -> SteadyQuads {
+        self.frame += 1;
+        SteadyQuads::over(std::mem::take(&mut self.last))
+    }
+
+    /// [`push_background`], the first quads of a frame.
+    pub(super) fn push_background(
+        &mut self,
+        assets: &RenderAssets,
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+        quads: &mut SteadyQuads,
+    ) {
+        let pose = Pose::from_transform(&snapshot.grids.world_pose);
+        let seen = BackgroundSeen {
+            pose,
+            lighting: snapshot.lighting_enabled,
+            viewport: camera.viewport(),
+            tiles: visible_tiles(camera, pose),
+        };
+        if let Some((of, len)) = &self.background {
+            if quads.stays(*len, *of == seen) {
+                return;
+            }
+        }
+        let first = quads.at();
+        push_background(assets, snapshot, camera, quads.changed());
+        self.background = Some((seen, quads.at() - first));
     }
 
     /// Get ready for a frame of `layers`: forget those that changed, give
@@ -207,11 +259,11 @@ impl BatchCache {
         i: usize,
         l: &DrawLayer,
         camera: &Camera,
-        quads: &mut Vec<Quad>,
+        quads: &mut SteadyQuads,
     ) {
         if l.up.fade.is_some() {
             // Swinging to a new up: another picture every frame.
-            push_ground(assets, l, camera, quads);
+            push_ground(assets, l, camera, quads.changed());
             return;
         }
         let seen = Seen {
@@ -221,13 +273,24 @@ impl BatchCache {
             tiles: visible_tiles(camera, l.pose),
             zoom: camera.zoom(),
         };
+        let first = quads.at();
         let kept = &mut self.layers[i].ground;
         match kept {
-            Some((of, ground)) if *of == seen => quads.extend_from_slice(ground),
+            Some(ground) if ground.seen == seen => {
+                let was_here = ground.drawn == (self.frame - 1, first);
+                if !quads.stays(ground.quads.len(), was_here) {
+                    quads.changed().extend_from_slice(&ground.quads);
+                }
+                ground.drawn = (self.frame, first);
+            }
             _ => {
-                let first = quads.len();
+                let quads = quads.changed();
                 push_ground(assets, l, camera, quads);
-                *kept = Some((seen, quads[first..].to_vec()));
+                *kept = Some(KeptGround {
+                    seen,
+                    quads: quads[first..].to_vec(),
+                    drawn: (self.frame, first),
+                });
             }
         }
     }
@@ -269,14 +332,26 @@ mod tests {
     use crate::game::GameEngine;
     use crate::render::snapshot::{build_snapshot, SnapshotCache};
 
-    /// Draw `s` with `cache`; it must be as drawn with none.
-    fn check(cache: &mut BatchCache, s: &RenderSnapshot, camera: &Camera, what: &str) {
+    /// Draw `s` with `cache`; it must be as drawn with none. How many
+    /// quads stayed from the last frame, and how many are the world's.
+    fn check(
+        cache: &mut BatchCache,
+        s: &RenderSnapshot,
+        camera: &Camera,
+        what: &str,
+    ) -> (usize, usize) {
+        let last = cache.last.clone();
         let mut assets = RenderAssets::new();
         let kept = build_frame_with(&mut assets, cache, s, camera, &|_| true).unwrap();
         let fresh = build_frame(&mut assets, s, camera, &|_| true).unwrap();
         assert!(kept.quads == fresh.quads, "{what}: quads");
         assert!(kept.light == fresh.light, "{what}: light");
         assert!(kept.effects == fresh.effects, "{what}: effects");
+        let same = kept.same_quads;
+        assert!(same <= kept.world_quads, "{what}: only the world's");
+        assert!(kept.quads[..same] == last[..same], "{what}: stayed");
+        cache.reuse(kept.quads);
+        (same, kept.world_quads)
     }
 
     #[test]
@@ -317,6 +392,18 @@ mod tests {
         check(&mut cache, &s, &camera, "a ship left");
         engine.tick();
         check(&mut cache, &build_snapshot(&engine), &camera, "a tick");
+        // And as the window has it, tick after tick, a frame lost on the way.
+        for tick in 0..6 {
+            engine.tick();
+            let s = shown(&mut world, &engine);
+            let (stayed, _) = check(&mut cache, &s, &camera, "another tick");
+            assert_eq!(stayed > 0, tick != 4, "the background stays: {tick}");
+            let (stayed, all) = check(&mut cache, &s, &camera, "again");
+            assert_eq!(stayed, all, "nothing changed");
+            if tick == 3 {
+                cache.reuse(Vec::new());
+            }
+        }
     }
 
     #[test]

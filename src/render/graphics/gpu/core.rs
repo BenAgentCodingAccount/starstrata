@@ -24,6 +24,9 @@ struct Uploaded {
     /// How many quads are the world's, and how many there are.
     world: u32,
     count: u32,
+    /// Whether every quad of the world is an instance: none lacked its
+    /// image.
+    whole: bool,
     effects: Effects,
     /// Whether it moves with time ([`GpuCore::animating`]).
     animating: bool,
@@ -469,8 +472,12 @@ impl GpuCore {
 
         self.light
             .update(&self.device, &self.queue, &self.light_layout, &batch.light);
+        // The quads at the front that are as they were are there already.
+        let whole = self.uploaded.as_ref().is_some_and(|u| u.whole);
+        let mut same = if whole { batch.same_quads } else { 0 };
         let world = pack_instances(
             &batch.quads,
+            same,
             batch.world_quads,
             &self.layout,
             &mut self.instance_bytes,
@@ -479,10 +486,13 @@ impl GpuCore {
         if count > self.instance_capacity {
             self.instance_capacity = count.next_power_of_two();
             self.instances = Self::instance_buffer(&self.device, self.instance_capacity);
+            same = 0;
         }
-        if count > 0 {
+        if count > same {
+            let from = same * INSTANCE_BYTES;
+            let changed = &self.instance_bytes[from..];
             self.queue
-                .write_buffer(&self.instances, 0, &self.instance_bytes);
+                .write_buffer(&self.instances, from as u64, changed);
         }
         let world_quads = &batch.quads[..batch.world_quads.min(batch.quads.len())];
         self.uploaded = Some(Uploaded {
@@ -490,12 +500,13 @@ impl GpuCore {
             camera: camera.clone(),
             world: world as u32,
             count: count as u32,
+            whole: world == world_quads.len(),
             animating: !batch.effects.distortions.is_empty()
                 || batch.effects.vision.moves()
                 || batch.light.air_moving
                 || batch.light.flickering
                 // Working screens come to life (quad.wgsl's screen_life).
-                || world_quads.iter().any(|q| q.image.is_screen()),
+                || world_quads.iter().rev().any(|q| q.image.is_screen()),
             effects: std::mem::take(&mut batch.effects),
         });
         self.kept.reuse(batch.quads);
@@ -531,9 +542,10 @@ impl GpuCore {
                 self.quad_pass(&mut encoder, &self.glow_pipeline, glow, black, 0..world);
                 self.post.blur(&mut encoder);
             }
-            self.post.draw(&mut encoder, target);
-            let load = wgpu::LoadOp::Load;
-            self.quad_pass(&mut encoder, quads, target, load, world..count);
+            let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
+            let mut pass = begin_pass(&mut encoder, "post and ui", target, black);
+            self.post.draw(&mut pass);
+            self.draw_quads(&mut pass, quads, world..count);
         }
         self.queue.submit(Some(encoder.finish()));
     }
@@ -550,19 +562,17 @@ impl GpuCore {
         load: wgpu::LoadOp<wgpu::Color>,
         range: std::ops::Range<u32>,
     ) {
-        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("quads"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view,
-                depth_slice: None,
-                resolve_target: None,
-                ops: wgpu::Operations {
-                    load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
-            ..Default::default()
-        });
+        let mut pass = begin_pass(encoder, "quads", view, load);
+        self.draw_quads(&mut pass, pipeline, range);
+    }
+
+    /// Draw the packed instances `range` in `pass`.
+    fn draw_quads(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        pipeline: &wgpu::RenderPipeline,
+        range: std::ops::Range<u32>,
+    ) {
         if !range.is_empty() {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, self.atlas.bind_group(), &[]);
@@ -571,6 +581,28 @@ impl GpuCore {
             pass.draw(0..4, range);
         }
     }
+}
+
+/// Begin a render pass into `view`, cleared or kept by `load`.
+fn begin_pass<'e>(
+    encoder: &'e mut wgpu::CommandEncoder,
+    label: &str,
+    view: &wgpu::TextureView,
+    load: wgpu::LoadOp<wgpu::Color>,
+) -> wgpu::RenderPass<'e> {
+    encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some(label),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load,
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        ..Default::default()
+    })
 }
 
 /// The background colour as a clear value. An sRGB target expects linear
