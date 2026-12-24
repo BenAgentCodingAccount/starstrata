@@ -22,6 +22,7 @@ use crate::game::grid::Grids;
 use crate::game::pawn_orders::steps_to;
 use crate::game::read;
 use crate::game::reservations::{reserve, ReservedFor};
+use crate::game::storage::stockpile::Stockpiles;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::Defs;
 
@@ -95,8 +96,9 @@ fn wanted_by(world: &World, grids: &Grids, who: Entity, item: Entity, id: u64) -
 
 /// Send each of `free` who holds materials or fuel to put them away, or
 /// have them put them down where they are when there is nowhere to. Whoever
-/// goes is taken out of `free`.
-pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) {
+/// goes is taken out of `free`. Returns the stockpiles as they are after it,
+/// if they were looked at, for tidying to go on with.
+pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) -> Option<Stockpiles> {
     // Surveyed when first needed, then kept up with what is sent there.
     let mut piles = None;
     free.retain(|&who| {
@@ -131,6 +133,7 @@ pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) {
         }
         true
     });
+    piles
 }
 
 /// Claim `item`, in `who`'s hands, for `job`, and give it them from the

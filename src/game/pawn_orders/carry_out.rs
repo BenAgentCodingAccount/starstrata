@@ -87,7 +87,11 @@ pub(crate) fn run(
     if world.get::<Lying>(who).is_some() {
         give_next_tick(world, who, [PlayerCommand::Rest { down: false }]);
     }
-    let stands = free_stands(world, grids, who, here, stands(world, grids, &order));
+    let stands = stands(world, grids, &order);
+    if on_the_way(world, grids, who, here, &stands) {
+        return;
+    }
+    let stands = free_stands(world, grids, who, here, stands);
     if let Some(&(_, face)) = stands.iter().find(|(at, _)| *at == here) {
         act(world, grids, who, order, face, holder);
     } else if !is_walking_to(world, who, &stands) {
@@ -284,9 +288,9 @@ fn commands_for(
 fn pick_up_command(world: &World, who: Entity, item: u64, from: Position) -> Option<PlayerCommand> {
     let count = u16::MAX;
     let is_it = |e: Entity| world.get::<PersistId>(e).is_some_and(|id| id.0 == item);
-    let loose = read::with::<Item>(world)
-        .find(|(e, _)| e.get::<Position>() == Some(&from) && is_it(e.id()))
-        .map(|(e, _)| e.id());
+    let lies_there =
+        |&e: &Entity| world.get::<Item>(e).is_some() && world.get::<Position>(e) == Some(&from);
+    let loose = crate::game::persist_index::by_id(world, item).filter(lies_there);
     if let Some(loose) = loose {
         rules::pickup_place(world, who, loose)?;
         return Some(PlayerCommand::PickUp { item, count });
@@ -386,6 +390,19 @@ fn beside_taken(world: &World, who: Entity, here: Position, to: Position) -> boo
     (here.grid, here.z) == (to.grid, to.z)
         && (1..=2).contains(&away)
         && crate::game::spacing::is_taken(world, who, to)
+}
+
+/// Whether `who` is still walking to one of `stands` that is as good as when
+/// they set out: nothing to do but walk on. Asked first, as it is so on
+/// nearly every tick, and it looks at that one place alone.
+fn on_the_way(world: &World, grids: &Grids, who: Entity, here: Position, stands: &[Stand]) -> bool {
+    let end = world.get::<Path>(who).and_then(|p| p.0.last());
+    let to = stands.iter().map(|s| s.0).find(|at| Some(at) == end);
+    to.is_some_and(|to| {
+        !stands.iter().any(|&(at, _)| at == here)
+            && can_stand(world.resource::<Defs>(), grids, to)
+            && !crate::game::spacing::is_taken(world, who, to)
+    })
 }
 
 /// Those of `stands` nobody else stays on ([`crate::game::spacing`]), or

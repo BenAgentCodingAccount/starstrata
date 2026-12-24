@@ -60,8 +60,8 @@ impl Stockpiles {
         let index: FastSet<Position> = tiles.iter().map(|t| t.0).collect();
         let mut loose: FastMap<Position, Vec<u16>> = FastMap::default();
         if !tiles.is_empty() {
-            for (e, item) in read::with::<Item>(world) {
-                if let Some(at) = e.get::<Position>().filter(|p| index.contains(p)) {
+            for (_, item, at) in read::with_both::<Item, Position>(world) {
+                if index.contains(at) {
                     loose.entry(*at).or_default().push(item.item_type_id);
                 }
             }
@@ -140,8 +140,18 @@ fn nearest(defs: &Defs, grids: &Grids, from: Position, tiles: &[Position]) -> Op
     let goals: FastSet<Position> = tiles.iter().copied().collect();
     let from_beside = |q: &Position| !can_stand(defs, grids, *q);
     let from_beside: FastSet<Position> = tiles.iter().copied().filter(from_beside).collect();
+    // Where the search may end: most places it comes to are not worth more
+    // than this one look.
+    let ends: FastSet<Position> = from_beside
+        .iter()
+        .flat_map(|&q| beside(q).map(|(p, _)| p))
+        .chain(tiles.iter().copied())
+        .collect();
     let mut found = None;
     find_nearest_across(grids, defs, from, MAX_SEARCH_NODES, |p| {
+        if !ends.contains(&p) {
+            return false;
+        }
         let beside_it = (!from_beside.is_empty())
             .then(|| beside(p).map(|(q, _)| q))
             .into_iter()

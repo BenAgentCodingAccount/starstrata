@@ -17,6 +17,7 @@ use bevy_ecs::world::World;
 
 use super::{abort, by_id, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER};
 use crate::game::equipment::carried::{contents, find_by_id};
+use crate::game::fast_hash::FastSet;
 use crate::game::fire::Burning;
 use crate::game::grid::Grids;
 use crate::game::pawn_orders::PawnOrder;
@@ -50,7 +51,7 @@ pub(crate) fn untidy(world: &World, grids: &Grids) -> Vec<(Entity, Position)> {
     if found.is_empty() {
         return Vec::new();
     }
-    let named: Vec<u64> = read::with::<JobAssignment>(world)
+    let named: FastSet<u64> = read::with::<JobAssignment>(world)
         .filter_map(|(_, a)| a.job.fetches().map(|(_, item)| item))
         .collect();
     found.retain(|(id, ..)| !named.contains(id));
@@ -79,8 +80,14 @@ pub(super) fn surveyed(world: &World, grids: &Grids) -> Stockpiles {
 
 /// Tidy jobs for at most `wanted` haulers, from at most [`TIDY_LOOKS`]
 /// stacks, those taken by other jobs left alone. Empty without
-/// stockpiles.
-pub(crate) fn tidy_jobs(world: &World, grids: &Grids, wanted: usize) -> Vec<JobKind> {
+/// stockpiles. `piles` are the stockpiles as they are now ([`surveyed`]),
+/// if someone looked already.
+pub(crate) fn tidy_jobs(
+    world: &World,
+    grids: &Grids,
+    wanted: usize,
+    piles: Option<Stockpiles>,
+) -> Vec<JobKind> {
     let any = grids
         .iter()
         .any(|g| g.owner.is_player() && g.levels.iter().any(|(_, l)| !l.stockpiles.is_empty()));
@@ -91,7 +98,7 @@ pub(crate) fn tidy_jobs(world: &World, grids: &Grids, wanted: usize) -> Vec<JobK
     if stacks.is_empty() {
         return Vec::new();
     }
-    let mut piles = surveyed(world, grids);
+    let mut piles = piles.unwrap_or_else(|| surveyed(world, grids));
     let turn = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let start = usize::try_from(turn).unwrap_or(0) % stacks.len().max(1);
     let looked = stacks

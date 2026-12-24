@@ -17,7 +17,10 @@
 //! something on the spot, then the lowest `PersistId`. The downed and the
 //! lying take up no room.
 
+mod places;
 mod way;
+
+pub(crate) use places::while_nobody_moves;
 
 #[cfg(test)]
 mod tests;
@@ -115,13 +118,16 @@ fn standing(world: &World) -> Vec<Standing> {
 /// nowhere.
 pub fn is_taken(world: &World, who: Entity, at: Position) -> bool {
     let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
-    people(world).any(|e| {
-        e.id() != who
-            && e.get::<Position>() == Some(&at)
-            && (possessed == Some(e.id()) || e.get::<Path>().is_none_or(|p| p.0.is_empty()))
-            && !is_downed(world, e.id())
-            && !is_lying(world, e.id())
-    })
+    let stays = |e: Entity| {
+        e != who
+            && (possessed == Some(e) || world.get::<Path>(e).is_none_or(|p| p.0.is_empty()))
+            && !is_downed(world, e)
+            && !is_lying(world, e)
+    };
+    if let Some(places) = world.get_resource::<places::Places>() {
+        return places.at(world, at).iter().any(|&e| stays(e));
+    }
+    people(world).any(|e| e.get::<Position>() == Some(&at) && stays(e.id()))
 }
 
 /// Who made room last tick, and whether any two people share a tile or one

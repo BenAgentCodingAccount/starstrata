@@ -11,6 +11,7 @@ use bevy_ecs::world::World;
 use super::board::{open_jobs, promote_ready, sensor_jobs};
 use super::{job_cost, may_start, JobAssignment, JobKind};
 use crate::game::engine::PossessedActor;
+use crate::game::equipment::Equipment;
 use crate::game::fast_hash::FastSet;
 use crate::game::grid::Grids;
 use crate::game::medical::Treating;
@@ -36,35 +37,59 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     if free.is_empty() {
         return;
     }
-    let jobs = open_jobs(world, grids);
-    for job in jobs {
-        if let Some(i) = best_for(world, grids, &free, &job) {
-            let who = free.remove(i);
-            world.entity_mut(who).insert(JobAssignment::new(job));
-        }
-        if free.is_empty() {
+    let mut able = in_good_air(world, grids, &free);
+    for job in open_jobs(world, grids) {
+        if able.is_empty() {
             break;
         }
-    }
-    super::carried::stow(world, grids, &mut free);
-    // Then tidying, for whoever is still free, and last of all a sensor
-    // console to sit at.
-    let tidying = super::tidy::tidy_jobs(world, grids, free.len());
-    for job in tidying {
-        if let Some(i) = best_for(world, grids, &free, &job) {
-            let who = free.remove(i);
-            world.entity_mut(who).insert(JobAssignment::new(job));
+        if let Some(i) = best_for(world, grids, &able, &job) {
+            take(world, &mut free, able.remove(i), job);
         }
     }
-    if free.is_empty() {
+    let still_free = free.len();
+    let piles = super::carried::stow(world, grids, &mut free);
+    if free.len() < still_free {
+        able.retain(|who| free.contains(who));
+    }
+    // Then tidying, for whoever is still free, and last of all a sensor
+    // console to sit at.
+    // Where each stack goes is a search: not for nothing, with nobody who
+    // could carry one.
+    if able
+        .iter()
+        .any(|&who| world.get::<Equipment>(who).is_some())
+    {
+        for job in super::tidy::tidy_jobs(world, grids, free.len(), piles) {
+            if let Some(i) = best_for(world, grids, &able, &job) {
+                take(world, &mut free, able.remove(i), job);
+            }
+        }
+    }
+    if able.is_empty() {
         return;
     }
     for job in sensor_jobs(world, grids) {
-        if let Some(i) = most_skilled_for(world, grids, &free, &job) {
-            let who = free.remove(i);
-            world.entity_mut(who).insert(JobAssignment::new(job));
+        if let Some(i) = most_skilled_for(world, grids, &able, &job) {
+            take(world, &mut free, able.remove(i), job);
         }
     }
+}
+
+/// `who` takes `job`, and is free no more.
+fn take(world: &mut World, free: &mut Vec<Entity>, who: Entity, job: JobKind) {
+    free.retain(|&f| f != who);
+    world.entity_mut(who).insert(JobAssignment::new(job));
+}
+
+/// Those of `free` the air they stand in does not hurt. Nobody else may take
+/// any job ([`super::can_take_job`]), so they are left out once rather than
+/// asked about for each.
+fn in_good_air(world: &World, grids: &Grids, free: &[Entity]) -> Vec<Entity> {
+    let hurt = |who: Entity| {
+        let here = world.get::<Position>(who).copied();
+        here.is_some_and(|here| super::hurt_by_air(world, grids, who, here))
+    };
+    free.iter().copied().filter(|&who| !hurt(who)).collect()
 }
 
 /// Of `free`, the most skilled at `job` who can take it, then the lowest

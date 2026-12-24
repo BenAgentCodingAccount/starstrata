@@ -340,6 +340,10 @@ fn remember_door(world: &mut World, entity: Entity, door: Position) {
 ///      target with SimRng, path to it if it can, and reset
 ///      idle_ticks_left either way.
 pub fn crew_plan_system(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
+    crate::game::spacing::while_nobody_moves(world, |world| plan(world, crew));
+}
+
+fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
     let possessed = world
         .get_resource::<crate::game::engine::PossessedActor>()
         .and_then(|p| p.0);
