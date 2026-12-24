@@ -20,12 +20,29 @@ use starstrata::render::graphics::gpu::batch::{build_frame_with, BatchCache};
 use starstrata::render::graphics::gpu::OffscreenGpu;
 use starstrata::render::sight::SightCache;
 use starstrata::render::snapshot::SnapshotCache;
+use starstrata::render::ui::console::machine::machine_elements;
 use starstrata::render::ui::{Anchor, UiElement};
 
 const WARMUP_TICKS: u32 = 30;
 const TICKS: u32 = 20;
 /// Frames drawn a tick: 60 a second at 10 ticks a second.
 const FRAMES: u32 = 6;
+
+/// What a scene has open: its UI, besides the text.
+type Open = fn(&GameEngine) -> Vec<UiElement>;
+
+/// Nothing open.
+fn nothing(_: &GameEngine) -> Vec<UiElement> {
+    Vec::new()
+}
+
+/// The console of the station's reactor.
+fn console(engine: &GameEngine) -> Vec<UiElement> {
+    let (x, y) = starstrata::game::demo_scene::STATION_REACTOR;
+    let at = starstrata::game::world::Position::primary(x, y);
+    let view = engine.machine_view(at).expect("a reactor");
+    machine_elements(&view, true, (1920, 1080), None)
+}
 
 /// About as much text as the window shows with nothing opened.
 fn some_text(tick: u64) -> UiElement {
@@ -43,7 +60,7 @@ fn some_text(tick: u64) -> UiElement {
 fn bench(
     label: &str,
     mut engine: GameEngine,
-    zoom: f32,
+    (zoom, open): (f32, Open),
     assets: &mut RenderAssets,
     gpu: &mut Option<OffscreenGpu>,
 ) {
@@ -79,6 +96,7 @@ fn bench(
             times[2] += t.elapsed().as_secs_f64();
             snapshot.ui.push(some_text(engine.tick_count()));
             let t = Instant::now();
+            snapshot.ui.extend(open(&engine));
             let batch =
                 build_frame_with(assets, &mut kept, &snapshot, &camera, &|_| true).expect("quads");
             times[3] += t.elapsed().as_secs_f64();
@@ -127,11 +145,26 @@ fn main() {
     assets.load_from(&root, starstrata::game::Defs::builtin());
     let mut gpu = OffscreenGpu::new().ok();
     let demo = GameEngine::new_demo_scene;
-    bench("possessed", demo(), 32.0, &mut assets, &mut gpu);
+    bench("possessed", demo(), (32.0, nothing), &mut assets, &mut gpu);
     let mut free = demo();
     free.release_player();
-    bench("free camera", free, 32.0, &mut assets, &mut gpu);
+    bench("free camera", free, (32.0, nothing), &mut assets, &mut gpu);
+    let mut reactor = demo();
+    reactor.release_player();
+    bench(
+        "a console open",
+        reactor,
+        (32.0, console),
+        &mut assets,
+        &mut gpu,
+    );
     let mut far = demo();
     far.release_player();
-    bench("free camera, zoomed out", far, 12.0, &mut assets, &mut gpu);
+    bench(
+        "free camera, zoomed out",
+        far,
+        (12.0, nothing),
+        &mut assets,
+        &mut gpu,
+    );
 }
