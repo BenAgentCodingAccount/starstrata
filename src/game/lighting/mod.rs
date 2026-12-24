@@ -112,6 +112,11 @@ impl LightMap {
         self.lights[self.index(x, y)]
     }
 
+    /// The light of every tile, row-major.
+    pub fn cells(&self) -> &[Light] {
+        &self.lights
+    }
+
     /// The sources the light spread from.
     pub fn sources(&self) -> &[LightSource] {
         &self.sources

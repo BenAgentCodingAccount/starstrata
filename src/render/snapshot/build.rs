@@ -2,15 +2,13 @@
 //! other grid's level at the same world level posed around it, and the
 //! player's HUD data.
 
+use super::ground::{GroundCache, LevelGround, Shown};
 use super::site_menu::{site_label, site_menu_at};
 use super::*;
 use crate::game::atmosphere::Gas;
 use crate::game::construction::SiteAction;
 use crate::game::sight::SightDown;
-use crate::game::vertical::ladder_ends;
 use crate::game::world::Heading;
-use crate::game::world::Position;
-use crate::game::world::TileMap;
 use crate::game::{GameEngine, GridId};
 
 /// Build a [`RenderSnapshot`] from a `GameEngine` using only engine getters.
@@ -39,7 +37,7 @@ pub fn tick_blend(elapsed: u128, tick: u128) -> u32 {
 ///
 /// [`Grid::drawn_transform`]: crate::game::Grid::drawn_transform
 pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
-    let mut snapshot = build_unposed(engine);
+    let mut snapshot = build_unposed(engine, &mut GroundCache::default());
     pose_grids(&mut snapshot, engine, t);
     snapshot
 }
@@ -69,15 +67,16 @@ pub(super) fn pose_grids(snapshot: &mut RenderSnapshot, engine: &GameEngine, t: 
 }
 
 /// The snapshot with no grid posed yet ([`pose_grids`]): all that stays as
-/// it is until the next tick.
-pub(super) fn build_unposed(engine: &GameEngine) -> RenderSnapshot {
+/// it is until the next tick. The grids' ground is `kept` from the last
+/// one where no tile changed.
+pub(super) fn build_unposed(engine: &GameEngine, kept: &mut GroundCache) -> RenderSnapshot {
     let view = engine.view_grid().id;
     let player_action = engine
         .player_action()
         .map(|action| PlayerActionView::from_action(&action, engine.defs()));
 
     let view_z = engine.view_z();
-    let mut snapshot = grid_stack_snapshot(engine, view, view_z);
+    let mut snapshot = grid_stack_snapshot(engine, kept, view, view_z);
     // Other grids are seen from the viewer's world level: their level
     // there, or, for a grid wholly below it, through the empty space above
     // it, down to SEE_BELOW_LEVELS. Grids wholly above are hidden.
@@ -93,9 +92,10 @@ pub(super) fn build_unposed(engine: &GameEngine) -> RenderSnapshot {
             seen.then_some((g.id, z))
         })
         .collect();
+    kept.keep(|id| id == view || others.iter().any(|&(other, _)| other == id));
     let layers = others.into_iter().map(|(id, z)| GridLayer {
         pose: GridTransform::IDENTITY,
-        snapshot: grid_stack_snapshot(engine, id, z),
+        snapshot: grid_stack_snapshot(engine, kept, id, z),
         sprite_up: 0,
         id,
         tile_up: 0,
@@ -200,33 +200,32 @@ pub fn drop_row(engine: &GameEngine, row: u8) -> Option<PlayerCommand> {
 /// ([`RenderSnapshot::below`]). `z` may be above the grid's highest level
 /// (a grid seen below the viewer's): the top layer is then empty space and
 /// only the grid's own levels come in `below`, each at its depth from `z`.
-fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnapshot {
+fn grid_stack_snapshot(
+    engine: &GameEngine,
+    kept: &mut GroundCache,
+    grid: GridId,
+    z: i16,
+) -> RenderSnapshot {
     let the_grid = engine.grids().get(grid).expect("the grid exists");
-    let (see_depth, roofs) = see_depths(the_grid, engine.defs(), z);
-    let deepest = see_depth.iter().copied().max().unwrap_or(0);
+    let ground = kept.of(engine.defs(), the_grid, z);
+    let (see_depth, roofs) = (&ground.see_depth, &ground.roofs);
+    let mut levels = ground.levels();
+    let (_, top_ground) = levels.next().expect("there is a top");
     let mut top = if the_grid.levels.contains(z) {
-        grid_layer_snapshot(engine, grid, z, None)
+        grid_layer_snapshot(engine, grid, z, top_ground, None)
     } else {
+        let highest = the_grid.levels.highest();
+        let nothing = Some(Shown::NOTHING);
         space_layer(grid_layer_snapshot(
-            engine,
-            grid,
-            the_grid.levels.highest(),
-            Some(Shown {
-                see_depth: &[],
-                depth: 1,
-            }),
+            engine, grid, highest, top_ground, nothing,
         ))
     };
     let width = top.width as usize;
-    for depth in 1..=deepest {
-        if !the_grid.levels.contains(z - i16::from(depth)) {
-            continue; // Empty space above the grid.
-        }
-        let shown = Shown {
-            see_depth: &see_depth,
-            depth,
-        };
-        let mut layer = grid_layer_snapshot(engine, grid, z - i16::from(depth), Some(shown));
+    // Levels above the grid are empty space, and not among these.
+    for (depth, level) in levels {
+        let below = z - i16::from(depth);
+        let shown = Shown { see_depth, depth };
+        let mut layer = grid_layer_snapshot(engine, grid, below, level, Some(shown));
         layer.depth = depth;
         layer.sites.clear();
         // Seen where the view reaches this layer, but not under a roof.
@@ -237,20 +236,13 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
                 .get(idx)
                 .is_some_and(|&d| d > depth || (d == depth && !roof))
         });
-        light_roofs_from_above(
-            engine,
-            grid,
-            z - i16::from(depth),
-            &mut layer,
-            &see_depth,
-            &roofs,
-        );
-        layer.see_depth = see_depth.clone().into();
-        layer.roofs = roofs.clone().into();
+        light_roofs_from_above(engine, grid, below, &mut layer, see_depth, roofs);
+        layer.see_depth = see_depth.clone();
+        layer.roofs = roofs.clone();
         top.below.push(layer);
     }
-    top.see_depth = see_depth.into();
-    top.roofs = roofs.into();
+    top.see_depth = see_depth.clone();
+    top.roofs = roofs.clone();
     top
 }
 
@@ -258,17 +250,18 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
 /// so it is cheap): every tile Space, unlit, with nothing on it. It tops a
 /// grid seen below the viewer's level.
 fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
-    layer.tiles.fill(TileKind::Space);
-    layer.tile_states.fill(None);
-    layer.light.fill(0);
-    layer.light_hue.clear();
+    let cells = layer.tiles.len();
+    layer.tiles = vec![TileKind::Space; cells].into();
+    layer.tile_states = vec![None; cells].into();
+    layer.light = vec![0; cells].into();
+    layer.light_hue = Default::default();
     layer.entities.clear();
     layer.sites.clear();
     layer.ladders.clear();
     layer.headings = Default::default();
     layer.power = PowerView::default();
     layer.laid = LaidView::default();
-    layer.coats.clear();
+    layer.coats = Default::default();
     layer.marks.clear();
     layer
 }
@@ -321,17 +314,9 @@ pub fn see_depths(grid: &crate::game::Grid, defs: &Defs, z: i16) -> (Vec<u8>, Ve
     (depth, roofs)
 }
 
-/// Which tiles of a level below are seen: those whose `see_depth` reaches
-/// `depth`.
-#[derive(Clone, Copy)]
-struct Shown<'a> {
-    see_depth: &'a [u8],
-    depth: u8,
-}
-
 /// A snapshot of level `z` of a grid, in the grid's tile coordinates:
 /// tiles, tile states, air, light, power, entities, construction sites and
-/// what is laid on the subfloor.
+/// what is laid on the subfloor. What its tiles alone say is in `ground`.
 /// Player, menu and UI fields are left empty.
 ///
 /// For a level seen below another, `shown` says which tiles show: the
@@ -341,6 +326,7 @@ fn grid_layer_snapshot(
     engine: &GameEngine,
     grid: GridId,
     z: i16,
+    ground: &LevelGround,
     shown: Option<Shown>,
 ) -> RenderSnapshot {
     // A level seen below shows no sites.
@@ -373,53 +359,47 @@ fn grid_layer_snapshot(
     let height = tile_map.height_u32();
     let cells = width as usize * height as usize;
 
-    let (kinds, states) = tile_map.cells();
-    let tiles = shown_tiles(the_grid, kinds, z);
-    let mut tile_states = vec![None; cells];
+    let is_shown = |idx: usize| shown.is_none_or(|s| s.at(idx));
+    // The air: 0 for tiles that hold none.
     let mut pressure_pa = vec![0; cells];
     let mut temperature_ck = vec![0; cells];
     let mut breath_pa = vec![(0, 0); cells];
-    let mut light = vec![0; cells];
-    let mut ladders = std::collections::BTreeMap::new();
-    let map_width = usize::from(tile_map.width());
-    for (idx, &kind) in kinds.iter().enumerate() {
-        if let Some(shown) = shown {
-            if shown.see_depth.get(idx).is_none_or(|&d| d < shown.depth) {
-                continue;
-            }
+    for idx in ground.airy.iter().map(|&idx| idx as usize) {
+        if !is_shown(idx) {
+            continue;
         }
-        let (x, y) = ((idx % map_width) as u16, (idx / map_width) as u16);
-        if kind == TileKind::Ladder {
-            let (up, down) = ladder_ends(the_grid, Position::new(grid, x, y, z));
-            let look = LadderLook::from_ends(up, down);
-            if look != LadderLook::default() {
-                ladders.insert((u32::from(x), u32::from(y)), look);
-            }
-        }
-        tile_states[idx] = states[idx];
-        // Atmosphere readout: 0 for tiles that hold no air.
-        if super::air::holds(kind, states[idx]) {
-            let mix = level.atmos.mix(x, y);
-            let pressure = mix.pressure_pa();
-            pressure_pa[idx] = pressure as u32;
-            temperature_ck[idx] = mix.temperature;
-            breath_pa[idx] = (
-                mix.partial_of(pressure, Gas::O2) as u32,
-                mix.partial_of(pressure, Gas::CO2) as u32,
-            );
-        }
-        light[idx] = level.light.light(x, y).level;
+        let mix = level.atmos.gas_at(idx);
+        let pressure = mix.pressure_pa();
+        pressure_pa[idx] = pressure as u32;
+        temperature_ck[idx] = mix.temperature;
+        breath_pa[idx] = (
+            mix.partial_of(pressure, Gas::O2) as u32,
+            mix.partial_of(pressure, Gas::CO2) as u32,
+        );
     }
+    let lights = level.light.cells().iter();
+    let light: Vec<u8> = match shown {
+        None => lights.map(|l| l.level).collect(),
+        Some(_) => lights
+            .enumerate()
+            .map(|(idx, l)| if is_shown(idx) { l.level } else { 0 })
+            .collect(),
+    };
 
     let light_hue = level.light.hues().to_vec();
     let settled = level.atmos.settled(tile_map);
-    let super::air::AirLook { flow, thin, heat } =
-        super::air::air_look(tile_map, &pressure_pa, &temperature_ck, settled);
-    let headings = drawn_headings(engine.defs(), tile_map);
-    let laid = LaidView::of(tile_map, sites.iter().map(|s| (s.x, s.y)));
+    let super::air::AirLook { flow, thin, heat } = super::air::air_look(
+        tile_map,
+        &ground.airy,
+        &pressure_pa,
+        &temperature_ck,
+        settled,
+    );
+    let mut laid = ground.laid.clone();
+    laid.open(width as usize, sites.iter().map(|s| (s.x, s.y)));
 
     let layer = RenderSnapshot {
-        tiles: tiles.into(),
+        tiles: ground.tiles.clone(),
         width,
         height,
         player_position: None,
@@ -433,16 +413,16 @@ fn grid_layer_snapshot(
         faced_site: None,
         player_action: None,
         vision: Default::default(),
-        tile_states: tile_states.into(),
-        headings: headings.into(),
+        tile_states: ground.states.clone(),
+        headings: ground.headings.clone(),
         inventory: Vec::new(),
         ground_items: Vec::new(),
         crew: Vec::new(),
         power: PowerView {
             generators: engine.generators(grid, z),
-            dark_lights: super::power::dark_lights(level, engine.defs()),
+            dark_lights: super::power::dark_lights(level, &ground.lamps),
             light_loads: engine.light_loads(grid, z),
-            ..super::power::power_view(level)
+            ..super::power::power_view(level, &ground.switched)
         },
         atmos: AtmosView {
             flow: flow.into(),
@@ -458,59 +438,18 @@ fn grid_layer_snapshot(
         lighting_enabled: true,
         grids: GridLayers::default(),
         level: 0,
-        ladders,
+        ladders: ground.ladders.clone(),
         below: Vec::new(),
         depth: 0,
         see_depth: Vec::new().into(),
         roofs: Vec::new().into(),
         laid,
-        coats: super::coats::tile_coats(engine.defs(), tile_map).into(),
+        coats: ground.coats.clone(),
         ghosts,
         marks,
         shots: Vec::new(),
     };
     #[cfg(feature = "graphics")]
-    let layer = crate::render::turret_heads::with_resting(engine, layer, |idx| {
-        shown.is_none_or(|s| s.see_depth.get(idx).is_some_and(|&d| d >= s.depth))
-    });
+    let layer = crate::render::turret_heads::with_resting(engine, layer, is_shown);
     layer
-}
-
-/// Level `z`'s tiles (`kinds`, row-major) as they are drawn: each through
-/// [`crate::game::sight::shown_as`] with the same tile of the level
-/// beneath, so a hole onto Space shows as Space.
-fn shown_tiles(grid: &crate::game::Grid, kinds: &[TileKind], z: i16) -> Vec<TileKind> {
-    let below = z
-        .checked_sub(1)
-        .and_then(|bz| grid.level(bz))
-        .map(|l| l.tile_map.cells().0);
-    match below {
-        Some(below) => kinds
-            .iter()
-            .zip(below)
-            .map(|(&kind, &b)| crate::game::sight::shown_as(kind, Some(b)))
-            .collect(),
-        None => kinds.to_vec(),
-    }
-}
-
-/// The row-major heading list for [`RenderSnapshot::headings`]: the stored
-/// heading of each tile whose kind is drawn per heading, `Heading::S`
-/// everywhere else. Empty when no such tile is turned, which is the usual
-/// case, so most grids cost nothing here.
-fn drawn_headings(defs: &Defs, tile_map: &TileMap) -> Vec<Heading> {
-    let drawn = |&(&(x, y), _): &(&(u16, u16), &Heading)| {
-        tile_map
-            .tile(x, y)
-            .is_some_and(|kind| defs.tile(kind).heading.sprite_per_heading)
-    };
-    if !tile_map.headings().iter().any(|e| drawn(&e)) {
-        return Vec::new();
-    }
-    let width = tile_map.width() as usize;
-    let mut headings = vec![Heading::S; width * tile_map.height() as usize];
-    for (&(x, y), &heading) in tile_map.headings().iter().filter(drawn) {
-        headings[y as usize * width + x as usize] = heading;
-    }
-    headings
 }

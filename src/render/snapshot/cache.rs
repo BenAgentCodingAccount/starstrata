@@ -5,6 +5,7 @@
 use bevy_ecs::entity::Entity;
 
 use super::build::{build_unposed, pose_grids};
+use super::ground::GroundCache;
 use super::RenderSnapshot;
 use crate::game::{GameEngine, GridId};
 
@@ -12,6 +13,7 @@ use crate::game::{GameEngine, GridId};
 #[derive(Debug, Default)]
 pub struct SnapshotCache {
     kept: Option<(View, RenderSnapshot)>,
+    ground: GroundCache,
 }
 
 /// When, from where and as whom a snapshot was made.
@@ -42,7 +44,7 @@ impl SnapshotCache {
     pub fn snapshot(&mut self, engine: &GameEngine, blend: u32) -> RenderSnapshot {
         let view = View::of(engine);
         if self.kept.as_ref().is_none_or(|(of, _)| *of != view) {
-            let mut fresh = build_unposed(engine);
+            let mut fresh = build_unposed(engine, &mut self.ground);
             if let Some((_, old)) = &self.kept {
                 share_grids(&mut fresh, old);
             }
@@ -60,12 +62,13 @@ impl SnapshotCache {
             // Kept only to share what did not change.
             of.tick = u64::MAX;
         }
+        self.ground = GroundCache::default();
     }
 }
 
 /// Have `new` share every list that is as it was in `old`, so what the
 /// renderer made of them is good for another tick: most ticks change few
-/// tiles, or none.
+/// tiles, or none. (Not the breath in the air, which only a readout looks at.)
 fn share_grids(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     let view = new.grids.id;
     let was = |id: GridId| match old.grids.id == id {
@@ -100,7 +103,11 @@ fn share_lists(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     new.tile_states.share(&old.tile_states);
     new.headings.share(&old.headings);
     new.light.share(&old.light);
-    new.light_hue.share(&old.light_hue);
+    // Pair by pair, comparing these takes many times as long.
+    let flat = |a: &[[u8; 3]], b: &[[u8; 3]]| a.as_flattened() == b.as_flattened();
+    if flat(&new.light_hue, &old.light_hue) {
+        new.light_hue = old.light_hue.clone();
+    }
     new.see_depth.share(&old.see_depth);
     new.roofs.share(&old.roofs);
     new.coats.share(&old.coats);
@@ -109,8 +116,10 @@ fn share_lists(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     let (air, was) = (&mut new.atmos, &old.atmos);
     air.pressure_pa.share(&was.pressure_pa);
     air.temperature_ck.share(&was.temperature_ck);
-    air.breath_pa.share(&was.breath_pa);
-    air.flow.share(&was.flow);
+    let flat = |a: &[[i8; 2]], b: &[[i8; 2]]| a.as_flattened() == b.as_flattened();
+    if flat(&air.flow, &was.flow) {
+        air.flow = was.flow.clone();
+    }
     air.thin.share(&was.thin);
     air.heat.share(&was.heat);
 }
@@ -136,6 +145,38 @@ mod tests {
         }
         assert!(engine.look_at_next_level(true) || engine.look_at_next_level(false));
         assert!(cache.snapshot(&engine, 0) == build_snapshot_blended(&engine, 0));
+    }
+
+    #[test]
+    fn what_a_tick_changes_shows_without_forgetting() {
+        use crate::game::world::{Heading, SubfloorKind, TileKind, TileMap, TileState};
+        type Change = fn(&mut TileMap);
+        let changes: [Change; 9] = [
+            |map| map.set_tile(3, 3, TileKind::Wall).unwrap(),
+            |map| map.set_damage(3, 3, 90).unwrap(),
+            |map| map.set_damage(3, 3, 0).unwrap(),
+            |map| map.set_tile(3, 3, TileKind::Machine).unwrap(),
+            |map| map.set_heading(3, 3, Heading::E).unwrap(),
+            |map| {
+                map.set_state(3, 3, TileState::Machine { on: false })
+                    .unwrap()
+            },
+            |map| map.set_tile(3, 3, TileKind::Subfloor).unwrap(),
+            |map| map.lay(3, 3, SubfloorKind::Cable).unwrap(),
+            |map| map.set_tile(3, 3, TileKind::Space).unwrap(),
+        ];
+        let mut engine = GameEngine::new_with_test_room();
+        let mut cache = SnapshotCache::default();
+        cache.snapshot(&engine, 0);
+        for (i, change) in changes.into_iter().enumerate() {
+            change(engine.tile_map_mut());
+            // The last one opens the room to space: watch its air go.
+            for _ in 0..if i == 8 { 20 } else { 1 } {
+                engine.tick();
+                let kept = cache.snapshot(&engine, 0);
+                assert!(kept == build_snapshot_blended(&engine, 0), "change {i}");
+            }
+        }
     }
 
     #[test]
