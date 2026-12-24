@@ -147,6 +147,22 @@ fn every_gear_and_effect_picture_is_there() {
     assert!(missing.is_empty(), "pictures missing: {missing:?}");
 }
 
+/// A painted plate and every pattern has its picture, one for each
+/// heading if it turns.
+#[test]
+fn every_paint_picture_is_there() {
+    let defs = defs();
+    let mut files = vec!["tiles/paint/plate".to_string()];
+    for d in &defs.paint.patterns {
+        match d.turns {
+            true => files.extend(["n", "e", "s", "w"].map(|h| format!("{}_{h}", d.sprite))),
+            false => files.push(d.sprite.clone()),
+        }
+    }
+    files.retain(|f| !root().join("sprites").join(format!("{f}.png")).is_file());
+    assert!(files.is_empty(), "pictures missing: {files:?}");
+}
+
 /// The glass and every damage picture is there.
 #[test]
 fn every_tile_coat_picture_is_there() {
@@ -157,7 +173,7 @@ fn every_tile_coat_picture_is_there() {
         .iter()
         .filter(|e| !e.ghost)
         .map(|e| e.key)
-        .filter(|key| key.starts_with("tiles/"))
+        .filter(|key| key.starts_with("tiles/") && !key.starts_with("tiles/paint/"))
         .collect();
     assert_eq!(coats.len(), 11);
     let missing: Vec<_> = coats.iter().filter(|key| !resolves(key)).collect();

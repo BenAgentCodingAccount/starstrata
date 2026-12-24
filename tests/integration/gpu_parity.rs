@@ -210,6 +210,46 @@ fn gpu_matches_cpu_lighting_off() {
     );
 }
 
+/// Paint every floor plate of the engine's level: each with a colour or
+/// none, and each pattern every way round in turn.
+fn paint_all(engine: &mut GameEngine) {
+    use starstrata::game::world::{Heading, Marking, Paint};
+    let defs = Defs::builtin();
+    let (colors, patterns) = (&defs.paint.colors, &defs.paint.patterns);
+    let map = &mut engine.base_level_mut().tile_map;
+    let (w, h) = (map.width(), map.height());
+    for (x, y) in (0..w).flat_map(|x| (0..h).map(move |y| (x, y))) {
+        let i = usize::from(x) + usize::from(y) * 3;
+        let paint = Paint {
+            floor: (i % 3 == 0).then(|| colors[i % colors.len()].id),
+            marking: Some(Marking {
+                pattern: patterns[i % patterns.len()].id,
+                turn: Heading::ALL[i % 4],
+                color: colors[(i + 4) % colors.len()].id,
+            }),
+        };
+        if map.takes_paint(x, y) {
+            map.set_paint(x, y, paint).unwrap();
+        }
+    }
+}
+
+#[test]
+fn gpu_matches_cpu_on_painted_floors() {
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(true);
+    let mut engine = GameEngine::new_demo_scene();
+    paint_all(&mut engine);
+    let mut snapshot = build_snapshot(&engine);
+    snapshot.lighting_enabled = false;
+    // The medbay: beds, machines and bare floor.
+    let view = camera(32.0, 100.0, 84.0);
+    check(
+        "painted floors",
+        compare(&mut gpu, &mut assets, &snapshot, &view),
+    );
+}
+
 #[test]
 fn gpu_matches_cpu_colour_styles_without_sprites() {
     // No sprites: plating lines, solid colours, magenta entities and site
@@ -437,6 +477,8 @@ fn a_frame_after_others_is_as_a_new_renderer_draws_it() {
     titled.debug_text = "another line".to_string();
     engine.tick();
     let later = build_snapshot(&engine);
+    paint_all(&mut engine);
+    let painted = build_snapshot(&engine);
     let frames = [
         ("first", &plain, &near),
         ("again", &plain, &near),
@@ -445,6 +487,7 @@ fn a_frame_after_others_is_as_a_new_renderer_draws_it() {
         ("lights off", &dark, &near),
         ("text", &titled, &near),
         ("a tick later", &later, &near),
+        ("painted", &painted, &near),
     ];
     for (what, snapshot, camera) in frames {
         let kept = used.render(&mut assets, snapshot, camera).unwrap();

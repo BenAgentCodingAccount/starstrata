@@ -1,5 +1,5 @@
 //! What of a snapshot comes from the tiles alone: their kinds and states,
-//! how far down they let the view through, coats, cables, ladders. Tiles
+//! how far down they let the view through, paint, coats, cables, ladders. Tiles
 //! change on few ticks, so [`GroundCache`] keeps it all for a grid until
 //! one does, with the light on them until that is worked out again; what
 //! changes all the time (air, power, people) is read each tick in [`super::build`].
@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use super::build::see_depths;
-use super::{coats, Cells, LadderLook, LaidView, TileCoat};
+use super::{coats, paint, Cells, LadderLook, LaidView, TileCoat, TilePaint};
 use crate::game::defs::Defs;
 use crate::game::lighting::Light;
 use crate::game::vertical::ladder_ends;
@@ -156,6 +156,7 @@ pub(super) struct LevelGround {
     pub states: Cells<Option<TileState>>,
     pub headings: Cells<Heading>,
     pub coats: Cells<TileCoat>,
+    pub paint: Cells<TilePaint>,
     /// What is laid, with no site open on it.
     pub laid: LaidView,
     pub ladders: BTreeMap<(u32, u32), LadderLook>,
@@ -210,6 +211,7 @@ impl LevelGround {
                 .collect(),
             headings: drawn_headings(defs, map).into(),
             coats: coats::tile_coats(defs, map).into(),
+            paint: paint::tile_paint(defs, map).into(),
             laid: LaidView::of(map, std::iter::empty()),
             ladders,
             airy: super::air::airy(map),

@@ -647,7 +647,7 @@ fn stated(s: &mut crate::game::state::SimState) -> &mut crate::game::state::Leve
 fn a_malformed_save_is_refused_not_a_panic() {
     use crate::game::state::SimState;
     type Break = fn(&mut SimState);
-    let cases: [(&str, Break); 33] = [
+    let cases: [(&str, Break); 35] = [
         ("no grids", |s| s.grids.clear()),
         ("two grids, one id", |s| s.grids.push(s.grids[0].clone())),
         ("a grid with no levels", |s| s.grids[0].levels.clear()),
@@ -690,6 +690,16 @@ fn a_malformed_save_is_refused_not_a_panic() {
             level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Floor);
             let id = crate::game::defs::MaterialId(1);
             level.tile_materials.insert((0, 0), id);
+        }),
+        ("paint on no floor plate", |s| {
+            let level = &mut s.grids[0].levels[0];
+            level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Space);
+            level.tile_paint.insert((0, 0), paint(1));
+        }),
+        ("paint of an unknown colour", |s| {
+            let level = &mut s.grids[0].levels[0];
+            level.tiles[0] = crate::game::world::tile_to_discriminant(TileKind::Floor);
+            level.tile_paint.insert((0, 0), paint(u16::MAX));
         }),
         ("a wreck on a whole tile", |s| {
             let level = &mut s.grids[0].levels[0];
@@ -1129,6 +1139,34 @@ fn an_overfull_saved_stack_loads_at_its_size() {
             .expect("the entity is loaded");
         assert_eq!(loaded.ecs.get::<Item>(entity).unwrap().stack_count, 5);
     }
+}
+
+/// A plate of paint colour `color` with a red border along its east.
+fn paint(color: u16) -> crate::game::world::Paint {
+    use crate::game::defs::{PaintColorId, PaintPatternId};
+    crate::game::world::Paint {
+        floor: Some(PaintColorId(color)),
+        marking: Some(crate::game::world::Marking {
+            pattern: PaintPatternId(1),
+            turn: crate::game::heading::Heading::E,
+            color: PaintColorId(5),
+        }),
+    }
+}
+
+#[test]
+fn save_load_keeps_paint_bare_and_under_what_is_built() {
+    let mut engine = GameEngine::new_with_test_room();
+    let plain = engine.canonical_hash();
+    let map = engine.tile_map_mut();
+    map.set_paint(3, 3, paint(1)).unwrap();
+    map.set_paint(4, 4, paint(2)).unwrap();
+    map.set_tile(4, 4, TileKind::Wall).unwrap();
+    let loaded = GameEngine::from_sim_state(&engine.sim_state()).expect("loads");
+    assert_eq!(loaded.tile_map().paint(3, 3), paint(1));
+    assert_eq!(loaded.tile_map().paint(4, 4), paint(2));
+    assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
+    assert_ne!(engine.canonical_hash(), plain);
 }
 
 #[test]

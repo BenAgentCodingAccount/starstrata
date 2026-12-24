@@ -50,6 +50,12 @@ impl<'a> SpriteRegistry<'a> {
         Some(self.first_ghost() + i as SpriteId)
     }
 
+    pub(super) fn first_paint(&self) -> SpriteId {
+        let defs = self.defs;
+        let ghosts = defs.structures.len() + defs.fixtures.len() + defs.subfloor.len();
+        self.first_ghost() + ghosts as SpriteId
+    }
+
     /// Push every blueprint picture's entry, in id order.
     pub(super) fn push_ghost_entries(&self, out: &mut Vec<SpriteEntry<'a>>) {
         let defs = self.defs;

@@ -278,6 +278,7 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer.power = PowerView::default();
     layer.laid = LaidView::default();
     layer.coats = Default::default();
+    layer.paint = Default::default();
     layer.marks.clear();
     layer
 }
@@ -464,6 +465,7 @@ fn grid_layer_snapshot(
         roofs: Vec::new().into(),
         laid,
         coats: ground.coats.clone(),
+        paint: ground.paint.clone(),
         ghosts,
         marks,
         shots: Vec::new(),

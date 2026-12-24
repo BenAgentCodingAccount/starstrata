@@ -19,6 +19,7 @@ pub(crate) mod ghosts;
 mod ground;
 mod laid;
 mod layers;
+mod paint;
 mod power;
 mod site_menu;
 mod stockpiles;
@@ -39,6 +40,7 @@ pub use entities::*;
 pub use ghosts::Ghost;
 pub use laid::LaidView;
 pub use layers::{LayerOrders, SpriteLayers, MAX_LAYERS};
+pub use paint::TilePaint;
 pub use site_menu::site_menu_at;
 pub use text::{inventory_lines, snapshot_to_grid};
 
@@ -323,6 +325,8 @@ pub struct RenderSnapshot {
     /// The subfloor layer: cables and the like laid under each tile, and
     /// which of them show ([`LaidView`]).
     pub laid: LaidView,
+    /// The paint on this layer's floor, under what stands on it.
+    pub paint: Cells<TilePaint>,
     /// What is laid over this layer's tiles, under the marks: glass,
     /// damage, a material's colour.
     pub coats: Cells<TileCoat>,

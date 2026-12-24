@@ -116,6 +116,7 @@ fn share_lists(new: &mut RenderSnapshot, old: &RenderSnapshot) {
     new.see_depth.share(&old.see_depth);
     new.roofs.share(&old.roofs);
     new.coats.share(&old.coats);
+    new.paint.share(&old.paint);
     new.laid.all.share(&old.laid.all);
     new.laid.bare.share(&old.laid.bare);
     let (air, was) = (&mut new.atmos, &old.atmos);

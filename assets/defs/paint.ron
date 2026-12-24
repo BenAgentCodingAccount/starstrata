@@ -1,0 +1,48 @@
+// Floor paint: the colours and patterns a floor plate can be painted with
+// (`src/game/world/tile_paint.rs`). A plate has at most a floor colour
+// and one marking: a pattern, which way it is turned, and a colour.
+//
+//   colors:    id:     number used in saves; never reuse or renumber one
+//              name:   shown in the build menu
+//              color:  (r, g, b) the light grey picture is multiplied by
+//   patterns:  id:     number used in saves; never reuse or renumber one
+//              name:   shown in the build menu
+//              sprite: its picture under assets/sprites/, light grey, drawn
+//                      by art/draw/paint.py
+//              turns:  whether it looks different turned round: then it has
+//                      a picture for each heading. North is as named: a
+//                      border along the north side, a corner in the
+//                      north-west, a turn from east to south, an arrow
+//                      pointing north
+(
+    colors: [
+        (id: 1, name: "White", color: (226, 233, 236)),
+        (id: 2, name: "Light grey", color: (205, 212, 216)),
+        (id: 3, name: "Grey", color: (140, 143, 152)),
+        (id: 4, name: "Dark grey", color: (70, 78, 98)),
+        (id: 5, name: "Red", color: (214, 62, 66)),
+        (id: 6, name: "Orange", color: (232, 130, 45)),
+        (id: 7, name: "Amber", color: (246, 170, 66)),
+        (id: 8, name: "Yellow", color: (242, 190, 52)),
+        (id: 9, name: "Olive", color: (163, 158, 92)),
+        (id: 10, name: "Green", color: (62, 163, 80)),
+        (id: 11, name: "Teal", color: (38, 176, 162)),
+        (id: 12, name: "Blue", color: (56, 130, 220)),
+        (id: 13, name: "Purple", color: (150, 82, 204)),
+        (id: 14, name: "Brown", color: (150, 96, 66)),
+    ],
+    patterns: [
+        (id: 1, name: "Border", sprite: "tiles/paint/border", turns: true),
+        (id: 2, name: "Border corner", sprite: "tiles/paint/corner", turns: true),
+        (id: 3, name: "Wide border", sprite: "tiles/paint/wide", turns: true),
+        (id: 4, name: "Runner line", sprite: "tiles/paint/line", turns: true),
+        (id: 5, name: "Runner turn", sprite: "tiles/paint/turn", turns: true),
+        (id: 6, name: "Hazard stripes", sprite: "tiles/paint/hazard", turns: true),
+        (id: 7, name: "Half", sprite: "tiles/paint/half", turns: true),
+        (id: 8, name: "Quarter", sprite: "tiles/paint/quarter", turns: true),
+        (id: 9, name: "Three quarters", sprite: "tiles/paint/three_quarters", turns: true),
+        (id: 10, name: "Checker", sprite: "tiles/paint/checker", turns: false),
+        (id: 11, name: "Box", sprite: "tiles/paint/box", turns: false),
+        (id: 12, name: "Arrow", sprite: "tiles/paint/arrow", turns: true),
+    ],
+)

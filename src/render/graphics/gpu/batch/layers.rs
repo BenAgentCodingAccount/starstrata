@@ -5,8 +5,8 @@
 use std::borrow::Cow;
 
 use super::{
-    push_coats, push_dabs, push_entities, push_ghosts, push_sites, push_tiles, Pose, Quad, Shine,
-    TilesAt,
+    push_coats, push_dabs, push_entities, push_ghosts, push_paint, push_sites, push_tiles, Pose,
+    Quad, Shine, TilesAt,
 };
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::frame::RenderAssets;
@@ -222,10 +222,12 @@ pub fn push_layer_tiles(
         glow: glows(assets, l),
     };
     push_tiles(assets, l.layer, camera, at, quads);
+    push_paint(assets, l.layer, camera, at, quads);
     if let Some((from, alpha)) = l.up.fade {
         let first = quads.len();
         let at = TilesAt { up: from, ..at };
         push_tiles(assets, l.layer, camera, at, quads);
+        push_paint(assets, l.layer, camera, at, quads);
         fade(&mut quads[first..], alpha);
     }
 }

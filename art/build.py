@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 
 from draw import clothing, effects, food, furniture, ground, held, hull, machines, materials  # noqa: E402
-from draw import medical, openings, organs, people, tools, ways, weapons, worn  # noqa: E402
+from draw import medical, openings, organs, paint, people, tools, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
 from kit import Canvas  # noqa: E402
 
@@ -91,6 +91,12 @@ def _bare(draw):
 def tiles():
     for name in ("floor", "subfloor", "ground", "space"):
         yield f"tiles/{name}", getattr(ground, name)
+    for f in paint.WHOLE:
+        yield f"tiles/paint/{f.__name__}", f
+    # Turned to each side in turn; west is no mirrored east.
+    for f in paint.TURNED:
+        for i, h in enumerate("nesw"):
+            yield f"tiles/paint/{f.__name__}_{h}", lambda f=f, i=i: f(i)
     # What joins its neighbours: one for each set of sides, and by itself.
     joined = [(ground, n) for n in ("wall", "rock", "ore_vein", "roof")]
     joined += [(openings, n) for n in ("door_closed", "door_open", "airlock_sealed", "airlock_open", "window",

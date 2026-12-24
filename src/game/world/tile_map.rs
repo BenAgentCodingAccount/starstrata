@@ -309,6 +309,9 @@ pub struct TileMap {
     /// What each tile that is not plain is made of
     /// ([`super::tile_material`]). Sparse; cleared when a tile changes kind.
     pub(super) materials: std::collections::BTreeMap<(u16, u16), crate::game::defs::MaterialId>,
+    /// The paint on floor plates ([`super::tile_paint`]). Sparse; cleared
+    /// when a tile's plate goes.
+    pub(super) paint: std::collections::BTreeMap<(u16, u16), super::Paint>,
     /// What each wreck was ([`super::tile_wreck`]). Sparse; cleared when a
     /// tile changes kind.
     pub(super) wrecks: std::collections::BTreeMap<(u16, u16), super::Wreck>,
@@ -348,6 +351,7 @@ impl TileMap {
             fixtures: std::collections::BTreeMap::new(),
             damage: std::collections::BTreeMap::new(),
             materials: std::collections::BTreeMap::new(),
+            paint: std::collections::BTreeMap::new(),
             wrecks: std::collections::BTreeMap::new(),
             generation: 0,
         }
@@ -552,7 +556,7 @@ impl TileMap {
     /// Setting a Door or Airlock initializes its state if not already present.
     /// Setting any other kind removes the state. Changing the kind resets
     /// the tile's heading to the default and clears its damage, material and wreck:
-    /// they belonged to the old thing.
+    /// they belonged to the old thing. Its paint goes only with its floor plate.
     pub fn set_tile(&mut self, x: u16, y: u16, kind: TileKind) -> Result<(), &'static str> {
         if !self.in_bounds(x, y) {
             return Err("set_tile out of bounds");
@@ -566,6 +570,9 @@ impl TileMap {
             self.damage.remove(&(x, y));
             self.materials.remove(&(x, y));
             self.wrecks.remove(&(x, y));
+            if !kind.has_floor_plate() {
+                self.paint.remove(&(x, y));
+            }
             self.tiles[idx] = kind;
             self.states[idx] = initial_state(kind);
         }

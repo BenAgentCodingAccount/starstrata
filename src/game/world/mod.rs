@@ -16,6 +16,7 @@ mod subfloor;
 mod tile_damage;
 mod tile_map;
 mod tile_material;
+mod tile_paint;
 mod tile_wreck;
 
 pub use commands::*;
@@ -23,6 +24,7 @@ pub use components::*;
 pub use fixtures::*;
 pub use subfloor::*;
 pub use tile_map::*;
+pub use tile_paint::{Marking, Paint};
 pub use tile_wreck::Wreck;
 
 #[cfg(test)]

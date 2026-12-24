@@ -30,6 +30,9 @@ kind gets joined pictures by having the folder, with no code
 (`tilemap_renderer/joined.rs`). What is laid over a window (its glass, its
 cracks) comes as `_s`, and `_e` for one in a wall going north and south.
 
+**Floor paint** (`tiles/paint/`) is light grey and see-through where the plate
+is bare: one picture, or `_n`, `_e`, `_s` and `_w` for a pattern that turns.
+
 **Roofs.** A sealed room seen from above shows `tiles/roof`; at the roof's
 edge a window, door or airlock shows `roof_window`, `roof_door` or
 `roof_airlock` instead. Windows glow while the room behind them is lit.
