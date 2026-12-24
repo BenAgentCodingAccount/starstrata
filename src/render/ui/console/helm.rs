@@ -1,0 +1,407 @@
+//! The helm: a ship's flight display, round the edges of the screen so the
+//! ship can be flown with it on. What it shows is [`HelmView`].
+
+use super::{see_through, Deck, Key};
+use crate::game::view::HelmView;
+use crate::render::ui::shape::{Kind, Shape};
+use crate::render::ui::{theme, Align, Rect, UiElement};
+
+/// What the display's buttons do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HelmKey {
+    /// Dock, or undock when docked.
+    Dock,
+    /// Switch the mining modules on or off.
+    Mining,
+    /// Open the system map, to pick where the ship goes.
+    Map,
+    Leave,
+}
+
+impl HelmKey {
+    const ALL: [HelmKey; 4] = [HelmKey::Dock, HelmKey::Mining, HelmKey::Map, HelmKey::Leave];
+}
+
+/// The parts of the display.
+#[derive(Debug, Clone, Copy)]
+struct Parts {
+    top: Rect,
+    left: Rect,
+    right: Rect,
+    keys: [Rect; 4],
+    ring: Rect,
+}
+
+impl Parts {
+    fn of((w, h): (u32, u32)) -> Self {
+        let deck = Deck::new((w, h), None);
+        let (w, h, m) = (w as i32, h as i32, theme::SCREEN_MARGIN);
+        let side = deck.px(236);
+        let y = deck.px(96);
+        let (each, gap, high) = (deck.px(172), deck.px(10), deck.px(52));
+        let row = 4 * each + 3 * gap;
+        let from = (w - row) / 2;
+        let across = (h * 62 / 100).min(w - 2 * (side + 3 * m));
+        Self {
+            top: Rect::new((w - deck.px(420)) / 2, m, deck.px(420), deck.px(50)),
+            left: Rect::new(m, y, side, deck.px(352)),
+            right: Rect::new(w - m - side, y, side, deck.px(352)),
+            keys: std::array::from_fn(|i| {
+                Rect::new(from + i as i32 * (each + gap), h - m - high, each, high)
+            }),
+            ring: Rect::new((w - across) / 2, (h - across) / 2, across, across),
+        }
+    }
+}
+
+/// The button at pixel `(x, y)`.
+pub fn key_at(win: (u32, u32), (x, y): (i32, i32)) -> Option<HelmKey> {
+    let keys = Parts::of(win).keys;
+    let on = keys.iter().position(|r| r.contains(x, y))?;
+    Some(HelmKey::ALL[on])
+}
+
+/// Whether pixel `(x, y)` is on a part of the display that hides the world.
+pub fn covers(win: (u32, u32), (x, y): (i32, i32)) -> bool {
+    let parts = Parts::of(win);
+    let panes = [parts.top, parts.left, parts.right];
+    panes.iter().chain(&parts.keys).any(|r| r.contains(x, y))
+}
+
+/// The top edge of the buttons: messages go over it.
+pub fn keys_top(win: (u32, u32)) -> u32 {
+    Parts::of(win).keys[0].y as u32
+}
+
+/// The point `r` pixels from the middle of `of`, `degrees` clockwise from
+/// up.
+fn on_ring(of: Rect, r: i32, degrees: u16) -> (i32, i32) {
+    let a = f32::from(degrees).to_radians();
+    let (x, y) = of.centre();
+    let r = r as f32;
+    (
+        x + (a.sin() * r).round() as i32,
+        y - (a.cos() * r).round() as i32,
+    )
+}
+
+/// The display, with what is under `cursor` brighter.
+pub fn elements(view: &HelmView, win: (u32, u32), cursor: Option<(i32, i32)>) -> Vec<UiElement> {
+    let mut deck = Deck::new(win, cursor);
+    let parts = Parts::of(win);
+    ring(&mut deck, view, parts.ring);
+    top(&mut deck, view, parts.top);
+    flight(&mut deck, view, parts.left);
+    systems(&mut deck, view, parts.right);
+    keys(&mut deck, view, parts.keys);
+    let all = Rect::new(0, 0, win.0 as i32, win.1 as i32);
+    let dark = Shape {
+        second: see_through(theme::GLASS, 120),
+        ..Shape::of(all, Kind::Boot, theme::HOLO_BRIGHT)
+    };
+    deck.shape(dark);
+    deck.done()
+}
+
+/// `way`, one of the view's, as a heading in space.
+fn in_space(view: &HelmView, way: u16) -> u16 {
+    (way + 720 + view.heading - view.nose) % 360
+}
+
+/// The circle round the ship: the way it points and goes, and what is near.
+fn ring(deck: &mut Deck, view: &HelmView, r: Rect) {
+    let faint = see_through(theme::HOLO, 70);
+    let half = r.w as i32 / 2;
+    deck.shape(Shape::arc(r, (0, 360), 0, faint, faint).width(4));
+    let ticks = r.inset(deck.px(8), deck.px(8));
+    let dim = see_through(theme::HOLO, 110);
+    deck.shape(
+        Shape::arc(ticks, (0, 360), 0, dim, dim)
+            .width(20)
+            .pieces(72),
+    );
+    // Four headings, which turn as the ship does.
+    for quarter in [0, 90, 180, 270] {
+        let way = (quarter + 720 + view.nose - view.heading) % 360;
+        let (x, y) = on_ring(r, half - deck.px(28), way);
+        let (w, h) = (deck.px(40), deck.px(16));
+        let at = Rect::new(x - w / 2, y - h / 2, w, h);
+        deck.text(at, Align::Centre, 12, dim, format!("{quarter:03}"));
+    }
+    // Where the nose points: a bright piece of the ring, and its line.
+    let nose = Shape::arc(
+        r,
+        (view.nose as i16 - 9, 18),
+        1000,
+        theme::HOLO_BRIGHT,
+        faint,
+    );
+    deck.shape(nose.width(12).glow(deck.cut(9)));
+    let from = on_ring(r, half * 40 / 100, view.nose);
+    let to = on_ring(r, half - deck.px(18), view.nose);
+    deck.shape(Shape::line(from, to, see_through(theme::HOLO, 90)));
+    if let Some(course) = view.course {
+        let gone = Shape::arc(r, (course as i16 - 3, 6), 1000, theme::HEAT, faint);
+        deck.shape(gone.width(20).glow(deck.cut(12)));
+    }
+    for contact in &view.contacts {
+        let color = if contact.in_reach {
+            theme::HEAT
+        } else {
+            theme::HOLO
+        };
+        let (x, y) = on_ring(r, half, contact.bearing);
+        let s = deck.px(6);
+        let mark = Rect::new(x - s, y - s, 2 * s + 1, 2 * s + 1);
+        let cuts = [deck.cut(5); 4];
+        deck.shape(Shape::plate(mark, cuts, color, theme::GLASS).glow(deck.cut(8)));
+        let (w, h) = (deck.px(170), deck.px(16));
+        let leftwards = x < r.centre().0;
+        let (x, align) = if leftwards {
+            (x + deck.px(14), Align::Left)
+        } else {
+            (x - deck.px(14) - w, Align::Right)
+        };
+        deck.text(
+            Rect::new(x, y - h, w, h),
+            align,
+            13,
+            color,
+            contact.name.as_str(),
+        );
+        let far = format!("{} tiles", contact.distance);
+        deck.text(Rect::new(x, y, w, h), align, 12, theme::HOLO_DIM, far);
+    }
+}
+
+fn top(deck: &mut Deck, view: &HelmView, r: Rect) {
+    let cuts = [0, 0, deck.cut(20), deck.cut(20)];
+    let edge = see_through(theme::HOLO, 150);
+    deck.shape(Shape::plate(r, cuts, edge, theme::GLASS).glow(deck.cut(9)));
+    deck.shape(Shape::of(
+        r.inset(20, 2),
+        Kind::Scan,
+        see_through(theme::HOLO, 13),
+    ));
+    let half = r.h as i32 / 2;
+    let upper = Rect::new(r.x, r.y + deck.px(4), r.w as i32, half);
+    let lower = Rect::new(r.x, r.y + half, r.w as i32, half - deck.px(3));
+    deck.text(
+        upper,
+        Align::Centre,
+        17,
+        theme::HOLO_BRIGHT,
+        view.ship.to_uppercase(),
+    );
+    let (how, color) = match &view.docked_to {
+        Some(to) => (format!("DOCKED TO {}", to.to_uppercase()), theme::HOLO_DIM),
+        None => ("FREE FLIGHT".to_string(), theme::HEAT),
+    };
+    let line = format!("{how}  /  {}", view.place.to_uppercase());
+    deck.text(lower, Align::Centre, 12, color, line);
+}
+
+/// The dial of the way it points, and how fast it goes.
+fn flight(deck: &mut Deck, view: &HelmView, r: Rect) {
+    let r = deck.pane(r, "FLIGHT", "NAV-1");
+    let size = deck.px(172);
+    let dial = Rect::new(r.centre().0 - size / 2, r.y + deck.px(4), size, size);
+    let grid = see_through(theme::HOLO, 60);
+    deck.shape(Shape::of(dial, Kind::Grid { step: deck.cut(18) }, grid));
+    // How fast, round the outside: from the lower left to the lower right.
+    let off = see_through(theme::HOLO, 45);
+    let fast = Shape::arc(dial, (-130, 260), view.speed_permille, theme::HEAT, off);
+    deck.shape(fast.width(28).pieces(40).glow(deck.cut(8)));
+    let inner = dial.inset(deck.px(15), deck.px(15));
+    let thin = see_through(theme::HOLO, 120);
+    deck.shape(Shape::arc(inner, (0, 360), 0, thin, thin).width(4));
+    let nose = Shape::arc(
+        inner,
+        (view.nose as i16 - 14, 28),
+        1000,
+        theme::HOLO_BRIGHT,
+        off,
+    );
+    deck.shape(nose.width(16).glow(deck.cut(8)));
+    let (x, y) = dial.centre();
+    let across = |deck: &Deck, dy: i32, h: i32| {
+        Rect::new(x - deck.px(50), y + deck.px(dy), deck.px(100), deck.px(h))
+    };
+    let at = across(deck, -44, 14);
+    deck.text(at, Align::Centre, 11, theme::HOLO_DIM, "HEADING");
+    let at = across(deck, -30, 38);
+    let heading = format!("{:03}°", view.heading);
+    deck.text(at, Align::Centre, 32, theme::HOLO_BRIGHT, heading);
+    let at = across(deck, 12, 14);
+    let turn = match view.turning {
+        0 => "STEADY",
+        t if t < 0 => "← TURNING",
+        _ => "TURNING →",
+    };
+    deck.text(at, Align::Centre, 11, theme::HOLO, turn);
+    let row = |deck: &Deck, i: i32| {
+        let y = dial.bottom() + deck.px(8 + 24 * i);
+        Rect::new(r.x, y, r.w as i32, deck.px(20))
+    };
+    let at = row(deck, 0);
+    let fast = format!("{}%", view.speed_permille / 10);
+    deck.reading(at, "THRUST", &fast, theme::HEAT_BRIGHT);
+    let at = row(deck, 1);
+    let course = view
+        .course
+        .map_or("—".to_string(), |c| format!("{:03}°", in_space(view, c)));
+    deck.reading(at, "COURSE", &course, theme::HOLO_BRIGHT);
+    let at = row(deck, 2);
+    let near = view.contacts.first();
+    let near = near.map_or("nothing near".to_string(), |c| format!("{} t", c.distance));
+    deck.reading(at, "NEAREST", &near, theme::HOLO_BRIGHT);
+}
+
+/// The reactor, the power and the mining modules.
+fn systems(deck: &mut Deck, view: &HelmView, r: Rect) {
+    let r = deck.pane(r, "SYSTEMS", "ENG-1");
+    let row = |deck: &Deck, y: i32| Rect::new(r.x, r.y + deck.px(y), r.w as i32, deck.px(20));
+    let bar =
+        |deck: &Deck, y: i32| Rect::new(r.x, r.y + deck.px(y), r.w as i32 - deck.px(4), deck.px(9));
+    let wide = |(a, b): (u32, u32)| (u64::from(a), u64::from(b));
+    let at = row(deck, 0);
+    deck.reading(
+        at,
+        "DRIVE FUEL",
+        &format!("{} / {}", view.fuel.0, view.fuel.1),
+        theme::HOLO_BRIGHT,
+    );
+    let part = |(a, b): (u64, u64)| (a * 1000).checked_div(b).unwrap_or(0).min(1000) as u16;
+    let at = bar(deck, 22);
+    deck.meter(at, part(view.fuel), theme::HOLO);
+    let (used, made) = view.power;
+    let at = row(deck, 42);
+    let color = if used > made {
+        theme::HEAT_BRIGHT
+    } else {
+        theme::HOLO_BRIGHT
+    };
+    deck.reading(at, "POWER LOAD", &format!("{used} / {made}"), color);
+    let at = bar(deck, 64);
+    deck.meter(at, part(wide(view.power)), theme::HOLO);
+    let at = row(deck, 84);
+    let stored = match view.stored.1 {
+        0 => "none".to_string(),
+        _ => format!("{}%", part(wide(view.stored)) / 10),
+    };
+    deck.reading(at, "BATTERIES", &stored, theme::HOLO_BRIGHT);
+    let at = bar(deck, 106);
+    deck.meter(at, part(wide(view.stored)), theme::HOLO);
+    let at = row(deck, 134);
+    let (mining, color) = match view.mining {
+        None => ("not fitted", theme::HOLO_OFF),
+        Some(false) => ("off", theme::HOLO_DIM),
+        Some(true) => ("ON", theme::HEAT_BRIGHT),
+    };
+    deck.reading(at, "MINING", mining, color);
+    for (i, line) in view.mining_lines.iter().take(3).enumerate() {
+        let at = row(deck, 156 + 20 * i as i32);
+        deck.text(at, Align::Left, 13, theme::HOLO, line.as_str());
+    }
+    let at = row(deck, 226);
+    deck.reading(
+        at,
+        "CONTACTS",
+        &view.contacts.len().to_string(),
+        theme::HOLO_BRIGHT,
+    );
+    for (i, c) in view.contacts.iter().take(2).enumerate() {
+        let at = row(deck, 248 + 20 * i as i32);
+        let color = if c.in_reach { theme::HEAT } else { theme::HOLO };
+        deck.text(at, Align::Left, 13, color, c.name.as_str());
+        deck.text(
+            at,
+            Align::Right,
+            12,
+            theme::HOLO_DIM,
+            format!("{} t", c.distance),
+        );
+    }
+}
+
+fn keys(deck: &mut Deck, view: &HelmView, [dock, mine, nav, leave]: [Rect; 4]) {
+    if view.docked_to.is_some() {
+        deck.key(dock, ("UNDOCK", "Let go of the port", "F"), Key::Main);
+    } else {
+        match view.dock {
+            Ok(()) => deck.key(dock, ("DOCK", "Port in range", "F"), Key::Main),
+            Err(why) => deck.key(dock, ("DOCK", why, "F"), Key::Off),
+        }
+    }
+    let (note, look) = match view.mining {
+        None => ("No mining module", Key::Off),
+        Some(false) => ("Switched off", Key::Ready),
+        Some(true) => ("Switched on", Key::On),
+    };
+    deck.key(mine, ("MINING", note, "X"), look);
+    deck.key(nav, ("NAV MAP", "Pick a destination", "M"), Key::Ready);
+    deck.key(leave, ("STAND UP", "Leave the helm", "E"), Key::Ready);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::view::HelmContact;
+
+    fn view() -> HelmView {
+        HelmView {
+            ship: "Shuttle".to_string(),
+            place: "Asteroid belt".to_string(),
+            docked_to: None,
+            dock: Err("No free port in range"),
+            heading: 90,
+            nose: 0,
+            turning: 0,
+            speed_permille: 500,
+            course: Some(10),
+            fuel: (5, 20),
+            power: (40, 120),
+            stored: (0, 0),
+            mining: None,
+            mining_lines: Vec::new(),
+            contacts: vec![HelmContact {
+                name: "Station".to_string(),
+                bearing: 270,
+                distance: 40,
+                in_reach: false,
+            }],
+        }
+    }
+
+    fn says(view: &HelmView, words: &str) -> bool {
+        let drawn = elements(view, (1280, 720), None);
+        drawn.iter().any(|e| e.text() == Some(words))
+    }
+
+    #[test]
+    fn each_button_is_clicked_where_it_is_drawn() {
+        for win in [(1280, 720), (2176, 1224)] {
+            let parts = Parts::of(win);
+            for (r, key) in parts.keys.iter().zip(HelmKey::ALL) {
+                assert_eq!(key_at(win, r.centre()), Some(key));
+                assert!(covers(win, r.centre()));
+            }
+            let middle = parts.ring.centre();
+            assert_eq!(key_at(win, middle), None);
+            assert!(!covers(win, middle), "the world is seen in the ring");
+        }
+    }
+
+    #[test]
+    fn it_says_how_the_ship_stands_and_why_a_button_does_nothing() {
+        let mut view = view();
+        assert!(says(&view, "DOCK") && says(&view, "No free port in range"));
+        assert!(says(&view, "FREE FLIGHT  /  ASTEROID BELT"));
+        assert!(says(&view, "No mining module"));
+        assert!(says(&view, "100°"), "its course in space");
+        view.docked_to = Some("Station".to_string());
+        view.mining = Some(true);
+        assert!(says(&view, "UNDOCK") && says(&view, "Switched on"));
+        assert!(says(&view, "DOCKED TO STATION  /  ASTEROID BELT"));
+    }
+}

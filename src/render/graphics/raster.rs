@@ -42,6 +42,7 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
             .and_then(|(images, _)| images.image(heading)),
         ImageKey::SiteOverlay => assets.site_overlay.as_ref(),
         ImageKey::White
+        | ImageKey::Shape
         | ImageKey::Glow
         | ImageKey::Glyph(_)
         | ImageKey::TileGlow(..)

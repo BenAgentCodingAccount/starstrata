@@ -16,7 +16,7 @@ look and act alike. Change the look in one place, not per screen.
   can be, `theme.rs` has its colour, and `Rich` is a line with some words
   marked. See "What the colours mean".
 - **`UiElement::Menu`:** lists to pick from (the Escape menu, a right-click
-  menu, the helm). `MenuLook` says how it looks; `ui_draw/menu.rs` lays it out,
+  menu). `MenuLook` says how it looks; `ui_draw/menu.rs` lays it out,
   and the clicks read the same layout, so what is drawn is what is clicked.
 - **Layout and clicks share one function.** Each panel has a `layout` that both
   its drawing and its hit test use.
@@ -64,6 +64,24 @@ look and act alike. Change the look in one place, not per screen.
 - What is off is grey all over, and what is chosen, on its bright back, is
   plain.
 - In a list of one group only what differs from the group is coloured.
+
+## Consoles
+
+A ship's or a station's computer opens as a console: light on dark glass, thin
+lines and cut corners, blue for what is there and orange for what is on, moves
+or is the thing to do (`src/render/ui/console/`). `Deck` has the parts: panes,
+readings, meters, buttons. It grows with the window, by up to half.
+
+- **`Shape`** (`shape.rs`) is what glows: plates, dials, lines, meters. Each is
+  one quad, worked out pixel by pixel in `graphics/gpu/shape.wgsl`, and its
+  motion comes from the GPU's clock, so a moving console costs the CPU nothing.
+  `graphics/shape_pixels.rs` draws the same on the CPU, standing still.
+- **Motion is gentle:** a flicker of a fifth of a second as it opens, a slow
+  band drifting down the glass, and a soft throb on the button that matters now.
+- **The helm** is no window: it is up round the edges for as long as someone is
+  at a helm, and the ship is flown with it on. Its ring shows the nose (white),
+  the way the ship goes (orange) and the grids round it. Its buttons are
+  clicked, or pressed with the keys on them.
 
 ## The resource readout
 

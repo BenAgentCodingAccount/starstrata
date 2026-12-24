@@ -25,6 +25,10 @@ pub(super) fn elements(
     let cursor = handler.cursor.filter(|_| !ui.screens.any_open());
     let cursor = cursor.map(|(x, y)| pixel(window_to_fb(handler, backend, x as i32, y as i32)));
     let mut out = speed_buttons(ui.speed().factor(), width, cursor);
+    // The helm's display says the rest.
+    if engine.piloting().is_some() {
+        return out;
+    }
     out.push(level_badge(z, width));
     let player = engine.player();
     out.push(mode_badge(
@@ -36,7 +40,6 @@ pub(super) fn elements(
         out.extend(doing_badge(
             engine.resting(player),
             pulled.as_deref(),
-            engine.mining_lines(),
             width,
         ));
     }

@@ -77,16 +77,10 @@ pub fn overlay_badge(text: String, win_w: u32) -> UiElement {
 }
 
 /// What the player is doing, under the level badge in a window `win_w`
-/// wide: "Lying down" while they rest, "Pulling <name>" (`pulling`), and
-/// at a helm what the ship's `mining` modules do, a line each. `None` when
-/// there is nothing to say.
-pub fn doing_badge(
-    resting: bool,
-    pulling: Option<&str>,
-    mining: Vec<String>,
-    win_w: u32,
-) -> Option<UiElement> {
-    let mut lines = mining;
+/// wide: "Lying down" while they rest and "Pulling <name>" (`pulling`), a
+/// line each. `None` when there is nothing to say.
+pub fn doing_badge(resting: bool, pulling: Option<&str>, win_w: u32) -> Option<UiElement> {
+    let mut lines = Vec::new();
     if resting {
         lines.push("Lying down".to_string());
     }

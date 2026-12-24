@@ -20,7 +20,7 @@ pub use crew::{crew_move_system, crew_plan_system, flee};
 pub use damage::tile_damage_system;
 pub use dock::{board_system, dock_system};
 pub use fall::fall_system;
-pub use flight::flight_system;
+pub use flight::{flight_system, FLIGHT_SPEED};
 pub use interact::interact_system;
 pub use items::item_system;
 pub use movement::{face_system, movement_system};

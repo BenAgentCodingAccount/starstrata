@@ -15,6 +15,8 @@ use crate::render::graphics::frame::{RenderAssets, CLEAR_COLOR};
 use crate::render::graphics::tilemap_renderer::TileVisual;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
+use crate::render::ui::shape::{Kind, Shape};
+use crate::render::ui::UiElement;
 
 /// The frame on the GPU: what it shows and how it is drawn.
 #[derive(Debug)]
@@ -30,6 +32,8 @@ struct Uploaded {
     effects: Effects,
     /// Whether it moves with time ([`GpuCore::animating`]).
     animating: bool,
+    /// When the console on show came on, if there is one ([`Kind::Boot`]).
+    console_since: Option<f32>,
 }
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
@@ -124,7 +128,9 @@ impl GpuCore {
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("quad.wgsl"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("quad.wgsl").into()),
+            source: wgpu::ShaderSource::Wgsl(
+                concat!(include_str!("quad.wgsl"), include_str!("shape.wgsl")).into(),
+            ),
         });
 
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
@@ -427,7 +433,13 @@ impl GpuCore {
         self.queue.write_buffer(
             &self.globals,
             0,
-            &globals_bytes(camera, self.srgb_target, self.time, !assets.no_effects),
+            &globals_bytes(
+                camera,
+                self.srgb_target,
+                self.time,
+                !assets.no_effects,
+                self.uploaded.as_ref().and_then(|u| u.console_since),
+            ),
         );
         self.draw(camera, target);
         Ok(())
@@ -508,6 +520,14 @@ impl GpuCore {
                 .write_buffer(&self.instances, from as u64, changed);
         }
         let world_quads = &batch.quads[..batch.world_quads.min(batch.quads.len())];
+        let shapes = || {
+            snapshot.ui.iter().filter_map(|e| match e {
+                UiElement::Shape(shape) => Some(shape),
+                _ => None,
+            })
+        };
+        let since = self.uploaded.as_ref().and_then(|u| u.console_since);
+        let on = shapes().any(|s| s.kind == Kind::Boot);
         self.uploaded = Some(Uploaded {
             snapshot: snapshot.clone(),
             camera: camera.clone(),
@@ -519,7 +539,9 @@ impl GpuCore {
                 || batch.light.air_moving
                 || batch.light.flickering
                 // Working screens come to life (quad.wgsl's screen_life).
-                || world_quads.iter().rev().any(|q| q.image.is_screen()),
+                || world_quads.iter().rev().any(|q| q.image.is_screen())
+                || shapes().any(Shape::moves),
+            console_since: on.then(|| since.unwrap_or(self.time)),
             effects: std::mem::take(&mut batch.effects),
         });
         self.kept.reuse(batch.quads);
@@ -640,8 +662,15 @@ fn clear_color(srgb_target: bool) -> wgpu::Color {
 }
 
 /// The uniform block for `camera` (see `Globals` in `quad.wgsl`); `effects`
-/// is whether the world's shader effects are drawn.
-fn globals_bytes(camera: &Camera, srgb_target: bool, time: f32, effects: bool) -> [u8; 64] {
+/// is whether the world's shader effects are drawn, `console_since` when the
+/// console on show came on.
+fn globals_bytes(
+    camera: &Camera,
+    srgb_target: bool,
+    time: f32,
+    effects: bool,
+    console_since: Option<f32>,
+) -> [u8; 64] {
     let (w, h) = camera.viewport();
     let (cx, cy) = camera.position();
     let z = camera.zoom();
@@ -660,7 +689,7 @@ fn globals_bytes(camera: &Camera, srgb_target: bool, time: f32, effects: bool) -
         if srgb_target { 1.0 } else { 0.0 },
         time,
         if effects { 1.0 } else { 0.0 },
-        0.0,
+        console_since.unwrap_or(0.0),
         0.0,
         0.0,
     ];
@@ -680,10 +709,10 @@ mod tests {
         let mut camera = Camera::new(320, 240);
         camera.set_zoom(20.0);
         camera.set_position(5.0, 6.0);
-        let bytes = globals_bytes(&camera, true, 2.5, true);
+        let bytes = globals_bytes(&camera, true, 2.5, true, Some(1.5));
         let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!([f(0), f(3), f(4), f(5)], [20.0, 20.0, 5.0, 6.0]);
         assert_eq!([f(8), f(9), f(10), f(11)], [320.0, 240.0, 1.0, 2.5]);
-        assert_eq!(f(12), 1.0, "effects on");
+        assert_eq!([f(12), f(13)], [1.0, 1.5], "effects on, a console");
     }
 }

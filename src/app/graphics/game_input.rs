@@ -5,7 +5,7 @@ use starstrata::game::world::PlayerCommand;
 use starstrata::game::{GameEngine, MoveIntent};
 use starstrata::render::mouse::{ClickEffect, ContextMenu, LookScreen};
 use starstrata::render::snapshot::faced_site_menu;
-use starstrata::render::ui::{pick_up_pressed, BuildScreen, HelmScreen, PickUpStart};
+use starstrata::render::ui::{pick_up_pressed, BuildScreen, PickUpStart};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
@@ -54,13 +54,6 @@ pub(super) fn handle_game_input(
     }
     match input {
         I::Back => super::escape_input::open(handler, ui),
-        I::Interact if piloting => {
-            ui.screens.push(HelmScreen::open(
-                engine.piloted_grid_docked(),
-                engine.dock_check(),
-                engine.mining_switch(),
-            ));
-        }
         // A fabricator with nothing for them to do now says what it makes.
         // A sensor console shows the system map to who sits down at it.
         I::Interact => match engine.faced_idle_fabricator() {

@@ -14,6 +14,7 @@ mod frame;
 mod game_input;
 mod glue;
 mod held;
+mod helm_panel;
 mod inventory_panel;
 mod menu_input;
 mod menu_mouse;
@@ -115,6 +116,7 @@ fn route_inputs(
                 || top_hud::click(input, backend, handler, &mut ui.time)
                 || skills_panel::click(input, engine, backend, handler, ui)
                 || rts_bar::click(input, engine, backend, handler, ui)
+                || helm_panel::press(input, engine, backend, handler, ui)
                 || to_inventory(input, engine, backend, handler, ui)
                 || resource_panel::click(input, engine, backend, handler, ui)
                 || activity_panel::click(input, engine, backend, handler, ui))

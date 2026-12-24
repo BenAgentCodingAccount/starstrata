@@ -15,6 +15,7 @@ mod action_bar;
 pub mod activity;
 mod build;
 mod build_palette;
+pub mod console;
 mod death;
 mod debug_menu;
 mod escape;
@@ -28,6 +29,7 @@ mod pickup;
 mod prompt;
 mod rect;
 mod resource_counter;
+pub mod shape;
 mod skills;
 mod system_map;
 pub mod theme;
@@ -175,6 +177,8 @@ pub enum UiElement {
         radius: u32,
         raised: bool,
     },
+    /// A glowing plate, dial, line or the like ([`shape`]).
+    Shape(shape::Shape),
     /// One line of text along `rect`, in the middle of its height, cut
     /// short with "…" where it would not fit. Words of it that are
     /// something in particular ([`widgets::Ink`]) are in that colour, the

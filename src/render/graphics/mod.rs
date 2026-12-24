@@ -46,6 +46,9 @@ pub mod asset_loader;
 mod glyph_cache;
 
 #[cfg(feature = "graphics")]
+mod shape_pixels;
+
+#[cfg(feature = "graphics")]
 pub mod softbuffer_renderer;
 
 #[cfg(feature = "graphics")]

@@ -104,6 +104,24 @@ pub const CAUTION_HOVER: Rgba = (150, 107, 36, 255);
 /// The line round it.
 pub const CAUTION_EDGE: Rgba = WARN;
 
+// Consoles ([`super::console`]): light on dark glass.
+
+/// The glass of a pane, and of a button.
+pub const GLASS: Rgba = (6, 18, 32, 214);
+pub const GLASS_LIT: Rgba = (14, 46, 74, 220);
+/// Lines, bars and quiet words.
+pub const HOLO: Rgba = (72, 182, 255, 255);
+/// What is read: figures and titles.
+pub const HOLO_BRIGHT: Rgba = (206, 238, 255, 255);
+/// What a figure is of.
+pub const HOLO_DIM: Rgba = (122, 172, 208, 255);
+/// What can't be used now.
+pub const HOLO_OFF: Rgba = (88, 116, 140, 255);
+/// What is on, moves, or is the thing to do.
+pub const HEAT: Rgba = (255, 138, 42, 255);
+pub const HEAT_BRIGHT: Rgba = (255, 206, 150, 255);
+pub const HEAT_GLASS: Rgba = (74, 34, 10, 224);
+
 /// Text sizes, in hundredths of a pixel. A window's title.
 pub const TITLE: u32 = 1900;
 /// Most text.

@@ -4,7 +4,11 @@
 
 #[test]
 fn quad_shader_parses_and_validates() {
-    let source = include_str!("../../src/render/graphics/gpu/quad.wgsl");
+    // Joined as `core.rs` joins them.
+    let source = concat!(
+        include_str!("../../src/render/graphics/gpu/quad.wgsl"),
+        include_str!("../../src/render/graphics/gpu/shape.wgsl")
+    );
     let module = match naga::front::wgsl::parse_str(source) {
         Ok(m) => m,
         Err(e) => panic!("quad.wgsl does not parse:\n{}", e.emit_to_string(source)),
