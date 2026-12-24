@@ -68,7 +68,9 @@
 //                (default: nothing)
 //   gun:         for guns, what feeds it: Some((feed: Clip(item: id))) takes a
 //                magazine or power cell whole; Some((feed: Loose(item: id,
-//                holds: n))) is loaded with up to n rounds by hand
+//                holds: n))) is loaded with up to n rounds by hand;
+//                Some((feed: Own(holds: n, recharge_ticks: t))) has a charge
+//                nothing loads, a shot of it back every t ticks
 //                (default: not a gun). Also handling: what it changes of its
 //                size class's row in handling.ron, say
 //                handling: (one: (spread: Some(4000)), wield_ticks: Some(10))
@@ -77,7 +79,9 @@
 //                damage (0), kind, demolition_pct (100), stagger_ticks:
 //                ticks whoever it hits can't step (0), drops: Some(id) the
 //                item it leaves where it stops, casing: Some(id) the item
-//                left at the shooter's feet)
+//                left at the shooter's feet); pellets: how many
+//                shots one round is (1), and pellet_spread: how far they
+//                scatter, in hundredths of a degree (0)
 //   clip:        for magazines and power cells: Some((holds, round)). round:
 //                Some(id of the round loaded into it); without one it is a
 //                power cell, and holds is its shots. Made full; its mass_g
@@ -208,6 +212,16 @@
     (id: 91, name: "Foam Dart", sprite: "entities/items/foam_dart", held_sprite: "entities/held/foam_dart", max_stack: 20, mass_g: 2, volume_ml: 10, tags: ["ammo"]),
     (id: 92, name: "Ammo Box", sprite: "entities/items/ammo_box", held_sprite: "entities/held/ammo_box", max_stack: 1, mass_g: 100, volume_ml: 500, tags: ["ammo"], storage: Some((capacity_ml: 400, max_item_ml: 60, allows: ["ammo"])), starts_with: [(item: 90, count: 30), (item: 90, count: 30)]),
     (id: 93, name: "Spent Casing", sprite: "entities/items/casing", held_sprite: "entities/held/casing", max_stack: 50, mass_g: 5, volume_ml: 2),
+    (id: 106, name: "Rifle", sprite: "entities/items/rifle", held_sprite: "entities/held/rifle", max_stack: 1, mass_g: 3600, volume_ml: 4800, tags: ["weapon"], gun: Some((feed: Clip(item: 112), shot_ticks: 5, shot: (speed: 450, range: 45, damage: 34, kind: Brute, casing: Some(93))))),
+    (id: 107, name: "Laser Rifle", sprite: "entities/items/laser_rifle", held_sprite: "entities/held/laser_rifle", max_stack: 1, mass_g: 3200, volume_ml: 4500, tags: ["weapon"], gun: Some((feed: Clip(item: 89), handling: (one: (recoil: Some(0)), two: (recoil: Some(0))), shot_ticks: 6, shot: (speed: 1500, range: 40, damage: 26, kind: Burn)))),
+    (id: 108, name: "Shotgun", sprite: "entities/items/shotgun", held_sprite: "entities/held/shotgun", max_stack: 1, mass_g: 3300, volume_ml: 4200, tags: ["weapon"], gun: Some((feed: Loose(item: 115, holds: 6), handling: (two: (recoil: Some(500))), shot_ticks: 9, shot: (speed: 300, range: 12, damage: 11, kind: Brute, casing: Some(93)), pellets: 6, pellet_spread: 700))),
+    (id: 109, name: "Submachine Gun", sprite: "entities/items/submachine_gun", held_sprite: "entities/held/submachine_gun", max_stack: 1, mass_g: 2300, volume_ml: 1900, tags: ["weapon"], gun: Some((feed: Clip(item: 113), handling: (one: (spread: Some(400), recoil: Some(90), moving: Some(250)), two: (spread: Some(200), recoil: Some(50))), shot_ticks: 1, shot: (speed: 300, range: 24, damage: 13, kind: Brute, casing: Some(93))))),
+    (id: 110, name: "Antique Laser", sprite: "entities/items/antique_laser", held_sprite: "entities/held/antique_laser", max_stack: 1, mass_g: 900, volume_ml: 700, tags: ["weapon"], gun: Some((feed: Own(holds: 8, recharge_ticks: 60), handling: (one: (recoil: Some(0)), two: (recoil: Some(0))), shot_ticks: 5, shot: (speed: 1500, range: 30, damage: 30, kind: Burn)))),
+    (id: 111, name: "Plasma Cutter", sprite: "entities/items/plasma_cutter", held_sprite: "entities/held/plasma_cutter", max_stack: 1, mass_g: 1900, volume_ml: 1600, tags: ["tool", "weapon"], gun: Some((feed: Clip(item: 89), handling: (one: (spread: Some(100), recoil: Some(0)), two: (spread: Some(50), recoil: Some(0))), shot_ticks: 6, shot: (speed: 150, range: 3, damage: 35, kind: Burn, demolition_pct: 400)))),
+    (id: 112, name: "Rifle Magazine", sprite: "entities/items/rifle_magazine", held_sprite: "entities/held/rifle_magazine", max_stack: 1, mass_g: 150, volume_ml: 180, tags: ["ammo"], clip: Some((holds: 20, round: Some(114)))),
+    (id: 113, name: "SMG Magazine", sprite: "entities/items/smg_magazine", held_sprite: "entities/held/smg_magazine", max_stack: 1, mass_g: 120, volume_ml: 120, tags: ["ammo"], clip: Some((holds: 30, round: Some(90)))),
+    (id: 114, name: "Rifle Round", sprite: "entities/items/rifle_round", held_sprite: "entities/held/rifle_round", max_stack: 30, mass_g: 20, volume_ml: 8, tags: ["ammo"]),
+    (id: 115, name: "Shotgun Shell", sprite: "entities/items/shotgun_shell", held_sprite: "entities/held/shotgun_shell", max_stack: 20, mass_g: 40, volume_ml: 18, tags: ["ammo"]),
     (id: 94, name: "Glass Shard", sprite: "entities/items/glass_shard", held_sprite: "entities/held/glass_shard", max_stack: 10, mass_g: 60, volume_ml: 40, tags: ["glass"], sharp: Some((damage: 5, bleed: 10)), melee: Some((damage: 8, kind: Brute, cuts_user_pct: 50)), thrown: Some((damage: 6, kind: Brute))),
     (id: 95, name: "Fuel Canister", sprite: "entities/items/fuel_canister", held_sprite: "entities/held/fuel_canister", max_stack: 4, mass_g: 2000, volume_ml: 1000, tags: ["fuel"], burns: Some((ignite_temp: 52000, burn_ticks: 40, heat: 6000, oxygen: 1800)), explodes: Some((radius: 3, damage: 120, demolition_pct: 200, heat: 30000))),
     // Ores, only from asteroids (tiles.ron, the rocks' ores), and what a

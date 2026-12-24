@@ -3,14 +3,17 @@
 //! storage unit that, while it has power, puts a shot back into every
 //! power cell in it, loose or in a gun, each time that many ticks pass.
 //!
+//! A gun with a charge of its own (`GunFeed::Own`) gains a shot on its own
+//! beat, wherever it is.
+//!
 //! The beat comes from the saved tick count, so a recharger keeps no state
 //! of its own: one just filled waits at most one beat for its first shot.
 
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::ammo;
-use crate::game::defs::Defs;
+use super::ammo::{self, GunLoad};
+use crate::game::defs::{Defs, GunFeed};
 use crate::game::equipment::carried::contents;
 use crate::game::equipment::StorageUnit;
 use crate::game::grid::Grids;
@@ -19,12 +22,12 @@ use crate::game::schedule::TickCount;
 use crate::game::storage;
 use crate::game::world::Position;
 
-/// Recharge system: what lies in a powered recharger gains a shot on its
-/// beat. Runs after the guns, on this tick's power.
+/// Recharge system: what lies in a powered recharger, and a gun that charges
+/// itself, gains a shot on its beat. Runs after the guns, on this tick's power.
 pub fn recharge_system(world: &mut World) {
-    let beats = |ticks: u32| {
-        ticks > 0 && (world.resource::<TickCount>().0 + 1).is_multiple_of(u64::from(ticks))
-    };
+    let tick = world.resource::<TickCount>().0 + 1;
+    let beats = |ticks: u32| ticks > 0 && tick.is_multiple_of(u64::from(ticks));
+    charge_themselves(world, beats);
     // No kind beats on most ticks: then there is nothing to look for.
     if !(world.resource::<Defs>().tiles.iter()).any(|t| beats(t.recharge_ticks)) {
         return;
@@ -40,6 +43,23 @@ pub fn recharge_system(world: &mut World) {
         .collect();
     for item in charging {
         ammo::recharge(world, item);
+    }
+}
+
+/// Every gun with a charge of its own on whose beat this tick is gains a
+/// shot. One without a [`GunLoad`] was never fired: it is full.
+fn charge_themselves(world: &mut World, beats: impl Fn(u32) -> bool) {
+    let due: Vec<(Entity, u32)> = read::with::<GunLoad>(world)
+        .filter_map(|(e, _)| match ammo::gun_def(world, e.id())?.feed {
+            GunFeed::Own {
+                holds,
+                recharge_ticks,
+            } if beats(recharge_ticks) => Some((e.id(), holds)),
+            _ => None,
+        })
+        .collect();
+    for (gun, holds) in due {
+        ammo::add_shot(world, gun, holds);
     }
 }
 

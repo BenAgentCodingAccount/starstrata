@@ -89,8 +89,12 @@ impl ShotEffects {
                 let way = angle_on(engine, from, trace);
                 let (dx, dy) = rotate(TILE * 9 / 20, 0, way);
                 let at = (middle(from.x) + dx, middle(from.y) + dy);
-                let flash = self.placed(look, from, at, way, now);
-                self.flashes.push(flash);
+                // Pellets that leave together make one flash.
+                let lit = |f: &Placed<ShotLook>| (f.tile, f.start, f.what) == (from, now, look);
+                if !self.flashes.iter().any(lit) {
+                    let flash = self.placed(look, from, at, way, now);
+                    self.flashes.push(flash);
+                }
             }
             let hit = now + tick.mul_f64(f64::from(trace.until) / 65536.0);
             match trace.end {

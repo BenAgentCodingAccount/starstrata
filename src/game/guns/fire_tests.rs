@@ -22,6 +22,12 @@ const PISTOL: u16 = 85;
 const TASER: u16 = 86;
 const DART_GUN: u16 = 87;
 const DART: u16 = 91;
+const RIFLE: u16 = 106;
+const LASER_RIFLE: u16 = 107;
+const SHOTGUN: u16 = 108;
+const SMG: u16 = 109;
+const ANTIQUE: u16 = 110;
+const CUTTER: u16 = 111;
 const CASING: u16 = 93;
 /// Where the shooter stands, on a 40 by 20 floor.
 const FROM: (u16, u16) = (5, 10);
@@ -374,4 +380,104 @@ fn traces_tell_what_shots_did_last_tick_even_one_that_landed_at_once() {
     assert_eq!(trace.until, 32768);
     engine.tick();
     assert!(engine.shot_traces().is_empty());
+}
+
+/// What is loaded in the shooter's gun.
+fn load(engine: &GameEngine) -> super::GunLoad {
+    let player = engine.player().unwrap();
+    let equipment = engine.ecs.get::<Equipment>(player).unwrap();
+    let gun = equipment.get(EquipSlot::LeftHand).unwrap();
+    gun_load(&engine.ecs, gun).unwrap()
+}
+
+#[test]
+fn a_shell_is_six_pellets_that_scatter() {
+    let mut engine = range(SHOTGUN);
+    fire_at(&mut engine, 3000, 1050);
+    assert_eq!(flying(&engine), 6);
+    assert_eq!(load(&engine).fed, Some(5), "one shell");
+    assert_eq!(lying_items(&engine, CASING), [FROM]);
+    let mut ways: Vec<i64> = read::with::<Projectile>(&engine.ecs)
+        .map(|(_, shot)| shot.step.1)
+        .collect();
+    ways.sort_unstable();
+    ways.dedup();
+    assert!(ways.len() > 3, "apart: {ways:?}");
+    fly_out(&mut engine);
+}
+
+#[test]
+fn a_shell_point_blank_hits_with_every_pellet_and_from_afar_with_few() {
+    let taken = |x: u16| {
+        let mut engine = range(SHOTGUN);
+        let target = person(&mut engine, x, 10);
+        fire_at(&mut engine, i64::from(x) * 100 + 50, 1025);
+        fly_out(&mut engine);
+        hurt(&engine, target).iter().map(|h| h.1).sum::<u32>()
+    };
+    let pellet = Defs::builtin().item(SHOTGUN).unwrap();
+    let pellet = pellet.gun.as_ref().unwrap().shot.damage * 100;
+    // To the point: what the vacuum here does on top is far less.
+    assert_eq!(taken(6) / 100, 6 * pellet / 100);
+    assert!(taken(16) < 6 * pellet);
+}
+
+/// How many shots of `gun` break the `kind` next to the shooter, up to 40.
+fn shots_to_break(gun: u16, kind: TileKind) -> Option<usize> {
+    let mut engine = range(gun);
+    set_tile(&mut engine, 6, 10, kind);
+    for shot in 1..=40 {
+        let player = engine.player().unwrap();
+        let equipment = engine.ecs.get::<Equipment>(player).unwrap();
+        let held = equipment.get(EquipSlot::LeftHand).unwrap();
+        engine.ecs.entity_mut(held).remove::<super::GunLoad>();
+        engine.ecs.get_mut::<Stance>(player).unwrap().wait = 0;
+        fire_at(&mut engine, 650, 1050);
+        fly_out(&mut engine);
+        let grids = engine.ecs.resource::<Grids>();
+        let map = &grids.primary().level(0).unwrap().tile_map;
+        if map.tile(6, 10) != Some(kind) {
+            return Some(shot);
+        }
+    }
+    None
+}
+
+#[test]
+fn the_plasma_cutter_goes_through_walls_and_no_other_gun_does() {
+    // A cell of ten shots is enough for one wall.
+    let wall = shots_to_break(CUTTER, TileKind::Wall);
+    assert!(wall.is_some_and(|n| n <= 10), "{wall:?}");
+    assert!(shots_to_break(CUTTER, TileKind::Window).is_some());
+    for gun in [RIFLE, LASER_RIFLE, SHOTGUN, SMG, ANTIQUE] {
+        assert_eq!(shots_to_break(gun, TileKind::Wall), None, "{gun}");
+    }
+}
+
+#[test]
+fn the_plasma_cutter_reaches_three_tiles() {
+    for (x, reached) in [(8, true), (10, false)] {
+        let mut engine = range(CUTTER);
+        let target = person(&mut engine, x, 10);
+        fire_at(&mut engine, i64::from(x) * 100 + 50, 1025);
+        fly_out(&mut engine);
+        let burnt = engine.ecs.get::<Body>(target).unwrap();
+        let burnt = burnt.part(BodyPart::Chest).burn >= 1000; // less is the cold's
+        assert_eq!(burnt, reached, "{x}");
+    }
+}
+
+#[test]
+fn the_antique_laser_charges_itself_and_takes_nothing() {
+    let mut engine = range(ANTIQUE);
+    fire_at(&mut engine, 3000, 1050);
+    assert_eq!(load(&engine).fed, Some(7));
+    for want in [8, 8] {
+        for _ in 0..60 {
+            engine.tick();
+        }
+        assert_eq!(load(&engine).fed, Some(want), "never past full");
+    }
+    run(&mut engine, PlayerCommand::Reload);
+    assert_eq!(load(&engine).fed, Some(8));
 }

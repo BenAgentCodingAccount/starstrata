@@ -21,7 +21,8 @@ pub struct AmmoView {
     pub holds: u32,
     /// Whether a gun has a round in its chamber.
     pub chambered: bool,
-    /// The item kind that loads it (`None`: a power cell).
+    /// The item kind that loads it (`None`: a power cell, or a gun that
+    /// charges itself).
     pub takes: Option<u16>,
     /// Whether what loads it goes in whole (a magazine or cell in a gun).
     pub whole: bool,
@@ -72,7 +73,7 @@ impl GameEngine {
                 fed: load.fed,
                 holds: ammo::feed_holds(self.defs(), gun),
                 chambered: load.chambered,
-                takes: Some(gun.feed.item()),
+                takes: gun.feed.item(),
                 whole: matches!(gun.feed, GunFeed::Clip { .. }),
             });
         }

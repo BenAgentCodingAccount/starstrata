@@ -155,8 +155,12 @@ pub fn hit(world: &mut World, shot: &Shot, who: Entity, part: BodyPart, landed: 
     tell(world, news);
 }
 
-/// `shot`, over the tiles `names` gives a name to, hit nobody.
+/// `shot`, over the tiles `names` gives a name to, hit nobody. One pellet
+/// of several is not told of: the others may have hit.
 pub fn missed(world: &mut World, shot: &Shot, miss: Miss, name: &str) {
+    if shot.weapon.scatters(world.resource::<Defs>()) {
+        return;
+    }
     let (shooter, weapon) = who_and_what(world, shot);
     let meant = shot.meant.and_then(|m| by_id(world, m));
     let did = match meant {
