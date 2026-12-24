@@ -42,7 +42,9 @@ pub(super) fn refresh_alerts(engine: &GameEngine, ui: &mut UiState) {
 pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
     let tool = match ui.build.tool {
         BuildTool::None => None,
-        BuildTool::Place(_) | BuildTool::StockpileRect(_) => Some(BarTool::Build),
+        BuildTool::Place(_) | BuildTool::StockpileRect(_) | BuildTool::Paint(_) => {
+            Some(BarTool::Build)
+        }
         BuildTool::DeconstructRect => Some(BarTool::Deconstruct),
         BuildTool::CancelRect => Some(BarTool::Cancel),
     };
@@ -175,7 +177,7 @@ fn press(
         BarButton::Map => ui.screens.push(SystemMapScreen::open(engine, false)),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();
-            ui.screens.push(BuildPalette::open(engine));
+            ui.screens.push(BuildPalette::open(engine, ui.build.color));
         }
         BarButton::Tool(tool) => {
             let tool = if tool == BarTool::Deconstruct {

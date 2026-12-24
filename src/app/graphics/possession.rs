@@ -136,9 +136,10 @@ pub(super) fn handle_free_input(
             let fb = window_to_fb(handler, backend, x, y);
             super::build_mode::press(fb, engine, backend, ui);
         }
-        I::Build => ui
-            .screens
-            .push(super::build_palette::BuildPalette::open(engine)),
+        I::Build => {
+            let palette = super::build_palette::BuildPalette::open(engine, ui.build.color);
+            ui.screens.push(palette);
+        }
         I::MouseLeft { x, y } => {
             let (fx, fy) = window_to_fb(handler, backend, x, y);
             let Some(at) = camera(backend).map(|cam| cam.screen_to_world(fx, fy)) else {

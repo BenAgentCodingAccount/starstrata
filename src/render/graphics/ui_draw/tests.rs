@@ -594,6 +594,7 @@ fn a_sprite_icon_is_drawn_scaled_and_its_clear_pixels_left() {
         y: 2,
         size: 4,
         sprite: 5,
+        tint: None,
     };
     draw_ui(
         &[icon],

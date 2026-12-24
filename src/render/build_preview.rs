@@ -1,16 +1,19 @@
 //! What building would do, before it is done: each thing that would be
 //! planned as its ghost (`snapshot/ghosts.rs`), red where it can't go and
-//! amber where it could not be used, its front blocked; and
+//! amber where it could not be used, its front blocked;
+//! floor paint as it will look, outlined; and
 //! for the tools that take a box a see-through square on each tile, amber
 //! where something would be taken down or a blueprint cancelled. Drawn on
 //! each tile's own grid.
 
 use crate::game::blueprint::designate::Plan;
 use crate::game::construction::SiteAction;
-use crate::game::world::Position;
+use crate::game::heading::Heading;
+use crate::game::world::{Paint, Position};
 use crate::game::GameEngine;
 use crate::render::shots::place::layer_of;
 use crate::render::snapshot::{Color, Ghost, RenderSnapshot};
+use crate::render::sprite_registry::SpriteRegistry;
 use crate::render::square::square;
 
 /// How a tile of the preview looks.
@@ -90,6 +93,39 @@ pub fn push_build_preview(
     }
 }
 
+/// Draw how `floors` would be painted, outlined, each on its grid's layer
+/// if its level is in view.
+pub fn push_paint_preview(
+    snapshot: &mut RenderSnapshot,
+    engine: &GameEngine,
+    floors: &[(Position, Paint)],
+) {
+    let defs = engine.defs();
+    let sprites = SpriteRegistry::new(defs);
+    let rgb = |id| defs.paint.color(id).map(|d| d.color);
+    for &(at, paint) in floors {
+        let Some((layer, _)) = layer_of(snapshot, engine, at) else {
+            continue;
+        };
+        let ghost = |picture, (r, g, b): (u8, u8, u8), facing| Ghost {
+            at: at.xy(),
+            picture: Some(picture),
+            color: (r, g, b, 235),
+            facing: Some(facing),
+            front: None,
+            fill: None,
+            edge: Some(PreviewTile::Ok.colors().1),
+        };
+        let floor = paint.floor.and_then(rgb);
+        let floor = floor.map(|c| ghost(sprites.painted_plate(), c, Heading::N));
+        let marking = paint.marking.and_then(|m| {
+            let picture = sprites.paint_pattern(m.pattern)?;
+            Some(ghost(picture, rgb(m.color)?, m.turn))
+        });
+        layer.ghosts.extend(floor.into_iter().chain(marking));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -129,6 +165,24 @@ mod tests {
         let fill = |turned| plan_ghost(&engine, &engine.plan_line(at, at, machine, turned)[0]).fill;
         assert_eq!(fill(None), Some(PreviewTile::Remove.colors().0));
         assert_eq!(fill(Some(Heading::N)), None);
+    }
+
+    #[test]
+    fn paint_shows_in_its_colour_the_way_it_is_turned() {
+        use crate::game::engine::Brush;
+        let engine = GameEngine::new_with_test_room();
+        let at = Position::primary(4, 4);
+        let paint = &engine.defs().paint;
+        let (border, red) = (paint.patterns[0].id, &paint.colors[4]);
+        let plan = engine.plan_paint(at, at, Brush::Marking(border, red.id), Heading::W);
+        let mut snapshot = build_snapshot(&engine);
+        push_paint_preview(&mut snapshot, &engine, &plan);
+        let [ghost] = snapshot.ghosts[..] else {
+            panic!("one marking: {:?}", snapshot.ghosts);
+        };
+        let (r, g, b) = red.color;
+        assert_eq!((ghost.at, ghost.color), ((4, 4), (r, g, b, 235)));
+        assert_eq!(ghost.facing, Some(Heading::W));
     }
 
     #[test]

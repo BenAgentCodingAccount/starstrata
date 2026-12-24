@@ -15,7 +15,57 @@ fn view(rows: usize) -> PaletteView {
         icons: vec![Some(1); rows],
         selected: 0,
         most_rows: rows,
+        ..PaletteView::default()
     }
+}
+
+/// As [`view`], with fourteen colours, the third chosen.
+fn painted(rows: usize) -> PaletteView {
+    PaletteView {
+        swatches: (0..14).map(|i| (format!("Dye {i}"), (i, 0, 0))).collect(),
+        swatch: 2,
+        most_rows: rows + SWATCH_ROOM,
+        ..view(rows)
+    }
+}
+
+#[test]
+fn every_colour_is_a_square_of_its_own_over_the_things() {
+    for win in [(2176, 1224), (1280, 720), (1000, 600)] {
+        for rows in [1, 14] {
+            let v = painted(rows);
+            let at = layout(&v, win);
+            assert_eq!(at.swatches.len(), 14);
+            for (i, r) in at.swatches.iter().enumerate() {
+                let hit = palette_hit(&v, win, r.centre());
+                assert_eq!(hit, PaletteHit::Swatch(i), "{win:?}");
+                assert!(r.w >= 20 && r.right() <= at.window.right());
+            }
+            for (i, r) in at.rows.iter().enumerate() {
+                assert_eq!(palette_hit(&v, win, r.centre()), PaletteHit::Row(i));
+                assert!(r.y >= at.swatch_name.bottom() && r.bottom() <= at.hint.y);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_pictures_are_in_the_chosen_colour_and_a_pointed_one_is_named() {
+    let (v, win) = (painted(2), (1280, 720));
+    let named = |cursor| {
+        let drawn = palette_elements(&v, win, cursor);
+        let icons = drawn.iter().filter_map(|e| match e {
+            UiElement::Sprite { tint, .. } => Some(*tint),
+            _ => None,
+        });
+        assert!(icons.into_iter().all(|t| t == Some((2, 0, 0))));
+        let mut words = drawn.iter().filter_map(|e| e.text());
+        let said = words.find(|t| t.starts_with("Colour"));
+        said.map(String::from).unwrap()
+    };
+    assert_eq!(named(None), "Colour: Dye 2");
+    let fifth = layout(&v, win).swatches[5].centre();
+    assert_eq!(named(Some(fifth)), "Colour: Dye 5");
 }
 
 #[test]

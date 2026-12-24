@@ -254,6 +254,7 @@ fn row_elements(
             y: r.y + (ROW_H - ICON as i32) / 2,
             size: ICON,
             sprite,
+            tint: None,
         })
     };
     let mut out = Vec::new();

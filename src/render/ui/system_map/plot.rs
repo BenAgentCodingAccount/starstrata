@@ -81,6 +81,7 @@ pub fn elements(
         y: r.y,
         size: r.w,
         sprite: icons.get(MapIcon::Ship),
+        tint: None,
     }));
     out.extend(names(view, plot, chosen, &ships));
     out
@@ -176,6 +177,7 @@ fn site_mark(
                 y: r.y + inset,
                 size: r.w - 2 * inset as u32,
                 sprite: icons.get(MapIcon::of(kind)),
+                tint: None,
             });
         }
     }

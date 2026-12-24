@@ -523,13 +523,17 @@ impl Canvas for QuadCanvas<'_> {
         x: i32,
         y: i32,
         size: u32,
+        (r, g, b): (u8, u8, u8),
     ) {
         let (x, y, s) = (x as f32, y as f32, size as f32);
-        self.batch.quads.push(Quad::image(
-            Space::Screen,
-            [x, y, x + s, y + s],
-            ImageKey::Entity(id, Heading::S),
-        ));
+        self.batch.quads.push(Quad {
+            mul: [r, g, b, 255],
+            ..Quad::image(
+                Space::Screen,
+                [x, y, x + s, y + s],
+                ImageKey::Entity(id, Heading::S),
+            )
+        });
     }
 
     fn wants_coverage(&self, key: u64) -> bool {

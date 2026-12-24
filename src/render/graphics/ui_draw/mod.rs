@@ -86,11 +86,24 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                 let (size, color) = (*size as f32 / 100.0, Color::from(*color));
                 frame::draw_label(fb, font, *rect, *align, size, color, text)?;
             }
-            UiElement::Sprite { x, y, size, sprite } => {
+            UiElement::Sprite {
+                x,
+                y,
+                size,
+                sprite,
+                tint,
+            } => {
                 let image = sprites
                     .and_then(|s| s.images(*sprite))
                     .map(|(images, _)| images.south());
-                fb.draw_sprite(*sprite, image, *x, *y, *size);
+                fb.draw_sprite(
+                    *sprite,
+                    image,
+                    *x,
+                    *y,
+                    *size,
+                    tint.unwrap_or((255, 255, 255)),
+                );
             }
             UiElement::WorldDots { tiles, color } => {
                 let color = Color::from(*color);
