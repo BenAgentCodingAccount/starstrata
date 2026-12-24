@@ -126,11 +126,13 @@ mod tests {
     use crate::game::view::ThingKind;
     use crate::game::Defs;
 
-    /// The built-in defs with a worn picture on the hard hat (13) and a
-    /// held one on the wrench (1).
+    /// The built-in defs with a worn picture on just the hard hat (13) and
+    /// a held one on just the wrench (1).
     fn defs() -> Defs {
         let mut defs = Defs::builtin().clone();
         for d in &mut defs.items {
+            d.worn_sprite.clear();
+            d.held_sprite.clear();
             match d.id {
                 13 => d.worn_sprite = "entities/worn/hard_hat".into(),
                 1 => d.held_sprite = "entities/held/wrench".into(),

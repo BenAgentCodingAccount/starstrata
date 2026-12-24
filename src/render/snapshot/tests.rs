@@ -595,7 +595,8 @@ fn a_roof_is_lit_from_above_not_by_the_room_under_it() {
     let above = grid.level(1).unwrap().light.light(95, 76).level;
     let room = grid.level(0).unwrap().light.light(95, 76).level;
     assert!(room > above, "engineering is lit inside");
-    assert_eq!(below.light[idx], above);
+    let stars = 9 + DEPTH_DIM;
+    assert_eq!(below.light[idx], above.max(stars), "or by the stars");
 }
 
 #[test]
@@ -621,7 +622,8 @@ fn a_ship_below_is_seen_from_the_upper_deck_under_its_roof() {
     let (hx, hy) = crate::game::demo_scene::SHUTTLE_HELM;
     let idx = usize::from(hy) * ship.width as usize + usize::from(hx);
     assert!(deck.roof_at(idx), "a sealed ship shows its ceiling");
-    assert_eq!(deck.light[idx], 0, "nothing above it lights the ceiling");
+    let stars = 9 + DEPTH_DIM;
+    assert_eq!(deck.light[idx], stars, "only the stars light the ceiling");
 }
 
 #[test]

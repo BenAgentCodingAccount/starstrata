@@ -46,10 +46,10 @@ fn bad_files_say_what_is_wrong() {
     assert!(parse_with(&twice, "")
         .unwrap_err()
         .contains("item id 1 is used twice"));
-    let no_sheets = items.replace(
-        "(id: 4, name: \"Steel Sheet\", max_stack: 20, mass_g: 1000, volume_ml: 130, tags: [\"material\"], sprite: \"entities/items/steel_sheet\"),",
-        "",
-    );
+    let no_sheets: String = (items.lines())
+        .filter(|line| !line.trim_start().starts_with("(id: 4, "))
+        .map(|line| format!("{line}\n"))
+        .collect();
     assert!(parse_with(&no_sheets, "")
         .unwrap_err()
         .contains("costs item id 4"));

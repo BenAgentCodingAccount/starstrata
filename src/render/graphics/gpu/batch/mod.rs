@@ -50,6 +50,9 @@ pub enum ImageKey {
     /// A tile visual's image for a heading, by
     /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
     Tile(u8, Heading),
+    /// A tile visual's image joined to its neighbours, by its index and
+    /// side mask.
+    Joined(u8, u8),
     /// The image of a kind laid on the subfloor (`SubfloorKind as u8`),
     /// by side mask.
     Laid(u8, u8),
@@ -64,6 +67,8 @@ pub enum ImageKey {
     Glyph(u64),
     /// The glow mask of a [`Self::Tile`] image (see [`glow`]).
     TileGlow(u8, Heading),
+    /// The glow mask of a [`Self::Joined`] image.
+    JoinedGlow(u8, u8),
     /// The glow mask of an [`Self::Entity`] image (see [`glow`]).
     EntityGlow(SpriteId, Heading),
 }
@@ -73,7 +78,10 @@ impl ImageKey {
     pub fn is_glow(self) -> bool {
         matches!(
             self,
-            ImageKey::TileGlow(..) | ImageKey::EntityGlow(..) | ImageKey::Glow
+            ImageKey::TileGlow(..)
+                | ImageKey::JoinedGlow(..)
+                | ImageKey::EntityGlow(..)
+                | ImageKey::Glow
         )
     }
 

@@ -25,11 +25,15 @@ impl LightBlocks {
 
 impl TilemapRenderer {
     /// Whether tile `idx` (row-major) of `snapshot` blocks light: its kind
-    /// does and it is not open. A tile not in the snapshot blocks.
+    /// does and it is not open. A tile not in the snapshot blocks, and so
+    /// does a roof, all of one piece: no wall under it shows through.
     pub fn blocks_light(&self, snapshot: &RenderSnapshot, idx: usize) -> bool {
         let Some(&kind) = snapshot.tiles.get(idx) else {
             return true;
         };
+        if snapshot.roof_at(idx) {
+            return true;
+        }
         let state = snapshot.tile_states.get(idx).copied().flatten();
         kind_blocks_light(self.light_blocks.0[kind as usize], state)
     }

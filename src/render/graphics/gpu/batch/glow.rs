@@ -6,21 +6,31 @@
 //! unlit, so a screen or a lamp stays bright in the dark. The post pass
 //! blooms them (`gpu/post`).
 //!
-//! Only the viewer's own level glows, and only what is on: a machine
+//! Only the viewer's own level glows, and windows in the roofs seen from
+//! above; and only what is on: a machine
 //! switched off or unpowered, a dark lamp ([`crate::render::snapshot::PowerView::dark_lights`])
 //! and a wall light switched off (its off sprite has no mask) do not.
 
 use super::{ImageKey, Quad};
 use crate::game::heading::Heading;
 use crate::render::graphics::frame::RenderAssets;
-use crate::render::graphics::tilemap_renderer::TileVisual;
+use crate::render::graphics::tilemap_renderer::SpriteSlot;
 use crate::render::snapshot::SpriteId;
 
-/// The glow mask of tile visual `visual`'s image for `heading`, when it
-/// has one.
-pub fn tile_glow(assets: &RenderAssets, visual: TileVisual, heading: Heading) -> Option<ImageKey> {
-    assets.tilemap.tile_images(visual)?.glow(heading)?;
-    Some(ImageKey::TileGlow(visual.index() as u8, heading))
+/// The glow mask of tile image `slot`, when it has one.
+pub fn tile_glow(assets: &RenderAssets, slot: SpriteSlot) -> Option<ImageKey> {
+    let tilemap = &assets.tilemap;
+    match slot {
+        SpriteSlot::Tile(visual, heading) => {
+            tilemap.tile_images(visual)?.glow(heading)?;
+            Some(ImageKey::TileGlow(visual.index() as u8, heading))
+        }
+        SpriteSlot::Joined(visual, mask) => {
+            tilemap.joined_images(visual).glow(mask)?;
+            Some(ImageKey::JoinedGlow(visual.index() as u8, mask))
+        }
+        SpriteSlot::Laid(..) | SpriteSlot::Ledge(_) => None,
+    }
 }
 
 /// The glow mask of sprite `id`'s image for `heading`, when it has one.
@@ -47,6 +57,7 @@ mod tests {
     use super::*;
     use crate::game::Defs;
     use crate::render::graphics::gpu::batch::Space;
+    use crate::render::graphics::tilemap_renderer::TileVisual;
 
     fn assets() -> RenderAssets {
         let mut assets = RenderAssets::new();
@@ -58,13 +69,14 @@ mod tests {
     fn a_lamp_glows_and_a_floor_does_not() {
         let assets = assets();
         assert_eq!(
-            tile_glow(&assets, TileVisual::Lamp, Heading::S),
+            tile_glow(&assets, SpriteSlot::Tile(TileVisual::Lamp, Heading::S)),
             Some(ImageKey::TileGlow(
                 TileVisual::Lamp.index() as u8,
                 Heading::S
             ))
         );
-        assert_eq!(tile_glow(&assets, TileVisual::Floor, Heading::S), None);
+        let floor = SpriteSlot::Tile(TileVisual::Floor, Heading::S);
+        assert_eq!(tile_glow(&assets, floor), None);
     }
 
     /// The demo's frame round its reactor, and the snapshot it is of.

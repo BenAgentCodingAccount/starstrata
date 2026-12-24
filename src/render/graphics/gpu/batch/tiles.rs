@@ -58,6 +58,7 @@ pub fn push_tiles(
         light,
         glow,
     } = at;
+    let roof_glow = !assets.no_effects;
     if snapshot.width == 0 || snapshot.height == 0 {
         return;
     }
@@ -135,14 +136,16 @@ pub fn push_tiles(
                 quad.pose = tp;
                 quad.light = per_pixel;
             }
-            if glow && !look.dim && look.band.is_none() {
-                if let TileSource::Sprite(SpriteSlot::Tile(visual, heading)) = look.source {
+            let idx = ty as usize * snapshot.width as usize + tx as usize;
+            let glows = glow || (roof_glow && snapshot.roof_at(idx));
+            if glows && !look.dim && look.band.is_none() {
+                if let TileSource::Sprite(slot) = look.source {
                     let shining = snapshot
                         .power
                         .dark_lights
                         .binary_search(&(tx as u16, ty as u16))
                         .is_err();
-                    if let Some(key) = tile_glow(assets, visual, heading).filter(|_| shining) {
+                    if let Some(key) = tile_glow(assets, slot).filter(|_| shining) {
                         quads.push(glow_quad(&quads[first], key));
                     }
                 }
@@ -178,6 +181,7 @@ pub(super) fn slot_quad(
 ) -> Quad {
     let image = match slot {
         SpriteSlot::Tile(visual, heading) => ImageKey::Tile(visual.index() as u8, heading),
+        SpriteSlot::Joined(visual, mask) => ImageKey::Joined(visual.index() as u8, mask),
         SpriteSlot::Laid(kind, mask) => ImageKey::Laid(kind as u8, mask),
         SpriteSlot::Ledge(mask) => ImageKey::Ledge(mask),
     };

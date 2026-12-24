@@ -282,9 +282,18 @@ fn space_layer(mut layer: RenderSnapshot) -> RenderSnapshot {
     layer
 }
 
+/// The light level a roof is drawn at with nothing else to light it: the
+/// stars are enough to see a hull by.
+const STARLIGHT: u8 = 9;
+
+/// The light a window needs behind it to be seen shining from outside.
+const SHINES_OUT: u8 = 4;
+
 /// Give each roof drawn on `layer` (level `z`, `depth` levels down) the
-/// light of the tile above it, on level `z + 1`: a ceiling is lit from
-/// above, never by the room under it.
+/// light of the tile above it, on level `z + 1`, and at least
+/// [`STARLIGHT`]: a ceiling is lit from above, never by the room under it.
+/// A window in it with a dark room behind joins the dark lights: it does
+/// not shine out.
 fn light_roofs_from_above(
     engine: &GameEngine,
     grid: GridId,
@@ -296,18 +305,28 @@ fn light_roofs_from_above(
     // Above a grid's highest level is empty space, which nothing lights.
     let above = engine.grids().get(grid).and_then(|g| g.level(z + 1));
     let width = layer.width as usize;
+    let starlight = STARLIGHT + layer.depth * DEPTH_DIM;
+    let mut dark = Vec::new();
     for (idx, _) in roofs.iter().enumerate().filter(|(_, roof)| **roof) {
         if see_depth.get(idx) != Some(&layer.depth) {
             continue;
         }
         let (x, y) = ((idx % width) as u16, (idx / width) as u16);
         if let Some(level) = layer.light.get_mut(idx) {
-            *level = above.map_or(0, |a| a.light.light(x, y).level);
+            if *level < SHINES_OUT && layer.tiles.get(idx) == Some(&TileKind::Window) {
+                dark.push((x, y));
+            }
+            let lit = above.map_or(0, |a| a.light.light(x, y).level);
+            *level = lit.max(starlight);
         }
         // Lit from above: its hue is not worked out here.
         if let Some(hue) = layer.light_hue.get_mut(idx) {
             *hue = [255; 3];
         }
+    }
+    if !dark.is_empty() {
+        layer.power.dark_lights.extend(dark);
+        layer.power.dark_lights.sort_unstable();
     }
 }
 

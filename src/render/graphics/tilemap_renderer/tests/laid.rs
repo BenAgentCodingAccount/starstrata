@@ -87,14 +87,12 @@ fn cable_mask_on_demo_snapshot() {
 }
 
 #[test]
-fn laid_variant_file_names() {
-    assert_eq!(laid_variant_file_name("cable", 0), "cable_none.png");
-    assert_eq!(laid_variant_file_name("cable", 5), "cable_ns.png");
-    assert_eq!(laid_variant_file_name("cable", 10), "cable_ew.png");
-    assert_eq!(laid_variant_file_name("pipe", 15), "pipe_nesw.png");
-    let names: Vec<String> = (0..16)
-        .map(|m| laid_variant_file_name("cable", m))
-        .collect();
+fn mask_file_names() {
+    assert_eq!(mask_file_name("cable", 0), "cable_none.png");
+    assert_eq!(mask_file_name("cable", 5), "cable_ns.png");
+    assert_eq!(mask_file_name("cable", 10), "cable_ew.png");
+    assert_eq!(mask_file_name("pipe", 15), "pipe_nesw.png");
+    let names: Vec<String> = (0..16).map(|m| mask_file_name("cable", m)).collect();
     let uniq: std::collections::HashSet<_> = names.iter().collect();
     assert_eq!(uniq.len(), 16, "all 16 variant names must differ");
 }

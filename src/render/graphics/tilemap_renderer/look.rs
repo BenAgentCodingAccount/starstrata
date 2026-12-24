@@ -66,13 +66,15 @@ impl TilemapRenderer {
         self.ledges.get(mask)
     }
 
-    /// A subfloor kind's images or the ledges, each by side mask.
+    /// The images of what is picked by side mask: joined tiles, a subfloor
+    /// kind's, the ledges.
     pub(super) fn mask_set(&self, slot: SpriteSlot) -> Option<(&MaskSprites, u8)> {
         match slot {
             SpriteSlot::Laid(kind, mask) => {
                 self.laid.get(kind as usize).map(|art| (&art.sprites, mask))
             }
             SpriteSlot::Ledge(mask) => Some((&self.ledges, mask)),
+            SpriteSlot::Joined(visual, mask) => Some((&self.joined[visual.index()], mask)),
             SpriteSlot::Tile(..) => None,
         }
     }
@@ -96,7 +98,8 @@ impl TilemapRenderer {
     /// - An unpowered machine uses `machine_off.png`; without it, the machine's
     ///   normal look with a dark overlay (`dim`).
     /// - Any other tile uses its visual's sprite, else its colour style (doors
-    ///   and airlocks by state). A kind drawn per heading uses the image for
+    ///   and airlocks by state). One that joins its neighbours uses the image
+    ///   for its sides ([`Self::joined_images`]); a kind drawn per heading uses the image for
     ///   the tile's heading ([`HeadingImages::pick`]), maybe mirrored.
     /// - A tile tinted by the F5 overlay is drawn unlit (level 15).
     pub fn tile_look(
@@ -139,15 +142,8 @@ impl TilemapRenderer {
 
         // A room seen from above through Space shows only its roof.
         if snapshot.roof_at(idx) {
-            let source = match &self.tile_sprites[TileVisual::Roof.index()] {
-                Some(images) => TileSource::Sprite(SpriteSlot::Tile(
-                    TileVisual::Roof,
-                    images.pick(Heading::default()).image,
-                )),
-                None => TileSource::Style(self.roof_style),
-            };
             return TileLook {
-                source,
+                source: self.roof_source(snapshot, tx, ty, turns),
                 level: drawn_level(snapshot, idx),
                 band: None,
                 dim: false,
@@ -204,7 +200,13 @@ impl TilemapRenderer {
         let base_visual = visual;
 
         let mut flip_x = false;
-        let source = if let Some(images) = &self.tile_sprites[base_visual.index()] {
+        let joined = self.is_joined(base_visual).then(|| {
+            let mask = turn_mask(self.join_mask(snapshot, tx, ty), turns);
+            self.joined_slot(base_visual, mask)
+        });
+        let source = if let Some(slot) = joined.flatten() {
+            TileSource::Sprite(slot)
+        } else if let Some(images) = &self.tile_sprites[base_visual.index()] {
             let pick = images.pick(snapshot.heading_at(tx, ty).turned(turns));
             flip_x = pick.flip_x;
             TileSource::Sprite(SpriteSlot::Tile(base_visual, pick.image))
@@ -296,6 +298,8 @@ pub fn unpowered_machines(snapshot: &RenderSnapshot) -> HashSet<(u32, u32)> {
 pub enum SpriteSlot {
     /// A tile visual's image for a heading.
     Tile(TileVisual, Heading),
+    /// A tile visual's image joined to its neighbours, for a side mask.
+    Joined(TileVisual, u8),
     /// The image of a kind laid on the subfloor, for a side mask.
     Laid(SubfloorKind, u8),
     /// The open-space ledge overlay for a side mask.

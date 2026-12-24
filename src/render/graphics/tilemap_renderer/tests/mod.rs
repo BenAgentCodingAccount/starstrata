@@ -10,6 +10,7 @@ use image::save_buffer;
 use std::path::PathBuf;
 use tempfile::tempdir;
 
+mod joined;
 mod laid;
 
 #[test]
@@ -104,11 +105,11 @@ fn load_tile_sprites_missing_dir_nine_warnings_no_panic() {
     let missing = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("does_not_exist_tiles");
     let mut renderer = TilemapRenderer::new();
     let warnings = renderer.load_tile_sprites(&missing, Defs::builtin());
-    // The unpowered machine, refinery, fabricator and sensor console and the roof are optional and Open names no
+    // The unpowered machine, refinery, fabricator and sensor console and the four roofs are optional and Open names no
     // picture, so a missing directory warns once per other visual.
     assert_eq!(
         warnings.len(),
-        TileVisual::ALL.len() - 6,
+        TileVisual::ALL.len() - 9,
         "missing directory warns once per required visual"
     );
     // No sprite should be loaded; all tiles fall back to their color style.

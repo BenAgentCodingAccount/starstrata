@@ -29,6 +29,9 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
         ImageKey::Tile(i, heading) => TileVisual::ALL
             .get(i as usize)
             .and_then(|v| assets.tilemap.tile_image(*v, heading)),
+        ImageKey::Joined(i, mask) => TileVisual::ALL
+            .get(i as usize)
+            .and_then(|v| assets.tilemap.joined_images(*v).get(mask)),
         ImageKey::Laid(kind, mask) => crate::game::world::SubfloorKind::ALL
             .get(usize::from(kind))
             .and_then(|&k| assets.tilemap.laid_sprite(k, mask)),
@@ -42,6 +45,7 @@ pub fn image_sprite(assets: &RenderAssets, key: ImageKey) -> Option<&Sprite> {
         | ImageKey::Glow
         | ImageKey::Glyph(_)
         | ImageKey::TileGlow(..)
+        | ImageKey::JoinedGlow(..)
         | ImageKey::EntityGlow(..) => None,
     }
 }

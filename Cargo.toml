@@ -62,5 +62,9 @@ required-features = ["graphics"]
 name = "bench_atmos"
 
 [[example]]
+name = "render_scene"
+required-features = ["graphics"]
+
+[[example]]
 name = "gpu_compare"
 required-features = ["graphics"]
