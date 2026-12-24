@@ -24,16 +24,15 @@ pollster = { version = "1.0.3", optional = true }
 # (about 2 GB per rebuild). Dependencies carry none; our own code keeps file
 # and line numbers, so panics and backtraces still point at the source. For
 # a debugger session with variables, set `debug = true` locally.
+#
+# Optimised a little: this is the build `cargo run` plays. Unoptimised, a
+# frame took 26 ms of CPU work, not 1.6 (`examples/bench_frame.rs`); a rebuild
+# after an edit takes about a second more.
 [profile.dev]
+opt-level = 1
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
-debug = false
-
-# The simulation lives in it: optimised, a tick of a debug build takes a
-# third less, in play and in the tests.
-[profile.dev.package.bevy_ecs]
-opt-level = 1
 debug = false
 
 [features]
@@ -53,6 +52,10 @@ required-features = ["graphics"]
 
 [[example]]
 name = "render_demo_png"
+required-features = ["graphics"]
+
+[[example]]
+name = "bench_frame"
 required-features = ["graphics"]
 
 [[example]]
