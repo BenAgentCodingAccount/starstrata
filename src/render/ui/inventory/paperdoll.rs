@@ -14,7 +14,7 @@ use crate::game::equipment::EquipSlot;
 use crate::render::ui::Rect;
 
 /// Width of one slot box, in pixels.
-pub const BOX_W: u32 = 156;
+pub const BOX_W: u32 = 158;
 /// Height of one slot box.
 pub const BOX_H: u32 = 54;
 /// Space between boxes.

@@ -347,6 +347,31 @@ mod tests {
         }
     }
 
+    /// The table windows make room by is near the font itself, and the font
+    /// has every sign the windows use.
+    #[test]
+    fn the_width_table_is_the_fonts() {
+        use crate::render::ui::widgets::text_width;
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let font = FontRenderer::new(font_bytes).unwrap();
+        for text in [
+            "Undock the shuttle from the station",
+            "RAVI FALK (ENGINEER)",
+            "Steel Sheet 1,250 / 3,000  47%",
+            "Fuel and batteries",
+        ] {
+            let real = font.measure_text(text, 16.0).0 as i32;
+            let table = text_width(text, 1600);
+            assert!(
+                (real - table).abs() <= real / 40 + 1,
+                "{text}: {table} for {real}"
+            );
+        }
+        for sign in "·—–…°×−→←↑↓▲▼±é".chars() {
+            assert!(font.font.has_glyph(sign), "{sign}");
+        }
+    }
+
     #[test]
     fn even_line_height() {
         let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
