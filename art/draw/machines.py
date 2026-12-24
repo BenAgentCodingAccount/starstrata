@@ -1,0 +1,320 @@
+"""Machines: cabinets on the deck. Facing south shows the front, facing
+north the back, facing east the side with the front on the right edge."""
+from random import Random
+
+from kit import *
+
+
+def cabinet(c, ramp, x0=3, x1=29, y0=3, yt=11, y1=29, base=3):
+    """The body: its top, lit, above the side towards us."""
+    c.add(box(x0, y0, x1, yt + 3, 1.6), ramp, base + 1, round=1.2)
+    c.add(box(x0, yt, x1, y1, 1), ramp, base, round=1.3)
+    return c
+
+
+def screen(c, x, y, w, h, rows=(), key=None, back=None):
+    """A glass panel let into something, with what it shows lit."""
+    c.rect(x - 1, y - 1, w + 2, h + 2, INK)
+    c.rect(x, y, w, h, back or on(TEAL[1]))
+    if rows:
+        c.rows(x, y, rows, key)
+
+
+def vents(c, x, y, w, n, ramp, step=2):
+    for i in range(n):
+        c.rect(x, y + i * step, w, 1, ramp[1])
+        if step > 2:
+            c.rect(x, y + i * step + 1, w, 1, ramp[4])
+
+
+def feet(c, x0=5, x1=27, y=29):
+    c.rect(x0, y, 3, 1, INK).rect(x1 - 3, y, 3, 1, INK)
+
+
+T = {"g": on(GREEN[5]), "t": on(TEAL[5]), "T": on(TEAL[3]), "b": on(BLUE[5]), "w": on(WHITE[6]),
+     "y": on(YELLOW[4]), "o": on(ORANGE[4]), "r": on(RED[4])}
+
+
+def machine(c, h, lit=True):
+    cabinet(c, BLUE, base=2)
+    if h == "s":
+        if lit:
+            screen(c, 6, 14, 13, 7, [".............", ".tt.......t..", "...t..t..t.t.", "....tt.tt...t",
+                                      ".............", ".TTTTTT.TTT..", "............."], T)
+            c.dot(on(GREEN[5]), (23, 14)).dot(on(YELLOW[4]), (25, 14))
+        else:
+            screen(c, 6, 14, 13, 7, back=GUN[1])
+            c.dot(GUN[2], (23, 14), (25, 14))
+        c.rect(22, 17, 5, 1, BLUE[1]).rect(22, 19, 5, 1, BLUE[1])
+        vents(c, 6, 24, 20, 2, BLUE)
+    elif h == "n":
+        c.add(box(6, 14, 14, 26, .6), BLUE, 1, round=1)
+        vents(c, 7, 16, 6, 5, GUN)
+        c.add(line(19, 5, 19, 20, 1.6), STEEL, 4, round=1.4)
+        c.add(line(24, 5, 24, 25, 1.6), STEEL, 4, round=1.4)
+        c.rect(17, 14, 9, 1, STEEL[2])
+        c.rect(5, 5, 9, 2, on(TEAL[3]) if lit else GUN[1])
+    else:
+        vents(c, 6, 15, 9, 5, BLUE)
+        c.rect(24, 12, 1, 16, BLUE[0])
+        c.rect(26, 14, 2, 7, on(TEAL[4]) if lit else GUN[1])
+        c.dot(on(GREEN[5]) if lit else GUN[2], (26, 24))
+        c.rect(17, 14, 5, 4, BLUE[1]).rect(18, 15, 3, 2, YELLOW[3])
+    feet(c)
+
+
+def helm(c, h):
+    """The pilot's desk: a bank of screens over a yoke."""
+    if h == "s":
+        c.add(box(2, 3, 30, 17, 2), GUN, 3, round=1.6)
+        screen(c, 4, 6, 7, 7, [".......", "..bbb..", ".b...b.", ".b.w.b.", ".b...b.", "..bbb..", "......."], T, on(BLUE[1]))
+        screen(c, 13, 6, 6, 7, ["......", ".gg...", "...g..", ".g..g.", "..gg..", "......"], T, on(GREEN[1]))
+        screen(c, 21, 6, 7, 7, [".......", ".oo.o..", ".oo.oo.", ".oo.oo.", ".oooooo", "......."], T, on(ORANGE[0]))
+        c.add(poly((3, 17), (29, 17), (31, 26), (1, 26)), STEEL, 3, round=1.4)
+        c.add(box(1, 25, 31, 29.4, 1), GUN, 3, round=1.2)
+        c.add(cut(ellipse(16, 21.4, 5, 3.6), ellipse(16, 20.6, 3, 1.9)), GUN, 4, round=1)
+        for i, k in enumerate((RED, YELLOW, GREEN)):
+            c.rect(5 + i * 2, 20, 1, 2, k[4])
+        c.rect(23, 19, 5, 1, GUN[1]).rect(23, 21, 5, 1, GUN[1]).dot(on(TEAL[5]), (24, 23), (26, 23))
+    elif h == "n":
+        c.add(box(1, 3, 31, 10, 1.6), STEEL, 4, round=1.2)
+        c.add(box(2, 8, 30, 29, 1.6), GUN, 3, round=1.6)
+        c.rect(5, 4, 22, 1, on(BLUE[4]))
+        for x in (5, 17):
+            c.add(box(x, 12, x + 10, 24, .6), GUN, 2, round=1)
+            vents(c, x + 2, 14, 6, 4, GUN)
+        c.add(line(16, 24, 16, 29, 1.4), YELLOW, 3, round=1)
+    else:
+        c.add(poly((14, 12), (30, 17), (30, 24), (14, 24)), STEEL, 4, round=1.4)
+        c.add(box(3, 3, 16, 24, 1.6), GUN, 3, round=1.6)
+        c.rect(14, 6, 2, 13, on(BLUE[4])).rect(14, 11, 2, 1, GUN[1])
+        c.add(box(3, 23, 30, 29.4, 1), GUN, 3, round=1.2)
+        vents(c, 5, 9, 6, 5, GUN)
+        c.add(line(22, 18, 23, 12.6, 1), GUN, 4, round=.8)
+        c.add(line(20.6, 12, 25.4, 13, 1.2), GUN, 4, round=1)
+        c.dot(on(RED[4]), (27, 20)).dot(on(TEAL[5]), (25, 20))
+
+
+def sensor_console(c, h, lit=True):
+    """A round scope with a sweep across it."""
+    if h == "s":
+        c.add(box(3, 3, 29, 21, 2), GUN, 4, round=1.6)
+        c.add(circle(12.5, 12, 7.4), INKR, 0, round=0)
+        c.flat(circle(12.5, 12, 6.6), on(GREEN[0]) if lit else GUN[1])
+        if lit:
+            c.flat(ring(12.5, 12, 5.6, .9), on(GREEN[2]))
+            c.flat(ring(12.5, 12, 2.6, .8), on(GREEN[2]))
+            c.flat(poly((12.5, 12), (18, 8), (15.4, 5.6)), on(GREEN[3]))
+            c.flat(line(12.5, 12, 17, 7.6, .55), on(GREEN[6]))
+            c.dot(on(YELLOW[5]), (9, 14), (15, 15), (10, 8))
+        for i in range(4):
+            c.rect(22, 6 + i * 3, 5, 2, on((GREEN, GREEN, ORANGE, GREEN)[i][4 - i % 2]) if lit else GUN[1])
+        c.add(poly((4, 21), (28, 21), (30, 27), (2, 27)), STEEL, 3, round=1.2)
+        c.add(box(2, 26, 30, 29.4, 1), GUN, 3, round=1)
+        for x in range(6, 26, 3):
+            c.rect(x, 23, 2, 1, GUN[1]).rect(x - 1, 25, 2, 1, GUN[1])
+    elif h == "n":
+        c.add(box(2, 3, 30, 10, 1.6), GUN, 5, round=1.2)
+        c.add(box(3, 8, 29, 29, 1.6), GUN, 4, round=1.6)
+        c.rect(6, 4, 12, 1, on(GREEN[4]) if lit else GUN[2])
+        c.add(circle(12.5, 17, 6), GUN, 3, round=1.4)
+        c.add(circle(12.5, 17, 3), GUN, 2, round=1)
+        vents(c, 21, 13, 6, 6, GUN)
+    else:
+        c.add(poly((14, 14), (30, 19), (30, 25), (14, 25)), STEEL, 4, round=1.4)
+        c.add(box(3, 3, 16, 25, 1.6), GUN, 4, round=1.6)
+        c.rect(14, 6, 2, 13, on(GREEN[4]) if lit else GUN[1])
+        c.add(box(3, 24, 30, 29.4, 1), GUN, 3, round=1.2)
+        vents(c, 5, 10, 6, 5, GUN)
+        c.dot(GUN[1], (20, 19), (22, 20), (24, 20), (26, 21), (21, 22), (24, 23))
+
+
+INKR = [INK] * 7
+
+
+def battery(c, h):
+    """A rack of cells."""
+    cabinet(c, GUN, base=4)
+    if h == "e":
+        for y in (14, 19, 24):
+            c.rect(5, y, 18, 3, GUN[1]).rect(5, y, 18, 1, GUN[0])
+            for x in range(6, 22, 4):
+                c.rect(x, y + 1, 3, 1, on(GREEN[4]))
+        c.rect(26, 13, 2, 14, YELLOW[3]).rect(26, 13, 2, 1, YELLOW[5])
+    else:
+        for x in (5, 11, 17, 23):
+            c.rect(x - 1, 13, 6, 14, GUN[0])
+            c.rect(x, 14, 4, 12, GUN[2]).rect(x, 14, 1, 12, GUN[4])
+            if h == "s":
+                for y in range(16, 26, 2):
+                    c.rect(x + 1, y, 2, 1, on(GREEN[5 if y > 17 else 3]))
+            else:
+                c.rect(x + 1, 15, 2, 2, ORANGE[4])
+                c.rect(x + 1, 24, 2, 1, STEEL[4])
+        if h == "n":
+            c.add(line(6, 20, 26, 20, 1.3), YELLOW, 3, round=1)
+    c.add(line(7, 6.6, 12, 6.6, 1.3), RED, 3, round=1)
+    c.add(line(20, 6.6, 25, 6.6, 1.3), BLUE, 3, round=1)
+    feet(c)
+
+
+def recharger(c, h):
+    """Two cradles, with a bar that fills."""
+    c.add(box(6, 22, 26, 29, 1.4), GUN, 2, round=1.2)
+    c.add(box(4, 6, 28, 14, 2), YELLOW, 4, round=1.2)
+    c.add(box(4, 11, 28, 25, 1.4), GUN, 4, round=1.4)
+    if h == "s":
+        for x in (7, 17):
+            c.rect(x, 13, 8, 6, GUN[0]).rect(x + 1, 14, 6, 4, GUN[1])
+            c.rect(x + 2, 15, 4, 3, STEEL[3]).rect(x + 2, 15, 4, 1, STEEL[5])
+        for i in range(7):
+            c.rect(7 + i * 2 + (i > 3) * 2, 21, 1, 2, on(GREEN[5]) if i < 5 else GUN[1])
+        for x in (7, 18):
+            c.rect(x, 7, 7, 2, YELLOW[1])
+    elif h == "n":
+        vents(c, 8, 14, 16, 4, GUN)
+        c.add(line(16, 20, 16, 29, 1.4), YELLOW, 3, round=1)
+        c.rect(7, 7, 18, 1, on(GREEN[4]))
+    else:
+        c.rect(7, 14, 10, 6, GUN[2]).rect(7, 14, 10, 1, GUN[1])
+        c.flat(poly((13, 14.6), (9.6, 17.4), (11.6, 17.4), (10.6, 19.6), (14.4, 16.6), (12.4, 16.6)), YELLOW[4])
+        c.rect(25, 14, 2, 8, on(GREEN[4]))
+        c.rect(19, 7, 5, 2, YELLOW[1])
+
+
+def oxygen_generator(c, h):
+    """Two bottles and a fan."""
+    cabinet(c, STEEL, base=4)
+    if h == "s":
+        c.add(circle(12, 20, 7), STEEL, 3, round=1)
+        c.flat(circle(12, 20, 5.8), GUN[1])
+        for a in range(0, 360, 60):
+            c.add(turned(ellipse(12, 16.6, 1.4, 2.6), 12, 20, a), BLUE, 4, round=1.2, sep=False)
+        c.add(circle(12, 20, 1.6), STEEL, 5, round=1)
+        c.add(box(21, 13, 27, 27, 2.6), BLUE, 3, round=2.6)
+        c.rect(22, 18, 4, 2, WHITE[5])
+        c.dot(on(BLUE[6]), (23, 24), (24, 24))
+        c.rect(22, 4, 4, 2, on(BLUE[5]))
+    elif h == "n":
+        for x in (5, 12, 19):
+            c.add(box(x, 13, x + 6, 28, 2.6), BLUE, 3, round=2.6)
+            c.rect(x + 1, 18, 4, 2, WHITE[5])
+        c.rect(27, 14, 1, 12, STEEL[2])
+        c.add(line(8, 13, 22, 13, 1), STEEL, 5, round=.8)
+    else:
+        c.add(box(5, 13, 12, 28, 2.6), BLUE, 3, round=3)
+        c.rect(6, 18, 5, 2, WHITE[5])
+        vents(c, 15, 15, 8, 5, STEEL)
+        c.rect(26, 14, 2, 12, GUN[1]).rect(26, 17, 2, 6, on(BLUE[5]))
+    c.add(ellipse(9.6, 7, 4, 2), STEEL, 3, round=1)
+    feet(c)
+
+
+def refinery(c, h, lit=True):
+    """A furnace with a chimney."""
+    c.add(box(4, 1, 12, 12, 2), GUN, 4, round=1.6)
+    c.flat(ellipse(8, 3, 2.6, 1.2), INK)
+    cabinet(c, STEEL, y0=6, yt=12, base=3)
+    c.rect(4, 11, 24, 1, STEEL[1])
+    for x in range(14, 28, 4):
+        c.rect(x, 8, 2, 2, YELLOW[3]).rect(x + 2, 8, 2, 2, GUN[1])
+    hot, warm, dim = (on(YELLOW[5]), on(ORANGE[4]), on(ORANGE[2])) if lit else (GUN[2], GUN[2], GUN[1])
+    if h == "s":
+        c.add(box(6, 14, 22, 27, 3), GUN, 3, round=1.2)
+        c.flat(box(8, 16, 20, 25, 2), dim)
+        c.flat(both(ellipse(14, 25, 6, 6), box(8, 16, 20, 25)), warm)
+        c.flat(both(ellipse(14, 25.4, 3.6, 4), box(8, 16, 20, 25)), hot)
+        for x in (10, 13, 16):
+            c.rect(x, 16, 1, 9, GUN[1])
+        c.rect(24, 15, 3, 1, on(RED[4]) if lit else GUN[1]).rect(24, 18, 3, 1, STEEL[1]).rect(24, 20, 3, 1, STEEL[1])
+        c.add(circle(25.4, 24, 1.6), RED, 3, round=1)
+    elif h == "n":
+        c.add(line(8, 14, 8, 27, 2.4), ORANGE, 2, round=2.2)
+        c.add(line(15, 14, 15, 27, 2.4), STEEL, 4, round=2.2)
+        c.add(line(22, 14, 22, 27, 2.4), STEEL, 4, round=2.2)
+        c.rect(4, 17, 24, 1, STEEL[1]).rect(4, 24, 24, 1, STEEL[1])
+    else:
+        c.add(circle(13, 20, 5.4), GUN, 4, round=1.6)
+        c.add(circle(13, 20, 2.4), GUN, 2, round=1)
+        c.rect(26, 15, 2, 10, warm).rect(26, 19, 2, 4, hot)
+        c.rect(24, 13, 1, 14, STEEL[1])
+        for x, y in ((6, 14), (19, 14), (6, 26), (19, 26)):
+            c.dot(STEEL[5], (x, y))
+    feet(c)
+
+
+def fabricator(c, h, lit=True):
+    """A print bed under a gantry, an arm at work over it."""
+    c.add(box(2, 12, 30, 30, 1.6), TEAL, 2, round=1.4)
+    c.add(box(3, 3, 29, 22, 1.6), STEEL, 4, round=1.2)
+    c.add(box(6, 6, 26, 19, .6), GUN, 1, round=0)
+    for x in range(8, 26, 4):
+        c.rect(x, 6, 1, 13, GUN[2])
+    for y in range(8, 19, 4):
+        c.rect(6, y, 20, 1, GUN[2])
+    glow = on(BLUE[5]) if lit else GUN[3]
+    x, y = {"s": (15, 13), "n": (17, 12), "e": (14, 13)}[h]
+    if lit:
+        c.flat(ellipse(x, y + 1, 4.6, 3.2), on(BLUE[2]))
+        c.flat(ellipse(x, y + 1, 2.8, 1.8), on(BLUE[4]))
+    c.add(box(x - 3, y - 1, x + 3, y + 3, .4), STEEL, 4, round=.8)
+    c.dot(on(WHITE[6]) if lit else STEEL[4], (x, y - 1), (x - 1, y - 1))
+    ax = 24 if h != "n" else 8
+    c.add(line(ax, 5, (ax + x) / 2 + 1, 6.6, 1.6), ORANGE, 3, round=1.4)
+    c.add(line((ax + x) / 2 + 1, 6.6, x, y - 3, 1.4, .8), ORANGE, 4, round=1.2)
+    c.add(circle(ax, 5.4, 2.2), ORANGE, 3, round=1.4)
+    if h == "s":
+        screen(c, 5, 24, 9, 3, back=on(TEAL[1]) if lit else GUN[1])
+        if lit:
+            c.rows(5, 24, ["tt.ttt.t.", ".........", "ttt.t.tt."], T)
+        c.rect(18, 24, 9, 4, GUN[1]).rect(18, 24, 9, 1, INK).rect(20, 26, 5, 1, STEEL[4])
+    elif h == "n":
+        vents(c, 6, 24, 20, 2, TEAL)
+    else:
+        vents(c, 5, 24, 12, 2, TEAL)
+        c.rect(27, 24, 2, 4, glow)
+
+
+def storage(c, h):
+    """Shelving, a tile wide so that rows of it join."""
+    c.rect(0, 0, 32, 32, GUN[1])
+    if h == "e":
+        for x in (0, 16):
+            c.bar(x, 0, x + 3, 32, STEEL, 3)
+        spots = [(4, 2, 11, 8), (4, 12, 11, 7), (4, 21, 11, 9), (20, 3, 10, 10), (20, 15, 10, 6), (20, 23, 10, 7)]
+    else:
+        spots = [(2, 3, 9, 9), (12, 5, 8, 7), (21, 2, 9, 10), (2, 18, 12, 10), (15, 21, 6, 7), (22, 19, 8, 9)]
+        if h == "n":
+            spots = [(32 - x - w, y, w, hh) for x, y, w, hh in spots]
+    for (x, y, w, hh), (ramp, kind) in zip(spots, ((SAND, 0), (BLUE, 1), (ORANGE, 0), (STEEL, 1), (RED, 2), (SAND, 0))):
+        c.rect(x, y - 1, w + 1, hh + 1, INK)
+        c.bar(x, y, x + w, y + hh, ramp, 3)
+        c.rect(x + 1, y + 1, w - 2, 2, ramp[4])
+        if kind == 0:
+            c.rect(x + w // 2 - 1, y, 2, hh // 2, ramp[2])
+            c.rect(x + 1, y + 3, w - 2, 1, ramp[2])
+        elif kind == 1:
+            c.rect(x + 2, y + 4, w - 4, 1, ramp[1]).rect(x + 2, y + hh - 2, 2, 1, WHITE[5])
+        else:
+            c.rect(x + 2, y + 3, w - 4, 2, WHITE[5])
+    if h != "e":
+        for y in (12, 28):
+            c.rect(0, y, 32, 1, STEEL[5]).rect(0, y + 1, 32, 2, STEEL[3]).rect(0, y + 3, 32, 1, INK)
+        for x in (0, 31):
+            c.rect(x, 0, 1, 32, STEEL[2] if x else STEEL[4])
+
+
+def machine_broken(c):
+    """What is left of any machine."""
+    c.add(poly((3, 12), (8, 9), (13, 12), (18, 8), (24, 11), (29, 9), (29, 29), (3, 29)), GUN, 3, round=1.4)
+    c.flat(poly((7, 15), (12, 13), (17, 16), (25, 13), (26, 24), (18, 26), (8, 25)), INK)
+    c.add(line(4, 7, 11, 4, 1.8), STEEL, 3, round=1.4)
+    c.add(poly((20, 5), (27, 3), (29, 7), (22, 8)), BLUE, 2, round=1.2)
+    for p, r in ((((9, 14), (12, 20), (9, 25)), RED), (((14, 15), (17, 20), (15, 26)), YELLOW),
+                 (((22, 14), (19, 19), (23, 24)), BLUE), (((25, 15), (23, 18), (26, 21)), GREEN)):
+        c.add(curve(*p, .9), r, 3, round=.8)
+    c.add(box(11, 19, 17, 23, .4), GREEN, 2, round=.8)
+    c.dot(YELLOW[5], (13, 20), (15, 21)).dot(ORANGE[4], (21, 18), (8, 20)).dot(WHITE[6], (20, 17))
+    c.add(poly((1, 27), (6, 25), (8, 30), (2, 31)), STEEL, 3, round=1.2)
+    c.add(poly((24, 27), (30, 26), (31, 31), (25, 31)), GUN, 4, round=1.2)
+    c.rect(4, 26, 24, 1, GUN[1])

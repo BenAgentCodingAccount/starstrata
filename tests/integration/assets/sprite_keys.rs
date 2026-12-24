@@ -93,14 +93,14 @@ fn every_tile_sprite_key_resolves_to_a_png() {
 #[cfg(feature = "graphics")]
 #[test]
 fn every_subfloor_kind_has_its_sixteen_images() {
-    use starstrata::render::graphics::tilemap_renderer::laid_variant_file_name;
+    use starstrata::render::graphics::tilemap_renderer::mask_file_name;
     let defs = defs();
     let mut missing = Vec::new();
     for def in &defs.subfloor {
         assert!(!def.sprite.is_empty(), "{} names no picture", def.name);
         let name = def.sprite.rsplit('/').next().unwrap_or(&def.sprite);
         for mask in 0..16 {
-            let file = laid_variant_file_name(name, mask);
+            let file = mask_file_name(name, mask);
             let key = format!("{}/{}", def.sprite, file.trim_end_matches(".png"));
             if !resolves(&key) {
                 missing.push(key);
