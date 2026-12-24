@@ -10,7 +10,7 @@ use starstrata::render::mouse::{OrderChoice, OrderEffect, OrderMenu, OrderRow};
 use starstrata::render::ui::UiElement;
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::{Cx, FabricatorScreen, Outcome, Screen};
+use super::{Cx, FabricatorScreen, MachineScreen, Outcome, Screen};
 use crate::app::graphics::system_map::SystemMapScreen;
 
 impl Screen for OrderMenu {
@@ -72,6 +72,13 @@ impl Screen for OrderMenu {
                 cx.ui.screens.push(SystemMapScreen::open(cx.engine, false));
                 Outcome::Close
             }
+            OrderEffect::Choose(OrderRow {
+                choice: OrderChoice::Console,
+                ..
+            }) => {
+                cx.ui.screens.open(MachineScreen::open(cx.engine, self.at));
+                Outcome::Close
+            }
             OrderEffect::Choose(row) => {
                 let selected = cx.ui.selection.people(cx.engine);
                 let append = cx.handler.modifiers.shift_key();
@@ -124,6 +131,7 @@ fn give(
         OrderChoice::Page(_)
         | OrderChoice::Look(_)
         | OrderChoice::Fabricator
+        | OrderChoice::Console
         | OrderChoice::SystemMap => None,
     }
 }

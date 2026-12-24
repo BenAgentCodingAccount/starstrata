@@ -6,8 +6,10 @@ use super::{kind, name, MapIcons};
 use crate::game::sector::SectorId;
 use crate::game::view::{MapKnown, MapSite, SystemMapView};
 use crate::render::sprite_registry::MapIcon;
+use crate::render::ui::console::see_through;
+use crate::render::ui::shape::{Kind, Shape};
 use crate::render::ui::widgets::{bar, label, text_width, Ink, Rich};
-use crate::render::ui::{filled, theme, Align, Rect, UiElement};
+use crate::render::ui::{theme, Align, Rect, UiElement};
 
 /// How big a mark is.
 const MARK: i32 = 32;
@@ -17,8 +19,6 @@ const SHIP: i32 = 20;
 const RING: u32 = 50;
 /// Units left clear beyond the farthest a site can be.
 const BEYOND: u32 = 12;
-/// Pixels between the dots of the line to the site chosen, and of a ring.
-const DOTS: i32 = 9;
 const NAME_H: i32 = 18;
 
 /// The pixel of map place `at`.
@@ -52,7 +52,21 @@ pub fn elements(
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
     let mut out = vec![round(plot, theme::SPACE, theme::EDGE, theme::CUT)];
+    let grid = Shape::of(plot, Kind::Grid { step: 40 }, see_through(theme::HOLO, 40));
+    out.push(UiElement::Shape(grid));
     out.extend(rings(view, plot));
+    // A hand goes round while a sensor looks.
+    if view.sensors.iter().any(|s| s.powered > 0) {
+        let far = (view.radius / RING * RING) as i32;
+        let home = pixel(view, plot, (0, 0));
+        let out_to = pixel(view, plot, (far, 0)).0 - home.0;
+        let hand = Shape::of(
+            square(home, 2 * out_to),
+            Kind::Sweep,
+            see_through(theme::HOLO, 120),
+        );
+        out.push(UiElement::Shape(hand));
+    }
     if let Some(site) = view.site(chosen) {
         out.extend(course(view, plot, site));
     }
@@ -89,7 +103,7 @@ fn rings(view: &SystemMapView, plot: Rect) -> Vec<UiElement> {
     for n in (1..=view.radius / RING).rev() {
         let far = (n * RING) as i32;
         let out_to = pixel(view, plot, (far, 0)).0 - home.0;
-        out.extend(ring(home, out_to));
+        out.push(ring(home, out_to));
         let says = Rect::new(home.0 - 20, home.1 - out_to + 3, 40, 16);
         let far = far.to_string();
         out.push(label(
@@ -103,33 +117,25 @@ fn rings(view: &SystemMapView, plot: Rect) -> Vec<UiElement> {
     out
 }
 
-/// A dotted circle `far` pixels round `middle`.
-fn ring(middle: (i32, i32), far: i32) -> impl Iterator<Item = UiElement> {
-    let around = std::f32::consts::TAU * far as f32;
-    let dots = (around / DOTS as f32).max(1.0) as u32;
-    (0..dots).map(move |n| {
-        let (sin, cos) = (std::f32::consts::TAU * n as f32 / dots as f32).sin_cos();
-        let along = |v: f32| (v * far as f32).round() as i32;
-        filled(
-            square((middle.0 + along(cos), middle.1 + along(sin)), 2),
-            theme::EDGE,
-        )
-    })
+/// A circle `far` pixels round `middle`, in pieces.
+fn ring(middle: (i32, i32), far: i32) -> UiElement {
+    let line = see_through(theme::HOLO, 110);
+    let circle = Shape::arc(square(middle, 2 * far), (0, 360), 1000, line, line);
+    UiElement::Shape(circle.pieces(120).glow(3))
 }
 
-/// Dots from the ship to `site`, clear of the marks at both ends.
-fn course(view: &SystemMapView, plot: Rect, site: &MapSite) -> Vec<UiElement> {
+/// The way from the ship to `site`, clear of the marks at both ends.
+fn course(view: &SystemMapView, plot: Rect, site: &MapSite) -> Option<UiElement> {
     let from = view.from.as_ref().map_or((0, 0), |s| s.coords);
     let (a, b) = (pixel(view, plot, from), pixel(view, plot, site.coords));
     let (dx, dy) = (b.0 - a.0, b.1 - a.1);
     let long = ((dx * dx + dy * dy) as f32).sqrt() as i32;
     let clear = MARK / 2 + 6;
-    let dots = (clear..long - clear).step_by(DOTS as usize);
-    dots.map(|at| {
-        let on = (a.0 + dx * at / long, a.1 + dy * at / long);
-        filled(square(on, 2), theme::ACCENT_EDGE)
+    let on = |at: i32| (a.0 + dx * at / long, a.1 + dy * at / long);
+    (long > 2 * clear).then(|| {
+        let line = Shape::line(on(clear), on(long - clear), theme::HEAT);
+        UiElement::Shape(line.width(6).glow(6))
     })
-    .collect()
 }
 
 /// A site's mark: a faint disc with a question mark for a blip; its kind's

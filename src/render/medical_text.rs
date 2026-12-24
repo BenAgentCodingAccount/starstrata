@@ -103,10 +103,7 @@ pub fn scan_lines(defs: &Defs, scan: &ScanView) -> Vec<Rich> {
             .plain(")"),
         kinds,
     ];
-    let hurt = |p: &&PartScan| p.brute + p.burn + p.bleeding > 0;
-    lines.extend(scan.parts.iter().filter(hurt).map(part_line));
-    let organs = scan.organs.iter().filter(|(_, p)| *p > 0);
-    lines.extend(organs.map(|&(organ, permille)| organ_line(organ, permille)));
+    lines.extend(hurt_lines(scan));
     let blood = i64::from(scan.blood) * 100 / i64::from(scan.blood_normal.max(1));
     lines.push(
         Rich::from("Blood ")
@@ -131,6 +128,15 @@ pub fn scan_lines(defs: &Defs, scan: &ScanView) -> Vec<Rich> {
         lines.push(Rich::inked("OVERDOSE", Ink::Bad));
     }
     lines
+}
+
+/// Each hurt part, then each hurt organ, a line each.
+pub fn hurt_lines(scan: &ScanView) -> Vec<Rich> {
+    let hurt = |p: &&PartScan| p.brute + p.burn + p.bleeding > 0;
+    let parts = scan.parts.iter().filter(hurt).map(part_line);
+    let organs = scan.organs.iter().filter(|(_, p)| *p > 0);
+    let organs = organs.map(|&(organ, permille)| organ_line(organ, permille));
+    parts.chain(organs).collect()
 }
 
 /// "  left arm: brute 12, burn 0, bleeding".

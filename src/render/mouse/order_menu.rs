@@ -32,6 +32,8 @@ pub enum OrderChoice {
     Fabricator,
     /// The system map.
     SystemMap,
+    /// The console of the machine there.
+    Console,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -198,6 +200,13 @@ impl Rows<'_> {
         self.refine_row(tile, &mut pages);
         self.fabricator_rows(tile, &mut pages);
         self.sensors_row(tile, &mut pages);
+        if self.engine.machine_view(tile.at).is_some() {
+            pages[0].rows.push(OrderRow {
+                label: "Open its console".to_string(),
+                able: true,
+                choice: OrderChoice::Console,
+            });
+        }
         self.site_rows(tile, &mut pages);
         for item in &tile.items {
             pages[0].rows.push(self.pick_up(tile.at, item, "Pick up "));

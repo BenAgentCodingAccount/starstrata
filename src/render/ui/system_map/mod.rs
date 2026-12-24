@@ -8,7 +8,8 @@ mod plot;
 mod side;
 mod strip;
 
-use super::widgets::{self, titled_window, Ink, Rich};
+use super::console::{frame, open_over};
+use super::widgets::{self, Ink, Rich};
 use super::{theme, Rect, UiElement};
 use crate::game::defs::Defs;
 use crate::game::sector::{SectorId, SiteKind};
@@ -153,12 +154,13 @@ pub fn system_map_elements(
         Some(ship) if view.at_helm => format!("System map: {}'s helm", ship.name),
         _ => "System map".to_string(),
     };
-    let mut out = titled_window(parts.panel, &title, cursor);
+    let mut out = frame(parts.panel, &title, "NAV-2", cursor);
     out.extend(plot::elements(view, icons, parts.plot, chosen, cursor));
     if let Some(site) = view.site(chosen) {
         out.extend(side::elements(view, site, parts.side, cursor));
     }
     out.extend(strip::elements(view, parts.strip, cursor));
+    out.push(UiElement::Shape(open_over(parts.panel)));
     out
 }
 

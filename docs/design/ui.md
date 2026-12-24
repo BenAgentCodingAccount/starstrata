@@ -88,6 +88,18 @@ readings, meters, buttons. It grows with the window, by up to half.
   the way the ship goes (orange) and the grids round it. Its buttons are
   clicked, or pressed with the keys on them.
 
+- **A machine's console** (`console/machine/`) has a dial with the one figure
+  that matters, the rest beside it, and what can be done as numbered buttons:
+  reactor, battery bank, refinery, scrubber, oxygen generator, sleeper, body
+  scanner. What each says is in `readout.rs`, from `MachineView`
+  (`src/game/view/console.rs`); another kind of machine needs a `MachineIs` and
+  a readout, nothing more. The fabricator and the system map have their own
+  layout in the same frame (`console::frame`).
+- **What opens one:** a left click on the machine, possessed or not, or E with
+  nothing to put in or to work at. From the free camera an order's menu has it
+  too. A click with nobody possessed switches a machine from afar.
+  A sleeper injects only for someone beside it.
+
 ## The resource readout
 
 `ResourceGroup` (`src/game/view/resources/group.rs`) puts each item in one broad
