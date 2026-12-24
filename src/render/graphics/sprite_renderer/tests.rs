@@ -1366,10 +1366,12 @@ fn register_def_sprites_missing_item_and_crew_falls_back() {
         .count();
     let entries = SpriteRegistry::new(Defs::builtin()).entries();
     let ghosts = entries.iter().filter(|e| e.ghost).count();
+    // A whole painted plate and each pattern.
+    let paint = 1 + Defs::builtin().paint.patterns.len();
     assert_eq!(
         warnings.len(),
         // And the raider, another side's people (`Who::Hostile`).
-        sprited + roles.len() + 1 + gear + fixtures + effects + ghosts,
+        sprited + roles.len() + 1 + gear + fixtures + effects + ghosts + paint,
         "one warning per missing dedicated file, got {warnings:?}"
     );
     let south = |id: SpriteId| {
