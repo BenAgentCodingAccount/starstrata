@@ -2,7 +2,7 @@
 //! ([`SightField`]). Drawing only: nothing here is simulated or saved, and
 //! the free camera sees everything.
 //!
-//! Sight is worked out once a frame, in the tiles of the grid in view and
+//! Sight is worked out at most once a frame ([`SightCache`]), in the tiles of the grid in view and
 //! over every grid there, so it crosses docks and goes out of windows onto
 //! other ships ([`look_around`]). Walls, closed doors and sealed airlocks
 //! stop it ([`cast`]), as they stop light; a whole window's glass lets it on
@@ -11,6 +11,7 @@
 //! are behind it.
 
 mod cast;
+mod kept;
 #[cfg(test)]
 mod tests;
 
@@ -18,6 +19,7 @@ use crate::game::world::{TileKind, TileMap};
 use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::snapshot::RenderSnapshot;
 use cast::{cast, UNIT};
+pub use kept::SightCache;
 
 /// How far one can see, in tiles: just past the edge of the window at the
 /// least zoom there is while possessing someone.

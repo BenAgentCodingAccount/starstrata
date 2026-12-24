@@ -49,6 +49,52 @@ impl OffscreenGpu {
         self.core.set_time(seconds);
     }
 
+    /// Draw one frame as a window's renderer does, keeping no picture: what
+    /// it costs the CPU, for the benchmark. Does not wait for the GPU
+    /// ([`Self::finish`]).
+    pub fn draw(
+        &mut self,
+        assets: &mut RenderAssets,
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+    ) -> Result<(), GraphicsError> {
+        let texture = self.target(camera.viewport());
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.core.render(assets, snapshot, camera, &view)
+    }
+
+    /// Wait until the GPU has done everything asked of it.
+    pub fn finish(&self) -> Result<(), GraphicsError> {
+        let wait = wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: None,
+        };
+        let polled = self.core.device().poll(wait);
+        polled.map(|_| ()).map_err(|e| GraphicsError::Gpu {
+            stage: "readback",
+            message: e.to_string(),
+        })
+    }
+
+    /// A texture of `width` x `height` to draw into and copy from.
+    fn target(&self, (width, height): (u32, u32)) -> wgpu::Texture {
+        self.core.device().create_texture(&wgpu::TextureDescriptor {
+            label: Some("offscreen target"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    }
+
     /// Draw one frame at the camera's viewport size and return its pixels:
     /// `width * height * 4` RGBA bytes, row-major.
     pub fn render(
@@ -66,22 +112,7 @@ impl OffscreenGpu {
                 dimension: "height",
             });
         }
-        let device = self.core.device();
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("offscreen target"),
-            size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
-            },
-            mip_level_count: 1,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[],
-            texture_binding_view_dimension: None,
-        });
+        let texture = self.target((width, height));
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
         self.core.render(assets, snapshot, camera, &view)?;
 
@@ -126,15 +157,7 @@ impl OffscreenGpu {
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        device
-            .poll(wgpu::PollType::Wait {
-                submission_index: None,
-                timeout: None,
-            })
-            .map_err(|e| GraphicsError::Gpu {
-                stage: "readback",
-                message: e.to_string(),
-            })?;
+        self.finish()?;
         rx.recv()
             .map_err(|e| GraphicsError::Gpu {
                 stage: "readback",

@@ -6,6 +6,7 @@
 //! construction site is open on the tile, and everywhere while the
 //! subfloor view (F2) is on.
 
+use super::Cells;
 use crate::game::world::{subfloor_exposed, SubfloorSet, TileMap};
 
 /// The subfloor layer of one level, as drawn.
@@ -15,10 +16,10 @@ pub struct LaidView {
     /// [`super::RenderSnapshot::tiles`]. Empty when nothing is laid on the
     /// level, the usual case for most grids. Joins (a cable's ends) read
     /// this, so a cable running under a plate still joins the bare one.
-    pub all: Vec<SubfloorSet>,
+    pub all: Cells<SubfloorSet>,
     /// What shows without the subfloor view: laid on bare subfloor or
     /// under a site. Same layout; empty when `all` is.
-    pub bare: Vec<SubfloorSet>,
+    pub bare: Cells<SubfloorSet>,
     /// The subfloor view (F2): show everything laid, over the floor.
     /// Presentation state only, set by the graphics loop each frame.
     pub show_all: bool,
@@ -48,8 +49,8 @@ impl LaidView {
             }
         }
         Self {
-            all,
-            bare,
+            all: all.into(),
+            bare: bare.into(),
             show_all: false,
         }
     }

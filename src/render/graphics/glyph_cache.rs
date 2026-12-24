@@ -3,28 +3,28 @@
 // See LICENSE-MIT and LICENSE-APACHE for details.
 //! Glyph cache: bounded LRU cache for rasterized glyph bitmaps.
 //!
-//! Gated behind `#[cfg(feature = "graphics")]`. This is a placeholder until
-//! Phase 2 wires in actual fontdue rasterization.
+//! Gated behind `#[cfg(feature = "graphics")]`.
 
+use crate::game::fast_hash::FastMap;
 use crate::render::graphics::limits::*;
 
 /// A cached glyph bitmap.
 #[derive(Debug)]
 struct Entry {
-    key: u64,
-    width: u32,
-    height: u32,
     bytes: Vec<u8>,
+    /// When it was last asked for ([`GlyphCache::asked`]).
+    used: u64,
 }
 
 /// Bounded LRU glyph cache.
 ///
-/// Entries are ordered most-recently-used first (`entries[0]` is the MRU).
-/// Eviction targets the tail (LRU) when either the entry count or the total
-/// byte budget would be exceeded.
+/// Evicts what was asked for longest ago when either the entry count or the
+/// total byte budget would be exceeded.
 #[derive(Debug)]
 pub struct GlyphCache {
-    entries: Vec<Entry>,
+    entries: FastMap<u64, Entry>,
+    /// How many times a glyph was asked for.
+    asked: u64,
     total_bytes: usize,
 }
 
@@ -32,15 +32,15 @@ impl GlyphCache {
     /// Create an empty glyph cache.
     pub fn new() -> Self {
         GlyphCache {
-            entries: Vec::new(),
+            entries: FastMap::default(),
+            asked: 0,
             total_bytes: 0,
         }
     }
 
     /// Return the cached bytes for `key`, or rasterize and cache them.
     ///
-    /// On a cache hit, the entry is promoted to MRU and a clone of its bytes
-    /// is returned. On a miss, `rasterize` is invoked, the result is
+    /// On a cache hit, the entry is the most recently used from now on. On a miss, `rasterize` is invoked, the result is
     /// validated against [`MAX_GLYPH_DIMENSION`], and LRU eviction is
     /// performed before insert to respect [`MAX_GLYPH_CACHE_ENTRIES`] and
     /// [`MAX_GLYPH_CACHE_BYTES`].
@@ -53,7 +53,7 @@ impl GlyphCache {
         width: u32,
         height: u32,
         rasterize: F,
-    ) -> Result<Vec<u8>, AssetSizeError>
+    ) -> Result<&[u8], AssetSizeError>
     where
         F: FnOnce() -> Result<Vec<u8>, AssetSizeError>,
     {
@@ -65,11 +65,12 @@ impl GlyphCache {
             });
         }
 
-        // Cache hit: promote to MRU (front) and return a clone.
-        if let Some(pos) = self.entries.iter().position(|e| e.key == key) {
-            let entry = self.entries.remove(pos);
-            self.entries.insert(0, entry);
-            return Ok(self.entries[0].bytes.clone());
+        self.asked += 1;
+        let used = self.asked;
+        if self.entries.contains_key(&key) {
+            let entry = self.entries.get_mut(&key).expect("it is there");
+            entry.used = used;
+            return Ok(&entry.bytes);
         }
 
         // Cache miss: rasterize.
@@ -84,12 +85,14 @@ impl GlyphCache {
             });
         }
 
-        // Evict LRU (tail) until there is room by both count and bytes.
+        // Evict the least recently used until there is room by both count and bytes.
         while (self.entries.len() >= MAX_GLYPH_CACHE_ENTRIES
             || self.total_bytes.saturating_add(entry_bytes) > MAX_GLYPH_CACHE_BYTES)
             && !self.entries.is_empty()
         {
-            let evicted = self.entries.pop().expect("non-empty");
+            let oldest = self.entries.iter().min_by_key(|(_, e)| e.used);
+            let oldest = *oldest.expect("non-empty").0;
+            let evicted = self.entries.remove(&oldest).expect("it is there");
             self.total_bytes = self.total_bytes.saturating_sub(evicted.bytes.len());
         }
 
@@ -102,16 +105,8 @@ impl GlyphCache {
         }
 
         self.total_bytes = self.total_bytes.saturating_add(entry_bytes);
-        self.entries.insert(
-            0,
-            Entry {
-                key,
-                width,
-                height,
-                bytes: bytes.clone(),
-            },
-        );
-        Ok(bytes)
+        let entry = self.entries.entry(key).or_insert(Entry { bytes, used });
+        Ok(&entry.bytes)
     }
 
     /// Number of entries currently cached.
@@ -145,7 +140,8 @@ mod tests {
         let mut cache = GlyphCache::new();
         let a = cache
             .get_or_rasterize(1, 10, 10, || Ok(vec![1u8; 100]))
-            .unwrap();
+            .unwrap()
+            .to_vec();
         let _b = cache
             .get_or_rasterize(2, 10, 10, || Ok(vec![2u8; 100]))
             .unwrap();
@@ -177,9 +173,11 @@ mod tests {
         }
         assert_eq!(cache.len(), MAX_GLYPH_CACHE_ENTRIES);
         // Inserting one more evicts the LRU (key 0) and succeeds.
-        let r = cache.get_or_rasterize(999, 1, 1, || Ok(vec![2u8; 4]));
+        let r = cache.get_or_rasterize(u64::MAX, 1, 1, || Ok(vec![2u8; 4]));
         assert!(r.is_ok());
         assert_eq!(cache.len(), MAX_GLYPH_CACHE_ENTRIES);
+        assert!(!cache.entries.contains_key(&0), "the oldest went");
+        assert!(cache.entries.contains_key(&1));
     }
 
     #[test]

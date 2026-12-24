@@ -49,6 +49,10 @@ pub(super) struct GraphicsApp {
     /// A window event came since the last redraw request: the frame may
     /// look different (a key, the cursor, a resize).
     pub(super) stale: bool,
+    /// Something was pressed, let go of or typed since the last update,
+    /// which may change the world between ticks: the snapshot kept for the
+    /// next frames is made again.
+    pub(super) acted: bool,
     /// Why the game stopped, when it failed: returned once winit is done.
     pub(super) error: Option<io::Error>,
 }
@@ -130,6 +134,10 @@ impl GraphicsApp {
         self.handler.text_entry = self.ui.screens.wants_text()
             || (self.ui.activity.wants_text() && !self.ui.screens.any_open());
         self.handler.arrows_only = self.ui.screens.arrows_only();
+        // Last, so nothing done above is missed.
+        if std::mem::take(&mut self.acted) {
+            self.ui.world.forget();
+        }
         UpdateResult::Running { ticked, panning }
     }
 
@@ -154,6 +162,12 @@ impl GraphicsApp {
     }
 }
 
+/// Whether `event` may have something done to the world. Moving the mouse
+/// alone changes nothing in it.
+fn may_act(event: &WindowEvent) -> bool {
+    !matches!(event, WindowEvent::CursorMoved { .. })
+}
+
 /// What the update step decided.
 enum UpdateResult {
     Quit,
@@ -175,6 +189,7 @@ impl ApplicationHandler for GraphicsApp {
             }
             return;
         }
+        self.acted |= may_act(&event);
         self.handler.window_event(event_loop, id, event);
         self.stale = true;
     }

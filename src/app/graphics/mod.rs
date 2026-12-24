@@ -84,6 +84,7 @@ pub(crate) fn run_graphics_loop(
         clock: TickClock::new(tick_duration),
         last_update: Instant::now(),
         stale: true,
+        acted: false,
         error: None,
     };
     event_loop

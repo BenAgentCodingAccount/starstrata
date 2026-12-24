@@ -130,12 +130,12 @@ fn blue_sprite() -> Sprite {
 
 fn floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Floor],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Floor].into(),
         width: 1,
         height: 1,
         player_position: None,
@@ -144,15 +144,15 @@ fn floor_snapshot() -> RenderSnapshot {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![None],
+        tile_states: vec![None].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -164,20 +164,20 @@ fn floor_snapshot() -> RenderSnapshot {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     }
 }
 
 fn door_snapshot(open: bool) -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Door],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Door].into(),
         width: 1,
         height: 1,
         player_position: None,
@@ -186,15 +186,15 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![Some(TileState::Door { open })],
+        tile_states: vec![Some(TileState::Door { open })].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -206,8 +206,8 @@ fn door_snapshot(open: bool) -> RenderSnapshot {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     }
 }
@@ -245,19 +245,19 @@ fn floor_sprite_fills_tile_rect_at_zoom_16() {
 /// with the given tile kind and overlay mode.
 fn overlay_snapshot(kind: TileKind, mode: AtmosOverlayMode) -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        tiles: vec![kind],
+        tiles: vec![kind].into(),
         atmos: AtmosView {
-            pressure_pa: vec![101_325],
-            temperature_ck: vec![29_315],
+            pressure_pa: vec![101_325].into(),
+            temperature_ck: vec![29_315].into(),
             ..AtmosView::default()
         },
         atmos_overlay: mode,
-        light: vec![0],
-        light_hue: Vec::new(),
+        light: vec![0].into(),
+        light_hue: Vec::new().into(),
         ..floor_snapshot()
     }
 }
@@ -336,12 +336,12 @@ fn overlay_leaves_wall_unchanged_and_lit() {
     let wall_full = draw_centre(
         &renderer,
         &RenderSnapshot {
-            coats: Vec::new(),
+            coats: Vec::new().into(),
             ghosts: Vec::new(),
             marks: Vec::new(),
             shots: Vec::new(),
-            light: vec![15],
-            light_hue: Vec::new(),
+            light: vec![15].into(),
+            light_hue: Vec::new().into(),
             ..off.clone()
         },
     );
@@ -373,12 +373,12 @@ fn overlay_off_draws_as_without_atmosphere_data() {
         .register(tile_slot(TileVisual::Floor, Heading::S), &red_sprite());
     let with_air = overlay_snapshot(TileKind::Floor, AtmosOverlayMode::Off);
     let without = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        light: vec![0],
-        light_hue: Vec::new(),
+        light: vec![0].into(),
+        light_hue: Vec::new().into(),
         ..floor_snapshot()
     };
     assert_eq!(
@@ -402,12 +402,12 @@ fn overlay_real_floor_sprite_is_tinted_original() {
         .expect("floor.png loads");
     let mut fb = FrameBuffer::new(32, 32).unwrap();
     let plain = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        light: vec![15],
-        light_hue: Vec::new(),
+        light: vec![15].into(),
+        light_hue: Vec::new().into(),
         ..floor_snapshot()
     };
     renderer.draw(&plain, &camera_zoom_16(), &mut fb).unwrap();
@@ -425,12 +425,12 @@ fn overlay_real_floor_sprite_is_tinted_original() {
 fn floor_tile_level_0_draws_darkened() {
     // A floor tile at level 0 draws darkened (darken(floor base, 0)).
     let snapshot = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        light: vec![0],
-        light_hue: Vec::new(),
+        light: vec![0].into(),
+        light_hue: Vec::new().into(),
         ..floor_snapshot()
     };
     let renderer = TilemapRenderer::new();
@@ -519,12 +519,12 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
     let renderer = TilemapRenderer::new();
     // No tile sprites loaded: every visual falls back to its color style.
     let snapshot = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Wall],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Wall].into(),
         width: 1,
         height: 1,
         player_position: None,
@@ -533,15 +533,15 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![None],
+        tile_states: vec![None].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -553,8 +553,8 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     };
     let camera = camera_zoom_16();
@@ -571,12 +571,12 @@ fn wall_falls_back_to_style_when_no_tile_sprite() {
 
 fn four_tile_floor_snapshot() -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Floor; 4],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Floor; 4].into(),
         width: 4,
         height: 1,
         player_position: None,
@@ -585,15 +585,15 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![None, None, None, None],
+        tile_states: vec![None, None, None, None].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -605,8 +605,8 @@ fn four_tile_floor_snapshot() -> RenderSnapshot {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     }
 }
@@ -732,12 +732,12 @@ fn tile_sprite_partly_offscreen_samples_correct_columns() {
 /// A single-tile snapshot whose only tile is a `Machine` at (0, 0).
 fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Machine],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Machine].into(),
         width: 1,
         height: 1,
         player_position: None,
@@ -746,7 +746,7 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![None],
+        tile_states: vec![None].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
@@ -760,8 +760,8 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         },
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -773,8 +773,8 @@ fn machine_snapshot(unpowered: bool) -> RenderSnapshot {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     }
 }
@@ -860,12 +860,12 @@ fn space_ground_subfloor_draw_fallback_colors() {
     fn draw_tile(kind: TileKind) -> Color {
         let renderer = TilemapRenderer::new();
         let snapshot = RenderSnapshot {
-            coats: Vec::new(),
+            coats: Vec::new().into(),
             ghosts: Vec::new(),
             marks: Vec::new(),
             shots: Vec::new(),
-            headings: Vec::new(),
-            tiles: vec![kind],
+            headings: Vec::new().into(),
+            tiles: vec![kind].into(),
             width: 1,
             height: 1,
             player_position: None,
@@ -874,15 +874,15 @@ fn space_ground_subfloor_draw_fallback_colors() {
             debug_text: String::new(),
             entities: vec![],
             ui: Vec::new(),
-            tile_states: vec![None],
+            tile_states: vec![None].into(),
             inventory: vec![],
             ground_items: vec![],
             crew: vec![],
             power: PowerView::default(),
             atmos: AtmosView::default(),
             atmos_overlay: AtmosOverlayMode::default(),
-            light: vec![],
-            light_hue: Vec::new(),
+            light: vec![].into(),
+            light_hue: Vec::new().into(),
             lighting_enabled: true,
             grids: Default::default(),
             sites: vec![],
@@ -894,8 +894,8 @@ fn space_ground_subfloor_draw_fallback_colors() {
             ladders: Default::default(),
             below: Vec::new(),
             depth: 0,
-            see_depth: Vec::new(),
-            roofs: Vec::new(),
+            see_depth: Vec::new().into(),
+            roofs: Vec::new().into(),
             laid: Default::default(),
         };
         let camera = camera_zoom_16();
@@ -948,12 +948,12 @@ fn space_tile_draws_loaded_sprite() {
         Sprite::new_test(16, 16, 255, 0, 0, 255),
     ));
     let snapshot = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Space],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Space].into(),
         width: 1,
         height: 1,
         player_position: None,
@@ -962,15 +962,15 @@ fn space_tile_draws_loaded_sprite() {
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![None],
+        tile_states: vec![None].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -982,8 +982,8 @@ fn space_tile_draws_loaded_sprite() {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     };
     let camera = camera_zoom_16();
@@ -1066,12 +1066,12 @@ fn tile_screen_center(cam: &Camera, tx: u32, ty: u32) -> (u32, u32) {
 
 fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: tiles.to_vec(),
+        headings: Vec::new().into(),
+        tiles: tiles.to_vec().into(),
         width,
         height,
         player_position: None,
@@ -1080,15 +1080,15 @@ fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         debug_text: String::new(),
         entities: vec![],
         ui: Vec::new(),
-        tile_states: vec![None; (width * height) as usize],
+        tile_states: vec![None; (width * height) as usize].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -1100,8 +1100,8 @@ fn tiles_snapshot(tiles: &[TileKind], width: u32, height: u32) -> RenderSnapshot
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     }
 }
@@ -1248,11 +1248,11 @@ fn red_left_blue_right() -> Sprite {
 /// One machine tile at `heading`, powered.
 fn turned_machine(heading: Heading) -> RenderSnapshot {
     RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: vec![heading],
+        headings: vec![heading].into(),
         ..machine_snapshot(false)
     }
 }

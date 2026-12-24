@@ -40,6 +40,8 @@ pub fn power_view(level: &Level) -> PowerView {
 /// shining now (unpowered or switched off), sorted by `(x, y)`.
 pub fn dark_lights(level: &Level, defs: &Defs) -> Vec<(u16, u16)> {
     let shining: HashSet<(u16, u16)> = level.light.sources().iter().map(|s| (s.x, s.y)).collect();
+    // Which kinds shine, looked up once rather than per tile.
+    let lit = TileKind::ALL.map(|kind| kind != TileKind::Space && defs.tile(kind).light > 0);
     let width = usize::from(level.tile_map.width());
     let mut dark: Vec<(u16, u16)> = level
         .tile_map
@@ -47,7 +49,7 @@ pub fn dark_lights(level: &Level, defs: &Defs) -> Vec<(u16, u16)> {
         .0
         .iter()
         .enumerate()
-        .filter(|&(_, &kind)| kind != TileKind::Space && defs.tile(kind).light > 0)
+        .filter(|&(_, &kind)| lit[kind as usize])
         .map(|(idx, _)| ((idx % width) as u16, (idx / width) as u16))
         .filter(|at| !shining.contains(at))
         .collect();

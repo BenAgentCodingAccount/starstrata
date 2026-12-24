@@ -79,7 +79,10 @@ fn corners<C: Canvas + ?Sized>(
             | u64::from(r) << 8
             | u64::from(ring) << 4
             | i as u64;
-        let coverage = corner_coverage(r, ring, (right, bottom), color.a);
+        let coverage = match fb.wants_coverage(key) {
+            true => corner_coverage(r, ring, (right, bottom), color.a),
+            false => Vec::new(),
+        };
         let solid = Color { a: 255, ..color };
         fb.draw_glyph(key, x, y, r, r, &coverage, solid)?;
     }
@@ -166,14 +169,7 @@ fn cut<'a>(font: &FontRenderer, text: &'a str, size: f32, w: u32) -> std::borrow
         return text.into();
     }
     let room = w.saturating_sub(font.measure_text("…", size).0);
-    let mut end = 0;
-    for (at, c) in text.char_indices() {
-        let next = at + c.len_utf8();
-        if font.measure_text(&text[..next], size).0 > room {
-            break;
-        }
-        end = next;
-    }
+    let end = font.fitting(text, size, room);
     format!("{}…", text[..end].trim_end()).into()
 }
 

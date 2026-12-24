@@ -10,6 +10,8 @@
 
 pub mod air;
 mod build;
+mod cache;
+mod cells;
 mod coats;
 mod dabs;
 mod entities;
@@ -28,6 +30,8 @@ pub use build::{
     build_snapshot, build_snapshot_blended, drop_row, faced_site_menu, faced_tile, inventory_rows,
     see_depths, tick_blend,
 };
+pub use cache::SnapshotCache;
+pub use cells::Cells;
 pub use coats::TileCoat;
 pub use dabs::Dab;
 pub use entities::*;
@@ -221,7 +225,7 @@ impl InventoryRow {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RenderSnapshot {
     /// Tile grid, row-major, `width * height` cells.
-    pub tiles: Vec<TileKind>,
+    pub tiles: Cells<TileKind>,
     /// Grid width in tiles.
     pub width: u32,
     /// Grid height in tiles.
@@ -250,12 +254,12 @@ pub struct RenderSnapshot {
     pub vision: crate::render::vision::Vision,
     /// Tile states (doors/airlocks) row-major, same layout as `tiles`.
     /// `None` for tiles without state (floor, wall, etc.).
-    pub tile_states: Vec<Option<TileState>>,
+    pub tile_states: Cells<Option<TileState>>,
     /// Tile headings, row-major, same layout as `tiles`, for kinds drawn per
     /// heading (`sprite_per_heading` in their definition). Every other tile
     /// reads as the default, `Heading::S`, and so does a missing entry: an
     /// empty list means every tile is drawn at the default heading.
-    pub headings: Vec<Heading>,
+    pub headings: Cells<Heading>,
     /// Player inventory rows for display: everything carried, in order.
     pub inventory: Vec<InventoryRow>,
     /// Item stacks on the player's tile, sorted by ascending id.
@@ -273,12 +277,12 @@ pub struct RenderSnapshot {
     pub atmos_overlay: AtmosOverlayMode,
     /// Per-tile light level, row-major, `width * height` cells, levels 0-15,
     /// copied from the simulation `LightMap`.
-    pub light: Vec<u8>,
+    pub light: Cells<u8>,
     /// The colour each tile's light is drawn in, row-major like `light`:
     /// the hue of the sources it came from (`crate::game::lighting::hue`,
     /// copied from the level's `LightMap`). Empty
     /// means white everywhere (every source is white). Drawing only.
-    pub light_hue: Vec<[u8; 3]>,
+    pub light_hue: Cells<[u8; 3]>,
     /// Lighting master toggle (F6). When `false`, every tile is drawn at
     /// level 15 (full brightness). Presentation state only, set by the
     /// graphics loop each frame.
@@ -309,18 +313,18 @@ pub struct RenderSnapshot {
     /// draws a tile only where this is at least its `depth`
     /// ([`Self::drawn_at`]); where it is greater, the tile shows the layer
     /// below ([`Self::sees_below`]).
-    pub see_depth: Vec<u8>,
+    pub see_depth: Cells<u8>,
     /// Where the view down ends at a roof, row-major, shared by every
     /// layer like `see_depth`: the tile at that depth is a room seen
     /// through Space, drawn as its roof ([`Self::roof_at`]). Empty means
     /// no roofs.
-    pub roofs: Vec<bool>,
+    pub roofs: Cells<bool>,
     /// The subfloor layer: cables and the like laid under each tile, and
     /// which of them show ([`LaidView`]).
     pub laid: LaidView,
     /// What is laid over this layer's tiles, under the marks: glass,
     /// damage, a material's colour.
-    pub coats: Vec<TileCoat>,
+    pub coats: Cells<TileCoat>,
     /// What is planned or being built on this layer, over its marks.
     pub ghosts: Vec<Ghost>,
     /// Marks on this layer's tiles, drawn under people and things: bullet
@@ -446,24 +450,24 @@ pub struct GridLayer {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AtmosView {
     /// Pressure in pascals per tile, row-major, `width * height` cells.
-    pub pressure_pa: Vec<u32>,
+    pub pressure_pa: Cells<u32>,
     /// Temperature in hundredths of a kelvin per tile, row-major,
     /// `width * height` cells.
-    pub temperature_ck: Vec<u32>,
+    pub temperature_ck: Cells<u32>,
     /// The pressure of oxygen, then of carbon dioxide, in pascals per
     /// tile, row-major, `width * height` cells (0 with no air). Empty
     /// when not filled in (a test's snapshot).
-    pub breath_pa: Vec<(u32, u32)>,
+    pub breath_pa: Cells<(u32, u32)>,
     /// Where the air moves, per tile, row-major ([`air::air_look`]); empty
     /// when it is still everywhere. Drawing only.
-    pub flow: Vec<[i8; 2]>,
+    pub flow: Cells<[i8; 2]>,
     /// How thin the air is on each tile that holds it, 0 to 255, row-major
     /// ([`air::air_look`]); empty when none is. Drawing only.
-    pub thin: Vec<u8>,
+    pub thin: Cells<u8>,
     /// How hot (to 127) or cold (to -127) the air is on each tile that
     /// holds it, past the comfortable band, row-major ([`air::air_look`]);
     /// empty when none is. Drawing only.
-    pub heat: Vec<i8>,
+    pub heat: Cells<i8>,
 }
 
 /// Power readout for a renderer.

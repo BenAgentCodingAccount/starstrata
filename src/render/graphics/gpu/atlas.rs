@@ -12,7 +12,7 @@
 //!   its colour;
 //! - glyphs get a transparent border.
 
-use std::collections::HashMap;
+use crate::game::fast_hash::FastMap;
 
 use super::batch::ImageKey;
 use crate::render::graphics::limits::{MAX_ATLAS_COUNT, MAX_ATLAS_DIMENSION};
@@ -95,7 +95,7 @@ pub struct AtlasSpot {
 #[derive(Debug, Clone)]
 pub struct AtlasLayout {
     pages: Vec<ShelfPacker>,
-    spots: HashMap<ImageKey, AtlasSpot>,
+    spots: FastMap<ImageKey, AtlasSpot>,
 }
 
 impl Default for AtlasLayout {
@@ -109,7 +109,7 @@ impl AtlasLayout {
     pub fn new() -> Self {
         AtlasLayout {
             pages: vec![ShelfPacker::new(ATLAS_SIZE)],
-            spots: HashMap::new(),
+            spots: FastMap::default(),
         }
     }
 

@@ -27,7 +27,7 @@ pub(super) fn compose_frame(
     ui: &mut UiState,
     blend: u32,
 ) -> RenderSnapshot {
-    let mut snapshot = starstrata::render::build_snapshot_blended(engine, blend);
+    let mut snapshot = ui.world.snapshot(engine, blend);
     // A grid whose tree's up just changed swings to it.
     let now = std::time::Instant::now();
     ui.reorient.apply(&mut snapshot, now);
@@ -63,7 +63,7 @@ pub(super) fn compose_frame(
     snapshot.atmos_overlay = ui.view.atmos;
     snapshot.lighting_enabled = ui.view.lighting;
     snapshot.laid.show_all = ui.view.subfloor;
-    ui.sight = starstrata::render::sight::look_around(engine, &snapshot);
+    ui.sight = ui.sight_cache.look_around(engine, &snapshot);
     snapshot.grids.sight = ui.sight.clone();
     if let Some(cam) = camera(backend) {
         starstrata::render::job_bars::push_job_bars(&mut snapshot, engine, cam);

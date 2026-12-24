@@ -375,3 +375,38 @@ fn firelight_is_orange_on_the_floor() {
     let without = warmth(&gpu.render(&mut assets, &snapshot, &camera).unwrap());
     assert!(with_fire > without * 1.2, "{with_fire} against {without}");
 }
+
+/// A renderer keeps what it can from frame to frame; every frame must still
+/// be the one a new renderer draws. With the smooth light and effects, as
+/// in the window.
+#[test]
+fn a_frame_after_others_is_as_a_new_renderer_draws_it() {
+    let Some(mut used) = gpu() else { return };
+    let mut assets = assets(true);
+    assets.per_tile_light = false;
+    assets.no_effects = false;
+    let mut engine = GameEngine::new_demo_scene();
+    let (near, moved) = (camera(32.0, 90.0, 90.0), camera(24.0, 91.5, 90.0));
+    let plain = build_snapshot(&engine);
+    let mut dark = plain.clone();
+    dark.lighting_enabled = false;
+    let mut titled = plain.clone();
+    titled.debug_text = "another line".to_string();
+    engine.tick();
+    let later = build_snapshot(&engine);
+    let frames = [
+        ("first", &plain, &near),
+        ("again", &plain, &near),
+        ("camera moved", &plain, &moved),
+        ("back", &plain, &near),
+        ("lights off", &dark, &near),
+        ("text", &titled, &near),
+        ("a tick later", &later, &near),
+    ];
+    for (what, snapshot, camera) in frames {
+        let kept = used.render(&mut assets, snapshot, camera).unwrap();
+        let mut new = gpu().expect("one opened before");
+        let fresh = new.render(&mut assets, snapshot, camera).unwrap();
+        assert!(kept == fresh, "{what}");
+    }
+}

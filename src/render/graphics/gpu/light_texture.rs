@@ -6,6 +6,8 @@
 //! the air laid out alike, grown when a frame's atlas is bigger and
 //! uploaded only when either changed.
 
+use std::sync::Arc;
+
 use super::light_field::LightAtlas;
 
 /// The light texture and the bind group that shows it to the shader.
@@ -15,7 +17,7 @@ pub struct LightTexture {
     size: (u32, u32),
     bind_group: wgpu::BindGroup,
     /// The atlas last uploaded, so an unchanged frame uploads nothing.
-    uploaded: LightAtlas,
+    uploaded: Arc<LightAtlas>,
 }
 
 impl LightTexture {
@@ -64,7 +66,7 @@ impl LightTexture {
             air,
             size,
             bind_group,
-            uploaded: LightAtlas::default(),
+            uploaded: Arc::default(),
         }
     }
 
@@ -80,9 +82,14 @@ impl LightTexture {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         layout: &wgpu::BindGroupLayout,
-        atlas: &LightAtlas,
+        atlas: &Arc<LightAtlas>,
     ) {
-        if atlas.texels.is_empty() || *atlas == self.uploaded {
+        if atlas.texels.is_empty() || Arc::ptr_eq(atlas, &self.uploaded) {
+            return;
+        }
+        if *atlas == self.uploaded {
+            // Known at once in the next frame.
+            self.uploaded = Arc::clone(atlas);
             return;
         }
         if atlas.width > self.size.0 || atlas.height > self.size.1 {
@@ -91,7 +98,7 @@ impl LightTexture {
         }
         upload(queue, &self.texture, atlas, &atlas.texels);
         upload(queue, &self.air, atlas, &atlas.air);
-        self.uploaded.clone_from(atlas);
+        self.uploaded = Arc::clone(atlas);
     }
 }
 

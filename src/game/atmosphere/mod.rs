@@ -128,11 +128,16 @@ impl GasMix {
     /// The pressure of `gas` alone, in pascals: its share of
     /// [`Self::pressure_pa`]. Empty mix gives 0.
     pub fn partial_pa(&self, gas: Gas) -> u64 {
+        self.partial_of(self.pressure_pa(), gas)
+    }
+
+    /// [`Self::partial_pa`], with [`Self::pressure_pa`] already worked out.
+    pub fn partial_of(&self, pressure_pa: u64, gas: Gas) -> u64 {
         let total = self.total();
         if total == 0 {
             return 0;
         }
-        (u128::from(self.pressure_pa()) * u128::from(self.amount(gas)) / u128::from(total)) as u64
+        (u128::from(pressure_pa) * u128::from(self.amount(gas)) / u128::from(total)) as u64
     }
 }
 
