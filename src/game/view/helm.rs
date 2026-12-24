@@ -1,0 +1,219 @@
+//! How the ship the player is piloting stands, for its helm's display.
+
+use std::collections::BTreeSet;
+
+use crate::game::engine::GameEngine;
+use crate::game::grid::{Grid, GridId, TRANSFORM_UNITS_PER_TILE as TILE};
+use crate::game::sector::{drive_tank, SectorId};
+use crate::game::systems::FLIGHT_SPEED;
+use crate::game::trig::rotate;
+use crate::game::world::{TileKind, TileMap};
+
+/// Another grid in the ship's sector.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelmContact {
+    pub name: String,
+    /// Clockwise from the top of the view, in degrees (0 to 359).
+    pub bearing: u16,
+    /// Between the middles, in tiles.
+    pub distance: u32,
+    /// Whether Dock would dock to it now.
+    pub in_reach: bool,
+}
+
+/// What a helm shows. Ways are clockwise from the top of the view, which is
+/// the "up" of the ship's dock tree, in degrees (0 to 359).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HelmView {
+    pub ship: String,
+    /// Where it is, as far as that is known.
+    pub place: String,
+    /// What it is docked to.
+    pub docked_to: Option<String>,
+    /// Whether it could dock now, or why not.
+    pub dock: Result<(), &'static str>,
+    /// Which way its nose points in space, not in the view.
+    pub heading: u16,
+    /// Which way its nose points in the view.
+    pub nose: u16,
+    /// Which way it turns: -1, 0 or 1 (clockwise).
+    pub turning: i8,
+    /// How fast it goes, in thousandths of full thrust ahead.
+    pub speed_permille: u16,
+    /// Which way it goes in the view, while it does.
+    pub course: Option<u16>,
+    /// The drive's fuel, and the most its reactors hold.
+    pub fuel: (u64, u64),
+    /// Power used and made, on the main network of the helm's level.
+    pub power: (u32, u32),
+    /// What that network's batteries hold, and the most they can.
+    pub stored: (u32, u32),
+    /// Whether its mining modules are on; `None` without any.
+    pub mining: Option<bool>,
+    /// What each of them does while they are on.
+    pub mining_lines: Vec<String>,
+    /// The nearest first.
+    pub contacts: Vec<HelmContact>,
+}
+
+/// The most contacts there are.
+const CONTACTS: usize = 5;
+
+/// `(x, y)` as degrees clockwise from up (y is down).
+fn way(x: i64, y: i64) -> u16 {
+    let degrees = (x as f64).atan2(-y as f64).to_degrees().round();
+    (degrees as i32).rem_euclid(360) as u16
+}
+
+fn degrees(angle: u16) -> u16 {
+    (u32::from(angle) * 360 / 65536) as u16
+}
+
+/// The middle of `grid` in its sector.
+fn middle(grid: &Grid) -> (i64, i64) {
+    let map = grid.level(grid.levels.lowest()).map(|l| &l.tile_map);
+    let (w, h) = map.map_or((0, 0), |m| (m.width(), m.height()));
+    let half = |v: u16| i64::from(v) * TILE / 2;
+    grid.transform.to_parent(half(w), half(h))
+}
+
+/// What `grid` is called; a rock has no name of its own.
+fn contact_name(grid: &Grid) -> String {
+    let map = grid.level(grid.levels.lowest()).map(|l| &l.tile_map);
+    let is_rock = |m: &TileMap, x, y| m.tile(x, y) == Some(TileKind::AsteroidRock);
+    let rock = |m: &TileMap| (0..m.height()).any(|y| (0..m.width()).any(|x| is_rock(m, x, y)));
+    match grid.name.is_empty() && map.is_some_and(rock) {
+        true => "Asteroid".to_string(),
+        false => grid.label(),
+    }
+}
+
+impl GameEngine {
+    /// The helm the player is at; `None` away from one.
+    pub fn helm_view(&self) -> Option<HelmView> {
+        let at = self.piloting()?;
+        let grids = self.grids();
+        let ship = grids.get(at.grid)?;
+        let up = grids.get(grids.docks.root(ship.id))?.transform.angle;
+        let docked_to = grids.docks.parent_link(ship.id).map(|l| l.parent.grid);
+        let docked_to = docked_to.and_then(|id| grids.get(id));
+        let dock = crate::game::dock::find_dock(grids, ship.id);
+        let (vx, vy) = rotate(ship.velocity.x, ship.velocity.y, up.wrapping_neg());
+        let pace = (vx as f64).hypot(vy as f64) * 1000.0 / FLIGHT_SPEED as f64;
+        let nets = ship
+            .level(at.z)
+            .map_or(&[][..], |level| &level.power.networks);
+        let net = nets.iter().max_by_key(|n| (n.supply, n.storage));
+        let net = net.cloned().unwrap_or_default();
+        Some(HelmView {
+            ship: ship.label(),
+            place: self.place_name(ship.sector),
+            docked_to: docked_to.map(Grid::label),
+            heading: degrees(ship.transform.angle),
+            nose: degrees(ship.transform.angle.wrapping_sub(up)),
+            turning: ship.velocity.angle.signum() as i8,
+            speed_permille: pace.round().min(1000.0) as u16,
+            course: (pace >= 1.0).then(|| way(vx, vy)),
+            fuel: drive_tank(&self.ecs, grids, ship.id),
+            power: (net.demand, net.supply),
+            stored: (net.stored, net.storage),
+            mining: self.mining_switch(),
+            mining_lines: self.mining_lines(),
+            contacts: self.contacts(ship, up, dock.as_ref().ok().map(|l| l.parent.grid)),
+            dock: dock.map(|_| ()),
+        })
+    }
+
+    /// What the place in `sector` is called, as far as it is known.
+    fn place_name(&self, sector: SectorId) -> String {
+        let site = self.sector_map().get(sector);
+        site.map_or("Open space".to_string(), |s| s.name.clone())
+    }
+
+    /// The nearest grids round `ship`, but for those it is docked with,
+    /// from a view whose top is turned by `up`.
+    fn contacts(&self, ship: &Grid, up: u16, in_reach: Option<GridId>) -> Vec<HelmContact> {
+        let grids = self.grids();
+        let with: BTreeSet<GridId> = grids.docks.tree(ship.id).into_iter().collect();
+        let here = middle(ship);
+        let others = grids.in_sector(ship.sector);
+        let mut found: Vec<_> = others
+            .filter(|g| !with.contains(&g.id))
+            .map(|g| {
+                let there = middle(g);
+                let (x, y) = (there.0 - here.0, there.1 - here.1);
+                let (x, y) = rotate(x, y, up.wrapping_neg());
+                let contact = HelmContact {
+                    name: contact_name(g),
+                    bearing: way(x, y),
+                    distance: ((x as f64).hypot(y as f64) / TILE as f64).round() as u32,
+                    in_reach: in_reach == Some(g.id),
+                };
+                (contact.distance, g.id, contact)
+            })
+            .collect();
+        found.sort_by_key(|&(distance, id, _)| (distance, id));
+        found.into_iter().map(|c| c.2).take(CONTACTS).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::demo_scene::SHUTTLE_HELM;
+    use crate::game::grid::GridTransform;
+    use crate::game::world::{Piloting, PlayerCommand, Position};
+
+    const SHIP: GridId = GridId(1);
+
+    /// The player at the shuttle's helm.
+    fn at_the_helm() -> GameEngine {
+        let mut engine = GameEngine::new_demo_scene();
+        let player = engine.player().unwrap();
+        let (x, y) = SHUTTLE_HELM;
+        engine.ecs.entity_mut(player).insert((
+            Position::new(SHIP, x, y + 1, 0),
+            Piloting::new(SHIP, 0, SHUTTLE_HELM),
+        ));
+        engine.tick();
+        engine
+    }
+
+    #[test]
+    fn there_is_one_only_at_a_helm() {
+        assert_eq!(GameEngine::new_demo_scene().helm_view(), None);
+        let view = at_the_helm().helm_view().unwrap();
+        assert_eq!(view.ship, "Shuttle");
+        assert_eq!(view.docked_to.as_deref(), Some("Station"));
+        assert_eq!((view.speed_permille, view.course), (0, None));
+        assert!(view.fuel.0 <= view.fuel.1 && view.fuel.1 > 0);
+        assert!(view.contacts.iter().all(|c| c.name != "Station"));
+    }
+
+    #[test]
+    fn it_shows_the_way_the_ship_goes_and_what_is_round_it() {
+        let mut engine = at_the_helm();
+        let grids = engine.grids_mut();
+        crate::game::dock::undock(grids, SHIP, |_| false).unwrap();
+        // Far out, its nose to the right.
+        let ship = grids.get_mut(SHIP).unwrap();
+        ship.transform = GridTransform::at_tile(4000, 0, 0x4000);
+        engine.enqueue(PlayerCommand::Helm {
+            forward: 1,
+            strafe: 0,
+            turn: 0,
+        });
+        engine.tick();
+        let view = engine.helm_view().unwrap();
+        assert_eq!((view.heading, view.nose), (90, 0), "its nose is up in view");
+        assert_eq!((view.speed_permille, view.course), (1000, Some(0)));
+        let station = view.contacts.iter().find(|c| c.name == "Station");
+        let station = station.expect("it is in the sector");
+        // To the left in space: behind the ship.
+        assert!((170..190).contains(&station.bearing), "{station:?}");
+        assert!((3700..4000).contains(&station.distance), "{station:?}");
+        assert!(!station.in_reach);
+        let distances: Vec<_> = view.contacts.iter().map(|c| c.distance).collect();
+        assert!(distances.is_sorted());
+    }
+}

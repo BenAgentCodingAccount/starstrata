@@ -4,7 +4,8 @@
 // the light texture, with bits 2-3 the quarter turns its rectangle is
 // turned from its grid; bit 4 a glow mask; bit 5 a working screen's glow,
 // which comes to life (screen_life); bit 6 open space, with far stars
-// over it (star_field); bits 8 and up are the atlas
+// over it (star_field); bit 7 one of the UI's shapes (shape.wgsl, joined to
+// this file), whose uv is the pixel of its box; bits 8 and up are the atlas
 // page (the texture array layer) its image is on. The light word is the texel of its layer's
 // tile (0, 0) in the light texture: column in the low half, row in the high.
 //
@@ -22,7 +23,8 @@ struct Globals {
     // (for animated effects)
     dest: vec4<f32>,
     // 1.0 when the world's effects are drawn (wall shading; the others
-    // switch off through their textures), then spare
+    // switch off through their textures), when the console on show came on
+    // (seconds), then spare
     fx: vec4<f32>,
 };
 
@@ -66,6 +68,11 @@ struct VertexOut {
     @location(8) @interpolate(flat) screen: u32,
     // 1 for open space (flags bit 6).
     @location(9) @interpolate(flat) stars: u32,
+    // 1 for a shape (flags bit 7): its box's size, numbers and word.
+    @location(10) @interpolate(flat) shape: u32,
+    @location(11) @interpolate(flat) box_size: vec2<f32>,
+    @location(12) @interpolate(flat) numbers: vec4<f32>,
+    @location(13) @interpolate(flat) word: u32,
 };
 
 @vertex
@@ -112,6 +119,11 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
     out.glow = (inst.flags >> 4u) & 1u;
     out.screen = (inst.flags >> 5u) & 1u;
     out.stars = (inst.flags >> 6u) & 1u;
+    out.shape = (inst.flags >> 7u) & 1u;
+    // As far past the box at one corner as at the other.
+    out.box_size = inst.uv.xy + inst.uv.zw;
+    out.numbers = inst.pose;
+    out.word = inst.light;
     return out;
 }
 
@@ -448,7 +460,13 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         rgb = rgb + star_field(in.position.xy);
     }
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
-    let a = t.a * in.mul.a;
+    var a = t.a * in.mul.a;
+    if (in.shape == 1u) {
+        let s = ShapeIn(in.uv, in.box_size, in.numbers, in.word, in.mul, in.tint);
+        let drawn = shape_at(s, g_time(), g_time() - g.fx.y);
+        rgb = drawn.rgb;
+        a = drawn.a;
+    }
     // Colours are authored as stored bytes. An sRGB target would encode
     // them again on write, so decode first to store the same bytes.
     if (g.dest.z > 0.5) {

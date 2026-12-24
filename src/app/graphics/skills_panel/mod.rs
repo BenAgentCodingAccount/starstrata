@@ -53,6 +53,12 @@ pub(super) fn view(engine: &GameEngine, ui: &UiState) -> SkillsPanelView {
     }
 }
 
+/// Whether the tab shows: with someone possessed, but not at a helm, whose
+/// display is there.
+fn has_tab(engine: &GameEngine) -> bool {
+    engine.player().is_some() && engine.piloting().is_none()
+}
+
 fn win(backend: &RenderBackend) -> (u32, u32) {
     (backend.width(), backend.height())
 }
@@ -73,7 +79,7 @@ pub(super) fn elements(
             (fx as i32, fy as i32)
         });
     let mut out = Vec::new();
-    if engine.player().is_some() {
+    if has_tab(engine) {
         let on = cursor.is_some_and(|(x, y)| skills_tab_rect(w).contains(x, y));
         out.extend(skills_tab_elements(w, ui.skills.open, on));
     }
@@ -92,7 +98,7 @@ pub(super) fn covers(
 ) -> bool {
     let (x, y) = (fx as i32, fy as i32);
     let w = win(backend);
-    let on_tab = engine.player().is_some() && skills_tab_rect(w).contains(x, y);
+    let on_tab = has_tab(engine) && skills_tab_rect(w).contains(x, y);
     on_tab || (ui.skills.open && panel_rect(&view(engine, ui), w).contains(x, y))
 }
 
@@ -119,7 +125,7 @@ pub(super) fn click(
     }
     let (px, py) = (fb.0 as i32, fb.1 as i32);
     let w = win(backend);
-    if engine.player().is_some() && skills_tab_rect(w).contains(px, py) {
+    if has_tab(engine) && skills_tab_rect(w).contains(px, py) {
         ui.skills.toggle();
     } else if let Some(id) = chooser_at(&view(engine, ui), w, (px, py)) {
         ui.skills.pick = Some(id);

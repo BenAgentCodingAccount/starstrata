@@ -69,7 +69,7 @@ pub struct GameEngine {
     pub(super) view: Option<(GridId, i16)>,
 }
 
-/// A site to fly to, for the helm menu.
+/// A site to fly to, for the system map.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TransitCheck {
     pub to: crate::game::sector::SectorId,
@@ -470,7 +470,7 @@ impl GameEngine {
     }
 
     /// Whether the grid the player is piloting could dock now: `Ok` names
-    /// nothing, `Err` says why not. For the helm menu, which asks once when
+    /// nothing, `Err` says why not. For the helm, which asks once when
     /// it opens.
     pub fn dock_check(&self) -> Result<(), &'static str> {
         let Some(piloting) = self.piloting() else {
@@ -481,7 +481,7 @@ impl GameEngine {
 
     /// Every site the ship the player is piloting could be taken to (known
     /// at least by its kind), nearest first, and whether its drive can
-    /// engage now (`Err` says why not). For the helm menu; empty away from a
+    /// engage now (`Err` says why not). For the system map; empty away from a
     /// helm.
     pub fn transit_checks(&self) -> Vec<TransitCheck> {
         let Some(ship) = self.piloting().map(|p| p.grid) else {

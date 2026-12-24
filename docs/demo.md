@@ -80,7 +80,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
 | Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Walls & Floors, Doors & Power, Furniture & Medical, Materials, Orders & Zones; click a tab, or the arrows beside them, or press Left/Right to switch, each row shows its picture and cost, amber where you have too little to build one; what is in hand shows bluish and see-through under the mouse, red where it can't go, amber where its front would be blocked, and **R** turns anything with a front a quarter round, the arrow head marking the side it faces; Orders & Zones has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot, and the line round it when not well: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (red: REACTOR FAULT, VACUUM, HOSTILES, CREW DOWN; amber: LOW FUEL, HIGH CO2) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
-| At a helm: helm menu (dock, undock, set a destination, leave) | — | `E` |
+| At a helm: dock or undock / mining on or off / system map, to set a destination / stand up | — | `F` / `X` / `M` / `E`, or click the display's buttons |
 | System map and sensors | — | `M`, or **Map** on the free camera's bar |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
@@ -157,8 +157,8 @@ The rock with ore in it is at another **site** of the system map, the asteroid b
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
 3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode sits against the wall by the mouse, on the shuttle too while it is docked; **R** turns it, and it shows red where its back is not against a wall. The same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
-4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), pick **Set destination** in the helm menu (`E`), the Asteroid Belt on the map, and **Engage drive** (Enter); until it can, the map says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
-5. Switch the module on from the helm menu (`E`, **Mining: off**): it stays on until switched off, whoever is at the helm. Fly up to an asteroid with the module facing it, within 6 tiles: a beam shows the tile it is on, and under the level number it says what that is and how far along. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
+4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), open the system map (`M`, or **Nav map** on the helm's display), pick the Asteroid Belt and **Engage drive** (Enter); until it can, the map says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
+5. Switch the module on at the helm (`X`, or **Mining** on its display): it stays on until switched off, whoever is at the helm. Fly up to an asteroid with the module facing it, within 6 tiles: a beam shows the tile it is on, and the display's right pane says what that is and how far along. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
 6. Get 20 tiles clear of every asteroid (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. Idle crew carry the ore into the storage room, which keeps materials from the start (a message says so as they lift it: "... is unloading 6 Titanium Ore from Shuttle"), and the resource readout counts it.
 
 Look at the module to see how far it is, or what it is waiting for. Its numbers are in `assets/defs/tiles.ron` (`mining`, and the rocks' `ores`); the map and the fuel are in `assets/defs/sectors.ron`. With the shuttle away, its grid tab reads "Shuttle (Asteroid Belt)".
@@ -171,7 +171,7 @@ A site is made when a ship first arrives (`src/game/sector/places/`), from its o
 
 ### The system map
 
-**M**, or **Map** on the free camera's bar, opens it; so do a sensor console (use it, click it, or right-click it with someone selected) and **Set destination** in a helm menu. The game goes on behind it.
+**M**, or **Map** on the free camera's bar, opens it; so do a sensor console (use it, click it, or right-click it with someone selected) and **Nav map** at a helm, the only one that sets where the ship goes. The game goes on behind it.
 
 - Home is in the middle, with a ring every 50 units out. A small ship stands by the site each of your ships is at.
 - A site nobody knows of is not on it. An unknown contact is a "?"; one known by its kind has that kind's picture small in a disc, and "asteroid field?" by it; an identified one has its full picture and its name. The bar under the first two is how far it is scanned, bright while a sensor is on it.
@@ -421,7 +421,7 @@ A small shuttle is docked to the station's airlock at the east end of the corrid
 - With both airlocks open, air flows between the station and the shuttle. A docked airlock does not leak to space.
 - The shuttle's cable reaches its airlock. Lay a Cable under the floor beside the station's airlock, at (115, 90) (take the floor up, lay the cable, put the floor back), and the two power networks join: the shuttle's reactor helps power the station.
 - **Flying it:** walk to the helm at the shuttle's nose, face it and press **E** to take it. At the helm, **W/S** thrust forward and back, **A/D** strafe left and right, and the **left and right arrow keys** turn. The shuttle stops when you let go (no inertia yet), and it can only move once undocked. Ships pass through each other for now.
-- At the helm, **E** opens the helm menu: **Undock** when docked (nobody may stand in either airlock), otherwise **Dock** when the shuttle's airlock is within two tiles of a free airlock and lined up (dimmed, with the reason, when it isn't), and **Leave helm**. Walking away also leaves the helm.
+- At the helm its display comes up by itself, round the edges, and the ship is flown with it on. **F** undocks when docked (nobody may stand in either airlock), otherwise docks when the shuttle's airlock is within two tiles of a free airlock and lined up (the button is dim, with the reason, when it isn't); **E** stands up. Walking away also leaves the helm.
 - Press **F7** (debug) to move the player onto the next grid without walking.
 - The view turns with the grid you are on.
 

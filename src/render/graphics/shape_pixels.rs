@@ -1,0 +1,366 @@
+//! The UI's shapes ([`Shape`]) on the CPU: what `gpu/shape.wgsl` works out
+//! at each pixel, standing still (a console here never boots, and nothing
+//! drifts or throbs). Keep the two alike.
+
+use super::canvas::Canvas;
+use super::framebuffer::Color;
+use crate::render::ui::shape::{Kind, Shape};
+use crate::render::ui::theme::Rgba;
+use crate::render::ui::Rect;
+
+/// Red, green, blue and opacity, 0 to 1, not premultiplied.
+type Pixel = [f32; 4];
+type Point = (f32, f32);
+
+const TAU: f32 = std::f32::consts::TAU;
+const CLEAR: Pixel = [0.0; 4];
+
+fn pixel(c: Rgba) -> Pixel {
+    [c.0, c.1, c.2, c.3].map(|v| f32::from(v) / 255.0)
+}
+
+fn color(p: Pixel) -> Color {
+    let [r, g, b, a] = p.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+    Color { r, g, b, a }
+}
+
+/// `p` at `k` of its opacity.
+fn faded(p: Pixel, k: f32) -> Pixel {
+    [p[0], p[1], p[2], p[3] * k]
+}
+
+fn over(under: Pixel, top: Pixel) -> Pixel {
+    let a = top[3] + under[3] * (1.0 - top[3]);
+    if a <= 0.0 {
+        return CLEAR;
+    }
+    let mix = |i: usize| (top[i] * top[3] + under[i] * under[3] * (1.0 - top[3])) / a;
+    [mix(0), mix(1), mix(2), a]
+}
+
+fn inside(d: f32) -> f32 {
+    (0.5 - d).clamp(0.0, 1.0)
+}
+
+fn glow_at(d: f32, reach: f32) -> f32 {
+    if reach <= 0.0 {
+        return 0.0;
+    }
+    let k = (1.0 - d.max(0.0) / reach).clamp(0.0, 1.0);
+    k * k * 0.42
+}
+
+fn shine(c: Pixel, d: f32, reach: f32) -> Pixel {
+    faded(c, inside(d).max(glow_at(d, reach)))
+}
+
+/// A shape's numbers, as the pixels want them.
+struct Drawn {
+    shape: Shape,
+    size: Point,
+    on: Pixel,
+    off: Pixel,
+    reach: f32,
+    width: f32,
+    n: f32,
+}
+
+impl Drawn {
+    fn of(shape: &Shape) -> Self {
+        Self {
+            shape: *shape,
+            size: (shape.rect.w as f32, shape.rect.h as f32),
+            on: pixel(shape.color),
+            off: pixel(shape.second),
+            reach: f32::from(shape.glow),
+            width: f32::from(shape.width) * 0.25,
+            n: f32::from(shape.n),
+        }
+    }
+
+    /// The pixel whose middle is `p` from the box's top left corner.
+    fn at(&self, p: Point) -> Pixel {
+        match self.shape.kind {
+            Kind::Plate { cuts } => self.plate(p, cuts.map(f32::from)),
+            Kind::Arc {
+                start,
+                sweep,
+                filled,
+            } => self.arc(
+                p,
+                (f32::from(start) / 360.0, f32::from(sweep) / 360.0),
+                f32::from(filled) / 1000.0,
+            ),
+            Kind::Line { from, to } => {
+                let f = |p: (i16, i16)| (f32::from(p.0), f32::from(p.1));
+                self.line(p, f(from), f(to))
+            }
+            Kind::Meter { filled, slant } => {
+                self.meter(p, f32::from(filled) / 1000.0, slant.into())
+            }
+            Kind::Fade { across } => {
+                let k = if across {
+                    p.0 / self.size.0.max(1.0)
+                } else {
+                    p.1 / self.size.1.max(1.0)
+                };
+                let k = k.clamp(0.0, 1.0);
+                let mix = |i: usize| self.on[i] + (self.off[i] - self.on[i]) * k;
+                faded([mix(0), mix(1), mix(2), mix(3)], self.boxed(p))
+            }
+            Kind::Scan => {
+                let fine = if (p.1 / 3.0).fract() < 0.34 {
+                    0.55
+                } else {
+                    0.0
+                };
+                faded(self.on, fine * self.boxed(p))
+            }
+            Kind::Grid { step } => self.crosses(p, f32::from(step).max(4.0)),
+            Kind::Sweep => self.sweep(p),
+            Kind::Pulse { rate } => self.pulse(p, f32::from(rate)),
+            Kind::Boot => CLEAR,
+        }
+    }
+
+    /// How much of the pixel is in the box.
+    fn boxed(&self, p: Point) -> f32 {
+        let x = (-p.0).max(p.0 - self.size.0);
+        inside(x.max((-p.1).max(p.1 - self.size.1)))
+    }
+
+    /// Pixels out from the edge of the box with its corners cut off.
+    fn plate_edge(&self, p: Point, cuts: [f32; 4]) -> f32 {
+        let half = (self.size.0 * 0.5, self.size.1 * 0.5);
+        let q = (p.0 - half.0, p.1 - half.1);
+        let cut = match (q.0 > 0.0, q.1 > 0.0) {
+            (false, false) => cuts[0],
+            (true, false) => cuts[1],
+            (true, true) => cuts[2],
+            (false, true) => cuts[3],
+        };
+        let o = (q.0.abs() - half.0, q.1.abs() - half.1);
+        let square = o.0.max(0.0).hypot(o.1.max(0.0)) + o.0.max(o.1).min(0.0);
+        square.max((o.0 + o.1 + cut) * std::f32::consts::FRAC_1_SQRT_2)
+    }
+
+    /// The plate's fill, a little lighter towards the top.
+    fn fill(&self, y: f32) -> Pixel {
+        let sheen = 1.18 - 0.36 * (y / self.size.1.max(1.0)).clamp(0.0, 1.0);
+        let [r, g, b, a] = self.off;
+        [
+            (r * sheen).min(1.0),
+            (g * sheen).min(1.0),
+            (b * sheen).min(1.0),
+            a,
+        ]
+    }
+
+    fn plate(&self, p: Point, cuts: [f32; 4]) -> Pixel {
+        let d = self.plate_edge(p, cuts);
+        let mut out = CLEAR;
+        if self.shape.raised {
+            let low = self.plate_edge((p.0, p.1 - 2.0), cuts);
+            let k = (1.0 - low.max(0.0) / 10.0).clamp(0.0, 1.0);
+            out[3] = k * k * 0.5 * (1.0 - inside(d));
+        }
+        out = over(out, faded(self.fill(p.1), inside(d)));
+        let from_line = (d + self.width * 0.5).abs() - self.width * 0.5;
+        let near = glow_at(from_line, self.reach) * if d < 0.0 { 0.5 } else { 1.0 };
+        over(out, faded(self.on, inside(from_line).max(near)))
+    }
+
+    fn arc(&self, p: Point, (start, whole): (f32, f32), filled: f32) -> Pixel {
+        let half = self.size.0.min(self.size.1) * 0.5;
+        let q = (p.0 - self.size.0 * 0.5, p.1 - self.size.1 * 0.5);
+        let r = half - self.width * 0.5;
+        let from_ring = (q.0.hypot(q.1) - r).abs() - self.width * 0.5;
+        let turn = (q.0.atan2(-q.1) / TAU - start).rem_euclid(1.0);
+        let along = turn / whole.max(1e-4);
+        let past = if turn <= whole || whole >= 1.0 {
+            f32::MIN
+        } else {
+            (turn - whole).min(1.0 - turn) * TAU * r
+        };
+        let mut d = from_ring.max(past);
+        if self.n > 0.0 {
+            let piece = (along * self.n).fract();
+            let to_gap = piece.min(1.0 - piece) / self.n * whole * TAU * r;
+            d = d.max(1.25 - to_gap);
+        }
+        if along <= filled && turn <= whole {
+            shine(self.on, d, self.reach)
+        } else {
+            faded(self.off, inside(d))
+        }
+    }
+
+    fn line(&self, p: Point, from: Point, to: Point) -> Pixel {
+        let along = (to.0 - from.0, to.1 - from.1);
+        let q = (p.0 - from.0 - 0.5, p.1 - from.1 - 0.5);
+        let long = (along.0 * along.0 + along.1 * along.1).max(1e-4);
+        let k = ((q.0 * along.0 + q.1 * along.1) / long).clamp(0.0, 1.0);
+        let d = (q.0 - along.0 * k).hypot(q.1 - along.1 * k) - self.width * 0.5;
+        shine(self.on, d, self.reach)
+    }
+
+    fn meter(&self, p: Point, filled: f32, slant: f32) -> Pixel {
+        let n = self.n.max(1.0);
+        let x = p.0 - slant * (0.5 - p.1 / self.size.1.max(1.0));
+        let each = (self.size.0 + 3.0) / n;
+        let i = (x / each).floor().clamp(0.0, n - 1.0);
+        let half = (each - 3.0) * 0.5;
+        let dx = (x - i * each - half).abs() - half;
+        let d = dx.max((p.1 - self.size.1 * 0.5).abs() - self.size.1 * 0.5);
+        let on = if n <= 1.0 {
+            x < filled * self.size.0
+        } else {
+            (i + 0.5) / n < filled
+        };
+        if on {
+            shine(self.on, d, self.reach)
+        } else {
+            faded(self.off, inside(d))
+        }
+    }
+
+    fn crosses(&self, p: Point, step: f32) -> Pixel {
+        let away = |v: f32| (v - (v / step).round() * step).abs();
+        let o = (away(p.0 - self.size.0 * 0.5), away(p.1 - self.size.1 * 0.5));
+        let on = (o.0 < 0.6 && o.1 < 2.6) || (o.1 < 0.6 && o.0 < 2.6);
+        faded(self.on, if on { self.boxed(p) } else { 0.0 })
+    }
+
+    fn sweep(&self, p: Point) -> Pixel {
+        let half = self.size.0.min(self.size.1) * 0.5;
+        let q = (p.0 - self.size.0 * 0.5, p.1 - self.size.1 * 0.5);
+        let r = q.0.hypot(q.1);
+        let behind = (-q.0.atan2(-q.1) / TAU).rem_euclid(1.0);
+        let trail = (1.0 - behind / 0.22).clamp(0.0, 1.0);
+        let hand = (1.4 - behind * TAU * r).clamp(0.0, 1.0);
+        let k = (trail * trail * 0.3 + hand * 0.8) * inside(r - half);
+        faded(self.on, k)
+    }
+
+    fn pulse(&self, p: Point, rate: f32) -> Pixel {
+        let each = 3600.0 / rate.max(1.0);
+        let high = if rate > 0.0 { self.size.1 * 0.55 } else { 0.0 };
+        let y = |x: f32| self.size.1 * 0.62 - beat((x / each).rem_euclid(1.0)) * high;
+        let (here, steep) = (y(p.0), y(p.0 + 1.0) - y(p.0));
+        let d = (p.1 - here).abs() / (1.0 + steep * steep).sqrt() - self.width * 0.5;
+        let age = 0.15 + 0.85 * (p.0 / self.size.0.max(1.0)).clamp(0.0, 1.0);
+        faded(shine(self.on, d, self.reach), age * self.boxed(p))
+    }
+}
+
+/// How high a heartbeat stands `t` of the way through it.
+fn beat(t: f32) -> f32 {
+    let bump = |at: f32, narrow: f32| (-((t - at) * narrow).powi(2)).exp();
+    0.16 * bump(0.2, 22.0) + bump(0.36, 60.0) - 0.34 * bump(0.41, 60.0) + 0.24 * bump(0.62, 14.0)
+}
+
+/// Draw `shape`, pixel by pixel; a plate's middle, all one colour across,
+/// a row at a time.
+pub(super) fn draw_shape<C: Canvas + ?Sized>(shape: &Shape, fb: &mut C) {
+    if shape.kind == Kind::Boot || shape.rect.w == 0 || shape.rect.h == 0 {
+        return;
+    }
+    let drawn = Drawn::of(shape);
+    let r = shape.rect;
+    let spill = shape.spill();
+    let all = Rect::new(
+        r.x - spill,
+        r.y - spill,
+        r.w as i32 + 2 * spill,
+        r.h as i32 + 2 * spill,
+    );
+    let middle = plain_middle(shape);
+    let (w, h) = (fb.canvas_width() as i32, fb.canvas_height() as i32);
+    for y in all.y.max(0)..all.bottom().min(h) {
+        let row = middle.filter(|m| y >= m.y && y < m.bottom());
+        let mut x = all.x.max(0);
+        while x < all.right().min(w) {
+            let p = ((x - r.x) as f32 + 0.5, (y - r.y) as f32 + 0.5);
+            if let Some(m) = row.filter(|m| x == m.x.max(0) && x < m.right()) {
+                let w = (m.right() - x) as u32;
+                fb.blend_rect(x, y, w, 1, color(drawn.fill(p.1)));
+                x = m.right();
+                continue;
+            }
+            let c = color(drawn.at(p));
+            if c.a > 0 {
+                fb.blend_rect(x, y, 1, 1, c);
+            }
+            x += 1;
+        }
+    }
+}
+
+/// The part of a plate that is only fill.
+fn plain_middle(shape: &Shape) -> Option<Rect> {
+    let Kind::Plate { cuts } = shape.kind else {
+        return None;
+    };
+    let edge = i32::from(shape.glow) + i32::from(shape.width) / 4 + 2;
+    let cut = i32::from(cuts.into_iter().max().unwrap_or(0));
+    let m = shape.rect.inset(edge.max(cut), edge.max(cut));
+    (m.w > 0 && m.h > 0).then_some(m)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ON: Rgba = (255, 0, 0, 255);
+    const OFF: Rgba = (0, 0, 255, 255);
+
+    fn at(shape: Shape, x: i32, y: i32) -> [u8; 4] {
+        let p = (
+            (x - shape.rect.x) as f32 + 0.5,
+            (y - shape.rect.y) as f32 + 0.5,
+        );
+        let c = color(Drawn::of(&shape).at(p));
+        [c.r, c.g, c.b, c.a]
+    }
+
+    #[test]
+    fn a_plate_has_its_corners_cut_and_a_line_round_it() {
+        let plate = Shape::plate(Rect::new(10, 10, 40, 30), [12, 0, 0, 0], ON, OFF);
+        assert_eq!(at(plate, 11, 11)[3], 0, "cut away");
+        assert_eq!(at(plate, 49, 39), [255, 0, 0, 255], "not this one");
+        assert_eq!(at(plate, 30, 10), [255, 0, 0, 255], "its line");
+        assert_eq!(at(plate, 30, 20)[2..], [255, 255], "its fill");
+        assert_eq!(at(plate, 30, 8)[3], 0);
+        assert!(at(plate.glow(8), 30, 8)[3] > 0, "it glows past its box");
+    }
+
+    #[test]
+    fn a_dial_is_lit_as_far_as_it_is_filled() {
+        let r = Rect::new(0, 0, 41, 41);
+        let dial = Shape::arc(r, (-90, 180), 500, ON, OFF).width(16);
+        assert_eq!(at(dial, 6, 8), [255, 0, 0, 255], "the first half");
+        assert_eq!(at(dial, 34, 8), [0, 0, 255, 255], "the second");
+        assert_eq!(at(dial, 20, 39)[3], 0, "the part it leaves out");
+        assert_eq!(at(dial, 20, 20)[3], 0, "its middle");
+    }
+
+    #[test]
+    fn a_bar_lights_whole_pieces() {
+        let bar = Shape::meter(Rect::new(0, 0, 97, 8), 5, 400, ON, OFF);
+        let lit = [5, 25, 45, 65, 85].map(|x| at(bar, x, 4)[0] == 255);
+        assert_eq!(lit, [true, true, false, false, false]);
+        assert_eq!(at(bar, 18, 4)[3], 0, "a gap");
+    }
+
+    #[test]
+    fn the_middle_drawn_by_rows_is_the_same() {
+        use crate::render::graphics::framebuffer::FrameBuffer;
+        let shape = Shape::plate(Rect::new(4, 4, 50, 40), [9, 0, 9, 0], ON, OFF).glow(4);
+        let mut fb = FrameBuffer::new(60, 50).unwrap();
+        draw_shape(&shape, &mut fb);
+        for (x, y) in [(30, 25), (15, 30), (20, 15)] {
+            let c = fb.pixel(x, y).unwrap();
+            assert_eq!([c.r, c.g, c.b, 255], at(shape, x as i32, y as i32));
+        }
+    }
+}

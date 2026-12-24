@@ -82,6 +82,9 @@ pub(super) fn compose_frame(
         let doll = starstrata::render::health_hud::health_doll(&view, size, ui.target);
         snapshot.ui.extend(doll);
     }
+    // The helm's display, under what someone opens.
+    let helm = super::helm_panel::elements(engine, backend, handler, ui);
+    snapshot.ui.extend(helm);
     let top = super::top_hud::elements(snapshot.level, engine, backend, handler, ui);
     snapshot.ui.extend(top);
     // The resource readout, under the inventory too.
@@ -227,6 +230,7 @@ fn update_hover(
             !ui.inventory.covers(fb, engine, backend)
                 && !super::debug_menu::covers(fb, backend, ui)
                 && !super::top_hud::covers(fb, backend)
+                && !super::helm_panel::covers(fb, engine, backend)
                 && !super::rts_bar::covers(fb, engine, backend, ui)
                 && !super::activity_panel::covers(fb, engine, backend, ui)
                 && !super::skills_panel::covers(fb, engine, backend, ui)
@@ -330,7 +334,10 @@ fn push_message(
     let text = words(engine, ui).tag(&text);
     // Anchor::Center puts the block's middle at (x, y): keep y well above
     // the bottom edge or half the text is drawn off-screen.
-    let y = if snapshot.player_action.is_some() {
+    let win = (backend.width(), backend.height());
+    let y = if engine.piloting().is_some() {
+        starstrata::render::ui::console::helm::keys_top(win).saturating_sub(36)
+    } else if snapshot.player_action.is_some() {
         starstrata::render::ui::action_bar_top(backend.height()).saturating_sub(64)
     } else {
         bar.unwrap_or(backend.height()).saturating_sub(48)

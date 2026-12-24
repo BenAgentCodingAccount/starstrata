@@ -58,17 +58,17 @@ pub enum PlayerCommand {
     /// dock. Consumed by `board_system`.
     DebugBoardNextGrid,
     /// Dock the grid the player is piloting to a free port in range on
-    /// another grid, which becomes its parent: the helm menu's Dock.
+    /// another grid, which becomes its parent: the helm's Dock.
     /// Consumed by `dock_system`.
     Dock,
     /// Undock the grid the player is piloting from its parent: the helm
     /// menu's Undock. Consumed by `dock_system`.
     Undock,
     /// Take the grid the player is piloting, and all docked to it, to sector
-    /// `to`: the helm menu's Engage drive. Consumed by `transit_system`.
+    /// `to`: the system map's Engage drive. Consumed by `transit_system`.
     Transit { to: crate::game::sector::SectorId },
     /// Switch the mining modules of the grid the player is piloting on or
-    /// off: the helm menu's Mining. Consumed by `mining_system`.
+    /// off: the helm's Mining. Consumed by `mining_system`.
     SetMining { on: bool },
     /// Set the helm controls of the grid the player is piloting, each -1, 0
     /// or 1: `forward` (+1 thrusts towards the nose, local -y), `strafe` (+1

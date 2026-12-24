@@ -11,7 +11,7 @@ use super::batch::{ImageKey, Quad, Space};
 /// light 1. Attributes are packed tightly, in this order (see
 /// `quad.wgsl`). The flags word holds the space in bit 0, [`LIT_FLAG`] and
 /// the light's quarter turns from bit [`TURNS_SHIFT`], [`GLOW_FLAG`],
-/// [`SCREEN_FLAG`], [`STARS_FLAG`], and
+/// [`SCREEN_FLAG`], [`STARS_FLAG`], [`SHAPE_FLAG`], and
 /// the atlas page from bit [`PAGE_SHIFT`]. The light word is the light region's texel
 /// column in its low half and row in its high half.
 pub(super) const INSTANCE_WORDS: usize = 16;
@@ -30,6 +30,9 @@ const SCREEN_FLAG: u32 = 1 << 5;
 /// Flags bit: the quad is open space, with far stars drawn over it
 /// ([`ImageKey::is_space`]).
 const STARS_FLAG: u32 = 1 << 6;
+/// Flags bit: the quad is one of the UI's shapes ([`Quad::shape`]): its uv
+/// words are its box's pixels, and its pose and light words its numbers.
+const SHAPE_FLAG: u32 = 1 << 7;
 /// Where the atlas page starts in an instance's flags word.
 const PAGE_SHIFT: u32 = 8;
 
@@ -56,7 +59,12 @@ pub(super) fn pack_instances(
         }
         // Neighbouring tiles are mostly of one kind.
         if last.is_none_or(|(image, _)| image != q.image) {
-            last = Some((q.image, layout.spot(q.image)));
+            // A shape is on no page: any will do.
+            let on = match q.image {
+                ImageKey::Shape => ImageKey::White,
+                image => image,
+            };
+            last = Some((q.image, layout.spot(on)));
         }
         let Some((_, Some(spot))) = last else {
             continue;
@@ -73,6 +81,9 @@ pub(super) fn pack_instances(
             let (u, v) = ((uv[0] + uv[2]) / 2.0, (uv[1] + uv[3]) / 2.0);
             uv = [u, v, u, v];
         }
+        if q.image == ImageKey::Shape {
+            uv = q.shape_corners();
+        }
         if q.flip_x {
             uv.swap(0, 2);
         }
@@ -87,6 +98,7 @@ pub(super) fn pack_instances(
         };
         let lit = q
             .light
+            .filter(|_| q.image != ImageKey::Shape)
             .map_or(0, |l| LIT_FLAG | u32::from(l.turns & 3) << TURNS_SHIFT);
         let glow = if q.image.is_screen() {
             GLOW_FLAG | SCREEN_FLAG
@@ -94,6 +106,8 @@ pub(super) fn pack_instances(
             GLOW_FLAG
         } else if q.image.is_space() {
             STARS_FLAG
+        } else if q.image == ImageKey::Shape {
+            SHAPE_FLAG
         } else {
             0
         };

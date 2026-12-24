@@ -20,13 +20,13 @@ move.
 | Topic | Decision |
 |---|---|
 | Flying | A pilot stands at a **Helm** and flies directly. No inertia yet, but motion is stored as a velocity so inertia can be added later. |
-| Helm controls | W/S thrust forward and back. A/D strafe left and right. Left and right arrows turn. A helm menu has **Undock**, and **Dock** when a port is in range. Richer menus and sub-menus come later. |
+| Helm controls | W/S thrust forward and back. A/D strafe left and right. Left and right arrows turn. The helm's display has **Undock**, and **Dock** when a port is in range. |
 | Rotation | Free rotation. |
 | EVA | On foot, holding on to the hull (*Spacewalks as built* below). The only way between grids is still a docked connection. |
 | Collisions | A moving ship that would overlap another grid stops. Each hit is reported to a tile-damage framework. No damage effects yet: walls are indestructible. |
 | Camera | Turns with the grid you are on; on a docked grid, keeps the root's up at the top of the screen. |
 | Sprites | Rotate with their grid. When grids are docked, the **root grid** sets "up" for everything on all of them: sprites, tile images and the screen. |
-| Docking | Done with a **Dock** command from the helm menu when the ship's docking port is close to a free port on another grid. The ship snaps into exact tile alignment. |
+| Docking | Done with a **Dock** command at the helm (F) when the ship's docking port is close to a free port on another grid. The ship snaps into exact tile alignment. |
 | Parent grid | The grid that was **not** being flown when the dock happened. Docked chains form a tree, and its root sets the orientation. |
 | While docked | Walking, crew pathfinding and air behave as if the grids were one. Power, and later data cables and other subfloor systems, cross only through the docking port. |
 | Ship design | The first shuttle is laid out in code in the demo, like the station. Players will build ships themselves later, so grid creation goes through one function that a player "launch" can call. |
@@ -128,7 +128,7 @@ the link:
 Undocking removes the link: both port doors close first, and undocking is
 refused while anything stands in a port tile. Crew aboard stay aboard.
 
-**Dock command.** The helm menu offers **Dock** when the flown ship's port is
+**Dock command.** The helm's display offers **Dock** when the flown ship's port is
 within about 2 tiles of a free port on another grid and within about 20° of
 square. Choosing it snaps the ship into alignment and creates the link. If the
 snapped ship would overlap any tiles, Dock stays greyed out with the reason.
@@ -147,7 +147,7 @@ snapped ship would overlap any tiles, Dock stays greyed out with the reason.
   cross between the two port tiles with the same flow rules as neighbours.
 - Power: a cable beside each port (its connector) joins the two networks,
   which pool their supply. Consumers get power in grid, then (y, x), order.
-- **Dock** and **Undock** come from the helm menu and act on the grid the
+- **Dock** and **Undock** come from the helm's display and act on the grid the
   player is piloting; given away from a helm they are refused ("Take the
   helm first"). The reason a Dock or Undock fails is shown to the player.
 - A dock may be at any quarter turn: the child's port may face any way in
@@ -267,7 +267,7 @@ Each phase is one or more pull requests with the full gate green.
    demo shuttle starts docked. Left for later: seals and re-rooting, and
    quarter-turned docks.
 4. **Helm and flight (done).** The Helm structure, piloting mode, the
-   controls above, the helm menu, fixed-point motion and interpolated
+   controls above, the helm's display, fixed-point motion and interpolated
    drawing. See *Flight as built* below.
 5. **Collisions (done)** and the tile-damage framework. See *Collisions as
    built* below.
@@ -468,9 +468,10 @@ data cables through ports.
 - **Controls.** At a helm the graphics loop reads the held keys (W/S, A/D,
   left/right arrows; Shift pans instead) and sends a `Helm` command when
   they change; an open menu sends all zeros. WASD and the arrows don't walk
-  or turn the player while piloting. E opens the helm menu: Undock when
-  docked, otherwise Dock (dimmed with the reason when it can't), and Leave
-  helm. F8 is gone.
+  or turn the player while piloting. The helm's display is up all the while
+  (`render/ui/console/helm.rs`): F undocks, or docks (dim with the reason
+  when it can't), X switches mining, M opens the system map to pick where
+  the ship goes, and E stands up.
 - **Drawing between ticks.** Each grid keeps `previous_transform` (set at
   the start of every tick; presentation only, never saved or hashed).
   `build_snapshot_blended(engine, t)` poses every grid at

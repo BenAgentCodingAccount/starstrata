@@ -101,7 +101,7 @@ impl InventoryPanel {
             return false;
         }
         let (x, y) = (fx as i32, fy as i32);
-        tab_rect(win(backend)).contains(x, y)
+        on_tab((x, y), engine, backend)
             || self.popup_open()
             || self
                 .layout(engine, backend)
@@ -121,7 +121,10 @@ impl InventoryPanel {
         }
         let w = win(backend);
         let on_tab = cursor.is_some_and(|(fx, fy)| tab_rect(w).contains(fx as i32, fy as i32));
-        let mut out = tab_elements(w, self.expanded, on_tab);
+        let mut out = match engine.piloting() {
+            Some(_) => Vec::new(),
+            None => tab_elements(w, self.expanded, on_tab),
+        };
         if self.expanded {
             out.extend(Screen::elements(&self.screen, engine, backend));
         }
@@ -132,6 +135,12 @@ impl InventoryPanel {
 /// The window's size in framebuffer pixels.
 fn win(backend: &RenderBackend) -> (u32, u32) {
     (backend.width(), backend.height())
+}
+
+/// Whether the tab is at framebuffer pixel `(x, y)`; there is none at a
+/// helm, whose display is there.
+fn on_tab((x, y): (i32, i32), engine: &GameEngine, backend: &RenderBackend) -> bool {
+    engine.piloting().is_none() && tab_rect(win(backend)).contains(x, y)
 }
 
 /// A click at framebuffer pixel `fb` with no screen open. Returns `true`
@@ -147,7 +156,7 @@ pub(super) fn click(
 ) -> bool {
     let (x, y) = (fb.0 as i32, fb.1 as i32);
     let panel = &mut ui.inventory;
-    if tab_rect(win(backend)).contains(x, y) {
+    if on_tab((x, y), engine, backend) {
         panel.toggle();
         return true;
     }

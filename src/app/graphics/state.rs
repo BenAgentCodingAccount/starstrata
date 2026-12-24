@@ -76,6 +76,8 @@ pub(super) struct UiState {
     pub debug_menu: bool,
     /// The resource readout and its menu (R in the free camera).
     pub resources: super::resource_panel::ResourcePanel,
+    /// The display of the helm the possessed person is at.
+    pub helm: super::helm_panel::HelmPanel,
     /// The helm controls last sent to the engine, while piloting.
     pub helm_sent: Option<(i8, i8, i8)>,
     /// The WASD walk of the possessed person.

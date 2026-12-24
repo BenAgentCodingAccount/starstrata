@@ -15,6 +15,7 @@ use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 use crate::render::graphics::sprite_loader::Sprite;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::SpriteId;
+use crate::render::ui::shape::Shape;
 
 /// A screen-space surface that UI panels and glyphs are drawn onto.
 ///
@@ -53,6 +54,11 @@ pub trait Canvas {
         coverage: &[u8],
         color: Color,
     ) -> Result<(), GraphicsError>;
+
+    /// Draw one of the UI's shapes; by default pixel by pixel.
+    fn draw_shape(&mut self, shape: &Shape) {
+        crate::render::graphics::shape_pixels::draw_shape(shape, self);
+    }
 
     /// Draw sprite `id`'s picture `image` scaled (nearest) into the
     /// `size` pixels square with its top-left at `(x, y)`. By default its

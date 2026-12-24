@@ -29,6 +29,7 @@ use crate::render::graphics::ui_draw::draw_ui;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::lighting::brightness;
 use crate::render::snapshot::{RenderSnapshot, SpriteId};
+use crate::render::ui::shape::Shape;
 
 /// Which coordinate space a quad's rectangle is in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,8 @@ pub enum ImageKey {
     /// The same, shining: a solid colour quad that glows as a mask does
     /// (a shot's bolt, a spark).
     Glow,
+    /// One of the UI's shapes, worked out in the shader ([`Quad::shape`]).
+    Shape,
     /// A tile visual's image for a heading, by
     /// [`crate::render::graphics::tilemap_renderer::TileVisual::index`].
     Tile(u8, Heading),
@@ -169,6 +172,49 @@ impl Quad {
             pose: Pose::IDENTITY,
             light: None,
         }
+    }
+
+    /// One of the UI's shapes. It has no image, pose or light: their places
+    /// hold its numbers (`instances.rs` packs them, `shape.wgsl` reads them).
+    pub fn shape(shape: &Shape) -> Self {
+        let (r, spill) = (shape.rect, shape.spill() as f32);
+        let (numbers, word) = shape.packed();
+        let bytes = |c: crate::render::ui::theme::Rgba| [c.0, c.1, c.2, c.3];
+        Quad {
+            space: Space::Screen,
+            rect: [
+                r.x as f32 - spill,
+                r.y as f32 - spill,
+                r.right() as f32 + spill,
+                r.bottom() as f32 + spill,
+            ],
+            image: ImageKey::Shape,
+            flip_x: false,
+            mul: bytes(shape.color),
+            tint: bytes(shape.second),
+            pose: Pose {
+                cos: numbers[0],
+                sin: numbers[1],
+                dx: numbers[2],
+                dy: numbers[3],
+            },
+            light: Some(QuadLight {
+                x: word as u16,
+                y: (word >> 16) as u16,
+                turns: 0,
+            }),
+        }
+    }
+
+    /// For a shape: the corners of what is drawn, in pixels from its box's
+    /// top left corner.
+    pub fn shape_corners(&self) -> [f32; 4] {
+        let word = self.light.map_or(0, |light| light.x);
+        let glow = f32::from(word >> 8);
+        let raised = if word & 16 != 0 { 10.0 } else { 0.0 };
+        let spill = glow.max(raised) + 1.0;
+        let [l, t, r, b] = self.rect;
+        [-spill, -spill, r - l - spill, b - t - spill]
     }
 
     /// An image drawn unchanged.
@@ -459,6 +505,11 @@ impl Canvas for QuadCanvas<'_> {
             [x, y, x + w as f32, y + h as f32],
             color,
         ));
+    }
+
+    /// One quad, which the shader draws.
+    fn draw_shape(&mut self, shape: &Shape) {
+        self.batch.quads.push(Quad::shape(shape));
     }
 
     /// The sprite's own atlas image, as a screen quad.

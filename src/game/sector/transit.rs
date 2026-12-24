@@ -61,8 +61,8 @@ pub fn transit_system(world: &mut World) {
 /// Why a ship can't go to a site nobody knows the kind of.
 pub const NOT_SCANNED: &str = "Not scanned well enough to fly there";
 
-/// Whether `ship` could go to sector `to` now, or why not. The helm menu
-/// asks when it opens; [`transit_system`] asks again.
+/// Whether `ship` could go to sector `to` now, or why not. The system map
+/// asks; [`transit_system`] asks again.
 pub fn transit_check(
     world: &World,
     grids: &Grids,
@@ -105,12 +105,21 @@ pub fn transit_check(
 /// The fuel `ship`'s drive could use: what is in the reactors of it and of
 /// everything that would come along; not of what it is docked to itself.
 pub fn drive_fuel(world: &World, grids: &Grids, ship: GridId) -> u64 {
+    drive_tank(world, grids, ship).0
+}
+
+/// [`drive_fuel`], and the most those reactors hold.
+pub fn drive_tank(world: &World, grids: &Grids, ship: GridId) -> (u64, u64) {
     let tree = match grids.docks.parent_link(ship) {
         Some(_) => vec![ship],
         None => grids.docks.tree(ship),
     };
-    let reactors = reactors(world, &tree);
-    reactors.iter().map(|r| u64::from(r.2)).sum()
+    let mut tank = (0, 0);
+    for (_, reactor, left) in reactors(world, &tree) {
+        let most = fuel_of(world, reactor).map_or(0, |(_, def)| def.capacity);
+        tank = (tank.0 + u64::from(left), tank.1 + u64::from(most));
+    }
+    tank
 }
 
 /// The middle of `grid`, in its own tile space.

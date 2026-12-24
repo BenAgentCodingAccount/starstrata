@@ -1,0 +1,227 @@
+// The UI's shapes (render/ui/shape.rs), joined to quad.wgsl: a plate, a
+// dial, a line and so on, worked out at each pixel. shape_pixels.rs works
+// out the same on the CPU, but for what moves: keep the two alike.
+//
+// `p` is the pixel from the shape's own top left corner and `size` its box;
+// the quad is larger by the shape's spill.
+
+const TAU: f32 = 6.2831853;
+
+struct ShapeIn {
+    p: vec2<f32>,
+    size: vec2<f32>,
+    a: vec4<f32>,
+    word: u32,
+    color: vec4<f32>,
+    second: vec4<f32>,
+};
+
+fn sq(v: f32) -> f32 {
+    return v * v;
+}
+
+// `top` over `under`, neither premultiplied.
+fn over(under: vec4<f32>, top: vec4<f32>) -> vec4<f32> {
+    let a = top.a + under.a * (1.0 - top.a);
+    if (a <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    return vec4<f32>((top.rgb * top.a + under.rgb * under.a * (1.0 - top.a)) / a, a);
+}
+
+// How much of a pixel is inside, `d` pixels out from the edge.
+fn inside(d: f32) -> f32 {
+    return clamp(0.5 - d, 0.0, 1.0);
+}
+
+// How bright a glow of `reach` pixels is `d` pixels from what glows.
+fn glow_at(d: f32, reach: f32) -> f32 {
+    if (reach <= 0.0) {
+        return 0.0;
+    }
+    let k = clamp(1.0 - max(d, 0.0) / reach, 0.0, 1.0);
+    return k * k * 0.42;
+}
+
+// `color` with its coverage or its glow, whichever is more.
+fn shine(color: vec4<f32>, d: f32, reach: f32) -> vec4<f32> {
+    return vec4<f32>(color.rgb, color.a * max(inside(d), glow_at(d, reach)));
+}
+
+// Pixels out from the edge of a box with its corners cut off.
+fn plate_edge(p: vec2<f32>, size: vec2<f32>, cuts: vec4<f32>) -> f32 {
+    let half = size * 0.5;
+    let q = p - half;
+    let right = q.x > 0.0;
+    let below = q.y > 0.0;
+    let top_cut = select(cuts.x, cuts.y, right);
+    let low_cut = select(cuts.w, cuts.z, right);
+    let cut = select(top_cut, low_cut, below);
+    let o = abs(q) - half;
+    let square = length(max(o, vec2<f32>(0.0))) + min(max(o.x, o.y), 0.0);
+    return max(square, (o.x + o.y + cut) * 0.70710678);
+}
+
+fn plate(s: ShapeIn, reach: f32, width: f32, raised: bool) -> vec4<f32> {
+    let d = plate_edge(s.p, s.size, s.a);
+    var out = vec4<f32>(0.0);
+    if (raised) {
+        let low = plate_edge(s.p - vec2<f32>(0.0, 2.0), s.size, s.a);
+        let k = clamp(1.0 - max(low, 0.0) / 10.0, 0.0, 1.0);
+        out = vec4<f32>(0.0, 0.0, 0.0, k * k * 0.5 * (1.0 - inside(d)));
+    }
+    // A little lighter towards the top.
+    let sheen = 1.18 - 0.36 * clamp(s.p.y / max(s.size.y, 1.0), 0.0, 1.0);
+    let fill = vec4<f32>(min(s.second.rgb * sheen, vec3<f32>(1.0)), s.second.a * inside(d));
+    out = over(out, fill);
+    let from_line = abs(d + width * 0.5) - width * 0.5;
+    // The glow falls outside whole, inside at half its strength.
+    let near = glow_at(max(from_line, 0.0), reach) * select(1.0, 0.5, d < 0.0);
+    let line = s.color.a * max(inside(from_line), near);
+    return over(out, vec4<f32>(s.color.rgb, line));
+}
+
+fn arc(s: ShapeIn, reach: f32, width: f32, n: f32) -> vec4<f32> {
+    let half = min(s.size.x, s.size.y) * 0.5;
+    let q = s.p - s.size * 0.5;
+    let r = half - width * 0.5;
+    let from_ring = abs(length(q) - r) - width * 0.5;
+    // Clockwise from up, from where it starts.
+    let turn = fract(atan2(q.x, -q.y) / TAU - s.a.x / 360.0);
+    let whole = s.a.y / 360.0;
+    let along = turn / max(whole, 1e-4);
+    // Past the end, how far to the nearer end, in pixels.
+    let past = select(min(turn - whole, 1.0 - turn) * TAU * r, -1e6, turn <= whole || whole >= 1.0);
+    var d = max(from_ring, past);
+    if (n > 0.0) {
+        let piece = fract(along * n);
+        let to_gap = min(piece, 1.0 - piece) / n * whole * TAU * r;
+        d = max(d, 1.25 - to_gap);
+    }
+    let on = along <= s.a.z && turn <= whole;
+    let lit = shine(s.color, d, select(reach, 0.0, !on));
+    let unlit = vec4<f32>(s.second.rgb, s.second.a * inside(d));
+    return select(unlit, lit, on);
+}
+
+fn line(s: ShapeIn, reach: f32, width: f32) -> vec4<f32> {
+    let begin = s.a.xy + 0.5;
+    let along = s.a.zw - s.a.xy;
+    let k = clamp(dot(s.p - begin, along) / max(dot(along, along), 1e-4), 0.0, 1.0);
+    let d = length(s.p - begin - along * k) - width * 0.5;
+    return shine(s.color, d, reach);
+}
+
+fn meter(s: ShapeIn, reach: f32, n_in: f32) -> vec4<f32> {
+    let n = max(n_in, 1.0);
+    let lean = s.a.y * (0.5 - s.p.y / max(s.size.y, 1.0));
+    let x = s.p.x - lean;
+    let each = (s.size.x + 3.0) / n;
+    let i = clamp(floor(x / each), 0.0, n - 1.0);
+    let half = (each - 3.0) * 0.5;
+    let dx = abs(x - i * each - half) - half;
+    let d = max(dx, abs(s.p.y - s.size.y * 0.5) - s.size.y * 0.5);
+    // In one piece it ends anywhere; in more, whole pieces are lit.
+    let on = select((i + 0.5) / n < s.a.x, x < s.a.x * s.size.x, n <= 1.0);
+    let lit = shine(s.color, d, reach);
+    return select(vec4<f32>(s.second.rgb, s.second.a * inside(d)), lit, on);
+}
+
+fn scan(s: ShapeIn, time: f32) -> vec4<f32> {
+    let row = fract(s.p.y / 3.0);
+    let fine = select(0.0, 0.55, row < 0.34);
+    let at = fract(time * 0.11) * (s.size.y + 240.0) - 120.0;
+    let band = exp(-sq((s.p.y - at) / 38.0));
+    return vec4<f32>(s.color.rgb, s.color.a * (fine + band * 0.9));
+}
+
+fn crosses(s: ShapeIn) -> vec4<f32> {
+    let step = max(s.a.x, 4.0);
+    let q = s.p - s.size * 0.5;
+    let o = abs(q - round(q / step) * step);
+    let on = (o.x < 0.6 && o.y < 2.6) || (o.y < 0.6 && o.x < 2.6);
+    return vec4<f32>(s.color.rgb, s.color.a * select(0.0, 1.0, on));
+}
+
+fn sweep(s: ShapeIn, time: f32) -> vec4<f32> {
+    let half = min(s.size.x, s.size.y) * 0.5;
+    let q = s.p - s.size * 0.5;
+    let r = length(q);
+    let behind = fract(time / 6.0 - atan2(q.x, -q.y) / TAU);
+    let trail = clamp(1.0 - behind / 0.22, 0.0, 1.0);
+    let hand = clamp(1.4 - behind * TAU * r, 0.0, 1.0);
+    let k = (trail * trail * 0.3 + hand * 0.8) * inside(r - half);
+    return vec4<f32>(s.color.rgb, s.color.a * k);
+}
+
+// How high a heartbeat stands `t` of the way through it, -1 to 1.
+fn beat(t: f32) -> f32 {
+    let bump = 0.16 * exp(-sq((t - 0.2) * 22.0));
+    let spike = exp(-sq((t - 0.36) * 60.0)) - 0.34 * exp(-sq((t - 0.41) * 60.0));
+    let after = 0.24 * exp(-sq((t - 0.62) * 14.0));
+    return bump + spike + after;
+}
+
+fn pulse(s: ShapeIn, reach: f32, width: f32, time: f32) -> vec4<f32> {
+    // 60 pixels a second.
+    let each = 3600.0 / max(s.a.x, 1.0);
+    let x = s.p.x + floor(time * 60.0);
+    let alive = select(0.0, 1.0, s.a.x > 0.0);
+    let y_at = s.size.y * 0.62;
+    let high = s.size.y * 0.55 * alive;
+    let here = y_at - beat(fract(x / each)) * high;
+    let next = y_at - beat(fract((x + 1.0) / each)) * high;
+    let steep = abs(next - here);
+    let d = abs(s.p.y - here) / sqrt(1.0 + steep * steep) - width * 0.5;
+    // Older to the left.
+    let age = 0.15 + 0.85 * clamp(s.p.x / max(s.size.x, 1.0), 0.0, 1.0);
+    let on = shine(s.color, d, reach);
+    return vec4<f32>(on.rgb, on.a * age);
+}
+
+// `since` is how long ago the console came on.
+fn boot(s: ShapeIn, since: f32) -> vec4<f32> {
+    let open = smoothstep(0.0, 0.22, since);
+    if (open >= 1.0) {
+        return vec4<f32>(0.0);
+    }
+    let begin = abs(s.p.y - s.size.y * 0.5) - open * s.size.y * 0.5;
+    let line = exp(-abs(begin) * 0.22) * (1.0 - open);
+    let dark = vec4<f32>(s.second.rgb, s.second.a * inside(-begin) * inside(max(-s.p.x, s.p.x - s.size.x)));
+    return over(dark, vec4<f32>(s.color.rgb, line * s.color.a));
+}
+
+fn shape_at(s: ShapeIn, time: f32, since: f32) -> vec4<f32> {
+    let raised = (s.word & 16u) != 0u;
+    let reach = f32((s.word >> 8u) & 255u);
+    let width = f32((s.word >> 16u) & 255u) * 0.25;
+    let n = f32(s.word >> 24u);
+    var out = vec4<f32>(0.0);
+    switch (s.word & 15u) {
+        case 0u: { out = plate(s, reach, width, raised); }
+        case 1u: { out = arc(s, reach, width, n); }
+        case 2u: { out = line(s, reach, width); }
+        case 3u: { out = meter(s, reach, n); }
+        case 4u: {
+            let at = select(s.p.y / max(s.size.y, 1.0), s.p.x / max(s.size.x, 1.0), s.a.x > 0.5);
+            let edge = max(max(-s.p.x, s.p.x - s.size.x), max(-s.p.y, s.p.y - s.size.y));
+            out = mix(s.color, s.second, clamp(at, 0.0, 1.0));
+            out.a = out.a * inside(edge);
+        }
+        case 5u: { out = scan(s, time); }
+        case 6u: { out = crosses(s); }
+        case 7u: { out = sweep(s, time); }
+        case 8u: { out = pulse(s, reach, width, time); }
+        default: { out = boot(s, since); }
+    }
+    // What has no glow of its own ends at its box.
+    let k = s.word & 15u;
+    if (k >= 5u && k <= 8u) {
+        let edge = max(max(-s.p.x, s.p.x - s.size.x), max(-s.p.y, s.p.y - s.size.y));
+        out.a = out.a * inside(edge);
+    }
+    if ((s.word & 32u) != 0u) {
+        out.a = out.a * (0.72 + 0.28 * sin(time * 4.2));
+    }
+    return out;
+}

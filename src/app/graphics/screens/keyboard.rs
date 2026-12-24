@@ -5,13 +5,12 @@ use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::facing;
 use starstrata::game::GameEngine;
 use starstrata::render::ui::{
-    build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, HelmEffect, HelmScreen,
-    PickUpEffect, PickUpScreen, UiElement,
+    build_hint, pick_up_screen_still_needed, BuildEffect, BuildScreen, PickUpEffect, PickUpScreen,
+    UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::{as_key, Cx, Outcome, Screen};
-use crate::app::graphics::system_map::SystemMapScreen;
 
 impl Screen for PickUpScreen {
     fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
@@ -134,46 +133,5 @@ impl Screen for BuildScreen {
 
     fn releases_held_on_close(&self) -> bool {
         true
-    }
-}
-
-impl Screen for HelmScreen {
-    fn elements(&self, _engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
-        HelmScreen::elements(self, backend.width(), backend.height())
-    }
-
-    fn selected(&mut self) -> Option<&mut usize> {
-        Some(&mut self.menu.selected)
-    }
-
-    fn handle(
-        &mut self,
-        input: StarstrataInput,
-        click: Option<(f32, f32)>,
-        cx: &mut Cx,
-    ) -> Outcome {
-        let Some(input) = as_key(self, input, click, cx) else {
-            return Outcome::Stay;
-        };
-        match HelmScreen::handle(self, input) {
-            HelmEffect::None => {}
-            HelmEffect::Close => return Outcome::Close,
-            HelmEffect::Enqueue(cmd) => {
-                cx.engine.enqueue(cmd);
-                return Outcome::Close;
-            }
-            HelmEffect::PickDestination => {
-                let map = SystemMapScreen::open(cx.engine, true);
-                cx.ui.screens.push(map);
-                return Outcome::Close;
-            }
-            HelmEffect::Message(text) => cx.ui.say(text),
-        }
-        Outcome::Stay
-    }
-
-    /// It closes once the player is no longer at the helm.
-    fn stale(&self, engine: &GameEngine) -> bool {
-        engine.piloting().is_none()
     }
 }

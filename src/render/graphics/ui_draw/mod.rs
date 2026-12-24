@@ -85,6 +85,7 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                 let colors = (Color::from(*fill), Color::from(*edge));
                 frame::draw_frame(fb, *rect, colors, *radius, *raised)?;
             }
+            UiElement::Shape(shape) => fb.draw_shape(shape),
             UiElement::Label {
                 rect,
                 align,

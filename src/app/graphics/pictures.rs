@@ -3,7 +3,8 @@
 //! the size the game opens at and the smallest it supports.
 //!
 //! With `STARSTRATA_UI_PICTURES` set to a folder, each is also written
-//! there as a PNG, to look over after changing how windows look.
+//! there as a PNG, to look over after changing how windows look: as the
+//! graphics card draws it, or the CPU where there is none.
 
 use std::io;
 use std::path::Path;
@@ -11,6 +12,7 @@ use std::path::Path;
 use starstrata::game::world::Position;
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
 use starstrata::render::graphics::framebuffer::FrameBuffer;
+use starstrata::render::graphics::gpu::OffscreenGpu;
 use starstrata::render::graphics::ui_draw::element_menu_layout;
 use starstrata::render::graphics::GraphicsRenderer;
 use starstrata::render::graphics_errors::GraphicsError;
@@ -32,10 +34,22 @@ pub(super) struct Offscreen {
 }
 
 impl Offscreen {
-    fn picture(&mut self, snapshot: &RenderSnapshot) -> FrameBuffer {
-        let mut fb = FrameBuffer::new(self.size.0, self.size.1).unwrap();
-        draw_frame_cpu(&mut self.assets, snapshot, &self.camera, &mut fb).unwrap();
-        fb
+    /// `snapshot` drawn by `gpu` if there is one, a few seconds after it
+    /// came up: RGBA bytes.
+    fn picture(&mut self, snapshot: &RenderSnapshot, gpu: Option<&mut OffscreenGpu>) -> Vec<u8> {
+        let Some(gpu) = gpu else {
+            let mut fb = FrameBuffer::new(self.size.0, self.size.1).unwrap();
+            draw_frame_cpu(&mut self.assets, snapshot, &self.camera, &mut fb).unwrap();
+            return fb.as_bytes().to_vec();
+        };
+        gpu.mark_assets_changed();
+        let mut at = |seconds| {
+            gpu.set_time(seconds);
+            gpu.render(&mut self.assets, snapshot, &self.camera)
+                .unwrap()
+        };
+        at(0.0);
+        at(4.0)
     }
 }
 
@@ -300,6 +314,7 @@ impl Shown {
         for element in drawn {
             match element {
                 UiElement::Frame { rect, .. } if !whole(*rect) => out.push(format!("{rect:?}")),
+                UiElement::Shape(shape) if !whole(shape.rect) => out.push(format!("{shape:?}")),
                 UiElement::Label {
                     rect, size, text, ..
                 } => {
@@ -324,7 +339,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 41] = [
+const SCENES: [Scene; 40] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -374,8 +389,16 @@ const SCENES: [Scene; 41] = [
     }),
     ("mining", |s| s.mine()),
     ("helm", |s| {
+        use starstrata::game::world::PlayerCommand::Helm;
         s.mine();
-        s.send(&[I::Interact]);
+        // Backing off to the left as it turns.
+        s.engine.enqueue(Helm {
+            forward: -1,
+            strafe: -1,
+            turn: 1,
+        });
+        s.engine.tick();
+        glue::start_camera(&mut s.backend, &s.engine);
     }),
     ("system-map", |s| {
         s.free();
@@ -385,7 +408,7 @@ const SCENES: [Scene; 41] = [
     ("system-map-helm", |s| {
         s.mine();
         s.know_the_map();
-        s.send(&[I::Interact, I::Down, I::Down, I::Confirm]);
+        s.send(&[I::ItemMenu]);
     }),
     ("fabricator", |s| {
         use starstrata::game::demo_scene::STATION_FABRICATOR as AT;
@@ -617,31 +640,25 @@ const SCENES: [Scene; 41] = [
         let screen = LookScreen::scan(s.engine.defs(), &scan, title);
         s.ui.screens.push(screen);
     }),
-    ("possessed-build", |s| {
-        s.send(&[I::Build]);
-        let helm = starstrata::render::ui::HelmScreen::open(
-            false,
-            Err("Too far from a port"),
-            Some(false),
-        );
-        if !s.ui.screens.any_open() {
-            s.ui.screens.push(helm);
-        }
-    }),
 ];
 
 /// Draw one window at one size; what is wrong with it.
-fn check((name, set_up): Scene, size: (u32, u32), folder: Option<&Path>) -> Vec<String> {
+fn check(
+    (name, set_up): Scene,
+    size: (u32, u32),
+    folder: Option<&Path>,
+    gpu: Option<&mut OffscreenGpu>,
+) -> Vec<String> {
     let mut shown = Shown::new(size, folder.is_some());
     set_up(&mut shown);
     let drawn = shown.compose();
     if let Some(folder) = folder {
         let any = shown.backend.as_any_mut();
         let offscreen = any.downcast_mut::<Offscreen>().unwrap();
-        let fb = offscreen.picture(&drawn);
+        let fb = offscreen.picture(&drawn, gpu);
         let path = folder.join(format!("{name}-{}.png", size.0));
         let kind = image::ColorType::Rgba8;
-        image::save_buffer(path, fb.as_bytes(), size.0, size.1, kind).unwrap();
+        image::save_buffer(path, &fb, size.0, size.1, kind).unwrap();
     }
     let faults = shown.faults(&drawn.ui).into_iter();
     faults.map(|f| format!("{name} at {size:?}: {f}")).collect()
@@ -659,7 +676,9 @@ fn every_window_is_whole_and_none_of_its_words_are_cut() {
                 scope.spawn(move || {
                     let mine = SCENES.into_iter().skip(n).step_by(AT_ONCE);
                     let sizes = mine.flat_map(|scene| SIZES.map(|size| (scene, size)));
-                    let found = sizes.flat_map(|(scene, size)| check(scene, size, folder));
+                    let mut gpu = folder.and_then(|_| OffscreenGpu::new().ok());
+                    let found =
+                        sizes.flat_map(|(scene, size)| check(scene, size, folder, gpu.as_mut()));
                     found.collect::<Vec<_>>()
                 })
             })
