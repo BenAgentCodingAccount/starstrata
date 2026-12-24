@@ -2,6 +2,10 @@
 
 Starstrata is a space simulation RPG in Rust, inspired by the deep simulation of *Dwarf Fortress*. `src/game/` is a pure, deterministic simulation on `bevy_ecs`; `src/render/` holds the viewports (terminal, 2D window), and the window renderer is behind the `graphics` feature.
 
+## Grill first
+
+When the maintainer asks for a change, run the `mattpocock-skills:grilling` skill before starting if anything about it is even slightly ambiguous. Skip it only when you are 100% certain what they want.
+
 ## Rule 0: maintainable, agent-editable, fast
 
 This outranks convenience in every change, feature or fix.
