@@ -9,13 +9,17 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::board::{open_jobs, promote_ready, sensor_jobs};
-use super::{job_cost, JobAssignment, JobKind};
+use super::{job_cost, may_start, JobAssignment, JobKind};
 use crate::game::engine::PossessedActor;
+use crate::game::fast_hash::FastSet;
 use crate::game::grid::Grids;
 use crate::game::medical::Treating;
-use crate::game::pawn_orders::{GraceWait, OrderQueue};
+use crate::game::pathfinding::walkable_from;
+use crate::game::pawn_orders::{least_steps, steps_to, GraceWait, OrderQueue};
+use crate::game::spacewalk;
 use crate::game::test_room::Crew;
-use crate::game::world::{Piloting, WorkingOn};
+use crate::game::world::{Piloting, Position, WorkingOn};
+use crate::game::Defs;
 
 /// Give jobs to the free among `people` (in `PersistId` order).
 pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
@@ -79,17 +83,49 @@ fn most_skilled_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind
 /// Of `free`, the one to take `job`: the closest by steps, then the most
 /// skilled at its work ([`super::job_work`]), then the lowest `PersistId`
 /// (`free` is in that order). Its index in `free`.
-fn best_for(world: &World, grids: &Grids, free: &[Entity], job: &JobKind) -> Option<usize> {
+///
+/// They are looked at from the nearest in a straight line outwards, up to
+/// the first who can't be closer than the best so far, so most need no
+/// search for a path. Once someone has no way there, neither has anyone else
+/// where they can walk.
+pub(super) fn best_for(
+    world: &World,
+    grids: &Grids,
+    free: &[Entity],
+    job: &JobKind,
+) -> Option<usize> {
+    let defs = world.resource::<Defs>();
     let work = super::job_work(world, job);
-    free.iter()
-        .enumerate()
-        .filter_map(|(i, &who)| {
-            let cost = job_cost(world, grids, who, job)?;
-            let skill = work.map_or(0, |w| crate::game::skills::work_level(world, who, w));
-            Some((cost, std::cmp::Reverse(skill), i))
-        })
-        .min()
-        .map(|(.., i)| i)
+    let least = |(i, &who): (usize, &Entity)| {
+        let here = *world.get::<Position>(who)?;
+        Some((least_steps(defs, grids, here, job.start())?, i))
+    };
+    let mut nearest: Vec<(usize, usize)> = free.iter().enumerate().filter_map(least).collect();
+    nearest.sort_unstable();
+    let mut best: Option<(usize, std::cmp::Reverse<u8>, usize)> = None;
+    let mut cut_off: Vec<FastSet<Position>> = Vec::new();
+    for (least, i) in nearest {
+        if best.is_some_and(|(cost, ..)| least > cost) {
+            break;
+        }
+        let Some(here) = may_start(world, grids, free[i], job) else {
+            continue;
+        };
+        let inside = !spacewalk::is_outside(grids, here);
+        if inside && cut_off.iter().any(|places| places.contains(&here)) {
+            continue;
+        }
+        let Some(cost) = steps_to(defs, grids, here, job.start()) else {
+            if inside {
+                cut_off.extend(walkable_from(grids, defs, here));
+            }
+            continue;
+        };
+        let skill = work.map_or(0, |w| crate::game::skills::work_level(world, free[i], w));
+        let found = (cost, std::cmp::Reverse(skill), i);
+        best = Some(best.map_or(found, |b| found.min(b)));
+    }
+    best.map(|(.., i)| i)
 }
 
 /// Whether `who` is crew free to take a job: up (nobody at rest, or on a

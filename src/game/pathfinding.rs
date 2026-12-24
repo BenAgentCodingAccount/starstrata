@@ -9,10 +9,12 @@
 //! not depend on any `HashMap` iteration order.
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::collections::hash_map::Entry;
+use std::collections::BinaryHeap;
 use std::hash::Hash;
 
 use crate::game::defs::Defs;
+use crate::game::fast_hash::{FastMap, FastSet};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::level::Level;
@@ -101,6 +103,14 @@ impl<N> PartialOrd for SearchNode<N> {
     }
 }
 
+/// A node [`astar`] has reached: the best way there so far.
+struct Reached<N> {
+    cost: u32,
+    from: N,
+    /// Expanded: its neighbours have been looked at.
+    closed: bool,
+}
+
 /// A* from `start` to `goal`.
 ///
 /// - `coords` places a node in one common tile frame: it drives the
@@ -126,10 +136,13 @@ fn astar<N: Copy + Eq + Hash>(
         x.abs_diff(goal_at.0) + y.abs_diff(goal_at.1)
     };
 
-    let mut g_score: HashMap<N, u32> = HashMap::new();
-    let mut came_from: HashMap<N, N> = HashMap::new();
-    let mut closed: HashSet<N> = HashSet::new();
-    g_score.insert(start, 0);
+    let mut reached: FastMap<N, Reached<N>> = FastMap::default();
+    let first = Reached {
+        cost: 0,
+        from: start,
+        closed: false,
+    };
+    reached.insert(start, first);
 
     let mut counter: u64 = 0;
     let mut open: BinaryHeap<SearchNode<N>> = BinaryHeap::new();
@@ -149,9 +162,11 @@ fn astar<N: Copy + Eq + Hash>(
     let mut next: Vec<(N, u32)> = Vec::with_capacity(5);
 
     while let Some(SearchNode { node: current, .. }) = open.pop() {
-        if !closed.insert(current) {
+        let here = reached.get_mut(&current).expect("in the open set");
+        if std::mem::replace(&mut here.closed, true) {
             continue;
         }
+        let current_g = here.cost;
         expanded += 1;
         if expanded > MAX_SEARCH_NODES {
             return None;
@@ -161,22 +176,31 @@ fn astar<N: Copy + Eq + Hash>(
             let mut cur = goal;
             while cur != start {
                 path.push(cur);
-                cur = came_from[&cur];
+                cur = reached[&cur].from;
             }
             path.reverse();
             return Some(path);
         }
 
-        let current_g = g_score.get(&current).copied().unwrap_or(u32::MAX);
         next.clear();
         neighbours(current, &mut next);
         for &(n, step_cost) in &next {
             let tentative_g = current_g + step_cost;
-            if tentative_g >= g_score.get(&n).copied().unwrap_or(u32::MAX) {
-                continue;
+            let better = Reached {
+                cost: tentative_g,
+                from: current,
+                closed: false,
+            };
+            match reached.entry(n) {
+                Entry::Vacant(new) => {
+                    new.insert(better);
+                }
+                Entry::Occupied(known) if tentative_g >= known.get().cost => continue,
+                Entry::Occupied(mut known) => {
+                    let closed = known.get().closed;
+                    known.insert(Reached { closed, ..better });
+                }
             }
-            g_score.insert(n, tentative_g);
-            came_from.insert(n, current);
             let h = h_of(n);
             let (x, y) = coords(n);
             open.push(SearchNode {
@@ -287,13 +311,11 @@ fn steps_across(
     out: &mut Vec<(Position, u32)>,
 ) {
     let docks = &grids.docks;
-    let grid = grids.get(p.grid);
+    let uphill = grids
+        .get(p.grid)
+        .and_then(|g| vertical::stairs_uphill(g, p));
     for (dx, dy) in NEIGHBORS {
-        let uphill = grid.is_some_and(|g| {
-            Heading::from_offset(dx as i8, dy as i8)
-                .is_some_and(|h| vertical::climbs_stairs(g, p, h))
-        });
-        if uphill {
+        if uphill.is_some() && Heading::from_offset(dx as i8, dy as i8) == uphill {
             continue;
         }
         let Some(n) = docks.neighbour(p, (dx as i8, dy as i8)) else {
@@ -346,8 +368,9 @@ pub fn find_nearest_avoiding(
     let outside = spacewalk::is_outside(grids, start);
     // Each place reached: where it is and the index it came from.
     let mut nodes: Vec<(Position, usize)> = vec![(start, 0)];
-    let mut best: HashMap<Position, u32> = HashMap::from([(start, 0)]);
-    let mut done: HashSet<Position> = HashSet::new();
+    let mut best: FastMap<Position, u32> = FastMap::default();
+    best.insert(start, 0);
+    let mut done: FastSet<Position> = FastSet::default();
     let mut open: BinaryHeap<Reverse<(u32, usize)>> = BinaryHeap::from([Reverse((0, 0))]);
     let mut next: Vec<(Position, u32)> = Vec::with_capacity(5);
     while let Some(Reverse((cost, i))) = open.pop() {
@@ -381,6 +404,18 @@ pub fn find_nearest_avoiding(
         }
     }
     None
+}
+
+/// Everywhere crew can walk to from `start`, itself too; `None` when that is
+/// more than [`MAX_SEARCH_NODES`] places. Nobody at any of them can walk
+/// where someone at `start` can't (all of them inside, or all outside).
+pub fn walkable_from(grids: &Grids, defs: &Defs, start: Position) -> Option<FastSet<Position>> {
+    let mut places = FastSet::default();
+    find_nearest_across(grids, defs, start, MAX_SEARCH_NODES, |p| {
+        places.insert(p);
+        false
+    });
+    (places.len() < MAX_SEARCH_NODES).then_some(places)
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 use super::*;
 
 mod carried;
+mod closest;
 mod sources;
 mod tidy;
 use crate::game::blueprint::{cancel_blueprint, place_blueprint, unclaimed_missing};

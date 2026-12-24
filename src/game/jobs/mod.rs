@@ -23,9 +23,10 @@ use crate::game::construction::ConstructionSite;
 use crate::game::grid::Grids;
 use crate::game::medical::hazard::is_hazard_tile;
 use crate::game::pawn_orders::{beside, can_stand, steps_to};
+pub(crate) use crate::game::persist_index::by_id;
 use crate::game::reservations::{delivered, ReservedFor};
 use crate::game::world::{Path, PersistId, Position};
-use crate::game::{equipment::rules, read, skills, Defs};
+use crate::game::{equipment::rules, skills, Defs};
 
 pub mod board;
 mod carried;
@@ -225,6 +226,13 @@ pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) ->
 /// How far `who` is from starting `job`, in steps; `None` when they can't
 /// take it ([`can_take_job`]).
 pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option<usize> {
+    let here = may_start(world, grids, who, job)?;
+    steps_to(world.resource::<Defs>(), grids, here, job.start())
+}
+
+/// Where `who` stands, if nothing but the way there keeps them from `job`:
+/// every rule of [`can_take_job`] but the search for a path.
+fn may_start(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option<Position> {
     if !dispatch::is_free(world, who) {
         return None;
     }
@@ -263,7 +271,7 @@ pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind)
             return None;
         }
     }
-    steps_to(world.resource::<Defs>(), grids, here, job.start())
+    Some(here)
 }
 
 /// Whether `who` bleeds, and so has the medbay to go to.
@@ -344,13 +352,6 @@ fn free_haul(world: &mut World, hauler: Option<u64>, item: u64, blueprint: u64) 
             world.entity_mut(item).remove::<ReservedFor>();
         }
     }
-}
-
-/// The entity with `PersistId` `id`.
-pub(crate) fn by_id(world: &World, id: u64) -> Option<Entity> {
-    read::with::<PersistId>(world)
-        .find(|(_, p)| p.0 == id)
-        .map(|(e, _)| e.id())
 }
 
 /// The blueprint with `PersistId` `id`, and where it is.

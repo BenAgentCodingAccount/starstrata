@@ -14,7 +14,9 @@ use std::time::Instant;
 use bevy_ecs::prelude::*;
 use bevy_ecs::schedule::{ExecutorKind, ScheduleLabel};
 use starstrata::game::atmosphere::ATMOS_TICK_INTERVAL;
+use starstrata::game::defs::Who;
 use starstrata::game::engine::PossessedActor;
+use starstrata::game::equipment::outfit::dress;
 use starstrata::game::lighting::light_system;
 use starstrata::game::objects::objects_system;
 use starstrata::game::routine::{CrewRole as RoutineCrewRole, Phase};
@@ -23,7 +25,7 @@ use starstrata::game::world::{
     CrewRole, Heading, MoveSpeed, OpenedDoor, Path, Piloting, Position, Routine, StepCooldown,
     TileKind,
 };
-use starstrata::game::{spawn_with_id, Crew, GameEngine, TickCommands, TickCount};
+use starstrata::game::{skills, spawn_with_id, Crew, GameEngine, TickCount};
 
 const WARMUP_TICKS: u64 = 50;
 const TICKS: u64 = 1000;
@@ -111,32 +113,38 @@ fn systems() -> Vec<(&'static str, Schedule)> {
     ]
 }
 
-/// One tick as `GameEngine::tick` runs it with no commands queued, timing
-/// each system into `times`.
+/// One tick as `GameEngine::tick` runs it, timing each system into `times`.
 fn timed_tick(
     engine: &mut GameEngine,
     systems: &mut [(&'static str, Schedule)],
     times: &mut [f64],
 ) {
-    for grid in engine.grids_mut().iter_mut() {
-        grid.previous_transform = grid.transform;
-    }
-    engine.ecs.insert_resource(TickCommands::default());
-    let tick = engine.ecs.resource::<TickCount>().0;
-    for (i, (name, schedule)) in systems.iter_mut().enumerate() {
-        if *name == "atmosphere" && !(tick + 1).is_multiple_of(ATMOS_TICK_INTERVAL.max(1)) {
-            continue;
+    engine.tick_with(|_, world| {
+        let tick = world.resource::<TickCount>().0;
+        for (i, (name, schedule)) in systems.iter_mut().enumerate() {
+            if *name == "atmosphere" && !(tick + 1).is_multiple_of(ATMOS_TICK_INTERVAL.max(1)) {
+                continue;
+            }
+            let start = Instant::now();
+            schedule.run(world);
+            times[i] += start.elapsed().as_secs_f64();
         }
-        let start = Instant::now();
-        schedule.run(&mut engine.ecs);
-        times[i] += start.elapsed().as_secs_f64();
-    }
-    engine.ecs.resource_mut::<TickCount>().0 += 1;
+    });
 }
 
 /// The demo with extra crew on the station's floor tiles and extra items
 /// spread over the rest, placed in a fixed order.
 fn crowded_demo() -> GameEngine {
+    crowd(false)
+}
+
+/// The same crowd, dressed, with bodies and skills like the demo's own crew,
+/// so they take jobs, carry things and work.
+fn working_demo() -> GameEngine {
+    crowd(true)
+}
+
+fn crowd(able: bool) -> GameEngine {
     let mut engine = GameEngine::new_demo_scene();
     let map = &engine.base_level().tile_map;
     let mut floor = Vec::new();
@@ -157,7 +165,7 @@ fn crowded_demo() -> GameEngine {
         } else {
             RoutineCrewRole::Quartermaster
         };
-        spawn_with_id(
+        let who = spawn_with_id(
             &mut engine.ecs,
             (
                 Position::primary(x, y),
@@ -177,6 +185,13 @@ fn crowded_demo() -> GameEngine {
                 },
             ),
         );
+        if able {
+            dress(&mut engine.ecs, who, Who::Crew, Some(role));
+            skills::give(&mut engine.ecs, who, Who::Crew, Some(role));
+        }
+    }
+    if able {
+        starstrata::game::medical::give_bodies(&mut engine.ecs);
     }
     let item_step = (floor.len() / EXTRA_ITEMS).max(1);
     for (n, &(x, y)) in floor
@@ -245,7 +260,8 @@ fn flying_demo() -> GameEngine {
 }
 
 /// Check the manual order against `GameEngine::tick`, then time `TICKS`
-/// ticks after a warm-up and print each system's share.
+/// ticks after a warm-up and print each system's share. The hash the scene
+/// ends at is printed too: a speedup that changes nothing keeps it.
 fn bench(label: &str, make: fn() -> GameEngine) {
     let mut reference = make();
     let mut manual = make();
@@ -269,8 +285,9 @@ fn bench(label: &str, make: fn() -> GameEngine) {
     let total = start.elapsed().as_secs_f64();
 
     println!(
-        "{label}: {:.3} ms/tick (avg over {TICKS} ticks)",
-        total / TICKS as f64 * 1000.0
+        "{label}: {:.3} ms/tick (avg over {TICKS} ticks), ends at {:016x}",
+        total / TICKS as f64 * 1000.0,
+        manual.canonical_hash()
     );
     let mut rows: Vec<(&str, f64)> = systems.iter().map(|(n, _)| *n).zip(times).collect();
     rows.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -288,6 +305,10 @@ fn main() {
     bench(
         &format!("crowded demo (+{EXTRA_CREW} crew, +{EXTRA_ITEMS} items)"),
         crowded_demo,
+    );
+    bench(
+        &format!("working crowd (+{EXTRA_CREW} able crew, +{EXTRA_ITEMS} items)"),
+        working_demo,
     );
     // The flying scene must really fly, or it measures nothing.
     let mut check = flying_demo();

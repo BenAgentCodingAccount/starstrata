@@ -6,8 +6,6 @@
 //! loose items onto stockpiles comes after all of them, for whoever is
 //! left free ([`super::tidy`]).
 
-use std::collections::HashMap;
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
@@ -16,6 +14,7 @@ use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, B
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fabricator;
+use crate::game::fast_hash::FastMap;
 use crate::game::grid::Grids;
 use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand};
@@ -312,7 +311,7 @@ fn source(world: &World, grids: &Grids, kind: u16, to: Position) -> Option<(Posi
         })
     };
     // Each tile's lowest-id stack: looked up, never iterated.
-    let mut stacks: HashMap<Position, u64> = HashMap::new();
+    let mut stacks: FastMap<Position, u64> = FastMap::default();
     let found = read::with::<Item>(world)
         .filter(|(e, item)| item.item_type_id == kind && !e.contains::<ReservedFor>())
         .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)));
