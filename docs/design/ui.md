@@ -3,10 +3,15 @@
 Every window, menu, button and tooltip is made of the same few parts, so they
 look and act alike. Change the look in one place, not per screen.
 
+**The look:** dark glass, thin blue lines and cut corners, with orange for what
+is on, chosen or open. A title is in capitals after a short orange mark. Yellow
+asks for care, red is danger. Everyday windows are the quiet version: no scan
+lines, little glow. Consoles are the loud one ("Consoles", below).
+
 - **Data, not drawing.** A screen gives a list of `UiElement`
   (`src/render/ui/mod.rs`) each frame. `src/render/graphics/ui_draw/` draws
   them, the same on the CPU and the GPU.
-- **`theme.rs`:** every colour, text size and spacing. No screen names a colour
+- **`theme.rs`:** every colour, text size, spacing and how far a corner is cut. No screen names a colour
   of its own, unless the colour means something (health, a warning).
 - **`widgets.rs`:** windows with a title and a close button, buttons
   (plain, on, hovered, disabled), headings, rows, bars and tooltips. Screens

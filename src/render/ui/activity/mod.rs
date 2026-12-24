@@ -256,7 +256,7 @@ pub fn activity_elements(
         ));
         // The strip its entries have.
         if let Some(topic) = tab {
-            let along = rect.inset(theme::RADIUS as i32, 0);
+            let along = rect.inset(theme::CUT as i32, 0);
             out.push(mark(
                 topic,
                 Rect::new(along.x, rect.bottom() - 3, along.w as i32, 2),

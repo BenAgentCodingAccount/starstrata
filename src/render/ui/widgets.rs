@@ -7,6 +7,7 @@ pub mod rich;
 
 pub use rich::{plain_lines, Ink, Rich, Span};
 
+use super::shape::Shape;
 use super::theme::{self, Rgba};
 use super::{Align, Rect, UiElement};
 
@@ -91,7 +92,7 @@ pub fn boxed(rect: Rect, fill: Rgba, edge: Rgba) -> UiElement {
         rect,
         fill,
         edge,
-        radius: theme::RADIUS,
+        cut: theme::CUT,
         raised: false,
     }
 }
@@ -150,7 +151,7 @@ pub fn row_back(r: Rect, on: bool, hovered: bool) -> Option<UiElement> {
         rect: r,
         fill,
         edge: fill,
-        radius: theme::RADIUS,
+        cut: theme::CUT,
         raised: false,
     })
 }
@@ -161,7 +162,7 @@ pub fn window(r: Rect) -> UiElement {
         rect: r,
         fill: theme::WINDOW,
         edge: theme::WINDOW_EDGE,
-        radius: theme::WINDOW_RADIUS,
+        cut: theme::WINDOW_CUT,
         raised: true,
     }
 }
@@ -183,45 +184,44 @@ pub fn plain_titled_window(r: Rect, title: &str) -> Vec<UiElement> {
     titled(r, title, r.right())
 }
 
+/// A title as windows show it.
+pub fn title_words(title: &str) -> String {
+    title.to_uppercase()
+}
+
+/// The orange mark before a window's title: how wide, with the space after.
+const MARK_W: i32 = 3;
+pub const TITLE_INDENT: i32 = MARK_W + 9;
+
 /// Window `r` and its title, which ends before `end`.
 fn titled(r: Rect, title: &str, end: i32) -> Vec<UiElement> {
     let bar = title_bar(r);
     let left = bar.x + theme::PAD;
-    let text = Rect::new(left, bar.y, end - left - 6, theme::TITLE_H);
+    let mark = Rect::new(left, bar.centre().1 - 7, MARK_W, 15);
+    let words = left + TITLE_INDENT;
+    let text = Rect::new(words, bar.y, end - words - 6, theme::TITLE_H);
     let mut out = vec![window(r)];
     out.extend(title_back(r));
+    out.push(super::filled(mark, theme::HEAT));
+    let title = title_words(title);
     out.push(label(text, Align::Left, theme::TITLE, theme::TEXT, title));
     out
 }
 
-/// The title bar's fill, round where the window is, and the line under it.
-fn title_back(r: Rect) -> [UiElement; 3] {
-    let bar = title_bar(r).inset(1, 0);
-    let round = Rect {
-        y: bar.y + 1,
-        h: bar.h - 1,
-        ..bar
-    };
-    let half = Rect {
-        y: bar.y + bar.h as i32 / 2,
-        h: bar.h - bar.h / 2,
-        ..bar
-    };
+/// The title bar's fill, cut where the window is, and the line under it,
+/// brightest at the title.
+fn title_back(r: Rect) -> [UiElement; 2] {
+    let bar = title_bar(r).inset(1, 1);
+    let cuts = [theme::WINDOW_CUT as u8, 0, 0, 0];
     let under = Rect {
         y: bar.bottom(),
         h: 1,
         ..bar
     };
+    let line = Shape::fade(under, true, theme::HOLO, theme::EDGE);
     [
-        UiElement::Frame {
-            rect: round,
-            fill: theme::TITLE_BAR,
-            edge: theme::TITLE_BAR,
-            radius: theme::WINDOW_RADIUS - 1,
-            raised: false,
-        },
-        super::filled(half, theme::TITLE_BAR),
-        super::filled(under, theme::EDGE),
+        UiElement::Shape(Shape::plate(bar, cuts, (0, 0, 0, 0), theme::TITLE_BAR)),
+        UiElement::Shape(line),
     ]
 }
 
@@ -241,11 +241,13 @@ pub fn close_button(r: Rect) -> Rect {
 
 /// A group's heading in `r`, with a line after it to `r`'s end.
 pub fn heading(r: Rect, text: &str) -> Vec<UiElement> {
-    let from = r.x + text_width(text, theme::SMALL) + 12;
+    let text = title_words(text);
+    let from = r.x + text_width(&text, theme::SMALL) + 12;
     let rule = Rect::new(from, r.centre().1, r.right() - from, 1);
+    let gone = (theme::EDGE.0, theme::EDGE.1, theme::EDGE.2, 0);
     vec![
         label(r, Align::Left, theme::SMALL, theme::TEXT_HEADING, text),
-        super::filled(rule, theme::EDGE),
+        UiElement::Shape(Shape::fade(rule, true, theme::EDGE, gone)),
     ]
 }
 
@@ -257,7 +259,7 @@ pub fn bar(r: Rect, (done, total): (u64, u64), fill: Rgba) -> Vec<UiElement> {
         rect: r,
         fill: theme::TRACK,
         edge: theme::EDGE,
-        radius: (r.h / 2).min(4),
+        cut: (r.h / 3).min(3),
         raised: false,
     }];
     if w > 0 {
@@ -287,7 +289,7 @@ pub fn bar_segments(r: Rect, (done, total): (u32, u32), fill: Rgba) -> Vec<UiEle
             rect: bar_segment(r, i, total),
             fill: color,
             edge: color,
-            radius: 3,
+            cut: 3,
             raised: false,
         }
     };

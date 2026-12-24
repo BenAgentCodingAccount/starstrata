@@ -35,7 +35,7 @@ pub fn bar_elements(rect: Rect, load: &LoadView) -> Vec<UiElement> {
             rect,
             fill: theme::TRACK,
             edge: theme::TRACK,
-            radius: 4,
+            cut: 4,
             raised: false,
         },
         UiElement::Frame {
@@ -45,7 +45,7 @@ pub fn bar_elements(rect: Rect, load: &LoadView) -> Vec<UiElement> {
             },
             fill,
             edge: fill,
-            radius: 4,
+            cut: 4,
             raised: false,
         },
         mark(share(u64::from(load.soft_g), hard, rect.w), theme::TEXT),

@@ -167,14 +167,16 @@ pub enum UiElement {
         /// The keys it takes, small under the rows; empty for none.
         hint: String,
     },
-    /// A box with round corners and a 1 px line round it (`edge`, inside
-    /// `rect`); `raised` with a soft shadow round it. Drawn by the shared
+    /// A box with its top left and bottom right corners cut off by `cut`
+    /// pixels (all four, when it is no larger than that) and a 1 px line
+    /// round it (`edge`, inside `rect`); `raised` with a soft shadow and a
+    /// faint glow. Drawn by the shared
     /// parts (`widgets.rs`).
     Frame {
         rect: Rect,
         fill: theme::Rgba,
         edge: theme::Rgba,
-        radius: u32,
+        cut: u32,
         raised: bool,
     },
     /// A glowing plate, dial, line or the like ([`shape`]).

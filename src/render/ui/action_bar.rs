@@ -57,7 +57,7 @@ pub fn action_bar_elements(
         rect: track,
         fill: theme::TRACK,
         edge: theme::WINDOW_EDGE,
-        radius: 4,
+        cut: 4,
         raised: true,
     }];
     if fill_w > 0 {

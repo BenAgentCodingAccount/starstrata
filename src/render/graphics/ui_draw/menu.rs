@@ -173,7 +173,9 @@ pub fn element_menu_layout(
         _ if m.closable => 320,
         _ => 200,
     };
-    let title_w = font.measure_text(m.title, theme::TITLE as f32 / 100.0).0 as i32
+    let title = widgets::title_words(m.title);
+    let title_w = font.measure_text(&title, theme::TITLE as f32 / 100.0).0 as i32
+        + widgets::TITLE_INDENT
         + if m.closable { theme::TITLE_H } else { 0 };
     let hint_w = font.measure_text(m.hint, theme::SMALL as f32 / 100.0).0 as i32;
     let rows_w = match m.look {
