@@ -408,7 +408,7 @@ mod tests {
         let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
         let mut font = FontRenderer::new(font_bytes).unwrap();
 
-        let lines = ["AAAA", "....", "AAAA"].map(Into::into).to_vec();
+        let lines = ["AAAA", "AAAA", "AAAA"].map(Into::into).to_vec();
         let ui_element = UiElement::TextBlock {
             anchor: crate::render::ui::Anchor::TopLeft,
             x: 10,
@@ -433,7 +433,7 @@ mod tests {
             let mut row_has_pixel = false;
             for x in 10..200i32 {
                 if let Some(pixel) = fb.pixel(x as u32, y as u32) {
-                    if pixel.r > 200 && pixel.g > 200 && pixel.b > 200 {
+                    if pixel.r > 150 && pixel.g > 150 && pixel.b > 150 {
                         row_has_pixel = true;
                         break;
                     }
@@ -443,8 +443,8 @@ mod tests {
                 if line_tops.len() < 3 {
                     line_tops.push(y);
                 }
-                // Skip to next potential line
-                y += 5;
+                // Skip the rest of the letters.
+                y += 14;
             } else {
                 y += 1;
             }

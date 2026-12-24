@@ -51,7 +51,7 @@ pub fn elements(
     chosen: SectorId,
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
-    let mut out = vec![round(plot, theme::SPACE, theme::EDGE, theme::RADIUS)];
+    let mut out = vec![round(plot, theme::SPACE, theme::EDGE, theme::CUT)];
     out.extend(rings(view, plot));
     if let Some(site) = view.site(chosen) {
         out.extend(course(view, plot, site));
@@ -72,12 +72,12 @@ pub fn elements(
     out
 }
 
-fn round(rect: Rect, fill: theme::Rgba, edge: theme::Rgba, radius: u32) -> UiElement {
+fn round(rect: Rect, fill: theme::Rgba, edge: theme::Rgba, cut: u32) -> UiElement {
     UiElement::Frame {
         rect,
         fill,
         edge,
-        radius,
+        cut,
         raised: false,
     }
 }
@@ -148,7 +148,7 @@ fn site_mark(
             false => theme::WINDOW_EDGE,
         };
         let r = Rect::new(r.x - 5, r.y - 5, MARK + 10, MARK + 10);
-        out.push(round(r, theme::SURFACE_OFF, edge, theme::WINDOW_RADIUS));
+        out.push(round(r, theme::SURFACE_OFF, edge, theme::WINDOW_CUT));
     }
     match kind(site) {
         None => {

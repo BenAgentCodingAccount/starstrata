@@ -146,11 +146,11 @@ pub fn health_doll(view: &HealthView, win: (u32, u32), target: BodyPart) -> Vec<
         let (x, y, w, h) = part_rect(part);
         Rect::new(x0 + x as i32, (y0 + y) as i32, w as i32, h as i32)
     };
-    let solid = |rect: Rect, fill, radius| UiElement::Frame {
+    let solid = |rect: Rect, fill, cut| UiElement::Frame {
         rect,
         fill,
         edge: fill,
-        radius,
+        cut,
         raised: false,
     };
     // The target zone: a white edge round its part, drawn beneath it.

@@ -45,7 +45,7 @@ pub fn speed_buttons(speed: u32, win_w: u32, cursor: Option<(i32, i32)>) -> Vec<
     let under = cursor.and_then(|at| speed_at(win_w, at));
     let draw = |(of, r): (u32, Rect)| {
         let (text, look) = match (of, of == speed) {
-            (0, true) => ("PAUSED".to_string(), Look::Danger),
+            (0, true) => ("PAUSED".to_string(), Look::Caution),
             (0, false) => ("Pause".to_string(), Look::Normal),
             (n, on) => (format!("{n}x"), Look::on(on)),
         };

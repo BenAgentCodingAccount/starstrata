@@ -58,7 +58,7 @@ fn the_window_keeps_its_size_from_tab_to_tab() {
 fn each_thing_says_its_name_and_cost() {
     let drawn = palette_elements(&view(2), (1280, 720), None);
     let texts: Vec<_> = drawn.iter().filter_map(|e| e.text()).collect();
-    for want in ["Build", "Doors and power", "Thing 1", "1 Steel Sheet"] {
+    for want in ["BUILD", "Doors and power", "Thing 1", "1 Steel Sheet"] {
         assert!(texts.contains(&want), "{want} in {texts:?}");
     }
 }

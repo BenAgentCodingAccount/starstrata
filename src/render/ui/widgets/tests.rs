@@ -9,7 +9,7 @@ fn the_close_button_is_in_the_title_bar() {
     assert!(bar.contains(close.x, close.y));
     assert!(bar.contains(close.right() - 1, close.bottom() - 1));
     let drawn = titled_window(r, "Skills", None);
-    assert!(drawn.iter().any(|e| e.text() == Some("Skills")));
+    assert!(drawn.iter().any(|e| e.text() == Some("SKILLS")));
 }
 
 #[test]

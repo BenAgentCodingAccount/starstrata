@@ -1,4 +1,5 @@
-//! The one look every window shares: colours, text sizes and spacing. A
+//! The one look every window shares: colours, text sizes and spacing: dark
+//! glass with blue lines, orange for what is on or chosen. A
 //! window names what a thing is ([`WINDOW`], [`ACCENT`], [`BODY`]), never a
 //! colour or size of its own; the parts built from these are in
 //! `widgets.rs`.
@@ -7,50 +8,50 @@
 pub type Rgba = (u8, u8, u8, u8);
 
 /// Behind a window's contents.
-pub const WINDOW: Rgba = (17, 21, 31, 246);
+pub const WINDOW: Rgba = (7, 15, 26, 240);
 /// The strip along a window's top, with its title.
-pub const TITLE_BAR: Rgba = (28, 35, 52, 255);
+pub const TITLE_BAR: Rgba = (16, 42, 66, 170);
 /// The line round a window.
-pub const WINDOW_EDGE: Rgba = (74, 90, 124, 255);
+pub const WINDOW_EDGE: Rgba = (58, 126, 176, 255);
 /// Lines round and between what is in it.
-pub const EDGE: Rgba = (54, 66, 92, 255);
+pub const EDGE: Rgba = (36, 68, 96, 255);
 /// Behind a group of things in a window.
-pub const WELL: Rgba = (23, 28, 41, 255);
+pub const WELL: Rgba = (11, 25, 40, 225);
 /// The system map's space, darker than any window.
-pub const SPACE: Rgba = (9, 11, 18, 255);
+pub const SPACE: Rgba = (4, 9, 16, 255);
 /// A button, a tab or a row that can be clicked.
-pub const SURFACE: Rgba = (35, 43, 62, 255);
+pub const SURFACE: Rgba = (16, 38, 58, 238);
 /// The same under the mouse.
-pub const SURFACE_HOVER: Rgba = (51, 63, 91, 255);
+pub const SURFACE_HOVER: Rgba = (28, 68, 100, 248);
 /// The same with nothing to do.
-pub const SURFACE_OFF: Rgba = (25, 30, 42, 255);
+pub const SURFACE_OFF: Rgba = (10, 21, 33, 232);
 /// What is on, chosen or open.
-pub const ACCENT: Rgba = (45, 98, 184, 255);
+pub const ACCENT: Rgba = (112, 54, 14, 245);
 /// The same under the mouse.
-pub const ACCENT_HOVER: Rgba = (60, 118, 210, 255);
+pub const ACCENT_HOVER: Rgba = (146, 74, 22, 250);
 /// The line round it, and marks that should catch the eye.
-pub const ACCENT_EDGE: Rgba = (112, 165, 245, 255);
+pub const ACCENT_EDGE: Rgba = (255, 146, 54, 255);
 /// Something wrong, or that destroys.
-pub const DANGER: Rgba = (150, 46, 44, 255);
+pub const DANGER: Rgba = (132, 30, 34, 255);
 /// The same under the mouse.
-pub const DANGER_HOVER: Rgba = (182, 62, 56, 255);
+pub const DANGER_HOVER: Rgba = (166, 44, 46, 255);
 /// The line round it.
-pub const DANGER_EDGE: Rgba = (235, 118, 104, 255);
+pub const DANGER_EDGE: Rgba = (244, 104, 96, 255);
 /// The empty part of a bar.
-pub const TRACK: Rgba = (43, 51, 70, 255);
+pub const TRACK: Rgba = (22, 44, 64, 255);
 
 /// Text to read.
-pub const TEXT: Rgba = (236, 240, 250, 255);
+pub const TEXT: Rgba = (222, 239, 251, 255);
 /// Text beside it: notes, amounts, keys.
-pub const TEXT_DIM: Rgba = (160, 172, 198, 255);
+pub const TEXT_DIM: Rgba = (142, 178, 206, 255);
 /// Text of what can't be used now.
-pub const TEXT_OFF: Rgba = (108, 118, 142, 255);
+pub const TEXT_OFF: Rgba = (92, 116, 138, 255);
 /// A group's heading.
-pub const TEXT_HEADING: Rgba = (134, 178, 244, 255);
+pub const TEXT_HEADING: Rgba = (92, 194, 255, 255);
 /// All is well.
 pub const GOOD: Rgba = (96, 204, 134, 255);
 /// Take care.
-pub const WARN: Rgba = (240, 182, 72, 255);
+pub const WARN: Rgba = (246, 206, 76, 255);
 /// Something is wrong.
 pub const BAD: Rgba = (238, 104, 90, 255);
 
@@ -98,9 +99,9 @@ pub const fn faint(color: Rgba) -> Rgba {
 }
 
 /// A warning that is not yet a danger, as [`DANGER`] is for one.
-pub const CAUTION: Rgba = (122, 86, 26, 255);
+pub const CAUTION: Rgba = (98, 82, 14, 255);
 /// The same under the mouse.
-pub const CAUTION_HOVER: Rgba = (150, 107, 36, 255);
+pub const CAUTION_HOVER: Rgba = (124, 104, 24, 255);
 /// The line round it.
 pub const CAUTION_EDGE: Rgba = WARN;
 
@@ -123,16 +124,16 @@ pub const HEAT_BRIGHT: Rgba = (255, 206, 150, 255);
 pub const HEAT_GLASS: Rgba = (74, 34, 10, 224);
 
 /// Text sizes, in hundredths of a pixel. A window's title.
-pub const TITLE: u32 = 1900;
+pub const TITLE: u32 = 1700;
 /// Most text.
 pub const BODY: u32 = 1600;
 /// Notes under it.
 pub const SMALL: u32 = 1400;
 
-/// How round a window's corners are, in pixels.
-pub const WINDOW_RADIUS: u32 = 8;
-/// How round a button's are.
-pub const RADIUS: u32 = 5;
+/// How much of a window's corners is cut off, in pixels.
+pub const WINDOW_CUT: u32 = 14;
+/// Of a button's.
+pub const CUT: u32 = 6;
 /// Space between a window's edge and what is in it.
 pub const PAD: i32 = 14;
 /// Space between two things beside or under one another.

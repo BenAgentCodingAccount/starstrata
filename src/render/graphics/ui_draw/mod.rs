@@ -20,19 +20,10 @@ pub use menu::{element_menu_layout, menu_hit, MenuHit, MenuLayout, Pager};
 /// What only the drawing itself needs; the look of things is in
 /// [`crate::render::ui::theme`].
 mod style {
-    use crate::render::graphics::framebuffer::Color;
     /// Padding beside and over a text block's lines (pixels).
     pub const BLOCK_PAD: (u32, u32) = (12, 8);
     /// Vertical spacing between text lines (pixels).
     pub const LINE_SPACING: u32 = 2;
-    /// Each layer of a raised frame's shadow, and how many there are.
-    pub const SHADOW: Color = Color {
-        r: 0,
-        g: 0,
-        b: 0,
-        a: 26,
-    };
-    pub const SHADOW_STEPS: i32 = 4;
 }
 
 /// Draw a list of UI elements into the framebuffer.
@@ -79,11 +70,10 @@ pub fn draw_ui<C: Canvas + ?Sized>(
                 rect,
                 fill,
                 edge,
-                radius,
+                cut,
                 raised,
             } => {
-                let colors = (Color::from(*fill), Color::from(*edge));
-                frame::draw_frame(fb, *rect, colors, *radius, *raised)?;
+                frame::draw_frame(fb, *rect, (*fill, *edge), *cut, *raised);
             }
             UiElement::Shape(shape) => fb.draw_shape(shape),
             UiElement::Label {
@@ -178,8 +168,8 @@ fn draw_text_block<C: Canvas + ?Sized>(
 
     // Draw background panel
     let panel = Rect::new(panel_x, panel_y, panel_w as i32, panel_h as i32);
-    let colors = (Color::from(theme::WINDOW), Color::from(theme::EDGE));
-    frame::draw_frame(fb, panel, colors, theme::RADIUS, true)?;
+    let colors = (theme::WINDOW, theme::EDGE);
+    frame::draw_frame(fb, panel, colors, theme::CUT + 2, true);
 
     // Draw each line of text
     let line_h = font.line_height(size);

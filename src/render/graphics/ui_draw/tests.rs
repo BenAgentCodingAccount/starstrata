@@ -165,9 +165,8 @@ fn draw_menu_highlights_selected_row() {
         fb.pixel(r.right() as u32 - 10, r.centre().1 as u32)
             .unwrap()
     };
-    assert_eq!(at(1), Color::from(theme::ACCENT));
-    assert_eq!(at(0), at(2));
-    assert_ne!(at(0), at(1));
+    assert!(at(1).r > 90 && at(1).b < 40, "orange: {:?}", at(1));
+    assert!(at(0).r < 20 && at(2).r < 20, "only that one");
 }
 
 #[test]
@@ -193,7 +192,7 @@ fn a_menu_too_long_for_the_window_turns_pages() {
 }
 
 #[test]
-fn a_frame_has_round_corners_and_an_edge() {
+fn a_frame_has_two_corners_cut_and_an_edge() {
     let mut fb = FrameBuffer::new(40, 40).unwrap();
     let blank = fb.pixel(0, 0);
     let (fill, edge) = ((10, 20, 200, 255), (250, 10, 10, 255));
@@ -201,19 +200,22 @@ fn a_frame_has_round_corners_and_an_edge() {
         rect: Rect::new(5, 5, 30, 30),
         fill,
         edge,
-        radius: 8,
+        cut: 8,
         raised: false,
     };
     draw_ui(&[frame], &Camera::new(40, 40), &mut font(), &mut fb, None).unwrap();
-    for corner in [(5, 5), (34, 5), (5, 34), (34, 34)] {
-        assert_eq!(fb.pixel(corner.0, corner.1), blank, "round at {corner:?}");
+    for corner in [(5, 5), (34, 34)] {
+        assert_eq!(fb.pixel(corner.0, corner.1), blank, "cut at {corner:?}");
     }
-    for middle in [(20, 5), (5, 20), (34, 20), (20, 34)] {
+    for middle in [(20, 5), (5, 20), (34, 20), (20, 34), (34, 5), (5, 34)] {
         let at = fb.pixel(middle.0, middle.1);
         assert_eq!(at, Some(Color::from(edge)), "{middle:?}");
     }
-    assert_eq!(fb.pixel(20, 20), Some(Color::from(fill)));
-    assert_eq!(fb.pixel(20, 6), Some(Color::from(fill)), "a 1 px line");
+    // Its fill is a little lighter towards the top.
+    for y in [6, 20] {
+        let c = fb.pixel(20, y).unwrap();
+        assert!(c.r < 20 && c.b > 190, "filled under a 1 px line: {c:?}");
+    }
 }
 
 #[test]

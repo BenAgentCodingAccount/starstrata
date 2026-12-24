@@ -273,7 +273,7 @@ pub fn bar_elements(
             rect: round,
             fill: dot,
             edge: dot,
-            radius: DOT / 2,
+            cut: DOT / 2,
             raised: false,
         });
         let words = Rect::new(
