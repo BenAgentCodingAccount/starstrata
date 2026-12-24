@@ -59,6 +59,8 @@ fn systems() -> Vec<(&'static str, Schedule)> {
             alone(starstrata::game::power::fuel::refuel_system),
         ),
         ("tend", alone(starstrata::game::refining::tend_system)),
+        ("tend_fab", alone(starstrata::game::fabricator::tend_system)),
+        ("tend_sensor", alone(starstrata::game::sensors::tend_system)),
         ("board", alone(board_system)),
         ("dock", alone(dock_system)),
         ("flight", alone(flight_system)),
@@ -71,7 +73,11 @@ fn systems() -> Vec<(&'static str, Schedule)> {
             "refining",
             alone(starstrata::game::refining::refining_system),
         ),
-        ("turret", alone(starstrata::game::turrets::turret_system)),
+        (
+            "fabricator",
+            alone(starstrata::game::fabricator::fabricator_system),
+        ),
+        ("sensor", alone(starstrata::game::sensors::sensor_system)),
         (
             "life_support",
             alone(starstrata::game::atmosphere::life_support::life_support_system),
@@ -85,6 +91,7 @@ fn systems() -> Vec<(&'static str, Schedule)> {
             "projectile",
             alone(starstrata::game::guns::projectile_system),
         ),
+        ("turret", alone(starstrata::game::turrets::turret_system)),
         ("gun", alone(starstrata::game::guns::gun_system)),
         ("recharge", alone(starstrata::game::guns::recharge_system)),
         ("combat", alone(starstrata::game::ai::combat_system)),
@@ -92,6 +99,10 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("crew_plan", alone(crew_plan_system)),
         ("crew_move", alone(crew_move_system)),
         ("medical", alone(starstrata::game::medical::medical_system)),
+        (
+            "collapse",
+            alone(starstrata::game::collapse::collapse_system),
+        ),
         ("fall", alone(fall_system)),
         (
             "activity",
