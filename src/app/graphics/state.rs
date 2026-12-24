@@ -50,6 +50,11 @@ pub(super) struct UiState {
     /// around it).
     pub inventory: InventoryPanel,
     pub view: ViewToggles,
+    /// The world as last read from the engine. Between ticks, whoever
+    /// changes the world has it forgotten (`GraphicsApp::update`).
+    pub world: starstrata::render::snapshot::SnapshotCache,
+    /// What the possessed person saw, kept while nothing changes.
+    pub sight_cache: starstrata::render::sight::SightCache,
     /// The speed the player picked (Space, 1 to 3).
     pub time: TimeControl,
     /// Who was possessed last, and clicks on people.

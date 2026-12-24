@@ -15,13 +15,14 @@
 //! [`Canvas`] layout code.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use crate::game::heading::Heading;
 use crate::render::graphics::camera::Camera;
 use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::frame::{draw_debug_text, RenderAssets};
 use crate::render::graphics::framebuffer::Color;
-use crate::render::graphics::gpu::light_field::LightAtlas;
+use crate::render::graphics::gpu::light_field::{LightAtlas, LightRegion};
 use crate::render::graphics::tilemap_renderer::SITE_OUTLINE;
 use crate::render::graphics::tilemap_renderer::{background_level, TileVisual};
 use crate::render::graphics::ui_draw::draw_ui;
@@ -197,7 +198,7 @@ pub struct FrameBatch {
     pub new_glyphs: HashMap<u64, GlyphBitmap>,
     /// Every drawn layer's light, for quads lit per pixel (empty when
     /// smooth lighting is off).
-    pub light: LightAtlas,
+    pub light: Arc<LightAtlas>,
     /// How many of `quads`, from the start, are the world (the rest are UI
     /// and text, drawn over any effects).
     pub world_quads: usize,
@@ -247,20 +248,31 @@ pub fn build_frame(
     camera: &Camera,
     known_glyph: &dyn Fn(u64) -> bool,
 ) -> Result<FrameBatch, GraphicsError> {
-    let mut batch = FrameBatch::default();
+    let mut nothing_kept = BatchCache::default();
+    build_frame_with(assets, &mut nothing_kept, snapshot, camera, known_glyph)
+}
+
+/// [`build_frame`], using again what `cache` kept of the frame before.
+pub fn build_frame_with(
+    assets: &mut RenderAssets,
+    cache: &mut BatchCache,
+    snapshot: &RenderSnapshot,
+    camera: &Camera,
+    known_glyph: &dyn Fn(u64) -> bool,
+) -> Result<FrameBatch, GraphicsError> {
+    let mut batch = FrameBatch {
+        quads: cache.quads(),
+        ..FrameBatch::default()
+    };
     push_background(assets, snapshot, camera, &mut batch.quads);
     let others = other_stacks(snapshot);
     let own = stack_views(snapshot, snapshot);
     let mut layers = layers_back_to_front(&others, &own, Uprights::own(&snapshot.grids));
-    if !assets.per_tile_light {
-        batch.light = light_layers(assets, &mut layers);
-        if assets.no_effects {
-            batch.light.still_air();
-        }
-    }
+    batch.light = cache.begin(assets, &mut layers, !assets.per_tile_light);
     let quads = &mut batch.quads;
-    for l in &layers {
-        push_grid(assets, l, camera, quads);
+    for (i, l) in layers.iter().enumerate() {
+        cache.push_ground(assets, i, l, camera, quads);
+        push_above(assets, l, camera, quads);
     }
     push_dabs(&snapshot.shots, Pose::IDENTITY, &mut batch.quads);
     if let Some(field) = &snapshot.grids.sight {
@@ -273,6 +285,9 @@ pub fn build_frame(
         batch.effects.vision = snapshot.vision;
     }
 
+    if cache.push_ui(snapshot, camera, &mut batch.quads) {
+        return Ok(batch);
+    }
     if let Some(font) = &mut assets.font {
         let (width, height) = camera.viewport();
         let mut canvas = QuadCanvas {
@@ -287,19 +302,23 @@ pub fn build_frame(
         }
         draw_debug_text(&snapshot.debug_text, font, &mut canvas)?;
     }
+    cache.keep_ui(snapshot, camera, &batch);
     Ok(batch)
 }
 
-/// Lay out every drawn layer's light in one atlas and give each layer its
-/// region, so its tiles are lit per pixel.
-fn light_layers(assets: &RenderAssets, layers: &mut [DrawLayer]) -> LightAtlas {
+/// Lay out every drawn layer's light in one atlas, with each layer's
+/// region, for its tiles to be lit per pixel.
+fn light_layers(
+    assets: &RenderAssets,
+    layers: &[DrawLayer],
+) -> (LightAtlas, Vec<Option<LightRegion>>) {
     let snapshots: Vec<&RenderSnapshot> = layers.iter().map(|l| l.layer).collect();
-    let (atlas, regions) =
+    let (mut atlas, regions) =
         LightAtlas::build(&snapshots, |s, idx| assets.tilemap.blocks_light(s, idx));
-    for (l, region) in layers.iter_mut().zip(regions) {
-        l.light = region;
+    if assets.no_effects {
+        atlas.still_air();
     }
-    atlas
+    (atlas, regions)
 }
 
 /// Whole tiles of a grid at `pose` that can be on screen:
@@ -446,6 +465,10 @@ impl Canvas for QuadCanvas<'_> {
         ));
     }
 
+    fn wants_coverage(&self, key: u64) -> bool {
+        !(self.known_glyph)(key) && !self.batch.new_glyphs.contains_key(&key)
+    }
+
     fn draw_glyph(
         &mut self,
         key: u64,
@@ -459,7 +482,7 @@ impl Canvas for QuadCanvas<'_> {
         if w == 0 || h == 0 {
             return Ok(());
         }
-        if !(self.known_glyph)(key) && !self.batch.new_glyphs.contains_key(&key) {
+        if self.wants_coverage(key) {
             self.batch.new_glyphs.insert(
                 key,
                 GlyphBitmap {
@@ -492,6 +515,7 @@ mod effects;
 mod entities;
 mod ghosts;
 pub mod glow;
+mod kept;
 mod layers;
 mod pose;
 mod sight;
@@ -502,9 +526,10 @@ pub use dabs::push_dabs;
 pub use effects::{Distortion, Effects, MAX_DISTORTIONS};
 pub use entities::{push_entities, Shine};
 pub use ghosts::push_ghosts;
+pub use kept::BatchCache;
 pub use layers::{
-    fade, layers_back_to_front, other_stacks, push_grid, push_layer_tiles, stack_views, DrawLayer,
-    OtherStack, Uprights,
+    fade, layers_back_to_front, other_stacks, push_above, push_grid, push_ground, push_layer_tiles,
+    stack_views, DrawLayer, OtherStack, Uprights,
 };
 pub use pose::Pose;
 pub use sight::push_sight;

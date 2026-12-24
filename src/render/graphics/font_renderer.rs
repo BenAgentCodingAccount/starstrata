@@ -8,6 +8,7 @@
 use std::panic;
 use std::path::PathBuf;
 
+use crate::game::fast_hash::FastMap;
 use crate::render::graphics::canvas::Canvas;
 use crate::render::graphics::framebuffer::Color;
 use crate::render::graphics::glyph_cache::GlyphCache;
@@ -16,12 +17,13 @@ use crate::render::graphics_errors::{FontError, GraphicsError};
 
 /// Font renderer owning a `fontdue::Font` and an LRU [`GlyphCache`].
 ///
-/// Glyph bitmaps are cached by `(char, size)` key in [`GlyphCache`]; layout
-/// metrics come from `fontdue` directly and are not cached.
+/// Glyph bitmaps are cached by `(char, size)` key in [`GlyphCache`], and so
+/// are the metrics of what was drawn.
 #[derive(Debug)]
 pub struct FontRenderer {
     font: fontdue::Font,
     cache: GlyphCache,
+    metrics: FastMap<u64, fontdue::Metrics>,
 }
 
 impl FontRenderer {
@@ -52,6 +54,7 @@ impl FontRenderer {
         Ok(FontRenderer {
             font,
             cache: GlyphCache::new(),
+            metrics: FastMap::default(),
         })
     }
 
@@ -90,7 +93,14 @@ impl FontRenderer {
         color: impl Fn(usize) -> Color,
         canvas: &mut C,
     ) -> Result<(), GraphicsError> {
-        let FontRenderer { font, cache } = self;
+        let FontRenderer {
+            font,
+            cache,
+            metrics: known,
+        } = self;
+        if known.len() > MAX_GLYPH_CACHE_ENTRIES {
+            known.clear();
+        }
 
         // Line metrics for baseline alignment
         let (ascent, _descent, _line_gap) = font
@@ -103,7 +113,7 @@ impl FontRenderer {
 
         for (at, ch) in text.char_indices() {
             let key = ((ch as u64) << 32) | (size.to_bits() as u64);
-            let metrics = font.metrics(ch, size);
+            let metrics = *known.entry(key).or_insert_with(|| font.metrics(ch, size));
             let glyph_w = metrics.width as u32;
             let glyph_h = metrics.height as u32;
             let advance = metrics.advance_width;
@@ -120,14 +130,19 @@ impl FontRenderer {
             }
 
             // Cache hit returns stored pixels; cache miss rasterizes once.
-            let pixels = cache
-                .get_or_rasterize(key, glyph_w, glyph_h, || {
-                    let (_m, raster) = font.rasterize(ch, size);
-                    Ok(raster)
-                })
-                .map_err(|_| GraphicsError::InvalidFormat {
-                    format: "glyph cache admission failed",
-                })?;
+            // A canvas that has the glyph already needs none.
+            let pixels: &[u8] = if canvas.wants_coverage(key) {
+                cache
+                    .get_or_rasterize(key, glyph_w, glyph_h, || {
+                        let (_m, raster) = font.rasterize(ch, size);
+                        Ok(raster)
+                    })
+                    .map_err(|_| GraphicsError::InvalidFormat {
+                        format: "glyph cache admission failed",
+                    })?
+            } else {
+                &[]
+            };
 
             let advance = metrics.advance_width;
 
@@ -144,7 +159,7 @@ impl FontRenderer {
                 glyph_top as i32,
                 glyph_w,
                 glyph_h,
-                &pixels,
+                pixels,
                 color(at),
             )?;
 
@@ -181,6 +196,17 @@ impl FontRenderer {
         }
 
         (total_width.ceil() as u32, self.line_height(size))
+    }
+
+    /// How many bytes from the start of `text`, whole characters, are no
+    /// wider than `room` pixels ([`Self::measure_text`]).
+    pub fn fitting(&self, text: &str, size: f32, room: u32) -> usize {
+        let mut width: f32 = 0.0;
+        let over = text.char_indices().find(|&(_, ch)| {
+            width += self.font.metrics(ch, size).advance_width;
+            width.ceil() as u32 > room
+        });
+        over.map_or(text.len(), |(at, _)| at)
     }
 
     /// Number of glyphs currently cached (test access).
@@ -305,6 +331,19 @@ mod tests {
                 x_high,
                 a_high
             );
+        }
+    }
+
+    #[test]
+    fn what_fits_is_the_longest_start_no_wider_than_the_room() {
+        let font_bytes = include_bytes!("../../../assets/fonts/default.ttf");
+        let font = FontRenderer::new(font_bytes).unwrap();
+        let text = "Ravi Falk → é: 20 Steel";
+        let ends = || (0..=text.len()).filter(|&at| text.is_char_boundary(at));
+        for room in 0..=font.measure_text(text, 16.0).0 + 5 {
+            let wide = |at: &usize| font.measure_text(&text[..*at], 16.0).0 > room;
+            let longest = ends().take_while(|at| !wide(at)).last();
+            assert_eq!(Some(font.fitting(text, 16.0, room)), longest, "{room}");
         }
     }
 

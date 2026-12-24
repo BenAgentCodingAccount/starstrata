@@ -22,7 +22,7 @@
 /// grid docked a quarter turn round (see `docs/design/grids.md`).
 ///
 /// `screen_to_world` is the inverse transform.
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
 #[cfg(feature = "graphics")]
 pub struct Camera {
     x: f32,

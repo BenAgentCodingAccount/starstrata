@@ -30,8 +30,17 @@ pub(super) fn tile_coats(defs: &Defs, map: &TileMap) -> Vec<TileCoat> {
     // Which kinds have glass, looked up once rather than per tile.
     let glazed = TileKind::ALL.map(|kind| defs.tile(kind).glass.is_some());
     let width = usize::from(map.width());
+    // Most tiles are plain and whole: the few that are not, marked, save
+    // looking each tile up.
+    let mut marked = vec![false; map.cells().0.len()];
+    for &(x, y) in map.materials().keys().chain(map.damaged().keys()) {
+        marked[usize::from(y) * width + usize::from(x)] = true;
+    }
     let mut out = Vec::new();
     for (i, &kind) in map.cells().0.iter().enumerate() {
+        if !marked[i] && !glazed[kind as usize] {
+            continue;
+        }
         let (x, y) = ((i % width) as u16, (i / width) as u16);
         let material = map.material(x, y).and_then(|id| defs.material(id));
         if material.is_none() && !glazed[kind as usize] && map.damage(x, y) == 0 {

@@ -4,7 +4,7 @@
 
 use super::site_menu::{site_label, site_menu_at};
 use super::*;
-use crate::game::atmosphere::{holds_air, Gas};
+use crate::game::atmosphere::Gas;
 use crate::game::construction::SiteAction;
 use crate::game::sight::SightDown;
 use crate::game::vertical::ladder_ends;
@@ -39,8 +39,39 @@ pub fn tick_blend(elapsed: u128, tick: u128) -> u32 {
 ///
 /// [`Grid::drawn_transform`]: crate::game::Grid::drawn_transform
 pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
-    let view = engine.view_grid().id;
+    let mut snapshot = build_unposed(engine);
+    pose_grids(&mut snapshot, engine, t);
+    snapshot
+}
+
+/// Put the grids of `snapshot`, just built or kept since the last tick,
+/// where they are drawn a fraction `t` of the way through the tick.
+pub(super) fn pose_grids(snapshot: &mut RenderSnapshot, engine: &GameEngine, t: u32) {
+    let grids = engine.grids();
     let view_transform = engine.view_grid().drawn_transform(t);
+    // Sprites stand up along the root of their grid's dock tree.
+    let sprite_up = |id: GridId| {
+        grids.get(grids.docks.root(id)).map_or(0, |root| {
+            let angle = root.drawn_transform(t).angle;
+            angle.wrapping_sub(view_transform.angle)
+        })
+    };
+    let layers = &mut snapshot.grids;
+    layers.world_pose = GridTransform::IDENTITY.relative_to(&view_transform);
+    layers.sprite_up = sprite_up(layers.id);
+    layers.tile_up = layers.sprite_up;
+    for layer in &mut layers.others {
+        let grid = grids.get(layer.id).expect("listed grid exists");
+        layer.pose = grid.drawn_transform(t).relative_to(&view_transform);
+        layer.sprite_up = sprite_up(layer.id);
+        layer.tile_up = layer.sprite_up;
+    }
+}
+
+/// The snapshot with no grid posed yet ([`pose_grids`]): all that stays as
+/// it is until the next tick.
+pub(super) fn build_unposed(engine: &GameEngine) -> RenderSnapshot {
+    let view = engine.view_grid().id;
     let player_action = engine
         .player_action()
         .map(|action| PlayerActionView::from_action(&action, engine.defs()));
@@ -50,7 +81,7 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
     // Other grids are seen from the viewer's world level: their level
     // there, or, for a grid wholly below it, through the empty space above
     // it, down to SEE_BELOW_LEVELS. Grids wholly above are hidden.
-    let world_level = i32::from(view_transform.level) + i32::from(view_z);
+    let world_level = i32::from(engine.view_grid().transform.level) + i32::from(view_z);
     let others: Vec<(GridId, i16)> = engine
         .grids()
         .in_sector(engine.view_grid().sector)
@@ -62,40 +93,18 @@ pub fn build_snapshot_blended(engine: &GameEngine, t: u32) -> RenderSnapshot {
             seen.then_some((g.id, z))
         })
         .collect();
-    // Sprites stand up along the root of their grid's dock tree.
-    let sprite_up = |id: GridId| {
-        let root = engine.grids().docks.root(id);
-        engine.grids().get(root).map_or(0, |r| {
-            r.drawn_transform(t)
-                .angle
-                .wrapping_sub(view_transform.angle)
-        })
-    };
-    let mut layers = Vec::with_capacity(others.len());
-    for (id, z) in others {
-        let pose = engine
-            .grids()
-            .get(id)
-            .expect("listed grid exists")
-            .drawn_transform(t)
-            .relative_to(&view_transform);
-        layers.push(GridLayer {
-            pose,
-            snapshot: grid_stack_snapshot(engine, id, z),
-            sprite_up: sprite_up(id),
-            id,
-            tile_up: sprite_up(id),
-            tile_fade: None,
-        });
-    }
-    snapshot.grids = GridLayers {
-        world_pose: GridTransform::IDENTITY.relative_to(&view_transform),
-        others: layers,
-        sprite_up: sprite_up(view),
-        id: view,
-        tile_up: sprite_up(view),
+    let layers = others.into_iter().map(|(id, z)| GridLayer {
+        pose: GridTransform::IDENTITY,
+        snapshot: grid_stack_snapshot(engine, id, z),
+        sprite_up: 0,
+        id,
+        tile_up: 0,
         tile_fade: None,
-        sight: None,
+    });
+    snapshot.grids = GridLayers {
+        others: layers.collect(),
+        id: view,
+        ..GridLayers::default()
     };
 
     let player_position = engine
@@ -236,12 +245,12 @@ fn grid_stack_snapshot(engine: &GameEngine, grid: GridId, z: i16) -> RenderSnaps
             &see_depth,
             &roofs,
         );
-        layer.see_depth = see_depth.clone();
-        layer.roofs = roofs.clone();
+        layer.see_depth = see_depth.clone().into();
+        layer.roofs = roofs.clone().into();
         top.below.push(layer);
     }
-    top.see_depth = see_depth;
-    top.roofs = roofs;
+    top.see_depth = see_depth.into();
+    top.roofs = roofs.into();
     top
 }
 
@@ -389,13 +398,14 @@ fn grid_layer_snapshot(
         }
         tile_states[idx] = states[idx];
         // Atmosphere readout: 0 for tiles that hold no air.
-        if holds_air(tile_map, x, y) {
+        if super::air::holds(kind, states[idx]) {
             let mix = level.atmos.mix(x, y);
-            pressure_pa[idx] = mix.pressure_pa() as u32;
+            let pressure = mix.pressure_pa();
+            pressure_pa[idx] = pressure as u32;
             temperature_ck[idx] = mix.temperature;
             breath_pa[idx] = (
-                mix.partial_pa(Gas::O2) as u32,
-                mix.partial_pa(Gas::CO2) as u32,
+                mix.partial_of(pressure, Gas::O2) as u32,
+                mix.partial_of(pressure, Gas::CO2) as u32,
             );
         }
         light[idx] = level.light.light(x, y).level;
@@ -409,7 +419,7 @@ fn grid_layer_snapshot(
     let laid = LaidView::of(tile_map, sites.iter().map(|s| (s.x, s.y)));
 
     let layer = RenderSnapshot {
-        tiles,
+        tiles: tiles.into(),
         width,
         height,
         player_position: None,
@@ -423,8 +433,8 @@ fn grid_layer_snapshot(
         faced_site: None,
         player_action: None,
         vision: Default::default(),
-        tile_states,
-        headings,
+        tile_states: tile_states.into(),
+        headings: headings.into(),
         inventory: Vec::new(),
         ground_items: Vec::new(),
         crew: Vec::new(),
@@ -435,26 +445,26 @@ fn grid_layer_snapshot(
             ..super::power::power_view(level)
         },
         atmos: AtmosView {
-            flow,
-            thin,
-            heat,
-            pressure_pa,
-            temperature_ck,
-            breath_pa,
+            flow: flow.into(),
+            thin: thin.into(),
+            heat: heat.into(),
+            pressure_pa: pressure_pa.into(),
+            temperature_ck: temperature_ck.into(),
+            breath_pa: breath_pa.into(),
         },
         atmos_overlay: AtmosOverlayMode::default(),
-        light,
-        light_hue,
+        light: light.into(),
+        light_hue: light_hue.into(),
         lighting_enabled: true,
         grids: GridLayers::default(),
         level: 0,
         ladders,
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid,
-        coats: super::coats::tile_coats(engine.defs(), tile_map),
+        coats: super::coats::tile_coats(engine.defs(), tile_map).into(),
         ghosts,
         marks,
         shots: Vec::new(),

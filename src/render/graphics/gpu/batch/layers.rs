@@ -169,8 +169,18 @@ pub fn other_stacks(top: &RenderSnapshot) -> Vec<OtherStack<'_>> {
 
 /// One drawn layer's solid tiles, the marks on them, construction sites and entities.
 pub fn push_grid(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
+    push_ground(assets, l, camera, quads);
+    push_above(assets, l, camera, quads);
+}
+
+/// A drawn layer's solid tiles and what is laid over them.
+pub fn push_ground(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
     push_layer_tiles(assets, l, camera, quads);
     push_coats(assets, l, camera, quads);
+}
+
+/// All of a drawn layer that goes over its [`push_ground`].
+pub fn push_above(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
     push_dabs(&l.layer.marks, l.pose, quads);
     let first = quads.len();
     push_ghosts(assets, &l.layer.ghosts, l.pose, l.up.tiles, quads);

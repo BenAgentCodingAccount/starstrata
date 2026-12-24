@@ -1,10 +1,14 @@
 //! Benchmark one window frame's CPU work, step by step: a tick, the
-//! snapshot, what the possessed person sees, and the frame's quads.
+//! snapshot, what the possessed person sees, the frame's quads with some
+//! text over it, and the GPU renderer's work for all of it (its own time
+//! with a GPU: the quads again, packing them and handing them over).
 //! Usage: `cargo run --example bench_frame --features graphics [--release]`
 //!
 //! Run it both ways: the dev build is what `cargo run` plays. The GPU's own
 //! time is not in it. Each scene also prints a check number made from the
-//! frames' contents, so a speedup can be seen to draw the same picture.
+//! frames' contents, so a speedup can be seen to draw the same picture. A
+//! frame is the snapshot, the sight and the renderer that is used (the GPU's,
+//! or the quads alone with no GPU).
 
 use std::path::Path;
 use std::time::Instant;
@@ -12,16 +16,37 @@ use std::time::Instant;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::camera::Camera;
 use starstrata::render::graphics::frame::RenderAssets;
-use starstrata::render::graphics::gpu::batch::build_frame;
-use starstrata::render::sight::look_around;
-use starstrata::render::snapshot::build_snapshot_blended;
+use starstrata::render::graphics::gpu::batch::{build_frame_with, BatchCache};
+use starstrata::render::graphics::gpu::OffscreenGpu;
+use starstrata::render::sight::SightCache;
+use starstrata::render::snapshot::SnapshotCache;
+use starstrata::render::ui::{Anchor, UiElement};
 
 const WARMUP_TICKS: u32 = 30;
 const TICKS: u32 = 20;
 /// Frames drawn a tick: 60 a second at 10 ticks a second.
 const FRAMES: u32 = 6;
 
-fn bench(label: &str, mut engine: GameEngine, zoom: f32, assets: &mut RenderAssets) {
+/// About as much text as the window shows with nothing opened.
+fn some_text(tick: u64) -> UiElement {
+    let line =
+        |i: u64| format!("Tick {tick}, line {i}: Ravi Falk hauled 20 Steel Sheet to storage");
+    UiElement::TextBlock {
+        anchor: Anchor::TopLeft,
+        x: 10,
+        y: 10,
+        lines: (0..8).map(|i| line(i).as_str().into()).collect(),
+        size: 1600,
+    }
+}
+
+fn bench(
+    label: &str,
+    mut engine: GameEngine,
+    zoom: f32,
+    assets: &mut RenderAssets,
+    gpu: &mut Option<OffscreenGpu>,
+) {
     for _ in 0..WARMUP_TICKS {
         engine.tick();
     }
@@ -31,23 +56,43 @@ fn bench(label: &str, mut engine: GameEngine, zoom: f32, assets: &mut RenderAsse
     });
     camera.set_position(at.0, at.1);
     camera.set_zoom(zoom);
-    let mut times = [0.0f64; 4];
+    let mut times = [0.0f64; 5];
+    // Whole frames: the first after a tick, and the rest.
+    let mut whole = [0.0f64; 2];
     let mut check = 0u64;
     let mut quads = 0;
+    // As the window keeps them from frame to frame.
+    let mut world = SnapshotCache::default();
+    let mut sight = SightCache::default();
+    let mut kept = BatchCache::default();
     for _ in 0..TICKS {
         let t = Instant::now();
         engine.tick();
         times[0] += t.elapsed().as_secs_f64();
         for f in 0..FRAMES {
+            let before = times;
             let t = Instant::now();
-            let mut snapshot = build_snapshot_blended(&engine, f * 65536 / FRAMES);
+            let mut snapshot = world.snapshot(&engine, f * 65536 / FRAMES);
             times[1] += t.elapsed().as_secs_f64();
             let t = Instant::now();
-            snapshot.grids.sight = look_around(&engine, &snapshot);
+            snapshot.grids.sight = sight.look_around(&engine, &snapshot);
             times[2] += t.elapsed().as_secs_f64();
+            snapshot.ui.push(some_text(engine.tick_count()));
             let t = Instant::now();
-            let batch = build_frame(assets, &snapshot, &camera, &|_| true).expect("a frame");
+            let batch =
+                build_frame_with(assets, &mut kept, &snapshot, &camera, &|_| true).expect("quads");
             times[3] += t.elapsed().as_secs_f64();
+            if let Some(gpu) = gpu {
+                let t = Instant::now();
+                gpu.draw(assets, &snapshot, &camera).expect("a frame");
+                times[4] += t.elapsed().as_secs_f64();
+                gpu.finish().expect("the GPU is done");
+            }
+            let drawn = if gpu.is_some() { 4 } else { 3 };
+            whole[usize::from(f > 0)] += [1, 2, drawn]
+                .map(|i| times[i] - before[i])
+                .iter()
+                .sum::<f64>();
             quads = batch.quads.len();
             check = check
                 .wrapping_mul(31)
@@ -56,10 +101,16 @@ fn bench(label: &str, mut engine: GameEngine, zoom: f32, assets: &mut RenderAsse
     }
     let frames = f64::from(TICKS * FRAMES);
     let tick = times[0] / f64::from(TICKS) * 1000.0;
-    let [snap, sight, build] = [times[1], times[2], times[3]].map(|t| t / frames * 1000.0);
+    let [snap, sight, build, draw] =
+        [times[1], times[2], times[3], times[4]].map(|t| t / frames * 1000.0);
+    let each = [TICKS, TICKS * (FRAMES - 1)].map(f64::from);
+    let [after, between] = [whole[0] / each[0], whole[1] / each[1]].map(|t| t * 1000.0);
+    let frame = (whole[0] + whole[1]) / frames * 1000.0;
     println!(
-        "{label}: frame {:.3} ms (snapshot {snap:.3}, sight {sight:.3}, quads {build:.3}; {quads} quads), tick {tick:.3} ms, check {check:016x}",
-        snap + sight + build
+        "{label}: frame {frame:.3} ms ({after:.3} after a tick, {between:.3} between), tick {tick:.3} ms, check {check:016x}"
+    );
+    println!(
+        "    snapshot {snap:.3}, sight {sight:.3}, quads alone {build:.3} ({quads}), GPU renderer {draw:.3}"
     );
 }
 
@@ -74,12 +125,13 @@ fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
     let mut assets = RenderAssets::new();
     assets.load_from(&root, starstrata::game::Defs::builtin());
+    let mut gpu = OffscreenGpu::new().ok();
     let demo = GameEngine::new_demo_scene;
-    bench("possessed", demo(), 32.0, &mut assets);
+    bench("possessed", demo(), 32.0, &mut assets, &mut gpu);
     let mut free = demo();
     free.release_player();
-    bench("free camera", free, 32.0, &mut assets);
+    bench("free camera", free, 32.0, &mut assets, &mut gpu);
     let mut far = demo();
     far.release_player();
-    bench("free camera, zoomed out", far, 12.0, &mut assets);
+    bench("free camera, zoomed out", far, 12.0, &mut assets, &mut gpu);
 }

@@ -46,12 +46,12 @@ fn a_flying_ship_is_drawn_between_its_last_two_places() {
 #[test]
 fn inventory_lines_empty() {
     let snapshot = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![],
+        headings: Vec::new().into(),
+        tiles: vec![].into(),
         width: 10,
         height: 10,
         player_position: None,
@@ -60,15 +60,15 @@ fn inventory_lines_empty() {
         debug_text: String::new(),
         entities: vec![],
         ui: vec![],
-        tile_states: vec![],
+        tile_states: vec![].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -80,8 +80,8 @@ fn inventory_lines_empty() {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     };
     let lines = inventory_lines(&snapshot);
@@ -91,12 +91,12 @@ fn inventory_lines_empty() {
 #[test]
 fn inventory_lines_with_items() {
     let snapshot = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![],
+        headings: Vec::new().into(),
+        tiles: vec![].into(),
         width: 10,
         height: 10,
         player_position: None,
@@ -105,7 +105,7 @@ fn inventory_lines_with_items() {
         debug_text: String::new(),
         entities: vec![],
         ui: vec![],
-        tile_states: vec![],
+        tile_states: vec![].into(),
         inventory: vec![
             InventoryRow {
                 slot: 0,
@@ -127,8 +127,8 @@ fn inventory_lines_with_items() {
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -140,8 +140,8 @@ fn inventory_lines_with_items() {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     };
     let lines = inventory_lines(&snapshot);
@@ -154,12 +154,12 @@ fn inventory_lines_with_items() {
 #[test]
 fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
     let snapshot = RenderSnapshot {
-        coats: Vec::new(),
+        coats: Vec::new().into(),
         ghosts: Vec::new(),
         marks: Vec::new(),
         shots: Vec::new(),
-        headings: Vec::new(),
-        tiles: vec![TileKind::Ground, TileKind::Space, TileKind::Subfloor],
+        headings: Vec::new().into(),
+        tiles: vec![TileKind::Ground, TileKind::Space, TileKind::Subfloor].into(),
         width: 3,
         height: 1,
         player_position: None,
@@ -168,15 +168,15 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         debug_text: String::new(),
         entities: vec![],
         ui: vec![],
-        tile_states: vec![None, None, None],
+        tile_states: vec![None, None, None].into(),
         inventory: vec![],
         ground_items: vec![],
         crew: vec![],
         power: PowerView::default(),
         atmos: AtmosView::default(),
         atmos_overlay: AtmosOverlayMode::default(),
-        light: vec![],
-        light_hue: Vec::new(),
+        light: vec![].into(),
+        light_hue: Vec::new().into(),
         lighting_enabled: true,
         grids: Default::default(),
         sites: vec![],
@@ -188,8 +188,8 @@ fn snapshot_grid_renders_ground_space_subfloor_glyphs() {
         ladders: Default::default(),
         below: Vec::new(),
         depth: 0,
-        see_depth: Vec::new(),
-        roofs: Vec::new(),
+        see_depth: Vec::new().into(),
+        roofs: Vec::new().into(),
         laid: Default::default(),
     };
     let grid = snapshot_to_grid(&snapshot);

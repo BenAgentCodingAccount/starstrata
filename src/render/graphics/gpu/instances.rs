@@ -47,13 +47,23 @@ pub(super) fn pack_instances(
     out.clear();
     out.reserve(quads.len() * INSTANCE_BYTES);
     let mut split_at = None;
+    let mut last = None;
     for (i, q) in quads.iter().enumerate() {
         if i == split {
             split_at = Some(out.len() / INSTANCE_BYTES);
         }
-        let mut word = |w: u32| out.extend_from_slice(&w.to_le_bytes());
-        let Some(spot) = layout.spot(q.image) else {
+        // Neighbouring tiles are mostly of one kind.
+        if last.is_none_or(|(image, _)| image != q.image) {
+            last = Some((q.image, layout.spot(q.image)));
+        }
+        let Some((_, Some(spot))) = last else {
             continue;
+        };
+        let mut words = [0u32; INSTANCE_WORDS];
+        let mut at = 0;
+        let mut word = |w: u32| {
+            words[at] = w;
+            at += 1;
         };
         let mut uv = spot.uv;
         if matches!(q.image, ImageKey::White | ImageKey::Glow) {
@@ -90,6 +100,7 @@ pub(super) fn pack_instances(
             word(v.to_bits());
         }
         word(q.light.map_or(0, |l| u32::from(l.x) | u32::from(l.y) << 16));
+        out.extend_from_slice(words.map(u32::to_le_bytes).as_flattened());
     }
     split_at.unwrap_or(out.len() / INSTANCE_BYTES)
 }

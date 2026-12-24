@@ -56,7 +56,7 @@ fn spread(
     }
     if layer.light_hue.len() != layer.light.len() {
         // Empty means white everywhere.
-        layer.light_hue = vec![[255; 3]; layer.light.len()];
+        layer.light_hue = vec![[255; 3]; layer.light.len()].into();
     }
     let mut edge = vec![from];
     let mut seen = HashSet::from([from]);

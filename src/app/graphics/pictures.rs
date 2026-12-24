@@ -277,6 +277,8 @@ impl Shown {
     }
 
     fn compose(&mut self) -> RenderSnapshot {
+        // Scenes change the world as they like.
+        self.ui.world.forget();
         frame::compose_frame(
             &mut self.engine,
             &mut self.backend,

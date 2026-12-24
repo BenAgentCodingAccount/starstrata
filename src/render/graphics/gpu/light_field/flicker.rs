@@ -70,7 +70,7 @@ mod tests {
     fn layer(w: u32, h: u32, light: Vec<u8>, loads: Vec<LightLoad>) -> RenderSnapshot {
         let mut s =
             crate::render::snapshot::build_snapshot(&crate::game::GameEngine::new_demo_scene());
-        (s.width, s.height, s.light) = (w, h, light);
+        (s.width, s.height, s.light) = (w, h, light.into());
         s.power.light_loads = loads;
         s
     }

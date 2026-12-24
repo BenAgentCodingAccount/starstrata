@@ -6,7 +6,7 @@
 
 use super::atlas::AtlasLayout;
 use super::atlas_texture::{AtlasBindings, AtlasTexture};
-use super::batch::{build_frame, ImageKey};
+use super::batch::{build_frame_with, BatchCache, Effects, ImageKey};
 use super::instances::{pack_instances, INSTANCE_BYTES, INSTANCE_WORDS};
 use super::light_texture::LightTexture;
 use super::post::PostPass;
@@ -15,6 +15,19 @@ use crate::render::graphics::frame::{RenderAssets, CLEAR_COLOR};
 use crate::render::graphics::tilemap_renderer::TileVisual;
 use crate::render::graphics_errors::GraphicsError;
 use crate::render::snapshot::RenderSnapshot;
+
+/// The frame on the GPU: what it shows and how it is drawn.
+#[derive(Debug)]
+struct Uploaded {
+    snapshot: RenderSnapshot,
+    camera: Camera,
+    /// How many quads are the world's, and how many there are.
+    world: u32,
+    count: u32,
+    effects: Effects,
+    /// Whether it moves with time ([`GpuCore::animating`]).
+    animating: bool,
+}
 
 /// Uniform block: view matrix, camera, target (see `quad.wgsl`).
 const GLOBALS_BYTES: u64 = 64;
@@ -64,9 +77,6 @@ pub struct GpuCore {
     glow_pipeline: wgpu::RenderPipeline,
     /// Seconds for animated effects ([`Self::set_time`]); 0 until set.
     time: f32,
-    /// Whether the last frame had anything that moves with time: a ripple,
-    /// moving air, a heartbeat.
-    animating: bool,
     sampler: wgpu::Sampler,
     atlas: AtlasTexture,
     globals: wgpu::Buffer,
@@ -75,6 +85,10 @@ pub struct GpuCore {
     /// The instance bytes of the last frame, kept so each frame packs into
     /// the same allocation.
     instance_bytes: Vec<u8>,
+    /// What the last frame laid out, for the atlas as it is.
+    kept: BatchCache,
+    /// The last frame, drawn again as it is while nothing in it changes.
+    uploaded: Option<Uploaded>,
     layout: AtlasLayout,
     /// Whether the target encodes sRGB on write (colours are decoded first).
     srgb_target: bool,
@@ -248,13 +262,14 @@ impl GpuCore {
             post,
             glow_pipeline,
             time: 0.0,
-            animating: false,
             sampler,
             atlas,
             globals,
             instances,
             instance_capacity,
             instance_bytes: Vec::new(),
+            kept: BatchCache::default(),
+            uploaded: None,
             layout: AtlasLayout::new(),
             srgb_target: format.has_srgb_suffix(),
             atlas_dirty: true,
@@ -356,6 +371,9 @@ impl GpuCore {
             self.atlas.write(&self.queue, up);
         }
         self.atlas_dirty = false;
+        // The assets may have changed how things are drawn.
+        self.kept = BatchCache::default();
+        self.uploaded = None;
     }
 
     /// Set the clock animated effects run on, in seconds (presentation
@@ -366,7 +384,7 @@ impl GpuCore {
 
     /// Whether the last frame drawn had effects that move with time.
     pub fn animating(&self) -> bool {
-        self.animating
+        self.uploaded.as_ref().is_some_and(|u| u.animating)
     }
 
     /// Draw one frame from `snapshot` into `target` (a `width` x `height`
@@ -386,9 +404,30 @@ impl GpuCore {
         if self.atlas_dirty {
             self.rebuild_atlas(assets);
         }
+        let shown = |u: &Uploaded| u.camera == *camera && u.snapshot == *snapshot;
+        if !self.uploaded.as_ref().is_some_and(shown) {
+            self.upload(assets, snapshot, camera)?;
+        }
+        self.queue.write_buffer(
+            &self.globals,
+            0,
+            &globals_bytes(camera, self.srgb_target, self.time, !assets.no_effects),
+        );
+        self.draw(camera, target);
+        Ok(())
+    }
+
+    /// Lay out the frame of `snapshot` and hand it to the GPU
+    /// ([`Self::uploaded`]).
+    fn upload(
+        &mut self,
+        assets: &mut RenderAssets,
+        snapshot: &RenderSnapshot,
+        camera: &Camera,
+    ) -> Result<(), GraphicsError> {
         let mut batch = {
             let layout = &self.layout;
-            build_frame(assets, snapshot, camera, &|k| {
+            build_frame_with(assets, &mut self.kept, snapshot, camera, &|k| {
                 layout.contains(ImageKey::Glyph(k))
             })?
         };
@@ -412,7 +451,7 @@ impl GpuCore {
         if overflow {
             glyph_uploads.clear();
             self.rebuild_atlas(assets);
-            batch = build_frame(assets, snapshot, camera, &|_| false)?;
+            batch = build_frame_with(assets, &mut self.kept, snapshot, camera, &|_| false)?;
             for (key, g) in &batch.new_glyphs {
                 // Still full: the glyph is left out of this frame.
                 if let Some(up) =
@@ -445,42 +484,48 @@ impl GpuCore {
             self.queue
                 .write_buffer(&self.instances, 0, &self.instance_bytes);
         }
-        self.queue.write_buffer(
-            &self.globals,
-            0,
-            &globals_bytes(camera, self.srgb_target, self.time, !assets.no_effects),
-        );
+        let world_quads = &batch.quads[..batch.world_quads.min(batch.quads.len())];
+        self.uploaded = Some(Uploaded {
+            snapshot: snapshot.clone(),
+            camera: camera.clone(),
+            world: world as u32,
+            count: count as u32,
+            animating: !batch.effects.distortions.is_empty()
+                || batch.effects.vision.moves()
+                || batch.light.air_moving
+                || batch.light.flickering
+                // Working screens come to life (quad.wgsl's screen_life).
+                || world_quads.iter().any(|q| q.image.is_screen()),
+            effects: std::mem::take(&mut batch.effects),
+        });
+        self.kept.reuse(batch.quads);
+        Ok(())
+    }
 
+    /// Draw the uploaded frame into `target`, as it is at this time.
+    fn draw(&mut self, camera: &Camera, target: &wgpu::TextureView) {
+        let Some(frame) = &self.uploaded else { return };
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
         let clear = wgpu::LoadOp::Clear(clear_color(self.srgb_target));
-        let effects = &batch.effects;
-        self.animating = !effects.distortions.is_empty()
-            || effects.vision.moves()
-            || batch.light.air_moving
-            || batch.light.flickering
-            // Working screens come to life (quad.wgsl's screen_life).
-            || batch.quads[..batch.world_quads.min(batch.quads.len())]
-                .iter()
-                .any(|q| q.image.is_screen());
-        let (world, count) = (world as u32, count as u32);
+        let (world, count) = (frame.world, frame.count);
         let quads = &self.pipeline;
-        if batch.effects.is_empty() {
+        if frame.effects.is_empty() {
             self.quad_pass(&mut encoder, quads, target, clear, 0..count);
         } else {
             self.post.prepare(
                 &self.device,
                 &self.queue,
                 camera.viewport(),
-                &batch.effects,
+                &frame.effects,
                 self.time,
             );
             let scene = self.post.scene_view().expect("prepared");
             self.quad_pass(&mut encoder, quads, scene, clear, 0..world);
-            if batch.effects.glow {
+            if frame.effects.glow {
                 let glow = self.post.glow_view().expect("prepared");
                 let black = wgpu::LoadOp::Clear(wgpu::Color::BLACK);
                 self.quad_pass(&mut encoder, &self.glow_pipeline, glow, black, 0..world);
@@ -491,7 +536,6 @@ impl GpuCore {
             self.quad_pass(&mut encoder, quads, target, load, world..count);
         }
         self.queue.submit(Some(encoder.finish()));
-        Ok(())
     }
 }
 

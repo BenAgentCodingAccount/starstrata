@@ -21,8 +21,8 @@ fn layer(rows: &[&str], light: &[u8]) -> RenderSnapshot {
             }
         })
         .collect();
-    s.tile_states = vec![None; s.tiles.len()];
-    s.light = light.to_vec();
+    s.tile_states = vec![None; s.tiles.len()].into();
+    s.light = light.to_vec().into();
     s.depth = 0;
     s.lighting_enabled = true;
     s.below.clear();
@@ -180,7 +180,7 @@ fn a_turned_tile_quad_finds_the_grid_point_under_it() {
 #[test]
 fn light_is_drawn_in_its_hue_unless_lighting_is_off() {
     let mut l = layer(&[".."], &[15, 15]);
-    l.light_hue = vec![[255, 128, 0], [255; 3]];
+    l.light_hue = vec![[255, 128, 0], [255; 3]].into();
     let (atlas, r) = one(&l);
     let m = u16::from(brightness(15));
     let warm = [255u16, 128, 0].map(|c| (m * c / 255) as u8);
