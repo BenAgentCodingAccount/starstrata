@@ -97,12 +97,15 @@ fn wanted_by(world: &World, grids: &Grids, who: Entity, item: Entity, id: u64) -
 /// have them put them down where they are when there is nowhere to. Whoever
 /// goes is taken out of `free`.
 pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) {
+    // Surveyed when first needed, then kept up with what is sent there.
+    let mut piles = None;
     free.retain(|&who| {
         let Some(&here) = world.get::<Position>(who) else {
             return true;
         };
         for (item, id) in in_hands(world, who) {
-            let target = super::tidy::surveyed(world, grids)
+            let target = piles
+                .get_or_insert_with(|| super::tidy::surveyed(world, grids))
                 .target(world, grids, item, here)
                 .filter(|&to| !in_hazard(world, grids, who, here, to));
             if let Some(target) = target {
@@ -113,11 +116,17 @@ pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) {
                     source: here,
                     target,
                 };
-                return !deliver(world, who, item, job);
+                let sent = deliver(world, who, item, job);
+                if let Some(piles) = piles.as_mut().filter(|_| sent) {
+                    piles.bring(world, item, target, count);
+                }
+                return !sent;
             }
             if grids.get(here.grid).is_some_and(|g| g.owner.is_player()) {
                 // It can only fail for want of a floor under them.
                 let _ = rules::drop_item(world, who, item, u16::MAX);
+                // It may lie on a stockpile now.
+                piles = None;
             }
         }
         true

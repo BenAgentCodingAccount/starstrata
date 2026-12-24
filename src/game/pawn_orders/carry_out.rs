@@ -398,6 +398,10 @@ fn free_stands(
     here: Position,
     stands: Vec<Stand>,
 ) -> Vec<Stand> {
+    // The only place is the place, taken or not: no need to look for others.
+    if stands.len() <= 1 {
+        return stands;
+    }
     let defs = world.resource::<Defs>();
     let free = |at: Position| at == here || !crate::game::spacing::is_taken(world, who, at);
     let some: Vec<Stand> = stands
@@ -510,6 +514,27 @@ fn shortest_path(
 /// stand there. `None` when there is no way.
 pub(crate) fn steps_to(defs: &Defs, grids: &Grids, from: Position, at: Position) -> Option<usize> {
     path_to(defs, grids, from, at).map(|p| p.len())
+}
+
+/// No fewer steps than these lead from `from` to `at` ([`steps_to`]),
+/// whatever is in the way: a step, up stairs or through a dock too, goes one
+/// tile at most. `None` when no docks join their grids, so nobody can walk.
+pub(crate) fn least_steps(
+    defs: &Defs,
+    grids: &Grids,
+    from: Position,
+    at: Position,
+) -> Option<usize> {
+    let docks = &grids.docks;
+    if docks.root(from.grid) != docks.root(at.grid) {
+        return None;
+    }
+    let tile = |p: Position| docks.to_root_tile(p.grid, i32::from(p.x), i32::from(p.y));
+    let ((x, y), (to_x, to_y)) = (tile(from), tile(at));
+    let straight = (x.abs_diff(to_x) + y.abs_diff(to_y)) as usize;
+    // Beside it will do where nobody can stand on it.
+    let beside = usize::from(!can_stand(defs, grids, at));
+    Some(straight.saturating_sub(beside))
 }
 
 /// The way from `from` to `at`, or to beside it when nobody can stand

@@ -364,17 +364,7 @@ impl GameEngine {
     /// across save/load cycles. The entity will be assigned the next available
     /// PersistId, and the counter will be incremented.
     pub fn spawn_with_id(&mut self, bundle: impl bevy_ecs::bundle::Bundle) -> Entity {
-        let next_id = {
-            let mut next_id = self.ecs.get_resource_mut::<NextPersistId>().unwrap();
-            let id = next_id.0;
-            next_id.0 += 1;
-            id
-        };
-        let entity = self
-            .ecs
-            .spawn((bundle, crate::game::world::PersistId(next_id)))
-            .id();
-        entity
+        crate::game::spawn_with_id(&mut self.ecs, bundle)
     }
 
     pub fn player(&self) -> Option<Entity> {
@@ -734,6 +724,12 @@ impl GameEngine {
     /// each actor is consumed per tick; a blocked move or failed interact drops the command and leaves
     /// state unchanged (except for Heading updates on moves).
     pub fn tick(&mut self) {
+        self.tick_with(|schedule, world| schedule.run(world));
+    }
+
+    /// [`Self::tick`] with its systems run by `run`, which gets the
+    /// schedule and the world: the benchmarks time each system by itself.
+    pub fn tick_with(&mut self, run: impl FnOnce(&mut bevy_ecs::schedule::Schedule, &mut World)) {
         // Remember where every grid was, for drawing between ticks.
         for grid in self.grids_mut().iter_mut() {
             grid.previous_transform = grid.transform;
@@ -743,7 +739,7 @@ impl GameEngine {
         // goes back to the front of its queue, so none is lost.
         let commands = self.orders.take_tick(&self.ecs);
         self.ecs.insert_resource(commands);
-        self.schedule.run(&mut self.ecs);
+        run(&mut self.schedule, &mut self.ecs);
         let left = std::mem::take(&mut *self.ecs.resource_mut::<TickCommands>());
         self.orders.put_back(&self.ecs, left);
 

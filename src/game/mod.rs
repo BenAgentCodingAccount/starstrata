@@ -31,6 +31,7 @@ pub mod engine;
 pub mod equipment;
 pub mod fabricator;
 pub mod facing;
+pub mod fast_hash;
 pub mod fire;
 pub mod fixtures;
 pub mod front;
@@ -50,6 +51,7 @@ pub mod orders;
 pub mod pathfinding;
 pub mod pawn_orders;
 pub mod people;
+pub(crate) mod persist_index;
 pub mod persistence;
 pub mod power;
 pub mod pull;
@@ -121,7 +123,9 @@ pub fn spawn_with_id(
         next_id.0 += 1;
         id
     };
-    world
+    let entity = world
         .spawn((bundle, crate::game::world::PersistId(next_id)))
-        .id()
+        .id();
+    persist_index::note(world, next_id, entity);
+    entity
 }

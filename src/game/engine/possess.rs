@@ -39,6 +39,7 @@ impl GameEngine {
             let id = next_id.0;
             next_id.0 += 1;
             self.ecs.entity_mut(entity).insert(PersistId(id));
+            crate::game::persist_index::note(&mut self.ecs, id, entity);
         }
         if self.ecs.get::<Heading>(entity).is_none() {
             self.ecs.entity_mut(entity).insert(Heading::S);

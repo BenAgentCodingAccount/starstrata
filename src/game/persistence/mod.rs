@@ -168,6 +168,9 @@ impl GameEngine {
             .iter()
             .map(|record| (record.id, ecs.spawn(PersistId(record.id)).id()))
             .collect();
+        for (&id, &entity) in &ids {
+            crate::game::persist_index::note(&mut ecs, id, entity);
+        }
         let ctx = components::LoadContext {
             grids: &grids,
             defs: &state.defs,

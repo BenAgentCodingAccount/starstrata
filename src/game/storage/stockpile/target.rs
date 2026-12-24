@@ -14,13 +14,12 @@
 //! then by `(grid, z, y, x)`. Floor drops don't merge stacks: tier 3 only
 //! keeps like with like.
 
-use std::collections::{HashMap, HashSet};
-
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{order, zones, StockpileFilter};
 use crate::game::equipment::{room_ahead, StorageUnit};
+use crate::game::fast_hash::{FastMap, FastSet};
 use crate::game::grid::Grids;
 use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand};
@@ -36,10 +35,10 @@ pub struct Stockpiles {
     /// `(grid, z, y, x)`.
     tiles: Vec<(Position, StockpileFilter, Option<Entity>)>,
     /// The kinds of the loose items on each stockpile tile.
-    loose: HashMap<Position, Vec<u16>>,
+    loose: FastMap<Position, Vec<u16>>,
     /// Volume on its way to each tile, in ml (any at all takes a floor
     /// tile out of tier 2).
-    incoming: HashMap<Position, u64>,
+    incoming: FastMap<Position, u64>,
 }
 
 impl Stockpiles {
@@ -47,8 +46,8 @@ impl Stockpiles {
     pub fn survey(world: &World, grids: &Grids) -> Self {
         let zoned = zones(grids);
         // Every unit looked up once, not one search per tile.
-        let units: HashMap<Position, Entity> = if zoned.is_empty() {
-            HashMap::new()
+        let units: FastMap<Position, Entity> = if zoned.is_empty() {
+            FastMap::default()
         } else {
             read::with::<StorageUnit>(world)
                 .filter_map(|(e, _)| Some((*e.get::<Position>()?, e.id())))
@@ -58,8 +57,8 @@ impl Stockpiles {
             .into_iter()
             .map(|(p, f)| (p, f, units.get(&p).copied()))
             .collect();
-        let index: HashSet<Position> = tiles.iter().map(|t| t.0).collect();
-        let mut loose: HashMap<Position, Vec<u16>> = HashMap::new();
+        let index: FastSet<Position> = tiles.iter().map(|t| t.0).collect();
+        let mut loose: FastMap<Position, Vec<u16>> = FastMap::default();
         if !tiles.is_empty() {
             for (e, item) in read::with::<Item>(world) {
                 if let Some(at) = e.get::<Position>().filter(|p| index.contains(p)) {
@@ -70,7 +69,7 @@ impl Stockpiles {
         Self {
             tiles,
             loose,
-            incoming: HashMap::new(),
+            incoming: FastMap::default(),
         }
     }
 
@@ -138,12 +137,16 @@ impl Stockpiles {
 /// Of `tiles`, the nearest to `from` by steps: a tile someone can stand on
 /// when they reach it, one they can't (a storage unit) from beside it.
 fn nearest(defs: &Defs, grids: &Grids, from: Position, tiles: &[Position]) -> Option<Position> {
-    let goals: HashSet<Position> = tiles.iter().copied().collect();
+    let goals: FastSet<Position> = tiles.iter().copied().collect();
+    let from_beside = |q: &Position| !can_stand(defs, grids, *q);
+    let from_beside: FastSet<Position> = tiles.iter().copied().filter(from_beside).collect();
     let mut found = None;
     find_nearest_across(grids, defs, from, MAX_SEARCH_NODES, |p| {
-        let beside_it = beside(p)
-            .map(|(q, _)| q)
-            .filter(|q| goals.contains(q) && !can_stand(defs, grids, *q))
+        let beside_it = (!from_beside.is_empty())
+            .then(|| beside(p).map(|(q, _)| q))
+            .into_iter()
+            .flatten()
+            .filter(|q| from_beside.contains(q))
             .min_by_key(|&q| order(q));
         found = goals.contains(&p).then_some(p).or(beside_it);
         found.is_some()
