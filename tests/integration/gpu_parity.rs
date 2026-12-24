@@ -223,6 +223,49 @@ fn gpu_matches_cpu_colour_styles_without_sprites() {
     );
 }
 
+/// Every kind of glowing shape, over empty space: `gpu/shape.wgsl` and its
+/// copy for the CPU, `shape_pixels.rs`, kept alike. Not what only moves:
+/// the CPU's stands still.
+#[test]
+fn gpu_matches_cpu_shapes() {
+    use starstrata::render::ui::shape::{Kind, Shape};
+    use starstrata::render::ui::{theme, Rect};
+    let Some(mut gpu) = gpu() else { return };
+    let mut assets = assets(false);
+    let mut snapshot = build_snapshot(&GameEngine::new_demo_scene());
+    snapshot.ui.clear();
+    let (blue, orange) = (theme::HOLO, theme::HEAT);
+    let glass = theme::GLASS;
+    let at = |column: i32, row: i32| Rect::new(20 + 155 * column, 20 + 155 * row, 135, 135);
+    let bar = Rect::new(20, 350, 290, 20);
+    let shapes = [
+        Shape::plate(at(0, 0), [14, 0, 14, 0], blue, glass).glow(8),
+        Shape::plate(at(1, 0), [0, 30, 0, 6], orange, blue),
+        Shape::arc(at(2, 0), (-130, 260), 700, orange, blue).width(40),
+        Shape::arc(at(3, 0), (0, 360), 1000, blue, blue)
+            .width(12)
+            .pieces(24)
+            .glow(5),
+        Shape::fade(at(0, 1), false, blue, orange),
+        Shape::fade(at(1, 1), true, blue, glass),
+        Shape::of(at(2, 1), Kind::Grid { step: 18 }, blue),
+        Shape::line((490, 180), (610, 300), orange)
+            .width(12)
+            .glow(6),
+        Shape::meter(bar, 30, 400, blue, glass),
+    ];
+    snapshot.ui.extend(shapes.map(UiElement::Shape));
+    check(
+        "shapes",
+        compare(
+            &mut gpu,
+            &mut assets,
+            &snapshot,
+            &camera(20.0, -500.0, -500.0),
+        ),
+    );
+}
+
 #[test]
 fn gpu_matches_cpu_looking_down_the_hole() {
     // From the upper deck: level 0 darkened through the hole, its ledges,

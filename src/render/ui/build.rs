@@ -113,12 +113,22 @@ impl BuildScreen {
         }
     }
 
+    /// Under the rows: the keys, or all that what is picked takes when its
+    /// row has no room for it.
+    fn hint(&self) -> String {
+        let cost = self.rows.get(self.menu.selected).map(|row| &row.cost);
+        match cost.filter(|cost| short_cost(cost) != **cost) {
+            Some(cost) => cost.clone(),
+            None => "Enter: place    R: turn    Esc: close".to_string(),
+        }
+    }
+
     /// Build the UI elements for this screen: the build menu.
     pub fn elements(&self, win_w: u32, win_h: u32) -> Vec<crate::render::ui::UiElement> {
         let formatted_rows: Vec<super::widgets::Rich> = self
             .rows
             .iter()
-            .map(|row| format!("{}\t{}", row.label, row.cost).into())
+            .map(|row| format!("{}\t{}", row.label, short_cost(&row.cost)).into())
             .collect();
         let dimmed: Vec<bool> = self.rows.iter().map(|row| !row.affordable).collect();
         let selected = if self.rows.is_empty() {
@@ -135,12 +145,26 @@ impl BuildScreen {
             rows: formatted_rows,
             dimmed,
             selected,
-            size: 1800,
+            size: 1500,
             closable: true,
             look: MenuLook::List,
-            hint: "Enter: place    R: turn    Esc: close".to_string(),
+            hint: self.hint(),
         }]
     }
+}
+
+/// The most kinds of item a row names.
+const KINDS: usize = 3;
+
+/// `cost` ("2 Steel Sheet + 1 Machine Parts") with the kinds past the first
+/// few only counted: one long row would make the screen cover the person.
+fn short_cost(cost: &str) -> String {
+    let kinds: Vec<&str> = cost.split(" + ").collect();
+    if kinds.len() <= KINDS {
+        return cost.to_string();
+    }
+    let (named, more) = kinds.split_at(KINDS - 1);
+    format!("{} + {} more", named.join(" + "), more.len())
 }
 
 /// Returns the on-screen hint text for a `PlaceSite` command, or `None` for
@@ -197,6 +221,12 @@ mod tests {
                 ),
             },
         }
+    }
+
+    #[test]
+    fn a_long_cost_is_short_in_its_row() {
+        assert_eq!(short_cost("1 A + 2 B + 3 C"), "1 A + 2 B + 3 C");
+        assert_eq!(short_cost("1 A + 2 B + 3 C + 4 D"), "1 A + 2 B + 2 more");
     }
 
     #[test]

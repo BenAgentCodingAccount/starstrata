@@ -379,7 +379,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 47] = [
+const SCENES: [Scene; 48] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -500,6 +500,14 @@ const SCENES: [Scene; 47] = [
     ("sleeper", |s| s.machine(TileKind::Sleeper, lay_down_hurt)),
     ("body-scanner", |s| {
         s.machine(TileKind::BodyScanner, lay_down_hurt);
+    }),
+    ("possessed-build", |s| {
+        let player = s.engine.player().unwrap();
+        let on = Position::primary(80, 90);
+        s.engine.ecs.entity_mut(player).insert(on);
+        s.engine.tick();
+        s.send(&[I::Build]);
+        assert!(s.ui.screens.any_open(), "there is floor ahead");
     }),
     ("free-tooltip", |s| {
         s.free();
