@@ -305,8 +305,8 @@ pub(super) fn draw_menu<C: Canvas + ?Sized>(
         under.push(widgets::label(hint, Align::Centre, size, color, m.hint));
     }
     if let Some(p) = layout.pager {
-        under.extend(widgets::button(p.back, "◄", Look::Normal, false));
-        under.extend(widgets::button(p.on, "►", Look::Normal, false));
+        under.extend(widgets::button(p.back, "←", Look::Normal, false));
+        under.extend(widgets::button(p.on, "→", Look::Normal, false));
         let between = Rect::new(
             p.back.right(),
             p.back.y,

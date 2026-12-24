@@ -150,8 +150,8 @@ pub fn palette_elements(
     let under = cursor.map(|c| palette_hit(view, win, c));
     let mut out = titled_window(at.window, "Build", cursor);
     for (r, mark, hit) in [
-        (at.previous, "◄", PaletteHit::Previous),
-        (at.next, "►", PaletteHit::Next),
+        (at.previous, "←", PaletteHit::Previous),
+        (at.next, "→", PaletteHit::Next),
     ] {
         out.extend(button(r, mark, Look::Normal, under == Some(hit)));
     }
