@@ -17,6 +17,8 @@
 (
     load: 10,
     recipes: [
+        // Reactor fuel, first of all: without it everything else stops.
+        (input: (116, 1), output: (95, 1), ticks: 40, co2_per_tick: 600, heat_per_tick: 20),
         (input: (97, 1), output: (100, 1), ticks: 60, co2_per_tick: 2400, heat_per_tick: 40),
         (input: (98, 1), output: (101, 1), ticks: 60, co2_per_tick: 1800, heat_per_tick: 20),
         (input: (96, 1), output: (99, 1), ticks: 40, co2_per_tick: 2400, heat_per_tick: 40),

@@ -14,7 +14,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use super::fuel::is_out;
-use super::NetworkPower;
+use super::{network_at, NetworkPower};
 use crate::game::allegiance::allegiance_of;
 use crate::game::atmosphere::COOL_EVERY;
 use crate::game::construction::SiteAction;
@@ -106,11 +106,7 @@ fn reactors(world: &World) -> Vec<Reactor> {
 /// Engineering level near it.
 fn chance_ppm(world: &World, grids: &Grids, reactor: &Reactor, def: &FaultDef) -> u32 {
     let at = reactor.at;
-    let load = grids
-        .get(at.grid)
-        .and_then(|g| g.level(at.z))
-        .and_then(|l| l.power.networks.get(l.power.tiles.network_of(at.x, at.y)?))
-        .map_or(0, NetworkPower::load_permille);
+    let load = network_at(grids, at).map_or(0, NetworkPower::load_permille);
     let minded = u64::from(engineering_near(world, grids, at, def.crew_reach));
     let chance = u64::from(def.chance_ppm) * u64::from(load) / 1000 / (1 + minded);
     u32::try_from(chance).unwrap_or(u32::MAX)

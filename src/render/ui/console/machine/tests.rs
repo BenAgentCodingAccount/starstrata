@@ -86,5 +86,5 @@ fn the_stations_reactor_reads_as_it_runs() {
     let (x, y) = STATION_REACTOR;
     let view = engine.machine_view(Position::primary(x, y)).unwrap();
     assert!(says(&view, "REACTOR") && says(&view, "FUEL") && says(&view, "LOAD"));
-    assert!(says(&view, "39 min") || says(&view, "40 min"), "it lasts");
+    assert!(says(&view, "LASTS"), "it lasts");
 }

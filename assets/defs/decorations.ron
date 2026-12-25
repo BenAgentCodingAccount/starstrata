@@ -20,9 +20,11 @@
 //                 (default nothing)
 //   sprite:       its picture under assets/sprites/, without the extension
 //                 (default: none, not drawn)
-//   fuel:         Some((item, per_item, capacity, burn_per_tick,
+//   fuel:         Some((item, per_item, capacity, burn_per_tick, idle_pct,
 //                 refuel_below, warn_below)): it burns burn_per_tick of its fuel each
-//                 tick and puts out nothing once it has none; it holds up
+//                 tick with all its network's supply drawn, less the less is
+//                 drawn, but never under idle_pct percent of it, and puts
+//                 out nothing once it has none; it holds up
 //                 to capacity (starting full), each item of kind item
 //                 loaded adds per_item, and below refuel_below crew go to
 //                 refuel it, below warn_below the player is warned (default
@@ -36,10 +38,11 @@
 //                 is repaired, which takes the items of repair (default None:
 //                 it never does). 100 of heat warms standard air by 1 K
 [
-    // A canister lasts 12000 ticks (20 minutes); it holds two. Crew left to
-    // themselves go only once it is all but out, so the power dips; the
-    // warning comes four minutes before.
+    // A canister lasts 12000 ticks (20 minutes) at full load; it holds two.
+    // Crew left to themselves go only once it is all but out, so the power
+    // dips; the warning comes four minutes or more before. Refineries make
+    // canisters from ice.
     // At full load with nobody about it goes wrong every five and a half
     // hours or so; with an engineer (level 4) by, a fifth as often.
-    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 5), (6, 3)], sprite: "entities/reactor", fuel: Some((item: 95, per_item: 12000, capacity: 24000, burn_per_tick: 1, refuel_below: 120, warn_below: 2400)), fault: Some((every: 600, chance_ppm: 3000, crew_reach: 8, surge_heat: 9000, leak_heat: 300, repair: [(6, 1)]))),
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 5), (6, 3)], sprite: "entities/reactor", fuel: Some((item: 95, per_item: 12000, capacity: 24000, burn_per_tick: 1, idle_pct: 20, refuel_below: 120, warn_below: 2400)), fault: Some((every: 600, chance_ppm: 3000, crew_reach: 8, surge_heat: 9000, leak_heat: 300, repair: [(6, 1)]))),
 ]

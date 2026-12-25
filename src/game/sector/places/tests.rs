@@ -85,8 +85,9 @@ fn a_ship_goes_to_every_resolved_site_and_back_for_fuel_by_distance() {
             let before = fuel(&engine);
             assert_eq!(go(&mut engine, back), Some("Transit complete"), "{kind:?}");
             assert_eq!(engine.grids().sector_of(SHIP), back);
-            // The drive's, and the tick's own burn.
-            assert_eq!(before - fuel(&engine), cost + 1);
+            // The drive's, and the tick's own burn, if it burnt any.
+            let burnt = before - fuel(&engine);
+            assert!((cost..=cost + 1).contains(&burnt), "{burnt}, not {cost}");
             assert!(!grids_at(&engine, to).is_empty(), "{kind:?}");
             get_clear(&mut engine);
         }

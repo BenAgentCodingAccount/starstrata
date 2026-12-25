@@ -376,3 +376,15 @@ fn the_demo_refinery_room_stays_breathable() {
     assert!(count(&engine, ALLOY) >= 10, "{:?}", job(&engine, who));
     println!("worst {worst} Pa");
 }
+
+#[test]
+fn crew_make_reactor_fuel_of_ice_before_any_other_ore() {
+    const ICE: u16 = 116;
+    let mut engine = room(3);
+    worker(&mut engine, (2, 9));
+    ore(&mut engine, (4, 9), ALLOY_ORE, 2);
+    ore(&mut engine, (8, 9), ICE, 3);
+    let made = until(&mut engine, 1500, |e| count(e, 95) == 3);
+    assert!(made, "a canister of each");
+    assert_eq!((count(&engine, ICE), count(&engine, ALLOY)), (0, 0));
+}

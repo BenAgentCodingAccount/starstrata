@@ -10,7 +10,7 @@ use crate::game::look::{network_at, LookNetwork};
 use crate::game::medical::{lying_on, Reagent};
 use crate::game::objects::object_at;
 use crate::game::power::fault::ReactorFault;
-use crate::game::power::fuel::{self, fuel_of};
+use crate::game::power::fuel::{self, burn_permille, fuel_of};
 use crate::game::refining;
 use crate::game::workplace::level_of;
 use crate::game::world::{Heading, PersistId, Position, TileKind};
@@ -184,7 +184,8 @@ impl GameEngine {
         let fuel = fuel_of(&self.ecs, who).map(|(left, def)| FuelView {
             left,
             most: def.capacity,
-            lasts: left.checked_div(def.burn_per_tick),
+            lasts: (left * 1000)
+                .checked_div(def.burn_per_tick * burn_permille(self.grids(), at, &def)),
             low: left < def.warn_below,
         });
         let is = MachineIs::Reactor {
@@ -233,7 +234,7 @@ mod tests {
             panic!("{seen:?}");
         };
         assert!(output > 0 && !faulty && !fuel.low);
-        assert_eq!(fuel.lasts, Some(fuel.left), "a unit a tick");
+        assert!(fuel.lasts > Some(fuel.left), "less than a unit a tick");
         assert!(fuel.left < fuel.most, "it burns");
         // All its tiles are it.
         let other = view(&engine, (x + 1, y - 1)).expect("the same one");

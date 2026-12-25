@@ -393,9 +393,11 @@ pub struct FuelDef {
     pub per_item: u32,
     /// The most fuel it holds (it starts full).
     pub capacity: u32,
-    /// Fuel burnt each tick while it has any; with none it puts out
-    /// nothing.
+    /// Fuel burnt each tick with all its network's supply drawn; with none
+    /// left it puts out nothing.
     pub burn_per_tick: u32,
+    /// The least it burns, in percent of that, however little is drawn.
+    pub idle_pct: u8,
     /// Below this, crew are sent to refuel it.
     pub refuel_below: u32,
     /// Below this, the player is warned it runs low: at least
