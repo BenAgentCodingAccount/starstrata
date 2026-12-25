@@ -18,12 +18,18 @@ sys.path.insert(0, str(Path(__file__).parent))
 from draw import clothing, crops, effects, food, furniture, ground, held, hull, machines, materials  # noqa: E402
 from draw import medical, openings, organs, paint, people, tools, ways, weapons, worn  # noqa: E402
 from draw.finish import item, on_deck  # noqa: E402
-from kit import Canvas  # noqa: E402
+from kit import Canvas, fine  # noqa: E402
 
 HEADINGS = "sne"
 ASSETS = Path(__file__).parent.parent / "assets"
 OUT = ASSETS / "sprites"
 ITEMS = ASSETS / "defs" / "items.ron"
+
+# The pictures drawn at the size tiles are shown at, 64 dots to a tile: what a
+# path starts with. The others are drawn at 32, and the game doubles them
+# (docs/design/art.md, "Going over to 64").
+FINE = tuple(f"entities/{kind}/{name}" for kind in ("items", "held")
+             for name in ("wrench", "fire_axe", "extinguisher", "cut_flux_crystal"))
 
 # Items whose file is not named after their function.
 RENAMED = {"box_": "box"}
@@ -166,7 +172,8 @@ def draw_share(share, shares, to, only):
     for i, (path, draw) in enumerate(pictures()):
         if i % shares != share or only not in path:
             continue
-        c = draw()
+        with fine(2 if path.startswith(FINE) else 1):
+            c = draw()
         file = to / f"{path}.png"
         file.parent.mkdir(parents=True, exist_ok=True)
         c.image().save(file, optimize=True)
