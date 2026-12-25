@@ -95,6 +95,7 @@ impl TilemapRenderer {
     /// - What is laid on the subfloor and shows there
     ///   ([`crate::render::snapshot::LaidView::shown_at`]) is listed in
     ///   [`TileLook::laid`], drawn over the tile ([`Self::laid_slots`]).
+    /// - The subfloor view (F2) draws a floor as the bare subfloor.
     /// - An unpowered machine uses `machine_off.png`; without it, the machine's
     ///   normal look with a dark overlay (`dim`).
     /// - Any other tile uses its visual's sprite, else its colour style (doors
@@ -184,6 +185,11 @@ impl TilemapRenderer {
             };
         }
 
+        // The subfloor view takes the plates away.
+        let kind = match kind {
+            TileKind::Floor if snapshot.laid.show_all => TileKind::Subfloor,
+            kind => kind,
+        };
         let mut visual = tile_visual(kind, state);
         if kind == TileKind::Ladder {
             visual = ladder_visual(snapshot.ladder_look_at(tx, ty));
@@ -229,6 +235,28 @@ impl TilemapRenderer {
             flip_x,
             laid: snapshot.laid.shown_at(idx),
         }
+    }
+
+    /// The image of `kind` planned at `(tx, ty)`: joined to the same kind
+    /// laid or planned beside it, turned as [`Self::laid_slots`].
+    pub fn planned_slot(
+        &self,
+        snapshot: &RenderSnapshot,
+        kind: SubfloorKind,
+        (tx, ty): (u16, u16),
+        turns: u8,
+    ) -> Option<(SubfloorKind, u8)> {
+        let art = self.laid.get(kind as usize)?;
+        let width = snapshot.width as usize;
+        let planned = |idx| {
+            let ghosts = snapshot.ghosts.iter().filter(|g| g.laid == Some(kind));
+            let mut at = ghosts.map(|g| usize::from(g.at.1) * width + usize::from(g.at.0));
+            at.any(|at| at == idx)
+        };
+        let (x, y) = (u32::from(tx), u32::from(ty));
+        let beside = side_mask(snapshot, x, y, planned);
+        let mask = turn_mask(beside | laid_mask(snapshot, kind, &art.joins, x, y), turns);
+        art.sprites.get(mask).map(|_| (kind, mask))
     }
 
     /// The images drawn over tile `(tx, ty)` for what `look` shows laid on

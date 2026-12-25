@@ -34,6 +34,8 @@ pub enum OrderChoice {
     SystemMap,
     /// The console of the machine there.
     Console,
+    /// The window of what lies under the floor there.
+    UnderFloor,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -116,6 +118,20 @@ impl OrderMenu {
             page: 0,
             menu: MenuState::new(len),
         })
+    }
+
+    /// Add the row for the window of what lies under the floor, when
+    /// there is something to `see`.
+    pub fn with_under_floor(mut self, see: bool) -> Self {
+        if see {
+            self.pages[0].rows.push(OrderRow {
+                label: super::menu::UNDER_FLOOR.to_string(),
+                able: true,
+                choice: OrderChoice::UnderFloor,
+            });
+            self.show(0);
+        }
+        self
     }
 
     /// The rows shown.

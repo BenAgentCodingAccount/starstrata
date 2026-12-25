@@ -33,8 +33,9 @@ enum Tab {
 }
 
 /// The tabs, in order.
-const TABS: [Tab; 7] = [
+const TABS: [Tab; 8] = [
     Tab::Of(PaletteTab::Linear),
+    Tab::Of(PaletteTab::UnderFloor),
     Tab::Of(PaletteTab::DoorsPower),
     Tab::Of(PaletteTab::HullSensors),
     Tab::Of(PaletteTab::FurnitureMed),
@@ -47,6 +48,7 @@ const TABS: [Tab; 7] = [
 fn tab_label(tab: Tab) -> &'static str {
     match tab {
         Tab::Of(PaletteTab::Linear) => "Walls & Floors",
+        Tab::Of(PaletteTab::UnderFloor) => "Under the Floor",
         Tab::Of(PaletteTab::DoorsPower) => "Doors & Power",
         Tab::Of(PaletteTab::HullSensors) => "Hull & Sensors",
         Tab::Of(PaletteTab::FurnitureMed) => "Furniture & Medical",
@@ -407,7 +409,8 @@ mod tests {
         let in_tab = |tab: Tab, action| of(action)[0].0 == tab;
         let linear = Tab::Of(PaletteTab::Linear);
         assert!(in_tab(linear, SiteAction::Build(Structure::Wall)));
-        assert!(in_tab(linear, SiteAction::Lay(defs.subfloor[0].kind)));
+        let under = Tab::Of(PaletteTab::UnderFloor);
+        assert!(in_tab(under, SiteAction::Lay(defs.subfloor[0].kind)));
         let doors = Tab::Of(PaletteTab::DoorsPower);
         assert!(in_tab(doors, SiteAction::Build(Structure::Door)));
         let med = Tab::Of(PaletteTab::FurnitureMed);

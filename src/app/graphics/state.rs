@@ -115,6 +115,12 @@ pub(super) struct UiState {
 }
 
 impl UiState {
+    /// Whether floors are seen through to what lies under them: with the
+    /// subfloor view on, or a tool in hand that works there.
+    pub fn sees_under_floors(&self) -> bool {
+        self.view.subfloor || self.build.is_under_floor()
+    }
+
     /// The speed ticks run at now: none while a screen that pauses the game
     /// is open, else the player's pick.
     pub fn speed(&self) -> SimSpeed {

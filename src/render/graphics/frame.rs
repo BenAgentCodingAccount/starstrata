@@ -180,7 +180,7 @@ pub fn draw_frame_cpu(
             push_coats(assets, l, camera, &mut quads);
             push_dabs(&l.layer.marks, Pose::IDENTITY, &mut quads);
             let still = Pose::IDENTITY;
-            push_ghosts(assets, &l.layer.ghosts, still, still, &mut quads);
+            push_ghosts(assets, l.layer, still, still, &mut quads);
             draw_quads(assets, &quads, camera, fb);
             quads.clear();
             draw_site_overlays(&l.layer.sites, camera, fb, assets.site_overlay.as_ref())?;

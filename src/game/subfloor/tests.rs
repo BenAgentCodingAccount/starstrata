@@ -26,6 +26,50 @@ fn cable_is_offered_on_bare_subfloor_only() {
     assert!(options(defs(), &map, 9, 9).is_empty(), "off the map");
 }
 
+/// A plan can lay and take up beneath whatever covers a subfloor, but not
+/// where there is none, nor twice.
+#[test]
+fn plans_reach_under_what_covers_a_subfloor() {
+    use SiteAction::{Lay, TakeUp};
+    let mut map = bare_subfloor();
+    let can = |map: &TileMap, action| under_cover(map, 1, 1, action);
+    let (lay, take_up) = (Lay(SubfloorKind::Cable2), TakeUp(SubfloorKind::Cable2));
+    assert!(!can(&map, lay), "bare: offered there anyway");
+    for cover in [TileKind::Floor, TileKind::Wall] {
+        map.set_tile(1, 1, cover).unwrap();
+        assert!(can(&map, lay) && !can(&map, take_up), "{cover:?}");
+        finish(defs(), &mut map, 1, 1, lay);
+        assert!(!can(&map, lay) && can(&map, take_up), "{cover:?}");
+        finish(defs(), &mut map, 1, 1, take_up);
+    }
+    map.set_subfloor(1, 1, false).unwrap();
+    assert!(!can(&map, lay), "no subfloor");
+}
+
+/// Free crew lay a planned run under the floor and the wall it goes
+/// through, which both stay.
+#[test]
+fn crew_lay_a_run_under_a_floor_and_a_wall() {
+    use crate::game::world::Position;
+    let mut engine = crate::game::GameEngine::new_demo_scene();
+    engine.release_player();
+    let (from, to) = (Position::primary(74, 91), Position::primary(74, 94));
+    let tiles: Vec<_> = (91..=94).map(|y| engine.tile_map().tile(74, y)).collect();
+    assert!(tiles.contains(&Some(TileKind::Wall)) && tiles.contains(&Some(TileKind::Floor)));
+    let run = SiteAction::Lay(SubfloorKind::Cable3);
+    assert_eq!(engine.place_line(from, to, run, None), 4);
+    let laid = |engine: &crate::game::GameEngine| {
+        (91..=94).all(|y| engine.tile_map().laid(74, y).contains(SubfloorKind::Cable3))
+    };
+    let done = (0..6000).any(|_| {
+        engine.tick();
+        laid(&engine)
+    });
+    assert!(done, "all of it laid");
+    let after: Vec<_> = (91..=94).map(|y| engine.tile_map().tile(74, y)).collect();
+    assert_eq!(after, tiles);
+}
+
 #[test]
 fn a_laid_cable_offers_taking_it_up() {
     let mut map = bare_subfloor();

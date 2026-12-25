@@ -72,6 +72,7 @@ fn place_site(
         crate::game::fixtures::options(defs(world), &level.tile_map, tx, ty, facing.opposite());
     if !crate::game::objects::site_options_at(world, &level.tile_map, here).contains(&command)
         && !fixture_options.contains(&command)
+        && !crate::game::subfloor::under_cover(&level.tile_map, tx, ty, command)
     {
         return;
     }
@@ -291,9 +292,11 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
     // A finished site that must wait for its tile to clear stays at full
     // progress instead of counting past it.
     let work = skills::work_of(defs(world), action);
-    let mut new_progress = site_progress
-        .saturating_add(work_per_tick(world, actor, work))
-        .min(SITE_WORK);
+    let mut per_tick = work_per_tick(world, actor, work);
+    if crate::game::subfloor::under_cover(tile_map, wx, wy, action) {
+        per_tick = per_tick.div_ceil(2);
+    }
+    let mut new_progress = site_progress.saturating_add(per_tick).min(SITE_WORK);
     let reached = site_progress < SITE_WORK && new_progress == SITE_WORK;
     // What stands there, for the activity log: named before it changes.
     let was = reached.then(|| standing(world, tile_map, site_pos));

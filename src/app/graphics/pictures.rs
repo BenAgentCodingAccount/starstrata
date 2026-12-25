@@ -379,7 +379,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 53] = [
+const SCENES: [Scene; 55] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -487,6 +487,28 @@ const SCENES: [Scene; 53] = [
         cam.set_zoom(48.0);
         cam.set_position(80.0, 96.0);
         s.ui.view.subfloor = true;
+        let at = Position::primary(79, 96);
+        s.engine.tick();
+        let screen = super::screens::UnderFloorScreen::open(&s.engine, at, true);
+        s.ui.screens.push(screen.expect("two cables cross there"));
+    }),
+    // A line of cable being laid through a room, under its floor.
+    ("build-cable", |s| {
+        use starstrata::game::construction::SiteAction;
+        use starstrata::game::world::SubfloorKind;
+        s.free();
+        glue::start_camera(&mut s.backend, &s.engine);
+        let cable = SiteAction::Lay(SubfloorKind::Cable2);
+        let (from, to) = (Position::primary(74, 93), Position::primary(74, 99));
+        assert_eq!(s.engine.place_line(from, to, cable, None), 7);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(48.0);
+        cam.set_position(80.0, 96.0);
+        s.ui.build.take(super::build_mode::BuildTool::Place(cable));
+    }),
+    ("build-under-floor", |s| {
+        s.free();
+        s.send(&[I::Build, I::Right]);
     }),
     ("plan-reactor", |s| {
         use super::build_mode::BuildTool;

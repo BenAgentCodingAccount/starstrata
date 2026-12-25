@@ -11,6 +11,8 @@ use super::{GridNetworks, Producer};
 pub struct TileNetworks {
     /// `((y, x), network)`, sorted by tile, one entry per tile.
     tiles: Vec<((u16, u16), u16)>,
+    /// `((y, x, layer), network)` of every cable, sorted.
+    cables: Vec<((u16, u16, u8), u16)>,
 }
 
 impl TileNetworks {
@@ -18,12 +20,14 @@ impl TileNetworks {
     /// tile of a producer's footprint).
     pub fn new(networks: &GridNetworks, producers: &[Producer]) -> Self {
         let mut tiles: Vec<((u16, u16), u16)> = Vec::new();
+        let mut cables = Vec::new();
         // A tile with cables of several layers on it counts as the lowest's.
         let mut nets: Vec<(usize, &super::Network)> = networks.nets.iter().enumerate().collect();
         nets.sort_by_key(|(_, net)| net.layer);
         for (i, net) in nets {
             let i = u16::try_from(i).unwrap_or(u16::MAX);
             tiles.extend(net.cables.iter().map(|&(x, y)| ((y, x), i)));
+            cables.extend(net.cables.iter().map(|&(x, y)| ((y, x, net.layer), i)));
             tiles.extend(net.consumers.iter().map(|c| ((c.y, c.x), i)));
             tiles.extend(net.batteries.iter().map(|&(x, y)| ((y, x), i)));
         }
@@ -52,7 +56,16 @@ impl TileNetworks {
         tiles.append(&mut beside);
         tiles.sort_by_key(|&(tile, _)| tile);
         tiles.dedup_by_key(|&mut (tile, _)| tile);
-        TileNetworks { tiles }
+        cables.sort_unstable();
+        TileNetworks { tiles, cables }
+    }
+
+    /// The network of the cable of `layer` at `(x, y)`, if there is one.
+    pub fn cable_network(&self, x: u16, y: u16, layer: u8) -> Option<usize> {
+        self.cables
+            .binary_search_by_key(&(y, x, layer), |&(cable, _)| cable)
+            .ok()
+            .map(|i| usize::from(self.cables[i].1))
     }
 
     /// The network tile `(x, y)` belongs to, if any.

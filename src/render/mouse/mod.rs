@@ -104,6 +104,8 @@ pub enum ClickEffect {
     },
     /// Open a look window (detailed look or crew inspect).
     Look(LookScreen),
+    /// Open the window of what lies under the tile's floor.
+    UnderFloor,
     /// Turn (if `face`) and open the build menu for the tile.
     Build { face: Option<(i8, i8)> },
     /// Open the container with this `PersistId` (a box on the floor, a

@@ -8,6 +8,9 @@
 //! - **Laying.** A thing is laid on a tile its definition `lays_on` (bare
 //!   subfloor), one of each kind per tile, through a `Lay` site that costs
 //!   its materials ([`options`], [`finish`]).
+//! - **Through the plate.** Crew told to can also lay it or take it up
+//!   under whatever stands on the subfloor, reaching in beneath: planned
+//!   ([`under_cover`]), and at half the speed.
 //! - **Covering.** Building a floor over it keeps it: the plate hides it,
 //!   and taking the plate up (deconstructing the floor) bares it again.
 //! - **Taking up.** On a tile it could be laid on, a thing laid there
@@ -18,7 +21,7 @@
 
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
-use crate::game::world::{SubfloorKind, SubfloorSet, TileMap};
+use crate::game::world::{subfloor_exposed, SubfloorKind, SubfloorSet, TileMap};
 
 /// The subfloor site actions for tile `(x, y)`, in kind order: `TakeUp`
 /// for each kind laid there, `Lay` for each kind not laid there that can
@@ -37,6 +40,18 @@ pub fn options(defs: &Defs, map: &TileMap, x: u16, y: u16) -> Vec<SiteAction> {
             false => SiteAction::Lay(kind),
         })
         .collect()
+}
+
+/// Whether `action` lays or takes up something beneath what covers the
+/// subfloor of tile `(x, y)`: a plan can say so, though nothing offers it.
+pub fn under_cover(map: &TileMap, x: u16, y: u16, action: SiteAction) -> bool {
+    let covered = map.has_subfloor(x, y) && !map.tile(x, y).is_none_or(subfloor_exposed);
+    covered
+        && match action {
+            SiteAction::Lay(kind) => !map.laid(x, y).contains(kind),
+            SiteAction::TakeUp(kind) => map.laid(x, y).contains(kind),
+            _ => false,
+        }
 }
 
 /// What everything laid on tile `(x, y)` cost.

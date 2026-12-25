@@ -16,6 +16,9 @@ pub struct SubfloorDef {
     pub name: String,
     /// The build palette's tab it is listed under.
     pub palette: super::PaletteTab,
+    /// The colour that tells it from the others, in lists. Only viewports
+    /// read it.
+    pub color: (u8, u8, u8),
     /// `(item id, count)` taken when its site is placed, refunded when it
     /// is taken up.
     #[serde(default)]

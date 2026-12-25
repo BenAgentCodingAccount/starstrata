@@ -183,13 +183,13 @@ pub fn push_ground(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads:
 pub fn push_above(assets: &RenderAssets, l: &DrawLayer, camera: &Camera, quads: &mut Vec<Quad>) {
     push_dabs(&l.layer.marks, l.pose, quads);
     let first = quads.len();
-    push_ghosts(assets, &l.layer.ghosts, l.pose, l.up.tiles, quads);
+    push_ghosts(assets, l.layer, l.pose, l.up.tiles, quads);
     push_sites(assets, l.layer, camera, l.pose, l.up.tiles, quads);
     if let Some((from, alpha)) = l.up.fade {
         // Sites are drawn once, in whichever picture shows more.
         if alpha > 127 {
             quads.truncate(first);
-            push_ghosts(assets, &l.layer.ghosts, l.pose, from, quads);
+            push_ghosts(assets, l.layer, l.pose, from, quads);
             push_sites(assets, l.layer, camera, l.pose, from, quads);
         }
     }

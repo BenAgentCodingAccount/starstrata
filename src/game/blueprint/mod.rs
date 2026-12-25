@@ -108,7 +108,10 @@ pub(crate) fn can_be_done(world: &World, grids: &Grids, at: Position, action: Si
             let defs = world.resource::<Defs>();
             crate::game::fixtures::options(defs, map, at.x, at.y, side).contains(&action)
         }
-        _ => crate::game::objects::site_options_at(world, map, at).contains(&action),
+        _ => {
+            crate::game::subfloor::under_cover(map, at.x, at.y, action)
+                || crate::game::objects::site_options_at(world, map, at).contains(&action)
+        }
     }
 }
 

@@ -706,6 +706,7 @@ fn sample_defs() -> starstrata::game::Defs {
         subfloor: vec![starstrata::game::defs::SubfloorDef {
             kind: SubfloorKind::Cable,
             name: "Cable".to_string(),
+            color: (250, 214, 78),
             palette: starstrata::game::defs::PaletteTab::Linear,
             cost: vec![(1, 1)],
             lays_on: vec![TileKind::Subfloor],
@@ -1298,6 +1299,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (88, 0xa9d7caadb3bb97e1),
     // 89: `laid` is two bytes a tile; two more cable layers (`Cable2`, `Cable3`)
     (89, 0x0e4a78db1cf44bfe),
+    // 90: `color` on subfloor kinds
+    (90, 0x53ec844f30b41571),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
