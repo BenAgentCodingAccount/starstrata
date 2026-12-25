@@ -51,6 +51,8 @@ pub mod shots;
 pub mod sight;
 pub mod snapshot;
 pub mod speed_buttons;
+#[cfg(feature = "graphics")]
+pub mod sprays;
 pub mod sprite_registry;
 #[cfg(feature = "graphics")]
 mod square;

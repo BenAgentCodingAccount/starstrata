@@ -77,7 +77,9 @@ pub use characters::{CharacterDef, Who};
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
-pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
+pub use fire::{
+    BurnDef, ExplosionDef, ExtinguisherDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP,
+};
 pub use fixtures::FixtureDef;
 pub use food::{Boost, FoodDef, HungerDef};
 pub use glass::{DamageArt, GlassDef};

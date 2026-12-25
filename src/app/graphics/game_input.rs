@@ -199,6 +199,13 @@ fn left_click(
         return;
     }
     let tile = tile_under(backend, fx, fy).filter(|&tile| ui.sees(tile));
+    if let Some(spray) = tile
+        .filter(|_| !piloting)
+        .and_then(|(x, y)| engine.spray_at(x, y))
+    {
+        engine.enqueue(spray);
+        return;
+    }
     let look = tile.and_then(|(tx, ty)| engine.look_at(tx, ty));
     let (Some(look), Some(player)) = (look, player_at(engine)) else {
         return;

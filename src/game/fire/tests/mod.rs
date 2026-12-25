@@ -13,9 +13,10 @@ use crate::game::jobs::JobKind;
 use crate::game::medical::{BloodType, Body};
 use crate::game::read::with;
 use crate::game::test_support::*;
-use crate::game::world::{Item, PersistId, Position, TileKind, TileMap};
+use crate::game::world::{Heading, Item, PersistId, Position, TileKind, TileMap};
 use crate::game::GameEngine;
 
+mod extinguish;
 mod tiles;
 
 const STEEL: u16 = 4;

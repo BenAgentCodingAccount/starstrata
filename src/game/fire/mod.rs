@@ -9,6 +9,7 @@
 //! - Spreading ([`spread`]): now and then to what burns near a fire and in
 //!   sight of it. Shots that burn, machines breaking and reactors going wrong
 //!   start fires.
+//! - Putting it out ([`extinguish`]): sprays from fire extinguishers.
 //! - [`blast::explode_at`]: what burns through and `explodes` blows up:
 //!   tiles in reach are hit ([`crate::game::structure_damage::hit_tile`],
 //!   which plans the mending on the player's grid), people in sight are
@@ -23,6 +24,7 @@
 
 pub mod blast;
 pub mod burn;
+pub mod extinguish;
 pub mod spread;
 pub mod tiles;
 

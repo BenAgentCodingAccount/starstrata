@@ -14,6 +14,7 @@ use crate::game::{GameEngine, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::render::shots::light::tint_up;
 use crate::render::shots::place::{layer_of, light_at, lit, middle, seen_from};
 use crate::render::snapshot::{Dab, RenderSnapshot, SpriteId};
+use crate::render::sprays::push_sprays;
 use crate::render::sprite_registry::{Effect, SpriteRegistry};
 
 /// How long each picture of the flames shows.
@@ -58,7 +59,8 @@ impl Flames {
     /// what is there.
     pub fn apply(&mut self, snapshot: &mut RenderSnapshot, engine: &GameEngine, now: Instant) {
         let age = now.saturating_duration_since(self.since);
-        self.burning = push_flames(snapshot, engine, age);
+        let flames = push_flames(snapshot, engine, age);
+        self.burning = push_sprays(snapshot, engine) || flames;
     }
 }
 

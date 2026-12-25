@@ -69,6 +69,24 @@ pub struct FireDef {
     pub breakdown_pct: u32,
     /// How what sparks lit burns, on a bare floor.
     pub sparks: BurnDef,
+    /// What puts fires out.
+    pub extinguisher: ExtinguisherDef,
+}
+
+/// Fire extinguishers (`fire.ron` `extinguisher`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExtinguisherDef {
+    /// The item kind.
+    pub item: u16,
+    /// How many tiles off it sprays.
+    pub reach: u8,
+    /// How much of the air's heat over room temperature a spray takes from
+    /// the tiles it wets, in percent.
+    pub cool_pct: u32,
+    /// Ticks between two sprays of crew.
+    pub spray_every: u16,
+    /// One of the crew goes for every so many burning tiles.
+    pub fires_each: u8,
 }
 
 impl Defs {
@@ -91,6 +109,14 @@ impl Defs {
                 "fire.ron: spread_every and sparks' burn_ticks above 0, spread_reach at most 5"
                     .into(),
             );
+        }
+        let ext = fire.extinguisher;
+        if self.item(ext.item).is_none()
+            || ext.reach == 0
+            || ext.spray_every == 0
+            || ext.fires_each == 0
+        {
+            return Err("fire.ron: extinguisher: an item kind, and reach, spray_every and fires_each above 0".into());
         }
         for tile in &self.tiles {
             let ok = |b: super::BurnDef| b.ignite_temp >= MIN_IGNITE_TEMP && b.burn_ticks > 0;

@@ -52,6 +52,23 @@ impl Atmosphere {
         self.heat_unsettled
     }
 
+    /// Bring the air on tile (x, y) `pct` percent of the way down to room
+    /// temperature, if it is hotter.
+    pub fn chill(&mut self, x: u16, y: u16, pct: u32) {
+        let Some(idx) = self.idx(x, y) else {
+            return;
+        };
+        let total = self.mix(x, y).total();
+        let over = self.temperatures[idx].saturating_sub(ROOM_TEMPERATURE);
+        if total == 0 || over == 0 {
+            return;
+        }
+        let t = self.temperatures[idx] - (u64::from(over) * u64::from(pct.min(100)) / 100) as u32;
+        self.temperatures[idx] = t;
+        self.back_energy[idx] = total * u64::from(t);
+        self.dirty = true;
+    }
+
     /// The hull's pull: each tile with air loses one [`COOL_SHARE`]th of
     /// its distance from room temperature (rounded toward it, so a tile
     /// within `COOL_SHARE` hundredths of a kelvin stays). Wakes the

@@ -19,6 +19,7 @@ mod copy;
 mod equipment;
 mod fabricators;
 mod farming;
+mod firefighting;
 mod gear;
 mod health;
 mod helm;

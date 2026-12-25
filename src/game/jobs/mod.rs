@@ -33,6 +33,7 @@ pub mod board;
 mod care;
 mod carried;
 pub mod dispatch;
+mod firefight;
 mod meals;
 mod steps;
 pub mod tidy;
@@ -103,6 +104,9 @@ pub enum JobKind {
     CarryToBed { patient: u64, bed: Position },
     /// Go and lie in `bed` to be looked after ([`care`]).
     LieDown { bed: Position },
+    /// Fetch the fire extinguisher `load` names and put out what burns on the
+    /// player's grids ([`firefight`]).
+    FightFire { load: Load },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
     /// into its storage unit, or onto the floor.
@@ -138,6 +142,9 @@ pub const EATER_OWNER: u64 = u64::MAX - 3;
 /// Likewise, on what is fetched for someone hurt.
 pub const CARER_OWNER: u64 = u64::MAX - 4;
 
+/// Likewise, on a fire extinguisher.
+pub const FIREFIGHTER_OWNER: u64 = u64::MAX - 5;
+
 /// The claim's owner on a stack carried to a stockpile: no thing, so no
 /// `PersistId` (they start at 1).
 pub const STOCKPILE_OWNER: u64 = 0;
@@ -154,7 +161,10 @@ impl JobKind {
             | Self::Farm { tray: at }
             | Self::LieDown { bed: at }
             | Self::CarryToBed { bed: at, .. } => at,
-            Self::Stock { load, .. } | Self::Eat { load } | Self::Treat { load, .. } => load.source,
+            Self::Stock { load, .. }
+            | Self::Eat { load }
+            | Self::FightFire { load }
+            | Self::Treat { load, .. } => load.source,
             Self::RefineOre { refinery: at, load }
             | Self::Fabricate {
                 fabricator: at,
@@ -183,6 +193,7 @@ impl JobKind {
             Self::Stock { load, .. } => Some((STOCKED_OWNER, load.item)),
             Self::Eat { load } => Some((EATER_OWNER, load.item)),
             Self::Treat { load, .. } => Some((CARER_OWNER, load.item)),
+            Self::FightFire { load } => Some((FIREFIGHTER_OWNER, load.item)),
             Self::WorkSite { .. }
             | Self::ManSensors { .. }
             | Self::Farm { .. }
@@ -200,7 +211,10 @@ impl JobKind {
             Self::RefineOre { load, .. } | Self::Fabricate { load, .. } => {
                 load.map_or(0, |l| l.count)
             }
-            Self::Stock { load, .. } | Self::Eat { load } | Self::Treat { load, .. } => load.count,
+            Self::Stock { load, .. }
+            | Self::Eat { load }
+            | Self::FightFire { load }
+            | Self::Treat { load, .. } => load.count,
             Self::WorkSite { .. }
             | Self::ManSensors { .. }
             | Self::Farm { .. }
@@ -216,6 +230,7 @@ impl JobKind {
             | Self::RefuelReactor { .. }
             | Self::Stock { .. }
             | Self::Eat { .. }
+            | Self::FightFire { .. }
             | Self::Treat { .. }
             | Self::RefineOre { load: Some(_), .. }
             | Self::Fabricate { load: Some(_), .. }
@@ -354,6 +369,7 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         | JobKind::LieDown { .. }
         | JobKind::Stock { .. }
         | JobKind::Eat { .. }
+        | JobKind::FightFire { .. }
         | JobKind::Fabricate { .. } => None,
     }
 }

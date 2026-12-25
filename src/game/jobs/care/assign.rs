@@ -203,7 +203,7 @@ fn jobs<'a>(world: &'a World, people: &'a [Entity]) -> impl Iterator<Item = JobK
 
 /// Whether `who` does what the crew decide among themselves: up, not
 /// possessed, under orders, at a helm or in a fight.
-fn can_be_sent(world: &World, who: Entity) -> bool {
+pub(in crate::game::jobs) fn can_be_sent(world: &World, who: Entity) -> bool {
     let possessed = world.get_resource::<PossessedActor>().and_then(|p| p.0);
     let person = world.entity(who);
     possessed != Some(who)
@@ -217,7 +217,7 @@ fn can_be_sent(world: &World, who: Entity) -> bool {
 }
 
 /// Whether `who` looks after someone now.
-fn is_caring(world: &World, who: Entity) -> bool {
+pub(in crate::game::jobs) fn is_caring(world: &World, who: Entity) -> bool {
     let job = world.get::<JobAssignment>(who).map(|a| a.job);
     world.get::<Treating>(who).is_some()
         || matches!(

@@ -240,6 +240,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Stock { item: 7 },
         PlayerCommand::ManSensors,
         PlayerCommand::Farm,
+        PlayerCommand::Spray { dx: 2, dy: -1 },
     ]
 }
 
@@ -795,6 +796,13 @@ fn sample_defs() -> starstrata::game::Defs {
                 burn_ticks: 5,
                 heat: 6,
                 oxygen: 7,
+            },
+            extinguisher: starstrata::game::defs::ExtinguisherDef {
+                item: 1,
+                reach: 3,
+                cool_pct: 60,
+                spray_every: 4,
+                fires_each: 3,
             },
             min_oxygen_pa: 15_000,
         },
@@ -1481,6 +1489,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (101, 0xf314b353ee783d96),
     // 102: fires on tiles (TileFire); how fire spreads and starts in fire.ron, burns in tiles.ron
     (102, 0x4093fc69552c2014),
+    // 103: fire extinguishers: JobKind::FightFire, PlayerCommand::Spray, extinguisher in fire.ron
+    (103, 0xf2f66f9af3f4e4a6),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

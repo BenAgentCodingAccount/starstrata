@@ -17,7 +17,7 @@ use crate::game::world::Position;
 
 /// `(x, y, item kind, count)` of each stack, in the unit on that tile.
 /// A unit named twice holds each stack, in this order.
-pub const STOCK: [(u16, u16, u16, u16); 136] = [
+pub const STOCK: [(u16, u16, u16, u16); 141] = [
     // Reactor fuel: 44 canisters, two for each of the station's 21
     // reactors, which all run low together, and two over;
     // each lasts one 20 minutes at full load.
@@ -166,6 +166,12 @@ pub const STOCK: [(u16, u16, u16, u16); 136] = [
     // The galley's First-Aid Kit, and food.
     (74, 79, 54, 1), // First-Aid Kit
     (75, 79, 2, 10), // Ration x10
+    // Against fires, all over the station.
+    (74, 79, 135, 1),  // Fire Extinguisher
+    (75, 79, 135, 1),  // Fire Extinguisher
+    (111, 79, 135, 1), // Fire Extinguisher
+    (109, 95, 135, 1), // Fire Extinguisher
+    (109, 95, 135, 1), // Fire Extinguisher
 ];
 
 /// The shuttle's, in its own coordinates: ammunition for the guns on its
@@ -195,12 +201,12 @@ pub fn stock_storage(world: &mut World) {
     for (x, y, kind, count) in STOCK {
         put_in(world, Position::primary(x, y), kind, count);
     }
-    first_aid_elsewhere(world);
+    safety_elsewhere(world);
 }
 
-/// A first-aid kit in the first Storage tile (by place) of every level of every
+/// A first-aid kit and a fire extinguisher in the first Storage tile (by place) of every level of every
 /// grid but the station's level 0 (stocked by [`STOCK`]).
-fn first_aid_elsewhere(world: &mut World) {
+fn safety_elsewhere(world: &mut World) {
     let station = Position::primary(0, 0);
     let mut units: Vec<Position> =
         crate::game::read::with::<crate::game::equipment::StorageUnit>(world)
@@ -212,6 +218,7 @@ fn first_aid_elsewhere(world: &mut World) {
     units.dedup_by_key(|p| (p.grid, p.z));
     for at in units {
         put_in(world, at, FIRST_AID_KIT, 1);
+        put_in(world, at, EXTINGUISHER, 1);
     }
 }
 
@@ -224,3 +231,5 @@ pub fn stock_derelict(world: &mut World, derelict: crate::game::grid::GridId) {
 
 /// The first-aid kit's item id.
 const FIRST_AID_KIT: u16 = 54;
+/// The fire extinguisher's.
+const EXTINGUISHER: u16 = 135;

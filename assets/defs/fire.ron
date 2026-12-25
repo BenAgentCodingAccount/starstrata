@@ -13,6 +13,10 @@
 //   breakdown_pct: the chance a powered machine throws burning sparks as it
 //               breaks (a reactor going wrong always does)
 //   sparks:     how those burn on a bare floor, as in items.ron
+//   extinguisher: the item that puts fires out: how many tiles off it
+//               sprays, how much of the air's extra heat a spray takes from
+//               the tiles it wets (percent), ticks between two sprays of
+//               crew, and how many burning tiles bring one more of them
 (
     min_oxygen_pa: 15000,
     spread_every: 20,
@@ -21,4 +25,5 @@
     shot_pct: 20,
     breakdown_pct: 50,
     sparks: (ignite_temp: 60000, burn_ticks: 400, heat: 700, oxygen: 250),
+    extinguisher: (item: 135, reach: 3, cool_pct: 60, spray_every: 4, fires_each: 3),
 )

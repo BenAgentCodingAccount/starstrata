@@ -178,6 +178,9 @@ pub enum PlayerCommand {
     ManSensors,
     /// See to the crops in the tray faced (`crate::game::farming`).
     Farm,
+    /// Spray the tile `dx`, `dy` off with a fire extinguisher they carry
+    /// (`crate::game::fire::extinguish`).
+    Spray { dx: i8, dy: i8 },
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.
