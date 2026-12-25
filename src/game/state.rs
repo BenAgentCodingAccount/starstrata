@@ -223,6 +223,8 @@ pub struct GridRecord {
     pub owner: crate::game::grid::GridOwner,
     /// Whether its mining modules are switched on. SAVE_VERSION 75+.
     pub mining_on: bool,
+    /// Its pipes and tanks in nets, with their gas. SAVE_VERSION 91+.
+    pub pipes: Vec<crate::game::pipes::PipeNet>,
     /// What it is called, empty for none. SAVE_VERSION 65+.
     pub name: String,
 }
@@ -254,6 +256,9 @@ pub struct LevelRecord {
     /// The active radars that ping or cool down, by `(x, y)`.
     /// SAVE_VERSION 84+.
     pub radars: crate::game::sensors::Radars,
+    /// How its pumps, valves and tanks are set, by `(x, y)`.
+    /// SAVE_VERSION 91+.
+    pub fittings: std::collections::BTreeMap<(u16, u16), crate::game::pipes::Fitting>,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -365,6 +370,7 @@ mod tests {
                 lowest: 0,
                 owner: crate::game::grid::GridOwner::Player,
                 mining_on: false,
+                pipes: Vec::new(),
                 name: String::new(),
                 levels: vec![LevelRecord {
                     tile_overrides: Default::default(),
@@ -376,6 +382,7 @@ mod tests {
                     refining: Default::default(),
                     fabricators: Default::default(),
                     radars: Default::default(),
+                    fittings: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_paint: Default::default(),

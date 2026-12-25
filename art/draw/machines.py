@@ -158,6 +158,58 @@ def battery(c, h):
     feet(c)
 
 
+def _way(c, h):
+    """Draw as for what flows south, turned to `h`."""
+    c.view(turn={"s": 0, "n": 180, "e": -90}[h])
+
+
+def _ends(c):
+    """The pipe through a fitting, up and down the tile, with its collars."""
+    c.add(box(12, 1, 20, 31, 1), STEEL, 3, round=3)
+    for y in (2, 26):
+        c.add(box(10, y, 22, y + 4, 1), GUN, 5, round=1.4)
+
+
+def gas_pump(c, h):
+    """A motor on a pipe, an arrow showing which way it pushes."""
+    _way(c, h)
+    _ends(c)
+    c.add(circle(16, 15.5, 9), GUN, 4, round=2)
+    c.add(circle(16, 15.5, 6.6), ORANGE, 3, round=1.6)
+    c.flat(poly((11.6, 13), (20.4, 13), (16, 20)), WHITE[5])
+    c.flat(box(14.6, 10, 17.4, 14), WHITE[5])
+    c.add(box(23, 11, 28, 20, 1), GUN, 3, round=1.4)
+    c.view()
+    c.dot(on(GREEN[5]), (16, 6))
+
+
+def pipe_valve(c, h):
+    """A hand wheel over a pipe."""
+    _way(c, h)
+    _ends(c)
+    c.add(box(9, 11, 23, 21, 2), STEEL, 4, round=1.6)
+    c.view()
+    c.add(ring(16, 16, 7.6, 2.4), RED, 4, round=1.2)
+    for a in (0, 120, 240):
+        c.add(turned(box(15, 9, 17, 16), 16, 16, a), RED, 3, round=.8, sep=False)
+    c.add(circle(16, 16, 2), GUN, 5, round=1)
+
+
+def gas_tank(c, h):
+    """A fat upright bottle in a cradle, with a gauge on its front."""
+    c.add(box(4, 22, 28, 30, 2), GUN, 3, round=1.4)
+    c.add(box(6, 2, 26, 28, 9), TEAL, 4, round=7)
+    c.rect(7, 10, 18, 2, WHITE[5]).rect(7, 22, 18, 1, TEAL[1])
+    c.add(box(13, 1, 19, 5, 1), STEEL, 4, round=1.2)
+    if h == "s":
+        c.add(circle(16, 17, 4), STEEL, 4, round=1)
+        c.flat(circle(16, 17, 3), WHITE[6])
+        c.flat(line(16, 17, 17.6, 15.2, .5), RED[4])
+    elif h == "e":
+        c.add(box(23, 14, 28, 20, 1), STEEL, 4, round=1.2)
+    feet(c, y=30)
+
+
 def recharger(c, h):
     """Two cradles, with a bar that fills."""
     c.add(box(6, 22, 26, 29, 1.4), GUN, 2, round=1.2)

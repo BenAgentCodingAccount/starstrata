@@ -289,6 +289,10 @@ impl TileLook {
                 self.tile_name,
                 if sealed { "sealed" } else { "unsealed" }
             ),
+            Some(TileState::Machine { on: false }) if self.tile == TileKind::PipeValve => {
+                format!("{} (shut)", self.tile_name)
+            }
+            _ if self.tile == TileKind::PipeValve => format!("{} (open)", self.tile_name),
             Some(TileState::Machine { on }) => {
                 format!("{} ({})", self.tile_name, if on { "on" } else { "off" })
             }

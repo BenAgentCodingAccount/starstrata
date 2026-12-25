@@ -27,6 +27,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
         owner: grid.owner,
         mining_on: grid.mining_on,
+        pipes: grid.pipes.nets.clone(),
         name: grid.name.clone(),
     }
 }
@@ -61,6 +62,7 @@ fn level_record(level: &Level) -> LevelRecord {
         refining: level.refining.clone(),
         fabricators: level.fabricators.clone(),
         radars: level.radars.clone(),
+        fittings: level.fittings.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_paint: map.painted().clone(),
@@ -119,6 +121,10 @@ pub(super) fn grid_from_record(
     grid.sector = record.sector;
     grid.owner = record.owner;
     grid.mining_on = record.mining_on;
+    if !crate::game::pipes::are_valid(&record.pipes) {
+        return Err(bad(format!("grid {}'s pipes are out of order", record.id)));
+    }
+    grid.pipes.nets.clone_from(&record.pipes);
     grid.name.clone_from(&record.name);
     let (vx, vy, vangle) = record.velocity;
     grid.velocity = GridVelocity {
@@ -336,6 +342,13 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         return Err(bad("a radar waits longer than one can".to_string()));
     }
     level.radars.clone_from(&record.radars);
+    for (&(x, y), its) in &record.fittings {
+        on_map(x, y, "a pump's setting")?;
+        if !its.is_valid(&defs.pipes) {
+            return Err(bad(format!("the pump at ({x}, {y}) can't be set {its:?}")));
+        }
+    }
+    level.fittings.clone_from(&record.fittings);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

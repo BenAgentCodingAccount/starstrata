@@ -53,6 +53,7 @@ pub mod pawn_orders;
 pub mod people;
 pub(crate) mod persist_index;
 pub mod persistence;
+pub mod pipes;
 pub mod power;
 pub mod pull;
 pub mod read;

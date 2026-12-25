@@ -50,7 +50,7 @@ pub fn every_nth_tick(n: u64) -> impl FnMut(Res<TickCount>) -> bool + Clone {
 
 /// The fixed-order schedule every engine runs:
 /// objects → downed_input → face → place_site → cancel_site → movement →
-/// interact → refuel → board → dock → flight → tile_damage → work → power → mining → life_support →
+/// interact → refuel → board → dock → flight → tile_damage → work → power → mining → life_support → pipes →
 /// fault → atmosphere → fire
 /// → light → item → projectile → turret → gun → recharge → fill_tanks → combat → spacing → crew_plan → crew_move → medical →
 /// fall.
@@ -88,7 +88,7 @@ pub(crate) fn default_schedule() -> Schedule {
             // What this tick's collisions did to the tiles they hit.
             tile_damage_system,
             work_system,
-            // Power, then mining modules, refineries, fabricators, sensors and life support on the tiles that got it, then what
+            // Power, then mining modules, refineries, fabricators, sensors, life support and pumps on the tiles that got it, then what
             // goes wrong with a reactor under load.
             (
                 power_system,
@@ -97,6 +97,7 @@ pub(crate) fn default_schedule() -> Schedule {
                 crate::game::fabricator::fabricator_system,
                 crate::game::sensors::sensor_system,
                 crate::game::atmosphere::life_support::life_support_system,
+                crate::game::pipes::pipes_system,
                 crate::game::power::fault::fault_system,
             )
                 .chain(),

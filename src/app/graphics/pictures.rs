@@ -26,6 +26,51 @@ use super::*;
 /// The sizes: as the game opens on a 2560 x 1440 screen, and small.
 const SIZES: [(u32, u32); 2] = [(2176, 1224), (1280, 720)];
 
+/// Pipes in engineering, seen from the free camera: a pump filling a tank
+/// through a valve, more layers beside them.
+fn plant(s: &mut Shown) {
+    use starstrata::game::world::{Heading, SubfloorKind as K};
+    s.free();
+    let map = s.engine.tile_map_mut();
+    for x in (76..80).chain(81..84) {
+        map.lay(x, 94, K::Pipe1).unwrap();
+    }
+    for x in 74..88 {
+        for kind in [K::Pipe2, K::Pipe4, K::Pipe5] {
+            map.lay(x, 97, kind).unwrap();
+        }
+    }
+    for y in 94..98 {
+        map.lay(78, y, K::Pipe3).unwrap();
+        map.lay(82, y, K::Pipe4).unwrap();
+    }
+    let kinds = [
+        (75, TileKind::GasPump),
+        (80, TileKind::PipeValve),
+        (84, TileKind::GasTank),
+    ];
+    for (x, kind) in kinds {
+        map.set_tile(x, 94, kind).unwrap();
+        let faces = if x == 84 { Heading::S } else { Heading::E };
+        map.set_heading(x, 94, faces).unwrap();
+        map.lay(x, 93, K::Cable).unwrap();
+    }
+    for _ in 0..300 {
+        s.engine.tick();
+    }
+    glue::start_camera(&mut s.backend, &s.engine);
+    let cam = glue::camera(&mut s.backend).unwrap();
+    cam.set_zoom(48.0);
+    cam.set_position(80.0, 96.0);
+}
+
+/// Open the console of what [`plant`] put at `x`.
+fn open_console(s: &mut Shown, x: u16) {
+    let at = Position::primary(x, 94);
+    let screen = super::screens::MachineScreen::open(&s.engine, at);
+    s.ui.screens.push(screen.expect("a console"));
+}
+
 /// Put one of the crew in the machine at `at`, badly hurt.
 fn lay_down_hurt(engine: &mut GameEngine, at: Position) {
     use starstrata::game::medical::{Body, BodyPart, Lying};
@@ -379,7 +424,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 55] = [
+const SCENES: [Scene; 58] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -491,6 +536,19 @@ const SCENES: [Scene; 55] = [
         s.engine.tick();
         let screen = super::screens::UnderFloorScreen::open(&s.engine, at, true);
         s.ui.screens.push(screen.expect("two cables cross there"));
+    }),
+    // A pump, a valve and a tank on pipes, over the pump's window.
+    ("pipes", |s| {
+        plant(s);
+        s.ui.view.subfloor = true;
+    }),
+    ("gas-pump", |s| {
+        plant(s);
+        open_console(s, 75);
+    }),
+    ("gas-tank", |s| {
+        plant(s);
+        open_console(s, 84);
     }),
     // A line of cable being laid through a room, under its floor.
     ("build-cable", |s| {

@@ -1,5 +1,5 @@
 //! The subfloor layer: things laid on a tile's subfloor, under its floor
-//! plate (three layers of cable now; pipes and the like later). [`SubfloorKind`] is one
+//! plate (five layers of pipe, three of cable). [`SubfloorKind`] is one
 //! kind of thing, [`SubfloorSet`] the kinds lying on one tile. A
 //! [`super::TileMap`] keeps one set per tile ([`super::TileMap::laid`]).
 //!
@@ -16,6 +16,16 @@ use super::TileKind;
 /// A kind of thing laid on the subfloor. Its stats are in `subfloor.ron`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SubfloorKind {
+    /// Pipe, layer 1: carries gas (`crate::game::pipes`).
+    Pipe1,
+    /// Pipe, layer 2: apart from the others.
+    Pipe2,
+    /// Pipe, layer 3: apart from the others.
+    Pipe3,
+    /// Pipe, layer 4: apart from the others.
+    Pipe4,
+    /// Pipe, layer 5: apart from the others.
+    Pipe5,
     /// Power cable, layer 1: joins machines, lamps, risers, wall lights
     /// and reactors into power networks (`crate::game::power`).
     Cable,
@@ -27,9 +37,14 @@ pub enum SubfloorKind {
 
 impl SubfloorKind {
     /// Every kind, in declaration order. A kind's place here is its bit
-    /// in a [`SubfloorSet`] and in saves, so kinds are only ever added at
-    /// the end.
-    pub const ALL: [SubfloorKind; 3] = [
+    /// in a [`SubfloorSet`] and in saves, and the order they are drawn in,
+    /// wires over pipes.
+    pub const ALL: [SubfloorKind; 8] = [
+        SubfloorKind::Pipe1,
+        SubfloorKind::Pipe2,
+        SubfloorKind::Pipe3,
+        SubfloorKind::Pipe4,
+        SubfloorKind::Pipe5,
         SubfloorKind::Cable,
         SubfloorKind::Cable2,
         SubfloorKind::Cable3,
@@ -41,6 +56,19 @@ impl SubfloorKind {
             SubfloorKind::Cable => Some(1),
             SubfloorKind::Cable2 => Some(2),
             SubfloorKind::Cable3 => Some(3),
+            _ => None,
+        }
+    }
+
+    /// The pipe layer it is (1 to 5), or `None` when it is no pipe.
+    pub const fn pipe_layer(self) -> Option<u8> {
+        match self {
+            SubfloorKind::Pipe1 => Some(1),
+            SubfloorKind::Pipe2 => Some(2),
+            SubfloorKind::Pipe3 => Some(3),
+            SubfloorKind::Pipe4 => Some(4),
+            SubfloorKind::Pipe5 => Some(5),
+            _ => None,
         }
     }
 

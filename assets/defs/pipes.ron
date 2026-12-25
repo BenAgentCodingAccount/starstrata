@@ -1,0 +1,18 @@
+// Pipes under the floor and what works on them (src/game/pipes). A tile of
+// air at normal pressure is 1,000,000 gas.
+//
+//   pipe_volume:   how much one tile of pipe holds, in thousandths of a tile
+//                  of air
+//   tank_volume:   how much a gas tank holds, the same way
+//   pump_per_tick: the most gas a pump moves in a tick
+//   pump_kpa:      the pressure a new pump fills what is ahead of it to
+//   most_kpa:      the most one can be set to
+//   step_kpa:      how far each press of its buttons sets it
+(
+    pipe_volume: 50,
+    tank_volume: 5000,
+    pump_per_tick: 40000,
+    pump_kpa: 500,
+    most_kpa: 4000,
+    step_kpa: 50,
+)

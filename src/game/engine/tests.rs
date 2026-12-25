@@ -160,6 +160,9 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::PassiveRadar
                     | TileKind::ActiveRadar
                     | TileKind::SensorConsole
+                    | TileKind::GasPump
+                    | TileKind::PipeValve
+                    | TileKind::GasTank
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

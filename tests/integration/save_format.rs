@@ -371,6 +371,14 @@ fn sample_defs() -> starstrata::game::Defs {
         },
     };
     starstrata::game::Defs {
+        pipes: starstrata::game::defs::PipesDef {
+            pipe_volume: 1,
+            tank_volume: 2,
+            pump_per_tick: 3,
+            pump_kpa: 4,
+            most_kpa: 5,
+            step_kpa: 6,
+        },
         paint: starstrata::game::defs::PaintDefs {
             colors: vec![starstrata::game::defs::PaintColorDef {
                 id: starstrata::game::defs::PaintColorId(1),
@@ -772,6 +780,18 @@ fn sample_state() -> SimState {
             lowest: -1,
             owner: starstrata::game::grid::GridOwner::Faction(2),
             mining_on: false,
+            pipes: vec![starstrata::game::pipes::PipeNet {
+                nodes: vec![starstrata::game::pipes::Node {
+                    z: 0,
+                    y: 2,
+                    x: 3,
+                    layer: 1,
+                }],
+                gas: starstrata::game::pipes::Gases {
+                    amounts: [1, 2, 3],
+                    heat: 6,
+                },
+            }],
             name: "Grid with a name".to_string(),
             levels: vec![starstrata::game::state::LevelRecord {
                 stockpiles: [((3, 3), starstrata::game::defs::StockpileFilter::Materials)]
@@ -810,6 +830,16 @@ fn sample_state() -> SimState {
                     starstrata::game::sensors::Radar {
                         wait: 12,
                         pinging: false,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+                fittings: [(
+                    (5, 5),
+                    starstrata::game::pipes::Fitting {
+                        from: Some(2),
+                        to: None,
+                        kpa: 300,
                     },
                 )]
                 .into_iter()
@@ -1301,6 +1331,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (89, 0x0e4a78db1cf44bfe),
     // 90: `color` on subfloor kinds
     (90, 0x53ec844f30b41571),
+    // 91: gas in pipes: tile kinds `GasPump`, 42, `PipeValve`, 43, and
+    // `GasTank`, 44, and their structures, `SubfloorKind::Pipe1` to `Pipe5`,
+    // `GridRecord::pipes`, `LevelRecord::fittings`, `pipes.ron`
+    (91, 0xcb8990e0e5e8c5df),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

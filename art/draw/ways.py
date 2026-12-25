@@ -159,6 +159,16 @@ def cable(name, mask):
     return _lane(mask, at, (ramp[4], ramp[1]), (ramp[5], ramp[1]))
 
 
+# The pipe layers, the same way, 3 wide.
+PIPES = {"pipe_blue": (2, BLUE), "pipe_green": (8, GREEN), "pipe_grey": (14, STEEL),
+         "pipe_orange": (20, ORANGE), "pipe_purple": (26, PURPLE)}
+
+
+def layer_pipe(name, mask):
+    at, ramp = PIPES[name]
+    return _lane(mask, at, (ramp[5], ramp[4], ramp[2]), (ramp[4], ramp[1]))
+
+
 def pipe(mask):
     return _run(mask, 4, STEEL, 1, True)
 

@@ -277,6 +277,9 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Refinery",
             "Fabricator",
             "Sensor console",
+            "Gas pump",
+            "Pipe valve",
+            "Gas tank",
             "Reactor",
             "Deconstruct"
         ]
@@ -717,6 +720,11 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
         labels(&engine),
         vec![
             "Floor",
+            "Blue Pipe",
+            "Green Pipe",
+            "Grey Pipe",
+            "Orange Pipe",
+            "Purple Pipe",
             "Yellow Cable",
             "Red Cable",
             "White Cable",
@@ -735,6 +743,11 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
         labels(&engine),
         vec![
             "Floor",
+            "Blue Pipe",
+            "Green Pipe",
+            "Grey Pipe",
+            "Orange Pipe",
+            "Purple Pipe",
             "Remove yellow cable",
             "Red Cable",
             "White Cable",

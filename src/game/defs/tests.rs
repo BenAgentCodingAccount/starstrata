@@ -133,7 +133,8 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::Telescope,
             TileKind::PassiveRadar,
             TileKind::ActiveRadar,
-            TileKind::SensorConsole
+            TileKind::SensorConsole,
+            TileKind::GasTank
         ]
     );
     assert_eq!(

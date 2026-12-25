@@ -177,7 +177,12 @@ fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
     );
     assert_eq!(
         renderer.laid[SubfloorKind::Cable as usize].joins,
-        vec![TileKind::Machine, TileKind::Lamp, TileKind::CableRiser],
+        vec![
+            TileKind::Machine,
+            TileKind::Lamp,
+            TileKind::CableRiser,
+            TileKind::GasPump
+        ],
         "what a cable runs into comes from subfloor.ron"
     );
 }

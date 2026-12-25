@@ -140,6 +140,9 @@ const HEADING_TILES: &[&str] = &[
     "vent",
     "oxygen_generator",
     "battery",
+    "gas_pump",
+    "pipe_valve",
+    "gas_tank",
     "operating_table",
     "iv_stand",
     "stairs",
@@ -196,6 +199,11 @@ const HEADINGS: &[&str] = &["s", "n", "e"];
 /// The folder of each mask-joined piece set: subfloor things (drawn
 /// transparent over the bare subfloor) and pipes (opaque tiles).
 const PIECE_DIRS: &[(&str, &str)] = &[
+    ("pipe_blue", "subfloor/pipe_blue"),
+    ("pipe_green", "subfloor/pipe_green"),
+    ("pipe_grey", "subfloor/pipe_grey"),
+    ("pipe_orange", "subfloor/pipe_orange"),
+    ("pipe_purple", "subfloor/pipe_purple"),
     ("cable", "subfloor/cable"),
     ("cable2", "subfloor/cable2"),
     ("cable3", "subfloor/cable3"),

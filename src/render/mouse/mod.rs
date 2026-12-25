@@ -268,6 +268,12 @@ pub fn use_label(look: &TileLook) -> Option<String> {
             Some(TileState::Door { open: false }) => "Open",
             Some(TileState::Airlock { sealed: true }) => "Unseal",
             Some(TileState::Airlock { sealed: false }) => "Seal",
+            Some(TileState::Machine { on: false })
+                if look.tile == crate::game::world::TileKind::PipeValve =>
+            {
+                "Open"
+            }
+            _ if look.tile == crate::game::world::TileKind::PipeValve => "Shut",
             Some(TileState::Machine { on: false }) => "Switch on",
             Some(TileState::Machine { on: true }) | None => "Switch off",
         },

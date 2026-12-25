@@ -184,6 +184,9 @@ pub struct Grid {
     /// Whether its mining modules drill, switched at its helm
     /// ([`crate::game::mining`]). Off at first. Saved.
     pub mining_on: bool,
+    /// Its pipes and what is in them ([`crate::game::pipes`]). The nets
+    /// are saved.
+    pub pipes: crate::game::pipes::Pipes,
     /// What it is called ("Station", "Shuttle"); empty when it has no name
     /// ([`Grid::label`]). Saved.
     pub name: String,
@@ -255,6 +258,7 @@ impl Grid {
             levels: levels.into(),
             sector: SectorId::HOME,
             mining_on: false,
+            pipes: Default::default(),
             transform,
             anchored,
             velocity: GridVelocity::default(),

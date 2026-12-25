@@ -433,6 +433,24 @@ impl TilemapRenderer {
                     a: 255,
                 }), // SensorConsole #3C6E64
                 TileStyle::Solid(Color {
+                    r: 180,
+                    g: 120,
+                    b: 60,
+                    a: 255,
+                }), // GasPump #B4783C
+                TileStyle::Solid(Color {
+                    r: 170,
+                    g: 60,
+                    b: 50,
+                    a: 255,
+                }), // PipeValve #AA3C32
+                TileStyle::Solid(Color {
+                    r: 120,
+                    g: 150,
+                    b: 170,
+                    a: 255,
+                }), // GasTank #7896AA
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,
