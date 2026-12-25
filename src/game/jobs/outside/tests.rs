@@ -184,3 +184,20 @@ fn a_hole_in_the_hull_is_closed_from_a_room_without_air() {
         engine.ecs.query::<&Blueprint>().iter(&engine.ecs).count()
     );
 }
+
+/// Planned from the far end in, so built in order they would each float
+/// loose and break up.
+#[test]
+fn a_row_of_plates_grows_out_from_the_hull() {
+    let mut engine = GameEngine::new_demo_scene();
+    let row = [3, 2, 1].map(|out| (STATION_MIN_X - out, PLACE.1));
+    for at in row {
+        plan(&mut engine, at, floor());
+    }
+    let laid = |e: &GameEngine| row.iter().all(|&at| tile(e, at) == TileKind::Subfloor);
+    assert!(until(&mut engine, 9000, laid));
+    // What goes on a plate is brought to it from inside.
+    plan(&mut engine, row[0], SiteAction::Build(Structure::Floor));
+    let floored = |e: &GameEngine| tile(e, row[0]) == TileKind::Floor;
+    assert!(until(&mut engine, 3000, floored));
+}

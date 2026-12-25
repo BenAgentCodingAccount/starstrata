@@ -360,7 +360,7 @@ fn snapshot_site_menu_cancel_row_when_site_present() {
 }
 
 #[test]
-fn snapshot_site_menu_only_subfloor_on_bare_space() {
+fn snapshot_site_menu_on_bare_space() {
     let mut engine = test_room_engine();
     engine
         .tile_map_mut()
@@ -368,7 +368,7 @@ fn snapshot_site_menu_only_subfloor_on_bare_space() {
         .expect("space tile in bounds");
     let snapshot = build_snapshot(&engine);
     let labels: Vec<String> = snapshot.site_menu.iter().map(|r| r.label.clone()).collect();
-    assert_eq!(labels, vec!["Subfloor"]);
+    assert_eq!(labels, vec!["Subfloor", "Ship frame"]);
 }
 
 #[test]

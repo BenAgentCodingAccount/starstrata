@@ -230,6 +230,8 @@ pub struct GridRecord {
     pub owner: crate::game::grid::GridOwner,
     /// Whether its mining modules are switched on. SAVE_VERSION 75+.
     pub mining_on: bool,
+    /// Whether it is a ship not launched yet.
+    pub unfinished: bool,
     /// Its pipes and tanks in nets, with their gas. SAVE_VERSION 91+.
     pub pipes: Vec<crate::game::pipes::PipeNet>,
     /// What it is called, empty for none. SAVE_VERSION 65+.
@@ -392,6 +394,7 @@ mod tests {
                 lowest: 0,
                 owner: crate::game::grid::GridOwner::Player,
                 mining_on: false,
+                unfinished: false,
                 pipes: Vec::new(),
                 name: String::new(),
                 levels: vec![LevelRecord {

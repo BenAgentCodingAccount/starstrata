@@ -357,6 +357,18 @@ pub fn tile_fire(world: &mut World, at: Position, name: Option<&str>, what: Fire
     happened(world, at, Topic::Other, tone, text);
 }
 
+/// A ship's frame was built.
+pub fn ship_begun(world: &mut World, at: Position, name: &str) {
+    let text = format!("A ship's frame is docked: the {name} can be built");
+    happened(world, at, Topic::Other, Tone::Good, text);
+}
+
+/// A ship was launched.
+pub fn ship_launched(world: &mut World, at: Position, name: &str) {
+    let text = format!("The {name} is launched, and flies from its helm");
+    happened(world, at, Topic::Other, Tone::Good, text);
+}
+
 /// What a trader's ship does.
 pub fn trader(world: &mut World, text: &str) {
     sensors(world, Tone::Plain, text.to_string(), Vec::new());

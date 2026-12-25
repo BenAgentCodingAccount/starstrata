@@ -30,7 +30,7 @@ use bevy_ecs::entity::Entity;
 use super::super::engine::GameEngine;
 use crate::game::allegiance::allegiance_of;
 use crate::game::atmosphere::{holds_air, Gas};
-use crate::game::grid::{GridId, GridOwner};
+use crate::game::grid::{Grid, GridId, GridOwner};
 use crate::game::medical::{Body, Stage};
 use crate::game::people::people;
 use crate::game::power::fault::ReactorFault;
@@ -136,7 +136,7 @@ impl GameEngine {
 
     /// The first tile that holds air on the player's grids whose air is
     /// `kind` (vacuum or too much carbon dioxide), but for plates out on the
-    /// hull ([`is_shut_in`]).
+    /// hull ([`is_shut_in`]), and a ship still being built.
     fn bad_air(&self, kind: AlertKind) -> Option<Position> {
         let medical = &self.defs().medical;
         let bad = |air: crate::game::atmosphere::GasMix| match kind {
@@ -152,7 +152,8 @@ impl GameEngine {
                     > 0
             }
         };
-        for grid in self.grids().iter().filter(|g| g.owner.is_player()) {
+        let ours = |g: &&Grid| g.owner.is_player() && !g.unfinished;
+        for grid in self.grids().iter().filter(ours) {
             for (z, level) in grid.levels.iter() {
                 let map = &level.tile_map;
                 for y in 0..map.height() {

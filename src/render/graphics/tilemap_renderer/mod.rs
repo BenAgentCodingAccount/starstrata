@@ -523,6 +523,12 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Engine #D2783C
                 TileStyle::Solid(Color {
+                    r: 120,
+                    g: 150,
+                    b: 190,
+                    a: 255,
+                }), // ShipFrame #7896BE
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

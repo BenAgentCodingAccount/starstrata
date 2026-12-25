@@ -121,3 +121,16 @@ def engine(c, h):
     c.add(ellipse(16, 28.2, 9.6, 2.6), GUN, 3, round=1)
     c.flat(ellipse(16, 28.4, 7.4, 1.6), on(BLUE[5]))
     c.view()
+
+
+def ship_frame(c):
+    """A new ship's first piece: girders round its airlock."""
+    for x, y in ((2, 2), (22, 2), (2, 22), (22, 22)):
+        c.add(box(x, y, x + 8, y + 8, 1), STEEL, 4, round=1.4)
+        c.flat(circle(x + 4, y + 4, 1), GUN[1])
+    for a, b in (((10, 6), (22, 6)), ((10, 26), (22, 26)), ((6, 10), (6, 22)), ((26, 10), (26, 22))):
+        c.add(line(*a, *b, 1.7), STEEL, 4, round=1)
+    c.add(box(9.4, 9.4, 22.6, 22.6, 1.6), ORANGE, 3, round=1.6)
+    c.add(box(12, 12, 20, 20, 1), GUN, 3, round=1.2)
+    c.flat(box(14.6, 13.4, 17.4, 18.6), YELLOW[4])
+    c.flat(box(13.4, 14.6, 18.6, 17.4), YELLOW[4])

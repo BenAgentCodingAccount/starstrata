@@ -301,6 +301,52 @@ impl Shown {
         }
     }
 
+    /// A ship being built west of the station: its hull closed, with a helm,
+    /// a second airlock and an engine, and the next plans on it.
+    fn ship_hull(&mut self) {
+        use starstrata::game::construction::{SiteAction, Structure as B};
+        use starstrata::game::world::{Heading, TileKind as T};
+        self.free();
+        let at = Position::primary(61, 90);
+        self.engine
+            .place_line(at, at, SiteAction::Build(B::ShipFrame), None);
+        let begun = |g: &&starstrata::game::Grid| g.unfinished;
+        while self.engine.grids().iter().find(begun).is_none() {
+            self.engine.tick();
+        }
+        let ship = self.engine.grids().iter().find(begun).unwrap().id;
+        let link = self.engine.grids().docks.parent_link(ship).unwrap();
+        let (x, y) = link.child.tile;
+        let grid = self.engine.grids_mut().get_mut(ship).unwrap();
+        let map = &mut grid.level_mut(0).unwrap().tile_map;
+        for (c, r) in (x - 8..=x).flat_map(|c| (y - 3..=y + 3).map(move |r| (c, r))) {
+            let edge = c == x - 8 || c == x || r == y - 3 || r == y + 3;
+            if (c, r) != (x, y) {
+                map.set_subfloor(c, r, true).unwrap();
+                let kind = if edge { T::Wall } else { T::Floor };
+                map.set_tile(c, r, kind).unwrap();
+            }
+        }
+        map.set_tile(x - 8, y, T::Airlock).unwrap();
+        map.set_tile(x - 7, y - 2, T::Helm).unwrap();
+        map.set_tile(x - 5, y + 4, T::Engine).unwrap();
+        map.set_heading(x - 5, y + 4, Heading::S).unwrap();
+        self.engine.tick();
+        assert!(self.engine.look_at_grid(ship));
+        let next = [(x - 3, B::Bunk), (x - 2, B::Storage), (x - 1, B::Table)];
+        for (c, what) in next {
+            let at = Position::new(ship, c, y - 2, 0);
+            let planned = self
+                .engine
+                .place_line(at, at, SiteAction::Build(what), None);
+            assert_eq!(planned, 1);
+        }
+        glue::start_camera(&mut self.backend, &self.engine);
+        let cam = glue::camera(&mut self.backend).unwrap();
+        cam.set_zoom(44.0);
+        cam.set_position(f32::from(x) - 3.0, f32::from(y) + 1.0);
+    }
+
     /// At the helm of the shuttle in space, its mining module two tiles off
     /// a wall of rock and half through the first of it.
     fn mine(&mut self) {
@@ -473,7 +519,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 77] = [
+const SCENES: [Scene; 79] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -547,6 +593,14 @@ const SCENES: [Scene; 77] = [
         let deal = [(4, -20), (5, 50), (6, -3)];
         let screen = super::screens::TradeScreen::open(&s.engine).unwrap();
         s.ui.screens.push(screen.with(&deal));
+    }),
+    // A ship being built: its hull closed, and what it still needs.
+    ("ship", |s| {
+        s.ship_hull();
+    }),
+    ("ship-window", |s| {
+        s.ship_hull();
+        s.ui.screens.push(super::screens::ShipScreen::default());
     }),
     // A lifeboat, its people waiting to be found.
     ("beacon", |s| {

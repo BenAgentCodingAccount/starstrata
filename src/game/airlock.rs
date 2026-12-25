@@ -2,7 +2,8 @@
 //! through and seal it again behind them, as they do a door
 //! (`crate::game::systems::crew`).
 //!
-//! - A docked port's ([`crate::game::dock::sealed_docked_airlock`]).
+//! - A docked port's ([`crate::game::dock::sealed_docked_airlock`]), unless
+//!   that would let the air out into a ship with none.
 //! - One inside a hull, while the air on both sides is safe for someone in
 //!   plain clothes ([`safe_inside`]). One that would let a room's air out,
 //!   onto space or into a room without any, stays shut to them: only someone in
@@ -11,7 +12,7 @@
 
 use crate::game::atmosphere::holds_air;
 use crate::game::defs::Defs;
-use crate::game::dock::{open_docked_airlocks, sealed_docked_airlock};
+use crate::game::dock::{lets_air_out, open_docked_airlocks, sealed_docked_airlock};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
 use crate::game::medical::hazard::safe_unsuited;
@@ -30,7 +31,10 @@ pub fn crew_would_open(grids: &Grids, defs: &Defs, at: Position) -> bool {
 /// the port across). Returns what was unsealed, to be sealed again behind
 /// them; empty for anything else.
 pub fn open_for_crew(grids: &mut Grids, defs: &Defs, at: Position) -> Vec<Position> {
-    if grids.docks.link_at(at).is_some() {
+    if let Some(link) = grids.docks.link_at(at) {
+        if lets_air_out(grids, link) {
+            return Vec::new();
+        }
         return open_docked_airlocks(grids, at);
     }
     if !crew_would_open(grids, defs, at) {

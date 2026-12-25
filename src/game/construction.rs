@@ -63,11 +63,12 @@ pub enum Structure {
     WaterTank,
     Stove,
     Engine,
+    ShipFrame,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 49] = [
+    pub const ALL: [Structure; 50] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -117,6 +118,7 @@ impl Structure {
         Structure::WaterTank,
         Structure::Stove,
         Structure::Engine,
+        Structure::ShipFrame,
     ];
 }
 
@@ -643,7 +645,8 @@ mod tests {
         let mut map = TileMap::new(4, 4);
         let _ = map.set_tile(1, 1, TileKind::Space);
         let opts = site_options(crate::game::defs::Defs::builtin(), &map, 1, 1);
-        assert_eq!(opts, vec![SiteAction::Build(Structure::Subfloor)]);
+        let options = [Structure::Subfloor, Structure::ShipFrame];
+        assert_eq!(opts, options.map(SiteAction::Build));
     }
 
     #[test]

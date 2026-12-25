@@ -4,6 +4,7 @@
 use crate::game::construction::is_built;
 use crate::game::defs::{Defs, RoomPart};
 use crate::game::grid::Grid;
+use crate::game::heading::Heading;
 use crate::game::world::{Position, TileKind, Underlay};
 
 /// What a tile's kind means for holding things up.
@@ -25,6 +26,24 @@ fn holds(defs: &Defs, kind: TileKind) -> Holds {
             || matches!(kind, TileKind::Ladder | TileKind::CableRiser),
         fixed: solid && !is_built(defs, kind),
     }
+}
+
+/// Whether what is built on `at` would be joined to something: there is a
+/// tile there already, or one beside, below or above it. Built with nothing
+/// round it, it is a piece of its own, and breaks up at once.
+pub fn is_joined(grid: &Grid, defs: &Defs, at: Position) -> bool {
+    let look = |(x, y): (u16, u16), z: i16| {
+        let kind = grid.level(z).and_then(|l| l.tile_map.tile(x, y));
+        kind.map(|kind| holds(defs, kind))
+    };
+    let solid = |place, z| look(place, z).is_some_and(|h: Holds| h.solid);
+    let mut beside = Heading::ALL
+        .into_iter()
+        .filter_map(|way| way.step(at.x, at.y));
+    solid(at.xy(), at.z)
+        || beside.any(|place| solid(place, at.z))
+        || look(at.xy(), at.z - 1).is_some_and(|h| h.up)
+        || solid(at.xy(), at.z + 1)
 }
 
 /// One piece: tiles joined to each other and to nothing else.

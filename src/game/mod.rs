@@ -69,6 +69,7 @@ pub mod routine;
 pub mod schedule;
 pub mod sector;
 pub mod sensors;
+pub mod shipyard;
 pub mod sight;
 pub mod signals;
 pub mod skills;

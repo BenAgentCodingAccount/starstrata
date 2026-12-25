@@ -392,7 +392,7 @@ pub fn find_nearest_out(
 
 /// The search behind [`find_nearest_avoiding`], from `start`; `out` as in
 /// [`find_path_out`].
-fn find_nearest(
+pub(crate) fn find_nearest(
     grids: &Grids,
     defs: &Defs,
     (start, out): (Position, bool),
