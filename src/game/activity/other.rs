@@ -252,6 +252,37 @@ fn sensors(world: &mut World, tone: Tone, text: String, at: Vec<Position>) {
     tell(world, news);
 }
 
+/// Raiders in `ship` are on their way to `target`.
+pub fn raid_coming(world: &mut World, grids: &Grids, ship: GridId, target: GridId) {
+    let text = format!("A raider craft is heading for {}", grid_name(grids, target));
+    let middle = Position::new(ship, 2, 3, 0);
+    sensors(world, Tone::Bad, text, vec![middle]);
+}
+
+/// Raiders are cutting through the wall at `at`.
+pub fn raid_cutting(world: &mut World, grids: &Grids, at: Position) {
+    let hull = grid_name(grids, at.grid);
+    let text = format!("Raiders are cutting through the hull of {hull}{PLACE}");
+    sensors(world, Tone::Bad, text, vec![at]);
+}
+
+/// Raiders docked at `at` and are coming aboard.
+pub fn raid_aboard(world: &mut World, grids: &Grids, at: Position) {
+    let hull = grid_name(grids, at.grid);
+    sensors(
+        world,
+        Tone::Bad,
+        format!("Raiders are boarding {hull}{PLACE}"),
+        vec![at],
+    );
+}
+
+/// The raiders are all down.
+pub fn raid_beaten(world: &mut World) {
+    let text = "The raiders are beaten. Their craft is yours".to_string();
+    sensors(world, Tone::Good, text, Vec::new());
+}
+
 /// `item`, loose at `at`, caught fire or stopped burning.
 pub fn fire(world: &mut World, item: Entity, at: Position, what: Fire) {
     let defs = world.resource::<Defs>();

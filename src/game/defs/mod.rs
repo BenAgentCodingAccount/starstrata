@@ -66,6 +66,7 @@ mod slots;
 mod stockpiles;
 mod subfloor;
 mod surgery;
+mod threats;
 mod toughness;
 mod turrets;
 mod wound_care;
@@ -117,6 +118,7 @@ pub use slots::{SlotDef, SlotFit};
 pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
+pub use threats::{RaidDef, ThreatsDef};
 pub use toughness::Toughness;
 pub use turrets::TurretDef;
 pub use wound_care::WoundCareDef;
@@ -522,6 +524,8 @@ pub struct Defs {
     pub hitbox: HitboxDef,
     /// The rules of fire.
     pub fire: FireDef,
+    /// What comes for the player, and how hard (`threats.ron`).
+    pub threats: ThreatsDef,
     /// What each kind of stockpile takes, one per `StockpileFilter`.
     pub stockpiles: Vec<StockpileDef>,
     /// Starting skill levels and the rules of skilled work.
@@ -544,7 +548,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 31] = [
+const BUILTIN: [(&str, &str); 32] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -616,6 +620,10 @@ const BUILTIN: [(&str, &str); 31] = [
     ),
     ("fire.ron", include_str!("../../../assets/defs/fire.ron")),
     (
+        "threats.ron",
+        include_str!("../../../assets/defs/threats.ron"),
+    ),
+    (
         "stockpiles.ron",
         include_str!("../../../assets/defs/stockpiles.ron"),
     ),
@@ -668,7 +676,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `paint.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`,
+    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `stockpiles.ron`, `skills.ron`,
     /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
@@ -710,6 +718,7 @@ impl Defs {
             handling: one("handling.ron", &text)?,
             hitbox: one("hitbox.ron", &text)?,
             fire: one("fire.ron", &text)?,
+            threats: one("threats.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
             refining: one("refining.ron", &text)?,
@@ -821,6 +830,7 @@ impl Defs {
         self.validate_handling()?;
         self.validate_hitbox()?;
         self.validate_fire()?;
+        self.validate_threats()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

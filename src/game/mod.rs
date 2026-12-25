@@ -59,6 +59,7 @@ pub mod persistence;
 pub mod pipes;
 pub mod power;
 pub mod pull;
+pub mod raid;
 pub mod read;
 pub mod refining;
 pub mod repair;

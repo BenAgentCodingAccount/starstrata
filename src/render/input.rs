@@ -91,6 +91,8 @@ pub enum StarstrataInput {
     DebugHurt,
     /// Debug: heal the player whole (F9)
     DebugHeal,
+    /// Debug: a raider ship comes for the station (F12)
+    DebugRaidShip,
     /// Debug: bring in three armed raiders near the player's people (F10)
     DebugSpawnRaiders,
     /// Debug: set a box alight ahead of the player (F11)
@@ -264,6 +266,7 @@ pub fn map_key(key: KeyEvent) -> Option<StarstrataInput> {
         KeyCode::F(8) => Some(StarstrataInput::DebugHurt),
         KeyCode::F(9) => Some(StarstrataInput::DebugHeal),
         KeyCode::F(10) => Some(StarstrataInput::DebugSpawnRaiders),
+        KeyCode::F(12) => Some(StarstrataInput::DebugRaidShip),
         KeyCode::F(11) => Some(StarstrataInput::DebugStartFire),
         KeyCode::Char('[') => Some(StarstrataInput::LookAtGrid { forward: false }),
         KeyCode::Char(']') => Some(StarstrataInput::LookAtGrid { forward: true }),

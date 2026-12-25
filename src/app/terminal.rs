@@ -110,6 +110,9 @@ pub(crate) fn run_terminal_loop(
                 StarstrataInput::DebugSpawnRaiders => {
                     engine.debug_spawn_raiders();
                 }
+                StarstrataInput::DebugRaidShip => {
+                    engine.debug_raid_ship();
+                }
                 StarstrataInput::DebugStartFire => {
                     engine.debug_start_fire();
                 }

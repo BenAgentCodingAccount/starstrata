@@ -74,7 +74,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Toggle path debug view (F4) | — | `F4` |
 | Cycle atmosphere overlay (F5) | — | `F5` |
 | Activity log | — | `L` |
-| Debug: lighting (F6), board the next grid (F7), hurt (F8) or heal (F9) yourself, bring in raiders (F10), start a fire (F11) | — | `F6` to `F11`; raiders and fires work in the free camera too |
+| Debug: lighting (F6), board the next grid (F7), hurt (F8) or heal (F9) yourself, bring in raiders (F10), start a fire (F11), send a raider ship (F12) | — | `F6` to `F12`; raiders and fires work in the free camera too |
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
@@ -270,7 +270,7 @@ Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` bring
 
 The free camera's **Alarm** (`U`) calls everyone off their work. Those with Combat 2 or more fetch a gun, armour and magazines (from the armoury, some 20 seconds) and go for any enemy aboard; the others shelter in the dormitory. Fires and the hurt are still seen to. The button is red while it is on; **All clear** ends it, and they put the arms back.
 
-With people selected, right click an enemy to send the armed ones after them. The right-click menu's **Fight...** page has *Hold this spot* (stay there and shoot at what comes in sight), *Take up arms* (get armed without an alarm, and stay so) and *Put the arms away*. Try it with `F10`, which brings in raiders. How it works: `docs/design/alarm.md`.
+With people selected, right click an enemy to send the armed ones after them. The right-click menu's **Fight...** page has *Hold this spot* (stay there and shoot at what comes in sight), *Take up arms* (get armed without an alarm, and stay so) and *Put the arms away*. Try it with `F10`, which brings in raiders, or `F12`, which sends four in a craft of their own: it is seen about 24 seconds out, docks at a free airlock or cuts through an outer wall, and they board. Beat them and the craft is yours (`docs/design/raids.md`). How it works: `docs/design/alarm.md`.
 
 **Fire:** F11 sets a box alight. It spreads to bunks, beds, tables, crops and loose items within two tiles; a room is lost in about two minutes, and a red FIRE alert shows. Reactors going wrong, machines breaking and laser shots start fires too (`docs/design/fire.md`). Crew fetch fire extinguishers and put it out in some 15 seconds; possessing someone, click the fire with an extinguisher in the active hand. What burns has moving flames and smoke over it and lights the room a flickering orange, with walls keeping the light in. What has burnt some and gone out is charred black. The tooltip says "(on fire)" or "(charred)".
 

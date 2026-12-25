@@ -169,6 +169,13 @@ pub fn drop_broken_links(grids: &mut Grids) -> Vec<DockLink> {
 /// outside sides are now covered.
 pub fn dock(grids: &mut Grids, ship: GridId) -> Result<DockLink, &'static str> {
     let link = find_dock(grids, ship)?;
+    join(grids, link)?;
+    Ok(link)
+}
+
+/// Dock by `link`: add it and snap the ship's tree into place. The caller
+/// has made sure both ports are there and nothing overlaps.
+pub(crate) fn join(grids: &mut Grids, link: DockLink) -> Result<(), &'static str> {
     grids.docks.add(link)?;
     update_transforms(grids);
     for side in [link.parent, link.child] {
@@ -176,7 +183,7 @@ pub fn dock(grids: &mut Grids, ship: GridId) -> Result<DockLink, &'static str> {
             level.atmos.notify_tile_change();
         }
     }
-    Ok(link)
+    Ok(())
 }
 
 /// Undock `ship` from its parent. Refused while `occupied` reports either

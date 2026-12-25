@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 69] = [
+const SCENES: [Scene; 70] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -505,6 +505,16 @@ const SCENES: [Scene; 69] = [
         for _ in 0..40 {
             s.engine.tick();
         }
+    }),
+    ("raid", |s| {
+        s.free();
+        s.engine.debug_raid_ship();
+        for _ in 0..215 {
+            s.engine.tick();
+        }
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(32.0);
+        cam.set_position(60.0, 90.0);
     }),
     ("fire", |s| {
         s.engine.debug_start_fire();

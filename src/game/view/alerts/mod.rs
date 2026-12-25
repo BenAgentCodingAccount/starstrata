@@ -189,6 +189,10 @@ impl GameEngine {
 
     fn hostile_near(&self) -> Option<Position> {
         let docks = &self.grids().docks;
+        let coming = |grid| {
+            let raids = crate::game::raid::raids(&self.ecs);
+            raids.iter().any(|r| r.ship == grid)
+        };
         let bodies = self.bodies();
         let ours: Vec<GridId> = bodies
             .iter()
@@ -198,7 +202,7 @@ impl GameEngine {
         bodies
             .iter()
             .filter(|b| b.2.is_hostile_to(GridOwner::Player) && !b.4)
-            .find(|b| ours.contains(&docks.root(b.1.grid)))
+            .find(|b| ours.contains(&docks.root(b.1.grid)) || coming(b.1.grid))
             .map(|b| b.1)
     }
 

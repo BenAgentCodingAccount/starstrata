@@ -392,7 +392,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for fires on tiles, spreading, sparks.
 /// Updated for fire extinguishers and crew who use them.
 /// Updated for The alarm, and orders to attack, hold and take up arms.
-const DEMO_SCENE_HASH_1000: u64 = 12544962340203650515;
+/// Updated for raids under way (SimState::raids), threats.ron.
+const DEMO_SCENE_HASH_1000: u64 = 7227168830763014693;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -628,7 +629,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for fires on tiles, spreading, sparks.
 /// Updated for fire extinguishers and crew who use them.
 /// Updated for The alarm, and orders to attack, hold and take up arms.
-const DEMO_CREW_HASH_3000: u64 = 5908434976541922334;
+/// Updated for raids under way (SimState::raids), threats.ron.
+const DEMO_CREW_HASH_3000: u64 = 8284670852741821500;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -870,6 +872,7 @@ fn load_old_version_fails_with_version_error() {
         docks: vec![],
         entities: vec![],
         activity: Default::default(),
+        raids: Default::default(),
         alarm: false,
         system_map: Default::default(),
         input_buffer: vec![],

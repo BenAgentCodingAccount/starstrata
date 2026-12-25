@@ -34,6 +34,18 @@ impl GameEngine {
         places.len()
     }
 
+    /// Debug: a raider ship comes for the station whose people are most.
+    /// Returns it, or `None` with no way in.
+    pub fn debug_raid_ship(&mut self) -> Option<crate::game::grid::GridId> {
+        let near = self.player().or_else(|| self.first_person())?;
+        let grid = self.ecs.get::<Position>(near)?.grid;
+        let people = self.defs().threats.raid.people;
+        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
+            let target = grids.docks.root(grid);
+            crate::game::raid::launch(world, grids, target, people)
+        })
+    }
+
     /// Debug: a burning box on the tile ahead of the possessed person
     /// (else the first of the player's people), or under them when
     /// nobody can stand ahead. Returns where, if anyone was there.

@@ -31,6 +31,7 @@ pub const TURN_RATE: i16 = 546;
 ///   the turn rate. A grid with no pilot, a grid docked to a parent, and a
 ///   grid whose dock tree holds an anchored grid get a zero velocity.
 ///   There is no inertia yet: the velocity is the controls, each tick.
+/// - Raiders' ships on their way get theirs ([`crate::game::raid::steer`]).
 /// - Each grid with a velocity moves by it, stopping at contact with any
 ///   other grid ([`crate::game::collision::fly`]); its velocity becomes the
 ///   move it really made. Each hit adds two [`TileImpacts`] (one per tile)
@@ -89,6 +90,7 @@ pub fn flight_system(world: &mut World) {
             grid.velocity.y += vy;
             grid.velocity.angle = grid.velocity.angle.wrapping_add(turn);
         }
+        crate::game::raid::steer(world, grids);
         // Move, stopping at contact; the velocity becomes the move made.
         let collides = crate::game::collision::collides_by_kind(world.resource::<Defs>());
         let (impacts, stopped) = crate::game::collision::fly(grids, &collides);

@@ -1,0 +1,13 @@
+// What comes for the player, and how hard. The game's difficulty is in these
+// numbers alone: what threatens you, how often and how many, never how much a
+// hit hurts or how fast people work.
+//
+//   raid: raiders in a ship of their own (docs/design/raids.md):
+//     people:     how many are in it (at most 7)
+//     from_tiles: how far out it is first seen, in tiles
+//     speed:      how far it moves a tick, in 1/65536 tiles (16384 is 2.5
+//                 tiles a second)
+//     cut_ticks:  how long they cut at a wall when no airlock is free
+(
+    raid: (people: 4, from_tiles: 60, speed: 16384, cut_ticks: 150),
+)
