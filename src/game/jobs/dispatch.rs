@@ -30,6 +30,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
         .copied()
         .filter(|&who| is_free(world, who))
         .collect();
+    super::firefight::assign(world, grids, people, &mut free);
     super::care::assign(world, grids, people, &mut free);
     super::meals::assign(world, grids, people, &mut free);
     // Materials in their hands go to what lacks them before anyone fetches

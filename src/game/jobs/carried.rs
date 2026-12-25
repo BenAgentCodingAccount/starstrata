@@ -18,6 +18,7 @@ use super::{board, in_hazard, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER}
 use crate::game::blueprint::unclaimed_missing;
 use crate::game::defs::StockpileFilter;
 use crate::game::equipment::{rules, Equipment};
+use crate::game::fire::extinguish;
 use crate::game::grid::Grids;
 use crate::game::pawn_orders::steps_to;
 use crate::game::read;
@@ -26,7 +27,7 @@ use crate::game::storage::stockpile::Stockpiles;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::Defs;
 
-/// The materials and fuel in `who`'s hands that nobody claimed: `(stack,
+/// The materials, fuel and fire extinguishers in `who`'s hands that nobody claimed: `(stack,
 /// its PersistId)`, the active hand first.
 fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
     let Some(equipment) = world.get::<Equipment>(who) else {
@@ -36,8 +37,9 @@ fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
     let spare = |item: Entity| {
         let kind = world.get::<Item>(item)?.item_type_id;
         let group = defs.resource_category(kind);
-        let ours = matches!(group, StockpileFilter::Materials | StockpileFilter::Fuel)
-            && world.get::<ReservedFor>(item).is_none();
+        let put_away = matches!(group, StockpileFilter::Materials | StockpileFilter::Fuel)
+            || extinguish::is_extinguisher(world, item);
+        let ours = put_away && world.get::<ReservedFor>(item).is_none();
         ours.then_some((item, world.get::<PersistId>(item)?.0))
     };
     equipment
@@ -101,11 +103,16 @@ fn wanted_by(world: &World, grids: &Grids, who: Entity, item: Entity, id: u64) -
 pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) -> Option<Stockpiles> {
     // Surveyed when first needed, then kept up with what is sent there.
     let mut piles = None;
+    let alight = !extinguish::on_players_grids(world, grids).is_empty();
     free.retain(|&who| {
         let Some(&here) = world.get::<Position>(who) else {
             return true;
         };
         for (item, id) in in_hands(world, who) {
+            // Kept at hand until the fires are out.
+            if alight && extinguish::is_extinguisher(world, item) {
+                continue;
+            }
             let target = piles
                 .get_or_insert_with(|| super::tidy::surveyed(world, grids))
                 .target(world, grids, item, here)

@@ -286,6 +286,12 @@ pub fn tile_fire(world: &mut World, at: Position, name: Option<&str>, what: Fire
     happened(world, at, Topic::Other, tone, text);
 }
 
+/// `who` put out a fire at `at`.
+pub fn put_out(world: &mut World, who: Entity, at: Position) {
+    let text = format!("{} put out a fire{PLACE}", full_name(world, who));
+    happened(world, at, Topic::Other, Tone::Good, text);
+}
+
 /// The object of `kind` at `at` went wrong.
 pub fn fault(world: &mut World, at: Position, kind: u16) {
     let defs = world.resource::<Defs>();

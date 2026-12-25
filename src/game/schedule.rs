@@ -110,6 +110,7 @@ pub(crate) fn default_schedule() -> Schedule {
             // (`crate::game::fire`). (Nested: at most 20 a tuple.)
             (
                 atmosphere_system.run_if(every_nth_tick(ATMOS_TICK_INTERVAL)),
+                crate::game::fire::extinguish::spray_system,
                 crate::game::fire::fire_system,
             )
                 .chain(),

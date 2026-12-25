@@ -262,6 +262,8 @@
     (id: 130, name: "Chilli Stew", sprite: "entities/items/chilli_stew", held_sprite: "entities/held/chilli_stew", max_stack: 10, mass_g: 400, volume_ml: 500, tags: ["food"], food: Some((feeds: 900, ticks: 60, taste: 3, boost: Some((Steady, 600)))), burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
     (id: 131, name: "Pizza", sprite: "entities/items/pizza", held_sprite: "entities/held/pizza", max_stack: 10, mass_g: 350, volume_ml: 600, tags: ["food"], food: Some((feeds: 1000, ticks: 60, taste: 3, boost: Some((Energy, 900)))), burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
     (id: 132, name: "Strawberry Cake", sprite: "entities/items/cake", held_sprite: "entities/held/cake", max_stack: 10, mass_g: 250, volume_ml: 400, tags: ["food"], food: Some((feeds: 700, ticks: 60, taste: 3, boost: Some((Mending, 600)))), burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
+    // Puts out fires (fire.ron).
+    (id: 135, name: "Fire Extinguisher", sprite: "entities/items/extinguisher", held_sprite: "entities/held/extinguisher", max_stack: 1, mass_g: 3000, volume_ml: 3000, tags: ["tool"]),
     // ID cards with the title of a crew role (outfits.ron).
     (id: 102, name: "Engineer ID", sprite: "entities/items/id_card_engineer", worn_sprite: "entities/worn/id_card_engineer", held_sprite: "entities/held/id_card_engineer", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 103, name: "Cargo ID", sprite: "entities/items/id_card_cargo", worn_sprite: "entities/worn/id_card_cargo", held_sprite: "entities/held/id_card_cargo", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
