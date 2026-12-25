@@ -295,6 +295,7 @@ impl GameEngine {
         crate::game::demo_scene::stock_shuttle(&mut engine.ecs, shuttle);
         crate::game::demo_scene::stock_derelict(&mut engine.ecs, derelict);
         engine.mark_demo_stockpiles(shuttle);
+        engine.charge_air_pipes();
         engine.rebuild_power_status();
         engine.rebuild_light_map();
         engine
@@ -305,6 +306,15 @@ impl GameEngine {
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
             crate::game::front::turn_to_open(world.resource::<crate::game::Defs>(), grids);
             crate::game::storage::note_kinds(world, grids);
+        });
+    }
+
+    /// Fill the pipes every air supply feeds, as if it had run for long.
+    fn charge_air_pipes(&mut self) {
+        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
+            for grid in grids.iter_mut() {
+                crate::game::pipes::charge(world.resource::<crate::game::Defs>(), grid);
+            }
         });
     }
 

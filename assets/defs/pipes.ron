@@ -11,6 +11,11 @@
 //     kpa:       the pressure it fills to as it is built
 //     gas:       Some(gas): it moves only that one, as it is built; which
 //                can be set in its window. None: all of them (default)
+//     behind:    the pipe layer (1 to 5) it joins behind it, or a vent
+//                around it, when there is one of it; else the lowest there
+//                is (default None: always the lowest). Good air goes in the
+//                blue pipe, layer 1, stale air in the orange, layer 4
+//     ahead:     the one it joins ahead, or an intake around it
 //     makes:     the most fresh air it makes in a tick when what comes in
 //                is too little (default 0)
 //     cleans:    it turns the carbon dioxide that comes in into oxygen
@@ -23,8 +28,8 @@
     movers: [
         (kind: GasPump, per_tick: 40000, kpa: 500),
         (kind: GasFilter, per_tick: 40000, kpa: 500, gas: Some(CO2)),
-        (kind: AirVent, per_tick: 20000, kpa: 101),
-        (kind: AirIntake, per_tick: 2000, kpa: 500, gas: Some(CO2)),
-        (kind: AirSupply, per_tick: 80000, kpa: 300, makes: 20000, cleans: true),
+        (kind: AirVent, per_tick: 20000, kpa: 101, behind: Some(1)),
+        (kind: AirIntake, per_tick: 2000, kpa: 500, gas: Some(CO2), ahead: Some(4)),
+        (kind: AirSupply, per_tick: 80000, kpa: 300, behind: Some(4), ahead: Some(1), makes: 20000, cleans: true),
     ],
 )

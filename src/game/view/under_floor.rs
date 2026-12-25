@@ -87,14 +87,15 @@ mod tests {
         assert!(engine.can_look_under(at, false));
         engine.tick();
         let seen = engine.under_floor(at);
-        let kinds: Vec<_> = seen.iter().map(|t| t.kind).collect();
+        let cables = seen.iter().filter(|t| t.kind.power_layer().is_some());
+        let kinds: Vec<_> = cables.clone().map(|t| t.kind).collect();
         use SubfloorKind::{Cable, Cable2, Cable3};
         assert_eq!(
             kinds,
             [Cable, Cable2, Cable3],
             "the station's own is there too"
         );
-        let nets: Vec<_> = seen.iter().map(|t| t.network.unwrap().index).collect();
+        let nets: Vec<_> = cables.map(|t| t.network.unwrap().index).collect();
         assert!(nets[0] != nets[1] && nets[1] != nets[2] && nets[0] != nets[2]);
     }
 

@@ -88,7 +88,7 @@ fn every_light_and_machine_is_powered_with_power_to_spare() {
     }
 }
 
-/// Every scrubber and oxygen generator in the demo has power, and there are
+/// Every vent, intake, air supply and oxygen generator in the demo has power, and there are
 /// some on each level of the station that people use.
 #[test]
 fn every_life_support_tile_has_power() {
@@ -100,7 +100,8 @@ fn every_life_support_tile_has_power() {
             for y in 0..level.tile_map.height() {
                 for x in 0..level.tile_map.width() {
                     let kind = level.tile_map.tile(x, y).unwrap();
-                    if engine.defs().tile(kind).life_support.is_none() {
+                    let piped = crate::game::pipes::MOVERS.contains(&kind);
+                    if !piped && engine.defs().tile(kind).life_support.is_none() {
                         continue;
                     }
                     let powered = level.power.powered.binary_search(&(x, y)).is_ok();
@@ -173,4 +174,27 @@ fn the_station_holds_a_full_load_of_fuel_for_every_reactor() {
     };
     let needed: u32 = reactors.iter().map(|f| f.capacity / f.per_item).sum();
     assert!(held(reactors[0].item) >= needed);
+}
+
+/// Every vent of the demo gives air from a pipe an air supply feeds, and
+/// every intake's pipe goes back to one.
+#[test]
+fn every_vent_and_intake_is_piped_to_an_air_supply() {
+    let mut engine = GameEngine::new_demo_scene();
+    engine.tick();
+    let mut found = [0, 0];
+    for grid in engine.grids().iter() {
+        let of = |kind| grid.pipes.devices.iter().filter(move |d| d.kind == kind);
+        for vent in of(TileKind::AirVent) {
+            let fed = of(TileKind::AirSupply).any(|s| s.to == vent.from);
+            assert!(fed, "{} level {}: {:?}", grid.name, vent.z, vent.at);
+            found[0] += 1;
+        }
+        for intake in of(TileKind::AirIntake) {
+            let back = of(TileKind::AirSupply).any(|s| s.from == intake.to);
+            assert!(back, "{} level {}: {:?}", grid.name, intake.z, intake.at);
+            found[1] += 1;
+        }
+    }
+    assert!(found[0] > 5 && found[1] > 10, "{found:?}");
 }

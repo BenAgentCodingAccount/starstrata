@@ -12,7 +12,7 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::atmosphere::MIX_INTERVAL;
-use crate::game::defs::Defs;
+use crate::game::defs::{Defs, PipesDef};
 use crate::game::grid::Grid;
 use crate::game::schedule::{with_grids, TickCount};
 use crate::game::world::TileKind;
@@ -37,11 +37,15 @@ pub struct Pipes {
     net_of: nets::NetOf,
     /// Everything that works on them.
     #[serde(skip)]
-    devices: Vec<Device>,
+    pub(crate) devices: Vec<Device>,
     /// The tiles they were found on: each level's `generation`. Emptied to
     /// have them found again.
     #[serde(skip)]
     seen: Vec<u64>,
+    /// Every node there is, each with whether it is a riser's: while these
+    /// stay, so do the nets, whatever else changes on the tiles.
+    #[serde(skip)]
+    there: Vec<(Node, bool)>,
 }
 
 impl Pipes {
@@ -59,6 +63,7 @@ impl Pipes {
     /// Have everything found again on the next tick.
     pub(super) fn look_again(&mut self) {
         self.seen.clear();
+        self.there.clear();
     }
 }
 
@@ -104,7 +109,17 @@ fn find_again(defs: &Defs, grid: &mut Grid) {
         let stands = |&(x, y): &(u16, u16)| map.tile(x, y).is_some_and(is_fitting);
         level.fittings.retain(|at, _| stands(at));
     }
-    let (mut nets, net_of) = nets::find(&grid.levels);
+    let there = nets::nodes(&grid.levels);
+    if there != grid.pipes.there || grid.pipes.net_of.is_empty() {
+        relay(def, grid, there);
+    }
+    grid.pipes.devices = fittings::find(def, &grid.levels, &grid.pipes.net_of);
+    grid.pipes.seen = seen;
+}
+
+/// The pipes changed: find the nets again.
+fn relay(def: &PipesDef, grid: &mut Grid, there: Vec<(Node, bool)>) {
+    let (mut nets, net_of) = nets::find(&grid.levels, &there);
     let old = std::mem::take(&mut grid.pipes.nets);
     for (node, gas) in nets::pass_on(def, old, &mut nets, &net_of) {
         if let Some(level) = grid.levels.get_mut(node.z) {
@@ -113,12 +128,28 @@ fn find_again(defs: &Defs, grid: &mut Grid) {
             }
         }
     }
-    grid.pipes = Pipes {
-        devices: fittings::find(def, &grid.levels, &net_of),
-        nets,
-        net_of,
-        seen,
-    };
+    grid.pipes.nets = nets;
+    grid.pipes.net_of = net_of;
+    grid.pipes.there = there;
+}
+
+/// Fill what each air supply of `grid` feeds with good air, as if it had
+/// run for long: for a scene's start.
+pub fn charge(defs: &Defs, grid: &mut Grid) {
+    find_again(defs, grid);
+    let def = &defs.pipes;
+    let pipes = &mut grid.pipes;
+    for device in &pipes.devices {
+        let (Some(mover), End::Net(net, _)) = (def.mover(device.kind), device.to) else {
+            continue;
+        };
+        let net = &mut pipes.nets[net];
+        if mover.makes > 0 && net.gas.total() == 0 {
+            let room = u64::from(crate::game::atmosphere::ROOM_TEMPERATURE);
+            let n = Gases::amount_for(u64::from(mover.kpa) * 1000, net.volume(def), room);
+            net.gas = Gases::fresh(n);
+        }
+    }
 }
 
 /// Pumps and valves at work, on the ticks the gases of the air mix

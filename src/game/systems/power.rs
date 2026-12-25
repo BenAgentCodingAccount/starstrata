@@ -412,15 +412,29 @@ mod tests {
         assert_eq!(net.supply, 19 * 20);
         // 4 machines x 8, the telescope and passive radar (3 each), the active radar (4) and
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
-        // the refinery (40), the fabricator (2), 19 scrubbers x 1 and 12 oxygen
-        // generators x 2 (the decks' too), 54 wall lights here and 19 on
+        // the refinery (40), the fabricator (2), 19 air intakes and 11 vents x 1, two air
+        // supplies x 8, an oxygen generator (2) (the decks' too), 54 wall lights here and 19 on
         // the decks x 2.
         assert_eq!(
             net.demand,
-            4 * 8 + 3 + 3 + 4 + 2 * 2 + 6 + 4 + 2 * 4 + 40 + 2 + 19 + 12 * 2 + (54 + 19) * 2
+            4 * 8
+                + 3
+                + 3
+                + 4
+                + 2 * 2
+                + 6
+                + 4
+                + 2 * 4
+                + 40
+                + 2
+                + 19
+                + 11
+                + 2 * 8
+                + 2
+                + (54 + 19) * 2
         );
-        assert_eq!((net.machines, net.powered_machines), (46, 46));
-        assert_eq!(status.powered.len(), 41);
+        assert_eq!((net.machines, net.powered_machines), (48, 48));
+        assert_eq!(status.powered.len(), 42);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

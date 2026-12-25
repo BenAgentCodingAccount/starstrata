@@ -75,33 +75,41 @@ pub struct Device {
     pub to: End,
 }
 
-/// The net a fitting joins at `(x, y)`: a tank, else the pipe of layer
-/// `chosen`, else the lowest.
-fn net_at(z: i16, net_of: &NetOf, (x, y): (u16, u16), chosen: Option<u8>) -> Option<End> {
+/// The pipe layer someone chose for a side of a fitting, and the one it
+/// joins if none is chosen and there is one.
+#[derive(Clone, Copy)]
+struct Wants {
+    chosen: Option<u8>,
+    likes: Option<u8>,
+}
+
+/// The net a fitting joins at `(x, y)`: a tank, else the pipe it `wants`,
+/// else the lowest if none is chosen.
+fn net_at(z: i16, net_of: &NetOf, (x, y): (u16, u16), wants: Wants) -> Option<End> {
     let net = |layer| {
         let net = net_of.get(&Node { z, y, x, layer })?;
         Some(End::Net(*net, layer))
     };
-    net(TANK).or_else(|| match chosen {
+    net(TANK).or_else(|| match wants.chosen {
         Some(layer) => net(layer),
-        None => super::LAYERS.into_iter().find_map(net),
+        None => wants.likes.into_iter().chain(super::LAYERS).find_map(net),
     })
 }
 
 /// What a vent at `at` joins: the pipe under it, else one beside it.
-fn piped(z: i16, net_of: &NetOf, at: (u16, u16), chosen: Option<u8>) -> End {
+fn piped(z: i16, net_of: &NetOf, at: (u16, u16), wants: Wants) -> End {
     let mut near = std::iter::once(at).chain(super::nets::beside(at));
-    near.find_map(|at| net_at(z, net_of, at, chosen))
+    near.find_map(|at| net_at(z, net_of, at, wants))
         .unwrap_or(End::Shut)
 }
 
 /// What is at `at`, beside a fitting: a net, or whatever air there is.
-fn end(level: &Level, z: i16, net_of: &NetOf, at: Option<(u16, u16)>, chosen: Option<u8>) -> End {
+fn end(level: &Level, z: i16, net_of: &NetOf, at: Option<(u16, u16)>, wants: Wants) -> End {
     let map = &level.tile_map;
     let Some((x, y)) = at.filter(|&(x, y)| map.in_bounds(x, y)) else {
         return End::Space;
     };
-    if let Some(end) = net_at(z, net_of, (x, y), chosen) {
+    if let Some(end) = net_at(z, net_of, (x, y), wants) {
         return end;
     }
     match map.tile(x, y) {
@@ -126,12 +134,21 @@ pub(super) fn find(def: &PipesDef, levels: &Levels, net_of: &NetOf) -> Vec<Devic
             let faces = map.heading(at.0, at.1);
             let side = |to: Heading| to.step(at.0, at.1);
             let room = End::Room(at.0, at.1);
+            let mover = def.mover(kind);
+            let from = Wants {
+                chosen: set.from,
+                likes: mover.and_then(|m| m.behind),
+            };
+            let to = Wants {
+                chosen: set.to,
+                likes: mover.and_then(|m| m.ahead),
+            };
             let (from, to) = match kind {
-                TileKind::AirVent => (piped(z, net_of, at, set.from), room),
-                TileKind::AirIntake => (room, piped(z, net_of, at, set.to)),
+                TileKind::AirVent => (piped(z, net_of, at, from), room),
+                TileKind::AirIntake => (room, piped(z, net_of, at, to)),
                 _ => (
-                    end(level, z, net_of, side(faces.opposite()), set.from),
-                    end(level, z, net_of, side(faces), set.to),
+                    end(level, z, net_of, side(faces.opposite()), from),
+                    end(level, z, net_of, side(faces), to),
                 ),
             };
             found.push(Device {

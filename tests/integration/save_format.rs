@@ -381,6 +381,8 @@ fn sample_defs() -> starstrata::game::Defs {
                 per_tick: 1,
                 kpa: 2,
                 gas: Some(starstrata::game::atmosphere::Gas::N2),
+                behind: Some(1),
+                ahead: Some(2),
                 makes: 3,
                 cleans: true,
             }],
@@ -1346,6 +1348,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `AirSupply`, 48, and their structures, `Fitting::gas`, `movers` in
     // `pipes.ron`
     (92, 0x01aa51e9c42dfd5b),
+    // 93: `behind` and `ahead` in `pipes.ron`; the demo's air
+    // pipes, vents, intakes and air supplies
+    (93, 0x9cf5c2a8ad196aad),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

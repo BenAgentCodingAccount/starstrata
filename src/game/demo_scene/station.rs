@@ -42,14 +42,14 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 ///   quarters (83..=95: bunks at the crew's homes, a locker each, a mess
 ///   table, the stairs up at (84, 85), the riser to the lounge), medbay (97..=107,
 ///   behind its door: two medical beds with an IV stand between them, a
-///   sleeper, a body scanner, an operating table, stocked storage units),
+///   sleeper, a body scanner, an oxygen generator to fill tanks, an operating table, stocked storage units),
 ///   armoury (109..=115, behind its door: tables of guns, units of
 ///   ammunition, a recharger).
 /// - **South, west to east:** command (63..=71, behind its door: two sensor
 ///   consoles, the sensors outside its south wall), engineering (73..=87,
 ///   behind its door: machines, the fabricator, the reactor, batteries, the
 ///   riser and the ladder at (74, 100) down to the reactor hall), the refinery (89..=99,
-///   behind its door, six scrubbers round it to take in its fumes, lockers on
+///   behind its door, six air intakes round it to take in its fumes, lockers on
 ///   its south wall), storage (101..=115: two racks of storage units, a recharger).
 ///
 /// Every room has a cable run round its walls, fed from the corridor's two
@@ -57,6 +57,9 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 /// corridor's runs stop two tiles short of the port, so a docked ship's
 /// network stays its own. Wall lights hang over the runs, so the whole
 /// level is lit to at least level 7 and every light is powered (`tests/`).
+/// The air pipes follow the same runs: an air supply in engineering, one in
+/// the reactor hall below, and a tank of good air feed the vents of every room
+/// on all three decks, and take back what the intakes bring.
 /// Windows look out of the hull. What its floors are painted is in [`super::paint`].
 pub const STATION_PLAN: Plan = Plan {
     origin: (STATION_MIN_X, STATION_MIN_Y),
@@ -69,14 +72,14 @@ pub const STATION_PLAN: Plan = Plan {
         "#=ppppppp=#=.......=#=....TTT....=#=........S=#=.....=#",
         "#=.......=#=..TTT..=#=....TTT....=#=......X.S=#=.TTT.=#",
         "#=ppppppp=#=..TTT..=#=s.........R=#=..TTT...S=#=C....=#",
-        "#=V.....G=#=V.....G=#=.V.......G.=#=V.......G=#=V...G=#",
+        "#=V.....G=#=V.....G=#=.V.......G.=#=V.......g=#=V...G=#",
         "#==v===v==#==v===v==#==v=======v==#==v=====v==#=v===v=#",
-        "########=######=###########=############+#%#######+#%##",
+        "########=######=###########=############+#%#######+%###",
         "#^kkk=%====^=======^====^======^=====^=======^======..#",
         "A=...=+..........V.................V..................A",
         "#=vG==%====v=========v====v========v====v=======v===..#",
         "#######%+####%####+##########%##+##########==##########",
-        "#=^===^===#=^===^===^===^=#==^=====^==#==^==========^=#",
+        "#=^===^===#=^=L=^===^=O=^=#==^=====^==#==^==========^=#",
         "#=V.....G=#=.............=#=G........=#=.............=#",
         "#=..TTT..=#=..M...M...M..=#=..V...V..=#=.SSSSS.SSSSS.=#",
         "#=..TTT..=#===============#===========#=.............=#",
@@ -100,6 +103,7 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
         }
     }
     STATION_PLAN.draw(tile_map);
+    super::plan::lay_air_pipes(tile_map);
     mount(tile_map, &STATION_SENSORS, Heading::S);
     super::paint::paint_station(tile_map);
 }

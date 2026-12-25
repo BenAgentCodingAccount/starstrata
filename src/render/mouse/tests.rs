@@ -305,8 +305,8 @@ fn beside_a_wall_the_build_menu_hangs_a_light_or_takes_one_down() {
             .collect()
     };
     // Below a bare stretch of the north wall: a light to hang.
-    stand(&mut engine, 76, 93);
-    assert!(labels(&engine, 76, 92).contains(&"Wall light".to_string()));
+    stand(&mut engine, 79, 93);
+    assert!(labels(&engine, 79, 92).contains(&"Wall light".to_string()));
     // Below the light already there: its removal instead.
     stand(&mut engine, 78, 93);
     let here = labels(&engine, 78, 92);
