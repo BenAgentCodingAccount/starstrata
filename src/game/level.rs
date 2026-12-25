@@ -47,6 +47,9 @@ pub struct Level {
     /// The ore in each loaded refinery and how far it is, by `(x, y)`
     /// ([`crate::game::refining`]). Saved.
     pub refining: crate::game::refining::Loads,
+    /// The ice in each ice melter, as millilitres of water, by `(x, y)`
+    /// ([`crate::game::pipes::water`]). Saved.
+    pub melters: BTreeMap<(u16, u16), u32>,
     /// What each fabricator is to make and what is in it, by `(x, y)`
     /// ([`crate::game::fabricator`]). Saved.
     pub fabricators: crate::game::fabricator::Fabricators,
@@ -109,6 +112,7 @@ impl Level {
             mining: BTreeMap::new(),
             turrets: BTreeMap::new(),
             refining: BTreeMap::new(),
+            melters: BTreeMap::new(),
             fabricators: BTreeMap::new(),
             radars: BTreeMap::new(),
             fittings: BTreeMap::new(),

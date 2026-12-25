@@ -413,7 +413,7 @@ mod tests {
         // The suit room's pump is off. 4 machines x 8, the telescope and passive radar (3 each), the active radar (4) and
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
         // the refinery (40), the fabricator (2), 19 air intakes and 11 vents x 1, two air
-        // supplies x 8, an oxygen generator (2) (the decks' too), 54 wall lights here and 19 on
+        // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 54 wall lights here and 19 on
         // the decks x 2.
         assert_eq!(
             net.demand,
@@ -430,11 +430,12 @@ mod tests {
                 + 19
                 + 11
                 + 2 * 8
+                + 3
                 + 2
                 + (54 + 19) * 2
         );
-        assert_eq!((net.machines, net.powered_machines), (49, 48));
-        assert_eq!(status.powered.len(), 42);
+        assert_eq!((net.machines, net.powered_machines), (50, 49));
+        assert_eq!(status.powered.len(), 43);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

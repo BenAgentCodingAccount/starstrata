@@ -383,7 +383,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for signal wires.
 /// Updated for logic boxes.
 /// Updated for logic boxes.
-const DEMO_SCENE_HASH_1000: u64 = 381874259545297975;
+/// Updated for water.
+const DEMO_SCENE_HASH_1000: u64 = 6541312353611869032;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -610,7 +611,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for signal wires.
 /// Updated for logic boxes.
 /// Updated for logic boxes.
-const DEMO_CREW_HASH_3000: u64 = 761239946450364823;
+/// Updated for water.
+const DEMO_CREW_HASH_3000: u64 = 7043935620027947808;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -72,6 +72,7 @@ pub mod skills;
 pub mod spacewalk;
 pub mod spacing;
 pub mod state;
+pub mod stocking;
 pub mod storage;
 pub mod structure_damage;
 pub mod subfloor;

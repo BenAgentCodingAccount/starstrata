@@ -152,6 +152,8 @@ const HEADING_TILES: &[&str] = &[
     "air_supply",
     "pipe_valve",
     "gas_tank",
+    "water_melter",
+    "water_tank",
     "operating_table",
     "iv_stand",
     "stairs",

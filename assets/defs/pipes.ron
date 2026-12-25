@@ -20,7 +20,14 @@
 //                is too little (default 0)
 //     cleans:    it turns the carbon dioxide that comes in into oxygen
 //                (default false)
+//   water:       in millilitres (src/game/pipes/water.rs):
+//     pipe:          the layer it is kept in by habit (2, the green pipe)
+//     pipe_ml, tank_ml: what a tile of pipe and a water tank hold
+//     ice, ice_ml:   the item an ice melter takes, and what one makes
+//     melter_ml:     the most ice in a melter
+//     melt_per_tick: how fast it melts it
 (
+    water: (pipe: 2, pipe_ml: 20, tank_ml: 20000, ice: 116, ice_ml: 500, melter_ml: 5000, melt_per_tick: 5),
     pipe_volume: 50,
     tank_volume: 5000,
     most_kpa: 4000,

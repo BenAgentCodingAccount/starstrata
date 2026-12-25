@@ -60,6 +60,7 @@ fn level_record(level: &Level) -> LevelRecord {
         mining: level.mining.clone(),
         turrets: level.turrets.clone(),
         refining: level.refining.clone(),
+        melters: level.melters.clone(),
         fabricators: level.fabricators.clone(),
         radars: level.radars.clone(),
         fittings: level.fittings.clone(),
@@ -326,6 +327,16 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.refining.clone_from(&record.refining);
+    for (&(x, y), &ml) in &record.melters {
+        on_map(x, y, "a melter's ice")?;
+        let there = level.tile_map.tile(x, y) == Some(TileKind::WaterMelter);
+        if !there || ml > defs.pipes.water.melter_ml {
+            return Err(bad(format!(
+                "the tile at ({x}, {y}) is no ice melter holding {ml} ml"
+            )));
+        }
+    }
+    level.melters.clone_from(&record.melters);
     for (&(x, y), its) in &record.fabricators {
         on_map(x, y, "a fabricator's queue")?;
         // Its tile may have been broken this tick: it is emptied the next.

@@ -1,7 +1,7 @@
 //! The job board: what needs doing on the player's grids, worked out afresh
 //! each tick from the world (reactors' fuel, blueprints, claimed stacks,
 //! sites, who is on what), never kept. Jobs come reactors running low
-//! first, then blueprints, then sites, each in `PersistId` order, then
+//! first, then machines short of what they are stocked with, then blueprints, then sites, each in `PersistId` order, then
 //! refineries, then fabricators, with nothing or nobody at them. Tidying
 //! loose items onto stockpiles comes after all of them, for whoever is
 //! left free ([`super::tidy`]).
@@ -48,7 +48,11 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     let looks = tick.is_multiple_of(SUPPLY_LOOK_TICKS);
     let mut jobs = match looks {
-        true => refuel_jobs(world, grids, &taken),
+        true => {
+            let mut jobs = refuel_jobs(world, grids, &taken);
+            jobs.extend(stock_jobs(world, grids, &taken));
+            jobs
+        }
         false => Vec::new(),
     };
     for (bp_id, bp, at) in blueprints(world, grids) {
@@ -109,6 +113,27 @@ fn refuel_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> 
             })
         })
         .collect()
+}
+
+/// What the machines kept stocked are short of, where nobody brings them
+/// any and there is some.
+fn stock_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+    let brought =
+        |to: Position| move |job: &JobKind| matches!(*job, JobKind::Stock { at, .. } if at == to);
+    let short = crate::game::stocking::short(world.resource::<Defs>(), grids);
+    let open = short
+        .into_iter()
+        .filter(|&(at, ..)| !taken.iter().any(brought(at)) && !has_site(world, at));
+    open.filter_map(|(at, kind, count)| {
+        let (source, item) = source(world, grids, kind, at)?;
+        let load = Load {
+            source,
+            item,
+            count,
+        };
+        Some(JobKind::Stock { at, load })
+    })
+    .collect()
 }
 
 /// Refineries on the player's grids that run and nobody is at or has the

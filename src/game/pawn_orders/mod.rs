@@ -64,6 +64,9 @@ pub enum PawnOrder {
     Refine { item: Option<u64>, at: Position },
     /// The same at the fabricator at `at`.
     Fabricate { item: Option<u64>, at: Position },
+    /// Put the carried `item` into the machine at `at` that is kept stocked
+    /// with it ([`crate::game::stocking`]).
+    Stock { item: u64, at: Position },
     /// Work at the sensor console there.
     ManSensors(Position),
 }
@@ -82,6 +85,7 @@ impl PawnOrder {
             | Self::ManSensors(at)
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
+            | Self::Stock { at, .. }
             | Self::Fabricate { at, .. } => at,
         }
     }

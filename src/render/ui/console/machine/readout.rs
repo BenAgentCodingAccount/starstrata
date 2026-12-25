@@ -2,6 +2,7 @@
 
 mod pipes;
 mod signals;
+mod water;
 
 use super::{MachineAct, Notes};
 use crate::game::medical::Stage;
@@ -132,6 +133,8 @@ impl Readout {
                 *temperature_ck,
             ),
             MachineIs::Wired(wired) => signals::readout(view, wired, near),
+            MachineIs::WaterTank { water, next } => water::tank(water, *next, near),
+            MachineIs::Melter { water, ice, most } => water::melter(view, water, (*ice, *most)),
             MachineIs::Mover { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {
                 pipes::readout(view, near).unwrap_or(Self::new("", ""))
             }

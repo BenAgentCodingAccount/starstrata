@@ -8,6 +8,7 @@ use super::{theme, Align, Rect, UiElement};
 use crate::game::look::LookNetwork;
 use crate::game::view::{GasView, LaidThing};
 use crate::game::world::SubfloorKind;
+use crate::render::ui::console::litres;
 
 const W: i32 = 560;
 const ROW_H: i32 = 56;
@@ -69,18 +70,29 @@ fn says(thing: &LaidThing) -> Rich {
     }
     match (thing.kind.pipe_layer(), thing.gas) {
         (None, _) => carries(thing.network),
-        (_, Some(gas)) if gas.pressure_pa > 0 => holds(&gas),
+        (_, Some(gas)) => holds(&gas),
         _ => "Empty".into(),
     }
 }
 
-/// What is in a pipe: how hard it presses, then each gas there is.
+/// What is in a pipe: its water, how hard its gas presses, then each gas
+/// there is.
 fn holds(gas: &GasView) -> Rich {
     let names = ["oxygen", "nitrogen", "carbon dioxide"];
     let parts = names.iter().zip(gas.parts).filter(|(_, part)| *part >= 5);
     let parts = parts.map(|(name, part)| format!("  ·  {name} {}%", (part + 5) / 10));
     let parts: String = parts.collect();
-    format!("{} kPa{parts}", gas.pressure_pa.div_ceil(1000)).into()
+    let mut says = Vec::new();
+    if gas.water > 0 {
+        says.push(format!("water {}", litres(gas.water)));
+    }
+    if gas.pressure_pa > 0 {
+        says.push(format!("{} kPa{parts}", gas.pressure_pa.div_ceil(1000)));
+    }
+    match says.is_empty() {
+        true => "Empty".into(),
+        false => says.join("  ·  ").into(),
+    }
 }
 
 /// What a cable's network carries, in words.
@@ -162,8 +174,16 @@ mod tests {
             pressure_pa: 311_500,
             temperature_ck: 29_315,
             parts: [210, 788, 2],
+            water: 0,
         });
         assert_eq!(*says(&pipe), *"312 kPa  ·  oxygen 21%  ·  nitrogen 79%");
+        pipe.gas = Some(GasView {
+            pressure_pa: 0,
+            temperature_ck: 0,
+            parts: [0; 3],
+            water: 12_340,
+        });
+        assert_eq!(*says(&pipe), *"water 12.3 l");
     }
 
     #[test]

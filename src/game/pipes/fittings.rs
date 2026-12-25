@@ -126,7 +126,7 @@ pub(super) fn find(def: &PipesDef, levels: &Levels, net_of: &NetOf) -> Vec<Devic
         let map = &level.tile_map;
         let width = usize::from(map.width());
         for (idx, &kind) in map.cells().0.iter().enumerate() {
-            if !super::is_fitting(kind) || kind == TileKind::GasTank {
+            if !super::is_fitting(kind) || super::tank(def, kind).is_some() {
                 continue;
             }
             let at = ((idx % width) as u16, (idx / width) as u16);
@@ -229,11 +229,13 @@ fn push(
     }
 }
 
-/// An open valve: half of what would even its two sides out goes over.
+/// An open valve: half of what would even its two sides out goes over, of
+/// gas and of water.
 fn even_out(def: &PipesDef, nets: &mut [PipeNet], device: &Device) {
     let (End::Net(a, _), End::Net(b, _)) = (device.from, device.to) else {
         return;
     };
+    even_water(def, nets, (a, b));
     let (pa, pb) = (nets[a].pressure_pa(def), nets[b].pressure_pa(def));
     let (from, to, over) = match pa >= pb {
         true => (a, b, pa - pb),
@@ -247,6 +249,23 @@ fn even_out(def: &PipesDef, nets: &mut [PipeNet], device: &Device) {
     let n = Gases::amount_for(over, vf * vt / (vf + vt), temperature);
     let gas = nets[from].gas.take_amount(n.div_ceil(2), None);
     nets[to].gas.add(gas);
+}
+
+/// Half of the water that would leave nets `a` and `b` equally full.
+fn even_water(def: &PipesDef, nets: &mut [PipeNet], (a, b): (usize, usize)) {
+    let (ca, cb) = (nets[a].capacity(def), nets[b].capacity(def));
+    let all = nets[a].water + nets[b].water;
+    if a == b || all == 0 || ca + cb == 0 {
+        return;
+    }
+    let even = all * ca / (ca + cb);
+    let now = nets[a].water;
+    nets[a].water = if now > even {
+        now - (now - even).div_ceil(2)
+    } else {
+        now + (even - now) / 2
+    };
+    nets[b].water = all - nets[a].water;
 }
 
 /// Whether the fitting at `at` works: a valve that is open, anything else

@@ -17,6 +17,8 @@ pub struct GasView {
     pub temperature_ck: u64,
     /// Each gas's part, in thousandths, in the order of `GAS_ALL`.
     pub parts: [u16; GAS_COUNT],
+    /// The water beside it, in millilitres.
+    pub water: u64,
 }
 
 impl GasView {
@@ -25,12 +27,16 @@ impl GasView {
             pressure_pa: gas.pressure_pa(volume),
             temperature_ck: gas.temperature(),
             parts: GAS_ALL.map(|g: Gas| gas.permille(g)),
+            water: 0,
         }
     }
 
     /// What is in `net`.
     pub(super) fn of_net(net: &PipeNet, defs: &Defs) -> Self {
-        Self::of(&net.gas, net.volume(&defs.pipes))
+        Self {
+            water: net.water,
+            ..Self::of(&net.gas, net.volume(&defs.pipes))
+        }
     }
 }
 
@@ -105,7 +111,11 @@ fn near(at: (u16, u16)) -> Vec<(u16, u16)> {
 pub(super) fn fitting(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> Option<MachineIs> {
     let level = grid.level(z)?;
     let set = Fitting::at(level, &defs.pipes, at);
-    if level.tile_map.tile(at.0, at.1) == Some(TileKind::GasTank) {
+    let kind = level.tile_map.tile(at.0, at.1)?;
+    if kind == TileKind::WaterTank {
+        return Some(water_tank(defs, grid, z, at));
+    }
+    if kind == TileKind::GasTank {
         let there = layers_on(level, &near(at)[1..]);
         let joins = set.from.filter(|l| there.contains(l)).or(match set.from {
             None => there.first().copied(),
@@ -141,5 +151,48 @@ pub(super) fn fitting(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> Optio
             step_kpa: defs.pipes.step_kpa,
         },
         _ => MachineIs::Valve { from, to },
+    })
+}
+
+/// Water where something stands: how much there is and how much there could
+/// be, in millilitres, and in which pipe.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct WaterView {
+    pub ml: u64,
+    pub capacity: u64,
+    /// `None` with no pipe there.
+    pub pipe: Option<String>,
+}
+
+fn water_near(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> WaterView {
+    let def = &defs.pipes;
+    let net = crate::game::pipes::water::net_near(&grid.pipes, def, z, at);
+    let Some(net) = net.and_then(|n| grid.pipes.nets.get(n)) else {
+        return WaterView::default();
+    };
+    let layer = net.nodes.iter().map(|n| n.layer);
+    let pipe = layer.into_iter().find(|l| LAYERS.contains(l));
+    WaterView {
+        ml: net.water,
+        capacity: net.capacity(def),
+        pipe: pipe.map(|l| pipe_name(defs, l).to_string()),
+    }
+}
+
+fn water_tank(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> MachineIs {
+    let set = grid.level(z).and_then(|l| l.fittings.get(&at));
+    let there = grid.level(z).map(|l| layers_on(l, &near(at)[1..]));
+    MachineIs::WaterTank {
+        water: water_near(defs, grid, z, at),
+        next: next_layer(&there.unwrap_or_default(), set.and_then(|s| s.from)),
+    }
+}
+
+/// How the ice melter at `at` stands.
+pub(super) fn melter(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> Option<MachineIs> {
+    Some(MachineIs::Melter {
+        water: water_near(defs, grid, z, at),
+        ice: grid.level(z)?.melters.get(&at).copied().unwrap_or(0),
+        most: defs.pipes.water.melter_ml,
     })
 }

@@ -22,7 +22,7 @@
 
 use crate::game::demo_scene::{
     airlock, paint,
-    plan::{lay_air_pipes, Plan},
+    plan::{lay_air_pipes, lay_water_pipes, Plan},
 };
 use crate::game::heading::Heading;
 use crate::game::level::{Level, Levels};
@@ -156,6 +156,7 @@ fn lower_deck(w: u16, h: u16) -> TileMap {
     map.set_underlay(Underlay::Space);
     LOWER_DECK_PLAN.draw(&mut map);
     lay_air_pipes(&mut map);
+    lay_water_pipes(&mut map);
     paint::paint_lower_deck(&mut map);
     map
 }
@@ -166,6 +167,7 @@ fn upper_deck(w: u16, h: u16) -> TileMap {
     map.set_underlay(Underlay::Open);
     UPPER_DECK_PLAN.draw(&mut map);
     lay_air_pipes(&mut map);
+    lay_water_pipes(&mut map);
     paint::paint_upper_deck(&mut map);
     map
 }

@@ -85,8 +85,8 @@ pub const STATION_PLAN: Plan = Plan {
         "#=..TTT..=#=..M...M...M..=#=..V...V..=#=.SSSSS.SSSSS.=#",
         "#=..TTT..=#===============#===========#=.............=#",
         "#=.......=#=..F........PP=#=.V.VNV.V.=#=.SSSSS.SSSSS.=#",
-        "#=.......=#=............P=#=.........=#=.............=#",
-        "#=......T=#=............P=#=.........=#=.............=#",
+        "#=.......=#=............P=#=t........=#=.............=#",
+        "#=......T=#=............P=#=W........=#=.............=#",
         "#=.U.U.M.=#=hV.........GR=#=.........=#=V..........GC=#",
         "#=v=====v=#==v===v=v===v==#=KK=v=v=KK=#==v====v====v==#",
         "###############ooooooo########ooooo######ooooooooooo###",
@@ -105,6 +105,7 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
     }
     STATION_PLAN.draw(tile_map);
     super::plan::lay_air_pipes(tile_map);
+    super::plan::lay_water_pipes(tile_map);
     super::airlock::build(tile_map);
     mount(tile_map, &STATION_SENSORS, Heading::S);
     super::paint::paint_station(tile_map);

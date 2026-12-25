@@ -162,7 +162,11 @@ fn a_riser_carries_pipes_to_the_level_above() {
     let mut upper = level();
     upper.tile_map.lay(1, 1, BLUE).unwrap();
     let levels = Levels::from_levels(0, vec![level(), upper]).unwrap();
-    let (nets, _) = nets::find(&levels, &nets::nodes(&levels));
+    let (nets, _) = nets::find(
+        &crate::game::Defs::builtin().pipes,
+        &levels,
+        &nets::nodes(&levels),
+    );
     assert_eq!(nets.len(), 2, "one a layer: {nets:?}");
     for (net, layer) in nets.iter().zip([1, 2]) {
         assert!(net.nodes.iter().all(|n| n.layer == layer));

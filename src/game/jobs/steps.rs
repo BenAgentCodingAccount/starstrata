@@ -7,7 +7,7 @@ use bevy_ecs::world::World;
 
 use super::{
     abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, Load, FABRICATOR_OWNER,
-    REFINERY_OWNER,
+    REFINERY_OWNER, STOCKED_OWNER,
 };
 use crate::game::activity::build;
 use crate::game::activity::other::supplied;
@@ -21,6 +21,7 @@ use crate::game::pawn_orders::{at_stand, run, Holder, PawnOrder};
 use crate::game::power::fuel::fuel_of;
 use crate::game::refining;
 use crate::game::reservations::{delivered, reserve, ReservedFor};
+use crate::game::stocking;
 use crate::game::world::{Item, PersistId, Position};
 
 /// A tick of `who`'s job. Returns whether they have one (still, or just
@@ -149,6 +150,22 @@ fn order_for(
                 },
             })
         }
+        (JobKind::Stock { at, load }, stage) => {
+            let item = by_id(world, load.item)?;
+            if stage != JobStage::Fetch {
+                let item = load.item;
+                return Some(PawnOrder::Stock { item, at });
+            }
+            let me = world.get::<PersistId>(who).map(|p| p.0);
+            let claim = world.get::<ReservedFor>(item);
+            let free = claim.is_none_or(|c| c.owner == STOCKED_OWNER && c.hauler == me);
+            let kind = world.get::<Item>(item)?.item_type_id;
+            let room = stocking::takes(world.resource(), grids, at, kind);
+            (free && room > 0).then_some(PawnOrder::PickUp {
+                item: load.item,
+                from: load.source,
+            })
+        }
         (JobKind::ManSensors { console }, _) => Some(PawnOrder::ManSensors(console)),
         (JobKind::WorkSite { site, at }, _) => {
             let site = world.get::<ConstructionSite>(by_id(world, site)?)?;
@@ -223,6 +240,12 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
             let item = load.and_then(|l| by_id(world, l.item));
             item.map_or(0, |i| fabricator::takes(world, grids, fabricator, i))
         }
+        JobKind::Stock { at, load } => {
+            let item = by_id(world, load.item).and_then(|i| world.get::<Item>(i));
+            item.map_or(0, |i| {
+                stocking::takes(world.resource(), grids, at, i.item_type_id)
+            })
+        }
         JobKind::WorkSite { .. } | JobKind::ManSensors { .. } => 0,
     }
 }
@@ -263,6 +286,7 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
             load: Some(ref mut load),
             ..
         } => (FABRICATOR_OWNER, (&mut load.count, &mut load.item)),
+        JobKind::Stock { ref mut load, .. } => (STOCKED_OWNER, (&mut load.count, &mut load.item)),
         JobKind::WorkSite { .. }
         | JobKind::ManSensors { .. }
         | JobKind::RefineOre { load: None, .. }
@@ -324,6 +348,12 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             | JobKind::HaulToStockpile {
                 item: source_item, ..
             }
+            | JobKind::Stock {
+                load: Load {
+                    item: source_item, ..
+                },
+                ..
+            }
             | JobKind::RefineOre {
                 load: Some(Load {
                     item: source_item, ..
@@ -346,6 +376,7 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                         fabricator: at,
                         load,
                     } => load.map(|l| (l.source, at)),
+                    JobKind::Stock { at, load } => Some((load.source, at)),
                     _ => None,
                 };
                 if let Some((source, _)) = hauled.filter(|(from, to)| from.grid != to.grid) {
@@ -399,6 +430,12 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         // Loaded, it is gone from their hands; still carried, it wasn't.
         (
             JobKind::RefuelReactor { source_item, .. }
+            | JobKind::Stock {
+                load: Load {
+                    item: source_item, ..
+                },
+                ..
+            }
             | JobKind::RefineOre {
                 load: Some(Load {
                     item: source_item, ..

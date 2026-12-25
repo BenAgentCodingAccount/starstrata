@@ -167,6 +167,7 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
                 | JobKind::RefineOre { .. }
                 | JobKind::Fabricate { .. }
                 | JobKind::ManSensors { .. }
+                | JobKind::Stock { .. }
                 | JobKind::HaulToStockpile { .. } => None,
             })
             .collect();
