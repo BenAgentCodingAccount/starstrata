@@ -175,9 +175,11 @@ Look at the module to see how far it is, or what it is waiting for. Its numbers 
 
 ### Other sites
 
-Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon (an empty shell for now) and a hostile outpost or two. A ship can fly to every site known at least by its kind.
+Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon and a hostile outpost or two. A ship can fly to every site known at least by its kind.
 
 A site is made when a ship first arrives (`src/game/sector/places/`), from its own seed, and stays as you leave it. A derelict is one of three wrecks with salvage in its storage: fuel, parts, materials, weapons, medicine. About half have an armed raider aboard. Its port is on its east side, so the shuttle docks unturned.
+
+At a **distress beacon** one or two people wait in a lifeboat, hungry and hurt. Come within sight of them and they join your crew, with a trade and skills of their own (`src/game/survivors/`); send them aboard your ship, bring them home and feed them. It is never a trap.
 
 A **hostile outpost** is held by three to six raiders, and what they took from others is in its stores: guns, ammunition, armour, refined materials, fuel. Go armed, and with several people. With nobody left standing there it is cleared, and sends no more raids: clear them all and it is quiet (`docs/design/raids.md`).
 

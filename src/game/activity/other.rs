@@ -286,6 +286,14 @@ pub fn raid_seen(world: &mut World, from: SectorId, left: u32) {
     sensors(world, Tone::Bad, text, Vec::new());
 }
 
+/// `who`, waiting at a beacon, was found.
+pub fn joined(world: &mut World, who: Entity) {
+    let name = crate::game::names::full_name(world, who);
+    let at = world.get::<Position>(who).copied();
+    let text = format!("{name} joins your crew");
+    sensors(world, Tone::Good, text, at.into_iter().collect());
+}
+
 /// Nobody holds the outpost at `at` any more.
 pub fn outpost_cleared(world: &mut World, at: SectorId) {
     let site = world.resource::<SectorMap>().get(at);

@@ -79,6 +79,7 @@ pub mod stocking;
 pub mod storage;
 pub mod structure_damage;
 pub mod subfloor;
+pub mod survivors;
 pub mod switching;
 pub mod systems;
 pub mod test_room;

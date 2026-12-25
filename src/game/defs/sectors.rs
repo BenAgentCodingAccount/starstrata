@@ -33,6 +33,21 @@ pub struct SectorsDef {
     /// What else there is, in the order it is put on the map.
     pub kinds: Vec<SiteKindDef>,
     pub derelict: DerelictDef,
+    /// Who waits at a distress beacon.
+    pub survivors: SurvivorsDef,
+}
+
+/// The people at a distress beacon ([`crate::game::survivors`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SurvivorsDef {
+    /// How many.
+    pub count: Span,
+    /// How hungry they are (`medical.ron` `hunger`).
+    pub hunger: u32,
+    /// The brute damage one part of each has.
+    pub hurt: u32,
+    /// How near one of the player's must come, in tiles, seeing them.
+    pub reach: u16,
 }
 
 /// The fuel of one transit.
@@ -134,6 +149,9 @@ impl SectorsDef {
                     def.kind
                 ));
             }
+        }
+        if self.survivors.count.0 == 0 || !span(self.survivors.count) || self.survivors.reach == 0 {
+            return Some("survivors need a count from 1 and a reach".into());
         }
         let loot = &self.derelict.loot;
         let ok = |l: &LootDef| is_item(l.item) && l.count.0 > 0 && span(l.count) && l.weight > 0;

@@ -22,6 +22,9 @@
 //   richness:      ore veins in each asteroid of a field, (least, most)
 //   derelict:      what a derelict holds: the chance of an armed raider,
 //                  how many stacks, and what they may be, by weight
+//   survivors:     who waits at a distress beacon: how many, how hungry
+//                  (medical.ron `hunger`), how badly hurt, and how near
+//                  (tiles) one of the player's must come to take them in
 (
     drive_gap: 20,
     clearance: 3,
@@ -86,4 +89,5 @@
             (item: 22, count: (1, 1), weight: 1), // Oxygen Tank
         ],
     ),
+    survivors: (count: (1, 2), hunger: 1300, hurt: 2500, reach: 5),
 )
