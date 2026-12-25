@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 65] = [
+const SCENES: [Scene; 66] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -590,6 +590,15 @@ const SCENES: [Scene; 65] = [
     ("gas-pump", |s| {
         plant(s);
         open_console(s, 75);
+    }),
+    ("hungry", |s| {
+        let player = s.engine.player().unwrap();
+        let mut body = s
+            .engine
+            .ecs
+            .get_mut::<starstrata::game::medical::Body>(player);
+        body.as_mut().unwrap().hunger = 1600;
+        s.engine.tick();
     }),
     ("ice-melter", |s| {
         for _ in 0..200 {

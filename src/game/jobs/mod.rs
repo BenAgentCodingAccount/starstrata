@@ -6,7 +6,8 @@
 //! free to take it, and [`steps`] carries it out a tick at a time, through
 //! the same walking and acting as pawn orders
 //! ([`crate::game::pawn_orders::run`]). Materials already in someone's hands
-//! go to a blueprint or a stockpile first ([`carried`]).
+//! go to a blueprint or a stockpile first ([`carried`]), and the hungry eat
+//! before they take work ([`meals`]).
 //!
 //! In `crew_plan_system`, for each person in `PersistId` order: the
 //! possessed and the downed lose their job; orders drop it and come first;
@@ -31,6 +32,7 @@ use crate::game::{equipment::rules, skills, Defs};
 pub mod board;
 mod carried;
 pub mod dispatch;
+mod meals;
 mod steps;
 pub mod tidy;
 
@@ -84,6 +86,9 @@ pub enum JobKind {
     /// Fetch what `load` says and put it into the machine at `at`, which is
     /// short of it ([`crate::game::stocking`]).
     Stock { at: Position, load: Load },
+    /// Fetch one of the food `load` names and eat it, for whoever is hungry
+    /// themselves ([`meals`]).
+    Eat { load: Load },
     /// Work at the sensor console at `console` for a while
     /// ([`crate::game::sensors`]).
     ManSensors { console: Position },
@@ -116,6 +121,9 @@ pub const FABRICATOR_OWNER: u64 = u64::MAX - 1;
 /// Likewise, on what is carried to a machine kept stocked.
 pub const STOCKED_OWNER: u64 = u64::MAX - 2;
 
+/// Likewise, on food someone fetches to eat.
+pub const EATER_OWNER: u64 = u64::MAX - 3;
+
 /// The claim's owner on a stack carried to a stockpile: no thing, so no
 /// `PersistId` (they start at 1).
 pub const STOCKPILE_OWNER: u64 = 0;
@@ -128,7 +136,7 @@ impl JobKind {
             | Self::RefuelReactor { source, .. }
             | Self::HaulToStockpile { source, .. } => source,
             Self::WorkSite { at, .. } | Self::ManSensors { console: at } => at,
-            Self::Stock { load, .. } => load.source,
+            Self::Stock { load, .. } | Self::Eat { load } => load.source,
             Self::RefineOre { refinery: at, load }
             | Self::Fabricate {
                 fabricator: at,
@@ -155,6 +163,7 @@ impl JobKind {
             Self::RefineOre { load, .. } => load.map(|l| (REFINERY_OWNER, l.item)),
             Self::Fabricate { load, .. } => load.map(|l| (FABRICATOR_OWNER, l.item)),
             Self::Stock { load, .. } => Some((STOCKED_OWNER, load.item)),
+            Self::Eat { load } => Some((EATER_OWNER, load.item)),
             Self::WorkSite { .. } | Self::ManSensors { .. } => None,
         }
     }
@@ -168,7 +177,7 @@ impl JobKind {
             Self::RefineOre { load, .. } | Self::Fabricate { load, .. } => {
                 load.map_or(0, |l| l.count)
             }
-            Self::Stock { load, .. } => load.count,
+            Self::Stock { load, .. } | Self::Eat { load } => load.count,
             Self::WorkSite { .. } | Self::ManSensors { .. } => 0,
         }
     }
@@ -179,6 +188,7 @@ impl JobKind {
             Self::HaulToBlueprint { .. }
             | Self::RefuelReactor { .. }
             | Self::Stock { .. }
+            | Self::Eat { .. }
             | Self::RefineOre { load: Some(_), .. }
             | Self::Fabricate { load: Some(_), .. }
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
@@ -197,7 +207,7 @@ pub enum JobStage {
     Fetch,
     /// Carrying it to the target and putting it down (or loading it in).
     Deliver,
-    /// Working on the site, or at the refinery, fabricator or console.
+    /// Eating, working on the site, or at the refinery, fabricator or console.
     Work,
 }
 
@@ -307,6 +317,7 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         JobKind::HaulToBlueprint { .. }
         | JobKind::HaulToStockpile { .. }
         | JobKind::Stock { .. }
+        | JobKind::Eat { .. }
         | JobKind::Fabricate { .. } => None,
     }
 }

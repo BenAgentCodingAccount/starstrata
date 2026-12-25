@@ -60,6 +60,10 @@ pub struct Body {
     /// organ is failed and doesn't heal until one is put in.
     #[serde(default)]
     pub missing: [bool; Organ::COUNT],
+    /// Seconds since it was full, eating taking some off ([`super::hunger`]).
+    pub hunger: u32,
+    /// Starvation, on the whole body: only eating takes it away.
+    pub starved: u32,
 }
 
 /// How far gone a body is.
@@ -81,11 +85,12 @@ impl Body {
     }
 
     /// Whether it is as whole as a new body (its blood type aside): no
-    /// damage, no lost blood, no bleed, nothing going on.
+    /// damage, no lost blood, no bleed, nothing going on (hunger is no hurt).
     pub fn is_unhurt(&self) -> bool {
         *self
             == Body {
                 blood_type: self.blood_type,
+                hunger: self.hunger,
                 ..Body::default()
             }
     }
@@ -143,10 +148,11 @@ impl Body {
     }
 
     /// The damage that counts against health: every part's brute and burn,
-    /// toxin and suffocation.
+    /// toxin, suffocation and starvation.
     pub fn damage(&self) -> u32 {
         let parts = self.parts.iter().map(|p| p.total() as u64).sum::<u64>();
-        (parts + self.toxin as u64 + self.oxy as u64).min(i32::MAX as u64) as u32
+        (parts + self.toxin as u64 + self.oxy as u64 + self.starved as u64).min(i32::MAX as u64)
+            as u32
     }
 
     /// Health: full health less [`Body::damage`]; can go below 0.
@@ -172,9 +178,10 @@ impl Body {
         self.knocked_ticks > 0 || self.stage(def) >= Stage::Critical
     }
 
-    /// Extra ticks per step for its injuries.
+    /// Extra ticks per step for its injuries and for being weak with hunger.
     pub fn slow_ticks(&self, def: &MedicalDef) -> u16 {
-        def.slow_ticks(self.damage())
+        let weak = self.appetite(def) >= super::hunger::Appetite::Weak;
+        def.slow_ticks(self.damage()) + if weak { def.hunger.weak_step_ticks } else { 0 }
     }
 
     /// Take `amount` of `kind`. Brute and burn land on `part`, or spread

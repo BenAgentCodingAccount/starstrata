@@ -83,6 +83,8 @@ pub struct HeldTool {
     pub name: String,
     /// It treats: medicine to give or wound care.
     pub treats: bool,
+    /// It treats hunger: food.
+    pub feeds: bool,
     /// It is a health analyzer.
     pub scans: bool,
     /// It hangs on an IV stand: a blood bag or a bottle.
@@ -214,7 +216,11 @@ impl ContextMenu {
                     patient: crew.id,
                     item: held.id,
                 };
-                rows.push((format!("Treat {} with {}", crew.role, held.name), choice));
+                let label = match held.feeds {
+                    true => format!("Feed {} the {}", crew.role, held.name),
+                    false => format!("Treat {} with {}", crew.role, held.name),
+                };
+                rows.push((label, choice));
             }
             if held.scans {
                 rows.push((format!("Scan {}", crew.role), MenuChoice::Scan(crew.id)));

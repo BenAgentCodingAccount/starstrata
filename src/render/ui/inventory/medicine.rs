@@ -64,6 +64,9 @@ pub fn units(hundredths: u32) -> String {
 /// The item menu's medicine rows for `item`: take it, or draw into and
 /// fill from it with the other bottles and syringes in `view`.
 pub fn rows(view: &InventoryView, item: &ItemInfo) -> Vec<ItemRow> {
+    if item.food && view.carries(item.id) {
+        return vec![row("Eat".to_string(), ItemChoice::Treat)];
+    }
     if item.wound_care && view.carries(item.id) {
         return vec![row("Apply".to_string(), ItemChoice::Treat)];
     }

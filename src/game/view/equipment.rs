@@ -43,6 +43,8 @@ pub struct CarriedRow {
     pub ammo: Option<super::AmmoView>,
     /// Whether it is wound care (bandages and the like).
     pub wound_care: bool,
+    /// Whether it can be eaten.
+    pub food: bool,
     /// Whether it is a health analyzer.
     pub scans: bool,
     /// For a blood bag: the blood left and a full one's, in hundredths of
@@ -114,6 +116,7 @@ impl GameEngine {
             medicine: self.medicine_of(item),
             ammo: self.ammo_of(item),
             wound_care: def.is_some_and(|d| d.wound_care.is_some()),
+            food: def.is_some_and(|d| d.food.is_some()),
             scans: def.is_some_and(|d| d.scans),
             blood: def.and_then(|d| d.blood_bag).map(|bag| {
                 let left = crate::game::medical::iv::blood_left(&self.ecs, item);

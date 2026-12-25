@@ -384,7 +384,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for logic boxes.
 /// Updated for logic boxes.
 /// Updated for water.
-const DEMO_SCENE_HASH_1000: u64 = 6541312353611869032;
+/// Updated for hunger.
+const DEMO_SCENE_HASH_1000: u64 = 15648216772983465109;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -612,7 +613,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for logic boxes.
 /// Updated for logic boxes.
 /// Updated for water.
-const DEMO_CREW_HASH_3000: u64 = 7043935620027947808;
+/// Updated for hunger.
+const DEMO_CREW_HASH_3000: u64 = 11069568691296371781;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -81,6 +81,9 @@ pub struct ItemDef {
     /// wound care.
     #[serde(default)]
     pub wound_care: Option<super::WoundCareDef>,
+    /// For food: what eating one does.
+    #[serde(default)]
+    pub food: Option<super::FoodDef>,
     /// For an organ out of a body: which one (surgery puts it in).
     #[serde(default)]
     pub organ: Option<crate::game::medical::Organ>,

@@ -23,6 +23,7 @@ fn held(treats: bool, scans: bool) -> HeldTool {
         id: 77,
         name: "Gauze".to_string(),
         treats,
+        feeds: false,
         scans,
         hangs: false,
     }

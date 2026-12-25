@@ -1,5 +1,5 @@
 //! Treating takes time (`docs/design/medical.md`, decision 16): giving
-//! medicine or putting on wound care is a timed action, longer on
+//! medicine, feeding (yourself too: eating) or putting on wound care is a timed action, longer on
 //! yourself, that moving (or the patient moving) or going down breaks.
 //! The times are in `items.ron` (`ticks`) and `medical.ron`
 //! (`self_treat_permille`).
@@ -9,9 +9,10 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
+use super::hunger::food_def;
 use super::medicine::{self, medicine_def, MedicineRefusal};
 use super::{wound_care, Body, BodyPart};
-use crate::game::activity::other::treated;
+use crate::game::activity::other::{ate, treated};
 use crate::game::defs::{Defs, MedicineKind, WoundCareDef};
 use crate::game::equipment::carried::find_by_id;
 use crate::game::equipment::outside;
@@ -46,8 +47,11 @@ fn wound_care_def(world: &World, item: Entity) -> Option<&WoundCareDef> {
 }
 
 /// The ticks treating `patient` with `item` takes for `who`: the item's
-/// time, longer on yourself.
+/// time, longer on yourself (but for eating).
 fn ticks(world: &World, who: Entity, patient: Entity, item: Entity) -> Option<u16> {
+    if let Some(food) = food_def(world, item) {
+        return Some(food.ticks);
+    }
     let base = medicine_def(world, item)
         .map(|m| m.ticks)
         .or_else(|| wound_care_def(world, item).map(|w| w.ticks))?;
@@ -69,6 +73,11 @@ fn useful(
         .get::<Body>(patient)
         .filter(|b| !b.dead)
         .ok_or(MedicineRefusal::NoBody)?;
+    if food_def(world, item).is_some() {
+        let full_below = world.resource::<Defs>().medical.hunger.full_below;
+        let room = body.hunger >= full_below;
+        return room.then_some(()).ok_or(MedicineRefusal::NotNeeded);
+    }
     if let Some(care) = wound_care_def(world, item) {
         return wound_care::part_for(care, body, part)
             .map(|_| ())
@@ -181,6 +190,15 @@ fn finish(
 ) -> Result<(), MedicineRefusal> {
     let kind = world.get::<Item>(item).map_or(0, |i| i.item_type_id);
     let name = world.resource::<Defs>().item_name(kind).to_string();
+    if let Some(food) = food_def(world, item).cloned() {
+        let def = world.resource::<Defs>().medical.clone();
+        use_one(world, who, item).map_err(|_| MedicineRefusal::NotCarried)?;
+        if let Some(mut body) = world.get_mut::<Body>(patient) {
+            body.eat(&def, &food);
+        }
+        ate(world, who, patient, &name);
+        return Ok(());
+    }
     let Some(care) = wound_care_def(world, item).cloned() else {
         medicine::take(world, who, patient, item)?;
         treated(world, who, patient, &name, None);

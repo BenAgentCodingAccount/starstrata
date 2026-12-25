@@ -35,6 +35,7 @@ mod encumbrance;
 mod fabricator;
 mod fire;
 mod fixtures;
+mod food;
 mod glass;
 mod guns;
 mod handling;
@@ -76,6 +77,7 @@ pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
 pub use fixtures::FixtureDef;
+pub use food::{FoodDef, HungerDef};
 pub use glass::{DamageArt, GlassDef};
 pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
 pub use handling::{
@@ -810,6 +812,7 @@ impl Defs {
         self.validate_reagents()?;
         self.validate_medicine()?;
         self.validate_wound_care()?;
+        self.validate_food()?;
         self.validate_blood_bags()?;
         self.validate_surgery()?;
         self.validate_starts_with()?;
