@@ -789,6 +789,7 @@ fn sample_defs() -> starstrata::game::Defs {
         handling: starstrata::game::Defs::builtin().handling.clone(),
         hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
         trade: starstrata::game::Defs::builtin().trade.clone(),
+        flight: starstrata::game::Defs::builtin().flight.clone(),
         spacewalk: starstrata::game::Defs::builtin().spacewalk,
         threats: starstrata::game::defs::ThreatsDef {
             raid: starstrata::game::defs::RaidDef {
@@ -1614,6 +1615,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (111, 0x019f9e9c12279c71),
     // 112: 112: crew work outside in suits (Outing, spacewalk.ron)
     (112, 0x86a72f65d2f96dfa),
+    // 113: 113: engines (tile kind `Engine`, 56, flight.ron)
+    (113, 0xad2f025b1f9e5c1e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

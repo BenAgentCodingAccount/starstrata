@@ -415,7 +415,9 @@ pub fn grid_networks(
             .filter(|(_, touched)| net_ids.iter().any(|nid| touched.contains(nid)))
             .map(|(ci, _)| consumers[ci])
             .collect();
-        members.sort_by_key(|c| (c.y, c.x, c.wall));
+        // Engines first, so that a ship short of power can still fly.
+        let is_engine = |c: &Consumer| tile_map.tile(c.x, c.y) == Some(TileKind::Engine);
+        members.sort_by_key(|c| (!is_engine(c), c.y, c.x, c.wall));
 
         let supply = producer_touched
             .iter()
@@ -469,7 +471,8 @@ pub struct Network {
     pub cables: Vec<(u16, u16)>,
     /// Sum of the connected producers' output.
     pub supply: u32,
-    /// Connected machines and lamps, in (y, x) order.
+    /// Connected machines and lamps: the engines, then the others, each in
+    /// (y, x) order.
     pub consumers: Vec<Consumer>,
     /// Connected battery tiles, in (y, x) order.
     pub batteries: Vec<(u16, u16)>,
@@ -517,7 +520,7 @@ type PoweredConsumer = (usize, u16, u16, Option<Heading>);
 
 /// Share power out over one group of networks joined together: supply is
 /// pooled, with what the group's batteries can give, and the consumers that
-/// are on get power in order (grid, then y, then x) while the running total
+/// are on get power in order (grid, the engines first, then y, then x) while the running total
 /// fits it. `charges` is what each battery holds.
 ///
 /// Returns the group's totals, every powered consumer and what each battery

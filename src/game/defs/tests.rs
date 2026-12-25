@@ -138,7 +138,8 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::AirSupply,
             TileKind::WaterMelter,
             TileKind::WaterTank,
-            TileKind::Stove
+            TileKind::Stove,
+            TileKind::Engine
         ]
     );
     assert_eq!(

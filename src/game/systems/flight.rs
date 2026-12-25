@@ -10,14 +10,15 @@ use crate::game::grid::{GridId, GridVelocity, Grids};
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
 use crate::game::systems::{notify, Notice};
+use crate::game::thrust::push;
 use crate::game::trig::rotate;
 use crate::game::world::{Piloting, PlayerCommand, Position, TileKind};
 
-/// How far full thrust moves a grid each tick: 0.4 tiles, in 1/65536 tiles.
+/// How far a grid at full speed moves each tick: 0.4 tiles, in 1/65536 tiles.
 pub const FLIGHT_SPEED: i64 = 26_214;
 
-/// How far a full turn of the helm turns a grid each tick: about 3 degrees,
-/// in binary-angle steps.
+/// How far a full turn of the helm turns a grid each tick at full speed: about
+/// 3 degrees, in binary-angle steps.
 pub const TURN_RATE: i16 = 546;
 
 /// Flight system: runs the helm commands, then moves every flown grid.
@@ -28,7 +29,9 @@ pub const TURN_RATE: i16 = 546;
 ///   the grid they fly, stops piloting.
 /// - Each grid's velocity is set from its pilot's controls: the local
 ///   thrust `(strafe, -forward)` turned by the grid's angle, and `turn` as
-///   the turn rate. A grid with no pilot, a grid docked to a parent, and a
+///   the turn rate, both slowed to what its engines can push
+///   ([`crate::game::thrust`]; power as of the tick before). A grid with no
+///   working engine, a grid with no pilot, a grid docked to a parent, and a
 ///   grid whose dock tree holds an anchored grid get a zero velocity.
 ///   There is no inertia yet: the velocity is the controls, each tick.
 /// - Raiders' and traders' ships on their way get theirs
@@ -79,13 +82,23 @@ pub fn flight_system(world: &mut World) {
             if !free_to_fly(grids, piloting.grid) {
                 continue;
             }
+            if !is_steered(&piloting) {
+                continue;
+            }
+            let flight = &world.resource::<Defs>().flight;
+            let share = i64::from(push(grids, flight, piloting.grid).permille());
             let Some(grid) = grids.get_mut(piloting.grid) else {
                 continue;
             };
-            let local_x = i64::from(piloting.strafe) * FLIGHT_SPEED;
-            let local_y = -i64::from(piloting.forward) * FLIGHT_SPEED;
+            let mut speed = FLIGHT_SPEED * share / 1000;
+            if piloting.strafe != 0 && piloting.forward != 0 {
+                // Both ways at once is no faster.
+                speed = speed * 181 / 256;
+            }
+            let local_x = i64::from(piloting.strafe) * speed;
+            let local_y = -i64::from(piloting.forward) * speed;
             let (vx, vy) = rotate(local_x, local_y, grid.transform.angle);
-            let turn = i16::from(piloting.turn) * TURN_RATE;
+            let turn = i16::from(piloting.turn) * (i64::from(TURN_RATE) * share / 1000) as i16;
             // Two pilots on one grid add up; one is the usual case.
             grid.velocity.x += vx;
             grid.velocity.y += vy;
@@ -134,6 +147,11 @@ fn helm_command(world: &mut World, actor: Entity, command: PlayerCommand) {
         }
         _ => {}
     }
+}
+
+/// Whether the pilot wants to go anywhere.
+fn is_steered(piloting: &Piloting) -> bool {
+    (piloting.forward, piloting.strafe, piloting.turn) != (0, 0, 0)
 }
 
 /// Whether `grid` can move under its own helm: it is not docked to a
@@ -251,6 +269,15 @@ mod tests {
         let t = ship_transform(&engine);
         assert!(t.x > turned.x, "thrust follows the nose round");
         assert!((t.y - turned.y).abs() < FLIGHT_SPEED / 4);
+    }
+
+    #[test]
+    fn flying_slantwise_is_no_faster() {
+        let mut engine = at_the_helm();
+        helm(&mut engine, 1, 1, 0);
+        let v = engine.grids().get(SHIP).unwrap().velocity;
+        let fast = (v.x * v.x + v.y * v.y).isqrt();
+        assert!((FLIGHT_SPEED * 98 / 100..=FLIGHT_SPEED).contains(&fast));
     }
 
     #[test]

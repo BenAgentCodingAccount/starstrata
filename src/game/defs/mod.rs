@@ -36,6 +36,7 @@ mod encumbrance;
 mod fabricator;
 mod fire;
 mod fixtures;
+mod flight;
 mod food;
 mod glass;
 mod guns;
@@ -84,6 +85,7 @@ pub use fire::{
     BurnDef, ExplosionDef, ExtinguisherDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP,
 };
 pub use fixtures::FixtureDef;
+pub use flight::FlightDef;
 pub use food::{Boost, FoodDef, HungerDef};
 pub use glass::{DamageArt, GlassDef};
 pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
@@ -532,6 +534,8 @@ pub struct Defs {
     pub threats: ThreatsDef,
     /// Traders (`trade.ron`).
     pub trade: TradeDef,
+    /// Engines and what ships weigh (`flight.ron`).
+    pub flight: FlightDef,
     /// Crew going outside in a suit (`spacewalk.ron`).
     pub spacewalk: SpacewalkDef,
     /// What each kind of stockpile takes, one per `StockpileFilter`.
@@ -556,7 +560,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 34] = [
+const BUILTIN: [(&str, &str); 35] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -633,6 +637,10 @@ const BUILTIN: [(&str, &str); 34] = [
     ),
     ("trade.ron", include_str!("../../../assets/defs/trade.ron")),
     (
+        "flight.ron",
+        include_str!("../../../assets/defs/flight.ron"),
+    ),
+    (
         "spacewalk.ron",
         include_str!("../../../assets/defs/spacewalk.ron"),
     ),
@@ -689,7 +697,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `paint.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `spacewalk.ron`, `stockpiles.ron`, `skills.ron`,
+    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `flight.ron`, `spacewalk.ron`, `stockpiles.ron`, `skills.ron`,
     /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
@@ -733,6 +741,7 @@ impl Defs {
             fire: one("fire.ron", &text)?,
             threats: one("threats.ron", &text)?,
             trade: one("trade.ron", &text)?,
+            flight: one("flight.ron", &text)?,
             spacewalk: one("spacewalk.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
@@ -847,6 +856,7 @@ impl Defs {
         self.validate_fire()?;
         self.validate_threats()?;
         self.validate_trade()?;
+        self.validate_flight()?;
         self.validate_spacewalk()?;
         self.validate_medical()?;
         self.validate_reagents()?;

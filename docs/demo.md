@@ -529,6 +529,15 @@ Lights spread through the station. In the demo every room, the corridor, both de
 - **What you can see (window only):** while you possess someone, only what is in their line of sight shows; the rest is black, and the mouse finds nothing there. Walls, closed doors and sealed airlocks block sight. A window lets it through, but not as far, and a reinforced one less far still. An unlit tile is made out only about 3 tiles away, a brighter one further. At a helm, in the free camera and with the lighting off (**F6**) everything shows.
 - Press **F6** to toggle lighting off and on for debugging.
 
+### Engines
+A ship flies on the engines on the outside of its hull: the shuttle has four across its stern, between its sensors. They burn blue while it moves.
+
+- The more a ship weighs for its thrust, the slower it flies and turns. The helm's left pane shows the engines that work and the **top speed** they give; take off two of the shuttle's and it flies at about half speed. With none it goes nowhere, not to another site either.
+- Build more under **Hull & Sensors** (steel, cable and two machine parts): on a Space tile against a hull wall with floor behind it, and a cable in or behind the wall. Crew in suits build it.
+- What is docked to a ship counts to its weight.
+
+The rules are in `docs/design/engines.md`, the numbers in `assets/defs/flight.ron`.
+
 ### The shuttle
 A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It points north and has its own air. From nose to stern: a cockpit with the helm, a sensor console and stores (fuel, ammunition), a cabin with a rifle and a shotgun on its table, and an engine room with four reactors and two battery banks. Two mining modules hang on its nose and one of each sensor on its stern.
 - Walk to the airlock and press **E** to open it, step onto it, then press **E** again (still facing east) to open the shuttle's airlock across the dock. Step east to go aboard. Crew can walk across too.

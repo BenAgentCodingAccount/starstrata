@@ -29,8 +29,9 @@ const PLAN: Plan = Plan {
         "#=H=#", //
         "#[=]#", //
         "#S==#", //
-        "#.==#", //
+        "#===#", //
         "##o##", //
+        "*J*J*", //
     ],
 };
 
@@ -39,7 +40,7 @@ const PORT: (u16, u16) = (2, 0);
 
 /// Tiles either side of the port it takes up, and how long it is.
 pub(super) const HALF_WIDTH: i64 = 2;
-pub(super) const LENGTH: u16 = 8;
+pub(super) const LENGTH: u16 = 9;
 
 /// Its reactor (two tiles by two), and how much fuel is in it: full.
 const REACTOR: (u16, u16) = (2, 5);

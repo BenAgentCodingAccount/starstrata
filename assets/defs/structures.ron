@@ -51,6 +51,8 @@
     (structure: GasTank, name: "Gas tank", palette: UnderFloor, cost: [(4, 6)], builds_on: [Floor], becomes: GasTank),
     // Hangs on the outside of a hull wall with floor behind it (src/game/mining).
     (structure: MiningModule, name: "Mining module", palette: HullSensors, cost: [(4, 8), (5, 4), (6, 1)], builds_on: [Space], becomes: MiningModule),
+    // Hangs there too, and pushes the ship (src/game/thrust.rs).
+    (structure: Engine, name: "Engine", palette: HullSensors, cost: [(4, 8), (5, 4), (6, 2)], builds_on: [Space], becomes: Engine),
     // Turns ore into what is built with (src/game/refining).
     (structure: Refinery, name: "Refinery", palette: DoorsPower, cost: [(4, 8), (5, 4), (6, 3)], builds_on: [Floor], becomes: Refinery),
     (structure: Stove, name: "Stove", palette: FurnitureMed, cost: [(4, 4), (5, 2), (6, 1)], builds_on: [Floor], becomes: Stove),
