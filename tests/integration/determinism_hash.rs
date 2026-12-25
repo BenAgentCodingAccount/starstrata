@@ -395,7 +395,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for raids under way (SimState::raids), threats.ron.
 /// Updated for robbers and raid timing.
 /// Updated for robbers and raid timing.
-const DEMO_SCENE_HASH_1000: u64 = 9113245965200489687;
+/// Updated for vents top up oxygen.
+const DEMO_SCENE_HASH_1000: u64 = 7734626208359528773;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -634,7 +635,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for raids under way (SimState::raids), threats.ron.
 /// Updated for robbers and raid timing.
 /// Updated for robbers and raid timing.
-const DEMO_CREW_HASH_3000: u64 = 1297281089640309876;
+/// Updated for vents top up oxygen.
+const DEMO_CREW_HASH_3000: u64 = 103735472377889679;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

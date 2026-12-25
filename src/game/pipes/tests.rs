@@ -287,3 +287,33 @@ fn a_filter_moves_only_its_gas() {
     let net = pipes(&engine).net_at(0, (7, 5), 1).unwrap();
     assert!(net.gas.permille(Gas::O2) == 1000 && net.gas.total() > 0);
 }
+
+/// At full pressure, with the carbon dioxide taken out of it, breathed air
+/// still gets its oxygen back.
+#[test]
+fn a_vent_makes_up_for_missing_oxygen_at_full_pressure() {
+    use crate::game::atmosphere::Gas;
+    let mut engine = loop_room();
+    let atmos = &mut engine.base_level_mut().atmos;
+    for y in 1..9 {
+        for x in 1..14 {
+            atmos.convert_gas(x, y, Gas::O2, Gas::N2, 60_000);
+        }
+    }
+    let oxygen = |engine: &GameEngine| {
+        let atmos = &engine.base_level().atmos;
+        let all = [(1, 1), (7, 7), (13, 8)].map(|(x, y)| atmos.mix(x, y).partial_pa(Gas::O2));
+        all.into_iter().min().unwrap()
+    };
+    assert!(oxygen(&engine) < 16_000);
+    // The pipe has plenty.
+    run(&mut engine, 10);
+    let nets = &mut engine.grids_mut().primary_mut().pipes.nets;
+    let blue = nets.iter_mut().find(|n| n.nodes[0].layer == 1).unwrap();
+    blue.gas.amounts[Gas::O2.index()] += 10_000_000;
+    blue.gas.heat += 10_000_000 * 29_315;
+    run(&mut engine, 12_000);
+    assert!(oxygen(&engine) > 19_000, "{}", oxygen(&engine));
+    let kpa = engine.base_level().atmos.mix(7, 7).pressure_pa() / 1000;
+    assert!((95..=110).contains(&kpa), "{kpa} kPa");
+}

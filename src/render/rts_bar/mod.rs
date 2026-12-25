@@ -77,6 +77,7 @@ pub fn alert_label(kind: AlertKind) -> &'static str {
         AlertKind::ReactorFault => "REACTOR FAULT",
         AlertKind::LowFuel => "LOW FUEL",
         AlertKind::Vacuum => "VACUUM",
+        AlertKind::LowOxygen => "LOW OXYGEN",
         AlertKind::HighCo2 => "HIGH CO2",
         AlertKind::LowFood => "LOW FOOD",
         AlertKind::Hunger => "HUNGER",
@@ -93,6 +94,7 @@ pub fn alert_look(kind: AlertKind) -> Look {
         AlertKind::Fire
         | AlertKind::ReactorFault
         | AlertKind::Vacuum
+        | AlertKind::LowOxygen
         | AlertKind::Hunger
         | AlertKind::Hostiles
         | AlertKind::CrewDown => Look::Danger,
