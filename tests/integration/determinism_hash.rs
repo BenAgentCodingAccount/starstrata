@@ -399,7 +399,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for held outposts.
 /// Updated for survivors.
 /// Updated for new sites.
-const DEMO_SCENE_HASH_1000: u64 = 13015618444932965841;
+/// Updated for traders.
+const DEMO_SCENE_HASH_1000: u64 = 11512702231323849247;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -642,7 +643,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for held outposts.
 /// Updated for survivors.
 /// Updated for new sites.
-const DEMO_CREW_HASH_3000: u64 = 598144296745094504;
+/// Updated for traders.
+const DEMO_CREW_HASH_3000: u64 = 2328485345565153540;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -886,6 +888,7 @@ fn load_old_version_fails_with_version_error() {
         activity: Default::default(),
         first_free_grid: Default::default(),
         raids: Default::default(),
+        trade: Default::default(),
         alarm: false,
         system_map: Default::default(),
         input_buffer: vec![],

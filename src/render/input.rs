@@ -158,6 +158,8 @@ pub enum FreeKey {
     NextAlert,
     /// Raise the alarm, or call it off (U)
     Alarm,
+    /// Trade with the trader docked (J)
+    Trade,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

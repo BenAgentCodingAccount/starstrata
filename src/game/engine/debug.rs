@@ -51,6 +51,14 @@ impl GameEngine {
         })
     }
 
+    /// Debug: have a trader come now.
+    pub fn debug_trader(&mut self) {
+        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
+            let here = crate::game::trade::set_out(world, grids);
+            world.resource_mut::<crate::game::trade::Trade>().here = here;
+        });
+    }
+
     /// Debug: make the place at site `to`, as if a ship had just arrived.
     pub fn debug_make_place(&mut self, to: crate::game::sector::SectorId) {
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {

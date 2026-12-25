@@ -56,6 +56,7 @@ pub use order_tile::{OrderTile, StoredItems, TileItem};
 pub use people::{Condition, PersonInView, RosterEntry};
 pub use pipes::{EndView, GasView, WaterView};
 pub use power::{GeneratorView, LightLoad};
+pub(crate) use resources::for_sale;
 pub(crate) use resources::owned_counts;
 pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};
 pub use scan::{InjuryView, PartScan, ScanView};

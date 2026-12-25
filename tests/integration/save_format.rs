@@ -787,6 +787,7 @@ fn sample_defs() -> starstrata::game::Defs {
         sizes: starstrata::game::Defs::builtin().sizes.clone(),
         handling: starstrata::game::Defs::builtin().handling.clone(),
         hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
+        trade: starstrata::game::Defs::builtin().trade.clone(),
         threats: starstrata::game::defs::ThreatsDef {
             raid: starstrata::game::defs::RaidDef {
                 people: 4,
@@ -852,6 +853,24 @@ fn sample_overrides() -> starstrata::game::StatOverrides {
     o.set(starstrata::game::Stat::PowerOutput, 30);
     o.set(starstrata::game::Stat::PowerDraw, 4);
     o
+}
+
+/// A trader docked.
+fn sample_trade() -> starstrata::game::trade::Trade {
+    use starstrata::game::trade::{Good, Stage, Trade, Trader};
+    let raid = sample_raids().here.remove(0);
+    Trade {
+        credits: 700,
+        next: 40,
+        here: Some(Trader {
+            name: "Fair Margin".to_string(),
+            ship: raid.ship,
+            link: raid.link,
+            goods: vec![Good { item: 4, count: 30 }],
+            credits: 1500,
+            stage: Stage::Docked { left: 50 },
+        }),
+    }
 }
 
 /// A raid on its way.
@@ -1107,6 +1126,7 @@ fn sample_state() -> SimState {
         }],
         first_free_grid: starstrata::game::GridId(4),
         raids: sample_raids(),
+        trade: sample_trade(),
         alarm: true,
         activity: sample_log(),
         system_map: starstrata::game::sector::SectorMap::generate(
@@ -1583,6 +1603,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (109, 0x646ee9867bcc882e),
     // 110: 110: sites turning up during a game (`SiteKindDef::turns_up`, `open`)
     (110, 0xb05e7a495328b9c7),
+    // 111: 111: traders and credits (`SimState::trade`, `trade.ron`)
+    (111, 0x019f9e9c12279c71),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

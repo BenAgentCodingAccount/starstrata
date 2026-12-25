@@ -102,6 +102,7 @@ impl GameEngine {
             activity: self.activity().clone(),
             system_map: self.sector_map().clone(),
             alarm: self.alarm(),
+            trade: self.ecs.resource::<crate::game::trade::Trade>().clone(),
             first_free_grid: self.grids().first_free,
             raids: self
                 .ecs
@@ -166,6 +167,7 @@ impl GameEngine {
         ecs.insert_resource(state.system_map.clone());
         ecs.insert_resource(crate::game::defence::Alarm(state.alarm));
         ecs.insert_resource(state.raids.clone());
+        ecs.insert_resource(state.trade.clone());
         ecs.insert_resource(NextPersistId(state.next_persist_id));
         ecs.insert_resource(SimRng::new(state.rng_state));
 

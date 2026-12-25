@@ -33,6 +33,7 @@ pub mod shape;
 mod skills;
 mod system_map;
 pub mod theme;
+mod trade;
 mod under_floor;
 pub mod widgets;
 
@@ -59,6 +60,7 @@ pub use skills::*;
 pub use system_map::{
     first_choice, next_choice, system_map_elements, system_map_hit, MapHit, MapIcons,
 };
+pub use trade::{trade_elements, trade_hit, trade_pages, trade_tabs, TradeHit};
 pub use under_floor::{under_floor_elements, under_floor_hit, UnderHit};
 use widgets::Rich;
 

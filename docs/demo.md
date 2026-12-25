@@ -86,6 +86,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Free camera: mass deconstruct / cancel plans, by dragging a box (again puts it away) | — | `V` / `C` |
 | Free camera: build another of what is under the mouse, facing the same way | — | `Q` |
 | Free camera: raise the alarm, or call it off | — | `U`, or **Alarm** on the bar |
+| Free camera: trade with the trader docked | — | `J`, or **Trade** on the bar (there while one is docked) |
 | Free camera: attack an enemy | — | Right click them, with someone armed selected |
 | Free camera: select all of the crew / look at who is selected / look at the next alert | — | `O` / `H` / `N` |
 | Pick up | `G` | `G` |
@@ -271,6 +272,10 @@ A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils
 3. Broken, it is planned again by itself, and that takes the whole recipe, rare metals included.
 
 Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` brings in raiders, who make good targets.
+
+### Traders
+
+After ten minutes or so, and every 20 to 35 after that, a trader docks at a free airlock of the station and stays ten. **Trade** on the bar (`J`) shows what both sides have. Each kind of goods has one amount: up to buy, down to sell. Goods and credits go in one deal, so you can swap ore for ammunition and pay only the difference. You sell what is in your stockpiles and nobody has claimed; what you buy is put down inside the airlock for the crew to put away. You start with 500 credits. Traders don't come while raiders are about, or with no airlock free. The numbers are in `assets/defs/trade.ron`, what things are worth in `items.ron` (`value`); the code is `src/game/trade/`.
 
 ### The alarm and fighting
 

@@ -17,6 +17,7 @@ fn model() -> BarModel {
         alerts: vec![AlertKind::LowFuel, AlertKind::CrewDown],
         skills_open: false,
         alarm: false,
+        trader: false,
         resources_open: false,
     }
 }

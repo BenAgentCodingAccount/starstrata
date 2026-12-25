@@ -10,9 +10,18 @@ use starstrata::render::RenderBackend;
 
 use super::build_mode::{BuildMode, BuildTool};
 use super::glue::{camera, look_at, window_to_fb};
+use super::screens::TradeScreen;
 use super::selection::units;
 use super::state::UiState;
 use crate::app::winit_input::WinitInputHandler;
+
+/// Open the trade window, or say that nobody is there to trade with.
+pub(super) fn open_trade(engine: &GameEngine, ui: &mut UiState) {
+    match TradeScreen::open(engine) {
+        Some(screen) => ui.screens.push(screen),
+        None => ui.say("No trader is docked"),
+    }
+}
 
 /// Do what `key` does.
 pub(super) fn press(
@@ -49,6 +58,7 @@ pub(super) fn press(
             }
         }
         FreeKey::Alarm => toggle_alarm(engine),
+        FreeKey::Trade => open_trade(engine, ui),
         FreeKey::NextAlert => {
             let all = ui.alerts.get().clone();
             if all.is_empty() {

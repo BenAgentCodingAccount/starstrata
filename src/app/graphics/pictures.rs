@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 73] = [
+const SCENES: [Scene; 75] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -515,6 +515,34 @@ const SCENES: [Scene; 73] = [
         let cam = glue::camera(&mut s.backend).unwrap();
         cam.set_zoom(32.0);
         cam.set_position(60.0, 90.0);
+    }),
+    // A trader docked, seen from the free camera.
+    ("trader", |s| {
+        s.free();
+        s.engine.debug_trader();
+        while !s.engine.trader_docked() {
+            s.engine.tick();
+        }
+        let at = starstrata::game::trade::trader(&s.engine.ecs)
+            .unwrap()
+            .link
+            .parent;
+        glue::look_at(at.position(), &mut s.engine, &mut s.backend);
+    }),
+    // The trade window, a deal half made up.
+    ("trade", |s| {
+        use starstrata::render::input::FreeKey;
+        s.free();
+        s.engine.debug_trader();
+        while !s.engine.trader_docked() {
+            s.engine.tick();
+        }
+        s.send(&[I::Free(FreeKey::Trade)]);
+        assert!(s.ui.screens.any_open(), "J opens it");
+        s.send(&[I::Back]);
+        let deal = [(4, -20), (5, 50), (6, -3)];
+        let screen = super::screens::TradeScreen::open(&s.engine).unwrap();
+        s.ui.screens.push(screen.with(&deal));
     }),
     // A lifeboat, its people waiting to be found.
     ("beacon", |s| {

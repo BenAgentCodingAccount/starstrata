@@ -24,12 +24,13 @@ use crate::game::grid::{GridId, GridOwner, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
 use crate::game::sector::SectorId;
+use crate::game::visitors;
 
-mod craft;
+pub(crate) mod craft;
 mod crew;
-mod entry;
+pub(crate) mod entry;
 mod flight;
-mod menace;
+pub(crate) mod menace;
 
 pub use craft::{CRAFT_NAME, MOST};
 pub(crate) use crew::{rob, role, Role};
@@ -123,15 +124,21 @@ pub fn launch(
     target: GridId,
     (from, aim, people): (Option<SectorId>, Aim, u16),
 ) -> Option<GridId> {
+    let def = world.resource::<Defs>().threats.raid;
     let mut rng = world.remove_resource::<SimRng>()?;
-    let found = entry::choose(world, grids, target, &mut rng);
+    let found = entry::choose(
+        world,
+        grids,
+        target,
+        (&[true, false], def.from_tiles),
+        &mut rng,
+    );
     world.insert_resource(rng);
     let port = found?;
-    let def = world.resource::<Defs>().threats.raid;
     let link = DockLink::new(port, craft::port(grids.next_id()));
-    let start = flight::off(grids, &link, def.from_tiles)?;
+    let start = visitors::off(grids, &link, def.from_tiles)?;
     let sector = grids.sector_of(target);
-    let (ship, crew) = craft::spawn(world, grids, (sector, start), RAIDER_FACTION, people);
+    let (ship, crew) = craft::spawn_raiders(world, grids, (sector, start), RAIDER_FACTION, people);
     let raid = Raid {
         ship,
         from,
@@ -182,17 +189,17 @@ pub fn raid_system(world: &mut World) {
 fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage> {
     match raid.stage {
         Stage::Coming { stuck } => {
-            if !flight::together(grids, raid) || stuck >= GIVE_UP_TICKS {
+            if !visitors::together(grids, raid.ship, &raid.link) || stuck >= GIVE_UP_TICKS {
                 return None;
             }
             let ship = grids.get(raid.ship)?;
-            if Some(ship.transform) != flight::off(grids, &raid.link, 0) {
+            if Some(ship.transform) != visitors::off(grids, &raid.link, 0) {
                 let still = ship.velocity == Default::default();
                 return Some(Stage::Coming {
                     stuck: if still { stuck + 1 } else { 0 },
                 });
             }
-            if flight::is_port(grids, raid) {
+            if visitors::is_port(grids, &raid.link) {
                 return board(world, grids, raid);
             }
             let ticks = world.resource::<Defs>().threats.raid.cut_ticks;
@@ -223,7 +230,7 @@ fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage>
             depart(world, grids, raid)
         }
         Stage::Away { left: 0..=1 } => {
-            flight::vanish(world, grids, raid.ship);
+            visitors::vanish(world, grids, raid.ship);
             None
         }
         Stage::Away { left } => Some(Stage::Away { left: left - 1 }),
@@ -232,7 +239,7 @@ fn go_on(world: &mut World, grids: &mut Grids, raid: &mut Raid) -> Option<Stage>
 
 /// Dock the craft: they come aboard. Over when it can't after all.
 fn board(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
-    if !flight::is_port(grids, raid) || dock::join(grids, raid.link).is_err() {
+    if !visitors::is_port(grids, &raid.link) || dock::join(grids, raid.link).is_err() {
         return None;
     }
     news::raid_aboard(world, raid.link.parent.position());
@@ -246,12 +253,11 @@ fn depart(world: &mut World, grids: &mut Grids, raid: &Raid) -> Option<Stage> {
     if !crew::any_in_craft(world, raid) {
         return taken(grids, raid);
     }
-    flight::cast_off(world, grids, raid);
+    visitors::cast_off(world, grids, raid.ship, &raid.link);
     let worth = crew::worth_in_craft(world, raid);
     news::raid_left(world, worth);
     let def = world.resource::<Defs>().threats.raid;
-    let ticks = i64::from(def.from_tiles) * crate::game::grid::TRANSFORM_UNITS_PER_TILE / def.speed;
-    let left = u16::try_from(ticks).unwrap_or(u16::MAX).max(1);
+    let left = visitors::ticks_away(def.from_tiles, def.speed);
     Some(Stage::Away { left })
 }
 
