@@ -15,14 +15,26 @@ bodies already use (`assets/defs/medical.ron`): below them a body mends itself.
 - **The collapsed** are kept alive where they lie (a stabilising medicine,
   bleeding stopped), then dragged to a medical bed, and treated there.
 - **What is used:** gauze and sutures on bleeds; dressings and pills for bruises
-  and burns; pills for poison and lack of air; medipens for the critical. No
-  medicine is given twice while the first is at work. Who can't get up is fed.
-- **Two at once:** an urgent patient gets the next best carer when the best is
-  busy; others wait their turn.
+  and burns; pills for poison and lack of air; medipens for the critical. What
+  is in a medkit counts: the whole kit is fetched. No medicine is given twice
+  while the first is at work. Who can't get up is fed.
+- **Several at once:** whoever bleeds or is dying comes first, then the worst
+  hurt. When the best carer is busy the next best helps; only an operation
+  waits for the best.
 - **Who is left alone:** people under orders, possessed, fighting or at a helm
   don't go to bed, nor do they look after others.
+- **Surgery:** a failed or missing organ is operated on before wounds are
+  dressed, one at half or worse after (`operate_from` in `surgery.ron`), on an
+  operating table if one is free, else where they lie. It takes a surgical kit
+  with a tool for every step, and an organ in stock where one is missing. A
+  step takes three seconds; the surgeon's skill and the surface set its odds,
+  as for the player. An operation begun is finished before they are moved.
+- **Organ medicines** (`medicine_from`) are drawn from their bottle into a
+  syringe, never enough to overdose.
+- **Blood:** the pale are put in a bed beside an IV stand and hooked up to a
+  bag their type can take, or to a saline drip, until they are whole again.
 - Someone being treated holds still.
 - A bleed too small to need gauze still sends its owner to wait in the medbay
   (`systems/crew/`).
 
-Not yet: surgery, blood and organ medicines, which the medic does next.
+The crew never take an organ out of anyone, and don't use the sleeper.

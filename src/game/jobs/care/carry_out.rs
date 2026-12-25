@@ -5,26 +5,22 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::super::board::SUPPLY_LOOK_TICKS;
-use super::super::{abort, JobAssignment, Load};
-use super::assign::is_worth_waiting;
-use super::{fits, wants, Remedy};
+use super::super::{abort, JobAssignment, JobKind, JobStage};
+use super::apply::{apply, operate_step, Used};
+use super::assign::{give, is_worth_waiting};
+use super::places::{better, stand_by, will_do_here};
+use super::supplies::{supply, Supply};
+use super::{wants, Remedy};
 use crate::game::defs::Defs;
-use crate::game::equipment::carried;
 use crate::game::equipment::outside::in_reach;
 use crate::game::grid::Grids;
-use crate::game::medical::{is_downed, is_lying, lying_on, rest, treatment};
-use crate::game::medical::{Body, BodyPart, DamageKind, Treating};
+use crate::game::medical::{is_downed, is_lying, lying_on, rest, Treating};
 use crate::game::pawn_orders::{beside, can_stand, shortest_path};
 use crate::game::persist_index::by_id;
 use crate::game::pull::{self, Pulling};
 use crate::game::schedule::TickCount;
 use crate::game::spacing::is_taken;
-use crate::game::world::{Item, Path, Position};
-
-/// The job is over.
-fn done(world: &mut World, who: Entity) {
-    world.entity_mut(who).remove::<JobAssignment>();
-}
+use crate::game::world::{Path, Position};
 
 /// How getting somewhere goes.
 #[derive(PartialEq, Eq)]
@@ -74,63 +70,92 @@ fn walk_beside(world: &mut World, grids: &Grids, who: Entity, at: Position) -> W
     )
 }
 
-/// The part of `patient` an item for `remedy` goes on: the worst.
-fn worst_part(world: &World, patient: Entity, remedy: Remedy) -> BodyPart {
-    let Some(body) = world.get::<Body>(patient) else {
-        return BodyPart::Chest;
+/// Have `who` walk to where they can treat `patient`, who lies at `at`:
+/// beside them, and in reach of the stand their blood hangs on.
+fn walk_to_treat(world: &mut World, grids: &Grids, who: Entity, at: Position, w: Remedy) -> Walk {
+    let stand = stand_by(grids, at).filter(|_| w == Remedy::Transfuse);
+    let Some(stand) = stand else {
+        return walk_beside(world, grids, who, at);
     };
-    let need = |&p: &BodyPart| match remedy {
-        Remedy::StopBleeding => body.bleeding[p.index()],
-        Remedy::Dress(DamageKind::Brute) => body.part(p).brute,
-        Remedy::Dress(_) => body.part(p).burn,
-        _ => 0,
-    };
-    BodyPart::ALL
-        .into_iter()
-        .max_by_key(need)
-        .unwrap_or_default()
+    let near = |p: Position| p.x.abs_diff(stand.x) <= 1 && p.y.abs_diff(stand.y) <= 1;
+    let defs = world.resource::<Defs>();
+    let sides = beside(at).map(|(side, _)| side);
+    let sides: Vec<Position> = sides
+        .filter(|&s| near(s) && can_stand(defs, grids, s))
+        .collect();
+    walk(world, grids, who, &sides)
 }
 
-/// A tick of `who` with what `load` names in hand for the patient `id`:
-/// walk up, use it, and again while there is some left that helps.
-pub(in crate::game::jobs) fn tend(
-    world: &mut World,
-    grids: &Grids,
-    who: Entity,
-    id: u64,
-    load: Load,
-) {
+/// A tick of `who` looking after the patient `id` with what they have on
+/// them: walk up, use it, fetch the next thing, until there is nothing left
+/// they can do here.
+pub(in crate::game::jobs) fn tend(world: &mut World, grids: &Grids, who: Entity, id: u64) {
     if world.get::<Treating>(who).is_some() {
         return;
     }
-    let stack = carried::find_by_id(world, who, load.item).map(|c| c.item);
-    let kind = stack.and_then(|s| Some(world.get::<Item>(s)?.item_type_id));
-    let (Some(kind), Some(patient)) = (kind, by_id(world, id)) else {
-        done(world, who);
-        return;
+    let patient = by_id(world, id);
+    let at = patient.and_then(|p| world.get::<Position>(p).copied());
+    let (Some(patient), Some(at)) = (patient, at) else {
+        return abort(world, who);
     };
     let myself = patient == who;
-    let defs = world.resource::<Defs>();
-    let mut wanted = wants(world, patient).into_iter();
-    let remedy = wanted.find(|&w| fits(defs, w, kind));
-    let at = world.get::<Position>(patient).copied();
-    // Better already, or up and about.
-    let (Some(remedy), Some(at), true) = (remedy, at, myself || is_lying(world, patient)) else {
-        abort(world, who);
+    if !myself && !is_lying(world, patient) {
+        return abort(world, who); // up and about
+    }
+    let wants = wants(world, patient);
+    if take_step(world, grids, who, patient, &wants) {
         return;
+    }
+    let mut able = wants
+        .into_iter()
+        .filter(|&w| myself || will_do_here(world, grids, patient, w));
+    let next = able.find_map(|w| Some((w, supply(world, grids, who, patient, w)?)));
+    let Some((remedy, supply)) = next else {
+        return abort(world, who);
     };
+    // Better done in a bed: they are taken there first, or go.
+    if !myself && !remedy.is_urgent() && better(world, grids, patient, remedy).is_some() {
+        return abort(world, who);
+    }
+    if let Supply::Fetch(load) = supply {
+        return give(world, who, JobKind::Treat { patient: id, load });
+    }
     if !myself {
-        match walk_beside(world, grids, who, at) {
+        match walk_to_treat(world, grids, who, at, remedy) {
             Walk::There => {}
             Walk::Going => return,
             Walk::NoWay => return abort(world, who),
         }
     }
-    let part = worst_part(world, patient, remedy);
-    let to = (!myself).then_some(id);
-    if treatment::start(world, who, load.item, part, to).is_err() {
-        abort(world, who);
+    match apply(world, grids, who, patient, remedy) {
+        Used::Yes => {}
+        Used::Step => set_stage(world, who, JobStage::Work),
+        Used::No => abort(world, who),
     }
+}
+
+fn set_stage(world: &mut World, who: Entity, stage: JobStage) {
+    if let Some(mut job) = world.get_mut::<JobAssignment>(who) {
+        job.stage = stage;
+    }
+}
+
+/// When the time a step of an operation takes is up, take it.
+fn take_step(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    patient: Entity,
+    wants: &[Remedy],
+) -> bool {
+    let job = world.get::<JobAssignment>(who);
+    if job.is_none_or(|j| j.stage != JobStage::Work) {
+        return false;
+    }
+    set_stage(world, who, JobStage::Deliver);
+    let mut operations = wants.iter().filter(|w| matches!(w, Remedy::Operate(..)));
+    let next = operations.find(|&&w| supply(world, grids, who, patient, w) == Some(Supply::Ready));
+    next.is_some_and(|&w| operate_step(world, grids, who, patient, w))
 }
 
 /// A tick of `who` dragging the patient `id` to `bed`: take hold, walk onto

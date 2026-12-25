@@ -12,6 +12,10 @@
 //                 surface's times the tool's.
 //   fail_brute:   brute on the organ's part from a failed step, in
 //                 hundredths; the step is tried again
+//   step_ticks:   how long a step takes the crew, who operate unasked
+//   operate_from, medicine_from: damage to an organ, in thousandths of what
+//                 it takes, from which the crew operate on it, or give
+//                 medicine for it
 //   behind_bone:  organs that need the saw to reach
 (
     tools: [
@@ -26,5 +30,8 @@
     surfaces: [(OperatingTable, 100), (MedicalBed, 80), (Table, 70)],
     floor_chance: 50,
     fail_brute: 300,
+    step_ticks: 30,
+    operate_from: 500,
+    medicine_from: 100,
     behind_bone: [Brain, Heart, Lungs, Liver],
 )

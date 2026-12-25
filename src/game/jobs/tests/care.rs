@@ -9,13 +9,19 @@ const GAUZE: u16 = 53;
 const EPINEPHRINE: u16 = 47;
 const BICARIDINE: u16 = 29;
 const RATION: u16 = 2;
-const BED: (u16, u16) = (6, 6);
+pub(super) const BED: (u16, u16) = (6, 6);
 
-fn body(engine: &GameEngine, who: Entity) -> &Body {
+pub(super) fn body(engine: &GameEngine, who: Entity) -> &Body {
     engine.ecs.get::<Body>(who).unwrap()
 }
 
-fn hurt(engine: &mut GameEngine, who: Entity, kind: DamageKind, part: BodyPart, amount: u32) {
+pub(super) fn hurt(
+    engine: &mut GameEngine,
+    who: Entity,
+    kind: DamageKind,
+    part: BodyPart,
+    amount: u32,
+) {
     let def = engine.defs().medical.clone();
     let mut body = engine.ecs.get_mut::<Body>(who).unwrap();
     body.hurt(&def, kind, Some(part), amount);
@@ -34,13 +40,13 @@ fn collapse(engine: &mut GameEngine, who: Entity) {
     assert!(is_downed(&engine.ecs, who));
 }
 
-fn at(engine: &GameEngine, who: Entity) -> (u16, u16) {
+pub(super) fn at(engine: &GameEngine, who: Entity) -> (u16, u16) {
     engine.ecs.get::<Position>(who).unwrap().xy()
 }
 
 /// [`room`] with a medical bed in it, the patient at (2, 2), and one at
 /// (8, 2) for each of `levels` of Medicine, below one another.
-fn ward(levels: &[u8]) -> (GameEngine, Entity, Vec<Entity>) {
+pub(super) fn ward(levels: &[u8]) -> (GameEngine, Entity, Vec<Entity>) {
     let (mut engine, patient) = room();
     let map = &mut engine.base_level_mut().tile_map;
     // The test room's own.
@@ -57,9 +63,9 @@ fn ward(levels: &[u8]) -> (GameEngine, Entity, Vec<Entity>) {
     (engine, patient, carers)
 }
 
-fn supply(engine: &mut GameEngine, kind: u16, count: u16) {
+pub(super) fn supply(engine: &mut GameEngine, kind: u16, count: u16) -> Entity {
     let item = engine.defs().new_item(kind, count);
-    engine.spawn_with_id((Position::primary(3, 7), item));
+    engine.spawn_with_id((Position::primary(3, 7), item))
 }
 
 #[test]

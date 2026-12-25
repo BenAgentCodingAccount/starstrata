@@ -96,6 +96,16 @@ pub fn take(
 /// Move as much as fits from bottle or syringe `from` into bottle or
 /// syringe `to`; returns how much moved (hundredths of a unit).
 pub fn transfer(world: &mut World, from: Entity, to: Entity) -> Result<u32, MedicineRefusal> {
+    draw(world, from, to, u32::MAX)
+}
+
+/// [`transfer`], no more than `most`.
+pub fn draw(
+    world: &mut World,
+    from: Entity,
+    to: Entity,
+    most: u32,
+) -> Result<u32, MedicineRefusal> {
     let refillable = |e| medicine_def(world, e).is_some_and(|d| d.refillable());
     if from == to || !refillable(from) || !refillable(to) {
         return Err(MedicineRefusal::NotMedicine);
@@ -112,7 +122,7 @@ pub fn transfer(world: &mut World, from: Entity, to: Entity) -> Result<u32, Medi
     if room == 0 {
         return Err(MedicineRefusal::Full);
     }
-    let moved = source.take(room);
+    let moved = source.take(room.min(most));
     target.add_all(&moved);
     set_contents(world, from, source);
     set_contents(world, to, target);

@@ -346,6 +346,17 @@ pub(super) fn nearest_stack(
     wanted: impl Fn(u16) -> bool,
     to: Position,
 ) -> Option<(Position, u64)> {
+    let kind = |e: Entity| world.get::<Item>(e).map(|i| i.item_type_id);
+    nearest_item(world, grids, |e| kind(e).is_some_and(&wanted), to)
+}
+
+/// [`source`], of any item that is `wanted`.
+pub(super) fn nearest_item(
+    world: &World,
+    grids: &Grids,
+    wanted: impl Fn(Entity) -> bool,
+    to: Position,
+) -> Option<(Position, u64)> {
     let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
         .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
         .filter(|&(e, _)| {
@@ -364,7 +375,7 @@ pub(super) fn nearest_stack(
     // Each tile's lowest-id stack: looked up, never iterated.
     let mut stacks: FastMap<Position, u64> = FastMap::default();
     let found = read::with::<Item>(world)
-        .filter(|(e, item)| wanted(item.item_type_id) && !e.contains::<ReservedFor>())
+        .filter(|(e, _)| !e.contains::<ReservedFor>() && wanted(e.id()))
         .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)));
     for (p, id) in found.filter(|&(p, _)| is_players(grids, p)) {
         stacks

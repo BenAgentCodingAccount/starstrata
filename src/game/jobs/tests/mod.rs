@@ -9,6 +9,7 @@ mod carried;
 mod closest;
 mod meals;
 mod sources;
+mod surgeon;
 mod tidy;
 use crate::game::blueprint::{cancel_blueprint, place_blueprint, unclaimed_missing};
 use crate::game::construction::{SiteAction, Structure};
