@@ -30,6 +30,7 @@ pub mod sites;
 pub mod transit;
 
 pub(crate) use hulks::fit_out;
+pub(crate) use places::make as make_place;
 pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature, SCANNED};
 pub use transit::{drive_fuel, drive_tank, transit_check, transit_system};
 

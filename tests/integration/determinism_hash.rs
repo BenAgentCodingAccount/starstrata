@@ -396,7 +396,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for robbers and raid timing.
 /// Updated for robbers and raid timing.
 /// Updated for vents top up oxygen.
-const DEMO_SCENE_HASH_1000: u64 = 7734626208359528773;
+/// Updated for held outposts.
+const DEMO_SCENE_HASH_1000: u64 = 9266840317267549418;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -636,7 +637,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for robbers and raid timing.
 /// Updated for robbers and raid timing.
 /// Updated for vents top up oxygen.
-const DEMO_CREW_HASH_3000: u64 = 103735472377889679;
+/// Updated for held outposts.
+const DEMO_CREW_HASH_3000: u64 = 3986246491464492296;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -175,9 +175,11 @@ Look at the module to see how far it is, or what it is waiting for. Its numbers 
 
 ### Other sites
 
-Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon and a hostile outpost or two, which are empty shells for now. A ship can fly to every site known at least by its kind.
+Every new game has a system map of its own (`src/game/sector/sites.rs`): the station and the Asteroid Belt are always the same, the other sites are somewhere else each time. There are two or three more asteroid fields (in some games one of them is known from the start), two or three derelicts, and a distress beacon (an empty shell for now) and a hostile outpost or two. A ship can fly to every site known at least by its kind.
 
 A site is made when a ship first arrives (`src/game/sector/places/`), from its own seed, and stays as you leave it. A derelict is one of three wrecks with salvage in its storage: fuel, parts, materials, weapons, medicine. About half have an armed raider aboard. Its port is on its east side, so the shuttle docks unturned.
+
+A **hostile outpost** is held by three to six raiders, and what they took from others is in its stores: guns, ammunition, armour, refined materials, fuel. Go armed, and with several people. With nobody left standing there it is cleared, and sends no more raids: clear them all and it is quiet (`docs/design/raids.md`).
 
 ### The system map
 
@@ -200,7 +202,7 @@ The other sites are found and identified by sensors on the outside of a hull. Th
 | **Active radar** | cold, dark hulls: derelicts | 6 steel sheets, 6 cable coils, 2 machine parts |
 
 - **Any one of them is enough.** A site goes from an unknown contact to a rough kind (enough to fly there) to fully identified, name and all. One passive sensor takes about three minutes over a site it is good at, several times that over others. Two find twice as much. The messages and the activity log say what they find.
-- **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). **Active Ping** on the system map does it. It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it. Nothing comes of that yet.
+- **The active radar pings when told to.** That takes a burst of 80 power on top of its draw: battery banks help (20 each). **Active Ping** on the system map does it. It learns a lot at once about every site in reach, then cools down for 30 seconds. A hostile outpost in reach hears it, and raids come the sooner for it.
 - **Someone at the sensor console** makes that grid's sensors better, 5% for each level of Engineering, and learns from it. Idle crew sit there by themselves, half a minute at a time, while there is something left to find, the best engineer of them first; from the free camera, right-click it with someone selected and "Man the sensors" keeps them there. Possessed, face it and press **E**.
 
 The numbers are in `assets/defs/sensors.ron`.

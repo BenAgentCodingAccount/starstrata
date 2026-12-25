@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::Defs;
+use super::{Defs, LootDef};
 
 /// `threats.ron`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -12,6 +12,19 @@ pub struct ThreatsDef {
     pub raid: RaidDef,
     /// When the next one comes (`crate::game::raid`).
     pub menace: MenaceDef,
+    /// Who holds a hostile outpost, and what is in it.
+    pub outpost: OutpostDef,
+}
+
+/// A hostile outpost.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OutpostDef {
+    /// How many hold it, (least, most).
+    pub guards: (u16, u16),
+    /// How many stacks are in its stores, (least, most).
+    pub stacks: (u16, u16),
+    /// What they may be.
+    pub loot: Vec<LootDef>,
 }
 
 /// How raiders come.
@@ -74,6 +87,18 @@ impl Defs {
         }
         if menace.needed == 0 || menace.wealth_per_point == 0 || menace.wealth_per_raider == 0 {
             return Err("threats.ron: menace: needed and wealth_per_... above 0".into());
+        }
+        let outpost = &self.threats.outpost;
+        let ordered = |(least, most): (u16, u16)| 0 < least && least <= most;
+        let fine = |l: &LootDef| {
+            l.weight > 0 && ordered(l.count) && self.items.iter().any(|i| i.id == l.item)
+        };
+        if !ordered(outpost.guards)
+            || !ordered(outpost.stacks)
+            || outpost.loot.is_empty()
+            || !outpost.loot.iter().all(fine)
+        {
+            return Err("threats.ron: outpost: (least, most), and loot that there is".into());
         }
         Ok(())
     }

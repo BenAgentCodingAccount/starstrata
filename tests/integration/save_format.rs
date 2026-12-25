@@ -810,6 +810,11 @@ fn sample_defs() -> starstrata::game::Defs {
                 grudge: 500,
                 travel_ticks: 1800,
             },
+            outpost: starstrata::game::defs::OutpostDef {
+                guards: (3, 6),
+                stacks: (10, 16),
+                loot: starstrata::game::Defs::builtin().threats.outpost.loot[..1].to_vec(),
+            },
         },
         fire: starstrata::game::defs::FireDef {
             spread_every: 20,
@@ -1572,6 +1577,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (106, 0x83b4f581b09d5bf6),
     // 107: 107: air vents that make up for missing oxygen (`MoverDef::oxygen_pa`)
     (107, 0xa6a37117bbfe9e4d),
+    // 108: 108: outposts held by raiders until cleared (`SectorSite::cleared`, `ThreatsDef::outpost`)
+    (108, 0xad046a17f3d31f79),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

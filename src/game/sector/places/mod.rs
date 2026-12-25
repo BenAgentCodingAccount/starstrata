@@ -1,6 +1,6 @@
 //! What is at a site, made from its seed when a ship first arrives: the
-//! asteroids of a field, a derelict with what is left in it, the empty
-//! shells of beacons and outposts. Never from [`SimRng`] of the world, so
+//! asteroids of a field, a derelict with what is left in it, an outpost with
+//! its raiders and their stores, the empty shell of a beacon. Never from [`SimRng`] of the world, so
 //! when someone arrives changes nothing about what they find.
 //!
 //! [`SimRng`]: crate::game::rng::SimRng
@@ -8,11 +8,11 @@
 use bevy_ecs::world::World;
 
 use super::belt::asteroid_belt;
-use super::hulks::{Hulk, BEACON, OUTPOST, WRECKS};
+use super::hulks::{Hulk, BEACON, OUTPOSTS, WRECKS};
 use super::sites::{SectorMap, SectorSite, SiteKind};
 use super::SectorId;
 use crate::game::ai::raiders::{spawn_raider, RAIDER_FACTION};
-use crate::game::defs::{Defs, DerelictDef, LootDef};
+use crate::game::defs::{Defs, LootDef};
 use crate::game::grid::{GridId, GridOwner, GridTransform, Grids};
 use crate::game::read;
 use crate::game::rng::SimRng;
@@ -25,7 +25,7 @@ use crate::game::world::Position;
 const OFF: (u32, u32) = (30, 40);
 
 /// Make the place at `to`, unless it is there already.
-pub(super) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
+pub(crate) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
     let mut map = world.resource_mut::<SectorMap>();
     let Some(site) = map.get_mut(to).filter(|s| !s.visited) else {
         return;
@@ -40,9 +40,7 @@ pub(super) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
         SiteKind::DistressBeacon => {
             put(world, grids, &BEACON, &site, &mut rng);
         }
-        SiteKind::HostileOutpost => {
-            put(world, grids, &OUTPOST, &site, &mut rng);
-        }
+        SiteKind::HostileOutpost => outpost(world, grids, &site, &mut rng),
     }
 }
 
@@ -81,14 +79,38 @@ fn derelict(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut S
     let hulk = &WRECKS[rng.range(0, WRECKS.len() as u32 - 1) as usize];
     let id = put(world, grids, hulk, site, rng);
     let def = world.resource::<Defs>().sectors.derelict.clone();
-    let units = units_on(world, id);
-    for _ in 0..rng.range(def.stacks.0.into(), def.stacks.1.into()) {
-        let at = units[rng.range(0, units.len() as u32 - 1) as usize];
-        let (item, count) = loot(&def, rng);
-        put_in(world, at, item, count);
-    }
+    fill(world, id, (def.stacks, &def.loot), rng);
     if rng.range(1, 100) <= u32::from(def.raider_percent) {
-        spawn_raider(world, hulk.raider_at(id), RAIDER_FACTION);
+        for at in hulk.posts_on(id) {
+            spawn_raider(world, at, RAIDER_FACTION);
+        }
+    }
+}
+
+/// One of the outposts: its raiders at their posts, and what they took from
+/// others in its stores.
+fn outpost(world: &mut World, grids: &mut Grids, site: &SectorSite, rng: &mut SimRng) {
+    let hulk = &OUTPOSTS[rng.range(0, OUTPOSTS.len() as u32 - 1) as usize];
+    let id = put(world, grids, hulk, site, rng);
+    if let Some(grid) = grids.get_mut(id) {
+        grid.owner = RAIDER_FACTION;
+    }
+    let def = world.resource::<Defs>().threats.outpost.clone();
+    fill(world, id, (def.stacks, &def.loot), rng);
+    let guards = rng.range(def.guards.0.into(), def.guards.1.into()) as usize;
+    for at in hulk.posts_on(id).take(guards) {
+        spawn_raider(world, at, RAIDER_FACTION);
+    }
+}
+
+/// Put some stacks (least, most) of the loot there may be into the storage
+/// units of grid `id`.
+fn fill(world: &mut World, id: GridId, (stacks, of): ((u16, u16), &[LootDef]), rng: &mut SimRng) {
+    let units = units_on(world, id);
+    for _ in 0..rng.range(stacks.0.into(), stacks.1.into()) {
+        let at = units[rng.range(0, units.len() as u32 - 1) as usize];
+        let (item, count) = loot(of, rng);
+        put_in(world, at, item, count);
     }
 }
 
@@ -102,16 +124,16 @@ fn units_on(world: &World, id: GridId) -> Vec<Position> {
     units
 }
 
-/// One stack of what derelicts hold: an item kind and how many.
-fn loot(def: &DerelictDef, rng: &mut SimRng) -> (u16, u16) {
-    let all: u32 = def.loot.iter().map(|l| u32::from(l.weight)).sum();
+/// One stack of the loot there may be: an item kind and how many.
+fn loot(of: &[LootDef], rng: &mut SimRng) -> (u16, u16) {
+    let all: u32 = of.iter().map(|l| u32::from(l.weight)).sum();
     let mut left = rng.range(1, all);
     let falls_on = |l: &&LootDef| {
         let here = left <= u32::from(l.weight);
         left = left.saturating_sub(l.weight.into());
         here
     };
-    let found = def.loot.iter().find(falls_on).unwrap_or(&def.loot[0]);
+    let found = of.iter().find(falls_on).unwrap_or(&of[0]);
     let (least, most) = found.count;
     (found.item, rng.range(least.into(), most.into()) as u16)
 }

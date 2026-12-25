@@ -92,6 +92,8 @@ pub struct SectorSite {
     pub richness: u16,
     /// Whether the place has been made: a ship arrived there.
     pub visited: bool,
+    /// An outpost whose raiders are all gone: it sends no more raids.
+    pub cleared: bool,
 }
 
 impl SectorSite {
@@ -229,6 +231,7 @@ impl SectorMap {
             seed: rng.next_u64(),
             richness: if field { pick(rng, def.richness) } else { 0 },
             visited: false,
+            cleared: false,
         };
         if field && first && known {
             site.resolve();
@@ -286,6 +289,7 @@ fn home(def: &SectorsDef) -> SectorSite {
         seed: 0,
         richness: 0,
         visited: true,
+        cleared: false,
     }
 }
 
@@ -304,6 +308,7 @@ fn first_field(def: &SectorsDef) -> SectorSite {
         seed: super::belt::BELT_SEED,
         richness: field.richness,
         visited: false,
+        cleared: false,
     }
 }
 
