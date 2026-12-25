@@ -6,7 +6,7 @@
 //! and the pages already there are copied across on the GPU, so nothing is
 //! uploaded twice. It never shrinks.
 
-use super::atlas::{Upload, ATLAS_SIZE};
+use super::atlas::{Upload, ATLAS_SIZE, LEVELS};
 
 /// The atlas texture and the bind group that uses it.
 pub struct AtlasTexture {
@@ -36,7 +36,7 @@ impl AtlasTexture {
                 height: ATLAS_SIZE,
                 depth_or_array_layers: layers,
             },
-            mip_level_count: 1,
+            mip_level_count: LEVELS,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: wgpu::TextureFormat::Rgba8Unorm,
@@ -96,15 +96,21 @@ impl AtlasTexture {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("atlas grow"),
         });
-        encoder.copy_texture_to_texture(
-            self.texture.as_image_copy(),
-            grown.texture.as_image_copy(),
-            wgpu::Extent3d {
-                width: ATLAS_SIZE,
-                height: ATLAS_SIZE,
-                depth_or_array_layers: self.layers,
-            },
-        );
+        for level in 0..LEVELS {
+            let at_level = |texture| wgpu::TexelCopyTextureInfo {
+                mip_level: level,
+                ..wgpu::Texture::as_image_copy(texture)
+            };
+            encoder.copy_texture_to_texture(
+                at_level(&self.texture),
+                at_level(&grown.texture),
+                wgpu::Extent3d {
+                    width: ATLAS_SIZE >> level,
+                    height: ATLAS_SIZE >> level,
+                    depth_or_array_layers: self.layers,
+                },
+            );
+        }
         queue.submit(Some(encoder.finish()));
         *self = grown;
     }
@@ -112,28 +118,31 @@ impl AtlasTexture {
     /// Copy `up` into its page. The page must exist ([`Self::ensure_layers`]).
     pub fn write(&self, queue: &wgpu::Queue, up: &Upload) {
         debug_assert!(up.page < self.layers, "page {} not allocated", up.page);
-        queue.write_texture(
-            wgpu::TexelCopyTextureInfo {
-                texture: &self.texture,
-                mip_level: 0,
-                origin: wgpu::Origin3d {
-                    x: up.x,
-                    y: up.y,
-                    z: up.page,
+        for (level, rgba) in (0..).zip(&up.levels) {
+            let (w, h) = (up.w >> level, up.h >> level);
+            queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &self.texture,
+                    mip_level: level,
+                    origin: wgpu::Origin3d {
+                        x: up.x >> level,
+                        y: up.y >> level,
+                        z: up.page,
+                    },
+                    aspect: wgpu::TextureAspect::All,
                 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            &up.rgba,
-            wgpu::TexelCopyBufferLayout {
-                offset: 0,
-                bytes_per_row: Some(up.w * 4),
-                rows_per_image: Some(up.h),
-            },
-            wgpu::Extent3d {
-                width: up.w,
-                height: up.h,
-                depth_or_array_layers: 1,
-            },
-        );
+                rgba,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: Some(h),
+                },
+                wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
     }
 }

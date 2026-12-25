@@ -12,10 +12,11 @@ use crate::render::graphics::heading_images::HeadingImages;
 use crate::render::graphics::sprite_loader::{Sprite, SpriteLoader};
 
 /// The label mask beside picture `path` (`bottle.png`: `bottle_label.png`),
-/// if there is one.
-pub fn label_beside(path: &Path) -> Option<Sprite> {
+/// if there is one, covering `tiles` as the picture does.
+pub fn label_beside(path: &Path, tiles: (f32, f32)) -> Option<Sprite> {
     let stem = path.file_stem()?.to_str()?;
-    SpriteLoader::load_sprite(&path.with_file_name(format!("{stem}_label.png"))).ok()
+    let label = path.with_file_name(format!("{stem}_label.png"));
+    SpriteLoader::load_native(&label, tiles).ok()
 }
 
 /// Lay `label` on every image of `images` the same size as it, each of its

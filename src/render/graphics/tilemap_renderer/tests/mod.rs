@@ -425,7 +425,7 @@ fn overlay_real_floor_sprite_is_tinted_original() {
     );
     let expected = blended((base.r, base.g, base.b), AtmosOverlayMode::Pressure, 0);
     assert_close(tinted, expected, "real floor tinted");
-    assert_eq!(original.width(), 32);
+    assert_eq!(original.width(), crate::render::graphics::native::TILE_PX);
 }
 
 #[test]

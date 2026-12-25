@@ -141,6 +141,7 @@ impl GpuCore {
             address_mode_v: wgpu::AddressMode::ClampToEdge,
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
         let globals = device.create_buffer(&wgpu::BufferDescriptor {

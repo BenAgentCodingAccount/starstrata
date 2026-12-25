@@ -57,14 +57,15 @@ pub const MAX_ATLAS_DIMENSION: u32 = 2048;
 
 /// Most pages the GPU atlas opens (layers of its texture array).
 ///
-/// Caps atlas texture memory: 8 pages of 2048 x 2048 RGBA is 128 MiB, half
-/// the resource pool. A page holds about 3000 tile-sized sprites, so the
-/// cap is far above what the game loads.
-pub const MAX_ATLAS_COUNT: usize = 8;
+/// Caps atlas texture memory: 12 pages of 2048 x 2048 RGBA, with their
+/// smaller copies (a third more), are the resource pool. A page holds about
+/// 800 tile-sized sprites; pages open only as they are needed.
+pub const MAX_ATLAS_COUNT: usize = 12;
 
 // Every page fits the resource pool together.
 const _: () = assert!(
-    MAX_ATLAS_COUNT * (MAX_ATLAS_DIMENSION as usize).pow(2) * 4 <= MAX_RESOURCE_MEMORY_BYTES
+    MAX_ATLAS_COUNT * (MAX_ATLAS_DIMENSION as usize).pow(2) * 4 / 3 * 4
+        <= MAX_RESOURCE_MEMORY_BYTES
 );
 
 /// Total resource-pool memory budget in bytes.
@@ -164,7 +165,7 @@ mod tests {
         assert_eq!(MAX_FRAMEBUFFER_DIMENSION, 4096);
         assert_eq!(MAX_FRAMEBUFFER_BYTES, 67_108_864);
         assert_eq!(MAX_ATLAS_DIMENSION, 2048);
-        assert_eq!(MAX_ATLAS_COUNT, 8);
+        assert_eq!(MAX_ATLAS_COUNT, 12);
         assert_eq!(MAX_RESOURCE_MEMORY_BYTES, 268_435_456);
         assert_eq!(MAX_GLYPH_CACHE_ENTRIES, 4096);
         assert_eq!(MAX_GLYPH_CACHE_BYTES, 33_554_432);

@@ -19,6 +19,7 @@ use crate::render::graphics::gpu::batch::{
     layers_back_to_front, other_stacks, push_background, push_coats, push_dabs, push_ghosts,
     push_grid, push_paint, push_sight, stack_views, Pose, TilesAt, Uprights,
 };
+use crate::render::graphics::native::ONE_TILE;
 use crate::render::graphics::raster::draw_quads;
 
 use crate::game::Defs;
@@ -120,7 +121,7 @@ impl RenderAssets {
     /// A missing file leaves `site_overlay` as `None` with no warning: sites
     /// then draw a `#F1C40F` outline instead.
     pub fn load_site_overlay(&mut self, path: &Path) {
-        if let Ok(sprite) = SpriteLoader::load_sprite(path) {
+        if let Ok(sprite) = SpriteLoader::load_native(path, ONE_TILE) {
             self.site_overlay = Some(sprite);
         }
     }

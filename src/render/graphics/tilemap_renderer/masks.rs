@@ -7,6 +7,7 @@ use std::path::Path;
 
 use crate::render::atmos_colors::AtmosOverlayMode;
 use crate::render::graphics::heading_images::with_suffix;
+use crate::render::graphics::native::ONE_TILE;
 use crate::render::graphics::sprite_loader::{Sprite, SpriteLoader};
 use crate::render::lighting::{DarkenedCache, TintedCache};
 use crate::render::snapshot::RenderSnapshot;
@@ -114,12 +115,12 @@ impl MaskSprites {
         }
         for mask in masks {
             let path = dir.join(file_name(mask));
-            match SpriteLoader::load_sprite(&path) {
+            match SpriteLoader::load_native(&path, ONE_TILE) {
                 Ok(sprite) => {
                     let glow = with_suffix(&path, "_glow");
                     self.glows[usize::from(mask)] = glow
                         .is_file()
-                        .then(|| SpriteLoader::load_sprite(&glow).ok())
+                        .then(|| SpriteLoader::load_native(&glow, ONE_TILE).ok())
                         .flatten();
                     self.set(mask, sprite);
                 }

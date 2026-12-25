@@ -61,6 +61,9 @@ pub mod font_renderer;
 pub mod sprite_loader;
 
 #[cfg(feature = "graphics")]
+pub mod native;
+
+#[cfg(feature = "graphics")]
 pub mod heading_images;
 
 #[cfg(feature = "graphics")]

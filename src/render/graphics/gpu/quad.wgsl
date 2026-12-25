@@ -138,15 +138,25 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 // art stays sharp at any zoom and does not shimmer when turned. Needs a
 // linear sampler. `fwidth` must run in uniform control flow, so this is
 // called unconditionally, before any branch.
+//
+// With more than a texel to a screen pixel there is nothing to keep sharp:
+// the coordinates are left as they are, and the smaller copies of the page
+// (its mip levels) average the texels.
 fn smooth_nearest_uv(uv: vec2<f32>) -> vec2<f32> {
     // Every page is the same size.
     let size = vec2<f32>(textureDimensions(atlas));
     let p = uv * size;
     // A solid-colour quad has constant uv (zero derivative).
-    let fw = max(fwidth(p), vec2<f32>(1e-4));
+    let fw = clamp(fwidth(p), vec2<f32>(1e-4), vec2<f32>(1.0));
     let edge = floor(p + 0.5);
     let f = clamp((p - edge) / fw, vec2<f32>(-0.5), vec2<f32>(0.5));
     return (edge + f) / size;
+}
+
+// The image under `uv` of page `page`. Which smaller copy it comes from
+// goes by the plain coordinates: the smooth-nearest ones move in jerks.
+fn atlas_at(uv: vec2<f32>, page: u32) -> vec4<f32> {
+    return textureSampleGrad(atlas, atlas_sampler, smooth_nearest_uv(uv), page, dpdx(uv), dpdy(uv));
 }
 
 // The light multiplier at grid point `g` of the layer whose tile (0, 0) is
@@ -447,7 +457,7 @@ fn effects_on() -> bool {
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
-    let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
+    let t = atlas_at(in.uv, in.page);
     var rgb = t.rgb * in.mul.rgb;
     if (in.glow == 1u) {
         // A glow mask shines at full brightness (glow_shine).
@@ -480,7 +490,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
 // its glow. Drawn at the quads' own alpha.
 @fragment
 fn fs_glow(in: VertexOut) -> @location(0) vec4<f32> {
-    let t = textureSample(atlas, atlas_sampler, smooth_nearest_uv(in.uv), in.page);
+    let t = atlas_at(in.uv, in.page);
     let a = t.a * in.mul.a;
     var rgb = vec3<f32>(0.0);
     if (in.glow == 1u) {
