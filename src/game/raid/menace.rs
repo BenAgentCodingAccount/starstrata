@@ -10,13 +10,15 @@ use serde::{Deserialize, Serialize};
 
 use super::{launch, Aim, Raids};
 use crate::game::activity::other as news;
+use crate::game::ai::raiders::RAIDER_FACTION;
 use crate::game::allegiance::allegiance_of;
 use crate::game::defs::Defs;
-use crate::game::grid::{GridId, Grids};
+use crate::game::grid::{GridId, GridOwner, Grids};
+use crate::game::medical::is_downed;
 use crate::game::people::people;
 use crate::game::rng::SimRng;
 use crate::game::schedule::TickCount;
-use crate::game::sector::{SectorId, SectorMap, SiteKind};
+use crate::game::sector::{SectorId, SectorMap, SectorSite, SiteKind};
 use crate::game::sensors::warning;
 use crate::game::world::Position;
 use crate::game::worth::wealth;
@@ -36,6 +38,40 @@ pub struct Coming {
 
 /// How often what the player has is counted, in ticks: a minute.
 const COUNT_EVERY: u64 = 600;
+
+/// An outpost somebody of the player's is at, with none of its raiders
+/// standing, is cleared: it is nobody's now, and sends no more.
+pub(super) fn clear_outposts(world: &mut World, grids: &mut Grids) {
+    let held = |s: &&SectorSite| s.kind == SiteKind::HostileOutpost && s.visited && !s.cleared;
+    let sites = world.resource::<SectorMap>().sites.iter();
+    let held: Vec<SectorId> = sites.filter(held).map(|s| s.id).collect();
+    for id in held {
+        let mut ours = false;
+        let mut theirs = false;
+        for person in people(world) {
+            let at = person.get::<Position>();
+            if at.is_none_or(|at| grids.sector_of(at.grid) != id) {
+                continue;
+            }
+            match allegiance_of(world, person.id()).is_player() {
+                true => ours = true,
+                false => theirs |= !is_downed(world, person.id()),
+            }
+        }
+        if !ours || theirs {
+            continue;
+        }
+        for grid in grids.iter_mut() {
+            if grid.sector == id && grid.owner == RAIDER_FACTION {
+                grid.owner = GridOwner::Neutral;
+            }
+        }
+        if let Some(site) = world.resource_mut::<SectorMap>().get_mut(id) {
+            site.cleared = true;
+        }
+        news::outpost_cleared(world, id);
+    }
+}
 
 /// A tick of it: one on its way comes nearer, else the menace grows, once a
 /// minute.
@@ -82,7 +118,7 @@ fn grow(world: &mut World, grids: &Grids, tick: u64) {
 fn outposts(world: &World) -> Vec<(SectorId, u32)> {
     let sites = world.resource::<SectorMap>().sites.iter();
     sites
-        .filter(|s| s.kind == SiteKind::HostileOutpost)
+        .filter(|s| s.kind == SiteKind::HostileOutpost && !s.cleared)
         .map(|s| (s.id, s.hostile_exposure))
         .collect()
 }

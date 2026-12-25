@@ -44,6 +44,8 @@ pub struct MapSite {
     /// A sensor is scanning it now.
     pub scanning: bool,
     pub visited: bool,
+    /// An outpost nobody holds any more.
+    pub cleared: bool,
 }
 
 /// One of the player's ships, or where distances are measured from.
@@ -184,6 +186,7 @@ impl GameEngine {
             scanning: site.intel < IntelLevel::Resolved
                 && is_scanned(map, self.defs(), self.grids(), site),
             visited: site.visited,
+            cleared: site.cleared,
             known,
         })
     }

@@ -113,6 +113,9 @@ fn what(site: &MapSite) -> Vec<Rich> {
             Some(Rich::from("Salvage. ").ink(Ink::Warn, "Someone armed may be aboard."))
         }
         SiteKind::DistressBeacon => Some("Someone called for help".into()),
+        SiteKind::HostileOutpost if site.cleared => {
+            Some("You cleared it: no more raids from there".into())
+        }
         SiteKind::HostileOutpost => Some(Rich::inked("Armed enemies hold it", Ink::Warn)),
     });
     out

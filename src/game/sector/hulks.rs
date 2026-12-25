@@ -1,6 +1,6 @@
-//! Hulls standing or drifting at a site: derelicts, and the empty shells of
-//! beacons and outposts. Each is one level from a floor plan, cold, with a
-//! reactor out of fuel. They all have their port on the east side, where a
+//! Hulls standing or drifting at a site: derelicts, outposts and the empty
+//! shells of beacons. Each is one level from a floor plan, with a reactor; it
+//! has fuel only where somebody lives. They all have their port on the east side, where a
 //! shuttle docks unturned, as at the station.
 
 use bevy_ecs::world::World;
@@ -25,10 +25,12 @@ pub struct Hulk {
     /// A hole in the hull, and the room it empties, `(min, max)` corners
     /// included: vacuum from the start.
     pub breach: Option<(Tile, (Tile, Tile))>,
-    /// Where its reactor, out of fuel, stands.
+    /// Where its reactor stands.
     pub reactor: Tile,
-    /// Where a raider waits, if one does.
-    pub raider: Tile,
+    /// The fuel in that.
+    pub fuel: u32,
+    /// Where the people in it are, if any, the first of them first.
+    pub posts: &'static [Tile],
 }
 
 const fn plan(rows: &'static [&'static str]) -> Plan {
@@ -44,7 +46,8 @@ pub const WRECKS: [Hulk; 3] = [
         plan: DERELICT_PLAN,
         breach: Some((DERELICT_BREACH, DERELICT_STORE)),
         reactor: DERELICT_REACTOR,
-        raider: DERELICT_RAIDER,
+        fuel: 0,
+        posts: &[DERELICT_RAIDER],
     },
     // A freighter: its cabin west, one big hold.
     Hulk {
@@ -61,7 +64,8 @@ pub const WRECKS: [Hulk; 3] = [
         ]),
         breach: None,
         reactor: (3, 6),
-        raider: (2, 3),
+        fuel: 0,
+        posts: &[(2, 3)],
     },
     // A courier: holed in its cabin, a small hold.
     Hulk {
@@ -76,7 +80,8 @@ pub const WRECKS: [Hulk; 3] = [
         ]),
         breach: Some(((0, 3), ((1, 1), (3, 5)))),
         reactor: (6, 4),
-        raider: (7, 2),
+        fuel: 0,
+        posts: &[(7, 2)],
     },
 ];
 
@@ -85,26 +90,56 @@ pub const BEACON: Hulk = Hulk {
     plan: plan(&["#######", "#=^===#", "#=...=A", "#==v==#", "#######"]),
     breach: None,
     reactor: (2, 2),
-    raider: (3, 2),
+    fuel: 0,
+    posts: &[(3, 2)],
 };
 
-/// An enemy's base: nobody there, yet.
-pub const OUTPOST: Hulk = Hulk {
-    plan: plan(&[
-        "#############",
-        "#=^===#=^===#",
-        "#=...=#=...=#",
-        "#=...=+=...=#",
-        "#=...=#=...=A",
-        "#=...=#=...=#",
-        "#=...=#=...=#",
-        "#==v==#==v==#",
-        "#############",
-    ]),
-    breach: None,
-    reactor: (2, 4),
-    raider: (3, 3),
-};
+/// Enemies' bases: powered, with their stores and those who hold them.
+pub const OUTPOSTS: [Hulk; 2] = [
+    // Its reactor and bunks west, the store south, a hall to the port.
+    Hulk {
+        plan: plan(&[
+            "#################",
+            "#=^===%=^===%=^=#",
+            "#=...=#b...=#=.=#",
+            "#=...=#b...=#=.=#",
+            "#=...=+=...=+=.=#",
+            "#=...=#b...=#=.=A",
+            "#%#+###b...=#=.=#",
+            "#=...=####+%#=.=#",
+            "#=S.S=#S...=#=.=#",
+            "#=S.S=#S..S=#=v=#",
+            "#==v==#==v==#####",
+            "#################",
+        ]),
+        breach: None,
+        reactor: (2, 2),
+        fuel: OUTPOST_FUEL,
+        posts: &[(14, 3), (9, 3), (10, 5), (14, 8), (9, 8), (3, 7)],
+    },
+    // One long store, the bunks behind it.
+    Hulk {
+        plan: plan(&[
+            "###############",
+            "#=^==%=^====^=#",
+            "#=...#=......=#",
+            "#=...+=.S.S..=#",
+            "#=...#=.S.S..=#",
+            "#=b..#=......=A",
+            "#=b..#=.S.S..=#",
+            "#=b..+=.S.S..=#",
+            "#==v=#====v===#",
+            "###############",
+        ]),
+        breach: None,
+        reactor: (2, 2),
+        fuel: OUTPOST_FUEL,
+        posts: &[(12, 3), (12, 7), (9, 5), (7, 2), (3, 6), (4, 3)],
+    },
+];
+
+/// What is in an outpost's reactor: about half of what it takes.
+const OUTPOST_FUEL: u32 = 12_000;
 
 impl Hulk {
     /// Its tiles.
@@ -145,7 +180,10 @@ impl Hulk {
     ) -> GridId {
         let id = grids.spawn_grid(Levels::single(self.level()), transform, anchored);
         let reactor = Position::new(id, self.reactor.0, self.reactor.1, 0);
-        spawn_with_id(world, (reactor, Decoration { kind: 1 }, ReactorFuel(0)));
+        spawn_with_id(
+            world,
+            (reactor, Decoration { kind: 1 }, ReactorFuel(self.fuel)),
+        );
         if let Some(grid) = grids.get_mut(id) {
             grid.sector = sector;
             grid.owner = GridOwner::Neutral;
@@ -155,9 +193,11 @@ impl Hulk {
         id
     }
 
-    /// Where its raider waits, on grid `id`.
-    pub fn raider_at(&self, id: GridId) -> Position {
-        Position::new(id, self.raider.0, self.raider.1, 0)
+    /// Where its people are, on grid `id`.
+    pub fn posts_on(&self, id: GridId) -> impl Iterator<Item = Position> {
+        self.posts
+            .iter()
+            .map(move |&(x, y)| Position::new(id, x, y, 0))
     }
 }
 
@@ -171,10 +211,31 @@ pub(crate) fn fit_out(world: &mut World, grid: &mut Grid) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::GameEngine;
+
+    /// Every light of an outpost is on its reactor's power.
+    #[test]
+    fn outposts_are_lit_in_every_room() {
+        for hulk in &OUTPOSTS {
+            let mut engine = GameEngine::new_with_test_room();
+            let id = crate::game::schedule::with_grids(&mut engine.ecs, |world, grids| {
+                let at = (SectorId(3), GridTransform::at_tile(0, 0, 0));
+                hulk.place(world, grids, at, "Outpost", true)
+            });
+            engine.tick();
+            engine.tick();
+            let light = &engine.grids().get(id).unwrap().level(0).unwrap().light;
+            for (y, row) in (0..).zip(hulk.plan.rows) {
+                for (x, _) in (0..).zip(row.chars()).filter(|&(_, c)| c == '.') {
+                    assert!(!light.light(x, y).is_dark(), "dark at {x}, {y}");
+                }
+            }
+        }
+    }
 
     #[test]
     fn every_hulk_is_whole_with_its_port_east_and_room_for_what_is_in_it() {
-        for hulk in WRECKS.iter().chain([&BEACON, &OUTPOST]) {
+        for hulk in WRECKS.iter().chain([&BEACON]).chain(&OUTPOSTS) {
             let rows = hulk.plan.rows;
             assert!(rows.iter().all(|r| r.len() == rows[0].len()), "{rows:?}");
             let map = hulk.build();
@@ -182,10 +243,11 @@ mod tests {
                 .filter(|&y| map.tile(map.width() - 1, y) == Some(TileKind::Airlock))
                 .collect();
             assert_eq!(ports.len(), 1, "{rows:?}");
-            for (x, y) in [hulk.reactor, hulk.raider] {
+            let places = hulk.posts.iter().chain([&hulk.reactor]);
+            for &(x, y) in places {
                 assert_eq!(map.tile(x, y), Some(TileKind::Floor), "{rows:?}");
             }
-            assert_ne!(hulk.reactor, hulk.raider);
+            assert!(!hulk.posts.contains(&hulk.reactor));
         }
     }
 }

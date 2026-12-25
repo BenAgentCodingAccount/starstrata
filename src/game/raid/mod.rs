@@ -156,6 +156,7 @@ pub fn launch(
 pub fn raid_system(world: &mut World) {
     with_grids(world, |world, grids| {
         menace::brew(world, grids);
+        menace::clear_outposts(world, grids);
         if raids(world).is_empty() {
             return;
         }

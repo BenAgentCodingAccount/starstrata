@@ -286,6 +286,14 @@ pub fn raid_seen(world: &mut World, from: SectorId, left: u32) {
     sensors(world, Tone::Bad, text, Vec::new());
 }
 
+/// Nobody holds the outpost at `at` any more.
+pub fn outpost_cleared(world: &mut World, at: SectorId) {
+    let site = world.resource::<SectorMap>().get(at);
+    let name = site.map_or("The outpost".to_string(), |s| s.name.clone());
+    let text = format!("{name} is cleared: no more raids from there");
+    sensors(world, Tone::Good, text, Vec::new());
+}
+
 /// The raiders flew off with loot worth `worth` credits.
 pub fn raid_left(world: &mut World, worth: u64) {
     let text = match worth {

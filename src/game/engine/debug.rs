@@ -51,6 +51,13 @@ impl GameEngine {
         })
     }
 
+    /// Debug: make the place at site `to`, as if a ship had just arrived.
+    pub fn debug_make_place(&mut self, to: crate::game::sector::SectorId) {
+        crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
+            crate::game::sector::make_place(world, grids, to);
+        });
+    }
+
     /// Debug: a burning box on the tile ahead of the possessed person
     /// (else the first of the player's people), or under them when
     /// nobody can stand ahead. Returns where, if anyone was there.

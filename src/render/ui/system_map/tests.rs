@@ -21,6 +21,7 @@ fn site(id: SectorId, coords: (i32, i32), known: MapKnown) -> MapSite {
         scanned: 40,
         scanning: true,
         visited: false,
+        cleared: false,
         known,
     }
 }

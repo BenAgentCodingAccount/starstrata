@@ -188,3 +188,40 @@ fn the_map_and_the_places_come_back_from_a_save() {
     state.system_map.sites.truncate(1);
     assert!(GameEngine::from_sim_state(&state).is_err());
 }
+
+/// Outposts are held, stocked and lit, and cleared once nobody is standing
+/// there but the player's.
+#[test]
+fn an_outpost_has_raiders_and_loot_until_it_is_cleared() {
+    let mut engine = flown(11);
+    let to = of_kind(&engine, SiteKind::HostileOutpost);
+    engine.sector_map_mut().get_mut(to).unwrap().resolve();
+    go(&mut engine, to);
+    let grid = grids_at(&engine, to)[0];
+    let (id, owner) = (grid.id, grid.owner);
+    assert_eq!(owner, RAIDER_FACTION);
+    let guards: Vec<_> = crate::game::people::people(&engine.ecs)
+        .filter(|e| e.get::<Position>().unwrap().grid == id)
+        .map(|e| e.id())
+        .collect();
+    assert!((3..=6).contains(&guards.len()));
+    let stocked = units_on(&engine.ecs, id)
+        .into_iter()
+        .filter_map(|at| crate::game::storage::unit_at(&engine.ecs, at))
+        .filter(|&unit| engine.ecs.get::<Contents>(unit).is_some())
+        .count();
+    assert!(stocked >= 2);
+    for _ in 0..20 {
+        engine.tick();
+    }
+    let level = engine.grids().get(id).unwrap().level(0).unwrap();
+    assert!(!level.light.light(9, 5).is_dark(), "it has power");
+    assert!(!engine.sector_map().get(to).unwrap().cleared);
+    for who in guards {
+        let mut body = engine.ecs.get_mut::<crate::game::medical::Body>(who);
+        body.as_mut().unwrap().knocked_ticks = 100;
+    }
+    engine.tick();
+    assert!(engine.sector_map().get(to).unwrap().cleared);
+    assert_eq!(engine.grids().get(id).unwrap().owner, GridOwner::Neutral);
+}

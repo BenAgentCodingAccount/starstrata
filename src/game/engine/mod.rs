@@ -348,7 +348,9 @@ impl GameEngine {
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
             let at = (SectorId::HOME, crate::game::demo_scene::DERELICT_TRANSFORM);
             let id = hulk.place(world, grids, at, "Derelict", false);
-            spawn_raider(world, hulk.raider_at(id), RAIDER_FACTION);
+            for at in hulk.posts_on(id) {
+                spawn_raider(world, at, RAIDER_FACTION);
+            }
             id
         })
     }
