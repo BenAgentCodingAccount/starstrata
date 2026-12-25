@@ -286,6 +286,12 @@ pub fn raid_seen(world: &mut World, from: SectorId, left: u32) {
     sensors(world, Tone::Bad, text, Vec::new());
 }
 
+/// A beacon turned up on the system map.
+pub fn distress_call(world: &mut World) {
+    let text = "A distress call came in: see the system map".to_string();
+    sensors(world, Tone::Warning, text, Vec::new());
+}
+
 /// `who`, waiting at a beacon, was found.
 pub fn joined(world: &mut World, who: Entity) {
     let name = crate::game::names::full_name(world, who);

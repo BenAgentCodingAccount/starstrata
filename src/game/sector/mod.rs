@@ -16,7 +16,7 @@
 //! A sector is the space at one site of the system map ([`sites`]), made
 //! from the site's seed when a ship first arrives ([`places`]: asteroids by
 //! [`belt`], hulls by [`hulks`]). A ship goes from one to another by
-//! [`transit`]. The numbers are in `sectors.ron`.
+//! [`transit`]. New sites turn up as the game goes on (`turn_up.rs`). The numbers are in `sectors.ron`.
 
 use serde::{Deserialize, Serialize};
 
@@ -28,11 +28,13 @@ pub mod hulks;
 mod places;
 pub mod sites;
 pub mod transit;
+mod turn_up;
 
 pub(crate) use hulks::fit_out;
 pub(crate) use places::make as make_place;
 pub use sites::{IntelLevel, SectorMap, SectorSite, SiteKind, SiteSignature, SCANNED};
 pub use transit::{drive_fuel, drive_tank, transit_check, transit_system};
+pub use turn_up::turn_up_system;
 
 /// Which sector a grid is in: the index of its site in the [`SectorMap`].
 #[derive(
