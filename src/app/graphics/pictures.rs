@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 72] = [
+const SCENES: [Scene; 73] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -515,6 +515,23 @@ const SCENES: [Scene; 72] = [
         let cam = glue::camera(&mut s.backend).unwrap();
         cam.set_zoom(32.0);
         cam.set_position(60.0, 90.0);
+    }),
+    // A lifeboat, its people waiting to be found.
+    ("beacon", |s| {
+        use starstrata::game::sector::SiteKind;
+        s.free();
+        let sites = &s.engine.sector_map().sites;
+        let calls = sites.iter().find(|s| s.kind == SiteKind::DistressBeacon);
+        let to = calls.unwrap().id;
+        s.engine.debug_make_place(to);
+        for _ in 0..5 {
+            s.engine.tick();
+        }
+        let id = s.engine.grids().in_sector(to).next().unwrap().id;
+        s.engine.look_at_grid(id);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(48.0);
+        cam.set_position(5.0, 3.0);
     }),
     // An outpost as it is found, the raiders at their posts.
     ("outpost-held", |s| {

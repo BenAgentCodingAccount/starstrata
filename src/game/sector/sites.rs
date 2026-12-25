@@ -92,7 +92,8 @@ pub struct SectorSite {
     pub richness: u16,
     /// Whether the place has been made: a ship arrived there.
     pub visited: bool,
-    /// An outpost whose raiders are all gone: it sends no more raids.
+    /// An outpost whose raiders are all gone: it sends no more raids. A
+    /// beacon whose people have all been taken in.
     pub cleared: bool,
 }
 

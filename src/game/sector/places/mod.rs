@@ -1,6 +1,6 @@
 //! What is at a site, made from its seed when a ship first arrives: the
 //! asteroids of a field, a derelict with what is left in it, an outpost with
-//! its raiders and their stores, the empty shell of a beacon. Never from [`SimRng`] of the world, so
+//! its raiders and their stores, a beacon with whoever waits there. Never from [`SimRng`] of the world, so
 //! when someone arrives changes nothing about what they find.
 //!
 //! [`SimRng`]: crate::game::rng::SimRng
@@ -38,7 +38,12 @@ pub(crate) fn make(world: &mut World, grids: &mut Grids, to: SectorId) {
         SiteKind::AsteroidField => asteroids(grids, &site),
         SiteKind::Derelict => derelict(world, grids, &site, &mut rng),
         SiteKind::DistressBeacon => {
-            put(world, grids, &BEACON, &site, &mut rng);
+            let id = put(world, grids, &BEACON, &site, &mut rng);
+            let (least, most) = world.resource::<Defs>().sectors.survivors.count;
+            let count = rng.range(least.into(), most.into()) as usize;
+            for at in BEACON.posts_on(id).take(count) {
+                crate::game::survivors::leave(world, at, &mut rng);
+            }
         }
         SiteKind::HostileOutpost => outpost(world, grids, &site, &mut rng),
     }

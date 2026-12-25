@@ -112,7 +112,8 @@ fn what(site: &MapSite) -> Vec<Rich> {
         SiteKind::Derelict => {
             Some(Rich::from("Salvage. ").ink(Ink::Warn, "Someone armed may be aboard."))
         }
-        SiteKind::DistressBeacon => Some("Someone called for help".into()),
+        SiteKind::DistressBeacon if site.cleared => Some("You took them in".into()),
+        SiteKind::DistressBeacon => Some("They need help, and would join you".into()),
         SiteKind::HostileOutpost if site.cleared => {
             Some("You cleared it: no more raids from there".into())
         }

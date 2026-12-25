@@ -108,7 +108,7 @@ pub use protection::Protection;
 pub use reagents::ReagentDef;
 pub use refining::{RecipeDef, RefiningDef};
 pub use repair::RepairDef;
-pub use sectors::{DerelictDef, LootDef, SectorsDef, SiteKindDef, Span};
+pub use sectors::{DerelictDef, LootDef, SectorsDef, SiteKindDef, Span, SurvivorsDef};
 pub use sensors::{PingDef, SensorDef, SensorsDef};
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
 pub use signals::SignalsDef;

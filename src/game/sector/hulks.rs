@@ -1,5 +1,5 @@
-//! Hulls standing or drifting at a site: derelicts, outposts and the empty
-//! shells of beacons. Each is one level from a floor plan, with a reactor; it
+//! Hulls standing or drifting at a site: derelicts, outposts and beacons.
+//! Each is one level from a floor plan, with a reactor; it
 //! has fuel only where somebody lives. They all have their port on the east side, where a
 //! shuttle docks unturned, as at the station.
 
@@ -85,13 +85,21 @@ pub const WRECKS: [Hulk; 3] = [
     },
 ];
 
-/// What calls for help: nobody aboard, yet.
+/// What calls for help: a lifeboat, its people waiting.
 pub const BEACON: Hulk = Hulk {
-    plan: plan(&["#######", "#=^===#", "#=...=A", "#==v==#", "#######"]),
+    plan: plan(&[
+        "##########",
+        "#=^==%=^=#",
+        "#=..b#=.=#",
+        "#=...+=.=A",
+        "#=..b#=.=#",
+        "#=v==#=v=#",
+        "##########",
+    ]),
     breach: None,
     reactor: (2, 2),
-    fuel: 0,
-    posts: &[(3, 2)],
+    fuel: 1_000,
+    posts: &[(4, 3), (3, 4), (3, 5)],
 };
 
 /// Enemies' bases: powered, with their stores and those who hold them.
@@ -213,10 +221,10 @@ mod tests {
     use super::*;
     use crate::game::GameEngine;
 
-    /// Every light of an outpost is on its reactor's power.
+    /// Every light where somebody lives is on the reactor's power.
     #[test]
-    fn outposts_are_lit_in_every_room() {
-        for hulk in &OUTPOSTS {
+    fn outposts_and_beacons_are_lit_in_every_room() {
+        for hulk in OUTPOSTS.iter().chain([&BEACON]) {
             let mut engine = GameEngine::new_with_test_room();
             let id = crate::game::schedule::with_grids(&mut engine.ecs, |world, grids| {
                 let at = (SectorId(3), GridTransform::at_tile(0, 0, 0));

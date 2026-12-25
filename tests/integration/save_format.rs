@@ -1579,6 +1579,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (107, 0xa6a37117bbfe9e4d),
     // 108: 108: outposts held by raiders until cleared (`SectorSite::cleared`, `ThreatsDef::outpost`)
     (108, 0xad046a17f3d31f79),
+    // 109: 109: people waiting at distress beacons (`SectorsDef::survivors`)
+    (109, 0x646ee9867bcc882e),
 ];
 
 /// Check the save-format history against the current version and fingerprint.
