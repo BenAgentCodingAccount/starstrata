@@ -388,7 +388,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for crops.
 /// Updated for stove and meals.
 /// Updated for a medic, and jobs of caring for the hurt.
-const DEMO_SCENE_HASH_1000: u64 = 18070592791847794614;
+/// Updated for crew operate, transfuse and give organ medicines.
+const DEMO_SCENE_HASH_1000: u64 = 215176358478466509;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -620,7 +621,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for crops.
 /// Updated for stove and meals.
 /// Updated for a medic, and jobs of caring for the hurt.
-const DEMO_CREW_HASH_3000: u64 = 7534021281191701529;
+/// Updated for crew operate, transfuse and give organ medicines.
+const DEMO_CREW_HASH_3000: u64 = 791997814651537922;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

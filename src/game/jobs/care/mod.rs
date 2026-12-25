@@ -3,11 +3,15 @@
 //! ([`assign`]), and doing it ([`tend`], [`carry`], [`lie`]).
 //!
 //! The walking wounded lie down in a bed, and the most skilled at medicine
-//! brings what they need; the collapsed are kept alive where they lie, then
-//! taken to a bed. Only the player's people are looked after.
+//! brings what they need, operates, and hangs blood; the collapsed are kept
+//! alive where they lie, then taken to a bed. Only the player's people are
+//! looked after.
 
+mod apply;
 mod assign;
 mod carry_out;
+mod places;
+mod supplies;
 
 pub(super) use assign::assign;
 pub(super) use carry_out::{carry, lie, tend};
@@ -15,9 +19,14 @@ pub(super) use carry_out::{carry, lie, tend};
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::defs::{Defs, MedicineKind, ReagentDef};
+use crate::game::allegiance::allegiance_of;
+use crate::game::defs::{Defs, ReagentDef};
 use crate::game::medical::hunger::{appetite, Appetite};
-use crate::game::medical::{is_lying, Body, BodyPart, DamageKind, Stage};
+use crate::game::medical::surgery::{open_on, OperationKind};
+use crate::game::medical::{is_lying, Body, BodyPart, DamageKind, IvLine, Organ, Stage};
+use crate::game::read;
+use crate::game::test_room::Crew;
+use crate::game::world::PersistId;
 
 /// Something that would help someone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -30,6 +39,12 @@ pub(crate) enum Remedy {
     Dress(DamageKind),
     /// A medicine that heals this kind.
     Heal(DamageKind),
+    /// Blood from a bag, or a drip the body makes it from.
+    Transfuse,
+    /// An operation, or what is left of the one begun.
+    Operate(OperationKind, Organ),
+    /// A medicine that mends this organ.
+    HealOrgan(Organ),
     /// Food, for who can't get up for it.
     Feed,
 }
@@ -62,6 +77,23 @@ pub(crate) fn wants(world: &World, who: Entity) -> Vec<Remedy> {
     if body.bleeding.iter().any(|&b| b >= def.bleed.clot_below) {
         out.push(Remedy::StopBleeding);
     }
+    if let Some(op) = open_on(world, who) {
+        out.push(Remedy::Operate(op.kind, op.organ));
+    }
+    if body.blood(def) < def.blood.pale_below
+        && world.get::<IvLine>(who).is_none()
+        && !at_work(&|r| r.blood > 0)
+    {
+        out.push(Remedy::Transfuse);
+    }
+    // Without a working heart or lungs nothing else helps for long.
+    for organ in Organ::ALL.into_iter().filter(|&o| body.failed(def, o)) {
+        let kind = match body.missing[organ.index()] {
+            true => OperationKind::Insert,
+            false => OperationKind::Repair,
+        };
+        out.push(Remedy::Operate(kind, organ));
+    }
     let heal = |out: &mut Vec<Remedy>, kind| {
         if !at_work(&|r| heals(r, kind)) {
             out.push(Remedy::Heal(kind));
@@ -86,6 +118,15 @@ pub(crate) fn wants(world: &World, who: Entity) -> Vec<Remedy> {
     if body.oxy >= def.brain_oxy.from {
         heal(&mut out, DamageKind::Oxy);
     }
+    for organ in Organ::ALL.into_iter().filter(|&o| !body.failed(def, o)) {
+        let harm = 1000 - body.organ_permille(def, organ);
+        if harm >= defs.surgery.operate_from && !critical {
+            out.push(Remedy::Operate(OperationKind::Repair, organ));
+        }
+        if harm >= defs.surgery.medicine_from && !at_work(&|r| mends(r, organ)) {
+            out.push(Remedy::HealOrgan(organ));
+        }
+    }
     if is_lying(world, who) && appetite(world, who) >= Appetite::Hungry {
         out.push(Remedy::Feed);
     }
@@ -96,25 +137,17 @@ fn heals(reagent: &ReagentDef, kind: DamageKind) -> bool {
     reagent.heal.iter().any(|&(k, _)| k == kind)
 }
 
-/// Whether an item of `kind` is what `remedy` calls for.
-fn fits(defs: &Defs, remedy: Remedy, kind: u16) -> bool {
-    let Some(item) = defs.item(kind) else {
-        return false;
-    };
-    let medicine = |does: &dyn Fn(&ReagentDef) -> bool| {
-        item.medicine.as_ref().is_some_and(|m| {
-            matches!(m.kind, MedicineKind::Pill | MedicineKind::Medipen)
-                && m.contents.iter().any(|&(r, _)| does(defs.reagent(r)))
-        })
-    };
-    match remedy {
-        Remedy::Stabilise => medicine(&|r| r.stabilise),
-        Remedy::Heal(kind) => medicine(&|r| heals(r, kind)),
-        Remedy::StopBleeding => item.wound_care.as_ref().is_some_and(|w| w.stops_bleeding),
-        Remedy::Dress(kind) => {
-            let care = item.wound_care.as_ref();
-            care.is_some_and(|w| w.heal.iter().any(|&(k, _)| k == kind))
-        }
-        Remedy::Feed => item.food.is_some(),
-    }
+fn mends(reagent: &ReagentDef, organ: Organ) -> bool {
+    reagent.organs.iter().any(|&(o, _)| o == organ)
+}
+
+/// The player's crew, by `PersistId`.
+fn our_crew(world: &World) -> Vec<Entity> {
+    let crew = read::with::<Crew>(world).map(|(e, _)| e);
+    let ours = crew.filter(|e| allegiance_of(world, e.id()).is_player());
+    let mut ours: Vec<(u64, Entity)> = ours
+        .filter_map(|e| Some((e.get::<PersistId>()?.0, e.id())))
+        .collect();
+    ours.sort_unstable();
+    ours.into_iter().map(|(_, e)| e).collect()
 }

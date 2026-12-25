@@ -13,6 +13,7 @@
 
 mod operate;
 
+pub(crate) use operate::operate_with;
 pub use operate::{operate, SurgeryRefusal};
 
 use bevy_ecs::component::Component;

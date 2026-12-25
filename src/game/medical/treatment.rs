@@ -24,7 +24,8 @@ use crate::game::world::{Item, PersistId, Position};
 /// A treatment under way, on the one giving it.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Treating {
-    /// The carried item used, by `PersistId`.
+    /// The carried item used, by `PersistId`; the treater themself for a
+    /// step of an operation ([`hold_still`]).
     pub item: u64,
     /// Who is treated, by `PersistId` (the treater themself, or someone
     /// within reach).
@@ -136,6 +137,29 @@ pub fn start(
     Ok(())
 }
 
+/// `who` is busy with `patient` for `ticks`, with nothing used up at the end
+/// of it: a step of an operation. False when one of them is nowhere.
+pub(crate) fn hold_still(world: &mut World, who: Entity, patient: Entity, ticks: u16) -> bool {
+    let (Some(&at), Some(&patient_at), Some(&patient_id), Some(&me)) = (
+        world.get::<Position>(who),
+        world.get::<Position>(patient),
+        world.get::<PersistId>(patient),
+        world.get::<PersistId>(who),
+    ) else {
+        return false;
+    };
+    world.entity_mut(who).insert(Treating {
+        item: me.0,
+        patient: patient_id.0,
+        part: BodyPart::Chest,
+        left: ticks,
+        total: ticks,
+        at,
+        patient_at,
+    });
+    true
+}
+
 /// One tick of the treatments `under_way` (`(treater's PersistId,
 /// treater, treatment)`, in any order; worked in `PersistId` order):
 /// broken off if the treater or patient moved, the treater went down, or
@@ -148,7 +172,11 @@ pub fn progress(
     under_way.sort_unstable_by_key(|(id, ..)| *id);
     for (_, who, mut t) in under_way {
         let patient = patient_entity(world, who, t.patient);
-        let item = find_by_id(world, who, t.item).map(|c| c.item);
+        let steps_only = world.get::<PersistId>(who).is_some_and(|p| p.0 == t.item);
+        let item = match steps_only {
+            true => Some(who),
+            false => find_by_id(world, who, t.item).map(|c| c.item),
+        };
         let kept = |e: Option<Entity>, at: Position| {
             e.and_then(|e| world.get::<Position>(e)).copied() == Some(at)
         };
@@ -163,7 +191,9 @@ pub fn progress(
             continue;
         }
         world.entity_mut(who).remove::<Treating>();
-        let _ = finish(world, who, patient, item, t.part);
+        if !steps_only {
+            let _ = finish(world, who, patient, item, t.part);
+        }
     }
 }
 

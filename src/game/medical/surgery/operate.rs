@@ -42,6 +42,21 @@ pub fn operate(
     patient_id: u64,
     start: Option<(OperationKind, Organ)>,
 ) -> Result<StepOutcome, SurgeryRefusal> {
+    let held = world
+        .get::<Equipment>(who)
+        .and_then(|e| e.get(e.active.slot()));
+    operate_with(world, grids, who, patient_id, start, held)
+}
+
+/// [`operate`] with the item `held`, wherever `who` carries it.
+pub(crate) fn operate_with(
+    world: &mut World,
+    grids: &Grids,
+    who: Entity,
+    patient_id: u64,
+    start: Option<(OperationKind, Organ)>,
+    held: Option<Entity>,
+) -> Result<StepOutcome, SurgeryRefusal> {
     let patient = read::with::<Body>(world)
         .find(|(e, _)| e.get::<PersistId>().is_some_and(|p| p.0 == patient_id))
         .map(|(e, _)| e.id())
@@ -55,9 +70,6 @@ pub fn operate(
     if !is_lying(world, patient) {
         return Err(SurgeryRefusal::NotLying);
     }
-    let held = world
-        .get::<Equipment>(who)
-        .and_then(|e| e.get(e.active.slot()));
     let body = world
         .get::<Body>(patient)
         .ok_or(SurgeryRefusal::OutOfReach)?;

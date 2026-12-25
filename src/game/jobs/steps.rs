@@ -37,8 +37,8 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
         return true;
     }
     match (assignment.job, assignment.stage) {
-        (JobKind::Treat { patient, load }, JobStage::Deliver | JobStage::Work) => {
-            super::care::tend(world, grids, who, patient, load);
+        (JobKind::Treat { patient, .. }, JobStage::Deliver | JobStage::Work) => {
+            super::care::tend(world, grids, who, patient);
             return true;
         }
         (JobKind::CarryToBed { patient, bed }, _) => {

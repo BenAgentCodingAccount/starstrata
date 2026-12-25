@@ -185,11 +185,16 @@ pub fn hook(
     }
     let (stand, bag) = stand_beside(world, grids, patient).ok_or(IvRefusal::NothingHung)?;
     let line = IvLine { stand, bag };
+    connect(world, who, patient, line);
+    Ok(())
+}
+
+/// `who` runs `line` to `patient`, whatever else hangs on its stand.
+pub(crate) fn connect(world: &mut World, who: Entity, patient: Entity, line: IvLine) {
     if world.get::<IvLine>(patient) != Some(&line) {
         world.entity_mut(patient).insert(line);
         practise(world, who, Work::Treat, Amount::Done);
     }
-    Ok(())
 }
 
 /// Whether `who`'s body is dead.

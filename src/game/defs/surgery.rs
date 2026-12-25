@@ -30,6 +30,12 @@ pub struct SurgeryDef {
     pub floor_chance: u32,
     /// Brute on the organ's part from a failed step, in hundredths.
     pub fail_brute: u32,
+    /// The ticks a step takes the crew who operate unasked.
+    pub step_ticks: u16,
+    /// From this much damage to an organ, in thousandths of what it takes,
+    /// the crew operate on it; from the second, they give medicine for it.
+    pub operate_from: u32,
+    pub medicine_from: u32,
     /// The organs behind bone: reaching them needs a saw.
     pub behind_bone: Vec<Organ>,
 }
