@@ -360,6 +360,8 @@ pub struct SimState {
     pub first_free_grid: crate::game::GridId,
     /// The raids, and what is brewing. SAVE_VERSION 105+.
     pub raids: crate::game::raid::Raids,
+    /// The player's credits, and the trader here. SAVE_VERSION 111+.
+    pub trade: crate::game::trade::Trade,
     /// Whether the alarm is on. SAVE_VERSION 104+.
     pub alarm: bool,
 }
@@ -465,6 +467,7 @@ mod tests {
             activity: Default::default(),
             first_free_grid: Default::default(),
             raids: Default::default(),
+            trade: Default::default(),
             alarm: false,
             system_map: Default::default(),
         };

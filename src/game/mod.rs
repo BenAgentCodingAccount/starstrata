@@ -85,10 +85,12 @@ pub mod systems;
 pub mod test_room;
 #[cfg(test)]
 pub(crate) mod test_support;
+pub mod trade;
 pub mod trig;
 pub mod turrets;
 pub mod vertical;
 pub mod view;
+pub mod visitors;
 pub mod workplace;
 pub mod world;
 pub mod worth;

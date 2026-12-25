@@ -20,18 +20,19 @@ use crate::game::world::{Position, TileKind, TileMap};
 /// How many places that look right are looked into for a way to somebody.
 const TRIES: usize = 24;
 
-/// A way into `target`, any of them that will do: the free airlocks first,
-/// then walls.
-pub(super) fn choose(
+/// A way into `target` with room to come in from `far` tiles out, any of
+/// them that will do: free airlocks (`true`) or walls, in the order of
+/// `kinds`.
+pub(crate) fn choose(
     world: &World,
     grids: &Grids,
     target: GridId,
+    (kinds, far): (&[bool], u16),
     rng: &mut SimRng,
 ) -> Option<PortRef> {
     let grid = grids.get(target)?;
     let somebody = nearest_people(world, grids, target);
-    let far = world.resource::<Defs>().threats.raid.from_tiles;
-    for airlocks in [true, false] {
+    for &airlocks in kinds {
         let mut ways = ways(grid, airlocks);
         ways.retain(|w| !airlocks || grids.docks.link_at(w.position()).is_none());
         let mut tries = TRIES;
@@ -103,7 +104,7 @@ fn wall_normal(map: &TileMap, x: u16, y: u16) -> Option<(i8, i8)> {
 }
 
 /// The tile behind `way`.
-fn inner(way: &PortRef) -> Position {
+pub(crate) fn inner(way: &PortRef) -> Position {
     let back = |v: u16, n: i8| v.checked_add_signed(-i16::from(n)).unwrap_or(u16::MAX);
     way.position().with_xy(
         back(way.tile.0, way.normal.0),

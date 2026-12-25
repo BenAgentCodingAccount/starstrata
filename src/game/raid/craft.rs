@@ -55,7 +55,7 @@ pub(super) const PLACES: [(u16, u16); 7] = [(2, 1), (1, 1), (3, 1), (2, 2), (1, 
 pub const MOST: u16 = PLACES.len() as u16;
 
 /// Its port, were it grid `ship`.
-pub(super) fn port(ship: GridId) -> PortRef {
+pub(crate) fn port(ship: GridId) -> PortRef {
     PortRef {
         grid: ship,
         tile: PORT,
@@ -64,19 +64,18 @@ pub(super) fn port(ship: GridId) -> PortRef {
     }
 }
 
-/// Put one at `at` with `people` raiders of `side` in it. Returns it and
-/// them, by `PersistId`.
-pub(super) fn spawn(
+/// Put one at `at`, built by `plan`, called `name`, with nobody in it.
+pub(crate) fn spawn(
     world: &mut World,
     grids: &mut Grids,
     (sector, at): (SectorId, GridTransform),
     side: GridOwner,
-    people: u16,
-) -> (GridId, Vec<u64>) {
-    let rows = PLAN.rows;
+    (name, plan): (&str, &Plan),
+) -> GridId {
+    let rows = plan.rows;
     let mut map = TileMap::filled(rows[0].len() as u16, rows.len() as u16, TileKind::Floor);
     map.set_underlay(Underlay::Space);
-    PLAN.draw(&mut map);
+    plan.draw(&mut map);
     let mut level = Level::new(map);
     level.atmos = Atmosphere::new_filled(&level.tile_map);
     let id = grids.spawn_grid(Levels::single(level), at, false);
@@ -85,9 +84,22 @@ pub(super) fn spawn(
     if let Some(grid) = grids.get_mut(id) {
         grid.sector = sector;
         grid.owner = side;
-        grid.name = CRAFT_NAME.to_string();
+        grid.name = name.to_string();
         crate::game::sector::fit_out(world, grid);
     }
+    id
+}
+
+/// Put one at `at` with `people` raiders of `side` in it. Returns it and
+/// them, by `PersistId`.
+pub(super) fn spawn_raiders(
+    world: &mut World,
+    grids: &mut Grids,
+    at: (SectorId, GridTransform),
+    side: GridOwner,
+    people: u16,
+) -> (GridId, Vec<u64>) {
+    let id = spawn(world, grids, at, side, (CRAFT_NAME, &PLAN));
     let crew = PLACES
         .iter()
         .take(usize::from(people))

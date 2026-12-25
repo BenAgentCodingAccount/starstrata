@@ -90,6 +90,7 @@ pub(crate) fn default_schedule() -> Schedule {
             (
                 flight_system,
                 crate::game::raid::raid_system,
+                crate::game::trade::trade_system,
                 crate::game::sector::transit_system,
                 // New sites turn up on the system map.
                 crate::game::sector::turn_up_system,

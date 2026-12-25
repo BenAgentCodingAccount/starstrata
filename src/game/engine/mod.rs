@@ -99,6 +99,7 @@ impl GameEngine {
         let mut ecs = World::new();
         // The system map, and the stats of every kind of thing, for this game.
         ecs.insert_resource(SectorMap::generate(&defs.sectors, DEFAULT_MAP_SEED));
+        ecs.insert_resource(crate::game::trade::Trade::new(&defs.trade));
         ecs.insert_resource(defs);
         // Insert the PossessedActor resource (initially None)
         ecs.insert_resource(PossessedActor(None));

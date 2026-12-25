@@ -130,7 +130,7 @@ fn units_on(world: &World, id: GridId) -> Vec<Position> {
 }
 
 /// One stack of the loot there may be: an item kind and how many.
-fn loot(of: &[LootDef], rng: &mut SimRng) -> (u16, u16) {
+pub(crate) fn loot(of: &[LootDef], rng: &mut SimRng) -> (u16, u16) {
     let all: u32 = of.iter().map(|l| u32::from(l.weight)).sum();
     let mut left = rng.range(1, all);
     let falls_on = |l: &&LootDef| {

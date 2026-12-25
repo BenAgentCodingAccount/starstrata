@@ -357,6 +357,21 @@ pub fn tile_fire(world: &mut World, at: Position, name: Option<&str>, what: Fire
     happened(world, at, Topic::Other, tone, text);
 }
 
+/// What a trader's ship does.
+pub fn trader(world: &mut World, text: &str) {
+    sensors(world, Tone::Plain, text.to_string(), Vec::new());
+}
+
+/// A deal with the trader `name`, who owed the player `balance` for it.
+pub fn deal(world: &mut World, name: &str, balance: i64) {
+    let text = match balance {
+        0 => format!("Traded goods with {name}"),
+        1.. => format!("Traded with {name} and got {balance} credits"),
+        _ => format!("Traded with {name} and paid {} credits", -balance),
+    };
+    sensors(world, Tone::Good, text, Vec::new());
+}
+
 /// The player raised the alarm, or called it off.
 pub fn alarm(world: &mut World, on: bool) {
     let (tone, text) = match on {

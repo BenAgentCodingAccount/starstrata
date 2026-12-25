@@ -68,6 +68,28 @@ pub fn split_item_stack(world: &mut World, item: Entity, take_count: u16) -> Opt
     Some(part)
 }
 
+/// Take `count` off `item`'s stack for good, lying or in a container; the
+/// stack is gone with the last of it.
+pub fn use_up(world: &mut World, item: Entity, count: u16) {
+    let Some(mut stack) = world.get_mut::<Item>(item) else {
+        return;
+    };
+    if stack.stack_count > count {
+        stack.stack_count -= count;
+        return;
+    }
+    if let Some(holder) = container_holding(world, item) {
+        let mut holder = world.entity_mut(holder);
+        let mut contents = holder.get_mut::<Contents>().expect("it holds `item`");
+        contents.0.retain(|&e| e != item);
+        // Nothing keeps an empty `Contents`.
+        if contents.0.is_empty() {
+            holder.remove::<Contents>();
+        }
+    }
+    crate::game::equipment::despawn_tree(world, item);
+}
+
 /// The container `item` is in, if any.
 fn container_holding(world: &World, item: Entity) -> Option<Entity> {
     crate::game::read::with::<Contents>(world)

@@ -68,6 +68,7 @@ mod subfloor;
 mod surgery;
 mod threats;
 mod toughness;
+mod trade;
 mod turrets;
 mod wound_care;
 mod wrecks;
@@ -120,6 +121,7 @@ pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
 pub use threats::{MenaceDef, OutpostDef, RaidDef, ThreatsDef};
 pub use toughness::Toughness;
+pub use trade::TradeDef;
 pub use turrets::TurretDef;
 pub use wound_care::WoundCareDef;
 
@@ -526,6 +528,8 @@ pub struct Defs {
     pub fire: FireDef,
     /// What comes for the player, and how hard (`threats.ron`).
     pub threats: ThreatsDef,
+    /// Traders (`trade.ron`).
+    pub trade: TradeDef,
     /// What each kind of stockpile takes, one per `StockpileFilter`.
     pub stockpiles: Vec<StockpileDef>,
     /// Starting skill levels and the rules of skilled work.
@@ -548,7 +552,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 32] = [
+const BUILTIN: [(&str, &str); 33] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -623,6 +627,7 @@ const BUILTIN: [(&str, &str); 32] = [
         "threats.ron",
         include_str!("../../../assets/defs/threats.ron"),
     ),
+    ("trade.ron", include_str!("../../../assets/defs/trade.ron")),
     (
         "stockpiles.ron",
         include_str!("../../../assets/defs/stockpiles.ron"),
@@ -676,7 +681,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `paint.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `stockpiles.ron`, `skills.ron`,
+    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `stockpiles.ron`, `skills.ron`,
     /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
@@ -719,6 +724,7 @@ impl Defs {
             hitbox: one("hitbox.ron", &text)?,
             fire: one("fire.ron", &text)?,
             threats: one("threats.ron", &text)?,
+            trade: one("trade.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
             refining: one("refining.ron", &text)?,
@@ -831,6 +837,7 @@ impl Defs {
         self.validate_hitbox()?;
         self.validate_fire()?;
         self.validate_threats()?;
+        self.validate_trade()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

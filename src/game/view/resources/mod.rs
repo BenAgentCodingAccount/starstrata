@@ -156,6 +156,25 @@ fn reserved(world: &World, item: Entity, count: u32, fetched: &HashMap<u64, u32>
     }
 }
 
+/// The stacks in the player's stockpiles nobody has a claim on, by
+/// `PersistId`: what they can sell. Nothing with something in it.
+pub(crate) fn for_sale(world: &World, grids: &Grids) -> Vec<Entity> {
+    let fetched = being_fetched(world);
+    let mut found: Vec<(u64, Entity)> = Vec::new();
+    each_stack(world, grids, |stack| {
+        let count = world.get::<Item>(stack.item);
+        let count = count.map_or(0, |i| u32::from(i.stack_count));
+        let free = reserved(world, stack.item, count, &fetched) == 0;
+        let full = world.get::<Contents>(stack.item).is_some();
+        let id = world.get::<PersistId>(stack.item);
+        if let Some(id) = id.filter(|_| stack.stockpiled && free && !full) {
+            found.push((id.0, stack.item));
+        }
+    });
+    found.sort_unstable();
+    found.into_iter().map(|(_, item)| item).collect()
+}
+
 impl GameEngine {
     /// What the player has of every kind of item there is, by category
     /// ([`ResourceGroup`] order), then item id.

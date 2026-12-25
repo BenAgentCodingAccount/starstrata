@@ -193,9 +193,9 @@ fn come(world: &mut World, grids: &mut Grids) {
     }
 }
 
-/// The station raids go for: the player's first in the home sector that
+/// The station others come to, raiders and traders: the player's first in the home sector that
 /// doesn't fly, with somebody aboard.
-fn target(world: &World, grids: &Grids) -> Option<GridId> {
+pub(crate) fn target(world: &World, grids: &Grids) -> Option<GridId> {
     let ours: Vec<GridId> = people(world)
         .filter(|e| allegiance_of(world, e.id()).is_player())
         .filter_map(|e| e.get::<Position>().map(|at| grids.docks.root(at.grid)))

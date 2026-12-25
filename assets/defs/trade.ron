@@ -1,0 +1,55 @@
+// Traders: ships that dock at a free airlock of the home station now and
+// then, to buy and sell. Goods are worth `value` (items.ron), in credits.
+//
+//   start_credits: what the player has to begin with
+//   first_ticks:   when the first one sets out, (least, most), 600 a minute
+//   every_ticks:   how long after one has left the next sets out
+//   stay_ticks:    how long one stays docked
+//   from_tiles:    how far out its ship comes into sight
+//   speed:         how far it moves each tick, in 1/65536 tiles
+//   buys_percent:  what they pay for goods, of their value
+//   sells_percent: what they ask for theirs
+//   purse:         credits they bring, (least, most)
+//   names:         what their ships are called
+//   stacks:        how many times they pick from `goods`
+//   goods:         what they may have: item, how many (least, most), and
+//                  how often it is picked against the others
+(
+    start_credits: 500,
+    first_ticks: (6000, 9000),
+    every_ticks: (12000, 21000),
+    stay_ticks: 6000,
+    from_tiles: 50,
+    speed: 13107,
+    buys_percent: 70,
+    sells_percent: 130,
+    purse: (1500, 4000),
+    names: ["Fair Margin", "Honest Hollis", "Second Helping", "Lucky Ledger", "Far Exchange"],
+    stacks: (12, 18),
+    goods: [
+        (item: 4, count: (30, 80), weight: 10),
+        (item: 5, count: (20, 60), weight: 8),
+        (item: 6, count: (5, 20), weight: 8),
+        (item: 3, count: (3, 10), weight: 4),
+        (item: 95, count: (10, 30), weight: 8),
+        (item: 99, count: (5, 20), weight: 4),
+        (item: 100, count: (5, 15), weight: 4),
+        (item: 101, count: (3, 10), weight: 3),
+        (item: 116, count: (20, 50), weight: 5),
+        (item: 2, count: (10, 30), weight: 8),
+        (item: 49, count: (5, 15), weight: 5),
+        (item: 54, count: (1, 3), weight: 4),
+        (item: 47, count: (2, 6), weight: 4),
+        (item: 62, count: (1, 4), weight: 3),
+        (item: 75, count: (1, 1), weight: 2),
+        (item: 90, count: (30, 90), weight: 5),
+        (item: 88, count: (1, 4), weight: 4),
+        (item: 85, count: (1, 2), weight: 2),
+        (item: 8, count: (1, 3), weight: 3),
+        (item: 84, count: (1, 3), weight: 3),
+        (item: 27, count: (1, 2), weight: 3),
+        (item: 28, count: (1, 2), weight: 3),
+        (item: 22, count: (1, 4), weight: 4),
+        (item: 135, count: (1, 4), weight: 4),
+    ],
+)
