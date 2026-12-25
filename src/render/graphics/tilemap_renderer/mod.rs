@@ -61,6 +61,8 @@ use crate::render::graphics::framebuffer::{Color, FrameBuffer};
 #[cfg(feature = "graphics")]
 use crate::render::graphics::heading_images::{slot, HeadingImages};
 #[cfg(feature = "graphics")]
+use crate::render::graphics::native::ONE_TILE;
+#[cfg(feature = "graphics")]
 use crate::render::graphics::sprite_loader::{
     draw_sprite_scaled_clipped, draw_sprite_to_rect, Sprite,
 };
@@ -634,7 +636,7 @@ impl TilemapRenderer {
                 .kind()
                 .map(|kind| defs.tile(kind).heading)
                 .unwrap_or_default();
-            match HeadingImages::load(&path, heading) {
+            match HeadingImages::load(&path, heading, ONE_TILE) {
                 Ok(images) => self.tile_sprites[visual.index()] = Some(images),
                 Err(_) if visual.optional() => {}
                 Err(_) => {

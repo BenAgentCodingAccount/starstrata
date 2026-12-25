@@ -8,6 +8,7 @@ use super::{SpriteDef, SpriteRenderer};
 use crate::game::Defs;
 use crate::render::graphics::blueprint_tint::make_blueprint;
 use crate::render::graphics::heading_images::HeadingImages;
+use crate::render::graphics::native::ONE_TILE;
 use crate::render::graphics::sprite_loader::SpriteLoader;
 use crate::render::sprite_registry::{SpriteRegistry, SpriteShape};
 
@@ -48,12 +49,14 @@ impl SpriteRenderer {
     /// [`crate::render::graphics::tilemap_renderer::TilemapRenderer::load_tile_sprites`].
     pub fn register_def_sprites(&mut self, sprite_dir: &Path, defs: &Defs) -> Vec<String> {
         let mut warnings = Vec::new();
-        let floor = SpriteLoader::load_sprite(&sprite_dir.join("tiles/floor.png")).ok();
+        let floor = SpriteLoader::load_native(&sprite_dir.join("tiles/floor.png"), ONE_TILE).ok();
         for entry in SpriteRegistry::new(defs).entries() {
             let def = sprite_def(entry.shape);
             let path = sprite_dir.join(entry.file());
-            if let Ok(mut images) = HeadingImages::load(&path, entry.heading) {
-                let label = entry.label.zip(super::labels::label_beside(&path));
+            if let Ok(mut images) = HeadingImages::load(&path, entry.heading, def.size_tiles) {
+                let label = entry
+                    .label
+                    .zip(super::labels::label_beside(&path, def.size_tiles));
                 if let Some((tint, mask)) = label {
                     super::labels::bake_label(&mut images, &mask, tint);
                 }

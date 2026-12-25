@@ -10,6 +10,7 @@
 #![cfg(feature = "graphics")]
 
 use std::path::Path;
+use std::sync::Arc;
 
 use crate::render::graphics::asset_loader::load_png;
 use crate::render::graphics::framebuffer::{Color, FrameBuffer};
@@ -20,7 +21,9 @@ use crate::render::graphics_errors::GraphicsError;
 pub struct Sprite {
     width: u32,
     height: u32,
-    pixels: Vec<u8>,
+    /// Shared by copies until one is changed: a picture is kept in several
+    /// places (as it is, to darken, to tint), and costs its memory once.
+    pixels: Arc<Vec<u8>>,
 }
 
 impl Sprite {
@@ -41,7 +44,22 @@ impl Sprite {
 
     /// Returns a mutable reference to the raw RGBA8 pixel bytes, row-major.
     pub fn pixels_mut(&mut self) -> &mut [u8] {
-        &mut self.pixels
+        let own: &mut Vec<u8> = Arc::make_mut(&mut self.pixels);
+        own
+    }
+
+    /// A picture from its `width * height * 4` RGBA bytes.
+    ///
+    /// # Panics
+    ///
+    /// When `pixels` is not that long.
+    pub fn from_rgba(width: u32, height: u32, pixels: Vec<u8>) -> Self {
+        assert_eq!(pixels.len(), width as usize * height as usize * 4);
+        Sprite {
+            width,
+            height,
+            pixels: Arc::new(pixels),
+        }
     }
 
     #[cfg(test)]
@@ -51,11 +69,7 @@ impl Sprite {
         for _ in 0..width * height {
             pixels.extend_from_slice(&[r, g, b, a]);
         }
-        Sprite {
-            width,
-            height,
-            pixels,
-        }
+        Self::from_rgba(width, height, pixels)
     }
 
     #[cfg(test)]
@@ -67,11 +81,7 @@ impl Sprite {
                 pixels.extend_from_slice(&f(col, row));
             }
         }
-        Sprite {
-            width,
-            height,
-            pixels,
-        }
+        Self::from_rgba(width, height, pixels)
     }
 }
 
@@ -86,7 +96,7 @@ impl SpriteLoader {
     /// `with_limits`, dimension checks, decoding, and post-decode byte
     /// validation.
     pub fn load_sprite(path: &Path) -> Result<Sprite, GraphicsError> {
-        let bytes = load_png(path).map_err(|err| match err {
+        let (width, height, bytes) = load_png(path).map_err(|err| match err {
             crate::render::graphics::limits::AssetSizeError::ImageDimensionsExceeded { .. } => {
                 GraphicsError::InvalidFormat {
                     format: "sprite dimensions exceed MAX_IMAGE_DIMENSION",
@@ -102,39 +112,16 @@ impl SpriteLoader {
             },
         })?;
 
-        // load_png guarantees bytes.len() == width * height * 4 after decode,
-        // but we re-derive dimensions from the decoded image via re-decode is
-        // unnecessary: load_png returns only bytes. To recover width/height we
-        // re-open and read the header once more, which is cheap and keeps
-        // Sprite self-describing without changing load_png's signature.
-        let (width, height) = {
-            let mut reader =
-                image::ImageReader::open(path).map_err(|_| GraphicsError::InvalidFormat {
-                    format: "failed to re-open sprite for header read",
-                })?;
-            let mut limits = image::Limits::default();
-            limits.max_image_width = Some(crate::render::graphics::limits::MAX_IMAGE_DIMENSION);
-            limits.max_image_height = Some(crate::render::graphics::limits::MAX_IMAGE_DIMENSION);
-            reader.limits(limits);
-            reader
-                .into_dimensions()
-                .map_err(|_| GraphicsError::InvalidFormat {
-                    format: "failed to read sprite header dimensions",
-                })?
-        };
+        Ok(Sprite::from_rgba(width, height, bytes))
+    }
 
-        let expected = (width as usize) * (height as usize) * 4;
-        if bytes.len() != expected {
-            return Err(GraphicsError::InvalidFormat {
-                format: "sprite decoded byte count does not match dimensions",
-            });
-        }
-
-        Ok(Sprite {
-            width,
-            height,
-            pixels: bytes,
-        })
+    /// Load the picture at `path`, which covers `tiles`, enlarged to the
+    /// native resolution when it is drawn coarser ([`to_native`]).
+    ///
+    /// [`to_native`]: crate::render::graphics::native::to_native
+    pub fn load_native(path: &Path, tiles: (f32, f32)) -> Result<Sprite, GraphicsError> {
+        let sprite = Self::load_sprite(path)?;
+        Ok(crate::render::graphics::native::to_native(sprite, tiles))
     }
 }
 
@@ -519,11 +506,7 @@ mod tests {
         for _ in 0..(width as usize) * (height as usize) {
             pixels.extend_from_slice(&[r, g, b, a]);
         }
-        Sprite {
-            width,
-            height,
-            pixels,
-        }
+        Sprite::from_rgba(width, height, pixels)
     }
 
     fn tmp_png_path(name: &str) -> PathBuf {

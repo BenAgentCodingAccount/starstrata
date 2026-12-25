@@ -244,7 +244,7 @@ mod tests {
         use super::super::atlas::ATLAS_SIZE;
         let mut layout = AtlasLayout::new();
         // Fill page 0, so the overlay lands on page 1.
-        let side = ATLAS_SIZE - 4;
+        let side = ATLAS_SIZE - 8;
         let cov = vec![0u8; (side * side) as usize];
         let _ = layout.add_coverage(ImageKey::Glyph(1), side, side, &cov);
         let up = layout

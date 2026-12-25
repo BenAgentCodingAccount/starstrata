@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
 use starstrata::game::Defs;
+use starstrata::render::graphics::native::{to_native, ONE_TILE, TILE_PX};
+use starstrata::render::graphics::sprite_loader::Sprite;
 
 /// One tile, in pixels.
-const TILE: u32 = 32;
+const TILE: u32 = TILE_PX;
 
 /// Plain tiles (one image each).
 const TILES: &[&str] = &[
@@ -254,7 +256,7 @@ const MASKS: &[&str] = &[
 
 /// Rows (or columns) a cable or pipe arm may fill where it meets an edge:
 /// any lane but the outermost pixels, which lie along the next tile.
-const ARM_BAND: std::ops::RangeInclusive<u32> = 1..=30;
+const ARM_BAND: std::ops::RangeInclusive<u32> = 2..=TILE - 3;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
@@ -269,6 +271,25 @@ fn open(rel: &str) -> RgbaImage {
     image::open(&path)
         .unwrap_or_else(|e| panic!("{rel} must load: {e}"))
         .to_rgba8()
+}
+
+/// The one-tile picture `rel` as the game has it: coarse art doubled.
+fn open_native(rel: &str) -> RgbaImage {
+    let img = open(rel);
+    let (w, h) = img.dimensions();
+    let big = to_native(Sprite::from_rgba(w, h, img.into_raw()), ONE_TILE);
+    RgbaImage::from_raw(big.width(), big.height(), big.as_bytes().to_vec()).unwrap()
+}
+
+/// Whether `rel` is at the size `native`, or half of it: art from before
+/// tiles were 64 pixels, not redrawn yet.
+fn assert_size(rel: &str, native: (u32, u32)) {
+    let size = open(rel).dimensions();
+    let old = (native.0 / 2, native.1 / 2);
+    assert!(
+        size == native || size == old,
+        "{rel} is {size:?}, not {native:?} (or {old:?}, art still to be redrawn)"
+    );
 }
 
 /// What the item kinds name as worn and held pictures (each hand's, and for
@@ -388,15 +409,14 @@ fn all_files(dir: &Path, rel: &str, out: &mut BTreeSet<String>) {
 #[test]
 fn every_sprite_is_there_at_its_size_and_nothing_else() {
     let mut want: BTreeSet<String> = BTreeSet::new();
-    for (rel, (w, h)) in expected() {
-        let img = open(&rel);
-        assert_eq!(img.dimensions(), (w, h), "{rel} size");
+    for (rel, size) in expected() {
+        assert_size(&rel, size);
         want.insert(rel);
     }
     let items = items();
     assert_eq!(items.len(), ITEM_COUNT, "item pictures: {items:?}");
     for rel in &items {
-        assert_eq!(open(rel).dimensions(), (TILE, TILE), "{rel} size");
+        assert_size(rel, (TILE, TILE));
         want.insert(rel.clone());
     }
     let mut have = BTreeSet::new();
@@ -467,7 +487,7 @@ fn reaches(mask: &str, side: char) -> bool {
 #[test]
 fn cable_and_pipe_pieces_join_at_the_edges() {
     for (kind, dir) in PIECE_DIRS {
-        let piece = |m: &str| open(&format!("{dir}/{kind}_{m}.png"));
+        let piece = |m: &str| open_native(&format!("{dir}/{kind}_{m}.png"));
         let bare = piece("none");
         let mut arms = Vec::new();
         for side in ['n', 'e', 's', 'w'] {
@@ -507,7 +527,7 @@ fn walls_rock_and_roofs_differ_by_the_sides_they_join() {
     for t in ["wall", "rock", "ore_vein", "roof"] {
         let pieces: BTreeSet<_> = MASKS
             .iter()
-            .map(|m| open(&format!("tiles/{t}/{t}_{m}.png")).into_raw())
+            .map(|m| open_native(&format!("tiles/{t}/{t}_{m}.png")).into_raw())
             .collect();
         assert_eq!(pieces.len(), MASKS.len(), "{t}");
     }

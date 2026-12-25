@@ -6,7 +6,7 @@
 //! Pure bookkeeping, no GPU: one shelf packer per page (a layer of the
 //! texture array), up to [`MAX_ATLAS_COUNT`] pages, plus padded pixel
 //! blocks ready for upload. An image goes on the first page with room; a
-//! new page opens when none has any. Every image gets a 2-pixel border so filtered sampling at a
+//! new page opens when none has any. Every image gets a border ([`PAD`]) so filtered sampling at a
 //! quad's edge, even on a turned grid, never reads a neighbouring image:
 //! - sprites repeat their edge pixels into the border, so a tile edge keeps
 //!   its colour;
@@ -21,7 +21,18 @@ use crate::render::graphics::limits::{MAX_ATLAS_COUNT, MAX_ATLAS_DIMENSION};
 pub const ATLAS_SIZE: u32 = MAX_ATLAS_DIMENSION;
 
 /// Border round each image, in pixels.
-const PAD: u32 = 2;
+const PAD: u32 = 4;
+
+/// Sizes each page is kept in: as it is, half and a quarter as big. The
+/// GPU draws from the one nearest what is on screen, so art far off is
+/// averaged and doesn't shimmer. Blocks start and end on whole pixels of
+/// the smallest ([`GRID`]), and [`PAD`] leaves a pixel of border there.
+pub const LEVELS: u32 = 3;
+
+/// Pixels along one of the smallest level's.
+const GRID: u32 = 1 << (LEVELS - 1);
+
+const _: () = assert!(PAD.is_multiple_of(GRID) && ATLAS_SIZE.is_multiple_of(GRID));
 
 /// Shelf packer: images fill rows left to right; a new row starts below
 /// the tallest image of the last row.
@@ -77,8 +88,9 @@ pub struct Upload {
     pub w: u32,
     /// Block height.
     pub h: u32,
-    /// `w * h * 4` RGBA bytes.
-    pub rgba: Vec<u8>,
+    /// Its RGBA bytes at each level: `w * h * 4` of them, then a quarter
+    /// as many each time.
+    pub levels: [Vec<u8>; LEVELS as usize],
 }
 
 /// Where one image sits: its page and its normalized texture coordinates
@@ -150,12 +162,16 @@ impl AtlasLayout {
     /// the border. Returns the block to upload, or `None` when every page
     /// is full.
     pub fn add_rgba(&mut self, key: ImageKey, w: u32, h: u32, rgba: &[u8]) -> Option<Upload> {
-        self.add_with(key, w, h, |col, row| {
-            // Clamp the border to the nearest edge pixel.
-            let c = col.clamp(0, w as i32 - 1) as usize;
-            let r = row.clamp(0, h as i32 - 1) as usize;
-            let i = (r * w as usize + c) * 4;
-            [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+        let line = w as usize * 4;
+        self.add_with(key, w, h, |row, out| {
+            // The border repeats the nearest edge pixel.
+            let from = row.clamp(0, h as i32 - 1) as usize * line;
+            let px = &rgba[from..from + line];
+            let (left, rest) = out.split_at_mut(PAD as usize * 4);
+            let (middle, right) = rest.split_at_mut(line);
+            left.as_chunks_mut::<4>().0.fill(first(px));
+            middle.copy_from_slice(px);
+            right.as_chunks_mut::<4>().0.fill(last(px));
         })
     }
 
@@ -168,37 +184,39 @@ impl AtlasLayout {
         h: u32,
         coverage: &[u8],
     ) -> Option<Upload> {
-        self.add_with(key, w, h, |col, row| {
-            if col < 0 || row < 0 || col >= w as i32 || row >= h as i32 {
-                [255, 255, 255, 0]
-            } else {
-                [
-                    255,
-                    255,
-                    255,
-                    coverage[row as usize * w as usize + col as usize],
-                ]
+        self.add_with(key, w, h, |row, out| {
+            out.as_chunks_mut::<4>().0.fill([255, 255, 255, 0]);
+            if !(0..h as i32).contains(&row) {
+                return;
+            }
+            let from = row as usize * w as usize;
+            let covered = &coverage[from..from + w as usize];
+            let px = out.as_chunks_mut::<4>().0.iter_mut().skip(PAD as usize);
+            for (px, &alpha) in px.zip(covered) {
+                px[3] = alpha;
             }
         })
     }
 
+    /// Reserve a block for a `w` x `h` image; `fill` writes each of its
+    /// rows, borders and all, from the image's row number (below 0 and past
+    /// `h` in the border).
     fn add_with(
         &mut self,
         key: ImageKey,
         w: u32,
         h: u32,
-        pixel: impl Fn(i32, i32) -> [u8; 4],
+        fill: impl Fn(i32, &mut [u8]),
     ) -> Option<Upload> {
         if w == 0 || h == 0 {
             return None;
         }
-        let (bw, bh) = (w + 2 * PAD, h + 2 * PAD);
+        let whole = |side: u32| (side + 2 * PAD).next_multiple_of(GRID);
+        let (bw, bh) = (whole(w), whole(h));
         let (page, x, y) = self.alloc(bw, bh)?;
-        let mut rgba = Vec::with_capacity((bw * bh * 4) as usize);
-        for row in 0..bh as i32 {
-            for col in 0..bw as i32 {
-                rgba.extend_from_slice(&pixel(col - PAD as i32, row - PAD as i32));
-            }
+        let mut rgba = vec![0; (bw * bh * 4) as usize];
+        for (row, line) in (-(PAD as i32)..).zip(rgba.chunks_exact_mut(bw as usize * 4)) {
+            fill(row, line);
         }
         let s = ATLAS_SIZE as f32;
         let uv = [
@@ -214,9 +232,60 @@ impl AtlasLayout {
             y,
             w: bw,
             h: bh,
-            rgba,
+            levels: smaller_copies(rgba, bw),
         })
     }
+}
+
+/// A block `w` pixels wide at every level.
+fn smaller_copies(rgba: Vec<u8>, w: u32) -> [Vec<u8>; LEVELS as usize] {
+    let mut levels = [const { Vec::new() }; LEVELS as usize];
+    levels[0] = rgba;
+    for i in 1..levels.len() {
+        levels[i] = halved(&levels[i - 1], (w >> (i - 1)) as usize);
+    }
+    levels
+}
+
+/// The first pixel of a row, and the last.
+fn first(px: &[u8]) -> [u8; 4] {
+    px.first_chunk().copied().unwrap_or_default()
+}
+
+fn last(px: &[u8]) -> [u8; 4] {
+    px.last_chunk().copied().unwrap_or_default()
+}
+
+/// RGBA pixels `w` wide at half the size: each the average of four, its
+/// colour only of what is not see-through, so edges keep their colour.
+fn halved(rgba: &[u8], w: usize) -> Vec<u8> {
+    let px = rgba.as_chunks::<4>().0;
+    let mut out = Vec::with_capacity(rgba.len() / 4);
+    for two_rows in px.chunks_exact(w * 2) {
+        let (upper, lower) = two_rows.split_at(w);
+        let pairs = upper.as_chunks::<2>().0.iter().zip(lower.as_chunks().0);
+        for (&[a, b], &[c, d]) in pairs {
+            out.extend(average([a, b, c, d]));
+        }
+    }
+    out
+}
+
+fn average(four: [[u8; 4]; 4]) -> [u8; 4] {
+    let [one, ..] = four;
+    // Most of the art: flat patches, and nothing at all.
+    if four == [one; 4] {
+        return one;
+    }
+    let alpha: u32 = four.iter().map(|p| u32::from(p[3])).sum();
+    if alpha == 0 {
+        return one;
+    }
+    let colour = |c: usize| {
+        let sum: u32 = four.iter().map(|p| u32::from(p[c]) * u32::from(p[3])).sum();
+        ((sum + alpha / 2) / alpha) as u8
+    };
+    [colour(0), colour(1), colour(2), ((alpha + 2) / 4) as u8]
 }
 
 #[cfg(test)]
@@ -242,17 +311,17 @@ mod tests {
         let up = atlas
             .add_rgba(ImageKey::Tile(0, Heading::S), 2, 1, &rgba)
             .unwrap();
-        assert_eq!((up.w, up.h), (6, 5));
-        let px = |c: usize, r: usize| &up.rgba[(r * 6 + c) * 4..(r * 6 + c) * 4 + 4];
+        assert_eq!((up.w, up.h), (12, 12));
+        let px = |c: usize, r: usize| &up.levels[0][(r * 12 + c) * 4..(r * 12 + c) * 4 + 4];
         assert_eq!(px(0, 0), [255, 0, 0, 255], "top-left border copies red");
         assert_eq!(
-            px(5, 4),
+            px(11, 11),
             [0, 0, 255, 255],
             "bottom-right border copies blue"
         );
         let spot = atlas.spot(ImageKey::Tile(0, Heading::S)).unwrap();
         let s = ATLAS_SIZE as f32;
-        assert_eq!(spot.uv, [2.0 / s, 2.0 / s, 4.0 / s, 3.0 / s]);
+        assert_eq!(spot.uv, [4.0 / s, 4.0 / s, 6.0 / s, 5.0 / s]);
         assert_eq!((spot.page, up.page), (0, 0));
     }
 
@@ -262,10 +331,41 @@ mod tests {
         let up = atlas
             .add_coverage(ImageKey::Glyph(7), 1, 1, &[200])
             .unwrap();
-        assert_eq!(&up.rgba[0..4], [255, 255, 255, 0]);
-        // 1x1 glyph plus border: a 5x5 block; the glyph is the middle pixel.
-        let centre = (2 * 5 + 2) * 4;
-        assert_eq!(&up.rgba[centre..centre + 4], [255, 255, 255, 200]);
+        assert_eq!(&up.levels[0][0..4], [255, 255, 255, 0]);
+        // 1x1 glyph plus border: a 12x12 block; the glyph is its fifth pixel each way.
+        let centre = (4 * 12 + 4) * 4;
+        assert_eq!(&up.levels[0][centre..centre + 4], [255, 255, 255, 200]);
+    }
+
+    #[test]
+    fn a_doubled_picture_is_itself_again_at_the_second_level() {
+        let mut atlas = AtlasLayout::new();
+        // 2x2 pixels doubled: the lower right one clear, but still green.
+        let four = [
+            [255, 0, 0, 255],
+            [0, 0, 255, 255],
+            [9, 9, 9, 255],
+            [0, 255, 0, 0],
+        ];
+        let rgba: Vec<u8> = (0..16)
+            .flat_map(|i| four[(i / 8) * 2 + (i % 4) / 2])
+            .collect();
+        let up = atlas.add_rgba(ImageKey::Glyph(1), 4, 4, &rgba).unwrap();
+        assert_eq!((up.w, up.h), (12, 12));
+        assert_eq!(
+            up.levels.each_ref().map(|l| l.len()),
+            [12 * 12 * 4, 6 * 6 * 4, 3 * 3 * 4]
+        );
+        let half = up.levels[1].as_chunks::<4>().0;
+        assert_eq!([half[14], half[15], half[20], half[21]], four);
+    }
+
+    #[test]
+    fn an_edge_keeps_its_colour_when_averaged_with_nothing() {
+        let clear = [0, 0, 0, 0];
+        let red = [200, 0, 0, 255];
+        let out = halved(&[red, clear, red, clear].concat(), 2);
+        assert_eq!(out, [200, 0, 0, 128]);
     }
 
     #[test]
@@ -326,6 +426,7 @@ mod tests {
 
     #[test]
     fn every_sprite_file_and_a_full_glyph_set_fit_with_room_to_spare() {
+        use crate::render::graphics::native::ONE_TILE;
         use crate::render::graphics::sprite_loader::SpriteLoader;
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/sprites");
         let mut files = Vec::new();
@@ -333,12 +434,12 @@ mod tests {
         files.sort();
         assert!(files.len() > 100, "the whole sprite set: {}", files.len());
         let mut atlas = AtlasLayout::new();
-        // Every file, each at four headings' worth of keys, so it is
-        // counted as often as the most a kind could load.
+        // Every file three times, the most one is loaded: as it is, as a
+        // blueprint and with the floor cut away.
         let mut key = 0u64;
         for file in &files {
-            let s = SpriteLoader::load_sprite(file).unwrap();
-            for _ in 0..4 {
+            let s = SpriteLoader::load_native(file, ONE_TILE).unwrap();
+            for _ in 0..3 {
                 key += 1;
                 let up = atlas.add_rgba(ImageKey::Glyph(key), s.width(), s.height(), s.as_bytes());
                 assert!(up.is_some(), "{} did not fit", file.display());

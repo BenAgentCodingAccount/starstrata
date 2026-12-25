@@ -76,7 +76,9 @@ impl HeadingImages {
     }
 
     /// Load the images of the kind whose plain file is `path`
-    /// (`<dir>/<name>.png`), as its definition `heading` asks.
+    /// (`<dir>/<name>.png`), as its definition `heading` asks. Each covers
+    /// `tiles`, and comes at the native resolution
+    /// ([`SpriteLoader::load_native`]).
     ///
     /// The south image is `<name>.png`, or `<name>_s.png` when that is
     /// missing; an error when neither loads. For a kind drawn per heading
@@ -84,16 +86,20 @@ impl HeadingImages {
     /// when present, and `<name>_w.png` too when it doesn't mirror west
     /// (`mirror_west: false`). A missing optional image is not an error:
     /// its heading draws the fallback (see [`Self::pick`]).
-    pub fn load(path: &Path, heading: HeadingDef) -> Result<Self, GraphicsError> {
+    pub fn load(
+        path: &Path,
+        heading: HeadingDef,
+        tiles: (f32, f32),
+    ) -> Result<Self, GraphicsError> {
+        let load = |path: &Path| SpriteLoader::load_native(path, tiles);
         let plain = path.is_file();
         let south = if plain {
-            SpriteLoader::load_sprite(path)?
+            load(path)?
         } else {
-            SpriteLoader::load_sprite(&with_suffix(path, "_s"))?
+            load(&with_suffix(path, "_s"))?
         };
         let mut images = if heading.sprite_per_heading {
-            let optional =
-                |suffix: &str| SpriteLoader::load_sprite(&with_suffix(path, suffix)).ok();
+            let optional = |suffix: &str| load(&with_suffix(path, suffix)).ok();
             let west = if heading.mirror_west {
                 None
             } else {
@@ -106,7 +112,7 @@ impl HeadingImages {
         let south_name = if plain { "" } else { "_s" };
         for (slot, suffix) in [south_name, "_n", "_e", "_w"].into_iter().enumerate() {
             let glow = with_suffix(path, &format!("{suffix}_glow"));
-            images.set_glow(slot, SpriteLoader::load_sprite(&glow).ok());
+            images.set_glow(slot, load(&glow).ok());
         }
         Ok(images)
     }
@@ -204,6 +210,7 @@ pub(crate) fn with_suffix(path: &Path, suffix: &str) -> std::path::PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::graphics::native::ONE_TILE;
 
     fn tagged(tag: u8) -> Sprite {
         Sprite::new_test(1, 1, tag, 0, 0, 255)
@@ -280,20 +287,25 @@ mod tests {
             sprite_per_heading: true,
             ..HeadingDef::default()
         };
-        let machine =
-            HeadingImages::load(Path::new("assets/sprites/tiles/machine.png"), per_heading)
-                .unwrap();
+        let machine = HeadingImages::load(
+            Path::new("assets/sprites/tiles/machine.png"),
+            per_heading,
+            ONE_TILE,
+        )
+        .unwrap();
         let glowing: Vec<_> = machine.glows().map(|(h, _)| h).collect();
         assert_eq!(glowing, [Heading::S, Heading::N, Heading::E]);
         let lamp = HeadingImages::load(
             Path::new("assets/sprites/tiles/lamp.png"),
             HeadingDef::default(),
+            ONE_TILE,
         )
         .unwrap();
         assert!(lamp.glow(Heading::S).is_some());
         let floor = HeadingImages::load(
             Path::new("assets/sprites/tiles/floor.png"),
             HeadingDef::default(),
+            ONE_TILE,
         )
         .unwrap();
         assert_eq!(floor.glows().count(), 0, "no mask, no glow");
