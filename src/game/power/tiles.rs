@@ -18,7 +18,10 @@ impl TileNetworks {
     /// tile of a producer's footprint).
     pub fn new(networks: &GridNetworks, producers: &[Producer]) -> Self {
         let mut tiles: Vec<((u16, u16), u16)> = Vec::new();
-        for (i, net) in networks.nets.iter().enumerate() {
+        // A tile with cables of several layers on it counts as the lowest's.
+        let mut nets: Vec<(usize, &super::Network)> = networks.nets.iter().enumerate().collect();
+        nets.sort_by_key(|(_, net)| net.layer);
+        for (i, net) in nets {
             let i = u16::try_from(i).unwrap_or(u16::MAX);
             tiles.extend(net.cables.iter().map(|&(x, y)| ((y, x), i)));
             tiles.extend(net.consumers.iter().map(|c| ((c.y, c.x), i)));

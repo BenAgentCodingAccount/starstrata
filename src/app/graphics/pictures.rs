@@ -379,7 +379,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 52] = [
+const SCENES: [Scene; 53] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -466,6 +466,27 @@ const SCENES: [Scene; 52] = [
         }
         s.send(&[I::Interact]);
         assert!(s.ui.screens.any_open(), "E opens it");
+    }),
+    // Engineering's cables with every floor seen through, two more layers
+    // laid across them.
+    ("subfloor", |s| {
+        use starstrata::game::world::SubfloorKind as K;
+        s.free();
+        let map = s.engine.tile_map_mut();
+        for d in 0..14 {
+            map.lay(73 + d, 96, K::Cable2).unwrap();
+            map.lay(73 + d, 97, K::Cable3).unwrap();
+        }
+        for y in 93..100 {
+            map.lay(79, y, K::Cable2).unwrap();
+            map.lay(82, y, K::Cable3).unwrap();
+        }
+
+        glue::start_camera(&mut s.backend, &s.engine);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(48.0);
+        cam.set_position(80.0, 96.0);
+        s.ui.view.subfloor = true;
     }),
     ("plan-reactor", |s| {
         use super::build_mode::BuildTool;

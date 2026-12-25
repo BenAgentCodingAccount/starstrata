@@ -713,9 +713,18 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
             .map(|r| r.label.clone())
             .collect()
     };
-    assert_eq!(labels(&engine), vec!["Floor", "Cable", "Deconstruct"]);
     assert_eq!(
-        row_by_label(&build_snapshot(&engine).site_menu, "Cable").cost,
+        labels(&engine),
+        vec![
+            "Floor",
+            "Yellow Cable",
+            "Red Cable",
+            "White Cable",
+            "Deconstruct"
+        ]
+    );
+    assert_eq!(
+        row_by_label(&build_snapshot(&engine).site_menu, "Yellow Cable").cost,
         "1 Cable Coil"
     );
     engine
@@ -724,10 +733,16 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
         .unwrap();
     assert_eq!(
         labels(&engine),
-        vec!["Floor", "Remove cable", "Deconstruct"]
+        vec![
+            "Floor",
+            "Remove yellow cable",
+            "Red Cable",
+            "White Cable",
+            "Deconstruct"
+        ]
     );
     let remove = build_snapshot(&engine);
-    let row = row_by_label(&remove.site_menu, "Remove cable");
+    let row = row_by_label(&remove.site_menu, "Remove yellow cable");
     assert_eq!(row.cost, "1 Cable Coil", "the refund");
     let whole = row_by_label(&remove.site_menu, "Deconstruct");
     assert_eq!(whole.cost, "1 Steel Sheet + 1 Cable Coil", "both come back");

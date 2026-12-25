@@ -3,8 +3,24 @@
 Things laid under the floor plating, such as power cables, live on a layer
 of their own beneath each tile. A tile's kind says what it is (floor, wall,
 bare subfloor, ...), and its subfloor set says what is laid under it.
-Cables are the first kind of laid thing; pipes, ducts and data lines can
-follow without touching the tile kinds.
+Three layers of power cable are the first kinds of laid thing; pipes and
+signal wires can follow without touching the tile kinds.
+
+## Lanes
+
+A tile is 32 pixels across, and every layer has a lane of its own in it, the
+same one along and across, so that all of them can run side by side:
+
+- **Pipes** (five layers, to come): 3 pixels wide, from pixel 2, 8, 14, 20
+  and 26.
+- **Power cable**: 2 pixels wide, in the gaps, from 18 (layer 1, yellow), 6
+  (layer 2, red) and 29 (layer 3, white).
+- **Signal wires** (three layers, to come): 1 pixel wide, at 1, 12 and 24.
+
+Nothing touches the tile's edge but where it runs on to the next tile.
+
+A node marks where a run ends or forks; lines that only cross have none
+(`_lane` in `art/draw/ways.py`).
 
 ## Data
 
@@ -17,7 +33,7 @@ follow without touching the tile kinds.
   the tile kinds its pieces join up with (`joins`), and its art (`sprite`,
   a folder of 16 mask pieces).
 - Saves keep each level's `laid` bits (`LevelRecord.laid`, SAVE_VERSION 36).
-  Unknown bits are refused on load.
+  Unknown bits are refused on load. Two bytes a tile since SAVE_VERSION 89.
 
 ## Rules (`src/game/subfloor/`)
 
@@ -31,6 +47,9 @@ follow without touching the tile kinds.
   the cables up first, one layer at a time.
 - Power treats every tile with a cable laid as part of a network, whatever
   the tile above (`src/game/power/`).
+- Each cable layer has its own networks: cables join only their own layer.
+  A machine, lamp, reactor, battery, riser or dock port joins the lowest
+  layer beside it and lets the others pass by.
 
 ## Drawing
 

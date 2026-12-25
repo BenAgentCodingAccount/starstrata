@@ -118,7 +118,9 @@ fn default_encodings() -> Vec<(&'static [u8], u8)> {
     }
 
     for kind in SubfloorKind::ALL {
-        table.push((b"laid_bits:", SubfloorSet::only(kind).bits()));
+        for byte in SubfloorSet::only(kind).bits().to_le_bytes() {
+            table.push((b"laid_bits:", byte));
+        }
     }
     push_ron_texts(&mut table, "site_action", &sample_site_actions());
 
@@ -253,7 +255,11 @@ fn sample_site_actions() -> Vec<SiteAction> {
             SiteAction::Mount { kind, side },
             SiteAction::Unmount { side },
             SiteAction::Lay(SubfloorKind::Cable),
+            SiteAction::Lay(SubfloorKind::Cable2),
+            SiteAction::Lay(SubfloorKind::Cable3),
             SiteAction::TakeUp(SubfloorKind::Cable),
+            SiteAction::TakeUp(SubfloorKind::Cable2),
+            SiteAction::TakeUp(SubfloorKind::Cable3),
             SiteAction::Repair(starstrata::game::repair::Repair {
                 of: TileKind::Window,
                 material: Some(starstrata::game::defs::MaterialId(1)),
@@ -1290,6 +1296,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (87, 0x4a8ceaef02e2d508),
     // 88: objects can be built (`BuildObject` sites, `palette` on decorations), `tank_fill` on tiles, `tab` on fabricator recipes
     (88, 0xa9d7caadb3bb97e1),
+    // 89: `laid` is two bytes a tile; two more cable layers (`Cable2`, `Cable3`)
+    (89, 0x0e4a78db1cf44bfe),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

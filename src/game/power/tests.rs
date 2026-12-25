@@ -28,6 +28,41 @@ fn reactor_and_cable_powers_two_machines() {
     assert_eq!(status.powered, vec![(5, 7), (7, 7)]);
 }
 
+/// Two layers laid along the same tiles are two networks, and a machine or
+/// a reactor beside both takes to the lower one only.
+#[test]
+fn cable_layers_on_the_same_tiles_stay_apart() {
+    let mut map = make_map();
+    for x in 1..=7 {
+        map.lay(x, 6, SubfloorKind::Cable2).unwrap();
+        map.lay(x, 6, SubfloorKind::Cable3).unwrap();
+    }
+    map.lay(1, 6, SubfloorKind::Cable).unwrap();
+    map.set_tile(1, 7, TileKind::Machine).unwrap();
+    map.set_tile(7, 7, TileKind::Machine).unwrap();
+    let status = compute_power_status(&map, &[(Position::primary(5, 5), 1)]);
+    assert_eq!(status.networks.len(), 3);
+    assert_eq!(status.powered, [(7, 7)], "the other is on layer 1");
+    let supplies: Vec<u32> = status.networks.iter().map(|n| n.supply).collect();
+    assert_eq!(supplies, [0, 20, 0], "layer 2 only");
+}
+
+/// A machine by a higher layer alone uses that one, and cables of two
+/// layers side by side do not join.
+#[test]
+fn any_layer_powers_a_machine_but_layers_do_not_meet() {
+    for (far, powered) in [(SubfloorKind::Cable3, true), (SubfloorKind::Cable2, false)] {
+        let mut map = make_map();
+        for x in 2..=7 {
+            let kind = if x < 5 { SubfloorKind::Cable3 } else { far };
+            map.lay(x, 6, kind).unwrap();
+        }
+        map.set_tile(7, 7, TileKind::Machine).unwrap();
+        let status = compute_power_status(&map, &[(Position::primary(2, 5), 1)]);
+        assert_eq!(!status.powered.is_empty(), powered, "{far:?}");
+    }
+}
+
 #[test]
 fn three_machines_first_two_powered() {
     let mut map = make_map();
@@ -264,6 +299,7 @@ fn join_all_pairs_every_network_on_both_sides() {
 /// drawing `draws`.
 fn net(x: u16, supply: u32, draws: &[u32]) -> Network {
     Network {
+        layer: 1,
         batteries: Vec::new(),
         cables: vec![(x, 0)],
         supply,

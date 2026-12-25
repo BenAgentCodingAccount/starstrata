@@ -3,6 +3,10 @@
 // subfloor and stay when a floor is built over them: the plate hides them
 // (the subfloor view, F2, shows them), taking it up shows them again.
 //
+// The three cables are layers apart: they cross and run side by side
+// without joining, and each layer has its own power networks. A machine
+// takes its power from the lowest layer beside it.
+//
 //   kind:     which kind (fixed list in code)
 //   name:     shown in the build menu, on sites and in tooltips
 //   palette:  the free camera's build palette tab it is under
@@ -15,5 +19,7 @@
 //             of sides it joins: <name>_<nesw>.png (letters in the order
 //             n, e, s, w) and <name>_none.png (default: none)
 [
-    (kind: Cable, name: "Cable", palette: Linear, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable"),
+    (kind: Cable, name: "Yellow Cable", palette: Linear, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable"),
+    (kind: Cable2, name: "Red Cable", palette: Linear, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable2"),
+    (kind: Cable3, name: "White Cable", palette: Linear, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser], sprite: "subfloor/cable3"),
 ]

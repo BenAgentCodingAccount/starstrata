@@ -280,7 +280,7 @@ pub struct LevelRecord {
     /// What is laid on each tile's subfloor, row-major, `width * height`
     /// long: one bit per `SubfloorKind` (`SubfloorSet::bits`). SAVE_VERSION
     /// 36+ (cables were `TileKind::Cable` tiles before).
-    pub laid: Vec<u8>,
+    pub laid: Vec<u16>,
     /// Atmosphere: per-gas amounts, row-major, `GAS_COUNT * width * height` long.
     /// Each gas has its own contiguous array.
     pub atmos_amounts: Vec<Vec<u32>>,

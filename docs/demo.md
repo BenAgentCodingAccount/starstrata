@@ -287,9 +287,14 @@ Cables are not tiles: they are laid on the subfloor, under the floor plate
 the terminal) only where the subfloor is bare (a Subfloor tile) or a
 construction site is open on its tile, and everywhere while the subfloor
 view (**F2**) is on. To lay one, deconstruct the floor down to its subfloor,
-then build **Cable** there; build the **Floor** back over it and it stays,
-hidden. On bare subfloor, **Remove cable** takes it up and refunds its coil;
+then build **Yellow Cable** there; build the **Floor** back over it and it stays,
+hidden. On bare subfloor, **Remove yellow cable** takes it up and refunds its coil;
 or deconstruct the subfloor and get the cable back with its steel.
+
+**Three layers of cable**, yellow, red and white, cross and run side by side
+without joining: each colour is a network of its own. A machine, light or
+reactor uses the cable beside it; with several colours there it uses yellow
+before red before white. The starting scenes are wired in yellow.
 
 **Floors need something to hold them.** Tiles hold each other up when they are side by side on a level (not diagonally), or when a wall, door, window, ladder or cable riser stands between one and the tile above. Cut a piece off from the rest, be it one floor tile or half a ship, and all of it falls; the largest piece, and the largest on each level, stays. Every tile that falls breaks into everything it was built from, cables included, and that and the items on it land on the level below. Try it on the upper deck: take up the four tiles round one floor (each down through its subfloor). On the lowest level, with nothing below, the loose items are lost and the parts end up on the nearest tile of the hull.
 

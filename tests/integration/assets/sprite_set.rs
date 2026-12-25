@@ -195,7 +195,12 @@ const HEADINGS: &[&str] = &["s", "n", "e"];
 
 /// The folder of each mask-joined piece set: subfloor things (drawn
 /// transparent over the bare subfloor) and pipes (opaque tiles).
-const PIECE_DIRS: &[(&str, &str)] = &[("cable", "subfloor/cable"), ("pipe", "tiles/pipe")];
+const PIECE_DIRS: &[(&str, &str)] = &[
+    ("cable", "subfloor/cable"),
+    ("cable2", "subfloor/cable2"),
+    ("cable3", "subfloor/cable3"),
+    ("pipe", "tiles/pipe"),
+];
 
 /// Connection masks of cables and pipes, named by the edges they reach.
 const MASKS: &[&str] = &[
@@ -203,8 +208,9 @@ const MASKS: &[&str] = &[
     "nesw",
 ];
 
-/// Rows (or columns) a cable or pipe arm may fill where it meets an edge.
-const ARM_BAND: std::ops::RangeInclusive<u32> = 11..=20;
+/// Rows (or columns) a cable or pipe arm may fill where it meets an edge:
+/// any lane but the outermost pixels, which lie along the next tile.
+const ARM_BAND: std::ops::RangeInclusive<u32> = 1..=30;
 
 /// The number of item pictures in `entities/items/`, medicine label masks
 /// (`<item>_label.png`) included.
