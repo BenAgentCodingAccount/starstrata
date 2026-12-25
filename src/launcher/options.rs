@@ -51,18 +51,17 @@ pub struct Options {
     /// renderer is the default; the CPU one is also used when no GPU starts.
     #[serde(default)]
     pub software_render: bool,
-    /// Tiles shown each way from the player, along the window's longer
-    /// axis, when a game starts (the start zoom; set in the escape menu's
-    /// Settings).
-    #[serde(default = "default_start_tiles_each_way")]
-    pub start_tiles_each_way: u32,
+    /// The zoom a game starts at, in percent of the art's own size: 100 draws
+    /// it dot for dot (set in the escape menu's Settings).
+    #[serde(default = "default_start_zoom")]
+    pub start_zoom: u32,
     /// What the resource readout shows (set in its menu). A table: last.
     #[serde(default)]
     pub resources: ResourcePrefs,
 }
 
-fn default_start_tiles_each_way() -> u32 {
-    12
+fn default_start_zoom() -> u32 {
+    100
 }
 
 fn default_tick_rate() -> u32 {
@@ -86,7 +85,7 @@ impl Default for Options {
             renderer: default_renderer(),
             tile_size_px: default_tile_size_px(),
             software_render: false,
-            start_tiles_each_way: default_start_tiles_each_way(),
+            start_zoom: default_start_zoom(),
             resources: ResourcePrefs::default(),
         }
     }
@@ -153,8 +152,8 @@ impl Options {
     /// Set the start zoom in the options file at `path`, keeping its other
     /// options as written there (not as overridden on the command line).
     /// A missing file is created with the defaults.
-    pub fn save_start_tiles(path: &Path, tiles: u32) -> std::io::Result<()> {
-        Self::change(path, |options| options.start_tiles_each_way = tiles)
+    pub fn save_start_zoom(path: &Path, percent: u32) -> std::io::Result<()> {
+        Self::change(path, |options| options.start_zoom = percent)
     }
 
     /// Set what the resource readout shows, the same way.
@@ -204,7 +203,7 @@ mod tests {
             renderer: RendererChoice::Terminal,
             tile_size_px: 64,
             software_render: true,
-            start_tiles_each_way: 20,
+            start_zoom: 150,
             resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
@@ -244,7 +243,7 @@ mod tests {
             renderer: RendererChoice::Auto,
             tile_size_px: 128,
             software_render: false,
-            start_tiles_each_way: 12,
+            start_zoom: 100,
             resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
@@ -253,17 +252,17 @@ mod tests {
     }
 
     #[test]
-    fn save_start_tiles_keeps_the_files_other_options() {
+    fn save_start_zoom_keeps_the_files_other_options() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("starstrata.toml");
         std::fs::write(&path, "tick_rate = 30\n").unwrap();
-        Options::save_start_tiles(&path, 8).unwrap();
+        Options::save_start_zoom(&path, 150).unwrap();
         let loaded = Options::load_from(&path).unwrap();
-        assert_eq!(loaded.start_tiles_each_way, 8);
+        assert_eq!(loaded.start_zoom, 150);
         assert_eq!(loaded.tick_rate, 30);
         // An old file without the setting gets the default.
         std::fs::write(&path, "tick_rate = 30\n").unwrap();
-        assert_eq!(Options::load_from(&path).unwrap().start_tiles_each_way, 12);
+        assert_eq!(Options::load_from(&path).unwrap().start_zoom, 100);
     }
 
     #[test]
@@ -279,10 +278,10 @@ mod tests {
         resources.toggle_category(ResourceGroup::Medical);
         resources.cycle_item(4);
         Options::save_resources(&path, &resources).unwrap();
-        Options::save_start_tiles(&path, 8).unwrap();
+        Options::save_start_zoom(&path, 150).unwrap();
         let loaded = Options::load_from(&path).unwrap();
         assert_eq!(loaded.resources, resources);
-        assert_eq!((loaded.tick_rate, loaded.start_tiles_each_way), (30, 8));
+        assert_eq!((loaded.tick_rate, loaded.start_zoom), (30, 150));
     }
 
     #[test]

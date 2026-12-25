@@ -17,6 +17,29 @@ use crate::render::graphics::sprite_loader::Sprite;
 /// a pixel of the screen.
 pub const TILE_PX: u32 = 64;
 
+/// Zooms, in screen pixels to a tile, at which every pixel of the art is as
+/// big as every other: whole multiples of [`TILE_PX`], and its halves, for
+/// which the GPU keeps smaller copies of the art.
+pub const CRISP: [f32; 6] = {
+    let px = TILE_PX as f32;
+    [px / 4.0, px / 2.0, px, 2.0 * px, 3.0 * px, 4.0 * px]
+};
+
+/// How far from a crisp zoom one is still near it, as a factor.
+const NEAR: f32 = 1.13;
+
+/// The crisp zoom ([`CRISP`]) `zoom` is near, if any.
+pub fn crisp_near(zoom: f32) -> Option<f32> {
+    let near = |c: &f32| zoom / c < NEAR && c / zoom < NEAR;
+    CRISP.into_iter().find(near)
+}
+
+/// The zoom of a start zoom setting of `percent`: at 100 a pixel of the art
+/// is a pixel of the screen.
+pub fn zoom_at(percent: u32) -> f32 {
+    TILE_PX as f32 * percent as f32 / 100.0
+}
+
 /// The size in tiles of a picture that covers one.
 pub const ONE_TILE: (f32, f32) = (1.0, 1.0);
 
@@ -67,6 +90,15 @@ mod tests {
         for (x, y) in [(0, 0), (1, 1), (2, 0), (TILE_PX - 1, 5), (9, TILE_PX)] {
             assert_eq!(at(&big, x, y), [(x / 2) as u8, (y / 2) as u8, 7, 255]);
         }
+    }
+
+    #[test]
+    fn only_zooms_near_a_crisp_one_are_caught() {
+        let px = TILE_PX as f32;
+        assert_eq!(crisp_near(px * 1.1), Some(px));
+        assert_eq!(crisp_near(px / 2.0 * 0.92), Some(px / 2.0));
+        assert_eq!(crisp_near(px * 1.4), None);
+        assert_eq!(zoom_at(150), px * 1.5);
     }
 
     #[test]

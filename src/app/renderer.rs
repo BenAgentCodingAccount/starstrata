@@ -57,9 +57,8 @@ pub(crate) fn resolve_renderer(
 /// `--renderer graphics`: open the window and build its renderer.
 ///
 /// The framebuffer matches the window's inner size (clamped to the
-/// framebuffer limit), and the camera starts at [`Camera::start_zoom`].
-///
-/// [`Camera::start_zoom`]: starstrata::render::graphics::camera::Camera::start_zoom
+/// framebuffer limit), and the camera starts at the
+/// start zoom setting.
 #[cfg(feature = "graphics")]
 fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
     use std::sync::Arc;
@@ -67,6 +66,7 @@ fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
 
     use starstrata::render::graphics::camera::Camera;
     use starstrata::render::graphics::gpu::WgpuRenderer;
+    use starstrata::render::graphics::native;
     use starstrata::render::graphics::softbuffer_renderer::SoftbufferRenderer;
     use starstrata::render::graphics::GraphicsRenderer;
     use winit::platform::pump_events::EventLoopExtPumpEvents;
@@ -88,7 +88,7 @@ fn graphics(options: &Options) -> io::Result<ResolvedRenderer> {
 
     let inner = window.inner_size();
     let (width, height, _, _) = Camera::fit_framebuffer(inner.width.max(1), inner.height.max(1));
-    let zoom = Camera::start_zoom(width, height, options.start_tiles_each_way);
+    let zoom = native::zoom_at(options.start_zoom);
     let window = Arc::new(window);
     let shared = Arc::clone(&window);
 

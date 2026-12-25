@@ -62,7 +62,7 @@ impl EscapeMenu {
                 rows
             }
             EscapePage::Settings => vec![
-                format!("Start zoom\t{} tiles each way", self.start_tiles),
+                format!("Start zoom\t{}%", self.start_zoom),
                 "Closer".to_string(),
                 "Wider".to_string(),
                 "Back".to_string(),
@@ -118,15 +118,18 @@ impl EscapeMenu {
         }
     }
 
-    /// Change the start zoom by `step` tiles each way, within range.
+    /// Change the start zoom by `step` places in [`START_ZOOMS`].
     fn nudge(&mut self, step: i32) -> EscapeEffect {
-        let tiles = (self.start_tiles as i32 + step)
-            .clamp(START_TILES_MIN as i32, START_TILES_MAX as i32) as u32;
-        if tiles == self.start_tiles {
+        let now = self.start_zoom;
+        let next = match step {
+            0.. => START_ZOOMS.into_iter().find(|&z| z > now),
+            _ => START_ZOOMS.into_iter().rfind(|&z| z < now),
+        };
+        let Some(percent) = next else {
             return EscapeEffect::None;
-        }
-        self.start_tiles = tiles;
-        EscapeEffect::StartTiles(tiles)
+        };
+        self.start_zoom = percent;
+        EscapeEffect::StartZoom(percent)
     }
 
     /// Pick row `row` of the current page (not a dimmed one).
@@ -137,8 +140,8 @@ impl EscapeMenu {
             EscapePage::Help if row == self.help.len() => self.back(),
             EscapePage::Help => EscapeEffect::None,
             EscapePage::Settings => match row {
-                SETTINGS_CLOSER => self.nudge(-1),
-                SETTINGS_WIDER => self.nudge(1),
+                SETTINGS_CLOSER => self.nudge(1),
+                SETTINGS_WIDER => self.nudge(-1),
                 SETTINGS_BACK => self.back(),
                 _ => EscapeEffect::None,
             },

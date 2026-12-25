@@ -95,7 +95,11 @@ pub enum StarstrataInput {
     DebugRaidShip,
     /// Debug: bring in three armed raiders near the player's people (F10)
     DebugSpawnRaiders,
-    /// Debug: set a box alight ahead of the player (F11)
+    /// Fill the whole screen, or go back to a window (F11, graphics mode
+    /// only)
+    ToggleFullScreen,
+    /// Debug: set a box alight ahead of the player (Insert; F11 in a
+    /// terminal)
     DebugStartFire,
     /// With nobody possessed, look at the grid before (`[`) or after
     /// (`]`) the one in view

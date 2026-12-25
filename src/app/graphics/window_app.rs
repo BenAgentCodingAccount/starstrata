@@ -19,11 +19,11 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use starstrata::game::GameEngine;
-use starstrata::render::{RenderBackend, Viewport};
+use starstrata::render::{RenderBackend, StarstrataInput, Viewport};
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
-use winit::window::{Window, WindowId};
+use winit::window::{Fullscreen, Window, WindowId};
 
 use super::clock::TickClock;
 use super::state::UiState;
@@ -67,6 +67,7 @@ impl GraphicsApp {
         let elapsed = now - self.last_update;
         self.clock.add(elapsed);
         self.last_update = now;
+        self.take_full_screen();
         let quit = route_inputs(
             &mut self.engine,
             &mut self.backend,
@@ -74,6 +75,12 @@ impl GraphicsApp {
             &mut self.ui,
         );
         super::activity_panel::wheel(&self.engine, &self.backend, &mut self.handler, &mut self.ui);
+        super::zoom::wheel(
+            &self.engine,
+            &mut self.backend,
+            &mut self.handler,
+            &mut self.ui,
+        );
         let panning = held::apply_held_keys(
             &mut self.engine,
             &mut self.backend,
@@ -139,6 +146,19 @@ impl GraphicsApp {
             self.ui.world.forget();
         }
         UpdateResult::Running { ticked, panning }
+    }
+
+    /// Fill the whole screen, or go back to a window, for each press of its
+    /// key: the window's own business, whatever is open in the game.
+    fn take_full_screen(&mut self) {
+        let before = self.handler.inputs.len();
+        let ours = |input: &StarstrataInput| *input != StarstrataInput::ToggleFullScreen;
+        self.handler.inputs.retain(ours);
+        if (before - self.handler.inputs.len()) % 2 == 1 {
+            let full = self.window.fullscreen().is_none();
+            self.window
+                .set_fullscreen(full.then_some(Fullscreen::Borderless(None)));
+        }
     }
 
     /// Draw a frame, with moving grids posed where they are by now.

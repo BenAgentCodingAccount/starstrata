@@ -7,7 +7,7 @@ use starstrata::game::GameEngine;
 use starstrata::launcher::named_saves::{list_saves, named_save_path, saves_dir};
 use starstrata::launcher::options::Options;
 use starstrata::launcher::save_system::{load_game, save_game};
-use starstrata::render::graphics::camera::Camera;
+use starstrata::render::graphics::native;
 use starstrata::render::ui::{EscapeEffect, EscapeMenu, UiElement};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -22,7 +22,7 @@ pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
     handler.release_held_movement();
     let saves = saves_on_disk(ui);
     ui.screens.push(EscapeMenu::open(
-        ui.start_tiles,
+        ui.start_zoom,
         help_lines(),
         saves,
         ui.save_name.clone(),
@@ -33,7 +33,7 @@ pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
 pub(super) fn open_load(ui: &mut UiState) {
     let saves = saves_on_disk(ui);
     ui.screens.push(EscapeMenu::open_load(
-        ui.start_tiles,
+        ui.start_zoom,
         help_lines(),
         saves,
         ui.save_name.clone(),
@@ -76,8 +76,8 @@ impl Screen for EscapeMenu {
             EscapeEffect::None => Outcome::Stay,
             EscapeEffect::Resume => Outcome::Close,
             EscapeEffect::Quit => Outcome::Quit,
-            EscapeEffect::StartTiles(tiles) => {
-                set_start_tiles(tiles, cx.backend, cx.ui);
+            EscapeEffect::StartZoom(percent) => {
+                set_start_zoom(percent, cx.backend, cx.ui);
                 Outcome::Stay
             }
             EscapeEffect::Save { name, then_quit } => save(&name, then_quit, cx.engine, cx.ui),
@@ -99,11 +99,10 @@ impl Screen for EscapeMenu {
 }
 
 /// Keep the start zoom in the options file and show it now.
-fn set_start_tiles(tiles: u32, backend: &mut RenderBackend, ui: &mut UiState) {
-    ui.start_tiles = tiles;
-    let (w, h) = (backend.width(), backend.height());
-    zoom_with(backend, |_| Camera::start_zoom(w, h, tiles));
-    if let Err(e) = Options::save_start_tiles(&ui.options_path, tiles) {
+fn set_start_zoom(percent: u32, backend: &mut RenderBackend, ui: &mut UiState) {
+    ui.start_zoom = percent;
+    zoom_with(backend, |_| native::zoom_at(percent));
+    if let Err(e) = Options::save_start_zoom(&ui.options_path, percent) {
         ui.say(format!("Could not save settings: {e}"));
     }
 }

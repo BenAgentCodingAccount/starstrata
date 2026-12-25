@@ -9,16 +9,14 @@ use starstrata::render::ui::{pick_up_pressed, BuildScreen, PickUpStart};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
 use super::click::apply_click;
-use super::glue::{camera, player_at, tile_under, window_to_fb, zoom_with};
+use super::glue::{camera, player_at, tile_under, window_to_fb};
 use super::possession;
 use super::screens::{FabricatorScreen, MachineScreen};
 use super::state::UiState;
 use super::system_map::SystemMapScreen;
 use super::time_control::{SimSpeed, TimeControl};
+use super::zoom;
 use crate::app::winit_input::WinitInputHandler;
-
-/// Zoom factor per `=`/`-` press.
-const ZOOM_FACTOR: f32 = 1.1;
 
 /// Act on `input` in the game (Esc opens the escape menu).
 pub(super) fn handle_game_input(
@@ -106,8 +104,8 @@ pub(super) fn handle_game_input(
         I::Down => engine.enqueue_tree_move(MoveIntent::down()),
         I::Left => engine.enqueue_tree_move(MoveIntent::left()),
         I::Right => engine.enqueue_tree_move(MoveIntent::right()),
-        I::ZoomIn => zoom_with(backend, |z| z * ZOOM_FACTOR),
-        I::ZoomOut => zoom_with(backend, |z| z / ZOOM_FACTOR),
+        I::ZoomIn => zoom::by(zoom::STEP, None, engine, backend, ui),
+        I::ZoomOut => zoom::by(1.0 / zoom::STEP, None, engine, backend, ui),
         // The camera stays on the possessed person.
         I::PanUp | I::PanDown | I::PanLeft | I::PanRight => {}
         // Typing only means something in a text field.
@@ -150,7 +148,7 @@ pub(super) fn handle_game_input(
         I::Reload => engine.enqueue(PlayerCommand::Reload),
         I::ItemMenu => ui.screens.push(SystemMapScreen::open(engine, false)),
         // Taken before this (`debug_menu::click`).
-        I::ToggleDebugMenu | I::ToggleActivityLog => {}
+        I::ToggleFullScreen | I::ToggleDebugMenu | I::ToggleActivityLog => {}
         I::ToggleDebugOverlay => ui.view.debug_overlay = !ui.view.debug_overlay,
         I::TogglePathDebug => ui.view.path_debug = !ui.view.path_debug,
         I::CycleAtmosOverlay => ui.view.atmos.cycle(),

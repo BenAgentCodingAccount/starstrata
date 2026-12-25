@@ -1,9 +1,11 @@
-//! The window's opening size and place: about 85% of the monitor, centred.
+//! The window's opening size and place: maximised, and when it is made
+//! smaller, about 85% of the monitor, centred.
 
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::monitor::MonitorHandle;
 
-/// How much of the monitor the window covers on each axis when it opens.
+/// How much of the monitor the window covers on each axis when it is not
+/// maximised.
 pub(crate) const MONITOR_FRACTION: f64 = 0.85;
 
 /// The window's size, in logical pixels, when no monitor is known.
@@ -26,9 +28,12 @@ pub(crate) fn centred(origin: (i32, i32), monitor: (u32, u32), window: (u32, u32
     )
 }
 
-/// The attributes of the game window, sized and centred for `monitor`.
+/// The attributes of the game window: maximised, and sized and centred for
+/// `monitor` once it no longer is.
 pub(crate) fn attributes(monitor: Option<&MonitorHandle>) -> winit::window::WindowAttributes {
-    let attributes = winit::window::Window::default_attributes().with_title("Starstrata");
+    let attributes = winit::window::Window::default_attributes()
+        .with_title("Starstrata")
+        .with_maximized(true);
     let Some(monitor) = monitor else {
         return attributes.with_inner_size(LogicalSize::new(FALLBACK_SIZE.0, FALLBACK_SIZE.1));
     };

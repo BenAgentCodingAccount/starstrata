@@ -13,6 +13,7 @@ use starstrata::game::world::{Position, TileKind};
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::gpu::OffscreenGpu;
+use starstrata::render::graphics::native;
 use starstrata::render::graphics::ui_draw::element_menu_layout;
 use starstrata::render::graphics::GraphicsRenderer;
 use starstrata::render::graphics_errors::GraphicsError;
@@ -23,8 +24,8 @@ use starstrata::render::{RenderTarget, StarstrataInput as I};
 
 use super::*;
 
-/// The sizes: as the game opens on a 2560 x 1440 screen, and small.
-const SIZES: [(u32, u32); 2] = [(2176, 1224), (1280, 720)];
+/// The sizes: filling a 2560 x 1440 screen, as the game opens, and small.
+const SIZES: [(u32, u32); 2] = [(2560, 1369), (1280, 720)];
 
 /// Pipes in engineering, seen from the free camera: a pump filling a tank
 /// through a valve, more layers beside them.
@@ -271,11 +272,12 @@ impl Shown {
             let renderer = glue::graphics_renderer(&mut backend).unwrap();
             renderer.assets_mut().load_font(font).unwrap();
         }
+        glue::zoom_with(&mut backend, |_| native::zoom_at(100));
         glue::start_camera(&mut backend, &engine);
         let dir = tempfile::tempdir().unwrap();
         let ui = UiState {
             options_path: dir.path().join("starstrata.toml"),
-            start_tiles: 12,
+            start_zoom: 100,
             ..UiState::default()
         };
         Self {

@@ -35,6 +35,7 @@ mod time_control;
 mod top_hud;
 mod walk;
 mod window_app;
+mod zoom;
 
 use std::io;
 use std::sync::Arc;
@@ -75,7 +76,7 @@ pub(crate) fn run_graphics_loop(
         window,
         ui: UiState {
             options_path,
-            start_tiles: options.start_tiles_each_way,
+            start_zoom: options.start_zoom,
             resources: resource_panel::ResourcePanel {
                 prefs: options.resources,
                 ..Default::default()

@@ -124,7 +124,7 @@ impl DebugTool {
             Self::Fire => (
                 "Start a fire",
                 "A burning box ahead of who you possess, or your first crew",
-                "F11",
+                "Ins",
             ),
         };
         DebugText { name, about, key }
