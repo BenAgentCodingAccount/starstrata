@@ -9,7 +9,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::exposure::{air_at, dressed, exposure_dressed, gear_matters, Dressed, Exposure};
-use super::Body;
+use super::{Body, Worn};
+use crate::game::atmosphere::{Gas, GasMix, GAS_COUNT};
 use crate::game::defs::{Defs, MedicalDef};
 use crate::game::grid::Grids;
 use crate::game::world::Position;
@@ -73,6 +74,42 @@ impl<'w> HazardCheck<'w> {
     fn dressed(&self) -> &Dressed {
         self.dressed.get_or_init(|| dressed(self.world, self.who))
     }
+}
+
+/// Whether the air at `at` does nobody any harm, in plain clothes.
+pub fn safe_unsuited(defs: &Defs, grids: &Grids, at: Position) -> bool {
+    let body = Body::whole(Default::default());
+    let air = air_at(grids, at);
+    exposure_dressed(&defs.medical, &air, &body, &Dressed::default()).harmless()
+}
+
+/// Whether someone in the crew's space suit (`spacewalk.ron`), breathing
+/// from a tank, is safe at `at`.
+pub fn safe_in_suit(defs: &Defs, grids: &Grids, at: Position) -> bool {
+    let kinds = [defs.spacewalk.suit, defs.spacewalk.helmet];
+    let worn = kinds.into_iter().filter_map(|k| defs.item(k));
+    let keeps = worn.map(|d| (d.protection.cold_pct, d.protection.heat_pct));
+    let (cold, heat) = keeps.fold((0, 0), |(cold, heat), (c, h)| {
+        (cold + u32::from(c), heat + u32::from(h))
+    });
+    let mut oxygen = GasMix::standard();
+    oxygen.amounts = [0; GAS_COUNT];
+    oxygen.amounts[Gas::O2.index()] = 1000;
+    let dressed = Dressed {
+        gear: Worn {
+            sealed: true,
+            breath_mask: true,
+            cold_pct: cold.min(100),
+            heat_pct: heat.min(100),
+            tank: None,
+        },
+        tank: Some((Entity::PLACEHOLDER, oxygen)),
+    };
+    let body = Body {
+        internals: true,
+        ..Body::whole(Default::default())
+    };
+    exposure_dressed(&defs.medical, &air_at(grids, at), &body, &dressed).harmless()
 }
 
 /// Whether standing at `at` would hurt `who` ([`HazardCheck::at`]).

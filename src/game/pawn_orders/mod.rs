@@ -32,8 +32,8 @@ use crate::game::world::Position;
 pub(crate) use attack::target_of;
 pub use carry_out::can_do;
 pub(crate) use carry_out::{
-    at_stand, beside, can_stand, carry_out, least_steps, path_to, run, shortest_path, steps_to,
-    Holder,
+    at_stand, beside, can_stand, carry_out, least_steps, path_to, run, shortest_path, stands,
+    steps_to, Holder,
 };
 pub use select::{closest_first, pick_closest_healthy, spread};
 

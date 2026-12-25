@@ -1030,6 +1030,11 @@ fn every_saved_component_round_trips_in_codec_order() {
             told: true,
             ..Default::default()
         }),
+        ComponentRecord::Outing(crate::game::jobs::outside::Outing {
+            taken: vec![3],
+            off: vec![4],
+            coming_in: true,
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

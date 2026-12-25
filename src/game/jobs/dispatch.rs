@@ -35,6 +35,7 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     super::meals::assign(world, grids, people, &mut free);
     super::arms::assign(world, grids, people, &mut free);
     super::arms::put_away(world, grids, &mut free);
+    super::outside::assign(world, grids, &mut free);
     // Materials in their hands go to what lacks them before anyone fetches
     // more.
     super::carried::supply(world, grids, &mut free);
@@ -141,11 +142,12 @@ pub(super) fn best_for(
         let Some(here) = may_start(world, grids, free[i], job) else {
             continue;
         };
-        let inside = !spacewalk::is_outside(grids, here);
+        let out = spacewalk::is_suited(world, free[i]);
+        let inside = !out && !spacewalk::is_outside(grids, here);
         if inside && cut_off.iter().any(|places| places.contains(&here)) {
             continue;
         }
-        let Some(cost) = steps_to(defs, grids, here, job.start()) else {
+        let Some(cost) = steps_to(defs, grids, here, job.start(), out) else {
             if inside {
                 cut_off.extend(walkable_from(grids, defs, here));
             }

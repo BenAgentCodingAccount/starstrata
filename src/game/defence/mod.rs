@@ -117,7 +117,9 @@ fn close_in(world: &mut World, grids: &Grids, who: Entity, foes: &[Fighter]) {
         return;
     };
     let defs = world.resource::<Defs>();
-    let ways = foes.iter().filter_map(|f| path_to(defs, grids, here, f.at));
+    let ways = foes
+        .iter()
+        .filter_map(|f| path_to(defs, grids, here, f.at, false));
     let way = ways.min_by_key(Vec::len);
     set_path(world, who, way.unwrap_or_default());
 }

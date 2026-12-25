@@ -26,7 +26,7 @@ pub fn advance(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Figh
     let Some(goal) = goal(world, grids, fighters, me) else {
         return;
     };
-    let way = path_to(world.resource::<Defs>(), grids, me.at, goal);
+    let way = path_to(world.resource::<Defs>(), grids, me.at, goal, false);
     if let Some(mut path) = world.get_mut::<Path>(me.who) {
         path.0 = way.unwrap_or_default();
     }

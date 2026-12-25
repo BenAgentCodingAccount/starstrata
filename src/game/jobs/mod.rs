@@ -27,7 +27,7 @@ use crate::game::pawn_orders::{beside, can_stand, steps_to};
 pub(crate) use crate::game::persist_index::by_id;
 use crate::game::reservations::{delivered, ReservedFor};
 use crate::game::world::{Path, PersistId, Position};
-use crate::game::{equipment::rules, skills, Defs};
+use crate::game::{equipment::rules, skills, spacewalk, Defs};
 
 mod arms;
 pub mod board;
@@ -36,6 +36,7 @@ mod carried;
 pub mod dispatch;
 mod firefight;
 mod meals;
+pub mod outside;
 mod steps;
 pub mod tidy;
 
@@ -109,7 +110,7 @@ pub enum JobKind {
     /// player's grids ([`firefight`]).
     FightFire { load: Load },
     /// Fetch what `load` names, a gun, ammunition or armour, and take it up
-    /// ([`arms`]).
+    /// ([`arms`]), or a suit for work outside, and put it on ([`outside`]).
     Arm { load: Load },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
@@ -178,6 +179,14 @@ impl JobKind {
                 fabricator: at,
                 load,
             } => load.map_or(at, |l| l.source),
+        }
+    }
+
+    /// Where the job is done: where the last walk goes.
+    pub fn place(&self) -> Position {
+        match *self {
+            Self::HaulToBlueprint { target, .. } | Self::HaulToStockpile { target, .. } => target,
+            _ => self.start(),
         }
     }
 
@@ -304,7 +313,13 @@ pub fn can_take_job(world: &World, grids: &Grids, who: Entity, job: &JobKind) ->
 /// take it ([`can_take_job`]).
 pub(crate) fn job_cost(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option<usize> {
     let here = may_start(world, grids, who, job)?;
-    steps_to(world.resource::<Defs>(), grids, here, job.start())
+    steps_to(
+        world.resource::<Defs>(),
+        grids,
+        here,
+        job.start(),
+        spacewalk::is_suited(world, who),
+    )
 }
 
 /// Where `who` stands, if nothing but the way there keeps them from `job`:

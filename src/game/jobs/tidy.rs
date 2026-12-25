@@ -24,6 +24,7 @@ use crate::game::pawn_orders::PawnOrder;
 use crate::game::read;
 use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
+use crate::game::spacewalk::{can_stay, is_outside};
 use crate::game::storage::stockpile::Stockpiles;
 use crate::game::storage::unit_at;
 use crate::game::world::{Item, PersistId, Position};
@@ -94,7 +95,8 @@ pub(crate) fn tidy_jobs(
     if !any || wanted == 0 {
         return Vec::new();
     }
-    let stacks = untidy(world, grids);
+    let mut stacks = untidy(world, grids);
+    stacks.retain(|&(_, at)| !is_outside(grids, at));
     if stacks.is_empty() {
         return Vec::new();
     }
@@ -128,6 +130,28 @@ pub(crate) fn tidy_jobs(
         });
     }
     jobs
+}
+
+/// Something loose out in space beside one of the player's hulls, to be
+/// brought in by someone who is out there anyway.
+pub(super) fn from_outside(world: &World, grids: &Grids) -> Option<JobKind> {
+    let mut stacks = untidy(world, grids);
+    stacks.retain(|&(_, at)| can_stay(grids, world.resource(), at));
+    if stacks.is_empty() {
+        return None;
+    }
+    let piles = surveyed(world, grids);
+    stacks.into_iter().find_map(|(item, source)| {
+        let target = piles.target(world, grids, item, source)?;
+        let count = world.get::<Item>(item)?.stack_count;
+        let count = Stockpiles::unit_room(world, item, target).map_or(count, |n| n.min(count));
+        Some(JobKind::HaulToStockpile {
+            item: world.get::<PersistId>(item)?.0,
+            count,
+            source,
+            target,
+        })
+    })
 }
 
 /// The pawn order for a tidy job's `stage`: pick the stack up while it is

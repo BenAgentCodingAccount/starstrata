@@ -8,6 +8,7 @@ use crate::game::equipment::load::extra_step_ticks;
 use crate::game::grid::{GridId, Grids};
 use crate::game::rng::SimRng;
 use crate::game::schedule::with_grids;
+use crate::game::spacewalk;
 use crate::game::systems::{person_at, push_items_off};
 use crate::game::test_room::Crew;
 use crate::game::world::{Heading, MoveSpeed, OpenedDoor, Path, Position, Routine, StepCooldown};
@@ -256,10 +257,14 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
         return;
     }
 
-    // Not passable, nor a way along the hull outside: clear path.
+    // Not passable, nor an airlock to cycle or a way along the hull outside:
+    // clear path.
     let standable = crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1);
     let to = here.with_xy(next.0, next.1);
-    if !standable && !crate::game::spacewalk::can_step(grids, defs(world), here, to) {
+    let cycles = !standable
+        && spacewalk::through_lock(grids, defs(world), to)
+        && (spacewalk::is_outside(grids, here) || spacewalk::is_suited(world, entity));
+    if !standable && !cycles && !spacewalk::can_step(grids, defs(world), here, to) {
         cooldown = move_speed.saturating_sub(1);
         if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
             c.0 = cooldown;
@@ -294,6 +299,11 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
     }
     // What it stepped onto may be slow to cross (a broken window).
     let cross = super::movement::cross_ticks(world, grids, here.with_xy(next.0, next.1));
+    // In a sealed airlock they wait while it lets them through.
+    let cross = match cycles {
+        true => cross.saturating_add(defs(world).spacewalk.cycle_ticks),
+        false => cross,
+    };
     cooldown = move_speed.saturating_sub(1).saturating_add(cross);
     if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
         c.0 = cooldown;

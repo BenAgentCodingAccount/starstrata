@@ -24,6 +24,8 @@ pub struct LevelLight<'a> {
     pub decorations: &'a [(Position, u16)],
     /// The player, when they stand on this level.
     pub player: Option<Position>,
+    /// The lamps people wear on this level (an EVA helmet's), and how bright.
+    pub lamps: &'a [(Position, u8)],
     /// Where light passes between this level and the one above it, in
     /// row-major order (`crate::game::vertical::openings`). Empty for the
     /// top level.
@@ -38,7 +40,7 @@ pub struct LevelLight<'a> {
 ///   wall (a fixture switched off draws no power, so it is never powered);
 /// * a tile that glows (`glow`), always;
 /// * a decoration (the reactor), always;
-/// * the player, [`PLAYER_LIGHT`], always.
+/// * the player, [`PLAYER_LIGHT`], always, and lamps people wear.
 ///
 /// Light drops by 1 per tile over the 4 side neighbours. A tile's light is
 /// the maximum over all sources. A blocking tile ([`blocks_light`]) is lit
@@ -56,6 +58,7 @@ pub fn compute_light_map(
         power: power_status,
         decorations,
         player: player_pos,
+        lamps: &[],
         up: &[],
     }])
     .pop()
@@ -195,6 +198,9 @@ fn sources(level: &LevelLight) -> Vec<LightSource> {
         if light > 0 {
             add(pos.x, pos.y, light, defs.decoration_light_color(*kind));
         }
+    }
+    for (pos, light) in level.lamps {
+        add(pos.x, pos.y, *light, LightColor::WHITE);
     }
     if let Some(pos) = level.player {
         add(pos.x, pos.y, PLAYER_LIGHT, LightColor::WHITE);
@@ -572,6 +578,7 @@ mod tests {
                 power: &power,
                 decorations: &[],
                 player: None,
+                lamps: &[],
                 up: &up,
             },
             LevelLight {
@@ -580,6 +587,7 @@ mod tests {
                 power: &none,
                 decorations: &[],
                 player: None,
+                lamps: &[],
                 up: &[],
             },
         ]);

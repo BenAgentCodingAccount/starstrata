@@ -13,13 +13,19 @@
 //! What being out there does to them is the air's business: a Space tile
 //! holds none ([`crate::game::medical::exposure`]).
 //!
-//! The possessed go out and in by walking. Crew never plan a way out; those
-//! already outside may plan one along the hull, to get back in
-//! ([`crate::game::pathfinding`]).
+//! The possessed go out and in by walking. Crew plan a way out only dressed
+//! for it ([`is_suited`]), when ordered or for work out there
+//! ([`crate::game::jobs::outside`]); those outside may always plan one along
+//! the hull and back in ([`crate::game::pathfinding`]). They go through a
+//! sealed airlock without unsealing it ([`through_lock`]).
+
+use bevy_ecs::entity::Entity;
+use bevy_ecs::world::World;
 
 use crate::game::defs::Defs;
 use crate::game::grid::{Grids, TRANSFORM_UNITS_PER_TILE as TILE};
-use crate::game::world::{Position, TileKind, TileMap};
+use crate::game::medical::exposure::dressed;
+use crate::game::world::{Position, TileKind, TileMap, TileState};
 
 /// The eight tiles round a tile.
 const AROUND: [(i32, i32); 8] = [
@@ -66,6 +72,38 @@ pub fn can_step(grids: &Grids, defs: &Defs, here: Position, to: Position) -> boo
     (adrift || holds(defs, map, to.x, to.y))
         && !level.blocked_by_object(to.x, to.y)
         && !covered(grids, defs, to)
+}
+
+/// Whether someone can stay on the Space tile `at`, holding on to the hull.
+pub fn can_stay(grids: &Grids, defs: &Defs, at: Position) -> bool {
+    let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
+        return false;
+    };
+    is_outside(grids, at)
+        && holds(defs, &level.tile_map, at.x, at.y)
+        && !level.blocked_by_object(at.x, at.y)
+        && !covered(grids, defs, at)
+}
+
+/// Whether `at` is a sealed airlock someone can go through by cycling it:
+/// it takes them in on one side and lets them out on the other, and stays
+/// sealed. Only for the suited, and those out in space already. A docked port's is unsealed instead ([`crate::game::airlock`]).
+pub fn through_lock(grids: &Grids, defs: &Defs, at: Position) -> bool {
+    let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
+        return false;
+    };
+    let state = level.tile_map.state(at.x, at.y);
+    matches!(state, Some(TileState::Airlock { sealed: true }))
+        && defs.tile(TileKind::Airlock).walkable
+        && !level.blocked_by_object(at.x, at.y)
+        && grids.docks.link_at(at).is_none()
+}
+
+/// Whether `who` is dressed for going outside: a sealed suit and helmet,
+/// and a tank with gas in it to breathe from.
+pub fn is_suited(world: &World, who: Entity) -> bool {
+    let dressed = dressed(world, who);
+    dressed.gear.sealed && dressed.tank.is_some()
 }
 
 /// Whether another grid's structure is where the middle of `at` is.

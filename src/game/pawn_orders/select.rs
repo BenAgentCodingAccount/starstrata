@@ -9,6 +9,7 @@ use crate::game::defs::Defs;
 use crate::game::grid::Grids;
 use crate::game::medical::is_downed;
 use crate::game::people::people;
+use crate::game::spacewalk::is_suited;
 use crate::game::world::{Heading, Path, PersistId, Position, TileKind};
 
 /// The first of [`closest_first`].
@@ -32,7 +33,11 @@ pub fn closest_first(world: &World, selected: &[Entity], target: Position) -> Ve
         .filter_map(|&who| {
             let id = world.get::<PersistId>(who)?.0;
             let at = *world.get::<Position>(who)?;
-            Some((steps_to(defs, grids, at, target)?, id, who))
+            Some((
+                steps_to(defs, grids, at, target, is_suited(world, who))?,
+                id,
+                who,
+            ))
         })
         .collect();
     found.sort_unstable_by_key(|&(steps, id, _)| (steps, id));

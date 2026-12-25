@@ -45,7 +45,13 @@ fn walk(world: &mut World, grids: &Grids, who: Entity, goals: &[Position]) -> Wa
     if end.is_some_and(|end| goals.contains(&end)) {
         return Walk::Going;
     }
-    let way = shortest_path(world.resource::<Defs>(), grids, here, goals.iter().copied());
+    let way = shortest_path(
+        world.resource::<Defs>(),
+        grids,
+        here,
+        goals.iter().copied(),
+        false,
+    );
     match way {
         Some(way) => {
             world.entity_mut(who).insert(Path(way));

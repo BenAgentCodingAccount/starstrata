@@ -174,6 +174,7 @@ fn a_lit_room_under_a_roof_stays_dark_above_but_open_ground_lights_up() {
             power: &none,
             decorations: &below,
             player: None,
+            lamps: &[],
             up: &up,
         },
         LevelLight {
@@ -182,6 +183,7 @@ fn a_lit_room_under_a_roof_stays_dark_above_but_open_ground_lights_up() {
             power: &none,
             decorations: &[],
             player: None,
+            lamps: &[],
             up: &[],
         },
     ]);

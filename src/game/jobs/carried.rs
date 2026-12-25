@@ -14,6 +14,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use super::outside::Outing;
 use super::{board, in_hazard, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER};
 use crate::game::blueprint::unclaimed_missing;
 use crate::game::defence::UnderArms;
@@ -31,7 +32,7 @@ use crate::game::Defs;
 /// The materials, fuel, fire extinguishers and arms to put away in `who`'s hands
 /// that nobody claimed: `(stack,
 /// its PersistId)`, the active hand first.
-fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
+pub(super) fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
     let Some(equipment) = world.get::<Equipment>(who) else {
         return Vec::new();
     };
@@ -41,7 +42,9 @@ fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
         let group = defs.resource_category(kind);
         let id = world.get::<PersistId>(item)?.0;
         let under = world.get::<UnderArms>(who);
+        let out = world.get::<Outing>(who);
         let put_away = under.is_some_and(|u| u.stand_down && u.taken.contains(&id))
+            || out.is_some_and(|o| o.coming_in && o.taken.contains(&id))
             || matches!(group, StockpileFilter::Materials | StockpileFilter::Fuel)
             || extinguish::is_extinguisher(world, item);
         let ours = put_away && world.get::<ReservedFor>(item).is_none();
@@ -86,7 +89,7 @@ fn wanted_by(world: &World, grids: &Grids, who: Entity, item: Entity, id: u64) -
             if in_hazard(world, grids, who, here, target) {
                 return None;
             }
-            let steps = steps_to(world.resource::<Defs>(), grids, here, target)?;
+            let steps = steps_to(world.resource::<Defs>(), grids, here, target, false)?;
             let job = JobKind::HaulToBlueprint {
                 blueprint: bp_id,
                 item_type: stack.item_type_id,
@@ -150,7 +153,7 @@ pub(super) fn stow(world: &mut World, grids: &Grids, free: &mut Vec<Entity>) -> 
 
 /// Claim `item`, in `who`'s hands, for `job`, and give it them from the
 /// delivery on. Whether it was theirs to claim.
-fn deliver(world: &mut World, who: Entity, item: Entity, job: JobKind) -> bool {
+pub(super) fn deliver(world: &mut World, who: Entity, item: Entity, job: JobKind) -> bool {
     let me = world.get::<PersistId>(who).map(|p| p.0);
     let owner = job.fetches().map_or(STOCKPILE_OWNER, |(owner, _)| owner);
     let claimed = reserve(world, item, owner, me);

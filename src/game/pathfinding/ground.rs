@@ -7,7 +7,7 @@
 //! the level's lists, and leaves the rest to it.
 
 use super::tiles::PerTile;
-use super::{crew_can_stand, enter_cost, DOOR_EXTRA_COST, NEIGHBORS};
+use super::{crew_can_stand, enter_cost, DOOR_EXTRA_COST, LOCK_EXTRA_COST, NEIGHBORS};
 use crate::game::defs::Defs;
 use crate::game::grid::{GridId, Grids};
 use crate::game::heading::Heading;
@@ -27,7 +27,8 @@ pub(super) fn is_on(grids: &Grids, p: Position) -> bool {
 pub(super) struct Ground<'a, T> {
     grids: &'a Grids,
     defs: &'a Defs,
-    /// Whether the search starts out in space, so may go along the hull.
+    /// Whether the way may go along the hull and through sealed airlocks: the
+    /// search starts out in space, or is for someone in a suit.
     outside: bool,
     /// Whether crew walk on each tile kind, and what entering one costs, by
     /// `kind as usize`.
@@ -58,8 +59,8 @@ struct Known<'a, T> {
 }
 
 impl<'a, T: Clone + Default> Ground<'a, T> {
-    /// The ground of a search from `start`.
-    pub fn new(grids: &'a Grids, defs: &'a Defs, start: Position) -> Self {
+    /// The ground of a search from `start`, for someone who may go `out`.
+    pub fn new(grids: &'a Grids, defs: &'a Defs, start: Position, out: bool) -> Self {
         let mut kinds = [(false, 0); TileKind::ALL.len()];
         for kind in TileKind::ALL {
             let def = defs.tile(kind);
@@ -68,7 +69,7 @@ impl<'a, T: Clone + Default> Ground<'a, T> {
         Self {
             grids,
             defs,
-            outside: spacewalk::is_outside(grids, start),
+            outside: out || spacewalk::is_outside(grids, start),
             kinds,
             levels: Vec::new(),
             last: 0,
@@ -208,7 +209,7 @@ impl<'a, T: Clone + Default> Known<'a, T> {
 
 /// The places crew can step to from `p`, with each step's cost, in a fixed
 /// order: across dock links and levels, as [`super::find_path_across`] walks;
-/// along the hull too when `outside`.
+/// along the hull too, and in and out through sealed airlocks, when `outside`.
 pub(super) fn steps_across(
     grids: &Grids,
     defs: &Defs,
@@ -238,6 +239,8 @@ pub(super) fn steps_across(
             out.push((n, 1 + cost));
         } else if outside && spacewalk::can_step(grids, defs, p, n) {
             out.push((n, 1));
+        } else if outside && spacewalk::through_lock(grids, defs, n) {
+            out.push((n, 1 + LOCK_EXTRA_COST));
         }
     }
     for (n, way) in vertical::vertical_moves(grids, defs, p) {
@@ -265,7 +268,7 @@ mod tests {
                 for i in 0..map.cells().0.len() {
                     let (x, y) = (i % usize::from(map.width()), i / usize::from(map.width()));
                     let p = Position::new(grid.id, x as u16, y as u16, z);
-                    let mut ground: Ground<u8> = Ground::new(grids, defs, p);
+                    let mut ground: Ground<u8> = Ground::new(grids, defs, p, false);
                     let (mut quick, mut slow) = (Vec::new(), Vec::new());
                     for outside in [false, true] {
                         ground.outside = outside;

@@ -36,7 +36,7 @@ use crate::game::people::people;
 use crate::game::power::fault::ReactorFault;
 use crate::game::power::fuel::fuel_of;
 use crate::game::read;
-use crate::game::world::{Decoration, PersistId, Position};
+use crate::game::world::{Decoration, Heading, PersistId, Position, TileKind, TileMap};
 
 /// What an alert is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,6 +59,27 @@ pub enum AlertKind {
 pub struct Alert {
     pub kind: AlertKind,
     pub at: Position,
+}
+
+/// Whether `(x, y)` is in a room, whole or with a hole in it, not in a doorway
+/// and not out on the hull: straight lines from it to three sides at least meet something
+/// that holds the air in before they come to space.
+fn is_shut_in(map: &TileMap, x: u16, y: u16) -> bool {
+    // A door just opened has had no air come in yet.
+    if matches!(map.tile(x, y), Some(TileKind::Door | TileKind::Airlock)) {
+        return false;
+    }
+    let from = Position::primary(x, y);
+    let meets_a_wall = |way: &Heading| {
+        let line = std::iter::successors(from.faced(*way), |&(x, y)| {
+            Position::primary(x, y).faced(*way)
+        });
+        let end = line
+            .map(|(x, y)| (map.tile(x, y), holds_air(map, x, y)))
+            .find(|&(kind, holds)| kind.is_none_or(|k| k == TileKind::Space) || !holds);
+        end.is_some_and(|(kind, _)| kind.is_some_and(|k| k != TileKind::Space))
+    };
+    Heading::ALL.iter().filter(|h| meets_a_wall(h)).count() >= 3
 }
 
 impl GameEngine {
@@ -114,7 +135,8 @@ impl GameEngine {
     }
 
     /// The first tile that holds air on the player's grids whose air is
-    /// `kind` (vacuum or too much carbon dioxide).
+    /// `kind` (vacuum or too much carbon dioxide), but for plates out on the
+    /// hull ([`is_shut_in`]).
     fn bad_air(&self, kind: AlertKind) -> Option<Position> {
         let medical = &self.defs().medical;
         let bad = |air: crate::game::atmosphere::GasMix| match kind {
@@ -135,7 +157,10 @@ impl GameEngine {
                 let map = &level.tile_map;
                 for y in 0..map.height() {
                     for x in 0..map.width() {
-                        if holds_air(map, x, y) && bad(level.atmos.mix(x, y)) {
+                        if holds_air(map, x, y)
+                            && bad(level.atmos.mix(x, y))
+                            && is_shut_in(map, x, y)
+                        {
                             return Some(Position::new(grid.id, x, y, z));
                         }
                     }

@@ -9,19 +9,21 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{JobAssignment, JobKind, Load};
+use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::equipment::{Contents, StorageUnit};
 use crate::game::fabricator;
 use crate::game::fast_hash::FastMap;
 use crate::game::grid::Grids;
+use crate::game::medical::hazard::{safe_in_suit, safe_unsuited};
 use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
-use crate::game::pawn_orders::{beside, can_stand};
+use crate::game::pawn_orders::{beside, can_stand, stands, PawnOrder};
 use crate::game::power::fuel::fuel_of;
 use crate::game::refining;
 use crate::game::reservations::ReservedFor;
 use crate::game::schedule::TickCount;
+use crate::game::spacewalk::can_stay;
 use crate::game::storage;
 use crate::game::workplace::has_site;
 use crate::game::world::{Decoration, Item, PersistId, Position, WorkingOn};
@@ -57,32 +59,111 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         false => Vec::new(),
     };
     for (bp_id, bp, at) in blueprints(world, grids) {
-        let Some(target) = drop_target(world, grids, bp, at) else {
-            continue;
-        };
-        for (kind, count) in unclaimed_missing(world, bp) {
-            let hauled = taken.iter().any(|job| {
-                matches!(*job, JobKind::HaulToBlueprint { blueprint, item_type, .. }
-                    if blueprint == bp_id && item_type == kind)
-            });
-            let found = (!hauled).then(|| source(world, grids, kind, target));
-            let Some((source, source_item)) = found.flatten() else {
-                continue;
-            };
-            jobs.push(JobKind::HaulToBlueprint {
-                blueprint: bp_id,
-                item_type: kind,
-                count,
-                source,
-                source_item,
-                target,
-            });
+        if let Some(target) = drop_target(world, grids, bp, at) {
+            jobs.extend(hauls(world, grids, &taken, (bp_id, bp), target));
         }
     }
-    jobs.extend(open_sites(world, grids, &taken));
+    let sites = open_sites(world, grids, &taken);
+    jobs.extend(sites.into_iter().filter(|j| !needs_suit(world, grids, j)));
     jobs.extend(refine_jobs(world, grids, &taken, looks));
     jobs.extend(fabricate_jobs(world, grids, &taken, looks));
     jobs
+}
+
+/// What is still to be brought to `target` for the blueprint `bp` that
+/// nobody brings and there is some of.
+fn hauls(
+    world: &World,
+    grids: &Grids,
+    taken: &[JobKind],
+    (blueprint, bp): (u64, Entity),
+    target: Position,
+) -> Vec<JobKind> {
+    let haul = |(item_type, count): (u16, u16)| {
+        let hauled = taken.iter().any(|job| {
+            matches!(*job, JobKind::HaulToBlueprint { blueprint: b, item_type: t, .. }
+                if (b, t) == (blueprint, item_type))
+        });
+        if hauled {
+            return None;
+        }
+        let (source, source_item) = source(world, grids, item_type, target)?;
+        Some(JobKind::HaulToBlueprint {
+            blueprint,
+            item_type,
+            count,
+            source,
+            source_item,
+            target,
+        })
+    };
+    let missing = unclaimed_missing(world, bp).into_iter();
+    missing.filter_map(haul).collect()
+}
+
+/// The jobs nobody has taken that take a space suit ([`super::outside`]):
+/// sites, then what blueprints lack.
+pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
+    let taken: Vec<JobKind> = read::with::<JobAssignment>(world)
+        .map(|(_, a)| a.job)
+        .collect();
+    let mut jobs = open_sites(world, grids, &taken);
+    jobs.retain(|job| needs_suit(world, grids, job));
+    for (id, bp, at) in blueprints(world, grids) {
+        if let Some(target) = outside_target(world, grids, bp, at) {
+            jobs.extend(hauls(world, grids, &taken, (id, bp), target));
+        }
+    }
+    jobs
+}
+
+/// Whether a site can be worked on only by someone in a suit: nowhere to do
+/// it from has air fit for anyone else.
+fn needs_suit(world: &World, grids: &Grids, job: &JobKind) -> bool {
+    let JobKind::WorkSite { site, at } = *job else {
+        return false;
+    };
+    let site = by_id(world, site).and_then(|e| world.get::<ConstructionSite>(e));
+    let Some(action) = site.map(|s| s.action) else {
+        return false;
+    };
+    let from = stands(world, grids, &PawnOrder::Build { action, at });
+    suited_only(world.resource(), grids, from.into_iter().map(|(p, _)| p))
+        .next()
+        .is_some()
+}
+
+/// Those of `places` where someone in a suit could stand and be safe; none
+/// when there is one among them for everybody.
+fn suited_only<'a>(
+    defs: &'a Defs,
+    grids: &'a Grids,
+    places: impl Iterator<Item = Position>,
+) -> impl Iterator<Item = Position> + 'a {
+    let stand = |p: &Position| can_stand(defs, grids, *p) || can_stay(grids, defs, *p);
+    let mut places: Vec<Position> = places.filter(stand).collect();
+    if places
+        .iter()
+        .any(|&p| can_stand(defs, grids, p) && safe_unsuited(defs, grids, p))
+    {
+        places.clear();
+    }
+    places.into_iter().filter(|&p| safe_in_suit(defs, grids, p))
+}
+
+/// [`drop_target`] for someone in a suit, where nobody else could bring
+/// things: out in space rather than in what is being closed off.
+fn outside_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Option<Position> {
+    let defs = world.resource::<Defs>();
+    let blocking = world
+        .get::<Blueprint>(bp)
+        .is_some_and(|b| blocks(defs, b.action));
+    let on_it = (!blocking).then_some(at).into_iter();
+    let places = on_it.chain(beside(at).map(|(p, _)| p));
+    let free = places.filter(|&p| storage::unit_at(world, p).is_none());
+    let fit: Vec<Position> = suited_only(defs, grids, free).collect();
+    let out = fit.iter().find(|&&p| blocking && can_stay(grids, defs, p));
+    out.or(fit.first()).copied()
 }
 
 /// Fuel for the reactors on the player's grids running low that nobody is
@@ -307,7 +388,7 @@ fn is_players(grids: &Grids, at: Position) -> bool {
 /// tile, or beside it when what it builds would block the tile (so the
 /// hauler does not stand where it is to go up), nobody can stand there (a
 /// wall to take down) or a storage unit would take them in. `None` with
-/// nowhere to put them.
+/// nowhere to put them, or only where it takes a suit ([`suit_jobs`]).
 pub(super) fn drop_target(
     world: &World,
     grids: &Grids,
@@ -319,11 +400,11 @@ pub(super) fn drop_target(
         .get::<Blueprint>(bp)
         .is_some_and(|b| blocks(defs, b.action));
     let fits = |p: Position| can_stand(defs, grids, p) && storage::unit_at(world, p).is_none();
-    (!blocking)
-        .then_some(at)
-        .into_iter()
-        .chain(beside(at).map(|(p, _)| p))
-        .find(|&p| fits(p))
+    let on_it = (!blocking).then_some(at).into_iter();
+    let places = on_it.chain(beside(at).map(|(p, _)| p));
+    places
+        .filter(|&p| fits(p))
+        .find(|&p| safe_unsuited(defs, grids, p) || !safe_in_suit(defs, grids, p))
 }
 
 /// The unclaimed stack of `kind` to bring to `to` (where a hauler drops it
