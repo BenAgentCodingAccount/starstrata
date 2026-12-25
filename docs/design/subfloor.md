@@ -39,6 +39,9 @@ A node marks where a run ends or forks; lines that only cross have none
 
 - A kind can be laid only where its tile is one it `lays_on`. Cables lay on
   bare subfloor only: lift the plating first.
+- A plan can also lay or take up beneath whatever stands on a subfloor
+  (`under_cover`): a floor, a wall, a machine. No menu offers it; the free
+  camera's tools plan it, and it goes at half the speed.
 - `TakeUp` removes a laid thing and refunds its cost. Laying and taking up
   are construction sites like any other (`SiteAction::Lay` and `TakeUp`).
 - Deconstructing a floor bares the subfloor and keeps what was laid under
@@ -56,8 +59,14 @@ A node marks where a run ends or forks; lines that only cross have none
 - `LaidView` (`src/render/snapshot/laid.rs`) holds every tile's set and the
   sets that show: those on bare subfloor or under a construction site.
 - Laid things are drawn above the subfloor and below the plate: a floor
-  hides its cable. **F2** (`ViewToggles.subfloor`) shows everything laid,
-  floors or not.
+  hides its cable. **F2** (`ViewToggles.subfloor`), or a tool in hand that
+  works there, shows everything laid and draws floors as bare subfloor
+  (`UiState::sees_under_floors`).
+- A planned run is drawn as one line, joined to what is laid
+  (`planned_slot`), in the colour of its kind (`color` in `subfloor.ron`).
+- `GameEngine::under_floor` (`src/game/view/under_floor.rs`) lists what lies
+  under a tile, each cable with its own network, for the window
+  (`src/render/ui/under_floor.rs`).
 - A piece's mask joins neighbours with the same kind laid (shown or not)
   and neighbours whose tile is in `joins` (machines, lamps, cable risers).
 - The text view draws `=` where a cable shows.

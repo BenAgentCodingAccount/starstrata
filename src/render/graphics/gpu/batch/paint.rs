@@ -46,7 +46,7 @@ pub fn push_paint(
         let TileSource::Sprite(SpriteSlot::Tile(visual, heading)) = look.source else {
             continue;
         };
-        if !look.laid.is_empty() || !is_drawn(snapshot, tx, ty, &look) {
+        if snapshot.laid.show_all || !look.laid.is_empty() || !is_drawn(snapshot, tx, ty, &look) {
             continue;
         }
         let bare = visual == TileVisual::Floor;

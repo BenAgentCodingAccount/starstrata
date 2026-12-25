@@ -9,7 +9,7 @@ use crate::game::construction::{SiteAction, SITE_WORK};
 use crate::game::defs::Defs;
 use crate::game::grid::GridId;
 use crate::game::heading::Heading;
-use crate::game::world::Position;
+use crate::game::world::{Position, SubfloorKind};
 use crate::game::GameEngine;
 use crate::render::sprite_registry::SpriteRegistry;
 
@@ -40,6 +40,9 @@ pub struct Ghost {
     /// Over the whole tile, under the picture.
     pub fill: Option<Color>,
     pub edge: Option<Color>,
+    /// What is laid under floors: drawn joined to its neighbours, planned
+    /// and laid, in place of the picture.
+    pub laid: Option<SubfloorKind>,
 }
 
 impl Ghost {
@@ -60,6 +63,12 @@ impl Ghost {
             SiteAction::BuildObject(kind) => crate::game::objects::size(defs, kind),
             _ => (1, 1),
         };
+        let laid = match action {
+            SiteAction::Lay(kind) => Some(kind),
+            _ => None,
+        };
+        // A run reads as one line, with no box round each tile.
+        let boxed = hung.is_none() && laid.is_none();
         Ghost {
             at: hung.map_or(at, |(front, _)| front),
             size,
@@ -67,8 +76,9 @@ impl Ghost {
             color: (255, 255, 255, 235),
             facing: hung.map(|(_, side)| side).or(facing),
             front: facing.map(|_| FRONT),
-            fill: picture.is_none().then_some(GHOST_FILL),
-            edge: hung.is_none().then_some(GHOST_EDGE),
+            fill: (picture.is_none() || laid.is_some()).then_some(GHOST_FILL),
+            edge: boxed.then_some(GHOST_EDGE),
+            laid,
         }
     }
 

@@ -137,8 +137,10 @@ fn yes() -> bool {
 /// listed under (materials have a tab of their own, as do the tools).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PaletteTab {
-    /// Dragged out in lines: walls, windows, floor, subfloor, cables.
+    /// Dragged out in lines: walls, windows, floor, subfloor.
     Linear,
+    /// What is laid under the floor: cables.
+    UnderFloor,
     /// Ways through and machines: doors, airlocks, stairs, power and life
     /// support, lights.
     DoorsPower,

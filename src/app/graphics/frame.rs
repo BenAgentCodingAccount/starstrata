@@ -63,7 +63,7 @@ pub(super) fn compose_frame(
     }
     snapshot.atmos_overlay = ui.view.atmos;
     snapshot.lighting_enabled = ui.view.lighting;
-    snapshot.laid.show_all = ui.view.subfloor;
+    snapshot.laid.show_all = ui.sees_under_floors();
     ui.sight = ui.sight_cache.look_around(engine, &snapshot);
     snapshot.grids.sight = ui.sight.clone();
     if let Some(cam) = camera(backend) {

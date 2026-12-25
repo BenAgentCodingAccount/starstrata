@@ -286,9 +286,20 @@ Cables are not tiles: they are laid on the subfloor, under the floor plate
 (`assets/defs/subfloor.ron`). A cable shows (`subfloor/cable/` art, `=` in
 the terminal) only where the subfloor is bare (a Subfloor tile) or a
 construction site is open on its tile, and everywhere while the subfloor
-view (**F2**) is on. To lay one, deconstruct the floor down to its subfloor,
-then build **Yellow Cable** there; build the **Floor** back over it and it stays,
-hidden. On bare subfloor, **Remove yellow cable** takes it up and refunds its coil;
+view (**F2**), which takes the floor plates away, is on.
+
+- **From the free camera:** pick a cable under **Under the Floor** in the build
+  palette and drag a line. The floors are seen through while you hold it, and
+  the crew lay it under floors, walls and doors without taking them down, at
+  half their speed. **R** switches to taking that cable up instead.
+- **Possessed:** deconstruct the floor down to its subfloor, then build
+  **Yellow Cable** there; build the **Floor** back over it and it stays, hidden.
+- **What is under a tile:** right-click it and choose **Look under the floor**.
+  The window lists each thing laid there with what it carries, and from the
+  free camera each has a **Take up** button. A tile with its floor on has the
+  row only in the subfloor view; someone possessed has to stand by it.
+
+ On bare subfloor, **Remove yellow cable** takes it up and refunds its coil;
 or deconstruct the subfloor and get the cable back with its steel.
 
 **Three layers of cable**, yellow, red and white, cross and run side by side

@@ -18,6 +18,7 @@ mod keyboard;
 mod machine;
 mod mouse;
 mod orders;
+mod under_floor;
 
 use starstrata::game::blueprint::designate::Plan;
 use starstrata::game::GameEngine;
@@ -32,6 +33,7 @@ use crate::app::winit_input::WinitInputHandler;
 pub(super) use fabricator::FabricatorScreen;
 pub(super) use machine::MachineScreen;
 pub(super) use orders::NO_WAY;
+pub(super) use under_floor::UnderFloorScreen;
 
 /// What a screen's input did to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

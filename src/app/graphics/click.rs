@@ -1,9 +1,10 @@
 //! Applying what a mouse click on a tile decided.
 
-use starstrata::game::world::PlayerCommand;
+use starstrata::game::world::{PlayerCommand, Position};
 use starstrata::game::GameEngine;
 use starstrata::render::mouse::ClickEffect;
 
+use super::screens::UnderFloorScreen;
 use super::state::UiState;
 
 /// Apply `effect`, the result of a click on tile `(x, y)`.
@@ -24,6 +25,11 @@ pub(super) fn apply_click(
             }
         }
         ClickEffect::Look(screen) => ui.screens.push(screen),
+        ClickEffect::UnderFloor => {
+            let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
+            let through = ui.sees_under_floors();
+            ui.screens.open(UnderFloorScreen::open(engine, at, through));
+        }
         ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
         ClickEffect::OpenContainer(id) => ui.inventory.open_container(id),
         ClickEffect::Treat { patient, item } => engine.enqueue(PlayerCommand::Treat {

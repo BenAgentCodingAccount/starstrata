@@ -561,7 +561,14 @@ pub(in crate::game) fn network_at(
     x: u16,
     y: u16,
 ) -> Option<LookNetwork> {
-    let index = level.power.tiles.network_of(x, y)?;
+    network(level, level.power.tiles.network_of(x, y)?)
+}
+
+/// The network numbered `index` on `level`.
+pub(in crate::game) fn network(
+    level: &crate::game::level::Level,
+    index: usize,
+) -> Option<LookNetwork> {
     let net = level.power.networks.get(index)?;
     Some(LookNetwork {
         index,

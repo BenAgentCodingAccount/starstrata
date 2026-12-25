@@ -35,6 +35,7 @@ mod skills;
 mod surgery;
 mod system_map;
 mod turrets;
+mod under_floor;
 pub use alerts::{Alert, AlertKind};
 pub use ammo::{AmmoView, StanceView};
 pub use blueprints::BlueprintView;
@@ -55,6 +56,7 @@ pub use scan::{InjuryView, PartScan, ScanView};
 pub use skills::{SkillRow, SkillSheet};
 pub use system_map::{MapKnown, MapPing, MapSensor, MapShip, MapSite, SystemMapView};
 pub use turrets::TurretAim;
+pub use under_floor::LaidThing;
 
 /// What kind of thing stands on a tile, for drawing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

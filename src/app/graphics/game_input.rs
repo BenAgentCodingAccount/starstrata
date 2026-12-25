@@ -257,9 +257,11 @@ fn right_click(
         .player()
         .and_then(|p| engine.pulled_by(p))
         .map(|(id, _)| id);
+    let at = starstrata::game::world::Position::new(engine.view_grid().id, tx, ty, engine.view_z());
     let menu = ContextMenu::open(&look, (fx as i32, fy as i32), &rows)
         .with_held(held.as_ref())
         .with_pull(pulling)
+        .with_under_floor(engine.can_look_under(at, ui.sees_under_floors()))
         .with_sleeper(&sleeper_stock(engine))
         .with_surgery(
             &look

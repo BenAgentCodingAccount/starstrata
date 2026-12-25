@@ -5,22 +5,21 @@
 use super::{ImageKey, Pose, Quad, Space};
 use crate::render::graphics::frame::RenderAssets;
 use crate::render::graphics::framebuffer::Color as Rgba;
-use crate::render::snapshot::ghosts::Ghost;
-use crate::render::snapshot::Color;
+use crate::render::snapshot::{Color, RenderSnapshot};
 
 /// The edge's width, in tiles.
 const EDGE: f32 = 1.0 / 16.0;
 
-/// Draw `ghosts`, on a grid at `pose` whose pictures stand along `up`.
+/// Draw the ghosts of `layer`, on a grid at `pose` whose pictures stand along `up`.
 pub fn push_ghosts(
     assets: &RenderAssets,
-    ghosts: &[Ghost],
+    layer: &RenderSnapshot,
     pose: Pose,
     up: Pose,
     quads: &mut Vec<Quad>,
 ) {
     let turns = pose.turns_to(up);
-    for ghost in ghosts {
+    for ghost in &layer.ghosts {
         let first = quads.len();
         let (x, y) = (f32::from(ghost.at.0), f32::from(ghost.at.1));
         let (w, h) = (f32::from(ghost.size.0), f32::from(ghost.size.1));
@@ -30,12 +29,22 @@ pub fn push_ghosts(
         if let Some(fill) = ghost.fill {
             quads.push(solid(tile, fill));
         }
-        let images = ghost.picture.and_then(|id| assets.sprites.images(id));
-        if let Some((id, (images, _))) = ghost.picture.zip(images) {
+        let (r, g, b, a) = ghost.color;
+        let laid = ghost
+            .laid
+            .and_then(|kind| assets.tilemap.planned_slot(layer, kind, ghost.at, turns));
+        if let Some((kind, mask)) = laid {
+            let key = ImageKey::Laid(kind as u8, mask);
+            let mut quad = Quad::image(Space::World, tile, key);
+            quad.mul = [r, g, b, a];
+            quads.push(quad);
+        }
+        let picture = ghost.picture.filter(|_| laid.is_none());
+        let images = picture.and_then(|id| assets.sprites.images(id));
+        if let Some((id, (images, _))) = picture.zip(images) {
             let pick = images.pick(facing);
             let mut quad = Quad::image(Space::World, tile, ImageKey::Entity(id, pick.image));
             quad.flip_x = pick.flip_x;
-            let (r, g, b, a) = ghost.color;
             quad.mul = [r, g, b, a];
             quads.push(quad);
         }
@@ -76,7 +85,8 @@ mod tests {
     use super::*;
     use crate::game::construction::{SiteAction, Structure};
     use crate::game::heading::Heading;
-    use crate::game::Defs;
+    use crate::game::{Defs, GameEngine};
+    use crate::render::snapshot::Ghost;
     use crate::render::sprite_registry::SpriteRegistry;
 
     /// On a grid docked a quarter turn round, a bunk facing south there
@@ -88,10 +98,11 @@ mod tests {
         assets.load_from(std::path::Path::new("assets"), defs);
         let bunk = SiteAction::Build(Structure::Bunk);
         let id = SpriteRegistry::new(defs).ghost(bunk).unwrap();
-        let ghost = Ghost::planned(defs, (2, 3), bunk, Some(Heading::S));
+        let mut layer = crate::render::build_snapshot(&GameEngine::new_with_test_room());
+        layer.ghosts = vec![Ghost::planned(defs, (2, 3), bunk, Some(Heading::S))];
         let picture = |pose| {
             let mut quads = Vec::new();
-            push_ghosts(&assets, &[ghost], pose, Pose::IDENTITY, &mut quads);
+            push_ghosts(&assets, &layer, pose, Pose::IDENTITY, &mut quads);
             let quad = quads
                 .iter()
                 .find(|q| matches!(q.image, ImageKey::Entity(..)));
@@ -106,5 +117,35 @@ mod tests {
             (ImageKey::Entity(id, Heading::E), true),
             "west is the east picture mirrored"
         );
+    }
+
+    /// A run of cable planned beside one that is laid joins up with it and
+    /// with itself.
+    #[test]
+    fn a_planned_run_is_one_line() {
+        use crate::game::world::{Position, SubfloorKind::Cable2};
+        let mut assets = RenderAssets::new();
+        assets.load_from(std::path::Path::new("assets"), Defs::builtin());
+        let mut engine = GameEngine::new_with_test_room();
+        for y in 2..5 {
+            engine.tile_map_mut().set_subfloor(3, y, true).unwrap();
+        }
+        engine.tile_map_mut().lay(3, 2, Cable2).unwrap();
+        let (from, to) = (Position::primary(3, 3), Position::primary(3, 4));
+        assert_eq!(
+            engine.place_line(from, to, SiteAction::Lay(Cable2), None),
+            2
+        );
+        let layer = crate::render::build_snapshot(&engine);
+        let mut quads = Vec::new();
+        push_ghosts(&assets, &layer, Pose::IDENTITY, Pose::IDENTITY, &mut quads);
+        let masks: Vec<u8> = quads
+            .iter()
+            .filter_map(|q| match q.image {
+                ImageKey::Laid(_, mask) => Some(mask),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(masks, [5, 1], "north and south, then its end");
     }
 }

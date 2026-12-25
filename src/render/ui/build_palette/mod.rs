@@ -10,7 +10,7 @@ use super::{theme, Align, Rect, UiElement};
 use crate::render::snapshot::SpriteId;
 
 /// The window's width, less in a narrow one.
-const WIDTH: i32 = 1040;
+const WIDTH: i32 = 1180;
 const PAD: i32 = 18;
 const GAP: i32 = 8;
 const TAB_H: i32 = 42;

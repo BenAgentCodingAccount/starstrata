@@ -91,6 +91,12 @@ impl BuildMode {
         };
     }
 
+    /// Whether the tool lays or takes up what lies under floors.
+    pub fn is_under_floor(&self) -> bool {
+        use SiteAction::{Lay, TakeUp};
+        matches!(self.tool, BuildTool::Place(Lay(_) | TakeUp(_)))
+    }
+
     /// Put the tool away.
     pub fn stop(&mut self) {
         self.take(BuildTool::None);
@@ -118,7 +124,7 @@ pub(super) fn draws_lines(defs: &Defs, action: SiteAction) -> bool {
             Structure::Wall | Structure::Window | Structure::Floor | Structure::Subfloor
         ),
         SiteAction::BuildMaterial(m) => defs.material(m).is_some_and(|d| linear(d.of)),
-        SiteAction::Lay(_) => true,
+        SiteAction::Lay(_) | SiteAction::TakeUp(_) => true,
         _ => false,
     }
 }
@@ -135,7 +141,12 @@ pub(super) fn badge(defs: &Defs, tool: BuildTool, blocked: bool) -> Option<Strin
         BuildTool::Paint(brush) => marking_turns(defs, brush),
         _ => false,
     };
-    let turn = if turns { "R to turn  ·  " } else { "" };
+    let turn = match tool {
+        BuildTool::Place(SiteAction::Lay(_)) => "R to take up instead  ·  ",
+        BuildTool::Place(SiteAction::TakeUp(_)) => "R to lay instead  ·  ",
+        _ if turns => "R to turn  ·  ",
+        _ => "",
+    };
     let blocked = if blocked {
         "Front is blocked  ·  "
     } else {
@@ -194,7 +205,8 @@ pub(super) fn press(
 
 /// R: turn what the tool in hand plans a quarter clockwise from the way it
 /// shows. Once round, it sits by itself again (against whichever wall the
-/// mouse is by).
+/// mouse is by). What lies under the floor has no way to turn: R goes from
+/// laying it to taking it up, and back.
 pub(super) fn turn(
     engine: &GameEngine,
     backend: &mut RenderBackend,
@@ -202,6 +214,14 @@ pub(super) fn turn(
     ui: &mut UiState,
 ) {
     let action = match ui.build.tool {
+        BuildTool::Place(SiteAction::Lay(kind)) => {
+            ui.build.tool = BuildTool::Place(SiteAction::TakeUp(kind));
+            return;
+        }
+        BuildTool::Place(SiteAction::TakeUp(kind)) => {
+            ui.build.tool = BuildTool::Place(SiteAction::Lay(kind));
+            return;
+        }
         BuildTool::Place(action) => action,
         BuildTool::Paint(brush) if marking_turns(engine.defs(), brush) => {
             ui.build.turned = facing::next(ui.build.paint_turn(), Heading::S);

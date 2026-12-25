@@ -47,9 +47,14 @@ pub enum MenuChoice {
     SleeperInject(crate::game::medical::Reagent),
     /// Climb the ladder the player stands on, up (`true`) or down.
     Climb(bool),
+    /// The window of what lies under the floor.
+    UnderFloor,
     /// The detailed look window.
     Look,
 }
+
+/// The row that shows what lies under the floor.
+pub(super) const UNDER_FLOOR: &str = "Look under the floor";
 
 /// The right-click menu: a dropdown at the cursor for one tile.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -145,7 +150,10 @@ impl ContextMenu {
             match row.command {
                 PlayerCommand::PlaceSite { action }
                     if action.is_build()
-                        || matches!(action, crate::game::SiteAction::Mount { .. }) =>
+                        || matches!(
+                            action,
+                            crate::game::SiteAction::Mount { .. } | crate::game::SiteAction::Lay(_)
+                        ) =>
                 {
                     builds = true
                 }
@@ -233,6 +241,18 @@ impl ContextMenu {
         let at = self.rows.len().saturating_sub(1);
         self.rows.splice(at..at, rows);
         self.menu = MenuState::new(self.rows.len());
+        self
+    }
+
+    /// Add the row for the window of what lies under the floor, before
+    /// Detailed look, when there is something to `see`.
+    pub fn with_under_floor(mut self, see: bool) -> Self {
+        if see && !self.look.dark() {
+            let at = self.rows.len().saturating_sub(1);
+            let row = (UNDER_FLOOR.to_string(), MenuChoice::UnderFloor);
+            self.rows.insert(at, row);
+            self.menu = MenuState::new(self.rows.len());
+        }
         self
     }
 
@@ -429,6 +449,7 @@ pub fn apply_choice(choice: &MenuChoice, look: &TileLook, player: PlayerAt) -> C
             commands: vec![PlayerCommand::Climb { up: *up }],
             message: None,
         },
+        MenuChoice::UnderFloor => ClickEffect::UnderFloor,
         MenuChoice::Look => ClickEffect::Look(LookScreen::detailed(look)),
     }
 }

@@ -375,7 +375,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for fuel burnt by load (SAVE_VERSION 87) and ice in the rock.
 /// Updated for the buildable reactor and the oxygen generators' tanks.
 /// Updated for the cable layers.
-const DEMO_SCENE_HASH_1000: u64 = 16691398114382608518;
+/// Updated for the colours in subfloor.ron.
+const DEMO_SCENE_HASH_1000: u64 = 5047404522588844032;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -594,7 +595,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for fuel burnt by load (SAVE_VERSION 87) and ice in the rock.
 /// Updated for the buildable reactor and the oxygen generators' tanks.
 /// Updated for the cable layers.
-const DEMO_CREW_HASH_3000: u64 = 4517664442484921901;
+/// Updated for the colours in subfloor.ron.
+const DEMO_CREW_HASH_3000: u64 = 3012320975386914447;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

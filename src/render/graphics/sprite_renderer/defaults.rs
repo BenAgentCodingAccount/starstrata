@@ -57,7 +57,9 @@ impl SpriteRenderer {
                 if let Some((tint, mask)) = label {
                     super::labels::bake_label(&mut images, &mask, tint);
                 }
-                if entry.ghost {
+                // What is laid under floors keeps its colour, which tells it
+                // from the others.
+                if entry.ghost && !entry.key.starts_with("subfloor/") {
                     for image in images.images_mut() {
                         make_blueprint(image, floor.as_ref());
                     }

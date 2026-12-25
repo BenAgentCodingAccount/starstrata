@@ -116,6 +116,7 @@ pub fn push_paint_preview(
             front: None,
             fill: None,
             edge: Some(PreviewTile::Ok.colors().1),
+            laid: None,
         };
         let floor = paint.floor.and_then(rgb);
         let floor = floor.map(|c| ghost(sprites.painted_plate(), c, Heading::N));
