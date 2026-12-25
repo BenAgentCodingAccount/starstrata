@@ -12,7 +12,7 @@ by code in `art/`; `docs/sprites.md` lists the files and how they load.
 - **Light.** One light, from the **upper left**. Upper and left edges are
   lighter than the face, lower and right ones darker. Never bake light on the
   floor: the renderer lights tiles.
-- **Outline.** Everything that stands on something else has a one-pixel outline
+- **Outline.** Everything that stands on something else has a one-dot outline
   in `INK`, a very dark blue, never pure black. Parts inside a thing are parted
   by a line in their own darkest colour. The hull, floors and roofs have none:
   they run on into the next tile.
@@ -44,7 +44,14 @@ open); cargo is olive, engineering orange, medical white and teal, command blue.
 
 ## Sizes
 
-| Class | Pixels | Room |
+A tile is shown 64 pixels wide. **New and redrawn pictures have 64 dots to a
+tile**; the older ones have 32, and the game doubles each dot once as it loads
+them. Both kinds can stand side by side, so pictures go over one at a time.
+
+The drawing code measures in **units, 32 to a tile**, at either size. The table
+is in units; a picture drawn at 64 has twice as many dots each way.
+
+| Class | Units | Room |
 |---|---|---|
 | Tiles that fill (floor, wall, rock, roof) | 32×32 | To every edge |
 | Machines and furniture | 32×32 | 2 px of deck all round; tables, shelves and beds in a row may touch |
@@ -52,6 +59,25 @@ open); cargo is olive, engineering orange, medical white and teal, command blue.
 | Characters and gear | 32×48 | Feet on the bottom row; the body as in `hitbox.ron`. Gear shares the canvas, so it lines up |
 | Reactor | 64×64 | Stands on the bottom row |
 | Things in a hand | 32×48 | The item's own drawing at half size, in the hand |
+
+## Going over to 64
+
+`FINE` in `art/build.py` lists what is drawn at 64: a path, or the start of
+several. The same drawing then comes out at twice the detail: shapes, their
+shading and one-dot lines are worked out for every dot. To take a picture over:
+
+1. Add it to `FINE`, with its `held` pictures if it is an item, and build.
+2. Look at it beside its neighbours. Shapes (`add`, `flat`) are finer at once.
+   What is placed by the unit (`dot`, `rows`, `rect`, `bar`) stays as coarse as
+   it was: redraw it as shapes, or give it the detail it now has room for.
+3. A drawing that reads or writes `Canvas.px` itself counts in dots, and has to
+   be made to work at both sizes first (`draw/ways.py`, `openings.py`,
+   `paint.py`, `worn.py`).
+
+What must match goes over together: the floor with everything drawn on it
+(`on_deck`; blueprints look for the floor's exact pixels), the pieces of a
+joined tile, cable or pipe, and people with what they wear. The wrench, fire
+axe, fire extinguisher and cut flux crystal are done, as the pattern.
 
 ## Rules by class
 

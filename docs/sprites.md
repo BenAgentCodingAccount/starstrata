@@ -204,16 +204,20 @@ throwaway test sprites in a temporary folder.
 
 ## Sizes
 
-| Kind | Pixel size | Size in tiles |
-|------|------------|---------------|
-| Tiles | 32×32 | 1×1 |
-| Items | 32×32 | 1×1 |
-| Characters (player, crew, cyborgs) | 32×48 | 1×1.5 |
-| Reactor | 64×64 | 2×2 |
+| Kind | Pixel size | The old size | Size in tiles |
+|------|------------|--------------|---------------|
+| Tiles | 64×64 | 32×32 | 1×1 |
+| Items | 64×64 | 32×32 | 1×1 |
+| Characters (player, crew, cyborgs) | 64×96 | 32×48 | 1×1.5 |
+| Reactor | 128×128 | 64×64 | 2×2 |
+
+Either size works for any picture, with no code or setting: the old one is
+doubled once as it loads. A picture's `_glow` has the picture's own size. Most
+files still have the old size; the lists above say which that is.
 
 ## Replacing art
 
-1. Keep the file names and pixel sizes exactly as listed above.
+1. Keep the file names, and use one of the two sizes above; the new one is wanted.
 2. Draw it in `art/draw/` by the rules of `docs/design/art.md` and run `python art/build.py`.
 3. Entities (player, crew, items, reactor) should have a **transparent**
    background; tiles must be **opaque**.

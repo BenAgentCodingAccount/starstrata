@@ -17,9 +17,28 @@ def on(colour):
     return (*colour[:3], 1)
 
 
+class fine:
+    """`with fine(2):` canvases made inside have 2 dots to a unit each way, so
+    shapes come out twice as finely drawn by the same code."""
+    now = 1
+
+    def __init__(self, dots):
+        self.dots = dots
+
+    def __enter__(self):
+        self.was, fine.now = fine.now, self.dots
+
+    def __exit__(self, *_):
+        fine.now = self.was
+
+
 class Canvas:
+    """`w` by `h` units, 32 to a tile. Shapes, and the points and sizes given
+    to the methods, are in units. `px` holds dots: `fine` to a unit each way."""
+
     def __init__(self, w=32, h=32):
-        self.w, self.h = w, h
+        self.fine = fine.now
+        self.w, self.h = w * self.fine, h * self.fine
         self.px = {}
         self._to = (1.0, 0.0, 0.0, 0.0)
 
@@ -48,6 +67,10 @@ class Canvas:
         inv, k = self._inv, self._scale
         return lambda x, y: shape(*inv(x, y)) * k
 
+    def _mid(self, x, y):
+        """The middle of the dot `(x, y)`, in units."""
+        return (x + 0.5) / self.fine, (y + 0.5) / self.fine
+
     # -- drawing ---------------------------------------------------------
     def add(self, shape, ramp, base=3, round=1.6, sep=True, lo=1, hi=6, only=None,
             light=1.0):
@@ -63,10 +86,10 @@ class Canvas:
         edge = set()
         for y in range(self.h):
             for x in range(self.w):
-                cx, cy = x + 0.5, y + 0.5
+                cx, cy = self._mid(x, y)
                 d = f(cx, cy)
                 if d >= 0:
-                    if sep and d < 1.0 and (x, y) in self.px:
+                    if sep and d < 1 / self.fine and (x, y) in self.px:
                         edge.add((x, y))
                     continue
                 if only and (x, y) not in self.px:
@@ -94,22 +117,30 @@ class Canvas:
         f = self._field(shape)
         for y in range(self.h):
             for x in range(self.w):
-                if f(x + 0.5, y + 0.5) < 0 and not (only and (x, y) not in self.px):
+                if f(*self._mid(x, y)) < 0 and not (only and (x, y) not in self.px):
                     self.px[x, y] = colour
         return self
 
     def dot(self, colour, *points):
-        """Single pixels. In a [`view`] they only mark what is drawn there."""
-        if not self._plain:
+        """Single squares of a unit. In a [`view`] they only mark what is drawn
+        there."""
+        k = self.fine
+        if self._plain:
             for x, y in points:
-                p = tuple(int(v) for v in self._fwd(x + 0.5, y + 0.5))
-                if p in self.px:
-                    self.px[p] = colour
+                self._square(colour, int(x * k), int(y * k), k)
             return self
+        size = max(1, round(k * self._scale))
         for x, y in points:
-            if 0 <= x < self.w and 0 <= y < self.h:
-                self.px[x, y] = colour
+            x, y = self._fwd(x + 0.5, y + 0.5)
+            corner = (size - 1) / 2
+            self._square(colour, int(x * k - corner), int(y * k - corner), size, only=True)
         return self
+
+    def _square(self, colour, x, y, size, only=False):
+        """`size` by `size` dots in one colour, from the dot `(x, y)`."""
+        for p in ((i, j) for j in range(y, y + size) for i in range(x, x + size)):
+            if 0 <= p[0] < self.w and 0 <= p[1] < self.h and not (only and p not in self.px):
+                self.px[p] = colour
 
     def rect(self, x, y, w, h, colour):
         if not self._plain:
@@ -136,7 +167,7 @@ class Canvas:
 
     def erase(self, shape):
         f = self._field(shape)
-        for p in [p for p in self.px if f(p[0] + 0.5, p[1] + 0.5) < 0]:
+        for p in [p for p in self.px if f(*self._mid(*p)) < 0]:
             del self.px[p]
         return self
 
@@ -144,7 +175,7 @@ class Canvas:
         """Make what is drawn inside `shape` `by` steps lighter or darker."""
         f = self._field(shape)
         for (x, y), c in list(self.px.items()):
-            if c in _RAMP_OF and f(x + 0.5, y + 0.5) < 0:
+            if c in _RAMP_OF and f(*self._mid(x, y)) < 0:
                 ramp, i = _RAMP_OF[c]
                 if only_ramp is None or ramp is only_ramp:
                     self.px[x, y] = ramp[max(0, min(6, i + by))]
@@ -169,9 +200,13 @@ class Canvas:
 
     # -- putting together ------------------------------------------------
     def over(self, other, dx=0, dy=0):
-        """Lay `other` on top."""
+        """Lay `other`, as finely drawn, on top. In a [`view`] it only marks what
+        is drawn there."""
         for (x, y), c in other.px.items():
-            self.dot(c, (x + dx, y + dy))
+            x, y = x + dx * self.fine, y + dy * self.fine
+            if not self._plain:
+                x, y = (int(v * self.fine) for v in self._fwd(*self._mid(x, y)))
+            self._square(c, x, y, 1, only=not self._plain)
         return self
 
     def under(self, other):
@@ -181,12 +216,16 @@ class Canvas:
         return self
 
     def copy(self):
-        c = Canvas(self.w, self.h)
+        c = self._blank()
         c.px = dict(self.px)
         return c
 
+    def _blank(self):
+        with fine(self.fine):
+            return Canvas(self.w // self.fine, self.h // self.fine)
+
     def flipped(self):
-        c = Canvas(self.w, self.h)
+        c = self._blank()
         c.px = {(self.w - 1 - x, y): v for (x, y), v in self.px.items()}
         return c
 
@@ -199,7 +238,7 @@ class Canvas:
 
     def glow(self):
         """Only what gives off light ([`on`]), or `None`."""
-        c = Canvas(self.w, self.h)
+        c = self._blank()
         c.px = {p: v for p, v in self.px.items() if len(v) == 4}
         return c if c.px else None
 
