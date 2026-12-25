@@ -22,6 +22,7 @@ pub fn item(id: u64, name: &str, count: u16) -> ItemInfo {
         medicine: None,
         ammo: None,
         wound_care: false,
+        food: false,
         scans: false,
         size: Some(crate::game::defs::SizeClass::Small),
         armor: String::new(),

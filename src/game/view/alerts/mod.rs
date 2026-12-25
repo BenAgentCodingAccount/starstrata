@@ -13,6 +13,9 @@
 //!   pressure that hurts an unsealed body (`medical.ron` `vacuum`).
 //! - High CO2: such a tile with enough carbon dioxide to hurt a breath
 //!   (`medical.ron` `breathing.hypercapnia`).
+//! - Low food: less food on the player's grids than their people need for
+//!   a while (`medical.ron` `hunger.low_per_head`).
+//! - Hunger: one of the player's people weak with hunger, or starving.
 //! - Hostiles: someone hostile to the player, up and about, on a grid
 //!   docked together with (the same dock tree as) one of the player's
 //!   people still alive. A hostile alone on a derelict is no alert.
@@ -39,6 +42,8 @@ pub enum AlertKind {
     LowFuel,
     Vacuum,
     HighCo2,
+    LowFood,
+    Hunger,
     Hostiles,
     CrewDown,
 }
@@ -59,6 +64,8 @@ impl GameEngine {
             (AlertKind::LowFuel, self.low_fuel()),
             (AlertKind::Vacuum, self.bad_air(AlertKind::Vacuum)),
             (AlertKind::HighCo2, self.bad_air(AlertKind::HighCo2)),
+            (AlertKind::LowFood, self.low_food()),
+            (AlertKind::Hunger, self.weak_with_hunger()),
             (AlertKind::Hostiles, self.hostile_near()),
             (AlertKind::CrewDown, self.crew_down()),
         ];
@@ -137,6 +144,39 @@ impl GameEngine {
         all.into_iter()
             .map(|(_, e, at, side, stage, down)| (e, at, side, stage, down))
             .collect()
+    }
+
+    /// The seconds of hunger all the food the player owns would take off.
+    fn food_worth(&self) -> u64 {
+        let rows = self.resources().into_iter().flat_map(|c| c.rows);
+        rows.filter_map(|row| {
+            let food = self.defs().item(row.item)?.food.as_ref()?;
+            Some(u64::from(row.owned.total) * u64::from(food.feeds))
+        })
+        .sum()
+    }
+
+    /// Where the first of the player's people is, when there is less food
+    /// about than they all need.
+    fn low_food(&self) -> Option<Position> {
+        let (mut heads, mut first) = (0, None);
+        for b in self.bodies() {
+            if b.2.is_player() && b.3 != Stage::Dead {
+                heads += 1;
+                first = first.or(Some(b.1));
+            }
+        }
+        let need = u64::from(self.defs().medical.hunger.low_per_head) * heads;
+        (self.food_worth() < need).then_some(first).flatten()
+    }
+
+    fn weak_with_hunger(&self) -> Option<Position> {
+        let weak = |who| {
+            let hungry = crate::game::medical::hunger::appetite(&self.ecs, who);
+            hungry >= crate::game::medical::hunger::Appetite::Weak
+        };
+        let mut found = self.bodies().into_iter();
+        found.find(|b| b.2.is_player() && weak(b.0)).map(|b| b.1)
     }
 
     fn hostile_near(&self) -> Option<Position> {

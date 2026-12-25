@@ -55,6 +55,9 @@
 //   size:        its size class (Tiny, Small, Normal, Bulky, Huge), when it
 //                is not the one its mass and volume give in sizes.ron
 //                (default: by mass and volume)
+//   food:        what eating one does (default: it can't be eaten):
+//                Some((feeds: the seconds of hunger it takes off, see
+//                medical.ron's hunger, ticks: how long it takes to eat))
 //   protection:  what it does for its wearer (default: nothing):
 //                (seals: part of a pressure seal; a worn head item and
 //                outer suit that both seal keep out vacuum,
@@ -120,7 +123,7 @@
 //                (default None)
 [
     (id: 1, name: "Wrench", max_stack: 1, mass_g: 300, volume_ml: 200, tags: ["tool"], sprite: "entities/items/wrench", held_sprite: "entities/held/wrench"),
-    (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], sprite: "entities/items/ration", held_sprite: "entities/held/ration", burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
+    (id: 2, name: "Ration", max_stack: 10, mass_g: 250, volume_ml: 300, tags: ["food"], food: Some((feeds: 900, ticks: 50)), sprite: "entities/items/ration", held_sprite: "entities/held/ration", burns: Some((ignite_temp: 62000, burn_ticks: 120, heat: 1000, oxygen: 300))),
     (id: 3, name: "Battery", max_stack: 5, mass_g: 450, volume_ml: 250, tags: ["cell"], sprite: "entities/items/battery", held_sprite: "entities/held/battery"),
     (id: 4, name: "Steel Sheet", max_stack: 20, mass_g: 1000, volume_ml: 130, tags: ["material"], sprite: "entities/items/steel_sheet", held_sprite: "entities/held/steel_sheet"),
     (id: 5, name: "Cable Coil", max_stack: 20, mass_g: 50, volume_ml: 40, tags: ["material"], sprite: "entities/items/cable_coil", held_sprite: "entities/held/cable_coil", burns: Some((ignite_temp: 70000, burn_ticks: 250, heat: 1500, oxygen: 450))),

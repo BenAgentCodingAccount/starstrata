@@ -297,12 +297,13 @@ fn held_tool(engine: &GameEngine) -> Option<starstrata::render::mouse::HeldTool>
         .as_ref()
         .is_some_and(|m| m.kind == MedicineKind::Bottle);
     let medicine = row.medicine.filter(|m| m.kind != MedicineKind::Bottle);
-    let treats = row.wound_care || medicine.is_some_and(|m| !m.contents.is_empty());
+    let treats = row.food || row.wound_care || medicine.is_some_and(|m| !m.contents.is_empty());
     let hangs = bottle || row.blood.is_some();
     (treats || row.scans || hangs).then(|| starstrata::render::mouse::HeldTool {
         id: row.id,
         name: row.name.clone(),
         treats,
+        feeds: row.food,
         scans: row.scans,
         hangs,
     })

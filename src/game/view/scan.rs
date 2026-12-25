@@ -30,6 +30,7 @@ pub struct ScanView {
     pub parts: Vec<PartScan>,
     pub toxin: u32,
     pub oxy: u32,
+    pub starved: u32,
     /// Each organ's damage, in thousandths of its most.
     pub organs: Vec<(Organ, u32)>,
     /// Blood now, and a whole body's, in hundredths of a unit.
@@ -95,6 +96,7 @@ impl GameEngine {
                 .collect(),
             toxin: body.toxin,
             oxy: body.oxy,
+            starved: body.starved,
             organs: Organ::ALL
                 .into_iter()
                 .map(|o| (o, 1000 - body.organ_permille(def, o)))

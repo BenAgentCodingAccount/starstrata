@@ -522,6 +522,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 contents: vec![(starstrata::game::medical::Reagent::Kelotane, 500)],
                 ticks: 30,
             }),
+            food: Some(starstrata::game::defs::FoodDef { feeds: 1, ticks: 2 }),
             wound_care: Some(starstrata::game::defs::WoundCareDef {
                 heal: vec![(starstrata::game::medical::DamageKind::Burn, 2000)],
                 stops_bleeding: true,
@@ -1388,6 +1389,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // structures, `PipeNet::water`, `LevelRecord::melters`, `water` in
     // `pipes.ron`, the `Stock` command, order and job, `Sense::Water`
     (96, 0xd9880251cb530615),
+    // 97: hunger: `Body::hunger` and `starved`, `food` in `items.ron`, `hunger` in
+    // `medical.ron`, the `Eat` job, `Condition::weak`
+    (97, 0xf76e304281a16959),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

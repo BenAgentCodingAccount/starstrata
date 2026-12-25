@@ -95,6 +95,9 @@ pub fn scan_lines(defs: &Defs, scan: &ScanView) -> Vec<Rich> {
     ] {
         kinds = harm(kinds.plain(name), amount);
     }
+    if scan.starved > 0 {
+        kinds = harm(kinds.plain(" | Hunger "), scan.starved);
+    }
     let mut lines = vec![
         Rich::from("Health ")
             .ink(share_ink(health.into()), &format!("{health}%"))
@@ -225,6 +228,7 @@ mod tests {
             parts: vec![part(BodyPart::LeftArm, 1200, 5), part(BodyPart::Head, 0, 0)],
             toxin: 0,
             oxy: 0,
+            starved: 0,
             organs: vec![(Organ::Heart, 700), (Organ::Liver, 100), (Organ::Eyes, 0)],
             blood: 30000,
             blood_normal: 50000,

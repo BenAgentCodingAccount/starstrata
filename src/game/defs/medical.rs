@@ -223,6 +223,8 @@ pub struct MedicalDef {
     pub self_treat_permille: u32,
     /// Extra ticks each step waits while lying down (crawling).
     pub lying_step_ticks: u16,
+    /// How people go hungry.
+    pub hunger: super::HungerDef,
     pub blood: BloodDef,
     pub bleed: BleedDef,
     pub reaction: ReactionDef,

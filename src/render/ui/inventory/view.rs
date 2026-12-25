@@ -34,6 +34,8 @@ pub struct ItemInfo {
     pub ammo: Option<crate::game::view::AmmoView>,
     /// Whether it is wound care (bandages and the like).
     pub wound_care: bool,
+    /// Whether it can be eaten.
+    pub food: bool,
     /// Whether it is a health analyzer.
     pub scans: bool,
     /// How big one is (`sizes.ron`).
@@ -266,6 +268,7 @@ impl InventoryView {
             medicine: row.medicine.as_ref().map(|m| MedicineInfo::of(defs, m)),
             ammo: row.ammo,
             wound_care: row.wound_care,
+            food: row.food,
             scans: row.scans,
             size: defs.size_class(row.kind),
             armor: armor_words(defs, row.kind),

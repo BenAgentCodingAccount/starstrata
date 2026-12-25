@@ -6,6 +6,7 @@ use super::*;
 
 mod carried;
 mod closest;
+mod meals;
 mod sources;
 mod tidy;
 use crate::game::blueprint::{cancel_blueprint, place_blueprint, unclaimed_missing};
@@ -168,6 +169,7 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
                 | JobKind::Fabricate { .. }
                 | JobKind::ManSensors { .. }
                 | JobKind::Stock { .. }
+                | JobKind::Eat { .. }
                 | JobKind::HaulToStockpile { .. } => None,
             })
             .collect();

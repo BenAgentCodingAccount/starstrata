@@ -46,6 +46,15 @@
 //   self_treat_permille: treating yourself takes this many thousandths of
 //                the time an item's `ticks` give for treating someone else
 //   lying_step_ticks: extra ticks each step waits while lying down (crawling)
+//   hunger:      counted in seconds since full, one every `every` ticks; a
+//                meal takes off what it `feeds` (items.ron). Full below
+//                full_below, wants to eat from hungry, from weak each step
+//                takes weak_step_ticks more and work goes at weak_work_pct
+//                percent, from starving it hurts by `starve` a second (it
+//                counts against health); once no longer weak that wears off
+//                by `recover` a second, and any meal takes `relief` of it.
+//                The player is warned when there is less food than
+//                low_per_head for each of their people
 //   blood:       in hundredths of a unit (tg's units; a body holds 560):
 //                normal (a whole body's), pale_below (looks pale),
 //                low [(below volume, suffocation per tick)] falling,
@@ -107,6 +116,19 @@
     absorb_per_tick: 10,
     self_treat_permille: 1500,
     lying_step_ticks: 6,
+    hunger: (
+        every: 10,
+        full_below: 300,
+        hungry: 600,
+        weak: 1500,
+        starving: 2400,
+        weak_step_ticks: 1,
+        weak_work_pct: 70,
+        starve: 15,
+        recover: 30,
+        relief: 3000,
+        low_per_head: 1200,
+    ),
     blood: (
         normal: 56000,
         pale_below: 47600,

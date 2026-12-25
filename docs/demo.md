@@ -310,6 +310,8 @@ view (**F2**), which takes the floor plates away, is on.
   that into rooms, **Air intakes** take the stale air out of them, and a **Gas
   filter** pumps one gas only. Scrubbers and oxygen generators still work with
   no pipes at all.
+- **Everyone gets hungry** and eats by themselves; the storage room starts with 40
+  rations (see [design/food.md](design/food.md)).
 - **Water** runs in the green pipe along every cable run of the station, from the
   **ice melter** and **water tank** in the refinery room. Crew keep the melter
   stocked with ice while there is some (see [design/water.md](design/water.md)).

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ActivityLog, Known, News, Tone, Topic};
 use crate::game::defs::{Defs, MedicalDef};
+use crate::game::medical::hunger::Appetite;
 use crate::game::medical::{Body, BodyPart, Organ, Stage};
 use crate::game::names::full_name;
 use crate::game::people::people;
@@ -21,11 +22,14 @@ pub struct Condition {
     knocked_down: bool,
     critical: bool,
     dead: bool,
+    /// Weak with hunger, or worse.
+    weak: bool,
 }
 
 impl Condition {
     fn of(body: &Body, def: &MedicalDef) -> Self {
-        if body.is_unhurt() {
+        let weak = body.appetite(def) >= Appetite::Weak;
+        if body.is_unhurt() && !weak {
             return Self::default();
         }
         let stage = body.stage(def);
@@ -34,6 +38,7 @@ impl Condition {
             knocked_down: body.knocked_ticks > 0,
             critical: stage == Stage::Critical,
             dead: stage == Stage::Dead,
+            weak: weak && !body.dead,
         }
     }
 }
@@ -102,6 +107,9 @@ fn words(world: &World, who: Entity, was: Condition, is: Condition) -> Vec<(Tone
     if was.bleeding && !is.bleeding {
         out.push((Tone::Good, "has stopped bleeding".to_string()));
     }
+    if is.weak && !was.weak {
+        out.push((Tone::Warning, "is weak with hunger".to_string()));
+    }
     if is.critical && !was.critical {
         let of = cause(body, def);
         let text = format!("collapsed unconscious, in critical condition from {of}");
@@ -126,6 +134,9 @@ fn cause(body: &Body, def: &MedicalDef) -> &'static str {
     let brute: u32 = sum(|b, p| b.part(p).brute);
     let burn: u32 = sum(|b, p| b.part(p).burn);
     let worst = brute.max(burn).max(body.toxin).max(body.oxy);
+    if body.starved > 0 && body.starved >= worst.saturating_sub(body.oxy) {
+        return "starvation";
+    }
     if body.failed(def, Organ::Brain) && worst < def.health {
         return "brain damage";
     }

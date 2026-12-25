@@ -130,7 +130,9 @@ fn idle_crew_fetch_the_parts_and_repair_it() {
     }
     assert!(!faulty(&engine, reactor), "repaired");
     assert!(engine.ecs.get_entity(parts).is_none(), "the parts are used");
-    assert_eq!(engine.alerts(), []);
+    // Nothing is wrong but that nobody brought any food.
+    let kinds: Vec<AlertKind> = engine.alerts().iter().map(|a| a.kind).collect();
+    assert_eq!(kinds, [AlertKind::LowFood]);
     assert_eq!(repair_at(&engine.ecs, Position::primary(5, 6)), None);
 }
 

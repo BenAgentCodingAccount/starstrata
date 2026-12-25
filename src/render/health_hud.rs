@@ -68,6 +68,9 @@ pub fn status_word(status: HealthStatus, view: &HealthView) -> String {
         },
         HealthStatus::Blind => "BLIND".into(),
         HealthStatus::Blurred => "BLURRED".into(),
+        HealthStatus::Hungry => "HUNGRY".into(),
+        HealthStatus::Weak => "WEAK WITH HUNGER".into(),
+        HealthStatus::Starving => "STARVING".into(),
     }
 }
 
@@ -78,12 +81,15 @@ pub fn status_ink(status: HealthStatus) -> Ink {
         HealthStatus::Dead
         | HealthStatus::Critical
         | HealthStatus::Overdose
+        | HealthStatus::Starving
         | HealthStatus::NoBreath
         | HealthStatus::Vacuum => Ink::Bad,
         HealthStatus::KnockedDown
         | HealthStatus::Bleeding
         | HealthStatus::Pale
         | HealthStatus::Blind
+        | HealthStatus::Hungry
+        | HealthStatus::Weak
         | HealthStatus::Blurred => Ink::Warn,
         HealthStatus::Cold => Ink::Cold,
         HealthStatus::Hot => Ink::Hot,

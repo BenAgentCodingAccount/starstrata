@@ -107,6 +107,20 @@ pub fn treated(world: &mut World, who: Entity, patient: Entity, with: &str, part
     care(world, who, patient, Tone::Good, text);
 }
 
+/// `who` ate a `food`, or fed it to `patient`.
+pub fn ate(world: &mut World, who: Entity, patient: Entity, food: &str) {
+    let name = full_name(world, who);
+    let text = match who == patient {
+        true => format!("{name} ate {}", a(food)),
+        false => format!(
+            "{name} fed {} {}",
+            patient_name(world, who, patient),
+            a(food)
+        ),
+    };
+    care(world, who, patient, Tone::Plain, text);
+}
+
 /// `who` did a step of surgery on `patient`'s `organ`, or failed it.
 pub fn operated(
     world: &mut World,

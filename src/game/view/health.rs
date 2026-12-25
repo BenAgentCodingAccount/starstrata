@@ -8,6 +8,7 @@ use crate::game::engine::GameEngine;
 use crate::game::grid::Grids;
 use crate::game::medical::exposure::exposure;
 use crate::game::medical::gear::{tank_gas, worn};
+use crate::game::medical::hunger::Appetite;
 use crate::game::medical::{Body, BodyPart, Organ, Stage};
 
 /// One body part on the doll.
@@ -51,6 +52,12 @@ pub enum HealthStatus {
     Blind,
     /// Eyes hurt past half.
     Blurred,
+    /// Would eat.
+    Hungry,
+    /// Weak with hunger.
+    Weak,
+    /// Being hurt by hunger.
+    Starving,
 }
 
 /// A body, as the HUD shows it.
@@ -137,6 +144,12 @@ fn statuses(engine: &GameEngine, who: Entity, body: &Body) -> Vec<HealthStatus> 
     let eyes = body.organ_permille(def, Organ::Eyes);
     if eyes > 0 && eyes < 500 {
         out.push(HealthStatus::Blurred);
+    }
+    match body.appetite(def) {
+        Appetite::Fed => {}
+        Appetite::Hungry => out.push(HealthStatus::Hungry),
+        Appetite::Weak => out.push(HealthStatus::Weak),
+        Appetite::Starving => out.push(HealthStatus::Starving),
     }
     out
 }

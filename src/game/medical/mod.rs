@@ -15,6 +15,7 @@
 //! - [`cuts`]: sharp items and bare hands and feet.
 //! - [`wound_care`]: bandages and the like on a body part;
 //!   [`treatment`]: treating as a timed action.
+//! - [`hunger`]: going hungry, weak and starving, and eating.
 //! - [`system`]: `medical_system` and `downed_input_system`.
 
 pub mod armor;
@@ -25,6 +26,7 @@ pub mod exhale;
 pub mod exposure;
 pub mod gear;
 pub mod hazard;
+pub mod hunger;
 pub mod iv;
 pub mod kinds;
 pub mod life;

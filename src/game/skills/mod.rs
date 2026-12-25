@@ -23,6 +23,7 @@ use crate::game::construction::SiteAction;
 use crate::game::defs::{Defs, Who};
 pub use crate::game::defs::{Skill, Work, MAX_SKILL, SKILL_COUNT};
 use crate::game::engine::PossessedActor;
+use crate::game::medical::hunger::Appetite;
 use crate::game::rng::SimRng;
 use crate::game::routine::CrewRole;
 
@@ -105,10 +106,15 @@ pub fn rate_by(world: &World, who: Entity, work: Work, skill: Skill) -> u32 {
     let possessed = world
         .get_resource::<PossessedActor>()
         .is_some_and(|p| p.0 == Some(who));
-    if possessed {
+    let rate = if possessed {
         def.possessed.at(level)
     } else {
         def.rate.at(level)
+    };
+    // Weak with hunger, all work goes slower.
+    match crate::game::medical::hunger::appetite(world, who) {
+        Appetite::Fed | Appetite::Hungry => rate,
+        _ => rate * world.resource::<Defs>().medical.hunger.weak_work_pct / 100,
     }
 }
 

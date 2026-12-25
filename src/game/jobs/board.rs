@@ -320,6 +320,16 @@ pub(super) fn drop_target(
 /// those on the first tile reached. `(where it is, its PersistId)`; `None`
 /// when no stack is within reach, so the job is not on the board at all.
 fn source(world: &World, grids: &Grids, kind: u16, to: Position) -> Option<(Position, u64)> {
+    nearest_stack(world, grids, |k| k == kind, to)
+}
+
+/// [`source`], of any kind that is `wanted`.
+pub(super) fn nearest_stack(
+    world: &World,
+    grids: &Grids,
+    wanted: impl Fn(u16) -> bool,
+    to: Position,
+) -> Option<(Position, u64)> {
     let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
         .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
         .filter(|&(e, _)| {
@@ -338,7 +348,7 @@ fn source(world: &World, grids: &Grids, kind: u16, to: Position) -> Option<(Posi
     // Each tile's lowest-id stack: looked up, never iterated.
     let mut stacks: FastMap<Position, u64> = FastMap::default();
     let found = read::with::<Item>(world)
-        .filter(|(e, item)| item.item_type_id == kind && !e.contains::<ReservedFor>())
+        .filter(|(e, item)| wanted(item.item_type_id) && !e.contains::<ReservedFor>())
         .filter_map(|(e, _)| Some((place(e.id())?, e.get::<PersistId>()?.0)));
     for (p, id) in found.filter(|&(p, _)| is_players(grids, p)) {
         stacks

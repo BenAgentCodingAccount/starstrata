@@ -60,6 +60,7 @@ pub fn medical_system(
         for t in ticked {
             apply(world, t);
         }
+        super::hunger::hunger_all(world, &everyone);
         super::exhale::exhale_all(world, grids, &everyone);
     });
 }

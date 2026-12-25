@@ -6,8 +6,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{
-    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, Load, FABRICATOR_OWNER,
-    REFINERY_OWNER, STOCKED_OWNER,
+    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, Load, EATER_OWNER,
+    FABRICATOR_OWNER, REFINERY_OWNER, STOCKED_OWNER,
 };
 use crate::game::activity::build;
 use crate::game::activity::other::supplied;
@@ -30,6 +30,12 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(assignment) = world.get::<JobAssignment>(who).copied() else {
         return false;
     };
+    if let (JobKind::Eat { load }, JobStage::Deliver | JobStage::Work) =
+        (assignment.job, assignment.stage)
+    {
+        super::meals::eat(world, who, load.item);
+        return true;
+    }
     let Some(order) = order_for(world, grids, who, &assignment) else {
         abort(world, who);
         return false;
@@ -166,6 +172,16 @@ fn order_for(
                 from: load.source,
             })
         }
+        // Eating it is no order ([`super::meals::eat`]).
+        (JobKind::Eat { load }, _) => {
+            let me = world.get::<PersistId>(who).map(|p| p.0);
+            let claim = world.get::<ReservedFor>(by_id(world, load.item)?);
+            let free = claim.is_none_or(|c| c.owner == EATER_OWNER && c.hauler == me);
+            free.then_some(PawnOrder::PickUp {
+                item: load.item,
+                from: load.source,
+            })
+        }
         (JobKind::ManSensors { console }, _) => Some(PawnOrder::ManSensors(console)),
         (JobKind::WorkSite { site, at }, _) => {
             let site = world.get::<ConstructionSite>(by_id(world, site)?)?;
@@ -246,6 +262,7 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
                 stocking::takes(world.resource(), grids, at, i.item_type_id)
             })
         }
+        JobKind::Eat { load } => load.count,
         JobKind::WorkSite { .. } | JobKind::ManSensors { .. } => 0,
     }
 }
@@ -287,6 +304,7 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
             ..
         } => (FABRICATOR_OWNER, (&mut load.count, &mut load.item)),
         JobKind::Stock { ref mut load, .. } => (STOCKED_OWNER, (&mut load.count, &mut load.item)),
+        JobKind::Eat { ref mut load } => (EATER_OWNER, (&mut load.count, &mut load.item)),
         JobKind::WorkSite { .. }
         | JobKind::ManSensors { .. }
         | JobKind::RefineOre { load: None, .. }
@@ -347,6 +365,11 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             | JobKind::RefuelReactor { source_item, .. }
             | JobKind::HaulToStockpile {
                 item: source_item, ..
+            }
+            | JobKind::Eat {
+                load: Load {
+                    item: source_item, ..
+                },
             }
             | JobKind::Stock {
                 load: Load {
@@ -430,6 +453,11 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         // Loaded, it is gone from their hands; still carried, it wasn't.
         (
             JobKind::RefuelReactor { source_item, .. }
+            | JobKind::Eat {
+                load: Load {
+                    item: source_item, ..
+                },
+            }
             | JobKind::Stock {
                 load: Load {
                     item: source_item, ..
