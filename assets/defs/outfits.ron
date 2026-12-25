@@ -54,4 +54,12 @@
         (slot: Shoes, item: 14),
         (slot: Ears, item: 11),
     ]),
+    (who: Crew, role: Some(Medic), worn: [
+        (slot: Jumpsuit, item: 133),
+        (slot: Back, item: 18, contents: [(53, 5), (50, 5), (47, 1), (48, 1)]),
+        (slot: Id, item: 134),
+        (slot: Gloves, item: 9),
+        (slot: Ears, item: 11),
+        (slot: Shoes, item: 14),
+    ]),
 ]

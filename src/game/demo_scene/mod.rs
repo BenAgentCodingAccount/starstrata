@@ -76,13 +76,17 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     //   1: Engineer, home (87,81), work (83,98), phase Home, 225 ticks
     //   2: Quartermaster, home (89,81), work (104,101), phase Work, 150 ticks
     //   3: Quartermaster, home (91,81), work (110,101), phase Home, 75 ticks
+    //   5: Medic, home (93,83), work (101,83), phase Work, 190 ticks
     let crew_defs = [
         ((85, 81), RoutineCrewRole::Engineer, Phase::Work, 300),
         ((87, 81), RoutineCrewRole::Engineer, Phase::Home, 225),
         ((89, 81), RoutineCrewRole::Quartermaster, Phase::Work, 150),
         ((91, 81), RoutineCrewRole::Quartermaster, Phase::Home, 75),
+        ((93, 83), RoutineCrewRole::Medic, Phase::Work, 190),
     ];
-    for (def_index, (pos, role, phase, phase_ticks_left)) in crew_defs.iter().enumerate() {
+    // Routine 4 is the Assistant's, spawned above.
+    let routines = [0u8, 1, 2, 3, 5];
+    for (def_index, (pos, role, phase, phase_ticks_left)) in routines.into_iter().zip(&crew_defs) {
         let entity = spawn_with_id(
             world,
             (
@@ -95,7 +99,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
                 OpenedDoor(Vec::new()),
                 Heading::S,
                 Routine {
-                    def_index: def_index as u8,
+                    def_index,
                     phase: *phase,
                     phase_ticks_left: *phase_ticks_left,
                     idle_ticks_left: 0,

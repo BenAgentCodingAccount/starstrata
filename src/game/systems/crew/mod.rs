@@ -25,6 +25,10 @@ pub fn crew_move_system(world: &mut World, crew: &mut QueryState<CrewIds, With<P
             move_crew_member(world, grids, entity);
             if world.get::<Position>(entity).copied() != before {
                 crate::game::medical::cuts::stepped(world, grids, entity);
+                // Whom they drag to a bed comes along.
+                if let Some(before) = before {
+                    crate::game::pull::follow(world, entity, before);
+                }
             }
         }
     });
@@ -361,6 +365,14 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             }
             // Anyone else breathes from their tank where the air is bad.
             flee::mind_internals(world, grids, entity);
+            // Being treated they hold still, but for orders.
+            let ordered = world.get::<crate::game::pawn_orders::OrderQueue>(entity);
+            if ordered.is_none() && crate::game::medical::treatment::is_treated(world, entity) {
+                if let Some(mut path) = world.get_mut::<Path>(entity) {
+                    path.0.clear();
+                }
+                continue;
+            }
             // Making room on a shared tile comes before all of these.
             if world
                 .get::<crate::game::spacing::MakingRoom>(entity)

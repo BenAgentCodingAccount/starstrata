@@ -106,7 +106,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
 19. **Moving the injured.** You can pull a person or a thing: right-click and choose Pull, and it follows one tile behind you. Carrying over the shoulder comes later.
 20. **Crew react, minimally.**
     - **Critical crew:** collapse and stop their routine.
-    - **Bleeding crew:** go to the medbay and wait.
+    - **Bleeding crew:** go to the medbay and wait. Since then they are looked after (`care.md`).
     - **Treating others:** nobody yet. A medic role that treats comes later.
 21. **The player's death.** When the possessed person dies the view goes to the free camera, to possess someone else. Once nobody is left alive: a death screen with "Load save" and "New game". (Was the death screen at once, from before possession.) Ghosts and revival come later.
 
@@ -179,7 +179,7 @@ tg is AGPL (code) and CC BY-SA (art). We copy names, rules and rough numbers onl
    - **5a, lying down and the machines. Done:**
      - Lying down (`medical/lying.rs`): R lies you down or gets you up (`Rest`); someone down lies too. Lying, you crawl (`lying_step_ticks` extra per step), and can't use tiles, build, pull or treat others, but can handle what you carry and treat yourself. Lying down lets go of a pull. `Lying` is saved. People lying are drawn turned on their side, and the HUD says "Lying down". The terminal has the R key but no badge.
      - The machines are tile kinds and structures: operating table, medical bed, IV stand, sleeper, body scanner (placeholder sprites until real art; prompts in `docs/art/gemini-art-prompt.md`).
-     - Beds heal only someone lying in them: a bunk at `bed_per_tick`, a medical bed faster (`medical_bed_per_tick`). Crew don't lie down by choice, so they no longer heal faster standing on their bunks.
+     - Beds heal only someone lying in them: a bunk at `bed_per_tick`, a medical bed faster (`medical_bed_per_tick`). Crew lie down only to be looked after (`care.md`), so they no longer heal faster standing on their bunks.
      - The body scanner (tile use `Scan`, draws power): click it, or "Read the scanner" in its menu, for the full readout of whoever lies on it.
    - **5b, blood bags and IV drips. Done:**
      - Blood bags, one of each type (`blood_bag` in `items.ron`: the donor's type and 200 units). What is left is kept per bag (`BloodLeft`).

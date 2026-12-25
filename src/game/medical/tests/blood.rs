@@ -49,8 +49,8 @@ fn every_body_in_the_demo_gets_its_blood_type_the_same_way_each_time() {
     let a = types(&mut GameEngine::new_demo_scene());
     assert_eq!(
         a.len(),
-        6,
-        "the player, four crew and the derelict's raider"
+        7,
+        "the player, five crew and the derelict's raider"
     );
     assert_eq!(a, types(&mut GameEngine::new_demo_scene()));
 }

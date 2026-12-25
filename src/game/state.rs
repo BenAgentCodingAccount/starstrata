@@ -77,7 +77,8 @@ pub enum ComponentRecord {
     /// `OpenedDoor`: the doors this crew member opened and must close, in
     /// the order it opened them.
     OpenedDoor(Vec<PlaceRecord>),
-    /// `CrewRole`: 0 = engineer, 1 = quartermaster.
+    /// `CrewRole`: 0 = engineer, 1 = quartermaster, 2 = assistant,
+    /// 3 = medic.
     CrewRole(u8),
     /// `Routine`: a crew member's routine state.
     Routine(RoutineRecord),

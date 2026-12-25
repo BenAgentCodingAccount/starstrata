@@ -27,10 +27,10 @@ fn demo_scene_spawns_entities() {
     let mut world = World::new();
     world.insert_resource(NextPersistId(1));
     let demo = setup_demo_scene(&mut world);
-    // 1 Player (an Assistant) + 4 more Crew + 21 Items + 1 Reactor = 27 total (the storage
+    // 1 Player (an Assistant) + 5 more Crew + 21 Items + 1 Reactor = 28 total (the storage
     // room's rations and batteries go into its units later:
     // `storage.rs`).
-    assert_eq!(demo.entities.len(), 6 + LYING.len());
+    assert_eq!(demo.entities.len(), 7 + LYING.len());
 
     // Verify exactly one Player
     let player_count = demo
@@ -40,13 +40,13 @@ fn demo_scene_spawns_entities() {
         .count();
     assert_eq!(player_count, 1);
 
-    // Verify 5 Crew, the player one of them
+    // Verify 6 Crew, the player one of them
     let crew_count = demo
         .entities
         .iter()
         .filter(|e| world.get::<Crew>(**e).is_some())
         .count();
-    assert_eq!(crew_count, 5);
+    assert_eq!(crew_count, 6);
 
     // Verify the items
     let item_count = demo

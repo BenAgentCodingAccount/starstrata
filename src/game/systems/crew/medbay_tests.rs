@@ -1,4 +1,6 @@
-//! Tests of the crew's reaction to bleeding: to the medbay, wait, back.
+//! Tests of the crew's reaction to bleeding: to the medbay, wait,
+//! back. That is for bleeds small enough to clot; for worse they are looked
+//! after (`game/jobs/care`).
 
 use bevy_ecs::entity::Entity;
 
@@ -37,7 +39,7 @@ fn path_end(engine: &GameEngine, who: Entity) -> Option<Position> {
 fn bleeding_crew_head_for_the_medbay_and_back_once_it_stops() {
     let mut engine = GameEngine::new_demo_scene();
     let (who, medbay) = first_crew(&engine);
-    bleed(&mut engine, who, 40);
+    bleed(&mut engine, who, 19);
     engine.tick();
     assert_eq!(path_end(&engine, who), Some(medbay));
     bleed(&mut engine, who, 0);
@@ -53,7 +55,7 @@ fn at_the_medbay_they_wait_without_wandering() {
     if let Some(mut path) = engine.ecs.get_mut::<Path>(who) {
         path.0.clear();
     }
-    bleed(&mut engine, who, 40);
+    bleed(&mut engine, who, 19);
     for _ in 0..200 {
         engine.tick();
     }

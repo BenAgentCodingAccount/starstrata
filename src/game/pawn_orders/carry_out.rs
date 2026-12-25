@@ -545,7 +545,7 @@ pub(crate) fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
 }
 
 /// The shortest way from `from` to any of `goals`, the first of equals.
-fn shortest_path(
+pub(crate) fn shortest_path(
     defs: &Defs,
     grids: &Grids,
     from: Position,

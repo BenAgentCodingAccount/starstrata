@@ -287,6 +287,7 @@ impl GameEngine {
                     CrewRole::Engineer => "engineer",
                     CrewRole::Quartermaster => "quartermaster",
                     CrewRole::Assistant => "assistant",
+                    CrewRole::Medic => "medic",
                 })
                 .unwrap_or("crew");
             let phase_name = routine

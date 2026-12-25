@@ -387,7 +387,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for hunger.
 /// Updated for crops.
 /// Updated for stove and meals.
-const DEMO_SCENE_HASH_1000: u64 = 7207750677369049979;
+/// Updated for a medic, and jobs of caring for the hurt.
+const DEMO_SCENE_HASH_1000: u64 = 18070592791847794614;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -618,7 +619,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for hunger.
 /// Updated for crops.
 /// Updated for stove and meals.
-const DEMO_CREW_HASH_3000: u64 = 10818995108644396000;
+/// Updated for a medic, and jobs of caring for the hurt.
+const DEMO_CREW_HASH_3000: u64 = 7534021281191701529;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -690,8 +692,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     let lying = LYING.len() + LYING_ON_SHUTTLE.len();
     assert_eq!(
         ids.len(),
-        5 + lying + 27 + 1 + units + carried,
-        "demo scene has 1 player + 4 crew + the items lying about + 27 reactors + the \
+        6 + lying + 27 + 1 + units + carried,
+        "demo scene has 1 player + 5 crew + the items lying about + 27 reactors + the \
          derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -822,7 +824,7 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
     let reactor_count = having(|c| matches!(c, ComponentRecord::Decoration(_)));
 
     assert_eq!(player_count, 1, "exactly 1 player");
-    assert_eq!(crew_count, 5, "exactly 5 crew, the player one of them");
+    assert_eq!(crew_count, 6, "exactly 6 crew, the player one of them");
     assert_eq!(
         item_count,
         LYING.len() + LYING_ON_SHUTTLE.len(),
