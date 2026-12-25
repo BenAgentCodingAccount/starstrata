@@ -107,6 +107,7 @@ fn site_options_floor_variety() {
             SiteAction::Build(crate::game::construction::Structure::SignalButton),
             SiteAction::Build(crate::game::construction::Structure::SignalSwitch),
             SiteAction::Build(crate::game::construction::Structure::SignalSensor),
+            SiteAction::Build(crate::game::construction::Structure::LogicBox),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

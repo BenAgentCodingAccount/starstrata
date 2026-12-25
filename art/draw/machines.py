@@ -319,6 +319,21 @@ def signal_switch_on(c):
     _lever(c, True)
 
 
+def logic_box(c, h):
+    """A flat box in the deck with a chip under glass: numbers in at its
+    back, by the dark end, out at its front, by the lit arrow."""
+    c.add(box(5, 6, 27, 26, 2.4), GUN, 4, round=1.8)
+    c.view(turn={"s": 0, "n": 180, "e": -90}[h])
+    c.flat(box(8, 9, 24, 21, 1), TEAL[0])
+    c.flat(box(12, 12, 20, 18, .6), INK)
+    c.flat(box(13, 13, 19, 17, .4), GUN[3])
+    for x in (13, 15.6, 18.2):
+        c.flat(box(x, 9, x + .9, 12), YELLOW[4])
+        c.flat(box(x, 18, x + .9, 21), YELLOW[4])
+    c.flat(poly((13, 22), (19, 22), (16, 25)), on(GREEN[5]))
+    c.view()
+
+
 def signal_sensor(c):
     """A round eye behind a cage, with a little mast."""
     _post(c)

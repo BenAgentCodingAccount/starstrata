@@ -21,7 +21,7 @@
 //! at [`LADDER`] on levels 0 and −1.
 
 use crate::game::demo_scene::{
-    paint,
+    airlock, paint,
     plan::{lay_air_pipes, Plan},
 };
 use crate::game::heading::Heading;
@@ -144,11 +144,10 @@ pub fn demo_station_levels(mut base: TileMap) -> Levels {
     let mut lower = lower_deck(w, h);
     let _ = lower.set_tile(LADDER.0, LADDER.1, TileKind::Ladder);
     let upper = upper_deck(w, h);
-    Levels::from_levels(
-        -1,
-        vec![Level::new(lower), Level::new(base), Level::new(upper)],
-    )
-    .expect("every demo level has the demo map's size")
+    let mut base = Level::new(base);
+    base.wired = airlock::rules();
+    Levels::from_levels(-1, vec![Level::new(lower), base, Level::new(upper)])
+        .expect("every demo level has the demo map's size")
 }
 
 /// Level −1: Space with the reactor hall in it.

@@ -43,12 +43,19 @@ fn every_walkable_tile_of_every_grid_is_lit() {
     );
 }
 
+/// Whether the airlock's pump, off until somebody goes out, is at `(x, y)`.
+fn off_at(map: &crate::game::world::TileMap, x: u16, y: u16) -> bool {
+    map.tile(x, y) == Some(TileKind::GasPump) && !crate::game::switching::is_on(map, x, y)
+}
+
 #[test]
 fn every_light_and_machine_is_powered_with_power_to_spare() {
     let mut engine = GameEngine::new_demo_scene();
     engine.tick();
     let derelict = super::derelict::derelict(&engine);
     for grid in engine.grids().iter().filter(|g| g.id != derelict) {
+        // The station's airlock pump.
+        let off = u16::from(grid.id == crate::game::GridId::PRIMARY);
         for (z, level) in grid.levels.iter() {
             let power = &level.power;
             for &(x, y, wall) in level.tile_map.fixtures().keys() {
@@ -72,7 +79,8 @@ fn every_light_and_machine_is_powered_with_power_to_spare() {
             }
             for net in &power.networks {
                 assert_eq!(
-                    net.powered_machines, net.machines,
+                    net.powered_machines + off,
+                    net.machines,
                     "grid {} level {z}: a machine has no power",
                     grid.id.0
                 );
@@ -101,6 +109,9 @@ fn every_life_support_tile_has_power() {
                 for x in 0..level.tile_map.width() {
                     let kind = level.tile_map.tile(x, y).unwrap();
                     let piped = crate::game::pipes::MOVERS.contains(&kind);
+                    if off_at(&level.tile_map, x, y) {
+                        continue;
+                    }
                     if !piped && engine.defs().tile(kind).life_support.is_none() {
                         continue;
                     }

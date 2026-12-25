@@ -216,7 +216,7 @@ impl LevelGround {
             ladders,
             airy: super::air::airy(map),
             lamps: of_kinds(&|kind| kind != TileKind::Space && defs.tile(kind).light > 0),
-            switched: of_kinds(&|kind| kind.is_switched()),
+            switched: of_kinds(&|kind| kind.is_switched() && kind != TileKind::SignalSwitch),
             #[cfg(feature = "graphics")]
             turrets: (0..kinds.len())
                 .filter(|&idx| kinds[idx] == TileKind::LaserTurret && is_shown(idx))

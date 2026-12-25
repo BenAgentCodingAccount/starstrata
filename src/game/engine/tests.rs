@@ -170,6 +170,7 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::SignalButton
                     | TileKind::SignalSwitch
                     | TileKind::SignalSensor
+                    | TileKind::LogicBox
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

@@ -854,7 +854,9 @@ fn sample_state() -> SimState {
                         sends: Some(2),
                         sense: starstrata::game::signals::Sense::People,
                         op: starstrata::game::signals::Op::Below,
+                        second: Some(3),
                         number: 5,
+                        more: 6,
                         memory: 1,
                         out: 7,
                     },
@@ -1374,6 +1376,9 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `SignalSensor`, 51, their structures, `SubfloorKind::Wire1` to `Wire3`,
     // `Use::Press`, `LevelRecord::wired`, `signals.ron`
     (94, 0x01cda47a41dd2e5b),
+    // 95: logic boxes: tile kind `LogicBox`, 52, its structure, `Wired::second` and
+    // `more`, nine more `Op`s
+    (95, 0xfc51d60f73f80a51),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

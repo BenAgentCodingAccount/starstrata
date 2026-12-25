@@ -381,7 +381,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for the station's air pipes.
 /// Updated for signal wires.
 /// Updated for signal wires.
-const DEMO_SCENE_HASH_1000: u64 = 14838415358898613520;
+/// Updated for logic boxes.
+/// Updated for logic boxes.
+const DEMO_SCENE_HASH_1000: u64 = 381874259545297975;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -606,7 +608,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the station's air pipes.
 /// Updated for signal wires.
 /// Updated for signal wires.
-const DEMO_CREW_HASH_3000: u64 = 5676704158885855442;
+/// Updated for logic boxes.
+/// Updated for logic boxes.
+const DEMO_CREW_HASH_3000: u64 = 761239946450364823;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

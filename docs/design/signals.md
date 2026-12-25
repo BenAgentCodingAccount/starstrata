@@ -12,6 +12,12 @@ wires do in Factorio. The code is `src/game/signals`; numbers are in
   - a **switch** sends its number while it is on,
   - a **sensor** sends what it reads: air pressure, oxygen, carbon dioxide,
     temperature, people close by, pipe pressure or battery charge.
+  - a **logic box** makes one number of two. It takes the first from a wire on the
+    tile behind it, the second from another there or from its own setting, and
+    sends the answer onto a wire ahead. It adds, subtracts, multiplies and divides;
+    asks (above, below, exactly, anything but, both, either), sending its own
+    number for yes and 0 for no; holds (on with the first, off with the second,
+    which wins); and waits (the first has been on for so many ticks).
 - **What goes by a wire** is any door, airlock, wall light or machine with one
   under it (a turret: under the wall it hangs on). Each has a rule, *on when
   above 0* unless it is changed: above, below or exactly a number. On means open
@@ -23,5 +29,9 @@ wires do in Factorio. The code is `src/game/signals`; numbers are in
 - **Timing:** what is sent in one tick is on the wire in the next
   (`signals_system`, before power), so the order things are worked in never
   matters.
+- **The example** is the station's suit room, at its west end, an automatic airlock
+  (`demo_scene/airlock.rs` says how it is wired). Either switch, in the room or in
+  the corridor, turns it round: it shuts the door, pumps the air into the pipes and
+  unseals the way out, or seals it, fills the room and opens the door.
 - **Saved:** each thing's settings and what it sends (`Level::wired`, `Wired`).
   What wires carry is worked out from that.

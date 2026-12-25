@@ -34,7 +34,7 @@
     (kind: Cable, name: "Yellow Cable", color: (250, 214, 78), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable"),
     (kind: Cable2, name: "Red Cable", color: (236, 92, 70), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable2"),
     (kind: Cable3, name: "White Cable", color: (226, 233, 236), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable3"),
-    (kind: Wire1, name: "Pink Signal Wire", color: (240, 150, 176), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, CableRiser], sprite: "subfloor/wire_pink"),
-    (kind: Wire2, name: "Teal Signal Wire", color: (86, 214, 200), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, CableRiser], sprite: "subfloor/wire_teal"),
-    (kind: Wire3, name: "Lime Signal Wire", color: (170, 232, 90), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, CableRiser], sprite: "subfloor/wire_lime"),
+    (kind: Wire1, name: "Pink Signal Wire", color: (240, 150, 176), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_pink"),
+    (kind: Wire2, name: "Teal Signal Wire", color: (86, 214, 200), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_teal"),
+    (kind: Wire3, name: "Lime Signal Wire", color: (170, 232, 90), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_lime"),
 ]

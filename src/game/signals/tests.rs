@@ -120,8 +120,8 @@ fn between_changes_hands_have_their_way() {
 fn what_is_sent_on_one_wire_adds_up_and_layers_stay_apart() {
     let mut engine = row(&[(2, TileKind::SignalSwitch), (7, TileKind::SignalSwitch)]);
     engine.tile_map_mut().lay(2, 3, TEAL).unwrap();
-    engine.set_wired(at(2), SetWired::Number(5));
-    engine.set_wired(at(7), SetWired::Number(-2));
+    engine.set_wired(at(2), SetWired::Gives(5));
+    engine.set_wired(at(7), SetWired::Gives(-2));
     for x in [2, 7] {
         engine.switch_machine(at(x), true);
     }
@@ -202,4 +202,74 @@ fn a_pump_goes_by_what_a_sensor_reads() {
         crate::game::atmosphere::Atmosphere::new(level.tile_map.width(), level.tile_map.height());
     ticks(&mut engine, 3);
     assert!(!on(&engine, 6), "the room is empty");
+}
+
+/// A logic box at (5, 3) facing east, pink and teal wire behind it, each
+/// with a switch, and pink ahead.
+fn boxed(op: Op, number: i32) -> GameEngine {
+    let mut engine = engine_with_test_room();
+    let map = engine.tile_map_mut();
+    for (x, kind) in [(3, PINK), (4, PINK), (6, PINK), (7, PINK)] {
+        map.lay(x, 3, kind).unwrap();
+    }
+    for y in [3, 4] {
+        map.lay(4, y, TEAL).unwrap();
+    }
+    map.set_tile(3, 3, TileKind::SignalSwitch).unwrap();
+    map.set_tile(4, 4, TileKind::SignalSwitch).unwrap();
+    map.set_tile(5, 3, TileKind::LogicBox).unwrap();
+    map.set_heading(5, 3, Heading::E).unwrap();
+    engine.set_wired(at(5), SetWired::Op(op));
+    engine.set_wired(at(5), SetWired::Number(number));
+    engine
+}
+
+/// Set the box's inputs and see what it sends after `n` ticks.
+fn gives(engine: &mut GameEngine, (a, b): (i32, i32), n: u32) -> i32 {
+    for (place, value) in [(at(3), a), (Position::primary(4, 4), b)] {
+        engine.set_wired(place, SetWired::Gives(value));
+        engine.switch_machine(place, true);
+    }
+    ticks(engine, n);
+    carries(engine, 7)
+}
+
+#[test]
+fn a_logic_box_adds_and_compares() {
+    use Op::{Above, Add, Below, Both, Divide, Either, Equal, Multiply, Subtract, Unlike};
+    let sums = [(Add, 12), (Subtract, 2), (Multiply, 35), (Divide, 1)];
+    let asks = [
+        (Above, 1),
+        (Below, 0),
+        (Equal, 0),
+        (Unlike, 1),
+        (Both, 1),
+        (Either, 1),
+    ];
+    for (op, want) in sums.into_iter().chain(asks) {
+        let mut engine = boxed(op, 5);
+        assert_eq!(gives(&mut engine, (7, 0), 4), want, "{op:?} its own number");
+        engine.set_wired(at(5), SetWired::Second(Some(2)));
+        engine.set_wired(at(5), SetWired::Number(99));
+        assert_eq!(gives(&mut engine, (7, 5), 4), want, "{op:?} the teal wire");
+    }
+    let mut engine = boxed(Divide, 0);
+    assert_eq!(gives(&mut engine, (7, 0), 4), 0, "by nothing");
+    let mut engine = boxed(Above, 5);
+    engine.set_wired(at(5), SetWired::Gives(40));
+    assert_eq!(gives(&mut engine, (7, 0), 4), 40);
+}
+
+#[test]
+fn a_logic_box_holds_and_waits() {
+    let mut engine = boxed(Op::Hold, 0);
+    engine.set_wired(at(5), SetWired::Second(Some(2)));
+    assert_eq!(gives(&mut engine, (0, 0), 4), 0);
+    assert_eq!(gives(&mut engine, (1, 0), 4), 1);
+    assert_eq!(gives(&mut engine, (0, 0), 4), 1, "held");
+    assert_eq!(gives(&mut engine, (1, 1), 4), 0, "the second wins");
+    let mut engine = boxed(Op::Wait, 20);
+    assert_eq!(gives(&mut engine, (1, 0), 15), 0);
+    assert_eq!(gives(&mut engine, (1, 0), 10), 1);
+    assert_eq!(gives(&mut engine, (0, 0), 4), 0);
 }
