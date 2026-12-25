@@ -10,7 +10,8 @@
 //! tile's integrity (kept on its `TileMap`, see
 //! [`crate::game::world::TileMap::damage`]); at none left the tile breaks
 //! ([`crate::game::construction::break_tile`]). A kind with no toughness
-//! never breaks.
+//! never breaks. A powered one may throw sparks that burn as it breaks
+//! ([`crate::game::fire::spread`]).
 
 pub mod auto;
 mod stage;
@@ -73,6 +74,7 @@ pub fn hit_tile(world: &mut World, grids: &mut Grids, at: Position, attack: Atta
         let name = world.resource::<Defs>().tile_name_of(was, material);
         let name = name.to_string();
         crate::game::activity::build::destroyed(world, at, &name);
+        crate::game::fire::spread::broke(world, grids, at, was);
     }
     auto::plan_mending(world, grids, at, hit, material);
     hit

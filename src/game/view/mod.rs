@@ -216,6 +216,21 @@ impl GameEngine {
         things
     }
 
+    /// Every tile something burns on, tiles' own fires first, by `PersistId`.
+    pub fn fires(&self) -> Vec<Position> {
+        let mut found: Vec<(u64, Position)> = with::<crate::game::fire::TileFire>(&self.ecs)
+            .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, *e.get::<Position>()?)))
+            .collect();
+        found.sort_unstable();
+        let mut all: Vec<Position> = found.into_iter().map(|f| f.1).collect();
+        for item in self.burnt_items().iter().filter(|i| i.alight) {
+            if !all.contains(&item.at) {
+                all.push(item.at);
+            }
+        }
+        all
+    }
+
     /// Every loose item that has burnt some, on fire or not, by
     /// `PersistId`.
     pub fn burnt_items(&self) -> Vec<BurntItem> {

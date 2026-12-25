@@ -26,9 +26,10 @@ use crate::game::allegiance::are_hostile;
 use crate::game::defs::{Defs, ShotDef};
 use crate::game::dock::pose_under_root;
 use crate::game::equipment::stock;
+use crate::game::fire::spread::scorch;
 use crate::game::grid::{Grid, GridId, GridTransform, Grids, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::lighting::kind_blocks_light;
-use crate::game::medical::{armor::hit_body, BodyPart};
+use crate::game::medical::{armor::hit_body, BodyPart, DamageKind};
 use crate::game::objects::footprint;
 use crate::game::read;
 use crate::game::schedule::with_grids;
@@ -337,6 +338,9 @@ fn land(
                 let name = tile_name(world, grids, at);
                 let hit = hit_tile(world, grids, at, def.attack());
                 log::missed(world, &shot.told(), Miss::Tile(at, hit), &name);
+                if def.attack().kind == DamageKind::Burn {
+                    scorch(world, grids, at, before);
+                }
             }
             before
         }

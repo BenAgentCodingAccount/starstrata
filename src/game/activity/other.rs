@@ -269,6 +269,23 @@ pub fn fire(world: &mut World, item: Entity, at: Position, what: Fire) {
     happened(world, at, Topic::Other, tone, text);
 }
 
+/// What stands on the tile at `at` (its `name`), or sparks there, caught fire
+/// or stopped burning.
+pub fn tile_fire(world: &mut World, at: Position, name: Option<&str>, what: Fire) {
+    let name = name.map(|n| capital(&a(&n.to_lowercase())));
+    let (tone, text) = match (what, name) {
+        (Fire::Caught, Some(name)) => (Tone::Bad, format!("{name}{PLACE} caught fire")),
+        (Fire::Caught, None) => (Tone::Bad, format!("A fire broke out{PLACE}")),
+        (Fire::WentOut, _) => (
+            Tone::Good,
+            format!("The fire{PLACE} went out for lack of air"),
+        ),
+        (_, Some(name)) => (Tone::Bad, format!("{name}{PLACE} burnt up")),
+        (_, None) => (Tone::Good, format!("The fire{PLACE} burnt itself out")),
+    };
+    happened(world, at, Topic::Other, tone, text);
+}
+
 /// The object of `kind` at `at` went wrong.
 pub fn fault(world: &mut World, at: Position, kind: u16) {
     let defs = world.resource::<Defs>();

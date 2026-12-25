@@ -7,7 +7,7 @@ use bevy_ecs::query::With;
 use bevy_ecs::world::World;
 
 use super::blast::explode_at;
-use super::{Burning, ItemCondition};
+use super::{spread, tiles, Burning, ItemCondition, TileFire};
 use crate::game::activity::other::{fire, Fire};
 use crate::game::atmosphere::{Gas, GasMix};
 use crate::game::defs::{BurnDef, Defs};
@@ -15,7 +15,7 @@ use crate::game::equipment::Contents;
 use crate::game::grid::Grids;
 use crate::game::medical::exposure::air_at;
 use crate::game::read::with;
-use crate::game::schedule::with_grids;
+use crate::game::schedule::{with_grids, TickCount};
 use crate::game::world::{Item, PersistId, Position};
 
 /// Fire system: every loose item that burns, by `PersistId`. One on fire
@@ -23,10 +23,13 @@ use crate::game::world::{Item, PersistId, Position};
 /// enough, when its tile's air is at its `ignite_temp`, or when something
 /// on its tile was burning at the start of the tick: flames touch what
 /// shares their tile, which the tile's air, a whole tile's average,
-/// doesn't show.
+/// doesn't show. Then the fires on tiles burn, and on the ticks for it
+/// (`fire.ron` `spread_every`) fire spreads.
 pub fn fire_system(world: &mut World) {
     let mut lit = world.query_filtered::<(), With<Burning>>();
-    let any_lit = lit.iter(world).next().is_some();
+    let mut tiles_lit = world.query_filtered::<(), With<TileFire>>();
+    let any_lit = lit.iter(world).next().is_some() || tiles_lit.iter(world).next().is_some();
+    let tick = world.get_resource::<TickCount>().map_or(0, |t| t.0);
     with_grids(world, |world, grids| {
         // Nothing catches without flames or hot air somewhere.
         let any_heat = grids
@@ -40,6 +43,7 @@ pub fn fire_system(world: &mut World) {
             .iter()
             .filter(|(item, ..)| world.get::<Burning>(*item).is_some())
             .map(|&(_, at, _)| at)
+            .chain(tiles::all(world).into_iter().map(|(_, at, _)| at))
             .collect();
         for (item, at, def) in found {
             let air = air_at(grids, at);
@@ -51,12 +55,22 @@ pub fn fire_system(world: &mut World) {
                 set_alight(world, item);
             }
         }
+        for (fire, at, state) in tiles::all(world) {
+            tiles::burn_tick(world, grids, fire, at, state);
+        }
+        let every = u64::from(world.resource::<Defs>().fire.spread_every);
+        if tick.is_multiple_of(every) {
+            let mut burning: Vec<Position> = flames.into_iter().collect();
+            burning.sort_unstable_by_key(|p| (p.grid, p.z, p.y, p.x));
+            spread::spread(world, grids, &burning);
+            spread::catch_in_heat(world, grids);
+        }
     });
 }
 
 /// Every item lying loose whose kind burns, with where it is and how it
 /// burns, by `PersistId`.
-fn loose_burnables(world: &World) -> Vec<(Entity, Position, BurnDef)> {
+pub(super) fn loose_burnables(world: &World) -> Vec<(Entity, Position, BurnDef)> {
     let defs = world.resource::<Defs>();
     // Each kind's, by id: one lookup per item, not a search.
     let mut by_kind: Vec<Option<BurnDef>> = Vec::new();
@@ -82,7 +96,7 @@ fn loose_burnables(world: &World) -> Vec<(Entity, Position, BurnDef)> {
 
 /// Whether `air` has the oxygen a fire needs: its partial pressure at
 /// least `fire.ron` `min_oxygen_pa` (and some oxygen at all).
-fn has_oxygen(world: &World, air: GasMix) -> bool {
+pub(super) fn has_oxygen(world: &World, air: GasMix) -> bool {
     let min = u64::from(world.resource::<Defs>().fire.min_oxygen_pa);
     air.amounts[Gas::O2.index()] > 0 && oxygen_pa(air) >= min
 }
@@ -113,6 +127,17 @@ pub fn set_alight(world: &mut World, item: Entity) {
     }
 }
 
+/// What a tick of burning does to the air at `at`.
+pub(super) fn burn_air(grids: &mut Grids, at: Position, def: BurnDef) {
+    let level = grids.get_mut(at.grid).and_then(|g| g.level_mut(at.z));
+    if let Some(level) = level {
+        level
+            .atmos
+            .convert_gas(at.x, at.y, Gas::O2, Gas::CO2, def.oxygen);
+        level.atmos.add_heat(at.x, at.y, def.heat);
+    }
+}
+
 /// One tick of `item` burning at `at`: out without oxygen; else its
 /// oxygen turns into carbon dioxide, its heat warms the tile, and a tick
 /// of it is gone. Burnt through, it is gone ([`burn_out`]).
@@ -129,14 +154,7 @@ fn burn_tick(
         fire(world, item, at, Fire::WentOut);
         return;
     }
-    if let Some(atmos) = grids
-        .get_mut(at.grid)
-        .and_then(|g| g.level_mut(at.z))
-        .map(|l| &mut l.atmos)
-    {
-        atmos.convert_gas(at.x, at.y, Gas::O2, Gas::CO2, def.oxygen);
-        atmos.add_heat(at.x, at.y, def.heat);
-    }
+    burn_air(grids, at, def);
     let left = world.get::<ItemCondition>(item).map_or(0, |c| c.burn_left);
     let left = left.saturating_sub(1);
     world

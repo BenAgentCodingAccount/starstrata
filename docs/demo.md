@@ -264,7 +264,7 @@ A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils
 
 Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` brings in raiders, who make good targets.
 
-**Fire:** F11 sets a box alight. What burns has moving flames and smoke over it and lights the room a flickering orange, with walls keeping the light in. What has burnt some and gone out is charred black. The tooltip says "(on fire)" or "(charred)".
+**Fire:** F11 sets a box alight. It spreads to bunks, beds, tables, crops and loose items within two tiles; a room is lost in about two minutes, and a red FIRE alert shows. Reactors going wrong, machines breaking and laser shots start fires too (`docs/design/fire.md`). What burns has moving flames and smoke over it and lights the room a flickering orange, with walls keeping the light in. What has burnt some and gone out is charred black. The tooltip says "(on fire)" or "(charred)".
 
 **Holding fire:** nobody you don't control shoots with a friend in the line of fire or close beside it; they step aside for a clear shot, and a turret waits for one. With an enemy within 2 tiles they sometimes risk it. Someone on neither side only counts when right in the line. Strays still hurt whoever they hit. The numbers are in `assets/defs/handling.ron` (`ai`).
 

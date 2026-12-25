@@ -267,6 +267,10 @@ pub struct TileDef {
     /// its share, comes out when it is mined. Default: none, no mining it.
     #[serde(default)]
     pub ores: Vec<(u16, u32)>,
+    /// How it catches fire and burns (`crate::game::fire`; a hydroponics
+    /// tray: the crop in it). Default: it doesn't.
+    #[serde(default)]
+    pub burns: Option<BurnDef>,
     /// How hard it is to break ([`Toughness`]). Default: none, it never
     /// breaks.
     #[serde(default)]

@@ -1,5 +1,5 @@
 //! Reactor faults: a reactor that burns fuel for a loaded network now and
-//! then goes wrong. It throws a surge of heat on the air beside it and goes
+//! then goes wrong. It throws a surge of heat and burning sparks beside it and goes
 //! on leaking heat, still putting out power, until someone repairs it
 //! ([`SiteAction::RepairObject`]). A risk in the background, rarer the
 //! better the engineer who works near it: every number is its kind's
@@ -139,6 +139,11 @@ fn go_wrong(world: &mut World, grids: &mut Grids, reactor: &Reactor, def: &Fault
     world.entity_mut(reactor.entity).insert(ReactorFault);
     crate::game::activity::other::fault(world, reactor.at, reactor.kind);
     warm(world, grids, reactor, def.surge_heat);
+    let beside: Vec<Position> = tiles_beside(world.resource::<Defs>(), reactor.kind, reactor.at)
+        .into_iter()
+        .map(|(x, y)| reactor.at.with_xy(x, y))
+        .collect();
+    crate::game::fire::spread::throw_sparks(world, grids, &beside);
     let owner = grids.get(reactor.at.grid).map(|g| g.owner);
     if owner == Some(GridOwner::Player) {
         let repair = SiteAction::RepairObject(reactor.kind);

@@ -55,6 +55,20 @@ pub struct FireDef {
     /// amount, since hot air is thin: a burning tile holds less of every
     /// gas than its cool neighbours at the same pressure.
     pub min_oxygen_pa: u32,
+    /// How often fire may spread, in ticks.
+    pub spread_every: u16,
+    /// How many tiles off it reaches.
+    pub spread_reach: u8,
+    /// The chance each time, in percent, of what burns on the next tile
+    /// catching; less by the square of the distance.
+    pub spread_pct: u32,
+    /// The chance that a shot that burns sets light to what it hits.
+    pub shot_pct: u32,
+    /// The chance that a powered machine throws sparks that burn when it
+    /// breaks.
+    pub breakdown_pct: u32,
+    /// How what sparks lit burns, on a bare floor.
+    pub sparks: BurnDef,
 }
 
 impl Defs {
@@ -71,6 +85,22 @@ impl Defs {
     /// Check fire: what burns catches above room temperature and burns a
     /// while; only what burns blows up, within [`MAX_BLAST_RADIUS`].
     pub(super) fn validate_fire(&self) -> Result<(), String> {
+        let fire = &self.fire;
+        if fire.spread_every == 0 || fire.sparks.burn_ticks == 0 || fire.spread_reach > 5 {
+            return Err(
+                "fire.ron: spread_every and sparks' burn_ticks above 0, spread_reach at most 5"
+                    .into(),
+            );
+        }
+        for tile in &self.tiles {
+            let ok = |b: super::BurnDef| b.ignite_temp >= MIN_IGNITE_TEMP && b.burn_ticks > 0;
+            if !tile.burns.is_none_or(ok) {
+                return Err(format!(
+                    "tiles.ron: {}: burns: ignite_temp at least {MIN_IGNITE_TEMP} and burn_ticks above 0",
+                    tile.name
+                ));
+            }
+        }
         for item in &self.items {
             let name = &item.name;
             if let Some(b) = item.burns {

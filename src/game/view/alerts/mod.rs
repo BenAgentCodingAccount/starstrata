@@ -4,6 +4,7 @@
 //! most, the first found (grids by id, levels upward, tiles row by row,
 //! people by `PersistId`).
 //!
+//! - Fire: something burns on the player's grids.
 //! - Reactor fault: a reactor on the player's grids that went wrong and
 //!   leaks heat until repaired ([`crate::game::power::fault`]).
 //! - Low fuel: a reactor on the player's grids with little left
@@ -38,6 +39,7 @@ use crate::game::world::{Decoration, PersistId, Position};
 /// What an alert is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AlertKind {
+    Fire,
     ReactorFault,
     LowFuel,
     Vacuum,
@@ -60,6 +62,7 @@ impl GameEngine {
     /// order (see the module docs).
     pub fn alerts(&self) -> Vec<Alert> {
         let found = [
+            (AlertKind::Fire, self.fire_on_ours()),
             (AlertKind::ReactorFault, self.reactor_fault()),
             (AlertKind::LowFuel, self.low_fuel()),
             (AlertKind::Vacuum, self.bad_air(AlertKind::Vacuum)),
@@ -81,6 +84,11 @@ impl GameEngine {
 
     fn low_fuel(&self) -> Option<Position> {
         self.first_object(|e| fuel_of(&self.ecs, e).is_some_and(|(left, d)| left < d.warn_below))
+    }
+
+    fn fire_on_ours(&self) -> Option<Position> {
+        let mut fires = self.fires().into_iter();
+        fires.find(|at| self.players(at.grid))
     }
 
     fn reactor_fault(&self) -> Option<Position> {

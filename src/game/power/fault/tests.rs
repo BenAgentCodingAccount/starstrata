@@ -64,9 +64,9 @@ fn a_surge_heats_the_air_beside_it_raises_the_alert_and_plans_a_repair() {
     assert!(faulty(&engine, reactor));
     assert!(temperature(&engine, BESIDE) > ROOM_TEMPERATURE + 1000);
     let alerts = engine.alerts();
-    assert_eq!(alerts.len(), 1);
-    assert_eq!(alerts[0].kind, AlertKind::ReactorFault);
-    assert_eq!(alerts[0].at, Position::primary(4, 7));
+    let kinds: Vec<_> = alerts.iter().map(|a| a.kind).collect();
+    assert_eq!(kinds, [AlertKind::Fire, AlertKind::ReactorFault], "sparks");
+    assert_eq!(alerts[1].at, Position::primary(4, 7));
     let plans = engine.blueprints_on(crate::game::grid::GridId::PRIMARY, 0);
     assert_eq!(plans.len(), 1);
     assert_eq!(plans[0].action, SiteAction::RepairObject(1));
