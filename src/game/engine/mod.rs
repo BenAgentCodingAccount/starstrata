@@ -11,6 +11,7 @@
 //! - `crate::game::persistence`: `sim_state()`, `from_sim_state()`, `canonical_hash()`.
 
 mod debug;
+mod defence;
 mod designate;
 mod paint;
 mod pawn_orders;

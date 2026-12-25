@@ -54,6 +54,21 @@ pub struct HandlingTable {
     pub classes: Vec<ClassHandling>,
     /// How people nobody possesses aim and shoot.
     pub ai: AiAimDef,
+    /// Who takes up which arms when the alarm goes.
+    pub alarm: AlarmDef,
+}
+
+/// Taking up arms (`crate::game::defence`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AlarmDef {
+    /// The Combat level from which someone fights; the others shelter.
+    pub fighter_level: u8,
+    /// The guns they look for, the best first.
+    pub guns: Vec<u16>,
+    /// How many spare magazines or cells they take.
+    pub magazines: u8,
+    /// What they put on.
+    pub armour: Vec<u16>,
 }
 
 /// How the combat AI aims and shoots (`crate::game::ai::combat`), so a

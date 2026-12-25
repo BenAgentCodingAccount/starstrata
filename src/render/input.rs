@@ -154,6 +154,8 @@ pub enum FreeKey {
     ToSelected,
     /// Look at the next alert (N)
     NextAlert,
+    /// Raise the alarm, or call it off (U)
+    Alarm,
 }
 
 /// Maps a crossterm KeyEvent to a StarstrataInput.

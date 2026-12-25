@@ -73,6 +73,34 @@ impl GameEngine {
             .count()
     }
 
+    /// Send those of `selected` with a gun to shoot after the enemy `foe`.
+    /// Returns how many went.
+    pub fn order_attack(&mut self, selected: &[Entity], foe: u64, append: bool) -> usize {
+        let at = crate::game::persist_index::by_id(&self.ecs, foe)
+            .and_then(|f| self.ecs.get::<Position>(f).copied());
+        let Some(at) = at else {
+            return 0;
+        };
+        let order = PawnOrder::Attack { who: foe, at };
+        let mut able = closest_first(&self.ecs, selected, at);
+        able.retain(|&who| can_do(&self.ecs, who, order));
+        able.into_iter()
+            .filter(|&who| self.give(who, order, append))
+            .count()
+    }
+
+    /// Send those of `selected` who can get there to `to`, to stay there and
+    /// shoot at what comes in sight. Returns how many went.
+    pub fn order_hold(&mut self, selected: &[Entity], to: Position, append: bool) -> usize {
+        let going = closest_first(&self.ecs, selected, to);
+        let tiles = spread(&self.ecs, to, &going);
+        going
+            .into_iter()
+            .zip(tiles)
+            .filter(|&(who, tile)| self.give(who, PawnOrder::Hold(tile), append))
+            .count()
+    }
+
     fn give(&mut self, who: Entity, order: PawnOrder, append: bool) -> bool {
         if append {
             self.order(who, order)

@@ -73,6 +73,22 @@ pub(crate) fn run(
         done(world, who, holder);
         return;
     };
+    match order {
+        PawnOrder::Attack { who: foe, .. } => {
+            if !super::attack::pursue(world, grids, who, foe) {
+                done(world, who, holder);
+            }
+            return;
+        }
+        // There they stay.
+        PawnOrder::Hold(to) if here == to || beside_taken(world, who, here, to) => {
+            if let Some(mut path) = world.get_mut::<Path>(who) {
+                path.0.clear();
+            }
+            return;
+        }
+        _ => {}
+    }
     if acted {
         // Only work on a site, a refinery or a fabricator takes more than the tick it was commanded in.
         if world.get::<WorkingOn>(who) != Some(&WorkingOn(order.at())) {
@@ -259,7 +275,10 @@ fn commands_for(
     order: PawnOrder,
 ) -> Option<Option<PlayerCommand>> {
     let command = match order {
-        PawnOrder::Move(_) => return Some(None),
+        PawnOrder::Move(_) | PawnOrder::Hold(_) => return Some(None),
+        PawnOrder::Attack { who: foe, .. } => {
+            return super::attack::can_attack(world, who, foe).then_some(None)
+        }
         PawnOrder::PickUp { item, from } => pick_up_command(world, who, item, from)?,
         PawnOrder::Drop { item, at } => put_down_command(world, who, item, at)?,
         PawnOrder::Build { action, at } => site_command(world, who, action, at)?,
@@ -475,7 +494,7 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
     }
     let on_it = can_stand(world.resource::<Defs>(), grids, at);
     match *order {
-        PawnOrder::Move(_) => vec![(at, None)],
+        PawnOrder::Move(_) | PawnOrder::Hold(_) => vec![(at, None)],
         PawnOrder::PickUp { .. } if on_it => vec![(at, None)],
         // Into a storage unit from beside it; on the floor only right there.
         PawnOrder::Drop { .. } if on_it || storage::unit_at(world, at).is_none() => {

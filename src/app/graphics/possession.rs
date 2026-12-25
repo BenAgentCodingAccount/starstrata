@@ -211,7 +211,7 @@ pub(super) fn handle_free_input(
 }
 
 /// Send the selected to framebuffer pixel `fb`, after what they do with
-/// `append`. Returns whether there is open floor there with nobody on it: a
+/// `append`; the armed of them after the enemy there, if one is. Returns whether there is open floor there with nobody on it: a
 /// machine, a thing or a person gets the menu instead, as anything does
 /// with Alt.
 fn send(
@@ -224,9 +224,15 @@ fn send(
     let Some(point) = camera(backend).map(|cam| cam.screen_to_world(fb.0, fb.1)) else {
         return false;
     };
+    let under = selection::person_under(engine, point).map(|p| p.id);
+    if let Some(foe) = under.filter(|&id| engine.is_enemy(id)) {
+        let selected = ui.selection.people(engine);
+        // With no guns among them, the menu says so.
+        return engine.order_attack(&selected, foe, append) > 0;
+    }
     let at = engine.tile_at_point(selection::units(point.0), selection::units(point.1));
     let open = at.filter(|&at| engine.order_tile(at).is_some_and(|t| t.open_floor));
-    let Some(at) = open.filter(|_| selection::person_under(engine, point).is_none()) else {
+    let Some(at) = open.filter(|_| under.is_none()) else {
         return false;
     };
     let selected = ui.selection.people(engine);

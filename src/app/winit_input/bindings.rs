@@ -68,6 +68,7 @@ pub(crate) const BINDINGS: &[(KeyCode, StarstrataInput)] = {
         (K::KeyO, I::Free(FreeKey::Everyone)),
         (K::KeyH, I::Free(FreeKey::ToSelected)),
         (K::KeyN, I::Free(FreeKey::NextAlert)),
+        (K::KeyU, I::Free(FreeKey::Alarm)),
         (K::BracketLeft, I::LookAtGrid { forward: false }),
         (K::BracketRight, I::LookAtGrid { forward: true }),
     ]
@@ -122,6 +123,7 @@ fn extras(group: Group) -> &'static [&'static str] {
             "Select: click, or drag a box",
             "Add to the selection: Shift + click or box",
             "Send the selected there: right click the floor",
+            "Attack an enemy: right click them (the armed go)",
             "Other orders: right click a thing, Alt + right click",
             "Order it after the last: Shift + right click",
             "Possess someone: double click",
@@ -175,6 +177,7 @@ fn describe(input: StarstrataInput) -> Option<(Group, &'static str)> {
         I::Free(FreeKey::Everyone) => (Group::Command, "Select all of the crew"),
         I::Free(FreeKey::ToSelected) => (Group::Command, "Look at who is selected"),
         I::Free(FreeKey::NextAlert) => (Group::Command, "Look at the next alert"),
+        I::Free(FreeKey::Alarm) => (Group::Command, "Raise the alarm, or call it off"),
         I::LookAtGrid { forward: false } => {
             (Group::Camera, "Look at the grid before (free camera)")
         }

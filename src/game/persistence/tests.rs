@@ -1025,6 +1025,11 @@ fn every_saved_component_round_trips_in_codec_order() {
             left: 9,
             sparks: true,
         }),
+        ComponentRecord::UnderArms(crate::game::defence::UnderArms {
+            taken: vec![3],
+            told: true,
+            ..Default::default()
+        }),
     ];
     let _ = item;
     // `Contents` and `Equipment` name other entities and can't sit on one

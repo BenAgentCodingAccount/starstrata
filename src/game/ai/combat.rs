@@ -8,7 +8,8 @@
 //!   out of sight ([`hide`]), and a faction's close in anyway.
 //! - A faction's people who see no enemy close in ([`advance`]).
 //! - Orders come first: someone with orders is never moved, and shoots
-//!   back only while standing still with a gun.
+//!   back only while standing still with a gun; someone sent after an enemy
+//!   ([`PawnOrder::Attack`](crate::game::pawn_orders::PawnOrder)) goes for that one.
 //!
 //! Anyone it moves, stops or keeps shooting is [`Engaged`] for the tick,
 //! so `crew_plan_system`, which runs next, leaves them to it (no job, no
@@ -28,7 +29,7 @@ use crate::game::engine::PossessedActor;
 use crate::game::grid::{GridOwner, Grids};
 use crate::game::guns::{ammo, stance};
 use crate::game::medical::is_downed;
-use crate::game::pawn_orders::OrderQueue;
+use crate::game::pawn_orders::{target_of, OrderQueue};
 use crate::game::schedule::with_grids;
 use crate::game::world::Path;
 
@@ -82,6 +83,12 @@ fn decide(world: &mut World, grids: &Grids, fighters: &[Fighter], me: &Fighter) 
     }
     let armed = stance::gun_in_hand(world, me.who)
         .is_some_and(|gun| ammo::has_ammo_for(world, me.who, gun));
+    if let Some(target) = target_of(world, me.who) {
+        let one: Vec<Fighter> = seen.iter().copied().filter(|f| f.id == target).collect();
+        if armed && !one.is_empty() {
+            return fight(world, grids, fighters, me, &one, true);
+        }
+    }
     if ordered {
         let still = world.get::<Path>(me.who).is_none_or(|p| p.0.is_empty());
         if armed && still {

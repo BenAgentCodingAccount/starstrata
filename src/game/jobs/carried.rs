@@ -16,6 +16,7 @@ use bevy_ecs::world::World;
 
 use super::{board, in_hazard, JobAssignment, JobKind, JobStage, STOCKPILE_OWNER};
 use crate::game::blueprint::unclaimed_missing;
+use crate::game::defence::UnderArms;
 use crate::game::defs::StockpileFilter;
 use crate::game::equipment::{rules, Equipment};
 use crate::game::fire::extinguish;
@@ -27,7 +28,8 @@ use crate::game::storage::stockpile::Stockpiles;
 use crate::game::world::{Item, PersistId, Position};
 use crate::game::Defs;
 
-/// The materials, fuel and fire extinguishers in `who`'s hands that nobody claimed: `(stack,
+/// The materials, fuel, fire extinguishers and arms to put away in `who`'s hands
+/// that nobody claimed: `(stack,
 /// its PersistId)`, the active hand first.
 fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
     let Some(equipment) = world.get::<Equipment>(who) else {
@@ -37,7 +39,10 @@ fn in_hands(world: &World, who: Entity) -> Vec<(Entity, u64)> {
     let spare = |item: Entity| {
         let kind = world.get::<Item>(item)?.item_type_id;
         let group = defs.resource_category(kind);
-        let put_away = matches!(group, StockpileFilter::Materials | StockpileFilter::Fuel)
+        let id = world.get::<PersistId>(item)?.0;
+        let under = world.get::<UnderArms>(who);
+        let put_away = under.is_some_and(|u| u.stand_down && u.taken.contains(&id))
+            || matches!(group, StockpileFilter::Materials | StockpileFilter::Fuel)
             || extinguish::is_extinguisher(world, item);
         let ours = put_away && world.get::<ReservedFor>(item).is_none();
         ours.then_some((item, world.get::<PersistId>(item)?.0))

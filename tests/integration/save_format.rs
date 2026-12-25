@@ -1038,6 +1038,7 @@ fn sample_state() -> SimState {
             id: 1,
             components: sample_components(),
         }],
+        alarm: true,
         activity: sample_log(),
         system_map: starstrata::game::sector::SectorMap::generate(
             &starstrata::game::Defs::builtin().sectors,
@@ -1176,6 +1177,12 @@ fn sample_components() -> Vec<ComponentRecord> {
             left: 9,
             sparks: true,
         }),
+        ComponentRecord::UnderArms(starstrata::game::defence::UnderArms {
+            taken: vec![3],
+            told: true,
+            fitted: false,
+            stand_down: false,
+        }),
         ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5, 6])),
         ComponentRecord::ReactorFault,
         ComponentRecord::Practice(starstrata::game::skills::Practice {
@@ -1205,6 +1212,8 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Stock { item: 7, at },
         PawnOrder::ManSensors(at),
         PawnOrder::Farm(at),
+        PawnOrder::Attack { who: 3, at },
+        PawnOrder::Hold(at),
     ]
 }
 
@@ -1491,6 +1500,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (102, 0x4093fc69552c2014),
     // 103: fire extinguishers: JobKind::FightFire, PlayerCommand::Spray, extinguisher in fire.ron
     (103, 0xf2f66f9af3f4e4a6),
+    // 104: 104: the alarm (SimState::alarm), who took up arms (UnderArms, JobKind::Arm), orders to attack and hold; alarm in handling.ron
+    (104, 0x02b1da658ff08582),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

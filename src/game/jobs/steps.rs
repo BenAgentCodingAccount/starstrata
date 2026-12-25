@@ -45,6 +45,10 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
             super::firefight::fight(world, grids, who, load.item);
             return true;
         }
+        (JobKind::Arm { load }, JobStage::Deliver | JobStage::Work) => {
+            super::arms::take_up(world, grids, who, load.item);
+            return true;
+        }
         (JobKind::CarryToBed { patient, bed }, _) => {
             super::care::carry(world, grids, who, patient, bed);
             return true;
@@ -193,7 +197,13 @@ fn order_for(
         }
         // Eating it is no order ([`super::meals::eat`]), nor is treating
         // someone with it ([`super::care`]).
-        (JobKind::Eat { load } | JobKind::FightFire { load } | JobKind::Treat { load, .. }, _) => {
+        (
+            JobKind::Eat { load }
+            | JobKind::FightFire { load }
+            | JobKind::Arm { load }
+            | JobKind::Treat { load, .. },
+            _,
+        ) => {
             let me = world.get::<PersistId>(who).map(|p| p.0);
             let claim = world.get::<ReservedFor>(by_id(world, load.item)?);
             let owner = assignment.job.fetches()?.0;
@@ -285,9 +295,10 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
                 stocking::takes(world.resource(), grids, at, i.item_type_id)
             })
         }
-        JobKind::Eat { load } | JobKind::FightFire { load } | JobKind::Treat { load, .. } => {
-            load.count
-        }
+        JobKind::Eat { load }
+        | JobKind::FightFire { load }
+        | JobKind::Arm { load }
+        | JobKind::Treat { load, .. } => load.count,
         JobKind::WorkSite { .. }
         | JobKind::ManSensors { .. }
         | JobKind::Farm { .. }
@@ -335,6 +346,7 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
         JobKind::Stock { ref mut load, .. } => (STOCKED_OWNER, (&mut load.count, &mut load.item)),
         JobKind::Eat { ref mut load } => (EATER_OWNER, (&mut load.count, &mut load.item)),
         JobKind::Treat { ref mut load, .. } => (CARER_OWNER, (&mut load.count, &mut load.item)),
+        JobKind::Arm { ref mut load } => (super::ARMING_OWNER, (&mut load.count, &mut load.item)),
         JobKind::FightFire { ref mut load } => {
             (super::FIREFIGHTER_OWNER, (&mut load.count, &mut load.item))
         }
@@ -408,6 +420,11 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 },
             }
             | JobKind::FightFire {
+                load: Load {
+                    item: source_item, ..
+                },
+            }
+            | JobKind::Arm {
                 load: Load {
                     item: source_item, ..
                 },
@@ -509,6 +526,11 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 },
             }
             | JobKind::FightFire {
+                load: Load {
+                    item: source_item, ..
+                },
+            }
+            | JobKind::Arm {
                 load: Load {
                     item: source_item, ..
                 },

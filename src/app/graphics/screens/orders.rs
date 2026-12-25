@@ -135,6 +135,22 @@ fn give(
                 None => refusal(order).to_string(),
             })
         }
+        OrderChoice::Attack(foe) => {
+            let went = engine.order_attack(selected, foe, append);
+            (went == 0).then(|| NO_GUN.to_string())
+        }
+        OrderChoice::Hold => {
+            let went = engine.order_hold(selected, at, append);
+            (went == 0).then(|| NO_WAY.to_string())
+        }
+        OrderChoice::Arm(true) => {
+            engine.order_arm(selected);
+            Some("They go for guns and armour".to_string())
+        }
+        OrderChoice::Arm(false) => {
+            engine.order_disarm(selected);
+            Some("They put their arms away".to_string())
+        }
         OrderChoice::CancelOrders => {
             for &who in selected {
                 engine.clear_orders(who);
@@ -155,6 +171,7 @@ fn give(
     }
 }
 
+pub(in crate::app::graphics) const NO_GUN: &str = "Nobody selected has a loaded gun in hand";
 pub(in crate::app::graphics) const NO_WAY: &str = "Nobody selected can get there";
 
 /// Why nobody can do `order` as things are.
@@ -166,6 +183,8 @@ fn refusal(order: PawnOrder) -> &'static str {
         PawnOrder::Refuel { .. } | PawnOrder::Stock { .. } => "It takes no more of that",
         PawnOrder::Refine { .. } => "It is off, or has no ore",
         PawnOrder::Fabricate { .. } => "It takes more skill than they have",
+        PawnOrder::Attack { .. } => NO_GUN,
+        PawnOrder::Hold(_) => NO_WAY,
         PawnOrder::Farm(_) => "It needs nothing now",
         PawnOrder::ManSensors(_) => "There is nothing left to find",
         PawnOrder::Move(_) | PawnOrder::Deconstruct(_) | PawnOrder::CancelSite(_) => {

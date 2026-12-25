@@ -23,6 +23,12 @@ use crate::render::ui::{with_key, Anchor, MenuAction, MenuLook, MenuState, UiEle
 pub enum OrderChoice {
     /// Send everyone selected to the tile.
     MoveHere,
+    /// Send everyone selected with a gun after this enemy.
+    Attack(u64),
+    /// Send everyone selected there, to stay and shoot at what they see.
+    Hold,
+    /// Tell everyone selected to fetch arms, or to put them away.
+    Arm(bool),
     /// An order for the closest who can do it.
     Order(PawnOrder),
     /// Show this page.
@@ -220,6 +226,7 @@ impl Rows<'_> {
             title: tile.name.clone(),
             rows: Vec::new(),
         }];
+        self.attack_row(tile, &mut pages);
         if tile.standable {
             pages[0].rows.push(OrderRow {
                 label: "Move here".to_string(),
@@ -258,6 +265,7 @@ impl Rows<'_> {
             let title = into.map_or("Put down".to_string(), |unit| format!("Put in {unit}"));
             add_page(&mut pages, title, self.put_down(tile.at));
         }
+        self.fight_rows(tile, &mut pages);
         if self.busy {
             pages[0].rows.push(OrderRow {
                 label: "Cancel orders".to_string(),
@@ -269,6 +277,43 @@ impl Rows<'_> {
             pages[0].rows.push(look);
         }
         pages
+    }
+
+    /// An enemy there: to go after them.
+    fn attack_row(&self, tile: &OrderTile, pages: &mut [Page]) {
+        let Some(foe) = self.engine.enemy_at(tile.at) else {
+            return;
+        };
+        let order = PawnOrder::Attack {
+            who: foe,
+            at: tile.at,
+        };
+        let row = self.row("Attack them".to_string(), "a loaded gun in hand", order);
+        pages[0].rows.push(OrderRow {
+            choice: OrderChoice::Attack(foe),
+            ..row.without_need_when_able()
+        });
+    }
+
+    /// Standing guard, and taking up arms.
+    fn fight_rows(&self, tile: &OrderTile, pages: &mut Vec<Page>) {
+        if self.closest.is_empty() {
+            return;
+        }
+        let row = |label: &str, able: bool, choice: OrderChoice| OrderRow {
+            label: label.to_string(),
+            able,
+            choice,
+        };
+        let armed = |&who: &Entity| self.engine.has_taken_up_arms(who);
+        let mut rows = vec![row("Take up arms", true, OrderChoice::Arm(true))];
+        if tile.standable {
+            rows.insert(0, row("Hold this spot", true, OrderChoice::Hold));
+        }
+        if self.closest.iter().any(armed) {
+            rows.push(row("Put the arms away", true, OrderChoice::Arm(false)));
+        }
+        add_page(pages, "Fight".to_string(), rows);
     }
 
     /// A refinery with ore in it: to work it off.

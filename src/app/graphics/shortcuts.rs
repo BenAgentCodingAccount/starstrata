@@ -48,6 +48,7 @@ pub(super) fn press(
                 None => ui.say("Select someone first"),
             }
         }
+        FreeKey::Alarm => toggle_alarm(engine),
         FreeKey::NextAlert => {
             let all = ui.alerts.get().clone();
             if all.is_empty() {
@@ -60,6 +61,11 @@ pub(super) fn press(
             ui.say(alert_label(alert.kind));
         }
     }
+}
+
+/// Raise the alarm, or call it off.
+pub(super) fn toggle_alarm(engine: &mut GameEngine) {
+    engine.set_alarm(!engine.alarm());
 }
 
 /// Take a box tool in hand, or put it away when it is.

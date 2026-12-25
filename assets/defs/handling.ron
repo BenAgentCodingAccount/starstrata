@@ -17,6 +17,12 @@
 //   wield_ticks:      ticks to raise it into both hands
 //   wield_step_ticks: extra ticks each step takes while wielded
 //
+//   alarm: who takes up arms when the alarm goes, and which:
+//     fighter_level: the Combat level from which someone fights; the others
+//                  shelter
+//     guns:        the item kinds they look for, the best first
+//     magazines:   how many spare magazines or cells they take
+//     armour:      the item kinds they put on
 //   ai: how people nobody possesses aim and shoot (the combat AI), so the
 //       player's own aim is the better one:
 //     aim_error:   how far off the target the AI aims, to either side, in
@@ -67,5 +73,11 @@
         close_tiles: 2,
         friend_risk_pct: 10,
         neutral_risk_pct: 30,
+    ),
+    alarm: (
+        fighter_level: 2,
+        guns: [106, 109, 107, 108, 85, 110],
+        magazines: 2,
+        armour: [8, 84],
     ),
 )

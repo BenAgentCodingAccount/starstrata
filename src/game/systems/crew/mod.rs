@@ -397,6 +397,10 @@ fn plan(world: &mut World, crew: &mut QueryState<CrewIds, Planned>) {
             if crate::game::pawn_orders::carry_out(world, grids, entity) {
                 continue;
             }
+            // The alarm keeps them from it too.
+            if crate::game::defence::stand_to(world, grids, entity) {
+                continue;
+            }
             // Read routine into locals to avoid holding &mut world across accesses.
             let mut routine = match world.get::<Routine>(entity).cloned() {
                 Some(r) => r,

@@ -7,6 +7,7 @@
 //!   mass deconstruct (V) and the drag-cancel (C) tool in hand (a second
 //!   click puts it away).
 //! - Map (M) opens the system map.
+//! - Alarm (U) raises the alarm, or calls it off.
 //! - A crew chip selects its person (Shift adds or takes them off); two
 //!   quick clicks possess them.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
@@ -72,6 +73,7 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         alerts: ui.alerts.get().iter().map(|a| a.kind).collect(),
         skills_open: ui.skills.open,
         resources_open: ui.resources.menu.open,
+        alarm: engine.alarm(),
     }
 }
 
@@ -174,6 +176,7 @@ fn press(
     match button {
         BarButton::Skills => ui.skills.toggle(),
         BarButton::Resources => ui.resources.toggle_menu(),
+        BarButton::Alarm => super::shortcuts::toggle_alarm(engine),
         BarButton::Map => ui.screens.push(SystemMapScreen::open(engine, false)),
         BarButton::Tool(BarTool::Build) => {
             ui.build.stop();

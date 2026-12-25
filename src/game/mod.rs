@@ -23,6 +23,7 @@ pub mod blueprint;
 pub mod collapse;
 pub mod collision;
 pub mod construction;
+pub mod defence;
 pub mod defs;
 pub mod demo_levels;
 pub mod demo_scene;

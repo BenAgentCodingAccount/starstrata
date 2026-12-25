@@ -13,7 +13,7 @@ mod carry_out;
 mod places;
 mod supplies;
 
-pub(super) use assign::{assign, can_be_sent, is_caring};
+pub(super) use assign::{assign, can_be_sent, give, is_caring};
 pub(super) use carry_out::{carry, lie, tend};
 
 use bevy_ecs::entity::Entity;

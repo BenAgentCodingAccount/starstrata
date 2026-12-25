@@ -48,6 +48,8 @@ pub enum BarButton {
     Resources,
     /// Opens the system map (M).
     Map,
+    /// Raises the alarm, or calls it off (U).
+    Alarm,
 }
 
 /// What the bar shows.
@@ -64,6 +66,8 @@ pub struct BarModel {
     pub skills_open: bool,
     /// Whether the resource readout's menu is open (its button lit).
     pub resources_open: bool,
+    /// Whether the alarm is on (its button red).
+    pub alarm: bool,
 }
 
 /// The text on an alert's pill.
@@ -153,6 +157,11 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     let open = Look::on(model.resources_open);
     let resources = Item::new(BarButton::Resources, "Resources", open).key("R");
     let map = Item::new(BarButton::Map, "Map", Look::Normal).key("M");
+    let (text, look) = match model.alarm {
+        true => ("All clear", Look::Danger),
+        false => ("Alarm", Look::Normal),
+    };
+    let alarm = Item::new(BarButton::Alarm, text, look).key("U");
     let tabs = model
         .grids
         .iter()
@@ -171,7 +180,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     vec![
         tools
             .into_iter()
-            .chain([skills, resources, map])
+            .chain([skills, resources, map, alarm])
             .chain(tabs)
             .collect(),
         crew.collect(),

@@ -391,7 +391,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for crew operate, transfuse and give organ medicines.
 /// Updated for fires on tiles, spreading, sparks.
 /// Updated for fire extinguishers and crew who use them.
-const DEMO_SCENE_HASH_1000: u64 = 16996865078301345109;
+/// Updated for The alarm, and orders to attack, hold and take up arms.
+const DEMO_SCENE_HASH_1000: u64 = 12544962340203650515;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -626,7 +627,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for crew operate, transfuse and give organ medicines.
 /// Updated for fires on tiles, spreading, sparks.
 /// Updated for fire extinguishers and crew who use them.
-const DEMO_CREW_HASH_3000: u64 = 9371653288737227514;
+/// Updated for The alarm, and orders to attack, hold and take up arms.
+const DEMO_CREW_HASH_3000: u64 = 5908434976541922334;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -868,6 +870,7 @@ fn load_old_version_fails_with_version_error() {
         docks: vec![],
         entities: vec![],
         activity: Default::default(),
+        alarm: false,
         system_map: Default::default(),
         input_buffer: vec![],
     };
