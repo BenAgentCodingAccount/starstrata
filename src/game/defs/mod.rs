@@ -31,6 +31,7 @@ use crate::game::world::TileKind;
 mod armor;
 mod blood_bag;
 mod characters;
+mod crops;
 mod encumbrance;
 mod fabricator;
 mod fire;
@@ -73,6 +74,7 @@ mod wrecks;
 pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
+pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
@@ -529,12 +531,14 @@ pub struct Defs {
     /// Pipes, tanks and pumps (`pipes.ron`,
     /// `signals.ron`).
     pub pipes: PipesDef,
+    /// What grows in trays (`crops.ron`, [`crate::game::farming`]).
+    pub crops: CropsDef,
     /// Signal wires (`signals.ron`).
     pub signals: SignalsDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 30] = [
+const BUILTIN: [(&str, &str); 31] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -626,6 +630,7 @@ const BUILTIN: [(&str, &str); 30] = [
         include_str!("../../../assets/defs/sectors.ron"),
     ),
     ("pipes.ron", include_str!("../../../assets/defs/pipes.ron")),
+    ("crops.ron", include_str!("../../../assets/defs/crops.ron")),
     (
         "signals.ron",
         include_str!("../../../assets/defs/signals.ron"),
@@ -658,7 +663,7 @@ impl Defs {
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`,
-    /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`).
+    /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -706,6 +711,7 @@ impl Defs {
             sectors: one("sectors.ron", &text)?,
             sensors: one("sensors.ron", &text)?,
             pipes: one("pipes.ron", &text)?,
+            crops: one("crops.ron", &text)?,
             signals: one("signals.ron", &text)?,
         };
         defs.validate()?;
@@ -789,6 +795,7 @@ impl Defs {
         self.validate_sectors()?;
         self.validate_sensors()?;
         self.validate_pipes()?;
+        self.validate_crops()?;
         self.validate_signals()?;
         self.validate_refining()?;
         self.validate_fabricator()?;

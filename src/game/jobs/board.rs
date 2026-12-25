@@ -51,6 +51,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         true => {
             let mut jobs = refuel_jobs(world, grids, &taken);
             jobs.extend(stock_jobs(world, grids, &taken));
+            jobs.extend(farm_jobs(world, grids, &taken));
             jobs
         }
         false => Vec::new(),
@@ -134,6 +135,21 @@ fn stock_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
         Some(JobKind::Stock { at, load })
     })
     .collect()
+}
+
+/// The player's trays with something to do at them, that nobody is at or
+/// has the job for.
+fn farm_jobs(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
+    let ready = crate::game::farming::ready_trays(world.resource::<Defs>(), grids);
+    if ready.is_empty() {
+        return Vec::new();
+    }
+    let worked: Vec<Position> = read::with::<WorkingOn>(world).map(|(_, w)| w.0).collect();
+    let open = ready
+        .into_iter()
+        .filter(|at| !worked.contains(at) && !has_site(world, *at))
+        .map(|tray| JobKind::Farm { tray });
+    open.filter(|job| !taken.contains(job)).collect()
 }
 
 /// Refineries on the player's grids that run and nobody is at or has the

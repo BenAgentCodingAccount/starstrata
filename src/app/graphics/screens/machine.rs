@@ -91,6 +91,11 @@ impl MachineScreen {
         if let MachineAct::Wire(set) = does {
             return cx.engine.set_wired(self.at, set);
         }
+        match does {
+            MachineAct::Sow(crop) => return cx.engine.sow(self.at, crop),
+            MachineAct::SowBeside => return cx.engine.sow_beside(self.at),
+            _ => {}
+        }
         let Some(player) = player_at(cx.engine) else {
             if let MachineAct::Switch(on) = does {
                 cx.engine.switch_machine(self.at, on);
@@ -98,7 +103,11 @@ impl MachineScreen {
             return;
         };
         let choice = match does {
-            MachineAct::Switch(_) | MachineAct::Set(_) | MachineAct::Wire(_) => MenuChoice::Use,
+            MachineAct::Switch(_)
+            | MachineAct::Set(_)
+            | MachineAct::Wire(_)
+            | MachineAct::Sow(_)
+            | MachineAct::SowBeside => MenuChoice::Use,
             MachineAct::Inject(reagent) => MenuChoice::SleeperInject(reagent),
         };
         if let Some(look) = cx.engine.look_at(self.at.x, self.at.y) {

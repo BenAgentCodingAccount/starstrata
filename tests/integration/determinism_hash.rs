@@ -385,7 +385,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for logic boxes.
 /// Updated for water.
 /// Updated for hunger.
-const DEMO_SCENE_HASH_1000: u64 = 15648216772983465109;
+/// Updated for crops.
+const DEMO_SCENE_HASH_1000: u64 = 9086295200290543755;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -614,7 +615,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for logic boxes.
 /// Updated for water.
 /// Updated for hunger.
-const DEMO_CREW_HASH_3000: u64 = 11069568691296371781;
+/// Updated for crops.
+const DEMO_CREW_HASH_3000: u64 = 12695627924503366319;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {
@@ -686,8 +688,8 @@ fn persist_ids_demo_scene_sequential_no_gaps() {
     let lying = LYING.len() + LYING_ON_SHUTTLE.len();
     assert_eq!(
         ids.len(),
-        5 + lying + 25 + 1 + units + carried,
-        "demo scene has 1 player + 4 crew + the items lying about + 25 reactors + the \
+        5 + lying + 27 + 1 + units + carried,
+        "demo scene has 1 player + 4 crew + the items lying about + 27 reactors + the \
          derelict's raider, its storage units, and the outfits and stock they hold"
     );
     for (i, id) in ids.iter().enumerate() {
@@ -825,8 +827,8 @@ fn save_load_demo_scene_preserves_entities_and_hash() {
         "what lies out on the station and the shuttle"
     );
     assert_eq!(
-        reactor_count, 25,
-        "19 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
+        reactor_count, 27,
+        "21 reactors on the station (engineering and the hall below), four on the shuttle, one on the outpost and one on the derelict"
     );
 
     // Verify hash matches

@@ -24,6 +24,7 @@ fn sheet(id: u64) -> SkillSheet {
             row(Skill::Construction, 3, Work::Build, 110, 55),
             row(Skill::Medicine, 1, Work::Surgery, 76, 0),
             row(Skill::Combat, 1, Work::Shooting, 80, 0),
+            row(Skill::Farming, 1, Work::Farm, 90, 0),
         ],
     }
 }
@@ -49,12 +50,12 @@ fn each_row_says_its_level_and_what_it_does() {
     }
     assert!(!view.chooses());
     assert!(chooser_rects(&view, WIN).is_empty());
-    // Four bars of ten segments each.
+    // Five bars of ten segments each.
     let panels = skills_elements(&view, WIN, None)
         .into_iter()
         .filter(|e| matches!(e, UiElement::Frame { rect, .. } if rect.h == 10))
         .count();
-    assert_eq!(panels, 40);
+    assert_eq!(panels, 50);
 }
 
 #[test]
@@ -71,7 +72,7 @@ fn each_skill_has_its_own_colour_in_its_name_and_bar() {
     let want = Skill::ALL.map(|s| (Ink::Skill(s), format!("{s:?}")));
     let said: Vec<_> = said.iter().map(|(i, w)| (*i, w.to_string())).collect();
     assert_eq!(said, want);
-    for (skill, filled) in Skill::ALL.into_iter().zip([4, 3, 1, 1]) {
+    for (skill, filled) in Skill::ALL.into_iter().zip([4, 3, 1, 1, 1]) {
         let color = Ink::Skill(skill).color();
         let bars = drawn
             .iter()

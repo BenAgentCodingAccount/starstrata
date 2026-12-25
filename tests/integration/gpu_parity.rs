@@ -24,7 +24,9 @@
 
 #![cfg(feature = "graphics")]
 
+use std::ops::{Deref, DerefMut};
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use starstrata::game::{Defs, GameEngine};
 use starstrata::render::atmos_colors::AtmosOverlayMode;
@@ -39,8 +41,30 @@ const W: u32 = 640;
 const H: u32 = 480;
 const BLOCK: u32 = 8;
 
-fn gpu() -> Option<OffscreenGpu> {
-    match OffscreenGpu::new() {
+/// A GPU of its own for one test at a time: opening several at once can
+/// lock up for good inside the driver.
+struct Gpu {
+    gpu: OffscreenGpu,
+    _turn: MutexGuard<'static, ()>,
+}
+
+impl Deref for Gpu {
+    type Target = OffscreenGpu;
+    fn deref(&self) -> &OffscreenGpu {
+        &self.gpu
+    }
+}
+
+impl DerefMut for Gpu {
+    fn deref_mut(&mut self) -> &mut OffscreenGpu {
+        &mut self.gpu
+    }
+}
+
+fn gpu() -> Option<Gpu> {
+    static TURN: Mutex<()> = Mutex::new(());
+    let turn = TURN.lock().unwrap_or_else(PoisonError::into_inner);
+    match OffscreenGpu::new().map(|gpu| Gpu { gpu, _turn: turn }) {
         Ok(gpu) => Some(gpu),
         Err(e) => {
             eprintln!("skipping GPU parity test: {e}");
@@ -491,7 +515,7 @@ fn a_frame_after_others_is_as_a_new_renderer_draws_it() {
     ];
     for (what, snapshot, camera) in frames {
         let kept = used.render(&mut assets, snapshot, camera).unwrap();
-        let mut new = gpu().expect("one opened before");
+        let mut new = OffscreenGpu::new().expect("one opened before");
         let fresh = new.render(&mut assets, snapshot, camera).unwrap();
         assert!(kept == fresh, "{what}");
     }

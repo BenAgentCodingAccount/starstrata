@@ -1,0 +1,62 @@
+// What grows in hydroponics trays (src/game/farming,
+// docs/design/farming.md). Read once when a new game starts and stored in
+// its save. A tray's power draw is in tiles.ron, how well people farm in
+// skills.ron (Farm), what food is worth in items.ron.
+//
+//   tray: what every tray and plant goes by; `_s` is seconds
+//     step_s:       between two steps of growing
+//     holds_ml:     water a tray holds, drawn from the pipe by it
+//     drinks_ml:    water a plant takes each step
+//     tend_from_s:  a plant wants seeing to this long after the last time
+//     neglected_s:  and ails from here (Untended)
+//     rots_s:       a ripe plant left this long rots (Rotting)
+//     least_pa:     too little air below this pressure (NoAir)
+//     cold_ck, hot_ck: hundredths of a kelvin (20 C is 29315)
+//     breathes:     carbon dioxide it turns into oxygen each step (a person
+//                   breathes out 8500 in as long)
+//     mends:        health of 1000 it gains a step with nothing wrong
+//     *_ticks:      how long each chore takes at a plain pace
+//   strains: what each thing wrong costs a step, of a health of 1000. With
+//            Dry, Dark, Cold, Hot or NoAir it does not grow either. Room for
+//            more here: a blight would be one
+//   crops: id (never reuse one), name, item (what is picked), gives (how
+//          many, in good health), grow_s, sprite (`_young` and `_ripe`
+//          pictures)
+(
+    tray: (
+        step_s: 5,
+        holds_ml: 60,
+        drinks_ml: 1,
+        tend_from_s: 600,
+        neglected_s: 1200,
+        rots_s: 900,
+        least_pa: 30000,
+        cold_ck: 27800,
+        hot_ck: 31800,
+        breathes: 800,
+        mends: 6,
+        plant_ticks: 40,
+        tend_ticks: 40,
+        harvest_ticks: 40,
+        clear_ticks: 30,
+    ),
+    strains: {
+        Dry: 5,
+        Untended: 3,
+        Dark: 2,
+        Cold: 10,
+        Hot: 10,
+        NoAir: 40,
+        Rotting: 4,
+    },
+    crops: [
+        (id: 1, name: "Potatoes", item: 118, gives: 3, grow_s: 1200, sprite: "tiles/crops/potato"),
+        (id: 2, name: "Wheat", item: 119, gives: 3, grow_s: 1080, sprite: "tiles/crops/wheat"),
+        (id: 3, name: "Tomatoes", item: 120, gives: 2, grow_s: 1080, sprite: "tiles/crops/tomato"),
+        (id: 4, name: "Carrots", item: 121, gives: 2, grow_s: 900, sprite: "tiles/crops/carrot"),
+        (id: 5, name: "Cabbages", item: 122, gives: 2, grow_s: 1020, sprite: "tiles/crops/cabbage"),
+        (id: 6, name: "Soybeans", item: 123, gives: 3, grow_s: 1200, sprite: "tiles/crops/soybean"),
+        (id: 7, name: "Chillies", item: 124, gives: 2, grow_s: 960, sprite: "tiles/crops/chilli"),
+        (id: 8, name: "Strawberries", item: 125, gives: 3, grow_s: 1320, sprite: "tiles/crops/strawberry"),
+    ],
+)

@@ -183,6 +183,7 @@ fn order_for(
             })
         }
         (JobKind::ManSensors { console }, _) => Some(PawnOrder::ManSensors(console)),
+        (JobKind::Farm { tray }, _) => Some(PawnOrder::Farm(tray)),
         (JobKind::WorkSite { site, at }, _) => {
             let site = world.get::<ConstructionSite>(by_id(world, site)?)?;
             Some(PawnOrder::Build {
@@ -263,7 +264,7 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
             })
         }
         JobKind::Eat { load } => load.count,
-        JobKind::WorkSite { .. } | JobKind::ManSensors { .. } => 0,
+        JobKind::WorkSite { .. } | JobKind::ManSensors { .. } | JobKind::Farm { .. } => 0,
     }
 }
 
@@ -307,6 +308,7 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
         JobKind::Eat { ref mut load } => (EATER_OWNER, (&mut load.count, &mut load.item)),
         JobKind::WorkSite { .. }
         | JobKind::ManSensors { .. }
+        | JobKind::Farm { .. }
         | JobKind::RefineOre { load: None, .. }
         | JobKind::Fabricate { load: None, .. } => return false,
     };
@@ -443,6 +445,7 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
         (
             JobKind::WorkSite { .. }
             | JobKind::ManSensors { .. }
+            | JobKind::Farm { .. }
             | JobKind::RefineOre { load: None, .. }
             | JobKind::Fabricate { load: None, .. },
             _,

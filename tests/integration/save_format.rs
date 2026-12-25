@@ -239,6 +239,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Fabricate { item: Some(6) },
         PlayerCommand::Stock { item: 7 },
         PlayerCommand::ManSensors,
+        PlayerCommand::Farm,
     ]
 }
 
@@ -371,7 +372,36 @@ fn sample_defs() -> starstrata::game::Defs {
             max: (3, 4),
         },
     };
+    use starstrata::game::defs::{CropDef, CropsDef, TrayDef};
     starstrata::game::Defs {
+        crops: CropsDef {
+            tray: TrayDef {
+                step_s: 5,
+                holds_ml: 60,
+                drinks_ml: 1,
+                tend_from_s: 600,
+                neglected_s: 1200,
+                rots_s: 900,
+                least_pa: 30_000,
+                cold_ck: 27_800,
+                hot_ck: 31_800,
+                breathes: 800,
+                mends: 6,
+                plant_ticks: 40,
+                tend_ticks: 41,
+                harvest_ticks: 42,
+                clear_ticks: 30,
+            },
+            strains: [(starstrata::game::farming::Strain::Dry, 5)].into(),
+            crops: vec![CropDef {
+                id: 1,
+                name: "Potatoes".to_string(),
+                item: 118,
+                gives: 3,
+                grow_s: 1200,
+                sprite: "tiles/crops/potato".to_string(),
+            }],
+        },
         signals: starstrata::game::defs::SignalsDef {
             button_ticks: 1,
             people_reach: 2,
@@ -821,6 +851,26 @@ fn sample_state() -> SimState {
                 mining: [((1, 3), 700)].into_iter().collect(),
                 turrets: [((1, 5), 7)].into_iter().collect(),
                 melters: [((6, 7), 1500)].into(),
+                trays: [(
+                    (7, 7),
+                    starstrata::game::farming::Tray {
+                        sow: Some(1),
+                        plant: Some(starstrata::game::farming::Plant {
+                            crop: 2,
+                            grown: 400,
+                            health: 800,
+                            untended: 60,
+                            ripe_for: 5,
+                            strains: vec![
+                                starstrata::game::farming::Strain::Dry,
+                                starstrata::game::farming::Strain::Rotting,
+                            ],
+                        }),
+                        water: 40,
+                        done: 300,
+                    },
+                )]
+                .into(),
                 refining: [(
                     (2, 5),
                     starstrata::game::refining::Refining {
@@ -1092,11 +1142,11 @@ fn sample_components() -> Vec<ComponentRecord> {
         ComponentRecord::Allegiance(starstrata::game::grid::GridOwner::Faction(2)),
         ComponentRecord::ItemCondition(40),
         ComponentRecord::Burning,
-        ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5])),
+        ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5, 6])),
         ComponentRecord::ReactorFault,
         ComponentRecord::Practice(starstrata::game::skills::Practice {
-            xp: [1, 20, 300, 0],
-            grew: [None, Some(7), Some(900), None],
+            xp: [1, 20, 300, 0, 5],
+            grew: [None, Some(7), Some(900), None, None],
         }),
     ]
 }
@@ -1120,6 +1170,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Fabricate { item: None, at },
         PawnOrder::Stock { item: 7, at },
         PawnOrder::ManSensors(at),
+        PawnOrder::Farm(at),
     ]
 }
 
@@ -1392,6 +1443,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 97: hunger: `Body::hunger` and `starved`, `food` in `items.ron`, `hunger` in
     // `medical.ron`, the `Eat` job, `Condition::weak`
     (97, 0xf76e304281a16959),
+    // 98: crops in hydroponics trays (`crops.ron`, `LevelRecord::trays`,
+    // items 118 to 125, trays draw power, the `Farm` command, order and
+    // job, `Skill::Farming`, `Work::Farm`).
+    (98, 0xc6a26cbd8f01bfb8),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

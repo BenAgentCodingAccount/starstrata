@@ -1,5 +1,5 @@
 //! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
-//! the player's grids (fuel for reactors, ice for melters, materials to bring to blueprints,
+//! the player's grids (fuel for reactors, ice for melters, crops to see to, materials to bring to blueprints,
 //! sites to work on, ore to refine, parts to make, then loose items to tidy onto stockpiles
 //! and, last, sensor consoles to man),
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
@@ -92,6 +92,9 @@ pub enum JobKind {
     /// Work at the sensor console at `console` for a while
     /// ([`crate::game::sensors`]).
     ManSensors { console: Position },
+    /// Plant, tend, pick or clear the tray at `tray`
+    /// ([`crate::game::farming`]).
+    Farm { tray: Position },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
     /// into its storage unit, or onto the floor.
@@ -135,7 +138,9 @@ impl JobKind {
             Self::HaulToBlueprint { source, .. }
             | Self::RefuelReactor { source, .. }
             | Self::HaulToStockpile { source, .. } => source,
-            Self::WorkSite { at, .. } | Self::ManSensors { console: at } => at,
+            Self::WorkSite { at, .. }
+            | Self::ManSensors { console: at }
+            | Self::Farm { tray: at } => at,
             Self::Stock { load, .. } | Self::Eat { load } => load.source,
             Self::RefineOre { refinery: at, load }
             | Self::Fabricate {
@@ -164,7 +169,7 @@ impl JobKind {
             Self::Fabricate { load, .. } => load.map(|l| (FABRICATOR_OWNER, l.item)),
             Self::Stock { load, .. } => Some((STOCKED_OWNER, load.item)),
             Self::Eat { load } => Some((EATER_OWNER, load.item)),
-            Self::WorkSite { .. } | Self::ManSensors { .. } => None,
+            Self::WorkSite { .. } | Self::ManSensors { .. } | Self::Farm { .. } => None,
         }
     }
 
@@ -178,7 +183,7 @@ impl JobKind {
                 load.map_or(0, |l| l.count)
             }
             Self::Stock { load, .. } | Self::Eat { load } => load.count,
-            Self::WorkSite { .. } | Self::ManSensors { .. } => 0,
+            Self::WorkSite { .. } | Self::ManSensors { .. } | Self::Farm { .. } => 0,
         }
     }
 
@@ -194,6 +199,7 @@ impl JobKind {
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
             Self::WorkSite { .. }
             | Self::ManSensors { .. }
+            | Self::Farm { .. }
             | Self::RefineOre { load: None, .. }
             | Self::Fabricate { load: None, .. } => JobStage::Work,
         }
@@ -279,8 +285,9 @@ fn may_start(world: &World, grids: &Grids, who: Entity, job: &JobKind) -> Option
             return None;
         }
     }
-    // Sitting at a console is no reason to put off the medbay.
-    if matches!(job, JobKind::ManSensors { .. }) && is_bleeding(world, who) {
+    // Sitting at a console or gardening is no reason to put off the medbay.
+    let can_wait = matches!(job, JobKind::ManSensors { .. } | JobKind::Farm { .. });
+    if can_wait && is_bleeding(world, who) {
         return None;
     }
     // Nor to a refinery whose fumes nobody has cleared.
@@ -313,6 +320,7 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         JobKind::RefuelReactor { .. } => Some(skills::Work::Refuel),
         JobKind::RefineOre { .. } => Some(skills::Work::Refine),
         JobKind::ManSensors { .. } => Some(skills::Work::Sensors),
+        JobKind::Farm { .. } => Some(skills::Work::Farm),
         JobKind::Fabricate { load: None, .. } => Some(skills::Work::Fabricate),
         JobKind::HaulToBlueprint { .. }
         | JobKind::HaulToStockpile { .. }

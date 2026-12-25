@@ -21,10 +21,12 @@ pub enum Skill {
     Construction,
     Medicine,
     Combat,
+    /// Growing and cooking food.
+    Farming,
 }
 
 /// How many skills there are.
-pub const SKILL_COUNT: usize = 4;
+pub const SKILL_COUNT: usize = 5;
 
 impl Skill {
     pub const ALL: [Skill; SKILL_COUNT] = [
@@ -32,6 +34,7 @@ impl Skill {
         Self::Construction,
         Self::Medicine,
         Self::Combat,
+        Self::Farming,
     ];
 
     /// Its place in [`Skill::ALL`].
@@ -66,10 +69,12 @@ pub enum Work {
     Treat,
     /// Shooting, for people nobody possesses: `rate` shrinks the aim error.
     Shooting,
+    /// Seeing to crops.
+    Farm,
 }
 
 impl Work {
-    pub const ALL: [Work; 11] = [
+    pub const ALL: [Work; 12] = [
         Self::Build,
         Self::Machines,
         Self::Deconstruct,
@@ -81,6 +86,7 @@ impl Work {
         Self::Surgery,
         Self::Treat,
         Self::Shooting,
+        Self::Farm,
     ];
 }
 

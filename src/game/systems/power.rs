@@ -406,15 +406,15 @@ mod tests {
         let status = engine.power_status();
         // One network: every room's cable run, joined through the corridor,
         // with engineering's reactor and, through the risers, the reactor
-        // hall's 18 below, and the decks' lights.
+        // hall's 20 below, and the decks' lights.
         assert_eq!(status.networks.len(), 1);
         let net = &status.networks[0];
-        assert_eq!(net.supply, 19 * 20);
+        assert_eq!(net.supply, 21 * 20);
         // The suit room's pump is off. 4 machines x 8, the telescope and passive radar (3 each), the active radar (4) and
         // two consoles x 2, the medbay's sleeper (6) and body scanner (4), two rechargers x 4,
         // the refinery (40), the fabricator (2), 19 air intakes and 11 vents x 1, two air
         // supplies x 8, the ice melter (3), an oxygen generator (2) (the decks' too), 54 wall lights here and 19 on
-        // the decks x 2.
+        // the decks x 2, and 21 hydroponics trays x 1.
         assert_eq!(
             net.demand,
             4 * 8
@@ -433,9 +433,10 @@ mod tests {
                 + 3
                 + 2
                 + (54 + 19) * 2
+                + 21
         );
-        assert_eq!((net.machines, net.powered_machines), (50, 49));
-        assert_eq!(status.powered.len(), 43);
+        assert_eq!((net.machines, net.powered_machines), (71, 70));
+        assert_eq!(status.powered.len(), 64);
         assert_eq!(
             status.powered_fixtures.len(),
             engine.tile_map().fixtures().len()

@@ -9,6 +9,7 @@ use bevy_ecs::entity::Entity;
 use super::{outline_element, LookScreen};
 use crate::game::construction::SiteAction;
 use crate::game::fabricator;
+use crate::game::farming::Chore;
 use crate::game::pawn_orders::{can_do, closest_first, OrderQueue, PawnOrder};
 use crate::game::refining;
 use crate::game::view::{OrderTile, TileItem};
@@ -314,6 +315,16 @@ impl Rows<'_> {
                 able: true,
                 choice: OrderChoice::SystemMap,
             });
+        }
+        if let Some(chore) = self.engine.farm_chore(tile.at) {
+            let label = match chore {
+                Chore::Harvest => "Pick the crop",
+                Chore::Clear => "Clear the tray",
+                Chore::Plant => "Plant the tray",
+                Chore::Tend => "Tend the crop",
+            };
+            let row = self.row(label.to_string(), "", PawnOrder::Farm(tile.at));
+            pages[0].rows.push(row);
         }
         if self.engine.console_is_ready(tile.at) {
             let order = PawnOrder::ManSensors(tile.at);

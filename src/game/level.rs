@@ -50,6 +50,9 @@ pub struct Level {
     /// The ice in each ice melter, as millilitres of water, by `(x, y)`
     /// ([`crate::game::pipes::water`]). Saved.
     pub melters: BTreeMap<(u16, u16), u32>,
+    /// The trays that grow something or are to, by `(x, y)`
+    /// ([`crate::game::farming`]). Saved.
+    pub trays: crate::game::farming::Trays,
     /// What each fabricator is to make and what is in it, by `(x, y)`
     /// ([`crate::game::fabricator`]). Saved.
     pub fabricators: crate::game::fabricator::Fabricators,
@@ -113,6 +116,7 @@ impl Level {
             turrets: BTreeMap::new(),
             refining: BTreeMap::new(),
             melters: BTreeMap::new(),
+            trays: BTreeMap::new(),
             fabricators: BTreeMap::new(),
             radars: BTreeMap::new(),
             fittings: BTreeMap::new(),

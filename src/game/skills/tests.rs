@@ -44,11 +44,11 @@ fn the_demo_s_people_start_with_their_role_s_levels() {
         .collect();
     let defs = engine.defs();
     let engineer = defs.skills.starting(Who::Crew, Some(CrewRole::Engineer));
-    assert_eq!(engineer, [4, 3, 1, 1]);
+    assert_eq!(engineer, [4, 3, 1, 1, 1]);
     let quartermaster = defs
         .skills
         .starting(Who::Crew, Some(CrewRole::Quartermaster));
-    assert_eq!(quartermaster, [1, 2, 1, 2]);
+    assert_eq!(quartermaster, [1, 2, 1, 2, 4]);
     assert_eq!(found.iter().filter(|&&s| s == engineer).count(), 2);
     assert_eq!(found.iter().filter(|&&s| s == quartermaster).count(), 2);
     let player = engine.player().unwrap();
@@ -61,8 +61,8 @@ fn the_closer_one_below_the_least_level_is_passed_over() {
     let mut engine = engine_with_test_room();
     engine.release_player();
     // Machines want Engineering 2: the near one has 1, the far one 4.
-    let near = worker(&mut engine, (5, 3), [1, 1, 1, 1]);
-    let far = worker(&mut engine, (8, 8), [4, 1, 1, 1]);
+    let near = worker(&mut engine, (5, 3), [1, 1, 1, 1, 0]);
+    let far = worker(&mut engine, (8, 8), [4, 1, 1, 1, 0]);
     let machine = site(&mut engine, (5, 4), SiteAction::Build(Structure::Machine));
     assert!(!can_take_job(&engine.ecs, engine.grids(), near, &machine));
     assert!(can_take_job(&engine.ecs, engine.grids(), far, &machine));
@@ -76,8 +76,8 @@ fn of_two_as_close_the_more_skilled_goes() {
     let mut engine = engine_with_test_room();
     engine.release_player();
     // Both two steps from the wall's site; the second-made is better.
-    let worse = worker(&mut engine, (3, 2), [1, 1, 1, 1]);
-    let better = worker(&mut engine, (7, 2), [1, 5, 1, 1]);
+    let worse = worker(&mut engine, (3, 2), [1, 1, 1, 1, 0]);
+    let better = worker(&mut engine, (7, 2), [1, 5, 1, 1, 0]);
     let wall = site(&mut engine, (5, 2), SiteAction::Build(Structure::Wall));
     engine.tick();
     assert_eq!(job(&engine, better), Some(wall));
@@ -92,7 +92,7 @@ fn the_possessed_work_two_to_three_times_a_plain_worker() {
         engine
             .ecs
             .entity_mut(player)
-            .insert(Skills([0, level, 0, 0]));
+            .insert(Skills([0, level, 0, 0, 0]));
         crate::game::test_support::give(&mut engine, player, 4, 1);
         let action = SiteAction::Build(Structure::Wall);
         engine.enqueue(PlayerCommand::PlaceSite { action });
@@ -108,7 +108,10 @@ fn the_possessed_work_two_to_three_times_a_plain_worker() {
     // Left to themselves, the same person goes at their own rate.
     let mut engine = engine_with_test_room();
     let player = engine.player().unwrap();
-    engine.ecs.entity_mut(player).insert(Skills([0, 4, 0, 0]));
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(Skills([0, 4, 0, 0, 0]));
     let possessed = rate(&engine.ecs, player, Work::Build);
     engine.release_player();
     let own = rate(&engine.ecs, player, Work::Build);
@@ -118,7 +121,7 @@ fn the_possessed_work_two_to_three_times_a_plain_worker() {
 #[test]
 fn the_failure_roll_is_the_same_from_the_same_seed() {
     let mut engine = engine_with_test_room();
-    let who = worker(&mut engine, (2, 2), [0, 0, 0, 0]);
+    let who = worker(&mut engine, (2, 2), [0, 0, 0, 0, 0]);
     let rolls = |engine: &mut GameEngine| -> Vec<bool> {
         engine.ecs.insert_resource(SimRng::new(42));
         (0..200)
@@ -166,8 +169,8 @@ fn a_failed_finish_loses_half_the_work_and_says_so() {
 #[test]
 fn a_better_shot_aims_closer() {
     let mut engine = engine_with_test_room();
-    let poor = worker(&mut engine, (2, 2), [0, 0, 0, 0]);
-    let good = worker(&mut engine, (3, 2), [0, 0, 0, 8]);
+    let poor = worker(&mut engine, (2, 2), [0, 0, 0, 0, 0]);
+    let good = worker(&mut engine, (3, 2), [0, 0, 0, 8, 0]);
     let base = engine.defs().handling.ai.aim_error;
     let error = |who| crate::game::ai::shoot::aim_error(&engine.ecs, who);
     assert!(error(poor) > base && error(good) < base);
@@ -183,14 +186,20 @@ fn a_better_shot_aims_closer() {
 fn a_save_keeps_everyone_s_skills() {
     let mut engine = GameEngine::new_demo_scene();
     let player = engine.player().unwrap();
-    engine.ecs.entity_mut(player).insert(Skills([9, 8, 7, 6]));
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(Skills([9, 8, 7, 6, 0]));
     let loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
     assert_eq!(loaded.canonical_hash(), engine.canonical_hash());
     let theirs = loaded
         .player()
         .and_then(|p| loaded.ecs.get::<Skills>(p).copied());
-    assert_eq!(theirs, Some(Skills([9, 8, 7, 6])));
+    assert_eq!(theirs, Some(Skills([9, 8, 7, 6, 0])));
     let before = engine.canonical_hash();
-    engine.ecs.entity_mut(player).insert(Skills([9, 8, 7, 5]));
+    engine
+        .ecs
+        .entity_mut(player)
+        .insert(Skills([9, 8, 7, 5, 0]));
     assert_ne!(engine.canonical_hash(), before, "skills are in the hash");
 }

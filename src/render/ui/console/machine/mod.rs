@@ -24,6 +24,10 @@ pub enum MachineAct {
     Set(SetFitting),
     /// Set what is on a signal wire.
     Wire(SetWired),
+    /// Have a tray grow this crop, or nothing.
+    Sow(Option<u16>),
+    /// Have the trays joined to it grow the same.
+    SowBeside,
 }
 
 /// What of the console is at a pixel.

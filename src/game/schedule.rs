@@ -76,6 +76,7 @@ pub(crate) fn default_schedule() -> Schedule {
                 crate::game::fabricator::tend_system,
                 crate::game::stocking::stock_system,
                 crate::game::sensors::tend_system,
+                crate::game::farming::tend_system,
             )
                 .chain(),
             // Debug boarding (F7) runs right after movement, before work.
@@ -89,7 +90,7 @@ pub(crate) fn default_schedule() -> Schedule {
             // What this tick's collisions did to the tiles they hit.
             tile_damage_system,
             work_system,
-            // What signal wires switch, then power, then mining modules, refineries, fabricators, sensors, life support and pumps on the tiles that got it, then what
+            // What signal wires switch, then power, then mining modules, refineries, fabricators, sensors, life support, pumps and crops on the tiles that got it, then what
             // goes wrong with a reactor under load.
             (
                 crate::game::signals::signals_system,
@@ -100,6 +101,7 @@ pub(crate) fn default_schedule() -> Schedule {
                 crate::game::sensors::sensor_system,
                 crate::game::atmosphere::life_support::life_support_system,
                 crate::game::pipes::pipes_system,
+                crate::game::farming::farming_system,
                 crate::game::power::fault::fault_system,
             )
                 .chain(),

@@ -7,7 +7,7 @@
 //! each item's worn and held pictures ([`gear`]), then each wall fixture
 //! lit and dark ([`fixtures`]), then the effects of shots ([`effects`]),
 //! then the system map's icons ([`map_icons`]),
-//! then what is laid over tiles ([`coats`]), then the blueprints'
+//! then what is laid over tiles ([`coats`]) and grows in trays ([`crops`]), then the blueprints'
 //! ([`ghosts`]), then floor paint's ([`paint`]).
 //! The snapshot ([`SpriteRegistry::id`]) and the loader
 //! ([`SpriteRegistry::entries`]) count the same way, so the same `Defs`
@@ -20,6 +20,7 @@ use crate::game::view::ThingKind;
 use crate::render::snapshot::SpriteId;
 
 mod coats;
+mod crops;
 mod effects;
 mod fixtures;
 mod gear;
@@ -217,6 +218,7 @@ impl<'a> SpriteRegistry<'a> {
         self.push_effect_entries(&mut out);
         self.push_map_icon_entries(&mut out);
         self.push_coat_entries(&mut out);
+        self.push_crop_entries(&mut out);
         self.push_ghost_entries(&mut out);
         self.push_paint_entries(&mut out);
         out.retain(|e| !e.key.is_empty());

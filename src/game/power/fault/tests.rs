@@ -88,7 +88,7 @@ fn a_fault_needs_a_running_loaded_reactor_and_is_rarer_near_an_engineer() {
     assert_eq!(chance(&mut engine, reactor), alone);
     spawn_crew_at(&mut engine, 2, 9);
     let who = crew_entity_at(&mut engine, 2, 9).unwrap();
-    engine.ecs.entity_mut(who).insert(Skills([4, 0, 0, 0]));
+    engine.ecs.entity_mut(who).insert(Skills([4, 0, 0, 0, 0]));
     assert_eq!(chance(&mut engine, reactor), alone / 5);
     // Nothing drawn: no strain, no fault.
     let map = &mut engine.base_level_mut().tile_map;

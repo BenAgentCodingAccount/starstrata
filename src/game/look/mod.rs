@@ -207,6 +207,8 @@ pub struct TileLook {
     pub mining: Option<LookMining>,
     /// What a refinery is doing, in words.
     pub refining: Option<String>,
+    /// What grows in a tray, in words.
+    pub growing: Option<String>,
     /// What a fabricator is doing, in words.
     pub fabricating: Option<String>,
     /// What a hull sensor or a sensor console there is doing, in words.
@@ -403,6 +405,7 @@ impl GameEngine {
         });
         let refining = crate::game::refining::status(self.grids(), defs, at);
         let refining = refining.map(|status| status.label(defs));
+        let growing = crate::game::farming::label(defs, level, (x, y));
         let fabricating = crate::game::fabricator::status(self.grids(), defs, at);
         let fabricating = fabricating.map(|status| status.label(defs));
         let sensing = crate::game::sensors::status(&self.ecs, self.grids(), at);
@@ -467,6 +470,7 @@ impl GameEngine {
             battery: battery.filter(|_| !roof),
             mining: mining.filter(|_| !roof),
             refining: refining.filter(|_| !roof),
+            growing: growing.filter(|_| !roof),
             fabricating: fabricating.filter(|_| !roof),
             sensing: sensing.filter(|_| !roof),
             decoration,

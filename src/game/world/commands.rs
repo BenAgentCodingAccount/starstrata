@@ -176,6 +176,8 @@ pub enum PlayerCommand {
     Stock { item: u64 },
     /// Work at the sensor console faced (`crate::game::sensors`).
     ManSensors,
+    /// See to the crops in the tray faced (`crate::game::farming`).
+    Farm,
 }
 
 /// Queued request to move the player one tile, resolved on the next tick.

@@ -101,6 +101,8 @@ pub enum MachineIs {
         next: Option<Option<u8>>,
         most_kpa: u32,
     },
+    /// A hydroponics tray.
+    Tray(super::farming::TrayView),
     Bed {
         patient: Option<Patient>,
         /// What it injects, with each one's name: a sleeper.
@@ -179,6 +181,10 @@ impl GameEngine {
                 let view = super::signals::wired(self, at)?;
                 (defs.tile(kind).name.clone(), MachineIs::Wired(view))
             }
+            (None, TileKind::Hydroponics) => {
+                let is = MachineIs::Tray(super::farming::tray(defs, level, (x, y)));
+                (defs.tile(kind).name.clone(), is)
+            }
             (None, TileKind::Sleeper | TileKind::BodyScanner) => {
                 let sleeper = &defs.medical.sleeper.reagents;
                 let gives = sleeper.iter().filter(|_| kind == TileKind::Sleeper);
@@ -219,7 +225,8 @@ impl GameEngine {
         let loads = |i| refining::takes(&self.ecs, self.grids(), at, i);
         let puts_in = hand.is_some_and(|i| fuels(i) > 0 || loads(i) > 0);
         let site = crate::game::workplace::has_site(&self.ecs, at);
-        let busy = puts_in || refining::is_ready(self.grids(), at) || site;
+        let chore = crate::game::farming::chore_at(self.defs(), self.grids(), at);
+        let busy = puts_in || refining::is_ready(self.grids(), at) || chore.is_some() || site;
         (access.reaches((x, y), here.xy()) && !busy).then_some(at)
     }
 

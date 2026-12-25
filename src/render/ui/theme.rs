@@ -83,6 +83,7 @@ pub const SITE: Rgba = (176, 236, 170, 255);
 /// The skills' own colours; Medicine has [`MEDICINE`], Combat [`WEAPON`].
 pub const ENGINEERING: Rgba = (244, 206, 116, 255);
 pub const CONSTRUCTION: Rgba = (180, 200, 120, 255);
+pub const FARMING: Rgba = (158, 226, 118, 255);
 /// Air to breathe and what carries it.
 pub const AIR: Rgba = (128, 220, 246, 255);
 /// Hotter than is good for anyone, and colder.

@@ -222,11 +222,12 @@ pub fn clear_stockpiles(engine: &mut GameEngine) {
 }
 
 /// Everything on the system map is known, so nobody sits at a sensor
-/// console: for tests of crew with nothing to do.
+/// console, and nothing grows in the trays: for tests of crew with nothing to do.
 pub fn know_every_site(engine: &mut GameEngine) {
     for site in &mut engine.sector_map_mut().sites {
         site.resolve();
     }
+    engine.base_level_mut().trays.clear();
 }
 
 /// The crew, by `PersistId`, but for whoever the game starts in.
