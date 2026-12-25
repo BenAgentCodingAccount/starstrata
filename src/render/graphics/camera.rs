@@ -30,6 +30,8 @@ pub struct Camera {
     zoom: f32,
     viewport_width: u32,
     viewport_height: u32,
+    /// Screen pixels to one of the camera's (see [`Self::scale`]).
+    scale: f32,
     /// Cosine and sine of the turn (clockwise, y down).
     cos: f32,
     sin: f32,
@@ -45,9 +47,25 @@ impl Camera {
             zoom: 1.0,
             viewport_width,
             viewport_height,
+            scale: 1.0,
             cos: 1.0,
             sin: 0.0,
         }
+    }
+
+    /// Screen pixels to each pixel of the viewport, in which the UI and the
+    /// mouse are given too: 1 unless the menus are drawn larger or smaller.
+    pub fn scale(&self) -> f32 {
+        self.scale
+    }
+
+    /// See a `width` x `height` pixel screen at `scale` ([`Self::scale`]),
+    /// the world as large on it as before.
+    pub fn set_screen(&mut self, (width, height): (u32, u32), scale: f32) {
+        let room = |v: u32| ((v as f32 / scale) as u32).max(1);
+        self.set_viewport(room(width), room(height));
+        self.set_zoom(self.zoom * self.scale / scale);
+        self.scale = scale;
     }
 
     /// Turn the view by binary angle `angle` (65536 a whole turn,
@@ -247,6 +265,17 @@ impl Camera {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scaled_screen_shows_the_world_as_large() {
+        let mut cam = Camera::new(1920, 1080);
+        cam.set_zoom(64.0);
+        cam.set_screen((1920, 1080), 1.25);
+        assert_eq!(cam.viewport(), (1536, 864));
+        assert_eq!(cam.zoom() * cam.scale(), 64.0);
+        cam.set_screen((1920, 1080), 1.0);
+        assert_eq!((cam.viewport(), cam.zoom()), ((1920, 1080), 64.0));
+    }
 
     #[test]
     fn a_turned_view_maps_both_ways_and_pans_along_the_screen() {

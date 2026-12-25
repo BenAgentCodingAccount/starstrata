@@ -7,13 +7,13 @@ use starstrata::game::GameEngine;
 use starstrata::launcher::named_saves::{list_saves, named_save_path, saves_dir};
 use starstrata::launcher::options::Options;
 use starstrata::launcher::save_system::{load_game, save_game};
-use starstrata::render::graphics::native;
-use starstrata::render::ui::{EscapeEffect, EscapeMenu, UiElement};
+use starstrata::render::ui::{EscapeEffect, EscapeMenu, UiElement, ViewSettings};
 use starstrata::render::{RenderBackend, StarstrataInput};
 
-use super::glue::{load_graphics_assets, start_camera, zoom_with};
+use super::glue::{load_graphics_assets, start_camera};
 use super::screens::{as_key, Cx, Outcome, Screen};
 use super::state::UiState;
+use super::ui_scale;
 use crate::app::winit_input::{help_lines, WinitInputHandler};
 
 /// Open the escape menu (pausing the game): its controls page built from
@@ -22,7 +22,7 @@ pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
     handler.release_held_movement();
     let saves = saves_on_disk(ui);
     ui.screens.push(EscapeMenu::open(
-        ui.start_zoom,
+        ui.settings,
         help_lines(),
         saves,
         ui.save_name.clone(),
@@ -33,7 +33,7 @@ pub(super) fn open(handler: &mut WinitInputHandler, ui: &mut UiState) {
 pub(super) fn open_load(ui: &mut UiState) {
     let saves = saves_on_disk(ui);
     ui.screens.push(EscapeMenu::open_load(
-        ui.start_zoom,
+        ui.settings,
         help_lines(),
         saves,
         ui.save_name.clone(),
@@ -76,8 +76,8 @@ impl Screen for EscapeMenu {
             EscapeEffect::None => Outcome::Stay,
             EscapeEffect::Resume => Outcome::Close,
             EscapeEffect::Quit => Outcome::Quit,
-            EscapeEffect::StartZoom(percent) => {
-                set_start_zoom(percent, cx.backend, cx.ui);
+            EscapeEffect::View(view) => {
+                set_view(view, cx.backend, cx.ui);
                 Outcome::Stay
             }
             EscapeEffect::Save { name, then_quit } => save(&name, then_quit, cx.engine, cx.ui),
@@ -98,11 +98,14 @@ impl Screen for EscapeMenu {
     }
 }
 
-/// Keep the start zoom in the options file and show it now.
-fn set_start_zoom(percent: u32, backend: &mut RenderBackend, ui: &mut UiState) {
-    ui.start_zoom = percent;
-    zoom_with(backend, |_| native::zoom_at(percent));
-    if let Err(e) = Options::save_start_zoom(&ui.options_path, percent) {
+/// Keep the settings in the options file and show a new start zoom now (the
+/// menus follow by themselves, [`ui_scale::follow`]).
+fn set_view(view: ViewSettings, backend: &mut RenderBackend, ui: &mut UiState) {
+    let was = std::mem::replace(&mut ui.settings, view);
+    if view.start_zoom != was.start_zoom {
+        ui_scale::start_zoom(backend, ui);
+    }
+    if let Err(e) = Options::save_view(&ui.options_path, view.start_zoom, view.menu_size) {
         ui.say(format!("Could not save settings: {e}"));
     }
 }

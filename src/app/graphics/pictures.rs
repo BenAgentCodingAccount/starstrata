@@ -13,7 +13,6 @@ use starstrata::game::world::{Position, TileKind};
 use starstrata::render::graphics::frame::{draw_frame_cpu, RenderAssets};
 use starstrata::render::graphics::framebuffer::FrameBuffer;
 use starstrata::render::graphics::gpu::OffscreenGpu;
-use starstrata::render::graphics::native;
 use starstrata::render::graphics::ui_draw::element_menu_layout;
 use starstrata::render::graphics::GraphicsRenderer;
 use starstrata::render::graphics_errors::GraphicsError;
@@ -24,8 +23,13 @@ use starstrata::render::{RenderTarget, StarstrataInput as I};
 
 use super::*;
 
-/// The sizes: filling a 2560 x 1440 screen, as the game opens, and small.
-const SIZES: [(u32, u32); 2] = [(2560, 1369), (1280, 720)];
+/// The sizes, and Windows' scaling: filling a 2560 x 1440 screen, as the
+/// game opens; filling a 1080p one with everything a quarter larger; small.
+const SIZES: [((u32, u32), f32); 3] = [
+    ((2560, 1369), 1.0),
+    ((1920, 1010), 1.25),
+    ((1280, 720), 1.0),
+];
 
 /// Pipes in engineering, seen from the free camera: a pump filling a tank
 /// through a valve, more layers beside them.
@@ -142,7 +146,8 @@ impl Offscreen {
     /// came up: RGBA bytes.
     fn picture(&mut self, snapshot: &RenderSnapshot, gpu: Option<&mut OffscreenGpu>) -> Vec<u8> {
         let Some(gpu) = gpu else {
-            let mut fb = FrameBuffer::new(self.size.0, self.size.1).unwrap();
+            let (w, h) = self.camera.viewport();
+            let mut fb = FrameBuffer::new(w, h).unwrap();
             draw_frame_cpu(&mut self.assets, snapshot, &self.camera, &mut fb).unwrap();
             return fb.as_bytes().to_vec();
         };
@@ -168,11 +173,15 @@ impl GraphicsRenderer for Offscreen {
     }
 
     fn width(&self) -> u32 {
-        self.size.0
+        self.camera.viewport().0
     }
 
     fn height(&self) -> u32 {
-        self.size.1
+        self.camera.viewport().1
+    }
+
+    fn set_ui_scale(&mut self, scale: f32) {
+        self.camera.set_screen(self.size, scale);
     }
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
@@ -203,11 +212,11 @@ impl RenderTarget for Offscreen {
     }
 
     fn width(&self) -> u32 {
-        self.size.0
+        self.camera.viewport().0
     }
 
     fn height(&self) -> u32 {
-        self.size.1
+        self.camera.viewport().1
     }
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
@@ -256,7 +265,12 @@ impl Shown {
 
     /// The demo as it starts, someone possessed; without `sprites` only the
     /// font is loaded.
-    pub fn new((w, h): (u32, u32), sprites: bool) -> Self {
+    pub fn new(size: (u32, u32), sprites: bool) -> Self {
+        Self::scaled(size, 1.0, sprites)
+    }
+
+    /// [`Self::new`] on a monitor Windows scales by `windows`.
+    pub fn scaled((w, h): (u32, u32), windows: f32, sprites: bool) -> Self {
         let mut engine = GameEngine::new_demo_scene();
         engine.tick();
         let offscreen = Offscreen {
@@ -272,14 +286,15 @@ impl Shown {
             let renderer = glue::graphics_renderer(&mut backend).unwrap();
             renderer.assets_mut().load_font(font).unwrap();
         }
-        glue::zoom_with(&mut backend, |_| native::zoom_at(100));
-        glue::start_camera(&mut backend, &engine);
         let dir = tempfile::tempdir().unwrap();
-        let ui = UiState {
+        let mut ui = UiState {
             options_path: dir.path().join("starstrata.toml"),
-            start_zoom: 100,
+            windows_scale: windows,
             ..UiState::default()
         };
+        ui_scale::follow((w, h), windows, &mut backend, &mut ui);
+        ui_scale::start_zoom(&mut backend, &ui);
+        glue::start_camera(&mut backend, &engine);
         Self {
             engine,
             backend,
@@ -1048,7 +1063,9 @@ const SCENES: [Scene; 79] = [
     }),
     ("escape-load", |s| {
         let saves = (0..40).map(|i| format!("Station {i}")).collect();
-        let menu = starstrata::render::ui::EscapeMenu::open_load(12, vec![], saves, "".into());
+        let settings = s.ui.settings;
+        let menu =
+            starstrata::render::ui::EscapeMenu::open_load(settings, vec![], saves, "".into());
         s.ui.screens.push(menu);
     }),
     ("dead", |s| {
@@ -1163,11 +1180,11 @@ const SCENES: [Scene; 79] = [
 /// Draw one window at one size; what is wrong with it.
 fn check(
     (name, set_up): Scene,
-    size: (u32, u32),
+    (size, windows): ((u32, u32), f32),
     folder: Option<&Path>,
     gpu: Option<&mut OffscreenGpu>,
 ) -> Vec<String> {
-    let mut shown = Shown::new(size, folder.is_some());
+    let mut shown = Shown::scaled(size, windows, folder.is_some());
     set_up(&mut shown);
     let drawn = shown.compose();
     if let Some(folder) = folder {

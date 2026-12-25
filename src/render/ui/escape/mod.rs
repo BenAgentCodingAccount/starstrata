@@ -12,6 +12,27 @@ mod saves;
 /// What the start zoom can be, in percent of the art's own size: at 100 it
 /// is drawn dot for dot.
 pub const START_ZOOMS: [u32; 7] = [50, 75, 100, 125, 150, 200, 300];
+/// What the menu size can be, in percent of the size Windows shows things
+/// at.
+pub const MENU_SIZES: [u32; 8] = [75, 90, 100, 110, 125, 150, 175, 200];
+
+/// How large things are shown, as set on the settings page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ViewSettings {
+    /// The zoom a game starts at: one of [`START_ZOOMS`].
+    pub start_zoom: u32,
+    /// How large the menus are: one of [`MENU_SIZES`].
+    pub menu_size: u32,
+}
+
+impl Default for ViewSettings {
+    fn default() -> Self {
+        Self {
+            start_zoom: 100,
+            menu_size: 100,
+        }
+    }
+}
 
 /// A page of the escape menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,8 +59,8 @@ pub enum EscapeEffect {
     Resume,
     /// Quit the game without saving.
     Quit,
-    /// The start zoom changed to this many percent: keep it.
-    StartZoom(u32),
+    /// The settings changed to these: keep them.
+    View(ViewSettings),
     /// Save the game under `name` (a valid save name), then quit if
     /// `then_quit`.
     Save {
@@ -55,8 +76,8 @@ pub enum EscapeEffect {
 pub struct EscapeMenu {
     pub page: EscapePage,
     pub menu: MenuState,
-    /// The zoom a game starts at, in percent (the setting).
-    pub start_zoom: u32,
+    /// The settings page's.
+    pub view: ViewSettings,
     /// The controls page's lines, built from the key bindings by the caller.
     help: Vec<String>,
     /// The existing saves' names, newest first, read by the caller.
@@ -73,11 +94,11 @@ impl EscapeMenu {
     /// Open on the main page with Resume selected. `saves` lists the
     /// existing saves, newest first; `name` starts the save page's field
     /// (the name last saved or loaded, or empty).
-    pub fn open(start_zoom: u32, help: Vec<String>, saves: Vec<String>, name: String) -> Self {
+    pub fn open(view: ViewSettings, help: Vec<String>, saves: Vec<String>, name: String) -> Self {
         let mut menu = Self {
             page: EscapePage::Main,
             menu: MenuState::new(0),
-            start_zoom,
+            view,
             help,
             saves,
             name,
@@ -90,8 +111,13 @@ impl EscapeMenu {
 
     /// Open on the load page, its list of saves (the death screen's "Load
     /// save"). Esc goes up to the main page as usual.
-    pub fn open_load(start_zoom: u32, help: Vec<String>, saves: Vec<String>, name: String) -> Self {
-        let mut menu = Self::open(start_zoom, help, saves, name);
+    pub fn open_load(
+        view: ViewSettings,
+        help: Vec<String>,
+        saves: Vec<String>,
+        name: String,
+    ) -> Self {
+        let mut menu = Self::open(view, help, saves, name);
         menu.go(EscapePage::LoadList, 0);
         menu
     }

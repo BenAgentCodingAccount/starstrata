@@ -67,14 +67,6 @@ pub(super) fn camera(backend: &mut RenderBackend) -> Option<&mut Camera> {
     graphics_renderer(backend).map(|r| r.camera_mut())
 }
 
-/// Set the zoom to `f(current zoom)`; the update step then keeps it within
-/// the camera mode's limits.
-pub(super) fn zoom_with(backend: &mut RenderBackend, f: impl FnOnce(f32) -> f32) {
-    if let Some(cam) = camera(backend) {
-        cam.set_zoom(f(cam.zoom()));
-    }
-}
-
 /// Start the camera for a game just begun or loaded ([`camera_mode::start`]).
 pub(super) fn start_camera(backend: &mut RenderBackend, engine: &GameEngine) {
     if let Some(cam) = camera(backend) {

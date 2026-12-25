@@ -27,8 +27,15 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
   its drawing and its hit test use.
 - **Order:** the readout, bar and panels first, then an open screen over them
   all, then messages.
-- **Sizes:** everything fits in 1280x720. `src/app/graphics/pictures.rs` draws
-  every window at 1280x720 and 2176x1224 and fails if one is off the window or
+- **Size on the screen:** the UI, the mouse and the camera are all in *UI
+  pixels*, which only the renderer turns into the screen's (`Camera::scale`),
+  drawing text at its real size. They are as large as Windows shows things,
+  times the "Menu size" setting, and smaller when a window has under 1280x720
+  of them (`app/graphics/ui_scale.rs`). So never scale a layout by the window.
+  The CPU renderer always draws them at 1.
+- **Room:** everything fits in 1280x720. `src/app/graphics/pictures.rs` draws
+  every window at 1280x720, at 2560x1369 and with everything a quarter larger
+  at 1920x1010, and fails if one is off the window or
   a label is cut. To look at them:
 
   ```
@@ -75,7 +82,7 @@ lines, little glow. Consoles are the loud one ("Consoles", below).
 A ship's or a station's computer opens as a console: light on dark glass, thin
 lines and cut corners, blue for what is there and orange for what is on, moves
 or is the thing to do (`src/render/ui/console/`). `Deck` has the parts: panes,
-readings, meters, buttons. It grows with the window, by up to half.
+readings, meters, buttons. Its words are as large as other windows'.
 
 - **`Shape`** (`shape.rs`) is what glows: plates, dials, lines, meters. Each is
   one quad, worked out pixel by pixel in `graphics/gpu/shape.wgsl`, and its

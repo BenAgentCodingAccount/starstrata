@@ -55,9 +55,17 @@ pub struct Options {
     /// it dot for dot (set in the escape menu's Settings).
     #[serde(default = "default_start_zoom")]
     pub start_zoom: u32,
+    /// How large the menus are, in percent of the size Windows shows things
+    /// at (set there too).
+    #[serde(default = "default_menu_size")]
+    pub menu_size: u32,
     /// What the resource readout shows (set in its menu). A table: last.
     #[serde(default)]
     pub resources: ResourcePrefs,
+}
+
+fn default_menu_size() -> u32 {
+    100
 }
 
 fn default_start_zoom() -> u32 {
@@ -86,6 +94,7 @@ impl Default for Options {
             tile_size_px: default_tile_size_px(),
             software_render: false,
             start_zoom: default_start_zoom(),
+            menu_size: default_menu_size(),
             resources: ResourcePrefs::default(),
         }
     }
@@ -152,8 +161,10 @@ impl Options {
     /// Set the start zoom in the options file at `path`, keeping its other
     /// options as written there (not as overridden on the command line).
     /// A missing file is created with the defaults.
-    pub fn save_start_zoom(path: &Path, percent: u32) -> std::io::Result<()> {
-        Self::change(path, |options| options.start_zoom = percent)
+    pub fn save_view(path: &Path, start_zoom: u32, menu_size: u32) -> std::io::Result<()> {
+        Self::change(path, |options| {
+            (options.start_zoom, options.menu_size) = (start_zoom, menu_size)
+        })
     }
 
     /// Set what the resource readout shows, the same way.
@@ -204,6 +215,7 @@ mod tests {
             tile_size_px: 64,
             software_render: true,
             start_zoom: 150,
+            menu_size: 125,
             resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
@@ -244,6 +256,7 @@ mod tests {
             tile_size_px: 128,
             software_render: false,
             start_zoom: 100,
+            menu_size: 100,
             resources: ResourcePrefs::default(),
         };
         options.save(&path).unwrap();
@@ -252,13 +265,13 @@ mod tests {
     }
 
     #[test]
-    fn save_start_zoom_keeps_the_files_other_options() {
+    fn save_view_keeps_the_files_other_options() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("starstrata.toml");
         std::fs::write(&path, "tick_rate = 30\n").unwrap();
-        Options::save_start_zoom(&path, 150).unwrap();
+        Options::save_view(&path, 150, 125).unwrap();
         let loaded = Options::load_from(&path).unwrap();
-        assert_eq!(loaded.start_zoom, 150);
+        assert_eq!((loaded.start_zoom, loaded.menu_size), (150, 125));
         assert_eq!(loaded.tick_rate, 30);
         // An old file without the setting gets the default.
         std::fs::write(&path, "tick_rate = 30\n").unwrap();
@@ -278,7 +291,7 @@ mod tests {
         resources.toggle_category(ResourceGroup::Medical);
         resources.cycle_item(4);
         Options::save_resources(&path, &resources).unwrap();
-        Options::save_start_zoom(&path, 150).unwrap();
+        Options::save_view(&path, 150, 125).unwrap();
         let loaded = Options::load_from(&path).unwrap();
         assert_eq!(loaded.resources, resources);
         assert_eq!((loaded.tick_rate, loaded.start_zoom), (30, 150));

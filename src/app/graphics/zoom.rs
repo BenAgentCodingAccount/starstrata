@@ -83,7 +83,7 @@ pub(super) fn settle(
     if zooming.rested < REST {
         return true;
     }
-    let to = native::crisp_near(cam.zoom()).filter(|&to| !is(to, zooming.from));
+    let to = crisp_near(cam).filter(|&to| !is(to, zooming.from));
     let Some(to) = to.filter(|&to| !is(to, cam.zoom())) else {
         ui.zooming = None;
         return false;
@@ -96,6 +96,12 @@ pub(super) fn settle(
     };
     set(cam, next, zooming.about, engine);
     true
+}
+
+/// The zoom the camera's is near at which art is even on the screen.
+fn crisp_near(cam: &Camera) -> Option<f32> {
+    let on_screen = native::crisp_near(cam.zoom() * cam.scale())?;
+    Some(on_screen / cam.scale())
 }
 
 fn is(a: f32, b: f32) -> bool {

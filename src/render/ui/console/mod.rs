@@ -73,8 +73,9 @@ pub enum Key {
     Off,
 }
 
-/// Where a console is drawn, as large as the screen allows: all sizes given
-/// are for a screen 720 pixels high, and grow with it by up to half.
+/// Where a console is drawn. All sizes given are for a screen 720 pixels
+/// high; where there is room they are a little larger, for its words to be as
+/// large as other windows'.
 #[derive(Debug, Clone, Default)]
 pub struct Deck {
     percent: i32,
@@ -93,7 +94,7 @@ impl Deck {
 
     /// How much larger than on a small screen everything is.
     fn percent(win_h: u32) -> i32 {
-        (win_h as i32 * 100 / 720).clamp(100, 150)
+        (win_h as i32 * 100 / 720).clamp(100, 115)
     }
 
     /// `v` pixels of a small screen.

@@ -18,10 +18,14 @@ pub(super) const ROW_SAVE_AND_QUIT: usize = 0;
 pub(super) const ROW_QUIT: usize = 1;
 pub(super) const ROW_CANCEL: usize = 2;
 
-/// Settings rows after the value row: closer (fewer tiles), wider, back.
+/// Settings rows: the zoom, closer (fewer tiles), wider; the menus' size,
+/// larger, smaller; back.
 pub(super) const SETTINGS_CLOSER: usize = 1;
 pub(super) const SETTINGS_WIDER: usize = 2;
-pub(super) const SETTINGS_BACK: usize = 3;
+pub(super) const SETTINGS_MENUS: usize = 3;
+pub(super) const SETTINGS_LARGER: usize = 4;
+pub(super) const SETTINGS_SMALLER: usize = 5;
+pub(super) const SETTINGS_BACK: usize = 6;
 
 impl EscapeMenu {
     /// The current page's title.
@@ -62,9 +66,12 @@ impl EscapeMenu {
                 rows
             }
             EscapePage::Settings => vec![
-                format!("Start zoom\t{}%", self.start_zoom),
+                format!("Start zoom\t{}%", self.view.start_zoom),
                 "Closer".to_string(),
                 "Wider".to_string(),
+                format!("Menu size\t{}%", self.view.menu_size),
+                "Larger menus".to_string(),
+                "Smaller menus".to_string(),
                 "Back".to_string(),
             ],
             EscapePage::ConfirmExit => owned(&CONFIRM_ROWS),
@@ -111,25 +118,34 @@ impl EscapeMenu {
     /// save page's typing. `None` passes it on to the rows.
     pub(super) fn page_input(&mut self, input: StarstrataInput) -> Option<EscapeEffect> {
         match (self.page, input) {
-            (EscapePage::Settings, StarstrataInput::Left) => Some(self.nudge(-1)),
-            (EscapePage::Settings, StarstrataInput::Right) => Some(self.nudge(1)),
+            (EscapePage::Settings, StarstrataInput::Left) => Some(self.nudge(self.of_menus(), -1)),
+            (EscapePage::Settings, StarstrataInput::Right) => Some(self.nudge(self.of_menus(), 1)),
             (EscapePage::SaveName, _) => self.type_input(input),
             _ => None,
         }
     }
 
-    /// Change the start zoom by `step` places in [`START_ZOOMS`].
-    fn nudge(&mut self, step: i32) -> EscapeEffect {
-        let now = self.start_zoom;
+    /// Whether the settings row selected is one of the menus' size.
+    fn of_menus(&self) -> bool {
+        (SETTINGS_MENUS..SETTINGS_BACK).contains(&self.menu.selected)
+    }
+
+    /// Change the menus' size (else the start zoom) by one step up or down.
+    fn nudge(&mut self, menus: bool, step: i32) -> EscapeEffect {
+        let (value, steps): (_, &[u32]) = match menus {
+            true => (&mut self.view.menu_size, &MENU_SIZES),
+            false => (&mut self.view.start_zoom, &START_ZOOMS),
+        };
+        let mut steps = steps.iter().copied();
         let next = match step {
-            0.. => START_ZOOMS.into_iter().find(|&z| z > now),
-            _ => START_ZOOMS.into_iter().rfind(|&z| z < now),
+            0.. => steps.find(|v| *v > *value),
+            _ => steps.rfind(|v| *v < *value),
         };
         let Some(percent) = next else {
             return EscapeEffect::None;
         };
-        self.start_zoom = percent;
-        EscapeEffect::StartZoom(percent)
+        *value = percent;
+        EscapeEffect::View(self.view)
     }
 
     /// Pick row `row` of the current page (not a dimmed one).
@@ -140,8 +156,10 @@ impl EscapeMenu {
             EscapePage::Help if row == self.help.len() => self.back(),
             EscapePage::Help => EscapeEffect::None,
             EscapePage::Settings => match row {
-                SETTINGS_CLOSER => self.nudge(1),
-                SETTINGS_WIDER => self.nudge(-1),
+                SETTINGS_CLOSER => self.nudge(false, 1),
+                SETTINGS_WIDER => self.nudge(false, -1),
+                SETTINGS_LARGER => self.nudge(true, 1),
+                SETTINGS_SMALLER => self.nudge(true, -1),
                 SETTINGS_BACK => self.back(),
                 _ => EscapeEffect::None,
             },

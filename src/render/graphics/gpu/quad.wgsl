@@ -19,12 +19,13 @@ struct Globals {
     view: vec4<f32>,
     // camera x, camera y, screen centre x, screen centre y
     cam: vec4<f32>,
-    // target width, target height, 1.0 when the target is sRGB, seconds
+    // target width, target height (in the camera's pixels), 1.0 when the target is sRGB, seconds
     // (for animated effects)
     dest: vec4<f32>,
     // 1.0 when the world's effects are drawn (wall shading; the others
     // switch off through their textures), when the console on show came on
-    // (seconds), then spare
+    // (seconds), the target's pixels to one of the camera's (of the UI's,
+    // too), then spare
     fx: vec4<f32>,
 };
 
@@ -104,7 +105,7 @@ fn vs_main(@builtin(vertex_index) vi: u32, inst: Instance) -> VertexOut {
         let zoom = length(g.view.xz);
         let unturned = abs(m01) < 1e-6 * zoom && abs(m10) < 1e-6 * zoom && m00 > 0.0;
         if (unturned) {
-            p = floor(p + 0.5);
+            p = floor(p * g.fx.z + 0.5) / g.fx.z;
         }
     }
     var out: VertexOut;
@@ -467,7 +468,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         rgb = air_look(rgb, in.grid, in.light_origin);
     }
     if (in.stars == 1u) {
-        rgb = rgb + star_field(in.position.xy);
+        rgb = rgb + star_field(in.position.xy / g.fx.z);
     }
     rgb = mix(rgb, in.tint.rgb, in.tint.a);
     var a = t.a * in.mul.a;

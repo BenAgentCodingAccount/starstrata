@@ -6,9 +6,21 @@ fn menu() -> EscapeMenu {
     menu_with(&[], "")
 }
 
+const SETTINGS: ViewSettings = ViewSettings {
+    start_zoom: 100,
+    menu_size: 100,
+};
+
+fn view(start_zoom: u32, menu_size: u32) -> EscapeEffect {
+    EscapeEffect::View(ViewSettings {
+        start_zoom,
+        menu_size,
+    })
+}
+
 fn menu_with(saves: &[&str], name: &str) -> EscapeMenu {
     EscapeMenu::open(
-        100,
+        SETTINGS,
         vec!["Moving".into(), "  W A S D  Walk".into()],
         saves.iter().map(|s| s.to_string()).collect(),
         name.to_string(),
@@ -70,17 +82,29 @@ fn settings_change_the_start_zoom_within_range() {
     let mut m = menu();
     pick(&mut m, ROW_SETTINGS);
     assert_eq!(m.page, EscapePage::Settings);
-    assert_eq!(m.handle(I::Right), EscapeEffect::StartZoom(125));
-    assert_eq!(m.handle(I::Left), EscapeEffect::StartZoom(100));
-    assert_eq!(pick(&mut m, SETTINGS_CLOSER), EscapeEffect::StartZoom(125));
-    assert_eq!(pick(&mut m, SETTINGS_WIDER), EscapeEffect::StartZoom(100));
+    assert_eq!(m.handle(I::Right), view(125, 100));
+    assert_eq!(m.handle(I::Left), view(100, 100));
+    assert_eq!(pick(&mut m, SETTINGS_CLOSER), view(125, 100));
+    assert_eq!(pick(&mut m, SETTINGS_WIDER), view(100, 100));
     assert_eq!(rows(&m)[0], "Start zoom\t100%");
-    m.start_zoom = 300;
+    m.view.start_zoom = 300;
     assert_eq!(m.handle(I::Right), EscapeEffect::None, "stops at the most");
-    m.start_zoom = 50;
+    m.view.start_zoom = 50;
     assert_eq!(m.handle(I::Left), EscapeEffect::None, "stops at the fewest");
     assert_eq!(pick(&mut m, SETTINGS_BACK), EscapeEffect::None);
     assert_eq!(m.page, EscapePage::Main);
+}
+
+#[test]
+fn settings_change_the_menus_size_within_range() {
+    let mut m = menu();
+    pick(&mut m, ROW_SETTINGS);
+    assert_eq!(pick(&mut m, SETTINGS_LARGER), view(100, 110));
+    assert_eq!(m.handle(I::Left), view(100, 100), "on the menus' rows");
+    assert_eq!(pick(&mut m, SETTINGS_SMALLER), view(100, 90));
+    assert_eq!(rows(&m)[SETTINGS_MENUS], "Menu size\t90%");
+    m.view.menu_size = 200;
+    assert_eq!(pick(&mut m, SETTINGS_LARGER), EscapeEffect::None);
 }
 
 #[test]
