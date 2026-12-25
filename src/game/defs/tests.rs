@@ -135,7 +135,9 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
             TileKind::ActiveRadar,
             TileKind::SensorConsole,
             TileKind::GasTank,
-            TileKind::AirSupply
+            TileKind::AirSupply,
+            TileKind::WaterMelter,
+            TileKind::WaterTank
         ]
     );
     assert_eq!(

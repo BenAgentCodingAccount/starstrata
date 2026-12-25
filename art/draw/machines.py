@@ -280,6 +280,44 @@ def gas_tank(c, h):
     feet(c, y=30)
 
 
+def water_tank(c, h):
+    """A squat see-through drum of water between two steel hoops."""
+    c.add(box(4, 22, 28, 30, 2), GUN, 3, round=1.4)
+    c.add(box(5, 3, 27, 28, 5), STEEL, 4, round=4)
+    c.add(box(7, 7, 25, 25, 3), BLUE, 3, round=4)
+    c.rect(8, 9, 16, 2, on(BLUE[5])).rect(9, 9, 5, 1, WHITE[6])
+    for x, y in ((11, 20), (20, 16), (15, 14)):
+        c.dot(BLUE[5], (x, y), (x, y - 1))
+    c.rect(5, 12, 22, 1, STEEL[2]).rect(5, 22, 22, 1, STEEL[2])
+    c.add(box(13, 1, 19, 5, 1), GREEN, 4, round=1.2)
+    if h == "s":
+        c.add(circle(16, 26, 2.4), GREEN, 4, round=1)
+    elif h == "e":
+        c.add(box(24, 22, 29, 26, 1), GREEN, 4, round=1.2)
+    feet(c, y=30)
+
+
+def water_melter(c, h):
+    """A steel tub heaped with ice over an orange heater, with a green pipe
+    out at its side."""
+    c.add(box(2, 12, 30, 30, 1.8), STEEL, 3, round=1.6)
+    c.add(box(4, 6, 28, 18, 2), GUN, 2, round=1.2)
+    for x, y, r in ((9, 9, 4), (16, 7.4, 4.8), (23, 9.4, 4), (13, 12.4, 3.6), (20, 12.8, 3.8)):
+        c.add(poly((x - r, y + r * .5), (x - r * .4, y - r), (x + r * .7, y - r * .8), (x + r, y + r * .6), (x, y + r)), BLUE, 5, round=1.2)
+        c.dot(WHITE[6], (int(x) - 1, int(y) - 2))
+    c.rect(3, 17, 26, 2, STEEL[4])
+    if h == "n":
+        c.rect(7, 22, 18, 1, STEEL[1]).rect(7, 25, 18, 1, STEEL[1])
+    else:
+        x = 7 if h == "s" else 12
+        c.rect(x, 21, 12, 6, INK)
+        for i in range(3):
+            c.rect(x + 1, 22 + i * 2, 10, 1, on(ORANGE[5 - i % 2]))
+        c.dot(on(GREEN[5]), (x + 15, 22), (x + 15, 23))
+    c.add(box(26, 20, 31, 25, 1), GREEN, 4, round=1.2)
+    feet(c, y=30)
+
+
 def _post(c):
     """The short post signal controls stand on."""
     c.add(box(9, 24, 23, 29, 2), GUN, 3, round=1.4)

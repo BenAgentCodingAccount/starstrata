@@ -117,6 +117,14 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
             return;
         }
     }
+    // A machine kept stocked takes what it is stocked with from the hand.
+    if crate::game::stocking::STOCKED.contains(&tile_kind) && offset.is_none() {
+        let stack = carried::active_stack(world, actor);
+        let stack = stack.filter(|_| !faces_site(world));
+        if stack.is_some_and(|s| crate::game::stocking::stock_faced(world, grids, actor, s)) {
+            return;
+        }
+    }
     // And a fabricator: it takes what it lacks, or is worked at.
     if tile_kind == TileKind::Fabricator && offset.is_none() && !faces_site(world) {
         let stack = carried::active_stack(world, actor);

@@ -28,6 +28,7 @@ fn sense_name(sense: Sense) -> (&'static str, &'static str) {
         Sense::People => ("People close by", "people"),
         Sense::Pipe => ("Pipe pressure", "kPa"),
         Sense::Batteries => ("Battery charge", "%"),
+        Sense::Water => ("Water", "%"),
     }
 }
 

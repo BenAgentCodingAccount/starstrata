@@ -123,6 +123,10 @@ pub enum TileVisual {
     SignalSwitchOn,
     /// Logic box: makes one number of two.
     LogicBox,
+    /// Ice melter: melts ice into the pipe under or beside it.
+    WaterMelter,
+    /// Water tank: holds the water of the pipe beside it.
+    WaterTank,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -137,7 +141,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 65] = [
+    pub const ALL: [TileVisual; 67] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -200,6 +204,8 @@ impl TileVisual {
         TileVisual::SignalSensor,
         TileVisual::SignalSwitchOn,
         TileVisual::LogicBox,
+        TileVisual::WaterMelter,
+        TileVisual::WaterTank,
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
@@ -336,6 +342,8 @@ impl TileVisual {
             TileVisual::SignalSwitch | TileVisual::SignalSwitchOn => TileKind::SignalSwitch,
             TileVisual::SignalSensor => TileKind::SignalSensor,
             TileVisual::LogicBox => TileKind::LogicBox,
+            TileVisual::WaterMelter => TileKind::WaterMelter,
+            TileVisual::WaterTank => TileKind::WaterTank,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -410,9 +418,11 @@ impl TileVisual {
             TileVisual::SignalSensor => 59,
             TileVisual::SignalSwitchOn => 60,
             TileVisual::LogicBox => 61,
-            TileVisual::RoofWindow => 62,
-            TileVisual::RoofDoor => 63,
-            TileVisual::RoofAirlock => 64,
+            TileVisual::WaterMelter => 62,
+            TileVisual::WaterTank => 63,
+            TileVisual::RoofWindow => 64,
+            TileVisual::RoofDoor => 65,
+            TileVisual::RoofAirlock => 66,
         }
     }
 }
@@ -479,6 +489,8 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::SignalSwitch, _) => TileVisual::SignalSwitch,
         (TileKind::SignalSensor, _) => TileVisual::SignalSensor,
         (TileKind::LogicBox, _) => TileVisual::LogicBox,
+        (TileKind::WaterMelter, _) => TileVisual::WaterMelter,
+        (TileKind::WaterTank, _) => TileVisual::WaterTank,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

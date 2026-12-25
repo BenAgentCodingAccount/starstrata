@@ -14,6 +14,11 @@ use super::theme::{self, Rgba};
 use super::widgets::{self, Rich};
 use super::{Align, Rect, UiElement};
 
+/// "12.3 l".
+pub fn litres(ml: u64) -> String {
+    format!("{}.{} l", ml / 1000, ml % 1000 / 100)
+}
+
 /// `color` at `alpha` of its opacity.
 pub const fn see_through(color: Rgba, alpha: u8) -> Rgba {
     (color.0, color.1, color.2, alpha)

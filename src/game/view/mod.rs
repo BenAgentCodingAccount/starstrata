@@ -51,7 +51,7 @@ pub use load::LoadView;
 pub use medicine::MedicineView;
 pub use order_tile::{OrderTile, StoredItems, TileItem};
 pub use people::{Condition, PersonInView, RosterEntry};
-pub use pipes::{EndView, GasView};
+pub use pipes::{EndView, GasView, WaterView};
 pub use power::{GeneratorView, LightLoad};
 pub(crate) use resources::owned_counts;
 pub use resources::{Amount, ResourceCategory, ResourceGroup, ResourceRow};

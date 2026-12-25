@@ -171,6 +171,9 @@ pub enum PlayerCommand {
     /// See to the fabricator faced, the same way
     /// (`crate::game::fabricator`).
     Fabricate { item: Option<u64> },
+    /// Put what it takes of the carried stack with `PersistId` `item` into
+    /// the machine faced (`crate::game::stocking`).
+    Stock { item: u64 },
     /// Work at the sensor console faced (`crate::game::sensors`).
     ManSensors,
 }

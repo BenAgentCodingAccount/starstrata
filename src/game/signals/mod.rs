@@ -31,7 +31,7 @@ use crate::game::world::{Position, SubfloorKind, TileKind, TileMap, TileState};
 const WIRES: Family = Family {
     layer: SubfloorKind::signal_layer,
     layers: (1, LAYERS),
-    own: None,
+    own: &[],
 };
 
 /// How many layers of signal wire there are, counted from 1.

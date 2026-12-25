@@ -28,8 +28,9 @@ pub struct Family {
     /// The layer of a kind, if it is of the family.
     pub layer: fn(SubfloorKind) -> Option<u8>,
     pub layers: Layers,
-    /// A kind of tile that is a node of its own, on layer 0.
-    pub own: Option<TileKind>,
+    /// Kinds of tile that are nodes of their own, each on a layer nothing
+    /// is laid on.
+    pub own: &'static [(TileKind, u8)],
 }
 
 /// The first and the last layer.
@@ -54,14 +55,14 @@ impl Family {
             let width = usize::from(map.width());
             for (idx, (kind, laid)) in tiles.iter().zip(map.laid_cells()).enumerate() {
                 let riser = *kind == TileKind::CableRiser;
-                let own = Some(*kind) == self.own;
-                if laid.is_empty() && !riser && !own {
+                let own = self.own.iter().find(|(k, _)| k == kind);
+                if laid.is_empty() && !riser && own.is_none() {
                     continue;
                 }
                 let (x, y) = ((idx % width) as u16, (idx / width) as u16);
                 let mut add = |layer| found.push((Node { z, y, x, layer }, riser));
-                if own {
-                    add(0);
+                if let Some(&(_, layer)) = own {
+                    add(layer);
                 }
                 if riser {
                     self.every().for_each(add);
@@ -76,7 +77,8 @@ impl Family {
     /// Whether `node` is more than the way through a riser.
     fn is_laid(self, levels: &Levels, node: &Node) -> bool {
         let map = levels.get(node.z).map(|l| &l.tile_map);
-        node.layer == 0 || map.is_some_and(|m| self.on(m, node.x, node.y).any(|l| l == node.layer))
+        let own = self.own.iter().any(|&(_, l)| l == node.layer);
+        own || map.is_some_and(|m| self.on(m, node.x, node.y).any(|l| l == node.layer))
     }
 
     /// The nets `there` form, by what each node is `joined` to (there or

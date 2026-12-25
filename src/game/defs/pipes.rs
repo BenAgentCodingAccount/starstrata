@@ -19,6 +19,25 @@ pub struct PipesDef {
     pub step_kpa: u32,
     /// What moves gas while it has power.
     pub movers: Vec<MoverDef>,
+    /// Water ([`crate::game::pipes::water`]).
+    pub water: WaterDef,
+}
+
+/// Water in pipes, in millilitres.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaterDef {
+    /// The pipe layer it is kept in by habit.
+    pub pipe: u8,
+    /// What a tile of pipe takes, and a water tank.
+    pub pipe_ml: u32,
+    pub tank_ml: u32,
+    /// The item kind melted, and what one makes.
+    pub ice: u16,
+    pub ice_ml: u32,
+    /// The most ice in a melter, as the water it makes.
+    pub melter_ml: u32,
+    /// What a melter melts in a tick.
+    pub melt_per_tick: u32,
 }
 
 /// One kind of thing that moves gas.
@@ -64,6 +83,12 @@ impl Defs {
         let fits = |m: &MoverDef| m.per_tick > 0 && m.kpa <= def.most_kpa && layers(m);
         let kinds = crate::game::pipes::MOVERS;
         let all = kinds.into_iter().all(|k| def.mover(k).is_some_and(fits));
+        let w = &def.water;
+        let wet = [w.pipe_ml, w.tank_ml, w.ice_ml, w.melt_per_tick];
+        let ice = self.item(w.ice).is_some() && w.melter_ml >= w.ice_ml;
+        if wet.contains(&0) || !ice || !known(Some(w.pipe)) {
+            return Err("pipes.ron: water amounts above 0, a known ice and pipe".into());
+        }
         if some.contains(&0) || !all || def.movers.len() != kinds.len() {
             return Err(
                 "pipes.ron: volumes and steps above 0, each mover once, its kpa within most_kpa"

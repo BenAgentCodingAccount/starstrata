@@ -117,7 +117,7 @@ def tiles():
         yield f"tiles/damage/machine_{stage}", lambda i=i: ways.damage_machine(i)
 
     switched = [(machines, n) for n in ("machine", "sensor_console", "refinery", "fabricator")]
-    plain = [(machines, n) for n in ("helm", "gas_pump", "logic_box", "gas_filter", "air_supply", "air_vent", "air_intake", "pipe_valve", "gas_tank", "battery", "recharger", "oxygen_generator")]
+    plain = [(machines, n) for n in ("helm", "gas_pump", "logic_box", "gas_filter", "air_supply", "air_vent", "air_intake", "pipe_valve", "gas_tank", "water_melter", "water_tank", "battery", "recharger", "oxygen_generator")]
     plain += [(furniture, n) for n in ("lamp", "locker", "table", "bunk", "medical_bed", "operating_table",
                                        "iv_stand", "sleeper", "body_scanner", "hydroponics", "vent")]
     for h in HEADINGS:

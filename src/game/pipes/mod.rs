@@ -6,7 +6,8 @@
 //!
 //! A pipe holds a mix of gases with its own heat ([`Gases`]), so any layer
 //! carries anything. The nets of a grid are kept on it ([`Pipes`]) and
-//! found again when its tiles change. Numbers are in `pipes.ron`.
+//! found again when its tiles change. Numbers are in `pipes.ron`. Water runs
+//! in them too ([`water`]).
 
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
@@ -21,10 +22,11 @@ mod fittings;
 mod gases;
 mod nets;
 mod orders;
+pub mod water;
 
 pub use fittings::{pipe_name, Device, End, Fitting};
 pub use gases::Gases;
-pub use nets::{Node, PipeNet, LAYERS, TANK};
+pub use nets::{tank, tank_layer, Node, PipeNet, LAYERS, TANK, WATER_TANK};
 pub use orders::SetFitting;
 
 /// A grid's pipes. Saved: the nets with their gas. The rest is found again.
@@ -74,16 +76,19 @@ pub fn are_valid(nets: &[PipeNet]) -> bool {
     nets.iter().all(|net| {
         !net.nodes.is_empty()
             && net.nodes.is_sorted()
-            && net
-                .nodes
-                .iter()
-                .all(|n| (n.layer == TANK || LAYERS.contains(&n.layer)) && seen.insert(*n))
+            && net.nodes.iter().all(|n| {
+                ([TANK, WATER_TANK].contains(&n.layer) || LAYERS.contains(&n.layer))
+                    && seen.insert(*n)
+            })
     })
 }
 
 /// Whether a tile of `kind` can be set ([`Fitting`]).
 pub fn is_fitting(kind: TileKind) -> bool {
-    matches!(kind, TileKind::PipeValve | TileKind::GasTank) || MOVERS.contains(&kind)
+    matches!(
+        kind,
+        TileKind::PipeValve | TileKind::GasTank | TileKind::WaterTank
+    ) || MOVERS.contains(&kind)
 }
 
 /// What moves gas while it has power (`pipes.ron`, `movers`).
@@ -119,7 +124,7 @@ fn find_again(defs: &Defs, grid: &mut Grid) {
 
 /// The pipes changed: find the nets again.
 fn relay(def: &PipesDef, grid: &mut Grid, there: Vec<(Node, bool)>) {
-    let (mut nets, net_of) = nets::find(&grid.levels, &there);
+    let (mut nets, net_of) = nets::find(def, &grid.levels, &there);
     let old = std::mem::take(&mut grid.pipes.nets);
     for (node, gas) in nets::pass_on(def, old, &mut nets, &net_of) {
         if let Some(level) = grid.levels.get_mut(node.z) {
@@ -133,8 +138,9 @@ fn relay(def: &PipesDef, grid: &mut Grid, there: Vec<(Node, bool)>) {
     grid.pipes.there = there;
 }
 
-/// Fill what each air supply of `grid` feeds with good air, as if it had
-/// run for long: for a scene's start.
+/// Fill what each air supply of `grid` feeds with good air, and the pipes
+/// and tanks its ice melters are on with water, as if they had run for
+/// long: for a scene's start.
 pub fn charge(defs: &Defs, grid: &mut Grid) {
     find_again(defs, grid);
     let def = &defs.pipes;
@@ -150,6 +156,18 @@ pub fn charge(defs: &Defs, grid: &mut Grid) {
             net.gas = Gases::fresh(n);
         }
     }
+    for (z, level) in grid.levels.iter_mut() {
+        let width = usize::from(level.tile_map.width());
+        let tiles = level.tile_map.cells().0.iter().enumerate();
+        let melters = tiles.filter(|(_, k)| **k == TileKind::WaterMelter);
+        let place = |(idx, _)| ((idx % width) as u16, (idx / width) as u16);
+        for at in melters.map(place).collect::<Vec<(u16, u16)>>() {
+            level.melters.insert(at, def.water.melter_ml);
+            if let Some(net) = water::net_near(pipes, def, z, at) {
+                pipes.nets[net].water = pipes.nets[net].capacity(def);
+            }
+        }
+    }
 }
 
 /// Pumps and valves at work, on the ticks the gases of the air mix
@@ -161,8 +179,9 @@ pub fn pipes_system(world: &mut World) {
         let defs = world.resource::<Defs>();
         for grid in grids.iter_mut() {
             find_again(defs, grid);
-            let Pipes { nets, devices, .. } = &mut grid.pipes;
             if tick.is_multiple_of(MIX_INTERVAL) {
+                water::melt(defs, &mut grid.levels, &mut grid.pipes);
+                let Pipes { nets, devices, .. } = &mut grid.pipes;
                 fittings::run(defs, &mut grid.levels, nets, devices);
             }
         }

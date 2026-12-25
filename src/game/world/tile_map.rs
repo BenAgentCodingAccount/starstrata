@@ -151,6 +151,10 @@ pub enum TileKind {
     SignalSensor,
     /// Logic box: makes one number of two.
     LogicBox,
+    /// Ice melter: melts ice into the pipe under or beside it.
+    WaterMelter,
+    /// Water tank: holds the water of the pipe beside it.
+    WaterTank,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -183,6 +187,7 @@ impl TileKind {
                 | TileKind::PassiveRadar
                 | TileKind::ActiveRadar
                 | TileKind::SensorConsole
+                | TileKind::WaterMelter
                 | TileKind::AirSupply
                 | TileKind::GasFilter
                 | TileKind::AirIntake
@@ -213,6 +218,7 @@ impl TileKind {
             self,
             TileKind::Machine
                 | TileKind::Refinery
+                | TileKind::WaterMelter
                 | TileKind::SignalSwitch
                 | TileKind::AirSupply
                 | TileKind::GasFilter
@@ -224,7 +230,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 52] = [
+    pub const ALL: [TileKind; 54] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -275,6 +281,8 @@ impl TileKind {
         TileKind::SignalSwitch,
         TileKind::SignalSensor,
         TileKind::LogicBox,
+        TileKind::WaterMelter,
+        TileKind::WaterTank,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -734,7 +742,9 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::ActiveRadar
         | TileKind::SensorConsole
         | TileKind::GasTank
-        | TileKind::AirSupply => true,
+        | TileKind::AirSupply
+        | TileKind::WaterMelter
+        | TileKind::WaterTank => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -798,6 +808,8 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         50 => Ok(TileKind::SignalSwitch),
         51 => Ok(TileKind::SignalSensor),
         52 => Ok(TileKind::LogicBox),
+        53 => Ok(TileKind::WaterMelter),
+        54 => Ok(TileKind::WaterTank),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -859,5 +871,7 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::SignalSwitch => 50,
         TileKind::SignalSensor => 51,
         TileKind::LogicBox => 52,
+        TileKind::WaterMelter => 53,
+        TileKind::WaterTank => 54,
     }
 }

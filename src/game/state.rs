@@ -250,6 +250,8 @@ pub struct LevelRecord {
     /// The ore in each loaded refinery and how far it is, by `(x, y)`.
     /// SAVE_VERSION 79+.
     pub refining: crate::game::refining::Loads,
+    /// The ice in its melters, in millilitres.
+    pub melters: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each fabricator is to make and what is in it, by `(x, y)`.
     /// SAVE_VERSION 82+.
     pub fabricators: crate::game::fabricator::Fabricators,
@@ -382,6 +384,7 @@ mod tests {
                     mining: Default::default(),
                     turrets: Default::default(),
                     refining: Default::default(),
+                    melters: Default::default(),
                     fabricators: Default::default(),
                     radars: Default::default(),
                     fittings: Default::default(),

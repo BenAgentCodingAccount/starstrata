@@ -18,6 +18,7 @@
 //! | `g` | Oxygen generator, to fill tanks | | |
 //! | `L` | Air supply facing east, on the run | `O` | Gas tank on the run |
 //! | `N` | Refinery | `F` | Fabricator |
+//! | `W` | Ice melter | `t` | Water tank |
 //! | `%` | Wall with a cable under it | `U` | Sensor console |
 //! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
 //!
@@ -55,6 +56,8 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'A' => TileKind::Airlock,
         'M' => TileKind::Machine,
         'N' => TileKind::Refinery,
+        'W' => TileKind::WaterMelter,
+        't' => TileKind::WaterTank,
         'F' => TileKind::Fabricator,
         'U' => TileKind::SensorConsole,
         'S' => TileKind::Storage,
@@ -110,6 +113,19 @@ pub fn lay_air_pipes(map: &mut TileMap) {
             if laid.contains(SubfloorKind::Cable) {
                 let both = laid.with(SubfloorKind::Pipe1).with(SubfloorKind::Pipe4);
                 let _ = map.set_laid(x, y, both);
+            }
+        }
+    }
+}
+
+/// Lay the green water pipe of a station along its cable runs, for all that
+/// needs water beside them.
+pub fn lay_water_pipes(map: &mut TileMap) {
+    for y in 0..map.height() {
+        for x in 0..map.width() {
+            let laid = map.laid(x, y);
+            if laid.contains(SubfloorKind::Cable) {
+                let _ = map.set_laid(x, y, laid.with(SubfloorKind::Pipe2));
             }
         }
     }

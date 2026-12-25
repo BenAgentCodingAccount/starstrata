@@ -1,5 +1,5 @@
 //! Jobs nobody ordered: the job board ([`board`]) lists what needs doing on
-//! the player's grids (fuel for reactors, materials to bring to blueprints,
+//! the player's grids (fuel for reactors, ice for melters, materials to bring to blueprints,
 //! sites to work on, ore to refine, parts to make, then loose items to tidy onto stockpiles
 //! and, last, sensor consoles to man),
 //! the dispatcher ([`dispatch`]) gives each job to the closest crew member
@@ -81,6 +81,9 @@ pub enum JobKind {
         fabricator: Position,
         load: Option<Load>,
     },
+    /// Fetch what `load` says and put it into the machine at `at`, which is
+    /// short of it ([`crate::game::stocking`]).
+    Stock { at: Position, load: Load },
     /// Work at the sensor console at `console` for a while
     /// ([`crate::game::sensors`]).
     ManSensors { console: Position },
@@ -110,6 +113,9 @@ pub const REFINERY_OWNER: u64 = u64::MAX;
 /// Likewise, on materials carried to a fabricator.
 pub const FABRICATOR_OWNER: u64 = u64::MAX - 1;
 
+/// Likewise, on what is carried to a machine kept stocked.
+pub const STOCKED_OWNER: u64 = u64::MAX - 2;
+
 /// The claim's owner on a stack carried to a stockpile: no thing, so no
 /// `PersistId` (they start at 1).
 pub const STOCKPILE_OWNER: u64 = 0;
@@ -122,6 +128,7 @@ impl JobKind {
             | Self::RefuelReactor { source, .. }
             | Self::HaulToStockpile { source, .. } => source,
             Self::WorkSite { at, .. } | Self::ManSensors { console: at } => at,
+            Self::Stock { load, .. } => load.source,
             Self::RefineOre { refinery: at, load }
             | Self::Fabricate {
                 fabricator: at,
@@ -147,6 +154,7 @@ impl JobKind {
             Self::HaulToStockpile { item, .. } => Some((STOCKPILE_OWNER, item)),
             Self::RefineOre { load, .. } => load.map(|l| (REFINERY_OWNER, l.item)),
             Self::Fabricate { load, .. } => load.map(|l| (FABRICATOR_OWNER, l.item)),
+            Self::Stock { load, .. } => Some((STOCKED_OWNER, load.item)),
             Self::WorkSite { .. } | Self::ManSensors { .. } => None,
         }
     }
@@ -160,6 +168,7 @@ impl JobKind {
             Self::RefineOre { load, .. } | Self::Fabricate { load, .. } => {
                 load.map_or(0, |l| l.count)
             }
+            Self::Stock { load, .. } => load.count,
             Self::WorkSite { .. } | Self::ManSensors { .. } => 0,
         }
     }
@@ -169,6 +178,7 @@ impl JobKind {
         match self {
             Self::HaulToBlueprint { .. }
             | Self::RefuelReactor { .. }
+            | Self::Stock { .. }
             | Self::RefineOre { load: Some(_), .. }
             | Self::Fabricate { load: Some(_), .. }
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
@@ -296,6 +306,7 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         JobKind::Fabricate { load: None, .. } => Some(skills::Work::Fabricate),
         JobKind::HaulToBlueprint { .. }
         | JobKind::HaulToStockpile { .. }
+        | JobKind::Stock { .. }
         | JobKind::Fabricate { .. } => None,
     }
 }

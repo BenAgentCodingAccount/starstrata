@@ -59,11 +59,13 @@ pub enum Structure {
     SignalSwitch,
     SignalSensor,
     LogicBox,
+    WaterMelter,
+    WaterTank,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 45] = [
+    pub const ALL: [Structure; 47] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -109,6 +111,8 @@ impl Structure {
         Structure::SignalSwitch,
         Structure::SignalSensor,
         Structure::LogicBox,
+        Structure::WaterMelter,
+        Structure::WaterTank,
     ];
 }
 
@@ -622,6 +626,8 @@ mod tests {
                 SiteAction::Build(Structure::SignalSwitch),
                 SiteAction::Build(Structure::SignalSensor),
                 SiteAction::Build(Structure::LogicBox),
+                SiteAction::Build(Structure::WaterMelter),
+                SiteAction::Build(Structure::WaterTank),
                 SiteAction::Deconstruct,
             ]
         );

@@ -499,6 +499,18 @@ impl TilemapRenderer {
                     a: 255,
                 }), // LogicBox #3C786E
                 TileStyle::Solid(Color {
+                    r: 90,
+                    g: 150,
+                    b: 190,
+                    a: 255,
+                }), // WaterMelter #5A96BE
+                TileStyle::Solid(Color {
+                    r: 70,
+                    g: 120,
+                    b: 200,
+                    a: 255,
+                }), // WaterTank #4678C8
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

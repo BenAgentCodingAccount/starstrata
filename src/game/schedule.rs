@@ -74,6 +74,7 @@ pub(crate) fn default_schedule() -> Schedule {
                 crate::game::power::fuel::refuel_system,
                 crate::game::refining::tend_system,
                 crate::game::fabricator::tend_system,
+                crate::game::stocking::stock_system,
                 crate::game::sensors::tend_system,
             )
                 .chain(),

@@ -277,6 +277,12 @@ fn commands_for(
         PawnOrder::Refuel { item, at } => refuel_command(world, who, item, at)?,
         PawnOrder::Refine { item, at } => refine_command(world, grids, who, item, at)?,
         PawnOrder::Fabricate { item, at } => fabricate_command(world, grids, who, item, at)?,
+        PawnOrder::Stock { item, at } => {
+            let stack = carried::find_by_id(world, who, item)?.item;
+            let kind = world.get::<Item>(stack)?.item_type_id;
+            let room = crate::game::stocking::takes(world.resource(), grids, at, kind);
+            (room > 0).then_some(PlayerCommand::Stock { item })?
+        }
         PawnOrder::ManSensors(at) => {
             crate::game::sensors::is_ready(world, grids, at).then_some(PlayerCommand::ManSensors)?
         }
@@ -480,7 +486,10 @@ fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
                 .filter(|(p, _)| !tiles.contains(p))
                 .collect()
         }
-        PawnOrder::Refine { .. } | PawnOrder::Fabricate { .. } | PawnOrder::ManSensors(_) => {
+        PawnOrder::Refine { .. }
+        | PawnOrder::Fabricate { .. }
+        | PawnOrder::Stock { .. }
+        | PawnOrder::ManSensors(_) => {
             let defs = world.resource::<Defs>();
             let level = grids.get(at.grid).and_then(|g| g.level(at.z));
             let access = level.and_then(|l| Access::at(defs, &l.tile_map, at.x, at.y));

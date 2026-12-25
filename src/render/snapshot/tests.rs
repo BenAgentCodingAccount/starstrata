@@ -288,6 +288,8 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Signal switch",
             "Signal sensor",
             "Logic box",
+            "Ice melter",
+            "Water tank",
             "Reactor",
             "Deconstruct"
         ]

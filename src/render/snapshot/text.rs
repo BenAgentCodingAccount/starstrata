@@ -110,6 +110,8 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                     TileKind::SignalSwitch => '6',
                     TileKind::SignalSensor => '7',
                     TileKind::LogicBox => '8',
+                    TileKind::WaterMelter => '9',
+                    TileKind::WaterTank => 'w',
                     TileKind::BrokenWindow => '\'',
                     TileKind::BrokenMachine => 'w',
                 };

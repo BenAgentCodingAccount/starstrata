@@ -16,7 +16,7 @@ use crate::game::refining;
 use crate::game::workplace::level_of;
 use crate::game::world::{Heading, PersistId, Position, TileKind};
 
-use super::pipes::{fitting, EndView, GasView};
+use super::pipes::{fitting, EndView, GasView, WaterView};
 use super::ScanView;
 
 /// A reactor's fuel.
@@ -81,6 +81,18 @@ pub enum MachineIs {
     },
     /// A valve between two runs of pipe.
     Valve { from: EndView, to: EndView },
+    /// A water tank, and the pipe it is in with as [`EndView::next`].
+    WaterTank {
+        water: WaterView,
+        next: Option<Option<u8>>,
+    },
+    /// An ice melter: the ice in it as water, of the `most` it takes, and
+    /// what it fills.
+    Melter {
+        water: WaterView,
+        ice: u32,
+        most: u32,
+    },
     Tank {
         gas: GasView,
         /// The pipe it is joined to.
@@ -157,6 +169,11 @@ impl GameEngine {
                 let grid = self.grids().get(at.grid)?;
                 let is = fitting(defs, grid, at.z, (x, y))?;
                 (defs.tile(kind).name.clone(), is)
+            }
+            (None, TileKind::WaterMelter) => {
+                let grid = self.grids().get(at.grid)?;
+                let is = super::pipes::melter(defs, grid, at.z, (x, y))?;
+                (defs.tile(TileKind::WaterMelter).name.clone(), is)
             }
             (None, kind) if crate::game::signals::SENDERS.contains(&kind) => {
                 let view = super::signals::wired(self, at)?;

@@ -29,10 +29,13 @@ pub enum Sense {
     /// How full the batteries of the power network beside it are, in
     /// hundredths.
     Batteries,
+    /// How full of water the pipe or tank under or beside it is, in
+    /// hundredths.
+    Water,
 }
 
 impl Sense {
-    pub const ALL: [Sense; 7] = [
+    pub const ALL: [Sense; 8] = [
         Sense::Pressure,
         Sense::Oxygen,
         Sense::CarbonDioxide,
@@ -40,6 +43,7 @@ impl Sense {
         Sense::People,
         Sense::Pipe,
         Sense::Batteries,
+        Sense::Water,
     ];
 }
 
@@ -80,6 +84,13 @@ pub(super) fn read(
                 layers.find_map(|layer| grid.pipes.net_at(at.z, tile, layer))
             });
             net.map_or(0, |net| kpa(net.pressure_pa(&defs.pipes)))
+        }
+        Sense::Water => {
+            let def = &defs.pipes;
+            let net = crate::game::pipes::water::net_near(&grid.pipes, def, at.z, at.xy());
+            let net = net.and_then(|n| grid.pipes.nets.get(n));
+            let full = |n: &crate::game::pipes::PipeNet| n.water * 100 / n.capacity(def).max(1);
+            net.map_or(0, |net| full(net) as i32)
         }
         Sense::Batteries => {
             let mut tiles = std::iter::once(at.xy()).chain(beside(at.xy()));

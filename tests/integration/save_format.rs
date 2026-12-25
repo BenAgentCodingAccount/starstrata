@@ -237,6 +237,7 @@ fn sample_commands() -> Vec<PlayerCommand> {
         PlayerCommand::Refuel { item: 6 },
         PlayerCommand::Refine { item: Some(6) },
         PlayerCommand::Fabricate { item: Some(6) },
+        PlayerCommand::Stock { item: 7 },
         PlayerCommand::ManSensors,
     ]
 }
@@ -377,6 +378,7 @@ fn sample_defs() -> starstrata::game::Defs {
             most: 3,
         },
         pipes: starstrata::game::defs::PipesDef {
+            water: starstrata::game::Defs::builtin().pipes.water,
             pipe_volume: 1,
             tank_volume: 2,
             most_kpa: 5,
@@ -794,6 +796,7 @@ fn sample_state() -> SimState {
             owner: starstrata::game::grid::GridOwner::Faction(2),
             mining_on: false,
             pipes: vec![starstrata::game::pipes::PipeNet {
+                water: 7,
                 nodes: vec![starstrata::game::pipes::Node {
                     z: 0,
                     y: 2,
@@ -816,6 +819,7 @@ fn sample_state() -> SimState {
                 batteries: [((1, 2), 50)].into_iter().collect(),
                 mining: [((1, 3), 700)].into_iter().collect(),
                 turrets: [((1, 5), 7)].into_iter().collect(),
+                melters: [((6, 7), 1500)].into(),
                 refining: [(
                     (2, 5),
                     starstrata::game::refining::Refining {
@@ -1113,6 +1117,7 @@ fn sample_orders() -> Vec<starstrata::game::pawn_orders::PawnOrder> {
         PawnOrder::Drop { item: 1, at },
         PawnOrder::Refine { item: None, at },
         PawnOrder::Fabricate { item: None, at },
+        PawnOrder::Stock { item: 7, at },
         PawnOrder::ManSensors(at),
     ]
 }
@@ -1379,6 +1384,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 95: logic boxes: tile kind `LogicBox`, 52, its structure, `Wired::second` and
     // `more`, nine more `Op`s
     (95, 0xfc51d60f73f80a51),
+    // 96: water in pipes: tile kinds `WaterMelter`, 53, and `WaterTank`, 54, their
+    // structures, `PipeNet::water`, `LevelRecord::melters`, `water` in
+    // `pipes.ron`, the `Stock` command, order and job, `Sense::Water`
+    (96, 0xd9880251cb530615),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

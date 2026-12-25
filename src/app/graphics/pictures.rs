@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 64] = [
+const SCENES: [Scene; 65] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -590,6 +590,12 @@ const SCENES: [Scene; 64] = [
     ("gas-pump", |s| {
         plant(s);
         open_console(s, 75);
+    }),
+    ("ice-melter", |s| {
+        for _ in 0..200 {
+            s.engine.tick();
+        }
+        s.console((90, 99), |_, _| {});
     }),
     ("gas-tank", |s| {
         plant(s);
