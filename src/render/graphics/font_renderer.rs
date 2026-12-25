@@ -65,7 +65,7 @@ impl FontRenderer {
     ///
     /// The `y` coordinate is the **top of the line box**. Inside it, glyphs
     /// are baseline-aligned:
-    /// - baseline = `y + ascent.round()`
+    /// - baseline = `y.round() + ascent.round()`
     /// - each glyph's top row = `baseline - (metrics.height + metrics.ymin)`
     ///   (`ymin` is the offset of the glyph bitmap's bottom edge from the
     ///   baseline, positive up)
@@ -102,14 +102,18 @@ impl FontRenderer {
             known.clear();
         }
 
+        // Glyphs are laid out in the screen's own pixels.
+        let scale = canvas.glyph_scale();
+        let (x, y, size) = (x as f32 * scale, y as f32 * scale, size * scale);
+
         // Line metrics for baseline alignment
         let (ascent, _descent, _line_gap) = font
             .horizontal_line_metrics(size)
             .map(|m| (m.ascent, m.descent, m.line_gap))
             .unwrap_or((size * 0.8, -size * 0.2, 0.0));
-        let baseline_y = y as f32 + ascent.round();
+        let baseline_y = y.round() + ascent.round();
 
-        let mut cursor_x: f32 = x as f32;
+        let mut cursor_x: f32 = x;
 
         for (at, ch) in text.char_indices() {
             let key = ((ch as u64) << 32) | (size.to_bits() as u64);

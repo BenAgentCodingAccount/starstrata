@@ -108,6 +108,12 @@ impl GraphicsApp {
             &mut self.ui,
         );
         apply_resize(&mut self.backend, &mut self.handler, &mut self.viewport);
+        super::ui_scale::follow(
+            self.handler.window_size,
+            self.window.scale_factor() as f32,
+            &mut self.backend,
+            &mut self.ui,
+        );
 
         // Fixed timestep: every whole tick of real time owed runs a tick (a
         // few at most after a stall), and what is left over carries on.

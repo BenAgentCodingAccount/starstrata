@@ -16,6 +16,13 @@ use crate::render::snapshot::RenderSnapshot;
 /// Render target format: RGBA bytes, the same layout as a `FrameBuffer`.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
+/// The size in pixels of the screen `camera` sees.
+fn screen(camera: &Camera) -> (u32, u32) {
+    let (w, h) = camera.viewport();
+    let pixels = |v: u32| (v as f32 * camera.scale()).round() as u32;
+    (pixels(w), pixels(h))
+}
+
 /// A headless GPU renderer that returns RGBA pixels.
 #[derive(Debug)]
 pub struct OffscreenGpu {
@@ -58,9 +65,10 @@ impl OffscreenGpu {
         snapshot: &RenderSnapshot,
         camera: &Camera,
     ) -> Result<(), GraphicsError> {
-        let texture = self.target(camera.viewport());
+        let size = screen(camera);
+        let texture = self.target(size);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.core.render(assets, snapshot, camera, &view)
+        self.core.render(assets, snapshot, camera, (&view, size))
     }
 
     /// Wait until the GPU has done everything asked of it.
@@ -95,7 +103,7 @@ impl OffscreenGpu {
         })
     }
 
-    /// Draw one frame at the camera's viewport size and return its pixels:
+    /// Draw one frame at the size of the screen `camera` sees and return its pixels:
     /// `width * height * 4` RGBA bytes, row-major.
     pub fn render(
         &mut self,
@@ -103,7 +111,8 @@ impl OffscreenGpu {
         snapshot: &RenderSnapshot,
         camera: &Camera,
     ) -> Result<Vec<u8>, GraphicsError> {
-        let (width, height) = camera.viewport();
+        let size = screen(camera);
+        let (width, height) = size;
         if width == 0 {
             return Err(GraphicsError::SizeZero { dimension: "width" });
         }
@@ -112,9 +121,9 @@ impl OffscreenGpu {
                 dimension: "height",
             });
         }
-        let texture = self.target((width, height));
+        let texture = self.target(size);
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-        self.core.render(assets, snapshot, camera, &view)?;
+        self.core.render(assets, snapshot, camera, (&view, size))?;
 
         // Rows in a texture-to-buffer copy are padded to 256 bytes.
         let row_bytes = width * 4;

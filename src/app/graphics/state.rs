@@ -5,6 +5,7 @@
 use std::time::{Duration, Instant};
 
 use starstrata::render::atmos_colors::AtmosOverlayMode;
+use starstrata::render::ui::ViewSettings;
 
 use super::inventory_panel::InventoryPanel;
 use super::possession::Possession;
@@ -94,8 +95,10 @@ pub(super) struct UiState {
     pub message: Option<(String, Instant)>,
     /// The options file, where settings changed in game are written.
     pub options_path: std::path::PathBuf,
-    /// The start zoom setting, in percent of the art's own size.
-    pub start_zoom: u32,
+    /// The start zoom and menu size settings.
+    pub settings: ViewSettings,
+    /// How much Windows enlarges things on the window's monitor.
+    pub windows_scale: f32,
     /// Zooming that has not come to rest.
     pub zooming: Option<super::zoom::Zooming>,
     /// The name last saved or loaded: the save page starts with it.

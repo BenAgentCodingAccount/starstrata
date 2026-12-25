@@ -31,6 +31,12 @@ pub trait Canvas {
     /// Alpha-blend a solid rectangle (source-over, using `color.a`).
     fn blend_rect(&mut self, x: i32, y: i32, w: u32, h: u32, color: Color);
 
+    /// How much larger than their size glyphs are drawn, to stay sharp on a
+    /// screen with that many pixels to one of the surface's.
+    fn glyph_scale(&self) -> f32 {
+        1.0
+    }
+
     /// Whether [`Self::draw_glyph`] needs the bitmap of `key`: a backend
     /// that has it already takes an empty `coverage`, which saves making it.
     fn wants_coverage(&self, key: u64) -> bool {
@@ -38,7 +44,8 @@ pub trait Canvas {
         true
     }
 
-    /// Draw one glyph bitmap with its top-left at `(left, top)`.
+    /// Draw one glyph bitmap with its top-left at `(left, top)`: like the
+    /// bitmap, in pixels [`Self::glyph_scale`] to each of the surface's.
     ///
     /// `coverage` is `w * h` bytes, row-major, one coverage value (0-255)
     /// per pixel (or empty, see [`Self::wants_coverage`]). `key` identifies the bitmap (character and size) so a

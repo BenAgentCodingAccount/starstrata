@@ -53,9 +53,12 @@ impl Effects {
     /// viewer's own level ripples (`depth` 0): a reactor seen through a
     /// hole is left still.
     pub fn of(layers: &[DrawLayer], camera: &Camera) -> Effects {
-        let zoom = camera.zoom();
+        // In the target's own pixels, as the post pass is.
+        let scale = camera.scale();
+        let zoom = camera.zoom() * scale;
         let (w, h) = camera.viewport();
-        let middle = (w as f32 / 2.0, h as f32 / 2.0);
+        let (w, h) = (w as f32 * scale, h as f32 * scale);
+        let middle = (w / 2.0, h / 2.0);
         let mut distortions: Vec<Distortion> = layers
             .iter()
             .filter(|l| l.layer.depth == 0)
@@ -65,15 +68,16 @@ impl Effects {
                     // The footprint runs right and up from its tile.
                     let mid = (f32::from(g.x) + gw / 2.0, f32::from(g.y) + 1.0 - gh / 2.0);
                     let (fx, fy) = l.pose.apply(mid.0, mid.1);
+                    let (sx, sy) = camera.world_to_screen(fx, fy);
                     let load = f32::from(g.load_permille) / 1000.0;
                     Distortion {
-                        centre: camera.world_to_screen(fx, fy),
+                        centre: (sx * scale, sy * scale),
                         radius: (gw.max(gh) / 2.0 + REACH_TILES) * zoom,
                         strength: IDLE_STRENGTH + (1.0 - IDLE_STRENGTH) * load,
                     }
                 })
             })
-            .filter(|d| on_screen(d, (w as f32, h as f32)))
+            .filter(|d| on_screen(d, (w, h)))
             .collect();
         let off_middle = |d: &Distortion| {
             let (dx, dy) = (d.centre.0 - middle.0, d.centre.1 - middle.1);

@@ -356,6 +356,7 @@ pub fn build_frame_with(
             batch: &mut batch,
             width,
             height,
+            scale: camera.scale(),
             known_glyph,
         };
         if !snapshot.ui.is_empty() {
@@ -486,6 +487,8 @@ struct QuadCanvas<'a> {
     batch: &'a mut FrameBatch,
     width: u32,
     height: u32,
+    /// Screen pixels to one of the canvas's.
+    scale: f32,
     known_glyph: &'a dyn Fn(u64) -> bool,
 }
 
@@ -502,12 +505,18 @@ impl Canvas for QuadCanvas<'_> {
         if w == 0 || h == 0 {
             return;
         }
-        let (x, y) = (x as f32, y as f32);
-        self.batch.quads.push(Quad::solid(
-            Space::Screen,
-            [x, y, x + w as f32, y + h as f32],
-            color,
-        ));
+        // Whole pixels of the screen, at least one.
+        let edge = |v: i32| (v as f32 * self.scale).round();
+        let span = |at: i32, long: u32| {
+            let from = edge(at);
+            let to = edge(at + long as i32).max(from + 1.0);
+            (from / self.scale, to / self.scale)
+        };
+        let ((x0, x1), (y0, y1)) = (span(x, w), span(y, h));
+        let rect = [x0, y0, x1, y1];
+        self.batch
+            .quads
+            .push(Quad::solid(Space::Screen, rect, color));
     }
 
     /// One quad, which the shader draws.
@@ -534,6 +543,10 @@ impl Canvas for QuadCanvas<'_> {
                 ImageKey::Entity(id, Heading::S),
             )
         });
+    }
+
+    fn glyph_scale(&self) -> f32 {
+        self.scale
     }
 
     fn wants_coverage(&self, key: u64) -> bool {
@@ -563,10 +576,11 @@ impl Canvas for QuadCanvas<'_> {
                 },
             );
         }
+        let own = |v: f32| v / self.scale;
         let (x, y) = (left as f32, top as f32);
         let mut quad = Quad::image(
             Space::Screen,
-            [x, y, x + w as f32, y + h as f32],
+            [x, y, x + w as f32, y + h as f32].map(own),
             ImageKey::Glyph(key),
         );
         quad.mul = [color.r, color.g, color.b, color.a];

@@ -33,6 +33,7 @@ mod system_map;
 mod tick_cache;
 mod time_control;
 mod top_hud;
+mod ui_scale;
 mod walk;
 mod window_app;
 mod zoom;
@@ -44,6 +45,7 @@ use std::time::{Duration, Instant};
 use starstrata::game::GameEngine;
 use starstrata::launcher::options::Options;
 use starstrata::render::graphics::camera::Camera;
+use starstrata::render::ui::ViewSettings;
 use starstrata::render::{RenderBackend, Viewport};
 
 use super::winit_input::WinitInputHandler;
@@ -69,6 +71,7 @@ pub(crate) fn run_graphics_loop(
 
     let tick_rate = options.tick_rate.max(1);
     let tick_duration = Duration::from_secs_f64(1.0 / tick_rate as f64);
+    let windows_scale = window.scale_factor() as f32;
     let mut app = GraphicsApp {
         engine,
         backend,
@@ -76,7 +79,11 @@ pub(crate) fn run_graphics_loop(
         window,
         ui: UiState {
             options_path,
-            start_zoom: options.start_zoom,
+            settings: ViewSettings {
+                start_zoom: options.start_zoom,
+                menu_size: options.menu_size,
+            },
+            windows_scale,
             resources: resource_panel::ResourcePanel {
                 prefs: options.resources,
                 ..Default::default()

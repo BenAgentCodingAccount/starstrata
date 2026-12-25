@@ -417,7 +417,8 @@ impl GpuCore {
     }
 
     /// Draw one frame from `snapshot` into `target` (a `width` x `height`
-    /// view of a texture in the pipeline's format).
+    /// view of a texture in the pipeline's format), which `camera` sees
+    /// ([`Camera::scale`]).
     ///
     /// Without effects, every quad goes to `target` in one pass. With them
     /// ([`super::batch::Effects`]), the world goes to the post pass's scene
@@ -428,7 +429,7 @@ impl GpuCore {
         assets: &mut RenderAssets,
         snapshot: &RenderSnapshot,
         camera: &Camera,
-        target: &wgpu::TextureView,
+        (target, size): (&wgpu::TextureView, (u32, u32)),
     ) -> Result<(), GraphicsError> {
         if self.atlas_dirty {
             self.rebuild_atlas(assets);
@@ -442,13 +443,14 @@ impl GpuCore {
             0,
             &globals_bytes(
                 camera,
+                size,
                 self.srgb_target,
                 self.time,
                 !assets.no_effects,
                 self.uploaded.as_ref().and_then(|u| u.console_since),
             ),
         );
-        self.draw(camera, target);
+        self.draw(size, target);
         Ok(())
     }
 
@@ -556,7 +558,7 @@ impl GpuCore {
     }
 
     /// Draw the uploaded frame into `target`, as it is at this time.
-    fn draw(&mut self, camera: &Camera, target: &wgpu::TextureView) {
+    fn draw(&mut self, size: (u32, u32), target: &wgpu::TextureView) {
         let Some(frame) = &self.uploaded else { return };
         let mut encoder = self
             .device
@@ -569,13 +571,8 @@ impl GpuCore {
         if frame.effects.is_empty() {
             self.quad_pass(&mut encoder, quads, target, clear, 0..count);
         } else {
-            self.post.prepare(
-                &self.device,
-                &self.queue,
-                camera.viewport(),
-                &frame.effects,
-                self.time,
-            );
+            self.post
+                .prepare(&self.device, &self.queue, size, &frame.effects, self.time);
             let scene = self.post.scene_view().expect("prepared");
             self.quad_pass(&mut encoder, quads, scene, clear, 0..world);
             if frame.effects.glow {
@@ -668,11 +665,12 @@ fn clear_color(srgb_target: bool) -> wgpu::Color {
     }
 }
 
-/// The uniform block for `camera` (see `Globals` in `quad.wgsl`); `effects`
+/// The uniform block for `camera` on a target of `size` pixels (see `Globals` in `quad.wgsl`); `effects`
 /// is whether the world's shader effects are drawn, `console_since` when the
 /// console on show came on.
 fn globals_bytes(
     camera: &Camera,
+    size: (u32, u32),
     srgb_target: bool,
     time: f32,
     effects: bool,
@@ -691,13 +689,13 @@ fn globals_bytes(
         cy,
         w as f32 / 2.0,
         h as f32 / 2.0,
-        w as f32,
-        h as f32,
+        size.0 as f32 / camera.scale(),
+        size.1 as f32 / camera.scale(),
         if srgb_target { 1.0 } else { 0.0 },
         time,
         if effects { 1.0 } else { 0.0 },
         console_since.unwrap_or(0.0),
-        0.0,
+        camera.scale(),
         0.0,
     ];
     let mut bytes = [0u8; 64];
@@ -716,10 +714,14 @@ mod tests {
         let mut camera = Camera::new(320, 240);
         camera.set_zoom(20.0);
         camera.set_position(5.0, 6.0);
-        let bytes = globals_bytes(&camera, true, 2.5, true, Some(1.5));
+        let bytes = globals_bytes(&camera, (320, 240), true, 2.5, true, Some(1.5));
         let f = |i: usize| f32::from_le_bytes(bytes[i * 4..i * 4 + 4].try_into().unwrap());
         assert_eq!([f(0), f(3), f(4), f(5)], [20.0, 20.0, 5.0, 6.0]);
         assert_eq!([f(8), f(9), f(10), f(11)], [320.0, 240.0, 1.0, 2.5]);
-        assert_eq!([f(12), f(13)], [1.0, 1.5], "effects on, a console");
+        assert_eq!(
+            [f(12), f(13), f(14)],
+            [1.0, 1.5, 1.0],
+            "effects, console, scale"
+        );
     }
 }

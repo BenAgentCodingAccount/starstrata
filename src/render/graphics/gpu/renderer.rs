@@ -162,9 +162,10 @@ impl WgpuRenderer {
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
+        let size = (self.config.width, self.config.height);
         self.core.set_time(self.started.elapsed().as_secs_f32());
         self.core
-            .render(&mut self.assets, snapshot, &self.camera, &view)?;
+            .render(&mut self.assets, snapshot, &self.camera, (&view, size))?;
         self.window.pre_present_notify();
         self.core.queue().present(frame);
         Ok(())
@@ -184,8 +185,7 @@ impl WgpuRenderer {
         self.config.width = width.min(self.max_dimension);
         self.config.height = height.min(self.max_dimension);
         self.surface.configure(self.core.device(), &self.config);
-        self.camera
-            .set_viewport(self.config.width, self.config.height);
+        self.set_ui_scale(self.camera.scale());
         Ok(())
     }
 }
@@ -212,12 +212,17 @@ impl GraphicsRenderer for WgpuRenderer {
         WgpuRenderer::resize(self, width, height)
     }
 
+    fn set_ui_scale(&mut self, scale: f32) {
+        let screen = (self.config.width, self.config.height);
+        self.camera.set_screen(screen, scale);
+    }
+
     fn width(&self) -> u32 {
-        self.config.width
+        self.camera.viewport().0
     }
 
     fn height(&self) -> u32 {
-        self.config.height
+        self.camera.viewport().1
     }
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
@@ -249,11 +254,11 @@ impl RenderTarget for WgpuRenderer {
     }
 
     fn width(&self) -> u32 {
-        self.config.width
+        self.camera.viewport().0
     }
 
     fn height(&self) -> u32 {
-        self.config.height
+        self.camera.viewport().1
     }
 
     fn as_any_mut(&mut self) -> &mut dyn std::any::Any {

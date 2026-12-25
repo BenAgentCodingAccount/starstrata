@@ -111,6 +111,14 @@ pub trait GraphicsRenderer {
     /// and return an error if the request cannot be satisfied.
     fn resize(&mut self, width: u32, height: u32) -> Result<(), GraphicsError>;
 
+    /// Draw the UI `scale` times as large, the world as large as before.
+    /// From then on [`Self::width`], [`Self::height`], the camera and the UI
+    /// are in pixels `scale` of the screen's each ([`Camera::scale`]). A
+    /// renderer that cannot leaves everything as it is.
+    fn set_ui_scale(&mut self, scale: f32) {
+        let _ = scale;
+    }
+
     /// Returns the current tracked width in pixels.
     fn width(&self) -> u32;
 
