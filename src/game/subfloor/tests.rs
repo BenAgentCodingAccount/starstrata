@@ -20,7 +20,7 @@ fn cable_is_offered_on_bare_subfloor_only() {
     let map = bare_subfloor();
     assert_eq!(
         options(defs(), &map, 1, 1),
-        vec![SiteAction::Lay(SubfloorKind::Cable)]
+        SubfloorKind::ALL.map(SiteAction::Lay)
     );
     assert!(options(defs(), &map, 0, 0).is_empty(), "a floor plate");
     assert!(options(defs(), &map, 9, 9).is_empty(), "off the map");
@@ -34,7 +34,11 @@ fn a_laid_cable_offers_taking_it_up() {
     assert!(map.laid(1, 1).contains(SubfloorKind::Cable));
     assert_eq!(
         options(defs(), &map, 1, 1),
-        vec![SiteAction::TakeUp(SubfloorKind::Cable)]
+        vec![
+            SiteAction::TakeUp(SubfloorKind::Cable),
+            SiteAction::Lay(SubfloorKind::Cable2),
+            SiteAction::Lay(SubfloorKind::Cable3)
+        ]
     );
 }
 

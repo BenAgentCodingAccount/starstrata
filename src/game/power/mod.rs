@@ -3,6 +3,10 @@
 //! [`TileMap::laid`] set), under whatever tile stands over them, so a
 //! cable runs under a floor plate as well as across bare subfloor.
 //!
+//! There are three cable layers, each its own network even where they lie
+//! on the same tiles. A machine, reactor, battery, riser or dock port joins
+//! the lowest layer beside it; the others only pass it by.
+//!
 //! Pure simulation logic: no rendering, no delta time. Operates on discrete
 //! Tick steps. `PowerStatus` is a non-saved ECS resource rebuilt every tick.
 
@@ -154,6 +158,78 @@ impl PowerStatus {
     }
 }
 
+/// A cable: its tile and its layer.
+type Cable = (u16, u16, u8);
+
+/// The tiles beside `(x, y)`, on the map or past its far edges.
+fn beside((x, y): (u16, u16)) -> impl Iterator<Item = (u16, u16)> {
+    NEIGHBORS
+        .into_iter()
+        .filter_map(move |(dy, dx)| Some((x.checked_add_signed(dx)?, y.checked_add_signed(dy)?)))
+}
+
+/// Of `(layer, network)` pairs, the networks of the lowest layer, each once.
+fn lowest(all: impl Iterator<Item = (u8, usize)>) -> Vec<usize> {
+    let mut found: Vec<usize> = Vec::new();
+    let mut lowest = u8::MAX;
+    for (layer, net) in all {
+        if layer < lowest {
+            lowest = layer;
+            found.clear();
+        }
+        if layer == lowest && !found.contains(&net) {
+            found.push(net);
+        }
+    }
+    found
+}
+
+/// The cables of a level in networks: those of one layer that reach each
+/// other side by side.
+struct CableNets {
+    /// The network of each cable.
+    net_of: std::collections::HashMap<Cable, usize>,
+    /// Each network's cables; none is empty.
+    nets: Vec<Vec<Cable>>,
+}
+
+impl CableNets {
+    /// The networks of `cells`, in order of each one's first cable there.
+    fn of(cells: &[Cable]) -> Self {
+        let mut unseen: std::collections::HashSet<Cable> = cells.iter().copied().collect();
+        let mut net_of = std::collections::HashMap::with_capacity(cells.len());
+        let mut nets = Vec::new();
+        for &cell in cells {
+            if !unseen.remove(&cell) {
+                continue;
+            }
+            let mut net = vec![cell];
+            let mut done = 0;
+            while let Some(&(x, y, layer)) = net.get(done) {
+                done += 1;
+                net_of.insert((x, y, layer), nets.len());
+                let near = beside((x, y)).map(|(x, y)| (x, y, layer));
+                net.extend(near.filter(|c| unseen.remove(c)));
+            }
+            nets.push(net);
+        }
+        Self { net_of, nets }
+    }
+
+    /// The networks with a cable on any of `tiles`, of the lowest layer
+    /// there is one of: what a machine there takes power from. Cables of
+    /// the other layers only pass it by.
+    fn first_layer(&self, tiles: impl Iterator<Item = (u16, u16)>) -> Vec<usize> {
+        let layers = SubfloorKind::ALL.into_iter();
+        let layers: Vec<u8> = layers.filter_map(SubfloorKind::power_layer).collect();
+        lowest(tiles.flat_map(|(x, y)| {
+            let nets = layers.iter();
+            nets.filter_map(move |&layer| Some((layer, *self.net_of.get(&(x, y, layer))?)))
+                .collect::<Vec<_>>()
+        }))
+    }
+}
+
 /// Find the power networks of one grid: cables flood-filled into networks,
 /// networks bridged by a consumer or producer touching more than one merged,
 /// and each network's producers and consumers.
@@ -174,7 +250,7 @@ pub fn grid_networks(
     let height = tile_map.height();
 
     // --- Single pass: collect cable, machine, and lamp tiles ---
-    let mut cable_cells: Vec<(u16, u16)> = Vec::new();
+    let mut cable_cells: Vec<Cable> = Vec::new();
     let mut machine_cells: Vec<(u16, u16, TileKind, bool)> = Vec::new(); // (x, y, kind, on)
     let mut lamp_cells: Vec<(u16, u16)> = Vec::new();
     let mut battery_cells: Vec<(u16, u16)> = Vec::new();
@@ -184,8 +260,9 @@ pub fn grid_networks(
         let row = y as usize * width as usize;
         for x in 0..width {
             let idx = row + x as usize;
-            if laid[idx].contains(SubfloorKind::Cable) {
-                cable_cells.push((x, y));
+            if !laid[idx].is_empty() {
+                let layers = laid[idx].kinds().filter_map(SubfloorKind::power_layer);
+                cable_cells.extend(layers.map(|layer| (x, y, layer)));
             }
             match tiles[idx] {
                 kind if kind.is_machine() => {
@@ -202,49 +279,11 @@ pub fn grid_networks(
         }
     }
 
-    // Map each cable cell to its index for O(1) neighbor lookups.
-    let mut cable_index: std::collections::HashMap<(u16, u16), usize> =
-        std::collections::HashMap::with_capacity(cable_cells.len());
-    for (i, &c) in cable_cells.iter().enumerate() {
-        cable_index.insert(c, i);
-    }
-
-    // Flood-fill cables into networks.
-    let mut cable_net: Vec<Option<usize>> = vec![None; cable_cells.len()];
-    let mut networks: Vec<Vec<(u16, u16)>> = Vec::new();
-
-    for (i, cell) in cable_cells.iter().enumerate() {
-        if cable_net[i].is_some() {
-            continue;
-        }
-        let net_id = networks.len();
-        networks.push(Vec::new());
-        let mut stack: Vec<(u16, u16)> = vec![*cell];
-        cable_net[i] = Some(net_id);
-        while let Some((cx, cy)) = stack.pop() {
-            networks[net_id].push((cx, cy));
-            for (dy, dx) in NEIGHBORS {
-                let nx = cx as i32 + dx as i32;
-                let ny = cy as i32 + dy as i32;
-                let (nx, ny) = match (u16::try_from(nx).ok(), u16::try_from(ny).ok()) {
-                    (Some(nx), Some(ny)) => (nx, ny),
-                    _ => continue,
-                };
-                let Some(&j) = cable_index.get(&(nx, ny)) else {
-                    continue;
-                };
-                if cable_net[j].is_some() {
-                    continue;
-                }
-                cable_net[j] = Some(net_id);
-                stack.push((nx, ny));
-            }
-        }
-    }
+    let cables = CableNets::of(&cable_cells);
 
     // --- Determine which networks each consumer (machine or lamp) touches ---
     // For each consumer, find adjacent cable nets. Merge all touched nets.
-    let num_nets = networks.len();
+    let num_nets = cables.nets.len();
     // union-find over networks (for merging when a consumer bridges multiple)
     let mut parent: Vec<usize> = (0..num_nets).collect();
     fn find(parent: &mut [usize], mut x: usize) -> usize {
@@ -262,58 +301,17 @@ pub fn grid_networks(
         }
     }
 
-    // Which cable networks a cell touches, via its 4 side neighbours.
-    fn touched_nets(
-        tile_map: &TileMap,
-        cable_index: &std::collections::HashMap<(u16, u16), usize>,
-        cable_net: &[Option<usize>],
-        x: u16,
-        y: u16,
-    ) -> Vec<usize> {
-        let mut touched: Vec<usize> = Vec::new();
-        for (dy, dx) in NEIGHBORS {
-            let nx = x as i32 + dx as i32;
-            let ny = y as i32 + dy as i32;
-            let (nx, ny) = match (u16::try_from(nx).ok(), u16::try_from(ny).ok()) {
-                (Some(nx), Some(ny)) => (nx, ny),
-                _ => continue,
-            };
-            if !tile_map.in_bounds(nx, ny) {
-                continue;
-            }
-            if !tile_map.laid(nx, ny).contains(SubfloorKind::Cable) {
-                continue;
-            }
-            let Some(&j) = cable_index.get(&(nx, ny)) else {
-                continue;
-            };
-            let net = cable_net[j].expect("cable cell has a network");
-            if !touched.contains(&net) {
-                touched.push(net);
-            }
-        }
-        touched
-    }
-
     // Build the consumer list and each consumer's touched nets. Machines and
     // lamps that are not next to any cable are not connected to a network.
     let mut consumers: Vec<Consumer> = Vec::new();
     let mut consumer_touched: Vec<Vec<usize>> = Vec::new();
     for (mx, my, kind, on) in machine_cells {
-        let mut touched = touched_nets(tile_map, &cable_index, &cable_net, mx, my);
-        if crate::game::construction::hangs_outside(tile_map, mx, my) {
-            // Outside the hull it is fixed to: its power comes through that.
-            let hull = crate::game::mining::hull_behind(tile_map, (mx, my));
-            if let Some((hx, hy)) = hull {
-                let inside = touched_nets(tile_map, &cable_index, &cable_net, hx, hy);
-                let under = cable_index.get(&(hx, hy)).and_then(|&j| cable_net[j]);
-                for net in inside.into_iter().chain(under) {
-                    if !touched.contains(&net) {
-                        touched.push(net);
-                    }
-                }
-            }
-        }
+        // Outside the hull it is fixed to, its power comes through that.
+        let hull = crate::game::construction::hangs_outside(tile_map, mx, my)
+            .then(|| crate::game::mining::hull_behind(tile_map, (mx, my)))
+            .flatten();
+        let through = hull.into_iter().flat_map(|at| beside(at).chain([at]));
+        let touched = cables.first_layer(beside((mx, my)).chain(through));
         if touched.is_empty() {
             continue;
         }
@@ -328,7 +326,7 @@ pub fn grid_networks(
         consumer_touched.push(touched);
     }
     for (lx, ly) in lamp_cells {
-        let touched = touched_nets(tile_map, &cable_index, &cable_net, lx, ly);
+        let touched = cables.first_layer(beside((lx, ly)));
         if touched.is_empty() {
             continue;
         }
@@ -344,19 +342,8 @@ pub fn grid_networks(
     }
     for (&at, fixture) in tile_map.fixtures() {
         let (fx, fy, wall) = at;
-        let mut touched = touched_nets(tile_map, &cable_index, &cable_net, fx, fy);
-        let beside_wall = wall_of(at)
-            .filter(|&(wx, wy)| tile_map.in_bounds(wx, wy))
-            .map(|(wx, wy)| touched_nets(tile_map, &cable_index, &cable_net, wx, wy))
-            .unwrap_or_default();
-        let under = cable_index
-            .get(&(fx, fy))
-            .map(|&j| cable_net[j].expect("cable cell has a network"));
-        for net in beside_wall.into_iter().chain(under) {
-            if !touched.contains(&net) {
-                touched.push(net);
-            }
-        }
+        let behind = wall_of(at).into_iter().flat_map(beside);
+        let touched = cables.first_layer(beside((fx, fy)).chain(behind).chain([(fx, fy)]));
         if touched.is_empty() {
             continue;
         }
@@ -375,7 +362,7 @@ pub fn grid_networks(
     let batteries: Vec<((u16, u16), Vec<usize>)> = battery_cells
         .into_iter()
         .map(|(x, y)| {
-            let touched = touched_nets(tile_map, &cable_index, &cable_net, x, y);
+            let touched = cables.first_layer(beside((x, y)));
             ((x, y), touched)
         })
         .collect();
@@ -394,31 +381,7 @@ pub fn grid_networks(
     // Producers (reactors) positions
     let mut producer_touched: Vec<Vec<usize>> = vec![Vec::new(); producers.len()];
     for (pi, producer) in producers.iter().enumerate() {
-        let mut touched: Vec<usize> = Vec::new();
-        for ((dy, dx), (px, py)) in producer
-            .tiles()
-            .flat_map(|t| NEIGHBORS.into_iter().map(move |n| (n, t)))
-        {
-            let nx = px as i32 + dx as i32;
-            let ny = py as i32 + dy as i32;
-            let (nx, ny) = match (u16::try_from(nx).ok(), u16::try_from(ny).ok()) {
-                (Some(nx), Some(ny)) => (nx, ny),
-                _ => continue,
-            };
-            if !tile_map.in_bounds(nx, ny) {
-                continue;
-            }
-            if !tile_map.laid(nx, ny).contains(SubfloorKind::Cable) {
-                continue;
-            }
-            let Some(&j) = cable_index.get(&(nx, ny)) else {
-                continue;
-            };
-            let net = cable_net[j].expect("cable cell has a network");
-            if !touched.contains(&net) {
-                touched.push(net);
-            }
-        }
+        let touched = cables.first_layer(producer.tiles().flat_map(beside));
         for &n in &touched {
             for &m in &touched {
                 union(&mut parent, n, m);
@@ -438,11 +401,13 @@ pub fn grid_networks(
     // One `Network` per merged group, in order of its smallest (y, x) cable.
     let mut nets: Vec<Network> = Vec::new();
     for (_root, net_ids) in root_to_net {
-        let mut cables: Vec<(u16, u16)> = Vec::new();
+        // What joins two of them does so on one layer.
+        let layer = cables.nets[net_ids[0]][0].2;
+        let mut on: Vec<(u16, u16)> = Vec::new();
         for &nid in &net_ids {
-            cables.extend_from_slice(&networks[nid]);
+            on.extend(cables.nets[nid].iter().map(|&(x, y, _)| (x, y)));
         }
-        cables.sort_by_key(|&(x, y)| (y, x));
+        on.sort_by_key(|&(x, y)| (y, x));
 
         let mut members: Vec<Consumer> = consumer_touched
             .iter()
@@ -460,7 +425,8 @@ pub fn grid_networks(
             .sum();
 
         nets.push(Network {
-            cables,
+            layer,
+            cables: on,
             supply,
             consumers: members,
             batteries: batteries
@@ -470,7 +436,7 @@ pub fn grid_networks(
                 .collect(),
         });
     }
-    nets.sort_by_key(|n| n.cables.first().map(|&(x, y)| (y, x)));
+    nets.sort_by_key(|n| (n.cables.first().map(|&(x, y)| (y, x)), n.layer));
     GridNetworks { nets }
 }
 
@@ -497,6 +463,8 @@ pub struct Consumer {
 /// what feeds it and what it feeds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Network {
+    /// The cable layer it runs on (1 to 3).
+    pub layer: u8,
     /// Cable tiles, in (y, x) order.
     pub cables: Vec<(u16, u16)>,
     /// Sum of the connected producers' output.
@@ -516,16 +484,14 @@ pub struct GridNetworks {
 
 impl GridNetworks {
     /// Every network a connector at tile `(x, y)` joins: each one with a
-    /// cable on one of its four sides, in network order. A connector beside
-    /// two networks joins both, as a machine bridging them does.
+    /// cable on one of its four sides, of the lowest layer there is one of,
+    /// in network order. A connector beside two networks joins both, as a
+    /// machine bridging them does.
     pub fn touching(&self, x: u16, y: u16) -> Vec<usize> {
         let near = |(cx, cy): (u16, u16)| cx.abs_diff(x) + cy.abs_diff(y) == 1;
-        self.nets
-            .iter()
-            .enumerate()
-            .filter(|(_, n)| n.cables.iter().any(|&c| near(c)))
-            .map(|(i, _)| i)
-            .collect()
+        let beside = self.nets.iter().enumerate();
+        let beside = beside.filter(|(_, n)| n.cables.iter().any(|&c| near(c)));
+        lowest(beside.map(|(i, n)| (n.layer, i)))
     }
 }
 

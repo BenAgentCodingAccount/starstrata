@@ -32,6 +32,8 @@ fn objects(defs: &Defs) -> impl Iterator<Item = &DecorationDef> {
 fn piece(kind: SubfloorKind) -> &'static str {
     match kind {
         SubfloorKind::Cable => "/cable_ew",
+        SubfloorKind::Cable2 => "/cable2_ew",
+        SubfloorKind::Cable3 => "/cable3_ew",
     }
 }
 

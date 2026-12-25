@@ -1,5 +1,5 @@
 //! The subfloor layer: things laid on a tile's subfloor, under its floor
-//! plate (cables now; pipes and the like later). [`SubfloorKind`] is one
+//! plate (three layers of cable now; pipes and the like later). [`SubfloorKind`] is one
 //! kind of thing, [`SubfloorSet`] the kinds lying on one tile. A
 //! [`super::TileMap`] keeps one set per tile ([`super::TileMap::laid`]).
 //!
@@ -16,27 +16,44 @@ use super::TileKind;
 /// A kind of thing laid on the subfloor. Its stats are in `subfloor.ron`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SubfloorKind {
-    /// Power cable: joins machines, lamps, risers, wall lights and
-    /// reactors into power networks (`crate::game::power`).
+    /// Power cable, layer 1: joins machines, lamps, risers, wall lights
+    /// and reactors into power networks (`crate::game::power`).
     Cable,
+    /// Power cable, layer 2: a network apart from layer 1's.
+    Cable2,
+    /// Power cable, layer 3.
+    Cable3,
 }
 
 impl SubfloorKind {
     /// Every kind, in declaration order. A kind's place here is its bit
     /// in a [`SubfloorSet`] and in saves, so kinds are only ever added at
     /// the end.
-    pub const ALL: [SubfloorKind; 1] = [SubfloorKind::Cable];
+    pub const ALL: [SubfloorKind; 3] = [
+        SubfloorKind::Cable,
+        SubfloorKind::Cable2,
+        SubfloorKind::Cable3,
+    ];
+
+    /// The power layer it carries (1 to 3), or `None` when it is no cable.
+    pub const fn power_layer(self) -> Option<u8> {
+        match self {
+            SubfloorKind::Cable => Some(1),
+            SubfloorKind::Cable2 => Some(2),
+            SubfloorKind::Cable3 => Some(3),
+        }
+    }
 
     /// The kind's bit in a [`SubfloorSet`].
-    const fn bit(self) -> u8 {
+    const fn bit(self) -> u16 {
         1 << (self as u8)
     }
 }
 
 /// The kinds of thing laid on one tile's subfloor: at most one of each.
-/// One byte, one bit per [`SubfloorKind`], saved as that byte.
+/// One bit per [`SubfloorKind`], saved as that number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
-pub struct SubfloorSet(u8);
+pub struct SubfloorSet(u16);
 
 impl SubfloorSet {
     /// Nothing laid.
@@ -48,13 +65,13 @@ impl SubfloorSet {
     }
 
     /// The set saved as `bits`, or `None` when a bit names no kind.
-    pub fn from_bits(bits: u8) -> Option<Self> {
+    pub fn from_bits(bits: u16) -> Option<Self> {
         let known = SubfloorKind::ALL.iter().fold(0, |all, k| all | k.bit());
         (bits & !known == 0).then_some(SubfloorSet(bits))
     }
 
     /// The set as saved: one bit per kind.
-    pub const fn bits(self) -> u8 {
+    pub const fn bits(self) -> u16 {
         self.0
     }
 
@@ -112,7 +129,7 @@ mod tests {
         let set = SubfloorSet::only(SubfloorKind::Cable);
         assert_eq!(SubfloorSet::from_bits(set.bits()), Some(set));
         assert_eq!(SubfloorSet::from_bits(0), Some(SubfloorSet::EMPTY));
-        assert_eq!(SubfloorSet::from_bits(0b1000_0000), None);
+        assert_eq!(SubfloorSet::from_bits(0x8000), None);
     }
 
     #[test]

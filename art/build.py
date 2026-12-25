@@ -139,7 +139,8 @@ def tiles():
     yield "tiles/site", ways.site
     yield "tiles/pipe", lambda: ways.pipe(10)
     for mask in range(16):
-        yield f"subfloor/cable/cable_{mask_name(mask)}", lambda m=mask: ways.cable(m)
+        for name in ways.CABLES:
+            yield f"subfloor/{name}/{name}_{mask_name(mask)}", lambda n=name, m=mask: ways.cable(n, m)
         yield f"tiles/pipe/pipe_{mask_name(mask)}", lambda m=mask: ways.pipe(m)
         if mask:
             yield f"tiles/open_edge/open_edge_{mask_name(mask)}", lambda m=mask: ways.open_edge(m)

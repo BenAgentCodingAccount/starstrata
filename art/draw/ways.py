@@ -83,7 +83,7 @@ def cable_riser(c):
 
 
 def _run(mask, half, ramp, ring, floored):
-    """Pipes and cables: a round run to each side of `mask`."""
+    """A pipe: a round run to each side of `mask`."""
     c = floor() if floored else Canvas()
     o = Canvas()
     a, b = 16 - half, 16 + half
@@ -122,8 +122,41 @@ def _run(mask, half, ramp, ring, floored):
     return c.over(o)
 
 
-def cable(mask):
-    return _run(mask, 3, YELLOW, 1, False)
+def _lane(mask, at, shades, node):
+    """What lies in one lane of the subfloor, run to each side of `mask`:
+    from pixel `at` across, `shades` from its lit edge on, with a `node`
+    (its middle and its edge) where it ends, forks or lies alone.
+
+    Lanes of a tile: pipes 3 wide from 2, 8, 14, 20 and 26, wires in the
+    gaps, so that all of them can run side by side, none on the tile's
+    edge."""
+    c = Canvas()
+    wide = len(shades)
+    end = at + wide
+    for i, s in enumerate(shades):
+        if mask & 5:
+            y0, y1 = (0 if mask & 1 else at), (32 if mask & 4 else end)
+            c.rect(at + i, y0, 1, y1 - y0, s)
+    for i, s in enumerate(shades):
+        if mask & 10:
+            x0, x1 = (0 if mask & 8 else at), (32 if mask & 2 else end)
+            c.rect(x0, at + i, x1 - x0, 1, s)
+    if mask in (3, 6, 9, 12):
+        c.rect(at, at, wide, wide, shades[0])
+    elif mask not in (5, 10):
+        lo, hi = max(at - 1, 1), min(end + 1, 31)
+        c.rect(lo, lo, hi - lo, hi - lo, node[1])
+        c.rect(at, at, wide, wide, node[0])
+    return c
+
+
+# The cable layers: where each runs and its colour.
+CABLES = {"cable": (18, YELLOW), "cable2": (6, RED), "cable3": (29, WHITE)}
+
+
+def cable(name, mask):
+    at, ramp = CABLES[name]
+    return _lane(mask, at, (ramp[4], ramp[1]), (ramp[5], ramp[1]))
 
 
 def pipe(mask):

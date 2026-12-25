@@ -627,6 +627,8 @@ mod tests {
             vec![
                 SiteAction::Build(Structure::Floor),
                 SiteAction::Lay(SubfloorKind::Cable),
+                SiteAction::Lay(SubfloorKind::Cable2),
+                SiteAction::Lay(SubfloorKind::Cable3),
                 SiteAction::Deconstruct
             ]
         );
@@ -645,6 +647,8 @@ mod tests {
             vec![
                 SiteAction::Build(Structure::Floor),
                 SiteAction::TakeUp(SubfloorKind::Cable),
+                SiteAction::Lay(SubfloorKind::Cable2),
+                SiteAction::Lay(SubfloorKind::Cable3),
                 SiteAction::Deconstruct,
             ]
         );

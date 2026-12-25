@@ -106,7 +106,8 @@ pub fn snapshot_to_grid(snapshot: &RenderSnapshot) -> Vec<Vec<char>> {
                 if snapshot
                     .laid
                     .shown_at(tile_idx)
-                    .contains(crate::game::world::SubfloorKind::Cable)
+                    .kinds()
+                    .any(|k| k.power_layer().is_some())
                 {
                     *cell = '=';
                 }

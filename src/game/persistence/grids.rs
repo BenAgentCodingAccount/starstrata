@@ -189,7 +189,7 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         let x = (idx % w as usize) as u16;
         let y = (idx / w as usize) as u16;
         let set = SubfloorSet::from_bits(bits)
-            .ok_or_else(|| bad(format!("unknown things laid ({bits:#04x}) at ({x}, {y})")))?;
+            .ok_or_else(|| bad(format!("unknown things laid ({bits:#06x}) at ({x}, {y})")))?;
         tile_map.set_laid(x, y, set).map_err(set_failed)?;
     }
     for ts in &record.tile_states {
