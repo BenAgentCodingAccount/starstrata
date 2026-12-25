@@ -79,23 +79,29 @@ fn tank_layer(map: &TileMap, at: (u16, u16), chosen: Option<u8>) -> Option<u8> {
     chosen.or_else(|| beside(at).flat_map(|(x, y)| layers_on(map, x, y)).min())
 }
 
-/// Every node of the grid.
-fn nodes(levels: &Levels) -> NetOf {
-    let mut found = NetOf::new();
+/// Every node of the grid, in order, each with whether it is a riser's.
+pub(super) fn nodes(levels: &Levels) -> Vec<(Node, bool)> {
+    let mut found = Vec::new();
     for (z, level) in levels.iter() {
         let map = &level.tile_map;
         let (tiles, _) = map.cells();
         let width = usize::from(map.width());
         for (idx, (kind, laid)) in tiles.iter().zip(map.laid_cells()).enumerate() {
-            let (x, y) = ((idx % width) as u16, (idx / width) as u16);
-            let mut add = |layer| found.insert(Node { z, y, x, layer }, usize::MAX);
-            match kind {
-                TileKind::GasTank => _ = add(TANK),
-                TileKind::CableRiser => LAYERS.for_each(|layer| _ = add(layer)),
-                _ => {}
+            let riser = *kind == TileKind::CableRiser;
+            if laid.is_empty() && !riser && *kind != TileKind::GasTank {
+                continue;
             }
-            let layers = laid.kinds().filter_map(SubfloorKind::pipe_layer);
-            layers.for_each(|layer| _ = add(layer));
+            let (x, y) = ((idx % width) as u16, (idx / width) as u16);
+            let mut add = |layer| found.push((Node { z, y, x, layer }, riser));
+            if *kind == TileKind::GasTank {
+                add(TANK);
+            }
+            if riser {
+                LAYERS.for_each(add);
+            } else {
+                let layers = laid.kinds().filter_map(SubfloorKind::pipe_layer);
+                layers.for_each(add);
+            }
         }
     }
     found
@@ -148,13 +154,12 @@ fn is_laid(levels: &Levels, node: &Node) -> bool {
     node.layer == TANK || map.is_some_and(|m| layers_on(m, node.x, node.y).any(|l| l == node.layer))
 }
 
-/// The nets of a grid, empty, in the order of each one's first node; and
-/// the net of each node.
-pub(super) fn find(levels: &Levels) -> (Vec<PipeNet>, NetOf) {
-    let mut net_of = nodes(levels);
+/// The nets `there` form in a grid, empty, in the order of each one's first
+/// node; and the net of each node.
+pub(super) fn find(levels: &Levels, there: &[(Node, bool)]) -> (Vec<PipeNet>, NetOf) {
+    let mut net_of: NetOf = there.iter().map(|&(n, _)| (n, usize::MAX)).collect();
     let mut nets: Vec<PipeNet> = Vec::new();
-    let all: Vec<Node> = net_of.keys().copied().collect();
-    for first in all {
+    for &(first, _) in there {
         if net_of.get(&first) != Some(&usize::MAX) {
             continue;
         }

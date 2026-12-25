@@ -143,16 +143,16 @@ fn demo_power_snapshot_unpowered_machines() {
     engine.tick();
     let snapshot = build_snapshot(&engine);
 
-    // Nineteen reactors supply 380 and everything draws 295 (counted out in
+    // Nineteen reactors supply 380 and everything draws 300 (counted out in
     // `systems/power.rs`): nothing is shed.
     assert!(snapshot.power.unpowered_machines.is_empty());
 
     assert_eq!(snapshot.power.networks.len(), 1);
     let net = &snapshot.power.networks[0];
     assert_eq!(net.supply, 380);
-    assert_eq!(net.demand, 295);
-    assert_eq!(net.machines, 46, "the wall lights are not machines");
-    assert_eq!(net.powered_machines, 46);
+    assert_eq!(net.demand, 300);
+    assert_eq!(net.machines, 48, "the wall lights are not machines");
+    assert_eq!(net.powered_machines, 48);
 }
 
 #[test]

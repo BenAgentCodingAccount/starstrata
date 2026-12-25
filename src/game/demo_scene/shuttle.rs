@@ -51,8 +51,8 @@ pub const SHUTTLE_SENSORS: [(TileKind, (u16, u16)); 3] = [
 /// behind the nose windows (the helm, the sensor console, two storage
 /// units), the cabin with the airlock on its west side (its docking port, in
 /// a chamber behind a door, so going outside doesn't empty the cabin) and
-/// windows on its east between two lockers, a mess table, a scrubber and an oxygen
-/// generator, and the engine room behind a door: the reactors and two battery banks.
+/// windows on its east between two lockers, a mess table, an air intake and an air
+/// vent, and the engine room behind a door: the reactors, three battery banks its own air supply and an oxygen generator to fill tanks.
 /// Each compartment has a cable run round its walls, joined
 /// through the doorway and the walls, with wall lights over it. The run reaches the
 /// port, so a cable beside the station's port joins the two networks.
@@ -70,8 +70,8 @@ pub const SHUTTLE_PLAN: Plan = Plan {
         "#%##..TTS=o",
         "#VG=v===v<#",
         "####%+#####",
-        "#==^===^==#",
-        "#........=#",
+        "#=L^===^==#",
+        "#g.......P#",
         "#........=#",
         "#P=v===v=P#",
         "###########",
@@ -89,6 +89,7 @@ pub fn build_demo_shuttle() -> TileMap {
         }
     }
     SHUTTLE_PLAN.draw(&mut map);
+    super::plan::lay_air_pipes(&mut map);
     mount(&mut map, &SHUTTLE_MINING, Heading::N);
     mount(&mut map, &SHUTTLE_SENSORS, Heading::S);
     super::paint::paint_shuttle(&mut map);

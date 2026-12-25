@@ -14,7 +14,9 @@
 //! | `B` | Medical bed | `X` | Operating table |
 //! | `i` | IV stand | `Z` | Sleeper |
 //! | `Q` | Body scanner | `C` | Recharger |
-//! | `V` | Scrubber | `G` | Oxygen generator |
+//! | `V` | Air intake | `G` | Air vent |
+//! | `g` | Oxygen generator, to fill tanks | | |
+//! | `L` | Air supply facing east, on the run | `O` | Gas tank on the run |
 //! | `N` | Refinery | `F` | Fabricator |
 //! | `%` | Wall with a cable under it | `U` | Sensor console |
 //! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
@@ -73,8 +75,11 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'Z' => TileKind::Sleeper,
         'Q' => TileKind::BodyScanner,
         'C' => TileKind::Recharger,
-        'V' => TileKind::Scrubber,
-        'G' => TileKind::OxygenGenerator,
+        'V' => TileKind::AirIntake,
+        'G' => TileKind::AirVent,
+        'g' => TileKind::OxygenGenerator,
+        'L' => return Some((TileKind::AirSupply, cable, None)),
+        'O' => return Some((TileKind::GasTank, cable, None)),
         '_' => TileKind::Open,
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),
@@ -90,7 +95,23 @@ fn facing(c: char) -> Heading {
     match c {
         'K' | 's' => Heading::N,
         '<' => Heading::W,
+        'L' => Heading::E,
         _ => Heading::S,
+    }
+}
+
+/// Lay the air pipes of a station or ship along its cable runs: blue for
+/// good air, orange for stale. Its vents and intakes stand beside the runs
+/// for their power, so they reach the pipes too.
+pub fn lay_air_pipes(map: &mut TileMap) {
+    for y in 0..map.height() {
+        for x in 0..map.width() {
+            let laid = map.laid(x, y);
+            if laid.contains(SubfloorKind::Cable) {
+                let both = laid.with(SubfloorKind::Pipe1).with(SubfloorKind::Pipe4);
+                let _ = map.set_laid(x, y, both);
+            }
+        }
     }
 }
 

@@ -20,7 +20,10 @@
 //! level 0 at [`STAIRWELL`] climbing north to the upper deck, and a ladder
 //! at [`LADDER`] on levels 0 and −1.
 
-use crate::game::demo_scene::{paint, plan::Plan};
+use crate::game::demo_scene::{
+    paint,
+    plan::{lay_air_pipes, Plan},
+};
 use crate::game::heading::Heading;
 use crate::game::level::{Level, Levels};
 use crate::game::world::{TileKind, TileMap, Underlay};
@@ -98,7 +101,7 @@ pub const LOWER_DECK_PLAN: Plan = Plan {
     origin: LOWER_DECK.min,
     rows: &[
         "#############################",
-        "#==^===^=SSSSS=^====^====^==#",
+        "#==^===^=SSSSS=^=L==^====^==#",
         "#=V......................GV=#",
         "#=.........................=#",
         "#=.........................=#",
@@ -153,6 +156,7 @@ fn lower_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Space);
     LOWER_DECK_PLAN.draw(&mut map);
+    lay_air_pipes(&mut map);
     paint::paint_lower_deck(&mut map);
     map
 }
@@ -162,6 +166,7 @@ fn upper_deck(w: u16, h: u16) -> TileMap {
     let mut map = TileMap::filled(w, h, TileKind::Space);
     map.set_underlay(Underlay::Open);
     UPPER_DECK_PLAN.draw(&mut map);
+    lay_air_pipes(&mut map);
     paint::paint_upper_deck(&mut map);
     map
 }

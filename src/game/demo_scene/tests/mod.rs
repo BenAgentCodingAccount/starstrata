@@ -321,6 +321,20 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
             })
             .sum()
     };
+    // Nothing moves the air but itself: the air supplies would make more.
+    for grid in engine.grids_mut().iter_mut() {
+        for (_, level) in grid.levels.iter_mut() {
+            let map = &mut level.tile_map;
+            let (w, h) = (map.width(), map.height());
+            for (x, y) in (0..w).flat_map(|x| (0..h).map(move |y| (x, y))) {
+                let kind = map.tile(x, y).unwrap();
+                if crate::game::pipes::MOVERS.contains(&kind) {
+                    let off = crate::game::world::TileState::Machine { on: false };
+                    map.set_state(x, y, off).unwrap();
+                }
+            }
+        }
+    }
     let before = total(&engine);
     for _ in 0..200 {
         engine.tick();

@@ -88,7 +88,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Free camera: select all of the crew / look at who is selected / look at the next alert | — | `O` / `H` / `N` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
-| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, sleeper, body scanner, fabricator): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
+| A machine's console (reactor, battery bank, refinery, scrubber, oxygen generator, air vent, air supply, sleeper, body scanner, fabricator): how it stands, and buttons to switch it or inject whoever lies in it | — | Left click on it, possessed or not, or `E` facing it with nothing to put in or work at; its buttons are clicked or pressed with their numbers |
 | Look at a tile (outline and tooltip, bottom right) | — | Hover the mouse |
 | Use, pick up or look at a tile | — | Left click |
 | Tile menu (use, pick up, build, deconstruct, inspect, detailed look) | — | Right click |
@@ -134,7 +134,7 @@ The demo spawns a **space station** in the middle of a 180×180 map (x 62..116, 
 | **Armoury** (red) | x 109..115, y 79..87 | One of each gun on the tables, ammunition and spares behind them, a recharger at (110, 85); door at (112, 88) |
 | **Command** (blue) | x 63..71, y 93..101 | Two sensor consoles, a machine, the captain's antique laser; door at (70, 92) |
 | **Engineering** (orange) | x 73..87, y 93..101 | The reactor at (80, 98), three machines, the fabricator, four battery banks, tools on the floor, the ladder down at (74, 100); door at (80, 92) |
-| **Refinery** (orange) | x 89..99, y 93..101 | The refinery at (94, 97) with six scrubbers round it; door at (94, 92) |
+| **Refinery** (orange) | x 89..99, y 93..101 | The refinery at (94, 97) with six air intakes round it; door at (94, 92) |
 | **Storage** (olive) | x 101..115, y 93..101 | Fuel, food, building materials, EVA gear and medicine in the units, materials on the floor, a recharger at (114, 100); open doorway at (105, 92) |
 | **Airlock** | (116, 90) | The shuttle's dock, at the corridor's east end |
 | **Spacewalk airlock** | x 63..67, y 89..91 | A chamber at the corridor's west end: a door at (68, 90) and an **Airlock** at (62, 90) out to space |
@@ -205,13 +205,13 @@ The numbers are in `assets/defs/sensors.ron`.
 
 ### Refining ore
 
-Nothing is built with raw ore. A **refinery** turns it into fuel canisters (from ice), steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its refinery, at (94, 97), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
+Nothing is built with raw ore. A **refinery** turns it into fuel canisters (from ice), steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its refinery, at (94, 97), with six air intakes round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
 
 - **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, ice first, then rare alloy, then flux, then titanium, then iron. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
 - **By hand:** possess someone, take ore in the active hand, face its front and press **E**. **E** again goes on with a load left inside.
 - **On and off:** **E** with nothing to refine, or right-click and "Switch off". From the free camera, select someone and right-click it. Off, it draws no power and nobody works at it.
 - **Power:** it draws 40 while it is on. A reactor puts out 20, so the shuttle's four could just run one.
-- **Fumes:** at work it lets out as much carbon dioxide as 14 people. In a room without scrubbers the air is soon bad and crew leave it; three or four powered scrubbers within 3 tiles keep up.
+- **Fumes:** at work it lets out as much carbon dioxide as 14 people. In a room without scrubbers or air intakes the air is soon bad and crew leave it; three or four powered ones within 3 tiles keep up.
 
 Its numbers are in `assets/defs/refining.ron`.
 
@@ -310,6 +310,11 @@ view (**F2**), which takes the floor plates away, is on.
   that into rooms, **Air intakes** take the stale air out of them, and a **Gas
   filter** pumps one gas only. Scrubbers and oxygen generators still work with
   no pipes at all.
+- **The station and the shuttle breathe through pipes:** blue pipe carries good
+  air to a vent in every room, orange pipe takes stale air back. The station
+  has two air supplies, in engineering (76, 94) and the reactor hall below, and
+  a tank of good air (84, 94); the shuttle has its own in the engine room. Cut
+  a pipe, or switch the supplies off, and the rooms go stale.
 
  On bare subfloor, **Remove yellow cable** takes it up and refunds its coil;
 or deconstruct the subfloor and get the cable back with its steel.

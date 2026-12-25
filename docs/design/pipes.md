@@ -34,6 +34,10 @@ Code: `src/game/pipes/`. Numbers: `assets/defs/pipes.ron`.
   still work by themselves, with no pipes.
 - What moves gas, how fast and to what pressure is `movers` in `pipes.ron`; all
   of them need power and can be switched off.
+- **By habit** good air goes in the blue pipe and stale air in the orange: vents,
+  intakes and air supplies join those by themselves where both lie (`behind` and
+  `ahead` in `pipes.ron`). The demo station and shuttle are piped that way, both
+  pipes along every cable run (`lay_air_pipes`), and start with full pipes.
 - **Layer settings** are in each one's window (`Fitting`, kept on the level;
   one set as it was built has no entry).
 - `pipes_system` runs after life support and before the air moves, on the ticks

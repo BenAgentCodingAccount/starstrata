@@ -378,7 +378,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for the colours in subfloor.ron.
 /// Updated for pipes.
 /// Updated for vents, filters and the air supply.
-const DEMO_SCENE_HASH_1000: u64 = 16071965252100267941;
+/// Updated for the station's air pipes.
+const DEMO_SCENE_HASH_1000: u64 = 9692406733425777444;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -600,7 +601,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for the colours in subfloor.ron.
 /// Updated for pipes.
 /// Updated for vents, filters and the air supply.
-const DEMO_CREW_HASH_3000: u64 = 6854510259504241234;
+/// Updated for the station's air pipes.
+const DEMO_CREW_HASH_3000: u64 = 11477750621914778150;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

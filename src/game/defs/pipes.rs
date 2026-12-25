@@ -32,6 +32,13 @@ pub struct MoverDef {
     /// The one gas it moves as it is built; `None` for all of them.
     #[serde(default)]
     pub gas: Option<Gas>,
+    /// The pipe layer it joins behind it when there is one of it and none is
+    /// chosen.
+    #[serde(default)]
+    pub behind: Option<u8>,
+    /// And ahead.
+    #[serde(default)]
+    pub ahead: Option<u8>,
     /// The most air it makes in a tick.
     #[serde(default)]
     pub makes: u32,
@@ -52,7 +59,9 @@ impl Defs {
     pub(super) fn validate_pipes(&self) -> Result<(), String> {
         let def = &self.pipes;
         let some = [def.pipe_volume, def.tank_volume, def.step_kpa];
-        let fits = |m: &MoverDef| m.per_tick > 0 && m.kpa <= def.most_kpa;
+        let known = |l: Option<u8>| l.is_none_or(|l| crate::game::pipes::LAYERS.contains(&l));
+        let layers = |m: &MoverDef| known(m.behind) && known(m.ahead);
+        let fits = |m: &MoverDef| m.per_tick > 0 && m.kpa <= def.most_kpa && layers(m);
         let kinds = crate::game::pipes::MOVERS;
         let all = kinds.into_iter().all(|k| def.mover(k).is_some_and(fits));
         if some.contains(&0) || !all || def.movers.len() != kinds.len() {
