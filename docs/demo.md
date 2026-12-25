@@ -400,7 +400,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 | Entity | Sprite ID | Terminal glyph | Location |
 |--------|-----------|----------------|----------|
 | Player | 2 | `@` | Starts at (90, 90) — center of corridor; one of the crew, an Assistant |
-| Crew | 3 | `c` | Four more crew with shift routines (see **Crew behavior** below) |
+| Crew | 3 | `c` | Five more crew with shift routines (see **Crew behavior** below) |
 | Items | 4 | `!` | On the armoury's, galley's and medbay's tables, engineering's and storage's floors; two guns aboard the shuttle (`src/game/demo_scene/lying.rs`) |
 | Reactor | 5 | `R` | Engineering at (80, 98), 20 in the reactor hall, four in the shuttle |
 
@@ -410,9 +410,9 @@ The player is controlled by you. Items and the reactor are stationary. Crew foll
 
 ## Crew behavior
 
-The demo includes **5 crew members**, the one you start in among them, with assigned roles and shift routines. Each crew member has:
+The demo includes **6 crew members**, the one you start in among them, with assigned roles and shift routines. Each crew member has:
 
-- **Role**: Engineer (maintains machinery in Engineering), Quartermaster (manages supplies in Storage) or Assistant (a bit of everything, nothing well).
+- **Role**: Engineer (maintains machinery in Engineering), Quartermaster (manages supplies in Storage), Assistant (a bit of everything, nothing well) or Medic (looks after the hurt).
 - **Home (bunk)**: Where they rest during Home phase.
 - **Work spot**: Where they perform duties during Work phase.
 - **Shift timer**: 300 ticks per phase (Home or Work), then they switch.
@@ -425,6 +425,7 @@ The demo includes **5 crew members**, the one you start in among them, with assi
 | 1 | Engineer | (87, 81) | (83, 98) | Home | 225 |
 | 2 | Quartermaster | (89, 81) | (104, 101) | Work | 150 |
 | 3 | Quartermaster | (91, 81) | (110, 101) | Home | 75 |
+| 5 | Medic | (93, 83) | (101, 83) | Work | 190 |
 | 4 | Assistant (you start in them) | (93, 81) | (90, 90) | Work | 260 |
 
 Let go of the Assistant and they work like anyone else: they take jobs (hauling, building, repairs, refuelling, refining, tidying), flee bad air, fight back when armed, and otherwise keep their shifts. Orders you give them come first.
@@ -442,6 +443,10 @@ Let go of the Assistant and they work like anyone else: they take jobs (hauling,
 5. **Obstacle handling**: If a tile on their path becomes impassable (e.g., door sealed, wall built), their Path clears and they replan after a short delay.
 
 6. **Determinism**: All crew behavior is fully deterministic. Same seed → same positions at every tick.
+
+### The hurt
+
+Whoever is hurt lies down in a medical bed (else a bunk) and the medic brings what they need; the collapsed are kept alive on the spot and dragged to a bed. With the medic down the next best at medicine does it (`docs/design/care.md`). To see it: possess someone, hurt them from the debug menu (F1), and let go.
 
 ---
 

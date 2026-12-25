@@ -6,8 +6,8 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{
-    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, Load, EATER_OWNER,
-    FABRICATOR_OWNER, REFINERY_OWNER, STOCKED_OWNER,
+    abort, blueprint_by_id, by_id, JobAssignment, JobKind, JobStage, Load, CARER_OWNER,
+    EATER_OWNER, FABRICATOR_OWNER, REFINERY_OWNER, STOCKED_OWNER,
 };
 use crate::game::activity::build;
 use crate::game::activity::other::supplied;
@@ -35,6 +35,21 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
     {
         super::meals::eat(world, who, load.item);
         return true;
+    }
+    match (assignment.job, assignment.stage) {
+        (JobKind::Treat { patient, load }, JobStage::Deliver | JobStage::Work) => {
+            super::care::tend(world, grids, who, patient, load);
+            return true;
+        }
+        (JobKind::CarryToBed { patient, bed }, _) => {
+            super::care::carry(world, grids, who, patient, bed);
+            return true;
+        }
+        (JobKind::LieDown { bed }, _) => {
+            super::care::lie(world, grids, who, bed);
+            return true;
+        }
+        _ => {}
     }
     let Some(order) = order_for(world, grids, who, &assignment) else {
         abort(world, who);
@@ -172,16 +187,19 @@ fn order_for(
                 from: load.source,
             })
         }
-        // Eating it is no order ([`super::meals::eat`]).
-        (JobKind::Eat { load }, _) => {
+        // Eating it is no order ([`super::meals::eat`]), nor is treating
+        // someone with it ([`super::care`]).
+        (JobKind::Eat { load } | JobKind::Treat { load, .. }, _) => {
             let me = world.get::<PersistId>(who).map(|p| p.0);
             let claim = world.get::<ReservedFor>(by_id(world, load.item)?);
-            let free = claim.is_none_or(|c| c.owner == EATER_OWNER && c.hauler == me);
+            let owner = assignment.job.fetches()?.0;
+            let free = claim.is_none_or(|c| c.owner == owner && c.hauler == me);
             free.then_some(PawnOrder::PickUp {
                 item: load.item,
                 from: load.source,
             })
         }
+        (JobKind::CarryToBed { .. } | JobKind::LieDown { .. }, _) => None,
         (JobKind::ManSensors { console }, _) => Some(PawnOrder::ManSensors(console)),
         (JobKind::Farm { tray }, _) => Some(PawnOrder::Farm(tray)),
         (JobKind::WorkSite { site, at }, _) => {
@@ -263,8 +281,12 @@ fn wanted(world: &World, grids: &Grids, job: &JobKind) -> u16 {
                 stocking::takes(world.resource(), grids, at, i.item_type_id)
             })
         }
-        JobKind::Eat { load } => load.count,
-        JobKind::WorkSite { .. } | JobKind::ManSensors { .. } | JobKind::Farm { .. } => 0,
+        JobKind::Eat { load } | JobKind::Treat { load, .. } => load.count,
+        JobKind::WorkSite { .. }
+        | JobKind::ManSensors { .. }
+        | JobKind::Farm { .. }
+        | JobKind::CarryToBed { .. }
+        | JobKind::LieDown { .. } => 0,
     }
 }
 
@@ -306,9 +328,12 @@ fn claim_part(world: &mut World, grids: &Grids, who: Entity) -> bool {
         } => (FABRICATOR_OWNER, (&mut load.count, &mut load.item)),
         JobKind::Stock { ref mut load, .. } => (STOCKED_OWNER, (&mut load.count, &mut load.item)),
         JobKind::Eat { ref mut load } => (EATER_OWNER, (&mut load.count, &mut load.item)),
+        JobKind::Treat { ref mut load, .. } => (CARER_OWNER, (&mut load.count, &mut load.item)),
         JobKind::WorkSite { .. }
         | JobKind::ManSensors { .. }
         | JobKind::Farm { .. }
+        | JobKind::CarryToBed { .. }
+        | JobKind::LieDown { .. }
         | JobKind::RefineOre { load: None, .. }
         | JobKind::Fabricate { load: None, .. } => return false,
     };
@@ -372,6 +397,12 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 load: Load {
                     item: source_item, ..
                 },
+            }
+            | JobKind::Treat {
+                load: Load {
+                    item: source_item, ..
+                },
+                ..
             }
             | JobKind::Stock {
                 load: Load {
@@ -446,6 +477,8 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
             JobKind::WorkSite { .. }
             | JobKind::ManSensors { .. }
             | JobKind::Farm { .. }
+            | JobKind::CarryToBed { .. }
+            | JobKind::LieDown { .. }
             | JobKind::RefineOre { load: None, .. }
             | JobKind::Fabricate { load: None, .. },
             _,
@@ -460,6 +493,12 @@ pub(crate) fn step_done(world: &mut World, who: Entity) {
                 load: Load {
                     item: source_item, ..
                 },
+            }
+            | JobKind::Treat {
+                load: Load {
+                    item: source_item, ..
+                },
+                ..
             }
             | JobKind::Stock {
                 load: Load {

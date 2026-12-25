@@ -248,8 +248,8 @@ fn nobody_in_the_demo_gets_hurt_going_about_their_day() {
     let bodies: Vec<&Body> = query.iter(&engine.ecs).collect();
     assert_eq!(
         bodies.len(),
-        6,
-        "the player, four crew and the derelict's raider"
+        7,
+        "the player, five crew and the derelict's raider"
     );
     for body in bodies {
         assert!(body.is_unhurt(), "{body:?}");

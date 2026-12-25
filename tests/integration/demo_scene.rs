@@ -73,11 +73,11 @@ fn demo_scene_render_entities_with_correct_layers() {
     let entities = starstrata::render::snapshot::render_entities(&engine);
     let lights = engine.tile_map().fixtures().len();
 
-    // On the player's level: 1 player, 4 crew, the items lying about, engineering's
+    // On the player's level: 1 player, 5 crew, the items lying about, engineering's
     // reactor (what is stocked is inside the
     // storage units) and every wall light
     assert_eq!(lights, 54);
-    assert_eq!(entities.len(), 6 + LYING.len() + lights);
+    assert_eq!(entities.len(), 7 + LYING.len() + lights);
 
     // Count by sprite/layer
     let player_count = entities
@@ -102,7 +102,7 @@ fn demo_scene_render_entities_with_correct_layers() {
         .count();
 
     assert_eq!(player_count, 1, "exactly 1 player on layer 2");
-    assert_eq!(crew_count, 4, "exactly 4 crew on layer 1");
+    assert_eq!(crew_count, 5, "exactly 5 crew on layer 1");
     assert_eq!(reactor_count, 1, "exactly 1 reactor on layer 1");
     assert_eq!(item_count, LYING.len(), "every loose item on layer 0");
     assert_eq!(light_count, lights, "and every wall light");
@@ -129,7 +129,7 @@ fn demo_scene_snapshot_to_grid_has_correct_characters() {
     let at_count = grid.iter().flatten().filter(|&&c| c == '@').count();
     let r_count = grid.iter().flatten().filter(|&&c| c == 'R').count();
 
-    assert_eq!(c_count, 4, "exactly 4 crew ('c')");
+    assert_eq!(c_count, 5, "exactly 5 crew ('c')");
     assert_eq!(excl_count, LYING.len(), "every loose item ('!')");
     assert_eq!(at_count, 1, "exactly 1 player ('@')");
     // 'R' is engineering's reactor and the two cable risers (to the reactor

@@ -266,4 +266,6 @@
     (id: 102, name: "Engineer ID", sprite: "entities/items/id_card_engineer", worn_sprite: "entities/worn/id_card_engineer", held_sprite: "entities/held/id_card_engineer", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 103, name: "Cargo ID", sprite: "entities/items/id_card_cargo", worn_sprite: "entities/worn/id_card_cargo", held_sprite: "entities/held/id_card_cargo", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 104, name: "Assistant ID", sprite: "entities/items/id_card_assistant", worn_sprite: "entities/worn/id_card_assistant", held_sprite: "entities/held/id_card_assistant", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
+    (id: 134, name: "Medic ID", sprite: "entities/items/id_card_medic", worn_sprite: "entities/worn/id_card_medic", held_sprite: "entities/held/id_card_medic", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
+    (id: 133, name: "Medical Jumpsuit", sprite: "entities/items/medical_jumpsuit", worn_sprite: "entities/worn/medical_jumpsuit", held_sprite: "entities/held/medical_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
 ]

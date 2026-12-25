@@ -211,7 +211,7 @@ fn build_snapshot_crew_debug_populated() {
     let snapshot = build_snapshot(&engine);
 
     // Demo scene has exactly 5 crew
-    assert_eq!(snapshot.crew.len(), 5, "Demo scene should have 5 crew");
+    assert_eq!(snapshot.crew.len(), 6, "Demo scene should have 6 crew");
 
     // Crew should be sorted by PersistId (ascending)
     let ids: Vec<u64> = snapshot.crew.iter().map(|c| c.id).collect();

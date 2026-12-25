@@ -150,7 +150,7 @@ fn builtin_files_hold_the_rules_that_were_in_code() {
         Some(Structure::Ladder)
     );
     assert_eq!(defs.structure_becoming(TileKind::Ground), None);
-    assert_eq!(defs.routines.len(), 5);
+    assert_eq!(defs.routines.len(), 6);
     assert_eq!(
         defs.routine(2).map(|r| (r.work.x, r.work.y)),
         Some((104, 101))

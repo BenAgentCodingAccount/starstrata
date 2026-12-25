@@ -183,7 +183,7 @@ mod tests {
     fn the_roster_is_the_player_s_living_people_and_how_they_are() {
         let mut engine = GameEngine::new_demo_scene();
         let roster = engine.roster();
-        assert_eq!(roster.len(), 5, "the player and four crew, not the raider");
+        assert_eq!(roster.len(), 6, "the player and five crew, not the raider");
         assert!(roster.iter().all(|r| r.condition == Condition::Well));
         assert!(roster.windows(2).all(|w| w[0].id < w[1].id));
         let who = roster[1].who;
@@ -192,6 +192,6 @@ mod tests {
         assert_eq!(engine.roster()[1].condition, Condition::Down);
         engine.ecs.get_mut::<Body>(who).unwrap().knocked_ticks = 0;
         engine.ecs.get_mut::<Body>(who).unwrap().dead = true;
-        assert_eq!(engine.roster().len(), 4, "the dead are off it");
+        assert_eq!(engine.roster().len(), 5, "the dead are off it");
     }
 }

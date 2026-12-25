@@ -33,6 +33,12 @@ def cargo_jumpsuit(c):
     c.add(box(18.4, 20, 22, 24, .4), OLIVE, 4, round=.8)
 
 
+def medical_jumpsuit(c):
+    _jumpsuit(c, WHITE, TEAL)
+    c.rect(18, 11, 3, 1, TEAL[3]).rect(19, 10, 1, 3, TEAL[3])
+    c.rect(10, 26, 5, 1, TEAL[4]).rect(17, 26, 5, 1, TEAL[4])
+
+
 def armour_vest(c):
     c.add(cut(poly((8.6, 5.6), (23.4, 5.6), (25, 13), (25.6, 26), (22, 28), (10, 28), (6.4, 26), (7, 13)),
               ellipse(16, 4.6, 4, 4.4), circle(5.4, 11, 2.6), circle(26.6, 11, 2.6)), BLUE, 2, round=2.2)
@@ -148,6 +154,10 @@ def id_card_cargo(c):
 
 def id_card_assistant(c):
     _card(c, STEEL)
+
+
+def id_card_medic(c):
+    _card(c, BLUE)
 
 
 def keycard(c):

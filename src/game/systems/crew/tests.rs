@@ -457,13 +457,14 @@ fn crew_at_bunks_at_tick_0() {
     // Crew 1: Engineer, home (87, 81)
     // Crew 2: Quartermaster, home (89, 81)
     // Crew 3: Quartermaster, home (91, 81)
+    // Crew 5: Medic, home (93, 83)
     let crew_positions: Vec<(u16, u16)> = engine
         .ecs
         .query_filtered::<(&Position, &Crew), bevy_ecs::query::Without<crate::game::test_room::Player>>()
         .iter(&engine.ecs)
         .map(|(pos, _)| (pos.x, pos.y))
         .collect();
-    assert_eq!(crew_positions.len(), 4);
+    assert_eq!(crew_positions.len(), 5);
     assert!(
         crew_positions.contains(&(85, 81)),
         "crew 0 at home (85, 81)"

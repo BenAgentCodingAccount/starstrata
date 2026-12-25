@@ -167,6 +167,14 @@ pub fn progress(
     }
 }
 
+/// Whether someone else is treating `who`, who then holds still for it.
+pub fn is_treated(world: &World, who: Entity) -> bool {
+    let Some(id) = world.get::<PersistId>(who).map(|p| p.0) else {
+        return false;
+    };
+    read::with::<Treating>(world).any(|(e, t)| t.patient == id && e.id() != who)
+}
+
 /// The patient `id` for `who`: themself, or someone with a body within
 /// their reach.
 fn patient_entity(world: &World, who: Entity, id: u64) -> Option<Entity> {

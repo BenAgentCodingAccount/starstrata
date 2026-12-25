@@ -30,6 +30,7 @@ use crate::game::world::{Path, PersistId, Position};
 use crate::game::{equipment::rules, skills, Defs};
 
 pub mod board;
+mod care;
 mod carried;
 pub mod dispatch;
 mod meals;
@@ -95,6 +96,13 @@ pub enum JobKind {
     /// Plant, tend, pick or clear the tray at `tray`
     /// ([`crate::game::farming`]).
     Farm { tray: Position },
+    /// Fetch what `load` says and treat the `patient` with it, or feed them
+    /// ([`care`]).
+    Treat { patient: u64, load: Load },
+    /// Drag the collapsed `patient` to `bed` ([`care`]).
+    CarryToBed { patient: u64, bed: Position },
+    /// Go and lie in `bed` to be looked after ([`care`]).
+    LieDown { bed: Position },
     /// Carry `count` of the loose stack `item` lying at `source` to the
     /// stockpile tile `target` ([`crate::game::storage::stockpile`]):
     /// into its storage unit, or onto the floor.
@@ -127,6 +135,9 @@ pub const STOCKED_OWNER: u64 = u64::MAX - 2;
 /// Likewise, on food someone fetches to eat.
 pub const EATER_OWNER: u64 = u64::MAX - 3;
 
+/// Likewise, on what is fetched for someone hurt.
+pub const CARER_OWNER: u64 = u64::MAX - 4;
+
 /// The claim's owner on a stack carried to a stockpile: no thing, so no
 /// `PersistId` (they start at 1).
 pub const STOCKPILE_OWNER: u64 = 0;
@@ -140,8 +151,10 @@ impl JobKind {
             | Self::HaulToStockpile { source, .. } => source,
             Self::WorkSite { at, .. }
             | Self::ManSensors { console: at }
-            | Self::Farm { tray: at } => at,
-            Self::Stock { load, .. } | Self::Eat { load } => load.source,
+            | Self::Farm { tray: at }
+            | Self::LieDown { bed: at }
+            | Self::CarryToBed { bed: at, .. } => at,
+            Self::Stock { load, .. } | Self::Eat { load } | Self::Treat { load, .. } => load.source,
             Self::RefineOre { refinery: at, load }
             | Self::Fabricate {
                 fabricator: at,
@@ -169,7 +182,12 @@ impl JobKind {
             Self::Fabricate { load, .. } => load.map(|l| (FABRICATOR_OWNER, l.item)),
             Self::Stock { load, .. } => Some((STOCKED_OWNER, load.item)),
             Self::Eat { load } => Some((EATER_OWNER, load.item)),
-            Self::WorkSite { .. } | Self::ManSensors { .. } | Self::Farm { .. } => None,
+            Self::Treat { load, .. } => Some((CARER_OWNER, load.item)),
+            Self::WorkSite { .. }
+            | Self::ManSensors { .. }
+            | Self::Farm { .. }
+            | Self::CarryToBed { .. }
+            | Self::LieDown { .. } => None,
         }
     }
 
@@ -182,8 +200,12 @@ impl JobKind {
             Self::RefineOre { load, .. } | Self::Fabricate { load, .. } => {
                 load.map_or(0, |l| l.count)
             }
-            Self::Stock { load, .. } | Self::Eat { load } => load.count,
-            Self::WorkSite { .. } | Self::ManSensors { .. } | Self::Farm { .. } => 0,
+            Self::Stock { load, .. } | Self::Eat { load } | Self::Treat { load, .. } => load.count,
+            Self::WorkSite { .. }
+            | Self::ManSensors { .. }
+            | Self::Farm { .. }
+            | Self::CarryToBed { .. }
+            | Self::LieDown { .. } => 0,
         }
     }
 
@@ -194,12 +216,15 @@ impl JobKind {
             | Self::RefuelReactor { .. }
             | Self::Stock { .. }
             | Self::Eat { .. }
+            | Self::Treat { .. }
             | Self::RefineOre { load: Some(_), .. }
             | Self::Fabricate { load: Some(_), .. }
             | Self::HaulToStockpile { .. } => JobStage::Fetch,
             Self::WorkSite { .. }
             | Self::ManSensors { .. }
             | Self::Farm { .. }
+            | Self::CarryToBed { .. }
+            | Self::LieDown { .. }
             | Self::RefineOre { load: None, .. }
             | Self::Fabricate { load: None, .. } => JobStage::Work,
         }
@@ -322,8 +347,11 @@ pub(crate) fn job_work(world: &World, job: &JobKind) -> Option<skills::Work> {
         JobKind::ManSensors { .. } => Some(skills::Work::Sensors),
         JobKind::Farm { .. } => Some(skills::Work::Farm),
         JobKind::Fabricate { load: None, .. } => Some(skills::Work::Fabricate),
+        JobKind::Treat { .. } => Some(skills::Work::Treat),
         JobKind::HaulToBlueprint { .. }
         | JobKind::HaulToStockpile { .. }
+        | JobKind::CarryToBed { .. }
+        | JobKind::LieDown { .. }
         | JobKind::Stock { .. }
         | JobKind::Eat { .. }
         | JobKind::Fabricate { .. } => None,
@@ -362,6 +390,13 @@ pub(crate) fn abort(world: &mut World, who: Entity) {
     if let Some((owner, source_item)) = assignment.job.fetches() {
         let me = world.get::<PersistId>(who).map(|p| p.0);
         free_haul(world, me, source_item, owner);
+    }
+    match assignment.job {
+        JobKind::LieDown { .. } => crate::game::medical::rest(world, who, false),
+        JobKind::CarryToBed { .. } => {
+            world.entity_mut(who).remove::<crate::game::pull::Pulling>();
+        }
+        _ => {}
     }
     if let Some(mut path) = world.get_mut::<Path>(who) {
         path.0.clear();

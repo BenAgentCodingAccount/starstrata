@@ -36,6 +36,13 @@ def cargo_jumpsuit(h):
     return c.outline()
 
 
+def medical_jumpsuit(h):
+    c = suit(_new(), h, WHITE, belt=TEAL, cuffs=TEAL[4])
+    x = {"s": 18, "n": 15, "e": 17}[h]
+    c.rect(x, 21, 3, 1, TEAL[3]).rect(x + 1, 20, 1, 3, TEAL[3])
+    return c.outline()
+
+
 def work_boots(h):
     c = _new()
     _shoes(c, h, BROWN, 3, 40)
@@ -236,6 +243,10 @@ def id_card_assistant(h):
     return id_card(h, BLUE)
 
 
+def id_card_medic(h):
+    return id_card(h, WHITE)
+
+
 def headset(h):
     c = _new()
     if h == "e":
@@ -325,7 +336,7 @@ def leg_cuffs(h):
     return c.outline()
 
 
-ALL = [grey_jumpsuit, engineering_jumpsuit, cargo_jumpsuit, work_boots, insulated_gloves, armour_vest,
+ALL = [grey_jumpsuit, engineering_jumpsuit, cargo_jumpsuit, medical_jumpsuit, work_boots, insulated_gloves, armour_vest,
        security_helmet, hard_hat, eva_helmet, eva_suit, backpack, oxygen_tank, toolbelt, flashlight,
-       id_card, id_card_engineer, id_card_cargo, id_card_assistant, headset, meson_goggles, gas_mask,
+       id_card, id_card_engineer, id_card_cargo, id_card_assistant, id_card_medic, headset, meson_goggles, gas_mask,
        tie, handcuffs, leg_cuffs]

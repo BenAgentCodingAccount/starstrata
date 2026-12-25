@@ -1454,6 +1454,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (98, 0xc6a26cbd8f01bfb8),
     // 99: a stove in the galley, kept meals, and what a good meal still does (Body.boost)
     (99, 0x24aad2f530d93bd8),
+    // 100: a sixth crew member, the medic; jobs to treat, carry to bed and lie down
+    (100, 0x49a12f814ad13785),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

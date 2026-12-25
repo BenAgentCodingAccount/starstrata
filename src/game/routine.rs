@@ -21,11 +21,18 @@ pub enum CrewRole {
     Quartermaster,
     /// Lends a hand anywhere: a bit of everything, nothing well.
     Assistant,
+    /// Looks after the hurt ([`crate::game::jobs`], care).
+    Medic,
 }
 
 impl CrewRole {
     /// Every role, in the order they were added.
-    pub const ALL: [CrewRole; 3] = [Self::Engineer, Self::Quartermaster, Self::Assistant];
+    pub const ALL: [CrewRole; 4] = [
+        Self::Engineer,
+        Self::Quartermaster,
+        Self::Assistant,
+        Self::Medic,
+    ];
 
     /// What people of it are called.
     pub fn name(self) -> &'static str {
@@ -33,6 +40,7 @@ impl CrewRole {
             Self::Engineer => "Engineer",
             Self::Quartermaster => "Quartermaster",
             Self::Assistant => "Assistant",
+            Self::Medic => "Medic",
         }
     }
 }
