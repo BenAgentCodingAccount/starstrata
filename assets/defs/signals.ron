@@ -1,0 +1,11 @@
+// Signal wires and what is on them (src/game/signals). Each run of wire
+// carries one whole number: the sum of what is sent onto it.
+//
+//   button_ticks: how long a button sends after a press (10 ticks a second)
+//   people_reach: how far off a sensor counts people, in tiles, each way
+//   most:         the largest number anything can be set to
+(
+    button_ticks: 10,
+    people_reach: 1,
+    most: 9999,
+)

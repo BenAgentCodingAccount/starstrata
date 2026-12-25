@@ -86,7 +86,10 @@ fn a_laid_cable_offers_taking_it_up() {
             SiteAction::Lay(SubfloorKind::Pipe5),
             SiteAction::TakeUp(SubfloorKind::Cable),
             SiteAction::Lay(SubfloorKind::Cable2),
-            SiteAction::Lay(SubfloorKind::Cable3)
+            SiteAction::Lay(SubfloorKind::Cable3),
+            SiteAction::Lay(SubfloorKind::Wire1),
+            SiteAction::Lay(SubfloorKind::Wire2),
+            SiteAction::Lay(SubfloorKind::Wire3)
         ]
     );
 }

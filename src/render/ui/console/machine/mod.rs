@@ -9,6 +9,7 @@ use self::readout::Readout;
 use super::{frame, open_over, see_through, Deck, Key};
 use crate::game::medical::Reagent;
 use crate::game::pipes::SetFitting;
+use crate::game::signals::SetWired;
 use crate::game::view::MachineView;
 use crate::render::ui::shape::{Kind, Shape};
 use crate::render::ui::widgets::{self, Rich};
@@ -21,6 +22,8 @@ pub enum MachineAct {
     Inject(Reagent),
     /// Set a pump, valve or tank.
     Set(SetFitting),
+    /// Set what is on a signal wire.
+    Wire(SetWired),
 }
 
 /// What of the console is at a pixel.

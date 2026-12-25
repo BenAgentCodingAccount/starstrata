@@ -78,7 +78,7 @@ The table below lists every mapped action and its key bindings in each mode.
 | Interact | `E` | `E` |
 | Climb up / down a ladder | `Page Up` / `Page Down` | `Page Up` / `Page Down` |
 | Free camera: look at the grid before / after (those of the sector in view, then your own in other sectors) | `[` / `]` | `[` / `]`, or the grid tabs on the bar |
-| Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Walls & Floors, Doors & Power, Furniture & Medical, Materials, Floor Paint, Orders & Zones; click a tab, or the arrows beside them, or press Left/Right to switch, each row shows its picture and cost, amber where you have too little to build one; what is in hand shows bluish and see-through under the mouse, red where it can't go, amber where its front would be blocked, and **R** turns anything with a front a quarter round, the arrow head marking the side it faces; Floor Paint has a row of colours to click and what to paint in it: the whole tile, a pattern such as a border, runner line or hazard stripes, or Remove paint; drag it out, **R** turns it, and it is free and done at once; Orders & Zones has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot, and the line round it when not well: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (red: REACTOR FAULT, VACUUM, HOSTILES, CREW DOWN; amber: LOW FUEL, HIGH CO2) point the view where it is |
+| Free camera: the bar along the bottom | — | Build (B) opens the build palette (tabs: Walls & Floors, Doors & Power, Furniture, Materials, Floor Paint, Orders & Zones; click a tab, or the arrows beside them, or press Left/Right to switch, each row shows its picture and cost, amber where you have too little to build one; what is in hand shows bluish and see-through under the mouse, red where it can't go, amber where its front would be blocked, and **R** turns anything with a front a quarter round, the arrow head marking the side it faces; Floor Paint has a row of colours to click and what to paint in it: the whole tile, a pattern such as a border, runner line or hazard stripes, or Remove paint; drag it out, **R** turns it, and it is free and done at once; Orders & Zones has a stockpile of each kind (All, Materials, Fuel, Medical, Weapons, Food) to drag out on floor and storage tiles, and Remove stockpile: idle crew carry loose things there, into storage first); Deconstruct and Cancel take the drag tools in hand (click again to put away; Cancel takes out blueprints and sites, giving back what sites cost); a chip per crew member (dot, and the line round it when not well: green well, amber hurt or bleeding, red down) selects, two quick clicks possess; grid tabs; alert pills (red: REACTOR FAULT, VACUUM, HOSTILES, CREW DOWN; amber: LOW FUEL, HIGH CO2) point the view where it is |
 | At a helm: thrust / strafe / turn | — | `W`/`S`, `A`/`D`, Left/Right Arrow (held) |
 | System map of a helm: fly to a site | — | Double click it, or choose it and press `Enter` |
 | At a helm: dock or undock / mining on or off / system map, to set a destination / stand up | — | `F` / `X` / `M` / `E`, or click the display's buttons |
@@ -288,7 +288,7 @@ the terminal) only where the subfloor is bare (a Subfloor tile) or a
 construction site is open on its tile, and everywhere while the subfloor
 view (**F2**), which takes the floor plates away, is on.
 
-- **From the free camera:** pick a cable under **Under the Floor** in the build
+- **From the free camera:** pick a cable under **Under Floor** in the build
   palette and drag a line. The floors are seen through while you hold it, and
   the crew lay it under floors, walls and doors without taking them down, at
   half their speed. **R** switches to taking that cable up instead.
@@ -310,6 +310,11 @@ view (**F2**), which takes the floor plates away, is on.
   that into rooms, **Air intakes** take the stale air out of them, and a **Gas
   filter** pumps one gas only. Scrubbers and oxygen generators still work with
   no pipes at all.
+- **Signal wires** (the **Signals** tab) carry numbers. A **Signal button** or
+  **Signal switch** sends one, a **Signal sensor** sends what it reads (air,
+  people close by, pipe pressure, battery charge). Lay a wire under a door,
+  airlock, light, pump or machine and right-click it, **Signal wire...**, to say
+  when it opens or comes on (see [design/signals.md](design/signals.md)).
 - **The station and the shuttle breathe through pipes:** blue pipe carries good
   air to a vent in every room, orange pipe takes stale air back. The station
   has two air supplies, in engineering (76, 94) and the reactor hall below, and

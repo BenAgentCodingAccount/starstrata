@@ -104,6 +104,9 @@ fn site_options_floor_variety() {
             SiteAction::Build(crate::game::construction::Structure::AirIntake),
             SiteAction::Build(crate::game::construction::Structure::GasFilter),
             SiteAction::Build(crate::game::construction::Structure::AirSupply),
+            SiteAction::Build(crate::game::construction::Structure::SignalButton),
+            SiteAction::Build(crate::game::construction::Structure::SignalSwitch),
+            SiteAction::Build(crate::game::construction::Structure::SignalSensor),
             crate::game::construction::SiteAction::Deconstruct,
         ]
     );

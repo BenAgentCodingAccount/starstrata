@@ -259,6 +259,8 @@ pub struct LevelRecord {
     /// How its pumps, valves and tanks are set, by `(x, y)`.
     /// SAVE_VERSION 91+.
     pub fittings: std::collections::BTreeMap<(u16, u16), crate::game::pipes::Fitting>,
+    /// How what is on signal wires is set, and what it sends. SAVE_VERSION 94+.
+    pub wired: std::collections::BTreeMap<(u16, u16), crate::game::signals::Wired>,
     /// Integrity each damaged tile has lost, by `(x, y)`. SAVE_VERSION 45+.
     pub tile_damage: std::collections::BTreeMap<(u16, u16), u32>,
     /// What each tile that is not plain is made of, by `(x, y)`.
@@ -383,6 +385,7 @@ mod tests {
                     fabricators: Default::default(),
                     radars: Default::default(),
                     fittings: Default::default(),
+                    wired: Default::default(),
                     tile_damage: Default::default(),
                     tile_materials: Default::default(),
                     tile_paint: Default::default(),

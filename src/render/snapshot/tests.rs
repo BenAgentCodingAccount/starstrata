@@ -284,6 +284,9 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Air intake",
             "Gas filter",
             "Air supply",
+            "Signal button",
+            "Signal switch",
+            "Signal sensor",
             "Reactor",
             "Deconstruct"
         ]
@@ -732,6 +735,9 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
             "Yellow Cable",
             "Red Cable",
             "White Cable",
+            "Pink Signal Wire",
+            "Teal Signal Wire",
+            "Lime Signal Wire",
             "Deconstruct"
         ]
     );
@@ -755,6 +761,9 @@ fn snapshot_site_menu_lays_and_takes_up_a_cable_on_bare_subfloor() {
             "Remove yellow cable",
             "Red Cable",
             "White Cable",
+            "Pink Signal Wire",
+            "Teal Signal Wire",
+            "Lime Signal Wire",
             "Deconstruct"
         ]
     );

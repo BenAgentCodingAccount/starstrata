@@ -36,6 +36,8 @@ pub enum OrderChoice {
     Console,
     /// The window of what lies under the floor there.
     UnderFloor,
+    /// Set how it goes by the signal wire under it.
+    WireRule,
     /// Switch the machine there on or off, at once.
     Switch(bool),
     /// Take back the orders of everyone selected.
@@ -128,6 +130,20 @@ impl OrderMenu {
                 label: super::menu::UNDER_FLOOR.to_string(),
                 able: true,
                 choice: OrderChoice::UnderFloor,
+            });
+            self.show(0);
+        }
+        self
+    }
+
+    /// Add the row for how it goes by its signal wire, when one runs
+    /// `under` it.
+    pub fn with_wire_rule(mut self, under: bool) -> Self {
+        if under {
+            self.pages[0].rows.push(OrderRow {
+                label: super::menu::WIRE_RULE.to_string(),
+                able: true,
+                choice: OrderChoice::WireRule,
             });
             self.show(0);
         }

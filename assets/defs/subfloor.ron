@@ -10,6 +10,9 @@
 // without joining, and each layer has its own power networks. A machine
 // takes its power from the lowest layer beside it.
 //
+// The three signal wires are layers apart as well: each run of one carries a
+// number (src/game/signals, signals.ron).
+//
 //   kind:     which kind (fixed list in code)
 //   name:     shown in the build menu, on sites and in tooltips
 //   color:    (r, g, b) as its picture is, for lists
@@ -31,4 +34,7 @@
     (kind: Cable, name: "Yellow Cable", color: (250, 214, 78), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable"),
     (kind: Cable2, name: "Red Cable", color: (236, 92, 70), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable2"),
     (kind: Cable3, name: "White Cable", color: (226, 233, 236), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable3"),
+    (kind: Wire1, name: "Pink Signal Wire", color: (240, 150, 176), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, CableRiser], sprite: "subfloor/wire_pink"),
+    (kind: Wire2, name: "Teal Signal Wire", color: (86, 214, 200), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, CableRiser], sprite: "subfloor/wire_teal"),
+    (kind: Wire3, name: "Lime Signal Wire", color: (170, 232, 90), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, CableRiser], sprite: "subfloor/wire_lime"),
 ]

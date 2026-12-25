@@ -57,6 +57,7 @@ mod repair;
 mod sectors;
 mod sensors;
 mod sharp;
+mod signals;
 mod sizes;
 mod skills;
 mod slots;
@@ -103,6 +104,7 @@ pub use repair::RepairDef;
 pub use sectors::{DerelictDef, LootDef, SectorsDef, SiteKindDef, Span};
 pub use sensors::{PingDef, SensorDef, SensorsDef};
 pub use sharp::{MeleeDef, SharpDef, ThrownDef};
+pub use signals::SignalsDef;
 pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use skills::{Scale, Skill, SkillProfile, SkillsDef, Work, WorkDef, MAX_SKILL, SKILL_COUNT};
 pub use slots::{SlotDef, SlotFit};
@@ -129,6 +131,8 @@ pub enum Use {
     PickUp,
     /// Read the body of whoever lies on it (the body scanner).
     Scan,
+    /// Press it (a signal button).
+    Press,
 }
 
 fn yes() -> bool {
@@ -141,8 +145,10 @@ fn yes() -> bool {
 pub enum PaletteTab {
     /// Dragged out in lines: walls, windows, floor, subfloor.
     Linear,
-    /// What is laid under the floor: cables.
+    /// What is laid under the floor: cables, pipes and what works on them.
     UnderFloor,
+    /// Signal wires and what is on them.
+    Signals,
     /// Ways through and machines: doors, airlocks, stairs, power and life
     /// support, lights.
     DoorsPower,
@@ -518,12 +524,15 @@ pub struct Defs {
     pub sectors: SectorsDef,
     /// What each hull sensor picks up.
     pub sensors: SensorsDef,
-    /// Pipes, tanks and pumps (`pipes.ron`).
+    /// Pipes, tanks and pumps (`pipes.ron`,
+    /// `signals.ron`).
     pub pipes: PipesDef,
+    /// Signal wires (`signals.ron`).
+    pub signals: SignalsDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 29] = [
+const BUILTIN: [(&str, &str); 30] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -616,6 +625,10 @@ const BUILTIN: [(&str, &str); 29] = [
     ),
     ("pipes.ron", include_str!("../../../assets/defs/pipes.ron")),
     (
+        "signals.ron",
+        include_str!("../../../assets/defs/signals.ron"),
+    ),
+    (
         "sensors.ron",
         include_str!("../../../assets/defs/sensors.ron"),
     ),
@@ -691,6 +704,7 @@ impl Defs {
             sectors: one("sectors.ron", &text)?,
             sensors: one("sensors.ron", &text)?,
             pipes: one("pipes.ron", &text)?,
+            signals: one("signals.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -773,6 +787,7 @@ impl Defs {
         self.validate_sectors()?;
         self.validate_sensors()?;
         self.validate_pipes()?;
+        self.validate_signals()?;
         self.validate_refining()?;
         self.validate_fabricator()?;
         self.validate_fixtures()?;

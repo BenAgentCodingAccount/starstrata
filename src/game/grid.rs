@@ -187,6 +187,9 @@ pub struct Grid {
     /// Its pipes and what is in them ([`crate::game::pipes`]). The nets
     /// are saved.
     pub pipes: crate::game::pipes::Pipes,
+    /// Its signal wires and what they carry ([`crate::game::signals`]); found
+    /// again on load.
+    pub signals: crate::game::signals::Signals,
     /// What it is called ("Station", "Shuttle"); empty when it has no name
     /// ([`Grid::label`]). Saved.
     pub name: String,
@@ -259,6 +262,7 @@ impl Grid {
             sector: SectorId::HOME,
             mining_on: false,
             pipes: Default::default(),
+            signals: Default::default(),
             transform,
             anchored,
             velocity: GridVelocity::default(),

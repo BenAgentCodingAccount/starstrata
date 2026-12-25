@@ -167,6 +167,9 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::AirIntake
                     | TileKind::GasFilter
                     | TileKind::AirSupply
+                    | TileKind::SignalButton
+                    | TileKind::SignalSwitch
+                    | TileKind::SignalSensor
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

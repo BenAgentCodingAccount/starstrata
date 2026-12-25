@@ -4,7 +4,7 @@ use starstrata::game::world::{PlayerCommand, Position};
 use starstrata::game::GameEngine;
 use starstrata::render::mouse::ClickEffect;
 
-use super::screens::UnderFloorScreen;
+use super::screens::{MachineScreen, UnderFloorScreen};
 use super::state::UiState;
 
 /// Apply `effect`, the result of a click on tile `(x, y)`.
@@ -29,6 +29,10 @@ pub(super) fn apply_click(
             let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
             let through = ui.sees_under_floors();
             ui.screens.open(UnderFloorScreen::open(engine, at, through));
+        }
+        ClickEffect::WireRule => {
+            let at = Position::new(engine.view_grid().id, x, y, engine.view_z());
+            ui.screens.open(MachineScreen::open_rule(engine, at));
         }
         ClickEffect::Build { face } => open_build_at(engine, (x, y), face, ui),
         ClickEffect::OpenContainer(id) => ui.inventory.open_container(id),

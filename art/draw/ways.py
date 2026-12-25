@@ -164,6 +164,15 @@ PIPES = {"pipe_blue": (2, BLUE), "pipe_green": (8, GREEN), "pipe_grey": (14, STE
          "pipe_orange": (20, ORANGE), "pipe_purple": (26, PURPLE)}
 
 
+# The signal wires, the same way, 1 wide in the gaps.
+WIRES = {"wire_pink": (1, FLESH, 4), "wire_teal": (12, TEAL, 4), "wire_lime": (24, GREEN, 5)}
+
+
+def signal_wire(name, mask):
+    at, ramp, shade = WIRES[name]
+    return _lane(mask, at, (ramp[shade],), (WHITE[6], ramp[3]))
+
+
 def layer_pipe(name, mask):
     at, ramp = PIPES[name]
     return _lane(mask, at, (ramp[5], ramp[4], ramp[2]), (ramp[4], ramp[1]))

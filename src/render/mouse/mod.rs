@@ -106,6 +106,8 @@ pub enum ClickEffect {
     Look(LookScreen),
     /// Open the window of what lies under the tile's floor.
     UnderFloor,
+    /// Open the window of the rule the tile goes by its signal wire with.
+    WireRule,
     /// Turn (if `face`) and open the build menu for the tile.
     Build { face: Option<(i8, i8)> },
     /// Open the container with this `PersistId` (a box on the floor, a
@@ -194,7 +196,7 @@ fn pick_up_target(look: &TileLook) -> Option<PlayerCommand> {
 /// it has none and a wall light hangs over it (the click switches that).
 fn usable(look: &TileLook) -> bool {
     match look.tile_use {
-        Use::Toggle | Use::Pilot => true,
+        Use::Toggle | Use::Pilot | Use::Press => true,
         Use::Nothing => !look.fixtures.is_empty(),
         Use::Browse | Use::PickUp | Use::Scan => false,
     }
@@ -278,6 +280,7 @@ pub fn use_label(look: &TileLook) -> Option<String> {
             Some(TileState::Machine { on: true }) | None => "Switch off",
         },
         Use::Pilot => "Take the helm",
+        Use::Press => "Press",
         Use::Nothing => {
             let f = look.fixtures.first()?;
             let switch = if f.on { "Switch off" } else { "Switch on" };

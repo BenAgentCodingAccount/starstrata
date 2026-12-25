@@ -63,6 +63,7 @@ fn level_record(level: &Level) -> LevelRecord {
         fabricators: level.fabricators.clone(),
         radars: level.radars.clone(),
         fittings: level.fittings.clone(),
+        wired: level.wired.clone(),
         tile_damage: map.damaged().clone(),
         tile_materials: map.materials().clone(),
         tile_paint: map.painted().clone(),
@@ -349,6 +350,10 @@ fn level_from_record(record: &LevelRecord, defs: &Defs) -> Result<Level, LoadErr
         }
     }
     level.fittings.clone_from(&record.fittings);
+    if !record.wired.values().all(|w| w.is_valid(&defs.signals)) {
+        return Err(bad("something on a signal wire is set wrong".to_string()));
+    }
+    level.wired.clone_from(&record.wired);
     // The air: one value per tile in every array (a level always has air).
     if record.atmos_amounts.len() != GAS_COUNT
         || record.atmos_amounts.iter().any(|a| a.len() != cells)

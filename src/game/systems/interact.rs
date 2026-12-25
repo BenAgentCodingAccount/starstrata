@@ -10,10 +10,9 @@ use crate::game::grid::Grids;
 use crate::game::objects::build::site_over;
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
-use crate::game::systems::{notify, person_at, push_items_off};
-use crate::game::world::{
-    Heading, Piloting, PlayerCommand, Position, TileKind, TileState, WorkingOn,
-};
+use crate::game::switching::{is_on, turn};
+use crate::game::systems::notify;
+use crate::game::world::{Heading, Piloting, PlayerCommand, Position, TileKind, WorkingOn};
 
 /// Interaction system: processes `PlayerCommand::Interact` (E: the tile
 /// straight ahead) and `PlayerCommand::UseTile` (a left click: any tile in
@@ -28,7 +27,9 @@ use crate::game::world::{
 /// - A refinery ahead is loaded and worked at first, with E only
 ///   ([`crate::game::refining::tend`]);
 /// - `Toggle`: a door opens or closes (not onto an occupant), an airlock
-///   seals or unseals (not onto an occupant), a machine switches on or off;
+///   seals or unseals (not onto an occupant), a machine switches on or off
+///   ([`turn`]);
+/// - `Press`: a signal button is pressed;
 /// - `Pilot`: a helm on the player's own grid is taken (`Piloting`);
 /// - anything else: no effect here (browsing and picking up are the
 ///   player's own screens and commands).
@@ -178,61 +179,16 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
         }
         return;
     }
-    if default_use != Use::Toggle {
+    if default_use == Use::Press {
+        crate::game::signals::press(world.resource::<crate::game::Defs>(), level, (tx, ty));
         return;
     }
-
-    let Some(mut state) = tile_map.state(tx, ty) else {
-        // No state: a machine with no state counts as on, so E switches
-        // it off. Other tile kinds do nothing.
-        if tile_kind.is_switched() {
-            let _ = tile_map.set_state(tx, ty, TileState::Machine { on: false });
-        }
-        return;
-    };
-
-    // Only a person in the way keeps a door open or an airlock
-    // unsealed; items are pushed out when it shuts.
-    let person_in_way = person_at(world, target);
-
-    match tile_kind {
-        TileKind::Door => {
-            if let TileState::Door { open } = state {
-                if open {
-                    // Try to close - fail if a person is in the way
-                    if !person_in_way {
-                        state = TileState::Door { open: false };
-                        let _ = tile_map.set_state(tx, ty, state);
-                        push_items_off(world, target, tile_map);
-                    }
-                } else {
-                    // Open the door
-                    state = TileState::Door { open: true };
-                    let _ = tile_map.set_state(tx, ty, state);
-                }
-            }
-        }
-        TileKind::Airlock => {
-            if let TileState::Airlock { sealed } = state {
-                // Toggle sealed state
-                let new_sealed = !sealed;
-                // Cannot seal with a person in the way
-                if new_sealed && person_in_way {
-                    return;
-                }
-                state = TileState::Airlock { sealed: new_sealed };
-                let _ = tile_map.set_state(tx, ty, state);
-                push_items_off(world, target, tile_map);
-            }
-        }
-        TileKind::Machine | TileKind::Refinery => {
-            let new_on = match state {
-                TileState::Machine { on } => !on,
-                _ => false,
-            };
-            let _ = tile_map.set_state(tx, ty, TileState::Machine { on: new_on });
-        }
-        _ => {}
+    let has_state = tile_kind.is_switched() || tile_map.state(tx, ty).is_some();
+    if default_use == Use::Toggle && has_state {
+        // Only a person in the way keeps a door open or an airlock
+        // unsealed; items are pushed out when it shuts.
+        let on = !is_on(tile_map, tx, ty);
+        turn(world, tile_map, target, on);
     }
 }
 
@@ -240,6 +196,7 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
 mod tests {
     use super::*;
     use crate::game::test_support::*;
+    use crate::game::world::TileState;
 
     #[test]
     fn airlock_blocks_and_interact_unseals() {

@@ -371,6 +371,11 @@ fn sample_defs() -> starstrata::game::Defs {
         },
     };
     starstrata::game::Defs {
+        signals: starstrata::game::defs::SignalsDef {
+            button_ticks: 1,
+            people_reach: 2,
+            most: 3,
+        },
         pipes: starstrata::game::defs::PipesDef {
             pipe_volume: 1,
             tank_volume: 2,
@@ -838,6 +843,20 @@ fn sample_state() -> SimState {
                     starstrata::game::sensors::Radar {
                         wait: 12,
                         pinging: false,
+                    },
+                )]
+                .into_iter()
+                .collect(),
+                wired: [(
+                    (3, 4),
+                    starstrata::game::signals::Wired {
+                        reads: Some(1),
+                        sends: Some(2),
+                        sense: starstrata::game::signals::Sense::People,
+                        op: starstrata::game::signals::Op::Below,
+                        number: 5,
+                        memory: 1,
+                        out: 7,
                     },
                 )]
                 .into_iter()
@@ -1351,6 +1370,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 93: `behind` and `ahead` in `pipes.ron`; the demo's air
     // pipes, vents, intakes and air supplies
     (93, 0x9cf5c2a8ad196aad),
+    // 94: signal wires: tile kinds `SignalButton`, 49, `SignalSwitch`, 50, and
+    // `SignalSensor`, 51, their structures, `SubfloorKind::Wire1` to `Wire3`,
+    // `Use::Press`, `LevelRecord::wired`, `signals.ron`
+    (94, 0x01cda47a41dd2e5b),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

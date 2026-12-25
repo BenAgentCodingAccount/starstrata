@@ -33,9 +33,10 @@ enum Tab {
 }
 
 /// The tabs, in order.
-const TABS: [Tab; 8] = [
+const TABS: [Tab; 9] = [
     Tab::Of(PaletteTab::Linear),
     Tab::Of(PaletteTab::UnderFloor),
+    Tab::Of(PaletteTab::Signals),
     Tab::Of(PaletteTab::DoorsPower),
     Tab::Of(PaletteTab::HullSensors),
     Tab::Of(PaletteTab::FurnitureMed),
@@ -48,10 +49,11 @@ const TABS: [Tab; 8] = [
 fn tab_label(tab: Tab) -> &'static str {
     match tab {
         Tab::Of(PaletteTab::Linear) => "Walls & Floors",
-        Tab::Of(PaletteTab::UnderFloor) => "Under the Floor",
+        Tab::Of(PaletteTab::UnderFloor) => "Under Floor",
+        Tab::Of(PaletteTab::Signals) => "Signals",
         Tab::Of(PaletteTab::DoorsPower) => "Doors & Power",
         Tab::Of(PaletteTab::HullSensors) => "Hull & Sensors",
-        Tab::Of(PaletteTab::FurnitureMed) => "Furniture & Medical",
+        Tab::Of(PaletteTab::FurnitureMed) => "Furniture",
         Tab::Materials => "Materials",
         Tab::Paint => "Floor Paint",
         Tab::Tools => "Orders & Zones",

@@ -39,6 +39,9 @@ fn piece(kind: SubfloorKind) -> &'static str {
         SubfloorKind::Pipe5 => "/pipe_purple_ew",
         SubfloorKind::Cable2 => "/cable2_ew",
         SubfloorKind::Cable3 => "/cable3_ew",
+        SubfloorKind::Wire1 => "/wire_pink_ew",
+        SubfloorKind::Wire2 => "/wire_teal_ew",
+        SubfloorKind::Wire3 => "/wire_lime_ew",
     }
 }
 

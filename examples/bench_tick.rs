@@ -69,6 +69,7 @@ fn systems() -> Vec<(&'static str, Schedule)> {
         ("transit", alone(starstrata::game::sector::transit_system)),
         ("tile_damage", alone(tile_damage_system)),
         ("work", alone(work_system)),
+        ("signals", alone(starstrata::game::signals::signals_system)),
         ("power", alone(power_system)),
         ("mining", alone(starstrata::game::mining::mining_system)),
         (
@@ -84,6 +85,7 @@ fn systems() -> Vec<(&'static str, Schedule)> {
             "life_support",
             alone(starstrata::game::atmosphere::life_support::life_support_system),
         ),
+        ("pipes", alone(starstrata::game::pipes::pipes_system)),
         ("fault", alone(starstrata::game::power::fault::fault_system)),
         ("atmosphere", alone(atmosphere_system)),
         ("fire", alone(starstrata::game::fire::fire_system)),

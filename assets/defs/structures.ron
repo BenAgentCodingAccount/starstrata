@@ -41,6 +41,9 @@
     (structure: AirVent, name: "Air vent", palette: UnderFloor, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: AirVent),
     (structure: AirIntake, name: "Air intake", palette: UnderFloor, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: AirIntake),
     (structure: AirSupply, name: "Air supply", palette: UnderFloor, cost: [(4, 6), (5, 2), (6, 4)], builds_on: [Floor], becomes: AirSupply),
+    (structure: SignalButton, name: "Signal button", palette: Signals, cost: [(4, 1), (5, 1)], builds_on: [Floor], becomes: SignalButton),
+    (structure: SignalSwitch, name: "Signal switch", palette: Signals, cost: [(4, 1), (5, 1)], builds_on: [Floor], becomes: SignalSwitch),
+    (structure: SignalSensor, name: "Signal sensor", palette: Signals, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: SignalSensor),
     (structure: PipeValve, name: "Pipe valve", palette: UnderFloor, cost: [(4, 2)], builds_on: [Floor], becomes: PipeValve),
     (structure: GasTank, name: "Gas tank", palette: UnderFloor, cost: [(4, 6)], builds_on: [Floor], becomes: GasTank),
     // Hangs on the outside of a hull wall with floor behind it (src/game/mining).
