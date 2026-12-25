@@ -85,6 +85,8 @@ The table below lists every mapped action and its key bindings in each mode.
 | System map and sensors | — | `M`, or **Map** on the free camera's bar |
 | Free camera: mass deconstruct / cancel plans, by dragging a box (again puts it away) | — | `V` / `C` |
 | Free camera: build another of what is under the mouse, facing the same way | — | `Q` |
+| Free camera: raise the alarm, or call it off | — | `U`, or **Alarm** on the bar |
+| Free camera: attack an enemy | — | Right click them, with someone armed selected |
 | Free camera: select all of the crew / look at who is selected / look at the next alert | — | `O` / `H` / `N` |
 | Pick up | `G` | `G` |
 | Drop slot 0–9 (terminal: whole stack) | `1`–`0` | `4`–`0` (open the inventory) |
@@ -263,6 +265,12 @@ A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils
 3. Broken, it is planned again by itself, and that takes the whole recipe, rare metals included.
 
 Its numbers are in `assets/defs/tiles.ron` (`turret`). The debug key `F10` brings in raiders, who make good targets.
+
+### The alarm and fighting
+
+The free camera's **Alarm** (`U`) calls everyone off their work. Those with Combat 2 or more fetch a gun, armour and magazines (from the armoury, some 20 seconds) and go for any enemy aboard; the others shelter in the dormitory. Fires and the hurt are still seen to. The button is red while it is on; **All clear** ends it, and they put the arms back.
+
+With people selected, right click an enemy to send the armed ones after them. The right-click menu's **Fight...** page has *Hold this spot* (stay there and shoot at what comes in sight), *Take up arms* (get armed without an alarm, and stay so) and *Put the arms away*. Try it with `F10`, which brings in raiders. How it works: `docs/design/alarm.md`.
 
 **Fire:** F11 sets a box alight. It spreads to bunks, beds, tables, crops and loose items within two tiles; a room is lost in about two minutes, and a red FIRE alert shows. Reactors going wrong, machines breaking and laser shots start fires too (`docs/design/fire.md`). Crew fetch fire extinguishers and put it out in some 15 seconds; possessing someone, click the fire with an extinguisher in the active hand. What burns has moving flames and smoke over it and lights the room a flickering orange, with walls keeping the light in. What has burnt some and gone out is charred black. The tooltip says "(on fire)" or "(charred)".
 

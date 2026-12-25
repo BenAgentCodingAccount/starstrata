@@ -173,6 +173,7 @@ fn two_haulers_never_take_one_stack_for_two_blueprints() {
                 | JobKind::Stock { .. }
                 | JobKind::Eat { .. }
                 | JobKind::FightFire { .. }
+                | JobKind::Arm { .. }
                 | JobKind::Treat { .. }
                 | JobKind::CarryToBed { .. }
                 | JobKind::LieDown { .. }

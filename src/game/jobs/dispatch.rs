@@ -33,6 +33,8 @@ pub(crate) fn assign(world: &mut World, grids: &Grids, people: &[Entity]) {
     super::firefight::assign(world, grids, people, &mut free);
     super::care::assign(world, grids, people, &mut free);
     super::meals::assign(world, grids, people, &mut free);
+    super::arms::assign(world, grids, people, &mut free);
+    super::arms::put_away(world, grids, &mut free);
     // Materials in their hands go to what lacks them before anyone fetches
     // more.
     super::carried::supply(world, grids, &mut free);

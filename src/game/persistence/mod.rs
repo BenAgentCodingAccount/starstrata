@@ -101,6 +101,7 @@ impl GameEngine {
                 .collect(),
             activity: self.activity().clone(),
             system_map: self.sector_map().clone(),
+            alarm: self.alarm(),
         }
     }
 
@@ -156,6 +157,7 @@ impl GameEngine {
         let mut ecs = World::new();
         ecs.insert_resource(state.defs.clone());
         ecs.insert_resource(state.system_map.clone());
+        ecs.insert_resource(crate::game::defence::Alarm(state.alarm));
         ecs.insert_resource(NextPersistId(state.next_persist_id));
         ecs.insert_resource(SimRng::new(state.rng_state));
 

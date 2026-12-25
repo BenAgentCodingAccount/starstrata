@@ -67,7 +67,7 @@ fn is_urgent(wants: &[Remedy]) -> bool {
 }
 
 /// `who` leaves what they do and takes `job`.
-pub(super) fn give(world: &mut World, who: Entity, job: JobKind) {
+pub(in crate::game::jobs) fn give(world: &mut World, who: Entity, job: JobKind) {
     abort(world, who);
     world.entity_mut(who).remove::<WorkingOn>();
     let mut assignment = JobAssignment::new(job);

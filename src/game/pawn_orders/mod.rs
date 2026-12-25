@@ -15,6 +15,7 @@
 //!
 //! Given by [`crate::game::GameEngine::order`] (`engine/pawn_orders.rs`).
 
+mod attack;
 mod carry_out;
 mod select;
 #[cfg(test)]
@@ -28,6 +29,7 @@ use serde::{Deserialize, Serialize};
 use crate::game::construction::SiteAction;
 use crate::game::world::Position;
 
+pub(crate) use attack::target_of;
 pub use carry_out::can_do;
 pub(crate) use carry_out::{
     at_stand, beside, can_stand, carry_out, least_steps, path_to, run, shortest_path, steps_to,
@@ -72,6 +74,12 @@ pub enum PawnOrder {
     ManSensors(Position),
     /// See to the crops in the tray there.
     Farm(Position),
+    /// Go after the enemy `who`, first seen at `at`, and shoot them until
+    /// they are down.
+    Attack { who: u64, at: Position },
+    /// Go to a tile and stay there, shooting at what comes in sight, until
+    /// ordered otherwise.
+    Hold(Position),
 }
 
 impl PawnOrder {
@@ -87,6 +95,8 @@ impl PawnOrder {
             | Self::CancelSite(at)
             | Self::ManSensors(at)
             | Self::Farm(at)
+            | Self::Hold(at)
+            | Self::Attack { at, .. }
             | Self::Refuel { at, .. }
             | Self::Refine { at, .. }
             | Self::Stock { at, .. }

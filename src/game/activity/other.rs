@@ -239,7 +239,7 @@ pub fn pinged(world: &mut World, at: Position, went: bool) {
     sensors(world, tone, text, vec![at]);
 }
 
-/// News of the player's sensors, said aloud.
+/// News everyone hears, as of the player's sensors.
 fn sensors(world: &mut World, tone: Tone, text: String, at: Vec<Position>) {
     let news = News {
         topic: Topic::Other,
@@ -284,6 +284,15 @@ pub fn tile_fire(world: &mut World, at: Position, name: Option<&str>, what: Fire
         (_, None) => (Tone::Good, format!("The fire{PLACE} burnt itself out")),
     };
     happened(world, at, Topic::Other, tone, text);
+}
+
+/// The player raised the alarm, or called it off.
+pub fn alarm(world: &mut World, on: bool) {
+    let (tone, text) = match on {
+        true => (Tone::Bad, "The alarm was raised"),
+        false => (Tone::Good, "All clear: the alarm is off"),
+    };
+    sensors(world, tone, text.to_string(), Vec::new());
 }
 
 /// `who` put out a fire at `at`.

@@ -161,6 +161,8 @@ pub enum ComponentRecord {
     ReactorFault,
     /// `TileFire`: a fire on a tile. SAVE_VERSION 102+.
     TileFire(crate::game::fire::TileFire),
+    /// `UnderArms`: who took up arms. SAVE_VERSION 104+.
+    UnderArms(crate::game::defence::UnderArms),
     /// `Practice`: what a person has learnt towards their next levels.
     /// SAVE_VERSION 81+.
     Practice(crate::game::skills::Practice),
@@ -353,6 +355,8 @@ pub struct SimState {
     pub activity: crate::game::activity::ActivityLog,
     /// The system map. SAVE_VERSION 83+.
     pub system_map: crate::game::sector::SectorMap,
+    /// Whether the alarm is on. SAVE_VERSION 104+.
+    pub alarm: bool,
 }
 
 impl SimState {}
@@ -454,6 +458,7 @@ mod tests {
             .map(|command| crate::game::persistence::CommandRecord { actor: 1, command })
             .to_vec(),
             activity: Default::default(),
+            alarm: false,
             system_map: Default::default(),
         };
 
