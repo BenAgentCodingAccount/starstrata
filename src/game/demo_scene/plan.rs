@@ -22,11 +22,12 @@
 //! | `W` | Ice melter | `t` | Water tank |
 //! | `%` | Wall with a cable under it | `U` | Sensor console |
 //! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
+//! | `J` | Engine facing south | `*` | Space |
 //!
 //! `^`, `v`, `[` and `]` are Floor with a cable under it and a wall light
 //! hanging over it on the wall to its north, south, west or east
 //! (`crate::game::fixtures`). Lockers stand against a wall, on the cable run
-//! along it. Every tile but `_` gets a subfloor; a cable
+//! along it. Every tile but `_`, `*` and `J` gets a subfloor; a cable
 //! is laid on it ([`crate::game::world::subfloor`]).
 
 use crate::game::world::{
@@ -86,6 +87,8 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'L' => return Some((TileKind::AirSupply, cable, None)),
         'O' => return Some((TileKind::GasTank, cable, None)),
         '_' => TileKind::Open,
+        'J' => TileKind::Engine,
+        '*' => return Some((TileKind::Space, SubfloorSet::EMPTY, None)),
         '^' => return lit(Heading::N),
         'v' => return lit(Heading::S),
         '[' => return lit(Heading::W),
@@ -155,7 +158,8 @@ impl Plan {
             map.set_tile(x, y, kind)
                 .unwrap_or_else(|_| panic!("plan tile ({x}, {y}) is off the map"));
             let _ = map.set_heading(x, y, facing(c));
-            let _ = map.set_subfloor(x, y, kind != TileKind::Open);
+            let bare = matches!(kind, TileKind::Open | TileKind::Space | TileKind::Engine);
+            let _ = map.set_subfloor(x, y, !bare);
             let _ = map.set_laid(x, y, laid);
             if let Some(wall) = light {
                 let _ = map.set_fixture((x, y, wall), Some(Fixture::new(FixtureKind::WallLight)));

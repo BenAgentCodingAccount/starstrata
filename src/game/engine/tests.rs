@@ -174,6 +174,7 @@ fn demo_map_contains_all_7_tile_kinds() {
                     | TileKind::WaterMelter
                     | TileKind::WaterTank
                     | TileKind::Stove
+                    | TileKind::Engine
                     | TileKind::OperatingTable
                     | TileKind::MedicalBed
                     | TileKind::IvStand

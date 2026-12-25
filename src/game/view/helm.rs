@@ -6,6 +6,7 @@ use crate::game::engine::GameEngine;
 use crate::game::grid::{Grid, GridId, TRANSFORM_UNITS_PER_TILE as TILE};
 use crate::game::sector::{drive_tank, SectorId};
 use crate::game::systems::FLIGHT_SPEED;
+use crate::game::thrust::{push, Push};
 use crate::game::trig::rotate;
 use crate::game::world::{TileKind, TileMap};
 
@@ -38,10 +39,12 @@ pub struct HelmView {
     pub nose: u16,
     /// Which way it turns: -1, 0 or 1 (clockwise).
     pub turning: i8,
-    /// How fast it goes, in thousandths of full thrust ahead.
+    /// How fast it goes, in thousandths of full speed.
     pub speed_permille: u16,
     /// Which way it goes in the view, while it does.
     pub course: Option<u16>,
+    /// Its engines, and what they have to push.
+    pub push: Push,
     /// The drive's fuel, and the most its reactors hold.
     pub fuel: (u64, u64),
     /// Power used and made, on the main network of the helm's level.
@@ -114,6 +117,7 @@ impl GameEngine {
             turning: ship.velocity.angle.signum() as i8,
             speed_permille: pace.round().min(1000.0) as u16,
             course: (pace >= 1.0).then(|| way(vx, vy)),
+            push: push(grids, &self.defs().flight, ship.id),
             fuel: drive_tank(&self.ecs, grids, ship.id),
             power: (net.demand, net.supply),
             stored: (net.stored, net.storage),

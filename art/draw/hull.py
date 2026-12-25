@@ -102,3 +102,22 @@ def laser_turret(c, h):
     head = Canvas()
     turret_head(head, {"s": 90, "n": -90, "e": 0}[h])
     c.over(head.outline())
+
+
+def engine(c, h):
+    """A bell nozzle under its pumps."""
+    c.view(turn=TURN[h])
+    _mount(c, 11)
+    c.add(box(6, 4, 26, 13, 1.8), STEEL, 4, round=2)
+    c.add(box(11.4, 5.4, 20.6, 11.4, 1), ORANGE, 3, round=1.2)
+    for x in (8.6, 23.4):
+        c.add(circle(x, 8.6, 1.9), GUN, 3, round=1.2)
+    c.add(box(11, 12, 21, 16, .8), GUN, 4, round=1.4)
+    for x in (9, 23):
+        c.add(line(x, 11, x + (2.4 if x < 16 else -2.4), 17.4, .8), ORANGE, 4, round=.6)
+    c.add(poly((12, 15.4), (20, 15.4), (25.4, 28.4), (6.6, 28.4)), GUN, 5, round=3)
+    for y, w in ((19, 5.4), (22.6, 6.9)):
+        c.flat(line(16 - w, y, 16 + w, y, .5), GUN[1])
+    c.add(ellipse(16, 28.2, 9.6, 2.6), GUN, 3, round=1)
+    c.flat(ellipse(16, 28.4, 7.4, 1.6), on(BLUE[5]))
+    c.view()

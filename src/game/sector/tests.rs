@@ -36,6 +36,8 @@ fn flown(at: (i64, i64)) -> GameEngine {
         Heading::N,
         Piloting::new(SHIP, 0, SHUTTLE_HELM),
     ));
+    // Its engines find what power there is now.
+    engine.tick();
     engine
 }
 

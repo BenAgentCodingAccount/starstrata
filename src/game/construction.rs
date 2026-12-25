@@ -62,11 +62,12 @@ pub enum Structure {
     WaterMelter,
     WaterTank,
     Stove,
+    Engine,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 48] = [
+    pub const ALL: [Structure; 49] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -115,6 +116,7 @@ impl Structure {
         Structure::WaterMelter,
         Structure::WaterTank,
         Structure::Stove,
+        Structure::Engine,
     ];
 }
 

@@ -2,6 +2,7 @@
 //! ship can be flown with it on. What it shows is [`HelmView`].
 
 use super::{see_through, Deck, Key};
+use crate::game::thrust::Push;
 use crate::game::view::HelmView;
 use crate::render::ui::shape::{Kind, Shape};
 use crate::render::ui::{theme, Align, Rect, UiElement};
@@ -245,7 +246,7 @@ fn flight(deck: &mut Deck, view: &HelmView, r: Rect) {
     };
     let at = row(deck, 0);
     let fast = format!("{}%", view.speed_permille / 10);
-    deck.reading(at, "THRUST", &fast, theme::HEAT_BRIGHT);
+    deck.reading(at, "SPEED", &fast, theme::HEAT_BRIGHT);
     let at = row(deck, 1);
     let course = view
         .course
@@ -255,6 +256,21 @@ fn flight(deck: &mut Deck, view: &HelmView, r: Rect) {
     let near = view.contacts.first();
     let near = near.map_or("nothing near".to_string(), |c| format!("{} t", c.distance));
     deck.reading(at, "NEAREST", &near, theme::HOLO_BRIGHT);
+    engines(deck, view.push, [row(deck, 3), row(deck, 4)]);
+}
+
+/// The engines, and the speed they can give the ship.
+fn engines(deck: &mut Deck, push: Push, [work, most]: [Rect; 2]) {
+    let (count, color) = match push {
+        Push { fitted: 0, .. } => ("not fitted".to_string(), theme::HEAT_BRIGHT),
+        Push {
+            fitted, working, ..
+        } if working < fitted => (format!("{working} of {fitted}"), theme::HEAT_BRIGHT),
+        Push { fitted, .. } => (fitted.to_string(), theme::HOLO_BRIGHT),
+    };
+    deck.reading(work, "ENGINES", &count, color);
+    let top = format!("{}%", push.permille() / 10);
+    deck.reading(most, "TOP SPEED", &top, theme::HOLO_BRIGHT);
 }
 
 /// The reactor, the power and the mining modules.
@@ -358,6 +374,12 @@ mod tests {
             nose: 0,
             turning: 0,
             speed_permille: 500,
+            push: Push {
+                fitted: 4,
+                working: 4,
+                thrust: 480,
+                weight: 460,
+            },
             course: Some(10),
             fuel: (5, 20),
             power: (40, 120),

@@ -157,6 +157,8 @@ pub enum TileKind {
     WaterTank,
     /// Stove: where crops are cooked into meals.
     Stove,
+    /// Engine: on the outside of a hull, pushes its ship.
+    Engine,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -170,7 +172,7 @@ impl TileKind {
     /// Whether it is a machine on a power network: it draws its tile's
     /// `power_draw` while on. A plain `Machine` and a refinery can be
     /// switched off ([`TileKind::is_switched`]); the medical machines, the recharger, life support, the
-    /// mining module, the laser turret, the fabricator, the hull sensors and
+    /// mining module, the engine, the laser turret, the fabricator, the hull sensors and
     /// their console and hydroponics trays are always on.
     pub fn is_machine(self) -> bool {
         matches!(
@@ -189,6 +191,7 @@ impl TileKind {
                 | TileKind::PassiveRadar
                 | TileKind::ActiveRadar
                 | TileKind::SensorConsole
+                | TileKind::Engine
                 | TileKind::Stove
                 | TileKind::WaterMelter
                 | TileKind::AirSupply
@@ -217,7 +220,7 @@ impl TileKind {
     /// Whether it always hangs on the outside of a hull, a wall behind it
     /// and floor behind that ([`crate::game::mining::mount`]).
     pub fn hangs_on_hull(self) -> bool {
-        self == TileKind::MiningModule || self.is_hull_sensor()
+        matches!(self, TileKind::MiningModule | TileKind::Engine) || self.is_hull_sensor()
     }
 
     /// Whether it is switched on and off by hand
@@ -239,7 +242,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 55] = [
+    pub const ALL: [TileKind; 56] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -293,6 +296,7 @@ impl TileKind {
         TileKind::WaterMelter,
         TileKind::WaterTank,
         TileKind::Stove,
+        TileKind::Engine,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -755,7 +759,8 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::AirSupply
         | TileKind::WaterMelter
         | TileKind::WaterTank
-        | TileKind::Stove => true,
+        | TileKind::Stove
+        | TileKind::Engine => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -822,6 +827,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         53 => Ok(TileKind::WaterMelter),
         54 => Ok(TileKind::WaterTank),
         55 => Ok(TileKind::Stove),
+        56 => Ok(TileKind::Engine),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -886,5 +892,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::WaterMelter => 53,
         TileKind::WaterTank => 54,
         TileKind::Stove => 55,
+        TileKind::Engine => 56,
     }
 }

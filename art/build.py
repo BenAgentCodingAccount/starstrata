@@ -134,7 +134,7 @@ def tiles():
         for module, name in switched:
             f = getattr(module, name)
             yield f"tiles/{name}_off_{h}", lambda f=f, h=h: on_deck(lambda c: f(c, h, False))
-        for f in (hull.telescope, hull.passive_radar, hull.active_radar, hull.mining_module):
+        for f in (hull.telescope, hull.passive_radar, hull.active_radar, hull.mining_module, hull.engine):
             yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: item(lambda c: f(c, h))
         for f in (hull.laser_turret, machines.storage, ways.stairs, ways.ramp):
             yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: _bare(lambda c: f(c, h))

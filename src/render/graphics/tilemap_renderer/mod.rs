@@ -517,6 +517,12 @@ impl TilemapRenderer {
                     a: 255,
                 }), // Stove #AA785A
                 TileStyle::Solid(Color {
+                    r: 210,
+                    g: 120,
+                    b: 60,
+                    a: 255,
+                }), // Engine #D2783C
+                TileStyle::Solid(Color {
                     r: 60,
                     g: 70,
                     b: 90,

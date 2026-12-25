@@ -129,6 +129,8 @@ pub enum TileVisual {
     WaterTank,
     /// Stove: where crops are cooked into meals.
     Stove,
+    /// Engine: on the outside of a hull, pushes its ship.
+    Engine,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -143,7 +145,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 68] = [
+    pub const ALL: [TileVisual; 69] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -209,6 +211,7 @@ impl TileVisual {
         TileVisual::WaterMelter,
         TileVisual::WaterTank,
         TileVisual::Stove,
+        TileVisual::Engine,
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
@@ -348,6 +351,7 @@ impl TileVisual {
             TileVisual::WaterMelter => TileKind::WaterMelter,
             TileVisual::WaterTank => TileKind::WaterTank,
             TileVisual::Stove => TileKind::Stove,
+            TileVisual::Engine => TileKind::Engine,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -425,9 +429,10 @@ impl TileVisual {
             TileVisual::WaterMelter => 62,
             TileVisual::WaterTank => 63,
             TileVisual::Stove => 64,
-            TileVisual::RoofWindow => 65,
-            TileVisual::RoofDoor => 66,
-            TileVisual::RoofAirlock => 67,
+            TileVisual::Engine => 65,
+            TileVisual::RoofWindow => 66,
+            TileVisual::RoofDoor => 67,
+            TileVisual::RoofAirlock => 68,
         }
     }
 }
@@ -497,6 +502,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         (TileKind::WaterMelter, _) => TileVisual::WaterMelter,
         (TileKind::WaterTank, _) => TileVisual::WaterTank,
         (TileKind::Stove, _) => TileVisual::Stove,
+        (TileKind::Engine, _) => TileVisual::Engine,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

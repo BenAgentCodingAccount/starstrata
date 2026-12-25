@@ -53,7 +53,7 @@
         (work: Shooting, skill: Combat, rate: (base: 70, per_level: 10), practice: (tick: 8, done: 25)),
         (work: Farm, skill: Farming, rate: (base: 80, per_level: 10), possessed: (base: 200, per_level: 10), practice: (tick: 1, done: 15)),
     ],
-    machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Telescope, PassiveRadar, ActiveRadar, SensorConsole, GasPump, PipeValve, GasTank, AirVent, AirIntake, GasFilter, AirSupply, SignalButton, SignalSwitch, SignalSensor, LogicBox, WaterMelter, WaterTank, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
+    machines: [Airlock, Machine, Helm, CableRiser, Refinery, Fabricator, Telescope, PassiveRadar, ActiveRadar, SensorConsole, GasPump, PipeValve, GasTank, AirVent, AirIntake, GasFilter, AirSupply, SignalButton, SignalSwitch, SignalSensor, LogicBox, WaterMelter, WaterTank, Engine, Recharger, Scrubber, OxygenGenerator, Battery, Sleeper, BodyScanner],
     fail_loses_pct: 50,
     levels: [150, 300, 500, 800, 1200, 1700, 2300, 3000, 3800, 4700],
     growing_ticks: 100,

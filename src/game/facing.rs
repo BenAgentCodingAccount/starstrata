@@ -107,6 +107,7 @@ mod tests {
         let (defs, map) = (Defs::builtin(), corner());
         for structure in [
             Structure::MiningModule,
+            Structure::Engine,
             Structure::LaserTurret,
             Structure::Telescope,
         ] {

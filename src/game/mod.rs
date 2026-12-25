@@ -85,6 +85,7 @@ pub mod systems;
 pub mod test_room;
 #[cfg(test)]
 pub(crate) mod test_support;
+pub mod thrust;
 pub mod trade;
 pub mod trig;
 pub mod turrets;

@@ -315,6 +315,10 @@ impl Shown {
         shuttle.transform = GridTransform::at_tile(900, 900, 0);
         shuttle.previous_transform = shuttle.transform;
         let map = &mut shuttle.level_mut(0).unwrap().tile_map;
+        // In place of those on its nose, for the power.
+        for x in [3, 11] {
+            map.set_tile(x, 1, TileKind::Space).unwrap();
+        }
         map.set_tile(13, 4, TileKind::MiningModule).unwrap();
         map.set_heading(13, 4, Heading::E).unwrap();
         let rock = TileMap::filled(6, 9, TileKind::AsteroidRock);
@@ -469,7 +473,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 76] = [
+const SCENES: [Scene; 77] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -903,6 +907,22 @@ const SCENES: [Scene; 76] = [
         let (x, y) = cam.world_to_screen(4.5, 4.5);
         s.point((x as i32, y as i32));
         s.send(&[I::Rest]);
+    }),
+    // The shuttle under way, its engines burning.
+    ("flight", |s| {
+        s.mine();
+        s.engine
+            .enqueue(starstrata::game::world::PlayerCommand::LeaveHelm);
+        s.engine.tick();
+        s.free();
+        let ship = starstrata::game::GridId(1);
+        s.engine.look_at_grid(ship);
+        let grid = s.engine.grids_mut().get_mut(ship).unwrap();
+        grid.velocity.y = -20_000;
+        glue::start_camera(&mut s.backend, &s.engine);
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(40.0);
+        cam.set_position(8.0, 13.0);
     }),
     ("build-tool", |s| {
         s.free();

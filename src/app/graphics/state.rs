@@ -104,6 +104,8 @@ pub(super) struct UiState {
     pub flames: starstrata::render::flames::Flames,
     /// Mining modules at work on screen.
     pub drilling: starstrata::render::drilling::Drilling,
+    /// Engines at work on screen.
+    pub exhaust: starstrata::render::exhaust::Exhaust,
     /// The turning heads of laser turrets.
     pub turret_heads: starstrata::render::turret_heads::TurretHeads,
     /// The crosshair stands in for the cursor.

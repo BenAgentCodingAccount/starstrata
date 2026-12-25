@@ -1,0 +1,14 @@
+// Engines and how fast they push a ship (docs/design/engines.md).
+//
+//   engine_thrust: what one engine with power pushes. Thrust that comes to
+//                  the ship's weight flies it at full speed; half of that,
+//                  at half speed. More makes it no faster, but leaves
+//                  thrust to spare for more weight
+//   weights:       [(tile kind, weight)] what the tiles of a ship weigh, and
+//                  of all that is docked to it
+//   other_weight:  what any other tile weighs; Space and holes weigh nothing
+(
+    engine_thrust: 150,
+    weights: [(Subfloor, 1), (Floor, 2), (Wall, 4), (AsteroidRock, 6)],
+    other_weight: 3,
+)

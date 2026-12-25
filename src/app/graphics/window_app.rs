@@ -213,6 +213,7 @@ impl ApplicationHandler for GraphicsApp {
             || self.ui.shots.animating(Instant::now())
             || self.ui.flames.animating()
             || self.ui.drilling.animating()
+            || self.ui.exhaust.animating()
             || self.ui.turret_heads.animating()
             || self.backend.animating();
         // No tick redraws a paused game: a message running out must.

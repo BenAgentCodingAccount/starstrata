@@ -24,6 +24,7 @@ use crate::game::power::fuel::{fuel_of, ReactorFuel};
 use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::systems::{notify, TAKE_THE_HELM};
+use crate::game::thrust::push;
 use crate::game::world::{Decoration, PersistId, Piloting, PlayerCommand, Position};
 
 /// Tiles between the places tried when a ship's arrival is not clear.
@@ -61,6 +62,9 @@ pub fn transit_system(world: &mut World) {
 /// Why a ship can't go to a site nobody knows the kind of.
 pub const NOT_SCANNED: &str = "Not scanned well enough to fly there";
 
+/// Why a ship can't go anywhere without an engine that works.
+pub const NO_ENGINE: &str = "No working engine";
+
 /// Whether `ship` could go to sector `to` now, or why not. The system map
 /// asks; [`transit_system`] asks again.
 pub fn transit_check(
@@ -94,6 +98,9 @@ pub fn transit_check(
     }
     if !is_clear(grids, &tree, defs.sectors.drive_gap) {
         return Err(TOO_CLOSE);
+    }
+    if push(grids, &defs.flight, ship).thrust == 0 {
+        return Err(NO_ENGINE);
     }
     let cost = map.fuel(&defs.sectors, grid.sector, to);
     if drive_fuel(world, grids, ship) < u64::from(cost.ok_or("No such place")?) {

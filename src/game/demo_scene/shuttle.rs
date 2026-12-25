@@ -26,7 +26,7 @@ pub const SHUTTLE_WIDTH: u16 = 11 + 2 * SHUTTLE_MARGIN;
 pub const SHUTTLE_HEIGHT: u16 = 16 + 2 * SHUTTLE_MARGIN;
 
 /// The demo shuttle's reactors (entities) side by side in its engine room, in
-/// shuttle tile coordinates: enough for its mining and all its sensors at once.
+/// shuttle tile coordinates: enough for its engines, its mining and all its sensors at once.
 pub const SHUTTLE_REACTORS: [(u16, u16); 4] = [(3, 15), (5, 15), (7, 15), (9, 15)];
 
 /// The demo shuttle's helm, at its nose, in shuttle tile coordinates. The
@@ -38,6 +38,15 @@ pub const SHUTTLE_HELM: (u16, u16) = (7, 3);
 pub const SHUTTLE_MINING: [(TileKind, (u16, u16)); 2] = [
     (TileKind::MiningModule, (3, 1)),
     (TileKind::MiningModule, (11, 1)),
+];
+
+/// The engines on the shuttle's stern, between its sensors: enough for full
+/// speed, with a little to spare for more weight.
+pub const SHUTTLE_ENGINES: [(TileKind, (u16, u16)); 4] = [
+    (TileKind::Engine, (5, 18)),
+    (TileKind::Engine, (6, 18)),
+    (TileKind::Engine, (8, 18)),
+    (TileKind::Engine, (9, 18)),
 ];
 
 /// The sensors on the shuttle's stern, one of each kind.
@@ -92,6 +101,7 @@ pub fn build_demo_shuttle() -> TileMap {
     super::plan::lay_air_pipes(&mut map);
     mount(&mut map, &SHUTTLE_MINING, Heading::N);
     mount(&mut map, &SHUTTLE_SENSORS, Heading::S);
+    mount(&mut map, &SHUTTLE_ENGINES, Heading::S);
     super::paint::paint_shuttle(&mut map);
     map
 }

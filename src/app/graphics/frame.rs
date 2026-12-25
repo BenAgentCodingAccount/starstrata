@@ -34,6 +34,7 @@ pub(super) fn compose_frame(
     ui.shots.apply(&mut snapshot, engine, blend, now);
     ui.flames.apply(&mut snapshot, engine, now);
     ui.drilling.apply(&mut snapshot, engine, now);
+    ui.exhaust.apply(&mut snapshot, engine, now);
     ui.turret_heads.apply(&mut snapshot, engine, now);
     let preview = super::build_mode::preview(engine, backend, handler, ui);
     let mut plans = preview.plans;
