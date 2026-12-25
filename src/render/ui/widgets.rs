@@ -138,6 +138,36 @@ pub fn button_width(text: &str) -> i32 {
     text_width(text, theme::BODY) + 28
 }
 
+/// The rows of a long list, down one column and then the next.
+#[derive(Debug, Clone, Copy)]
+pub struct Rows {
+    /// The first row.
+    pub first: Rect,
+    /// How far apart they are down a column.
+    pub step: i32,
+    /// How many there are in a column.
+    pub lines: usize,
+}
+
+impl Rows {
+    /// How wide `columns` of rows `w` wide are.
+    pub fn width(columns: usize, w: i32) -> i32 {
+        columns as i32 * (w + theme::PAD) - theme::PAD
+    }
+
+    /// Row `i`.
+    pub fn at(&self, i: usize) -> Rect {
+        let lines = self.lines.max(1);
+        let (column, line) = ((i / lines) as i32, (i % lines) as i32);
+        let x = self.first.x + column * (self.first.w as i32 + theme::PAD);
+        Rect {
+            x,
+            y: self.first.y + line * self.step,
+            ..self.first
+        }
+    }
+}
+
 /// A box to search with, `typing` when keys go to it. Room for a button that
 /// empties it is left at its right.
 pub fn search_box(r: Rect, search: &str, typing: bool, hovered: bool) -> Vec<UiElement> {

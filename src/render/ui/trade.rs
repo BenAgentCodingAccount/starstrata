@@ -6,15 +6,17 @@
 use std::collections::BTreeMap;
 
 use super::console::{frame, open_over};
-use super::widgets::{self, boxed, button, label, Look, Rich};
+use super::widgets::{self, boxed, button, label, Look, Rich, Rows};
 use super::{theme, Align, ItemIcons, Rect, UiElement};
 use crate::game::trade::{TradeRow, TradeView};
 use crate::game::view::ResourceGroup;
 
-const W: i32 = 900;
+/// How wide a line is.
+const W: i32 = 872;
 const ROW_H: i32 = 32;
-/// The rows on a page.
-pub const PAGE: usize = 11;
+/// The most rows in a column, and the fewest there is room for.
+const PAGE: usize = 11;
+const LEAST: usize = 6;
 const STATUS_H: i32 = 34;
 const TAB_H: i32 = 30;
 const TABS_H: i32 = TAB_H + theme::GAP;
@@ -55,21 +57,44 @@ pub fn trade_tabs(view: &TradeView) -> Vec<ResourceGroup> {
     ResourceGroup::ALL.into_iter().filter(has).collect()
 }
 
-/// How many pages `group` has.
-pub fn trade_pages(view: &TradeView, group: ResourceGroup) -> usize {
-    let count = view.rows.iter().filter(|r| r.group == group).count();
-    count.div_ceil(PAGE).max(1)
+fn count(view: &TradeView, group: ResourceGroup) -> usize {
+    view.rows.iter().filter(|r| r.group == group).count()
 }
 
-fn rows_shown(view: &TradeView, (group, page): Shown) -> impl Iterator<Item = &TradeRow> {
+/// How many columns of lines there are: two when a group has more than one
+/// holds and the window `w` wide has the room.
+fn wide(view: &TradeView, w: u32) -> usize {
+    let long = ResourceGroup::ALL.iter().any(|&g| count(view, g) > PAGE);
+    let room = w as i32 - 2 * theme::SCREEN_MARGIN;
+    match long && Rows::width(2, W) + 2 * theme::PAD <= room {
+        true => 2,
+        false => 1,
+    }
+}
+
+/// How many pages `group` has in a window of `win`.
+pub fn trade_pages(view: &TradeView, group: ResourceGroup, win: (u32, u32)) -> usize {
+    let page = PAGE * wide(view, win.0);
+    count(view, group).div_ceil(page).max(1)
+}
+
+fn rows_shown(view: &TradeView, (group, page): Shown, w: u32) -> impl Iterator<Item = &TradeRow> {
     let of = view.rows.iter().filter(move |r| r.group == group);
-    of.skip(page * PAGE).take(PAGE)
+    let each = PAGE * wide(view, w);
+    of.skip(page * each).take(each)
 }
 
-fn panel((w, h): (u32, u32)) -> Rect {
-    let rows = PAGE as i32 * ROW_H;
+fn panel(view: &TradeView, (w, h): (u32, u32)) -> Rect {
+    let columns = wide(view, w);
+    let wide = Rows::width(columns, W) + 2 * theme::PAD;
+    let most = ResourceGroup::ALL.iter().map(|&g| count(view, g)).max();
+    let lines = match columns {
+        1 => PAGE,
+        _ => most.unwrap_or(0).div_ceil(columns).clamp(LEAST, PAGE),
+    };
+    let rows = lines as i32 * ROW_H;
     let high = theme::TITLE_H + STATUS_H + TABS_H + HEADS_H + rows + FOOT_H + theme::PAD;
-    Rect::new((w as i32 - W) / 2, (h as i32 - high) / 2, W, high)
+    Rect::new((w as i32 - wide) / 2, (h as i32 - high) / 2, wide, high)
 }
 
 /// A short word for a tab.
@@ -85,7 +110,7 @@ fn tab_word(group: ResourceGroup) -> &'static str {
 }
 
 fn tabs(view: &TradeView, panel: Rect) -> Vec<(ResourceGroup, Rect)> {
-    let each = (W - 2 * theme::PAD + theme::GAP) / ResourceGroup::ALL.len() as i32;
+    let each = (panel.w as i32 - 2 * theme::PAD + theme::GAP) / ResourceGroup::ALL.len() as i32;
     let y = panel.y + theme::TITLE_H + STATUS_H;
     let first = panel.x + theme::PAD;
     let place = |(i, group)| {
@@ -95,11 +120,16 @@ fn tabs(view: &TradeView, panel: Rect) -> Vec<(ResourceGroup, Rect)> {
     (0..).zip(trade_tabs(view)).map(place).collect()
 }
 
-/// The line of row `i`; those of the names of the columns are above row 0.
-fn row(panel: Rect, i: usize) -> Rect {
+/// The lines of the goods `shown`, shared out over the columns; the names of
+/// what is in them are above the first ones.
+fn lines(view: &TradeView, shown: Shown, panel: Rect, w: u32) -> Rows {
     let top = panel.y + theme::TITLE_H + STATUS_H + TABS_H + HEADS_H;
-    let y = top + i as i32 * ROW_H;
-    Rect::new(panel.x + theme::PAD, y, W - 2 * theme::PAD, ROW_H - 4)
+    let count = rows_shown(view, shown, w).count();
+    Rows {
+        first: Rect::new(panel.x + theme::PAD, top, W, ROW_H - 4),
+        step: ROW_H,
+        lines: count.div_ceil(wide(view, w)),
+    }
 }
 
 /// The columns of a line: name, yours, what they pay, the amount, what
@@ -157,7 +187,7 @@ pub fn trade_hit(
     win: (u32, u32),
     (x, y): (i32, i32),
 ) -> TradeHit {
-    let panel = panel(win);
+    let panel = panel(view, win);
     if !panel.contains(x, y) {
         return TradeHit::Outside;
     }
@@ -169,7 +199,7 @@ pub fn trade_hit(
         return TradeHit::Tab(group);
     }
     let [page, clear, deal] = foot(panel);
-    if page.contains(x, y) && trade_pages(view, shown.0) > 1 {
+    if page.contains(x, y) && trade_pages(view, shown.0, win) > 1 {
         return TradeHit::NextPage;
     }
     if clear.contains(x, y) {
@@ -178,10 +208,11 @@ pub fn trade_hit(
     if deal.contains(x, y) && view.refusal(amounts).is_none() {
         return TradeHit::Deal;
     }
-    let mut all = rows_shown(view, shown).enumerate();
+    let mut all = rows_shown(view, shown, win.0).enumerate();
+    let rows = lines(view, shown, panel, win.0);
     let found = all.find_map(|(i, of)| {
         let now = amounts.get(&of.item).copied().unwrap_or(0);
-        let mut on = steps(row(panel, i), of, now).into_iter();
+        let mut on = steps(rows.at(i), of, now).into_iter();
         let (_, _, to, _) = on.find(|(r, _, _, live)| *live && r.contains(x, y))?;
         Some(TradeHit::Set(of.item, to))
     });
@@ -211,14 +242,14 @@ pub fn trade_elements(
     shown: Shown,
     cursor: Option<(i32, i32)>,
 ) -> Vec<UiElement> {
-    let panel = panel(win);
+    let panel = panel(view, win);
     let over = |r: Rect| cursor.is_some_and(|(x, y)| r.contains(x, y));
     let dim = theme::TEXT_DIM;
     let mut out = frame(panel, &format!("Trade: {}", view.name), "TRD-1", cursor);
     let top = Rect::new(
         panel.x + theme::PAD,
         panel.y + theme::TITLE_H,
-        W - 2 * theme::PAD,
+        panel.w as i32 - 2 * theme::PAD,
         STATUS_H,
     );
     let (ours, theirs) = (view.ours, view.theirs);
@@ -234,8 +265,6 @@ pub fn trade_elements(
         let word = format!("{}{mark}", tab_word(group));
         out.extend(button(r, &word, Look::on(group == shown.0), over(r)));
     }
-    let heads = row(panel, 0);
-    let heads = Rect::new(heads.x, heads.y - HEADS_H, heads.w as i32, HEADS_H);
     let words = [
         "",
         "You have",
@@ -252,11 +281,17 @@ pub fn trade_elements(
         Align::Right,
         Align::Right,
     ];
-    for ((c, word), align) in columns(heads).into_iter().zip(words).zip(aligns) {
-        out.push(label(c, align, theme::SMALL, dim, word));
+    let rows = lines(view, shown, panel, win.0);
+    let count = rows_shown(view, shown, win.0).count();
+    for top in (0..count).step_by(rows.lines.max(1)) {
+        let first = rows.at(top);
+        let heads = Rect::new(first.x, first.y - HEADS_H, W, HEADS_H);
+        for ((c, word), align) in columns(heads).into_iter().zip(words).zip(aligns) {
+            out.push(label(c, align, theme::SMALL, dim, word));
+        }
     }
-    for (i, of) in rows_shown(view, shown).enumerate() {
-        let r = row(panel, i);
+    for (i, of) in rows_shown(view, shown, win.0).enumerate() {
+        let r = rows.at(i);
         let now = amounts.get(&of.item).copied().unwrap_or(0);
         let edge = if now == 0 {
             theme::EDGE
@@ -293,7 +328,7 @@ pub fn trade_elements(
         }
     }
     let [page, clear, deal] = foot(panel);
-    let pages = trade_pages(view, shown.0);
+    let pages = trade_pages(view, shown.0, win);
     if pages > 1 {
         let word = format!("Page {}/{pages}", shown.1 + 1);
         out.extend(button(page, &word, Look::Normal, over(page)));
@@ -343,7 +378,13 @@ mod tests {
         let view = view();
         let hit = |amounts: &Amounts, i: usize| {
             let now = amounts.get(&0).copied().unwrap_or(0);
-            let at = steps(row(panel(WIN), 0), &view.rows[0], now)[i].0.centre();
+            let at = steps(
+                lines(&view, SHOWN, panel(&view, WIN), WIN.0).at(0),
+                &view.rows[0],
+                now,
+            )[i]
+                .0
+                .centre();
             trade_hit(&view, amounts, SHOWN, WIN, at)
         };
         let none = Amounts::new();
@@ -356,7 +397,7 @@ mod tests {
     #[test]
     fn a_deal_is_made_only_when_both_can_pay() {
         let view = view();
-        let at = foot(panel(WIN))[2].centre();
+        let at = foot(panel(&view, WIN))[2].centre();
         let deal = |amounts: &[(u16, i32)]| {
             let amounts = amounts.iter().copied().collect();
             trade_hit(&view, &amounts, SHOWN, WIN, at) == TradeHit::Deal
@@ -371,12 +412,24 @@ mod tests {
     #[test]
     fn it_fits_and_pages_through_what_does_not() {
         let view = view();
-        let panel = panel(WIN);
+        let all = ResourceGroup::Materials;
+        let large = (2560, 1369);
+        assert_eq!(trade_pages(&view, all, large), 1, "in two columns");
+        let last = steps(
+            lines(&view, SHOWN, panel(&view, large), large.0).at(14),
+            &view.rows[14],
+            0,
+        )[2]
+        .0;
+        let hit = trade_hit(&view, &Amounts::new(), SHOWN, large, last.centre());
+        assert_eq!(hit, TradeHit::Set(14, 1));
+        let panel = panel(&view, WIN);
         assert!(panel.y >= 0 && panel.bottom() <= WIN.1 as i32);
-        assert_eq!(trade_pages(&view, ResourceGroup::Materials), 2);
+        assert_eq!(trade_pages(&view, all, WIN), 2);
         let page = foot(panel)[0].centre();
         let hit = trade_hit(&view, &Amounts::new(), SHOWN, WIN, page);
         assert_eq!(hit, TradeHit::NextPage);
-        assert!(row(panel, PAGE - 1).bottom() <= foot(panel)[0].y);
+        let rows = lines(&view, SHOWN, panel, WIN.0);
+        assert!(rows.at(PAGE - 1).bottom() <= foot(panel)[0].y);
     }
 }
