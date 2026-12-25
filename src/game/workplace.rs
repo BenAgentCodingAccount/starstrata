@@ -18,7 +18,11 @@ use crate::game::world::{PersistId, Position, TileKind, WorkingOn};
 pub fn is_worked_at(kind: TileKind) -> bool {
     matches!(
         kind,
-        TileKind::Refinery | TileKind::Fabricator | TileKind::SensorConsole | TileKind::Hydroponics
+        TileKind::Refinery
+            | TileKind::Fabricator
+            | TileKind::Stove
+            | TileKind::SensorConsole
+            | TileKind::Hydroponics
     )
 }
 

@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 67] = [
+const SCENES: [Scene; 68] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -669,6 +669,15 @@ const SCENES: [Scene; 67] = [
         let planned = s.engine.place_line(at, at, reactor, None);
         assert_eq!(planned, 1, "room for one in the corridor");
         s.ui.build.take(BuildTool::Place(reactor));
+    }),
+    ("stove-meals", |s| {
+        use super::screens::FabricatorScreen;
+        use starstrata::game::defs::FabTab;
+        use starstrata::game::demo_scene::STATION_STOVE as AT;
+        let at = starstrata::game::world::Position::primary(AT.0, AT.1);
+        let mut screen = FabricatorScreen::open(&s.engine, at).unwrap();
+        screen.show(FabTab::Meals, &s.engine);
+        s.ui.screens.open(Some(screen));
     }),
     ("fabricator-medicines", |s| {
         use starstrata::game::demo_scene::STATION_FABRICATOR as AT;

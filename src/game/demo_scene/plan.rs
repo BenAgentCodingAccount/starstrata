@@ -18,6 +18,7 @@
 //! | `g` | Oxygen generator, to fill tanks | | |
 //! | `L` | Air supply facing east, on the run | `O` | Gas tank on the run |
 //! | `N` | Refinery | `F` | Fabricator |
+//! | `e` | Stove | | |
 //! | `W` | Ice melter | `t` | Water tank |
 //! | `%` | Wall with a cable under it | `U` | Sensor console |
 //! | `P` | Battery bank with a cable under it | `s` | Stairs up, climbing north |
@@ -59,6 +60,7 @@ pub fn glyph(c: char) -> Option<(TileKind, SubfloorSet, Option<Heading>)> {
         'W' => TileKind::WaterMelter,
         't' => TileKind::WaterTank,
         'F' => TileKind::Fabricator,
+        'e' => TileKind::Stove,
         'U' => TileKind::SensorConsole,
         'S' => TileKind::Storage,
         '%' => return Some((TileKind::Wall, cable, None)),

@@ -40,3 +40,70 @@ def item(c):
     c.rect(6, 15, 20, 1, GUN[1])
     c.add(box(11, 17, 21, 25, .6), WHITE, 5, round=0)
     c.rows(14, 18, [".aa.", "a..a", "..a.", ".a..", "....", ".a.."], {"a": BLUE[2]})
+
+
+def _bowl(c, ramp=STEEL):
+    c.add(ellipse(16, 21, 10.6, 7), ramp, 4, round=3)
+    c.add(ellipse(16, 16.6, 10.6, 5.2), ramp, 5, round=1)
+    c.flat(ellipse(16, 17, 8.8, 3.9), INK)
+
+
+def bread(c):
+    c.add(box(4.4, 12, 27.6, 25, 5), BROWN, 4, round=4)
+    c.add(ellipse(16, 13.4, 11.6, 5), ORANGE, 3, round=3)
+    for x in (10, 16, 22):
+        c.flat(line(x - 1.6, 14.6, x + 1.6, 11, .8), SAND[5])
+
+
+def baked_potato(c):
+    c.add(ellipse(16, 18, 11, 7.4), BROWN, 4, round=4)
+    c.add(ellipse(16, 15.6, 7.6, 3.4), YELLOW, 5, round=1.4)
+    c.add(box(13.6, 13.4, 18.4, 16.6, .8), YELLOW, 4, round=1)
+    for x, y in ((11, 15), (20, 14), (21, 17), (12, 17)):
+        c.dot(GREEN[4], (x, y), (x + 1, y))
+
+
+def vegetable_soup(c):
+    _bowl(c, BLUE)
+    c.flat(ellipse(16, 17, 8.4, 3.5), ORANGE[3])
+    for x, y in ((11, 16), (18, 18), (21, 16)):
+        c.add(circle(x, y, 1.4), ORANGE, 5, round=1)
+    for x, y in ((14, 18), (16, 15), (22, 18)):
+        c.add(ellipse(x, y, 1.6, 1), GREEN, 4, round=1)
+
+
+def stir_fry(c):
+    _bowl(c, RED)
+    c.flat(ellipse(16, 16.6, 8.4, 3.6), BROWN[2])
+    for x, y in ((10.6, 15.6), (16, 14), (21, 16)):
+        c.add(box(x - 1.8, y - 1.8, x + 1.8, y + 1.4, .6), SAND, 5, round=1)
+    for x, y in ((13.6, 17.4), (18.6, 17.6)):
+        c.add(ellipse(x, y, 2.2, 1.3), GREEN, 4, round=1)
+    c.flat(line(12, 13.4, 14.4, 15, .8), RED[4]).flat(line(19, 13.6, 21, 12.8, .8), RED[4])
+    c.add(line(19, 13, 29, 4.6, .7), BROWN, 4, round=1).add(line(21.4, 14, 30, 7.4, .7), BROWN, 4, round=1)
+
+
+def chilli_stew(c):
+    _bowl(c, GUN)
+    c.flat(ellipse(16, 17, 8.4, 3.5), RED[2])
+    for x, y in ((11, 16.4), (15, 18.4), (20, 17.6), (17, 15.4)):
+        c.add(ellipse(x, y, 1.6, 1.1), BROWN, 4, round=1)
+    c.add(curve((12, 14.4), (15, 12), (19.6, 13.6), 1.3, .5), RED, 5, round=1)
+    for x in (12, 17, 21):
+        c.dot(WHITE[5], (x, 9), (x + 1, 8), (x, 7), (x - 1, 6))
+
+
+def pizza(c):
+    c.add(poly((5, 9), (27, 9), (16, 29)), YELLOW, 4, round=1.6)
+    c.add(box(4, 5.6, 28, 10.6, 2.4), BROWN, 4, round=2.4)
+    for x, y in ((11, 14), (20, 14), (16, 20)):
+        c.add(circle(x, y, 2.3), RED, 4, round=1.4)
+    c.dot(GREEN[4], (15, 13), (16, 13), (18, 18), (13, 18), (22, 11))
+
+
+def cake(c):
+    c.add(poly((5, 15), (22, 9), (28, 15), (28, 25), (5, 25)), SAND, 4, round=1.4)
+    c.flat(box(5, 19, 28, 21), RED[4])
+    c.add(poly((5, 15.6), (22, 9), (28, 15.6)), WHITE, 5, round=1)
+    c.add(union(ellipse(19, 9, 3.2, 2.4), poly((16, 9.6), (22, 9.6), (19, 13.6))), RED, 4, round=1.6)
+    c.dot(GREEN[4], (18, 6), (19, 6), (20, 6)).dot(YELLOW[5], (18, 9), (20, 10))

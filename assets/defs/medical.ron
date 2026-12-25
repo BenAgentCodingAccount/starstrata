@@ -54,7 +54,10 @@
 //                counts against health); once no longer weak that wears off
 //                by `recover` a second, and any meal takes `relief` of it.
 //                The player is warned when there is less food than
-//                low_per_head for each of their people
+//                low_per_head for each of their people. What a good meal
+//                does for a while (items.ron `boost`): Energy, work goes at
+//                energy_work_pct percent; Steady, aim is steady_aim_pct;
+//                Mending heals `mends` of cuts and of burns a second
 //   blood:       in hundredths of a unit (tg's units; a body holds 560):
 //                normal (a whole body's), pale_below (looks pale),
 //                low [(below volume, suffocation per tick)] falling,
@@ -128,6 +131,9 @@
         recover: 30,
         relief: 3000,
         low_per_head: 1200,
+        energy_work_pct: 120,
+        steady_aim_pct: 125,
+        mends: 5,
     ),
     blood: (
         normal: 56000,

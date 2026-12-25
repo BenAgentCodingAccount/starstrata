@@ -79,7 +79,7 @@ pub use encumbrance::EncumbranceDef;
 pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
 pub use fixtures::FixtureDef;
-pub use food::{FoodDef, HungerDef};
+pub use food::{Boost, FoodDef, HungerDef};
 pub use glass::{DamageArt, GlassDef};
 pub use guns::{ClipDef, GunDef, GunFeed, ShotDef};
 pub use handling::{

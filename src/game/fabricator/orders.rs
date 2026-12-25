@@ -30,11 +30,17 @@ impl Fabricating {
 }
 
 impl GameEngine {
-    /// Whether there is a fabricator of the player's at `at`.
+    /// Whether there is a fabricator or stove of the player's at `at`.
     pub fn is_players_fabricator(&self, at: Position) -> bool {
+        self.players_maker(at).is_some()
+    }
+
+    /// Which of the two the player's at `at` is, if either.
+    pub fn players_maker(&self, at: Position) -> Option<TileKind> {
         let grid = self.grids().get(at.grid).filter(|g| g.owner.is_player());
         let level = grid.and_then(|g| g.level(at.z));
-        level.is_some_and(|l| l.tile_map.tile(at.x, at.y) == Some(TileKind::Fabricator))
+        let kind = level.and_then(|l| l.tile_map.tile(at.x, at.y));
+        kind.filter(|k| k.is_fabricator())
     }
 
     /// Queue `runs` more of `recipe` at the fabricator at `at`.
@@ -64,10 +70,10 @@ impl GameEngine {
     }
 
     /// Change what the player's fabricator at `at` is to make; nothing for
-    /// a `recipe` there is not.
+    /// a `recipe` it can't make.
     fn tell_fabricator(&mut self, at: Position, recipe: u16, tell: impl FnOnce(&mut Fabricating)) {
-        let known = self.defs().fabricator.recipe(recipe).is_some();
-        if !known || !self.is_players_fabricator(at) {
+        let maker = self.defs().fabricator.recipe(recipe).map(|r| r.tab.maker());
+        if maker.is_none() || self.players_maker(at) != maker {
             return;
         }
         let grid = self.grids_mut().get_mut(at.grid);

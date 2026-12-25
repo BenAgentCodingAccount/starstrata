@@ -20,10 +20,11 @@ use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
 use crate::game::construction::SiteAction;
-use crate::game::defs::{Defs, Who};
+use crate::game::defs::{Boost, Defs, Who};
 pub use crate::game::defs::{Skill, Work, MAX_SKILL, SKILL_COUNT};
 use crate::game::engine::PossessedActor;
 use crate::game::medical::hunger::Appetite;
+use crate::game::medical::Body;
 use crate::game::rng::SimRng;
 use crate::game::routine::CrewRole;
 
@@ -111,10 +112,17 @@ pub fn rate_by(world: &World, who: Entity, work: Work, skill: Skill) -> u32 {
     } else {
         def.rate.at(level)
     };
-    // Weak with hunger, all work goes slower.
-    match crate::game::medical::hunger::appetite(world, who) {
+    // Weak with hunger, all work goes slower; a good meal helps.
+    let hunger = &world.resource::<Defs>().medical.hunger;
+    let rate = match crate::game::medical::hunger::appetite(world, who) {
         Appetite::Fed | Appetite::Hungry => rate,
-        _ => rate * world.resource::<Defs>().medical.hunger.weak_work_pct / 100,
+        _ => rate * hunger.weak_work_pct / 100,
+    };
+    let body = world.get::<Body>(who).filter(|b| !b.dead);
+    match body.and_then(|b| b.boost) {
+        Some((Boost::Energy, _)) if work != Work::Shooting => rate * hunger.energy_work_pct / 100,
+        Some((Boost::Steady, _)) if work == Work::Shooting => rate * hunger.steady_aim_pct / 100,
+        _ => rate,
     }
 }
 

@@ -6,7 +6,7 @@ use bevy_ecs::component::Component;
 use serde::{Deserialize, Serialize};
 
 use super::{BloodType, BodyPart, DamageKind, Organ, Reagents};
-use crate::game::defs::MedicalDef;
+use crate::game::defs::{Boost, MedicalDef};
 
 /// One body part's damage, in hundredths of a point.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -64,6 +64,8 @@ pub struct Body {
     pub hunger: u32,
     /// Starvation, on the whole body: only eating takes it away.
     pub starved: u32,
+    /// What the last good meal still does, and for how many seconds.
+    pub boost: Option<(Boost, u32)>,
 }
 
 /// How far gone a body is.
@@ -85,12 +87,14 @@ impl Body {
     }
 
     /// Whether it is as whole as a new body (its blood type aside): no
-    /// damage, no lost blood, no bleed, nothing going on (hunger is no hurt).
+    /// damage, no lost blood, no bleed, nothing going on (hunger and
+    /// a good meal are no hurt).
     pub fn is_unhurt(&self) -> bool {
         *self
             == Body {
                 blood_type: self.blood_type,
                 hunger: self.hunger,
+                boost: self.boost,
                 ..Body::default()
             }
     }

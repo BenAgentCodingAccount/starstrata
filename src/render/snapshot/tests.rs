@@ -290,6 +290,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Logic box",
             "Ice melter",
             "Water tank",
+            "Stove",
             "Reactor",
             "Deconstruct"
         ]

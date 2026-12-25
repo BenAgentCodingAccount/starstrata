@@ -53,6 +53,7 @@
     (structure: MiningModule, name: "Mining module", palette: HullSensors, cost: [(4, 8), (5, 4), (6, 1)], builds_on: [Space], becomes: MiningModule),
     // Turns ore into what is built with (src/game/refining).
     (structure: Refinery, name: "Refinery", palette: DoorsPower, cost: [(4, 8), (5, 4), (6, 3)], builds_on: [Floor], becomes: Refinery),
+    (structure: Stove, name: "Stove", palette: FurnitureMed, cost: [(4, 4), (5, 2), (6, 1)], builds_on: [Floor], becomes: Stove),
     (structure: Fabricator, name: "Fabricator", palette: DoorsPower, cost: [(4, 6), (5, 4), (6, 2)], builds_on: [Floor], becomes: Fabricator),
     // Hull sensors (src/game/sensors) hang outside as mining modules do; the
     // console they are read at stands inside.

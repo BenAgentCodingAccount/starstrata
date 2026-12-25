@@ -12,6 +12,24 @@ pub struct FoodDef {
     pub feeds: u32,
     /// Ticks it takes to eat.
     pub ticks: u16,
+    /// How good it is: people eat the best there is first (default 0).
+    #[serde(default)]
+    pub taste: u8,
+    /// What it does for a while, and for how many seconds (default
+    /// nothing).
+    #[serde(default)]
+    pub boost: Option<(Boost, u32)>,
+}
+
+/// What a good meal does for a while. The numbers are [`HungerDef`]'s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Boost {
+    /// Works faster.
+    Energy,
+    /// Cuts and burns heal by themselves.
+    Mending,
+    /// Aims better.
+    Steady,
 }
 
 /// How hunger grows and what it does.
@@ -40,6 +58,12 @@ pub struct HungerDef {
     /// Below this much food for each of the player's people (in seconds of
     /// hunger it would take off) the player is warned.
     pub low_per_head: u32,
+    /// How well those with [`Boost::Energy`] work, in percent.
+    pub energy_work_pct: u32,
+    /// How well those with [`Boost::Steady`] aim, in percent.
+    pub steady_aim_pct: u32,
+    /// What [`Boost::Mending`] heals of cuts and of burns a second.
+    pub mends: u32,
 }
 
 impl Defs {

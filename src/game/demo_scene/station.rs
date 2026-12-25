@@ -20,6 +20,9 @@ pub const STATION_MAX_Y: u16 = 102;
 /// network through the cable riser at (86, 100).
 pub const STATION_REACTOR: (u16, u16) = (80, 98);
 
+/// The galley's stove, on level 0.
+pub const STATION_STOVE: (u16, u16) = (80, 80);
+
 /// Engineering's fabricator, on level 0.
 pub const STATION_FABRICATOR: (u16, u16) = (76, 97);
 
@@ -39,7 +42,7 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 /// opens to space: the way out for a spacewalk, emptied and filled by itself
 /// ([`super::airlock`]). The rooms:
 ///
-/// - **North, west to east:** hydroponics (x 63..=71), galley (73..=81), crew
+/// - **North, west to east:** hydroponics (x 63..=71), galley (73..=81, the stove at (80, 80)), crew
 ///   quarters (83..=95: bunks at the crew's homes, a locker each, a mess
 ///   table, the stairs up at (84, 85), the riser to the lounge), medbay (97..=107,
 ///   behind its door: two medical beds with an IV stand between them, a
@@ -67,7 +70,7 @@ pub const STATION_PLAN: Plan = Plan {
     rows: &[
         "###ooooo#####ooooo######o#o#o#o#######ooooo############",
         "#=^=====^=#=SSSSS=^=#=^k=k=k=k=k^=#==^=====^==#=^SSS^=#",
-        "#=.......=#=.......=#=...........=#=..Z...Q..=#=.....=#",
+        "#=.......=#=......e=#=...........=#=..Z...Q..=#=.....=#",
         "#=ppppppp=#=..TTT..=#=.b.b.b.b.b.=#=.........=#=.TTT.=#",
         "#=.......=#=..TTT..=#=...........=#=.BiB....S=#=.TTT.=#",
         "#=ppppppp=#=.......=#=....TTT....=#=........S=#=.....=#",

@@ -1,10 +1,12 @@
-//! What a fabricator makes (`fabricator.ron`).
+//! What fabricators and stoves make (`fabricator.ron`).
 
 use serde::{Deserialize, Serialize};
 
 use super::{Defs, Skill, MAX_SKILL};
+use crate::game::world::TileKind;
 
-/// A tab of the fabricator's window: what kind of thing a recipe makes.
+/// A tab of the window: what kind of thing a recipe makes, and so which
+/// machine makes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FabTab {
     Parts,
@@ -13,18 +15,37 @@ pub enum FabTab {
     Medicines,
     Suits,
     Tools,
+    /// Cooked at a stove: the plain things.
+    Basics,
+    /// Cooked at a stove, and good for more than hunger.
+    Meals,
 }
 
 impl FabTab {
     /// Every tab, in the order the window shows them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 8] = [
         Self::Parts,
         Self::Ammunition,
         Self::Dressings,
         Self::Medicines,
         Self::Suits,
         Self::Tools,
+        Self::Basics,
+        Self::Meals,
     ];
+
+    /// The machine that makes what is under it.
+    pub fn maker(self) -> TileKind {
+        match self {
+            Self::Basics | Self::Meals => TileKind::Stove,
+            _ => TileKind::Fabricator,
+        }
+    }
+
+    /// The tabs of the window of a machine of `kind`.
+    pub fn of(kind: TileKind) -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().filter(move |t| t.maker() == kind)
+    }
 }
 
 /// One thing a fabricator makes.

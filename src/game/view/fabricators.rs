@@ -1,13 +1,12 @@
-//! A fabricator for its window: what it can make, what there is to make it
+//! A fabricator or stove for its window: what it can make, what there is to make it
 //! from, and what it was told.
 
 use super::owned_counts;
-use crate::game::defs::FabTab;
-use crate::game::defs::{Defs, Skill};
+use crate::game::defs::{Boost, Defs, FabTab, Skill};
 use crate::game::engine::GameEngine;
 use crate::game::fabricator::{status, Status};
 use crate::game::workplace::level_of;
-use crate::game::world::Position;
+use crate::game::world::{Position, TileKind};
 
 /// Some of a kind of item, and how many there are.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +27,8 @@ pub struct FabRecipe {
     pub inputs: Vec<FabItem>,
     pub output: FabItem,
     pub skill: (Skill, u8),
+    /// What eating it does for a while, and for how many seconds.
+    pub boost: Option<(Boost, u32)>,
     /// Runs queued.
     pub queued: u16,
     /// How many to keep in stock; 0 for not kept.
@@ -45,6 +46,9 @@ impl FabRecipe {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FabricatorView {
     pub at: Position,
+    /// Which it is, and its name.
+    pub kind: TileKind,
+    pub name: String,
     pub status: Status,
     /// [`Self::status`] in words.
     pub says: String,
@@ -54,9 +58,7 @@ pub struct FabricatorView {
 impl GameEngine {
     /// The player's fabricator at `at`, if there is one.
     pub fn fabricator_view(&self, at: Position) -> Option<FabricatorView> {
-        if !self.is_players_fabricator(at) {
-            return None;
-        }
+        let kind = self.players_maker(at)?;
         let defs: &Defs = self.defs();
         let status = status(self.grids(), defs, at)?;
         let its = level_of(self.grids(), at)?.fabricators.get(&at.xy());
@@ -68,7 +70,9 @@ impl GameEngine {
             count,
             have: owned.get(&item).copied().unwrap_or(0),
         };
-        let recipes = defs.fabricator.recipes.iter().map(|r| {
+        let own = defs.fabricator.recipes.iter();
+        let own = own.filter(|r| r.tab.maker() == kind);
+        let recipes = own.map(|r| {
             let queued = its.queue.iter().find(|q| q.0 == r.id);
             FabRecipe {
                 id: r.id,
@@ -77,12 +81,15 @@ impl GameEngine {
                 inputs: r.inputs.iter().map(item).collect(),
                 output: item(&r.output),
                 skill: r.min_skill,
+                boost: defs.item(r.output.0).and_then(|i| i.food.as_ref()?.boost),
                 queued: queued.map_or(0, |q| q.1),
                 keep: its.keep.get(&r.id).copied().unwrap_or(0),
             }
         });
         Some(FabricatorView {
             at,
+            kind,
+            name: defs.tile(kind).name.clone(),
             status,
             says: status.label(defs),
             recipes: recipes.collect(),
@@ -92,10 +99,9 @@ impl GameEngine {
     /// The player's fabricator the possessed person faces, when E there
     /// has nothing to put in or to work at: its window opens instead.
     pub fn faced_idle_fabricator(&self) -> Option<Position> {
-        use crate::game::fabricator::{is_ready, takes};
-        use crate::game::world::TileKind;
+        use crate::game::fabricator::{faced_maker, is_ready, takes};
         let who = self.player()?;
-        let at = crate::game::workplace::faced(&self.ecs, self.grids(), who, TileKind::Fabricator)
+        let at = faced_maker(&self.ecs, self.grids(), who)
             .filter(|&at| self.is_players_fabricator(at))?;
         let hand = crate::game::equipment::carried::active_stack(&self.ecs, who);
         let puts_in = hand.is_some_and(|i| takes(&self.ecs, self.grids(), at, i) > 0);

@@ -143,7 +143,7 @@ mod shuttle;
 mod station;
 mod stockpiles;
 mod storage;
-pub(crate) use crops::plant_crops;
+pub(crate) use crops::{plan_meals, plant_crops};
 pub use derelict::{
     DERELICT_BREACH, DERELICT_HEIGHT, DERELICT_LOOT, DERELICT_PLAN, DERELICT_PORT, DERELICT_RAIDER,
     DERELICT_REACTOR, DERELICT_STORE, DERELICT_TRANSFORM, DERELICT_WIDTH,
@@ -160,7 +160,7 @@ pub use shuttle::{
 };
 pub use station::{
     build_demo_station, STATION_FABRICATOR, STATION_MAX_X, STATION_MAX_Y, STATION_MIN_X,
-    STATION_MIN_Y, STATION_PLAN, STATION_REACTOR, STATION_SENSORS,
+    STATION_MIN_Y, STATION_PLAN, STATION_REACTOR, STATION_SENSORS, STATION_STOVE,
 };
 pub use stockpiles::{SHUTTLE_STOCKPILES, STATION_STOCKPILES};
 pub use storage::{stock_derelict, stock_shuttle, stock_storage, SHUTTLE_STOCK, STOCK};

@@ -78,3 +78,27 @@ fn a_meal_begun_goes_on_after_a_save() {
     assert!(hunger(&engine, who) < 100);
     assert_eq!(engine.canonical_hash(), loaded.canonical_hash());
 }
+
+#[test]
+fn the_best_food_goes_first_but_the_starving_take_the_nearest() {
+    const PIZZA: u16 = 131;
+    for (hunger, left) in [(700, (1, 0)), (2400, (0, 1))] {
+        let (mut engine, who, _) = larder(1);
+        let pizza = engine.defs().new_item(PIZZA, 1);
+        let far = Position::primary(8, 8);
+        engine.spawn_with_id((far, pizza));
+        starve_to(&mut engine, who, hunger);
+        let there = |e: &GameEngine, kind: u16| {
+            let all = crate::game::read::with::<Item>(&e.ecs);
+            let of = all.filter(|(_, i)| i.item_type_id == kind);
+            of.map(|(_, i)| i.stack_count).sum::<u16>()
+        };
+        for _ in 0..600 {
+            engine.tick();
+            if there(&engine, 2) + there(&engine, PIZZA) == 1 {
+                break;
+            }
+        }
+        assert_eq!((there(&engine, 2), there(&engine, PIZZA)), left);
+    }
+}

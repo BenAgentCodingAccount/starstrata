@@ -500,6 +500,37 @@ def fabricator(c, h, lit=True):
         c.rect(27, 24, 2, 4, glow)
 
 
+def stove(c, h):
+    """A cooker: four rings on top, an oven below its front."""
+    c.add(box(2, 3, 30, 30, 1.6), STEEL, 4, round=1.4)
+    if h == "s":
+        c.add(box(3.4, 4.4, 28.6, 19, 1), GUN, 2, round=.8)
+        rings = ((10, 8.6), (22, 8.6), (10, 14.8), (22, 14.8))
+        c.rect(4, 20, 24, 1, STEEL[2])
+        c.rect(7, 23, 18, 5, INK).rect(8, 24, 16, 3, on(ORANGE[2])).rect(8, 26, 16, 1, on(ORANGE[4]))
+        c.rect(7, 22, 18, 1, STEEL[6])
+        for x in (5, 26):
+            c.dot(on(RED[4]), (x, 24)).dot(GUN[1], (x, 27))
+    elif h == "n":
+        c.add(box(3.4, 9, 28.6, 28.6, 1), GUN, 2, round=.8)
+        rings = ((10, 14.6), (22, 14.6), (10, 23), (22, 23))
+        vents(c, 6, 5, 20, 2, STEEL)
+    else:
+        c.add(box(3.4, 4.4, 22, 28.6, 1), GUN, 2, round=.8)
+        rings = ((8.6, 10.4), (17, 10.4), (8.6, 22), (17, 22))
+        c.rect(25, 7, 3, 18, INK).rect(26, 8, 1, 16, on(ORANGE[3]))
+    for i, (x, y) in enumerate(rings):
+        hot = i in (1, 2)
+        c.flat(ellipse(x, y, 4, 2.8 if h != "e" else 3.4), on(ORANGE[3]) if hot else GUN[4])
+        c.flat(ellipse(x, y, 2.6, 1.7 if h != "e" else 2.2), GUN[1])
+        c.flat(ellipse(x, y, 1.2, .9), on(ORANGE[5]) if hot else GUN[4])
+    # A pot on one of the hot ones.
+    x, y = rings[1]
+    c.add(ellipse(x, y - .4, 4.4, 3.4), TEAL, 4, round=1.2)
+    c.flat(ellipse(x, y - 1, 3.2, 2.2), RED[3])
+    c.dot(ORANGE[5], (int(x), int(y) - 1), (int(x) - 2, int(y) - 2))
+
+
 def storage(c, h):
     """Shelving, a tile wide so that rows of it join."""
     c.rect(0, 0, 32, 32, GUN[1])

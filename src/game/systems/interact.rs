@@ -125,8 +125,8 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
             return;
         }
     }
-    // And a fabricator: it takes what it lacks, or is worked at.
-    if tile_kind == TileKind::Fabricator && offset.is_none() && !faces_site(world) {
+    // And a fabricator or a stove: it takes what it lacks, or is worked at.
+    if tile_kind.is_fabricator() && offset.is_none() && !faces_site(world) {
         let stack = carried::active_stack(world, actor);
         crate::game::fabricator::tend(world, grids, actor, stack);
         return;
