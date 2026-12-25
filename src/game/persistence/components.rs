@@ -485,10 +485,7 @@ impl LoadContext<'_> {
                 Err(format!("a site of unknown material {}", id.0))
             }
             SiteAction::BuildObject(kind)
-                if self
-                    .defs
-                    .decoration(*kind)
-                    .is_none_or(|d| d.palette.is_none()) =>
+                if self.defs.decoration(*kind).is_none_or(|d| !d.buildable) =>
             {
                 Err(format!("a site of unknown object kind {kind}"))
             }

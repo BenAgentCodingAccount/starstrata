@@ -25,7 +25,7 @@ const ONE: SpriteShape = SpriteShape::OneTile;
 
 /// The objects that can be built, in their defs' order.
 fn objects(defs: &Defs) -> impl Iterator<Item = &DecorationDef> {
-    defs.decorations.iter().filter(|d| d.palette.is_some())
+    defs.decorations.iter().filter(|d| d.buildable)
 }
 
 /// The straight piece of something laid, in its folder.

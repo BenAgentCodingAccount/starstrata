@@ -30,6 +30,7 @@ use crate::game::world::TileKind;
 
 mod armor;
 mod blood_bag;
+mod build_menu;
 mod characters;
 mod crops;
 mod encumbrance;
@@ -77,6 +78,7 @@ mod wrecks;
 
 pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
+pub use build_menu::{BuildCategory, BuildGroup, BuildThing, Buildable};
 pub use characters::{CharacterDef, Who};
 pub use crops::{CropDef, CropsDef, TrayDef};
 pub use encumbrance::EncumbranceDef;
@@ -153,25 +155,6 @@ fn yes() -> bool {
     true
 }
 
-/// Which tab of the free camera's build palette a buildable kind is
-/// listed under (materials have a tab of their own, as do the tools).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum PaletteTab {
-    /// Dragged out in lines: walls, windows, floor, subfloor.
-    Linear,
-    /// What is laid under the floor: cables, pipes and what works on them.
-    UnderFloor,
-    /// Signal wires and what is on them.
-    Signals,
-    /// Ways through and machines: doors, airlocks, stairs, power and life
-    /// support, lights.
-    DoorsPower,
-    /// What hangs on a hull, and the sensors' console.
-    HullSensors,
-    /// Furniture, storage and medical equipment.
-    FurnitureMed,
-}
-
 /// One buildable structure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct StructureDef {
@@ -179,8 +162,6 @@ pub struct StructureDef {
     pub structure: Structure,
     /// Shown in the build menu and on sites.
     pub name: String,
-    /// The build palette's tab it is listed under.
-    pub palette: PaletteTab,
     /// `(item id, count)` taken when a site is placed, refunded when it is
     /// cancelled or deconstructed.
     pub cost: Vec<(u16, u16)>,
@@ -387,10 +368,9 @@ pub struct DecorationDef {
     /// deconstructed. Default nothing.
     #[serde(default)]
     pub cost: Vec<(u16, u16)>,
-    /// The tab of the build palette it is listed under; `None` (the
-    /// default) for what can't be built.
+    /// It can be built. Default false.
     #[serde(default)]
-    pub palette: Option<PaletteTab>,
+    pub buildable: bool,
     /// Its picture: a path under `assets/sprites/` without the extension
     /// (`"entities/reactor"`; none is not drawn). Only viewports read it. Default: none.
     #[serde(default)]
@@ -557,10 +537,14 @@ pub struct Defs {
     pub crops: CropsDef,
     /// Signal wires (`signals.ron`).
     pub signals: SignalsDef,
+    /// The build window's categories (`build_menu.ron`). Not saved: a loaded
+    /// game shows today's.
+    #[serde(skip, default = "build_menu::builtin")]
+    pub build_menu: Vec<BuildCategory>,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 35] = [
+const BUILTIN: [(&str, &str); 36] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -674,6 +658,10 @@ const BUILTIN: [(&str, &str); 35] = [
         "sensors.ron",
         include_str!("../../../assets/defs/sensors.ron"),
     ),
+    (
+        "build_menu.ron",
+        include_str!("../../../assets/defs/build_menu.ron"),
+    ),
 ];
 
 impl Defs {
@@ -752,6 +740,7 @@ impl Defs {
             pipes: one("pipes.ron", &text)?,
             crops: one("crops.ron", &text)?,
             signals: one("signals.ron", &text)?,
+            build_menu: one("build_menu.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -869,7 +858,8 @@ impl Defs {
         self.validate_subfloor()?;
         self.validate_stockpiles()?;
         self.validate_skills()?;
-        self.validate_outfits()
+        self.validate_outfits()?;
+        self.validate_build_menu()
     }
 
     /// The definition of `structure`.

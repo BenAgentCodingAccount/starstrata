@@ -16,7 +16,6 @@
 //   kind:     which kind (fixed list in code)
 //   name:     shown in the build menu, on sites and in tooltips
 //   color:    (r, g, b) as its picture is, for lists
-//   palette:  the free camera's build palette tab it is under
 //   cost:     [(item id, count), ...] taken when its site is placed and
 //             refunded when it is taken up (default nothing)
 //   lays_on:  [tile kind, ...] the tiles it can be laid on
@@ -26,15 +25,15 @@
 //             of sides it joins: <name>_<nesw>.png (letters in the order
 //             n, e, s, w) and <name>_none.png (default: none)
 [
-    (kind: Pipe1, name: "Blue Pipe", color: (82, 150, 226), palette: UnderFloor, cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_blue"),
-    (kind: Pipe2, name: "Green Pipe", color: (96, 186, 96), palette: UnderFloor, cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_green"),
-    (kind: Pipe3, name: "Grey Pipe", color: (168, 180, 190), palette: UnderFloor, cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_grey"),
-    (kind: Pipe4, name: "Orange Pipe", color: (232, 140, 58), palette: UnderFloor, cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_orange"),
-    (kind: Pipe5, name: "Purple Pipe", color: (170, 110, 214), palette: UnderFloor, cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_purple"),
-    (kind: Cable, name: "Yellow Cable", color: (250, 214, 78), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable"),
-    (kind: Cable2, name: "Red Cable", color: (236, 92, 70), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable2"),
-    (kind: Cable3, name: "White Cable", color: (226, 233, 236), palette: UnderFloor, cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable3"),
-    (kind: Wire1, name: "Pink Signal Wire", color: (240, 150, 176), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_pink"),
-    (kind: Wire2, name: "Teal Signal Wire", color: (86, 214, 200), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_teal"),
-    (kind: Wire3, name: "Lime Signal Wire", color: (170, 232, 90), palette: Signals, cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_lime"),
+    (kind: Pipe1, name: "Blue Pipe", color: (82, 150, 226), cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_blue"),
+    (kind: Pipe2, name: "Green Pipe", color: (96, 186, 96), cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_green"),
+    (kind: Pipe3, name: "Grey Pipe", color: (168, 180, 190), cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_grey"),
+    (kind: Pipe4, name: "Orange Pipe", color: (232, 140, 58), cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_orange"),
+    (kind: Pipe5, name: "Purple Pipe", color: (170, 110, 214), cost: [(4, 1)], lays_on: [Subfloor], joins: [GasPump, GasFilter, AirVent, AirIntake, AirSupply, PipeValve, GasTank, WaterMelter, WaterTank, CableRiser], sprite: "subfloor/pipe_purple"),
+    (kind: Cable, name: "Yellow Cable", color: (250, 214, 78), cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable"),
+    (kind: Cable2, name: "Red Cable", color: (236, 92, 70), cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable2"),
+    (kind: Cable3, name: "White Cable", color: (226, 233, 236), cost: [(5, 1)], lays_on: [Subfloor], joins: [Machine, Lamp, CableRiser, GasPump, GasFilter, AirVent, AirIntake, AirSupply], sprite: "subfloor/cable3"),
+    (kind: Wire1, name: "Pink Signal Wire", color: (240, 150, 176), cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_pink"),
+    (kind: Wire2, name: "Teal Signal Wire", color: (86, 214, 200), cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_teal"),
+    (kind: Wire3, name: "Lime Signal Wire", color: (170, 232, 90), cost: [(5, 1)], lays_on: [Subfloor], joins: [SignalButton, SignalSwitch, SignalSensor, LogicBox, CableRiser], sprite: "subfloor/wire_lime"),
 ]

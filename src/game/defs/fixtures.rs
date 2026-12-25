@@ -14,8 +14,6 @@ pub struct FixtureDef {
     pub kind: FixtureKind,
     /// Shown in menus and tooltips.
     pub name: String,
-    /// The build palette's tab it is listed under.
-    pub palette: super::PaletteTab,
     /// The wall kinds it hangs on.
     pub mounts_on: Vec<TileKind>,
     /// Power taken while switched on. Default 0.

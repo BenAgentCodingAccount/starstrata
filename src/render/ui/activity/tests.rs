@@ -1,3 +1,4 @@
+use super::super::widgets::text_width;
 use super::*;
 
 const ROOM: Room = Room {
