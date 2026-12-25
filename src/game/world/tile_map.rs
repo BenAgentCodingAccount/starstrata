@@ -159,6 +159,8 @@ pub enum TileKind {
     Stove,
     /// Engine: on the outside of a hull, pushes its ship.
     Engine,
+    /// Ship frame: becomes a new ship, docked where it is built.
+    ShipFrame,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -242,7 +244,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 56] = [
+    pub const ALL: [TileKind; 57] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -297,6 +299,7 @@ impl TileKind {
         TileKind::WaterTank,
         TileKind::Stove,
         TileKind::Engine,
+        TileKind::ShipFrame,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -760,7 +763,8 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::WaterMelter
         | TileKind::WaterTank
         | TileKind::Stove
-        | TileKind::Engine => true,
+        | TileKind::Engine
+        | TileKind::ShipFrame => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -828,6 +832,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         54 => Ok(TileKind::WaterTank),
         55 => Ok(TileKind::Stove),
         56 => Ok(TileKind::Engine),
+        57 => Ok(TileKind::ShipFrame),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -893,5 +898,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::WaterTank => 54,
         TileKind::Stove => 55,
         TileKind::Engine => 56,
+        TileKind::ShipFrame => 57,
     }
 }

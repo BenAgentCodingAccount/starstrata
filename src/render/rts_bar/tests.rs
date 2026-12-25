@@ -18,6 +18,7 @@ fn model() -> BarModel {
         skills_open: false,
         alarm: false,
         trader: false,
+        ship: false,
         resources_open: false,
     }
 }

@@ -16,6 +16,7 @@ use crate::game::fabricator;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
+use crate::game::jobs::outside::way_in::gets_in;
 use crate::game::medical::hazard::safe_unsuited;
 use crate::game::medical::{Lying, Treating};
 use crate::game::objects::build::{site_over, tiles_of};
@@ -477,7 +478,8 @@ fn free_stands(
 
 /// Of `stands`, those out in space for someone suited (`out`) who builds
 /// something nobody can walk through, where there is any and no other has air:
-/// so nobody walls themselves in.
+/// so nobody walls themselves in. Where that is their only way in, those they
+/// get back from.
 fn kept_out(
     world: &World,
     grids: &Grids,
@@ -494,13 +496,16 @@ fn kept_out(
     if stands.iter().any(|&(at, _)| safe(at)) {
         return stands;
     }
-    let outside = |&&(at, _): &&Stand| spacewalk::can_stay(grids, defs, at);
-    let some: Vec<Stand> = stands.iter().filter(outside).copied().collect();
-    if some.is_empty() {
-        stands
-    } else {
-        some
-    }
+    let back = |&(at, _): &Stand| {
+        let stays = can_stand(defs, grids, at) || spacewalk::can_stay(grids, defs, at);
+        stays && gets_in(defs, grids, at, Some(order.at()))
+    };
+    let some: Vec<Stand> = stands.iter().copied().filter(back).collect();
+    let outside = |&(at, _): &Stand| spacewalk::can_stay(grids, defs, at);
+    let best: Vec<Stand> = some.iter().copied().filter(outside).collect();
+    let choices = [best, some, stands];
+    let found = choices.into_iter().find(|c| !c.is_empty());
+    found.unwrap_or_default()
 }
 
 /// Where the storage unit that `order` takes from or puts into is used

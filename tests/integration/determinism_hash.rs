@@ -403,7 +403,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for crew work outside in suits.
 /// Updated for crew work outside in suits.
 /// Updated for engines on hulls push ships.
-const DEMO_SCENE_HASH_1000: u64 = 10204583302570008276;
+/// Updated for ships of the player's own; crew building outwards.
+const DEMO_SCENE_HASH_1000: u64 = 9432244084364318736;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -650,7 +651,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for crew work outside in suits.
 /// Updated for crew work outside in suits.
 /// Updated for engines on hulls push ships.
-const DEMO_CREW_HASH_3000: u64 = 10280425889881535727;
+/// Updated for ships of the player's own; crew building outwards.
+const DEMO_CREW_HASH_3000: u64 = 9272198262603876609;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

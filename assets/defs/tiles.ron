@@ -141,6 +141,8 @@
     (kind: MiningModule, name: "Mining module", stops_shots: true, walkable: false, power_draw: 12, heading: (oriented: true, sprite_per_heading: true), light: 6, light_color: (255, 200, 120), mining: Some((range_tiles: 6, mine_ticks: 100, yield_per_cycle: 2, helm_pct: 200, mounts_on: [Wall])), toughness: Some((integrity: 200, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/mining_module"),
     // Pushes the ship it hangs on the hull of (flight.ron).
     (kind: Engine, name: "Engine", stops_shots: true, walkable: false, power_draw: 2, heading: (oriented: true, sprite_per_heading: true), light: 3, light_color: (110, 170, 255), toughness: Some((integrity: 200, threshold: 15, debris: [(4, 1)])), damage_art: Machine, sprite: "tiles/engine"),
+    // There only until the tick is over: it becomes a ship (src/game/shipyard).
+    (kind: ShipFrame, name: "Ship frame", stops_shots: true, walkable: false, sprite: "tiles/ship_frame"),
     // Turns ore into what is built with (refining.ron), fouling the air. It
     // draws twice what the shuttle's reactor puts out (20): it takes a
     // station's.

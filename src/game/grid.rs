@@ -190,6 +190,9 @@ pub struct Grid {
     /// Its signal wires and what they carry ([`crate::game::signals`]); found
     /// again on load.
     pub signals: crate::game::signals::Signals,
+    /// Whether it is a ship still being built, not launched yet
+    /// ([`crate::game::shipyard`]): it doesn't undock or fly. Saved.
+    pub unfinished: bool,
     /// What it is called ("Station", "Shuttle"); empty when it has no name
     /// ([`Grid::label`]). Saved.
     pub name: String,
@@ -261,6 +264,7 @@ impl Grid {
             levels: levels.into(),
             sector: SectorId::HOME,
             mining_on: false,
+            unfinished: false,
             pipes: Default::default(),
             signals: Default::default(),
             transform,

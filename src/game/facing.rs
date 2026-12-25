@@ -180,7 +180,8 @@ mod tests {
                 S::Window,
                 S::SignalButton,
                 S::SignalSwitch,
-                S::SignalSensor
+                S::SignalSensor,
+                S::ShipFrame,
             ]
         );
     }

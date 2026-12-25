@@ -18,6 +18,7 @@ mod keyboard;
 mod machine;
 mod mouse;
 mod orders;
+mod ship;
 mod trade;
 mod under_floor;
 
@@ -34,6 +35,7 @@ use crate::app::winit_input::WinitInputHandler;
 pub(super) use fabricator::FabricatorScreen;
 pub(super) use machine::MachineScreen;
 pub(super) use orders::NO_WAY;
+pub(super) use ship::ShipScreen;
 pub(super) use trade::TradeScreen;
 pub(super) use under_floor::UnderFloorScreen;
 

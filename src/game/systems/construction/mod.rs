@@ -6,13 +6,16 @@ use bevy_ecs::world::World;
 
 use crate::game::activity::build as activity;
 use crate::game::construction::{
-    apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction, SITE_WORK,
+    apply_build, apply_material, build_blocks, deconstruct, ConstructionSite, SiteAction,
+    Structure, SITE_WORK,
 };
 use crate::game::engine::PossessedActor;
 use crate::game::equipment::stock;
 use crate::game::grid::Grids;
+use crate::game::jobs::outside::way_in::shuts_out;
 use crate::game::objects::build::{put_up, site_over, tiles_of};
 use crate::game::orders::take_commands;
+use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::skills;
 use crate::game::spawn_with_id;
@@ -74,6 +77,14 @@ fn place_site(
         && !fixture_options.contains(&command)
         && !crate::game::subfloor::under_cover(&level.tile_map, tx, ty, command)
     {
+        return;
+    }
+
+    let frame = command == SiteAction::Build(Structure::ShipFrame);
+    if frame && !crate::game::shipyard::fits(grids, defs(world), here) {
+        if world.get_resource::<PossessedActor>().and_then(|p| p.0) == Some(actor) {
+            world.insert_resource(crate::game::systems::Notice(FRAME_PLACE));
+        }
         return;
     }
 
@@ -223,8 +234,32 @@ pub fn work_system(world: &mut World) {
     let mut working: Vec<(u64, Entity)> = query.iter(world).map(|(e, id)| (id.0, e)).collect();
     working.sort_unstable();
     for (_, who) in working {
-        with_grids(world, |world, grids| work(world, grids, who));
+        with_grids(world, |world, grids| {
+            if would_shut_out(world, grids, who) {
+                crate::game::jobs::abort(world, who);
+                world.entity_mut(who).remove::<WorkingOn>();
+            } else {
+                work(world, grids, who);
+            }
+        });
     }
+}
+
+/// Whether the site `who` works on is about to be done, and somebody out
+/// there would have no way in after: it waits, done to its last bit.
+fn would_shut_out(world: &World, grids: &Grids, who: Entity) -> bool {
+    let Some(&WorkingOn(at)) = world.get::<WorkingOn>(who) else {
+        return false;
+    };
+    let sites = &mut read::with::<ConstructionSite>(world);
+    let site = sites.find(|(e, _)| e.get::<Position>() == Some(&at));
+    site.is_some_and(|(_, site)| {
+        let work = skills::work_of(defs(world), site.action);
+        site.progress
+            .saturating_add(work_per_tick(world, who, work))
+            >= SITE_WORK
+            && shuts_out(world, grids, site.action, at)
+    })
 }
 
 /// A tick of `actor`'s work on their site.
@@ -395,6 +430,9 @@ fn work(world: &mut World, grids: &mut Grids, actor: Entity) {
 fn someone_on(world: &mut World, tiles: &[Position]) -> bool {
     (tiles.iter()).any(|&t| crate::game::systems::person_at(world, t))
 }
+
+/// What the player is told when they begin a ship's frame elsewhere.
+const FRAME_PLACE: &str = "A ship frame goes outside a free airlock, with room for it";
 
 /// What the player is told when they stand where a big thing would go.
 const NO_ROOM: &str = "Someone is in the way: it takes up more than one tile";

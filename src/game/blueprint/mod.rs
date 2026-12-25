@@ -26,7 +26,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
-use crate::game::construction::{build_blocks, ConstructionSite, SiteAction};
+use crate::game::construction::{build_blocks, ConstructionSite, SiteAction, Structure};
 use crate::game::defs::Defs;
 use crate::game::facing::{can_face, planned_facing};
 use crate::game::grid::Grids;
@@ -34,6 +34,7 @@ use crate::game::heading::Heading;
 use crate::game::objects::build::tiles_of;
 use crate::game::read;
 use crate::game::reservations::ReservedFor;
+use crate::game::world::TileKind;
 use crate::game::world::{Item, PersistId, Position};
 
 /// A planned job on the tile it stands on (its `Position`). Its `Heading`,
@@ -103,9 +104,19 @@ pub(crate) fn can_be_done(world: &World, grids: &Grids, at: Position, action: Si
         return false;
     };
     let map = &level.tile_map;
+    let defs = world.resource::<Defs>();
+    let builds = matches!(action, SiteAction::Build(_) | SiteAction::BuildMaterial(_));
+    if builds && map.tile(at.x, at.y) == Some(TileKind::Space) {
+        // Not where a ship docked there is.
+        if crate::game::spacewalk::covered(grids, defs, at) {
+            return false;
+        }
+        if action == SiteAction::Build(Structure::ShipFrame) {
+            return crate::game::shipyard::fits(grids, defs, at);
+        }
+    }
     match action {
         SiteAction::Mount { side, .. } | SiteAction::Unmount { side } => {
-            let defs = world.resource::<Defs>();
             crate::game::fixtures::options(defs, map, at.x, at.y, side).contains(&action)
         }
         _ => {

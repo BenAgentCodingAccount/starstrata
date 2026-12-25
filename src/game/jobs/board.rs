@@ -9,6 +9,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
+use super::outside::way_in::{gets_in, shuts_out};
 use super::{by_id, JobAssignment, JobKind, Load};
 use crate::game::blueprint::{blocks, try_promote_blueprint, unclaimed_missing, Blueprint};
 use crate::game::construction::ConstructionSite;
@@ -17,7 +18,7 @@ use crate::game::fabricator;
 use crate::game::fast_hash::FastMap;
 use crate::game::grid::Grids;
 use crate::game::medical::hazard::{safe_in_suit, safe_unsuited};
-use crate::game::pathfinding::{find_nearest_across, MAX_SEARCH_NODES};
+use crate::game::pathfinding::{find_nearest_across, find_nearest_out, MAX_SEARCH_NODES};
 use crate::game::pawn_orders::{beside, can_stand, stands, PawnOrder};
 use crate::game::power::fuel::fuel_of;
 use crate::game::refining;
@@ -60,7 +61,7 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     };
     for (bp_id, bp, at) in blueprints(world, grids) {
         if let Some(target) = drop_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, grids, &taken, (bp_id, bp), target));
+            jobs.extend(hauls(world, grids, &taken, (bp_id, bp), target, false));
         }
     }
     let sites = open_sites(world, grids, &taken);
@@ -71,14 +72,17 @@ pub fn open_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
 }
 
 /// What is still to be brought to `target` for the blueprint `bp` that
-/// nobody brings and there is some of.
+/// nobody brings and there is some of; `out` when someone in a suit is to
+/// bring it.
 fn hauls(
     world: &World,
     grids: &Grids,
     taken: &[JobKind],
     (blueprint, bp): (u64, Entity),
     target: Position,
+    out: bool,
 ) -> Vec<JobKind> {
+    let kind = |e: Entity| world.get::<Item>(e).map(|i| i.item_type_id);
     let haul = |(item_type, count): (u16, u16)| {
         let hauled = taken.iter().any(|job| {
             matches!(*job, JobKind::HaulToBlueprint { blueprint: b, item_type: t, .. }
@@ -87,7 +91,8 @@ fn hauls(
         if hauled {
             return None;
         }
-        let (source, source_item) = source(world, grids, item_type, target)?;
+        let (source, source_item) =
+            nearest_for(world, grids, |e| kind(e) == Some(item_type), target, out)?;
         Some(JobKind::HaulToBlueprint {
             blueprint,
             item_type,
@@ -111,7 +116,7 @@ pub(super) fn suit_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
     jobs.retain(|job| needs_suit(world, grids, job));
     for (id, bp, at) in blueprints(world, grids) {
         if let Some(target) = outside_target(world, grids, bp, at) {
-            jobs.extend(hauls(world, grids, &taken, (id, bp), target));
+            jobs.extend(hauls(world, grids, &taken, (id, bp), target, true));
         }
     }
     jobs
@@ -152,7 +157,8 @@ fn suited_only<'a>(
 }
 
 /// [`drop_target`] for someone in a suit, where nobody else could bring
-/// things: out in space rather than in what is being closed off.
+/// things: out in space rather than in what is being closed off, unless it
+/// is the only way in from there.
 fn outside_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Option<Position> {
     let defs = world.resource::<Defs>();
     let blocking = world
@@ -162,8 +168,11 @@ fn outside_target(world: &World, grids: &Grids, bp: Entity, at: Position) -> Opt
     let places = on_it.chain(beside(at).map(|(p, _)| p));
     let free = places.filter(|&p| storage::unit_at(world, p).is_none());
     let fit: Vec<Position> = suited_only(defs, grids, free).collect();
-    let out = fit.iter().find(|&&p| blocking && can_stay(grids, defs, p));
-    out.or(fit.first()).copied()
+    let gets_in = |p: Position| gets_in(defs, grids, p, Some(at));
+    let out = |&&p: &&Position| blocking && can_stay(grids, defs, p) && gets_in(p);
+    let back = |&&p: &&Position| blocking && gets_in(p);
+    let place = fit.iter().find(out).or_else(|| fit.iter().find(back));
+    place.or(fit.first()).copied()
 }
 
 /// Fuel for the reactors on the player's grids running low that nobody is
@@ -352,7 +361,8 @@ pub(super) fn sensor_jobs(world: &World, grids: &Grids) -> Vec<JobKind> {
         .collect()
 }
 
-/// The blueprints on the player's grids: `(PersistId, entity, where)`.
+/// The blueprints on the player's grids there is something to join to
+/// ([`can_join`]): `(PersistId, entity, where)`.
 pub(super) fn blueprints(world: &World, grids: &Grids) -> Vec<(u64, Entity, Position)> {
     let mut found: Vec<_> = read::with::<Blueprint>(world)
         .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, e.id(), *e.get::<Position>()?)))
@@ -362,22 +372,36 @@ pub(super) fn blueprints(world: &World, grids: &Grids) -> Vec<(u64, Entity, Posi
     found
 }
 
-/// Sites on the player's grids that nobody works on or has the job for.
+/// Sites on the player's grids that nobody works on or has the job for, and
+/// that shut nobody out.
 fn open_sites(world: &World, grids: &Grids, taken: &[JobKind]) -> Vec<JobKind> {
     let worked: Vec<Position> = read::with::<WorkingOn>(world).map(|(_, w)| w.0).collect();
     let mut sites: Vec<(u64, Position)> = read::with::<ConstructionSite>(world)
-        .filter_map(|(e, _)| Some((e.get::<PersistId>()?.0, *e.get::<Position>()?)))
-        .filter(|&(id, at)| {
+        .filter_map(|(e, site)| {
+            let at = *e.get::<Position>()?;
+            Some((e.get::<PersistId>()?.0, at, site.action))
+        })
+        .filter(|&(id, at, action)| {
             is_players(grids, at)
+                && can_join(world, grids, at)
                 && !worked.contains(&at)
                 && !taken.contains(&JobKind::WorkSite { site: id, at })
+                && !shuts_out(world, grids, action, at)
         })
+        .map(|(id, at, _)| (id, at))
         .collect();
     sites.sort_unstable_by_key(|&(id, _)| id);
     sites
         .into_iter()
         .map(|(site, at)| JobKind::WorkSite { site, at })
         .collect()
+}
+
+/// Whether what is built at `at` holds on to something. What is planned
+/// further out waits for what is between, so a floor grows from its edge.
+fn can_join(world: &World, grids: &Grids, at: Position) -> bool {
+    let grid = grids.get(at.grid);
+    grid.is_some_and(|g| crate::game::collapse::pieces::is_joined(g, world.resource(), at))
 }
 
 fn is_players(grids: &Grids, at: Position) -> bool {
@@ -438,6 +462,18 @@ pub(super) fn nearest_item(
     wanted: impl Fn(Entity) -> bool,
     to: Position,
 ) -> Option<(Position, u64)> {
+    nearest_for(world, grids, wanted, to, false)
+}
+
+/// [`nearest_item`]; with `out`, for someone in a suit, who goes through
+/// sealed airlocks and along the hull.
+fn nearest_for(
+    world: &World,
+    grids: &Grids,
+    wanted: impl Fn(Entity) -> bool,
+    to: Position,
+    out: bool,
+) -> Option<(Position, u64)> {
     let holders: Vec<(Entity, Position)> = read::with::<Contents>(world)
         .filter_map(|(e, _)| Some((e.id(), *e.get::<Position>()?)))
         .filter(|&(e, _)| {
@@ -469,13 +505,17 @@ pub(super) fn nearest_item(
     }
     let defs = world.resource::<Defs>();
     let mut nearest = None;
-    find_nearest_across(grids, defs, to, MAX_SEARCH_NODES, |p| {
+    let found = |p: Position| {
         let beside_it = beside(p)
             .filter_map(|(q, _)| Some((q, *stacks.get(&q)?)))
             .filter(|&(q, _)| !can_stand(defs, grids, q))
             .min_by_key(|&(_, id)| id);
         nearest = stacks.get(&p).map(|&id| (p, id)).or(beside_it);
         nearest.is_some()
-    })?;
+    };
+    match out {
+        true => find_nearest_out(grids, defs, to, MAX_SEARCH_NODES, found)?,
+        false => find_nearest_across(grids, defs, to, MAX_SEARCH_NODES, found)?,
+    };
     nearest
 }

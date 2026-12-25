@@ -9,6 +9,7 @@
 //! - Map (M) opens the system map.
 //! - Alarm (U) raises the alarm, or calls it off.
 //! - Trade (J) opens the trade window, with a trader docked.
+//! - Launch ship opens the ship window, with a ship being built in view.
 //! - A crew chip selects its person (Shift adds or takes them off); two
 //!   quick clicks possess them.
 //! - A grid tab points the view at that grid ([`GameEngine::look_at_grid`]).
@@ -76,6 +77,7 @@ pub(super) fn model(engine: &GameEngine, ui: &UiState) -> BarModel {
         resources_open: ui.resources.menu.open,
         alarm: engine.alarm(),
         trader: engine.trader_docked(),
+        ship: view.unfinished,
     }
 }
 
@@ -179,6 +181,7 @@ fn press(
         BarButton::Skills => ui.skills.toggle(),
         BarButton::Resources => ui.resources.toggle_menu(),
         BarButton::Alarm => super::shortcuts::toggle_alarm(engine),
+        BarButton::Ship => ui.screens.push(super::screens::ShipScreen::default()),
         BarButton::Trade => super::shortcuts::open_trade(engine, ui),
         BarButton::Map => ui.screens.push(SystemMapScreen::open(engine, false)),
         BarButton::Tool(BarTool::Build) => {

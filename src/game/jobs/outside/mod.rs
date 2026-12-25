@@ -6,7 +6,10 @@
 //!
 //! The work is the board's ([`suit_jobs`]): blueprints to bring things to
 //! and sites to work on. Whoever is out takes no other, and with none left
-//! clears up what lies loose out there before coming in.
+//! clears up what lies loose out there before coming in. Nothing is closed
+//! that is somebody's only way in ([`way_in`]).
+
+pub(crate) mod way_in;
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
@@ -23,9 +26,8 @@ use crate::game::grid::Grids;
 use crate::game::medical::gear::{tank_gas, worn};
 use crate::game::medical::hazard::safe_unsuited;
 use crate::game::pathfinding::{find_nearest_out, MAX_SEARCH_NODES};
-use crate::game::pawn_orders::{can_stand, steps_to};
+use crate::game::pawn_orders::steps_to;
 use crate::game::schedule::TickCount;
-use crate::game::systems::flee::is_door;
 use crate::game::world::{Item, Path, PersistId, Position};
 use crate::game::{read, skills, storage};
 
@@ -265,9 +267,7 @@ fn come_in(world: &mut World, grids: &Grids, who: Entity) {
         return;
     };
     let defs = world.resource::<Defs>();
-    let inside = |at: Position| {
-        can_stand(defs, grids, at) && safe_unsuited(defs, grids, at) && !is_door(grids, defs, at)
-    };
+    let inside = |at: Position| way_in::is_inside(defs, grids, at);
     if !inside(here) {
         if world.get::<Path>(who).is_some_and(|p| p.0.is_empty()) {
             let way = find_nearest_out(grids, defs, here, MAX_SEARCH_NODES, inside);

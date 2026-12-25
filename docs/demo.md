@@ -168,7 +168,8 @@ Crew do it unasked. Plan something on the outside of a hull, or in a room withou
 - They go through a sealed airlock by standing in it for 2 seconds. It stays sealed, so no air gets out and you need to set nothing up.
 - At most two are out at a time. They come in when there is nothing left to do or 15% of their oxygen is left, take the suit off and put it away. A used tank goes into an oxygen generator with room, to be filled again.
 - Nobody goes without a suit, a helmet and a tank at least half full to be had. The station starts with two sets, in Storage; the fabricator makes more.
-- They build walls from the side open to space, so they don't wall themselves in. Someone still needs a way back: leave an airlock or a door.
+- They build walls from the side open to space, so they don't wall themselves in. A wall that would close someone's only way back is built from inside, once everyone is in.
+- They build outwards from what is there: what has nothing beside it yet waits.
 - Before coming in they pick up what lies loose along the hull.
 
 An order works too: someone in a suit with oxygen goes where you send them, out through an airlock and back. The numbers are in `assets/defs/spacewalk.ron`.
@@ -537,6 +538,16 @@ A ship flies on the engines on the outside of its hull: the shuttle has four acr
 - What is docked to a ship counts to its weight.
 
 The rules are in `docs/design/engines.md`, the numbers in `assets/defs/flight.ron`.
+
+### Building a ship of your own
+1. Plan a **Ship frame** (Hull & Sensors: 16 steel, 4 cable, 2 machine parts) on the Space tile outside a free airlock. The station's is at the corridor's west end, so the frame goes at (61, 90). Crew in suits build it, and it becomes a small ship docked there, with a name of its own.
+2. Look at it (its tab on the free camera's bar, or `[` and `]`) and plan the rest: **Subfloor** as far as it is to reach, then **Floor**, then **Walls** round it. Crew work outwards from the edge, two at a time.
+3. Give it a **second airlock** in its hull. While it is docked at the station's last free airlock, that is the only way out to hang engines on it.
+4. **Launch ship** on the bar opens its window: what it has and still needs. Once the hull is closed, **Open the airlocks** lets the station's air in; wait for "Good air" before you seal them, and everyone can work aboard without a suit.
+5. It needs a **helm**, a **reactor** with fuel and at least one **engine**, with cable from the reactor to them. The window shows the speed it will reach.
+6. **Launch** it. Now it undocks and flies from its helm like the shuttle.
+
+While it is there, traders find no free airlock: build the station another one. The rules are in `docs/design/ships.md`.
 
 ### The shuttle
 A small shuttle is docked to the station's airlock at the east end of the corridor, at (116, 90). It points north and has its own air. From nose to stern: a cockpit with the helm, a sensor console and stores (fuel, ammunition), a cabin with a rifle and a shotgun on its table, and an engine room with four reactors and two battery banks. Two mining modules hang on its nose and one of each sensor on its stern.

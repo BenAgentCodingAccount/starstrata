@@ -138,6 +138,7 @@ def tiles():
             yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: item(lambda c: f(c, h))
         for f in (hull.laser_turret, machines.storage, ways.stairs, ways.ramp):
             yield f"tiles/{f.__name__}_{h}", lambda f=f, h=h: _bare(lambda c: f(c, h))
+    yield "tiles/ship_frame", lambda: item(hull.ship_frame)
     yield "tiles/laser_turret_base_s", lambda: _bare(hull.turret_base)
     yield "tiles/machine_broken", lambda: on_deck(machines.machine_broken)
     for name in ("signal_button", "signal_switch", "signal_switch_on", "signal_sensor"):

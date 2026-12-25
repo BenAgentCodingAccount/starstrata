@@ -27,6 +27,7 @@ pub(super) fn grid_record(grid: &Grid) -> GridRecord {
         levels: grid.levels.iter().map(|(_, l)| level_record(l)).collect(),
         owner: grid.owner,
         mining_on: grid.mining_on,
+        unfinished: grid.unfinished,
         pipes: grid.pipes.nets.clone(),
         name: grid.name.clone(),
     }
@@ -124,6 +125,7 @@ pub(super) fn grid_from_record(
     grid.sector = record.sector;
     grid.owner = record.owner;
     grid.mining_on = record.mining_on;
+    grid.unfinished = record.unfinished;
     if !crate::game::pipes::are_valid(&record.pipes) {
         return Err(bad(format!("grid {}'s pipes are out of order", record.id)));
     }

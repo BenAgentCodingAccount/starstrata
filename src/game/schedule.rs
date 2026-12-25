@@ -100,7 +100,8 @@ pub(crate) fn default_schedule() -> Schedule {
                 .chain(),
             // What this tick's collisions did to the tiles they hit.
             tile_damage_system,
-            work_system,
+            // Then a ship frame built this tick becomes a ship.
+            (work_system, crate::game::shipyard::shipyard_system).chain(),
             // What signal wires switch, then power, then mining modules, refineries, fabricators, sensors, life support, pumps and crops on the tiles that got it, then what
             // goes wrong with a reactor under load.
             (

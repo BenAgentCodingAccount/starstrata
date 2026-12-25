@@ -117,7 +117,8 @@ fn site_options_floor_variety() {
 }
 
 #[test]
-fn site_options_bare_space_subfloor_only() {
+fn site_options_bare_space() {
+    use crate::game::construction::{SiteAction, Structure};
     let mut engine = GameEngine::new_with_test_room();
     engine
         .tile_map_mut()
@@ -131,9 +132,7 @@ fn site_options_bare_space_subfloor_only() {
     );
     assert_eq!(
         opts,
-        vec![crate::game::construction::SiteAction::Build(
-            crate::game::construction::Structure::Subfloor
-        )]
+        [Structure::Subfloor, Structure::ShipFrame].map(SiteAction::Build)
     );
 }
 

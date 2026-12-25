@@ -23,6 +23,7 @@ use crate::game::orders::take_commands;
 use crate::game::power::fuel::{fuel_of, ReactorFuel};
 use crate::game::read;
 use crate::game::schedule::with_grids;
+use crate::game::shipyard::NOT_LAUNCHED;
 use crate::game::systems::{notify, TAKE_THE_HELM};
 use crate::game::thrust::push;
 use crate::game::world::{Decoration, PersistId, Piloting, PlayerCommand, Position};
@@ -85,6 +86,9 @@ pub fn transit_check(
     }
     if !grid.owner.is_player() {
         return Err("Not your ship");
+    }
+    if grid.unfinished {
+        return Err(NOT_LAUNCHED);
     }
     if grids.docks.parent_link(ship).is_some() {
         return Err("Undock first");

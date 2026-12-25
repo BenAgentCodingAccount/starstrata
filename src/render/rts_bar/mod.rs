@@ -50,6 +50,8 @@ pub enum BarButton {
     Map,
     /// Raises the alarm, or calls it off (U).
     Alarm,
+    /// Opens the window of the ship being built in view.
+    Ship,
     /// Opens the trade window (J); there with a trader docked.
     Trade,
 }
@@ -70,6 +72,8 @@ pub struct BarModel {
     pub resources_open: bool,
     /// Whether the alarm is on (its button red).
     pub alarm: bool,
+    /// Whether the grid in view is a ship not launched yet.
+    pub ship: bool,
     /// Whether a trader is docked.
     pub trader: bool,
 }
@@ -173,6 +177,8 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
     let alarm = Item::new(BarButton::Alarm, text, look).key("U");
     let trade = Item::new(BarButton::Trade, "Trade", Look::On).key("J");
     let trade = model.trader.then_some(trade);
+    let ship = Item::new(BarButton::Ship, "Launch ship", Look::On);
+    let ship = model.ship.then_some(ship);
     let tabs = model
         .grids
         .iter()
@@ -193,6 +199,7 @@ fn groups(model: &BarModel) -> Vec<Vec<Item>> {
             .into_iter()
             .chain([skills, resources, map, alarm])
             .chain(trade)
+            .chain(ship)
             .chain(tabs)
             .collect(),
         crew.collect(),

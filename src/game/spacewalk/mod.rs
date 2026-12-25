@@ -87,7 +87,9 @@ pub fn can_stay(grids: &Grids, defs: &Defs, at: Position) -> bool {
 
 /// Whether `at` is a sealed airlock someone can go through by cycling it:
 /// it takes them in on one side and lets them out on the other, and stays
-/// sealed. Only for the suited, and those out in space already. A docked port's is unsealed instead ([`crate::game::airlock`]).
+/// sealed. Only for the suited, and those out in space already. A
+/// docked port's is unsealed instead ([`crate::game::airlock`]), but for one
+/// that would let the air out.
 pub fn through_lock(grids: &Grids, defs: &Defs, at: Position) -> bool {
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
@@ -96,7 +98,10 @@ pub fn through_lock(grids: &Grids, defs: &Defs, at: Position) -> bool {
     matches!(state, Some(TileState::Airlock { sealed: true }))
         && defs.tile(TileKind::Airlock).walkable
         && !level.blocked_by_object(at.x, at.y)
-        && grids.docks.link_at(at).is_none()
+        && grids
+            .docks
+            .link_at(at)
+            .is_none_or(|link| crate::game::dock::lets_air_out(grids, link))
 }
 
 /// Whether `who` is dressed for going outside: a sealed suit and helmet,
@@ -107,7 +112,7 @@ pub fn is_suited(world: &World, who: Entity) -> bool {
 }
 
 /// Whether another grid's structure is where the middle of `at` is.
-fn covered(grids: &Grids, defs: &Defs, at: Position) -> bool {
+pub fn covered(grids: &Grids, defs: &Defs, at: Position) -> bool {
     let Some(grid) = grids.get(at.grid) else {
         return false;
     };

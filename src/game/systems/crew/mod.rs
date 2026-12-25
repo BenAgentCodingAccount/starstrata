@@ -159,8 +159,9 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
             .and_then(|g| g.level(next.z))
             .map(|l| crate::game::pathfinding::crew_can_stand(defs(world), l, next.x, next.y))
             .unwrap_or(false);
+        let cycles = !enterable && may_cycle(world, grids, entity, here, next);
         match link_side {
-            Some((_, there)) if enterable => {
+            Some((_, there)) if enterable || cycles => {
                 // Facing in the new grid's frame: in from its port, against
                 // that port's normal (the grids may be turned to each other).
                 let inward = Heading::from_offset(-there.normal.0, -there.normal.1);
@@ -261,9 +262,7 @@ fn move_crew_member(world: &mut World, grids: &mut Grids, entity: Entity) {
     // clear path.
     let standable = crate::game::pathfinding::crew_can_stand(defs(world), level, next.0, next.1);
     let to = here.with_xy(next.0, next.1);
-    let cycles = !standable
-        && spacewalk::through_lock(grids, defs(world), to)
-        && (spacewalk::is_outside(grids, here) || spacewalk::is_suited(world, entity));
+    let cycles = !standable && may_cycle(world, grids, entity, here, to);
     if !standable && !cycles && !spacewalk::can_step(grids, defs(world), here, to) {
         cooldown = move_speed.saturating_sub(1);
         if let Some(mut c) = world.get_mut::<StepCooldown>(entity) {
@@ -642,5 +641,12 @@ mod flee_tests;
 mod load_tests;
 #[cfg(test)]
 mod medbay_tests;
+/// Whether `who` at `here` may cycle the sealed airlock at `to`
+/// ([`spacewalk::through_lock`]): the suited, and those out in space.
+fn may_cycle(world: &World, grids: &Grids, who: Entity, here: Position, to: Position) -> bool {
+    spacewalk::through_lock(grids, defs(world), to)
+        && (spacewalk::is_outside(grids, here) || spacewalk::is_suited(world, who))
+}
+
 #[cfg(test)]
 mod tests;

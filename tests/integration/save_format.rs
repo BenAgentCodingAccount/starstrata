@@ -945,6 +945,7 @@ fn sample_state() -> SimState {
             lowest: -1,
             owner: starstrata::game::grid::GridOwner::Faction(2),
             mining_on: false,
+            unfinished: false,
             pipes: vec![starstrata::game::pipes::PipeNet {
                 water: 7,
                 nodes: vec![starstrata::game::pipes::Node {
@@ -1617,6 +1618,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (112, 0x86a72f65d2f96dfa),
     // 113: 113: engines (tile kind `Engine`, 56, flight.ron)
     (113, 0xad2f025b1f9e5c1e),
+    // 114: 114: a grid says whether it is a ship not launched yet; ship frame tiles
+    (114, 0x47bcb6c4ba24529c),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

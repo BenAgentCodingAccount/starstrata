@@ -10,6 +10,8 @@ What moves a ship. The code is `src/game/thrust.rs`, the flying itself `src/game
 - A ship with no working engine doesn't move and can't engage its drive.
 - There is no inertia: letting go of the controls stops the ship.
 
+The player's own ships are in [ships.md](ships.md).
+
 ## Decisions
 
 1. **Engines push every way.** Which way one faces doesn't matter: they are taken to turn their thrust. Main drives and manoeuvring thrusters are a later idea ([#380](https://github.com/BenAgentCodingAccount/starstrata/issues/380)).

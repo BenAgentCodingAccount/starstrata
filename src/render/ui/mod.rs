@@ -30,6 +30,7 @@ mod prompt;
 mod rect;
 mod resource_counter;
 pub mod shape;
+mod ship;
 mod skills;
 mod system_map;
 pub mod theme;
@@ -56,6 +57,7 @@ pub use pickup::*;
 pub use prompt::*;
 pub use rect::Rect;
 pub use resource_counter::*;
+pub use ship::{ship_elements, ship_hit, ShipHit};
 pub use skills::*;
 pub use system_map::{
     first_choice, next_choice, system_map_elements, system_map_hit, MapHit, MapIcons,

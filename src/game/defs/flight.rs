@@ -11,6 +11,8 @@ pub struct FlightDef {
     pub engine_thrust: u32,
     pub weights: Vec<(TileKind, u32)>,
     pub other_weight: u32,
+    pub ship_size: u16,
+    pub ship_names: Vec<String>,
 }
 
 impl FlightDef {
@@ -30,6 +32,9 @@ impl Defs {
         let def = &self.flight;
         if def.engine_thrust == 0 {
             return Err("flight.ron: engine_thrust above 0".into());
+        }
+        if !(7..=120).contains(&def.ship_size) {
+            return Err("flight.ron: ship_size from 7 to 120".into());
         }
         let twice = |(i, (kind, _)): (usize, &(TileKind, u32))| {
             def.weights[..i].iter().any(|(k, _)| k == kind)
