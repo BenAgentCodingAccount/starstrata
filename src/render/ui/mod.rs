@@ -44,7 +44,7 @@ pub use build_palette::*;
 pub use death::*;
 pub use debug_menu::*;
 pub use escape::*;
-pub use fabricator::{fabricator_elements, fabricator_hit, FabHit};
+pub use fabricator::{fabricator_elements, fabricator_hit, recipes_in, FabHit};
 pub use helm::*;
 pub use icons::ItemIcons;
 pub use inventory::*;

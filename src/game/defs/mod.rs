@@ -71,7 +71,7 @@ pub use armor::{ArmorDef, ArmorRating};
 pub use blood_bag::BloodBagDef;
 pub use characters::{CharacterDef, Who};
 pub use encumbrance::EncumbranceDef;
-pub use fabricator::{FabRecipeDef, FabricatorDef};
+pub use fabricator::{FabRecipeDef, FabTab, FabricatorDef};
 pub use fire::{BurnDef, ExplosionDef, FireDef, MAX_BLAST_RADIUS, MIN_IGNITE_TEMP};
 pub use fixtures::FixtureDef;
 pub use glass::{DamageArt, GlassDef};
@@ -227,6 +227,11 @@ pub struct TileDef {
     /// ([`crate::game::guns::recharge`]). Default 0: it charges nothing.
     #[serde(default)]
     pub recharge_ticks: u32,
+    /// While it has power, how much oxygen it puts each tick into every gas
+    /// tank in its storage ([`crate::game::medical::fill_tanks_system`]).
+    /// Default 0: it fills none.
+    #[serde(default)]
+    pub tank_fill: u32,
     /// Life support: what it does to the air on its tile each tick while
     /// it has power ([`crate::game::atmosphere::life_support`]). Default:
     /// nothing.
@@ -350,10 +355,14 @@ pub struct DecorationDef {
     /// A shot that reaches one of its tiles stops there. Default false.
     #[serde(default)]
     pub stops_shots: bool,
-    /// `(item id, count)` refunded when it is deconstructed. Default
-    /// nothing.
+    /// `(item id, count)` it takes to build, refunded when it is
+    /// deconstructed. Default nothing.
     #[serde(default)]
     pub cost: Vec<(u16, u16)>,
+    /// The tab of the build palette it is listed under; `None` (the
+    /// default) for what can't be built.
+    #[serde(default)]
+    pub palette: Option<PaletteTab>,
     /// Its picture: a path under `assets/sprites/` without the extension
     /// (`"entities/reactor"`; none is not drawn). Only viewports read it. Default: none.
     #[serde(default)]

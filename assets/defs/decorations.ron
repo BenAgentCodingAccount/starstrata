@@ -16,8 +16,11 @@
 //   walkable:     the player and crew can walk through it (default true)
 //   stops_shots:  a shot that reaches one of its tiles stops there
 //                 (default false)
-//   cost:         [(item id, count), ...] refunded when deconstructed
-//                 (default nothing)
+//   cost:         [(item id, count), ...] it takes to build, refunded when
+//                 deconstructed (default nothing)
+//   palette:      Some(tab of the build palette) for one that can be built,
+//                 on floor over its whole footprint; it starts with no fuel
+//                 (default None: it can't be)
 //   sprite:       its picture under assets/sprites/, without the extension
 //                 (default: none, not drawn)
 //   fuel:         Some((item, per_item, capacity, burn_per_tick, idle_pct,
@@ -44,5 +47,5 @@
     // canisters from ice.
     // At full load with nobody about it goes wrong every five and a half
     // hours or so; with an engineer (level 4) by, a fifth as often.
-    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 5), (6, 3)], sprite: "entities/reactor", fuel: Some((item: 95, per_item: 12000, capacity: 24000, burn_per_tick: 1, idle_pct: 20, refuel_below: 120, warn_below: 2400)), fault: Some((every: 600, chance_ppm: 3000, crew_reach: 8, surge_heat: 9000, leak_heat: 300, repair: [(6, 1)]))),
+    (kind: 1, name: "Reactor", power_output: 20, light: 10, light_color: (140, 225, 255), blocks_building: true, size: (2, 2), walkable: false, stops_shots: true, cost: [(4, 10), (6, 5), (99, 4)], palette: Some(DoorsPower), sprite: "entities/reactor", fuel: Some((item: 95, per_item: 12000, capacity: 24000, burn_per_tick: 1, idle_pct: 20, refuel_below: 120, warn_below: 2400)), fault: Some((every: 600, chance_ppm: 3000, crew_reach: 8, surge_heat: 9000, leak_heat: 300, repair: [(6, 1)]))),
 ]

@@ -73,6 +73,7 @@ pub fn work_level(world: &World, who: Entity, work: Work) -> u8 {
 pub fn work_of(defs: &Defs, action: SiteAction) -> Work {
     match action {
         SiteAction::Build(s) if defs.skills.machines.contains(&s) => Work::Machines,
+        SiteAction::BuildObject(_) => Work::Machines,
         SiteAction::Build(_)
         | SiteAction::BuildMaterial(_)
         | SiteAction::Mount { .. }

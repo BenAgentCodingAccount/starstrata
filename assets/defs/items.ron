@@ -237,6 +237,8 @@
     (id: 105, name: "Iron Ore", sprite: "entities/items/iron_ore", held_sprite: "entities/held/iron_ore", max_stack: 20, mass_g: 1000, volume_ml: 180, tags: ["material", "ore"]),
     // Ice: refined into reactor fuel.
     (id: 116, name: "Ice", sprite: "entities/items/ice", held_sprite: "entities/held/ice", max_stack: 20, mass_g: 500, volume_ml: 250, tags: ["material", "ore"]),
+    // Plastic: made from fuel, for dressings, medicine and suits.
+    (id: 117, name: "Plastic Sheet", sprite: "entities/items/plastic_sheet", held_sprite: "entities/held/plastic_sheet", max_stack: 20, mass_g: 200, volume_ml: 100, tags: ["material"]),
     // ID cards with the title of a crew role (outfits.ron).
     (id: 102, name: "Engineer ID", sprite: "entities/items/id_card_engineer", worn_sprite: "entities/worn/id_card_engineer", held_sprite: "entities/held/id_card_engineer", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),
     (id: 103, name: "Cargo ID", sprite: "entities/items/id_card_cargo", worn_sprite: "entities/worn/id_card_cargo", held_sprite: "entities/held/id_card_cargo", max_stack: 1, mass_g: 10, volume_ml: 5, slots: [Id], tags: ["card"]),

@@ -248,6 +248,7 @@ fn sample_site_actions() -> Vec<SiteAction> {
     builds
         .chain([
             SiteAction::BuildMaterial(starstrata::game::defs::MaterialId(1)),
+            SiteAction::BuildObject(1),
             SiteAction::Deconstruct,
             SiteAction::Mount { kind, side },
             SiteAction::Unmount { side },
@@ -577,6 +578,7 @@ fn sample_defs() -> starstrata::game::Defs {
             ores: vec![(4, 3)],
             glow: 2,
             recharge_ticks: 20,
+            tank_fill: 200,
             life_support: Some(starstrata::game::defs::LifeSupport::Scrub {
                 per_tick: 600,
                 reach: 3,
@@ -608,6 +610,7 @@ fn sample_defs() -> starstrata::game::Defs {
             size: (2, 2),
             walkable: false,
             cost: vec![(4, 5), (6, 3)],
+            palette: Some(starstrata::game::defs::PaletteTab::DoorsPower),
             sprite: "entities/reactor".to_string(),
             fuel: Some(starstrata::game::defs::FuelDef {
                 item: 95,
@@ -1285,6 +1288,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (86, 0xf3242ccf42c5d286),
     // 87: reactors burn by load (`FuelDef::idle_pct`).
     (87, 0x4a8ceaef02e2d508),
+    // 88: objects can be built (`BuildObject` sites, `palette` on decorations), `tank_fill` on tiles, `tab` on fabricator recipes
+    (88, 0xa9d7caadb3bb97e1),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -2,11 +2,12 @@
 //! make at once. The game goes on behind it, and it closes with the
 //! fabricator gone.
 
+use starstrata::game::defs::FabTab;
 use starstrata::game::world::Position;
 use starstrata::game::GameEngine;
 use starstrata::render::graphics::ui_draw::MenuHit;
 use starstrata::render::ui::{
-    fabricator_elements, fabricator_hit, FabHit, ItemIcons, MenuState, UiElement,
+    fabricator_elements, fabricator_hit, recipes_in, FabHit, ItemIcons, MenuState, UiElement,
 };
 use starstrata::render::{RenderBackend, StarstrataInput};
 
@@ -16,6 +17,7 @@ use super::{Cx, Outcome, Screen};
 pub(in crate::app::graphics) struct FabricatorScreen {
     at: Position,
     icons: ItemIcons,
+    tab: FabTab,
     menu: MenuState,
     cursor: Option<(i32, i32)>,
 }
@@ -23,31 +25,54 @@ pub(in crate::app::graphics) struct FabricatorScreen {
 impl FabricatorScreen {
     /// The window of the player's fabricator at `at`, if there is one.
     pub fn open(engine: &GameEngine, at: Position) -> Option<Self> {
-        let view = engine.fabricator_view(at)?;
-        Some(Self {
+        engine.fabricator_view(at)?;
+        let mut screen = Self {
             at,
             icons: ItemIcons::of(engine.defs()),
-            menu: MenuState::new(view.recipes.len()),
+            tab: FabTab::Parts,
+            menu: MenuState::new(0),
             cursor: None,
-        })
+        };
+        screen.show(FabTab::Parts, engine);
+        Some(screen)
+    }
+
+    /// Show `tab`, its first recipe chosen.
+    pub fn show(&mut self, tab: FabTab, engine: &GameEngine) {
+        self.tab = tab;
+        let view = engine.fabricator_view(self.at);
+        let count = view.map_or(0, |v| recipes_in(&v, tab).count());
+        self.menu = MenuState::new(count);
+    }
+
+    /// The tab `by` after the one shown, round again at the ends.
+    fn tab_after(&self, by: usize) -> FabHit {
+        let all = FabTab::ALL;
+        let now = all.iter().position(|&t| t == self.tab).unwrap_or(0);
+        FabHit::Tab(all[(now + by) % all.len()])
     }
 
     fn hit_at(&self, at: (f32, f32), engine: &GameEngine, win: (u32, u32)) -> FabHit {
         match engine.fabricator_view(self.at) {
-            Some(view) => fabricator_hit(&view, win, (at.0 as i32, at.1 as i32)),
+            Some(view) => fabricator_hit(&view, self.tab, win, (at.0 as i32, at.1 as i32)),
             None => FabHit::Outside,
         }
     }
 
-    /// What `input` does: Enter queues a run of the recipe chosen.
+    /// What `input` does: Enter queues a run of the recipe chosen, left and
+    /// right step through the tabs.
     fn key(&mut self, input: StarstrataInput, engine: &GameEngine) -> FabHit {
         use StarstrataInput as I;
         match input {
             I::Back | I::Interact => FabHit::Close,
             I::Confirm => {
-                let recipe = engine.defs().fabricator.recipes.get(self.menu.selected);
-                recipe.map_or(FabHit::Panel, |r| FabHit::Queue(r.id, 1))
+                let view = engine.fabricator_view(self.at);
+                let recipe =
+                    view.and_then(|v| Some(recipes_in(&v, self.tab).nth(self.menu.selected)?.id));
+                recipe.map_or(FabHit::Panel, |id| FabHit::Queue(id, 1))
             }
+            I::Right | I::FaceRight => self.tab_after(1),
+            I::Left | I::FaceLeft => self.tab_after(FabTab::ALL.len() - 1),
             _ => {
                 self.menu.handle(input);
                 FabHit::Panel
@@ -64,8 +89,8 @@ impl Screen for FabricatorScreen {
     fn elements(&self, engine: &GameEngine, backend: &mut RenderBackend) -> Vec<UiElement> {
         let view = engine.fabricator_view(self.at);
         view.map_or(Vec::new(), |view| {
-            let selected = self.menu.selected;
-            fabricator_elements(&view, &self.icons, win(backend), selected, self.cursor)
+            let shown = (self.tab, self.menu.selected);
+            fabricator_elements(&view, &self.icons, win(backend), shown, self.cursor)
         })
     }
 
@@ -98,6 +123,7 @@ impl Screen for FabricatorScreen {
         match hit {
             FabHit::Outside | FabHit::Close => return Outcome::Close,
             FabHit::Panel => {}
+            FabHit::Tab(tab) => self.show(tab, cx.engine),
             FabHit::Queue(recipe, runs) => cx.engine.queue_fabrication(self.at, recipe, runs),
             FabHit::Clear(recipe) => cx.engine.clear_fabrication(self.at, recipe),
             FabHit::Keep(recipe, count) => cx.engine.keep_fabricated(self.at, recipe, count),

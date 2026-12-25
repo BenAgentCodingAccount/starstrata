@@ -98,6 +98,9 @@ pub enum SiteAction {
     /// Build the kind this material is a make of, of that material
     /// (`materials.ron`).
     BuildMaterial(MaterialId),
+    /// Build the object of this decoration kind, anchored on the site's
+    /// tile and over its whole footprint ([`crate::game::objects::build`]).
+    BuildObject(u16),
     Deconstruct,
     /// Hang a fixture of `kind` on side `side` of the wall the site is on
     /// (the side its builder stands on), over the tile there
@@ -125,9 +128,12 @@ pub enum SiteAction {
 }
 
 impl SiteAction {
-    /// Whether it builds a tile, plain or of a material.
+    /// Whether it builds a tile, plain or of a material, or an object.
     pub fn is_build(self) -> bool {
-        matches!(self, SiteAction::Build(_) | SiteAction::BuildMaterial(_))
+        matches!(
+            self,
+            SiteAction::Build(_) | SiteAction::BuildMaterial(_) | SiteAction::BuildObject(_)
+        )
     }
 
     /// What placing a site for this action costs: a build's or a mount's
@@ -141,6 +147,7 @@ impl SiteAction {
                 .map_or(&[], |f| &f.repair),
             SiteAction::Build(structure) => defs.structure_cost(structure),
             SiteAction::BuildMaterial(id) => defs.material(id).map_or(&[], |m| &m.cost),
+            SiteAction::BuildObject(kind) => defs.decoration(kind).map_or(&[], |d| &d.cost),
             SiteAction::Mount { kind, .. } => &defs.fixture(kind).cost,
             SiteAction::Lay(kind) => &defs.subfloor(kind).cost,
             SiteAction::Deconstruct | SiteAction::Unmount { .. } | SiteAction::TakeUp(_) => &[],
@@ -156,6 +163,10 @@ impl SiteAction {
             SiteAction::BuildMaterial(id) => defs
                 .material(id)
                 .map_or("Unknown", |m| m.name.as_str())
+                .to_string(),
+            SiteAction::BuildObject(kind) => defs
+                .decoration(kind)
+                .map_or("Unknown", |d| d.name.as_str())
                 .to_string(),
             SiteAction::Deconstruct => "Deconstruct".to_string(),
             SiteAction::Repair(_) | SiteAction::RepairObject(_) => "Repair".to_string(),

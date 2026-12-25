@@ -31,7 +31,7 @@ pub fn site_menu_at(engine: &GameEngine, x: u16, y: u16) -> Vec<SiteMenuRow> {
     crate::game::objects::site_options_at(&engine.ecs, tile_map, here)
         .into_iter()
         .map(|action| match action {
-            SiteAction::Build(_) | SiteAction::BuildMaterial(_) => {
+            SiteAction::Build(_) | SiteAction::BuildMaterial(_) | SiteAction::BuildObject(_) => {
                 let cost = action.cost(defs);
                 SiteMenuRow {
                     label: action.label(defs),

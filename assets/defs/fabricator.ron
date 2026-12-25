@@ -4,6 +4,7 @@
 //   recipes:  in the order its window lists them
 //     id:          its own number: queues and saves name it by this
 //     name:        shown in the window
+//     tab:         the tab of the window it is under
 //     inputs:      [(item id, count)] one run takes, each kind once
 //     output:      (item id, count) it makes, put down in front
 //     work_ticks:  how long a run takes someone working at a plain pace
@@ -15,7 +16,47 @@
 //     xp_reward:   experience for whoever finishes a run
 (
     recipes: [
-        (id: 1, name: "Cable Coil", inputs: [(4, 1)], output: (5, 5), work_ticks: 100, power_draw: 16, min_skill: (Construction, 1), xp_reward: 40),
-        (id: 2, name: "Machine Parts", inputs: [(4, 2), (5, 2)], output: (6, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 1), xp_reward: 80),
+        // Parts
+        (id: 1, name: "Cable Coil", tab: Parts, inputs: [(4, 1)], output: (5, 5), work_ticks: 100, power_draw: 16, min_skill: (Construction, 1), xp_reward: 40),
+        (id: 2, name: "Machine Parts", tab: Parts, inputs: [(4, 2), (5, 2)], output: (6, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 1), xp_reward: 80),
+        (id: 3, name: "Plastic Sheet", tab: Parts, inputs: [(95, 1)], output: (117, 5), work_ticks: 150, power_draw: 20, min_skill: (Engineering, 1), xp_reward: 40),
+        (id: 4, name: "Battery", tab: Parts, inputs: [(4, 1), (5, 1), (100, 1)], output: (3, 2), work_ticks: 150, power_draw: 20, min_skill: (Engineering, 2), xp_reward: 60),
+        // Ammunition
+        (id: 10, name: "Pistol Round", tab: Ammunition, inputs: [(4, 1)], output: (90, 24), work_ticks: 100, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 40),
+        (id: 11, name: "Rifle Round", tab: Ammunition, inputs: [(4, 2)], output: (114, 20), work_ticks: 120, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 50),
+        (id: 12, name: "Shotgun Shell", tab: Ammunition, inputs: [(4, 1), (117, 1)], output: (115, 10), work_ticks: 100, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 40),
+        (id: 13, name: "Pistol Magazine", tab: Ammunition, inputs: [(4, 1), (90, 12)], output: (88, 1), work_ticks: 60, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 30),
+        (id: 14, name: "SMG Magazine", tab: Ammunition, inputs: [(4, 1), (90, 30)], output: (113, 1), work_ticks: 60, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 30),
+        (id: 15, name: "Rifle Magazine", tab: Ammunition, inputs: [(4, 1), (114, 20)], output: (112, 1), work_ticks: 60, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 30),
+        (id: 16, name: "Weapon Cell", tab: Ammunition, inputs: [(3, 1), (101, 1)], output: (89, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 3), xp_reward: 90),
+        // Dressings
+        (id: 20, name: "Gauze", tab: Dressings, inputs: [(117, 1)], output: (53, 5), work_ticks: 80, power_draw: 12, min_skill: (Medicine, 1), xp_reward: 30),
+        (id: 21, name: "Suture", tab: Dressings, inputs: [(117, 1), (4, 1)], output: (50, 5), work_ticks: 100, power_draw: 12, min_skill: (Medicine, 1), xp_reward: 40),
+        (id: 22, name: "Bruise Pack", tab: Dressings, inputs: [(117, 1), (116, 1)], output: (49, 3), work_ticks: 100, power_draw: 12, min_skill: (Medicine, 1), xp_reward: 40),
+        (id: 23, name: "Ointment", tab: Dressings, inputs: [(117, 1), (116, 1)], output: (51, 3), work_ticks: 100, power_draw: 12, min_skill: (Medicine, 1), xp_reward: 40),
+        (id: 24, name: "Burn Mesh", tab: Dressings, inputs: [(117, 2), (99, 1)], output: (52, 4), work_ticks: 140, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        // Medicines
+        (id: 30, name: "Bicaridine Pill", tab: Medicines, inputs: [(116, 2), (117, 1)], output: (29, 4), work_ticks: 160, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        (id: 31, name: "Kelotane Pill", tab: Medicines, inputs: [(116, 2), (117, 1)], output: (30, 4), work_ticks: 160, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        (id: 32, name: "Dylovene Pill", tab: Medicines, inputs: [(116, 2), (117, 1)], output: (31, 4), work_ticks: 160, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        (id: 33, name: "Dexalin Pill", tab: Medicines, inputs: [(116, 2), (117, 1)], output: (32, 4), work_ticks: 160, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        (id: 34, name: "Epinephrine Medipen", tab: Medicines, inputs: [(116, 2), (117, 1), (4, 1)], output: (47, 1), work_ticks: 160, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        (id: 35, name: "Saline-Glucose Bottle", tab: Medicines, inputs: [(116, 3), (117, 1)], output: (42, 1), work_ticks: 160, power_draw: 16, min_skill: (Medicine, 2), xp_reward: 60),
+        (id: 36, name: "Peridaxon Bottle", tab: Medicines, inputs: [(116, 3), (117, 1), (101, 1)], output: (46, 1), work_ticks: 300, power_draw: 24, min_skill: (Medicine, 4), xp_reward: 140),
+        // Suits
+        (id: 40, name: "EVA Suit", tab: Suits, inputs: [(117, 6), (99, 3)], output: (27, 1), work_ticks: 400, power_draw: 30, min_skill: (Engineering, 2), xp_reward: 140),
+        (id: 41, name: "EVA Helmet", tab: Suits, inputs: [(117, 3), (99, 2)], output: (28, 1), work_ticks: 250, power_draw: 24, min_skill: (Engineering, 2), xp_reward: 90),
+        (id: 42, name: "Oxygen Tank", tab: Suits, inputs: [(4, 2), (99, 1)], output: (22, 1), work_ticks: 200, power_draw: 24, min_skill: (Engineering, 1), xp_reward: 70),
+        (id: 43, name: "Gas Mask", tab: Suits, inputs: [(117, 3)], output: (12, 1), work_ticks: 150, power_draw: 16, min_skill: (Engineering, 1), xp_reward: 50),
+        (id: 44, name: "Insulated Gloves", tab: Suits, inputs: [(117, 2)], output: (9, 1), work_ticks: 100, power_draw: 12, min_skill: (Engineering, 1), xp_reward: 30),
+        (id: 45, name: "Armour Vest", tab: Suits, inputs: [(117, 2), (99, 4)], output: (8, 1), work_ticks: 350, power_draw: 30, min_skill: (Engineering, 3), xp_reward: 130),
+        (id: 46, name: "Security Helmet", tab: Suits, inputs: [(117, 1), (99, 2)], output: (84, 1), work_ticks: 250, power_draw: 24, min_skill: (Engineering, 3), xp_reward: 90),
+        // Tools
+        (id: 50, name: "Wrench", tab: Tools, inputs: [(4, 1)], output: (1, 1), work_ticks: 80, power_draw: 16, min_skill: (Construction, 1), xp_reward: 30),
+        (id: 51, name: "Screwdriver", tab: Tools, inputs: [(4, 1)], output: (24, 1), work_ticks: 80, power_draw: 16, min_skill: (Construction, 1), xp_reward: 30),
+        (id: 52, name: "Crowbar", tab: Tools, inputs: [(4, 2)], output: (82, 1), work_ticks: 100, power_draw: 16, min_skill: (Construction, 1), xp_reward: 30),
+        (id: 53, name: "Welding Tool", tab: Tools, inputs: [(4, 2), (6, 1)], output: (83, 1), work_ticks: 200, power_draw: 20, min_skill: (Construction, 1), xp_reward: 60),
+        (id: 54, name: "Flashlight", tab: Tools, inputs: [(117, 1), (3, 1)], output: (23, 1), work_ticks: 100, power_draw: 16, min_skill: (Construction, 1), xp_reward: 40),
+        (id: 55, name: "Toolbelt", tab: Tools, inputs: [(117, 3)], output: (17, 1), work_ticks: 120, power_draw: 12, min_skill: (Construction, 1), xp_reward: 40),
     ],
 )

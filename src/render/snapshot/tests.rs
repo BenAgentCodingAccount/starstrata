@@ -277,6 +277,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Refinery",
             "Fabricator",
             "Sensor console",
+            "Reactor",
             "Deconstruct"
         ]
     );
@@ -375,7 +376,7 @@ fn snapshot_site_menu_on_a_reactor_tile_offers_only_deconstruct() {
         rows,
         vec![(
             "Deconstruct".to_string(),
-            "5 Steel Sheet + 3 Machine Parts".to_string()
+            "10 Steel Sheet + 5 Machine Parts + 4 Refined Titanium".to_string()
         )]
     );
 }

@@ -7,10 +7,15 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 use serde::{Deserialize, Serialize};
 
-use crate::game::atmosphere::GasMix;
+use crate::game::atmosphere::{Gas, GasMix};
 use crate::game::defs::{Defs, ItemDef};
-use crate::game::equipment::{EquipSlot, Equipment};
-use crate::game::world::Item;
+use crate::game::equipment::carried::contents;
+use crate::game::equipment::{EquipSlot, Equipment, StorageUnit};
+use crate::game::grid::Grids;
+use crate::game::read;
+use crate::game::schedule::TickCount;
+use crate::game::storage;
+use crate::game::world::{Item, Position};
 
 /// The gas left in a tank. A tank item without one is full (its kind's
 /// `gas_capacity` of air at 20 °C): it gets one on its first breath.
@@ -80,6 +85,43 @@ pub fn tank_gas(world: &World, tank: Entity) -> GasMix {
     mix.amounts = [0; crate::game::atmosphere::GAS_COUNT];
     mix.amounts[crate::game::atmosphere::Gas::O2.index()] = capacity;
     mix
+}
+
+/// Every how many ticks tanks are filled, that many ticks' worth at once.
+const FILL_EVERY: u64 = 10;
+
+/// Tank filling: every gas tank in the storage of a powered tile with a
+/// `tank_fill` (the oxygen generator) gains oxygen, up to its capacity.
+/// Runs on this tick's power.
+pub fn fill_tanks_system(world: &mut World) {
+    if !(world.resource::<TickCount>().0 + 1).is_multiple_of(FILL_EVERY) {
+        return;
+    }
+    // Each tank is filled on its own, so the order can't matter.
+    let filling: Vec<(Entity, u32)> = read::with::<StorageUnit>(world)
+        .filter_map(|(e, _)| {
+            let fill = storage::unit_def(world, e.id()).map_or(0, |t| t.tank_fill);
+            let at = *e.get::<Position>()?;
+            let level = world.resource::<Grids>().get(at.grid)?.level(at.z)?;
+            let powered = level.power.powered.binary_search(&at.xy()).is_ok();
+            (fill > 0 && powered).then_some((e.id(), fill))
+        })
+        .flat_map(|(unit, fill)| contents(world, unit).iter().map(move |&item| (item, fill)))
+        .collect();
+    for (tank, fill) in filling {
+        fill_tank(world, tank, fill.saturating_mul(FILL_EVERY as u32));
+    }
+}
+
+/// Put up to `amount` of oxygen into `tank`, as much as there is room for.
+fn fill_tank(world: &mut World, tank: Entity, amount: u32) {
+    let capacity = kind(world, world.resource::<Defs>(), tank).map_or(0, |d| d.gas_capacity);
+    let mut mix = tank_gas(world, tank);
+    let room = u64::from(capacity).saturating_sub(mix.total());
+    if room > 0 {
+        mix.amounts[Gas::O2.index()] += amount.min(u32::try_from(room).unwrap_or(u32::MAX));
+        world.entity_mut(tank).insert(GasTank(mix));
+    }
 }
 
 /// Take `amount` of gas from `tank`, gas by gas in order. Whether it had

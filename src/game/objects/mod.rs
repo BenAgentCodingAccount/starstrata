@@ -17,6 +17,8 @@
 //!
 //! Pure simulation: no rendering.
 
+pub mod build;
+
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
@@ -95,7 +97,8 @@ pub fn object_at(world: &World, at: Position) -> Option<ObjectAt> {
 /// Every site action valid at `at`: on a tile an object covers, repairing
 /// it if it is faulty and Deconstruct (which takes the whole object down);
 /// elsewhere the tile's
-/// own ([`crate::game::construction::site_options`]).
+/// own ([`crate::game::construction::site_options`]) and the objects that
+/// can be built there ([`build`]).
 pub fn site_options_at(world: &World, map: &TileMap, at: Position) -> Vec<SiteAction> {
     if object_at(world, at).is_some() {
         let repair = crate::game::power::fault::repair_at(world, at);
@@ -104,7 +107,12 @@ pub fn site_options_at(world: &World, map: &TileMap, at: Position) -> Vec<SiteAc
             .chain([SiteAction::Deconstruct])
             .collect();
     }
-    site_options(defs_of(world), map, at.x, at.y)
+    let mut options = site_options(defs_of(world), map, at.x, at.y);
+    // With the other things to build, before what takes something down.
+    let after = options.iter().rposition(|o| o.is_build());
+    let after = after.map_or(0, |i| i + 1);
+    options.splice(after..after, build::options(world, map, at));
+    options
 }
 
 /// The tiles one site at `at` stands for: every tile of the object covering

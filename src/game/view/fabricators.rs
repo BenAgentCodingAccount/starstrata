@@ -2,6 +2,7 @@
 //! from, and what it was told.
 
 use super::owned_counts;
+use crate::game::defs::FabTab;
 use crate::game::defs::{Defs, Skill};
 use crate::game::engine::GameEngine;
 use crate::game::fabricator::{status, Status};
@@ -23,6 +24,7 @@ pub struct FabItem {
 pub struct FabRecipe {
     pub id: u16,
     pub name: String,
+    pub tab: FabTab,
     pub inputs: Vec<FabItem>,
     pub output: FabItem,
     pub skill: (Skill, u8),
@@ -71,6 +73,7 @@ impl GameEngine {
             FabRecipe {
                 id: r.id,
                 name: r.name.clone(),
+                tab: r.tab,
                 inputs: r.inputs.iter().map(item).collect(),
                 output: item(&r.output),
                 skill: r.min_skill,

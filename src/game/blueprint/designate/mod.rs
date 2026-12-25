@@ -7,7 +7,7 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use super::{can_be_done, cancel_blueprint, planned, Blueprint};
+use super::{can_be_done, cancel_blueprint, planned, planned_for, Blueprint};
 use crate::game::construction::ConstructionSite;
 use crate::game::construction::SiteAction;
 use crate::game::defs::Defs;
@@ -59,7 +59,7 @@ pub fn resolve(
     at: Position,
     wanted: SiteAction,
 ) -> Option<SiteAction> {
-    if planned(world, at) {
+    if planned_for(world, at, wanted) {
         return None;
     }
     let candidates: Vec<SiteAction> = match wanted {

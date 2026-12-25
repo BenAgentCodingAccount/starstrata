@@ -152,9 +152,11 @@ fn palette(defs: &Defs, stock: Stock, color: PaintColorId) -> Vec<(Tab, Vec<Entr
     let of = |tab: PaletteTab| -> Vec<SiteAction> {
         let structures = defs.structures.iter().filter(|s| s.palette == tab);
         let laid = defs.subfloor.iter().filter(|s| s.palette == tab);
+        let objects = defs.decorations.iter().filter(|d| d.palette == Some(tab));
         let fixtures = defs.fixtures.iter().filter(|f| f.palette == tab);
         structures
             .map(|s| SiteAction::Build(s.structure))
+            .chain(objects.map(|d| SiteAction::BuildObject(d.kind)))
             .chain(laid.map(|s| SiteAction::Lay(s.kind)))
             .chain(fixtures.map(|f| SiteAction::Mount {
                 kind: f.kind,
@@ -386,6 +388,7 @@ mod tests {
             .map(|s| SiteAction::Build(s.structure))
             .chain(materials.map(|m| SiteAction::BuildMaterial(m.id)))
             .chain(defs.subfloor.iter().map(|s| SiteAction::Lay(s.kind)))
+            .chain([SiteAction::BuildObject(1)])
             .chain(defs.fixtures.iter().map(|f| SiteAction::Mount {
                 kind: f.kind,
                 side: Heading::N,

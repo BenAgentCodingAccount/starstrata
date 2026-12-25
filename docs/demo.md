@@ -217,17 +217,23 @@ Its numbers are in `assets/defs/refining.ron`.
 
 ### Making parts
 
-A **fabricator** makes cable coils and machine parts, so building can go on after the starting stock is gone. The station has one in engineering, at (76, 97). To build another: 6 steel sheets, 4 cable coils and 2 machine parts (build palette, Doors & Power).
+A **fabricator** makes parts, ammunition, dressings, medicines, suits and tools, so the station can go on after the starting stock is gone. The station has one in engineering, at (76, 97). To build another: 6 steel sheets, 4 cable coils and 2 machine parts (build palette, Doors & Power).
 
-| Makes | From | Takes |
+| Tab | Makes | From |
 |---|---|---|
-| 5 cable coils | 1 steel sheet | 10 seconds, Construction 1 |
-| 1 machine parts | 2 steel sheets, 2 cable coils | 20 seconds, Engineering 1 |
+| **Parts** | cable coils, machine parts, plastic sheets, batteries | steel; a fuel canister for 5 plastic sheets; refined alloy for batteries |
+| **Ammunition** | pistol and rifle rounds, shotgun shells, loaded magazines, weapon cells | steel and the rounds; a cut flux crystal and a battery for a cell |
+| **Dressings** | gauze, sutures, bruise packs, ointment, burn mesh | plastic, some with ice, steel or refined titanium |
+| **Medicines** | pills, epinephrine medipens, saline-glucose, peridaxon | ice and plastic; a cut flux crystal for peridaxon |
+| **Suits** | EVA suits and helmets, oxygen tanks, gas masks, gloves, armour | plastic and refined titanium |
+| **Tools** | wrenches, screwdrivers, crowbars, welding tools, flashlights, toolbelts | steel, some with parts, plastic or a battery |
 
+- **Tabs:** click one, or step through them with the left and right arrow keys. A dot marks a tab with something queued or kept.
 - **Say what to make:** click it, from the free camera or with someone possessed (or face it and press **E**). Each recipe shows what a run takes and how much of that you have, what is short in amber. **+1** and **+5** queue runs, **Clear** takes them off again; **Keep** with − and + has it made whenever you own fewer than that.
 - **Crew do the rest.** They bring exactly what a run takes, one kind at a time, and one of them works at its front until it is made and lies there, to be tidied away. Anyone brings things; working at it takes the skill. The queue goes in order, but what there are no materials for waits.
 - **Cleared** with things in it, it puts them back out in front.
-- **Power:** it draws 2 with nothing to make, 16 making cable, 24 making parts. Without power it waits, and keeps what is in it.
+- **Skill:** parts, ammunition and suits go by Engineering, dressings and medicines by Medicine, tools by Construction; the finer things take a higher level.
+- **Power:** it draws 2 with nothing to make, and 12 to 30 by what it makes. Without power it waits, and keeps what is in it.
 
 Its recipes are in `assets/defs/fabricator.ron`.
 
@@ -302,6 +308,10 @@ Construction lets you place walls, doors, machines and other structures, or deco
 **Materials:** Steel Sheets (item type 4) lie in the **Storage room** (south-east) on the floor at (103, 99), with more in the units. Machine Parts (item type 6) are there too, at (107, 99). Pick them up with **G** before building.
 
 **Battery banks:** Build one from the Doors & Power tab (2 Steel Sheet, 2 Battery, 1 Machine Parts) on a floor tile beside a cable. It fills from what the reactors put out over what is drawn (10 a tick), holds a reactor's full output for a minute, and gives up to 20 a tick when they fall short, so machines, lights and life support stay on until it is empty. Hover it to see its charge. With F3 on, the power lines and the tooltip add what the network has stored.
+
+**Reactors:** Build one from the Doors & Power tab (10 Steel Sheet, 5 Machine Parts, 4 Refined Titanium) on 2×2 tiles of clear floor beside a cable. The tile you pick is its bottom left. Crew work on it from any side, but not while someone stands where it goes, and what lies there is moved off. It starts with no fuel: crew bring it some.
+
+**Oxygen tanks:** Every oxygen generator holds two tanks and fills them while it has power, an empty one in a minute. Click it and put them in.
 
 **Reactor fuel:** A reactor burns fuel by how much of its network's power is drawn: a canister lasts 20 minutes at full load, and no less than a fifth of that rate burns with nothing drawn. The station's stock runs out in under two hours, so mine **ice** in the asteroid belt: crew refine it into fuel canisters before any other ore. Crew left to themselves refuel a reactor only once it is all but out (12 seconds left), so its power dips while they walk. The LOW FUEL alert comes four minutes before it runs dry: order the refuelling yourself, or build batteries, to ride it out.
 

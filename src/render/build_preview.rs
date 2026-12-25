@@ -109,6 +109,7 @@ pub fn push_paint_preview(
         };
         let ghost = |picture, (r, g, b): (u8, u8, u8), facing| Ghost {
             at: at.xy(),
+            size: (1, 1),
             picture: Some(picture),
             color: (r, g, b, 235),
             facing: Some(facing),

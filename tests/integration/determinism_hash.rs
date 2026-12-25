@@ -373,7 +373,8 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for six more guns (SAVE_VERSION 86): only the saved definitions changed.
 /// Updated for the new station and shuttle: only the starting scene changed.
 /// Updated for fuel burnt by load (SAVE_VERSION 87) and ice in the rock.
-const DEMO_SCENE_HASH_1000: u64 = 14632451447068145202;
+/// Updated for the buildable reactor and the oxygen generators' tanks.
+const DEMO_SCENE_HASH_1000: u64 = 602175633565557367;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -590,7 +591,8 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for six more guns (SAVE_VERSION 86): only the saved definitions changed.
 /// Updated for the new station and shuttle: only the starting scene changed.
 /// Updated for fuel burnt by load (SAVE_VERSION 87) and ice in the rock.
-const DEMO_CREW_HASH_3000: u64 = 12559989964250249369;
+/// Updated for the buildable reactor and the oxygen generators' tanks.
+const DEMO_CREW_HASH_3000: u64 = 14094921371943959216;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

@@ -2,10 +2,11 @@
 //! picture, which the loader cuts off its floor and tints
 //! (`render/graphics/blueprint_tint.rs`). Their ids follow the coats':
 //! every structure's in its defs' order, then each wall fixture's, then
-//! each subfloor thing's.
+//! each subfloor thing's, then each object's that can be built.
 
 use super::{SpriteEntry, SpriteRegistry, SpriteShape};
 use crate::game::construction::SiteAction;
+use crate::game::defs::{DecorationDef, Defs};
 use crate::game::heading::HeadingDef;
 use crate::game::world::{SubfloorKind, TileKind};
 use crate::render::snapshot::SpriteId;
@@ -18,6 +19,13 @@ fn suffix(kind: TileKind) -> &'static str {
         TileKind::Ladder => "_up",
         _ => "",
     }
+}
+
+const ONE: SpriteShape = SpriteShape::OneTile;
+
+/// The objects that can be built, in their defs' order.
+fn objects(defs: &Defs) -> impl Iterator<Item = &DecorationDef> {
+    defs.decorations.iter().filter(|d| d.palette.is_some())
 }
 
 /// The straight piece of something laid, in its folder.
@@ -45,6 +53,12 @@ impl<'a> SpriteRegistry<'a> {
             SiteAction::Lay(kind) => {
                 structures + fixtures + defs.subfloor.iter().position(|d| d.kind == kind)?
             }
+            SiteAction::BuildObject(kind) => {
+                structures
+                    + fixtures
+                    + defs.subfloor.len()
+                    + objects(defs).position(|d| d.kind == kind)?
+            }
             _ => return None,
         };
         Some(self.first_ghost() + i as SpriteId)
@@ -52,7 +66,8 @@ impl<'a> SpriteRegistry<'a> {
 
     pub(super) fn first_paint(&self) -> SpriteId {
         let defs = self.defs;
-        let ghosts = defs.structures.len() + defs.fixtures.len() + defs.subfloor.len();
+        let laid_and_hung = defs.fixtures.len() + defs.subfloor.len();
+        let ghosts = defs.structures.len() + laid_and_hung + objects(defs).count();
         self.first_ghost() + ghosts as SpriteId
     }
 
@@ -61,20 +76,25 @@ impl<'a> SpriteRegistry<'a> {
         let defs = self.defs;
         let structures = defs.structures.iter().map(|d| {
             let tile = defs.tile(d.becomes);
-            (tile.sprite.as_str(), suffix(d.becomes), tile.heading)
+            (tile.sprite.as_str(), suffix(d.becomes), tile.heading, ONE)
         });
         let fixtures = defs.fixtures.iter();
-        let fixtures = fixtures.map(|d| (d.sprite.as_str(), "", super::fixtures::FIXTURE_HEADING));
+        let hung = super::fixtures::FIXTURE_HEADING;
+        let fixtures = fixtures.map(|d| (d.sprite.as_str(), "", hung, ONE));
         let laid = defs.subfloor.iter();
-        let laid = laid.map(|d| (d.sprite.as_str(), piece(d.kind), HeadingDef::default()));
-        let all = structures.chain(fixtures).chain(laid);
+        let laid = laid.map(|d| (d.sprite.as_str(), piece(d.kind), HeadingDef::default(), ONE));
+        let objects = objects(defs).map(|d| {
+            let shape = SpriteShape::Footprint(d.size.0, d.size.1);
+            (d.sprite.as_str(), "", d.heading, shape)
+        });
+        let all = structures.chain(fixtures).chain(laid).chain(objects);
         out.extend(
             all.zip(self.first_ghost()..)
-                .map(|((key, suffix, heading), id)| SpriteEntry {
+                .map(|((key, suffix, heading, shape), id)| SpriteEntry {
                     id,
                     key,
                     suffix,
-                    shape: SpriteShape::OneTile,
+                    shape,
                     heading,
                     fallback: None,
                     label: None,
@@ -123,6 +143,11 @@ mod tests {
         assert_eq!(
             file(SiteAction::Lay(defs.subfloor[0].kind)),
             "subfloor/cable/cable_ew.png"
+        );
+        assert_eq!(
+            file(SiteAction::BuildObject(1)),
+            "entities/reactor.png",
+            "at its own size"
         );
         assert_eq!(reg.ghost(SiteAction::Deconstruct), None);
     }

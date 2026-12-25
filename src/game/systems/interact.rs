@@ -3,11 +3,11 @@
 use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
-use crate::game::construction::ConstructionSite;
 use crate::game::defs::Use;
 use crate::game::equipment::carried;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
+use crate::game::objects::build::site_over;
 use crate::game::orders::take_commands;
 use crate::game::schedule::with_grids;
 use crate::game::systems::{notify, person_at, push_items_off};
@@ -109,10 +109,7 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
 
     // Likewise a refinery: ore in the active hand goes in, and one with ore
     // in it is worked at. Clicked, it is switched like any machine.
-    let faces_site = |world: &mut World| {
-        let mut sites = world.query::<(&Position, &ConstructionSite)>();
-        sites.iter(world).any(|(pos, _)| *pos == target)
-    };
+    let faces_site = |world: &World| site_over(world, target).is_some();
     if tile_kind == TileKind::Refinery && offset.is_none() && !faces_site(world) {
         let stack = carried::active_stack(world, actor);
         if crate::game::refining::tend(world, grids, actor, stack) {
@@ -137,14 +134,11 @@ fn use_tile(world: &mut World, grids: &mut Grids, actor: Entity, offset: Option<
     // If there's a construction site on the faced tile, work on it
     // instead of toggling a door or machine.
     // (Work happens on the player's own grid only.)
-    let site_on_tile = ahead
-        && gid == actor_pos.grid
-        && world
-            .query::<(&Position, &ConstructionSite)>()
-            .iter(world)
-            .any(|(pos, _)| *pos == target);
-    if site_on_tile {
-        world.entity_mut(actor).insert(WorkingOn(target));
+    let site = (ahead && gid == actor_pos.grid)
+        .then(|| site_over(world, target))
+        .flatten();
+    if let Some((_, at)) = site {
+        world.entity_mut(actor).insert(WorkingOn(at));
         return;
     }
 

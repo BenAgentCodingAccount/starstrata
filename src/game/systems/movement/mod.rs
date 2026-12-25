@@ -44,12 +44,8 @@ fn face(world: &mut World, actor: Entity, (dx, dy): (i8, i8)) {
     let pos = world.get::<Position>(actor).copied();
     let working_on = world.get::<WorkingOn>(actor).copied();
     if let (Some(pos), Some(WorkingOn(site))) = (pos, working_on) {
-        let faced = (
-            i32::from(pos.x) + i32::from(dx),
-            i32::from(pos.y) + i32::from(dy),
-        );
-        let same_level = (site.grid, site.z) == (pos.grid, pos.z);
-        if !same_level || faced != (i32::from(site.x), i32::from(site.y)) {
+        let faced = pos.faced(heading).map(|(x, y)| pos.with_xy(x, y));
+        if !faced.is_some_and(|f| crate::game::objects::build::faces(world, f, site)) {
             world.entity_mut(actor).remove::<WorkingOn>();
         }
     }

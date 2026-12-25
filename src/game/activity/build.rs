@@ -20,7 +20,9 @@ pub fn a(thing: &str) -> String {
 fn done(defs: &Defs, action: SiteAction, was: &str) -> String {
     let named = action.label(defs);
     match action {
-        SiteAction::Build(_) | SiteAction::BuildMaterial(_) => format!("built {}", a(&named)),
+        SiteAction::Build(_) | SiteAction::BuildMaterial(_) | SiteAction::BuildObject(_) => {
+            format!("built {}", a(&named))
+        }
         SiteAction::Mount { .. } => format!("put up {}", a(&named)),
         SiteAction::Lay(_) => format!("laid {}", a(&named)),
         SiteAction::Deconstruct => format!("deconstructed {}", a(was)),
