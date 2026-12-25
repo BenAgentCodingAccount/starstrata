@@ -12,7 +12,8 @@
 //! nothing until it is told to ping ([`crate::game::GameEngine::ping`],
 //! between ticks): then it draws a burst of power for a tick, batteries
 //! helping, and gets a lot at once, but whoever is hostile and in reach has
-//! heard it ([`SectorSite::hostile_exposure`]). Nobody acts on that yet.
+//! heard it ([`SectorSite::hostile_exposure`]), and raids come of it
+//! ([`crate::game::raid`]). Sensors see those coming ([`warning`]).
 //!
 //! What they get adds up as the site's scan progress, which decides how much
 //! is known of it ([`SectorSite::scan`]). A sensor console with someone at it
@@ -118,6 +119,20 @@ pub fn is_scanned(map: &SectorMap, defs: &Defs, grids: &Grids, site: &SectorSite
     ours.flat_map(|g| powered(g).map(move |p| (g.sector, p.kind)))
         .filter_map(|(from, kind)| Some((from, defs.sensors.of(kind)?)))
         .any(|(from, def)| def.ping.is_none() && strength(map, def, from, site) > 0)
+}
+
+/// How many ticks before they arrive in `sector` raiders are seen: by the
+/// best powered sensor the player has there, with whoever is at the consoles.
+pub fn warning(world: &World, grids: &Grids, sector: SectorId) -> u32 {
+    let defs = &world.resource::<Defs>().sensors;
+    let ours = grids.in_sector(sector).filter(|g| g.owner.is_player());
+    let of_grid = |grid: &Grid| {
+        let on: Vec<Powered> = powered(grid).collect();
+        let seen = on.iter().filter_map(|p| defs.of(p.kind));
+        let best = seen.map(|def| def.raid_warning).max();
+        best.map_or(0, |ticks| ticks * best_at_consoles(world, &on) / 100)
+    };
+    ours.map(of_grid).max().unwrap_or(0)
 }
 
 /// Something the sensors brought, told once all of them are done.

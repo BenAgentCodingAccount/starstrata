@@ -10,6 +10,8 @@
 //                   how well it picks up a site's heat, radio and radar
 //                   echo: percent of that signature, added up
 //     least:        what it gets of any site in reach, however faint
+//     raid_warning: how many ticks before raiders arrive it sees them coming,
+//                   more with someone at the console
 //     emission:     how much an active one gives itself away to whoever is
 //                   hostile, each ping
 //     ping:         for an active one, which does nothing until it is told
@@ -25,11 +27,11 @@
 (
     sensors: [
         // Heat and light: asteroids in the sun, a base's reactors.
-        (kind: Telescope, range: 45, reach: 150, thermal_gain: 80, rcs_gain: 5, least: 140),
+        (kind: Telescope, range: 45, reach: 150, thermal_gain: 80, rcs_gain: 5, least: 140, raid_warning: 600),
         // Listens: beacons, and anyone who talks.
-        (kind: PassiveRadar, range: 45, reach: 150, em_gain: 75, least: 140),
+        (kind: PassiveRadar, range: 45, reach: 150, em_gain: 75, least: 140, raid_warning: 900),
         // Shouts, and hears the echo: whatever is cold and dark.
-        (kind: ActiveRadar, range: 60, reach: 150, rcs_gain: 40, least: 60, emission: 100, ping: Some((cooldown_ticks: 300, power_spike: 80))),
+        (kind: ActiveRadar, range: 60, reach: 150, rcs_gain: 40, least: 60, raid_warning: 1200, emission: 100, ping: Some((cooldown_ticks: 300, power_spike: 80))),
     ],
     shift_ticks: 300,
     practice_ticks: 10,

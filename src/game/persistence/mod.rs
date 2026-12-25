@@ -102,7 +102,12 @@ impl GameEngine {
             activity: self.activity().clone(),
             system_map: self.sector_map().clone(),
             alarm: self.alarm(),
-            raids: crate::game::raid::Raids(crate::game::raid::raids(&self.ecs).to_vec()),
+            first_free_grid: self.grids().first_free,
+            raids: self
+                .ecs
+                .get_resource::<crate::game::raid::Raids>()
+                .cloned()
+                .unwrap_or_default(),
         }
     }
 
@@ -123,6 +128,7 @@ impl GameEngine {
             return Err(validate::bad(why));
         }
         let mut grids = Grids::new();
+        grids.first_free = state.first_free_grid;
         for record in &state.grids {
             grids
                 .insert(grid_from_record(record, &state.defs, &state.system_map)?)

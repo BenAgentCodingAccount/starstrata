@@ -25,6 +25,9 @@ pub struct SensorDef {
     pub rcs_gain: u32,
     /// The least it gets of any site in reach.
     pub least: u32,
+    /// How many ticks before raiders arrive it sees them coming.
+    #[serde(default)]
+    pub raid_warning: u32,
     /// How much a ping gives it away.
     #[serde(default)]
     pub emission: u32,

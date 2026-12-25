@@ -292,6 +292,9 @@ impl Grid {
 #[derive(Default, bevy_ecs::system::Resource)]
 pub struct Grids {
     grids: Vec<Grid>,
+    /// No grid gets an id below this: those before it may have been taken
+    /// away. Saved.
+    pub first_free: GridId,
     /// Dock links between the grids.
     pub docks: Docks,
 }
@@ -346,10 +349,18 @@ impl Grids {
 
     /// The id the next spawned grid gets.
     pub fn next_id(&self) -> GridId {
-        self.grids
-            .last()
-            .map(|g| GridId(g.id.0 + 1))
-            .unwrap_or(GridId::PRIMARY)
+        let last = self.grids.last();
+        let next = last.map_or(GridId::PRIMARY, |g| GridId(g.id.0 + 1));
+        next.max(self.first_free)
+    }
+
+    /// Take the grid `id` away, and its dock link to its parent. Its id is
+    /// never used again. The caller sees to what stood on it.
+    pub fn remove(&mut self, id: GridId) -> Option<Grid> {
+        let at = self.grids.binary_search_by_key(&id, |g| g.id).ok()?;
+        self.first_free = self.next_id();
+        self.docks.remove(id);
+        Some(self.grids.remove(at))
     }
 
     /// The grid with `id`, if any.

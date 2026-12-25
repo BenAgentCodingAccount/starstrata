@@ -405,3 +405,19 @@ fn what_is_found_and_a_radar_cooling_down_are_saved() {
     radars.values_mut().for_each(|r| r.wait = 1_000_000);
     assert!(GameEngine::from_sim_state(&state).is_err());
 }
+
+/// With power they see raiders coming, the better sensor farther out.
+#[test]
+fn the_best_powered_sensor_says_how_early_raiders_are_seen() {
+    let warned = |sensors: &[TileKind], reactors| {
+        let mut engine = room(sensors, reactors, HOT, 10);
+        engine.tick();
+        let sector = engine.grids().primary().sector;
+        warning(&engine.ecs, engine.grids(), sector)
+    };
+    use TileKind::{PassiveRadar, Telescope};
+    assert_eq!(warned(&[], 1), 0);
+    assert_eq!(warned(&[PassiveRadar], 0), 0, "no power");
+    assert_eq!(warned(&[Telescope], 1), 600);
+    assert_eq!(warned(&[Telescope, PassiveRadar], 2), 900);
+}

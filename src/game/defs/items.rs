@@ -24,6 +24,8 @@ pub struct ItemDef {
     pub mass_g: u32,
     /// Volume of one, in millilitres. Required and above 0.
     pub volume_ml: u32,
+    /// What one is worth, in credits.
+    pub value: u32,
     /// What left-clicking it does.
     #[serde(default = "pick_up")]
     pub default_use: Use,

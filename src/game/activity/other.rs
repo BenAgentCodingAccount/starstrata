@@ -267,14 +267,32 @@ pub fn raid_cutting(world: &mut World, grids: &Grids, at: Position) {
 }
 
 /// Raiders docked at `at` and are coming aboard.
-pub fn raid_aboard(world: &mut World, grids: &Grids, at: Position) {
-    let hull = grid_name(grids, at.grid);
-    sensors(
-        world,
-        Tone::Bad,
-        format!("Raiders are boarding {hull}{PLACE}"),
-        vec![at],
+pub fn raid_aboard(world: &mut World, at: Position) {
+    let text = format!("Raiders forced their way in{PLACE}");
+    sensors(world, Tone::Bad, text, vec![at]);
+}
+
+/// The sensors see raiders from the outpost at `from`, here in `left` ticks.
+pub fn raid_seen(world: &mut World, from: SectorId, left: u32) {
+    let site = world.resource::<SectorMap>().get(from);
+    let whence = match site {
+        Some(s) if s.intel == IntelLevel::Resolved => format!(" from {}", s.name),
+        _ => String::new(),
+    };
+    let text = format!(
+        "Sensors: raiders{whence} will be here in {} seconds",
+        left / 10
     );
+    sensors(world, Tone::Bad, text, Vec::new());
+}
+
+/// The raiders flew off with loot worth `worth` credits.
+pub fn raid_left(world: &mut World, worth: u64) {
+    let text = match worth {
+        0 => "The raiders left with nothing".to_string(),
+        _ => format!("The raiders got away with goods worth {worth} credits"),
+    };
+    sensors(world, Tone::Warning, text, Vec::new());
 }
 
 /// The raiders are all down.

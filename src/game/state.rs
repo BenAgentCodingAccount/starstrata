@@ -355,7 +355,10 @@ pub struct SimState {
     pub activity: crate::game::activity::ActivityLog,
     /// The system map. SAVE_VERSION 83+.
     pub system_map: crate::game::sector::SectorMap,
-    /// The raids under way. SAVE_VERSION 105+.
+    /// The first grid id not used yet, below which some may be gone.
+    /// SAVE_VERSION 106+.
+    pub first_free_grid: crate::game::GridId,
+    /// The raids, and what is brewing. SAVE_VERSION 105+.
     pub raids: crate::game::raid::Raids,
     /// Whether the alarm is on. SAVE_VERSION 104+.
     pub alarm: bool,
@@ -460,6 +463,7 @@ mod tests {
             .map(|command| crate::game::persistence::CommandRecord { actor: 1, command })
             .to_vec(),
             activity: Default::default(),
+            first_free_grid: Default::default(),
             raids: Default::default(),
             alarm: false,
             system_map: Default::default(),

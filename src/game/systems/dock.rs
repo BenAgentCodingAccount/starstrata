@@ -76,7 +76,7 @@ pub fn dock_system(world: &mut World) {
                 }
                 Some(ship) => {
                     let with = grids.docks.parent_link(ship).map(|l| l.parent.grid);
-                    let done = undock(world, grids, ship);
+                    let done = undock_ship(world, grids, ship);
                     if let (Some(with), UNDOCKED) = (with, done) {
                         docked(world, grids, order.actor, ship, with, false);
                     }
@@ -93,7 +93,7 @@ pub fn dock_system(world: &mut World) {
 const UNDOCKED: &str = "Undocked";
 
 /// Undock `ship` from its parent; says how it went.
-fn undock(world: &mut World, grids: &mut Grids, ship: GridId) -> &'static str {
+pub(crate) fn undock_ship(world: &mut World, grids: &mut Grids, ship: GridId) -> &'static str {
     // Only a person in a port stops it sealing; items there
     // are pushed out.
     let mut people = Vec::new();

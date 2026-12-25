@@ -40,9 +40,14 @@ impl GameEngine {
         let near = self.player().or_else(|| self.first_person())?;
         let grid = self.ecs.get::<Position>(near)?.grid;
         let people = self.defs().threats.raid.people;
+        // Robbers and killers in turn, by the clock.
+        let aim = match self.tick_count() % 2 {
+            0 => crate::game::raid::Aim::Rob,
+            _ => crate::game::raid::Aim::Kill,
+        };
         crate::game::schedule::with_grids(&mut self.ecs, |world, grids| {
             let target = grids.docks.root(grid);
-            crate::game::raid::launch(world, grids, target, people)
+            crate::game::raid::launch(world, grids, target, (None, aim, people))
         })
     }
 
