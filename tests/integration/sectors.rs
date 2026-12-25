@@ -13,7 +13,7 @@ const SHIP: GridId = GridId(1);
 /// Where the mining module hangs, facing east.
 const MODULE: (u16, u16) = (13, 4);
 const HELM: (u16, u16) = starstrata::game::demo_scene::SHUTTLE_HELM;
-const ORES: [u16; 4] = [96, 97, 98, 105];
+const ORES: [u16; 5] = [96, 97, 98, 105, 116];
 
 /// The demo with a mining module on the undocked shuttle, the player at its
 /// helm.

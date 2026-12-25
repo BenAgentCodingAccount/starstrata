@@ -73,12 +73,14 @@ impl Defs {
             let bad = self.item(fuel.item).is_none()
                 || fuel.per_item == 0
                 || fuel.capacity < fuel.per_item
+                || fuel.idle_pct > 100
                 || fuel.refuel_below == 0
                 || fuel.warn_below < fuel.refuel_below;
             if bad {
                 return Err(format!(
                     "decorations.ron: {}'s fuel needs an item kind there is, room for \
-                     one, a refuel_below above 0 and a warn_below no lower",
+                     one, an idle_pct up to 100, a refuel_below above 0 and a \
+                     warn_below no lower",
                     def.name
                 ));
             }

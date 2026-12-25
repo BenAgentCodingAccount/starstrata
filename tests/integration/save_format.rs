@@ -614,6 +614,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 per_item: 100,
                 capacity: 200,
                 burn_per_tick: 1,
+                idle_pct: 20,
                 refuel_below: 100,
                 warn_below: 150,
             }),
@@ -1282,6 +1283,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // 86: pellets (`GunDef::pellets`, `pellet_spread`), guns that charge
     // themselves (`GunFeed::Own`).
     (86, 0xf3242ccf42c5d286),
+    // 87: reactors burn by load (`FuelDef::idle_pct`).
+    (87, 0x4a8ceaef02e2d508),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

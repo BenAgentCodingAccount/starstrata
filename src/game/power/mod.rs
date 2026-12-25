@@ -18,6 +18,7 @@ mod tiles;
 pub use tiles::TileNetworks;
 
 use crate::game::defs::BatteryDef;
+use crate::game::grid::Grids;
 use battery::Banks;
 
 // Power numbers (each machine's and lamp's draw, each reactor's output)
@@ -84,11 +85,27 @@ impl NetworkPower {
     /// How much of its supply is drawn, in thousandths (0 to 1000): 0 when
     /// it supplies nothing, 1000 while its batteries make up the rest.
     pub fn load_permille(&self) -> u16 {
+        self.load_with(0)
+    }
+
+    /// [`Self::load_permille`], with what its batteries fill up on counted
+    /// too: how hard its reactors work.
+    pub fn strain_permille(&self) -> u16 {
+        self.load_with(self.flow.max(0) as u64)
+    }
+
+    fn load_with(&self, more: u64) -> u16 {
         if self.supply == 0 && self.flow >= 0 {
             return 0;
         }
-        (u64::from(self.demand) * 1000 / u64::from(self.supply.max(1))).min(1000) as u16
+        ((u64::from(self.demand) + more) * 1000 / u64::from(self.supply.max(1))).min(1000) as u16
     }
+}
+
+/// The network of the tile `at`, if it is on one.
+pub fn network_at(grids: &Grids, at: Position) -> Option<&NetworkPower> {
+    let power = &grids.get(at.grid)?.level(at.z)?.power;
+    power.networks.get(power.tiles.network_of(at.x, at.y)?)
 }
 
 /// Per-tick power result: rebuilt every tick, not saved or hashed.

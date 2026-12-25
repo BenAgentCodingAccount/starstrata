@@ -51,19 +51,19 @@ fn powered(engine: &GameEngine) -> bool {
 }
 
 #[test]
-fn a_reactor_starts_full_and_burns_its_rate_each_tick() {
+fn a_reactor_starts_full_and_burns_what_is_drawn_of_it() {
+    // The machine draws 8 of its 20: 400 of every 1000 ticks' fuel.
     let (mut engine, reactor) = powered_room();
     let def = def(&engine);
-    assert_eq!(left(&engine, reactor), def.capacity - def.burn_per_tick);
-    for _ in 0..9 {
+    for _ in 0..99 {
         engine.tick();
     }
     assert_eq!(
         left(&engine, reactor),
-        def.capacity - 10 * def.burn_per_tick
+        def.capacity - 40 * def.burn_per_tick
     );
     let (mut again, other) = powered_room();
-    for _ in 0..9 {
+    for _ in 0..99 {
         again.tick();
     }
     assert_eq!(
@@ -75,13 +75,50 @@ fn a_reactor_starts_full_and_burns_its_rate_each_tick() {
 }
 
 #[test]
+fn an_idle_reactor_burns_a_little_and_a_loaded_one_all_its_rate() {
+    let burnt = |machines: &[u16]| {
+        let (mut engine, reactor) = powered_room();
+        let map = &mut engine.base_level_mut().tile_map;
+        map.set_tile(3, 4, TileKind::Floor).unwrap();
+        for &x in machines {
+            map.set_tile(x, 4, TileKind::Machine).unwrap();
+        }
+        engine.ecs.entity_mut(reactor).insert(ReactorFuel(1000));
+        for _ in 0..100 {
+            engine.tick();
+        }
+        1000 - left(&engine, reactor)
+    };
+    assert_eq!(burnt(&[]), 20, "idle_pct");
+    assert_eq!(burnt(&[2, 3, 6]), 100, "24 of 20 drawn: no more than all");
+}
+
+#[test]
+fn the_same_fuel_burns_whether_saved_midway_or_not() {
+    let (mut engine, reactor) = powered_room();
+    let id = engine.ecs.get::<crate::game::world::PersistId>(reactor);
+    let id = id.unwrap().0;
+    for _ in 0..7 {
+        engine.tick();
+    }
+    let mut loaded = GameEngine::from_sim_state(&engine.sim_state()).unwrap();
+    for _ in 0..50 {
+        engine.tick();
+        loaded.tick();
+    }
+    let other = crate::game::persist_index::by_id(&loaded.ecs, id).unwrap();
+    assert_eq!(left(&loaded, other), left(&engine, reactor));
+}
+
+#[test]
 fn a_reactor_out_of_fuel_puts_out_nothing() {
     let (mut engine, reactor) = powered_room();
-    let burn = def(&engine).burn_per_tick;
-    engine.ecs.entity_mut(reactor).insert(ReactorFuel(2 * burn));
+    engine.ecs.entity_mut(reactor).insert(ReactorFuel(1));
     engine.tick();
     assert!(powered(&engine), "the last of it still burns");
-    engine.tick();
+    for _ in 0..3 {
+        engine.tick();
+    }
     assert_eq!(left(&engine, reactor), 0);
     assert!(!powered(&engine), "dry");
     assert_eq!(engine.power_status().networks[0].supply, 0);
@@ -200,6 +237,6 @@ fn the_player_is_warned_before_crew_go_and_they_go_only_near_empty() {
         (warned(&engine), going(&engine))
     };
     assert_eq!(at(def.warn_below + 1), (false, false));
-    assert_eq!(at(def.warn_below), (true, false), "time to act on it");
-    assert_eq!(at(def.refuel_below), (true, true));
+    assert_eq!(at(def.warn_below - 1), (true, false), "time to act on it");
+    assert_eq!(at(def.refuel_below - 1), (true, true));
 }

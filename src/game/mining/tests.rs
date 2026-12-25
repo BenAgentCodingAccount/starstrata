@@ -20,7 +20,7 @@ const SHIP: GridId = GridId(1);
 /// A Space tile against the shuttle's east side, by the cockpit.
 const SPOT: (u16, u16) = (13, 4);
 const BUILD: SiteAction = SiteAction::Build(Structure::MiningModule);
-const ORES: [u16; 4] = [96, 97, 98, 105];
+const ORES: [u16; 5] = [96, 97, 98, 105, 116];
 
 /// Where the tests' asteroid lies, clear of the belt's.
 const ASTEROID_TRANSFORM: GridTransform = GridTransform::at_tile(500, 500, 0);

@@ -160,7 +160,7 @@ The shuttle has a chamber behind its port too: undock it first, since docked, it
 
 ### Mining in the asteroid belt
 
-The rock with ore in it is at another **site** of the system map, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The shuttle starts with two **mining modules** on its nose, with power, so you can fly straight there. To add more (8 steel sheets, 4 cable coils and 1 machine parts each), do steps 1 and 3 below; to use the two it has, start at step 2 and skip step 3.
+The rock with ore in it is at another **site** of the system map, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore and ice, which reactor fuel is made from; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The shuttle starts with two **mining modules** on its nose, with power, so you can fly straight there. To add more (8 steel sheets, 4 cable coils and 1 machine parts each), do steps 1 and 3 below; to use the two it has, start at step 2 and skip step 3.
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
@@ -205,9 +205,9 @@ The numbers are in `assets/defs/sensors.ron`.
 
 ### Refining ore
 
-Nothing is built with raw ore. A **refinery** turns it into steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its refinery, at (94, 97), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
+Nothing is built with raw ore. A **refinery** turns it into fuel canisters (from ice), steel sheets (from iron ore), refined titanium, refined alloy and cut flux crystals, one for one. The station has one in its refinery, at (94, 97), with six scrubbers round it. To build another: 8 steel sheets, 4 cable coils and 3 machine parts (build palette, Doors & Power).
 
-- **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, rare alloy first, then flux, then titanium, then iron. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
+- **Crew do it unasked.** Any ore within reach on your station or a docked ship is fetched, up to 10 at a time, ice first, then rare alloy, then flux, then titanium, then iron. Whoever brought it works at the refinery's front until the load is done (a bar over it shows how far), and what it makes lies in front until someone tidies it away. It takes Engineering 1; more skill is faster.
 - **By hand:** possess someone, take ore in the active hand, face its front and press **E**. **E** again goes on with a load left inside.
 - **On and off:** **E** with nothing to refine, or right-click and "Switch off". From the free camera, select someone and right-click it. Off, it draws no power and nobody works at it.
 - **Power:** it draws 40 while it is on. A reactor puts out 20, so the shuttle's four could just run one.
@@ -303,7 +303,7 @@ Construction lets you place walls, doors, machines and other structures, or deco
 
 **Battery banks:** Build one from the Doors & Power tab (2 Steel Sheet, 2 Battery, 1 Machine Parts) on a floor tile beside a cable. It fills from what the reactors put out over what is drawn (10 a tick), holds a reactor's full output for a minute, and gives up to 20 a tick when they fall short, so machines, lights and life support stay on until it is empty. Hover it to see its charge. With F3 on, the power lines and the tooltip add what the network has stored.
 
-**Reactor fuel:** Crew left to themselves refuel a reactor only once it is all but out (12 seconds left), so its power dips while they walk. The LOW FUEL alert comes four minutes before it runs dry: order the refuelling yourself, or build batteries, to ride it out.
+**Reactor fuel:** A reactor burns fuel by how much of its network's power is drawn: a canister lasts 20 minutes at full load, and no less than a fifth of that rate burns with nothing drawn. The station's stock runs out in under two hours, so mine **ice** in the asteroid belt: crew refine it into fuel canisters before any other ore. Crew left to themselves refuel a reactor only once it is all but out (12 seconds left), so its power dips while they walk. The LOW FUEL alert comes four minutes before it runs dry: order the refuelling yourself, or build batteries, to ride it out.
 
 **Reactor faults:** Now and then a reactor under load goes wrong: a burst of heat on the tiles beside it, then a steady leak of heat until someone repairs it with a Machine Parts, which crew do unasked if there are any. It keeps putting out power meanwhile. The more it is loaded the likelier, and the less likely the better the engineer within 8 tiles of it.
 

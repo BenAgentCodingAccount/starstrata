@@ -20,7 +20,7 @@ use crate::game::world::Position;
 pub const STOCK: [(u16, u16, u16, u16); 133] = [
     // Reactor fuel: 40 canisters, two for each of the station's 19
     // reactors, which all run low together, and two over;
-    // each lasts one 20 minutes.
+    // each lasts one 20 minutes at full load.
     (103, 95, 95, 4), // Fuel Canister x4
     (103, 95, 95, 4), // Fuel Canister x4
     (103, 95, 95, 4), // Fuel Canister x4
