@@ -91,6 +91,8 @@ pub(crate) fn default_schedule() -> Schedule {
                 flight_system,
                 crate::game::raid::raid_system,
                 crate::game::sector::transit_system,
+                // New sites turn up on the system map.
+                crate::game::sector::turn_up_system,
                 // Whoever waited at a beacon and is found joins.
                 crate::game::survivors::join_system,
             )

@@ -24,9 +24,9 @@ pub enum SiteKind {
     Home,
     AsteroidField,
     Derelict,
-    /// Someone calling for help: an empty shell for now.
+    /// Someone calling for help.
     DistressBeacon,
-    /// An enemy's base: an empty shell for now.
+    /// An enemy's base.
     HostileOutpost,
 }
 
@@ -204,7 +204,7 @@ impl SectorMap {
     }
 
     /// One more site of `kind`, the `first` of its kind or not.
-    fn site(
+    pub(super) fn site(
         &self,
         def: &SectorsDef,
         kind: &SiteKindDef,

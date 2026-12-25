@@ -36,7 +36,7 @@ everything that decides how hard the game is.
   none come. An outpost is a place like any other (`sector/places/`): raiders
   hold it and their loot is in its stores (`outpost` in `threats.ron`). Once
   somebody of the player's is there and no raider stands, it is **cleared**
-  for good.
+  for good. New outposts turn up in time (`turns_up` in `sectors.ron`).
 - Once a minute the **menace** grows: a little by itself, more with all the
   player owns (`src/game/worth.rs`), and more with what the outposts heard of
   the player's radar pings. At `needed` a raid sets out, never before

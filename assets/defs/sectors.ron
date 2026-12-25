@@ -18,7 +18,9 @@
 //   kinds:         what else the map has: how many (least, most), names to
 //                  pick from (at least as many as the most), and the ranges
 //                  of what sensors see of one, each 0 to 1000: heat, radio
-//                  and radar echo
+//                  and radar echo; then how new ones turn up during a
+//                  game: the chance each minute, in thousandths, and how
+//                  many may be unexplored before no more do
 //   richness:      ore veins in each asteroid of a field, (least, most)
 //   derelict:      what a derelict holds: the chance of an armed raider,
 //                  how many stacks, and what they may be, by weight
@@ -49,24 +51,28 @@
             count: (2, 3),
             names: ["Kessler Drift", "The Shoals", "Mornay Field", "Broken Ring", "Ashfall", "The Tumble"],
             thermal: (450, 750), em: (0, 60), radar_rcs: (600, 950),
+            turns_up: 15, open: 3,
         ),
         (
             kind: Derelict,
             count: (2, 3),
             names: ["Halcyon", "Meridian", "Old Constance", "Vagrant", "Pale Harbour", "Long Patience"],
             thermal: (40, 160), em: (40, 200), radar_rcs: (550, 950),
+            turns_up: 40, open: 3,
         ),
         (
             kind: DistressBeacon,
             count: (1, 2),
             names: ["Beacon 7-Kilo", "Beacon 3-Sierra", "Beacon 9-Oscar"],
             thermal: (150, 350), em: (750, 1000), radar_rcs: (80, 250),
+            turns_up: 20, open: 2,
         ),
         (
             kind: HostileOutpost,
             count: (1, 2),
             names: ["Redoubt", "The Kennel", "Black Anchorage"],
             thermal: (650, 950), em: (450, 850), radar_rcs: (400, 700),
+            turns_up: 12, open: 2,
         ),
     ],
     derelict: (

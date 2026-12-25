@@ -92,6 +92,10 @@ pub struct SiteKindDef {
     pub thermal: Span,
     pub em: Span,
     pub radar_rcs: Span,
+    /// The chance of one more each minute of a game, in thousandths.
+    pub turns_up: u16,
+    /// With this many still unexplored, no more turn up.
+    pub open: u16,
 }
 
 /// What derelicts hold.
@@ -143,6 +147,9 @@ impl SectorsDef {
         for def in &self.kinds {
             let named = def.names.len() >= usize::from(def.count.1);
             let sees = [def.thermal, def.em, def.radar_rcs].into_iter().all(seen);
+            if def.turns_up > 1000 {
+                return Some(format!("{:?}: turns_up is 0 to 1000", def.kind));
+            }
             if !span(def.count) || !named || !sees || def.kind == SiteKind::Home {
                 return Some(format!(
                     "{:?} needs a count, a name for each, and signatures of 0 to 1000",
