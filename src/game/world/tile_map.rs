@@ -129,6 +129,12 @@ pub enum TileKind {
     /// Sensor console: whoever works at it makes the hull sensors of its
     /// grid better. Used from its front. Built on Floor. Blocks movement.
     SensorConsole,
+    /// Gas pump: moves gas from the pipe behind it into the pipe ahead ([`crate::game::pipes`]).
+    GasPump,
+    /// Pipe valve: joins the pipes on two sides of it while open.
+    PipeValve,
+    /// Gas tank: holds the gas of the pipe beside it.
+    GasTank,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -161,6 +167,7 @@ impl TileKind {
                 | TileKind::PassiveRadar
                 | TileKind::ActiveRadar
                 | TileKind::SensorConsole
+                | TileKind::GasPump
         )
     }
 
@@ -182,11 +189,14 @@ impl TileKind {
     /// Whether it is switched on and off by hand
     /// ([`TileState::Machine`]); with no state it is on.
     pub fn is_switched(self) -> bool {
-        matches!(self, TileKind::Machine | TileKind::Refinery)
+        matches!(
+            self,
+            TileKind::Machine | TileKind::Refinery | TileKind::GasPump | TileKind::PipeValve
+        )
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 41] = [
+    pub const ALL: [TileKind; 44] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -226,6 +236,9 @@ impl TileKind {
         TileKind::PassiveRadar,
         TileKind::ActiveRadar,
         TileKind::SensorConsole,
+        TileKind::GasPump,
+        TileKind::PipeValve,
+        TileKind::GasTank,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -682,7 +695,8 @@ pub fn blocks_movement(kind: TileKind, state: Option<TileState>) -> bool {
         | TileKind::Telescope
         | TileKind::PassiveRadar
         | TileKind::ActiveRadar
-        | TileKind::SensorConsole => true,
+        | TileKind::SensorConsole
+        | TileKind::GasTank => true,
         TileKind::Door | TileKind::Airlock => state.is_none_or(|s| s.blocks_movement()),
         _ => false,
     }
@@ -735,6 +749,9 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         39 => Ok(TileKind::PassiveRadar),
         40 => Ok(TileKind::ActiveRadar),
         41 => Ok(TileKind::SensorConsole),
+        42 => Ok(TileKind::GasPump),
+        43 => Ok(TileKind::PipeValve),
+        44 => Ok(TileKind::GasTank),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -785,5 +802,8 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::PassiveRadar => 39,
         TileKind::ActiveRadar => 40,
         TileKind::SensorConsole => 41,
+        TileKind::GasPump => 42,
+        TileKind::PipeValve => 43,
+        TileKind::GasTank => 44,
     }
 }

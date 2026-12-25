@@ -6,7 +6,7 @@ use super::console::{frame, open_over};
 use super::widgets::{self, boxed, button, label, Ink, Look, Rich};
 use super::{theme, Align, Rect, UiElement};
 use crate::game::look::LookNetwork;
-use crate::game::view::LaidThing;
+use crate::game::view::{GasView, LaidThing};
 use crate::game::world::SubfloorKind;
 
 const W: i32 = 560;
@@ -62,6 +62,24 @@ pub fn under_floor_hit(
         .map_or(UnderHit::Panel, |(_, t)| UnderHit::TakeUp(t.kind))
 }
 
+/// What a thing carries, in words.
+fn says(thing: &LaidThing) -> Rich {
+    match (thing.kind.pipe_layer(), thing.gas) {
+        (None, _) => carries(thing.network),
+        (_, Some(gas)) if gas.pressure_pa > 0 => holds(&gas),
+        _ => "Empty".into(),
+    }
+}
+
+/// What is in a pipe: how hard it presses, then each gas there is.
+fn holds(gas: &GasView) -> Rich {
+    let names = ["oxygen", "nitrogen", "carbon dioxide"];
+    let parts = names.iter().zip(gas.parts).filter(|(_, part)| *part >= 5);
+    let parts = parts.map(|(name, part)| format!("  ·  {name} {}%", (part + 5) / 10));
+    let parts: String = parts.collect();
+    format!("{} kPa{parts}", gas.pressure_pa.div_ceil(1000)).into()
+}
+
 /// What a cable's network carries, in words.
 fn carries(network: Option<LookNetwork>) -> Rich {
     let Some(net) = network else {
@@ -104,7 +122,7 @@ pub fn under_floor_elements(
         let name = thing.name.as_str();
         out.push(label(top, Align::Left, theme::BODY, theme::TEXT, name));
         let dim = theme::TEXT_DIM;
-        let says = carries(thing.network);
+        let says = says(thing);
         out.push(label(low, Align::Left, theme::SMALL, dim, says));
         if takes {
             let at = take_up(r);
@@ -128,7 +146,20 @@ mod tests {
             name: "Cable".into(),
             color: (1, 2, 3),
             network,
+            gas: None,
         }
+    }
+
+    #[test]
+    fn a_pipe_says_what_is_in_it() {
+        let mut pipe = thing(SubfloorKind::Pipe2, None);
+        assert_eq!(*says(&pipe), *"Empty");
+        pipe.gas = Some(GasView {
+            pressure_pa: 311_500,
+            temperature_ck: 29_315,
+            parts: [210, 788, 2],
+        });
+        assert_eq!(*says(&pipe), *"312 kPa  ·  oxygen 21%  ·  nitrogen 79%");
     }
 
     #[test]

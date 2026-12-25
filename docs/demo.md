@@ -298,6 +298,13 @@ view (**F2**), which takes the floor plates away, is on.
   The window lists each thing laid there with what it carries, and from the
   free camera each has a **Take up** button. A tile with its floor on has the
   row only in the subfloor view; someone possessed has to stand by it.
+- **Pipes** lie there too, in five colours that never mix. A **Gas pump** pushes
+  from the pipe behind it to the one ahead, the way its arrow points, up to the
+  pressure set in its window; with no pipe on a side it draws from the room, or
+  blows into it. A **Pipe valve** joins two runs while open, a **Gas tank**
+  stores what is in the pipe beside it, and the cable riser carries pipes
+  between levels. Where several pipes pass a pump, its window picks which it
+  joins (see [design/pipes.md](design/pipes.md)).
 
  On bare subfloor, **Remove yellow cable** takes it up and refunds its coil;
 or deconstruct the subfloor and get the cable back with its steel.

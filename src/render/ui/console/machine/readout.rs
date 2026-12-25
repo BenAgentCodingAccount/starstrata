@@ -1,5 +1,7 @@
 //! What each kind of machine shows on its console.
 
+mod pipes;
+
 use super::{MachineAct, Notes};
 use crate::game::medical::Stage;
 use crate::game::view::{FuelView, MachineIs, MachineView, Patient, ScanView};
@@ -85,6 +87,8 @@ pub struct Readout {
     pub rows: Vec<Row>,
     pub notes: Notes,
     pub keys: Vec<Button>,
+    /// More buttons, after the switch.
+    later: Vec<Button>,
 }
 
 /// `part` of `whole` in thousandths.
@@ -126,6 +130,9 @@ impl Readout {
                 (*oxygen_pa, *carbon_dioxide_pa),
                 *temperature_ck,
             ),
+            MachineIs::Pump { .. } | MachineIs::Valve { .. } | MachineIs::Tank { .. } => {
+                pipes::readout(view, near).unwrap_or(Self::new("", ""))
+            }
             MachineIs::Bed { patient, gives } => {
                 let mut out = bed(view, patient.as_ref());
                 let dead = |p: &Patient| p.scan.stage == Stage::Dead;
@@ -151,9 +158,17 @@ impl Readout {
             }
         };
         if let Some(on) = view.switch {
-            let name = if on { "SWITCH OFF" } else { "SWITCH ON" };
+            let valve = matches!(view.is, MachineIs::Valve { .. });
+            let name = match (valve, on) {
+                (true, true) => "SHUT IT",
+                (true, false) => "OPEN IT",
+                (false, true) => "SWITCH OFF",
+                (false, false) => "SWITCH ON",
+            };
             let note = match (near, on) {
                 (false, _) => "Too far to reach",
+                (_, true) if valve => "It is open",
+                (_, false) if valve => "It is shut",
                 (_, true) => "It is running",
                 (_, false) => "It is off",
             };
@@ -165,6 +180,8 @@ impl Readout {
                 main: !on,
             });
         }
+        let later = std::mem::take(&mut out.later);
+        out.keys.extend(later);
         out
     }
 
@@ -180,6 +197,7 @@ impl Readout {
             rows: Vec::new(),
             notes: Vec::new(),
             keys: Vec::new(),
+            later: Vec::new(),
         }
     }
 }

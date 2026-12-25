@@ -62,6 +62,9 @@ impl MachineScreen {
     }
 
     fn act(&self, does: MachineAct, cx: &mut Cx) {
+        if let MachineAct::Set(set) = does {
+            return cx.engine.set_fitting(self.at, set);
+        }
         let Some(player) = player_at(cx.engine) else {
             if let MachineAct::Switch(on) = does {
                 cx.engine.switch_machine(self.at, on);
@@ -69,7 +72,7 @@ impl MachineScreen {
             return;
         };
         let choice = match does {
-            MachineAct::Switch(_) => MenuChoice::Use,
+            MachineAct::Switch(_) | MachineAct::Set(_) => MenuChoice::Use,
             MachineAct::Inject(reagent) => MenuChoice::SleeperInject(reagent),
         };
         if let Some(look) = cx.engine.look_at(self.at.x, self.at.y) {

@@ -48,11 +48,14 @@ pub enum Structure {
     PassiveRadar,
     ActiveRadar,
     SensorConsole,
+    GasPump,
+    PipeValve,
+    GasTank,
 }
 
 impl Structure {
     /// Every structure, in declaration order.
-    pub const ALL: [Structure; 34] = [
+    pub const ALL: [Structure; 37] = [
         Structure::Subfloor,
         Structure::Floor,
         Structure::Wall,
@@ -87,6 +90,9 @@ impl Structure {
         Structure::PassiveRadar,
         Structure::ActiveRadar,
         Structure::SensorConsole,
+        Structure::GasPump,
+        Structure::PipeValve,
+        Structure::GasTank,
     ];
 }
 
@@ -589,6 +595,9 @@ mod tests {
                 SiteAction::Build(Structure::Refinery),
                 SiteAction::Build(Structure::Fabricator),
                 SiteAction::Build(Structure::SensorConsole),
+                SiteAction::Build(Structure::GasPump),
+                SiteAction::Build(Structure::PipeValve),
+                SiteAction::Build(Structure::GasTank),
                 SiteAction::Deconstruct,
             ]
         );
@@ -626,6 +635,11 @@ mod tests {
             opts,
             vec![
                 SiteAction::Build(Structure::Floor),
+                SiteAction::Lay(SubfloorKind::Pipe1),
+                SiteAction::Lay(SubfloorKind::Pipe2),
+                SiteAction::Lay(SubfloorKind::Pipe3),
+                SiteAction::Lay(SubfloorKind::Pipe4),
+                SiteAction::Lay(SubfloorKind::Pipe5),
                 SiteAction::Lay(SubfloorKind::Cable),
                 SiteAction::Lay(SubfloorKind::Cable2),
                 SiteAction::Lay(SubfloorKind::Cable3),
@@ -646,6 +660,11 @@ mod tests {
             opts,
             vec![
                 SiteAction::Build(Structure::Floor),
+                SiteAction::Lay(SubfloorKind::Pipe1),
+                SiteAction::Lay(SubfloorKind::Pipe2),
+                SiteAction::Lay(SubfloorKind::Pipe3),
+                SiteAction::Lay(SubfloorKind::Pipe4),
+                SiteAction::Lay(SubfloorKind::Pipe5),
                 SiteAction::TakeUp(SubfloorKind::Cable),
                 SiteAction::Lay(SubfloorKind::Cable2),
                 SiteAction::Lay(SubfloorKind::Cable3),

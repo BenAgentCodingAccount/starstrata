@@ -48,6 +48,7 @@ mod medicine;
 mod mining;
 mod outfits;
 mod paint;
+mod pipes;
 mod power;
 mod protection;
 mod reagents;
@@ -93,6 +94,7 @@ pub use medicine::{MedicineDef, MedicineKind};
 pub use mining::MiningDef;
 pub use outfits::{OutfitDef, OutfitItem};
 pub use paint::{PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId};
+pub use pipes::PipesDef;
 pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
 pub use reagents::ReagentDef;
@@ -516,10 +518,12 @@ pub struct Defs {
     pub sectors: SectorsDef,
     /// What each hull sensor picks up.
     pub sensors: SensorsDef,
+    /// Pipes, tanks and pumps (`pipes.ron`).
+    pub pipes: PipesDef,
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 28] = [
+const BUILTIN: [(&str, &str); 29] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -610,6 +614,7 @@ const BUILTIN: [(&str, &str); 28] = [
         "sectors.ron",
         include_str!("../../../assets/defs/sectors.ron"),
     ),
+    ("pipes.ron", include_str!("../../../assets/defs/pipes.ron")),
     (
         "sensors.ron",
         include_str!("../../../assets/defs/sensors.ron"),
@@ -638,7 +643,7 @@ impl Defs {
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
     /// `hitbox.ron`, `fire.ron`, `stockpiles.ron`, `skills.ron`,
-    /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`).
+    /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
         Defs::parse(|name| {
@@ -685,6 +690,7 @@ impl Defs {
             fabricator: one("fabricator.ron", &text)?,
             sectors: one("sectors.ron", &text)?,
             sensors: one("sensors.ron", &text)?,
+            pipes: one("pipes.ron", &text)?,
         };
         defs.validate()?;
         Ok(defs)
@@ -766,6 +772,7 @@ impl Defs {
         self.validate_turret()?;
         self.validate_sectors()?;
         self.validate_sensors()?;
+        self.validate_pipes()?;
         self.validate_refining()?;
         self.validate_fabricator()?;
         self.validate_fixtures()?;

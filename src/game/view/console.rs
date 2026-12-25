@@ -1,5 +1,6 @@
 //! A machine as its own console shows it: a reactor, a battery bank, a
-//! refinery, what keeps the air good, a sleeper or a body scanner.
+//! refinery, what keeps the air good, what works on pipes, a sleeper or a
+//! body scanner.
 
 use crate::game::atmosphere::Gas;
 use crate::game::defs::{Stat, StatOverrides};
@@ -15,6 +16,7 @@ use crate::game::refining;
 use crate::game::workplace::level_of;
 use crate::game::world::{Heading, PersistId, Position, TileKind};
 
+use super::pipes::{fitting, EndView, GasView};
 use super::ScanView;
 
 /// A reactor's fuel.
@@ -62,6 +64,24 @@ pub enum MachineIs {
         carbon_dioxide_pa: u64,
         /// In hundredths of a kelvin.
         temperature_ck: u32,
+    },
+    /// A gas pump: what is behind it and ahead, and what it fills to.
+    Pump {
+        from: EndView,
+        to: EndView,
+        kpa: u32,
+        most_kpa: u32,
+        step_kpa: u32,
+    },
+    /// A valve between two runs of pipe.
+    Valve { from: EndView, to: EndView },
+    Tank {
+        gas: GasView,
+        /// The pipe it is joined to.
+        joins: Option<String>,
+        /// As [`EndView::next`].
+        next: Option<Option<u8>>,
+        most_kpa: u32,
     },
     Bed {
         patient: Option<Patient>,
@@ -125,6 +145,11 @@ impl GameEngine {
                     carbon_dioxide_pa: mix.partial_pa(Gas::CO2),
                     temperature_ck: mix.temperature,
                 };
+                (defs.tile(kind).name.clone(), is)
+            }
+            (None, TileKind::GasPump | TileKind::PipeValve | TileKind::GasTank) => {
+                let grid = self.grids().get(at.grid)?;
+                let is = fitting(defs, grid, at.z, (x, y))?;
                 (defs.tile(kind).name.clone(), is)
             }
             (None, TileKind::Sleeper | TileKind::BodyScanner) => {

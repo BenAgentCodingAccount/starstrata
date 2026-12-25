@@ -79,6 +79,11 @@ fn a_laid_cable_offers_taking_it_up() {
     assert_eq!(
         options(defs(), &map, 1, 1),
         vec![
+            SiteAction::Lay(SubfloorKind::Pipe1),
+            SiteAction::Lay(SubfloorKind::Pipe2),
+            SiteAction::Lay(SubfloorKind::Pipe3),
+            SiteAction::Lay(SubfloorKind::Pipe4),
+            SiteAction::Lay(SubfloorKind::Pipe5),
             SiteAction::TakeUp(SubfloorKind::Cable),
             SiteAction::Lay(SubfloorKind::Cable2),
             SiteAction::Lay(SubfloorKind::Cable3)

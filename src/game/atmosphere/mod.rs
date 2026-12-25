@@ -5,7 +5,7 @@
 //! hold air (`air_tiles.rs`); each gas mixing on
 //! its own, a slower pass, in `mixing/`; heat made (fires) and lost (the
 //! hull's pull toward room temperature) in `heat.rs`; scrubbers and oxygen
-//! generators in `life_support/`; tests in `tests.rs`.
+//! generators in `life_support/`; air going into pipes and out in `piped.rs`; tests in `tests.rs`.
 
 use crate::game::world::{TileKind, TileMap};
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,7 @@ mod air_tiles;
 mod heat;
 pub mod life_support;
 mod mixing;
+mod piped;
 mod step;
 
 use air_tiles::AirTiles;

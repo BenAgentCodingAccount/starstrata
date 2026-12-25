@@ -32,6 +32,11 @@ fn objects(defs: &Defs) -> impl Iterator<Item = &DecorationDef> {
 fn piece(kind: SubfloorKind) -> &'static str {
     match kind {
         SubfloorKind::Cable => "/cable_ew",
+        SubfloorKind::Pipe1 => "/pipe_blue_ew",
+        SubfloorKind::Pipe2 => "/pipe_green_ew",
+        SubfloorKind::Pipe3 => "/pipe_grey_ew",
+        SubfloorKind::Pipe4 => "/pipe_orange_ew",
+        SubfloorKind::Pipe5 => "/pipe_purple_ew",
         SubfloorKind::Cable2 => "/cable2_ew",
         SubfloorKind::Cable3 => "/cable3_ew",
     }
@@ -144,7 +149,7 @@ mod tests {
         assert_eq!(file(light), format!("{}.png", defs.fixtures[0].sprite));
         assert_eq!(
             file(SiteAction::Lay(defs.subfloor[0].kind)),
-            "subfloor/cable/cable_ew.png"
+            "subfloor/pipe_blue/pipe_blue_ew.png"
         );
         assert_eq!(
             file(SiteAction::BuildObject(1)),

@@ -117,7 +117,7 @@ def tiles():
         yield f"tiles/damage/machine_{stage}", lambda i=i: ways.damage_machine(i)
 
     switched = [(machines, n) for n in ("machine", "sensor_console", "refinery", "fabricator")]
-    plain = [(machines, n) for n in ("helm", "battery", "recharger", "oxygen_generator")]
+    plain = [(machines, n) for n in ("helm", "gas_pump", "pipe_valve", "gas_tank", "battery", "recharger", "oxygen_generator")]
     plain += [(furniture, n) for n in ("lamp", "locker", "table", "bunk", "medical_bed", "operating_table",
                                        "iv_stand", "sleeper", "body_scanner", "hydroponics", "vent")]
     for h in HEADINGS:
@@ -139,6 +139,8 @@ def tiles():
     yield "tiles/site", ways.site
     yield "tiles/pipe", lambda: ways.pipe(10)
     for mask in range(16):
+        for name in ways.PIPES:
+            yield f"subfloor/{name}/{name}_{mask_name(mask)}", lambda n=name, m=mask: ways.layer_pipe(n, m)
         for name in ways.CABLES:
             yield f"subfloor/{name}/{name}_{mask_name(mask)}", lambda n=name, m=mask: ways.cable(n, m)
         yield f"tiles/pipe/pipe_{mask_name(mask)}", lambda m=mask: ways.pipe(m)

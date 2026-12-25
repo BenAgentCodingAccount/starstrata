@@ -2,6 +2,7 @@
 
 use crate::game::engine::GameEngine;
 use crate::game::look::{network, LookNetwork};
+use crate::game::view::pipes::GasView;
 use crate::game::world::{subfloor_exposed, Position, SubfloorKind};
 
 /// One thing laid under a tile.
@@ -13,12 +14,17 @@ pub struct LaidThing {
     pub color: (u8, u8, u8),
     /// The power network a cable is part of.
     pub network: Option<LookNetwork>,
+    /// What is in a pipe.
+    pub gas: Option<GasView>,
 }
 
 impl GameEngine {
     /// What is laid under the floor of `at`, in kind order.
     pub fn under_floor(&self, at: Position) -> Vec<LaidThing> {
-        let Some(level) = self.grids().get(at.grid).and_then(|g| g.level(at.z)) else {
+        let Some(grid) = self.grids().get(at.grid) else {
+            return Vec::new();
+        };
+        let Some(level) = grid.level(at.z) else {
             return Vec::new();
         };
         let laid = level.tile_map.laid(at.x, at.y).kinds();
@@ -26,11 +32,14 @@ impl GameEngine {
             let def = self.defs().subfloor(kind);
             let on = kind.power_layer();
             let on = on.and_then(|layer| level.power.tiles.cable_network(at.x, at.y, layer));
+            let pipe = kind.pipe_layer();
+            let pipe = pipe.and_then(|layer| grid.pipes.net_at(at.z, at.xy(), layer));
             LaidThing {
                 kind,
                 name: def.name.clone(),
                 color: def.color,
                 network: on.and_then(|index| network(level, index)),
+                gas: pipe.map(|net| GasView::of_net(net, self.defs())),
             }
         });
         things.collect()
@@ -79,7 +88,12 @@ mod tests {
         engine.tick();
         let seen = engine.under_floor(at);
         let kinds: Vec<_> = seen.iter().map(|t| t.kind).collect();
-        assert_eq!(kinds, SubfloorKind::ALL, "the station's own is there too");
+        use SubfloorKind::{Cable, Cable2, Cable3};
+        assert_eq!(
+            kinds,
+            [Cable, Cable2, Cable3],
+            "the station's own is there too"
+        );
         let nets: Vec<_> = seen.iter().map(|t| t.network.unwrap().index).collect();
         assert!(nets[0] != nets[1] && nets[1] != nets[2] && nets[0] != nets[2]);
     }

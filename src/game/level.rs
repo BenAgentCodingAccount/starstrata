@@ -53,6 +53,9 @@ pub struct Level {
     /// The active radars that ping or cool down, by `(x, y)`
     /// ([`crate::game::sensors`]). Saved.
     pub radars: crate::game::sensors::Radars,
+    /// How its pumps, valves and tanks are set, by `(x, y)`; one without an
+    /// entry is as it was built ([`crate::game::pipes`]). Saved.
+    pub fittings: BTreeMap<(u16, u16), crate::game::pipes::Fitting>,
     /// Tiles whose stats differ from their definitions, by tile. An entry
     /// applies only while the tile is still `kind`: rebuilt or removed, the
     /// tile goes back to its definition. Changed only through the methods
@@ -105,6 +108,7 @@ impl Level {
             refining: BTreeMap::new(),
             fabricators: BTreeMap::new(),
             radars: BTreeMap::new(),
+            fittings: BTreeMap::new(),
             tile_overrides: BTreeMap::new(),
             overrides_generation: 0,
             blocked_by_objects: std::collections::BTreeSet::new(),
