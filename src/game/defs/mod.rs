@@ -94,7 +94,7 @@ pub use medicine::{MedicineDef, MedicineKind};
 pub use mining::MiningDef;
 pub use outfits::{OutfitDef, OutfitItem};
 pub use paint::{PaintColorDef, PaintColorId, PaintDefs, PaintPatternDef, PaintPatternId};
-pub use pipes::PipesDef;
+pub use pipes::{MoverDef, PipesDef};
 pub use power::{BatteryDef, FaultDef};
 pub use protection::Protection;
 pub use reagents::ReagentDef;

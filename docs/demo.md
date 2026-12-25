@@ -305,6 +305,11 @@ view (**F2**), which takes the floor plates away, is on.
   stores what is in the pipe beside it, and the cable riser carries pipes
   between levels. Where several pipes pass a pump, its window picks which it
   joins (see [design/pipes.md](design/pipes.md)).
+- **Air by pipe:** an **Air supply** takes stale air in at its back and gives
+  good air at its front, making more when there is a leak. **Air vents** let
+  that into rooms, **Air intakes** take the stale air out of them, and a **Gas
+  filter** pumps one gas only. Scrubbers and oxygen generators still work with
+  no pipes at all.
 
  On bare subfloor, **Remove yellow cable** takes it up and refunds its coil;
 or deconstruct the subfloor and get the cable back with its steel.

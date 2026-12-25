@@ -71,7 +71,7 @@ fn end_view(
     defs: &Defs,
     grid: &Grid,
     level: &Level,
-    (end, side, chosen): (End, Option<(u16, u16)>, Option<u8>),
+    (end, side, chosen): (End, &[(u16, u16)], Option<u8>),
 ) -> EndView {
     let (name, pressure_pa) = match end {
         End::Net(net, layer) => {
@@ -86,7 +86,7 @@ fn end_view(
         End::Space => ("open space", Some(0)),
         End::Shut => ("nothing", None),
     };
-    let there = layers_on(level, side.as_slice());
+    let there = layers_on(level, side);
     EndView {
         name: name.to_string(),
         pressure_pa,
@@ -94,16 +94,19 @@ fn end_view(
     }
 }
 
+/// `at` and the tiles beside it.
+fn near(at: (u16, u16)) -> Vec<(u16, u16)> {
+    let beside = crate::game::world::Heading::ALL.into_iter();
+    let beside = beside.filter_map(|h| h.step(at.0, at.1));
+    std::iter::once(at).chain(beside).collect()
+}
+
 /// How the pump, valve or tank at `at` on level `z` stands.
 pub(super) fn fitting(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> Option<MachineIs> {
     let level = grid.level(z)?;
     let set = Fitting::at(level, &defs.pipes, at);
     if level.tile_map.tile(at.0, at.1) == Some(TileKind::GasTank) {
-        let beside: Vec<_> = crate::game::world::Heading::ALL
-            .into_iter()
-            .filter_map(|h| h.step(at.0, at.1))
-            .collect();
-        let there = layers_on(level, &beside);
+        let there = layers_on(level, &near(at)[1..]);
         let joins = set.from.filter(|l| there.contains(l)).or(match set.from {
             None => there.first().copied(),
             Some(_) => None,
@@ -117,14 +120,22 @@ pub(super) fn fitting(defs: &Defs, grid: &Grid, z: i16, at: (u16, u16)) -> Optio
     }
     let device = grid.pipes.device_at(z, at)?;
     let faces = level.tile_map.heading(at.0, at.1);
-    let behind = faces.opposite().step(at.0, at.1);
-    let ahead = faces.step(at.0, at.1);
-    let from = end_view(defs, grid, level, (device.from, behind, set.from));
-    let to = end_view(defs, grid, level, (device.to, ahead, set.to));
+    let (behind, ahead) = match device.kind {
+        TileKind::AirVent => (near(at), Vec::new()),
+        TileKind::AirIntake => (Vec::new(), near(at)),
+        _ => (
+            Vec::from_iter(faces.opposite().step(at.0, at.1)),
+            Vec::from_iter(faces.step(at.0, at.1)),
+        ),
+    };
+    let from = end_view(defs, grid, level, (device.from, &behind, set.from));
+    let to = end_view(defs, grid, level, (device.to, &ahead, set.to));
     Some(match device.kind {
-        TileKind::GasPump => MachineIs::Pump {
+        kind if kind != TileKind::PipeValve => MachineIs::Mover {
+            kind,
             from,
             to,
+            gas: set.gas,
             kpa: set.kpa,
             most_kpa: defs.pipes.most_kpa,
             step_kpa: defs.pipes.step_kpa,

@@ -37,6 +37,10 @@
     (structure: Battery, name: "Battery bank", palette: DoorsPower, cost: [(4, 2), (3, 2), (6, 1)], builds_on: [Floor], becomes: Battery),
     // On pipes (src/game/pipes): between the run behind and the run ahead.
     (structure: GasPump, name: "Gas pump", palette: UnderFloor, cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: GasPump),
+    (structure: GasFilter, name: "Gas filter", palette: UnderFloor, cost: [(4, 2), (6, 1)], builds_on: [Floor], becomes: GasFilter),
+    (structure: AirVent, name: "Air vent", palette: UnderFloor, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: AirVent),
+    (structure: AirIntake, name: "Air intake", palette: UnderFloor, cost: [(4, 1), (6, 1)], builds_on: [Floor], becomes: AirIntake),
+    (structure: AirSupply, name: "Air supply", palette: UnderFloor, cost: [(4, 6), (5, 2), (6, 4)], builds_on: [Floor], becomes: AirSupply),
     (structure: PipeValve, name: "Pipe valve", palette: UnderFloor, cost: [(4, 2)], builds_on: [Floor], becomes: PipeValve),
     (structure: GasTank, name: "Gas tank", palette: UnderFloor, cost: [(4, 6)], builds_on: [Floor], becomes: GasTank),
     // Hangs on the outside of a hull wall with floor behind it (src/game/mining).

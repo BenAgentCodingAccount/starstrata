@@ -1,18 +1,18 @@
 //! Air drawn off a tile into a pipe and let out of one.
 
-use super::Atmosphere;
+use super::{Atmosphere, Gas, STANDARD_AMOUNT};
 use crate::game::pipes::Gases;
 
 impl Atmosphere {
     /// Take up to `n` of the air of tile (x, y), of each gas as much as
-    /// there is of it, with its heat. Like breathing, it leaves the
+    /// there is of it, or `only` one, with its heat. Like breathing, it leaves the
     /// spreading to the mixing pass.
-    pub fn draw(&mut self, x: u16, y: u16, n: u64) -> Gases {
+    pub fn draw(&mut self, x: u16, y: u16, n: u64, only: Option<Gas>) -> Gases {
         let Some(idx) = self.idx(x, y) else {
             return Gases::default();
         };
         let mut here = self.gases_at(idx);
-        let out = here.take_amount(n);
+        let out = here.take_amount(n, only);
         self.put(idx, here);
         out
     }
@@ -23,6 +23,8 @@ impl Atmosphere {
             let mut here = self.gases_at(idx);
             here.add(gas);
             self.put(idx, here);
+            // Much at once is felt as wind; the rest spreads by mixing.
+            self.dirty |= gas.total() > u64::from(STANDARD_AMOUNT / 25);
         }
     }
 

@@ -374,10 +374,16 @@ fn sample_defs() -> starstrata::game::Defs {
         pipes: starstrata::game::defs::PipesDef {
             pipe_volume: 1,
             tank_volume: 2,
-            pump_per_tick: 3,
-            pump_kpa: 4,
             most_kpa: 5,
             step_kpa: 6,
+            movers: vec![starstrata::game::defs::MoverDef {
+                kind: TileKind::AirVent,
+                per_tick: 1,
+                kpa: 2,
+                gas: Some(starstrata::game::atmosphere::Gas::N2),
+                makes: 3,
+                cleans: true,
+            }],
         },
         paint: starstrata::game::defs::PaintDefs {
             colors: vec![starstrata::game::defs::PaintColorDef {
@@ -840,6 +846,7 @@ fn sample_state() -> SimState {
                         from: Some(2),
                         to: None,
                         kpa: 300,
+                        gas: Some(starstrata::game::atmosphere::Gas::CO2),
                     },
                 )]
                 .into_iter()
@@ -1335,6 +1342,10 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     // `GasTank`, 44, and their structures, `SubfloorKind::Pipe1` to `Pipe5`,
     // `GridRecord::pipes`, `LevelRecord::fittings`, `pipes.ron`
     (91, 0xcb8990e0e5e8c5df),
+    // 92: tile kinds `AirVent`, 45, `AirIntake`, 46, `GasFilter`, 47, and
+    // `AirSupply`, 48, and their structures, `Fitting::gas`, `movers` in
+    // `pipes.ron`
+    (92, 0x01aa51e9c42dfd5b),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

@@ -183,6 +183,76 @@ def gas_pump(c, h):
     c.dot(on(GREEN[5]), (16, 6))
 
 
+def gas_filter(c, h):
+    """A pump's housing round a pleated cartridge."""
+    _way(c, h)
+    _ends(c)
+    c.add(box(7, 8, 25, 23, 2.4), GUN, 4, round=2)
+    c.add(box(9.6, 10, 22.4, 21, 1), PURPLE, 3, round=1)
+    for x in range(11, 22, 3):
+        c.rect(x, 11, 1, 9, PURPLE[1]).rect(x + 1, 11, 1, 9, PURPLE[5])
+    c.flat(poly((13, 23.6), (19, 23.6), (16, 26.6)), WHITE[5])
+    c.view()
+    c.dot(on(GREEN[5]), (16, 6))
+
+
+def _grille(c, h, ramp, lamp):
+    """A grille in the deck with a coloured rim and a lamp."""
+    c.add(box(4, 4, 28, 28, 3), ramp, 3, round=1.6)
+    c.flat(box(7, 7, 25, 25, 2), INK)
+    c.view(turn=90 if h == "e" else 0)
+    for y in (9, 12, 15, 18, 21):
+        c.flat(box(8, y, 24, y + 1), STEEL[5])
+        c.flat(box(8, y + 1, 24, y + 2), STEEL[2])
+    c.view()
+    p = {"s": (15, 26), "n": (15, 5), "e": (26, 15)}[h]
+    c.rect(p[0], p[1], 2, 1, lamp)
+
+
+def air_vent(c, h):
+    """Air comes out: a blue rim, arrows apart."""
+    _grille(c, h, BLUE, on(GREEN[5]))
+    for t in (0, 90, 180, 270):
+        c.view(turn=t)
+        c.flat(poly((12.6, 12.6), (19.4, 12.6), (16, 8.4)), BLUE[6])
+        c.view()
+
+
+def air_intake(c, h):
+    """Stale air goes in: an orange rim, arrows together."""
+    _grille(c, h, ORANGE, on(GREEN[5]))
+    for t in (0, 90, 180, 270):
+        c.view(turn=t)
+        c.flat(poly((12.6, 9), (19.4, 9), (16, 13.2)), ORANGE[5])
+        c.view()
+
+
+def air_supply(c, h):
+    """A cabinet with a green tank of algae behind glass: stale air in at
+    its back, by the orange pipe, clean air out in front, by the blue."""
+    cabinet(c, STEEL, base=4)
+    c.rect(6, 5, 20, 1, STEEL[2])
+    if h == "s":
+        c.rect(5, 13, 14, 14, INK).rect(6, 14, 12, 12, on(GREEN[2]))
+        for x, y in ((7, 23), (9, 20), (12, 24), (14, 18), (16, 22), (10, 16), (15, 15)):
+            c.rect(x, y, 2, 1, on(GREEN[5]))
+        c.rect(6, 14, 1, 12, on(GREEN[4]))
+        c.add(circle(23.6, 23, 3.6), BLUE, 4, round=1.4)
+        c.add(circle(23.6, 23, 1.8), GUN, 1, round=1)
+        c.rect(21, 14, 6, 1, on(BLUE[5])).rect(21, 16, 4, 1, on(TEAL[5]))
+    elif h == "n":
+        c.add(circle(9, 21, 4.6), ORANGE, 4, round=1.6)
+        c.add(circle(9, 21, 2.4), GUN, 1, round=1)
+        vents(c, 16, 14, 10, 6, STEEL)
+    else:
+        c.add(line(4, 21, 11, 21, 2.4), ORANGE, 3, round=2)
+        c.add(line(21, 21, 29, 21, 2.4), BLUE, 4, round=2)
+        c.rect(11, 14, 10, 12, INK).rect(12, 15, 8, 10, on(GREEN[2]))
+        for x, y in ((13, 22), (16, 19), (18, 23), (14, 17)):
+            c.rect(x, y, 2, 1, on(GREEN[5]))
+    feet(c)
+
+
 def pipe_valve(c, h):
     """A hand wheel over a pipe."""
     _way(c, h)

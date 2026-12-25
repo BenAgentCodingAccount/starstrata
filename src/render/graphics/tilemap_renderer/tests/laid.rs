@@ -181,7 +181,11 @@ fn load_tile_sprites_cable_folder_only_ew_fifteen_warnings() {
             TileKind::Machine,
             TileKind::Lamp,
             TileKind::CableRiser,
-            TileKind::GasPump
+            TileKind::GasPump,
+            TileKind::GasFilter,
+            TileKind::AirVent,
+            TileKind::AirIntake,
+            TileKind::AirSupply
         ],
         "what a cable runs into comes from subfloor.ron"
     );
