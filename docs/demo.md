@@ -314,7 +314,9 @@ view (**F2**), which takes the floor plates away, is on.
   **Signal switch** sends one, a **Signal sensor** sends what it reads (air,
   people close by, pipe pressure, battery charge). Lay a wire under a door,
   airlock, light, pump or machine and right-click it, **Signal wire...**, to say
-  when it opens or comes on (see [design/signals.md](design/signals.md)).
+  when it opens or comes on. A **Logic box** makes one number of two: sums,
+  comparisons, holding, waiting. The suit room at the station's west end is an
+  automatic airlock made of these: use a switch, in it or outside its door (see [design/signals.md](design/signals.md)).
 - **The station and the shuttle breathe through pipes:** blue pipe carries good
   air to a vent in every room, orange pipe takes stale air back. The station
   has two air supplies, in engineering (76, 94) and the reactor hall below, and

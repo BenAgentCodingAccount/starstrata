@@ -121,6 +121,8 @@ pub enum TileVisual {
     SignalSensor,
     /// A signal switch that is on.
     SignalSwitchOn,
+    /// Logic box: makes one number of two.
+    LogicBox,
     /// A window's empty frame.
     BrokenWindow,
     /// What is left of a machine, any of them.
@@ -135,7 +137,7 @@ pub enum TileVisual {
 
 impl TileVisual {
     /// Every visual, in a fixed order used to index per-visual sprite storage.
-    pub const ALL: [TileVisual; 64] = [
+    pub const ALL: [TileVisual; 65] = [
         TileVisual::Wall,
         TileVisual::Floor,
         TileVisual::DoorClosed,
@@ -197,6 +199,7 @@ impl TileVisual {
         TileVisual::SignalSwitch,
         TileVisual::SignalSensor,
         TileVisual::SignalSwitchOn,
+        TileVisual::LogicBox,
         TileVisual::RoofWindow,
         TileVisual::RoofDoor,
         TileVisual::RoofAirlock,
@@ -332,6 +335,7 @@ impl TileVisual {
             TileVisual::SignalButton => TileKind::SignalButton,
             TileVisual::SignalSwitch | TileVisual::SignalSwitchOn => TileKind::SignalSwitch,
             TileVisual::SignalSensor => TileKind::SignalSensor,
+            TileVisual::LogicBox => TileKind::LogicBox,
             TileVisual::BrokenWindow => TileKind::BrokenWindow,
             TileVisual::BrokenMachine => TileKind::BrokenMachine,
             TileVisual::Roof
@@ -405,9 +409,10 @@ impl TileVisual {
             TileVisual::SignalSwitch => 58,
             TileVisual::SignalSensor => 59,
             TileVisual::SignalSwitchOn => 60,
-            TileVisual::RoofWindow => 61,
-            TileVisual::RoofDoor => 62,
-            TileVisual::RoofAirlock => 63,
+            TileVisual::LogicBox => 61,
+            TileVisual::RoofWindow => 62,
+            TileVisual::RoofDoor => 63,
+            TileVisual::RoofAirlock => 64,
         }
     }
 }
@@ -473,6 +478,7 @@ pub fn tile_visual(kind: TileKind, state: Option<TileState>) -> TileVisual {
         }
         (TileKind::SignalSwitch, _) => TileVisual::SignalSwitch,
         (TileKind::SignalSensor, _) => TileVisual::SignalSensor,
+        (TileKind::LogicBox, _) => TileVisual::LogicBox,
         (TileKind::BrokenWindow, _) => TileVisual::BrokenWindow,
         (TileKind::BrokenMachine, _) => TileVisual::BrokenMachine,
     }

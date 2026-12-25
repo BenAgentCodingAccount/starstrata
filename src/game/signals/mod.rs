@@ -6,11 +6,13 @@
 //! What is sent in a tick is on the wires in the next, so the order things
 //! are worked in never matters.
 
+mod logic;
 mod obey;
 mod orders;
 mod sense;
 mod wired;
 
+pub use logic::numbers;
 pub use obey::obeys;
 pub use orders::SetWired;
 pub use sense::Sense;
@@ -36,10 +38,11 @@ const WIRES: Family = Family {
 pub const LAYERS: u8 = 3;
 
 /// What sends onto wires, set in its own window.
-pub const SENDERS: [TileKind; 3] = [
+pub const SENDERS: [TileKind; 4] = [
     TileKind::SignalButton,
     TileKind::SignalSwitch,
     TileKind::SignalSensor,
+    TileKind::LogicBox,
 ];
 
 /// A tile that sends onto wires or goes by them, and the tile whose wires.
@@ -75,11 +78,27 @@ impl Signals {
     }
 }
 
+/// Which way numbers go between a thing and its wire.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Way {
+    In,
+    Out,
+}
+
 /// The tiles whose wires what stands on `at` can use, best first: its own,
 /// then, for what sends, those beside it, and, for what hangs outside, the
-/// wall it hangs on.
-fn reach(map: &TileMap, at: (u16, u16), kind: TileKind) -> Vec<(u16, u16)> {
+/// wall it hangs on. A logic box takes numbers in from the tile behind it
+/// and sends them out ahead.
+fn reach(map: &TileMap, at: (u16, u16), kind: TileKind, way: Way) -> Vec<(u16, u16)> {
     let mut tiles = vec![at];
+    if kind == TileKind::LogicBox {
+        let ahead = map.heading(at.0, at.1);
+        let side = match way {
+            Way::In => ahead.opposite(),
+            Way::Out => ahead,
+        };
+        return side.step(at.0, at.1).into_iter().collect();
+    }
     if SENDERS.contains(&kind) {
         tiles.extend(beside(at));
     } else if kind == TileKind::LaserTurret {
@@ -90,8 +109,8 @@ fn reach(map: &TileMap, at: (u16, u16), kind: TileKind) -> Vec<(u16, u16)> {
 
 /// The layers of wire what stands on `at` can use, each with a tile it is
 /// on, by layer.
-pub fn wires_for(map: &TileMap, at: (u16, u16), kind: TileKind) -> Vec<(u8, (u16, u16))> {
-    let tiles = reach(map, at, kind);
+pub fn wires_for(map: &TileMap, at: (u16, u16), kind: TileKind, way: Way) -> Vec<(u8, (u16, u16))> {
+    let tiles = reach(map, at, kind, way);
     let on = |layer| {
         let mut tiles = tiles.iter();
         tiles.find(|&&(x, y)| WIRES.on(map, x, y).any(|l| l == layer))
@@ -102,15 +121,22 @@ pub fn wires_for(map: &TileMap, at: (u16, u16), kind: TileKind) -> Vec<(u8, (u16
 }
 
 /// The wire what stands on `at` uses: the layer `chosen`, else the lowest
-/// it can. 0 chooses none.
+/// on the nearest tile that has any. 0 chooses none.
 pub fn wire_of(
     map: &TileMap,
     at: (u16, u16),
-    kind: TileKind,
+    (kind, way): (TileKind, Way),
     chosen: Option<u8>,
 ) -> Option<(u8, (u16, u16))> {
-    let wires = wires_for(map, at, kind);
-    wires.into_iter().find(|w| chosen.is_none_or(|c| c == w.0))
+    let wires = wires_for(map, at, kind, way);
+    if let Some(chosen) = chosen {
+        return wires.into_iter().find(|w| w.0 == chosen);
+    }
+    let tiles = reach(map, at, kind, way);
+    let far = |on| tiles.iter().position(|&t| t == on);
+    wires
+        .into_iter()
+        .min_by_key(|&(layer, on)| (far(on), layer))
 }
 
 /// Find the nets and what is on them again if the tiles of `grid` changed.
@@ -139,7 +165,7 @@ fn find_again(defs: &Defs, grid: &mut Grid) {
                 continue;
             }
             let at = ((idx % width) as u16, (idx / width) as u16);
-            let goes = obeys(defs, map, at) && !wires_for(map, at, kind).is_empty();
+            let goes = obeys(defs, map, at) && !wires_for(map, at, kind, Way::In).is_empty();
             if goes || SENDERS.contains(&kind) {
                 devices.push(Device { z, at, kind });
             }
@@ -161,7 +187,7 @@ fn carry(grid: &mut Grid) {
         };
         let its = Wired::at(level, device.at);
         let map = &level.tile_map;
-        let wire = wire_of(map, device.at, device.kind, its.sends);
+        let wire = wire_of(map, device.at, (device.kind, Way::Out), its.sends);
         let net = wire.and_then(|(layer, at)| signals.net(device.z, at, layer));
         if let Some(net) = net {
             signals.values[net] = signals.values[net].saturating_add(its.out);
@@ -240,6 +266,7 @@ fn send(defs: &Defs, grid: &mut Grid, device: &Device, people: &[Position]) {
                 0
             }
         }
+        TileKind::LogicBox => logic::work(grid, level, device, &mut its),
         _ => {
             let from = Position {
                 grid: grid.id,

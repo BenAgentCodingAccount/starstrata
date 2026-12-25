@@ -132,6 +132,7 @@ pub fn setup_demo_scene(world: &mut World) -> DemoScene {
     DemoScene { player, entities }
 }
 
+pub mod airlock;
 mod derelict;
 mod lying;
 mod outpost;

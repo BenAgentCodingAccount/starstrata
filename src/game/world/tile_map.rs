@@ -149,6 +149,8 @@ pub enum TileKind {
     SignalSwitch,
     /// Signal sensor: sends what it reads.
     SignalSensor,
+    /// Logic box: makes one number of two.
+    LogicBox,
     /// Broken window: the empty frame a window leaves, with jagged glass.
     /// Slow to climb through, and lets air and shots pass. What it was is
     /// in [`TileMap::wreck`]; it deconstructs to Floor.
@@ -222,7 +224,7 @@ impl TileKind {
     }
 
     /// Every tile kind, in declaration order.
-    pub const ALL: [TileKind; 51] = [
+    pub const ALL: [TileKind; 52] = [
         TileKind::Wall,
         TileKind::Floor,
         TileKind::Door,
@@ -272,6 +274,7 @@ impl TileKind {
         TileKind::SignalButton,
         TileKind::SignalSwitch,
         TileKind::SignalSensor,
+        TileKind::LogicBox,
         TileKind::BrokenWindow,
         TileKind::BrokenMachine,
     ];
@@ -794,6 +797,7 @@ pub fn discriminant_to_tile(byte: u8) -> Result<TileKind, &'static str> {
         49 => Ok(TileKind::SignalButton),
         50 => Ok(TileKind::SignalSwitch),
         51 => Ok(TileKind::SignalSensor),
+        52 => Ok(TileKind::LogicBox),
         _ => Err("invalid tile discriminant"),
     }
 }
@@ -854,5 +858,6 @@ pub fn tile_to_discriminant(kind: TileKind) -> u8 {
         TileKind::SignalButton => 49,
         TileKind::SignalSwitch => 50,
         TileKind::SignalSensor => 51,
+        TileKind::LogicBox => 52,
     }
 }

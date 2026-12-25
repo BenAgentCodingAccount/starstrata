@@ -12,8 +12,13 @@ pub enum SetWired {
     Reads(Option<u8>),
     /// The layer it sends on.
     Sends(Option<u8>),
-    /// What it sends, or compares with.
+    /// What it compares with.
     Number(i32),
+    /// What it sends: a logic box, for yes.
+    Gives(i32),
+    /// The layer a logic box takes its second number from; `None` for its
+    /// own number.
+    Second(Option<u8>),
     Sense(Sense),
     Op(Op),
     /// Press a button.
@@ -53,21 +58,22 @@ fn changed(its: Wired, set: SetWired, kind: TileKind, most: i32) -> Wired {
     match set {
         SetWired::Reads(layer) => new.reads = known(layer),
         SetWired::Sends(layer) => new.sends = known(layer),
-        SetWired::Number(number) => new.number = number.clamp(-most, most) - sent_less(kind),
+        SetWired::Number(number) => new.number = number.clamp(-most, most),
+        SetWired::Gives(number) => new.more = number.clamp(-most, most) - 1,
+        SetWired::Second(layer) => new.second = known(layer).filter(|&l| l > 0),
         SetWired::Sense(sense) => new.sense = sense,
-        SetWired::Op(op) => new.op = op,
+        SetWired::Op(op) => {
+            new.op = op;
+            new.memory = 0;
+        }
         SetWired::Press => {}
     }
-    if !SENDERS.contains(&kind) {
+    let rule = !SENDERS.contains(&kind);
+    if rule && !Op::RULES.contains(&new.op) {
+        new.op = its.op;
+    }
+    if rule {
         new.memory = AFRESH;
     }
     new
-}
-
-/// What a button's or a switch's `number` is kept less by.
-fn sent_less(kind: TileKind) -> i32 {
-    i32::from(matches!(
-        kind,
-        TileKind::SignalButton | TileKind::SignalSwitch
-    ))
 }

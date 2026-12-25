@@ -36,7 +36,8 @@ pub const STATION_SENSORS: [(TileKind, (u16, u16)); 3] = [
 /// A corridor runs east and west (y 89..=91) to the airlock at (116, 90),
 /// with five rooms north of it and four south. At its west end a door leads
 /// into the suit room (x 63..=67, three lockers), whose airlock at (62, 90)
-/// opens to space: the way out for a spacewalk. The rooms:
+/// opens to space: the way out for a spacewalk, emptied and filled by itself
+/// ([`super::airlock`]). The rooms:
 ///
 /// - **North, west to east:** hydroponics (x 63..=71), galley (73..=81), crew
 ///   quarters (83..=95: bunks at the crew's homes, a locker each, a mess
@@ -104,6 +105,7 @@ pub fn build_demo_station(tile_map: &mut TileMap) {
     }
     STATION_PLAN.draw(tile_map);
     super::plan::lay_air_pipes(tile_map);
+    super::airlock::build(tile_map);
     mount(tile_map, &STATION_SENSORS, Heading::S);
     super::paint::paint_station(tile_map);
 }

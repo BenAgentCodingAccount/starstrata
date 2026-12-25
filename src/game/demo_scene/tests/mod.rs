@@ -322,6 +322,7 @@ fn air_crosses_an_open_dock_and_does_not_leak() {
             .sum()
     };
     // Nothing moves the air but itself: the air supplies would make more.
+    // The suit room's vent and pump go by their wire only when it changes.
     for grid in engine.grids_mut().iter_mut() {
         for (_, level) in grid.levels.iter_mut() {
             let map = &mut level.tile_map;

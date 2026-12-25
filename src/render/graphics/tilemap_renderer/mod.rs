@@ -494,6 +494,12 @@ impl TilemapRenderer {
                 }), // SignalSensor #5AC8AA
                 TileStyle::Solid(Color {
                     r: 60,
+                    g: 120,
+                    b: 110,
+                    a: 255,
+                }), // LogicBox #3C786E
+                TileStyle::Solid(Color {
+                    r: 60,
                     g: 70,
                     b: 90,
                     a: 255,

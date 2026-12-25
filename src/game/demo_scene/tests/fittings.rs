@@ -147,3 +147,58 @@ fn rooms_are_bordered_and_airlocks_striped() {
     assert!(engine.tile_map().paint(102, 82).floor.is_some(), "medbay");
     assert!(engine.tile_map().paint(110, 85).is_plain(), "bare deck");
 }
+
+/// The suit room's automatic airlock: a switch empties it into the pipes,
+/// then unseals the way out; the other switch seals it, fills it, and only
+/// then opens the door.
+#[test]
+fn the_suit_rooms_airlock_works_by_itself() {
+    use crate::game::demo_scene::airlock::{INNER, OUTER, SWITCHES};
+    use crate::game::switching::is_on;
+    let mut engine = GameEngine::new_demo_scene();
+    let open = |engine: &GameEngine, (x, y)| is_on(engine.tile_map(), x, y);
+    let kpa = |engine: &GameEngine| {
+        let mix = engine.base_level().atmos.mix(65, 90);
+        mix.pressure_pa() / 1000
+    };
+    let until = |engine: &mut GameEngine, door| {
+        for tick in 0..1200 {
+            let ways = (open(engine, INNER), open(engine, OUTER));
+            assert!(ways != (true, true), "never both");
+            if open(engine, door) {
+                return tick;
+            }
+            engine.tick();
+        }
+        panic!("{door:?} never opened: {} kPa", kpa(engine));
+    };
+    for _ in 0..20 {
+        engine.tick();
+    }
+    assert!(!open(&engine, OUTER));
+    let at = |i: usize| Position::primary(SWITCHES[i].0, SWITCHES[i].1);
+    for _ in 0..2 {
+        engine.switch_machine(at(0), true);
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert!(!open(&engine, INNER), "shut first");
+        let took = until(&mut engine, OUTER);
+        println!("emptied in {took}");
+        assert!(kpa(&engine) < 6);
+        engine.switch_machine(at(1), true);
+        for _ in 0..5 {
+            engine.tick();
+        }
+        assert!(!open(&engine, OUTER), "sealed at once");
+        let took = until(&mut engine, INNER);
+        println!("filled in {took}");
+        assert!(kpa(&engine) > 85);
+        for i in [0, 1] {
+            engine.switch_machine(at(i), false);
+        }
+        for _ in 0..5 {
+            engine.tick();
+        }
+    }
+}

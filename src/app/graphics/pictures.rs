@@ -83,11 +83,14 @@ fn signal_row(s: &mut Shown) {
     let kinds = [
         (75, TileKind::SignalSensor),
         (77, TileKind::SignalButton),
+        (78, TileKind::LogicBox),
         (79, TileKind::GasPump),
     ];
     for (x, kind) in kinds {
         map.set_tile(x, 94, kind).unwrap();
     }
+    map.set_heading(78, 94, starstrata::game::world::Heading::E)
+        .unwrap();
     s.free();
     glue::start_camera(&mut s.backend, &s.engine);
     let cam = glue::camera(&mut s.backend).unwrap();
@@ -466,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 63] = [
+const SCENES: [Scene; 64] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -599,6 +602,10 @@ const SCENES: [Scene; 63] = [
     ("signal-button", |s| {
         signal_row(s);
         open_console(s, 77);
+    }),
+    ("logic-box", |s| {
+        signal_row(s);
+        open_console(s, 78);
     }),
     ("wire-rule", |s| {
         signal_row(s);

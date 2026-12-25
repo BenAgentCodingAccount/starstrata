@@ -287,6 +287,7 @@ fn snapshot_site_menu_floor_labels_and_costs() {
             "Signal button",
             "Signal switch",
             "Signal sensor",
+            "Logic box",
             "Reactor",
             "Deconstruct"
         ]

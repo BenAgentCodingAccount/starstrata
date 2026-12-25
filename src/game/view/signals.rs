@@ -2,7 +2,7 @@
 
 use super::console::{MachineIs, MachineView};
 use crate::game::engine::GameEngine;
-use crate::game::signals::{obeys, wire_of, wires_for, Sense, Wired, SENDERS};
+use crate::game::signals::{numbers, obeys, wire_of, wires_for, Sense, Way, Wired, SENDERS};
 use crate::game::world::{Position, TileKind};
 
 /// A layer of wire: its number, name and what it carries.
@@ -22,6 +22,11 @@ pub struct WiredView {
     pub wires: Vec<WireView>,
     /// Which of those it uses.
     pub uses: Option<usize>,
+    /// The layers a logic box can send on, and which it does.
+    pub out: Vec<WireView>,
+    pub out_uses: Option<usize>,
+    /// The two numbers a logic box has now.
+    pub numbers: Option<(i32, i32)>,
     /// What a sensor can read, in the order its button goes through them.
     pub senses: &'static [Sense],
     /// The largest number it can be set to.
@@ -35,14 +40,22 @@ pub(super) fn wired(engine: &GameEngine, at: Position) -> Option<WiredView> {
     let map = &level.tile_map;
     let kind = map.tile(at.x, at.y)?;
     let set = Wired::at(level, at.xy());
-    let wires = wires_for(map, at.xy(), kind);
-    let chosen = if SENDERS.contains(&kind) {
-        set.sends
-    } else {
-        set.reads
+    let boxed = kind == TileKind::LogicBox;
+    let (way, chosen) = match SENDERS.contains(&kind) && !boxed {
+        true => (Way::Out, set.sends),
+        false => (Way::In, set.reads),
     };
-    let uses = wire_of(map, at.xy(), kind, chosen);
-    let uses = uses.and_then(|(layer, _)| wires.iter().position(|w| w.0 == layer));
+    let on = |way, chosen| {
+        let wires = wires_for(map, at.xy(), kind, way);
+        let uses = wire_of(map, at.xy(), (kind, way), chosen);
+        let uses = uses.and_then(|(layer, _)| wires.iter().position(|w| w.0 == layer));
+        (wires, uses)
+    };
+    let (wires, uses) = on(way, chosen);
+    let (out, out_uses) = match boxed {
+        true => on(Way::Out, set.sends),
+        false => (Vec::new(), None),
+    };
     let laid = crate::game::world::SubfloorKind::ALL;
     let view = |(layer, on): (u8, (u16, u16))| {
         let kind = laid.into_iter().find(|k| k.signal_layer() == Some(layer))?;
@@ -57,6 +70,9 @@ pub(super) fn wired(engine: &GameEngine, at: Position) -> Option<WiredView> {
         set,
         wires: wires.into_iter().filter_map(view).collect(),
         uses,
+        out: out.into_iter().filter_map(view).collect(),
+        out_uses,
+        numbers: boxed.then(|| numbers(grid, level, at.z, at.xy(), &set)),
         senses: &Sense::ALL,
         most: engine.defs().signals.most,
     })

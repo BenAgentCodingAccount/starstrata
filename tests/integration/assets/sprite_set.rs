@@ -145,6 +145,7 @@ const HEADING_TILES: &[&str] = &[
     "oxygen_generator",
     "battery",
     "gas_pump",
+    "logic_box",
     "gas_filter",
     "air_vent",
     "air_intake",

@@ -3,7 +3,7 @@
 
 use super::{Button, Readout, Row};
 use crate::game::signals::{Op, Sense, SetWired, SENDERS};
-use crate::game::view::{MachineView, WiredView};
+use crate::game::view::{MachineView, WireView, WiredView};
 use crate::game::world::TileKind;
 use crate::render::ui::console::machine::MachineAct;
 use crate::render::ui::theme;
@@ -36,6 +36,15 @@ fn op_name(op: Op) -> &'static str {
         Op::Above => "above",
         Op::Below => "below",
         Op::Equal => "exactly",
+        Op::Unlike => "anything but",
+        Op::Add => "plus",
+        Op::Subtract => "minus",
+        Op::Multiply => "times",
+        Op::Divide => "divided by",
+        Op::Both => "and also",
+        Op::Either => "or else",
+        Op::Hold => "holds until",
+        Op::Wait => "for ticks",
     }
 }
 
@@ -78,14 +87,26 @@ fn wire(out: &mut Readout, view: &WiredView, near: bool) {
     }
 }
 
-/// The buttons that change the number, now `number`.
-fn numbers(out: &mut Readout, number: i32, most: i32, near: bool) {
-    for (name, by) in [("- 10", -10), ("- 1", -1), ("+ 1", 1), ("+ 10", 10)] {
-        let to = (number + by).clamp(-most, most);
+/// The buttons that change a number, now `number`: by one, and by a digit.
+/// `of` names it where there is another.
+fn numbers(
+    out: &mut Readout,
+    (of, number, most): (&str, i32, i32),
+    set: fn(i32) -> SetWired,
+    near: bool,
+) {
+    let tens = number.saturating_mul(10);
+    for (name, to) in [
+        ("- 1", number - 1),
+        ("+ 1", number + 1),
+        ("x 10", tens),
+        ("/ 10", number / 10),
+    ] {
+        let to = to.clamp(-most, most);
         let note = format!("Make it {to}");
         let live = near && to != number;
-        out.later
-            .push(button(name, note, SetWired::Number(to), live));
+        let name = format!("{of}{name}");
+        out.later.push(button(&name, note, set(to), live));
     }
 }
 
@@ -133,7 +154,8 @@ fn sender(view: &WiredView, near: bool) -> Readout {
     }
     wire(&mut out, view, near);
     if view.kind != TileKind::SignalSensor {
-        numbers(&mut out, set.gives(), view.most, near);
+        let it = ("", set.gives(), view.most);
+        numbers(&mut out, it, SetWired::Gives, near);
     }
     out
 }
@@ -153,10 +175,15 @@ fn rule(view: &WiredView, near: bool) -> Readout {
     let when = format!("{} {}", op_name(set.op), set.number);
     out.rows.push(Row::new(yes_when(yes), when));
     out.rows.push(Row::new("OTHERWISE", no));
-    let to = next(&Op::ALL, set.op);
+    let to = next(&Op::RULES, set.op);
     let note = format!("{yes} when {} {}", op_name(to), set.number);
     out.keys.push(button("RULE", note, SetWired::Op(to), near));
-    numbers(&mut out, set.number, view.most, near);
+    numbers(
+        &mut out,
+        ("", set.number, view.most),
+        SetWired::Number,
+        near,
+    );
     out
 }
 
@@ -168,13 +195,77 @@ fn yes_when(yes: &str) -> &'static str {
     }
 }
 
+/// A logic box: what comes in behind, what it does, what goes out ahead.
+fn logic(view: &WiredView, near: bool) -> Readout {
+    let set = &view.set;
+    let mut out = Readout::new("SIG-4", "SENDS NOW");
+    out.figure = set.out.to_string();
+    out.filled = if set.out == 0 { 0 } else { 1000 };
+    let (a, b) = view.numbers.unwrap_or_default();
+    let name = |wires: &[WireView], i: Option<usize>| {
+        let wire = i.and_then(|i| wires.get(i));
+        wire.map_or("no wire".to_string(), |w| w.name.clone())
+    };
+    let first = format!("{a}, {}", name(&view.wires, view.uses));
+    out.rows.push(Row::new("FROM BEHIND", first));
+    out.rows.push(Row::new("DOES", op_name(set.op)));
+    let of_second = |layer: u8| view.wires.iter().position(|w| w.layer == layer);
+    let second = match set.second {
+        Some(layer) => format!("{b}, {}", name(&view.wires, of_second(layer))),
+        None => b.to_string(),
+    };
+    out.rows.push(Row::new("WITH", second));
+    let asks = set.op.sum(0, 0).is_none();
+    if asks {
+        out.rows
+            .push(Row::new("SENDS FOR YES", set.gives().to_string()));
+    }
+    let ahead = name(&view.out, view.out_uses);
+    out.rows.push(Row::new("AHEAD ON", ahead));
+
+    let to = next(&Op::ALL, set.op);
+    let note = format!("... {}", op_name(to));
+    out.keys
+        .push(button("DO NEXT", note, SetWired::Op(to), near));
+    let others = |wires: &[WireView], uses: Option<usize>| {
+        let i = uses.map_or(0, |i| i + 1) % wires.len().max(1);
+        wires.get(i).filter(|_| wires.len() > 1).cloned()
+    };
+    if let Some(wire) = others(&view.wires, view.uses) {
+        let does = SetWired::Reads(Some(wire.layer));
+        out.keys.push(button("OTHER BEHIND", wire.name, does, near));
+    }
+    if let Some(wire) = others(&view.out, view.out_uses) {
+        let does = SetWired::Sends(Some(wire.layer));
+        out.keys.push(button("OTHER AHEAD", wire.name, does, near));
+    }
+    // With: its own number, then each wire behind it.
+    let after = match set.second.and_then(of_second) {
+        None if set.second.is_some() => None,
+        None => view.wires.first(),
+        Some(i) => view.wires.get(i + 1),
+    };
+    let note = after.map_or("Its own number".to_string(), |w| w.name.clone());
+    let does = SetWired::Second(after.map(|w| w.layer));
+    let live = near && (after.is_some() || set.second.is_some());
+    out.keys.push(button("WITH NEXT", note, does, live));
+    if set.second.is_none() {
+        let it = ("WITH ", set.number, view.most);
+        numbers(&mut out, it, SetWired::Number, near);
+    }
+    if asks {
+        let it = ("SEND ", set.gives(), view.most);
+        numbers(&mut out, it, SetWired::Gives, near);
+    }
+    out
+}
+
 /// What `view`, on signal wires, shows.
 pub(super) fn readout(machine: &MachineView, view: &WiredView, near: bool) -> Readout {
-    let sends = SENDERS.contains(&view.kind);
-    let mut out = if sends {
-        sender(view, near)
-    } else {
-        rule(view, near)
+    let mut out = match view.kind {
+        TileKind::LogicBox => logic(view, near),
+        kind if SENDERS.contains(&kind) => sender(view, near),
+        _ => rule(view, near),
     };
     if machine.switch == Some(false) {
         out.color = theme::HOLO_OFF;

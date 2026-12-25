@@ -5,7 +5,7 @@
 
 use bevy_ecs::world::World;
 
-use super::{wire_of, Device, Wired, SENDERS};
+use super::{wire_of, Device, Way, Wired, SENDERS};
 use crate::game::defs::Defs;
 use crate::game::grid::Grid;
 use crate::game::switching::turn;
@@ -37,7 +37,7 @@ pub(super) fn go_by(world: &mut World, grid: &mut Grid, device: &Device) {
         return;
     };
     let mut its = Wired::at(level, at);
-    let wire = wire_of(&level.tile_map, at, device.kind, its.reads);
+    let wire = wire_of(&level.tile_map, at, (device.kind, Way::In), its.reads);
     let value = wire.and_then(|(layer, on)| grid.signals.on(z, on, layer));
     let holds = value.map(|v| its.op.holds(v, its.number));
     let now = holds.map_or(0, |holds| 1 + i32::from(holds));
