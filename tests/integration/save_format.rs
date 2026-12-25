@@ -548,6 +548,7 @@ fn sample_defs() -> starstrata::game::Defs {
                 holds: 12,
                 round: Some(1),
             }),
+            lamp: 5,
             gas_capacity: 100,
             medicine: Some(starstrata::game::defs::MedicineDef {
                 kind: starstrata::game::defs::MedicineKind::Syringe,
@@ -788,6 +789,7 @@ fn sample_defs() -> starstrata::game::Defs {
         handling: starstrata::game::Defs::builtin().handling.clone(),
         hitbox: starstrata::game::Defs::builtin().hitbox.clone(),
         trade: starstrata::game::Defs::builtin().trade.clone(),
+        spacewalk: starstrata::game::Defs::builtin().spacewalk,
         threats: starstrata::game::defs::ThreatsDef {
             raid: starstrata::game::defs::RaidDef {
                 people: 4,
@@ -1272,6 +1274,11 @@ fn sample_components() -> Vec<ComponentRecord> {
             fitted: false,
             stand_down: false,
         }),
+        ComponentRecord::Outing(starstrata::game::jobs::outside::Outing {
+            taken: vec![3],
+            off: vec![4],
+            coming_in: false,
+        }),
         ComponentRecord::Skills(starstrata::game::skills::Skills([2, 3, 4, 5, 6])),
         ComponentRecord::ReactorFault,
         ComponentRecord::Practice(starstrata::game::skills::Practice {
@@ -1605,6 +1612,8 @@ const SAVE_FORMAT_HISTORY: &[(u32, u64)] = &[
     (110, 0xb05e7a495328b9c7),
     // 111: 111: traders and credits (`SimState::trade`, `trade.ron`)
     (111, 0x019f9e9c12279c71),
+    // 112: 112: crew work outside in suits (Outing, spacewalk.ron)
+    (112, 0x86a72f65d2f96dfa),
 ];
 
 /// Check the save-format history against the current version and fingerprint.

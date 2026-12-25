@@ -15,6 +15,7 @@ use crate::game::defs::Defs;
 use crate::game::fast_hash::FastSet;
 use crate::game::grid::Grids;
 use crate::game::level::Level;
+use crate::game::spacewalk;
 use crate::game::world::{Position, TileKind, TileMap, TileState};
 
 mod ground;
@@ -30,6 +31,9 @@ pub const MAX_SEARCH_NODES: usize = 20_000;
 
 /// Extra step cost for entering a **closed** `Door`.
 pub const DOOR_EXTRA_COST: u32 = 3;
+
+/// Extra cost of cycling a sealed airlock, for someone in a suit.
+const LOCK_EXTRA_COST: u32 = 8;
 
 /// Four-directional neighbor deltas: up, right, down, left.
 const NEIGHBORS: [(i32, i32); 4] = [(0, -1), (1, 0), (0, 1), (-1, 0)];
@@ -287,8 +291,9 @@ impl Walk<(u16, u16)> for MapWalk<'_> {
 /// Moves between levels come from [`vertical::vertical_moves`] (stairs and
 /// ladders), each at its way's cost; a step uphill off stairs only ever goes
 /// up them. Nobody chooses to fall, and Open can't be entered. Nobody inside
-/// chooses to go out into space either; from a start out there the way may
-/// go along the hull ([`spacewalk`]).
+/// chooses to go out into space either ([`find_path_out`]); from a start out
+/// there the way may go along the hull ([`spacewalk`]) and in through a sealed
+/// airlock.
 ///
 /// The heuristic and tie-breaks use each tile's place in its dock tree's
 /// root frame, ignoring the level (every vertical move costs at least 1, so
@@ -301,6 +306,19 @@ pub fn find_path_across(
     start: Position,
     goal: Position,
 ) -> Option<Vec<Position>> {
+    find_path_out(grids, defs, start, goal, false)
+}
+
+/// As [`find_path_across`]; the way may go out into space, along the hull
+/// and through sealed airlocks for someone dressed for it (`out`:
+/// [`spacewalk::is_suited`]).
+pub fn find_path_out(
+    grids: &Grids,
+    defs: &Defs,
+    start: Position,
+    goal: Position,
+    out: bool,
+) -> Option<Vec<Position>> {
     if start == goal {
         return Some(vec![]);
     }
@@ -309,10 +327,13 @@ pub fn find_path_across(
         return None;
     }
     let goal_level = grids.get(goal.grid)?.level(goal.z)?;
-    if !crew_can_stand(defs, goal_level, goal.x, goal.y) {
+    let out = out || spacewalk::is_outside(grids, start);
+    if !crew_can_stand(defs, goal_level, goal.x, goal.y)
+        && !(out && spacewalk::can_stay(grids, defs, goal))
+    {
         return None;
     }
-    astar(start, goal, &mut Ground::new(grids, defs, start))
+    astar(start, goal, &mut Ground::new(grids, defs, start, out))
 }
 
 impl Walk<Position> for Ground<'_, Reached<Position>> {
@@ -352,12 +373,37 @@ pub fn find_nearest_avoiding(
     start: Position,
     max_nodes: usize,
     avoid: impl Fn(Position) -> bool,
+    is_goal: impl FnMut(Position) -> bool,
+) -> Option<Vec<Position>> {
+    find_nearest(grids, defs, (start, false), max_nodes, avoid, is_goal)
+}
+
+/// As [`find_nearest_across`], for someone dressed for space
+/// ([`find_path_out`]).
+pub fn find_nearest_out(
+    grids: &Grids,
+    defs: &Defs,
+    start: Position,
+    max_nodes: usize,
+    is_goal: impl FnMut(Position) -> bool,
+) -> Option<Vec<Position>> {
+    find_nearest(grids, defs, (start, true), max_nodes, |_| false, is_goal)
+}
+
+/// The search behind [`find_nearest_avoiding`], from `start`; `out` as in
+/// [`find_path_out`].
+fn find_nearest(
+    grids: &Grids,
+    defs: &Defs,
+    (start, out): (Position, bool),
+    max_nodes: usize,
+    avoid: impl Fn(Position) -> bool,
     mut is_goal: impl FnMut(Position) -> bool,
 ) -> Option<Vec<Position>> {
     if !ground::is_on(grids, start) {
         return is_goal(start).then(Vec::new);
     }
-    let mut ground: Ground<Costs> = Ground::new(grids, defs, start);
+    let mut ground: Ground<Costs> = Ground::new(grids, defs, start, out);
     // Each place reached: where it is and the index it came from.
     let mut nodes: Vec<(Position, u32)> = vec![(start, 0)];
     ground.kept(start).best = 0;

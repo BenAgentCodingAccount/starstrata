@@ -1,0 +1,20 @@
+// Crew going outside in a suit, to build on the hull and mend what lets the
+// air out (docs/demo.md, "Work outside").
+//
+//   suit, helmet, tank: the item kinds they fetch, wear and put away again
+//   out_at_most:        how many are out at a time
+//   cycle_ticks:        how long the airlock takes them each way: they stand
+//                       in it, and no air gets out
+//   set_out_percent:    they only take a tank at least this full
+//   turn_back_percent:  and come in when no more than this is left
+//   look_ticks:         how often they look for work
+(
+    suit: 27,
+    helmet: 28,
+    tank: 22,
+    out_at_most: 2,
+    cycle_ticks: 20,
+    set_out_percent: 50,
+    turn_back_percent: 15,
+    look_ticks: 20,
+)

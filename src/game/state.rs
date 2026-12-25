@@ -163,6 +163,8 @@ pub enum ComponentRecord {
     TileFire(crate::game::fire::TileFire),
     /// `UnderArms`: who took up arms. SAVE_VERSION 104+.
     UnderArms(crate::game::defence::UnderArms),
+    /// `Outing`: who is suited up for work outside. SAVE_VERSION 112+.
+    Outing(crate::game::jobs::outside::Outing),
     /// `Practice`: what a person has learnt towards their next levels.
     /// SAVE_VERSION 81+.
     Practice(crate::game::skills::Practice),

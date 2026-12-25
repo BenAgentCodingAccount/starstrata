@@ -84,7 +84,7 @@ fn next(
         };
         // From there to the fire too.
         let defs = world.resource::<Defs>();
-        let Some(on) = steps_to(defs, grids, load.source, fires[0]) else {
+        let Some(on) = steps_to(defs, grids, load.source, fires[0], false) else {
             continue;
         };
         let cost = cost + on;
@@ -128,7 +128,7 @@ fn tool_for(
                 .is_some_and(|id| !taken.contains(&id.0))
     };
     let (source, item) = nearest_item(world, grids, wanted, here)?;
-    let steps = steps_to(world.resource::<Defs>(), grids, here, source)?;
+    let steps = steps_to(world.resource::<Defs>(), grids, here, source, false)?;
     (!hurt_by_air(world, grids, who, source)).then_some((
         steps,
         load(source, item),

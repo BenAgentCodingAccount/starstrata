@@ -161,13 +161,25 @@ Someone you possess can walk along the outside of a hull, and build there.
 
 The shuttle has a chamber behind its port too: undock it first, since docked, its port leads into the station. Outside, you move with the ship.
 
+### Work outside
+
+Crew do it unasked. Plan something on the outside of a hull, or in a room without air, and someone free fetches an EVA suit, a helmet and an oxygen tank, goes out and builds it, bringing the materials with them.
+
+- They go through a sealed airlock by standing in it for 2 seconds. It stays sealed, so no air gets out and you need to set nothing up.
+- At most two are out at a time. They come in when there is nothing left to do or 15% of their oxygen is left, take the suit off and put it away. A used tank goes into an oxygen generator with room, to be filled again.
+- Nobody goes without a suit, a helmet and a tank at least half full to be had. The station starts with two sets, in Storage; the fabricator makes more.
+- They build walls from the side open to space, so they don't wall themselves in. Someone still needs a way back: leave an airlock or a door.
+- Before coming in they pick up what lies loose along the hull.
+
+An order works too: someone in a suit with oxygen goes where you send them, out through an airlock and back. The numbers are in `assets/defs/spacewalk.ron`.
+
 ### Mining in the asteroid belt
 
 The rock with ore in it is at another **site** of the system map, the asteroid belt: five asteroids round the place ships arrive (`src/game/sector/belt.rs`). Plain rock holds mostly iron and titanium ore and ice, which reactor fuel is made from; the purple **rare ore veins** hold rare alloy ore and raw flux crystals. None of them is anywhere else in the demo. The shuttle starts with two **mining modules** on its nose, with power, so you can fly straight there. To add more (8 steel sheets, 4 cable coils and 1 machine parts each), do steps 1 and 3 below; to use the two it has, start at step 2 and skip step 3.
 
 1. Someone picks up the materials, puts on EVA gear and boards the shuttle.
 2. Undock, and take the shuttle clear of the station.
-3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode sits against the wall by the mouse, on the shuttle too while it is docked; **R** turns it, and it shows red where its back is not against a wall. The same person builds it by choosing the module while facing it. Crew don't go outside, so nobody does it unasked.
+3. Go out through the port and along the hull. A module goes on a Space tile against a hull wall with open floor behind it: face the tile and build it there. A blueprint planned for it in build mode sits against the wall by the mouse, on the shuttle too while it is docked; **R** turns it, and it shows red where its back is not against a wall. The same person builds it by choosing the module while facing it. Crew aboard do it by themselves if the suits, tanks and materials are within their reach.
 4. Fly off, whichever way you like. With nothing within 20 tiles of the ship (the station, the outpost, the derelict), open the system map (`M`, or **Nav map** on the helm's display), pick the Asteroid Belt and **Engage drive** (Enter); until it can, the map says why not. The fuel comes from the ship's reactor (1200 is two minutes' burn), more the farther the site, and the ship and all aboard are there at once.
 5. Switch the module on at the helm (`X`, or **Mining** on its display): it stays on until switched off, whoever is at the helm. Fly up to an asteroid with the module facing it, within 6 tiles: a beam shows the tile it is on, and the display's right pane says what that is and how far along. With power, it takes a rock tile every 10 seconds, 5 while someone is at the helm, and the ore piles up on the floor behind the hull. Keep closing in as the rock goes.
 6. Get 20 tiles clear of every asteroid (south-west is open), engage the drive for **Home**, and dock. You arrive north-east of the station. Idle crew carry the ore into the storage room, which keeps materials from the start (a message says so as they lift it: "... is unloading 6 Titanium Ore from Shuttle"), and the resource readout counts it.
@@ -267,7 +279,7 @@ Crew eat the best food there is. Cooking goes by the Farming skill: anyone can b
 
 A **laser turret** (build palette, Hull & Sensors: 6 steel sheets, 4 cable coils, 1 machine parts, 4 refined titanium, 4 refined alloy and 2 cut flux crystals) shoots raiders by itself. The demo starts without the last three: mine their ores in the asteroid belt and refine them first.
 
-1. Build it on a floor tile next to a cable. It fills its tile: nobody walks through it. Or possess someone in EVA gear and build it from outside, on a Space tile against a hull wall, where it takes its power from a cable in or beside that wall. Both work on the station and the shuttle; crew don't go outside unasked.
+1. Build it on a floor tile next to a cable. It fills its tile: nobody walks through it. Or plan it on a Space tile against a hull wall, where it takes its power from a cable in or beside that wall: crew in suits build it. Both work on the station and the shuttle.
 2. While it has power (6), from a reactor or a battery bank, it shoots the nearest enemy in sight up to 14 tiles off, all round, on any grid beside it too. Its head turns to whoever it aims at. Enemies who are down are left alone until nobody who is up is in range or in sight. It holds its fire while a crew mate, a window or a machine is in the way.
 3. Broken, it is planned again by itself, and that takes the whole recipe, rare metals included.
 

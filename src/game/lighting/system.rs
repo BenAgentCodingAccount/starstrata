@@ -4,14 +4,17 @@
 use std::collections::BTreeMap;
 
 use bevy_ecs::system::Local;
+use bevy_ecs::world::World;
 
 use super::compute::{compute_levels_light, LevelLight};
 use super::LightMap;
 use crate::game::defs::Defs;
+use crate::game::equipment::{EquipSlot, Equipment};
 use crate::game::grid::{Grid, GridId, Grids};
+use crate::game::read;
 use crate::game::schedule::with_grids;
 use crate::game::vertical::{openings, Through};
-use crate::game::world::Position;
+use crate::game::world::{Item, Position};
 
 /// Light system: sets every level's `light` each tick.
 ///
@@ -49,6 +52,8 @@ struct LevelInputs {
     /// Decorations that give off light.
     shining: Vec<(Position, u16)>,
     player_pos: Option<Position>,
+    /// Lamps people wear.
+    lamps: Vec<(Position, u8)>,
 }
 
 impl LightState {
@@ -74,6 +79,20 @@ fn light_openings(grid: &Grid, defs: &Defs) -> Vec<Vec<(u16, u16)>> {
         .collect()
 }
 
+/// The lamps people wear on their heads (`lamp` in `items.ron`), and where,
+/// in order of place.
+fn worn_lamps(world: &World, defs: &Defs) -> Vec<(Position, u8)> {
+    let lamp = |worn: &Equipment| {
+        let kind = world.get::<Item>(worn.get(EquipSlot::Head)?)?.item_type_id;
+        defs.item(kind).map(|d| d.lamp).filter(|&light| light > 0)
+    };
+    let mut lamps: Vec<(Position, u8)> = read::with_both::<Equipment, Position>(world)
+        .filter_map(|(_, worn, &at)| Some((at, lamp(worn)?)))
+        .collect();
+    lamps.sort_unstable_by_key(|&(p, light)| (p.grid, p.z, p.y, p.x, light));
+    lamps
+}
+
 /// Light every level of `grid`, lowest first, through `ups`
 /// ([`light_openings`]).
 fn light_grid(
@@ -81,6 +100,7 @@ fn light_grid(
     defs: &Defs,
     decorations: &[Vec<(Position, u16)>],
     players: &[Option<Position>],
+    lamps: &[Vec<(Position, u8)>],
     ups: &[Vec<(u16, u16)>],
 ) -> Vec<LightMap> {
     let inputs: Vec<LevelLight> = grid
@@ -93,6 +113,7 @@ fn light_grid(
             power: &level.power,
             decorations: &decorations[i],
             player: players[i],
+            lamps: &lamps[i],
             up: &ups[i],
         })
         .collect();
@@ -126,6 +147,7 @@ impl LightState {
             .filter(shines)
             .flat_map(tiles)
             .collect();
+        let all_lamps = worn_lamps(world, defs);
         for grid in grids.iter_mut() {
             let id = grid.id;
             let on_level = |all: &[(Position, u16)], z: i16| -> Vec<(Position, u16)> {
@@ -140,6 +162,12 @@ impl LightState {
                 .map(|z| player.filter(|p| p.grid == id && p.z == z))
                 .collect();
             let zs = || grid.levels.zs();
+            let lamps: Vec<Vec<(Position, u8)>> = zs()
+                .map(|z| {
+                    let here = all_lamps.iter().filter(|(p, _)| p.grid == id && p.z == z);
+                    here.copied().collect()
+                })
+                .collect();
             let shining: Vec<Vec<(Position, u16)>> =
                 zs().map(|z| on_level(&all_shining, z)).collect();
             // Compared in place: the powered lists are cloned only when the
@@ -153,6 +181,7 @@ impl LightState {
                                 && cached.powered_fixtures == level.power.powered_fixtures
                                 && cached.shining == shining[i]
                                 && cached.player_pos == players[i]
+                                && cached.lamps == lamps[i]
                         },
                     )
             });
@@ -170,6 +199,7 @@ impl LightState {
                     powered_fixtures: level.power.powered_fixtures.clone(),
                     shining,
                     player_pos: players[i],
+                    lamps: lamps[i].clone(),
                 })
                 .collect();
             self.recompute_count += 1;
@@ -190,7 +220,7 @@ impl LightState {
                 Some(c) if same_tiles(&c) => c.ups,
                 _ => light_openings(grid, defs),
             };
-            let lights = light_grid(grid, defs, &decorations, &players, &ups);
+            let lights = light_grid(grid, defs, &decorations, &players, &lamps, &ups);
             for ((_, level), light) in grid.levels.iter_mut().zip(lights) {
                 level.light = light;
             }
@@ -212,7 +242,6 @@ mod tests {
     use crate::game::engine::PossessedActor;
     use crate::game::grid::GridTransform;
     use crate::game::world::{Decoration, TileKind, TileMap};
-    use bevy_ecs::world::World;
 
     fn empty_map() -> TileMap {
         TileMap::filled(40, 40, TileKind::Floor)

@@ -16,7 +16,6 @@ use crate::game::grid::Grids;
 use crate::game::guns::{ammo, stance, Stance};
 use crate::game::medical::is_lying;
 use crate::game::orders::give_next_tick;
-use crate::game::persist_index::by_id;
 use crate::game::schedule::TickCount;
 use crate::game::world::{Item, PersistId, PlayerCommand, Position};
 
@@ -42,6 +41,11 @@ pub(super) fn assign(world: &mut World, grids: &Grids, people: &[Entity], free: 
     if alarm(world) {
         free.retain(|&who| !allegiance_of(world, who).is_player());
     }
+}
+
+/// Whether what `who` fetches is for taking up arms, not to go outside in.
+pub(super) fn is_wanted(world: &World, who: Entity) -> bool {
+    world.get::<super::outside::Outing>(who).is_none() || wants_arms(world, who)
 }
 
 /// Whether `who` can leave what they do for it.
@@ -152,7 +156,7 @@ fn next(world: &World, grids: &Grids, who: Entity) -> Option<Load> {
 }
 
 /// The stacks people are already on their way for.
-fn named_by_jobs(world: &World) -> Vec<u64> {
+pub(super) fn named_by_jobs(world: &World) -> Vec<u64> {
     crate::game::read::with::<JobAssignment>(world)
         .filter_map(|(_, a)| a.job.fetches().map(|(_, item)| item))
         .collect()
@@ -220,7 +224,7 @@ fn in_hand(world: &mut World, who: Entity, gun: Entity) {
 
 /// Put `item` into a bag or belt they wear, if it fits in one; else it
 /// stays where it is.
-fn put_by(world: &mut World, who: Entity, item: Entity) {
+pub(super) fn put_by(world: &mut World, who: Entity, item: Entity) {
     let Some(equipment) = world.get::<Equipment>(who) else {
         return;
     };
@@ -264,26 +268,33 @@ pub(super) fn put_away(world: &mut World, grids: &Grids, free: &mut Vec<Entity>)
     }
     going.retain(|&who| {
         let taken = world.get::<UnderArms>(who).map(|u| u.taken.clone());
-        let left: Vec<Entity> = taken
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|&id| carried::find_by_id(world, who, id).is_some())
-            .filter_map(|id| by_id(world, id))
-            .collect();
-        let Some(&first) = left.first() else {
+        let some_left = take_off(world, who, &taken.unwrap_or_default());
+        if !some_left {
             world.entity_mut(who).remove::<UnderArms>();
-            return false;
-        };
-        let in_hand = |item: &Entity| {
-            carried::find(world, who, *item)
-                .is_some_and(|c| matches!(c.at, Location::Worn(slot) if slot.is_hand()))
-        };
-        if !left.iter().any(in_hand) && rules::take_out(world, who, first).is_err() {
-            let _ = rules::drop_item(world, who, first, u16::MAX);
         }
-        true
+        some_left
     });
     let before = going.clone();
     super::carried::stow(world, grids, &mut going);
     free.retain(|who| !before.contains(who) || going.contains(who));
+}
+
+/// Have one of the `taken` that `who` still carries in their hands, the first
+/// of them if none is, to be put away. False when none is left.
+pub(super) fn take_off(world: &mut World, who: Entity, taken: &[u64]) -> bool {
+    let left: Vec<Entity> = taken
+        .iter()
+        .filter_map(|&id| Some(carried::find_by_id(world, who, id)?.item))
+        .collect();
+    let Some(&first) = left.first() else {
+        return false;
+    };
+    let in_hand = |item: &Entity| {
+        carried::find(world, who, *item)
+            .is_some_and(|c| matches!(c.at, Location::Worn(slot) if slot.is_hand()))
+    };
+    if !left.iter().any(in_hand) && rules::take_out(world, who, first).is_err() {
+        let _ = rules::drop_item(world, who, first, u16::MAX);
+    }
+    true
 }

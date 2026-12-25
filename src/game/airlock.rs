@@ -5,15 +5,16 @@
 //! - A docked port's ([`crate::game::dock::sealed_docked_airlock`]).
 //! - One inside a hull, while the air on both sides is safe for someone in
 //!   plain clothes ([`safe_inside`]). One that would let a room's air out,
-//!   onto space or into a room without any, stays shut to them.
+//!   onto space or into a room without any, stays shut to them: only someone in
+//!   a suit goes through it, cycling it, so it lets none out
+//!   ([`crate::game::spacewalk::through_lock`]).
 
 use crate::game::atmosphere::holds_air;
 use crate::game::defs::Defs;
 use crate::game::dock::{open_docked_airlocks, sealed_docked_airlock};
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
-use crate::game::medical::exposure::{air_at, exposure_dressed, Dressed};
-use crate::game::medical::Body;
+use crate::game::medical::hazard::safe_unsuited;
 use crate::game::world::{Position, TileKind, TileState};
 
 /// Whether `at` is a sealed airlock crew would open and could stand in.
@@ -65,7 +66,6 @@ pub fn safe_inside(grids: &Grids, defs: &Defs, at: Position) -> bool {
     let Some(level) = grids.get(at.grid).and_then(|g| g.level(at.z)) else {
         return false;
     };
-    let body = Body::whole(Default::default());
     let mut open_sides = 0;
     for way in Heading::ALL {
         let Some((x, y)) = at.faced(way) else {
@@ -77,8 +77,7 @@ pub fn safe_inside(grids: &Grids, defs: &Defs, at: Position) -> bool {
             Some(_) if !holds_air(&level.tile_map, x, y) => continue,
             Some(_) => {}
         }
-        let air = air_at(grids, at.with_xy(x, y));
-        if !exposure_dressed(&defs.medical, &air, &body, &Dressed::default()).harmless() {
+        if !safe_unsuited(defs, grids, at.with_xy(x, y)) {
             return false;
         }
         open_sides += 1;

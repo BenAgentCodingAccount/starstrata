@@ -63,6 +63,7 @@ mod signals;
 mod sizes;
 mod skills;
 mod slots;
+mod spacewalk;
 mod stockpiles;
 mod subfloor;
 mod surgery;
@@ -116,6 +117,7 @@ pub use signals::SignalsDef;
 pub use sizes::{SizeBand, SizeClass, SizesDef};
 pub use skills::{Scale, Skill, SkillProfile, SkillsDef, Work, WorkDef, MAX_SKILL, SKILL_COUNT};
 pub use slots::{SlotDef, SlotFit};
+pub use spacewalk::SpacewalkDef;
 pub use stockpiles::{StockpileDef, StockpileFilter};
 pub use subfloor::SubfloorDef;
 pub use surgery::{SurgeryDef, SurgeryToolDef};
@@ -530,6 +532,8 @@ pub struct Defs {
     pub threats: ThreatsDef,
     /// Traders (`trade.ron`).
     pub trade: TradeDef,
+    /// Crew going outside in a suit (`spacewalk.ron`).
+    pub spacewalk: SpacewalkDef,
     /// What each kind of stockpile takes, one per `StockpileFilter`.
     pub stockpiles: Vec<StockpileDef>,
     /// Starting skill levels and the rules of skilled work.
@@ -552,7 +556,7 @@ pub struct Defs {
 }
 
 /// The files, as compiled in.
-const BUILTIN: [(&str, &str); 33] = [
+const BUILTIN: [(&str, &str); 34] = [
     ("items.ron", include_str!("../../../assets/defs/items.ron")),
     (
         "structures.ron",
@@ -629,6 +633,10 @@ const BUILTIN: [(&str, &str); 33] = [
     ),
     ("trade.ron", include_str!("../../../assets/defs/trade.ron")),
     (
+        "spacewalk.ron",
+        include_str!("../../../assets/defs/spacewalk.ron"),
+    ),
+    (
         "stockpiles.ron",
         include_str!("../../../assets/defs/stockpiles.ron"),
     ),
@@ -681,7 +689,7 @@ impl Defs {
     /// `tiles.ron`, `materials.ron`, `paint.ron`, `decorations.ron`, `fixtures.ron`, `routines.ron`, `characters.ron`,
     /// `slots.ron`, `layers.ron`, `encumbrance.ron`, `repair.ron`, `outfits.ron`, `medical.ron`, `reagents.ron`,
     /// `subfloor.ron`, `surgery.ron`, `sizes.ron`, `handling.ron`,
-    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `stockpiles.ron`, `skills.ron`,
+    /// `hitbox.ron`, `fire.ron`, `threats.ron`, `trade.ron`, `spacewalk.ron`, `stockpiles.ron`, `skills.ron`,
     /// `refining.ron`, `fabricator.ron`, `sectors.ron`, `sensors.ron`, `pipes.ron`, `crops.ron`).
     /// The error names the file and what is wrong.
     pub fn load_dir(dir: &Path) -> Result<Defs, String> {
@@ -725,6 +733,7 @@ impl Defs {
             fire: one("fire.ron", &text)?,
             threats: one("threats.ron", &text)?,
             trade: one("trade.ron", &text)?,
+            spacewalk: one("spacewalk.ron", &text)?,
             stockpiles: one("stockpiles.ron", &text)?,
             skills: one("skills.ron", &text)?,
             refining: one("refining.ron", &text)?,
@@ -838,6 +847,7 @@ impl Defs {
         self.validate_fire()?;
         self.validate_threats()?;
         self.validate_trade()?;
+        self.validate_spacewalk()?;
         self.validate_medical()?;
         self.validate_reagents()?;
         self.validate_medicine()?;

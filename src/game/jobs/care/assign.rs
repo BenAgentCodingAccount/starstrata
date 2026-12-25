@@ -254,7 +254,7 @@ fn carer(world: &World, grids: &Grids, patient: Entity) -> Option<(Entity, bool)
     let defs = world.resource::<Defs>();
     let gets_there = |who: Entity| {
         let from = world.get::<Position>(who).copied();
-        from.is_some_and(|from| steps_to(defs, grids, from, to).is_some())
+        from.is_some_and(|from| steps_to(defs, grids, from, to, false).is_some())
     };
     let all = carers(world, grids, patient);
     let mut free = all.iter().copied().filter(|&who| !is_caring(world, who));

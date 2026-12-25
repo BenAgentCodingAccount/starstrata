@@ -160,7 +160,7 @@ fn leads_in(world: &World, grids: &Grids, way: &PortRef, somebody: &[Position]) 
     exposure_dressed(&defs.medical, &air, &body, &Dressed::default()).harmless()
         && somebody
             .iter()
-            .any(|&to| path_to(defs, grids, from, to).is_some())
+            .any(|&to| path_to(defs, grids, from, to, false).is_some())
 }
 
 /// Where the player's people are aboard `target` and what is docked to it.

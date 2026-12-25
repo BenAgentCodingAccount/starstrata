@@ -71,6 +71,9 @@ pub struct ItemDef {
     /// For magazines and power cells: what it holds. Default: neither.
     #[serde(default)]
     pub clip: Option<super::ClipDef>,
+    /// The light it gives off worn on the head. Default 0: none.
+    #[serde(default)]
+    pub lamp: u8,
     /// For gas tanks: the gas it holds when full, in the atmosphere's
     /// units. Default 0: not a tank.
     #[serde(default)]

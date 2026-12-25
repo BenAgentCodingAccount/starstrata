@@ -89,7 +89,7 @@ fn no_way_is_shorter_than_the_least_steps() {
     let (mut ways, mut across) = (0, 0);
     for &a in &from {
         for &b in from.iter().step_by(3) {
-            let Some(steps) = steps_to(defs, grids, a, b) else {
+            let Some(steps) = steps_to(defs, grids, a, b, false) else {
                 continue;
             };
             ways += 1;

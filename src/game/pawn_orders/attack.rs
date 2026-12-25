@@ -55,7 +55,7 @@ pub(super) fn pursue(world: &mut World, grids: &Grids, who: Entity, foe: u64) ->
     if !still && !(tick + id).is_multiple_of(u64::from(REPLAN_DELAY_TICKS)) {
         return true;
     }
-    let Some(way) = path_to(defs, grids, here, to) else {
+    let Some(way) = path_to(defs, grids, here, to, false) else {
         return false;
     };
     let mut person = world.entity_mut(who);

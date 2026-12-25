@@ -19,6 +19,7 @@
 //                allows, suit storage and stockpiles (stockpiles.ron;
 //                "material": what things are built of): ["tool"], ...
 //                (default: none)
+//   lamp: the light it gives off while worn on the head
 //   suit_storage_allows: for outer suits, the tags an item needs one of to
 //                go in suit storage while it is worn (default: none)
 //   sprite:      its picture under assets/sprites/, without the extension
@@ -153,7 +154,7 @@
     (id: 25, name: "Engineering Jumpsuit", sprite: "entities/items/engineering_jumpsuit", worn_sprite: "entities/worn/engineering_jumpsuit", held_sprite: "entities/held/engineering_jumpsuit", max_stack: 1, mass_g: 500, volume_ml: 1300, value: 15, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
     (id: 26, name: "Cargo Jumpsuit", sprite: "entities/items/cargo_jumpsuit", worn_sprite: "entities/worn/cargo_jumpsuit", held_sprite: "entities/held/cargo_jumpsuit", max_stack: 1, mass_g: 450, volume_ml: 1200, value: 15, slots: [Jumpsuit], tags: ["clothing"], burns: Some((ignite_temp: 60000, burn_ticks: 200, heat: 1500, oxygen: 450))),
     (id: 27, name: "EVA Suit", sprite: "entities/items/eva_suit", worn_sprite: "entities/worn/eva_suit", held_sprite: "entities/held/eva_suit", max_stack: 1, mass_g: 9000, volume_ml: 9500, value: 150, slots: [OuterSuit], tags: ["clothing"], suit_storage_allows: ["tank", "tool", "light"], protection: (seals: true, cold_pct: 85, heat_pct: 40)),
-    (id: 28, name: "EVA Helmet", max_stack: 1, mass_g: 2500, volume_ml: 3800, value: 90, slots: [Head], tags: ["clothing"], protection: (seals: true, cold_pct: 15, heat_pct: 10, breath_mask: true), sprite: "entities/items/eva_helmet", worn_sprite: "entities/worn/eva_helmet", held_sprite: "entities/held/eva_helmet"),
+    (id: 28, name: "EVA Helmet", max_stack: 1, mass_g: 2500, volume_ml: 3800, value: 90, slots: [Head], tags: ["clothing"], lamp: 5, protection: (seals: true, cold_pct: 15, heat_pct: 10, breath_mask: true), sprite: "entities/items/eva_helmet", worn_sprite: "entities/worn/eva_helmet", held_sprite: "entities/held/eva_helmet"),
     (id: 29, name: "Bicaridine Pill", max_stack: 10, mass_g: 5, volume_ml: 2, value: 8, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Bicaridine, 1000)])), sprite: "entities/items/pill_bottle", held_sprite: "entities/held/pill_bottle"),
     (id: 30, name: "Kelotane Pill", max_stack: 10, mass_g: 5, volume_ml: 2, value: 8, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Kelotane, 1000)])), sprite: "entities/items/pill_bottle", held_sprite: "entities/held/pill_bottle"),
     (id: 31, name: "Dylovene Pill", max_stack: 10, mass_g: 5, volume_ml: 2, value: 8, tags: ["medical"], medicine: Some((kind: Pill, ticks: 2, contents: [(Dylovene, 1000)])), sprite: "entities/items/pill_bottle", held_sprite: "entities/held/pill_bottle"),

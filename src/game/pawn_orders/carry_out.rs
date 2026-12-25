@@ -8,6 +8,7 @@ use bevy_ecs::entity::Entity;
 use bevy_ecs::world::World;
 
 use super::{GraceWait, OrderQueue, PawnOrder, GRACE_TICKS};
+use crate::game::blueprint::blocks;
 use crate::game::construction::{ConstructionSite, SiteAction};
 use crate::game::defs::Defs;
 use crate::game::equipment::{carried, outside, rules, stock, ItemPlace, StorageUnit};
@@ -15,13 +16,15 @@ use crate::game::fabricator;
 use crate::game::front::Access;
 use crate::game::grid::Grids;
 use crate::game::heading::Heading;
+use crate::game::medical::hazard::safe_unsuited;
 use crate::game::medical::{Lying, Treating};
 use crate::game::objects::build::{site_over, tiles_of};
 use crate::game::orders::give_next_tick;
-use crate::game::pathfinding::{crew_can_stand, find_path_across};
+use crate::game::pathfinding::{crew_can_stand, find_path_out};
 use crate::game::read;
 use crate::game::refining;
 use crate::game::repair::Repair;
+use crate::game::spacewalk;
 use crate::game::storage;
 use crate::game::systems::person_at;
 use crate::game::world::{Item, Path, PersistId, Piloting, PlayerCommand, Position, WorkingOn};
@@ -108,11 +111,13 @@ pub(crate) fn run(
     if on_the_way(world, grids, who, here, &stands) {
         return;
     }
-    let stands = free_stands(world, grids, who, here, stands);
+    let out = spacewalk::is_suited(world, who);
+    let stands = free_stands(world, grids, who, here, stands, out);
+    let stands = kept_out(world, grids, order, stands, out);
     if let Some(&(_, face)) = stands.iter().find(|(at, _)| *at == here) {
         act(world, grids, who, order, face, holder);
     } else if !is_walking_to(world, who, &stands) {
-        set_out(world, grids, who, here, order, &stands, holder);
+        set_out(world, grids, who, here, order, &stands, holder, out);
     }
 }
 
@@ -201,6 +206,7 @@ fn is_walking_to(world: &World, who: Entity, stands: &[Stand]) -> bool {
     end.is_some_and(|end| stands.iter().any(|(at, _)| at == end))
 }
 
+#[allow(clippy::too_many_arguments)]
 /// Start walking from `here` to the nearest of `stands`, or drop the order.
 fn set_out(
     world: &mut World,
@@ -210,10 +216,11 @@ fn set_out(
     order: PawnOrder,
     stands: &[Stand],
     holder: Holder,
+    out: bool,
 ) {
     let route = commands_for(world, grids, who, order).and_then(|_| {
         let goals = stands.iter().map(|&(at, _)| at);
-        shortest_path(world.resource::<Defs>(), grids, here, goals)
+        shortest_path(world.resource::<Defs>(), grids, here, goals, out)
     });
     let Some(route) = route else {
         done(world, who, holder);
@@ -430,7 +437,8 @@ fn on_the_way(world: &World, grids: &Grids, who: Entity, here: Position, stands:
     let to = stands.iter().map(|s| s.0).find(|at| Some(at) == end);
     to.is_some_and(|to| {
         !stands.iter().any(|&(at, _)| at == here)
-            && can_stand(world.resource::<Defs>(), grids, to)
+            && (can_stand(world.resource::<Defs>(), grids, to)
+                || spacewalk::can_stay(grids, world.resource(), to))
             && !crate::game::spacing::is_taken(world, who, to)
     })
 }
@@ -444,6 +452,7 @@ fn free_stands(
     who: Entity,
     here: Position,
     stands: Vec<Stand>,
+    out: bool,
 ) -> Vec<Stand> {
     // The only place is the place, taken or not: no need to look for others.
     if stands.len() <= 1 {
@@ -454,8 +463,39 @@ fn free_stands(
     let some: Vec<Stand> = stands
         .iter()
         .copied()
-        .filter(|&(at, _)| free(at) && can_stand(defs, grids, at))
+        .filter(|&(at, _)| {
+            let stays = out && spacewalk::can_stay(grids, defs, at);
+            free(at) && (can_stand(defs, grids, at) || stays)
+        })
         .collect();
+    if some.is_empty() {
+        stands
+    } else {
+        some
+    }
+}
+
+/// Of `stands`, those out in space for someone suited (`out`) who builds
+/// something nobody can walk through, where there is any and no other has air:
+/// so nobody walls themselves in.
+fn kept_out(
+    world: &World,
+    grids: &Grids,
+    order: PawnOrder,
+    stands: Vec<Stand>,
+    out: bool,
+) -> Vec<Stand> {
+    let defs = world.resource::<Defs>();
+    let walls = matches!(order, PawnOrder::Build { action, .. } if blocks(defs, action));
+    if !out || !walls {
+        return stands;
+    }
+    let safe = |at: Position| can_stand(defs, grids, at) && safe_unsuited(defs, grids, at);
+    if stands.iter().any(|&(at, _)| safe(at)) {
+        return stands;
+    }
+    let outside = |&&(at, _): &&Stand| spacewalk::can_stay(grids, defs, at);
+    let some: Vec<Stand> = stands.iter().filter(outside).copied().collect();
     if some.is_empty() {
         stands
     } else {
@@ -487,7 +527,7 @@ fn unit_stands(world: &World, grids: &Grids, order: &PawnOrder) -> Option<Vec<St
 }
 
 /// Where `order` can be done from.
-fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
+pub(crate) fn stands(world: &World, grids: &Grids, order: &PawnOrder) -> Vec<Stand> {
     let at = order.at();
     if let Some(stands) = unit_stands(world, grids, order) {
         return stands;
@@ -563,22 +603,31 @@ pub(crate) fn can_stand(defs: &Defs, grids: &Grids, at: Position) -> bool {
         .is_some_and(|level| crew_can_stand(defs, level, at.x, at.y))
 }
 
-/// The shortest way from `from` to any of `goals`, the first of equals.
+/// The shortest way from `from` to any of `goals`, the first of equals. It
+/// may go `out` into space for someone dressed for it
+/// ([`crate::game::spacewalk::is_suited`]).
 pub(crate) fn shortest_path(
     defs: &Defs,
     grids: &Grids,
     from: Position,
     goals: impl Iterator<Item = Position>,
+    out: bool,
 ) -> Option<Vec<Position>> {
     goals
-        .filter_map(|goal| find_path_across(grids, defs, from, goal))
+        .filter_map(|goal| find_path_out(grids, defs, from, goal, out))
         .min_by_key(Vec::len)
 }
 
 /// How many steps `from` is from `at`, or from beside it when nobody can
 /// stand there. `None` when there is no way.
-pub(crate) fn steps_to(defs: &Defs, grids: &Grids, from: Position, at: Position) -> Option<usize> {
-    path_to(defs, grids, from, at).map(|p| p.len())
+pub(crate) fn steps_to(
+    defs: &Defs,
+    grids: &Grids,
+    from: Position,
+    at: Position,
+    out: bool,
+) -> Option<usize> {
+    path_to(defs, grids, from, at, out).map(|p| p.len())
 }
 
 /// No fewer steps than these lead from `from` to `at` ([`steps_to`]),
@@ -609,10 +658,11 @@ pub(crate) fn path_to(
     grids: &Grids,
     from: Position,
     at: Position,
+    out: bool,
 ) -> Option<Vec<Position>> {
     if can_stand(defs, grids, at) {
-        find_path_across(grids, defs, from, at)
+        find_path_out(grids, defs, from, at, out)
     } else {
-        shortest_path(defs, grids, from, beside(at).map(|(tile, _)| tile))
+        shortest_path(defs, grids, from, beside(at).map(|(tile, _)| tile), out)
     }
 }

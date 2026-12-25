@@ -469,7 +469,7 @@ impl Shown {
 type Scene = (&'static str, fn(&mut Shown));
 
 /// Every window, and how to come to it.
-const SCENES: [Scene; 75] = [
+const SCENES: [Scene; 76] = [
     ("possessed", |_| {}),
     ("free", |s| s.free()),
     ("alerts", |s| {
@@ -577,6 +577,27 @@ const SCENES: [Scene; 75] = [
         let cam = glue::camera(&mut s.backend).unwrap();
         cam.set_zoom(40.0);
         cam.set_position(8.0, 6.0);
+    }),
+    // Crew in suits building on the station's hull, unasked.
+    ("work-outside", |s| {
+        use starstrata::game::construction::{SiteAction, Structure};
+        use starstrata::game::world::{Position, WorkingOn};
+        s.free();
+        let floor = SiteAction::Build(Structure::Subfloor);
+        for x in [60, 61] {
+            let (a, b) = (Position::primary(x, 92), Position::primary(x, 95));
+            assert!(s.engine.place_line(a, b, floor, None) > 0);
+        }
+        let builds = |e: &starstrata::game::GameEngine| {
+            let mut at_work = e.ecs.iter_entities().filter(|e| e.contains::<WorkingOn>());
+            at_work.any(|w| w.get::<Position>().is_some_and(|p| p.x < 61 && p.y > 92))
+        };
+        while !builds(&s.engine) {
+            s.engine.tick();
+        }
+        let cam = glue::camera(&mut s.backend).unwrap();
+        cam.set_zoom(48.0);
+        cam.set_position(64.0, 92.0);
     }),
     // Robbers after what is worth most.
     ("robbers", |s| {

@@ -400,7 +400,9 @@ fn determinism_hash_rng_state_sensitivity() {
 /// Updated for survivors.
 /// Updated for new sites.
 /// Updated for traders.
-const DEMO_SCENE_HASH_1000: u64 = 11512702231323849247;
+/// Updated for crew work outside in suits.
+/// Updated for crew work outside in suits.
+const DEMO_SCENE_HASH_1000: u64 = 14322190205232886193;
 
 #[test]
 fn determinism_hash_demo_scene_1000_ticks_pinned() {
@@ -644,7 +646,9 @@ fn determinism_hash_demo_scene_1000_ticks_pinned() {
 /// Updated for survivors.
 /// Updated for new sites.
 /// Updated for traders.
-const DEMO_CREW_HASH_3000: u64 = 2328485345565153540;
+/// Updated for crew work outside in suits.
+/// Updated for crew work outside in suits.
+const DEMO_CREW_HASH_3000: u64 = 11693880237142826122;
 
 #[test]
 fn determinism_hash_demo_scene_3000_ticks_crew() {

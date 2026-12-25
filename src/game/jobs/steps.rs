@@ -28,7 +28,7 @@ use crate::game::world::{Item, PersistId, Position};
 /// finished it this tick), so the routine stays out of it.
 pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
     let Some(assignment) = world.get::<JobAssignment>(who).copied() else {
-        return false;
+        return super::outside::holds(world, who);
     };
     if let (JobKind::Eat { load }, JobStage::Deliver | JobStage::Work) =
         (assignment.job, assignment.stage)
@@ -46,7 +46,11 @@ pub(crate) fn work(world: &mut World, grids: &Grids, who: Entity) -> bool {
             return true;
         }
         (JobKind::Arm { load }, JobStage::Deliver | JobStage::Work) => {
-            super::arms::take_up(world, grids, who, load.item);
+            if super::arms::is_wanted(world, who) {
+                super::arms::take_up(world, grids, who, load.item);
+            } else {
+                super::outside::put_on(world, grids, who, load.item);
+            }
             return true;
         }
         (JobKind::CarryToBed { patient, bed }, _) => {
